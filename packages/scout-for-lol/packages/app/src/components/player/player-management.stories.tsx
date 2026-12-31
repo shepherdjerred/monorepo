@@ -52,11 +52,11 @@ const seedAliasSearch: StorySeed = (trpc, queryClient) => {
       items: [
         {
           id: 42,
-          alias: "sjerred",
+          alias: "RiverQuartz",
           discordId: CREATOR_ACCOUNT,
           discordUser: {
             id: CREATOR_ACCOUNT,
-            username: "sjerred",
+            username: "RiverQuartz",
             displayName: "Jerred",
             avatar: null,
           },
@@ -70,7 +70,7 @@ const seedAliasSearch: StorySeed = (trpc, queryClient) => {
         },
         {
           id: 43,
-          alias: "sjerred-smurf",
+          alias: "RiverQuartz-smurf",
           discordId: null,
           discordUser: null,
           updatedTime: "2026-09-10T11:03:00.000Z",
@@ -134,7 +134,7 @@ const MATCH_ENTRIES = [
     csPerMinute: 7.4,
     killParticipation: 0.66,
     leaguePointsDelta: 23,
-    account: { gameName: "sjerred", tagLine: "NA1", region: "NA" },
+    account: { gameName: "RiverQuartz", tagLine: "NA1", region: "NA" },
   },
   {
     matchId: RiotMatchIdSchema.parse("NA1_5182701122"),
@@ -151,7 +151,7 @@ const MATCH_ENTRIES = [
     csPerMinute: 1.2,
     killParticipation: 0.63,
     leaguePointsDelta: null,
-    account: { gameName: "sjerred", tagLine: "NA1", region: "NA" },
+    account: { gameName: "RiverQuartz", tagLine: "NA1", region: "NA" },
   },
 ];
 
@@ -199,7 +199,7 @@ function SubscriptionsManagerHarness() {
     <div className="space-y-2">
       <PlayerSubscriptionsManager
         guildId={GUILD_ID}
-        alias="sjerred"
+        alias="RiverQuartz"
         subscriptions={SUBSCRIPTIONS}
         channels={CHANNELS}
         perms={MANAGER_PERMISSIONS}
@@ -219,7 +219,7 @@ const meta = {
   title: "Player/Management",
   component: RecordedMatchHistory,
   tags: ["autodocs"],
-  parameters: { routerEntries: [`/g/${GUILD_ID}/players/sjerred`] },
+  parameters: { routerEntries: [`/g/${GUILD_ID}/players/RiverQuartz`] },
 } satisfies Meta<typeof RecordedMatchHistory>;
 
 export default meta;

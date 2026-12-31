@@ -123,7 +123,7 @@ const MATCH_ENTRIES = [
     csPerMinute: 5.8,
     killParticipation: 0.72,
     leaguePointsDelta: 21,
-    account: { gameName: "sjerred", tagLine: "NA1", region: "NA" },
+    account: { gameName: "RiverQuartz", tagLine: "NA1", region: "NA" },
   },
   {
     matchId: RiotMatchIdSchema.parse("NA1_5182719038"),
@@ -140,7 +140,7 @@ const MATCH_ENTRIES = [
     csPerMinute: 4.1,
     killParticipation: 0.51,
     leaguePointsDelta: -18,
-    account: { gameName: "nightblue", tagLine: "EUW", region: "EUW" },
+    account: { gameName: "TidalWren", tagLine: "EUW", region: "EUW" },
   },
 ];
 
@@ -163,7 +163,7 @@ const meta = {
   title: "Player/Profile",
   component: PlayerSummaryCards,
   tags: ["autodocs"],
-  parameters: { routerEntries: [`/g/${GUILD_ID}/players/sjerred`] },
+  parameters: { routerEntries: [`/g/${GUILD_ID}/players/RiverQuartz`] },
 } satisfies Meta<typeof PlayerSummaryCards>;
 
 export default meta;

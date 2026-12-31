@@ -24,6 +24,7 @@ import {
   withScoutForm,
 } from "#src/components/semantic-form.tsx";
 import { emptySubscriptionFormValue } from "#src/lib/form-schemas.ts";
+import { nameFollowingRiotId } from "#src/lib/player/scout-name.ts";
 import { findRegion, REGIONS, regionLabel } from "#src/lib/regions.ts";
 
 export const subscriptionFormOptions = formOptions({
@@ -55,6 +56,11 @@ export const SubscriptionFields = withScoutForm({
   render: function SubscriptionFieldsContent(props) {
     const { form, idPrefix, guildId } = props;
     const [regionNotice, setRegionNotice] = useState<string | null>(null);
+    const followRiotId = (previous: string, next: string) => {
+      form.setFieldValue("alias", (name) =>
+        nameFollowingRiotId(name, previous, next),
+      );
+    };
 
     return (
       <div className="space-y-5">
@@ -78,6 +84,7 @@ export const SubscriptionFields = withScoutForm({
                         value={field.state.value}
                         onValueChange={(riotId) => {
                           setRegionNotice(null);
+                          followRiotId(field.state.value, riotId);
                           field.handleChange(riotId);
                         }}
                         onSelectAccount={({
@@ -91,6 +98,7 @@ export const SubscriptionFields = withScoutForm({
                               ? `Region set to ${regionLabel(match)}.`
                               : null,
                           );
+                          followRiotId(field.state.value, riotId);
                           field.handleChange(riotId);
                           if (match !== null)
                             form.setFieldValue("region", match);

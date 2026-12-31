@@ -183,7 +183,7 @@ export function PlayerSubscriptionsManager(props: {
             {props.subscriptions.map((subscription) => (
               <SentenceRow
                 key={subscription.id}
-                className="max-sm:gap-3 max-sm:px-0"
+                className="max-sm:gap-3"
                 leading={
                   <RowIcon>
                     <Hash size={20} />

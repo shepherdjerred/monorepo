@@ -107,7 +107,7 @@ export function AccountsPanel(props: {
           {props.accounts.map((account) => (
             <SentenceRow
               key={account.id}
-              className="max-sm:gap-3 max-sm:px-0"
+              className="max-sm:gap-3"
               leading={
                 <RowIcon>
                   <User size={20} />

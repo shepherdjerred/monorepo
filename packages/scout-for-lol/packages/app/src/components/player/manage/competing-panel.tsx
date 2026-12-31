@@ -42,7 +42,7 @@ function CompetingRow(props: {
   );
   return (
     <SentenceRow
-      className="max-sm:gap-3 max-sm:px-0"
+      className="max-sm:gap-3"
       leading={
         <RowIcon>
           <Trophy size={20} />

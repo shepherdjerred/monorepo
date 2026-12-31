@@ -60,7 +60,7 @@ const seedEligibleForFeedback: StorySeed = (trpc, queryClient) => {
       user: {
         id: ScoutUserIdSchema.parse("u_0000000000000000000000000000004a"),
         discordId: DiscordAccountIdSchema.parse("203094543069446145"),
-        username: "faker",
+        username: "vesper",
         avatar: null,
         createdAt: "2026-01-04T09:00:00.000Z",
         analyticsUserId: "b6b9d8a0-1f2e-4c3b-9a11-5d6e7f809a1b",
@@ -139,7 +139,7 @@ export const RenamePlayer: Story = {
       <Backdrop>Renaming a tracked player across the whole server.</Backdrop>
       <RenamePlayerDialog
         guildId={DiscordGuildIdSchema.parse(GUILD_ID)}
-        currentAlias="Hide on bush"
+        currentAlias="Vesper"
         open
         onOpenChange={noop}
         onRenamed={noop}
@@ -162,7 +162,7 @@ export const MergePlayers: Story = {
       </Backdrop>
       <MergePlayersDialog
         guildId={DiscordGuildIdSchema.parse(GUILD_ID)}
-        sourceAlias="Hide on bush"
+        sourceAlias="Vesper"
         open
         onOpenChange={noop}
         onMerged={noop}

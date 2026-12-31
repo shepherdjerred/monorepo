@@ -43,12 +43,12 @@ const GUILDS = [
   },
 ];
 
-const SELF_SUBSCRIPTION = { alias: "sjerred", channelId: REPORTS_CHANNEL };
+const SELF_SUBSCRIPTION = { alias: "RiverQuartz", channelId: REPORTS_CHANNEL };
 
 const EXISTING_SUBS = [
-  { alias: "sjerred", channelId: REPORTS_CHANNEL },
-  { alias: "nightblue", channelId: REPORTS_CHANNEL },
-  { alias: "Chovy", channelId: RANKED_CHANNEL },
+  { alias: "RiverQuartz", channelId: REPORTS_CHANNEL },
+  { alias: "TidalWren", channelId: REPORTS_CHANNEL },
+  { alias: "Marrow", channelId: RANKED_CHANNEL },
 ];
 
 function noop(): void {
@@ -138,7 +138,7 @@ export const SubscribeSelfStep: Story = {
       mode="self"
       guildId={GUILD_ID}
       channels={CHANNELS}
-      username="sjerred"
+      username="RiverQuartz"
       discordId="444"
       existingSubs={[]}
       self={null}
@@ -157,7 +157,7 @@ export const SubscribeMoreStep: Story = {
       mode="more"
       guildId={GUILD_ID}
       channels={CHANNELS}
-      username="sjerred"
+      username="RiverQuartz"
       discordId="444"
       existingSubs={EXISTING_SUBS}
       self={SELF_SUBSCRIPTION}
@@ -221,7 +221,7 @@ const seedTeammates: StorySeed = (trpc, queryClient) => {
   queryClient.setQueryData(
     trpc.player.suggestTeammates.queryOptions({
       guildId: GUILD_ID,
-      alias: "sjerred",
+      alias: "RiverQuartz",
     }).queryKey,
     seed,
   );
@@ -235,7 +235,7 @@ export const SubscribeMoreWithSuggestions: Story = {
       mode="more"
       guildId={GUILD_ID}
       channels={CHANNELS}
-      username="sjerred"
+      username="RiverQuartz"
       discordId="444"
       existingSubs={EXISTING_SUBS}
       self={SELF_SUBSCRIPTION}

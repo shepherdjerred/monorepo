@@ -44,7 +44,7 @@ export function DiscordSection(props: {
       ) : (
         <RowList aria-label="Discord">
           <SentenceRow
-            className="max-sm:gap-3 max-sm:px-0"
+            className="max-sm:gap-3"
             leading={<PersonInitial name={name} />}
             sentence={<b className="[overflow-wrap:anywhere]">@{name}</b>}
             detail="Linked"

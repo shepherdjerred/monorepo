@@ -8,7 +8,7 @@ import {
 const meta = {
   title: "Manage/Add a player",
   component: AddPlayerPage,
-  parameters: { seedQueries: [manageWorld()] },
+  parameters: { layout: "fullscreen", seedQueries: [manageWorld()] },
   args: { guildId: MANAGE_GUILD_ID, initialChannelId: undefined },
 } satisfies Meta<typeof AddPlayerPage>;
 

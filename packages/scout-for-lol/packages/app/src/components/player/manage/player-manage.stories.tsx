@@ -36,10 +36,10 @@ const writes: PlayerWrites = {
   deletePlayer: ignore,
 };
 
-const creator = {
+const linked = {
   id: VIEWER,
-  username: "northstar",
-  displayName: "Northstar",
+  username: "oakheart",
+  displayName: "Oakheart",
   avatar: null,
 };
 
@@ -65,9 +65,13 @@ const PLAYER: ManagedPlayer = {
   id: 4,
   alias: "Oakheart",
   discordId: VIEWER,
-  discordUser: creator,
+  discordUser: linked,
   creatorDiscordId: VIEWER,
-  creatorDiscordUser: creator,
+  creatorDiscordUser: {
+    ...linked,
+    username: "northstar",
+    displayName: "Northstar",
+  },
   createdTime: "2026-03-01T12:00:00.000Z",
   updatedTime: "2026-11-20T12:00:00.000Z",
   accounts: [account(1, "Oakheart", 0.1), account(2, "OakSmurf", 40)],
@@ -76,7 +80,11 @@ const PLAYER: ManagedPlayer = {
       id: 1,
       channelId: MATCH_REPORTS,
       creatorDiscordId: VIEWER,
-      creatorDiscordUser: creator,
+      creatorDiscordUser: {
+        ...linked,
+        username: "northstar",
+        displayName: "Northstar",
+      },
       createdTime: "2026-03-01T12:00:00.000Z",
       filters: {
         version: 1,
@@ -88,7 +96,11 @@ const PLAYER: ManagedPlayer = {
       id: 2,
       channelId: RANKED_ONLY,
       creatorDiscordId: VIEWER,
-      creatorDiscordUser: creator,
+      creatorDiscordUser: {
+        ...linked,
+        username: "northstar",
+        displayName: "Northstar",
+      },
       createdTime: "2026-03-01T12:00:00.000Z",
       filters: null,
       isMuted: true,
@@ -120,7 +132,7 @@ const PLAYER: ManagedPlayer = {
 const meta = {
   title: "Manage/Player",
   component: PlayerManageView,
-  parameters: { seedQueries: [manageWorld()] },
+  parameters: { layout: "fullscreen", seedQueries: [manageWorld()] },
   args: {
     guildId: MANAGE_GUILD_ID,
     alias: "Oakheart",

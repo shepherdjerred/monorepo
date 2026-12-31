@@ -30,7 +30,7 @@ function PlayerRow(props: {
   return (
     <SentenceRow
       // A phone has no room to spare beside the name.
-      className="max-sm:gap-3 max-sm:px-0"
+      className="max-sm:gap-3"
       leading={
         <PersonInitial name={alias} you={discordId === props.viewerId} />
       }

@@ -7,6 +7,7 @@ import {
   SubscriptionFormSchema,
   type SubscriptionFormValue,
 } from "#src/lib/form-schemas.ts";
+import { addToChannel } from "#src/lib/player/add-to-channel.ts";
 import { useAddSubscription } from "#src/lib/player/use-add-subscription.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import type { ChannelAddResult } from "#src/lib/server/manage.ts";
@@ -42,7 +43,7 @@ export function useAddPlayer(input: {
     }),
   );
 
-  const addOne = async (
+  const addOne = (
     value: Sent["value"],
     channelId: DiscordChannelId,
   ): Promise<ChannelAddResult> => {
@@ -51,32 +52,17 @@ export function useAddPlayer(input: {
       alias: value.alias,
       channelId,
     };
-    const base = { channelId, alias: value.alias };
-    try {
-      const added = await addChannel.mutateAsync(target);
-      if (added.kind === "already-subscribed") {
-        return { ...base, outcome: "already" };
-      }
-      if (added.kind !== "added") {
-        return { ...base, outcome: "failed", reason: "player not found" };
-      }
-      if (value.filters !== null) {
-        const set = await setFilters.mutateAsync({
-          ...target,
-          filters: value.filters,
-        });
-        if (set.kind !== "updated") {
-          return { ...base, outcome: "failed", reason: "games not set" };
-        }
-      }
-      return { ...base, outcome: "added" };
-    } catch (error) {
-      return {
-        ...base,
-        outcome: "failed",
-        reason: error instanceof Error ? error.message : String(error),
-      };
-    }
+    const { filters } = value;
+    return addToChannel(
+      { channelId, alias: value.alias },
+      {
+        add: () => addChannel.mutateAsync(target),
+        setGames:
+          filters === null
+            ? undefined
+            : () => setFilters.mutateAsync({ ...target, filters }),
+      },
+    );
   };
 
   const finish = async () => {
@@ -98,7 +84,11 @@ export function useAddPlayer(input: {
     }
     setSendingMore(false);
     invalidate();
-    if (next.every((result) => result.outcome !== "failed")) {
+    if (
+      next.every(
+        (result) => result.outcome === "added" || result.outcome === "already",
+      )
+    ) {
       input.onAdded(value.alias);
       return;
     }

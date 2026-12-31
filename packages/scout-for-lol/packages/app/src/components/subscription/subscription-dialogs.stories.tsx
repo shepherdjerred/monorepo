@@ -36,7 +36,7 @@ const seedPickers: StorySeed = (trpc, queryClient) => {
     }).queryKey,
     [
       {
-        gameName: "Bald Bard",
+        gameName: "Oakheart",
         tagLine: "NA1",
         region: "AMERICA_NORTH",
         tier: "GOLD",
@@ -44,7 +44,7 @@ const seedPickers: StorySeed = (trpc, queryClient) => {
         source: "index",
       },
       {
-        gameName: "Bald Bard",
+        gameName: "Oakheart",
         tagLine: "EUW",
         region: "EU_WEST",
         tier: "PLATINUM",
@@ -61,8 +61,8 @@ const seedPickers: StorySeed = (trpc, queryClient) => {
     [
       {
         id: "193138290672074762",
-        username: "baldbard",
-        displayName: "Bald Bard",
+        username: "oakheart",
+        displayName: "Oakheart",
         avatar: placeholderAvatar("#5865f2"),
       },
     ],
