@@ -1168,7 +1168,7 @@
     "packages/scout-for-lol/packages/backend/src/explore/replay/judge.ts": 408,
     "packages/scout-for-lol/packages/backend/src/explore/runs/run-manager.ts": 483,
     "packages/scout-for-lol/packages/backend/src/explore/runs/run-turn.ts": 413,
-    "packages/scout-for-lol/packages/backend/src/explore/store.ts": 492,
+    "packages/scout-for-lol/packages/backend/src/explore/store.ts": 486,
     "packages/scout-for-lol/packages/backend/src/explore/tool-inspection.ts": 452,
     "packages/scout-for-lol/packages/backend/src/explore/tools/league-reference-tools.ts": 493,
     "packages/scout-for-lol/packages/backend/src/explore/tools/server-setup-tools.ts": 439,

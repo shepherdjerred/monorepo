@@ -26,7 +26,7 @@
     "test:extended:db": "bun ../../../../scripts/ci/run-ci-test.ts --group db --tier extended",
     "test:fast": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run --bail=3",
     "test:debug": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run --sequence.shuffle",
-    "lint": "oxlint-run -c ../../oxlint.config.ts . --max-warnings=0 && check-architecture && uvx --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/20261229000000_legacy_support_write_freeze prisma/migrations/20261230000000_discord_identity",
+    "lint": "oxlint-run -c ../../oxlint.config.ts . --max-warnings=0 && check-architecture && uvx --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/20261229000000_legacy_support_write_freeze prisma/migrations/20261230000000_discord_identity prisma/migrations/20261231000000_explore_attachment_deletions",
     "format": "bun x oxfmt --check src",
     "format:write": "bun x oxfmt --write src",
     "typecheck": "bun --no-install run tsrs --noEmit",

@@ -1,6 +1,10 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+} from "@aws-sdk/client-s3";
 import {
   EXPLORE_ATTACHMENT_HOLD_MS,
   EXPLORE_MAX_ATTACHMENTS,
@@ -10,7 +14,6 @@ import {
 } from "@scout-for-lol/data";
 import configuration from "#src/configuration.ts";
 import type { ExploreQuestionImage } from "#src/explore/analysis/agent-types.ts";
-import { queueExploreAttachmentDeletion } from "#src/explore/attachments/cleanup.ts";
 import type { Db, ExtendedPrismaClient } from "#src/database/index.ts";
 import { createS3Client } from "#src/storage/s3-client.ts";
 import {
@@ -60,6 +63,17 @@ export function exploreAttachmentObjectKey(
   id: string,
 ): string {
   return `explore/${ownerId}/${id}`;
+}
+
+export async function deleteExploreAttachmentObject(
+  objectKey: string,
+  signal: AbortSignal,
+): Promise<void> {
+  if (!objectKey.startsWith("explore/"))
+    throw new Error("Expected an Explore attachment key");
+  await s3.send(new DeleteObjectCommand({ Bucket: bucket(), Key: objectKey }), {
+    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+  });
 }
 
 /**
@@ -142,8 +156,8 @@ export async function storeExploreAttachment(
   } catch (error) {
     // A lost reply or a timeout can hide a PUT that succeeded, so the object
     // may exist: queue its deletion rather than forget the only record of it.
-    await db.$transaction(async (tx) => {
-      await queueExploreAttachmentDeletion(tx, { id, questionId: null });
+    await db.exploreAttachment.deleteMany({
+      where: { id, questionId: null },
     });
     throw error;
   }
@@ -160,9 +174,8 @@ async function reclaimAbandonedUploads(
       AND "heldUntil" < ${new Date()}
     FOR UPDATE SKIP LOCKED`;
   if (abandoned.length > 0)
-    await queueExploreAttachmentDeletion(tx, {
-      id: { in: abandoned.map((row) => row.id) },
-      questionId: null,
+    await tx.exploreAttachment.deleteMany({
+      where: { id: { in: abandoned.map(({ id }) => id) }, questionId: null },
     });
 }
 
@@ -275,19 +288,8 @@ export async function discardExploreAttachment(
   ownerId: ScoutUserId,
   id: string,
 ): Promise<boolean> {
-  return await db.$transaction(async (tx) => {
-    // Locked first: a question claiming this image at the same moment either
-    // waits and then finds it gone, or wins and leaves nothing to discard.
-    const locked = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM "ExploreAttachment"
-      WHERE id = ${id} AND "ownerId" = ${ownerId} AND "questionId" IS NULL
-      FOR UPDATE`;
-    if (locked.length === 0) return false;
-    const removed = await queueExploreAttachmentDeletion(tx, {
-      id,
-      ownerId,
-      questionId: null,
-    });
-    return removed > 0;
+  const { count } = await db.exploreAttachment.deleteMany({
+    where: { id, ownerId, questionId: null },
   });
+  return count > 0;
 }

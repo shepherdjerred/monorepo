@@ -69,10 +69,11 @@ const {
 } = await import("#src/explore/attachments/storage.ts");
 const { collectUnsentExploreAttachments } =
   await import("#src/explore/attachments/cleanup.ts");
+const { drainExploreAttachmentDeletions } =
+  await import("#src/explore/attachments/deletion-worker.ts");
 const { handleExploreAttachment } =
   await import("#src/explore/attachments/http.ts");
 const { deleteExploreConversation } = await import("#src/explore/store.ts");
-const { runSupportJob } = await import("#src/support/jobs.ts");
 
 const OWNER_DISCORD_ID = testAccountId("999301");
 const OWNER = testScoutUserId(OWNER_DISCORD_ID);
@@ -131,6 +132,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.supportJob.deleteMany();
   await db.exploreAttachment.deleteMany();
+  await db.exploreAttachmentDeletion.deleteMany();
   await db.exploreAttachmentUpload.deleteMany();
   await db.exploreConversation.deleteMany();
   objects.clear();
@@ -213,8 +215,10 @@ describe("Explore image attachments", () => {
       true,
     );
     expect(await db.exploreAttachment.count()).toBe(0);
-    await runSupportJob(`delete:explore:${attachment.id}`);
+    expect(await db.supportJob.count()).toBe(0);
+    await drainExploreAttachmentDeletions(db, new AbortController().signal);
     expect(objects.size).toBe(0);
+    expect(await db.exploreAttachmentDeletion.count()).toBe(0);
   });
 
   test("uploads nobody sent are collected after a day", async () => {
@@ -237,8 +241,8 @@ describe("Explore image attachments", () => {
       [fresh.id, held.id].toSorted(),
     );
     expect(
-      await db.supportJob.findUnique({
-        where: { id: `delete:explore:${stale.id}` },
+      await db.exploreAttachmentDeletion.findUnique({
+        where: { objectKey: `explore/${OWNER}/${stale.id}` },
       }),
     ).not.toBeNull();
   });
@@ -250,8 +254,8 @@ describe("Explore image attachments", () => {
     expect(await discardExploreAttachment(db, OWNER, first.id)).toBe(true);
     await expect(upload()).resolves.toMatchObject({ mediaType: "image/png" });
     expect(
-      await db.supportJob.findUnique({
-        where: { id: `delete:explore:${first.id}` },
+      await db.exploreAttachmentDeletion.findUnique({
+        where: { objectKey: first.objectKey },
       }),
     ).not.toBeNull();
   });
@@ -335,8 +339,66 @@ describe("Explore image attachments", () => {
     );
     await expect(upload()).rejects.toThrow("lost reply");
     expect(await db.exploreAttachment.count()).toBe(0);
-    expect(
-      await db.supportJob.count({ where: { kind: "DELETE_OBJECT" } }),
-    ).toBe(1);
+    expect(await db.exploreAttachmentDeletion.count()).toBe(1);
   });
+});
+
+test("legacy failures transfer while live claims stay with the old worker", async () => {
+  const failed = await upload();
+  const claimed = await upload();
+  const failedKey = `explore/${OWNER}/${failed.id}`;
+  const claimedKey = `explore/${OWNER}/${claimed.id}`;
+  const failedJob = `delete:explore:${failed.id}`;
+  const claimedJob = `delete:explore:${claimed.id}`;
+  await db.$transaction(async (tx) => {
+    await tx.supportJob.createMany({
+      data: [
+        {
+          id: failedJob,
+          objectKey: failedKey,
+          kind: "DELETE_OBJECT",
+          status: "FAILED",
+        },
+        {
+          id: claimedJob,
+          objectKey: claimedKey,
+          kind: "DELETE_OBJECT",
+          status: "SENDING",
+        },
+      ],
+    });
+    await tx.exploreAttachment.deleteMany({
+      where: { id: { in: [failed.id, claimed.id] } },
+    });
+  });
+  expect(await db.exploreAttachmentDeletion.count()).toBe(0);
+
+  const signal = new AbortController().signal;
+  storage.mockRejectedValueOnce(new Error("Fixture storage unavailable"));
+  await drainExploreAttachmentDeletions(db, signal);
+  const pending = await db.exploreAttachmentDeletion.findUniqueOrThrow({
+    where: { objectKey: failedKey },
+  });
+  expect(pending.attempts).toBe(1n);
+  expect(
+    await db.supportJob.findUnique({ where: { id: failedJob } }),
+  ).toMatchObject({
+    status: "SKIPPED",
+    errorCode: "explore-outbox-transfer",
+  });
+  expect(
+    await db.supportJob.findUnique({ where: { id: claimedJob } }),
+  ).toMatchObject({ status: "SENDING" });
+
+  await drainExploreAttachmentDeletions(db, signal, pending.nextAttemptAt);
+  expect(await db.exploreAttachmentDeletion.count()).toBe(0);
+  expect([...objects.keys()]).toEqual([claimedKey]);
+
+  const expiredClaimTime = new Date(pending.nextAttemptAt.getTime() + 300_000);
+  await drainExploreAttachmentDeletions(db, signal, expiredClaimTime);
+  expect(
+    await db.supportJob.findUnique({ where: { id: claimedJob } }),
+  ).toMatchObject({ status: "SKIPPED", errorCode: "explore-outbox-transfer" });
+  expect(await db.exploreAttachmentDeletion.count()).toBe(0);
+  expect(objects.size).toBe(0);
 });
