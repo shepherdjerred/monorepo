@@ -51,9 +51,8 @@ export class Throttle {
  * or IPv6 /64, then its /56 and /48, which a home connection can also be given.
  *
  * A wider network may do more, so one person cannot use up a neighbour's share.
- * None may take more than a quarter of the
- * rate that everyone shares. They remember at most
- * 10,000 networks between them.
+ * None may take more than a quarter of the rate that everyone shares. They
+ * remember at most 10,000 networks between them.
  */
 export class NetworkThrottle {
   readonly #widths = [

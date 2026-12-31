@@ -793,7 +793,6 @@ describe("requests from elsewhere", () => {
   });
 });
 
-/** Tries once each second for two minutes, and counts the strangers let in. */
 /** Counts the visitors refused in two minutes of one flood request a second. */
 async function refusedIn(
   addressAt: (second: number) => string | null,
