@@ -11,14 +11,12 @@ import "./perks.css";
 export function PerksPage() {
   const section = useCurrentSection(perksSections);
   return (
-    <>
-      <PageHeader title="Perks" />
-      <SideNavLayout
-        title="Perks"
-        groups={[sectionGroup("/perks", perksSections)]}
-      >
-        <NotBuiltYet title={section?.label ?? "Everything"} />
-      </SideNavLayout>
-    </>
+    <SideNavLayout
+      title="Perks"
+      header={<PageHeader title="Perks" />}
+      groups={[sectionGroup("/perks", perksSections)]}
+    >
+      <NotBuiltYet title={section?.label ?? "Everything"} />
+    </SideNavLayout>
   );
 }

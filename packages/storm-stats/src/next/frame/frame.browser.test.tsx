@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
+import { requireElement } from "@shepherdjerred/storm-stats/web/start-page.ts";
 import {
   MODERATOR,
   PAUSED,
@@ -40,6 +41,9 @@ const sectionBar = (name = "Stats") =>
   page.getByRole("navigation", { name, exact: true });
 const siteTabs = () =>
   page.getByRole("navigation", { name: "The Storm", exact: true });
+
+const box = (selector: string) =>
+  requireElement(selector).getBoundingClientRect();
 
 function currentLinks(container: string): string[] {
   return [
@@ -115,6 +119,47 @@ describe("navigation", () => {
       expect(currentLinks(".statsSectionBar")).toEqual(["Calendar"]);
     });
   });
+
+  test("the side list starts level with the title, and follows it on a phone", async () => {
+    await openSite("/adventure");
+    await expect.element(heading("Adventure")).toBeVisible();
+    expect(box(".statsSideNav").top).toBe(box(".statsPageHeader").top);
+    expect(box(".statsPageHeader").width).toBe(box(".statsSideContent").width);
+    // The content follows the title, however long the list is.
+    expect(box(".statsSideContent").top - box(".statsPageHeader").bottom).toBe(
+      16,
+    );
+    expect(box(".statsSideNav").left - box(".statsPageHeader").right).toBe(12);
+    await page.viewport(...PHONE);
+    expect(box(".statsSideNav").top).toBeGreaterThan(
+      box(".statsPageHeader").bottom,
+    );
+    expect(box(".statsSideContent").top).toBeGreaterThan(
+      box(".statsSideNav").bottom,
+    );
+  });
+
+  test.each([
+    [DESKTOP, 28],
+    [PHONE, 44],
+  ] as const)(
+    "the current row is bold and filled at %s",
+    async (size, height) => {
+      await page.viewport(...size);
+      await openSite("/adventure#shards");
+      await expect.element(heading("Adventure")).toBeVisible();
+      const look = (selector: string) => {
+        const row = requireElement(`.statsSideNav a${selector}`);
+        const { backgroundColor, fontWeight } = getComputedStyle(row);
+        expect(row.getBoundingClientRect().height).toBe(height);
+        return { backgroundColor, fontWeight };
+      };
+      const current = look("[aria-current]");
+      const other = look(":not([aria-current])");
+      expect([current.fontWeight, other.fontWeight]).toEqual(["700", "400"]);
+      expect(current.backgroundColor).not.toBe(other.backgroundColor);
+    },
+  );
 
   test("a side link opens one section and keeps the scroll position", async () => {
     await page.viewport(1280, 400);

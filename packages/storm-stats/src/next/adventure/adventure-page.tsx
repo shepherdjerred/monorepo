@@ -11,14 +11,12 @@ import "./adventure.css";
 export function AdventurePage() {
   const section = useCurrentSection(adventureSections);
   return (
-    <>
-      <PageHeader title="Adventure" />
-      <SideNavLayout
-        title="Adventure"
-        groups={[sectionGroup("/adventure", adventureSections)]}
-      >
-        <NotBuiltYet title={section?.label ?? "Everything"} />
-      </SideNavLayout>
-    </>
+    <SideNavLayout
+      title="Adventure"
+      header={<PageHeader title="Adventure" />}
+      groups={[sectionGroup("/adventure", adventureSections)]}
+    >
+      <NotBuiltYet title={section?.label ?? "Everything"} />
+    </SideNavLayout>
   );
 }

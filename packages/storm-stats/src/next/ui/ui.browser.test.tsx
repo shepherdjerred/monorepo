@@ -7,6 +7,7 @@ import { Panel } from "@shepherdjerred/storm-theme/react";
 import { openSite } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
 import { DataPanel } from "./data-panel.tsx";
 import { ItemLink, PlayerLink, TownLink } from "./entity-links.tsx";
+import { SideNavLayout, sectionGroup } from "./page-sections.tsx";
 import { Picture } from "./picture.tsx";
 import { QueryRegion } from "./query-region.tsx";
 import { EmptyState } from "./states.tsx";
@@ -131,4 +132,50 @@ test("a region keeps old data after a failed refresh, and says so", async () => 
     .element(page.getByText("These numbers may be out of date."))
     .toBeVisible();
   await expectAccessible();
+});
+
+test("a section's picture is in the side list, but not in the phone's row", async () => {
+  const picture = "brand/favicon-48.png";
+  await page.viewport(1280, 900);
+  await openSite("/adventure", {
+    part: (
+      <SideNavLayout
+        title="Sample"
+        groups={[
+          sectionGroup(
+            "/adventure",
+            [
+              { id: "shards", label: "With", picture },
+              { id: "quests", label: "Without" },
+            ],
+            { label: "All of it", picture },
+          ),
+        ]}
+      >
+        <Panel title="Sample">Sample</Panel>
+      </SideNavLayout>
+    ),
+  });
+  await expect
+    .element(link("With"))
+    .toHaveAttribute("href", "/adventure#shards");
+  await expect.element(link("Without")).toBeVisible();
+  const pictures = [
+    ...document.querySelectorAll<HTMLImageElement>(".statsSideNav img"),
+  ];
+  expect(pictures.map((image) => image.closest("a")?.textContent)).toEqual([
+    "All of it",
+    "With",
+  ]);
+  for (const image of pictures) {
+    await expect.poll(() => image.naturalWidth).toBe(48);
+    expect(image.getBoundingClientRect().width).toBe(18);
+  }
+  await expectAccessible();
+  await page.viewport(390, 844);
+  await expect.element(link("With")).toBeVisible();
+  expect(pictures.map((image) => image.checkVisibility())).toEqual([
+    false,
+    false,
+  ]);
 });
