@@ -15,7 +15,7 @@ import {
 } from "@shepherdjerred/mc-harness/protocol/paths.ts";
 import { PROTOCOL_VERSION } from "@shepherdjerred/mc-harness/protocol/version.ts";
 import { withDaemonStartLock } from "@shepherdjerred/unix-socket-daemon";
-import { repoRoot } from "#lib/deployed/git.ts";
+import { resolveMcRuntime } from "#lib/mc/runtime.ts";
 import {
   attachRunningDaemon,
   captureStartupStderr,
@@ -98,10 +98,7 @@ export function ensureMcDaemon(
         return { status: attached, started: false };
       }
 
-      const root = await repoRoot();
-      if (root === null) {
-        throw new Error("toolkit mc must run inside the monorepo checkout.");
-      }
+      const { root } = await resolveMcRuntime();
       const entry = path.join(root, DAEMON_ENTRY);
       if (!(await Bun.file(entry).exists())) {
         throw new Error(`mc daemon entry not found at ${entry}`);
@@ -155,7 +152,7 @@ export function ensureMcDaemon(
 }
 
 /**
- * Starts the daemon from the repository source (or attaches if a concurrent
+ * Starts the daemon from the checkout or deployed runtime (or attaches if a concurrent
  * caller just started a healthy daemon on this checkout).
  */
 export async function startMcDaemon(

@@ -18,22 +18,26 @@ Invoke `mc` (or `toolkit mc`) and `discord` (or `toolkit discord`) by bare comma
 | Live cluster status / journal | `mc live status [--json]`, `mc live journal [--since 1d]`                                                          |
 | Inspect live server (read)    | `mc info --target live`, `mc players --target live`, `mc logs --target live -n 100`, `mc events --target live`     |
 | Read region / list snapshots  | `mc region read --target live --world world <x1,y1,z1> <x2,y2,z2>`, `mc snapshot ls --target live`                 |
-| Local / cluster sandboxes     | `mc sandbox ls`, `mc sandbox up --world flat`, `mc cmd "time set noon"` (no `--target live`)                       |
+| Read console state            | `mc cmd --target live list`, `mc cmd --target live data get entity <player> Pos`                                   |
+| Plugin files / logs (read)    | `mc files ls logs --target live`, `mc files get <path> --target live --out <file>`                                 |
 | Live console command (gated)  | `mc cmd --target live --reason "<why>" "<command>"`                                                                |
 | Live WorldEdit / undo (gated) | `mc we --target live --world world --pos1 ... --pos2 ... --reason "<why>" "//set ..."`, `mc we-undo --target live` |
-| Live build promote / undo     | `mc build promote <dir> --target live --reason "<why>"`, `mc live undo <journal-id> --reason "<why>"`              |
+| Undo a journaled live change  | `mc live undo <journal-id> --reason "<why>"`                                                                       |
 
 ### Instant vs. Approval-Gated
 
 - **Executes immediately (no approval prompt):**
-  - Any sandbox command (without `--target live` and not `mc live undo`).
-  - All read-only subcommands even with `--target live`: `info`, `worlds`, `players`, `blocks`, `entities`, `logs`, `events`, `watch`, `status`, `daemon status`, `sandbox ls`/`status`, `snapshot ls`/`list`, `region read`, `live status`, `live journal`, and `build lint`/`render`/`capture`/`preview`/`status`.
+  - All read-only subcommands even with `--target live`: `info`, `worlds`, `players`, `blocks`, `entities`, `logs`, `events`, `watch`, `status`, `daemon status`, `sandbox ls`/`status`, `snapshot ls`/`list`/`get`, `region read`, `registry`, `files ls`/`get`/`rwf`, `evidence search`/`show`/`export`, `actor ls`/`observe`, `live status`, and `live journal`.
+  - `cmd` with a console command the server only reads: `list`, `data get`, `time query`, `tps`, `co lookup`, `lp user <name> info`, and similar.
 - **Pauses for Jerred's approval (pass `timeoutMs: 600000`, include `--reason "<why>"`):**
-  - Any mutating/console command with `--target live` (`cmd`, `console`, `rcon`, `we`, `we-undo`, `paste`, `restore`, `snapshot create`/`restore`, `actor`, `build promote`/`apply`/`replay`) and `mc live undo`.
-  - **High risk:** world/admin mutations (`we`, `we-undo`, `paste`, `restore`, `build`, `live undo`, `snapshot restore`, or console commands starting with `stop`, `restart`, `op`, `deop`, `ban`, `pardon`, `whitelist`, `kill`, `clear`, `setblock`, `fill`, `summon`, `tp`, `gamemode`, `difficulty`, `gamerule`, `lp`, `luckperms`).
+  - Any other console command, or a mutating command, with `--target live` (`cmd`, `console`, `rcon`, `we`, `we-undo`, `paste`, `restore`, `snapshot create`/`restore`, `actor`) and `mc live undo`.
+  - **High risk:** world/admin mutations (`we`, `we-undo`, `paste`, `restore`, `live undo`, `snapshot restore`, or console commands starting with `stop`, `restart`, `op`, `deop`, `ban`, `pardon`, `whitelist`, `kill`, `clear`, `setblock`, `fill`, `summon`, `tp`, `gamemode`, `difficulty`, `gamerule`, `lp`, `luckperms`).
   - **Medium risk:** other live console/non-admin commands (e.g. `/crystals give ...`, `say ...`, `time set noon`).
   - Approving with **"Allow MC in Chat"** (`approve_chat`) unlocks live TSMC commands for the remainder of the active chat (`scopeKey: "mc:live"`).
 - **Safety rules:** always supply `--reason`; use `minecraft:tp` instead of unqualified `tp` on TheStorm; never touch mc-router annotations, the world-restoration lease, or StatefulSet scaling.
+
+- **Not available on this host:** sandboxes, `mc build`, `mc capture`, `mc client` and `mc playtest` need the monorepo checkout. Always pass `--target live`.
+- **`--force` and `--record`** write over host files, so they pause for approval even on a read. Pick a new `--out` name instead.
 
 ## Discord (`discord` / `toolkit discord`)
 

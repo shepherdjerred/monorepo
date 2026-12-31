@@ -86,6 +86,24 @@ describe("mc-sandbox chart", () => {
     }
   });
 
+  it("anchors remote tokens to an empty Secret, never a stored token", () => {
+    const anchor = find(
+      "Secret",
+      "mc-harness-remote-token-anchor",
+      "mc-sandbox",
+    );
+    expect(anchor).toMatchObject({ type: "Opaque" });
+    expect(anchor).not.toHaveProperty("data");
+    expect(anchor).not.toHaveProperty("stringData");
+    expect(
+      manifests().filter(
+        (manifest) =>
+          manifest.kind === "Secret" &&
+          manifest["type"] === "kubernetes.io/service-account-token",
+      ),
+    ).toEqual([]);
+  });
+
   it("caps the namespace with a canonical-quantity quota", () => {
     const quota = z
       .object({ spec: z.object({ hard: z.record(z.string(), z.string()) }) })

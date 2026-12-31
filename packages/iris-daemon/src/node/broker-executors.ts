@@ -1,4 +1,3 @@
-import { realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type {
@@ -9,7 +8,9 @@ import type {
 } from "@shepherdjerred/iris-protocol/approvals";
 import { readIrisSecretsEnv } from "#src/config/paths.ts";
 import { runFeedsCli, type FeedsFetchFn } from "#src/node/feeds-cli.ts";
+import { findOutputOutsideRoots } from "#src/node/gates/output-paths.ts";
 import { runMediaCli } from "#src/node/media-cli.ts";
+import { MC_SECRET_KEYS, mcHostEnv } from "#src/node/gates/mc-host-env.ts";
 import {
   buildFilteredHostEnvBase,
   spawnAndCapture,
@@ -84,49 +85,9 @@ const ALLOWED_BROWSER_SUBCOMMANDS = new Set([
   "-h",
 ]);
 
-const OUTPUT_FLAG_NAMES = new Set(["-o", "--out", "--output"]);
-
 export function redactSecret(text: string, secret: string): string {
   if (secret === "") return text;
   return text.replaceAll(secret, "[REDACTED]");
-}
-
-async function resolveSafeTargetPath(
-  rawPath: string,
-  baseDir: string,
-): Promise<string> {
-  const abs = path.resolve(baseDir, rawPath);
-  const parent = path.dirname(abs);
-  try {
-    const resolvedParent = await realpath(parent);
-    return path.join(resolvedParent, path.basename(abs));
-  } catch {
-    return abs;
-  }
-}
-
-function isInsideRoot(candidate: string, root: string): boolean {
-  const rel = path.relative(root, candidate);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
-}
-
-function extractOutputPaths(args: readonly string[]): string[] {
-  const paths: string[] = [];
-  for (let i = 0; i < args.length; i += 1) {
-    const token = args[i] ?? "";
-    if (OUTPUT_FLAG_NAMES.has(token)) {
-      const next = args[i + 1];
-      if (next !== undefined) paths.push(next);
-      i += 1;
-      continue;
-    }
-    for (const prefix of ["--out=", "--output="]) {
-      if (token.startsWith(prefix)) {
-        paths.push(token.slice(prefix.length));
-      }
-    }
-  }
-  return paths;
 }
 
 export async function validateHostCliRequest(
@@ -142,19 +103,9 @@ export async function validateHostCliRequest(
       return `Blocked: browser subcommand "${sub || "(empty)"}" is not permitted from sandboxed Iris.`;
     }
   }
-  const outPaths = extractOutputPaths(req.args);
-  if (outPaths.length > 0) {
-    const allowedRoots = [
-      await resolveSafeTargetPath(workspaceDir, "/"),
-      await resolveSafeTargetPath("/tmp", "/"),
-      await resolveSafeTargetPath("/private/tmp", "/"),
-    ];
-    for (const outPath of outPaths) {
-      const resolved = await resolveSafeTargetPath(outPath, workspaceDir);
-      if (!allowedRoots.some((root) => isInsideRoot(resolved, root))) {
-        return `Blocked: output path "${outPath}" must stay inside Iris workspace or /tmp.`;
-      }
-    }
+  const outside = await findOutputOutsideRoots(req.args, workspaceDir);
+  if (outside !== null) {
+    return `Blocked: output path "${outside}" must stay inside Iris workspace or /tmp.`;
   }
   return null;
 }
@@ -261,7 +212,10 @@ async function resolveHostCliInvocation(
     tool === "discord"
   ) {
     const toolkitBin = await resolveToolkitBinary(pinnedAppDir);
-    return { argv: [toolkitBin, tool, ...args], allowedSecretKeys: [] };
+    return {
+      argv: [toolkitBin, tool, ...args],
+      allowedSecretKeys: tool === "mc" ? MC_SECRET_KEYS : [],
+    };
   }
   if (tool === "monarch") {
     const toolkitBin = await resolveToolkitBinary(pinnedAppDir);
@@ -327,7 +281,10 @@ export async function defaultHostCliExecutor(
   );
   const secretEnv =
     allowedSecretKeys.length > 0 ? await readIrisSecretsEnv(secretsDir) : {};
-  const env = buildFilteredHostEnv(irisHome, secretEnv, allowedSecretKeys);
+  const env = {
+    ...buildFilteredHostEnv(irisHome, secretEnv, allowedSecretKeys),
+    ...(req.tool === "mc" ? mcHostEnv(irisHome, secretsDir) : {}),
+  };
   // Never trust `req.cwd` from the sandbox; always run host CLIs from pinnedAppDir
   // (or workspaceDir for non-browser CLIs that only read/write workspace files).
   const safeCwd = req.tool === "browser" ? pinnedAppDir : workspaceDir;

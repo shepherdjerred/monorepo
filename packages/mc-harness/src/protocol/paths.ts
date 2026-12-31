@@ -60,6 +60,13 @@ export const DAEMON_ENTRY = path.join(
   "main.ts",
 );
 
+/**
+ * Bootstrap variable naming a deployed daemon runtime: a directory holding only
+ * a bundled {@link DAEMON_ENTRY}. toolkit then never looks for a checkout, and
+ * serves live tsmc only. `packages/iris-daemon/scripts` deploys one to `jobs`.
+ */
+export const RUNTIME_ROOT_ENV = "TOOLKIT_MC_RUNTIME_ROOT";
+
 /** Build workflow CLI (`toolkit mc build …` runs it from source). */
 export const BUILD_ENTRY = path.join(
   "packages",

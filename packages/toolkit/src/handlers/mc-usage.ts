@@ -6,7 +6,8 @@ import { EVIDENCE_USAGE } from "./mc-evidence.ts";
 export const MC_USAGE = `
 toolkit mc — drive Minecraft sandboxes through the mc-harness daemon
 
-Daemon (runs from the monorepo checkout; needs Docker; other commands start it):
+Daemon (runs from the monorepo checkout, or live-only from TOOLKIT_MC_RUNTIME_ROOT; local
+sandboxes need Docker; other commands start it):
   toolkit mc daemon start [--ttl 4h]
   toolkit mc daemon status [--json]
   toolkit mc daemon stop                 Also removes sandboxes not started with --keep

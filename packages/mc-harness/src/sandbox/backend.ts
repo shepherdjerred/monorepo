@@ -10,9 +10,9 @@ import type { SandboxRecord, SandboxStore } from "#sandbox/record.ts";
 /**
  * Every configured provider behind one SandboxBackend. Creates go to the
  * request's provider (else the profile's default); everything else routes by
- * the record's provider. Only the default provider is preflighted at daemon
- * start, so a workstation without cluster access still runs Docker sandboxes;
- * the others are checked on their first create.
+ * the record's provider. A provider is preflighted on its first create, never at
+ * daemon start: a host without Docker still serves `--target live`, and a
+ * workstation without cluster access still runs Docker sandboxes.
  */
 export class SandboxProviders implements SandboxBackend {
   private readonly checked = new Set<ProviderKind>();
@@ -37,9 +37,27 @@ export class SandboxProviders implements SandboxBackend {
     return Object.values(this.providers);
   }
 
-  async preflight(): Promise<void> {
-    await this.provider(this.defaultKind).preflight();
-    this.checked.add(this.defaultKind);
+  private async hasRecords(kind: ProviderKind): Promise<boolean> {
+    const records = await this.store.listFor(kind);
+    return records.length > 0;
+  }
+
+  /**
+   * Whether to reap Docker. Recorded sandboxes always count, so their failures
+   * surface. Without records only orphaned containers can remain, and a host
+   * where Docker does not answer has none this daemon could remove.
+   */
+  private async dockerReapable(): Promise<boolean> {
+    if (this.checked.has("docker") || (await this.hasRecords("docker"))) {
+      return true;
+    }
+    try {
+      await this.provider("docker").preflight();
+    } catch {
+      return false;
+    }
+    this.checked.add("docker");
+    return true;
   }
 
   async create(
@@ -57,7 +75,10 @@ export class SandboxProviders implements SandboxBackend {
 
   async list(): Promise<SandboxRecord[]> {
     const lists = await Promise.all(
-      this.configured().map(async (provider) => provider.list()),
+      this.configured().map(async (provider) =>
+        // Sandboxes are listed from records, so none means nothing to ask.
+        (await this.hasRecords(provider.kind)) ? provider.list() : [],
+      ),
     );
     return lists.flat();
   }
@@ -71,6 +92,9 @@ export class SandboxProviders implements SandboxBackend {
   async reap(now: Date): Promise<string[]> {
     const reaped: string[] = [];
     for (const provider of this.configured()) {
+      if (provider.kind === "docker" && !(await this.dockerReapable())) {
+        continue;
+      }
       reaped.push(...(await provider.reap(now)));
     }
     return reaped;

@@ -452,16 +452,16 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 29948,
-        "modules": 133,
-        "transitivePairs": 1905,
-        "edgesPerModule": 2.4,
-        "exports": 633,
+        "sourceLines": 30082,
+        "modules": 135,
+        "transitivePairs": 1959,
+        "edgesPerModule": 2.38,
+        "exports": 639,
         "entryPoints": 2,
         "versionedIds": 0,
-        "workspaceDeps": 9
+        "workspaceDeps": 10
       },
-      "reason": "1. Requirement: the Iris home exists on one disk only, so src/backup serves an encrypted archive on a port of its own. 2. Existing module: the token check reuses constantTimeEqual from @shepherdjerred/console-server. The encrypted backup in packages/temporal cannot be reused because it reads etcd inside the cluster, and these files are on a Mac the cluster cannot read. 3. Deleted in exchange: nothing. There was no backup before. sourceLines 29652 -> 29948, modules 130 -> 133, exports 625 -> 633, transitivePairs 1898 -> 1905."
+      "reason": "1. Requirement: Iris must run live tsmc commands from jobs, which has no checkout, Docker or admin credential. 2. Existing module: extends mc-gate and the broker, which also refuses dangling output links, and takes the read or write decision from @shepherdjerred/mc-build instead of a second copy; that is the new workspace dependency. 3. Deleted in exchange: no module. The classifier moved out of mc-harness, so both sides share one. sourceLines 29948 -> 30082, modules 133 -> 135, exports 633 -> 639, transitivePairs 1905 -> 1959."
     },
     "packages/iris-ui": {
       "mode": "growing",

@@ -381,6 +381,10 @@ describe("files routes", () => {
 
   it("pulls a file with its hash", async () => {
     const target = path.join(out, "storm.db");
+    // A link planted beside the output must not redirect the write.
+    const victim = path.join(out, "victim.txt");
+    await Bun.write(victim, "keep me");
+    await symlink(victim, `${target}.partial`);
     const response = await call("POST", "get", {
       path: "plugins/TheStorm/storm.db",
       out: target,
@@ -394,6 +398,7 @@ describe("files routes", () => {
       new Bun.CryptoHasher("sha256").update("SQLite format 3\0").digest("hex"),
     );
     expect(await Bun.file(target).text()).toBe("SQLite format 3\0");
+    expect(await Bun.file(victim).text()).toBe("keep me");
     expect(logged).toContain("files get");
 
     const again = await call("POST", "get", {

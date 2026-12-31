@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   MC_HARNESS_SERVICE_ACCOUNT,
   type Kubectl,
+  type KubeTarget,
 } from "#providers/kubernetes/kubectl.ts";
 
 export const LIVE_NAMESPACE = "minecraft-tsmc";
@@ -17,8 +18,16 @@ export const LIVE_CONTAINER = "minecraft-tsmc";
 export const LIVE_BRIDGE_PORT = 25_580;
 
 /** kubectl target for live reads: tsmc's namespace as the scoped ServiceAccount. */
-export function liveKubeTarget(context: string, namespace = LIVE_NAMESPACE) {
-  return { context, namespace, as: MC_HARNESS_SERVICE_ACCOUNT };
+export function liveKubeTarget(
+  context: string,
+  kubeconfig?: string,
+): KubeTarget {
+  return {
+    context,
+    namespace: LIVE_NAMESPACE,
+    as: MC_HARNESS_SERVICE_ACCOUNT,
+    kubeconfig,
+  };
 }
 
 const MetadataSchema = z.object({

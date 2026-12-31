@@ -9,6 +9,8 @@ describe("toolkit build", () => {
         "build",
         "./src/index.ts",
         "--compile",
+        "--no-compile-autoload-dotenv",
+        "--no-compile-autoload-bunfig",
         "--external",
         "ffmpeg-static",
         "--outfile=dist/toolkit",

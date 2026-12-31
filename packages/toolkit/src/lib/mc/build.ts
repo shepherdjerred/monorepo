@@ -11,7 +11,7 @@ import {
   CAPTURE_ENTRY,
 } from "@shepherdjerred/mc-harness/protocol/paths.ts";
 import { withPublicationLock } from "@shepherdjerred/mc-harness/protocol/publication-lock.ts";
-import { repoRoot } from "#lib/deployed/git.ts";
+import { requireMcCheckout } from "#lib/mc/runtime.ts";
 
 /**
  * Runs the mc-harness build CLI from the monorepo checkout. Compile, render
@@ -22,10 +22,7 @@ export async function runBuildCli(
   args: string[],
   entry = BUILD_ENTRY,
 ): Promise<number> {
-  const root = await repoRoot();
-  if (root === null) {
-    throw new Error("toolkit mc build must run inside the monorepo checkout.");
-  }
+  const root = await requireMcCheckout("toolkit mc build and capture");
   const bun = Bun.which("bun");
   if (bun === null) {
     throw new Error("bun is required on PATH for toolkit mc build.");

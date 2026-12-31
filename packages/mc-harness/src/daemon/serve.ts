@@ -21,6 +21,7 @@ import { gradleLauncher } from "./client-launch.ts";
 import { DaemonError } from "./http.ts";
 import { type DaemonContext, routeRequest } from "./router.ts";
 import { LIVE_TARGET_ID } from "#protocol/live.ts";
+import type { KubeTarget } from "#providers/kubernetes/kubectl.ts";
 import type { SandboxBackend } from "#sandbox/provider.ts";
 import type { SandboxRecord } from "#sandbox/record.ts";
 import { sandboxDataFiles } from "#src/files/data-files.ts";
@@ -64,10 +65,11 @@ export async function startDaemon(options: {
   live: LiveService;
   ttlSeconds: number;
   repoRoot: string;
+  /** Direct mode: the provider's target, for reads inside cluster sandboxes. */
+  directTarget?: KubeTarget | undefined;
 }): Promise<void> {
-  const { provider, live, ttlSeconds, repoRoot } = options;
+  const { provider, live, ttlSeconds, repoRoot, directTarget } = options;
   await mkdir(LOGS_DIR, { recursive: true, mode: 0o700 });
-  await provider.preflight();
   const clients = new ClientManager({
     repoRoot,
     dir: CLIENTS_DIR,
@@ -86,7 +88,7 @@ export async function startDaemon(options: {
     files: async (id) =>
       id === LIVE_TARGET_ID
         ? live.files()
-        : sandboxDataFiles(await readySandbox(provider, id)),
+        : sandboxDataFiles(await readySandbox(provider, id), directTarget),
     clients,
     startedAt: new Date().toISOString(),
     ttlSeconds,

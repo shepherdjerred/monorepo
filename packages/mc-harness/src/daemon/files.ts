@@ -3,7 +3,7 @@
  * rwf recording/trace helpers. Every path is allowlisted as typed and again
  * after the server resolves its symlinks, so a link cannot reach outside.
  */
-import { mkdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, open, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import {
   DATA_ROOT,
@@ -74,22 +74,23 @@ async function requireAllowed(files: DataFiles, rel: string): Promise<string> {
   return resolved;
 }
 
-/** Copies a stream into a file, returning what was written. */
+/** Copies a stream into a new file, returning what was written. */
 async function copyInto(
   stream: ReadableStream<Uint8Array>,
   file: string,
 ): Promise<{ bytes: number; sha256: string }> {
   const hash = new Bun.CryptoHasher("sha256");
-  const sink = Bun.file(file).writer();
+  // Exclusive: a link planted at this path must not redirect the write.
+  const sink = await open(file, "wx");
   let bytes = 0;
   try {
     for await (const chunk of stream) {
       hash.update(chunk);
       bytes += chunk.byteLength;
-      await sink.write(chunk);
+      await sink.writeFile(chunk);
     }
   } finally {
-    await sink.end();
+    await sink.close();
   }
   return { bytes, sha256: hash.digest("hex") };
 }
@@ -126,7 +127,7 @@ async function save(
   out: string,
   gunzip: boolean,
 ): Promise<{ bytes: number; sha256: string }> {
-  const partial = `${out}.partial`;
+  const partial = `${out}.${crypto.randomUUID()}.partial`;
   let stream = read.stream;
   let fed: Promise<void> = Promise.resolve();
   if (gunzip) {

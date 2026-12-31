@@ -54,20 +54,25 @@ describe("hardened Seatbelt profile and broker-executors containment", () => {
     expect(profile).toContain(
       `(allow network-outbound (remote unix-socket (literal "${config.brokerSocketPath}")))`,
     );
-    // Allows writes inside resolved topic slug dir, workspace, and ~/.toolkit/mc
+    // Allows writes inside resolved topic slug dir and workspace
     expect(profile).toContain(
       `(allow file-write* (subpath "${config.workspaceDir}"))`,
     );
     expect(profile).toContain(
       `(allow file-write* (subpath "${slugSessionDir}"))`,
     );
-    expect(profile).toContain(`(allow file-write* (subpath "${mcDir}"))`);
-    // Keeps ~/.toolkit/browser strictly read+write+socket denied
-    expect(profile).toContain(`(deny file-read* (subpath "${browserDir}"))`);
-    expect(profile).toContain(`(deny file-write* (subpath "${browserDir}"))`);
-    expect(profile).toContain(
-      `(deny network-outbound (remote unix-socket (subpath "${browserDir}")))`,
-    );
+    // Keeps the session daemons strictly read+write+socket denied: a direct
+    // connection to either would skip the broker's approval.
+    for (const daemonDir of [browserDir, mcDir]) {
+      expect(profile).not.toContain(
+        `(allow file-write* (subpath "${daemonDir}"))`,
+      );
+      expect(profile).toContain(`(deny file-read* (subpath "${daemonDir}"))`);
+      expect(profile).toContain(`(deny file-write* (subpath "${daemonDir}"))`);
+      expect(profile).toContain(
+        `(deny network-outbound (remote unix-socket (subpath "${daemonDir}")))`,
+      );
+    }
     expect(profile).not.toContain(".bun/bin");
     expect(profile).not.toContain(".iris/app");
 

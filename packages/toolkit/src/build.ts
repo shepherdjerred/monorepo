@@ -25,6 +25,9 @@ export function buildCommands(
     "build",
     "./src/index.ts",
     "--compile",
+    // A deployed binary may run in a directory a sandboxed agent can write.
+    "--no-compile-autoload-dotenv",
+    "--no-compile-autoload-bunfig",
     ...defineFlags,
     "--external",
     "ffmpeg-static",

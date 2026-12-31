@@ -23,5 +23,8 @@ export type SandboxProvider = {
   logs: (record: SandboxRecord, tail: number) => Promise<string[]>;
 };
 
-/** What the daemon drives: every provider at once, routed per sandbox. */
-export type SandboxBackend = Omit<SandboxProvider, "kind">;
+/**
+ * What the daemon drives: every provider at once, routed per sandbox. It
+ * preflights a provider itself when a sandbox needs one.
+ */
+export type SandboxBackend = Omit<SandboxProvider, "kind" | "preflight">;

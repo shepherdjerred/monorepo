@@ -159,6 +159,16 @@ export function needsBridgeToken(resourcePath: string): boolean {
   );
 }
 
+/** Daemon routes a live-only runtime serves: no sandbox, client or playtest. */
+export function isLiveRoute(resourcePath: string): boolean {
+  const { pathname } = new URL(resourcePath, "http://daemon");
+  return (
+    pathname.startsWith("/live/") ||
+    pathname.startsWith(`/targets/${LIVE_TARGET_ID}/`) ||
+    pathname.startsWith(`/files/${LIVE_TARGET_ID}/`)
+  );
+}
+
 export function renderLiveStatus(status: LiveStatusResponse): string {
   const problem = liveProblem(status);
   return [

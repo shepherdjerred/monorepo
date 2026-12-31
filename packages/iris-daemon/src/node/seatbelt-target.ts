@@ -114,7 +114,6 @@ function buildWriteAllowSubpaths(
     "/var/folders",
     "/private/var/folders",
     ...(tmpDir !== undefined && tmpDir.length > 0 ? [tmpDir] : []),
-    path.join(home, ".toolkit", "mc"),
     path.join(home, ".cache", "uv"),
     path.join(home, ".cache", "bun"),
     path.join(home, ".cache", "typst"),
@@ -137,6 +136,8 @@ export function buildReadDenySubpaths(
     "/var/run/iris-vault",
     "/private/var/run/iris-vault",
     path.join(home, ".toolkit", "browser"),
+    // The mc daemon behind this socket holds the live tsmc bridge token.
+    path.join(home, ".toolkit", "mc"),
     path.join(home, "Library", "Keychains"),
     path.join(home, "Library", "Messages"),
     path.join(home, "Library", "Mail"),
@@ -151,7 +152,7 @@ export function buildReadDenySubpaths(
  * Hardened inline macOS Seatbelt profile passed via `sandbox-exec -p` (never
  * written to a sandbox-writable `.sb` file). Uses deny-default file writes,
  * explicit read/write/Unix-socket denies for both `/var` and `/private/var`
- * vault & browser paths, loopback service port blocks, and `process-info*` isolation.
+ * vault, browser & mc paths, loopback service port blocks, and `process-info*` isolation.
  */
 export async function buildSeatbeltProfile(
   config: IrisDaemonConfig,
@@ -179,9 +180,10 @@ export async function buildSeatbeltProfile(
     }
   }
   const brokerAliases = await resolvePathAliases(config.brokerSocketPath);
-  const browserSockDir = await resolvePathAliases(
-    path.join(home, ".toolkit", "browser"),
-  );
+  const daemonSockDirs = [
+    ...(await resolvePathAliases(path.join(home, ".toolkit", "browser"))),
+    ...(await resolvePathAliases(path.join(home, ".toolkit", "mc"))),
+  ];
 
   return [
     "(version 1)",
@@ -191,14 +193,14 @@ export async function buildSeatbeltProfile(
     '(allow file-write* (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (subpath "/dev/fd"))',
     `(allow file-write* (literal "${memoryLiteral}"))`,
     ...writeAllowRules,
-    ";; Kernel-block vault, secrets, browser daemon dir, keychains, SSH, 1P, Mail/Messages",
+    ";; Kernel-block vault, secrets, browser and mc daemon dirs, keychains, SSH, 1P, Mail/Messages",
     ...readDenyRules,
-    ";; Block direct Unix socket access to iris-vault, browser daemon, and tailscaled",
+    ";; Block direct Unix socket access to iris-vault, browser and mc daemons, and tailscaled",
     '(deny network-outbound (remote unix-socket (subpath "/var/run/iris-vault")))',
     '(deny network-outbound (remote unix-socket (subpath "/private/var/run/iris-vault")))',
     '(deny network-outbound (remote unix-socket (literal "/var/run/tailscaled.socket")))',
     '(deny network-outbound (remote unix-socket (literal "/private/var/run/tailscaled.socket")))',
-    ...browserSockDir.map(
+    ...daemonSockDirs.map(
       (d) =>
         `(deny network-outbound (remote unix-socket (subpath "${escapeSb(d)}")))`,
     ),

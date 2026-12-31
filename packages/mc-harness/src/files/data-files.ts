@@ -7,6 +7,7 @@
 import { MAIN_CONTAINER } from "#providers/kubernetes/pod-manifest.ts";
 import {
   Kubectl,
+  type KubeTarget,
   MC_HARNESS_SERVICE_ACCOUNT,
 } from "#providers/kubernetes/kubectl.ts";
 import type { SandboxRecord } from "#sandbox/record.ts";
@@ -170,20 +171,32 @@ async function succeeded(child: Spawned, what: string): Promise<void> {
   }
 }
 
-/** The data files of a sandbox, through the provider that runs it. */
-export function sandboxDataFiles(record: SandboxRecord): DataFiles {
+/**
+ * The data files of a sandbox, through the provider that runs it. In direct
+ * mode pass the provider's own target: a kubeconfig carries its identity per
+ * context, and only that context's identity was checked, not the record's.
+ */
+export function sandboxDataFiles(
+  record: SandboxRecord,
+  direct?: KubeTarget,
+  spawn?: Spawn,
+): DataFiles {
   const ref = record.providerRef;
   if (ref.kind === "docker") {
-    return new ExecDataFiles((command) =>
-      dockerExecArgv(ref.containerId, command),
+    return new ExecDataFiles(
+      (command) => dockerExecArgv(ref.containerId, command),
+      spawn,
     );
   }
-  const kubectl = new Kubectl({
-    context: ref.context,
-    namespace: ref.namespace,
-    as: MC_HARNESS_SERVICE_ACCOUNT,
-  });
-  return new ExecDataFiles((command) =>
-    kubectlExecArgv(kubectl, ref.pod, MAIN_CONTAINER, command),
+  const kubectl = new Kubectl(
+    direct ?? {
+      context: ref.context,
+      namespace: ref.namespace,
+      as: MC_HARNESS_SERVICE_ACCOUNT,
+    },
+  );
+  return new ExecDataFiles(
+    (command) => kubectlExecArgv(kubectl, ref.pod, MAIN_CONTAINER, command),
+    spawn,
   );
 }

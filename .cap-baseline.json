@@ -1053,7 +1053,6 @@
     "packages/mc-harness/src/daemon/clients.ts": 446,
     "packages/mc-harness/src/daemon/prism.ts": 453,
     "packages/mc-harness/src/daemon/router.ts": 467,
-    "packages/mc-harness/src/live/guard.ts": 463,
     "packages/mc-harness/src/providers/docker/provider.ts": 431,
     "packages/mc-harness/src/providers/kubernetes/provider.ts": 409,
     "packages/mc-harness/src/sandbox/profiles.ts": 477,
