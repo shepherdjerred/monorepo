@@ -550,7 +550,10 @@ test("holds fabric-api to the client Minecraft line, published packages to Node 
     config.packageRules.filter((rule) =>
       rule.matchPackageNames?.includes(name),
     );
-  const fabric = byName("net.fabricmc.fabric-api:fabric-api")[0];
+  const fabric = byName("net.fabricmc.fabric-api:fabric-api").find(
+    (rule) => rule.allowedVersions !== undefined,
+  );
+  expect(fabric).toBeDefined();
   const allowed = new RegExp(String(fabric?.allowedVersions).slice(1, -1));
   expect(allowed.test("0.165.2+26.3")).toBe(true);
   expect(allowed.test("0.170.0+26.4")).toBe(false);
@@ -1013,19 +1016,60 @@ test("tracks the mise pins the native manager cannot resolve", async () => {
       depName: "corretto/corretto-25",
       currentValue: expect.stringMatching(/^\d+(?:\.\d+){4}$/),
     },
+    {
+      datasource: "github-releases",
+      depName: "fish-shell/fish-shell",
+      currentValue: expect.stringMatching(/^\d+\.\d+\.\d+$/),
+    },
   ]);
 
   // Native mise tracks every other tool, so a hint above one would be dead.
   const source = await Bun.file(`${root}/.mise.toml`).text();
   expect(source.match(/^# renovate:/gm)).toHaveLength(pins.length);
 
-  expect(
-    config.packageRules.find(
-      (rule) =>
-        rule.matchManagers?.includes("mise") === true &&
-        rule.matchDepNames?.includes("dotnet") === true,
-    ),
-  ).toMatchObject({ matchFileNames: [".mise.toml"], enabled: false });
+  for (const tool of ["dotnet", "fish"]) {
+    expect(
+      config.packageRules.find(
+        (rule) =>
+          rule.matchManagers?.includes("mise") === true &&
+          rule.matchDepNames?.includes(tool) === true,
+      ),
+    ).toMatchObject({ matchFileNames: [".mise.toml"], enabled: false });
+  }
+});
+
+test("limits Fabric and apt registry lookups to the consuming files and suites", async () => {
+  const { packageRules } = await loadRenovateConfig();
+  const fabric = packageRules.find((rule) =>
+    rule.matchPackageNames?.includes("net.fabricmc:fabric-loader"),
+  );
+  expect(fabric).toMatchObject({
+    matchManagers: ["gradle"],
+    matchFileNames: ["packages/the-storm/plugin/gradle/libs.versions.toml"],
+    matchPackageNames: [
+      "net.fabricmc:fabric-loader",
+      "net.fabricmc.fabric-api:fabric-api",
+    ],
+    registryUrls: ["https://maven.fabricmc.net"],
+  });
+  for (const [name, file, suites] of [
+    ["git", "support", ["trixie", "trixie-security"]],
+    ["iptables", "browser", ["noble", "noble-updates", "noble-security"]],
+  ] as const) {
+    const rule = packageRules.find(
+      (entry) =>
+        entry.matchDatasources?.includes("deb") &&
+        entry.matchPackageNames?.includes(name),
+    );
+    expect(rule).toMatchObject({
+      matchManagers: ["dockerfile"],
+      matchFileNames: [`packages/${file}/Dockerfile`],
+      matchPackageNames: [name],
+    });
+    expect(
+      rule?.registryUrls?.map((url) => new URL(url).searchParams.get("suite")),
+    ).toEqual(suites);
+  }
 });
 
 test("moves pins that must stay equal in one Renovate branch", async () => {

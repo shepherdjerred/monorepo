@@ -24,7 +24,7 @@ import {
 import type { InstalledVersionResolver } from "./ranking-evidence/ranking-lock-evidence.ts";
 import {
   disabledByExactRule,
-  isNativeDotnet,
+  requiredMiseSource,
   lookupMember,
   matchingGroups,
   skipLookupDeclaration,
@@ -391,7 +391,7 @@ function lookupDeclarations(
 function hasIncompleteLookupEvidence(item: LookupDeclaration): boolean {
   const { lookupFailed, skipReason, warnings } = item.dependency;
   return (
-    isNativeDotnet(item) ||
+    requiredMiseSource(item) !== null ||
     lookupFailed === true ||
     (skipReason !== undefined && INCOMPLETE_LOOKUP_REASONS.has(skipReason)) ||
     (warnings?.length ?? 0) > 0

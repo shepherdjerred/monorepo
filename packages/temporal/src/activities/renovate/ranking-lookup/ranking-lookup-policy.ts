@@ -142,33 +142,17 @@ export function disabledByExactRule(
   return false;
 }
 
-export function isNativeDotnet({
+export function requiredMiseSource({
   manager,
   filePath,
   dependency,
-}: PolicyDeclaration): boolean {
-  return (
-    manager === "mise" &&
-    filePath === ".mise.toml" &&
-    dependency.depName === "dotnet"
-  );
-}
-
-function authoritativeDotnet(
-  item: PolicyDeclaration,
-  declarations: readonly PolicyDeclaration[],
-) {
-  return declarations.some(
-    ({ manager, filePath, dependency }) =>
-      manager === "custom.regex" &&
-      filePath === item.filePath &&
-      dependency.depName === "dotnet-sdk" &&
-      dependency.datasource === "dotnet-version" &&
-      dependency.currentValue === item.dependency.currentValue &&
-      dependency.currentValue != null &&
-      dependency.skipReason == null &&
-      dependency.lookupFailed !== true,
-  );
+}: PolicyDeclaration) {
+  if (manager !== "mise" || filePath !== ".mise.toml") return null;
+  if (dependency.depName === "dotnet")
+    return { name: "dotnet-sdk", datasource: "dotnet-version" };
+  if (dependency.depName === "fish")
+    return { name: "fish-shell/fish-shell", datasource: "github-releases" };
+  return null;
 }
 
 function mayReconcileSkip(
@@ -176,7 +160,20 @@ function mayReconcileSkip(
   declarations: readonly PolicyDeclaration[],
 ) {
   const { manager, dependency } = item;
-  if (isNativeDotnet(item)) return authoritativeDotnet(item, declarations);
+  const source = requiredMiseSource(item);
+  if (source !== null) {
+    return declarations.some(
+      (candidate) =>
+        candidate.manager === "custom.regex" &&
+        candidate.filePath === item.filePath &&
+        candidate.dependency.depName === source.name &&
+        candidate.dependency.datasource === source.datasource &&
+        candidate.dependency.currentValue === dependency.currentValue &&
+        dependency.currentValue != null &&
+        candidate.dependency.skipReason == null &&
+        candidate.dependency.lookupFailed !== true,
+    );
+  }
   if (manager === "mise")
     return dependency.depName === "java" && dependency.currentValue === "lts";
   return false;
@@ -191,7 +188,7 @@ export function skipLookupDeclaration(
   if (skipReason === "malicious-update-proposed") return false;
   return (
     skipReason === "ignored" ||
-    (skipReason === "disabled" && !isNativeDotnet(item)) ||
+    (skipReason === "disabled" && requiredMiseSource(item) === null) ||
     (mayReconcileSkip(item, declarations) && disabledByExactRule(config, item))
   );
 }

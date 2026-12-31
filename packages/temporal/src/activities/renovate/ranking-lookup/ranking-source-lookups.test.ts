@@ -9,6 +9,7 @@ import {
 import { rankLookupTargets } from "#activities/renovate/ranking-assess.ts";
 import { parseRenovateLookupInventory } from "#activities/renovate/ranking-report.ts";
 import { readRenovateSourceLookups } from "./ranking-source-lookups.ts";
+import { readScopedMiseDeclarations } from "./ranking-mise-declarations.ts";
 
 const factory = "https://factory.talos.dev";
 const dockerfile = "packages/macos-cross-compiler/Dockerfile";
@@ -27,6 +28,12 @@ const agePolicy = {
   internalChecksFilter: "strict",
 };
 const packageRules = [
+  {
+    enabled: false,
+    matchManagers: ["mise"],
+    matchDepNames: ["fish"],
+    matchFileNames: [".mise.toml"],
+  },
   {
     enabled: false,
     matchManagers: ["mise"],
@@ -119,6 +126,54 @@ const report = {
     },
   },
 };
+
+test("requires a matching, successful Fish lookup before reconciling native mise", async () => {
+  const dir = await fixture();
+  try {
+    await Bun.write(
+      path.join(dir, ".mise.toml"),
+      'fish = { version = "4.9.3", os = ["linux", "macos"] }\n',
+    );
+    const sourceLookups = await readScopedMiseDeclarations(dir);
+    const packageFile = ".mise.toml";
+    const fishRelease = {
+      depName: "fish-shell/fish-shell",
+      datasource: "github-releases",
+      currentValue: "4.9.3",
+    };
+    function warnings(deps: unknown[]) {
+      const packageFiles = {
+        mise: [
+          {
+            packageFile,
+            deps: [{ depName: "fish", skipReason: "unsupported-datasource" }],
+          },
+        ],
+        regex: [{ packageFile, deps }],
+      };
+      return parseRenovateLookupInventory(
+        { repositories: { local: { packageFiles } } },
+        { ...agePolicy, packageRules },
+        now,
+        { sourceLookups },
+      ).lookupWarnings;
+    }
+    expect(warnings([fishRelease])).toEqual([]);
+    for (const deps of [
+      [],
+      [{ ...fishRelease, currentValue: "4.9.2" }],
+      [{ ...fishRelease, lookupFailed: true }],
+      [{ ...fishRelease, skipReason: "github-token-required" }],
+      [{ ...fishRelease, datasource: "npm" }],
+    ]) {
+      expect(warnings(deps).join("\n")).toContain(
+        "Incomplete lookup for fish in .mise.toml",
+      );
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 function pin(name: string, arg: string, sha: string) {
   return `# renovate: datasource=git-refs depName=${name} packageName=https://github.com/tpoechtrager/${name} ref=HEAD\nARG ${arg}=${sha}\n`;

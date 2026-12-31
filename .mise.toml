@@ -4,9 +4,8 @@
 # so laptop and CI can never disagree about tool versions.
 #
 # Renovate's native mise manager tracks these pins without a hint comment.
-# Only `dotnet` and `java` carry a `# renovate:` hint, because the native
-# manager cannot resolve them; the `.mise.toml` custom manager in
-# renovate.json reads those two lines.
+# The custom manager in renovate.json reads the hints for dotnet, java and
+# fish because the native manager cannot resolve those releases.
 
 [tools]
 bun = "1.5.0"
@@ -45,6 +44,7 @@ shellcheck = "0.12.0"
 shfmt = "3.14.1"
 # //#shfmt checks fish files with fish's own fish_indent. The standalone
 # release is one binary that carries fish_indent as a builtin.
+# renovate: datasource=github-releases depName=fish-shell/fish-shell
 fish = { version = "4.9.3", os = ["linux", "macos"] }
 # Dotfiles tests render real templates and validate TOML through chezmoi.
 chezmoi = "2.74.2"
