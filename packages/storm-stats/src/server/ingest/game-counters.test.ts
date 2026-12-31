@@ -169,6 +169,7 @@ test("announces the capabilities the game waits for", async () => {
       rwfKills: true,
       tradeShops: true,
       seasonalResults: true,
+      recipes: true,
       townVisits: true,
     });
   } finally {

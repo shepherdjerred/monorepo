@@ -66,6 +66,7 @@ export function registerIngestCapabilities(
         rwfKills: true,
         tradeShops: true,
         seasonalResults: true,
+        recipes: true,
       },
       200,
       {

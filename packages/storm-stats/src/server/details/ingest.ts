@@ -7,6 +7,7 @@ import {
 } from "@shepherdjerred/storm-stats/server/ingest/insights.ts";
 import { recordDaily } from "./daily.ts";
 import { applyPlayerReset, wasReset } from "./player-reset.ts";
+import { storeItemRecipes } from "./item-recipes.ts";
 import { applyRwfKills } from "./rwf-kills.ts";
 
 type EventOf<T extends DetailEvent["type"]> = Extract<DetailEvent, { type: T }>;
@@ -332,6 +333,12 @@ function applySharedPlayOptIns(
   }
 }
 
+function applyItemRecipes(db: Database, event: EventOf<"item_recipes">): void {
+  if (replaces(db, "item_recipes", event.occurredAt)) {
+    storeItemRecipes(db, event);
+  }
+}
+
 export function applyDetailEvent(db: Database, event: DetailEvent): void {
   switch (event.type) {
     case "player_reset":
@@ -375,6 +382,9 @@ export function applyDetailEvent(db: Database, event: DetailEvent): void {
       break;
     case "rwf_kills":
       applyRwfKills(db, event);
+      break;
+    case "item_recipes":
+      applyItemRecipes(db, event);
       break;
   }
 }

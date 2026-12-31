@@ -301,6 +301,25 @@ export const RwfKillsEventSchema = z.strictObject({
   kills: z.array(RwfKillSchema).min(1).max(INGEST_CONTRACT.maxRwfKills),
 });
 
+export const RecipeIngredientSchema = z.strictObject({
+  anyOf: z.array(IdentifierSchema).min(1).max(2000),
+  needs: z.number().int().positive(),
+});
+
+/** One way to make `makes` of an item. Each ingredient takes `needs` of any one of `anyOf`. */
+export const ItemRecipeSchema = z.strictObject({
+  item: IdentifierSchema,
+  makes: z.number().int().positive(),
+  smelted: z.boolean(),
+  ingredients: z.array(RecipeIngredientSchema).min(1).max(9),
+});
+
+/** Every recipe the server has for plain items: no names, enchantments or other data. */
+export const ItemRecipesEventSchema = z.strictObject({
+  ...envelope("item_recipes"),
+  recipes: z.array(ItemRecipeSchema).min(1).max(INGEST_CONTRACT.maxItemRecipes),
+});
+
 export const DETAIL_EVENT_SCHEMAS = [
   PlayerResetEventSchema,
   TownDetailsEventSchema,
@@ -314,6 +333,7 @@ export const DETAIL_EVENT_SCHEMAS = [
   TownVisitsEventSchema,
   SharedPlayOptInsEventSchema,
   RwfKillsEventSchema,
+  ItemRecipesEventSchema,
 ] as const;
 
 const DetailEventSchema = z.discriminatedUnion("type", DETAIL_EVENT_SCHEMAS);
