@@ -1986,6 +1986,30 @@ A missing `agent-share` profile reports the fix: `chezmoi apply ~/.aws/config`,
 then confirm `toolkit aws credential agent-share >/dev/null` exits 0. Error
 text is scrubbed of key, token, and signature values.
 
+### Finance sources and hints
+
+```bash
+toolkit finance status [--json] [--url URL]
+toolkit finance hints [file] [--json] [--url URL]
+```
+
+`status` lists every source with its state and last successful read. `hints`
+prints the notes the transaction model follows, or replaces them with a file's.
+
+### Finance documents
+
+```bash
+toolkit finance import-docs [dir] [--kind K] [--dry-run] [--json] [--url URL]
+```
+
+Reads payslips, statements and receipts from `dir` (default
+`~/Sync/Sync/Finances`) and sends their text to Finance, which parses and
+stores them. The folder name decides the kind: `Payroll`, `Equity`, `Schwab`,
+`Venmo`, `USAA`, `Costco`, `Audi`, `PenFed` or `Edfinancial`. `--kind` imports
+one kind, or names the kind of files in a folder called something else.
+`--dry-run` parses without storing. Importing a file twice stores it once. The
+command exits 2 if any file could not be read, and lists each one.
+
 ### Monarch Money exports
 
 ```bash

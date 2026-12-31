@@ -1,5 +1,6 @@
 import type {
   Account as PrismaAccount,
+  ArchivedDocument as PrismaArchivedDocument,
   AuditEvent as PrismaAuditEvent,
   BalanceSnapshot as PrismaBalanceSnapshot,
   BudgetAllocation as PrismaBudgetAllocation,
@@ -7,6 +8,7 @@ import type {
   Category as PrismaCategory,
   CategoryGroup as PrismaCategoryGroup,
   FinanceEmailRef,
+  Payslip as PrismaPayslip,
   Prisma,
   RecurringSeries as PrismaRecurringSeries,
   SyncConnection as PrismaSyncConnection,
@@ -56,6 +58,8 @@ export type FakeFinanceState = {
   readonly connections: Map<string, PrismaSyncConnection>;
   readonly audits: PrismaAuditEvent[];
   readonly emails: Map<string, FinanceEmailRef>;
+  readonly documents: Map<string, PrismaArchivedDocument>;
+  readonly payslips: Map<string, PrismaPayslip>;
   disconnected: boolean;
 };
 

@@ -760,10 +760,6 @@
       ],
       "^1.31.0": ["packages/better-skill-capped/package.json#dependencies"]
     },
-    "pdfjs-dist": {
-      "^6.4.299": ["packages/artifacts/package.json#dependencies"],
-      "^6.5.438": ["packages/monarch/package.json#dependencies"]
-    },
     "prisma": {
       "^7.10.1": [
         "packages/discord-plays-mario-kart/packages/backend/package.json#dependencies",

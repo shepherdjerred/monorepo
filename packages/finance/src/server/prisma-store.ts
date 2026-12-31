@@ -3,6 +3,10 @@ import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/por
 import { createDatabaseAdapter } from "@shepherdjerred/finance/db.ts";
 import type { ConnectorIngestSummary } from "./demo-store-sync-ops.ts";
 import {
+  createDocumentArchive,
+  type DocumentArchive,
+} from "./documents/archive.ts";
+import {
   type AccountAdmin,
   createAccountAdmin,
 } from "./ledger/accounts-admin.ts";
@@ -89,6 +93,7 @@ export class PrismaFinanceStore implements FinanceStore {
   private readonly sources: readonly SourceId[];
   readonly accountAdmin: AccountAdmin;
   readonly grooming: GroomingStore;
+  readonly documents: DocumentArchive;
 
   constructor(
     prisma: FinancePrismaClient,
@@ -102,13 +107,13 @@ export class PrismaFinanceStore implements FinanceStore {
     this.clock = options?.clock ?? (() => new Date());
     this.sources = options?.sources ?? SOURCE_IDS;
     this.accountAdmin = createAccountAdmin(prisma, this.clock);
-    this.grooming = createGroomingStore({
-      prisma,
-      clock: this.clock,
+    this.documents = createDocumentArchive(prisma);
+    this.grooming = createGroomingStore(prisma, this.clock, {
       readHints: async () => {
         const { hintsText } = await this.listRules();
         return hintsText;
       },
+      readDocuments: () => this.documents.load(),
     });
   }
 

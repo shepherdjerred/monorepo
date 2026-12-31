@@ -1,4 +1,5 @@
 import type { EmailRefDelegate } from "./grooming/types.ts";
+import type { DocumentDelegates } from "./documents/delegates.ts";
 import type { SyncConnectionDelegate } from "./ledger/connection-types.ts";
 import type {
   Account as PrismaAccount,
@@ -103,7 +104,7 @@ export type PrismaTransactionWhereInput = {
   readonly OR?: PrismaTransactionWhereInput[];
 };
 
-export type FinancePrismaTx = {
+export type FinancePrismaTx = DocumentDelegates & {
   readonly account: {
     readonly findMany: (args?: {
       readonly where?: { readonly status?: PrismaAccountStatus };

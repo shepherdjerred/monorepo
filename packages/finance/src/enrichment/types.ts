@@ -166,6 +166,8 @@ export type VendorMatchEvidence = {
 export type EnrichmentPipelineInput = {
   readonly transactions: readonly EnrichmentTransactionInput[];
   readonly emails: readonly EnrichmentEmailInput[];
+  /** Matches from imported documents, which outrank an email's. */
+  readonly documentEvidence?: readonly VendorMatchEvidence[];
   readonly rules?: readonly CategorizationRuleDef[];
   readonly hintsText?: string;
   readonly categories?: readonly CategoryOption[];

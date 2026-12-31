@@ -64,7 +64,7 @@
     "katex": "0.19.1",
     "lucide-react": "catalog:",
     "mermaid": "catalog:",
-    "pdfjs-dist": "^6.4.299",
+    "pdfjs-dist": "^6.5.438",
     "pg": "8.23.1",
     "prisma": "catalog:",
     "react": "catalog:",

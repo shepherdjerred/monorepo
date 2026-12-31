@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { callFinance, type FinanceApi } from "./api.ts";
 
 const USAGE = `toolkit finance account <command> [--json] [--url URL]
 
@@ -26,42 +27,9 @@ const MergeSchema = z.object({
   movedTransactions: z.number(),
 });
 
-const ErrorSchema = z.object({
-  error: z.object({ message: z.string() }),
-});
-
-type AccountCommandDeps = {
-  readonly baseUrl: string;
-  readonly fetchFn: (url: string, init?: RequestInit) => Promise<Response>;
+type AccountCommandDeps = FinanceApi & {
   readonly out: (line: string) => void;
 };
-
-async function call<T>(
-  deps: AccountCommandDeps,
-  schema: z.ZodType<T>,
-  procedure: string,
-  input?: Readonly<Record<string, string>>,
-): Promise<T> {
-  const response = await deps.fetchFn(
-    `${deps.baseUrl}/trpc/accounts.${procedure}`,
-    input === undefined
-      ? { headers: { accept: "application/json" } }
-      : {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(input),
-        },
-  );
-  const body: unknown = await response.json();
-  if (!response.ok) {
-    const failure = ErrorSchema.safeParse(body);
-    throw new Error(
-      `Finance refused accounts.${procedure} (HTTP ${String(response.status)}): ${failure.success ? failure.data.error.message : "no message"}`,
-    );
-  }
-  return z.object({ result: z.object({ data: schema }) }).parse(body).result
-    .data;
-}
 
 function findAccount(accounts: readonly Account[], query: string): Account {
   const byId = accounts.find((account) => account.id === query);
@@ -111,7 +79,11 @@ export async function runAccountCommand(
     return;
   }
 
-  const accounts = await call(deps, z.array(AccountSchema), "all");
+  const accounts = await callFinance(
+    deps,
+    z.array(AccountSchema),
+    "accounts.all",
+  );
   const print = (data: unknown, lines: readonly string[]) => {
     if (values.json) deps.out(JSON.stringify(data, null, 2));
     else for (const line of lines) deps.out(line);
@@ -126,26 +98,36 @@ export async function runAccountCommand(
       );
       return;
     case "status": {
-      const updated = await call(deps, AccountSchema, "setStatus", {
-        id: target().id,
-        status: required(second, "<status>"),
-        reason: required(values.reason, "--reason"),
-      });
+      const updated = await callFinance(
+        deps,
+        AccountSchema,
+        "accounts.setStatus",
+        {
+          id: target().id,
+          status: required(second, "<status>"),
+          reason: required(values.reason, "--reason"),
+        },
+      );
       print(updated, [describeAccount(updated)]);
       return;
     }
     case "balance": {
-      const updated = await call(deps, AccountSchema, "setBalance", {
-        id: target().id,
-        balance: required(second, "<dollars>"),
-        date: values.date ?? new Date().toLocaleDateString("en-CA"),
-      });
+      const updated = await callFinance(
+        deps,
+        AccountSchema,
+        "accounts.setBalance",
+        {
+          id: target().id,
+          balance: required(second, "<dollars>"),
+          date: values.date ?? new Date().toLocaleDateString("en-CA"),
+        },
+      );
       print(updated, [describeAccount(updated)]);
       return;
     }
     case "merge": {
       const into = findAccount(accounts, required(second, "<into>"));
-      const merged = await call(deps, MergeSchema, "merge", {
+      const merged = await callFinance(deps, MergeSchema, "accounts.merge", {
         fromId: target().id,
         intoId: into.id,
       });

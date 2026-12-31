@@ -21,6 +21,7 @@ import {
 
 import { createAccountDelegates } from "./fake-accounts.ts";
 import { createEmailDelegate } from "./fake-emails.ts";
+import { createDocumentDelegates } from "./fake-documents.ts";
 
 function createCategoryDelegates(
   state: FakeFinanceState,
@@ -152,6 +153,8 @@ export function createFakeFinancePrisma(): {
     connections: new Map(),
     audits: [],
     emails: new Map(),
+    documents: new Map(),
+    payslips: new Map(),
     disconnected: false,
   };
 
@@ -159,6 +162,7 @@ export function createFakeFinancePrisma(): {
     ...createAccountDelegates(state),
     ...createCategoryDelegates(state),
     financeEmailRef: createEmailDelegate(state),
+    ...createDocumentDelegates(state),
     transaction: createTransactionDelegate(state),
     recurringSeries: {
       findMany: () =>

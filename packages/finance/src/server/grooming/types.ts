@@ -1,3 +1,4 @@
+import type { StoredDocument } from "@shepherdjerred/finance/documents/records.ts";
 import type { FinanceEmailRef } from "#generated/prisma/client.ts";
 import type { CategorizationRuleDef } from "@shepherdjerred/finance/engine/hints-parser.ts";
 import type {
@@ -20,6 +21,7 @@ export type GroomingInput = {
   readonly rules: readonly CategorizationRuleDef[];
   readonly hintsText: string;
   readonly emails: readonly EnrichmentEmailInput[];
+  readonly documents: readonly StoredDocument[];
 };
 
 export type GroomedProposal = EnrichmentProposal & {

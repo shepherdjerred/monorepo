@@ -11,6 +11,7 @@ import {
   type FinanceProviderSpec,
   financeAuthCommand,
   financeImportMonarchCommand,
+  financeHintsCommand,
   financeStatusCommand,
   getFinanceProvider,
   isForbiddenCredentialKey,
@@ -22,10 +23,6 @@ import {
 const EXPECTED_PROVIDERS: readonly FinanceProviderId[] = [
   "simplefin",
   "snaptrade",
-  "teller",
-  "costco",
-  "fidelity",
-  "robinhood",
   "usaa",
   "nordstrom",
   "synchrony",
@@ -40,11 +37,6 @@ const AuthJsonSchema = z.object({
   vault: z.string(),
   action: z.string(),
   secretRedacted: z.boolean(),
-});
-
-const StatusJsonSchema = z.object({
-  syncedCount: z.number(),
-  rescuedCount: z.number(),
 });
 
 const ImportJsonSchema = z.object({
@@ -75,13 +67,8 @@ describe("finance provider registry & vault isolation", () => {
     expect(FINANCE_PROVIDERS.snaptrade.credentialClass).toBe(
       "class0_readonly_token",
     );
-    expect(FINANCE_PROVIDERS.teller.credentialClass).toBe(
-      "class0_readonly_token",
-    );
-    expect(FINANCE_PROVIDERS.fidelity.credentialClass).toBe(
-      "class1_oauth_refresh",
-    );
-    expect(FINANCE_PROVIDERS.costco.credentialClass).toBe(
+    expect(FINANCE_PROVIDERS.usaa.credentialClass).toBe("class1_oauth_refresh");
+    expect(FINANCE_PROVIDERS.nordstrom.credentialClass).toBe(
       "class2_session_cookie",
     );
     expect(getFinanceProvider("unknown-bank")).toBeUndefined();
@@ -146,8 +133,8 @@ describe("finance provider registry & vault isolation", () => {
 
 describe("finance CLI argument parsing", () => {
   test("parses auth, status, and import-monarch flags", () => {
-    const authParsed = parseFinanceFlags(["fidelity", "--dry-run", "--json"]);
-    expect(authParsed?.positionals).toEqual(["fidelity"]);
+    const authParsed = parseFinanceFlags(["usaa", "--dry-run", "--json"]);
+    expect(authParsed?.positionals).toEqual(["usaa"]);
     expect(authParsed?.values["dry-run"]).toBe(true);
     expect(authParsed?.values.json).toBe(true);
 
@@ -195,7 +182,7 @@ describe("finance auth command", () => {
     let browserCalled = false;
 
     const code = await financeAuthCommand(
-      "fidelity",
+      "usaa",
       { dryRun: true, json: true },
       {
         out: (line) => out.push(line),
@@ -216,7 +203,7 @@ describe("finance auth command", () => {
     expect(browserCalled).toBe(false);
 
     const parsed = AuthJsonSchema.parse(JSON.parse(out.join("\n")));
-    expect(parsed.provider).toBe("fidelity");
+    expect(parsed.provider).toBe("usaa");
     expect(parsed.vault).toBe(FINANCES_AUTOMATION_VAULT);
     expect(parsed.action).toBe("dry-run");
     expect(parsed.secretRedacted).toBe(true);
@@ -243,7 +230,7 @@ describe("finance auth command", () => {
     let browserLaunched = false;
 
     const code = await financeAuthCommand(
-      "costco",
+      "nordstrom",
       { dryRun: false, json: true },
       {
         out: (line) => out.push(line),
@@ -303,73 +290,56 @@ describe("finance auth command", () => {
   });
 });
 
-describe("finance status command", () => {
-  test("renders concise table and JSON summary from tRPC sync.status", async () => {
-    let requestedUrl = "";
-    const mockFetch = async (input: string | URL | Request) => {
-      requestedUrl =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
-      return Response.json({
-        result: {
-          data: {
-            tiers: [
-              {
-                tier: "Tier 1",
-                rows: [
-                  {
-                    id: "simplefin",
-                    name: "SimpleFIN Bridge",
-                    covers: "Checking & Savings",
-                    count: 4,
-                    status: "Healthy",
-                    lastSync: "5m ago",
-                    cls: "c0",
-                    clsLabel: "Class 0",
-                  },
-                ],
-              },
-            ],
-            imapProviders: [
-              {
-                id: "amazon",
-                name: "Amazon Receipts",
-                folder: "Receipts/Amazon",
-                vault: FINANCES_AUTOMATION_VAULT,
-                parsed30d: 12,
-              },
-            ],
-            syncedCount: 14,
-            totalAccounts: 15,
-            rescuedCount: 3,
-          },
-        },
-      });
-    };
+function harness(data: unknown) {
+  const lines: string[] = [];
+  const requests: { url: string; body: unknown }[] = [];
+  return {
+    lines,
+    requests,
+    deps: {
+      out: (line: string) => lines.push(line),
+      err: (line: string) => lines.push(line),
+      readFile: () => Promise.resolve("# Notes\n\n- Example hint\n"),
+      fetchFn: (input: string | URL | Request, init?: RequestInit) => {
+        requests.push({
+          url: input instanceof Request ? input.url : String(input),
+          body: init?.body ?? null,
+        });
+        return Promise.resolve(Response.json({ result: { data } }));
+      },
+    },
+  };
+}
 
-    const textOut: string[] = [];
-    const codeText = await financeStatusCommand(
-      { json: false },
-      { fetchFn: mockFetch, out: (l) => textOut.push(l) },
+describe("finance status and hints", () => {
+  test("lists each source with its state", async () => {
+    const { lines, requests, deps } = harness([
+      {
+        provider: "snaptrade",
+        name: "Example Broker",
+        status: "needs_login",
+        detail: "Reconnect it at SnapTrade",
+        lastSuccessAt: null,
+      },
+    ]);
+    const code = await financeStatusCommand({ json: false }, deps);
+    expect(code).toBe(FINANCE_EXIT_CODES.ok);
+    expect(requests[0]?.url).toBe(`${DEFAULT_FINANCE_URL}/trpc/sources.list`);
+    expect(lines.join("\n")).toMatch(
+      /needs_login.*never.*Example Broker \(snaptrade\).*Reconnect/u,
     );
-    expect(codeText).toBe(FINANCE_EXIT_CODES.ok);
-    expect(requestedUrl).toBe(`${DEFAULT_FINANCE_URL}/trpc/sync.status`);
-    expect(textOut.join("\n")).toContain("14/15 synced | 3 rescued");
-    expect(textOut.join("\n")).toContain("SimpleFIN Bridge");
+  });
 
-    const jsonOut: string[] = [];
-    const codeJson = await financeStatusCommand(
-      { url: "https://finance.local.test/", json: true },
-      { fetchFn: mockFetch, out: (l) => jsonOut.push(l) },
-    );
-    expect(codeJson).toBe(FINANCE_EXIT_CODES.ok);
-    expect(requestedUrl).toBe("https://finance.local.test/trpc/sync.status");
-    const parsed = StatusJsonSchema.parse(JSON.parse(jsonOut.join("\n")));
-    expect(parsed.syncedCount).toBe(14);
-    expect(parsed.rescuedCount).toBe(3);
+  test("prints the saved hints, or replaces them with a file", async () => {
+    const { lines, requests, deps } = harness({ hintsText: "Example hint" });
+    await financeHintsCommand(undefined, {}, deps);
+    expect(lines).toEqual(["Example hint"]);
+    await financeHintsCommand("hints.txt", {}, deps);
+    expect(requests.at(-1)).toMatchObject({
+      url: `${DEFAULT_FINANCE_URL}/trpc/rules.saveHints`,
+      body: JSON.stringify({ hintsText: "# Notes\n\n- Example hint\n" }),
+    });
+    expect(lines.at(-1)).toBe("Saved 2 lines of hints.");
   });
 });
 

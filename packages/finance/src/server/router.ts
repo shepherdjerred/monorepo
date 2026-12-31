@@ -1,14 +1,9 @@
-import { initTRPC, TRPCError } from "@trpc/server";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { parseDollarsToCents } from "@shepherdjerred/finance/engine/money.ts";
 import type { AccountAdmin } from "./ledger/accounts-admin.ts";
-import type { FinanceStore } from "./store.ts";
-
-export type TrpcContext = {
-  readonly store: FinanceStore;
-};
-
-const t = initTRPC.context<TrpcContext>().create();
+import { documentsRouter } from "./documents/router.ts";
+import { t, type TrpcContext } from "./trpc.ts";
 
 function requireAccountAdmin(ctx: TrpcContext): AccountAdmin {
   if (ctx.store.accountAdmin === undefined) {
@@ -223,6 +218,8 @@ export const appRouter = t.router({
         async ({ ctx, input }) => await ctx.store.saveHints(input.hintsText),
       ),
   }),
+
+  documents: documentsRouter,
 
   sources: t.router({
     list: t.procedure.query(async ({ ctx }) => await ctx.store.listSources()),

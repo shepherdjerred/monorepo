@@ -54,6 +54,8 @@ export type WorkdayPayslip = {
   readonly esppCents: Cents;
   readonly hsaCents: Cents;
   readonly lines: readonly WorkdayPayslipLine[];
+  /** Known when the payslip came from a file. */
+  readonly employer?: string;
   readonly emailId?: string;
 };
 
@@ -235,25 +237,18 @@ function sumMatchingLines(
   return total;
 }
 
-export function parseWorkdayPayslipText(
-  text: string,
-  options?: { readonly emailId?: string },
-): WorkdayPayslip | null {
-  const dates = findHeaderDates(text);
-  const summary = parseSummaryAmounts(text);
-  if (dates === null || summary === null) {
-    return null;
-  }
+type PayslipSummary = HeaderDates &
+  NonNullable<ReturnType<typeof parseSummaryAmounts>>;
 
-  const lines = parseLineBreakdown(text);
-
+/** Adds the named tax and deduction totals the note and the ledger use. */
+export function withNamedAmounts(
+  summary: PayslipSummary,
+  lines: readonly WorkdayPayslipLine[],
+): WorkdayPayslip {
   return {
-    periodStart: dates.periodStart,
-    periodEnd: dates.periodEnd,
-    payDate: dates.payDate,
+    ...summary,
     state: "WA",
     stateIncomeTaxCents: 0n,
-    ...summary,
     federalTaxCents: sumMatchingLines(
       lines,
       /^Federal\s+(?:Withholding|Income\s+Tax)/i,
@@ -265,7 +260,7 @@ export function parseWorkdayPayslipText(
     medicareCents: sumMatchingLines(lines, /^Medicare/i),
     waPfmlCents: sumMatchingLines(
       lines,
-      /^(?:WA\s+PFML|Washington\s+(?:Paid\s+Family|PFML)|WA\s+Paid\s+Family)/i,
+      /^(?:WA\s+PFM?L|Washington\s+(?:Paid\s+Family|PFML)|WA\s+Paid\s+Family)/i,
     ),
     waCaresCents: sumMatchingLines(
       lines,
@@ -282,6 +277,21 @@ export function parseWorkdayPayslipText(
     esppCents: sumMatchingLines(lines, /\bESPP\b|Employee\s+Stock\s+Purchase/i),
     hsaCents: sumMatchingLines(lines, /\bHSA\b|Health\s+Savings/i),
     lines,
+  };
+}
+
+export function parseWorkdayPayslipText(
+  text: string,
+  options?: { readonly emailId?: string },
+): WorkdayPayslip | null {
+  const dates = findHeaderDates(text);
+  const summary = parseSummaryAmounts(text);
+  if (dates === null || summary === null) {
+    return null;
+  }
+
+  return {
+    ...withNamedAmounts({ ...dates, ...summary }, parseLineBreakdown(text)),
     ...(options?.emailId === undefined ? {} : { emailId: options.emailId }),
   };
 }
@@ -322,8 +332,21 @@ function formatPayslipNote(payslip: WorkdayPayslip): string {
   return `${NOTE_PREFIX}Workday Payslip (${payslip.periodStart} to ${payslip.periodEnd}): ${parts.join(" | ")}`;
 }
 
-function isLikelyPayrollTransaction(tx: EnrichmentTransactionInput): boolean {
+/** Banks often name a direct deposit after the employer and nothing else. */
+function isNamedAfter(
+  tx: EnrichmentTransactionInput,
+  employer: string | undefined,
+): boolean {
+  const [name = ""] = employer?.toLowerCase().split(/[\s,]+/) ?? [];
+  return name.length > 2 && tx.merchant.toLowerCase().includes(name);
+}
+
+function isLikelyPayrollTransaction(
+  tx: EnrichmentTransactionInput,
+  payslips: readonly WorkdayPayslip[],
+): boolean {
   return (
+    payslips.some((payslip) => isNamedAfter(tx, payslip.employer)) ||
     PAYROLL_MERCHANT_PATTERN.test(tx.merchant) ||
     PAYROLL_MERCHANT_PATTERN.test(tx.originalStatement ?? "") ||
     tx.categoryType === "income"
@@ -361,7 +384,7 @@ export function matchWorkdayPayslips(
       (tx) =>
         tx.isSplit !== true &&
         tx.amountCents > 0n &&
-        isLikelyPayrollTransaction(tx),
+        isLikelyPayrollTransaction(tx, payslips),
     )
     .toSorted((a, b) => a.date.localeCompare(b.date));
 

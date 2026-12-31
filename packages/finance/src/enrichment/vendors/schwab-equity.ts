@@ -275,7 +275,13 @@ export function matchSchwabVestTransactions(
   vests: readonly SchwabRsuVest[],
 ): VendorMatchEvidence[] {
   const eligible = transactions
-    .filter((tx) => tx.isSplit !== true && isSchwabEquityTransaction(tx))
+    .filter(
+      (tx) =>
+        // Shares arrive without cash; money near a vest is a sale or transfer.
+        tx.amountCents === 0n &&
+        tx.isSplit !== true &&
+        isSchwabEquityTransaction(tx),
+    )
     .toSorted((a, b) => a.date.localeCompare(b.date));
 
   const evidence: VendorMatchEvidence[] = [];
