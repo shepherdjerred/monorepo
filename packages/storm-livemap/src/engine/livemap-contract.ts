@@ -83,6 +83,8 @@ export type EngineSnapshot = {
   readonly followingPlayerName: string | null;
   readonly renderSettings: RenderSettings;
   readonly controlsSettings: ControlsSettings;
+  /** BlueMap's own version from its settings.json; null until it has loaded. */
+  readonly engineVersion: string | null;
 };
 
 export type LiveMapEngine = {
@@ -167,7 +169,7 @@ export type StormViewerEventDetail = z.infer<
   typeof StormViewerEventDetailSchema
 >;
 
-/* ─── BlueMap 5.29 runtime shape (`window.bluemap`) ─── */
+/* ─── BlueMap 5.31 runtime shape (`window.bluemap`) ─── */
 
 export type BlueMapVector3 = {
   x: number;
@@ -267,6 +269,7 @@ export type BlueMapControlsManager = {
 
 export type BlueMapApp = {
   readonly settings?: {
+    readonly version?: string;
     readonly maps?: readonly string[];
     readonly startLocation?: string;
   };
@@ -280,9 +283,9 @@ export type BlueMapApp = {
     }[];
     readonly controls?: {
       readonly state?: string;
-      readonly mouseSensitivity?: number;
-      readonly invertMouse?: boolean;
-      readonly pauseTileLoading?: boolean;
+      mouseSensitivity?: number;
+      invertMouse?: boolean;
+      pauseTileLoading?: boolean;
       readonly showZoomButtons?: boolean;
     };
     readonly menu?: {
@@ -322,7 +325,6 @@ export type BlueMapApp = {
     };
     readonly redraw?: () => void;
     readonly updateLoadedMapArea?: () => void;
-    readonly setSuperSampling?: (scale: number) => void;
     readonly clearTileCache?: () => void;
   };
   readonly mapControls?: BlueMapInnerControls & {
@@ -358,13 +360,11 @@ export type BlueMapApp = {
   readonly findPlayerMap?: (
     playerUuid: string,
   ) => Promise<string | BlueMapMapObject | undefined>;
-  readonly setHiresViewDistance?: (distance: number) => void;
-  readonly setLowresViewDistance?: (distance: number) => void;
-  readonly setSuperSampling?: (scale: number) => void;
   readonly setSunlightStrength?: (strength: number) => void;
   readonly setChunkBorders?: (enabled: boolean) => void;
-  readonly setShowChunkBorders?: (enabled: boolean) => void;
-  readonly setPauseTileLoading?: (paused: boolean) => void;
+  readonly updateControlsSettings?: () => void;
+  readonly setScreenshotClipboard?: (clipboard: boolean) => void;
+  readonly saveUserSettings?: () => void;
   readonly updatePageAddress?: () => void;
   readonly takeScreenshot?: () => void;
   readonly resetSettings?: () => void;

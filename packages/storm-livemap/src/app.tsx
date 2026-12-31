@@ -9,6 +9,7 @@ import { StormIsland } from "#src/components/storm-island.tsx";
 import { ToastRegion } from "#src/components/toast-region.tsx";
 import { WebGlFallback } from "#src/components/webgl-fallback.tsx";
 import { LiveMapEngine } from "#src/engine/livemap-bridge.ts";
+import { keepKeysInTextField } from "#src/engine/livemap-controls.ts";
 import { supportsWebGl2 } from "#src/engine/livemap-readers.ts";
 import type {
   LiveMapEngine as LiveMapEngineContract,
@@ -175,10 +176,7 @@ function LiveMapHud({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target;
-      const inEditable =
-        target instanceof Element &&
-        target.matches("input, textarea, select, [contenteditable]");
+      const inEditable = keepKeysInTextField(event);
 
       if (
         (!inEditable &&
@@ -433,6 +431,7 @@ function LiveMapHud({
         themeState={themeState}
         renderSettings={snapshot.renderSettings}
         controlsSettings={snapshot.controlsSettings}
+        engineVersion={snapshot.engineVersion}
         onToggleTab={handleToggleTab}
         onCloseTab={() => {
           setOpenTab(null);

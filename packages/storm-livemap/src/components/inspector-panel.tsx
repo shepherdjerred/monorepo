@@ -33,6 +33,7 @@ export function InspectorPanel({
   themeState,
   renderSettings,
   controlsSettings,
+  engineVersion,
   onClose,
   onFollowPlayer,
   onStopFollowing,
@@ -95,6 +96,7 @@ export function InspectorPanel({
             themeState={themeState}
             renderSettings={renderSettings}
             controlsSettings={controlsSettings}
+            engineVersion={engineVersion}
             onThemeChange={onThemeChange}
             onSetSunlight={onSetSunlight}
             onSetSuperSampling={onSetSuperSampling}

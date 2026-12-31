@@ -2,6 +2,8 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { App } from "#src/app.tsx";
+import { buildBlueMap531App } from "#src/engine/fake-bluemap.ts";
+import { LiveMapEngine } from "#src/engine/livemap-bridge.ts";
 import { MockLiveMapEngine } from "#src/engine/mock-engine.ts";
 import { REMEMBERED_IDENTITY_KEY } from "#src/engine/player-locator.ts";
 
@@ -212,7 +214,7 @@ describe("Storm LiveMap Concept C UI", () => {
     expect(engine.getSnapshot().followingPlayerName).toBe("AlexBuilder");
   });
 
-  test("toggles layers via Base UI Switch and displays BlueMap 5.29 attribution in Display panel", () => {
+  test("toggles layers via Base UI Switch and displays the renderer attribution in Display panel", () => {
     const engine = new MockLiveMapEngine();
     mount(<App engine={engine} locateApiUrl={null} />);
 
@@ -237,7 +239,10 @@ describe("Storm LiveMap Concept C UI", () => {
       findButton("Display")?.click();
     });
     const inspector = document.querySelector(".c-inspector");
-    expect(inspector?.textContent).toContain("Powered by BlueMap 5.29");
+    expect(inspector?.textContent).toContain("Powered by BlueMap.");
+    expect(inspector?.textContent).toContain(
+      "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.",
+    );
     expect(inspector?.textContent).not.toContain("Server IP: ts-mc.net");
 
     // Free flight banner
@@ -247,6 +252,41 @@ describe("Storm LiveMap Concept C UI", () => {
     expect(document.querySelector(".c-locate-banner")?.textContent).toContain(
       "Free Flight:",
     );
+  });
+
+  test("credits the running engine's version and leaves typed keys in search", () => {
+    const { app } = buildBlueMap531App();
+    globalThis.bluemap = app;
+    const engine = new LiveMapEngine();
+    mount(<App engine={engine} locateApiUrl={null} />);
+
+    act(() => {
+      findButton("Display")?.click();
+    });
+    expect(document.querySelector(".c-inspector")?.textContent).toContain(
+      "Powered by BlueMap 5.31.",
+    );
+
+    const engineKeys: string[] = [];
+    const engineListener = (event: KeyboardEvent) => {
+      engineKeys.push(event.key);
+    };
+    globalThis.addEventListener("keydown", engineListener);
+    const search = document.querySelector<HTMLInputElement>(
+      'input[role="combobox"]',
+    );
+    act(() => {
+      for (const key of ["w", "a", "s", "d", "ArrowLeft"]) {
+        search?.dispatchEvent(
+          new KeyboardEvent("keydown", { key, bubbles: true }),
+        );
+      }
+    });
+    expect(engineKeys).toEqual([]);
+
+    globalThis.removeEventListener("keydown", engineListener);
+    engine.dispose();
+    globalThis.bluemap = undefined;
   });
 
   test("renders WebGL2 fallback when WebGL2 is unavailable", () => {

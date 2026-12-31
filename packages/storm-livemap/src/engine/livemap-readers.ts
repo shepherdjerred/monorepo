@@ -58,6 +58,10 @@ export function extractAlertDetail(event: Event): {
   if (!("message" in detail) || typeof detail.message !== "string") {
     return null;
   }
+  // BlueMap announces each save; settings save on every change, so stay quiet.
+  if (detail.message === "Settings saved!") {
+    return null;
+  }
   const rawLevel =
     "level" in detail && typeof detail.level === "string"
       ? detail.level

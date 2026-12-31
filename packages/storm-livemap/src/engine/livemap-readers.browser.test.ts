@@ -1,12 +1,9 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
+import { buildBlueMap531App } from "#src/engine/fake-bluemap.ts";
 import { LiveMapEngine } from "#src/engine/livemap-bridge.ts";
 import type {
   BlueMapApp,
   BlueMapMapObject,
-  BlueMapMarkerObject,
-  BlueMapMarkerSetObject,
-  BlueMapPlayerMarker,
-  BlueMapVector3,
 } from "#src/engine/livemap-contract.ts";
 import {
   DEFAULT_RENDER_SETTINGS,
@@ -18,196 +15,11 @@ import {
   readRenderSettings,
 } from "#src/engine/livemap-readers.ts";
 
-type CameraManager = {
-  readonly position: BlueMapVector3;
-  distance: number;
-  rotation: number;
-  angle: number;
-  tilt: number;
-};
-
-/**
- * Mirrors BlueMap 5.29 `MapControls`: follow state lives on `this.data`, the
- * follow methods are prototype methods (so a detached call throws), and each
- * frame `update()` copies the followed player's position into the camera.
- */
-class FakeMapControls {
-  readonly data: { followingPlayer: BlueMapPlayerMarker | null };
-  manager: CameraManager | null = null;
-
-  constructor(initialFollowing: BlueMapPlayerMarker | null) {
-    this.data = { followingPlayer: initialFollowing };
-  }
-
-  followPlayerMarker(marker: BlueMapPlayerMarker): void {
-    // BlueMap unwraps a PlayerMarker to its reactive `data`, which carries the
-    // live position.
-    this.data.followingPlayer =
-      marker.position === undefined
-        ? { ...marker.data }
-        : { ...marker.data, position: marker.position };
-  }
-
-  stopFollowingPlayerMarker(): void {
-    this.data.followingPlayer = null;
-  }
-
-  update(): void {
-    const followed = this.data.followingPlayer?.position;
-    if (followed !== undefined && this.manager !== null) {
-      this.manager.position.x = followed.x;
-      this.manager.position.y = followed.y;
-      this.manager.position.z = followed.z;
-    }
-  }
-}
-
-function buildBlueMap529App(): {
-  readonly app: BlueMapApp;
-  readonly controls: FakeMapControls;
-  readonly aliceMarker: BlueMapPlayerMarker & { position: BlueMapVector3 };
-  readonly saveStateSpy: ReturnType<typeof vi.fn>;
-  readonly switchMapSpy: ReturnType<typeof vi.fn>;
-  readonly updateAddressSpy: ReturnType<typeof vi.fn>;
-  readonly updateAreaSpy: ReturnType<typeof vi.fn>;
-} {
-  const saveStateSpy = vi.fn();
-  const switchMapSpy = vi.fn<
-    (mapId: string, resetCamera?: boolean) => Promise<void>
-  >(async () => {
-    await Promise.resolve();
-  });
-  const updateAddressSpy = vi.fn();
-  const updateAreaSpy = vi.fn();
-
-  const aliceMarker: BlueMapPlayerMarker & { position: BlueMapVector3 } = {
-    data: {
-      playerUuid: "uuid-alice",
-      name: "Alice",
-      foreign: false,
-      playerHead: "./maps/world/assets/playerheads/uuid-alice.png",
-    },
-    position: { x: 68, y: 69, z: 66 },
-  };
-
-  const bobMarker: BlueMapPlayerMarker = {
-    data: {
-      playerUuid: "uuid-bob",
-      name: "Bob",
-      foreign: true,
-    },
-    position: { x: 210, y: 68, z: -140 },
-  };
-
-  const playersSet: BlueMapMarkerSetObject = {
-    data: {
-      id: "bm-players",
-      label: "bm-players",
-      toggleable: true,
-      visible: true,
-      saveState: saveStateSpy,
-    },
-    visible: true,
-    markers: new Map<string, BlueMapMarkerObject>([
-      ["bm-player-uuid-alice", aliceMarker],
-      ["bm-player-uuid-bob", bobMarker],
-    ]),
-  };
-
-  const townsSet: BlueMapMarkerSetObject = {
-    data: {
-      id: "towns",
-      label: "Towns",
-      toggleable: true,
-      visible: true,
-      saveState: saveStateSpy,
-    },
-    visible: true,
-    markers: new Map<string, BlueMapMarkerObject>([
-      [
-        "town-spawn",
-        {
-          data: {
-            id: "town-spawn",
-            label: "Spawn",
-            detail: "Historic spawn",
-            listed: true,
-          },
-          position: { x: 68, y: 69, z: 66 },
-        },
-      ],
-    ]),
-  };
-
-  const popupSet: BlueMapMarkerSetObject = {
-    data: { id: "bm-popup-set", label: "Popup" },
-    visible: true,
-    markers: new Map(),
-  };
-
-  const controls = new FakeMapControls(aliceMarker);
-  const controlsManager = {
-    position: { x: 101.4, y: 72.2, z: -44.8 },
-    distance: 240,
-    rotation: 0.75,
-    angle: 0.6,
-    tilt: 0.1,
-    controls,
-  };
-  controls.manager = controlsManager;
-
-  const app: BlueMapApp = {
-    maps: [
-      { data: { id: "world", name: "2015 Map (/spawn)", sorting: 1 } },
-      { data: { id: "frontier", name: "2026 Map", sorting: 2 } },
-    ],
-    mapViewer: {
-      map: { data: { id: "world", name: "2015 Map (/spawn)" } },
-      superSampling: 1.5,
-      controlsManager,
-      data: {
-        uniforms: {
-          sunlightStrength: { value: 0.65 },
-          chunkBorders: { value: true },
-        },
-        loadedHiresViewDistance: 200,
-        loadedLowresViewDistance: 3000,
-      },
-      markers: {
-        markerSets: new Map([
-          ["bm-players", playersSet],
-          ["towns", townsSet],
-          ["bm-popup-set", popupSet],
-        ]),
-      },
-      redraw: vi.fn(),
-      updateLoadedMapArea: updateAreaSpy,
-    },
-    mapControls: controls,
-    findPlayerMap: vi.fn(async () => {
-      await Promise.resolve();
-      return { data: { id: "frontier", name: "2026 Map" } };
-    }),
-    switchMap: switchMapSpy,
-    updatePageAddress: updateAddressSpy,
-  };
-
-  return {
-    app,
-    controls,
-    aliceMarker,
-    saveStateSpy,
-    switchMapSpy,
-    updateAddressSpy,
-    updateAreaSpy,
-  };
-}
-
 afterEach(() => {
   globalThis.bluemap = undefined;
 });
 
-describe("BlueMap 5.29 runtime readers", () => {
+describe("BlueMap 5.31 runtime readers", () => {
   test("readMapId tolerates null and undefined initial mapViewer.map", () => {
     expect(readMapId(null)).toBeNull();
     expect(readMapId(undefined)).toBeNull();
@@ -215,7 +27,7 @@ describe("BlueMap 5.29 runtime readers", () => {
   });
 
   test("reads players from bm-players marker set and nested marker.data", () => {
-    const { app } = buildBlueMap529App();
+    const { app } = buildBlueMap531App();
     const players = readPlayers(app, "world");
 
     expect(players).toEqual([
@@ -239,7 +51,7 @@ describe("BlueMap 5.29 runtime readers", () => {
   });
 
   test("reads marker sets & items from nested .data, keeps bm-players toggleable, filters bm-popup-set", () => {
-    const { app } = buildBlueMap529App();
+    const { app } = buildBlueMap531App();
     const sets = readMarkerSets(app);
 
     expect(
@@ -259,7 +71,7 @@ describe("BlueMap 5.29 runtime readers", () => {
   });
 
   test("reads camera pose, followed player, and render uniforms from controlsManager and mapViewer.data.uniforms", () => {
-    const { app } = buildBlueMap529App();
+    const { app } = buildBlueMap531App();
 
     expect(readCameraPose(app)).toEqual({
       x: 101,
@@ -285,9 +97,9 @@ describe("BlueMap 5.29 runtime readers", () => {
   });
 });
 
-describe("LiveMapEngine BlueMap 5.29 integration", () => {
+describe("LiveMapEngine BlueMap 5.31 integration", () => {
   test("refreshes snapshot on storm:livemap-engine-loaded even when app instance was already attached with map=null", () => {
-    const { app } = buildBlueMap529App();
+    const { app } = buildBlueMap531App();
     const baseViewer = app.mapViewer;
     const loadedMap: BlueMapMapObject | null = baseViewer?.map ?? null;
     let currentMap: BlueMapMapObject | null = null;
@@ -325,7 +137,7 @@ describe("LiveMapEngine BlueMap 5.29 integration", () => {
       switchMapSpy,
       updateAddressSpy,
       updateAreaSpy,
-    } = buildBlueMap529App();
+    } = buildBlueMap531App();
     globalThis.bluemap = app;
     const engine = new LiveMapEngine();
     expect(engine.getSnapshot().followingPlayerUuid).toBe("uuid-alice");
@@ -367,7 +179,7 @@ describe("LiveMapEngine BlueMap 5.29 integration", () => {
   });
 
   test("follows a player through the owning controls so the camera tracks them, and stopFollowing releases it", async () => {
-    const { app, controls, aliceMarker } = buildBlueMap529App();
+    const { app, controls, aliceMarker } = buildBlueMap531App();
     controls.stopFollowingPlayerMarker();
     globalThis.bluemap = app;
     const engine = new LiveMapEngine();
@@ -398,7 +210,7 @@ describe("LiveMapEngine BlueMap 5.29 integration", () => {
   });
 
   test("falls back to app.mapControls, still bound, when the controls manager exposes no follow controls", async () => {
-    const { app, controls } = buildBlueMap529App();
+    const { app, controls } = buildBlueMap531App();
     controls.stopFollowingPlayerMarker();
     const viewer = app.mapViewer;
     const managerWithoutControls = {

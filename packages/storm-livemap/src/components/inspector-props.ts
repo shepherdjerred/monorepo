@@ -24,6 +24,7 @@ export type SharedInspectorProps = {
   readonly themeState: StormThemeState;
   readonly renderSettings: RenderSettings;
   readonly controlsSettings: ControlsSettings;
+  readonly engineVersion: string | null;
   readonly onFollowPlayer: (player: OnlinePlayer) => void;
   readonly onStopFollowing: () => void;
   readonly onRememberPlayer: (identity: {

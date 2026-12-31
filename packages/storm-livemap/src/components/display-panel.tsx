@@ -14,6 +14,7 @@ export type DisplayPanelProps = {
   readonly themeState: StormThemeState;
   readonly renderSettings: RenderSettings;
   readonly controlsSettings: ControlsSettings;
+  readonly engineVersion: string | null;
   readonly onThemeChange: (next: {
     readonly appearance?: StormAppearance;
     readonly themeChoice?: string;
@@ -54,10 +55,43 @@ const QUALITY_PRESETS: readonly {
   { value: 2, label: "Crisp 2×" },
 ];
 
+function Credits({
+  engineVersion,
+}: {
+  readonly engineVersion: string | null;
+}): React.JSX.Element {
+  return (
+    <div className="lm-credits">
+      <strong>The Storm LiveMap</strong> ·{" "}
+      <a
+        href="https://docs.ts-mc.net/survival/livemap/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        LiveMap Guide
+      </a>
+      <br />
+      3D renderer Powered by{" "}
+      <a
+        href="https://bluemap.bluecolored.de/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {engineVersion === null ? "BlueMap" : `BlueMap ${engineVersion}`}
+      </a>
+      .
+      <br />
+      Not an official Minecraft product. Not approved by or associated with
+      Mojang or Microsoft.
+    </div>
+  );
+}
+
 export function DisplayPanel({
   themeState,
   renderSettings,
   controlsSettings,
+  engineVersion,
   onThemeChange,
   onSetSunlight,
   onSetSuperSampling,
@@ -243,11 +277,11 @@ export function DisplayPanel({
         </div>
 
         <div className="lm-row lm-row-inner">
-          <strong>Pause Tile Loading</strong>
+          <strong>Pause Loading While Moving</strong>
           <Switch.Root
             className="lm-switch"
             checked={renderSettings.pauseTileLoading}
-            aria-label="Pause tile loading"
+            aria-label="Pause tile loading while moving"
             onCheckedChange={onSetPauseTileLoading}
           >
             <Switch.Thumb className="lm-switch-thumb" />
@@ -259,12 +293,13 @@ export function DisplayPanel({
         <h5>Controls &amp; Capture</h5>
         <label className="lm-slider-row">
           <span>
-            Mouse sensitivity ({controlsSettings.mouseSensitivity.toFixed(1)}×)
+            Fly mouse sensitivity (
+            {controlsSettings.mouseSensitivity.toFixed(1)}×)
           </span>
           <input
             type="range"
             className="lm-range"
-            aria-label="Mouse sensitivity"
+            aria-label="Fly mouse sensitivity"
             min={0.5}
             max={2.5}
             step={0.1}
@@ -278,11 +313,11 @@ export function DisplayPanel({
         </label>
 
         <div className="lm-row lm-row-inner">
-          <strong>Invert Mouse</strong>
+          <strong>Invert Mouse in Fly</strong>
           <Switch.Root
             className="lm-switch"
             checked={controlsSettings.invertMouse}
-            aria-label="Invert mouse"
+            aria-label="Invert mouse in Fly"
             onCheckedChange={(checked) => {
               onSetControlsSettings({ invertMouse: checked });
             }}
@@ -315,26 +350,7 @@ export function DisplayPanel({
         </button>
       </div>
 
-      <div className="lm-credits">
-        <strong>The Storm LiveMap</strong> ·{" "}
-        <a
-          href="https://docs.ts-mc.net/survival/livemap/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          LiveMap Guide
-        </a>
-        <br />
-        3D renderer Powered by{" "}
-        <a
-          href="https://bluemap.bluecolored.de/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          BlueMap 5.29
-        </a>
-        .
-      </div>
+      <Credits engineVersion={engineVersion} />
     </>
   );
 }
