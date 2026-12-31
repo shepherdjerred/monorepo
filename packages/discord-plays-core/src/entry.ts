@@ -24,7 +24,7 @@ export function readPeerUserbotIds(): readonly string[] {
 export type GameObservabilityOptions = {
   /** Resource `service.name` for tracing (e.g. "discord-plays-pokemon"). */
   serviceName: string;
-  /** Errors DSN baked per game; ERRORS_DSN or legacy BUGSINK_DSN overrides it. */
+  /** Errors DSN baked per game; ERRORS_DSN overrides it. */
   bugsinkDsn: string;
   /** Structured logger the shared modules log through (the game's winston logger). */
   logger: Logger;

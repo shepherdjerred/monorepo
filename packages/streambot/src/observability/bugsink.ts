@@ -52,8 +52,8 @@ export function browserBugsink(
 }
 
 /**
- * Initialize Bugsink error reporting. No-op when neither ERRORS_DSN nor legacy
- * BUGSINK_DSN is set (local dev). VERSION is baked into the image (buildImageHelper) and ENVIRONMENT is
+ * Initialize Errors reporting. No-op when ERRORS_DSN is unset (local dev).
+ * VERSION is baked into the image (buildImageHelper) and ENVIRONMENT is
  * provided by the homelab deployment; both surface as the Bugsink
  * release/environment so issues are attributable to a deploy.
  *

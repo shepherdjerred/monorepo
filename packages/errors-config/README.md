@@ -93,13 +93,12 @@ Public pages that are mostly text start with `reportStaticErrorsOnDemand`
 (`./browser-on-demand`) instead of `initStaticBrowserErrors`. It takes the same
 options and downloads the SDK only after something fails.
 
-Applications pass `ERRORS_DSN` (with `resolveErrorsDsn` falling back to legacy
-`BUGSINK_DSN`), `VERSION` (release), and `ENVIRONMENT` explicitly from their
-bootstrap configuration. The canonical name wins when both are set, and a blank
-value counts as unset. Hub resolves its second, Temporal-project DSN with
-`resolveTemporalErrorsDsn` (`TEMPORAL_ERRORS_DSN`, then `TEMPORAL_BUGSINK_DSN`);
-the two pairs never substitute for each other. `errorsServerOptions` rejects any
-ambient `SENTRY_*` environment variables and keeps Sentry SDK tracing off.
+Applications pass `ERRORS_DSN` (resolved via `resolveErrorsDsn`), `VERSION`
+(release), and `ENVIRONMENT` explicitly from their bootstrap configuration. A
+blank value counts as unset. Hub resolves its second, Temporal-project DSN with
+`resolveTemporalErrorsDsn` (`TEMPORAL_ERRORS_DSN`); the two variables never
+substitute for each other. `errorsServerOptions` rejects any ambient `SENTRY_*`
+environment variables and keeps Sentry SDK tracing off.
 
 ### Hosted Bun server
 

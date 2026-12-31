@@ -2,7 +2,7 @@
 
 ### Activity failure reports
 
-Every production worker Deployment sets `BUGSINK_DSN` and opens egress to
+Every production worker Deployment sets `ERRORS_DSN` and opens egress to
 Errors ingest; the homelab fleet policy test fails when a rendered worker does
 not. A production worker without a DSN still starts and logs an error.
 

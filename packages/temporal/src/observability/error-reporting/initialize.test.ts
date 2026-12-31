@@ -13,7 +13,6 @@ test.each([undefined, ""])(
     const error = vi.spyOn(console, "error").mockReturnValue();
     initializeErrorReporting({
       ERRORS_DSN: dsn,
-      BUGSINK_DSN: dsn,
       ENVIRONMENT: "production",
       TEMPORAL_WORKER_ROLE: "merge",
     });
@@ -33,21 +32,10 @@ test("a local worker without a DSN stays quiet", () => {
   expect(error).not.toHaveBeenCalled();
 });
 
-test.each([
-  ["new only", { ERRORS_DSN: "http://new@127.0.0.1:1/12" }, "new"],
-  ["old only", { BUGSINK_DSN: "http://old@127.0.0.1:1/12" }, "old"],
-  [
-    "both",
-    {
-      ERRORS_DSN: "http://new@127.0.0.1:1/12",
-      BUGSINK_DSN: "http://old@127.0.0.1:1/13",
-    },
-    "new",
-  ],
-])("a worker reports with the %s DSN", (_name, env, publicKey) => {
+test("a worker reports with ERRORS_DSN", () => {
   vi.spyOn(console, "warn").mockReturnValue();
-  initializeErrorReporting(env);
-  expect(Sentry.getClient()?.getDsn()?.publicKey).toBe(publicKey);
+  initializeErrorReporting({ ERRORS_DSN: "http://new@127.0.0.1:1/12" });
+  expect(Sentry.getClient()?.getDsn()?.publicKey).toBe("new");
 });
 
 test("a configured worker initializes reporting without logging the DSN", () => {
@@ -56,7 +44,7 @@ test("a configured worker initializes reporting without logging the DSN", () => 
     vi.spyOn(console, "warn").mockReturnValue(),
   ];
   initializeErrorReporting({
-    BUGSINK_DSN: "http://publickey@127.0.0.1:1/12",
+    ERRORS_DSN: "http://publickey@127.0.0.1:1/12",
     ENVIRONMENT: "production",
   });
   expect(Sentry.getClient()?.getOptions().dsn).toBe(

@@ -49,7 +49,7 @@ export async function runUiTests(run: UiTestRun): Promise<number> {
         DATABASE_URL: "",
         HOST: "127.0.0.1",
         PORT: String(port),
-        BUGSINK_DSN: "",
+        ERRORS_DSN: "",
         VAULT_PATH: scratch,
       },
       stdout: "inherit",

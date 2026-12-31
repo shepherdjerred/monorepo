@@ -3,10 +3,9 @@ import { expect, test } from "vitest";
 import { BootstrapSchema } from "./config.ts";
 import { initializeTelemetry } from "./telemetry.ts";
 
-test("telemetry resolves the same Errors DSN as startup, from either name", () => {
+test("telemetry resolves the same Errors DSN as startup", () => {
   const env = {
     ERRORS_DSN: "http://new@errors.invalid/1",
-    BUGSINK_DSN: "http://old@errors.invalid/2",
   };
   const config = BootstrapSchema.parse({
     DATABASE_URL: "postgresql://golink-postgresql:5432/golink_db",
@@ -17,6 +16,9 @@ test("telemetry resolves the same Errors DSN as startup, from either name", () =
   // The reporter throws when a second initialization names another DSN.
   initializeTelemetry(config, false);
   expect(() => {
-    initializeTelemetry({ ...config, ERRORS_DSN: undefined }, false);
+    initializeTelemetry(
+      { ...config, ERRORS_DSN: "http://other@errors.invalid/2" },
+      false,
+    );
   }).toThrow("different DSN");
 });

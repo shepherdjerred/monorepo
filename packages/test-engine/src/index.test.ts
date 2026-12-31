@@ -83,7 +83,6 @@ describe("test-engine startup", () => {
           ...Object.fromEntries(inherited),
           ...scenario.env,
           ERRORS_DSN: "",
-          BUGSINK_DSN: "",
           PORT: "0",
         })
         .quiet()

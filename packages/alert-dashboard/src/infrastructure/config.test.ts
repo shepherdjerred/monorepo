@@ -51,25 +51,9 @@ test("Merge bootstrap and producer credentials are isolated", () => {
 });
 
 test.each([
-  ["neither", {}, undefined],
-  ["old only", { TEMPORAL_BUGSINK_DSN: "http://old@errors.invalid/2" }, "old"],
-  ["new only", { TEMPORAL_ERRORS_DSN: "http://new@errors.invalid/1" }, "new"],
-  [
-    "both",
-    {
-      TEMPORAL_ERRORS_DSN: "http://new@errors.invalid/1",
-      TEMPORAL_BUGSINK_DSN: "http://old@errors.invalid/2",
-    },
-    "new",
-  ],
-  [
-    "new empty",
-    {
-      TEMPORAL_ERRORS_DSN: "",
-      TEMPORAL_BUGSINK_DSN: "http://old@errors.invalid/2",
-    },
-    "old",
-  ],
+  ["unset", {}, undefined],
+  ["configured", { TEMPORAL_ERRORS_DSN: "http://new@errors.invalid/1" }, "new"],
+  ["empty", { TEMPORAL_ERRORS_DSN: "" }, undefined],
   [
     "Hub's own DSN only",
     { ERRORS_DSN: "http://hub@errors.invalid/3" },

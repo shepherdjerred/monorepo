@@ -14,44 +14,31 @@ import {
 } from "@shepherdjerred/errors-config/server";
 
 const NEW = "http://new@errors.invalid/1";
-const OLD = "http://old@errors.invalid/2";
 
 describe.each([
   {
     resolve: resolveErrorsDsn,
     canonical: "ERRORS_DSN",
-    legacy: "BUGSINK_DSN",
   },
   {
     resolve: resolveTemporalErrorsDsn,
     canonical: "TEMPORAL_ERRORS_DSN",
-    legacy: "TEMPORAL_BUGSINK_DSN",
   },
-])("$canonical with $legacy fallback", ({ resolve, canonical, legacy }) => {
+])("$canonical resolution", ({ resolve, canonical }) => {
   test.each([
-    ["neither", undefined, undefined, undefined],
-    ["old only", undefined, OLD, OLD],
-    ["new only", NEW, undefined, NEW],
-    ["both, different values", NEW, OLD, NEW],
-    ["new empty, old set", "", OLD, OLD],
-    ["new blank, old set", "  ", OLD, OLD],
-    ["new set, old empty", NEW, "", NEW],
-    ["both empty", "", "", undefined],
-    ["surrounding whitespace", ` ${NEW}\n`, undefined, NEW],
-  ])("%s", (_name, newValue, oldValue, expected) => {
-    expect(resolve({ [canonical]: newValue, [legacy]: oldValue })).toBe(
-      expected,
-    );
+    ["unset", undefined, undefined],
+    ["configured", NEW, NEW],
+    ["empty", "", undefined],
+    ["blank", "  ", undefined],
+    ["surrounding whitespace", ` ${NEW}\n`, NEW],
+  ])("%s", (_name, value, expected) => {
+    expect(resolve({ [canonical]: value })).toBe(expected);
   });
 });
 
 test("a process's own DSN and the Temporal DSN never stand in for each other", () => {
-  expect(
-    resolveTemporalErrorsDsn({ ERRORS_DSN: NEW, BUGSINK_DSN: OLD }),
-  ).toBeUndefined();
-  expect(
-    resolveErrorsDsn({ TEMPORAL_ERRORS_DSN: NEW, TEMPORAL_BUGSINK_DSN: OLD }),
-  ).toBeUndefined();
+  expect(resolveTemporalErrorsDsn({ ERRORS_DSN: NEW })).toBeUndefined();
+  expect(resolveErrorsDsn({ TEMPORAL_ERRORS_DSN: NEW })).toBeUndefined();
 });
 
 const Report = z.object({
@@ -76,7 +63,7 @@ test("startup and explicit failures are sent once with their message, tags and t
   });
   try {
     initServerErrorReporting({
-      BUGSINK_DSN: `http://public@127.0.0.1:${String(server.port)}/1`,
+      ERRORS_DSN: `http://public@127.0.0.1:${String(server.port)}/1`,
       ENVIRONMENT: "test",
       VERSION: "release",
     });

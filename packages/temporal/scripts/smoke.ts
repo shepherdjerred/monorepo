@@ -189,8 +189,6 @@ async function main(): Promise<void> {
     "FEATURE_FLAGS_MODE=disabled",
     "-e",
     "ERRORS_DSN=",
-    "-e",
-    "BUGSINK_DSN=",
     IMAGE,
   ]);
   if (run.code !== 0) {

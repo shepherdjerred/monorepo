@@ -194,7 +194,6 @@ const commands: Record<string, SmokeCommand> = {
       TEMPORAL_METRICS_ADDRESS: "127.0.0.1:0",
       APP_METRICS_PORT: "0",
       ERRORS_DSN: "",
-      BUGSINK_DSN: "",
       // main() calls initializeCallGraphTracing() -> initFeatureFlags()
       // before it ever gets to "Connecting to Temporal server", and that has
       // no default mode on purpose (see FEATURE_FLAGS_MODE's own error

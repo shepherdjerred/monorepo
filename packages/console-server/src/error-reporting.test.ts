@@ -89,7 +89,6 @@ test("opted-in console listeners send useful errors without credentials and flus
     await expect(
       runWithConsoleErrorReporting(() => Promise.reject(startupFailure), {
         ERRORS_DSN: config.dsn,
-        BUGSINK_DSN: "http://public@127.0.0.1:1234/2",
         ENVIRONMENT: "test",
         VERSION: "test-release",
       }),
@@ -135,22 +134,9 @@ test("opted-in console listeners send useful errors without credentials and flus
 });
 
 test.each([
-  ["old only", { BUGSINK_DSN: "http://old@errors.invalid/2" }, "old"],
-  ["new only", { ERRORS_DSN: "http://new@errors.invalid/1" }, "new"],
-  [
-    "both",
-    {
-      ERRORS_DSN: "http://new@errors.invalid/1",
-      BUGSINK_DSN: "http://old@errors.invalid/2",
-    },
-    "new",
-  ],
-  [
-    "new empty",
-    { ERRORS_DSN: "", BUGSINK_DSN: "http://old@errors.invalid/2" },
-    "old",
-  ],
-  ["neither", {}, undefined],
+  ["configured", { ERRORS_DSN: "http://new@errors.invalid/1" }, "new"],
+  ["empty", { ERRORS_DSN: "" }, undefined],
+  ["unset", {}, undefined],
 ])("console bootstrap DSN: %s", (_name, env, expectedKey) => {
   const { dsn, environment } = consoleErrorReportingFromEnv(env);
   expect(dsn === undefined ? undefined : new URL(dsn).username).toBe(

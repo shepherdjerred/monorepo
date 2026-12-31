@@ -15,7 +15,6 @@ function serverEnv(overrides: Record<string, string>): Record<string, string> {
   return {
     ...inherited,
     ERRORS_DSN: "",
-    BUGSINK_DSN: "",
     FEATURE_FLAGS_MODE: "disabled",
     HOST: "127.0.0.1",
     ...overrides,

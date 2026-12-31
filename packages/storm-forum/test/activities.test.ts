@@ -62,27 +62,13 @@ describe("independent housekeeping outcomes", () => {
   });
   it.each([
     [
-      "old only",
-      undefined,
-      "http://old@errors.invalid/2",
-      "http://old@errors.invalid/2",
-    ],
-    [
-      "new only",
+      "configured",
       "http://new@errors.invalid/1",
-      undefined,
       "http://new@errors.invalid/1",
     ],
-    [
-      "both",
-      "http://new@errors.invalid/1",
-      "http://old@errors.invalid/2",
-      "http://new@errors.invalid/1",
-    ],
-    ["neither", undefined, undefined, undefined],
-  ])("imports with the %s DSN", async (_name, newValue, oldValue, dsn) => {
-    vi.stubEnv("ERRORS_DSN", newValue);
-    vi.stubEnv("BUGSINK_DSN", oldValue);
+    ["unset", undefined, undefined],
+  ])("imports with the %s DSN", async (_name, value, dsn) => {
+    vi.stubEnv("ERRORS_DSN", value);
     try {
       await importStormForumErrors("prod");
       expect(mocks.importErrors).toHaveBeenLastCalledWith({

@@ -53,7 +53,6 @@ export function initializeObservability(
 ) {
   initTrackerErrorReporting({
     ERRORS_DSN: config.ERRORS_DSN,
-    BUGSINK_DSN: config.BUGSINK_DSN,
     ENVIRONMENT: config.ENVIRONMENT,
     VERSION: config.VERSION,
   });

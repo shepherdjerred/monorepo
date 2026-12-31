@@ -41,13 +41,12 @@ function firstConfigured(
 }
 
 /**
- * Resolve the process's own Errors DSN from canonical `ERRORS_DSN`, falling
- * back to legacy `BUGSINK_DSN`. The canonical name wins when both are set.
+ * Resolve the process's own Errors DSN from canonical `ERRORS_DSN`.
  */
 export function resolveErrorsDsn(
   env: Environment = Bun.env,
 ): string | undefined {
-  return firstConfigured(env, ["ERRORS_DSN", "BUGSINK_DSN"]);
+  return firstConfigured(env, ["ERRORS_DSN"]);
 }
 
 /**
@@ -57,7 +56,7 @@ export function resolveErrorsDsn(
 export function resolveTemporalErrorsDsn(
   env: Environment = Bun.env,
 ): string | undefined {
-  return firstConfigured(env, ["TEMPORAL_ERRORS_DSN", "TEMPORAL_BUGSINK_DSN"]);
+  return firstConfigured(env, ["TEMPORAL_ERRORS_DSN"]);
 }
 
 /** Parsed origin, key, and project ID from a Sentry/Errors DSN. */
@@ -373,7 +372,7 @@ export async function runWithServerErrors(
 /**
  * Fail when any `SENTRY_*` variable is set. The Node SDK falls back to these
  * for undefined options and reads trace propagation ones unconditionally, so
- * Bugsink configuration must come only from the application's `BUGSINK_*`
+ * Errors configuration must come only from the application's `ERRORS_*`
  * settings.
  */
 export function assertNoSentryEnvironment(
@@ -384,7 +383,7 @@ export function assertNoSentryEnvironment(
     .toSorted();
   if (present.length > 0) {
     throw new Error(
-      `Unsupported Sentry SDK environment variables: ${present.join(", ")}. Configure error reporting through ERRORS_DSN (or legacy BUGSINK_DSN).`,
+      `Unsupported Sentry SDK environment variables: ${present.join(", ")}. Configure error reporting through ERRORS_DSN.`,
     );
   }
 }

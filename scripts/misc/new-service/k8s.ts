@@ -50,7 +50,7 @@ function buildContainerEnvLines(
   }
   if (errors && errorsProject !== undefined) {
     lines.push(
-      `          BUGSINK_DSN: EnvValue.fromValue(\`http://${errorsProject.publicKey}@\${ERRORS_INGEST_ENDPOINT.host}:\${String(ERRORS_INGEST_ENDPOINT.port)}/${String(errorsProject.id)}\`),`,
+      `          ERRORS_DSN: EnvValue.fromValue(\`http://${errorsProject.publicKey}@\${ERRORS_INGEST_ENDPOINT.host}:\${String(ERRORS_INGEST_ENDPOINT.port)}/${String(errorsProject.id)}\`),`,
     );
   }
   return lines;
