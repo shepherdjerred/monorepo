@@ -1098,3 +1098,42 @@ test("erases case content, edits and pending outbox work and honors source tombs
   ).toBeNull();
   expect(await store.ingest(report)).toEqual({ deleted: true });
 });
+
+test("isolates exact Tracker links and exposes only per-case reply metadata", async () => {
+  const trackerId = "AI-420";
+  const linked = await Promise.all(
+    Array.from({ length: 3 }, async () => {
+      const report = reception({
+        requester: "Private follow-up requester",
+        title: "Private follow-up subject",
+        body: "Private follow-up inbound",
+      });
+      const receipt = created(await store.ingest(report));
+      return store.link(operator, { ...write(receipt), trackerId });
+    }),
+  );
+  const [target, ...others] = linked;
+  if (target === undefined) throw new Error("Expected a linked case");
+  const decoy = created(await store.ingest(reception()));
+  await store.link(operator, { ...write(decoy), trackerId: "AI-4200" });
+  await store.approve(operator, {
+    ...write(target),
+    body: "Private follow-up reply",
+  });
+
+  const result = await store.trackerFollowups({ trackerId });
+  expect(result.items.map(({ id }) => id)).toEqual(
+    linked.map(({ id }) => id).sort((a, b) => caseNumber(b) - caseNumber(a)),
+  );
+  expect(result.items.find(({ id }) => id === target.id)?.lastReply).toEqual({
+    createdAt: expect.any(String),
+    delivery: "pending",
+  });
+  for (const other of others) {
+    expect(result.items.find(({ id }) => id === other.id)).toMatchObject({
+      lastReply: null,
+      state: "needs-reply",
+    });
+  }
+  expect(JSON.stringify(result)).not.toMatch(/private follow-up/iu);
+});

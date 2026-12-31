@@ -77,6 +77,7 @@ import {
   type TsmcStaffReadSchema,
 } from "./tsmc-staff.ts";
 import type { TsmcStaffWriteSchema } from "./tsmc-snapshot.ts";
+import { trackerFollowups } from "./tracker-followups.ts";
 
 function searchScope(
   actor: Principal,
@@ -210,6 +211,10 @@ export class SupportStore extends CaseWrites {
     });
     if (row === null) throw new SupportStoreError("NOT_FOUND", "No such case");
     return detail(row);
+  }
+
+  trackerFollowups(input: Parameters<typeof trackerFollowups>[1]) {
+    return trackerFollowups(this.db, input);
   }
 
   async counts(actor: Principal): Promise<CaseCounts> {

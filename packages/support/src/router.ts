@@ -49,6 +49,7 @@ import { perform, type Context } from "./router/context.ts";
 import { scoutAttachmentRouter } from "./router/scout-attachments.ts";
 import { scoutNotificationRouter } from "./router/scout-notifications.ts";
 import { isTsmcSystemReporter } from "./store/tsmc-cases.ts";
+import { TrackerFollowupsSchema } from "./store/tracker-followups.ts";
 import { TsmcNativeIntakeSchema } from "./store/tsmc-native-intake.ts";
 import { requireTsmcStaff, TsmcStaffReadSchema } from "./store/tsmc-staff.ts";
 import { TsmcStaffWriteSchema } from "./store/tsmc-snapshot.ts";
@@ -278,6 +279,11 @@ export const appRouter = router({
   get: caseProcedure
     .input(CaseRefSchema)
     .query(({ ctx, input }) => perform(() => ctx.store.get(ctx.actor, input))),
+  trackerFollowups: operatorProcedure
+    .input(TrackerFollowupsSchema)
+    .query(({ ctx, input }) =>
+      perform(() => ctx.store.trackerFollowups(input)),
+    ),
   counts: caseProcedure.query(({ ctx }) =>
     perform(() => ctx.store.counts(ctx.actor)),
   ),

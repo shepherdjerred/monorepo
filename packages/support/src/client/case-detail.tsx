@@ -17,26 +17,15 @@ import {
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import type {
-  CaseDetail as CaseRecord,
-  DeliveryState,
-} from "@shepherdjerred/ops-model/support/contract.ts";
+import type { CaseDetail as CaseRecord } from "@shepherdjerred/ops-model/support/contract.ts";
 import { useCaseActions } from "./case-actions.ts";
 import { CaseComposer } from "./case-composer.tsx";
 import { CaseControls } from "./case-controls.tsx";
 import { CONTEXT_LABELS } from "./case-form.tsx";
 import { CHANNEL_LABELS } from "./case-queue.tsx";
 import { loadFailed, protectedResult } from "./inbox-data.ts";
-import { PRODUCTS } from "./inbox-model.ts";
+import { DELIVERY_LABELS, PRODUCTS } from "./inbox-model.ts";
 import { useTRPCClient } from "./trpc.ts";
-
-const DELIVERY_LABELS: Readonly<Record<DeliveryState, string>> = {
-  pending: "Queued",
-  sending: "Sending",
-  delivered: "Delivered",
-  failed: "Delivery failed",
-  unknown: "Delivery unknown",
-};
 
 function Conversation({
   record,
@@ -168,7 +157,7 @@ function CaseRecordView({
         <p className="support-copy-muted">
           {record.requester ?? "Requester"} · {CHANNEL_LABELS[record.channel]}
         </p>
-        <CaseControls record={record} actions={actions} />
+        <CaseControls record={record} actions={actions} scope={scope} />
         <Context record={record} />
         {record.destination?.public === true && (
           <div className="support-public">

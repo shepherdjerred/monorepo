@@ -166,6 +166,17 @@ test("accepts only the operator from the private proxy", async () => {
   }
 });
 
+test("restricts Tracker follow-ups to operators", async () => {
+  const query = new URLSearchParams({
+    input: JSON.stringify({ trackerId: "AI-420" }),
+  });
+  const route = `trackerFollowups?${query}`;
+  const agent = await rpc(route, { bearer: agentToken });
+  const adapter = await rpc(route, { bearer: mediaToken });
+  expect(agent.status).toBe(403);
+  expect(adapter.status).toBe(401);
+});
+
 test("requires a same-origin operator mutation", async () => {
   const response = await rpc("approve", {
     viewer: login,
