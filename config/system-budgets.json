@@ -732,16 +732,16 @@
     "packages/scout-for-lol/packages/design-system": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 22522,
-        "modules": 201,
-        "transitivePairs": 869,
-        "edgesPerModule": 2,
-        "exports": 1178,
+        "sourceLines": 23282,
+        "modules": 211,
+        "transitivePairs": 904,
+        "edgesPerModule": 2.01,
+        "exports": 1228,
         "entryPoints": 33,
         "versionedIds": 2,
         "workspaceDeps": 6
       },
-      "reason": "1. Requirement: AI-2798, the Scout redesign, has about 17 pages that need the same title, rows, pickers, forms and empty states, so they are built once in the design system. About 40% of the added lines are stories and tests. 2. Existing modules: Panel, Chip, Fold, the fields, select, dialog, HeroPanel and the page states are reused or extended; none offered a page title, sentence, switch or standings row, radio cards or a multi-select. 3. Nothing is deleted: the pages that will use these pieces still carry their own markup, which each page PR replaces."
+      "reason": "1. Requirement: AI-2798, the Scout redesign, has about 17 pages that need the same title, rows, pickers, forms and empty states, plus an ask bar (Home, Explore), stacked faces (server cards), a progress bar (Challenges) and a broken-channel banner (Manage). 2. Existing modules: Panel, Chip, Fold, the fields, select, dialog, HeroPanel and the page states are reused or extended; none offered a page title, sentence, switch or standings row, radio cards or a multi-select. WarningBanner is built on Alert. The ask bar uses Chip; the only send-or-stop composer is the app's ExploreComposer, tied to its tRPC and form state, which can now sit in AskBarFrame. FaceStack is built from PersonInitial; it replaces the hand-written pair in the app's server-duos.tsx. ProgressBar is a labelled native progress element: WinRateBar states a win share and the art kit's ProgressRing is a decorative ring; it replaces the hand-written step bar in the app's onboarding-shell.tsx. 3. Nothing is deleted here: the page PRs replace that app markup, the server and setup page PRs the two copies named above."
     },
     "packages/scout-for-lol/packages/domain": {
       "mode": "growing",
