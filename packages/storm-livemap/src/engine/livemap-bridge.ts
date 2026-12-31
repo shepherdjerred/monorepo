@@ -23,6 +23,14 @@ import {
   readViewMode,
 } from "#src/engine/livemap-readers.ts";
 import { EngineEmitter } from "#src/engine/engine-emitter.ts";
+import {
+  applyChunkBorders,
+  applyControlsSettings,
+  applyPauseTileLoading,
+  applySuperSampling,
+  applyViewDistances,
+  readControlsSettings,
+} from "#src/engine/livemap-controls.ts";
 
 const PLAYER_POLL_INTERVAL_MS = 3000;
 
@@ -179,6 +187,7 @@ export class LiveMapEngine implements LiveMapEngineContract {
         followingPlayerName: null,
         renderSettings: this.renderSettings,
         controlsSettings: this.controlsSettings,
+        engineVersion: null,
       };
     }
 
@@ -189,6 +198,7 @@ export class LiveMapEngine implements LiveMapEngineContract {
     const followed = readFollowedPlayer(app);
 
     this.renderSettings = readRenderSettings(app, this.renderSettings);
+    this.controlsSettings = readControlsSettings(app, this.controlsSettings);
 
     return {
       ready: true,
@@ -201,7 +211,14 @@ export class LiveMapEngine implements LiveMapEngineContract {
       followingPlayerName: followed.name,
       renderSettings: this.renderSettings,
       controlsSettings: this.controlsSettings,
+      engineVersion: app.settings?.version ?? null,
     };
+  }
+
+  // BlueMap stores its settings only when asked to.
+  private commitSettings(): void {
+    this.app?.saveUserSettings?.();
+    this.refreshSnapshot();
   }
 
   private refreshSnapshot(): void {
@@ -390,15 +407,8 @@ export class LiveMapEngine implements LiveMapEngineContract {
 
   readonly setSuperSampling = (scale: number): void => {
     this.renderSettings = { ...this.renderSettings, superSampling: scale };
-    if (this.app?.setSuperSampling !== undefined) {
-      this.app.setSuperSampling(scale);
-    } else if (this.app?.mapViewer?.setSuperSampling !== undefined) {
-      this.app.mapViewer.setSuperSampling(scale);
-    } else if (this.app?.mapViewer !== undefined) {
-      this.app.mapViewer.superSampling = scale;
-      this.app.mapViewer.redraw?.();
-    }
-    this.refreshSnapshot();
+    applySuperSampling(this.app, scale);
+    this.commitSettings();
   };
 
   readonly setViewDistances = (hires: number, lowres: number): void => {
@@ -407,43 +417,26 @@ export class LiveMapEngine implements LiveMapEngineContract {
       hiresDistance: hires,
       lowresDistance: lowres,
     };
-    if (this.app?.setHiresViewDistance !== undefined) {
-      this.app.setHiresViewDistance(hires);
-    } else if (this.app?.mapViewer?.data !== undefined) {
-      this.app.mapViewer.data.loadedHiresViewDistance = hires;
-    }
-    if (this.app?.setLowresViewDistance !== undefined) {
-      this.app.setLowresViewDistance(lowres);
-    } else if (this.app?.mapViewer?.data !== undefined) {
-      this.app.mapViewer.data.loadedLowresViewDistance = lowres;
-    }
-    this.app?.mapViewer?.updateLoadedMapArea?.();
-    this.refreshSnapshot();
+    applyViewDistances(this.app, hires, lowres);
+    this.commitSettings();
   };
 
   readonly setChunkBorders = (enabled: boolean): void => {
     this.renderSettings = { ...this.renderSettings, chunkBorders: enabled };
-    const uniform = this.app?.mapViewer?.data?.uniforms?.chunkBorders;
-    if (this.app?.setChunkBorders !== undefined) {
-      this.app.setChunkBorders(enabled);
-    } else if (this.app?.setShowChunkBorders !== undefined) {
-      this.app.setShowChunkBorders(enabled);
-    } else if (uniform !== undefined) {
-      uniform.value = enabled;
-      this.app?.mapViewer?.redraw?.();
-    }
-    this.refreshSnapshot();
+    applyChunkBorders(this.app, enabled);
+    this.commitSettings();
   };
 
   readonly setPauseTileLoading = (paused: boolean): void => {
     this.renderSettings = { ...this.renderSettings, pauseTileLoading: paused };
-    this.app?.setPauseTileLoading?.(paused);
-    this.refreshSnapshot();
+    applyPauseTileLoading(this.app, paused);
+    this.commitSettings();
   };
 
   readonly setControlsSettings = (next: Partial<ControlsSettings>): void => {
     this.controlsSettings = { ...this.controlsSettings, ...next };
-    this.refreshSnapshot();
+    applyControlsSettings(this.app, next);
+    this.commitSettings();
   };
 
   readonly resetAllSettings = (): void => {

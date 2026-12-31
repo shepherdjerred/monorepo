@@ -77,6 +77,8 @@ export class MockLiveMapEngine implements LiveMapEngine {
       followingPlayerName: followed?.name ?? null,
       renderSettings: this.renderSettings,
       controlsSettings: this.controlsSettings,
+      // Only a running BlueMap knows its version.
+      engineVersion: null,
     };
   }
 
