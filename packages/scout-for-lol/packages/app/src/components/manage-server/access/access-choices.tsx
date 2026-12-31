@@ -6,6 +6,7 @@ import {
   type Permission,
   type PermissionSet,
 } from "@scout-for-lol/data";
+import { Checkbox } from "@scout-for-lol/design-system/components/forms/checkbox";
 import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { Fold } from "@scout-for-lol/design-system/components/surfaces/fold";
 import { permissionLabel } from "#src/components/chrome/forbidden-panel.tsx";
@@ -26,6 +27,10 @@ export type AccessChoicesProps = {
   locked?: readonly Permission[];
 };
 
+/** A neutral tick: gold is kept for "you". */
+const TICK =
+  "border-[var(--scout-color-text-muted)] data-[state=checked]:border-[var(--scout-color-text)] data-[state=checked]:bg-[var(--scout-color-text)] data-[state=checked]:text-[var(--scout-color-surface)] disabled:cursor-not-allowed disabled:opacity-50";
+
 function PermissionBoxes(props: AccessChoicesProps) {
   const selected = new Set(props.selected.map((one) => permissionKey(one)));
   const locked = new Set((props.locked ?? []).map((one) => permissionKey(one)));
@@ -38,21 +43,20 @@ function PermissionBoxes(props: AccessChoicesProps) {
         const checked = selected.has(key);
         return (
           <label key={key} htmlFor={id} className="flex items-start gap-2">
-            <input
+            <Checkbox
               id={id}
               name={`${props.idPrefix}-permission`}
               value={key}
-              type="checkbox"
-              className="mt-1 size-4"
+              className={TICK}
               checked={checked}
               disabled={
                 checked
                   ? locked.has(key)
                   : !props.perms.can(permission.resource, permission.action)
               }
-              onChange={(event) => {
+              onCheckedChange={(next) => {
                 props.onChange(
-                  event.currentTarget.checked
+                  next === true
                     ? [...props.selected, permission]
                     : props.selected.filter(
                         (one) => permissionKey(one) !== key,

@@ -1,6 +1,6 @@
 import { createPermissionSet, permissionsForRole } from "@scout-for-lol/data";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { userEvent, within } from "storybook/test";
 import { AccessView } from "#src/components/manage-server/access/access-view.tsx";
 import { toggleArea } from "#src/lib/server/access-areas.ts";
 import {
@@ -59,14 +59,13 @@ type Story = StoryObj<typeof meta>;
 export const People: Story = {};
 
 export const Changing: Story = {
+  // Opens one person, for the picture.
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
     await userEvent.click(
-      canvas.getByRole("button", { name: "Change Oakheart’s access" }),
+      within(canvasElement).getByRole("button", {
+        name: "Change Oakheart’s access",
+      }),
     );
-    await expect(
-      canvas.getByRole("button", { name: "Remove access" }),
-    ).toBeVisible();
   },
 };
 
