@@ -30,8 +30,8 @@ public final class SpellHits {
   }
 
   /**
-   * A blow of {@code caster}'s {@code spell} landed. Listeners get the player the spell holds,
-   * which may have left the server since.
+   * A blow of {@code caster}'s {@code spell} landed. Listeners get the player the spell holds. A
+   * cast dropped by {@link #forget} no longer reaches them.
    */
   public void landed(Player caster, String spell) {
     if (unlanded.remove(new Pending(caster.getUniqueId(), spell))) {

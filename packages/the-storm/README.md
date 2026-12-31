@@ -5364,8 +5364,9 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
 - Every gameplay total leaves out NPCs and staff in vanish (`GameCounters.countable`). Elevator
   rides and switches, light switches included, are `mechanic_uses`. `skill_abilities` counts each ability
   that starts. `spell_hits` counts a cast once when its first blow lands through `Harm` (per-player
-  casts are already in the stats snapshot). Spells that only move, trap or help never count, nor do
-  the retaliation of a defensive buff or a summoned creature's own attacks.
+  casts are already in the stats snapshot). A shove with no damage, such as Gust, is a blow. Spells
+  that never strike through `Harm` (Swap, Banish, Snare and other movement, trap and help spells)
+  never count, nor do the retaliation of a defensive buff or a summoned creature's own attacks.
 
 ### Game health metrics
 

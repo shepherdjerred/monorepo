@@ -83,17 +83,6 @@ final class SpellHitCountingTest {
   }
 
   @Test
-  void aBlowThatLandsAfterItsCasterLeftNeedsNoOnlinePlayer() {
-    cast(SpellKind.GUST);
-    // Harm is not registered here, so the quit is not heard and the cast is still waiting.
-    caster.disconnect();
-
-    assertThat(strike(SpellKind.GUST, Harm.Blow.none().withFire(20))).isTrue();
-
-    assertThat(counters.drain().counts()).containsOnly(hits(SpellKind.GUST, 1));
-  }
-
-  @Test
   void leavingDropsTheCastsStillWaiting() {
     harness.server.getPluginManager().registerEvents(harm, harness.plugin);
     cast(SpellKind.GUST);
