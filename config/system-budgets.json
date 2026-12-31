@@ -452,7 +452,7 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 30082,
+        "sourceLines": 30172,
         "modules": 135,
         "transitivePairs": 1959,
         "edgesPerModule": 2.38,
@@ -461,7 +461,7 @@
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "1. Requirement: Iris must run live tsmc commands from jobs, which has no checkout, Docker or admin credential. 2. Existing module: extends mc-gate and the broker, which also refuses dangling output links, and takes the read or write decision from @shepherdjerred/mc-build instead of a second copy; that is the new workspace dependency. 3. Deleted in exchange: no module. The classifier moved out of mc-harness, so both sides share one. sourceLines 29948 -> 30082, modules 133 -> 135, exports 633 -> 639, transitivePairs 1905 -> 1959."
+      "reason": "1. Requirement: Discord writes need one approval per chat for each account, and the sandbox must not reach the signed-in Discord daemons. 2. Existing module: extends discord-gate.ts and the Seatbelt profile. 3. Deleted in exchange: nothing. The gate gained identity parsing that it did not need while every send asked. sourceLines 30082 -> 30172, modules 135 -> 135, exports 639 -> 639, transitivePairs 1959 -> 1959."
     },
     "packages/iris-ui": {
       "mode": "growing",
@@ -998,16 +998,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 111637,
-        "modules": 541,
-        "transitivePairs": 8140,
-        "edgesPerModule": 2.91,
-        "exports": 2917,
+        "sourceLines": 111846,
+        "modules": 543,
+        "transitivePairs": 8143,
+        "edgesPerModule": 2.94,
+        "exports": 2905,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 27
       },
-      "reason": "1. Requirement: operators correct accounts, load documents and read source health in Finance from the CLI (toolkit finance account, import-docs, hints, status). 2. Existing module: extends the toolkit finance command and its credential handling instead of adding a separate tool. 3. Deleted in exchange: sign-in options for four connectors that never ran; toolkit monarch and toolkit finance import-monarch go when packages/monarch is removed at the end of this stack."
+      "reason": "1. Requirement: Iris must read DMs, saved messages and search results, and keep the bot and the main Discord account apart. 2. Existing module: extends the Discord daemon and CLI; src/lib/discord/read-handlers.ts and src/commands/discord/lookup.ts hold the lookups because handlers.ts and discord.ts are at the file length limit, and their shared imports raise edgesPerModule. 3. Deleted in exchange: nothing. sourceLines 111637 -> 111846, modules 541 -> 543, transitivePairs 8140 -> 8143, edgesPerModule 2.91 -> 2.94, exports 2917 -> 2905, which includes growth main had not recorded."
     },
     "packages/tracker": {
       "mode": "growing",

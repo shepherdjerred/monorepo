@@ -1,4 +1,5 @@
 import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
+import { buildSlashInteraction } from "@shepherdjerred/discord-user-gateway/interactions";
 import type {
   GatewayClientOptions,
   GatewayDispatchPayload,
@@ -6,8 +7,6 @@ import type {
   GatewayWsBroadcastPayload,
 } from "@shepherdjerred/discord-user-gateway/protocol";
 import { DiscordRateLimitError } from "@shepherdjerred/discord-user-gateway/rest";
-import { z } from "zod";
-import type { IpcMessage } from "#lib/discord/ipc.ts";
 import {
   RawDiscordChannelSchema,
   RawDiscordGuildSchema,
@@ -15,20 +14,12 @@ import {
   RawGuildMemberSchema,
   RawGuildRoleSchema,
   RawGuildSummarySchema,
-  SlashIndexSchema,
-  mapRawDiscordMessage,
   type RawDiscordChannel,
   type RawDiscordMessage,
-} from "#lib/discord/user-schemas.ts";
-
-const DISCORD_EPOCH_MS = 1_420_070_400_000n;
-let nonceCounter = 0n;
-
-function generateDiscordSnowflakeNonce(): string {
-  const timestamp = BigInt(Date.now()) - DISCORD_EPOCH_MS;
-  nonceCounter = (nonceCounter + 1n) & 4095n;
-  return String((timestamp << 22n) | nonceCounter);
-}
+} from "@shepherdjerred/discord-user-gateway/schemas";
+import { z } from "zod";
+import { mapRawDiscordMessage } from "#lib/discord/map-messages.ts";
+import type { IpcMessage } from "#lib/discord/ipc.ts";
 
 type MessageEventListener = (
   message: IpcMessage,
@@ -44,6 +35,18 @@ type UserClientEventMap = {
 
 type UserClientBuckets = {
   [K in keyof UserClientEventMap]: Set<UserClientEventMap[K]>;
+};
+
+export type UserRequestLimits = {
+  /** Smallest gap between two requests. */
+  readonly minIntervalMs: number;
+  /** A longer Retry-After fails the read instead of holding it open. */
+  readonly maxRetryWaitMs: number;
+};
+
+const NO_REQUEST_LIMITS: UserRequestLimits = {
+  minIntervalMs: 0,
+  maxRetryWaitMs: Number.POSITIVE_INFINITY,
 };
 
 /**
@@ -63,7 +66,12 @@ export class ToolkitDiscordUserClient {
     readonly broadcast: (payload: GatewayWsBroadcastPayload) => void;
   };
 
-  constructor(options: GatewayClientOptions = {}) {
+  private nextRequestAt = 0;
+
+  constructor(
+    options: GatewayClientOptions = {},
+    private readonly limits: UserRequestLimits = NO_REQUEST_LIMITS,
+  ) {
     this.gateway = new DiscordUserGatewayClient(options);
     this.ws = this.gateway.ws;
     this.gateway.on("raw", (packet) => {
@@ -124,12 +132,24 @@ export class ToolkitDiscordUserClient {
     this.gateway.destroy();
   }
 
+  private async pace(): Promise<void> {
+    const now = Date.now();
+    const slot = Math.max(now, this.nextRequestAt);
+    this.nextRequestAt = slot + this.limits.minIntervalMs;
+    if (slot > now) await Bun.sleep(slot - now);
+  }
+
   /** GET with one rate-limit wait+retry on HTTP 429. */
   async restGet(path: string, auth = true): Promise<unknown> {
+    await this.pace();
     try {
       return await this.gateway.restRequest({ path, method: "GET", auth });
     } catch (error) {
-      if (error instanceof DiscordRateLimitError && error.timeout > 0) {
+      if (
+        error instanceof DiscordRateLimitError &&
+        error.timeout > 0 &&
+        error.timeout <= this.limits.maxRetryWaitMs
+      ) {
         await Bun.sleep(error.timeout);
         return await this.gateway.restRequest({ path, method: "GET", auth });
       }
@@ -143,6 +163,7 @@ export class ToolkitDiscordUserClient {
     path: string,
     body?: unknown,
   ): Promise<unknown> {
+    await this.pace();
     return await this.gateway.restRequest({
       path,
       method,
@@ -246,27 +267,12 @@ export class ToolkitDiscordUserClient {
       throw new Error(`Channel ${params.channelId} has no guild_id`);
     }
 
-    const index = SlashIndexSchema.parse(
-      await this.fetchApplicationCommandIndex(guildId),
-    );
-    const cmd = index.application_commands.find(
-      (entry) =>
-        entry.application_id === params.botId && entry.name === params.command,
-    );
-    if (cmd === undefined) {
-      throw new Error(
-        `Slash command /${params.command} for bot ${params.botId} not found in guild ${guildId}`,
-      );
-    }
-
-    const nonce = generateDiscordSnowflakeNonce();
-    const options = (cmd.options ?? [])
-      .slice(0, params.args.length)
-      .map((option, idx) => ({
-        type: option.type,
-        name: option.name,
-        value: params.args[idx],
-      }));
+    const interaction = buildSlashInteraction({
+      ...params,
+      index: await this.fetchApplicationCommandIndex(guildId),
+      guildId,
+      sessionId: this.sessionId,
+    });
 
     // Register the reply waiter BEFORE sending POST /interactions.
     let resolveReply: ((message: IpcMessage | null) => void) | undefined;
@@ -277,7 +283,10 @@ export class ToolkitDiscordUserClient {
       resolveReply?.(null);
     }, params.timeoutMs ?? 15_000);
     const onMessage: MessageEventListener = (mapped, raw) => {
-      if (raw.channel_id === params.channelId && String(raw.nonce) === nonce) {
+      if (
+        raw.channel_id === params.channelId &&
+        String(raw.nonce) === interaction.nonce
+      ) {
         clearTimeout(timer);
         resolveReply?.(mapped);
       }
@@ -285,23 +294,7 @@ export class ToolkitDiscordUserClient {
     this.listeners.messageCreate.add(onMessage);
 
     try {
-      await this.restMutate("POST", "/interactions", {
-        type: 2,
-        application_id: params.botId,
-        guild_id: guildId,
-        channel_id: params.channelId,
-        session_id: this.sessionId ?? "0",
-        data: {
-          version: cmd.version,
-          id: cmd.id,
-          name: cmd.name,
-          type: cmd.type,
-          options,
-          application_command: cmd,
-          attachments: [],
-        },
-        nonce,
-      });
+      await this.restMutate("POST", "/interactions", interaction);
       return await replyPromise;
     } finally {
       clearTimeout(timer);

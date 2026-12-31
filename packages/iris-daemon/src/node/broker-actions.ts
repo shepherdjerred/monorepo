@@ -26,6 +26,10 @@ export function buildPolicyRuleFromDecision(
   ) {
     return null;
   }
+  // Discord writes are granted per chat at most.
+  if (decision === "always_allow" && existing.kind === "discord_write") {
+    return null;
+  }
   const expiresAt =
     decision === "approve_10m"
       ? new Date(Date.now() + TEN_MINUTES_MS).toISOString()
@@ -33,7 +37,9 @@ export function buildPolicyRuleFromDecision(
   const label =
     decision === "approve_chat" && existing.kind === "mc_command"
       ? "Allow live TSMC commands in this chat"
-      : existing.summary;
+      : decision === "approve_chat" && existing.kind === "discord_write"
+        ? `Allow Discord messages as ${String(existing.details["identity"])} in this chat`
+        : existing.summary;
   return {
     id: `rule-${crypto.randomUUID().slice(0, 8)}`,
     kind: existing.kind,

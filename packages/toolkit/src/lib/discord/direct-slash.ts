@@ -2,7 +2,7 @@ import { isDeferredReply } from "#lib/discord/deferred-reply.ts";
 import { messageMatches } from "#lib/discord/message-match.ts";
 import type { DirectSlashResponse, IpcMessage } from "#lib/discord/ipc.ts";
 import { ToolkitDiscordUserClient } from "#lib/discord/user-client.ts";
-import { isGuildTextChannelType } from "#lib/discord/user-permissions.ts";
+import { isGuildTextChannelType } from "@shepherdjerred/discord-user-gateway/permissions";
 
 export type DirectSlashGateway = {
   connect: (

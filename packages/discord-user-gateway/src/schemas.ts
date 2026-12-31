@@ -1,6 +1,5 @@
-import { formatUserTag } from "@shepherdjerred/discord-user-gateway/protocol";
+/** Discord REST and dispatch shapes, reduced to the fields callers read. */
 import { z } from "zod";
-import type { IpcMessage } from "#lib/discord/ipc.ts";
 
 const RawAuthorSchema = z.object({
   id: z.string(),
@@ -86,57 +85,46 @@ export const RawGuildSummarySchema = z.object({
     .optional(),
 });
 
-const SlashCommandOptionSchema = z.object({
-  name: z.string(),
-  type: z.number().int(),
+export const RawPrivateChannelsSchema = z.array(
+  z.object({
+    id: z.string(),
+    type: z.number().int(),
+    name: z.string().nullable().optional(),
+    last_message_id: z.string().nullable().optional(),
+    recipients: z
+      .array(
+        z.object({
+          id: z.string(),
+          username: z.string(),
+          discriminator: z.string().optional(),
+        }),
+      )
+      .default([]),
+  }),
+);
+
+export const RawSavedMessagesSchema = z.object({
+  results: z.array(
+    z.object({
+      message: RawDiscordMessageSchema.nullable(),
+      save_data: z.object({
+        channel_id: z.string(),
+        message_id: z.string(),
+        guild_id: z.string().nullable().optional(),
+        saved_at: z.string(),
+        due_at: z.string().nullable().optional(),
+      }),
+    }),
+  ),
 });
 
-const SlashCommandSchema = z.object({
-  id: z.string(),
-  application_id: z.string(),
-  name: z.string(),
-  type: z.number().int().default(1),
-  version: z.string().default("1"),
-  options: z.array(SlashCommandOptionSchema).optional(),
+export const RawMessageSearchSchema = z.object({
+  total_results: z.number().int(),
+  messages: z.array(z.array(RawDiscordMessageSchema)),
 });
 
-export const SlashIndexSchema = z.object({
-  application_commands: z.array(SlashCommandSchema).default([]),
+/** HTTP 202: Discord is still building the search index. */
+export const RawIndexPendingSchema = z.object({
+  code: z.literal(110_000),
+  retry_after: z.number().nonnegative(),
 });
-
-export function mapDiscordEmbeds(
-  embeds: readonly {
-    title?: string | null | undefined;
-    description?: string | null | undefined;
-    fields: readonly { name: string; value: string }[];
-  }[],
-): IpcMessage["embeds"] {
-  return embeds.map((embed) => ({
-    title: embed.title ?? null,
-    description: embed.description ?? null,
-    fields: embed.fields.map((field) => ({
-      name: field.name,
-      value: field.value,
-    })),
-  }));
-}
-
-export function mapRawDiscordMessage(message: RawDiscordMessage): IpcMessage {
-  return {
-    id: message.id,
-    channelId: message.channel_id,
-    authorId: message.author.id,
-    authorTag: formatUserTag(message.author),
-    authorIsBot: message.author.bot === true,
-    content: message.content,
-    createdAt: message.timestamp ?? new Date().toISOString(),
-    embeds: mapDiscordEmbeds(message.embeds),
-    attachments: message.attachments.map((attachment) => ({
-      name: attachment.filename ?? "attachment",
-      url: attachment.url,
-    })),
-    mentionUserIds: message.mentions.map((user) => user.id).toSorted(),
-    mentionRoleIds: [...message.mention_roles].toSorted(),
-    mentionsEveryone: message.mention_everyone,
-  };
-}

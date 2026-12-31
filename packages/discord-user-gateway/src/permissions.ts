@@ -8,14 +8,14 @@ export const PERM_SEND_MESSAGES_IN_THREADS = 1n << 38n;
 
 const ALL_PERMISSIONS = (1n << 46n) - 1n;
 
-export type PermissionOverwrite = {
+type PermissionOverwrite = {
   readonly id: string;
   readonly type: number;
   readonly allow: string;
   readonly deny: string;
 };
 
-export type GuildRolePermissions = {
+type GuildRolePermissions = {
   readonly id: string;
   readonly permissions: string;
 };
@@ -95,6 +95,7 @@ const CHANNEL_TYPE_NAMES: Readonly<Record<number, string>> = {
 };
 
 const TEXT_CHANNEL_TYPES = new Set([0, 5, 10, 11, 12]);
+const PRIVATE_CHANNEL_TYPES = new Set([1, 3]);
 const THREAD_CHANNEL_TYPES = new Set([10, 11, 12]);
 const VOICE_CHANNEL_TYPES = new Set([2, 13]);
 
@@ -104,6 +105,10 @@ export function channelTypeName(type: number): string {
 
 export function isGuildTextChannelType(type: number): boolean {
   return TEXT_CHANNEL_TYPES.has(type);
+}
+
+export function isPrivateChannelType(type: number): boolean {
+  return PRIVATE_CHANNEL_TYPES.has(type);
 }
 
 export function isThreadChannelType(type: number): boolean {

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { DaemonError } from "#lib/discord/error.ts";
 import type { ToolkitDiscordUserClient } from "#lib/discord/user-client.ts";
-import { isGuildTextChannelType } from "#lib/discord/user-permissions.ts";
+import { isGuildTextChannelType } from "@shepherdjerred/discord-user-gateway/permissions";
 
 const RequestSchema = z.strictObject({
   guildId: z.string().regex(/^\d+$/),

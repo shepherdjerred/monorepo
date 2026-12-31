@@ -10,7 +10,10 @@ import { FileSqliteSessionStore } from "#src/store/session-store.ts";
 export async function createGateBrokerHarness(
   prefix: string,
   tempDirs: string[],
-  options: { readonly isAutonomous?: boolean } = {},
+  options: {
+    readonly isAutonomous?: boolean;
+    readonly isAutonomousCall?: () => boolean;
+  } = {},
 ) {
   const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
   tempDirs.push(dir);
@@ -30,7 +33,8 @@ export async function createGateBrokerHarness(
     config,
     store,
     executeHostCli,
-    isAutonomousCall: () => options.isAutonomous === true,
+    isAutonomousCall:
+      options.isAutonomousCall ?? (() => options.isAutonomous === true),
   });
   return { store, broker, executeHostCli };
 }

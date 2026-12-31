@@ -1,3 +1,4 @@
+import { parseArgs } from "node:util";
 import type {
   ApprovalDecision,
   BrokerRequest,
@@ -7,12 +8,14 @@ import type { ApprovalDescriptor } from "#src/node/broker-actions.ts";
 import type { HostCliExecutor } from "#src/node/broker-executors.ts";
 import {
   extractCliPositionals,
-  extractFlagValue,
   runGatedHostCli,
   type CliGateOutcome,
 } from "#src/node/gates/gate-helpers.ts";
 
 const MESSAGE_PREVIEW_LIMIT = 1500;
+const SUMMARY_MESSAGE_LIMIT = 120;
+
+const SEND_IDENTITIES = new Set(["storm", "me", "bot", "user"]);
 
 const READ_ONLY_SUBCOMMANDS = new Set([
   "whoami",
@@ -20,6 +23,9 @@ const READ_ONLY_SUBCOMMANDS = new Set([
   "channels",
   "read",
   "wait",
+  "search",
+  "dms",
+  "saved",
   "help",
 ]);
 
@@ -30,6 +36,10 @@ const FLAGS_WITH_VALUE = new Set([
   "--from",
   "--contains",
   "--timeout",
+  "--guild",
+  "--channel",
+  "--dm",
+  "--author",
 ]);
 
 function hasFlagName(args: readonly string[], targetName: string): boolean {
@@ -42,27 +52,77 @@ function hasFlagName(args: readonly string[], targetName: string): boolean {
   return false;
 }
 
-function classifySendCommand(
-  positionals: readonly string[],
-  args: readonly string[],
-): CliGateOutcome {
-  const channelId = positionals[1] ?? "(unspecified)";
-  const msg = positionals.slice(2).join(" ");
-  const asFlag = extractFlagValue(args, "--as");
+const NAMED_IDENTITIES: Readonly<Record<string, string>> = {
+  storm: "The Storm's bot",
+  me: "Jerred's own account",
+};
+
+/** Text other bots read as a command, which can kick, ban or delete. */
+const BOT_COMMAND_TEXT = /^\s*[!?.$%^&;+\-/~=]{1,2}[a-z]/iu;
+
+function identityLabel(as: string | undefined): string {
+  if (as === undefined) return "toolkit's default Discord identity";
+  const named = NAMED_IDENTITIES[as];
+  return named === undefined
+    ? `toolkit's default ${as} identity`
+    : `${named} (${as})`;
+}
+
+/**
+ * Parses `send` exactly as toolkit does, so the identity, channel and message
+ * shown and granted are the ones toolkit acts on.
+ */
+function parseSendArgs(args: readonly string[]) {
+  try {
+    const { values, positionals } = parseArgs({
+      args: args.slice(1),
+      options: { json: { type: "boolean" }, as: { type: "string" } },
+      allowPositionals: true,
+    });
+    return { as: values.as, positionals };
+  } catch {
+    return null;
+  }
+}
+
+function classifySendCommand(args: readonly string[]): CliGateOutcome {
+  const parsed = parseSendArgs(args);
+  const channelId = parsed?.positionals[0] ?? "";
+  if (parsed === null || !/^\d+$/u.test(channelId)) {
+    return {
+      decision: "deny",
+      reason:
+        "Blocked: use `discord send <numeric channelId> <message> --as storm|me`; put -- before a message that starts with a dash.",
+    };
+  }
+  const { as } = parsed;
+  if (as !== undefined && !SEND_IDENTITIES.has(as)) {
+    return {
+      decision: "deny",
+      reason: "Blocked: --as must be storm, me, bot or user.",
+    };
+  }
+  const message = parsed.positionals.slice(1).join(" ");
+  const grantable =
+    as !== undefined &&
+    Object.hasOwn(NAMED_IDENTITIES, as) &&
+    !BOT_COMMAND_TEXT.test(message);
   return {
     decision: "require_approval",
     descriptor: {
       kind: "discord_write",
-      scopeKey: `discord:send:${channelId}`,
+      // A chat grant covers this scope: one identity, any destination.
+      scopeKey: grantable ? `discord:write:${as}` : `discord:send:${channelId}`,
       risk: "high",
-      summary: `Send Discord message to channel ${channelId}`,
+      summary: `Send Discord message as ${identityLabel(as)} to channel ${channelId}: ${message.slice(0, SUMMARY_MESSAGE_LIMIT)}`,
       details: {
         action: "send",
         channelId,
-        identity: asFlag ?? "default",
-        messagePreview: msg.slice(0, MESSAGE_PREVIEW_LIMIT),
-        truncated: msg.length > MESSAGE_PREVIEW_LIMIT,
-        allowTimedGrant: false,
+        identity: as ?? "default",
+        messagePreview: message.slice(0, MESSAGE_PREVIEW_LIMIT),
+        truncated: message.length > MESSAGE_PREVIEW_LIMIT,
+        ...(grantable ? { preferredGrant: "approve_chat" } : {}),
+        allowTimedGrant: grantable,
         risk: "high",
         args: [...args],
       },
@@ -70,6 +130,17 @@ function classifySendCommand(
   };
 }
 
+function readAsFlag(args: readonly string[]): string | undefined {
+  const { values } = parseArgs({
+    args: [...args],
+    options: { as: { type: "string" } },
+    allowPositionals: true,
+    strict: false,
+  });
+  return typeof values.as === "string" ? values.as : undefined;
+}
+
+/** Another bot's slash command can moderate, so it is never grantable. */
 function classifySlashCommand(
   positionals: readonly string[],
   args: readonly string[],
@@ -78,19 +149,21 @@ function classifySlashCommand(
   const botId = positionals[2] ?? "(unspecified)";
   const command = positionals[3] ?? "(unspecified)";
   const commandArgs = positionals.slice(4);
+  const as = readAsFlag(args);
   return {
     decision: "require_approval",
     descriptor: {
       kind: "discord_write",
       scopeKey: `discord:slash:${channelId}:${command}`,
       risk: "high",
-      summary: `Run Discord slash command /${command} in channel ${channelId}`,
+      summary: `Run Discord slash command /${command} as ${identityLabel(as)} in channel ${channelId}`,
       details: {
         action: "slash",
         channelId,
         botId,
         command,
         commandArgs,
+        identity: as ?? "default",
         allowTimedGrant: false,
         risk: "high",
         args: [...args],
@@ -199,7 +272,8 @@ export function classifyDiscordCliArgs(
     };
   }
   const positionals = extractCliPositionals(args, FLAGS_WITH_VALUE);
-  const subcommand = (positionals[0] ?? "").toLowerCase();
+  // Toolkit dispatches on the first token, whatever flags follow.
+  const subcommand = (args[0] ?? "").toLowerCase();
   if (subcommand === "serve") {
     return {
       decision: "deny",
@@ -207,7 +281,10 @@ export function classifyDiscordCliArgs(
         "Blocked: the hidden 'serve' subcommand is not permitted from sandboxed Iris.",
     };
   }
-  if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
+  // After `--` these are message text, not a request for help.
+  const boundary = args.indexOf("--");
+  const flags = boundary === -1 ? args : args.slice(0, boundary);
+  if (args.length === 0 || flags.includes("--help") || flags.includes("-h")) {
     return { decision: "allow" };
   }
   if (subcommand === "" || READ_ONLY_SUBCOMMANDS.has(subcommand)) {
@@ -220,7 +297,7 @@ export function classifyDiscordCliArgs(
     return classifyVoiceCommand(positionals, args);
   }
   if (subcommand === "send") {
-    return classifySendCommand(positionals, args);
+    return classifySendCommand(args);
   }
   if (subcommand === "slash") {
     return classifySlashCommand(positionals, args);

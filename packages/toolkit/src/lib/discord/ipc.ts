@@ -1,6 +1,11 @@
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import {
+  IdentityKindSchema,
+  NamedIdentitySchema,
+  type NamedIdentity,
+} from "#lib/discord/identity.ts";
 
 // Filesystem layout for the session-scoped daemon. The socket lives in the
 // user's home dir with 0600 perms; tokens never touch disk.
@@ -11,10 +16,27 @@ export const SOCKET_PATH = path.join(DISCORD_DIR, "daemon.sock");
 export const STATE_PATH = path.join(DISCORD_DIR, "state.json");
 export const LOGS_DIR = path.join(DISCORD_DIR, "logs");
 
-export const DEFAULT_TTL_SECONDS = 4 * 60 * 60;
+type DiscordDaemonPaths = {
+  readonly socket: string;
+  readonly state: string;
+  readonly logs: string;
+};
 
-export const IdentityKindSchema = z.enum(["bot", "user"]);
-export type IdentityKind = z.infer<typeof IdentityKindSchema>;
+export function discordDaemonPaths(
+  identity: NamedIdentity | undefined,
+): DiscordDaemonPaths {
+  if (identity === undefined) {
+    return { socket: SOCKET_PATH, state: STATE_PATH, logs: LOGS_DIR };
+  }
+  const directory = path.join(DISCORD_DIR, "identities", identity);
+  return {
+    socket: path.join(directory, "daemon.sock"),
+    state: path.join(directory, "state.json"),
+    logs: path.join(directory, "logs"),
+  };
+}
+
+export const DEFAULT_TTL_SECONDS = 4 * 60 * 60;
 
 export const IdentitySchema = z.object({
   id: z.string(),
@@ -25,6 +47,7 @@ export const DaemonStateSchema = z.object({
   pid: z.number(),
   startedAt: z.string(),
   ttlSeconds: z.number(),
+  identity: NamedIdentitySchema.optional(),
   identities: z.object({
     bot: IdentitySchema.optional(),
     user: IdentitySchema.optional(),
@@ -61,6 +84,7 @@ export const StatusResponseSchema = z.object({
   startedAt: z.string(),
   ttlSeconds: z.number(),
   idleSeconds: z.number(),
+  identity: NamedIdentitySchema.optional(),
   identities: z.object({
     bot: IdentitySchema.optional(),
     user: IdentitySchema.optional(),
@@ -87,6 +111,58 @@ export const ReadRequestSchema = z.object({
 });
 export const ReadResponseSchema = z.object({
   messages: z.array(MessageSchema),
+});
+
+const SnowflakeSchema = z.string().regex(/^\d+$/, "must be a numeric ID");
+
+export const SearchRequestSchema = z
+  .object({
+    content: z.string().min(1).max(1024),
+    guildId: SnowflakeSchema.optional(),
+    dmChannelId: SnowflakeSchema.optional(),
+    channelId: SnowflakeSchema.optional(),
+    authorId: SnowflakeSchema.optional(),
+    limit: z.number().int().min(1).max(25),
+    as: IdentityKindSchema.optional(),
+  })
+  .refine(
+    (request) =>
+      (request.guildId === undefined) !== (request.dmChannelId === undefined),
+    "Search needs exactly one of a guild or a DM channel",
+  )
+  .refine(
+    (request) =>
+      request.channelId === undefined || request.guildId !== undefined,
+    "A channel filter only applies to a guild search",
+  );
+export const SearchResponseSchema = z.object({
+  totalResults: z.number(),
+  messages: z.array(MessageSchema),
+});
+
+export const DmsResponseSchema = z.object({
+  dms: z.array(
+    z.object({
+      id: z.string(),
+      type: z.string(),
+      name: z.string().nullable(),
+      recipients: z.array(z.object({ id: z.string(), tag: z.string() })),
+      lastMessageId: z.string().nullable(),
+    }),
+  ),
+});
+
+export const SavedResponseSchema = z.object({
+  saved: z.array(
+    z.object({
+      channelId: z.string(),
+      messageId: z.string(),
+      guildId: z.string().nullable(),
+      savedAt: z.string(),
+      dueAt: z.string().nullable(),
+      message: MessageSchema.nullable(),
+    }),
+  ),
 });
 
 export const WaitRequestSchema = z.object({

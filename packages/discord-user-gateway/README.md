@@ -20,6 +20,10 @@ Replaces `discord.js-selfbot-v13` for voice/Go-Live streaming services (`@shephe
 - `@shepherdjerred/discord-user-gateway/gateway` (`src/gateway.ts`) — `GatewayHeartbeatController` and `GatewaySocketSession`
 - `@shepherdjerred/discord-user-gateway/fingerprint` (`src/fingerprint.ts`) — Client profiles (`chrome`, `safari`, `firefox`, `edge`, `discord_desktop`), `X-Super-Properties` / REST / WS header builders, minimal safe headers, and live `client_build_number` resolution
 - `@shepherdjerred/discord-user-gateway/handoff` (`src/handoff.ts`) — Safe headerless token checks (`checkUserToken`), same-IP `/auth/handoff` session minting (`mintHandoffToken`), and clean session revocation (`logoutUserToken`)
+- `@shepherdjerred/discord-user-gateway/mint` (`src/mint.ts`) — `mintAndVerifyFromSource`: handoff minting plus live verification (`READY`, a heartbeat round-trip, and authenticated REST), revoking a token that fails
+- `@shepherdjerred/discord-user-gateway/schemas` (`src/schemas.ts`) — Zod schemas for REST messages, channels, guilds, private channels, saved messages, and message search
+- `@shepherdjerred/discord-user-gateway/permissions` (`src/permissions.ts`) — Channel permission calculation, permission flags, and channel type checks
+- `@shepherdjerred/discord-user-gateway/interactions` (`src/interactions.ts`) — `buildSlashInteraction`, the `POST /interactions` body for a slash command
 - `@shepherdjerred/discord-user-gateway/rest` (`src/rest.ts`) — `discordRestRequest`, `postStreamPreview`, `DiscordRestError`, and `DiscordRateLimitError`
 
 ## Build and test

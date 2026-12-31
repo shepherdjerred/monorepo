@@ -1401,7 +1401,6 @@
     "packages/toolkit/src/lib/ci/process.ts": 1,
     "packages/toolkit/src/lib/ci/scorecard/writes.ts": 1,
     "packages/toolkit/src/lib/ci/stale-base/receipts.ts": 1,
-    "packages/toolkit/src/lib/discord/mint-tokens.ts": 1,
     "packages/toolkit/src/lib/discord/spawn.ts": 1,
     "packages/toolkit/src/lib/git-spice/agents-link.ts": 1,
     "packages/toolkit/src/lib/git-spice/github-proxy.ts": 1,

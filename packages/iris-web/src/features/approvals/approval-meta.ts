@@ -1,20 +1,13 @@
+import type { GrantButton } from "#src/features/approvals/grant-button.ts";
+import {
+  discordChatButton,
+  formatDiscordScope,
+} from "#src/features/approvals/discord-approval.ts";
 import type {
   ApprovalKind,
   ApprovalRequest,
   ApprovalRisk,
 } from "@shepherdjerred/iris-protocol/approvals";
-import type { ApprovalActionDecision } from "#src/features/approvals/use-resolve-approval.ts";
-
-export type GrantButtonDecision = Exclude<ApprovalActionDecision, "deny">;
-
-export type GrantButton = {
-  readonly decision: GrantButtonDecision;
-  readonly label: string;
-  readonly ariaLabel?: string | undefined;
-  readonly busyLabel: string;
-  readonly variant: "secondary" | "primary";
-  readonly featured: boolean;
-};
 
 export type ApprovalMetaSummary = {
   readonly title: string;
@@ -206,25 +199,6 @@ function formatMcScope(scopeKey: string): string {
   return `TSMC · ${rest.replaceAll(":", " · ")}`;
 }
 
-function formatDiscordScope(scopeKey: string): string {
-  const rest = stripPrefix(scopeKey, "discord:").trim();
-  const parts = rest.split(":").filter((part) => part.length > 0);
-  const [action, target, extra] = parts;
-  if (action === "send" && target !== undefined) {
-    return `Discord channel #${target.replace(/^#+/u, "")}`;
-  }
-  if (action === "slash") {
-    const cmd = (extra ?? target ?? "").replace(/^\/+/u, "");
-    return cmd.length > 0 ? `Discord /${cmd}` : "Discord slash command";
-  }
-  if (action === "voice") {
-    return target === undefined
-      ? "Discord voice"
-      : `Discord voice #${target.replace(/^#+/u, "")}`;
-  }
-  return parts.length > 0 ? `Discord · ${parts.join(" · ")}` : "Discord";
-}
-
 function readDetailString(
   details: Readonly<Record<string, unknown>> | undefined,
   key: string,
@@ -373,11 +347,7 @@ export function getGrantButtons(
   item: Pick<ApprovalRequest, "kind" | "sessionId" | "details">,
   options?: { readonly includeAlwaysAllow?: boolean | undefined },
 ): readonly GrantButton[] {
-  if (
-    item.details["allowTimedGrant"] === false ||
-    item.kind === "discord_write" ||
-    isVaultKind(item.kind)
-  ) {
+  if (item.details["allowTimedGrant"] === false || isVaultKind(item.kind)) {
     return [APPROVE_ONCE_PRIMARY];
   }
   const allowChat = item.sessionId !== "home";
@@ -385,6 +355,12 @@ export function getGrantButtons(
     return allowChat
       ? [ALLOW_10M_BUTTON, APPROVE_ONCE_SECONDARY, ALLOW_MC_CHAT_BUTTON]
       : [ALLOW_10M_BUTTON, APPROVE_ONCE_PRIMARY];
+  }
+  if (item.kind === "discord_write") {
+    const chatButton = discordChatButton(item);
+    return chatButton === null
+      ? [APPROVE_ONCE_PRIMARY]
+      : [APPROVE_ONCE_SECONDARY, chatButton];
   }
   if (item.kind === "tracker_write") {
     return allowChat

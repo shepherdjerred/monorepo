@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { parseArgs } from "node:util";
 import {
   resolveLiveClientBuildNumber,
   type DiscordClientProfileName,
@@ -8,14 +9,17 @@ import {
   logoutUserToken,
 } from "@shepherdjerred/discord-user-gateway/handoff";
 import {
-  assertDisjointPools,
   mintAndVerifyFromSource,
-  syncMintedTokensToOnePassword,
   type MintedAccountResult,
   type MintedAccountSummary,
+} from "@shepherdjerred/discord-user-gateway/mint";
+import { z } from "zod";
+import {
+  assertDisjointPools,
+  syncMintedTokensToOnePassword,
 } from "#lib/discord/mint-tokens.ts";
 
-export type MintTokensCommandOptions = {
+type MintTokensCommandOptions = {
   readonly streambotCount: number;
   readonly arcadeCount: number;
   readonly profile: DiscordClientProfileName;
@@ -172,7 +176,7 @@ function printMintOutput(params: {
   }
 }
 
-export async function mintTokensCommand(
+async function mintTokensCommand(
   options: MintTokensCommandOptions,
 ): Promise<void> {
   validatePersistOptions(options);
@@ -234,5 +238,57 @@ export async function mintTokensCommand(
     streambot: streambotSummaries,
     arcade: arcadeSummaries,
     json: options.json,
+  });
+}
+
+const ProfileNameSchema = z.enum([
+  "chrome",
+  "safari",
+  "firefox",
+  "edge",
+  "discord_desktop",
+]);
+
+function parseProfileName(raw: string | undefined): DiscordClientProfileName {
+  const parsed = ProfileNameSchema.safeParse(raw ?? "chrome");
+  if (!parsed.success) {
+    throw new Error(
+      `Unsupported --profile "${String(raw)}". Expected one of: chrome, safari, firefox, edge, discord_desktop`,
+    );
+  }
+  return parsed.data;
+}
+
+export async function handleMintTokens(args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: {
+      streambot: { type: "string" },
+      arcade: { type: "string" },
+      profile: { type: "string" },
+      "token-file": { type: "string" },
+      "probe-only": { type: "boolean", default: false },
+      "dry-run": { type: "boolean", default: false },
+      json: { type: "boolean", default: false },
+    },
+    allowPositionals: false,
+  });
+  const probeOnly = values["probe-only"];
+  const streambotCount = Number.parseInt(values.streambot ?? "2", 10);
+  const arcadeCount = Number.parseInt(values.arcade ?? "1", 10);
+  if (!Number.isInteger(streambotCount) || streambotCount < 0) {
+    throw new Error("--streambot must be a non-negative integer");
+  }
+  if (!Number.isInteger(arcadeCount) || arcadeCount < 0) {
+    throw new Error("--arcade must be a non-negative integer");
+  }
+  await mintTokensCommand({
+    streambotCount,
+    arcadeCount,
+    profile: parseProfileName(values.profile),
+    tokenFile: values["token-file"],
+    probeOnly,
+    dryRun: values["dry-run"],
+    json: values.json,
   });
 }

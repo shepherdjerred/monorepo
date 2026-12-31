@@ -126,6 +126,9 @@ describe("formatApprovalScope and summary deduplication", () => {
     expect(formatApprovalScope("discord_write", "discord:send:123")).toBe(
       "Discord channel #123",
     );
+    expect(formatApprovalScope("discord_write", "discord:write:me")).toBe(
+      "Discord messages as me",
+    );
     expect(formatApprovalScope("discord_write", "discord:slash:123:cmd")).toBe(
       "Discord /cmd",
     );

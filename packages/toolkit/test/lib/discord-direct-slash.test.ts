@@ -3,7 +3,7 @@ import {
   type DirectSlashGateway,
   invokeSlashDirect,
 } from "#lib/discord/direct-slash.ts";
-import { mapMessageMentions } from "#lib/discord/handlers.ts";
+import { mapMessageMentions } from "#lib/discord/map-messages.ts";
 import type { IpcMessage } from "#lib/discord/ipc.ts";
 
 function message(overrides: Partial<IpcMessage> = {}): IpcMessage {

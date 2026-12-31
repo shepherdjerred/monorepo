@@ -15,95 +15,39 @@ import { userApplicationCommands } from "#lib/discord/application-commands.ts";
 import { handleEditOwnMessage } from "#lib/discord/edit-own-message.ts";
 import { messageMatches } from "#lib/discord/message-match.ts";
 import type { ToolkitDiscordUserClient } from "#lib/discord/user-client.ts";
+import { dispatchLookup } from "#lib/discord/read-handlers.ts";
 import {
-  mapDiscordEmbeds,
+  mapBotMessage,
   mapRawDiscordMessage,
-} from "#lib/discord/user-schemas.ts";
+} from "#lib/discord/map-messages.ts";
 import {
   channelTypeName,
   isGuildTextChannelType,
+  isPrivateChannelType,
   isVoiceChannelType,
-} from "#lib/discord/user-permissions.ts";
+} from "@shepherdjerred/discord-user-gateway/permissions";
 import {
   ReadRequestSchema,
   SendRequestSchema,
   SlashRequestSchema,
-  type IdentityKind,
   type IpcMessage,
   type StatusResponse,
   VoiceJoinRequestSchema,
   WaitRequestSchema,
 } from "#lib/discord/ipc.ts";
+import type { IdentityKind, NamedIdentity } from "#lib/discord/identity.ts";
 
 export type VoicePresence = { guildId: string; channelId: string };
 
 export type DaemonContext = {
   bot: BotClient | null;
   user: ToolkitDiscordUserClient | null;
+  identity?: NamedIdentity | undefined;
   voice: VoicePresence | null;
   startedAt: string;
   ttlSeconds: number;
   lastActivity: number;
 };
-
-export function mapMessageMentions(
-  userIds: Iterable<string>,
-  roleIds: Iterable<string>,
-  everyone: boolean,
-): Pick<IpcMessage, "mentionUserIds" | "mentionRoleIds" | "mentionsEveryone"> {
-  return {
-    mentionUserIds: [...userIds].toSorted(),
-    mentionRoleIds: [...roleIds].toSorted(),
-    mentionsEveryone: everyone,
-  };
-}
-
-type DiscordMessageLike = {
-  id: string;
-  channelId: string;
-  author: { id: string; tag: string; bot: boolean };
-  content: string;
-  createdAt: Date;
-  embeds: readonly {
-    title?: string | null;
-    description?: string | null;
-    fields: readonly { name: string; value: string }[];
-  }[];
-  attachments: {
-    values: () => IterableIterator<{ name?: string | null; url: string }>;
-  };
-  mentions: {
-    users: { keys: () => IterableIterator<string> };
-    roles: { keys: () => IterableIterator<string> };
-    everyone: boolean;
-  };
-};
-
-function mapDiscordMessage(message: DiscordMessageLike): IpcMessage {
-  return {
-    id: message.id,
-    channelId: message.channelId,
-    authorId: message.author.id,
-    authorTag: message.author.tag,
-    authorIsBot: message.author.bot,
-    content: message.content,
-    createdAt: message.createdAt.toISOString(),
-    embeds: mapDiscordEmbeds(message.embeds),
-    attachments: [...message.attachments.values()].map((attachment) => ({
-      name: attachment.name ?? "attachment",
-      url: attachment.url,
-    })),
-    ...mapMessageMentions(
-      message.mentions.users.keys(),
-      message.mentions.roles.keys(),
-      message.mentions.everyone,
-    ),
-  };
-}
-
-export function mapBotMessage(message: BotMessage): IpcMessage {
-  return mapDiscordMessage(message);
-}
 
 export function identities(ctx: DaemonContext): StatusResponse["identities"] {
   const result: StatusResponse["identities"] = {};
@@ -123,6 +67,7 @@ export function buildStatus(ctx: DaemonContext): StatusResponse {
     pid: process.pid,
     startedAt: ctx.startedAt,
     ttlSeconds: ctx.ttlSeconds,
+    ...(ctx.identity === undefined ? {} : { identity: ctx.identity }),
     idleSeconds: Math.round((Date.now() - ctx.lastActivity) / 1000),
     identities: identities(ctx),
     voice: ctx.voice,
@@ -149,7 +94,11 @@ async function requireUserTextChannel(ctx: DaemonContext, channelId: string) {
     );
   }
   const channel = await ctx.user.fetchChannel(channelId);
-  if (isGuildTextChannelType(channel.type)) {
+  // Only Jerred's own daemon opens DMs; the default user session stays guild-only.
+  if (
+    isGuildTextChannelType(channel.type) ||
+    (ctx.identity === "me" && isPrivateChannelType(channel.type))
+  ) {
     return { user: ctx.user, channel };
   }
   throw new DaemonError(`Channel ${channelId} is not a userbot text channel`);
@@ -455,32 +404,23 @@ async function dispatch(
     case "/voice/leave":
       return leaveVoice(ctx);
     case "/voice/states":
-      return handleVoiceStates(ctx, requireGuildId(url));
+      return handleVoiceStates(ctx, requireQuery(url, "guildId"));
     case "/guilds":
       return handleGuilds(ctx);
     case "/channels":
-      return handleChannels(ctx, requireGuildId(url));
-    case "/channel": {
-      const channelId = url.searchParams.get("channelId");
-      if (channelId === null || channelId === "")
-        throw new DaemonError("channelId is required");
-      return userChannelInfo(ctx.user, channelId);
-    }
-    case "/commands": {
-      const channelId = url.searchParams.get("channelId");
-      if (channelId === null || channelId === "")
-        throw new DaemonError("channelId is required");
-      return userApplicationCommands(ctx.user, channelId);
-    }
+      return handleChannels(ctx, requireQuery(url, "guildId"));
+    case "/channel":
+      return userChannelInfo(ctx.user, requireQuery(url, "channelId"));
+    case "/commands":
+      return userApplicationCommands(ctx.user, requireQuery(url, "channelId"));
     default:
-      throw new DaemonError(`Unknown path ${url.pathname}`, 404);
+      return dispatchLookup(ctx, url.pathname, request);
   }
 }
 
-function requireGuildId(url: URL): string {
-  const guildId = url.searchParams.get("guildId");
-  if (guildId === null) {
-    throw new DaemonError("guildId query param is required");
-  }
-  return guildId;
+function requireQuery(url: URL, name: "guildId" | "channelId"): string {
+  const value = url.searchParams.get(name);
+  if (value === null || value === "")
+    throw new DaemonError(`${name} is required`);
+  return value;
 }

@@ -87,7 +87,7 @@ export async function missingKeychainItemError(
   const session = await run(["launchctl", "managername"]);
   const sessionName = session.exit === 0 ? session.stdout.trim() : "unknown";
   return new Error(
-    `toolkit: this process ${UNREACHABLE_LOGIN_KEYCHAIN_MARKER} (launchd session: ${sessionName}; search list: ${searchList.length > 0 ? searchList : "empty"}), so enrolled credentials look missing; do not re-enroll. CredentialRun the command from a process in the GUI login session (or ensure com.jerred.herdr-core is running there). Direct SSH sessions (such as Tailscale SSH) and processes started by an SSH login stay outside the GUI session.`,
+    `toolkit: this process ${UNREACHABLE_LOGIN_KEYCHAIN_MARKER} (launchd session: ${sessionName}; search list: ${searchList.length > 0 ? searchList : "empty"}), so enrolled credentials look missing; do not re-enroll. Run the command from a process in the GUI login session (or ensure com.jerred.herdr-core is running there). Direct SSH sessions (such as Tailscale SSH) and processes started by an SSH login stay outside the GUI session.`,
   );
 }
 

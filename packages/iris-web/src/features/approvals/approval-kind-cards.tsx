@@ -187,7 +187,9 @@ export function DiscordWriteCard({
               <span className="iris-approval-tag">{identity}</span>
             )}
           </span>
-          <span className="iris-approval-tag">Once only</span>
+          {details["allowTimedGrant"] === true ? null : (
+            <span className="iris-approval-tag">Once only</span>
+          )}
         </div>
         {messagePreview === "" ? null : (
           <ExpandablePreview

@@ -1,5 +1,5 @@
-import path from "node:path";
-import { DISCORD_DIR } from "#lib/discord/ipc.ts";
+import { discordDaemonPaths } from "#lib/discord/ipc.ts";
+import type { NamedIdentity } from "#lib/discord/identity.ts";
 import { renderStatus } from "#lib/discord/render.ts";
 import {
   cleanDeadDiscordDaemonFiles,
@@ -12,6 +12,7 @@ export async function daemonStartCommand(options: {
   ttlSeconds: number;
   passwordLogin?: boolean;
   userOnly?: boolean;
+  identity?: NamedIdentity | undefined;
 }): Promise<void> {
   const { status, started } = await ensureDiscordDaemon(options);
   console.log(renderStatus(status));
@@ -22,18 +23,25 @@ export async function daemonStartCommand(options: {
   );
 }
 
-export async function daemonStopCommand(): Promise<void> {
-  await stopDiscordDaemon();
+export async function daemonStopCommand(
+  identity?: NamedIdentity,
+): Promise<void> {
+  await stopDiscordDaemon(identity);
   console.log("Discord daemon stopped.");
 }
 
 export async function daemonStatusCommand(options: {
   json: boolean;
+  identity?: NamedIdentity | undefined;
 }): Promise<void> {
-  const status = await probeDiscordDaemonStatus();
+  const status = await probeDiscordDaemonStatus(options.identity);
   if (status === null) {
-    await cleanDeadDiscordDaemonFiles();
-    console.log("Discord daemon is not running.");
+    await cleanDeadDiscordDaemonFiles(options.identity);
+    console.log(
+      options.identity === undefined
+        ? "Discord daemon is not running."
+        : `Discord daemon for "${options.identity}" is not running.`,
+    );
     process.exitCode = 1;
     return;
   }
@@ -42,5 +50,5 @@ export async function daemonStatusCommand(options: {
     return;
   }
   console.log(renderStatus(status));
-  console.log(`\nLogs: ${path.join(DISCORD_DIR, "logs")}`);
+  console.log(`\nLogs: ${discordDaemonPaths(options.identity).logs}`);
 }
