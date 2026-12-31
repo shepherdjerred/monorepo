@@ -273,7 +273,7 @@
     width: 100%;
     margin: 0;
     justify-content: flex-end;
-    padding: calc(var(--scout-art-band) - 0.75rem) 1.625rem 1.625rem;
+    padding: calc(var(--scout-art-band) + 1.625rem) 1.625rem 1.625rem;
   }
 }
 

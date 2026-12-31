@@ -6,6 +6,7 @@ import {
   friends,
   lastTen,
   places,
+  rarelyPlaying,
   server,
   visitors,
 } from "./art.fixtures.ts";
@@ -124,6 +125,26 @@ export const Home: Story = {
       <Words
         title="You won 7 of your last 10"
         lead="Gold II, 64 LP. Up 38 this week."
+        actions={["Your profile", "Last game"]}
+      />
+    ),
+  },
+};
+
+/** One game against a hundred: your trail still shows beside the ring. */
+export const HomeRarelyPlaying: Story = {
+  args: {
+    art: (
+      <StarTrails
+        seed="home"
+        people={rarelyPlaying}
+        centre={<GamesRing results={lastTen} size="fill" />}
+      />
+    ),
+    children: (
+      <Words
+        title="You played once this week"
+        lead="RiverQuartz played 100."
         actions={["Your profile", "Last game"]}
       />
     ),
