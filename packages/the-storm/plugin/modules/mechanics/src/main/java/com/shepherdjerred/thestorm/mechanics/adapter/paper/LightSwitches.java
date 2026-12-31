@@ -17,9 +17,11 @@ import org.bukkit.entity.Player;
 final class LightSwitches {
 
   private final Kit kit;
+  private final MechanicUses uses;
 
-  LightSwitches(Kit kit) {
+  LightSwitches(Kit kit, MechanicUses uses) {
     this.kit = kit;
+    this.uses = uses;
   }
 
   void flip(Player player, PaperGrid grid, Pos sign) {
@@ -51,6 +53,7 @@ final class LightSwitches {
       data.setLit(flip.on());
       kit.changes().set(player.getName(), block, data, false);
     }
+    uses.lightSwitch(player);
     Replies.info(
         player,
         Feature.LIGHT_SWITCH,

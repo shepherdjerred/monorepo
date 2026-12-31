@@ -240,10 +240,12 @@ final class RtpFlow {
   private void arrive(
       Attempt attempt, Location destination, RtpSearch.Outcome outcome, long durationMs) {
     var player = attempt.player();
-    counters.add(
-        GameCounter.RANDOM_TELEPORTS,
-        attempt.world().getBiome(destination).getKey().getKey(),
-        attempt.world());
+    if (GameCounters.countable(player)) {
+      counters.add(
+          GameCounter.RANDOM_TELEPORTS,
+          attempt.world().getBiome(destination).getKey().getKey(),
+          attempt.world());
+    }
     memory.remember(
         attempt.world().getName(),
         destination.getBlockX(),

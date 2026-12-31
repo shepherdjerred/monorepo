@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.skills.adapter.integrations;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
@@ -64,6 +65,7 @@ final class IntegrationsTestHarness implements AutoCloseable {
     this.database = StormDatabase.open(directory.resolve("t.db"));
     var services = new Services();
     services.provide(SealedWorlds.class, sealed);
+    services.provide(GameCounters.class, new GameCounters(clock));
     services.provide(SkillLevels.class, levels);
     services.provide(SkillLoadoutStore.class, loadouts);
     services.provide(SkillPreferencesStore.class, preferences);

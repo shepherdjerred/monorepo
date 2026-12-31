@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
@@ -18,6 +19,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.InstantSource;
 import java.util.Objects;
 import java.util.UUID;
@@ -63,6 +65,7 @@ public class SpellsTestPlugin extends JavaPlugin {
         CatalogCommands.class, CatalogCommands.load(SpellsTestPlugin.class.getClassLoader()));
     services.provide(Protection.class, new FarClaim());
     services.provide(SealedWorlds.class, sealed);
+    services.provide(GameCounters.class, new GameCounters(() -> Instant.EPOCH));
     services.provide(BlockChanges.class, new AuditedBlockChanges(change -> {}));
     var context =
         new ModuleContext(

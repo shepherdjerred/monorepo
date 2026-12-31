@@ -139,7 +139,8 @@ final class BuffHooksListener implements Listener {
     if (caster == null || !victim.isValid() || !parts.targets().affectable(caster, victim)) {
       return;
     }
-    if (parts.harm().strike(caster, victim, Harm.Blow.none().withDamage(bolt.damage()))) {
+    var blow = Harm.Blow.none().withDamage(bolt.damage());
+    if (parts.harm().of(bolt.spell()).strike(caster, victim, blow)) {
       victim.getWorld().strikeLightningEffect(victim.getLocation());
       SpellKind.byId(bolt.spell())
           .ifPresent(kind -> parts.fx().burst(kind, victim.getLocation(), 20, 0.5));

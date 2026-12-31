@@ -186,6 +186,7 @@ final class CastFlow {
     var cooldownKey = new CooldownKey(caster.getUniqueId(), terms.cooldownGroup());
     tools.state().cooldowns().start(cooldownKey, terms.cooldown(), tools.time().instant());
     caster.setCooldown(item, (int) (terms.cooldown().toMillis() / MILLIS_PER_TICK));
+    tools.harm().hits().cast(caster.getUniqueId(), cast.kind().id());
     cast.effect().apply();
     analytics.interaction(caster.getUniqueId(), ProductAnalytics.Action.SPELL_CAST);
     casts.cast(caster.getUniqueId(), cast.kind().id());

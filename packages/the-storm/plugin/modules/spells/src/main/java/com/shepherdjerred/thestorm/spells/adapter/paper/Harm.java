@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import java.time.InstantSource;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
@@ -30,6 +32,11 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Harm implements Listener {
 
+  /** The registered listener, which hears the damage events for every view of it. */
+  private final Harm root;
+
+  private final Optional<SpellKind> spell;
+  private final SpellHits hits;
   private final Guard guard;
   private final SpellState state;
   private final InstantSource time;
@@ -55,11 +62,42 @@ public final class Harm implements Listener {
   }
 
   Harm(Parts parts, Optional<Hurter> hurter) {
+    this.root = this;
+    this.spell = Optional.empty();
+    this.hits = new SpellHits();
     this.guard = parts.guard();
     this.state = parts.state();
     this.time = parts.time();
     this.say = parts.say();
     this.hurter = hurter;
+  }
+
+  private Harm(Harm root, SpellKind spell) {
+    this.root = root;
+    this.spell = Optional.of(spell);
+    this.hits = root.hits;
+    this.guard = root.guard;
+    this.state = root.state;
+    this.time = root.time;
+    this.say = root.say;
+    this.hurter = root.hurter;
+  }
+
+  /** The same, telling {@link #hits()} that blows struck through it are {@code kind}'s. */
+  public Harm of(SpellKind kind) {
+    return new Harm(root, kind);
+  }
+
+  /** {@link #of(SpellKind)} for the spell id that buffs and tethers keep. */
+  Harm of(String spellId) {
+    return of(
+        SpellKind.byId(spellId)
+            .orElseThrow(() -> new IllegalStateException("unknown spell " + spellId)));
+  }
+
+  /** Which casts have landed a blow. */
+  public SpellHits hits() {
+    return hits;
   }
 
   /**
@@ -137,7 +175,7 @@ public final class Harm implements Listener {
       // No attributed damage means no NPC warning, wanted status or guard response.
       return false;
     }
-    if (blow.damage() > 0 && !hurt(target, blow.damage(), caster)) {
+    if (blow.damage() > 0 && !root.hurt(target, blow.damage(), caster)) {
       return false;
     }
     if (blow.fireTicks() > 0) {
@@ -149,6 +187,7 @@ public final class Harm implements Listener {
       target.setFreezeTicks(Math.max(target.getFreezeTicks(), blow.freezeTicks()));
     }
     blow.extras().forEach(extra -> extra.accept(target));
+    spell.ifPresent(kind -> hits.landed(caster, kind.id()));
     return true;
   }
 
@@ -184,6 +223,11 @@ public final class Harm implements Listener {
     } finally {
       hurting = null;
     }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
+  void onQuit(PlayerQuitEvent event) {
+    hits.forget(event.getPlayer().getUniqueId());
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

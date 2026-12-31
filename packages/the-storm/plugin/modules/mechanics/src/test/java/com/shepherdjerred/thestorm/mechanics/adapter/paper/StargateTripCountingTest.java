@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.core.counters.GameCounter;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -228,6 +229,21 @@ final class StargateTripCountingTest {
                     "creative",
                     Instant.EPOCH),
                 1L));
+  }
+
+  @Test
+  void staffInVanishTravelUncounted() {
+    var gate =
+        openWorldGate(
+            new ServerGate.Destination("Home", "world", ServerGate.Kind.WORLD, new Pos(80, 65, 0)));
+    gate.enter().run();
+    var landing = landing();
+    PlayerVisibility.set(player, true);
+
+    landing.arrived().run();
+
+    assertThat(counters.drain().counts()).isEmpty();
+    PlayerVisibility.set(player, false);
   }
 
   private record Opened(StargateServerHub hub, UUID id, Runnable enter) {}

@@ -94,7 +94,7 @@ public final class Auras {
         (owner, at, index) -> {
           parts.fx().burst(aura.kind(), at, (int) Math.ceil(radius * 12), radius / 2);
           inside(owner, at, radius, mode)
-              .forEach(target -> parts.harm().strike(owner, target, blow));
+              .forEach(target -> parts.harm().of(aura.kind()).strike(owner, target, blow));
         });
   }
 

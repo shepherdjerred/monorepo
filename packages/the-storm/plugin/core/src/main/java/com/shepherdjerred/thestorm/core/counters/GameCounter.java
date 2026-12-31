@@ -18,8 +18,12 @@ public enum GameCounter {
    * 23-gate public network; only travelled pairs take a place.
    */
   STARGATE_TRIPS("stargate_trips", 512),
-  /** Successful elevator rides and player-used bridges, gates, doors and hidden switches. */
-  MECHANIC_USES("mechanic_uses", 16);
+  /** Successful elevator rides and player-used bridges, gates, doors and switches. */
+  MECHANIC_USES("mechanic_uses", 16),
+  /** Skill abilities that started, by ability id. */
+  SKILL_ABILITIES("skill_abilities", 96),
+  /** Spell casts that landed a blow on a creature, once per cast, by spell. */
+  SPELL_HITS("spell_hits", 192);
 
   private final String key;
   private final int maxSubkeys;

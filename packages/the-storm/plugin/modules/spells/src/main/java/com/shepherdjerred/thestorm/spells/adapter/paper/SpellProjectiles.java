@@ -183,7 +183,8 @@ public final class SpellProjectiles implements Listener {
       return;
     }
     var unit = heading.lengthSquared() == 0 ? new Vector() : heading.clone().normalize();
-    if (harm.strike(caster, target, shot.get().payload().blow(target, unit))) {
+    var blow = shot.get().payload().blow(target, unit);
+    if (harm.of(flight.get().kind()).strike(caster, target, blow)) {
       fx.burst(
           flight.get().kind(), target.getLocation().add(0, target.getHeight() / 2, 0), 12, 0.3);
     }

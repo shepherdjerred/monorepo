@@ -2,11 +2,14 @@ package com.shepherdjerred.thestorm.skills.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.counters.GameCounter;
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
 import com.shepherdjerred.thestorm.skills.domain.SkillPerkCatalog;
 import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
 import java.nio.file.Path;
+import java.util.Map;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -41,6 +44,24 @@ final class AbilityManagerTest {
   @AfterEach
   void stop() {
     harness.close();
+  }
+
+  @Test
+  void eachActivationIsCountedByAbilityAndARefusedOneIsNot() {
+    var world = harness.server.getWorld("world");
+    var alice = harness.playerIn(world, "Alice");
+    harness.setLevel(alice, Skill.MINING, 300);
+    harness.counters.drain();
+
+    harness.abilities.activate(alice, Skill.MINING);
+    harness.abilities.activate(alice, Skill.MINING);
+
+    assertThat(harness.counters.drain().counts())
+        .containsExactly(
+            Map.entry(
+                new GameCounters.Cell(
+                    GameCounter.SKILL_ABILITIES, "super_breaker", "world", harness.clock.instant()),
+                1L));
   }
 
   @Test

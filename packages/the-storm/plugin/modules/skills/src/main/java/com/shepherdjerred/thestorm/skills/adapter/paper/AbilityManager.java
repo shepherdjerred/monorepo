@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.counters.GameCounter;
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.skills.domain.AbilityRules;
 import com.shepherdjerred.thestorm.skills.domain.ActiveAbility;
@@ -73,6 +75,7 @@ public final class AbilityManager implements Listener {
       ActiveAbility ability, TimeSpan span, @Nullable BossBar bossBar, Cancellable ticker) {}
 
   private final SkillRuntime runtime;
+  private final GameCounters counters;
   private final Map<UUID, ArmedState> armed = new HashMap<>();
   private final Map<UUID, Map<Skill, RunningAbility>> active = new HashMap<>();
   private final Map<UUID, Map<Skill, Instant>> cooldowns = new HashMap<>();
@@ -80,6 +83,9 @@ public final class AbilityManager implements Listener {
 
   public AbilityManager(SkillRuntime runtime) {
     this.runtime = runtime;
+    this.counters = runtime.context().services().require(GameCounters.class);
+    counters.declare(
+        GameCounter.SKILL_ABILITIES, AbilityRules.all().stream().map(ActiveAbility::id).toList());
     runtime.addQuitHook(this::teardown);
   }
 
@@ -226,6 +232,9 @@ public final class AbilityManager implements Listener {
             SkillsCopy.abilityActivated(ability.name(), durationSeconds), NamedTextColor.GREEN);
     runtime.hud().showAbilityCue(player, activeText, Duration.ofSeconds(3));
     runtime.fx().onAbilityActivate(player);
+    if (GameCounters.countable(player)) {
+      counters.add(GameCounter.SKILL_ABILITIES, ability.id(), player.getWorld());
+    }
     return Optional.of(ability);
   }
 

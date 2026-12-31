@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.counters.GameCounter;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
+import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.npcs.app.NpcInteractEvent;
 import com.shepherdjerred.thestorm.npcs.app.NpcRef;
 import com.shepherdjerred.thestorm.quests.domain.content.QuestContent;
@@ -38,6 +39,9 @@ final class GiverVisitsTest {
     taken.setCancelled(true);
     server.getPluginManager().callEvent(taken);
     server.getPluginManager().callEvent(click(player, "baker"));
+    PlayerVisibility.set(player, true);
+    server.getPluginManager().callEvent(click(player, "board"));
+    PlayerVisibility.set(player, false);
     assertThat(counters.drain().counts()).isEmpty();
 
     server.getPluginManager().callEvent(click(player, "board"));

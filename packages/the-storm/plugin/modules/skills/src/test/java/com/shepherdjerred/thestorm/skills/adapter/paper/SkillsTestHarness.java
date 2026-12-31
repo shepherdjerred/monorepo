@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.skills.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
@@ -58,6 +59,7 @@ final class SkillsTestHarness implements AutoCloseable {
   final ModuleContext context;
   SkillRuntime.BlockBreakGuard blockBreakGuard = (_, _) -> true;
   SkillRuntime.StormItemGuard stormItemGuard = _ -> false;
+  final GameCounters counters = new GameCounters(() -> Instant.parse("2026-01-01T00:00:00Z"));
   final SkillRuntime runtime;
   final AbilityManager abilities;
 
@@ -70,6 +72,8 @@ final class SkillsTestHarness implements AutoCloseable {
     this.world = this.server.addSimpleWorld("world");
     var plugin = MockBukkit.createMockPlugin("TheStorm");
     this.database = StormDatabase.open(directory.resolve("t.db"));
+    var services = new Services();
+    services.provide(GameCounters.class, counters);
     this.context =
         new ModuleContext(
             plugin,
@@ -77,7 +81,7 @@ final class SkillsTestHarness implements AutoCloseable {
             new PaperScheduler(plugin),
             new DirectComputePool(),
             database,
-            new Services(),
+            services,
             directory,
             clock,
             random,

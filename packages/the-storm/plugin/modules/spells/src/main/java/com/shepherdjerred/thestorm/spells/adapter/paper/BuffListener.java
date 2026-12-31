@@ -125,7 +125,8 @@ final class BuffListener implements Listener {
             LivingEntity::hasLineOfSight);
     var previous = from;
     for (var target : path.subList(1, path.size())) {
-      if (!parts.harm().strike(caster, target, Harm.Blow.none().withDamage(arc.damage()))) {
+      var blow = Harm.Blow.none().withDamage(arc.damage());
+      if (!parts.harm().of(SpellKind.OVERCHARGE).strike(caster, target, blow)) {
         break;
       }
       parts.fx().line(SpellKind.OVERCHARGE, chest(previous), chest(target));

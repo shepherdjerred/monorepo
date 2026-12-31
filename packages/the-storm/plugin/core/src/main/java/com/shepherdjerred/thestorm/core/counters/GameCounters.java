@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.core.counters;
 
+import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.time.temporal.ChronoUnit;
@@ -10,6 +12,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.bukkit.World;
+import org.bukkit.entity.Player;
 
 /**
  * Counts how often things happen, by thing and world, without recording who did them or where.
@@ -63,6 +66,11 @@ public final class GameCounters {
 
   public GameCounters(InstantSource time) {
     this.time = time;
+  }
+
+  /** Whether what {@code player} does is counted: not an NPC, and not staff in vanish. */
+  public static boolean countable(Player player) {
+    return Humans.isHuman(player) && !PlayerVisibility.hidden(player);
   }
 
   /**

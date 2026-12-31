@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.qol.app.CombatStatus;
@@ -154,6 +155,17 @@ final class LaunchFlightsTest {
                 new GameCounters.Cell(
                     GameCounter.LAUNCH_TOWER_FLIGHTS, "h", "skylands", Instant.EPOCH),
                 1L));
+  }
+
+  @Test
+  void staffInVanishLaunchUncounted() {
+    PlayerVisibility.set(alice, true);
+    click(alice, EquipmentSlot.HAND);
+    advance(2);
+
+    assertThat(alice.getVelocity().getY()).isPositive();
+    assertThat(counters.drain().counts()).isEmpty();
+    PlayerVisibility.set(alice, false);
   }
 
   @Test

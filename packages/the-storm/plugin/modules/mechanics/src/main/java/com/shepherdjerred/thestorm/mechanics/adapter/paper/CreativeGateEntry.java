@@ -5,7 +5,6 @@ import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.creative.app.CreativeEntry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
-import com.shepherdjerred.thestorm.mechanics.app.StargateCounterKeys;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
@@ -48,7 +47,7 @@ final class CreativeGateEntry {
     // Entry can still be refused; it has moved the player by the time it returns if it was not.
     var world = location.getWorld();
     if (player.getWorld().equals(world)) {
-      counted.arrived(StargateCounterKeys.worldTrip(gate, world.getName()), world);
+      counted.arrivedInWorld(player, gate, world);
     }
   }
 

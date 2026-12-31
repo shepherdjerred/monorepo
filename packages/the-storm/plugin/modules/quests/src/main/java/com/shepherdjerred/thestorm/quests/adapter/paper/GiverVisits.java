@@ -2,7 +2,6 @@ package com.shepherdjerred.thestorm.quests.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.counters.GameCounter;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
-import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.npcs.app.NpcInteractEvent;
 import com.shepherdjerred.thestorm.quests.domain.content.QuestContent;
 import com.shepherdjerred.thestorm.quests.domain.model.Quest;
@@ -31,7 +30,7 @@ final class GiverVisits implements Listener {
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onInteract(NpcInteractEvent event) {
     var npc = event.npc().id();
-    if (givers.contains(npc) && Humans.isHuman(event.player())) {
+    if (givers.contains(npc) && GameCounters.countable(event.player())) {
       counters.add(GameCounter.QUEST_GIVER_VISITS, npc, event.player().getWorld());
     }
   }
