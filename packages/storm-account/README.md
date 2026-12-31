@@ -164,10 +164,17 @@ If it does not, everyone gets `login=failed`.
 - A callback can only lead to `/settings`, with `login=expired`, `cancelled`,
   `failed` or `busy` if it did not work.
 - Two limits decide who is sent on to Discord. The rest get `login=busy`, and can
-  reload to continue. One network may try 10 times at once, then once every 10
-  seconds. Everyone together may try 30 times at once, then once a second, so a
-  flood from many networks can still make others wait.
-- A network is the address in `CF-Connecting-IP`, or its /64 for IPv6. **Only
+  reload to continue. Each network has its own, from the table. Everyone together
+  may try 30 times at once, then once a second, so a flood from several IPv6 /48s
+  or many IPv4 addresses can still make others wait.
+
+  | Network                | At once | Then one every |
+  | ---------------------- | ------- | -------------- |
+  | IPv4 address, IPv6 /64 | 10      | 10 seconds     |
+  | IPv6 /56               | 15      | 8 seconds      |
+  | IPv6 /48               | 20      | 4 seconds      |
+
+- The address comes from `CF-Connecting-IP`. **Only
   Cloudflare may be able to set that header**: keep the public port reachable only
   through its tunnel and the tailnet. Requests without it share one limit.
   Addresses stay in memory and are never logged.

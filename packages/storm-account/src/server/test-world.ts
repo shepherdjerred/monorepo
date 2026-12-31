@@ -99,7 +99,7 @@ export class Browser {
   readonly cookies = new Map<string, string>();
   readonly world: World;
   /** What Cloudflare says, or null when a request did not come through it. */
-  address: string | null = `2001:db8:0:${(++browsers).toString(16)}::1`;
+  address: string | null = `2001:db8:${(++browsers).toString(16)}::1`;
 
   constructor(world: World) {
     this.world = world;

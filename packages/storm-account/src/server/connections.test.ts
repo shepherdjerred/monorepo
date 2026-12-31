@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { ATTEMPT_COOKIE } from "./attempts.ts";
 import { LOGIN_TTL_SECONDS, SESSION_COOKIE, sessionToken } from "./auth.ts";
 import { CHANGE_COOKIE } from "./connections.ts";
@@ -794,19 +794,24 @@ describe("requests from elsewhere", () => {
 });
 
 /** Tries once each second for two minutes, and counts the strangers let in. */
-async function floodFrom(addressAt: (second: number) => string | null) {
-  let served = 0;
+/** Counts the visitors refused in two minutes of one flood request a second. */
+async function refusedIn(
+  addressAt: (second: number) => string | null,
+  visitorEvery = 1,
+) {
+  let refused = 0;
   for (let second = 0; second < 120; second++) {
     world.clock += 1;
     world.answer = () => new Response(null, { status: 400 });
     const flood = new Browser(world);
     flood.address = addressAt(second);
     await flood.go(await flood.startSignIn());
+    if (second % visitorEvery !== 0) continue;
     const visitor = new Browser(world);
     const place = await visitor.go(await visitor.startSignIn());
-    if (place === "/settings?login=failed") served++;
+    if (place !== "/settings?login=failed") refused++;
   }
-  return served;
+  return refused;
 }
 
 describe("too many trips to Discord", () => {
@@ -832,12 +837,59 @@ describe("too many trips to Discord", () => {
 
   test.each([
     ["one address", () => "192.0.2.7"],
-    // One home gets a whole /64, so its addresses count as one.
-    ["one IPv6 network", (n: number) => `2001:db8:ffff:1:${n.toString(16)}::1`],
+    // A home gets a whole /64, often a /56, and sometimes a /48.
+    ["one IPv6 /64", (n: number) => `2001:db8:ffff:1:${n.toString(16)}::1`],
+    ["one IPv6 /56", (n: number) => `2001:db8:ffff:${n.toString(16)}::1`],
     ["requests that name no address", () => null],
     ["addresses we cannot read", (n: number) => `made-up-${String(n)}`],
   ])("a flood from %s does not stop anyone else", async (_, addressAt) => {
-    expect(await floodFrom(addressAt)).toBe(120);
+    expect(await refusedIn(addressAt)).toBe(0);
+  });
+
+  test("a flood from one IPv6 /48 leaves most of the room to others", async () => {
+    // It may take a quarter of the shared rate, so not a visitor every second.
+    expect(
+      await refusedIn((n) => `2001:db8:ffff:${n.toString(16)}00::1`, 2),
+    ).toBe(0);
+  });
+
+  test.each([
+    // The flood stays in one network, and the visitor is just outside it.
+    [
+      "/64",
+      (n: number) => `2001:db8:ffff:1:${n.toString(16)}::1`,
+      "2001:db8:ffff:2::1",
+    ],
+    [
+      "/56",
+      (n: number) => `2001:db8:ffff:${n.toString(16)}::1`,
+      "2001:db8:ffff:100::1",
+    ],
+  ])(
+    "a flood from one %s leaves room for its neighbour",
+    async (_, addressAt, neighbour) => {
+      // Half the shared rate, so that only the limits by network can refuse.
+      await refusedIn(addressAt, 2);
+      world.answer = new World().answer;
+      const browser = new Browser(world);
+      browser.address = neighbour;
+      expect(await browser.go(await browser.startSignIn())).toBe("/settings");
+    },
+  );
+
+  test("cancelling at Discord stores nothing, however often", async () => {
+    const record = vi.spyOn(store, "useOnce");
+    const browser = new Browser(world);
+    for (let i = 0; i < 40; i++) {
+      const back = await browser.startSignIn({
+        error: "access_denied",
+        code: null,
+      });
+      expect(await browser.go(back)).toBe("/settings?login=cancelled");
+      expect(browser.cookies.has(ATTEMPT_COOKIE)).toBe(false);
+    }
+    expect(record).not.toHaveBeenCalled();
+    expect(world.sent).toEqual([]);
   });
 
   test("an address may try ten times, and then again as time passes", async () => {
