@@ -690,30 +690,30 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 76003,
-        "modules": 518,
-        "transitivePairs": 5081,
-        "edgesPerModule": 2.81,
-        "exports": 1790,
+        "sourceLines": 77102,
+        "modules": 529,
+        "transitivePairs": 5607,
+        "edgesPerModule": 2.83,
+        "exports": 1837,
         "entryPoints": 0,
         "versionedIds": 1,
         "workspaceDeps": 10
       },
-      "reason": null
+      "reason": "New /competitions and /reports pages across servers add their routes, loaders and section components."
     },
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 208763,
-        "modules": 1236,
-        "transitivePairs": 127965,
-        "edgesPerModule": 3.81,
-        "exports": 5187,
+        "sourceLines": 210574,
+        "modules": 1251,
+        "transitivePairs": 128976,
+        "edgesPerModule": 3.82,
+        "exports": 5235,
         "entryPoints": 3,
         "versionedIds": 16,
         "workspaceDeps": 17
       },
-      "reason": "AI-1842: lowered versionedIds 18 -> 16 by deleting legacy-completion; check-system-budgets --write re-measured pre-existing main drift on other metrics"
+      "reason": "competition.mine and report.mine add one shared per-server read check, two list procedures and their tests."
     },
     "packages/scout-for-lol/packages/data": {
       "mode": "growing",
