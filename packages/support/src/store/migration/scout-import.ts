@@ -192,7 +192,32 @@ async function importConversation(
         },
       },
     },
-    select: { number: true },
+    select: {
+      number: true,
+      messages: { select: { id: true, sequence: true } },
+    },
+  });
+  const messageLinks = new Map(
+    row.messages.map(({ id, sequence }) => [messages[sequence - 1]?.id, id]),
+  );
+  await tx.scoutAttachment.createMany({
+    data: history.attachments.map((attachment) => {
+      const messageId = messageLinks.get(attachment.feedbackId ?? undefined);
+      if (messageId === undefined)
+        throw new Error("Imported Scout attachment has no matching message");
+      return {
+        environment,
+        requesterId,
+        messageId,
+        id: attachment.id,
+        objectKey: attachment.objectKey,
+        name: attachment.name,
+        size: attachment.size,
+        contentType: attachment.contentType,
+        digest: attachment.digest,
+        state: attachment.status,
+      };
+    }),
   });
   await tx.supportEvent.create({
     data: {
@@ -250,6 +275,8 @@ export async function importScoutHistory(
             muted: muted.has(discordId),
             inboundAt: throttle?.inboundAt ?? [],
             uploadAt: throttle?.uploadAt ?? [],
+            lastReceiptAt: throttle?.lastReceiptAt ?? null,
+            lastFailureNoticeAt: throttle?.lastFailureNoticeAt ?? null,
           };
         }),
       });

@@ -2,11 +2,15 @@ import {
   AGENT_IDENTITY_HEADER,
   decodeAgentIdentityHeader,
 } from "@shepherdjerred/agent-identity/schema";
-import type { ConsoleIdentity } from "@shepherdjerred/console-server";
+import type {
+  ConsoleIdentity,
+  MachineCredential,
+} from "@shepherdjerred/console-server";
 import { TRPCError } from "@trpc/server";
 import {
   ProductSchema,
   type AdapterScope,
+  type Environment,
   type Inbound,
   type Principal,
 } from "@shepherdjerred/ops-model/support/contract.ts";
@@ -28,6 +32,52 @@ export function adapterScope(
 ): string {
   const scope = `support:adapter:${input.product}:${input.environment}:${input.channel}`;
   return purpose === undefined ? scope : `${scope}:${purpose}`;
+}
+
+export function scoutAttachmentWorkerScope(environment: Environment): string {
+  return `support:adapter:scout:${environment}:scout-attachments`;
+}
+
+export function scoutDeliveryScope(environment: Environment): string {
+  return `support:adapter:scout:${environment}:scout-discord:delivery`;
+}
+
+export function scoutNotificationWorkerScope(environment: Environment): string {
+  return `support:adapter:scout:${environment}:scout-notifications`;
+}
+
+export function missingScoutCredentials(
+  credentials: readonly MachineCredential[],
+  environment: Environment,
+): string[] {
+  const web = adapterScope({
+    product: "scout",
+    environment,
+    channel: "scout-web",
+  });
+  const discord = adapterScope({
+    product: "scout",
+    environment,
+    channel: "scout-discord",
+  });
+  const worker = [
+    scoutDeliveryScope(environment),
+    scoutAttachmentWorkerScope(environment),
+    scoutNotificationWorkerScope(environment),
+  ];
+  const expected = [
+    { name: "Scout web credential", scopes: [web] },
+    { name: "Scout Discord credential", scopes: [discord] },
+    { name: "Scout activity worker credential", scopes: worker },
+  ];
+  return expected
+    .filter(
+      ({ scopes }) =>
+        !credentials.some((credential) =>
+          scopes.every((scope) => credential.scopes.includes(scope)),
+        ),
+    )
+    .map(({ name }) => name);
 }
 
 function attribution(request: Request): string | null {
@@ -168,4 +218,58 @@ function requireTsmcIntake(
     });
   }
   if ("eventId" in request) requireTsmcSourceKey(request, scope.server);
+}
+
+export function requireDeliveryAdapter(
+  identity: ConsoleIdentity,
+  input: AdapterScope,
+): void {
+  if (input.channel !== "scout-discord" && input.channel !== "scout-web") {
+    requireAdapter(
+      identity,
+      input,
+      input.channel === "github-issue" ? "delivery" : undefined,
+    );
+    return;
+  }
+  if (
+    input.channel !== "scout-discord" ||
+    input.product !== "scout" ||
+    identity.kind !== "machine" ||
+    !identity.scopes.includes(scoutDeliveryScope(input.environment))
+  ) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Scout delivery requires its stage-specific worker credential",
+    });
+  }
+}
+
+export function requireScoutAttachmentWorker(
+  identity: ConsoleIdentity,
+  environment: Environment,
+): void {
+  if (
+    identity.kind !== "machine" ||
+    !identity.scopes.includes(scoutAttachmentWorkerScope(environment))
+  )
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "A stage-scoped Scout attachment worker credential is required",
+    });
+}
+
+export function requireScoutNotificationWorker(
+  identity: ConsoleIdentity,
+  environment: Environment,
+): void {
+  if (
+    identity.kind !== "machine" ||
+    !identity.scopes.includes(scoutNotificationWorkerScope(environment))
+  )
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message:
+        "A stage-scoped Scout notification worker credential is required",
+    });
 }

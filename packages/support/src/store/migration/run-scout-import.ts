@@ -2,7 +2,7 @@ import { SQL } from "bun";
 import { PrismaClient } from "#prisma/client.ts";
 import { createDatabaseAdapter } from "#src/db.ts";
 import { importScoutHistory, inspectScoutHistory } from "./scout-import.ts";
-import { readScoutHistory } from "./scout-source.ts";
+import { readScoutHistory, withFrozenScoutHistory } from "./scout-source.ts";
 
 function databaseUrl(name: "SCOUT_DATABASE_URL" | "DATABASE_URL"): string {
   const value = Bun.env[name];
@@ -19,41 +19,48 @@ function databaseUrl(name: "SCOUT_DATABASE_URL" | "DATABASE_URL"): string {
 
 async function run() {
   const [mode, environment, digest, ...rest] = Bun.argv.slice(2);
-  if (
-    (environment !== "beta" && environment !== "prod") ||
-    rest.length > 0 ||
-    (mode === "inspect"
-      ? digest !== undefined
-      : mode !== "rehearse" ||
-        digest === undefined ||
-        !/^[a-f0-9]{64}$/u.test(digest))
-  ) {
-    throw new Error(
-      "Usage: migrate:scout inspect beta|prod, or migrate:scout rehearse beta|prod <digest>",
-    );
-  }
-  const sourceUrl = databaseUrl("SCOUT_DATABASE_URL");
-  const source = new SQL(sourceUrl, { max: 1 });
-  try {
-    const snapshot = await readScoutHistory(source, environment);
-    if (mode === "inspect") return inspectScoutHistory(snapshot);
-    const targetUrl = databaseUrl("DATABASE_URL");
-    // Rehearsal destinations use a dedicated database name to guard live inboxes.
-    if (new URL(targetUrl).pathname !== "/scout_support_rehearsal") {
-      throw new Error("Rehearsal requires a scout_support_rehearsal database");
-    }
-    const target = new PrismaClient({
-      adapter: createDatabaseAdapter(targetUrl),
-    });
+  if ((environment !== "beta" && environment !== "prod") || rest.length > 0)
+    throw new Error("Expected one Scout environment");
+  if (mode === "inspect" && digest === undefined) {
+    const source = new SQL(databaseUrl("SCOUT_DATABASE_URL"), { max: 1 });
     try {
-      if (digest === undefined)
-        throw new Error("An inspected digest is required");
-      return await importScoutHistory(target, snapshot, digest);
+      return inspectScoutHistory(await readScoutHistory(source, environment));
     } finally {
-      await target.$disconnect();
+      await source.close();
     }
+  }
+  if (
+    digest === undefined ||
+    (mode !== "rehearse" && mode !== "apply-frozen") ||
+    !/^[a-f0-9]{64}$/u.test(digest)
+  )
+    throw new Error(
+      "Expected inspect, rehearse with a digest, or apply-frozen with a digest",
+    );
+  const targetUrl = databaseUrl("DATABASE_URL");
+  const targetName =
+    mode === "rehearse" ? "/scout_support_rehearsal" : "/support";
+  if (new URL(targetUrl).pathname !== targetName)
+    throw new Error("Scout import is pointed at the wrong target database");
+  const sourceUrl = databaseUrl("SCOUT_DATABASE_URL");
+  if (mode === "apply-frozen" && new URL(sourceUrl).pathname !== "/scout")
+    throw new Error("A frozen import requires the Scout database");
+  const source = new SQL(sourceUrl, { max: 1 });
+  const target = new PrismaClient({
+    adapter: createDatabaseAdapter(targetUrl),
+  });
+  try {
+    if (mode === "apply-frozen")
+      return await withFrozenScoutHistory(source, environment, (snapshot) =>
+        importScoutHistory(target, snapshot, digest),
+      );
+    return await importScoutHistory(
+      target,
+      await readScoutHistory(source, environment),
+      digest,
+    );
   } finally {
-    await source.close();
+    await Promise.all([target.$disconnect(), source.close()]);
   }
 }
 
@@ -63,7 +70,7 @@ if (import.meta.main) {
   } catch {
     // Driver and validation errors can contain connection details or source rows.
     console.error(
-      "Scout migration stopped. Check the mode, loopback connections, source data and inspected digest.",
+      "Scout migration stopped. Use inspect <beta|prod>, rehearse <beta|prod> <digest>, or apply-frozen <beta|prod> <digest>. Check the loopback connections, source freeze and inspected digest.",
     );
     process.exitCode = 1;
   }

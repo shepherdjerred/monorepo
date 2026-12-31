@@ -8,6 +8,7 @@ import {
   type MachineCredential,
   type TrustedProxies,
 } from "@shepherdjerred/console-server";
+import { missingScoutCredentials } from "./access.ts";
 import type { CodeDraftGenerator } from "./code-drafts/generate.ts";
 import { appRouter } from "./router.ts";
 import type { SupportStore } from "./store/index.ts";
@@ -28,6 +29,7 @@ export type AppOptions = {
 };
 
 export function createApp(options: AppOptions): ConsoleServer {
+  const credentials = options.credentials ?? [];
   const operatorIdentity = tailscaleIdentity({
     trustedProxies: options.trustedProxies ?? LOOPBACK_PROXIES,
     required: true,
@@ -39,10 +41,7 @@ export function createApp(options: AppOptions): ConsoleServer {
     name: "support",
     port: options.port ?? 7486,
     hostname: options.hostname ?? "0.0.0.0",
-    identity: [
-      machineToken({ credentials: options.credentials ?? [] }),
-      operatorIdentity,
-    ],
+    identity: [machineToken({ credentials }), operatorIdentity],
     errorReporting: consoleErrorReportingFromEnv(),
     maxRequestBodySize: 128 * 1024,
     trpc: {
@@ -55,6 +54,8 @@ export function createApp(options: AppOptions): ConsoleServer {
         store: options.store,
         repliesEnabled: options.repliesEnabled ?? (() => Promise.resolve(true)),
         codeDrafts: options.codeDrafts,
+        missingScoutCredentials: (environment) =>
+          missingScoutCredentials(credentials, environment),
         codeDraftsEnabled:
           options.codeDraftsEnabled ?? (() => Promise.resolve(false)),
       }),

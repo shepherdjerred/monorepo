@@ -68,27 +68,98 @@ model ScoutLegacyImport {
 }
 
 model ScoutSenderPolicy {
-  environment String
-  requesterId String     @map("requester_id")
-  muted       Boolean    @default(false)
-  inboundAt   DateTime[] @default([]) @map("inbound_at") @db.Timestamptz(6)
-  uploadAt    DateTime[] @default([]) @map("upload_at") @db.Timestamptz(6)
+  environment         String
+  requesterId         String     @map("requester_id")
+  muted               Boolean    @default(false)
+  inboundAt           DateTime[] @default([]) @map("inbound_at") @db.Timestamptz(6)
+  uploadAt            DateTime[] @default([]) @map("upload_at") @db.Timestamptz(6)
+  lastReceiptAt       DateTime?  @map("last_receipt_at") @db.Timestamptz(6)
+  lastFailureNoticeAt DateTime?  @map("last_failure_notice_at") @db.Timestamptz(6)
+  erasedAt            DateTime?  @map("erased_at") @db.Timestamptz(6)
 
   @@id([environment, requesterId])
   @@map("scout_sender_policy")
 }
 
-model SupportMessage {
-  id           String           @id @default(uuid()) @db.Uuid
-  caseNumber   Int              @map("case_number")
-  sequence     Int
+model ScoutNotification {
+  id          String          @id @default(uuid()) @db.Uuid
+  environment String
+  requesterId String          @map("requester_id")
+  sourceKey   String          @unique @map("source_key")
+  messageId   String?         @map("message_id") @db.Uuid
+  kind        String
+  reason      String?
+  state       String          @default("pending")
+  attemptId   String?         @map("attempt_id") @db.Uuid
+  claimedAt   DateTime?       @map("claimed_at") @db.Timestamptz(6)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  message     SupportMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([environment, requesterId])
+  @@index([environment, state, createdAt])
+  @@index([messageId])
+  @@map("scout_notifications")
+}
+
+model ScoutAttachment {
+  environment String
+  id          String
+  requesterId String          @map("requester_id")
+  objectKey   String          @map("object_key")
+  name        String
+  contentType String          @map("content_type")
+  size        BigInt
+  digest      String?
+  state       String
+  messageId   String?         @map("message_id") @db.Uuid
+  expiresAt   DateTime?       @map("expires_at") @db.Timestamptz(6)
+  message     SupportMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@id([environment, id])
+  @@unique([environment, objectKey])
+  @@index([environment, requesterId, messageId])
+  @@index([environment, expiresAt])
+  @@index([messageId])
+  @@map("scout_attachments")
+}
+
+model ScoutAttachmentJob {
+  environment  String
+  objectKey    String    @map("object_key")
   kind         String
-  body         String
-  author       String
-  scoutDetails Json?            @map("scout_details")
-  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  supportCase  SupportCase      @relation(fields: [caseNumber], references: [number], onDelete: Cascade)
-  delivery     SupportDelivery?
+  requesterId  String    @map("requester_id")
+  attachmentId String?   @map("attachment_id")
+  sourceUrl    String?   @map("source_url")
+  availableAt  DateTime? @default(now()) @map("available_at") @db.Timestamptz(6)
+  attemptId    String?   @map("attempt_id") @db.Uuid
+  attempts     BigInt    @default(0)
+
+  @@id([environment, objectKey, kind])
+  @@index([environment, availableAt])
+  @@map("scout_attachment_jobs")
+}
+
+model ScoutDeletedAttachment {
+  environment String
+  id          String
+
+  @@id([environment, id])
+  @@map("scout_deleted_attachments")
+}
+
+model SupportMessage {
+  id                 String              @id @default(uuid()) @db.Uuid
+  caseNumber         Int                 @map("case_number")
+  sequence           Int
+  kind               String
+  body               String
+  author             String
+  scoutDetails       Json?               @map("scout_details")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  supportCase        SupportCase         @relation(fields: [caseNumber], references: [number], onDelete: Cascade)
+  delivery           SupportDelivery?
+  scoutAttachments   ScoutAttachment[]
+  scoutNotifications ScoutNotification[]
 
   @@unique([caseNumber, sequence])
   @@map("support_messages")

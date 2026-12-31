@@ -193,3 +193,24 @@ export async function lockCase(
 ): Promise<void> {
   await tx.$queryRaw`SELECT number FROM support_cases WHERE number = ${number} FOR UPDATE`;
 }
+
+/** The caller owns the case row lock. The attachment trigger queues object removal. */
+export async function deleteLockedCase(
+  tx: Prisma.TransactionClient,
+  number: number,
+): Promise<void> {
+  const sending = await tx.supportDelivery.count({
+    where: { caseNumber: number, state: "sending" },
+  });
+  if (sending > 0) {
+    throw new SupportStoreError(
+      "CONFLICT",
+      "A reply is being delivered. Wait for its delivery outcome",
+    );
+  }
+  await tx.supportSourceEvent.updateMany({
+    where: { caseNumber: number },
+    data: { signature: null },
+  });
+  await tx.supportCase.delete({ where: { number } });
+}

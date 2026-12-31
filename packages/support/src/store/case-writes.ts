@@ -16,6 +16,7 @@ import type {
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import type { z } from "zod";
 import {
+  deleteLockedCase,
   once,
   recordEvent,
   requireOperator,
@@ -320,21 +321,7 @@ export class CaseWrites {
           "The case changed. Refresh before deleting",
         );
       }
-      if (
-        (await tx.supportDelivery.count({
-          where: { caseNumber: number, state: "sending" },
-        })) !== 0
-      ) {
-        throw new SupportStoreError(
-          "CONFLICT",
-          "A reply is being delivered. Wait for its delivery outcome",
-        );
-      }
-      await tx.supportSourceEvent.updateMany({
-        where: { caseNumber: number },
-        data: { signature: null },
-      });
-      await tx.supportCase.delete({ where: { number } });
+      await deleteLockedCase(tx, number);
       return { id: input.id, revision: input.expectedRevision + 1 };
     });
   }
