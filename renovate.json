@@ -972,9 +972,14 @@
       "allowedVersions": "<1.13.2 || >=1.13.5"
     },
     {
-      "description": "velero-plugin-for-aws 1.14.1-1.14.2 send an empty x-amz-tagging header on every PutObject, which Cloudflare R2 rejects with 501 NotImplemented, failing all Velero backup-metadata uploads (PR #1307 deployed it 2026-06-21 \u2192 every backup Failed since, plus orphaned ZFS/R2 data: incidents #5860 and #5849). The upstream guard (velero-io/velero-plugin-for-aws#299) landed in v1.14.3, confirmed by source inspection (buildPutObjectInput only sets Tagging when configured); v1.14.2 does not have it. allowedVersions skips only the broken window; verify against R2 before bumping past the current v1.14.0 pin. The plugin must also match the Velero server, which the vmware-tanzu velero chart sets through its appVersion (chart 12.2.5 ships Velero 1.18.2; plugin 1.15 requires Velero 1.19), and the repository declares no separate velero/velero image. Hold below 1.15 and lift the hold when the velero chart ships Velero 1.19.",
+      "description": "AWS plugin 1.14.1-1.14.2 sent empty x-amz-tagging headers and broke uploads to the former R2 backend (#5860 and #5849). Version 1.14.3 restored the guard. Verify the S3 upload path for Backblaze B2 and keep AWS plugin 1.14.x with the pinned Velero 1.18 server. Upgrade the chart, server and AWS plugin together when the chart supports Velero 1.19 with plugin 1.15.",
       "matchPackageNames": ["velero/velero-plugin-for-aws"],
       "allowedVersions": "<1.14.1 || >=1.14.3 <1.15"
+    },
+    {
+      "description": "Keep the pinned server on the chart's Velero 1.18 line until the chart and AWS plugin can migrate to 1.19 together.",
+      "matchPackageNames": ["velero/velero"],
+      "allowedVersions": "<1.19"
     },
     {
       "description": "auditok is a transitive dependency of ffsubsync in the hash-locked media subtitle requirements, not a direct pin. The newest ffsubsync release (0.5.1, the catalog pin) hard-requires auditok==0.1.5, so a lone auditok bump cannot be installed alongside it and would only desynchronize the lock. Disabled until a newer ffsubsync relaxes the pin; the ffsubsync group refreshes the transitive hashes together.",

@@ -1329,6 +1329,8 @@ test("holds effect, PostgreSQL binaries and the Velero plugin until their blocke
   expect(range(velero, "1.14.2")).toBe(false);
   expect(range(velero, "1.14.4")).toBe(true);
   expect(range(velero, "1.15.0")).toBe(false);
+  expect(range("velero/velero", "1.18.5")).toBe(true);
+  expect(range("velero/velero", "1.19.0")).toBe(false);
 
   // MockBukkit 4.131.0 lifted MockBukkit#1684, so both paper-api and MockBukkit stay free to update.
   expect(
