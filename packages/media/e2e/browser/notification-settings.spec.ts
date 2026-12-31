@@ -73,7 +73,7 @@ test("the account menu leads to the settings: where Media reaches a member and w
   ).toBeChecked();
   await expect(
     about.getByRole("checkbox", { name: "Issue updates" }),
-  ).toBeChecked();
+  ).toHaveCount(0);
   await expect(
     about.getByRole("checkbox", { name: "Stalled requests" }),
   ).toBeChecked();
