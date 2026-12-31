@@ -2124,7 +2124,7 @@ browser credentials.
   `READY` + `HEARTBEAT_ACK` + authenticated REST checks, enforces disjoint user
   IDs across full Streambot and Arcade rotations, and writes `USER_TOKENS` to
   `streambot-config` and `DISCORD_STREAMING_TOKENS` to `Arcade credentials` in
-  1Password Homelab (`--probe-only` runs a sacrificial verification and fails
+  1Password `Homelab (Kubernetes)` (`--probe-only` runs a sacrificial verification and fails
   if sacrificial logout or post-probe source validation fails).
 - `toolkit mc ...` drives disposable Minecraft sandboxes through the
   mc-harness daemon. See [Minecraft sandboxes](#minecraft-sandboxes).

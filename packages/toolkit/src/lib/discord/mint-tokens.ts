@@ -18,7 +18,7 @@ import {
   type GatewayFetchLike,
 } from "@shepherdjerred/discord-user-gateway/protocol";
 
-export const HOMELAB_OP_VAULT = "Homelab";
+export const HOMELAB_OP_VAULT = "Homelab (Kubernetes)";
 export const STREAMBOT_OP_ITEM = "streambot-config";
 export const ARCADE_OP_ITEM = "Arcade credentials";
 const DEFAULT_HEARTBEAT_ACK_TIMEOUT_MS = 15_000;

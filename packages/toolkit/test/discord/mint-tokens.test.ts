@@ -221,12 +221,17 @@ describe("discord mint-tokens helpers", () => {
     expect(minted.restStatus).toBe(200);
     expect(minted.sessionsStatus).toBe(200);
 
-    const edits: { itemId: string; fieldAssignment: string }[] = [];
+    const edits: {
+      vaultId: string;
+      itemId: string;
+      fieldAssignment: string;
+    }[] = [];
     await syncMintedTokensToOnePassword({
       streambotTokens: [minted.token, "tok-2"],
       arcadeTokens: ["tok-3"],
       editItem: (params) => {
         edits.push({
+          vaultId: params.vaultId,
           itemId: params.itemId,
           fieldAssignment: params.fieldAssignment,
         });
@@ -236,10 +241,12 @@ describe("discord mint-tokens helpers", () => {
 
     expect(edits).toEqual([
       {
+        vaultId: "Homelab (Kubernetes)",
         itemId: "streambot-config",
         fieldAssignment: "USER_TOKENS[concealed]=minted-chrome-token,tok-2",
       },
       {
+        vaultId: "Homelab (Kubernetes)",
         itemId: "Arcade credentials",
         fieldAssignment: 'DISCORD_STREAMING_TOKENS[concealed]=["tok-3"]',
       },
