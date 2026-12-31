@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "vitest";
 import { OWNER_PLAYER_UUID } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
+import { RECORDS_BEGAN_AT } from "./records-began.ts";
 import { countedPlayers, topPlayers } from "./rankings.ts";
 import {
   sinceStatsStart,
@@ -57,7 +58,28 @@ const third = { uuid: "55555555-5555-4555-8555-555555555555", name: "Tester3" };
 const rows = [unnamed, npc, owner, first, second, third];
 
 test("a ranking drops unnamed players and NPCs before the cut", () => {
-  expect(topPlayers(rows, 2)).toEqual([first, second]);
+  const ranked = store.read((db) => {
+    const add = db.query(
+      `INSERT INTO players (uuid, name, name_lower, first_seen_at, last_seen_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    );
+    const play = db.query(
+      `INSERT INTO sessions (session_id, player_uuid, player_name, started_at)
+       VALUES (?, ?, ?, ?)`,
+    );
+    for (const { uuid, name } of rows) {
+      add.run(
+        uuid,
+        name,
+        name.toLowerCase(),
+        RECORDS_BEGAN_AT,
+        RECORDS_BEGAN_AT,
+      );
+      play.run(uuid, uuid, name, RECORDS_BEGAN_AT);
+    }
+    return topPlayers(db, rows, 2);
+  });
+  expect(ranked).toEqual([first, second]);
 });
 
 test("a total counts unnamed players, not NPCs or excluded accounts", () => {

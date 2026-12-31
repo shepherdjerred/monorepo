@@ -13,26 +13,26 @@ import {
 const PHONE: [number, number] = [375, 800];
 const DESKTOP: [number, number] = [1280, 900];
 
-/** Every page's address and its heading. */
+/** Every page's address, its heading and its link in the section bar, if any. */
 const PAGES = [
-  ["/", "Overview"],
-  ["/events", "Events"],
-  ["/events/deep-freeze/2026", "Deep freeze 2026"],
-  ["/perks", "Perks"],
-  ["/perks/mining", "Mining"],
-  ["/towns", "Towns"],
-  ["/towns/Example%20Town", "Example Town"],
-  ["/economy", "Economy"],
-  ["/items", "Item prices"],
-  ["/items/oak_log", "Oak log"],
-  ["/players", "Players"],
-  ["/player/Sample", "Sample"],
-  ["/leaderboards", "Leaderboards"],
-  ["/adventure", "Adventure"],
-  ["/worlds", "Worlds"],
-  ["/worlds/creative", "Creative"],
-  ["/games", "Games"],
-  ["/server", "Server and trends"],
+  ["/", "Overview", "Overview"],
+  ["/events", "Events", "On now"],
+  ["/events/deep-freeze/2026", "Deep freeze 2026", null],
+  ["/perks", "Perks", "Perks"],
+  ["/perks/mining", "Mining", "Perks"],
+  ["/towns", "Towns", "Towns"],
+  ["/towns/Example%20Town", "Example Town", "Towns"],
+  ["/economy", "Economy", "Economy"],
+  ["/items", "Item prices", "Economy"],
+  ["/items/oak_log", "Oak log", "Economy"],
+  ["/players", "Players", "Players"],
+  ["/player/Sample", "Sample", "Players"],
+  ["/leaderboards", "Leaderboards", "Leaderboards"],
+  ["/adventure", "Adventure", "Adventure"],
+  ["/worlds", "Worlds", "Worlds"],
+  ["/worlds/creative", "Creative", "Worlds"],
+  ["/games", "Games", "Games"],
+  ["/server", "Server and trends", "Server and trends"],
 ] as const;
 
 const heading = (name: string) =>
@@ -65,10 +65,13 @@ afterEach(() => {
 });
 
 describe("pages", () => {
-  test.each(PAGES)("%s opens and passes axe", async (address, name) => {
+  test.each(PAGES)("%s opens and passes axe", async (address, name, tab) => {
     await openSite(address);
     await expect.element(heading(name)).toBeVisible();
-    await expect.element(page.getByText("Not built yet")).toBeVisible();
+    expect(currentLinks(".stormSiteNav")).toEqual([
+      address.startsWith("/events") ? "Events" : "Stats",
+    ]);
+    expect(currentLinks(".statsSectionBar")).toEqual(tab === null ? [] : [tab]);
     await expectAccessible();
   });
 

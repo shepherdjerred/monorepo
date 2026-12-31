@@ -306,9 +306,16 @@ The rules are in `src/server/next/rules/`.
 - **2026 onwards**, by Pacific date. Add `WHERE ${sinceStatsStart("occurred_at")}`
   to every query over dated rows; it takes `*_at`, `since`, `day` and
   `pacific_day` columns.
-- **No unknown players.** `topPlayers(rows, 10)` ranks named people: pass every
-  row, best first, with `uuid` and `name`, and no SQL `LIMIT`. Use
-  `countedPlayers(rows)` for a server-wide total, which includes the unnamed.
+- **Rankings and player lists.** `topPlayers(db, rows, 10)` keeps named people who
+  have played since 2026-11-25 Pacific, when the server's own records began. Pass
+  every row, best first, with `uuid` and `name`, and no SQL `LIMIT`. When SQL does
+  the listing or paging, add `WHERE ${playedSinceRecordsBegan("p.uuid")}`. It looks
+  for a session since then: `players.last_seen_at` also moves while a player is
+  away. The 2026-01-01 start above is about dated rows; this one is about accounts,
+  because balances and lifetime counts have no date.
+- **Totals and single records.** `countedPlayers(rows)` is for a server-wide total:
+  it includes the unnamed and people who no longer play. `namedPlayers(rows)` is
+  for one match's scoreboard or a player's own page, which still opens by link.
 - **Cache.** A successful answer is reused for 30 seconds per listener and
   address, with nothing to do. Put `live: true` on a `NextRead` that must not be.
 
