@@ -1,5 +1,6 @@
 import {
   DiscordAccountIdSchema,
+  permissionKey,
   type DiscordAccountId,
   type DiscordGuildId,
   type Permission,
@@ -12,9 +13,13 @@ import {
   Label,
 } from "@scout-for-lol/design-system/components/forms/field";
 import { useSelector } from "@tanstack/react-form";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { DiscordMemberCombobox } from "#src/components/discord-member-combobox.tsx";
 import { AccessChoices } from "#src/components/manage-server/access/access-choices.tsx";
+import type {
+  AccessMember,
+  PersonChanges,
+} from "#src/components/manage-server/access/person-row.tsx";
 import { ManageSection } from "#src/components/manage-server/manage-section.tsx";
 import {
   fieldErrorMessage,
@@ -31,11 +36,30 @@ import {
 
 export const NEW_MEMBER_ID = "new-access-member";
 
+/** Changes when a different person is picked or what they hold changes. */
+function signatureOf(member: AccessMember): string {
+  const keys = member.permissions.map((one) => permissionKey(one)).toSorted();
+  return `${member.discordUserId} ${keys.join(" ")}`;
+}
+
+function union(
+  held: readonly Permission[],
+  pressed: readonly Permission[],
+): Permission[] {
+  const keys = new Set(held.map((one) => permissionKey(one)));
+  return [...held, ...pressed.filter((one) => !keys.has(permissionKey(one)))];
+}
+
 /** Pick a member and what they can manage. */
 export function GiveAccessForm(props: {
   guildId: DiscordGuildId;
   perms: PermissionSet;
+  /** Who already has access: picking one of them edits what they have. */
+  members: readonly AccessMember[];
+  canRevoke: boolean;
   pending: boolean;
+  savePending: boolean;
+  onSave: PersonChanges["onSave"];
   onGive: (
     discordUserId: DiscordAccountId,
     permissions: Permission[],
@@ -43,39 +67,80 @@ export function GiveAccessForm(props: {
   ) => void;
 }) {
   const element = useRef<HTMLFormElement>(null);
+  // Whose current access the choices hold, so it is never silently replaced.
+  const loaded = useRef<string>(null);
+  const memberOf = (id: string) =>
+    props.members.find((member) => member.discordUserId === id);
   const form = useScoutForm({
     defaultValues: emptyGuildAccessFormValue(),
     validationLogic: submitThenChangeValidation,
     validators: { onDynamic: GuildAccessFormSchema },
     onSubmit: ({ value }) => {
       const parsed = GuildAccessFormSchema.parse(value);
-      props.onGive(
-        DiscordAccountIdSchema.parse(parsed.discordUserId),
-        parsed.permissions,
-        () => {
-          form.reset();
-        },
-      );
+      const member = memberOf(parsed.discordUserId);
+      // The list may have changed since the choices were made: show what the
+      // person has now and let them be saved from there.
+      if (member !== undefined && loaded.current !== signatureOf(member)) {
+        adopt(member);
+        return;
+      }
+      const done = () => {
+        loaded.current = null;
+        form.reset();
+      };
+      if (member === undefined) {
+        props.onGive(
+          DiscordAccountIdSchema.parse(parsed.discordUserId),
+          parsed.permissions,
+          done,
+        );
+        return;
+      }
+      props.onSave(member.discordUserId, parsed.permissions, done);
     },
     onSubmitInvalid: () => {
       focusFirstInvalid(element.current);
     },
   });
   const chosen = useSelector(form.store, (state) => state.values.permissions);
+  const picked = useSelector(form.store, (state) => state.values.discordUserId);
+  const member = memberOf(picked);
+  const signature = member === undefined ? null : signatureOf(member);
+
+  /** Put a member's access in the choices, keeping any already pressed. */
+  function adopt(current: AccessMember) {
+    const fresh = loaded.current === null;
+    form.setFieldValue("permissions", (pressed) =>
+      fresh ? union(current.permissions, pressed) : current.permissions,
+    );
+    loaded.current = signatureOf(current);
+  }
+
+  useEffect(() => {
+    if (member !== undefined) {
+      if (loaded.current !== signature) adopt(member);
+    } else if (loaded.current !== null) {
+      // The choices were someone else's access, not a pick for this person.
+      loaded.current = null;
+      form.setFieldValue("permissions", []);
+    }
+  });
+  const saving = member !== undefined;
+  const busy = props.pending || props.savePending;
   return (
     <ManageSection title="Give access">
       <form.AppForm>
         <form
           ref={element}
           aria-label="Give access"
-          aria-busy={props.pending}
+          aria-busy={busy}
           className="scout-friendly grid gap-4"
           onSubmit={(event) => {
             handleFormSubmit(event, () => form.handleSubmit());
           }}
         >
           <fieldset
-            disabled={props.pending}
+            disabled={busy}
             className="m-0 grid min-w-0 gap-4 border-0 p-0"
           >
             <form.AppField name="discordUserId">
@@ -116,6 +181,11 @@ export function GiveAccessForm(props: {
                     selected={field.state.value}
                     onChange={field.handleChange}
                     perms={props.perms}
+                    locked={
+                      member === undefined || props.canRevoke
+                        ? []
+                        : member.permissions
+                    }
                   />
                 </div>
               )}
@@ -124,12 +194,18 @@ export function GiveAccessForm(props: {
           <button
             type="submit"
             className={`${chipVariants({ variant: "go" })} justify-self-end`}
-            disabled={props.pending || chosen.length === 0}
+            disabled={busy || chosen.length === 0}
           >
-            {props.pending ? "Giving…" : "Give access"}
+            {saving
+              ? props.savePending
+                ? "Saving…"
+                : "Save"
+              : props.pending
+                ? "Giving…"
+                : "Give access"}
           </button>
-          <FormPendingStatus pending={props.pending}>
-            Granting member access…
+          <FormPendingStatus pending={busy}>
+            {saving ? "Saving access…" : "Granting member access…"}
           </FormPendingStatus>
         </form>
       </form.AppForm>

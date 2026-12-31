@@ -120,7 +120,11 @@ export function AccessView(props: AccessViewProps) {
           <GiveAccessForm
             guildId={props.guildId}
             perms={props.perms}
+            members={members}
+            canRevoke={props.canRevoke}
             pending={props.givePending}
+            savePending={props.savePending}
+            onSave={props.onSave}
             onGive={props.onGive}
           />
         </div>
