@@ -113,13 +113,18 @@
   inline-size: 1ch;
 }
 
+/* Flush lists start where the sidebar's other panels do, under the title. */
 .overviewSideList .overviewRow {
-  padding: 7px 12px;
+  padding: 7px 20px;
 }
 
 .overviewPad {
   margin: 0;
   padding: 12px 14px;
+}
+
+.overviewSide .overviewPad {
+  padding-inline: 20px;
 }
 
 .overviewTime {

@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { Panel } from "@shepherdjerred/storm-theme/react";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
-import type {
-  OverviewFirstsResponse,
-  OverviewLeadersResponse,
+import {
+  arenaHref,
+  type OverviewFirstsResponse,
+  type OverviewLeadersResponse,
 } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
 import {
   formatArenaLabel,
@@ -25,11 +26,13 @@ function FirstRow({ first }: { readonly first: First }): ReactNode {
   return (
     <Row
       title={
-        <b>
-          {first.kind === "shard"
-            ? tierName(first.tier)
-            : `${formatArenaLabel(first.arena)} cleared`}
-        </b>
+        first.kind === "shard" ? (
+          <b>{tierName(first.tier)}</b>
+        ) : (
+          <SiteLink href={arenaHref(first.arena)}>
+            <b>{formatArenaLabel(first.arena)} cleared</b>
+          </SiteLink>
+        )
       }
       detail={
         first.kind === "arena" && first.others > 0

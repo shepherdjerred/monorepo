@@ -71,6 +71,16 @@ test("one panel failing leaves the others", async () => {
   await expect.element(region("Online now · 2 of 20")).toBeVisible();
 });
 
+test("firsts link to the arena, and a new town names only its leader", async () => {
+  await openSite("/", { answers: ANSWERS });
+  await expect
+    .element(page.getByRole("link", { name: "The Colosseum cleared" }))
+    .toHaveAttribute("href", "/games#colosseum");
+  await expect.element(region("Lately on The Storm")).toBeVisible();
+  expect(document.body.textContent).toContain("leads Sampleton, a new town");
+  expect(document.body.textContent).not.toContain("founded");
+});
+
 test("finding a player opens the directory with the name", async () => {
   const router = await openSite("/", { answers: ANSWERS });
   await page.getByRole("searchbox", { name: "Player name" }).fill("Sample");

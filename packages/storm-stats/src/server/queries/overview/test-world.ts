@@ -49,7 +49,9 @@ export function addPlayer(
   name: string,
   options: {
     readonly playedAt?: string | null;
+    /** Active hours. */
     readonly hours?: number;
+    readonly awayHours?: number;
     readonly mobs?: number;
   } = {},
 ): string {
@@ -57,6 +59,7 @@ export function addPlayer(
   const {
     playedAt = "2026-12-01T20:00:00.000Z",
     hours = 1,
+    awayHours = 0,
     mobs = 0,
   } = options;
   db.run(
@@ -73,9 +76,16 @@ export function addPlayer(
   );
   if (playedAt !== null)
     db.run(
-      `INSERT INTO sessions (session_id, player_uuid, player_name, started_at, ongoing, connected_ms)
-       VALUES (?, ?, ?, ?, 0, ?)`,
-      [`session-${id}`, id, name, playedAt, hours * 3_600_000],
+      `INSERT INTO sessions (session_id, player_uuid, player_name, started_at, ongoing, connected_ms, active_ms)
+       VALUES (?, ?, ?, ?, 0, ?, ?)`,
+      [
+        `session-${id}`,
+        id,
+        name,
+        playedAt,
+        (hours + awayHours) * 3_600_000,
+        hours * 3_600_000,
+      ],
     );
   return id;
 }
@@ -98,6 +108,8 @@ export function addArenaRun(
   db: Database,
   run: {
     readonly id: string;
+    readonly arena?: string;
+    readonly mode?: "classic" | "survival";
     readonly at: string;
     readonly waves: number;
     readonly victory: boolean;
@@ -107,8 +119,18 @@ export function addArenaRun(
   db.run(
     `INSERT INTO arena_runs (run_id, event_id, occurred_at, arena_id, mode,
        started_at, ended_at, waves_cleared, victory, ominous_tier)
-     VALUES (?, ?, ?, 'colosseum', 'normal', ?, ?, ?, ?, 0)`,
-    [run.id, run.id, run.at, run.at, run.at, run.waves, run.victory ? 1 : 0],
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+    [
+      run.id,
+      run.id,
+      run.at,
+      run.arena ?? "colosseum",
+      run.mode ?? "classic",
+      run.at,
+      run.at,
+      run.waves,
+      run.victory ? 1 : 0,
+    ],
   );
   for (const [index, player] of run.team.entries())
     db.run(

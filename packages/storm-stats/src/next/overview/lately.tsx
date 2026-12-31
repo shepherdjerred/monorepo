@@ -23,7 +23,7 @@ function What({ item }: { readonly item: Item }): ReactNode {
     case "founded":
       return (
         <>
-          founded the {item.home} <TownLink name={item.name} />
+          leads <TownLink name={item.name} />, a new {item.home}
         </>
       );
     case "advancement":

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  arenaHref,
   OVERVIEW_EVENT_API_PATH,
   OVERVIEW_FIRSTS_API_PATH,
   OVERVIEW_LATELY_API_PATH,
@@ -28,16 +29,33 @@ import {
 const names = (rows: readonly { readonly name: string }[]) =>
   rows.map(({ name }) => name);
 
+test("an arena links to its own section of the Games page", () => {
+  expect(
+    ["colosseum", "settlement", "rustworks", "new"].map((arena) =>
+      arenaHref(arena),
+    ),
+  ).toEqual([
+    "/games#colosseum",
+    "/games#settlement",
+    "/games#rustworks",
+    "/games",
+  ]);
+});
+
 test("rankings leave out the unnamed and people who haven't played", async () => {
   const body = OverviewLeadersResponseSchema.parse(
     await answer(OVERVIEW_LEADERS_API_PATH, (db) => {
       addPlayer(db, 1, "Unknown player", { hours: 50, mobs: 50 });
       addPlayer(db, 2, "Gone", { playedAt: null, mobs: 40 });
       addPlayer(db, 3, "Alice", { hours: 3, mobs: 7 });
-      addPlayer(db, 4, "Bob", { hours: 2 });
+      // Longer on than Alice, but mostly away.
+      addPlayer(db, 4, "Bob", { hours: 2, awayHours: 30 });
     }),
   );
-  expect(names(body.playtime)).toEqual(["Alice", "Bob"]);
+  expect(body.playtime.map(({ name, value }) => [name, value])).toEqual([
+    ["Alice", 3],
+    ["Bob", 2],
+  ]);
   expect(names(body.mobs)).toEqual(["Alice"]);
   expect(body.advancements).toEqual([]);
 });
@@ -55,7 +73,7 @@ test("the week is seven full days, so today is left out", async () => {
           `INSERT INTO session_intervals (event_id, session_id, player_uuid,
              started_at, ended_at, pacific_day, pacific_dow, pacific_hour,
              world, mode, connected_ms, active_ms)
-           VALUES (?, ?, ?, ?, ?, ?, 0, 0, 'frontier', 'survival', 7200000, 0)`,
+           VALUES (?, ?, ?, ?, ?, ?, 0, 0, 'frontier', 'survival', 10800000, 7200000)`,
           [event ?? "", `session-${id}`, id, day ?? "", day ?? "", day ?? ""],
         );
     }),

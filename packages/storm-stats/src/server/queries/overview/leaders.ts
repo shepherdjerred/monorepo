@@ -23,7 +23,7 @@ export function loadOverviewLeaders(db: Database): OverviewLeadersResponse {
     ).map((row) => ({ ...row, skinHash: skinHashOf(row.uuid) }));
   return {
     playtime: ranked(
-      `SELECT p.uuid, p.name, SUM(s.connected_ms) AS value
+      `SELECT p.uuid, p.name, SUM(s.active_ms) AS value
        FROM sessions AS s JOIN players AS p ON p.uuid = s.player_uuid
        WHERE ${sinceStatsStart("s.started_at")}
        GROUP BY p.uuid

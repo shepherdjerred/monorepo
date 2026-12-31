@@ -10,6 +10,13 @@ import {
   WorldBucketSchema,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 
+/** An arena's section of the Games page; an arena without one gets the page. */
+export function arenaHref(arena: string): string {
+  return ["colosseum", "settlement", "rustworks"].includes(arena)
+    ? `/games#${arena}`
+    : "/games";
+}
+
 export const OVERVIEW_NOW_API_PATH = "/api/v1/overview/now";
 export const OVERVIEW_WEEK_API_PATH = "/api/v1/overview/week";
 export const OVERVIEW_EVENT_API_PATH = "/api/v1/overview/event";
