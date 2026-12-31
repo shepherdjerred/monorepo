@@ -11,6 +11,10 @@ import {
   WORLD_LABELS,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { GAMES_API } from "@shepherdjerred/storm-stats/shared/next/games.ts";
+import {
+  BOARD_IDS,
+  LEADERBOARDS_API,
+} from "@shepherdjerred/storm-stats/shared/next/leaderboards.ts";
 import { NEXT_READS } from "./reads.ts";
 
 const NOW = new Date("2026-12-20T20:00:00.000Z");
@@ -70,6 +74,7 @@ function addresses(path: string): readonly Record<string, string>[] {
     }));
   if (path === GAMES_API.survival)
     return [{ id: "settlement" }, { id: "rustworks" }];
+  if (path === LEADERBOARDS_API) return BOARD_IDS.map((board) => ({ board }));
   if (path === "/api/v1/towns/:name")
     return column(
       "SELECT DISTINCT town_name AS value FROM player_gameplay WHERE town_name IS NOT NULL",
