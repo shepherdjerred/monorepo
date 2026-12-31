@@ -100,6 +100,12 @@ export const STATIC_TRACKERS: readonly StaticTrackerSpec[] = [
     requireSpa: true,
   },
   {
+    // The redesigned client, served beside the current one.
+    path: "packages/storm-stats/next.html",
+    hostname: "stats.ts-mc.net",
+    requireSpa: true,
+  },
+  {
     path: "packages/storm-livemap/index.html",
     hostname: "livemap.ts-mc.net",
     requireSpa: true,

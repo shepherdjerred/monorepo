@@ -71,6 +71,7 @@ Operational behavior is resolved via `@shepherdjerred/config` and `@shepherdjerr
 
 - `storm-stats-ingest-enabled` (`STORM_STATS_INGEST_ENABLED`, default `true`) — returns `503` on `/api/v1/ingest` when `false` so `TheStorm` retains events in its durable SQLite outbox.
 - `storm-stats-public-enabled` (`STORM_STATS_PUBLIC_ENABLED`, default `true`) — returns `503` on public `/api/v1/*` (except `/api/v1/viewer`) when `false` while keeping the Tailscale staff listener operational.
+- `storm-stats-redesign-enabled` (`STORM_STATS_REDESIGN_ENABLED`, default `false`) — gives public visitors the redesigned site. See [Two clients](#two-clients).
 
 ## HTTP Endpoints
 
@@ -252,6 +253,57 @@ The SPA is the `stats` surface of the shared Storm theme (`@shepherdjerred/storm
 
 Appearance preferences sync with the forum only on `stats.ts-mc.net`. Other hosts keep them in a local cookie because the forum's CORS policy admits only the production origin.
 
+## Two clients
+
+The site is being replaced page by page. Until the redesign goes live the build
+has two pages: `index.html` with the current client (`src/client`) and
+`next.html` with the redesigned one (`src/next`). The server picks one for each
+page load (`src/server/next/shell.ts`):
+
+| Listener | Flag off       | Flag on  | `/staff/*`, `/moderation` |
+| -------- | -------------- | -------- | ------------------------- |
+| Public   | Current client | Redesign | Current client            |
+| Staff    | Redesign       | Redesign | Current client            |
+
+`next.html` is never served as a file, so the public listener can't reach it
+while the flag is off. The redesign's own `/api/v1/*` reads answer 404 there
+too. If Flags stops answering, the last known value stays in force; a process
+that starts without an answer serves the current site.
+
+With the redesign, old addresses redirect to their new ones
+(`src/shared/next/redirects.ts`). The redirects are temporary, so turning the
+flag off restores the old addresses. A redirect that depends only on a fragment
+runs in the client, because servers never see fragments.
+
+`src/next` and `src/web` must not import `src/client`, which is deleted when the
+redesign goes live. `src/web` holds what both clients use.
+
+### Working on a redesigned page
+
+Each page owns these files, so pages can be built at the same time:
+
+- `src/next/<page>/` — its components, stylesheet and `sections.ts`
+- `src/next/routes/<page>.ts` — its route
+- `src/server/next/<page>.ts` — its reads; a new read needs no other server file
+
+A page uses the parts in `src/next/ui` and
+`@shepherdjerred/storm-theme/react`. Load data with `useApiQuery` and show it in
+a `QueryRegion`, which handles loading, errors and stale data. A section is a
+fragment (`/adventure#shards`), listed in the page's `sections.ts`; keep the ids
+that redirects use. Replace each `NotBuiltYet` with real data, never with sample
+numbers.
+
+Changes to the frame, `src/next/ui`, `src/next/styles`, `router.ts` and
+`src/shared/next/pages.ts` affect every page, so make them in a PR of their own.
+
+Browser tests open the real page HTML with made-up answers:
+
+```tsx
+await openSite("/towns", { answers: { "/api/v1/towns": { body: towns } } });
+```
+
+Run them with `bun run test:browser`.
+
 ## Local Development
 
 ```bash
@@ -263,4 +315,6 @@ STORM_STATS_SEED_DEMO=1 STORM_STATS_ADMIN_PORT=7421 FEATURE_FLAGS_MODE=disabled 
 
 # In another shell, hot-reload the UI on :7423 (API proxied to the staff listener)
 bun run dev
+# The same for the current client
+bun run dev:current
 ```

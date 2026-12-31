@@ -109,6 +109,7 @@ export async function startStormStatsServer(
       skinTextures,
       analyticsOrigin: bootstrap.analyticsOrigin,
       publicEnabled: () => behavior.value("publicEnabled"),
+      redesignEnabled: () => behavior.value("redesignEnabled"),
       metrics,
       clientRoot,
       liveMapPresence,
@@ -138,6 +139,7 @@ export async function startStormStatsServer(
         skinTextures,
         analyticsOrigin: bootstrap.analyticsOrigin,
         publicEnabled: () => behavior.value("publicEnabled"),
+        redesignEnabled: () => behavior.value("redesignEnabled"),
         metrics,
         clientRoot,
       });

@@ -49,19 +49,39 @@ async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
   return response;
 }
 
-async function probePublicSpa(): Promise<void> {
-  await fetchOk(`${PUBLIC}/healthz`);
-
-  const pageResponse = await fetchOk(`${PUBLIC}/`);
+/** Checks that a page has its root element and that its script loads. */
+async function probePage(origin: string): Promise<string> {
+  const pageResponse = await fetchOk(`${origin}/`);
   const html = await pageResponse.text();
   if (!/<div\b[^>]*\sid="root"(?=[\s>])[^>]*>\s*<\/div>/u.test(html)) {
-    throw new Error("Smoke: the public page has no root element");
+    throw new Error(`Smoke: the page at ${origin} has no root element`);
   }
-  const asset = /src="(?<path>[^"]+\.js)"/u.exec(html)?.groups?.["path"];
+  const asset = /src="(?<path>\/assets\/[^"]+\.js)"/u.exec(html)?.groups?.[
+    "path"
+  ];
   if (asset === undefined) {
-    throw new Error("Smoke: the public page links no script");
+    throw new Error(`Smoke: the page at ${origin} links no script`);
   }
   await fetchOk(new URL(asset, pageResponse.url).href);
+  return asset;
+}
+
+async function probePages(): Promise<void> {
+  await fetchOk(`${PUBLIC}/healthz`);
+  const current = await probePage(PUBLIC);
+  // Staff get the redesigned site; the public doesn't while its flag is off.
+  const redesigned = await probePage(ADMIN);
+  if (current === redesigned) {
+    throw new Error("Smoke: both listeners serve the same client");
+  }
+  const direct = await fetch(`${PUBLIC}/next.html`, {
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (direct.status !== 404) {
+    throw new Error(
+      `Smoke: the public listener answered /next.html with ${String(direct.status)}`,
+    );
+  }
 }
 
 async function probeListenerIsolation(): Promise<void> {
@@ -109,7 +129,7 @@ async function probeIngest(): Promise<void> {
 }
 
 export async function probeListeners(): Promise<void> {
-  await probePublicSpa();
+  await probePages();
   await probeListenerIsolation();
   await probeIngest();
 }

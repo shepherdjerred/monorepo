@@ -1,3 +1,4 @@
+import type { Hono } from "hono";
 import {
   Counter,
   Gauge,
@@ -10,6 +11,7 @@ import {
   createFlagMetricsRecorder,
 } from "@shepherdjerred/feature-flags/observability.ts";
 import { MAP_PICTURES_API_PATH } from "@shepherdjerred/storm-stats/shared/map-pictures.ts";
+import { nextReadRoute } from "./next/reads.ts";
 import {
   PROTECTION_DENIALS_API_PATH,
   SEASONAL_API_PATH,
@@ -80,6 +82,10 @@ export function classifyMetricRoute(pathname: string): string {
   }
   if (/^\/api\/staff\/players\/[^/]+$/u.test(pathname)) {
     return "/api/staff/players/:id";
+  }
+  const nextRead = nextReadRoute(pathname);
+  if (nextRead !== null) {
+    return nextRead;
   }
   if (pathname.startsWith("/api/")) {
     return "/api/:unknown";
@@ -160,3 +166,27 @@ export function createStormStatsMetrics(options?: {
 }
 
 export type StormStatsMetrics = ReturnType<typeof createStormStatsMetrics>;
+
+/** Counts and times every request to a listener. */
+export function attachRequestMetrics(
+  app: Hono,
+  metrics: StormStatsMetrics,
+  listener: ListenerLabel,
+): void {
+  app.use("*", async (c, next) => {
+    const startedNs = Bun.nanoseconds();
+    const route = classifyMetricRoute(c.req.path);
+    await next();
+    const elapsedSeconds = (Bun.nanoseconds() - startedNs) / 1_000_000_000;
+    metrics.httpRequestDurationSeconds.observe(
+      { listener, method: c.req.method, route },
+      elapsedSeconds,
+    );
+    metrics.httpRequestsTotal.inc({
+      listener,
+      method: c.req.method,
+      route,
+      status: String(c.res.status),
+    });
+  });
+}

@@ -1,0 +1,6 @@
+import type { PageSection } from "@shepherdjerred/storm-stats/next/ui/page-sections.tsx";
+
+/** Sections of the Worlds page. Old addresses redirect to some of them. */
+export const worldsSections = [
+  { id: "travel", label: "Travel" },
+] as const satisfies readonly PageSection[];

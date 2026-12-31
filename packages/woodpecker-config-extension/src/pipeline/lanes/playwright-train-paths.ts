@@ -99,6 +99,7 @@ const PRIMARY_TRAIN_INCLUDE = [
   "packages/charts/**",
   "packages/ci-cache/**",
   "packages/storm-livemap/**",
+  "packages/storm-stats/**",
   "packages/storm-theme/**",
   "packages/streambot/**",
   "packages/support/**",

@@ -100,6 +100,7 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
   browserSuite("charts"),
   browserSuite("ci-cache"),
   browserSuite("storm-livemap"),
+  browserSuite("storm-stats"),
   browserSuite("storm-theme"),
   browserSuite("streambot"),
   browserSuite("errors"),

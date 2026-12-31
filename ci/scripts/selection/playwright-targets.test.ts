@@ -118,6 +118,13 @@ const workspaces = new Map<string, WorkspacePackage>([
     },
   ],
   [
+    "@shepherdjerred/storm-stats",
+    {
+      dir: "packages/storm-stats/",
+      workspaceDependencies: ["@shepherdjerred/storm-theme"],
+    },
+  ],
+  [
     "@shepherdjerred/storm-theme",
     { dir: "packages/storm-theme/", workspaceDependencies: [] },
   ],
@@ -460,7 +467,7 @@ describe("Vitest browser-mode targets", () => {
     ]);
   });
 
-  test("selects storm-theme's suite and its consumer's for the shared parts", async () => {
+  test("selects storm-theme's suite and its consumers' for the shared parts", async () => {
     const selection = await selectPlaywrightTargets(
       ["packages/storm-theme/src/react/select.tsx"],
       ".",
@@ -468,9 +475,11 @@ describe("Vitest browser-mode targets", () => {
     );
     expect(packages(selection)).toEqual([
       "@shepherdjerred/storm-livemap",
+      "@shepherdjerred/storm-stats",
       "@shepherdjerred/storm-theme",
     ]);
     expect(selection.targets.map((target) => playwrightTask(target))).toEqual([
+      "test:browser",
       "test:browser",
       "test:browser",
     ]);

@@ -10,6 +10,7 @@ import type {
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { IngestBatchSchema } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { registerExploreRoute } from "./explore/explore-route.ts";
+import { registerNextReads } from "./next/reads.ts";
 import { registerPlayerHistory } from "./read/player-history.ts";
 import type { StaffRetentionMode } from "@shepherdjerred/storm-stats/shared/staff-retention.ts";
 import { SEASONAL_API_PATH } from "@shepherdjerred/storm-stats/shared/routes.ts";
@@ -30,9 +31,8 @@ import {
   registerLiveMapPresenceIngestRoute,
 } from "./livemap-routes.ts";
 import {
-  classifyMetricRoute,
+  attachRequestMetrics,
   createStormStatsMetrics,
-  type ListenerLabel,
   type StormStatsMetrics,
 } from "./metrics.ts";
 import {
@@ -52,12 +52,19 @@ import {
 
 const SKIN_HEAD_FILE_PATTERN = /^([0-9a-f]{16,64})\.png$/u;
 
+const redesignOff = () => Promise.resolve(false);
+
 export type ReadAppDependencies = {
   readonly analyticsOrigin?: string | undefined;
   readonly reportError?: (error: Error) => void;
   readonly store: StormStatsStore;
   readonly skinTextures: SkinTextureService;
   readonly publicEnabled: () => Promise<boolean>;
+  /**
+   * Whether public visitors get the redesigned site; without it they don't.
+   * Staff always do.
+   */
+  readonly redesignEnabled?: () => Promise<boolean>;
   readonly metrics?: StormStatsMetrics;
   readonly clientRoot?: string;
   readonly now?: () => Date;
@@ -77,29 +84,6 @@ export type IngestAppDependencies = {
   readonly liveMapPresence?: LiveMapPresenceCache;
   readonly now?: () => Date;
 };
-
-function attachRequestMetrics(
-  app: Hono,
-  metrics: StormStatsMetrics,
-  listener: ListenerLabel,
-): void {
-  app.use("*", async (c, next) => {
-    const startedNs = Bun.nanoseconds();
-    const route = classifyMetricRoute(c.req.path);
-    await next();
-    const elapsedSeconds = (Bun.nanoseconds() - startedNs) / 1_000_000_000;
-    metrics.httpRequestDurationSeconds.observe(
-      { listener, method: c.req.method, route },
-      elapsedSeconds,
-    );
-    metrics.httpRequestsTotal.inc({
-      listener,
-      method: c.req.method,
-      route,
-      status: String(c.res.status),
-    });
-  });
-}
 
 function attachErrorHandler(
   app: Hono,
@@ -221,6 +205,15 @@ function registerV1ReadRoutes(
   registerTravelReadRoutes(app, deps.store, nowFn);
   registerExploreRoute(app, deps.store, nowFn, deps);
   registerPlayerHistory(app, deps.store, nowFn);
+  registerNextReads(app, {
+    store: deps.store,
+    now: nowFn,
+    viewer,
+    enabled:
+      viewer === "staff"
+        ? () => Promise.resolve(true)
+        : (deps.redesignEnabled ?? redesignOff),
+  });
 }
 
 /**
@@ -254,7 +247,12 @@ export function createPublicApp(deps: ReadAppDependencies): Hono {
   registerV1ReadRoutes(app, deps, "public");
 
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
-  attachSpaStaticRoutes(app, clientRoot, "public");
+  attachSpaStaticRoutes(
+    app,
+    clientRoot,
+    "public",
+    deps.redesignEnabled ?? redesignOff,
+  );
 
   return app;
 }
@@ -318,7 +316,7 @@ export function createStaffApp(deps: ReadAppDependencies): Hono {
   });
 
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
-  attachSpaStaticRoutes(app, clientRoot, "staff");
+  attachSpaStaticRoutes(app, clientRoot, "staff", () => Promise.resolve(true));
 
   return app;
 }

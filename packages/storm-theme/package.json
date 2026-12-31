@@ -20,7 +20,8 @@
     "./render": "./src/render.ts",
     "./site-header": "./src/site-header.ts",
     "./styles.css": "./src/styles.css",
-    "./site.css": "./src/site.css"
+    "./site.css": "./src/site.css",
+    "./testing/*": "./testing/*.ts"
   },
   "scripts": {
     "generate": "bun scripts/generate.ts && bun scripts/render-brand.ts && bun scripts/generate-icons.ts",

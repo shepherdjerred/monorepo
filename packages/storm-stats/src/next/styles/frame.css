@@ -1,0 +1,111 @@
+/* The page frame: section bar, page column and panels' spacing. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.stormSiteMain) :is(h1, h2, h3, p) {
+  margin: 0;
+}
+
+:where(.stormSiteMain) a {
+  color: var(--storm-link-color);
+  text-decoration: none;
+}
+
+:where(.stormSiteMain) a:hover {
+  text-decoration: underline;
+}
+
+/* The page is a column of panels on the scenery, so main draws nothing. */
+html[data-storm-surface="stats"] .stormSiteBody {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+html[data-storm-surface="stats"] .stormSiteMain {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+html[data-storm-surface="stats"] .stormSiteMain:focus {
+  outline: none;
+}
+
+#root,
+.statsRegion,
+.statsSideContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+/* The grid spaces a column of panels, not the panels' own margin. */
+:where(#root, .statsRegion, .statsSideContent) > .stormPanel + .stormPanel {
+  margin-block-start: 0;
+}
+
+/* A page's title follows its breadcrumb trail closely, as on the forum. */
+.stormSiteBreadcrumbs + .statsPageHeader {
+  margin-block-start: -11px;
+}
+
+html[data-storm-surface="stats"] .stormSiteSubNav {
+  height: auto;
+}
+
+/* Phones list the same links in the menu, as the forum does. */
+@media (max-width: 650px) {
+  html[data-storm-surface="stats"] .stormSiteSubNav {
+    display: none;
+  }
+}
+
+.statsSectionBar {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.statsSectionBar ul {
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsSectionBar ul:first-child {
+  flex: 1 0 auto;
+}
+
+/* "Server and trends" stands apart from the game's pages. */
+.statsSectionBar[aria-label="Stats"] ul:first-child li:last-child {
+  margin-inline-start: auto;
+}
+
+html[data-storm-surface="stats"] .statsSectionBar a {
+  display: block;
+  padding: 8px 10px;
+  color: inherit;
+  text-decoration: none;
+  text-shadow: 0 1px #0005;
+  white-space: nowrap;
+}
+
+html[data-storm-surface="stats"] .statsSectionBar a:hover {
+  color: inherit;
+  background: #0002;
+}
+
+html[data-storm-surface="stats"] .statsSectionBar a[aria-current] {
+  background: #00000038;
+}

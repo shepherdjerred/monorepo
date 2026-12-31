@@ -2,6 +2,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ConfigSource } from "@shepherdjerred/config/source.ts";
+import { EVENTS_TAB, STATS_SECTIONS } from "./next/frame/sections.ts";
 import { renderStatsChrome } from "./rendering/stats-chrome.ts";
 import { PUBLIC_SITE_SECTIONS, STAFF_SECTIONS } from "./client/sections.ts";
 import { handle } from "./server.ts";
@@ -176,6 +177,19 @@ describe("Plan Activity Index & Pacific timezone math", () => {
     });
   });
 });
+
+/** Writes a real page through the build's chrome step, as Vite emits it. */
+async function writeBuiltPage(
+  clientRoot: string,
+  file: "index.html" | "next.html",
+  own: Parameters<typeof renderStatsChrome>[2],
+): Promise<void> {
+  const source = await Bun.file(new URL(`../${file}`, import.meta.url)).text();
+  await Bun.write(
+    path.join(clientRoot, file),
+    renderStatsChrome(source, new Date("2026-12-09T12:00:00Z"), own),
+  );
+}
 
 describe("multi-port Bun.serve lifecycle & SPA serving", () => {
   test("binds public, staff admin, and ingest ports with SPA assets and strict route isolation", async () => {
@@ -366,19 +380,15 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
   });
 
   test("the shared page HTML names no staff section on either listener", async () => {
-    // The real index.html through the build's chrome step, as Vite emits it.
-    const source = await Bun.file(
-      new URL("../index.html", import.meta.url),
-    ).text();
     const tempClientDir = `${os.tmpdir()}/storm-stats-chrome-${crypto.randomUUID()}`;
-    await Bun.write(
-      path.join(tempClientDir, "index.html"),
-      renderStatsChrome(
-        source,
-        new Date("2026-12-09T12:00:00Z"),
-        PUBLIC_SITE_SECTIONS,
-      ),
-    );
+    await writeBuiltPage(tempClientDir, "index.html", {
+      sections: PUBLIC_SITE_SECTIONS,
+    });
+    // The staff listener serves the redesigned page here.
+    await writeBuiltPage(tempClientDir, "next.html", {
+      sections: STATS_SECTIONS,
+      tabs: [EVENTS_TAB],
+    });
     const running = await startStormStatsServer({
       port: 0,
       hostname: "127.0.0.1",

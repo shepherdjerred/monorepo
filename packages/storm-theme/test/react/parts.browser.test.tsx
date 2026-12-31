@@ -1,4 +1,3 @@
-import axe from "axe-core";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
@@ -19,6 +18,7 @@ import {
   Tooltip,
 } from "#src/react/index.ts";
 import { applySurface } from "#src/surface.ts";
+import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 import {
   Gallery,
   GameTabs,
@@ -41,15 +41,6 @@ function useTheme(
 ): void {
   applySurface(theme, mode, "stats", new URL("https://ts-mc.example/"));
   document.body.style.background = "var(--storm-content-bg)";
-}
-
-async function expectAccessible(): Promise<void> {
-  const { violations } = await axe.run(document.body, {
-    runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
-  });
-  expect(
-    violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html ?? ""}`),
-  ).toEqual([]);
 }
 
 /** A real tap, so the browser sends its whole event sequence. */

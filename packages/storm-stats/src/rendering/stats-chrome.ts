@@ -44,13 +44,16 @@ function replaceMarker(html: string, marker: string, value: string): string {
  * palette, and the shared navigation with the client's own sections. The
  * browser adapter reads this chrome at load, before React mounts.
  *
- * One HTML file serves both listeners, so `sections` names only the public
- * ones; the client adds the staff ones for staff viewers.
+ * One HTML file serves both listeners, so the navigation names only public
+ * pages; the client adds the staff ones for staff viewers.
  */
 export function renderStatsChrome(
   html: string,
   now: Date,
-  sections: readonly SiteSection[],
+  own: {
+    readonly sections: readonly SiteSection[];
+    readonly tabs?: readonly SiteSection[];
+  },
 ): string {
   const id = resolveTheme("auto", true, now);
   const theme = themeCatalog.themes.find((entry) => entry.id === id);
@@ -65,7 +68,7 @@ export function renderStatsChrome(
     surface: "stats",
     forum: "https://ts-mc.net",
     forumMenus: true,
-    sections,
+    ...own,
   });
   let output = replaceMarker(html, "<!-- storm:head -->", head.trim());
   output = replaceMarker(output, "<!-- storm:header -->", header.trim());

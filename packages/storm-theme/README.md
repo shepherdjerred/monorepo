@@ -50,7 +50,8 @@ client framework mounts. A surface may pass its own `sections` (id, title and
 a path on the surface): the drawer then lists them under the surface's row,
 expanded, as the forum's off-canvas menu lists the current tab's section
 links, each marked `data-storm-section="<id>"` for the surface's client.
-Without `sections` the output is unchanged. The forum's configuration creates its Storm tabs from
+Its `tabs` follow its own tab, for a page only that surface lists.
+Without `sections` and `tabs` the output is unchanged. The forum's configuration creates its Storm tabs from
 the same file, and its integration test checks every tab and menu entry,
 including XenForo's native ones, against it. Change the list there, not in a
 consumer.
@@ -108,7 +109,9 @@ Base UI provides `Tabs` and the tooltip bubble's position and dismissal.
 `Select` is native by choice, and Base UI has no carousel, table or map.
 
 `bun run test:browser` runs the parts' browser and axe tests, which cover every
-theme in both modes.
+theme in both modes. A site built on this package uses
+`testing/browser-config.ts` for its own browser tests, and `expectAccessible`
+from `testing/accessibility.ts` for axe.
 
 ### Breadcrumbs
 

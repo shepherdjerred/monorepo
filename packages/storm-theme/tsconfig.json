@@ -13,5 +13,5 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["bun"]
   },
-  "include": ["src", "scripts", "test", "*.config.ts"]
+  "include": ["src", "scripts", "test", "testing", "*.config.ts"]
 }
