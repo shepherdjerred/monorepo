@@ -247,7 +247,7 @@ export function ApprovalKindIcon({
     return <KeyRound size={size} aria-hidden="true" />;
   }
   if (kind === "mc_command") return <Gamepad2 size={size} aria-hidden="true" />;
-  if (kind === "discord_write") {
+  if (kind === "discord_write" || kind === "forum_write") {
     return <MessageSquare size={size} aria-hidden="true" />;
   }
   if (kind === "send_imessage") {

@@ -123,6 +123,7 @@ export async function defaultSecretResolver(itemRef: string): Promise<string> {
 
 const FACET_SECRET_KEYS = ["MCP_FACET_API_KEY", "FACET_URL"] as const;
 const HA_SECRET_KEYS = ["HA_URL", "HA_TOKEN"] as const;
+const FORUM_SECRET_KEYS = ["STORM_FORUM_API_KEY"] as const;
 const MONARCH_SECRET_KEYS = [
   "MONARCH_EXPORT_S3_ACCESS_KEY_ID",
   "MONARCH_EXPORT_S3_SECRET_ACCESS_KEY",
@@ -229,6 +230,13 @@ async function resolveHostCliInvocation(
     return {
       argv: [toolkitBin, "ha", ...args],
       allowedSecretKeys: HA_SECRET_KEYS,
+    };
+  }
+  if (tool === "storm-forum") {
+    const toolkitBin = await resolveToolkitBinary(pinnedAppDir);
+    return {
+      argv: [toolkitBin, "storm-forum", ...args],
+      allowedSecretKeys: FORUM_SECRET_KEYS,
     };
   }
   return {

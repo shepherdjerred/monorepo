@@ -90,6 +90,20 @@ export const SUBCOMMAND_HANDLERS = new Map(
     finance: () =>
       import("./commands/finance/index.ts").then((m) => m.handleFinanceCommand),
     ha: () => import("./commands/ha/handler.ts").then((m) => m.handleHaCommand),
+    "storm-forum": async () => {
+      const [cli, credentials] = await Promise.all([
+        import("@shepherdjerred/ops-clients/storm-forum/cli.ts"),
+        import("#lib/credentials.ts"),
+      ]);
+      return (subcommand, args) =>
+        cli.handleStormForumCommand(subcommand, args, {
+          resolveApiKey: async () => {
+            const name = "STORM_FORUM_API_KEY";
+            const values = await credentials.resolveCredentialValues([name]);
+            return values[name] ?? "";
+          },
+        });
+    },
     share: () =>
       import("./commands/share/handler.ts").then((m) => m.handleShareCommand),
     gsc: () =>

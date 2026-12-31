@@ -8,6 +8,22 @@ import type {
 
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 
+/** One chat grant covers every action of these kinds, not just the first. */
+function chatGrantLabel(existing: ApprovalRequest): string {
+  if (existing.kind === "mc_command")
+    return "Allow live TSMC commands in this chat";
+  if (existing.kind === "forum_write") return "Allow forum posts in this chat";
+  if (existing.kind === "discord_write")
+    return `Allow Discord messages as ${String(existing.details["identity"])} in this chat`;
+  return existing.summary;
+}
+
+/** Public posts are granted per chat at most, never everywhere. */
+const NEVER_ALWAYS_ALLOWED: ReadonlySet<ApprovalRequest["kind"]> = new Set([
+  "discord_write",
+  "forum_write",
+]);
+
 export function buildPolicyRuleFromDecision(
   existing: ApprovalRequest,
   decision:
@@ -26,8 +42,7 @@ export function buildPolicyRuleFromDecision(
   ) {
     return null;
   }
-  // Discord writes are granted per chat at most.
-  if (decision === "always_allow" && existing.kind === "discord_write") {
+  if (decision === "always_allow" && NEVER_ALWAYS_ALLOWED.has(existing.kind)) {
     return null;
   }
   const expiresAt =
@@ -35,11 +50,7 @@ export function buildPolicyRuleFromDecision(
       ? new Date(Date.now() + TEN_MINUTES_MS).toISOString()
       : undefined;
   const label =
-    decision === "approve_chat" && existing.kind === "mc_command"
-      ? "Allow live TSMC commands in this chat"
-      : decision === "approve_chat" && existing.kind === "discord_write"
-        ? `Allow Discord messages as ${String(existing.details["identity"])} in this chat`
-        : existing.summary;
+    decision === "approve_chat" ? chatGrantLabel(existing) : existing.summary;
   return {
     id: `rule-${crypto.randomUUID().slice(0, 8)}`,
     kind: existing.kind,

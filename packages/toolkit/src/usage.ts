@@ -48,6 +48,7 @@ Monorepo workflows:
   monarch <status|ls|download|cat> Download and inspect daily Monarch exports from SeaweedFS
   finance <account|auth|status|hints|import-docs|import-monarch> Account corrections, source status, model hints, finance auth, and document and Monarch CSV import
   ha <COMMAND>                Inspect and control Home Assistant (status, states, services, call, history, logbook, template, automations)
+  storm-forum <COMMAND>       Read and post to The Storm's XenForo forum (nodes, threads, read, post, reply, edit)
   pr review <ACTION> <PR>      Inspect or resolve review-provider findings
   pr orphans|claim|unclaim|handoff Audit, claim, release, or hand off PR ownership
   deployed [SELECTOR]          Trace a commit or service to the live homelab

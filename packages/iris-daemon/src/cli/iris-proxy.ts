@@ -2,7 +2,7 @@ import { HostCliToolSchema } from "@shepherdjerred/iris-protocol/approvals";
 import { invokeBrokerCli } from "#src/cli/broker-client.ts";
 
 const USAGE_TEXT =
-  "Usage: iris-proxy <browser|tracker|ha|mc|discord|facet|monarch|media|feeds|msgs|mail|cal|contacts> [args...]";
+  "Usage: iris-proxy <browser|tracker|ha|mc|discord|storm-forum|facet|monarch|media|feeds|msgs|mail|cal|contacts> [args...]";
 
 const [rawTool, ...toolArgs] = process.argv.slice(2);
 if (rawTool === "-h" || rawTool === "--help" || rawTool === "help") {

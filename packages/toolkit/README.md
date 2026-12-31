@@ -2043,6 +2043,45 @@ endpoint with `--bucket` / `MONARCH_EXPORT_S3_BUCKET` and `--endpoint` /
 `MONARCH_EXPORT_S3_ENDPOINT`. Error text is scrubbed of keys and signatures.
 Exit codes: `0` ok, `2` usage, auth, S3, or checksum error.
 
+### The Storm forum
+
+```bash
+toolkit storm-forum nodes [--json]
+toolkit storm-forum threads [--forum <node-id>] [--page <n>] [--json]
+toolkit storm-forum read <thread-id> [--page <n>] [--json]
+toolkit storm-forum read --post <post-id> [--json]
+toolkit storm-forum post --forum <node-id> --title <text> --message <bbcode> [--json]
+toolkit storm-forum reply <thread-id> --message <bbcode> [--json]
+toolkit storm-forum edit <post-id> --message <bbcode> [--json]
+```
+
+`storm-forum` calls the [XenForo REST API](https://docs.xenforo.com/api) of
+`https://ts-mc.net`. `toolkit forum` is a different thing: the agents'
+Tracker Forum. There are no delete or moderation commands. Workflows that
+publish keyed, repeat-safe announcements use the `publishForumAnnouncement`
+activity in [`storm-forum`](../storm-forum/README.md) instead.
+
+- `post` and `reply` are not repeat-safe. After a timeout or a server error the
+  command says that the write may have been applied; read the forum before
+  retrying.
+- `edit` replaces the whole post. Read it first with `read --post`.
+- XenForo's own error text and code are printed for refused requests.
+- Exit codes: `0` ok, `2` usage, credential, or API error.
+
+Requests use the `STORM_FORUM_API_KEY` credential, read from the environment or
+from the `storm-forum-api` item in the Homelab vault. Create it once:
+
+1. Sign in to `https://ts-mc.net/admin.php` as a super administrator and open
+   **Setup > API keys > Add API key**.
+2. Set **Key type** to **User key** and enter the account that should appear as
+   the author. Never use a super user key. The account's permissions apply, so
+   it can read whatever private forums that account can read.
+3. Allow only the scopes `node:read`, `thread:read` and `thread:write`.
+   `thread:write` also permits soft deletion in the API; this command never uses
+   it.
+4. Save the key in the `STORM_FORUM_API_KEY` field of the 1Password item. After
+   a rotation, run `toolkit credentials flush STORM_FORUM_API_KEY`.
+
 ### Deployment and browser acceptance
 
 `toolkit deployed [SELECTOR]` traces a commit through merge, image publication,

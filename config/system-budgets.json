@@ -452,16 +452,16 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 30172,
-        "modules": 135,
-        "transitivePairs": 1959,
-        "edgesPerModule": 2.38,
-        "exports": 639,
+        "sourceLines": 30457,
+        "modules": 136,
+        "transitivePairs": 1993,
+        "edgesPerModule": 2.39,
+        "exports": 641,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "1. Requirement: Discord writes need one approval per chat for each account, and the sandbox must not reach the signed-in Discord daemons. 2. Existing module: extends discord-gate.ts and the Seatbelt profile. 3. Deleted in exchange: nothing. The gate gained identity parsing that it did not need while every send asked. sourceLines 30082 -> 30172, modules 135 -> 135, exports 639 -> 639, transitivePairs 1959 -> 1959."
+      "reason": "1. Requirement: Iris must read The Storm's forum, and post there after approval. 2. Existing module: src/node/gates/forum-gate.ts uses the shared gate helpers and broker; no existing gate knows forum commands. 3. Deleted in exchange: nothing. Iris had no forum access before. sourceLines 30172 -> 30457, modules 135 -> 136, exports 639 -> 641, transitivePairs 1959 -> 1993."
     },
     "packages/iris-ui": {
       "mode": "growing",
@@ -998,7 +998,7 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 111846,
+        "sourceLines": 111865,
         "modules": 543,
         "transitivePairs": 8143,
         "edgesPerModule": 2.94,
@@ -1007,7 +1007,7 @@
         "versionedIds": 2,
         "workspaceDeps": 27
       },
-      "reason": "1. Requirement: Iris must read DMs, saved messages and search results, and keep the bot and the main Discord account apart. 2. Existing module: extends the Discord daemon and CLI; src/lib/discord/read-handlers.ts and src/commands/discord/lookup.ts hold the lookups because handlers.ts and discord.ts are at the file length limit, and their shared imports raise edgesPerModule. 3. Deleted in exchange: nothing. sourceLines 111637 -> 111846, modules 541 -> 543, transitivePairs 8140 -> 8143, edgesPerModule 2.91 -> 2.94, exports 2917 -> 2905, which includes growth main had not recorded."
+      "reason": "1. Requirement: Iris must read and post to The Storm's forum, so toolkit gains a storm-forum command. 2. Existing module: only the dispatch entry and credential lookup live here; the client and commands are in packages/ops-clients. 3. Deleted in exchange: nothing. sourceLines 111846 -> 111865."
     },
     "packages/tracker": {
       "mode": "growing",
