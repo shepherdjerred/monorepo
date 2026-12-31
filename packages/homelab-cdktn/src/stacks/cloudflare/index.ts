@@ -17,6 +17,7 @@ import {
   modelTunnelCnames,
   staticCaches,
 } from "#src/stacks/cloudflare/platform.ts";
+import { scoutSignInRateLimit } from "#src/stacks/cloudflare/scout-sign-in.ts";
 import { sjerRed } from "#src/stacks/cloudflare/sjer-red.ts";
 import {
   stormForumTurnstile,
@@ -61,6 +62,7 @@ export class CloudflareStack extends HomelabStack {
     );
     // Publish the form's hostname only after the rate limit is in place.
     modelTunnelCnames(this, managed, { [feedback.hostname]: feedbackLimit });
+    scoutSignInRateLimit(this, managed["scout-for-lol.com"]);
     staticCaches(this, managed);
     smallerZones(this, managed);
     wwwApexRedirects(this, managed);
