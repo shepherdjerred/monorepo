@@ -223,6 +223,7 @@ export const SCOUT_VARIANT_FLAG_KEYS = [
   "scout-feature-tip-percent",
   "scout-report-ai-model",
   "scout-riot-budget-mode",
+  "scout-finished-games-checks-per-minute",
   "scout-participant-crawl-daily-match-budget",
   "scout-participant-crawl-utilisation-target",
 ] as const;

@@ -1150,7 +1150,7 @@
     "packages/scout-for-lol/packages/backend/scripts/explore-replay/run-replay.ts": 1003,
     "packages/scout-for-lol/packages/backend/scripts/explore-scenarios/scenario-run.ts": 424,
     "packages/scout-for-lol/packages/backend/src/coach/review.ts": 441,
-    "packages/scout-for-lol/packages/backend/src/config/dynamic.ts": 484,
+    "packages/scout-for-lol/packages/backend/src/config/dynamic.ts": 476,
     "packages/scout-for-lol/packages/backend/src/configuration.ts": 425,
     "packages/scout-for-lol/packages/backend/src/dares/presentation/dare-callout.ts": 457,
     "packages/scout-for-lol/packages/backend/src/dares/presentation/dare-progress.ts": 459,

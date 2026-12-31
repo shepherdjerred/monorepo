@@ -3,7 +3,7 @@
  * Adjusts check frequency based on when a player was last in a match.
  * This helps avoid rate limiting by checking active players more frequently.
  *
- * Constants (POLLING_INTERVALS, ACTIVITY_THRESHOLDS, MAX_PLAYERS_PER_RUN)
+ * Constants (POLLING_INTERVALS, ACTIVITY_THRESHOLDS, LIVE_GAME_CHECKS_PER_SCAN)
  * are defined in @scout-for-lol/data/polling-config.ts so they can be
  * shared with the frontend docs page.
  *

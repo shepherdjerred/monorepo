@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/bun";
-import { MAX_PLAYERS_PER_RUN } from "@scout-for-lol/data/polling-config.ts";
+import { LIVE_GAME_CHECKS_PER_SCAN } from "@scout-for-lol/data/polling-config.ts";
 import {
   RiotMatchIdSchema,
   type NotificationIntentKey,
@@ -147,7 +147,7 @@ async function probeAccount(
  * Discover the live games tracked accounts are in, as a bounded page of game
  * REFERENCES.
  *
- * `selectLiveCheckAccounts` picks the accounts and `MAX_PLAYERS_PER_RUN` caps a
+ * `selectLiveCheckAccounts` picks the accounts and `LIVE_GAME_CHECKS_PER_SCAN` caps a
  * single run's Riot spend. Every account Riot was asked about is then marked,
  * in one write after the reads. An unreadable one is marked too, so a region
  * that is down cannot hold every place. One the time budget or the open breaker
@@ -175,7 +175,7 @@ export async function discoverPrematchGames(): Promise<ScoutPrematchScanResult> 
   const { due, selected: polled } = selectLiveCheckAccounts({
     accounts,
     currentTime: now,
-    limit: MAX_PLAYERS_PER_RUN,
+    limit: LIVE_GAME_CHECKS_PER_SCAN,
   });
 
   const startTime = Date.now();
@@ -218,7 +218,7 @@ export async function discoverPrematchGames(): Promise<ScoutPrematchScanResult> 
     games: discovered.slice(0, SCOUT_PAGE_MAX),
     complete:
       sawEveryPolledAccount &&
-      due <= MAX_PLAYERS_PER_RUN &&
+      due <= LIVE_GAME_CHECKS_PER_SCAN &&
       discovered.length <= SCOUT_PAGE_MAX,
   });
 }

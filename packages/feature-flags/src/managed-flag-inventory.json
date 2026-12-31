@@ -2346,6 +2346,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "scout-finished-games-checks-per-minute",
+      "owner": "scout",
+      "namespace": "scout",
+      "source": "scout-dynamic",
+      "purpose": "Accounts the finished-games pass asks Riot about each minute; the ladder is 50, 100, 150 (AI-2874). Live-game checks keep their own limit.",
+      "type": "variant",
+      "default": "50",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "scout-participant-crawl-daily-match-budget",
       "owner": "scout",
       "namespace": "scout",

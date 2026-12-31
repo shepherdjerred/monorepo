@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DiscordGuildIdSchema, LeaguePuuidSchema } from "@scout-for-lol/data";
-import { MAX_PLAYERS_PER_RUN } from "@scout-for-lol/data/polling-config.ts";
+import { LIVE_GAME_CHECKS_PER_SCAN } from "@scout-for-lol/data/polling-config.ts";
 import type { PollableRiotAccount } from "#src/database/tenancy/scope.ts";
 import { selectMatchPollAccounts } from "#src/league/tasks/postmatch/match-discovery-selection.ts";
 import { selectLiveCheckAccounts } from "#src/temporal/prematch/live-check-selection.ts";
@@ -108,7 +108,7 @@ function simulate(input: {
     const { selected } = selectLiveCheckAccounts({
       accounts: view(now),
       currentTime: new Date(now),
-      limit: MAX_PLAYERS_PER_RUN,
+      limit: LIVE_GAME_CHECKS_PER_SCAN,
     });
     for (const { puuid } of selected) {
       const account = byPuuid.get(puuid);

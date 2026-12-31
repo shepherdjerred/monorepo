@@ -181,6 +181,13 @@ export const flagValueSchemas = {
   "scout-feature-tip-percent": variantNumber(z.number().int().min(0).max(100)),
   "scout-report-ai-model": variantString(TOOL_LANGUAGE_MODEL),
   "scout-riot-budget-mode": variantString(z.enum(["observe", "enforce"])),
+  /**
+   * One pass asks about these accounts one after another, about 0.2 s each,
+   * inside a 90-second activity.
+   */
+  "scout-finished-games-checks-per-minute": variantNumber(
+    z.number().int().min(10).max(200),
+  ),
   "scout-participant-crawl-daily-match-budget": variantNumber(
     z.number().int().nonnegative().max(1_000_000),
   ),
