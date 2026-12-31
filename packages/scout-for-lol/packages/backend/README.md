@@ -503,6 +503,14 @@ Each build manifest records `laneResultRows` and
 `laneResultIncompleteCheckpoints`, and
 `report_lake_lane_checkpoint_incomplete_total` counts incomplete checkpoints.
 
+`rank_changes` holds the LP an account gained or lost with each ranked game:
+match, PUUID, queue and `lp_change`, derived from `MatchRankHistory`
+(`report-lake/rank-changes/`). A game has a row only when its change is known.
+Every fold and rebuild derives the table whole into one file, as it does
+`accounts`. An unreadable stored rank stops the build and names its record. The
+table is outside the lake fingerprint: its version is in the file name
+(`v1.parquet`), so changing it needs no lake migration. Nothing reads it yet.
+
 Four app reads state lane figures from the table, each on its page's one lake
 slot: `consumerPlayer.profileSummary.lane`, `consumerPlayer.compare.lane`
 (each person's ahead-at-15 over the games their recent form covers),

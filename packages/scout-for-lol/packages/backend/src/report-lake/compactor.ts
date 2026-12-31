@@ -30,7 +30,7 @@ import {
   projectionKey,
   snapshotStagingGenerations,
 } from "#src/report-lake/staging/generations.ts";
-import { writeAccountsParquet } from "#src/report-lake/compact-accounts.ts";
+import { writeDatabaseTables } from "#src/report-lake/parquet/database-tables.ts";
 import { linkTreeContents } from "#src/report-lake/link-tree.ts";
 import {
   CRAWL_CATCH_UP_LIMITS,
@@ -241,12 +241,12 @@ export async function runReportLakeFold(
           objects: () => createConfiguredRawErasureObjects(options.abortSignal),
           abortSignal: options.abortSignal,
         });
-        const accountRows = await writeAccountsParquet(
+        const tables = await writeDatabaseTables(
           prisma,
           buildDir,
           options.abortSignal,
         );
-        options.onProgress?.({ phase: "publishing", rows: accountRows });
+        options.onProgress?.({ phase: "publishing", rows: tables.accountRows });
 
         const summary = {
           buildId,
@@ -256,7 +256,7 @@ export async function runReportLakeFold(
           matchTeamRows: stagedMatchTeams.rows,
           matchTeamBanRows: stagedMatchTeamBans.rows,
           prematchRows: stagedPrematches.rows,
-          accountRows,
+          ...tables,
           competitionRankHistoryRows: stagedRankHistory.rows,
           timelineEventRows: stagedTimelineEvents.rows,
           timelineEventParticipantRows: stagedTimelineEventParticipants.rows,

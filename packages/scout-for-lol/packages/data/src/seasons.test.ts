@@ -15,6 +15,27 @@ import {
   rankedSplitIdFromSeasonId,
 } from "#src/seasons.ts";
 
+describe("rank resets", () => {
+  test("only a year's first season resets everyone's rank", () => {
+    for (const season of Object.values(SEASONS)) {
+      expect(season.rankReset?.whose === "everyone", season.id).toBe(
+        season.id.endsWith("_SEASON_1_ACT_1"),
+      );
+    }
+  });
+
+  test("a reset window runs forwards, around its season's start", () => {
+    const day = 86_400_000;
+    for (const { id, rankReset, startDate } of Object.values(SEASONS)) {
+      if (rankReset === null) continue;
+      const { from, until } = rankReset;
+      expect(from.getTime(), id).toBeLessThan(until.getTime());
+      expect(until.getTime(), id).toBeGreaterThan(startDate.getTime());
+      expect(startDate.getTime() - from.getTime(), id).toBeLessThan(day);
+    }
+  });
+});
+
 describe("seasons", () => {
   describe("SEASONS constant", () => {
     test("should have valid season data", () => {
