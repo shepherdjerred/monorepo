@@ -92,3 +92,45 @@
     rgb(from var(--scout-color-canvas) r g b / 0) 100%
   );
 }
+
+/* ---------- sign in ---------- */
+
+.scout-login {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1128px;
+  margin: 0 auto;
+  padding: 32px 32px 56px;
+}
+
+.scout-login__stage.scout-art-stage {
+  min-height: 27.5rem;
+}
+
+.scout-login__title {
+  margin: 0;
+  font: 700 clamp(2.75rem, 5vw, 3.625rem) / 1.03 var(--scout-font-display);
+  text-wrap: balance;
+}
+
+.scout-login__error {
+  margin: 0.75rem 0 0;
+  color: var(--scout-color-danger-on-surface);
+}
+
+.scout-login__providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.scout-login__providers .scout-chip {
+  height: 2.75rem;
+}
+
+@media (max-width: 900px) {
+  .scout-login {
+    padding: 20px 16px 40px;
+  }
+}

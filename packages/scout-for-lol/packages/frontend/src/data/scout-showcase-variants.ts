@@ -13,9 +13,6 @@ import { z } from "zod";
 export const LANDING_SHOWCASE_IDS = [
   "ranked-solo-1-postmatch",
   "classic-prematch",
-  "ranked-solo-discord",
-  "aram-discord",
-  "arena-discord",
 ] as const;
 
 /** Target rendition widths; a capture narrower than one is never upscaled. */

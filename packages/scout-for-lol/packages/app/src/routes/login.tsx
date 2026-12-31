@@ -1,9 +1,10 @@
 import { useSearchParams } from "react-router";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { ArtStage, SkyOverLand } from "@scout-for-lol/design-system/art";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { trackOutboundClick } from "#src/lib/analytics.ts";
 
-export const LOGIN_DESCRIPTION =
-  "Sign in with Discord to ask Scout, find players in shared servers, or manage servers where you have access.";
+/** Decoration for a reader Scout does not know yet: the highlighted trails. */
+const SKY = [{ id: "you", value: 1, you: true }];
 
 /**
  * The "Sign in with Discord" anchor points at the backend's
@@ -19,28 +20,32 @@ export function Login() {
   const startUrl = `/api/auth/discord/start?returnTo=${encodeURIComponent(returnTo)}`;
 
   return (
-    <div className="grid min-h-screen place-items-center p-8">
-      <div className="w-full max-w-sm space-y-6 text-center">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Scout for LoL
-          </h1>
-          <p className="text-sm text-scout-subtle">{LOGIN_DESCRIPTION}</p>
-        </div>
+    <div className="scout-login">
+      <ArtStage
+        aria-labelledby="login-title"
+        className="scout-login__stage"
+        art={<SkyOverLand people={SKY} />}
+      >
+        <h1 id="login-title" className="scout-login__title">
+          Your League games, and your friends&apos;
+        </h1>
         {error !== null && (
-          <p className="text-sm text-scout-danger">{describeError(error)}</p>
+          <p className="scout-login__error" role="alert">
+            {describeError(error)}
+          </p>
         )}
-        <Button asChild size="lg" className="w-full">
-          <a
+        <div className="scout-login__providers">
+          <Chip
+            variant="go"
             href={startUrl}
             onClick={(clickEvent) => {
               trackOutboundClick(clickEvent, "login_click", startUrl);
             }}
           >
             Sign in with Discord
-          </a>
-        </Button>
-      </div>
+          </Chip>
+        </div>
+      </ArtStage>
     </div>
   );
 }

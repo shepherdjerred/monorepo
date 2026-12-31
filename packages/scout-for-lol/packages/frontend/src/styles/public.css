@@ -1,0 +1,85 @@
+/* The frame and type the public pages share on the friendly design system.
+   Panels, chips and faces come from the design system; colour is from the
+   Scout tokens, so every skin and mode follows. */
+
+.public-page {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  background: var(--scout-color-canvas);
+  color: var(--scout-color-text);
+  font-family: var(--scout-font-body);
+}
+
+.public-main {
+  flex: 1;
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.public-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  max-width: 1128px;
+  margin: 0 auto;
+  padding: 32px 32px 56px;
+}
+
+.public-heading {
+  font: 700 24px/1.2 var(--scout-font-display);
+}
+
+.public-lead {
+  max-width: 27ch;
+  margin-top: 12px;
+  font: 500 32px/1.2 var(--scout-font-display);
+  text-wrap: balance;
+}
+
+.public-quiet {
+  margin-top: 8px;
+  color: var(--scout-color-text-muted);
+}
+
+.public-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.public-actions--large {
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.public-actions--large .scout-chip {
+  height: 50px;
+  padding: 0 24px;
+  font-size: 17px;
+}
+
+.public-band {
+  text-align: center;
+}
+
+.public-band .public-lead {
+  max-width: none;
+  margin-inline: auto;
+}
+
+.public-band .public-actions {
+  justify-content: center;
+}
+
+@media (max-width: 900px) {
+  .public-wrap {
+    gap: 20px;
+    padding: 20px 16px 40px;
+  }
+
+  .public-lead {
+    font-size: 26px;
+  }
+}

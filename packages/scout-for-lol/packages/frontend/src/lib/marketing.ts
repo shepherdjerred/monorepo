@@ -8,6 +8,7 @@ const MarketingTrackingEnvSchema = z.object({
 export const CtaLocationSchema = z.enum([
   "navbar",
   "home_hero",
+  "home_hero_get_started",
   "home_final_cta",
   "getting-started",
   "docs",

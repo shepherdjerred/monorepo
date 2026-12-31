@@ -1,0 +1,192 @@
+/* The homepage: hero words, the example server and the champion row. */
+
+.home-hero.scout-art-stage {
+  min-height: 27.5rem;
+}
+
+.home-hero__title {
+  font: 700 clamp(2.75rem, 5vw, 3.75rem) / 1 var(--scout-font-display);
+  text-wrap: balance;
+}
+
+.home-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 28px;
+}
+
+.home-columns--lead {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+
+/* ---------- champions ---------- */
+
+.home-champions__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.home-champions {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px -8px 0;
+}
+
+.home-champions a {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 14px 6px 16px;
+  border-radius: var(--scout-radius-panel);
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+}
+
+.home-champions a:hover {
+  background: var(--scout-color-surface);
+}
+
+.home-champions img {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 4px var(--scout-color-surface),
+    var(--scout-shadow-float);
+}
+
+.home-champions b {
+  font: 700 21px/1.25 var(--scout-font-display);
+}
+
+/* ---------- lately and the ladder ---------- */
+
+/* The shared rows, set as the approved screen has them. */
+.home-lately.scout-row-list {
+  margin: 14px -14px 0;
+}
+
+.home-lately .scout-sentence-row__sentence b {
+  font: 700 1.0625rem/1.35 var(--scout-font-body);
+}
+
+.home-lately .scout-sentence-row__trailing {
+  font-size: 15px;
+}
+
+.home-ladder.scout-row-list {
+  margin: 14px -14px 0;
+}
+
+.home-ladder .scout-standings-row {
+  padding-block: 2px;
+}
+
+.home-ladder .scout-person__initial {
+  width: 46px;
+  height: 46px;
+  font-size: 20px;
+}
+
+.home-ladder__rank {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--scout-color-text-muted);
+  font: 400 15px/1.3 var(--scout-font-body);
+}
+
+.home-ladder img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+/* ---------- report and duos ---------- */
+
+.home-report {
+  width: 100%;
+  height: auto;
+  margin-top: 18px;
+  border-radius: var(--scout-radius-large);
+}
+
+/* The shared bar in one line: who, how far, the rate. */
+.home-duos.scout-row-list {
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.home-duos .scout-progress {
+  grid-template-columns: 150px minmax(0, 1fr) 56px;
+  align-items: center;
+  column-gap: 14px;
+}
+
+.home-duos .scout-progress__label {
+  grid-area: 1 / 1;
+  font-weight: 400;
+}
+
+.home-duos .scout-progress__bar {
+  grid-area: 1 / 2;
+}
+
+.home-duos .scout-progress__value {
+  grid-area: 1 / 3;
+  text-align: right;
+}
+
+.home-climb__heading {
+  margin-top: 24px;
+  color: var(--scout-color-text-muted);
+  font: 400 15px/1.5 var(--scout-font-body);
+}
+
+.home-climb__fact {
+  margin-top: 4px;
+  font: 500 26px/1.2 var(--scout-font-display);
+}
+
+@media (max-width: 900px) {
+  .home-columns,
+  .home-columns--lead {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .home-hero__title {
+    font-size: 44px;
+  }
+
+  .home-champions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .home-champions img {
+    width: 76px;
+    height: 76px;
+  }
+}
+
+@media (max-width: 540px) {
+  .home-lately .scout-sentence-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .home-lately .scout-sentence-row__leading {
+    grid-row: span 2;
+  }
+
+  .home-duos .scout-progress {
+    grid-template-columns: 108px minmax(0, 1fr) 48px;
+  }
+}

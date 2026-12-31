@@ -64,12 +64,12 @@ export function isNavLinkActive(
 }
 
 export function globalNavbarCta(signedIn: boolean | undefined): {
-  label: "Dashboard" | "Get Started";
+  label: "Dashboard" | "Sign in";
   href: "/app/" | "/app/login?returnTo=/app/";
 } {
   return signedIn === true
     ? { label: "Dashboard", href: "/app/" }
-    : { label: "Get Started", href: "/app/login?returnTo=/app/" };
+    : { label: "Sign in", href: "/app/login?returnTo=/app/" };
 }
 
 export function parseNavbarSessionState(payload: unknown): boolean | undefined {
@@ -101,7 +101,7 @@ export function useNavbarSessionState(): boolean {
         const session = parseNavbarSessionState(await response.json());
         if (session !== undefined) setSignedIn(session);
       } catch {
-        // An unavailable session endpoint intentionally keeps Get Started.
+        // An unavailable session endpoint intentionally keeps Sign in.
       }
     }
     void resolveSession();
@@ -270,6 +270,8 @@ export function MarketingHeader(props: {
   getStartedLocation?: string | undefined;
   origins?: ScoutSurfaceOrigins | undefined;
   extraLinks?: readonly MarketingExtraNavLink[] | undefined;
+  /** False on the sign-in page, where the button would link to itself. */
+  showSessionCta?: boolean;
 }) {
   const Landmark = props.landmark ?? "header";
   return (
@@ -290,12 +292,7 @@ export function MarketingHeader(props: {
         </nav>
         <div className="scout-navbar__utility">
           <ThemeMenu />
-          <SessionCta
-            signedIn={props.signedIn}
-            getStartedTrackingEvent={props.getStartedTrackingEvent}
-            getStartedLocation={props.getStartedLocation}
-            origins={props.origins}
-          />
+          {props.showSessionCta === false ? null : <SessionCta {...props} />}
           <MobileNavigation label="Open navigation">
             <nav className="scout-stack" aria-label="Mobile">
               <MarketingNavLinks

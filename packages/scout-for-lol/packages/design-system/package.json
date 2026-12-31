@@ -6,6 +6,7 @@
   "exports": {
     "./art": "./src/art/index.tsx",
     "./assets": "./src/assets/index.tsx",
+    "./assets/ranks/*": "./assets/ranks/*",
     "./brand": "./src/brand/index.tsx",
     "./build": "./src/build/index.ts",
     "./components/input": "./src/components/forms/field.tsx",
