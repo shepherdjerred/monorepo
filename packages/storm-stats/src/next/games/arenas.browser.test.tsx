@@ -199,7 +199,7 @@ test("survival runs show who played and how it ended, with totals apart", async 
     .toMatchTextContent(/and 1 other.*Team fell.*Round 9/u);
   await expect
     .element(page.getByRole("region", { name: "What people die to" }))
-    .toMatchTextContent(/Not seen.*3/u);
+    .toMatchTextContent(/Unknown.*3/u);
   await expect
     .element(page.getByRole("region", { name: "District opened first" }))
     .toMatchTextContent(/Smugglers' Wharf/u);
