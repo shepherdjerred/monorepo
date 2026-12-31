@@ -24,7 +24,6 @@ import type {
   ScoutReportScheduleReconcilerInput,
   ScoutHallBaselineInput,
   ScoutChallengeRunRecomputeInput,
-  ScoutChallengeRunRecomputePageResult,
   ScoutChallengeRunRecomputeResult,
   ScoutDuelSeriesInput,
   ScoutCoachReviewInput,
@@ -129,9 +128,6 @@ export type ScoutTemporalActivities = {
   recomputeChallengeRun: (
     input: ScoutChallengeRunRecomputeInput,
   ) => Promise<ScoutChallengeRunRecomputeResult>;
-  recomputeChallengeRunPage: (
-    input: ScoutChallengeRunRecomputeInput,
-  ) => Promise<ScoutChallengeRunRecomputePageResult>;
   markChallengeRunRecomputeFailure: (
     input: ScoutChallengeRunRecomputeInput,
   ) => Promise<void>;

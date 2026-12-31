@@ -1,10 +1,4 @@
-import {
-  condition,
-  continueAsNew,
-  patched,
-  setHandler,
-  workflowInfo,
-} from "@temporalio/workflow";
+import { condition, deprecatePatch, setHandler } from "@temporalio/workflow";
 import {
   ScoutChallengeRunRecomputeInputSchema,
   ScoutDuelSeriesChangeSchema,
@@ -35,49 +29,18 @@ export async function scoutHallBaselineWorkflow(
 export async function scoutChallengeRunRecomputeWorkflow(
   rawInput: ScoutChallengeRunRecomputeInput,
 ): Promise<ScoutWorkflowStatus> {
-  let input = ScoutChallengeRunRecomputeInputSchema.parse(rawInput);
+  const input = ScoutChallengeRunRecomputeInputSchema.parse(rawInput);
   const activities = lakeActivities(input.stage);
-  if (patched(SCOUT_CHALLENGE_DUCKDB_DIRECT_PATCH)) {
-    try {
-      setWorkflowPhase("**Phase:** evaluating challenge run in DuckDB");
-      await activities.recomputeChallengeRun(input);
-    } catch (error) {
-      await activities.markChallengeRunRecomputeFailure(input);
-      throw error;
-    }
-    setWorkflowPhase("**Phase:** challenge recomputation complete");
-    return "completed";
+  deprecatePatch(SCOUT_CHALLENGE_DUCKDB_DIRECT_PATCH);
+  try {
+    setWorkflowPhase("**Phase:** evaluating challenge run in DuckDB");
+    await activities.recomputeChallengeRun(input);
+  } catch (error) {
+    await activities.markChallengeRunRecomputeFailure(input);
+    throw error;
   }
-  for (;;) {
-    let page: Awaited<ReturnType<typeof activities.recomputeChallengeRunPage>>;
-    try {
-      setWorkflowPhase(
-        `**Phase:** evaluating challenge evidence page ${(input.pagesProcessed + 1).toString()}`,
-      );
-      page = await activities.recomputeChallengeRunPage(input);
-    } catch (error) {
-      await activities.markChallengeRunRecomputeFailure(input);
-      throw error;
-    }
-    if (page.complete) {
-      setWorkflowPhase("**Phase:** challenge recomputation complete");
-      return "completed";
-    }
-    if (page.nextCursor === undefined) {
-      throw new Error("An incomplete challenge page must return a cursor");
-    }
-    input = {
-      ...input,
-      cursor: page.nextCursor,
-      pagesProcessed: input.pagesProcessed + 1,
-    };
-    if (input.pagesProcessed >= 100 || workflowInfo().continueAsNewSuggested) {
-      await continueAsNew<typeof scoutChallengeRunRecomputeWorkflow>({
-        ...input,
-        pagesProcessed: 0,
-      });
-    }
-  }
+  setWorkflowPhase("**Phase:** challenge recomputation complete");
+  return "completed";
 }
 
 export async function scoutDuelSeriesWorkflow(

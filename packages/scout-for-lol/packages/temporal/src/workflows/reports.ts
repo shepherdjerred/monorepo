@@ -1,6 +1,6 @@
 import {
   continueAsNew,
-  patched,
+  deprecatePatch,
   setHandler,
   workflowInfo,
 } from "@temporalio/workflow";
@@ -38,12 +38,12 @@ export async function scoutReportRunWorkflow(
   setWorkflowPhase("**Phase:** generating a Scout report");
   // A schedule occurrence stays queued for a day. A manual run keeps the
   // shared two-hour background budget so its caller is not left waiting.
+  if (input.source === "schedule") {
+    deprecatePatch("scout-scheduled-report-isolated-queue-v1");
+  }
   const reportActivities =
     input.source === "schedule"
-      ? scheduledReportActivities(
-          input.stage,
-          patched("scout-scheduled-report-isolated-queue-v1"),
-        )
+      ? scheduledReportActivities(input.stage)
       : backgroundActivities(input.stage);
   await reportActivities.runReport({
     ...input,

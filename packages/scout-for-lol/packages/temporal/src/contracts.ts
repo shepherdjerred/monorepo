@@ -183,50 +183,37 @@ export type ScoutCrawlFrontierPruneResult = z.infer<
   typeof ScoutCrawlFrontierPruneResultSchema
 >;
 
-/** Frozen capability inventory for unpatched retained queue-canary histories. */
-export const SCOUT_BACKGROUND_JOB_KINDS_V1 = [
+const SCOUT_ACTIVE_BACKGROUND_JOB_KINDS = [
   "competition-refresh",
   "competition-scheduled-updates",
   "competition-validation",
-  "bucks-reconciliation",
-  "weekly-bucks-leaderboard",
   "player-pruning",
   "removed-guild-cleanup",
   "match-time-rebuild",
   "outreach",
   "conversion-check",
   "summoner-index-backfill",
-  "custom-nights-expiry",
   "notification-intent-expiry",
   "prediction-ingest",
   "legacy-backfill",
   "progression-reconciliation",
-  "mvp-tally-refresh",
   "support-inbox",
   "clash-snapshot",
 ] as const;
 
-/** Frozen capability inventory for v3-patched retained queue-canary histories. */
-export const SCOUT_BACKGROUND_JOB_KINDS_V3 =
-  SCOUT_BACKGROUND_JOB_KINDS_V1.filter(
-    (kind) =>
-      kind !== "custom-nights-expiry" &&
-      kind !== "bucks-reconciliation" &&
-      kind !== "weekly-bucks-leaderboard",
-  );
-
 /** Current producers and queue capability probes advertise only these jobs. */
 export const ScoutActiveBackgroundJobKindSchema = z.enum(
-  SCOUT_BACKGROUND_JOB_KINDS_V3.filter((kind) => kind !== "mvp-tally-refresh"),
+  SCOUT_ACTIVE_BACKGROUND_JOB_KINDS,
 );
 /** Retained Workflow inputs still decode; retired Activities complete without effects. */
 export const ScoutBackgroundJobInputSchema = z.object({
   stage: ScoutStageSchema,
-  kind: z.enum(
-    SCOUT_BACKGROUND_JOB_KINDS_V1.filter(
-      (kind) => kind !== "custom-nights-expiry",
-    ),
-  ),
+  kind: z.enum([
+    ...SCOUT_ACTIVE_BACKGROUND_JOB_KINDS,
+    "bucks-reconciliation",
+    "weekly-bucks-leaderboard",
+    "mvp-tally-refresh",
+  ]),
 });
 export type ScoutBackgroundJobInput = z.infer<
   typeof ScoutBackgroundJobInputSchema
@@ -391,15 +378,6 @@ export const ScoutChallengeRunRecomputeInputSchema = z.strictObject({
 });
 export type ScoutChallengeRunRecomputeInput = z.infer<
   typeof ScoutChallengeRunRecomputeInputSchema
->;
-
-export const ScoutChallengeRunRecomputePageResultSchema = z.strictObject({
-  complete: z.boolean(),
-  nextCursor: ScoutChallengeRunRecomputeInputSchema.shape.cursor,
-  evaluatedMatches: z.number().int().nonnegative(),
-});
-export type ScoutChallengeRunRecomputePageResult = z.infer<
-  typeof ScoutChallengeRunRecomputePageResultSchema
 >;
 
 export const ScoutChallengeRunRecomputeResultSchema = z.strictObject({

@@ -3,10 +3,7 @@ import {
   ChallengeCoverageSchema,
   ChallengeProgressSchema,
 } from "@scout-for-lol/data";
-import type {
-  ScoutChallengeRunRecomputeInput,
-  ScoutChallengeRunRecomputePageResult,
-} from "@scout-for-lol/temporal";
+import type { ScoutChallengeRunRecomputeInput } from "@scout-for-lol/temporal";
 import type { ScoutChallengeRunRecomputeResult } from "@scout-for-lol/temporal/contracts";
 import { prisma } from "#src/database/index.ts";
 import { evaluateChallengeContractInDuckDb } from "#src/progression/challenges/duckdb-evaluator.ts";
@@ -227,19 +224,4 @@ export async function recomputeChallengeRun(
     await markRevisionFailure(input, error);
     throw error;
   }
-}
-
-/**
- * Compatibility entrypoint for in-flight pre-patch Temporal executions: runs
- * the direct DuckDB evaluation once and reports `complete: true` so the legacy
- * paging loop terminates without writing to dormant evidence/cursor tables.
- */
-export async function recomputeChallengeRunPage(
-  input: ScoutChallengeRunRecomputeInput,
-): Promise<ScoutChallengeRunRecomputePageResult> {
-  const result = await recomputeChallengeRun(input);
-  return {
-    complete: true,
-    evaluatedMatches: result.evaluatedMatches,
-  };
 }

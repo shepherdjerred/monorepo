@@ -32,7 +32,7 @@ const { publishChallengeDraft } =
   await import("#src/progression/challenges/catalog.ts");
 const { getChallengeRun, startChallengeRun } =
   await import("#src/progression/challenges/run-store.ts");
-const { recomputeChallengeRun, recomputeChallengeRunPage } =
+const { recomputeChallengeRun } =
   await import("#src/progression/challenges/recompute.ts");
 
 async function setupRun(targetWins: number) {
@@ -229,25 +229,5 @@ describe("recomputeChallengeRun direct DuckDB evaluation", () => {
     expect(await db.challengeRunSnapshot.count({ where: { runId } })).toBe(0);
     expect(await db.challengeRunEvidence.count()).toBe(0);
     expect(await db.challengeRunCursor.count()).toBe(0);
-  });
-
-  test("legacy recomputeChallengeRunPage wrapper completes in one call without dormant writes", async () => {
-    const { runId, revision } = await setupRun(3);
-    await db.challengeRun.update({
-      where: { id: runId },
-      data: { evaluationRevision: 2 },
-    });
-
-    const page = await recomputeChallengeRunPage({
-      stage: "beta",
-      runId,
-      revision,
-      pagesProcessed: 0,
-    });
-
-    expect(page).toEqual({ complete: true, evaluatedMatches: 0 });
-    expect(await db.challengeRunEvidence.count()).toBe(0);
-    expect(await db.challengeRunCursor.count()).toBe(0);
-    expect(await db.challengeRunMatchTrigger.count()).toBe(0);
   });
 });

@@ -1,4 +1,9 @@
-import { patched, isCancellation, log, startChild } from "@temporalio/workflow";
+import {
+  deprecatePatch,
+  isCancellation,
+  log,
+  startChild,
+} from "@temporalio/workflow";
 import {
   ApplicationFailure,
   WorkflowExecutionAlreadyStartedError,
@@ -207,10 +212,8 @@ export async function scoutPrematchGameWorkflow(
     `**Phase:** planned ${String(children.length)} notification children, started ${String(notifications)}`,
   );
 
-  // Histories that predate the roster step have no marker, so they replay
-  // without it. Last, and not a failure of the capture: the page it feeds
-  // shows what it has.
-  if (observedSomething && patched(SCOUT_PREMATCH_LIVE_ROSTER_PATCH)) {
+  if (observedSomething) {
+    deprecatePatch(SCOUT_PREMATCH_LIVE_ROSTER_PATCH);
     await recordLiveRosterForm(input);
   }
 

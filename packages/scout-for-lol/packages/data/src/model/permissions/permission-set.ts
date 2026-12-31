@@ -4,7 +4,6 @@ import {
   type Resource,
   ALL_PERMISSIONS,
   PERMISSION_CATALOG,
-  parsePermissionKey,
   permissionKey,
 } from "#src/model/permissions/catalog.ts";
 
@@ -42,22 +41,21 @@ const key = (resource: string, action: string): string =>
 export function createPermissionSet(
   granted: readonly Permission[],
 ): PermissionSet {
-  const keys = new Set(granted.map((p) => permissionKey(p)));
+  const byKey = new Map<string, Permission>();
+  for (const permission of granted) {
+    byKey.set(permissionKey(permission), permission);
+  }
   return {
-    can: (resource, action) => keys.has(key(resource, action)),
-    cannot: (resource, action) => !keys.has(key(resource, action)),
+    can: (resource, action) => byKey.has(key(resource, action)),
+    cannot: (resource, action) => !byKey.has(key(resource, action)),
     canManage: (resource) =>
       PERMISSION_CATALOG[resource].actions.every((a) =>
-        keys.has(key(resource, a.name)),
+        byKey.has(key(resource, a.name)),
       ),
     canAny: (...permissions) =>
-      permissions.some((p) => keys.has(permissionKey(p))),
+      permissions.some((p) => byKey.has(permissionKey(p))),
     isRoot: false,
-    toArray: () =>
-      [...keys].flatMap((k) => {
-        const p = parsePermissionKey(k);
-        return p ? [p] : [];
-      }),
+    toArray: () => [...byKey.values()],
   };
 }
 

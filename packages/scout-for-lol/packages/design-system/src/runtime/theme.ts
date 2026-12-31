@@ -2,8 +2,6 @@ import { z } from "zod";
 import { scoutThemes } from "#src/generated/tokens.ts";
 
 export const SCOUT_THEME_STORAGE_KEY = "scout-theme-v1";
-export const SCOUT_LEGACY_APP_THEME_KEY = "scout-app-theme";
-export const SCOUT_LEGACY_MARKETING_THEME_KEY = "theme";
 
 export const ScoutSkinSchema = z.enum(["classic", "modern"]);
 export const ScoutModePreferenceSchema = z.enum(["system", "light", "dark"]);
@@ -77,20 +75,6 @@ export function applyScoutTheme(
   return resolvedMode;
 }
 
-function readLegacyMode(storage: Storage): ScoutModePreference | undefined {
-  for (const key of [
-    SCOUT_LEGACY_APP_THEME_KEY,
-    SCOUT_LEGACY_MARKETING_THEME_KEY,
-  ]) {
-    const value = storage.getItem(key);
-    const parsed = ScoutModePreferenceSchema.safeParse(value);
-    if (parsed.success) {
-      return parsed.data;
-    }
-  }
-  return undefined;
-}
-
 export function readScoutThemePreference(
   storage: Storage,
 ): ScoutThemePreferenceV1 {
@@ -109,20 +93,7 @@ export function readScoutThemePreference(
       }
     }
   }
-
-  const legacyMode = readLegacyMode(storage);
-  if (legacyMode === undefined) {
-    return DEFAULT_SCOUT_THEME_PREFERENCE;
-  }
-  const migrated: ScoutThemePreferenceV1 = {
-    version: 1,
-    skin: "modern",
-    mode: legacyMode,
-  };
-  storage.setItem(SCOUT_THEME_STORAGE_KEY, JSON.stringify(migrated));
-  storage.removeItem(SCOUT_LEGACY_APP_THEME_KEY);
-  storage.removeItem(SCOUT_LEGACY_MARKETING_THEME_KEY);
-  return migrated;
+  return DEFAULT_SCOUT_THEME_PREFERENCE;
 }
 
 export function readScoutThemePreferenceOrDefault(
