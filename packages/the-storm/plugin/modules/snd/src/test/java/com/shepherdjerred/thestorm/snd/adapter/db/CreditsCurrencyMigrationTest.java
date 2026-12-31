@@ -10,7 +10,6 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -117,7 +116,7 @@ final class CreditsCurrencyMigrationTest {
     assertThat(await(store.unpaid()))
         .hasSize(2)
         .allSatisfy(row -> assertThat(row.currency()).isEqualTo(CurrencyId.CRYSTALS));
-    assertThat(await(store.beginPayout(MATCH, new UUID(6, 2), LocalDate.of(2026, 10, 1))))
+    assertThat(await(store.beginPayout(MATCH, new UUID(6, 2))))
         .as("a row a crash left paying keeps what it reserved")
         .isZero();
   }

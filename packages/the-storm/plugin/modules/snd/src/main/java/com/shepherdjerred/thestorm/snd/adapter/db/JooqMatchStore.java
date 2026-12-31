@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.snd.adapter.db;
 
-import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_DAILY_EARNINGS;
 import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_MATCH;
 import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_MATCH_PLAYER;
 
@@ -11,17 +10,13 @@ import com.shepherdjerred.thestorm.snd.app.RecordingSummary;
 import com.shepherdjerred.thestorm.snd.app.store.MatchStats;
 import com.shepherdjerred.thestorm.snd.app.store.MatchStore;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jooq.DSLContext;
 
-/**
- * {@link MatchStore} over {@code snd_match}, {@code snd_match_player} and, for legacy crystal rows
- * only, {@code snd_daily_earnings}.
- */
+/** {@link MatchStore} over {@code snd_match} and {@code snd_match_player}. */
 public final class JooqMatchStore implements MatchStore {
 
   private final StormDatabase database;
@@ -102,30 +97,7 @@ public final class JooqMatchStore implements MatchStore {
   }
 
   @Override
-  public CompletableFuture<List<PlayerRow>> legacyPayouts(UUID player) {
-    return database.read(dsl ->
-        dsl
-            .selectFrom(SND_MATCH_PLAYER)
-            .where(SND_MATCH_PLAYER.PLAYER.eq(player.toString()))
-            .and(SND_MATCH_PLAYER.CURRENCY.eq(CurrencyId.CRYSTALS.key()))
-            .orderBy(SND_MATCH_PLAYER.MATCH_ID)
-            .fetch()
-            .stream()
-            .map(JooqMatchStore::toRow)
-            .toList());
-  }
-
-  @Override
-  public CompletableFuture<Void> reconcileLegacy(UUID player, List<LegacyPayment> payments) {
-    return Writes.done(
-        database.write(dsl -> {
-          LegacyEarnings.reconcile(dsl, player, payments);
-          return true;
-        }));
-  }
-
-  @Override
-  public CompletableFuture<Long> beginPayout(UUID matchId, UUID player, LocalDate today) {
+  public CompletableFuture<Long> beginPayout(UUID matchId, UUID player) {
     return database.write(dsl -> {
       var row = fetch(dsl, matchId, player);
       var owed = row.getCreditsOwed();
@@ -133,39 +105,16 @@ public final class JooqMatchStore implements MatchStore {
         case NONE, PAID -> 0L;
         case PAYING -> owed < 0 ? owed : row.getCreditsPaid();
         case PENDING -> {
-          var legacy = CurrencyId.fromKey(row.getCurrency()) == CurrencyId.CRYSTALS;
-          var amount = legacy ? reserveLegacy(dsl, player, today, owed) : owed;
           dsl.update(SND_MATCH_PLAYER)
               .set(SND_MATCH_PLAYER.PAYOUT_STATUS, PayoutStatus.PAYING.name())
-              .set(SND_MATCH_PLAYER.CREDITS_PAID, amount < 0 ? 0L : amount)
+              .set(SND_MATCH_PLAYER.CREDITS_PAID, owed < 0 ? 0L : owed)
               .where(SND_MATCH_PLAYER.MATCH_ID.eq(matchId.toString()))
               .and(SND_MATCH_PLAYER.PLAYER.eq(player.toString()))
               .execute();
-          yield amount;
+          yield owed;
         }
       };
     });
-  }
-
-  /** Cuts a legacy crystal payout to what is left of {@code today}'s cap and reserves it. */
-  private static long reserveLegacy(DSLContext dsl, UUID player, LocalDate today, long owed) {
-    var earned =
-        dsl.select(SND_DAILY_EARNINGS.CREDITS)
-            .from(SND_DAILY_EARNINGS)
-            .where(SND_DAILY_EARNINGS.PLAYER.eq(player.toString()))
-            .and(SND_DAILY_EARNINGS.DAY.eq(today.toString()))
-            .fetchOptional(SND_DAILY_EARNINGS.CREDITS)
-            .orElse(0L);
-    var amount = Math.max(0, Math.min(owed, LEGACY_CRYSTAL_DAILY_CAP - earned));
-    dsl.insertInto(SND_DAILY_EARNINGS)
-        .set(SND_DAILY_EARNINGS.PLAYER, player.toString())
-        .set(SND_DAILY_EARNINGS.DAY, today.toString())
-        .set(SND_DAILY_EARNINGS.CREDITS, earned + amount)
-        .onConflict(SND_DAILY_EARNINGS.PLAYER, SND_DAILY_EARNINGS.DAY)
-        .doUpdate()
-        .set(SND_DAILY_EARNINGS.CREDITS, earned + amount)
-        .execute();
-    return amount;
   }
 
   @Override
