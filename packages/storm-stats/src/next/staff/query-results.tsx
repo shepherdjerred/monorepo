@@ -95,7 +95,11 @@ const COLUMNS: readonly DataColumn<PlayerDirectoryRow>[] = [
     key: "seen",
     header: "Last seen",
     sortable: "descending",
-    cell: (row) => (row.online ? "Online now" : formatDateTime(row.lastSeenAt)),
+    cell: (row) => (
+      <span className="staffSeen">
+        {row.online ? "Online now" : formatDateTime(row.lastSeenAt)}
+      </span>
+    ),
   },
   {
     key: "country",
