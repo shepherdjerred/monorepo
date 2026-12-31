@@ -13,8 +13,14 @@ import {
   FeedKindSchema,
   type ViewerState,
 } from "@shepherdjerred/orange/shared/types.ts";
-import { renderOrangeRoute } from "@shepherdjerred/orange/client/entry-server.tsx";
 import type { HnAppRouter } from "./router.ts";
+
+export type RouteRenderer = (input: {
+  readonly url: string;
+  readonly queries: readonly EmbeddedQuery[];
+  readonly renderedAt: number;
+  readonly timeZone?: string | undefined;
+}) => Promise<string>;
 
 type Caller = ReturnType<HnAppRouter["createCaller"]>;
 type PendingQuery = Omit<EmbeddedQuery, "data"> & {
@@ -139,9 +145,10 @@ export async function embedData(input: {
   readonly url: URL;
   readonly deadline: Promise<null>;
   readonly timeZone?: string | undefined;
+  readonly renderRoute?: RouteRenderer | undefined;
   readonly onSsrError?: ((error: unknown) => void) | undefined;
 }): Promise<EmbeddedPageResult> {
-  const { html, caller, url, deadline, onSsrError } = input;
+  const { html, caller, url, deadline, renderRoute, onSsrError } = input;
   const timeZone = sanitizeTimeZone(input.timeZone);
   const { queries, hasPageData } = await loadEmbeddedQueries({
     caller,
@@ -155,10 +162,14 @@ export async function embedData(input: {
   let outputHtml = html;
   let didSsr = false;
 
-  if (hasPageData && html.includes(ROOT_PLACEHOLDER)) {
+  if (
+    renderRoute !== undefined &&
+    hasPageData &&
+    html.includes(ROOT_PLACEHOLDER)
+  ) {
     try {
       const routeUrl = `${url.pathname}${url.search}`;
-      const appHtml = await renderOrangeRoute({
+      const appHtml = await renderRoute({
         url: routeUrl,
         queries,
         renderedAt,

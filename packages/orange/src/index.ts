@@ -5,6 +5,7 @@ import {
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
 import { runCliPrismaMigrations } from "@shepherdjerred/prisma-migrator";
+import { renderOrangeRoute } from "./client/entry-server.tsx";
 import {
   createBehaviorConfig,
   loadBootstrap,
@@ -155,6 +156,7 @@ async function startOrangeMain(): Promise<void> {
       clientDistDir,
       metrics,
       analytics,
+      renderRoute: renderOrangeRoute,
       reportError,
     });
 

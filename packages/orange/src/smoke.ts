@@ -6,9 +6,7 @@ import {
 import { createBehaviorConfig, resolveRuntimeSecrets } from "./config.ts";
 import { createOrangeServerAnalytics } from "./server/analytics.ts";
 import { createHnApps } from "./server/app.ts";
-import { fixtureEvaluator } from "./server/categorizer/evaluator.ts";
-import { createCategorizer } from "./server/categorizer/service.ts";
-import { createFixtureContentResolver } from "./server/content-resolver/index.ts";
+import { createFixtureCategorizer } from "./server/categorizer/fixture.ts";
 import { createFixtureHnProxy } from "./server/hn-proxy/fixture.ts";
 import { createFixtureHnUpstream } from "./server/hn-upstream/fixture.ts";
 import { createHnMetrics } from "./server/metrics.ts";
@@ -99,16 +97,11 @@ export async function runOrangeSmoke(
   const metrics = createHnMetrics();
   const upstream = createFixtureHnUpstream();
   const proxy = createFixtureHnProxy(upstream);
-  const categorizer = createCategorizer({
+  const categorizer = createFixtureCategorizer({
     store,
     upstream,
     behavior,
-    resolver: createFixtureContentResolver(),
-    evaluate: fixtureEvaluator,
     metrics,
-    reportError: () => {
-      /* unused in smoke */
-    },
   });
   await store.ensurePresetCategoryRules();
   await categorizer.runCycle();

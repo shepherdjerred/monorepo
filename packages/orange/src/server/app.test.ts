@@ -12,6 +12,7 @@ import {
   vi,
 } from "vitest";
 import { z } from "zod";
+import { renderOrangeRoute } from "@shepherdjerred/orange/client/entry-server.tsx";
 import type {
   Bootstrap,
   HnBehaviorConfig,
@@ -181,6 +182,7 @@ function createTestHarness(options?: {
     publicOrigin: TEST_ORIGIN,
     environment: options?.environment ?? "production",
     clientDistDir: options?.clientDistDir ?? "/nonexistent-hn-dist",
+    renderRoute: renderOrangeRoute,
     reportError: options?.reportError,
   });
   return { store, upstream, proxy, apps };
