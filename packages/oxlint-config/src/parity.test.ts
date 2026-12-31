@@ -111,9 +111,12 @@ const STRICT_AND_STYLISTIC_TYPE_CHECKED_RULES = [
 async function runRecommendedOxlint(
   fileName: string,
   source: string,
-  extraRules?: Record<string, "error" | "off">,
+  extraRules?: Record<string, "error" | "warn" | "off">,
 ): Promise<{ exitCode: number; output: string }> {
-  const config = recommended({ typeAware: false, rules: extraRules });
+  const config = recommended({
+    typeAware: false,
+    ...(extraRules === undefined ? {} : { rules: extraRules }),
+  });
   const localRequire = createRequire(import.meta.url);
   const pkgDir = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -374,5 +377,41 @@ describe("Zero-baseline security lint gates", () => {
       rule,
     );
     expect(exempt.exitCode).toBe(0);
+  });
+
+  it("registers custom-rules/no-direct-env-access for probation enforcement and rejects seeded env reads", async () => {
+    expect(
+      recommended({ typeAware: false }).rules?.[
+        "custom-rules/no-direct-env-access"
+      ],
+    ).toBeUndefined();
+    const enable = { "custom-rules/no-direct-env-access": "error" as const };
+    const bad = await runRecommendedOxlint(
+      "src/server/handler.ts",
+      [
+        "export function readSecrets(): string[] {",
+        "  const { TOKEN } = process.env;",
+        '  return [process.env.API_KEY ?? "", Bun.env.SECRET ?? "", TOKEN ?? ""];',
+        "}",
+        "",
+      ].join("\n"),
+      enable,
+    );
+    expect(bad.exitCode).not.toBe(0);
+    expect(bad.output).toContain("custom-rules(no-direct-env-access)");
+    expect(bad.output).toContain("Direct process.env access is disallowed");
+    expect(bad.output).toContain("Direct Bun.env access is disallowed");
+
+    const okNodeEnv = await runRecommendedOxlint(
+      "src/server/handler.ts",
+      'export const isProd = Bun.env.NODE_ENV === "production";\n',
+      enable,
+    );
+    const okConfig = await runRecommendedOxlint(
+      "src/config.ts",
+      'export const apiKey = Bun.env.API_KEY ?? "";\n',
+      enable,
+    );
+    expect([okNodeEnv.exitCode, okConfig.exitCode]).toEqual([0, 0]);
   });
 });

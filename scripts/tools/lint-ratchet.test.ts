@@ -134,6 +134,11 @@ const SEEDED_MARKUP: readonly [rule: string, markup: string][] = [
 const SEEDED_SOURCES: readonly [rule: string, file: string, source: string][] =
   [
     [
+      "custom-rules/no-direct-env-access",
+      "src/server/handler.ts",
+      "export const apiKey = process.env.API_KEY;\n",
+    ],
+    [
       "custom-rules/no-hardcoded-infra-hosts",
       "src/client.ts",
       'export const HUB_URL = "https://hub.tailnet-1a49.ts.net/api";\n',

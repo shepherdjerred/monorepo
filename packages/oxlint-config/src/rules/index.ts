@@ -25,6 +25,7 @@ import {
 import { requireWindowsHide } from "./require-windows-hide.js";
 import { requireFetchSignal } from "./require-fetch-signal/rule.js";
 import { noHardcodedInfraHosts } from "./no-hardcoded-infra-hosts/rule.js";
+import { noDirectEnvAccess } from "./no-direct-env-access/index.js";
 
 /**
  * Custom Oxlint JS plugin containing all pure-AST custom rules.
@@ -63,5 +64,6 @@ export const customRulesPlugin = {
     "require-windows-hide": requireWindowsHide,
     "require-fetch-signal": requireFetchSignal,
     "no-hardcoded-infra-hosts": noHardcodedInfraHosts,
+    "no-direct-env-access": noDirectEnvAccess,
   },
 };
