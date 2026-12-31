@@ -14,6 +14,8 @@ import type {
 export type GroomingInput = {
   /** Every row waiting for review, the same merchant's rows together. */
   readonly transactions: readonly EnrichmentTransactionInput[];
+  /** When each row last changed, so a later decision can be recognised. */
+  readonly versions: ReadonlyMap<string, Date>;
   /** Questions the model already answered, by transaction. */
   readonly answered: ReadonlyMap<string, string>;
   readonly history: readonly HistoricalTransactionRecord[];
@@ -30,8 +32,10 @@ export type GroomedProposal = EnrichmentProposal & {
 
 export type GroomingStore = {
   readonly readInput: () => Promise<GroomingInput>;
+  /** Skips every row that changed since `versions` was read. */
   readonly apply: (
     proposals: readonly GroomedProposal[],
+    versions: GroomingInput["versions"],
   ) => Promise<{ readonly appliedCount: number }>;
   /** Keeps each email once; returns how many were new. */
   readonly saveEmails: (
@@ -44,7 +48,7 @@ export type GroomingRecord = {
   readonly tier: CategorizationTier | null;
   readonly confidence: number;
   readonly reason: string;
-  /** A category the row did not get, because its type differs. */
+  /** A guess that waits for a person. It counts for nothing until then. */
   readonly suggestedCategory: string | null;
   readonly fingerprint: string | null;
 };

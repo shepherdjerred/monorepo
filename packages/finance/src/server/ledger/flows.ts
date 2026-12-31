@@ -1,6 +1,9 @@
 /** Ledger rows with their meaning for cash flow. */
 
-import type { AccountType as PrismaAccountType } from "#generated/prisma/client.ts";
+import type {
+  AccountType as PrismaAccountType,
+  Category as PrismaCategory,
+} from "#generated/prisma/client.ts";
 import {
   type AccountKind,
   classifyFlow,
@@ -10,7 +13,10 @@ import {
   formatFullDate,
   UNCATEGORIZED,
 } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
-import type { FinancePrismaClient } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import type {
+  FinancePrismaClient,
+  PrismaTransactionWithRelations,
+} from "@shepherdjerred/finance/server/prisma-store-types.ts";
 
 const ACCOUNT_KINDS: Readonly<Record<PrismaAccountType, AccountKind>> = {
   checking: "bank",
@@ -45,6 +51,34 @@ export type LedgerFlow = {
   readonly isMove: boolean;
 };
 
+/** What a row counts as. */
+export function flowOf(
+  row: Pick<
+    PrismaTransactionWithRelations,
+    | "id"
+    | "amountCents"
+    | "merchantName"
+    | "isTransfer"
+    | "flowOverride"
+    | "account"
+  > & {
+    readonly category?: Pick<PrismaCategory, "name" | "type"> | null;
+  },
+): FlowType {
+  if (row.account === null || row.account === undefined) {
+    throw new Error(`Transaction ${row.id} has no account`);
+  }
+  return classifyFlow({
+    amountCents: row.amountCents,
+    categoryName: row.category?.name ?? null,
+    categoryType: row.category?.type ?? null,
+    merchantName: row.merchantName,
+    isTransfer: row.isTransfer,
+    accountKind: accountKind(row.account.type),
+    flowOverride: row.flowOverride,
+  });
+}
+
 /**
  * Every row that counts: split children instead of their parent, and nothing
  * from an excluded account.
@@ -78,15 +112,7 @@ export async function loadLedgerFlows(
       categoryId: row.categoryId,
       categoryName: row.category?.name ?? UNCATEGORIZED,
       merchantName: row.merchantName,
-      flow: classifyFlow({
-        amountCents: row.amountCents,
-        categoryName: row.category?.name ?? null,
-        categoryType: row.category?.type ?? null,
-        merchantName: row.merchantName,
-        isTransfer: row.isTransfer,
-        accountKind: accountKind(row.account.type),
-        flowOverride: row.flowOverride,
-      }),
+      flow: flowOf(row),
       isMove: row.isTransfer || row.category?.type === "transfer",
     };
   });

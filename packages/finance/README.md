@@ -228,12 +228,15 @@ what it can, asks the model about at most 25 rows and saves.
 3. The model, for everything else.
 
 - A decision is filed without review at 0.90 confidence or more. Below that the
-  best guess is shown with its reason in `externalRefs.grooming`.
-- A change between income, expense and transfer is only ever a suggestion.
+  best guess and its reason stay in `externalRefs.grooming`. The row's category,
+  name and items do not change, so a guess moves no figure.
+- A change between income, spending, debt payments, investments and transfers is
+  only ever a suggestion. The items of a receipt follow the same rule. Only a
+  lender's statement may split a payment into debt and interest.
 - The model is not asked again about a row until its receipt, notes, the hints
   or the category list change.
-- A person's note is kept. So is a row they settled, flagged, hid or split while
-  the model was answering.
+- A person's note is kept. A row that changed in any way while the model was
+  answering is left for the next run. Flagged and split rows are never groomed.
 
 Hints are plain sentences for the model, or `pattern => Category` lines that act
 as rules. Emails are kept in `finance_email_refs`.

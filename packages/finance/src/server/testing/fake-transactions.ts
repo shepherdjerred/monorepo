@@ -100,6 +100,11 @@ function matchesStringFilter(
     : value.includes(filter.contains);
 }
 
+/** Moves on with every write, even two in the same millisecond. */
+function nextVersion(row: PrismaTransaction): Date {
+  return new Date(Math.max(Date.now(), row.updatedAt.getTime() + 1));
+}
+
 /** Prisma leaves a column alone when its value is undefined. */
 export function changed<T>(next: T | undefined, now: T): T {
   if (next === undefined) return now;
@@ -312,7 +317,7 @@ export function createTransactionDelegate(
           data.externalRefs === undefined
             ? existing.externalRefs
             : toJsonValue(data.externalRefs),
-        updatedAt: new Date(),
+        updatedAt: nextVersion(existing),
       };
       state.transactions.set(updated.id, updated);
       return Promise.resolve(hydrateTx(state, updated));
@@ -325,7 +330,11 @@ export function createTransactionDelegate(
             ? item.accountId === where.accountId
             : item.parentTransactionId === where.parentTransactionId;
         if (!isMatch) continue;
-        state.transactions.set(key, { ...item, ...data });
+        state.transactions.set(key, {
+          ...item,
+          ...data,
+          updatedAt: nextVersion(item),
+        });
         count += 1;
       }
       return Promise.resolve({ count });

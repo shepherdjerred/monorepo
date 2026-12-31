@@ -325,28 +325,36 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
     const tx = listed.transactions[0];
     if (tx === undefined) throw new Error("Expected synced transaction");
 
-    await store.grooming.apply([
-      {
-        transactionId: tx.id,
-        vendor: "costco",
-        sourceTruth: true,
-        confidence: 0.99,
-        status: "auto_approved",
-        note: "🧾 Example warehouse #12345",
-        reason: "",
-        proposedMerchant: "Example Wholesale",
-        proposedCategory: "Groceries",
-        splits: [
-          {
-            label: "Olive Oil",
-            amountCents: -6000n,
-            category: "Groceries",
-          },
-          { label: "Paper Towels", amountCents: -4000n, category: "Household" },
-        ],
-        emailRefIds: ["msg-1"],
-      },
-    ]);
+    const { versions } = await store.grooming.readInput();
+    await store.grooming.apply(
+      [
+        {
+          transactionId: tx.id,
+          vendor: "costco",
+          sourceTruth: true,
+          confidence: 0.99,
+          status: "auto_approved",
+          note: "🧾 Example warehouse #12345",
+          reason: "",
+          proposedMerchant: "Example Wholesale",
+          proposedCategory: "Groceries",
+          splits: [
+            {
+              label: "Olive Oil",
+              amountCents: -6000n,
+              category: "Groceries",
+            },
+            {
+              label: "Paper Towels",
+              amountCents: -4000n,
+              category: "Household",
+            },
+          ],
+          emailRefIds: ["msg-1"],
+        },
+      ],
+      versions,
+    );
 
     const enrichedTx = await store.transactions.get(tx.id);
     expect(enrichedTx?.merchant).toBe("Example Wholesale");

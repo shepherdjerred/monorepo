@@ -1,16 +1,13 @@
 /** Lists of transactions, and everything known about one. */
 
-import {
-  classifyFlow,
-  type FlowType,
-} from "@shepherdjerred/finance/engine/flows.ts";
+import type { FlowType } from "@shepherdjerred/finance/engine/flows.ts";
 import { lastDayOfMonth } from "@shepherdjerred/finance/engine/months.ts";
 import {
   AUTO_REVIEWER,
   readGroomingRecord,
 } from "@shepherdjerred/finance/server/grooming/apply.ts";
 import { ledgerDay } from "@shepherdjerred/finance/server/ledger/date.ts";
-import { accountKind } from "@shepherdjerred/finance/server/ledger/flows.ts";
+import { flowOf } from "@shepherdjerred/finance/server/ledger/flows.ts";
 import {
   formatFullDate,
   mapTransaction,
@@ -147,15 +144,7 @@ function toDetail(
   return {
     ...mapTransaction(row),
     statement: row.originalStatement,
-    countsAs: classifyFlow({
-      amountCents: row.amountCents,
-      categoryName: row.category?.name ?? null,
-      categoryType: row.category?.type ?? null,
-      merchantName: row.merchantName,
-      isTransfer: row.isTransfer,
-      accountKind: accountKind(row.account.type),
-      flowOverride: row.flowOverride,
-    }),
+    countsAs: flowOf(row),
     receipts,
     filedBy:
       row.reviewedBy === null

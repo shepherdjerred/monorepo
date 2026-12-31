@@ -110,24 +110,43 @@ describe("a decision made while another is being saved", () => {
 });
 
 describe("grooming that answers late", () => {
-  it("leaves a hidden purchase hidden and out of every total", async () => {
+  type Ledger = Awaited<ReturnType<typeof setup>>["l"];
+  it.each<[string, (l: Ledger, id: string) => Promise<unknown>]>([
+    ["hid", (l, id) => l.store.edits.setHidden({ id, hidden: true })],
+    ["flagged", (l, id) => l.store.edits.setFlagged({ id, flagged: true })],
+    ["split", (l, id) => l.store.edits.saveSplits({ id, splits: [ONE_ITEM] })],
+    ["approved", (l, id) => l.store.edits.approve(id)],
+    ["filed", (l, id) => l.store.edits.setCategory({ id, category: "Pets" })],
+    [
+      "filed and undid",
+      async (l, id) => {
+        const { undoId } = await l.store.edits.approve(id);
+        await l.store.edits.undo(undoId ?? "");
+      },
+    ],
+  ])("leaves a purchase a person %s in the meantime", async (_, decide) => {
     const { l, waiting, read } = await setup();
     const id = await waiting();
-    await l.store.edits.setHidden({ id, hidden: true });
-    expect(await l.store.grooming.apply([proposal(id, RECEIPT)])).toEqual({
-      appliedCount: 0,
-    });
-    expect(await l.store.months.get("2030-04")).toMatchObject({ spending: 0 });
-    expect(await read(id)).toMatchObject({ hidden: true, splits: [] });
+    const { versions } = await l.store.grooming.readInput();
+    await decide(l, id);
+    const before = await read(id);
+    const month = await l.store.months.get("2030-04");
+
+    expect(
+      await l.store.grooming.apply([proposal(id, RECEIPT)], versions),
+    ).toEqual({ appliedCount: 0 });
+    expect(await read(id)).toEqual(before);
+    expect(await l.store.months.get("2030-04")).toEqual(month);
   });
 
-  it("keeps the items a person entered", async () => {
+  it("files one nobody touched", async () => {
     const { l, waiting, read } = await setup();
     const id = await waiting();
-    await l.store.edits.saveSplits({ id, splits: [ONE_ITEM] });
-    await l.store.grooming.apply([proposal(id, RECEIPT)]);
+    const { versions } = await l.store.grooming.readInput();
+    await l.store.grooming.apply([proposal(id, RECEIPT)], versions);
     expect(await read(id)).toMatchObject({
-      splits: [{ item: "Cat food", category: "Pets", amount: 50 }],
+      filedBy: "finance",
+      splits: [{ item: "Apples" }, { item: "Bread" }],
     });
   });
 });

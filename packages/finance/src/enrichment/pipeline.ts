@@ -16,6 +16,7 @@ import {
   type VendorCategorizationContext,
   categorizeTransaction,
 } from "./categorizer.ts";
+import { purposeOfName } from "@shepherdjerred/finance/engine/flows.ts";
 import { HistoricalMemoryIndex } from "./memory.ts";
 import type {
   ActiveVendor,
@@ -178,12 +179,41 @@ function optionalProposalFields(
   };
 }
 
+/**
+ * Items count instead of their purchase, so they may not say the money did
+ * something else. Only a lender knows how a payment splits into debt and
+ * interest, and only for money that was not a transfer or income.
+ */
+function describeMovedItems(
+  tx: EnrichmentTransactionInput,
+  evidence: VendorMatchEvidence | undefined,
+  decision: CategorizationDecision,
+): string | null {
+  const category = decision.category ?? tx.category ?? null;
+  if (category === null) return null;
+  const purpose = purposeOfName(category);
+  if (
+    evidence?.vendor === "loan-statement" &&
+    (purpose === "expense" || purpose === "debt payment")
+  ) {
+    return null;
+  }
+  const moved = (evidence?.splits ?? []).find(
+    (split) =>
+      split.category !== undefined && purposeOfName(split.category) !== purpose,
+  );
+  return moved?.category === undefined
+    ? null
+    : `The items include ${moved.category}, which would change part of this from ${purpose} to ${purposeOfName(moved.category)}.`;
+}
+
 function assembleProposal(
   tx: EnrichmentTransactionInput,
   evidence: VendorMatchEvidence | undefined,
   decision: CategorizationDecision,
   threshold: number,
 ): EnrichmentProposal {
+  const moved = describeMovedItems(tx, evidence, decision);
   const { confidence, status } = resolveConfidenceAndStatus(
     decision,
     evidence,
@@ -197,9 +227,9 @@ function assembleProposal(
     vendor: evidence?.vendor ?? null,
     sourceTruth: evidence?.sourceTruth ?? false,
     confidence,
-    status,
+    status: moved === null ? status : "review",
     note: evidence?.note ?? "",
-    reason: decision.reasoning ?? "",
+    reason: moved ?? decision.reasoning ?? "",
     ...(decision.suggestedCategory === undefined
       ? {}
       : { suggestedCategory: decision.suggestedCategory }),

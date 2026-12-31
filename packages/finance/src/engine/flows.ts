@@ -97,6 +97,10 @@ export function categoryPurpose(
   return type;
 }
 
+export function purposeOfName(name: string): CategoryPurpose {
+  return categoryPurpose(name, categoryTypeForName(name));
+}
+
 /** The far side of a payment or trade, already counted where the cash moved. */
 function isInternalMove(tx: FlowTransaction, category: string): boolean {
   if (tx.isTransfer || tx.categoryType === "transfer") return true;

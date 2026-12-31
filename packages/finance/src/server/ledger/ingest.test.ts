@@ -207,19 +207,23 @@ describe("ingestion", () => {
     await sync("simplefin", [item({ externalId: "s1" })]);
     const [before] = rows.values();
     if (before === undefined) throw new Error("Expected a row");
-    await store.grooming.apply([
-      {
-        transactionId: before.id,
-        vendor: "amazon",
-        sourceTruth: true,
-        confidence: 0.99,
-        status: "auto_approved",
-        note: "",
-        reason: "",
-        proposedCategory: "Shopping",
-        emailRefIds: [],
-      },
-    ]);
+    const { versions } = await store.grooming.readInput();
+    await store.grooming.apply(
+      [
+        {
+          transactionId: before.id,
+          vendor: "amazon",
+          sourceTruth: true,
+          confidence: 0.99,
+          status: "auto_approved",
+          note: "",
+          reason: "",
+          proposedCategory: "Shopping",
+          emailRefIds: [],
+        },
+      ],
+      versions,
+    );
     expect(sourceIdsOf(rows.get(before.id)?.externalRefs)).toEqual({
       simplefin: "s1",
     });

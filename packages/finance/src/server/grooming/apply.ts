@@ -8,14 +8,17 @@ import { mergeRefs } from "@shepherdjerred/finance/server/ledger/source-refs.ts"
 import { asJsonRecord } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
 import {
   BATCH_TRANSACTION,
-  TX_INCLUDE,
   type FinancePrismaClient,
   type FinancePrismaTx,
   type PrismaTransactionWithRelations,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
 import { lockTransactions } from "@shepherdjerred/finance/server/row-lock.ts";
 import { z } from "zod";
-import type { GroomedProposal, GroomingRecord } from "./types.ts";
+import type {
+  GroomedProposal,
+  GroomingInput,
+  GroomingRecord,
+} from "./types.ts";
 
 export const AUTO_REVIEWER = "enrichment:auto";
 
@@ -39,36 +42,42 @@ function toRecord(proposal: GroomedProposal): GroomingRecord {
     tier: proposal.tier ?? null,
     confidence: proposal.confidence,
     reason: proposal.reason,
-    suggestedCategory: proposal.suggestedCategory ?? null,
+    suggestedCategory:
+      proposal.status === "review"
+        ? (proposal.suggestedCategory ?? proposal.proposedCategory ?? null)
+        : null,
     fingerprint: proposal.fingerprint ?? null,
   };
 }
 
-async function replaceSplits(
+async function writeSplits(
   tx: FinancePrismaTx,
   existing: PrismaTransactionWithRelations,
-  proposal: GroomedProposal,
-  cents: readonly bigint[],
+  splits: {
+    readonly proposal: GroomedProposal;
+    readonly cents: readonly bigint[];
+    /** Where an item goes that the receipt does not place. */
+    readonly categoryId: string | null;
+  },
 ): Promise<void> {
-  await tx.transaction.deleteMany({
-    where: { parentTransactionId: existing.id },
-  });
   const sign = existing.amountCents < 0n ? -1n : 1n;
-  for (const [index, split] of (proposal.splits ?? []).entries()) {
-    const amount = cents[index];
+  for (const [index, split] of (splits.proposal.splits ?? []).entries()) {
+    const amount = splits.cents[index];
     if (amount === undefined) continue;
-    const name = split.category ?? proposal.proposedCategory;
     await tx.transaction.create({
       data: {
         accountId: existing.accountId,
         categoryId:
-          name === undefined
-            ? existing.categoryId
-            : await resolveCategoryId(tx, name),
+          split.category === undefined
+            ? splits.categoryId
+            : await resolveCategoryId(tx, split.category),
         parentTransactionId: existing.id,
         date: existing.date,
         amountCents: amount * sign,
         merchantName: split.label,
+        // What somebody said the purchase counts as holds for its items.
+        isTransfer: existing.isTransfer,
+        flowOverride: existing.flowOverride,
         dedupHash: `${existing.dedupHash}:enrich-split:${String(index)}`,
         externalRefs: { splitId: `${existing.id}-split-${String(index)}` },
       },
@@ -83,7 +92,47 @@ function nextNote(existing: string | null, proposed: string): string | null {
   return proposed !== "" && replaceable ? proposed : existing;
 }
 
-function rowChanges(
+type Filing = {
+  readonly categoryId: string | null;
+  readonly categoryName: string | null;
+  readonly merchantName: string;
+  readonly splitCents: readonly bigint[];
+};
+
+/**
+ * What the row becomes. A guess that waits for a person changes nothing that
+ * counts: not the category, not the items, and not the name, which can say
+ * what the money was.
+ */
+async function toFiling(
+  tx: FinancePrismaTx,
+  existing: PrismaTransactionWithRelations,
+  proposal: GroomedProposal,
+): Promise<Filing> {
+  const kept = {
+    categoryId: existing.categoryId,
+    categoryName: existing.category?.name ?? null,
+  };
+  if (proposal.status === "review") {
+    return { ...kept, merchantName: existing.merchantName, splitCents: [] };
+  }
+  const { proposedCategory } = proposal;
+  return {
+    ...(proposedCategory === undefined
+      ? kept
+      : {
+          categoryId: await resolveCategoryId(tx, proposedCategory),
+          categoryName: proposedCategory,
+        }),
+    merchantName: proposal.proposedMerchant ?? existing.merchantName,
+    splitCents: reconcileSplitCents(
+      absCents(existing.amountCents),
+      proposal.splits ?? [],
+    ),
+  };
+}
+
+function reviewChanges(
   existing: PrismaTransactionWithRelations,
   proposal: GroomedProposal,
   now: Date,
@@ -92,7 +141,6 @@ function rowChanges(
   const wasSourceTruth =
     asJsonRecord(existing.externalRefs)["sourceTruth"] === true;
   return {
-    merchantName: proposal.proposedMerchant ?? existing.merchantName,
     notes: nextNote(existing.notes, proposal.note),
     needsReview: !approved,
     reviewedAt: approved ? now : null,
@@ -110,21 +158,23 @@ async function auditChange(
   tx: FinancePrismaTx,
   existing: PrismaTransactionWithRelations,
   proposal: GroomedProposal,
+  filing: Filing,
 ): Promise<void> {
-  const category = existing.category?.name ?? null;
-  const { merchantName } = existing;
   await tx.auditEvent.create({
     data: {
       actor: "enrichment",
       action: "transaction.enrich",
       entityType: "transaction",
       entityId: existing.id,
-      before: { category, merchantName },
+      before: {
+        category: existing.category?.name ?? null,
+        merchantName: existing.merchantName,
+      },
       after: {
         status: proposal.status,
         vendor: proposal.vendor,
-        category: proposal.proposedCategory ?? category,
-        merchantName: proposal.proposedMerchant ?? merchantName,
+        category: filing.categoryName,
+        merchantName: filing.merchantName,
         ...toRecord(proposal),
       },
     },
@@ -133,23 +183,10 @@ async function auditChange(
 
 async function applyProposal(
   tx: FinancePrismaTx,
+  existing: PrismaTransactionWithRelations,
   proposal: GroomedProposal,
   now: Date,
 ): Promise<boolean> {
-  const existing = await tx.transaction.findUnique({
-    where: { id: proposal.transactionId },
-    include: TX_INCLUDE,
-  });
-  // While the model was answering, a person may have settled it, flagged it,
-  // hidden it or split it into items. Their decision stands.
-  if (
-    existing?.needsReview !== true ||
-    existing.flaggedAt !== null ||
-    existing.isHidden ||
-    (existing.isSplitParent && (proposal.splits ?? []).length > 0)
-  ) {
-    return false;
-  }
   if (
     proposal.status === "review" &&
     Bun.deepEquals(
@@ -160,21 +197,22 @@ async function applyProposal(
     return false;
   }
 
-  const splitCents = reconcileSplitCents(
-    absCents(existing.amountCents),
-    proposal.splits ?? [],
-  );
-  const hasSplits = splitCents.length > 0;
-  if (hasSplits) await replaceSplits(tx, existing, proposal, splitCents);
+  const filing = await toFiling(tx, existing, proposal);
+  const { categoryId, merchantName, splitCents } = filing;
+  if (splitCents.length > 0) {
+    await writeSplits(tx, existing, {
+      proposal,
+      cents: splitCents,
+      categoryId,
+    });
+  }
   await tx.transaction.update({
     where: { id: existing.id },
     data: {
-      ...rowChanges(existing, proposal, now),
-      categoryId:
-        proposal.proposedCategory === undefined
-          ? existing.categoryId
-          : await resolveCategoryId(tx, proposal.proposedCategory),
-      isSplitParent: hasSplits || existing.isSplitParent,
+      ...reviewChanges(existing, proposal, now),
+      categoryId,
+      merchantName,
+      isSplitParent: splitCents.length > 0,
     },
   });
   if (proposal.emailRefIds.length > 0) {
@@ -183,24 +221,37 @@ async function applyProposal(
       data: { transactionId: existing.id, processedAt: now },
     });
   }
-  await auditChange(tx, existing, proposal);
+  await auditChange(tx, existing, proposal, filing);
   return true;
 }
 
 export async function applyProposals(
   prisma: FinancePrismaClient,
   now: Date,
-  proposals: readonly GroomedProposal[],
+  batch: {
+    readonly proposals: readonly GroomedProposal[];
+    readonly versions: GroomingInput["versions"];
+  },
 ): Promise<{ readonly appliedCount: number }> {
+  const { proposals, versions } = batch;
   if (proposals.length === 0) return { appliedCount: 0 };
   return prisma.$transaction(async (tx) => {
-    await lockTransactions(
+    const rows = await lockTransactions(
       tx,
       proposals.map((proposal) => proposal.transactionId),
     );
     let appliedCount = 0;
     for (const proposal of proposals) {
-      if (await applyProposal(tx, proposal, now)) appliedCount += 1;
+      const row = rows.get(proposal.transactionId);
+      // While the model was answering, a person may have filed, flagged, hidden,
+      // split or corrected it. Whatever they did stands.
+      if (
+        row?.needsReview !== true ||
+        row.updatedAt.getTime() !== versions.get(row.id)?.getTime()
+      ) {
+        continue;
+      }
+      if (await applyProposal(tx, row, proposal, now)) appliedCount += 1;
     }
     return { appliedCount };
   }, BATCH_TRANSACTION);

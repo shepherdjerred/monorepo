@@ -1,14 +1,12 @@
 /** The category Finance would pick for a waiting transaction, and why. */
 
-import {
-  categoryPurpose,
-  categoryTypeForName,
-} from "@shepherdjerred/finance/engine/flows.ts";
+import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
 import { severityOf } from "@shepherdjerred/finance/engine/surprise.ts";
 import {
   type HistoricalMemoryMatch,
   HistoricalMemoryIndex,
 } from "@shepherdjerred/finance/enrichment/memory.ts";
+import { flowOf } from "@shepherdjerred/finance/server/ledger/flows.ts";
 import { readGroomingRecord } from "@shepherdjerred/finance/server/grooming/apply.ts";
 import { toHistory } from "@shepherdjerred/finance/server/grooming/store.ts";
 import { UNCATEGORIZED } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
@@ -27,8 +25,8 @@ export type Suggestion = {
   /** Every earlier choice for this merchant was this category. */
   readonly isMatch: boolean;
   /**
-   * It would not turn a purchase into income, a transfer, a debt payment or an
-   * investment, or back. Grooming asks a person about the same changes.
+   * The money counts as the same thing there: it would not turn a purchase into
+   * income, a transfer, a debt payment or an investment, or back.
    */
   readonly keepsKind: boolean;
 };
@@ -62,22 +60,20 @@ function describeHistory(match: HistoricalMemoryMatch): string {
   return `You put ${count} from here in ${match.category}.`;
 }
 
+/** Whether the money counts as the same thing once it is filed there. */
 function keepsKind(
   row: PrismaTransactionWithRelations,
   category: string,
 ): boolean {
+  if (row.category?.name === category) return true;
   const type = categoryTypeForName(category);
-  const current = row.category;
-  // A move between accounts is not a purchase, whatever it was called.
-  if (row.isTransfer !== (type === "transfer")) return false;
-  // Another category would drop what a person said this counts as.
-  if (row.flowOverride !== null && current?.name !== category) return false;
-  return current === null ||
-    current === undefined ||
-    current.name === UNCATEGORIZED
-    ? type !== "income" || row.amountCents > 0n
-    : categoryPurpose(current.name, current.type) ===
-        categoryPurpose(category, type);
+  const filed = {
+    ...row,
+    category: { name: category, type },
+    isTransfer: type === "transfer",
+    flowOverride: null,
+  };
+  return flowOf(filed) === flowOf(row);
 }
 
 export function suggest(

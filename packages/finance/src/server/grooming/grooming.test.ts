@@ -42,7 +42,13 @@ async function setup() {
     create: { name: "All", type: "expense" },
   });
   const ids = new Map<string, string>();
-  for (const name of ["Shopping", "Software", "Groceries", "Transfer"]) {
+  for (const name of [
+    "Shopping",
+    "Software",
+    "Groceries",
+    "Transfer",
+    "Auto Payment",
+  ]) {
     const category = await fake.prisma.category.upsert({
       where: { name },
       update: {},
@@ -62,6 +68,7 @@ async function setup() {
       readonly reviewedBy?: string;
       readonly notes?: string;
       readonly accountId?: string;
+      readonly cents?: bigint;
     } = {},
   ) => {
     count += 1;
@@ -70,7 +77,7 @@ async function setup() {
         accountId: options.accountId ?? account.id,
         categoryId: ids.get(options.category ?? "") ?? null,
         date: new Date("2030-04-10T00:00:00.000Z"),
-        amountCents: -1000n - BigInt(count),
+        amountCents: options.cents ?? -1000n - BigInt(count),
         merchantName,
         originalStatement: `${merchantName} #${String(count)}`,
         notes: options.notes ?? null,
@@ -97,6 +104,150 @@ const says = (
   const output = { category, confidence, reasoning };
   return () => output;
 };
+
+const LOAN_STATEMENT = [
+  "Payment Date: 04/10/2030",
+  "Total Payment: $100.00",
+  "Applied to Principal: $80.00",
+  "Applied to Interest: $20.00",
+].join("\n");
+
+describe("what grooming may change", () => {
+  it("counts a guess for nothing until a person files it", async () => {
+    const { store, add, read, fake } = await setup();
+    const id = await add("Example Kiosk");
+    const month = await store.months.get("2030-04");
+    const model = fakeModel(() => ({
+      category: "Transfer",
+      merchant: "Example Inc Class A",
+      confidence: 0.3,
+      reasoning: "Perhaps a transfer.",
+    }));
+    await runGroomingBatch(store.grooming, model.run);
+
+    expect(await store.months.get("2030-04")).toEqual(month);
+    expect(month?.spending).toBe(10.01);
+    expect(read(id)).toMatchObject({
+      categoryId: null,
+      merchantName: "Example Kiosk",
+      needsReview: true,
+      grooming: { suggestedCategory: "Transfer", confidence: 0.3 },
+    });
+    expect(fake.state.audits.at(-1)).toMatchObject({
+      before: { category: null, merchantName: "Example Kiosk" },
+      after: {
+        category: null,
+        merchantName: "Example Kiosk",
+        suggestedCategory: "Transfer",
+      },
+    });
+    const [item] = await store.transactions.queue();
+    expect(item).toMatchObject({
+      isUsual: false,
+      suggestion: { category: "Transfer", keepsKind: false },
+    });
+    expect(await store.edits.acceptUsual([id])).toMatchObject({ ids: [] });
+
+    // What people decide for this shop later is not held to the old guess.
+    for (let i = 0; i < 2; i += 1) {
+      await add("Example Kiosk", {
+        category: "Groceries",
+        reviewedBy: "Example Person",
+      });
+    }
+    await runGroomingBatch(store.grooming, model.run);
+    expect(model.asked).toHaveLength(1);
+    expect(read(id)).toMatchObject({ needsReview: false });
+    expect(await store.transactions.get(id)).toMatchObject({
+      category: "Groceries",
+      countsAs: "spending",
+    });
+  });
+
+  it("keeps a receipt's items out until the purchase is filed", async () => {
+    const { store, add, fake } = await setup();
+    const id = await add("Costco", { category: "Shopping", cents: -10_000n });
+    await store.grooming.saveEmails([
+      {
+        id: "receipt",
+        subject: "Your receipt",
+        fromAddress: "receipts@costco.com",
+        receivedAt: "2030-04-10T12:00:00.000Z",
+        excerptText:
+          "04/10/2030\n123456 EXAMPLE APPLES $20.00\n654321 EXAMPLE TOWELS $80.00\nTotal: $100.00",
+      },
+    ]);
+    const month = await store.months.get("2030-04");
+    const model = fakeModel(({ receiptItems }) => ({
+      category: "Groceries",
+      confidence: receiptItems === undefined ? 0.95 : 0.6,
+      reasoning: "Food.",
+    }));
+    await runGroomingBatch(store.grooming, model.run);
+    expect(await store.months.get("2030-04")).toEqual(month);
+
+    // Asked again, it still knows the receipt.
+    await store.saveHints("Something new.");
+    await runGroomingBatch(store.grooming, model.run);
+    expect(model.asked.at(-1)?.receiptItems).toHaveLength(2);
+    expect(await store.transactions.get(id)).toMatchObject({
+      status: "review",
+      category: "Shopping",
+    });
+    expect(fake.state.transactions.size).toBe(1);
+  });
+
+  it("splits a loan payment into debt and interest", async () => {
+    const { store, add } = await setup();
+    const id = await add("Edfinancial", {
+      category: "Auto Payment",
+      cents: -10_000n,
+    });
+    await store.grooming.saveEmails([
+      {
+        id: "loan",
+        subject: "Payment received",
+        fromAddress: "no-reply@edfinancial.com",
+        receivedAt: "2030-04-10T12:00:00.000Z",
+        excerptText: LOAN_STATEMENT,
+      },
+    ]);
+    await runGroomingBatch(store.grooming, undefined);
+    expect(await store.transactions.get(id)).toMatchObject({
+      filedBy: "finance",
+      splits: [
+        { category: "Loan Repayment", amount: 80 },
+        { category: "Loan Interest", amount: 20 },
+      ],
+    });
+    expect(await store.months.get("2030-04")).toMatchObject({
+      debtPaid: 80,
+      spending: 20,
+    });
+  });
+
+  it("asks before a statement turns a transfer into spending", async () => {
+    const { store, add } = await setup();
+    const id = await add("Edfinancial", {
+      category: "Transfer",
+      cents: -10_000n,
+    });
+    await store.grooming.saveEmails([
+      {
+        id: "loan",
+        subject: "Payment received",
+        fromAddress: "no-reply@edfinancial.com",
+        receivedAt: "2030-04-10T12:00:00.000Z",
+        excerptText: LOAN_STATEMENT,
+      },
+    ]);
+    await runGroomingBatch(store.grooming, undefined);
+    const row = await store.transactions.get(id);
+    expect(row).toMatchObject({ status: "review", countsAs: "transfer" });
+    expect(row?.splits ?? []).toEqual([]);
+    expect(row?.reason).toContain("from transfer to debt payment");
+  });
+});
 
 describe("grooming", () => {
   it("files what it is sure of and keeps the rest with a reason", async () => {

@@ -110,7 +110,7 @@ export async function runGroomingBatch(
         ? proposal
         : { ...proposal, fingerprint };
     });
-  await store.apply(decided);
+  await store.apply(decided, input.versions);
 
   const inTier = (tier: number) =>
     decided.filter((proposal) => proposal.tier === tier).length;
@@ -123,7 +123,10 @@ export async function runGroomingBatch(
       .map((tx) => tx.id),
   );
   for (const proposal of decided) {
-    if (proposal.proposedCategory !== undefined) {
+    if (
+      proposal.status === "auto_approved" &&
+      proposal.proposedCategory !== undefined
+    ) {
       uncategorized.delete(proposal.transactionId);
     }
   }

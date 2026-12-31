@@ -192,17 +192,21 @@ async function readInput(
       sources.readDocuments(),
     ]);
 
+  // A person thinks a flagged one is wrong, and what counts of a split one is
+  // its items. Neither is for a rule or a model to settle.
+  const open = queue.filter(
+    (row) => row.flaggedAt === null && !row.isSplitParent,
+  );
   const answered = new Map<string, string>();
-  for (const row of queue) {
+  for (const row of open) {
     const asked = readGroomingRecord(row.externalRefs)?.fingerprint;
     if (asked !== undefined && asked !== null) answered.set(row.id, asked);
   }
   return {
-    transactions: queue
-      // A person thinks it is wrong, so no rule or model may file it.
-      .filter((row) => row.flaggedAt === null)
+    transactions: open
       .map((row) => toQueueRow(row))
       .toSorted((a, b) => a.merchant.localeCompare(b.merchant)),
+    versions: new Map(open.map((row) => [row.id, row.updatedAt])),
     answered,
     history: toHistory(reviewed),
     categories: uniqueCategories(
@@ -224,7 +228,8 @@ export function createGroomingStore(
 ): GroomingStore {
   return {
     readInput: () => readInput(prisma, clock(), sources),
-    apply: (proposals) => applyProposals(prisma, clock(), proposals),
+    apply: (proposals, versions) =>
+      applyProposals(prisma, clock(), { proposals, versions }),
     async saveEmails(emails) {
       const saved = await prisma.financeEmailRef.createMany({
         data: emails.map((email) => ({
