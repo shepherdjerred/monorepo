@@ -1,6 +1,7 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { handleAccountCommand } from "./account.ts";
 
 export const FINANCES_AUTOMATION_VAULT = "Finances-Automation" as const;
 export const FINANCE_EXIT_CODES = { ok: 0, error: 2 } as const;
@@ -355,9 +356,15 @@ export function parseFinanceFlags(args: string[]) {
   }
 }
 export async function handleFinanceCommand(sub?: string, args: string[] = []) {
+  if (sub === "account") {
+    process.exitCode = await handleAccountCommand(args, DEFAULT_FINANCE_URL);
+    return;
+  }
   const hasH = args.includes("-h") || args.includes("--help");
   if (sub === undefined || hasH || /^(?:-h|--help|help)?$/u.test(sub)) {
-    console.log("toolkit finance <auth|status|import-monarch|providers>");
+    console.log(
+      "toolkit finance <account|auth|status|import-monarch|providers>",
+    );
     return;
   }
   const r = parseFinanceFlags(args);

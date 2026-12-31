@@ -1,5 +1,7 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { parseDollarsToCents } from "@shepherdjerred/finance/engine/money.ts";
+import type { AccountAdmin } from "./ledger/accounts-admin.ts";
 import type { FinanceStore } from "./store.ts";
 
 export type TrpcContext = {
@@ -7,6 +9,16 @@ export type TrpcContext = {
 };
 
 const t = initTRPC.context<TrpcContext>().create();
+
+function requireAccountAdmin(ctx: TrpcContext): AccountAdmin {
+  if (ctx.store.accountAdmin === undefined) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "Account corrections need a database",
+    });
+  }
+  return ctx.store.accountAdmin;
+}
 
 const SplitInputSchema = z.object({
   id: z.string().min(1),
@@ -33,6 +45,40 @@ export const appRouter = t.router({
           .optional(),
       )
       .query(async ({ ctx, input }) => await ctx.store.listAccounts(input)),
+
+    /** Every account, including closed and excluded ones. */
+    all: t.procedure.query(({ ctx }) => requireAccountAdmin(ctx).list()),
+
+    setStatus: t.procedure
+      .input(
+        z.object({
+          id: z.string().min(1),
+          status: z.enum(["active", "closed", "excluded"]),
+          reason: z.string().trim().min(1).max(200),
+        }),
+      )
+      .mutation(({ ctx, input }) => requireAccountAdmin(ctx).setStatus(input)),
+
+    setBalance: t.procedure
+      .input(
+        z.object({
+          id: z.string().min(1),
+          /** Dollars, e.g. "-1234.56". A string keeps the cents exact. */
+          balance: z.string().regex(/^-?\d{1,12}(?:\.\d{1,2})?$/u),
+          date: z.iso.date(),
+        }),
+      )
+      .mutation(({ ctx, input }) =>
+        requireAccountAdmin(ctx).setBalance({
+          id: input.id,
+          balanceCents: parseDollarsToCents(input.balance),
+          date: input.date,
+        }),
+      ),
+
+    merge: t.procedure
+      .input(z.object({ fromId: z.string().min(1), intoId: z.string().min(1) }))
+      .mutation(({ ctx, input }) => requireAccountAdmin(ctx).merge(input)),
   }),
 
   transactions: t.router({

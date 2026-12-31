@@ -238,7 +238,13 @@ function resolveEnrichmentMeta(
     top?.confidenceBps !== null && top?.confidenceBps !== undefined
       ? top.confidenceBps / 10_000
       : readNumberField(refs, "confidence", 0.9);
-  const source = top?.source ?? readStringField(refs, "source", "Ledger");
+  const source =
+    top?.source ??
+    readStringField(
+      refs,
+      "enrichedBy",
+      readStringField(refs, "source", "Ledger"),
+    );
   const sourceTruth =
     enrichments.length > 0 || readBooleanField(refs, "sourceTruth", false);
   return { confidence, source, sourceTruth };

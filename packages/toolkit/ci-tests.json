@@ -22,7 +22,7 @@
         "test/mc",
         "test/promotion",
         "test/service.test.ts",
-        "src/commands/finance/finance.test.ts",
+        "src/commands/finance",
         "scripts",
         "test-integration/catalog.integration.test.ts",
         "--exclude",

@@ -1,7 +1,11 @@
 import { absCents, sumCents } from "@shepherdjerred/finance/engine/money.ts";
+import { resolveCategoryId } from "./ledger/categories.ts";
+import { ledgerDay } from "./ledger/date.ts";
+import { ingestTransaction } from "./ledger/ingest.ts";
 import {
   centsToDollars,
   dollarsToCents,
+  formatFullDate,
   mapTransaction,
 } from "./prisma-store-mappers.ts";
 import {
@@ -295,21 +299,13 @@ async function resolveWalletFeedAccount(
   });
 }
 
-async function resolveWalletFeedCategory(
-  tx: FinancePrismaTx,
-  categoryName: string,
-): Promise<string> {
-  const group = await tx.categoryGroup.upsert({
-    where: { name: "Expenses" },
-    update: {},
-    create: { name: "Expenses", type: "expense" },
-  });
-  const cat = await tx.category.upsert({
-    where: { name: categoryName },
-    update: {},
-    create: { name: categoryName, groupId: group.id, type: "expense" },
-  });
-  return cat.id;
+/** The event's calendar day; a bare date is already one. */
+function walletFeedDate(occurredAt: string, now: Date): string {
+  if (/^\d{4}-\d{2}-\d{2}$/u.test(occurredAt)) return occurredAt;
+  const parsed = new Date(occurredAt);
+  return formatFullDate(
+    ledgerDay(Number.isNaN(parsed.getTime()) ? now : parsed),
+  );
 }
 
 export async function updateWalletFeedTx(
@@ -321,9 +317,10 @@ export async function updateWalletFeedTx(
   const categoryId =
     event.category === undefined
       ? undefined
-      : await resolveWalletFeedCategory(tx, event.category);
-  const parsedDate = new Date(event.occurredAt);
-  const txDate = Number.isNaN(parsedDate.getTime()) ? now : parsedDate;
+      : await resolveCategoryId(tx, event.category);
+  const txDate = new Date(
+    `${walletFeedDate(event.occurredAt, now)}T00:00:00.000Z`,
+  );
   const amountCents = dollarsToCents(event.amount);
 
   await tx.transaction.update({
@@ -357,31 +354,29 @@ export async function ingestWalletFeedTx(
   now: Date,
 ): Promise<string> {
   const targetAccount = await resolveWalletFeedAccount(tx, event.accountId);
-  const categoryId =
-    event.category === undefined
-      ? null
-      : await resolveWalletFeedCategory(tx, event.category);
-
-  const parsedDate = new Date(event.occurredAt);
-  const txDate = Number.isNaN(parsedDate.getTime()) ? now : parsedDate;
-  const row = await tx.transaction.create({
-    data: {
-      accountId: targetAccount.id,
-      categoryId,
-      date: txDate,
-      amountCents: dollarsToCents(event.amount),
-      merchantName: event.merchant,
-      notes: "Ingested live via signed WalletFeed HMAC webhook.",
-      needsReview: true,
-      dedupHash,
-      externalRefs: {
-        source: "WalletFeed",
-        walletFeedId: event.id,
-        sourceTruth: true,
-        confidence: 0.96,
-      },
+  const amountCents = dollarsToCents(event.amount);
+  const row = await ingestTransaction(tx, {
+    source: "walletfeed",
+    sourceId: event.id,
+    accountId: targetAccount.id,
+    date: walletFeedDate(event.occurredAt, now),
+    amountCents,
+    merchantName: event.merchant,
+    originalStatement: null,
+    category: event.category,
+    pending: false,
+    dedupHash,
+    notes: "Ingested live via signed WalletFeed HMAC webhook.",
+    refs: {
+      source: "WalletFeed",
+      walletFeedId: event.id,
+      sourceTruth: true,
+      confidence: 0.96,
     },
   });
+  if (!row.created && event.isUpdate === true) {
+    return updateWalletFeedTx(tx, row.id, event, now);
+  }
   await tx.auditEvent.create({
     data: {
       actor: "walletfeed",
@@ -390,7 +385,7 @@ export async function ingestWalletFeedTx(
       entityId: row.id,
       after: {
         merchant: event.merchant,
-        amountCents: dollarsToCents(event.amount).toString(),
+        amountCents: amountCents.toString(),
       },
     },
   });
