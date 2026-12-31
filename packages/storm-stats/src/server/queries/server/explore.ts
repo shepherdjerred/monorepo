@@ -183,7 +183,10 @@ export function loadServerExplore(
     cohorts: report.cohorts,
     rates: report.rates,
     previousRates: comparable ? report.previousRates : null,
-    comparisons: report.comparisons,
+    // Leaving Spawn is where people went, often one or two of them.
+    comparisons: report.comparisons.filter(
+      ({ milestone }) => milestone !== "spawn",
+    ),
     features,
     community: social ? community(db, buckets.current.keys(), range, at) : null,
     joins: social ? joinTotals(joinSources(db, range.from, range.to)) : null,

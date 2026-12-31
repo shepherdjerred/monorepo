@@ -37,6 +37,10 @@ function readExplore({ db, query, now }: NextReadRequest): NextReadResult {
     return bad("Use each filter only once.");
   const parsed = ExploreQuerySchema.safeParse(Object.fromEntries(query));
   if (!parsed.success) return bad("Check the dates and filters.");
+  // Whether someone has left Spawn says where they've been, and choosing that
+  // group would list them by name.
+  if (parsed.data.milestone === "spawn")
+    return bad("Choose a different first step.");
   const today = toPacificDay(now);
   const filters = fullDays(parsed.data, today);
   const { from, to } = periods(filters, today);
