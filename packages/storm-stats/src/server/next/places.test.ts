@@ -16,6 +16,10 @@ import {
   BOARD_IDS,
   LEADERBOARDS_API,
 } from "@shepherdjerred/storm-stats/shared/next/leaderboards.ts";
+import {
+  WORLD_IDS,
+  WORLDS_API_PATH,
+} from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
 import { NEXT_READS } from "./reads.ts";
 
 const NOW = new Date("2026-12-20T20:00:00.000Z");
@@ -82,6 +86,7 @@ function addresses(path: string): readonly Record<string, string>[] {
     return column(
       "SELECT DISTINCT town_name AS value FROM player_gameplay WHERE town_name IS NOT NULL",
     ).map((name) => ({ name }));
+  if (path === `${WORLDS_API_PATH}/:id`) return WORLD_IDS.map((id) => ({ id }));
   throw new Error(`No sample address for ${path}`);
 }
 
