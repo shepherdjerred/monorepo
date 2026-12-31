@@ -4,9 +4,12 @@ import {
 } from "@shepherdjerred/discord-user-gateway";
 import type { PooledUserbot, PooledUserbotFactory } from "./pooled-userbot.ts";
 
-/** True when Discord rejected a userbot login with non-resumable close code 4004. */
+/** True when Discord rejected or invalidated a userbot session (4003 / 4004). */
 export function isDiscordAuthRejection(error: unknown): boolean {
-  return error instanceof DiscordGatewayCloseError && error.code === 4004;
+  return (
+    error instanceof DiscordGatewayCloseError &&
+    (error.code === 4003 || error.code === 4004)
+  );
 }
 
 /** Construct a synthetic Discord 4004 auth rejection error (for unit tests). */

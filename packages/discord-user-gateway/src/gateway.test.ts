@@ -134,16 +134,27 @@ describe("DiscordUserGatewayClient", () => {
       op: GATEWAY_OPCODES.IDENTIFY,
       d: {
         token: "user-token-1",
-        capabilities: 0,
+        capabilities: 1_767_421,
         properties: {
           os: "Linux",
           browser: "Chrome",
           client_build_number: 700_817,
           release_channel: "stable",
+          is_fast_connect: false,
+          gateway_connect_reasons: "AppSkeleton",
+        },
+        presence: {
+          status: "unknown",
+          since: 0,
+          activities: [],
+          afk: false,
         },
         client_state: { guild_versions: {} },
       },
     });
+    expect(socket.sent[0]).not.toHaveProperty(
+      "d.properties.client_heartbeat_session_id",
+    );
     expect(client.token).toBe("user-token-1");
     expect(client.sessionId).toBe("sess-abc");
     expect(client.user).toEqual({
@@ -408,6 +419,28 @@ describe("DiscordUserGatewayClient resilience & lifecycle", () => {
     });
 
     await expect(loginPromise).rejects.toThrow("invalidated");
+    expect(invalidatedSpy).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(500);
+    expect(sockets).toHaveLength(1);
+    client.destroy();
+  });
+
+  it("emits invalidated and rejects login on non-resumable close code 4003", async () => {
+    vi.useFakeTimers();
+    const { client, sockets } = createHarness(25);
+    const invalidatedSpy = vi.fn();
+    client.on("invalidated", invalidatedSpy);
+
+    const loginPromise = client.login("revoked-session-token");
+    await flushMicrotasks();
+    sockets[0]!.emitClose(4003, "Not authenticated.", false);
+
+    await expect(loginPromise).rejects.toMatchObject({
+      name: "DiscordGatewayCloseError",
+      code: 4003,
+      message: "Discord gateway closed with non-resumable code 4003",
+    });
     expect(invalidatedSpy).toHaveBeenCalledTimes(1);
 
     vi.advanceTimersByTime(500);

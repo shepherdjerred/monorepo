@@ -2110,6 +2110,14 @@ browser credentials.
   `/commands?channelId=...` reads the guild application-command index without
   invoking commands, including native default permission bits and per-user
   application/command permission metadata; failed lookups propagate as errors.
+  `toolkit discord mint-tokens` reads source user tokens from stdin or
+  `--token-file` (never argv or logs), exchanges them via Discord's same-IP
+  `/auth/handoff` flow into independent `chrome`-bound sessions (leaving source
+  browser sessions untouched), verifies each minted token with a gateway soak,
+  enforces disjoint user IDs across pools, and writes `USER_TOKENS` to
+  `streambot-config` and `DISCORD_STREAMING_TOKENS` to `Arcade credentials` in
+  1Password Homelab (`--probe-only` runs a sacrificial soak and logs out cleanly
+  without mutating 1Password).
 - `toolkit mc ...` drives disposable Minecraft sandboxes through the
   mc-harness daemon. See [Minecraft sandboxes](#minecraft-sandboxes).
 - `toolkit promotion <status|preview|run|pause|resume|reconcile> [TARGET] [--json] [--dry-run]`

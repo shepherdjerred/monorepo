@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { DiscordLoginError } from "#lib/discord/login-failure.ts";
 import { parseArgs } from "node:util";
 import {
@@ -12,6 +13,7 @@ import {
   waitCommand,
 } from "#commands/discord/messages.ts";
 import { slashCommand } from "#commands/discord/slash.ts";
+import { mintTokensCommand } from "#commands/discord/mint-tokens.ts";
 import {
   voiceJoinCommand,
   voiceLeaveCommand,
@@ -19,6 +21,7 @@ import {
 } from "#commands/discord/voice.ts";
 import { DEFAULT_TTL_SECONDS, IdentityKindSchema } from "#lib/discord/ipc.ts";
 import { parseTtl } from "@shepherdjerred/unix-socket-daemon";
+import type { DiscordClientProfileName } from "@shepherdjerred/discord-user-gateway/fingerprint";
 
 const USAGE = `
 toolkit discord — act on Discord through a session daemon
@@ -40,6 +43,7 @@ Commands (talk to the running daemon):
   toolkit discord voice join <channelId>                 Userbot joins VC; presence persists
   toolkit discord voice leave
   toolkit discord voice states <guildId> [--json]        Who's in VC, streaming flags
+  toolkit discord mint-tokens [--streambot 2] [--arcade 1] [--probe-only] [--profile chrome] [--soak 15] [--token-file <path>] [--dry-run] [--json]
 `;
 
 function parseJsonFlag(args: string[]) {
@@ -258,71 +262,132 @@ async function handleVoice(args: string[]): Promise<void> {
   }
 }
 
+const ProfileNameSchema = z.enum([
+  "chrome",
+  "safari",
+  "firefox",
+  "edge",
+  "discord_desktop",
+]);
+
+function parseProfileName(raw: string | undefined): DiscordClientProfileName {
+  const parsed = ProfileNameSchema.safeParse(raw ?? "chrome");
+  if (!parsed.success) {
+    throw new Error(
+      `Unsupported --profile "${String(raw)}". Expected one of: chrome, safari, firefox, edge, discord_desktop`,
+    );
+  }
+  return parsed.data;
+}
+
+async function handleMintTokens(args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: {
+      streambot: { type: "string" },
+      arcade: { type: "string" },
+      profile: { type: "string" },
+      soak: { type: "string" },
+      "token-file": { type: "string" },
+      "probe-only": { type: "boolean", default: false },
+      "dry-run": { type: "boolean", default: false },
+      json: { type: "boolean", default: false },
+    },
+    allowPositionals: false,
+  });
+  const probeOnly = values["probe-only"];
+  const streambotCount = Number.parseInt(values.streambot ?? "2", 10);
+  const arcadeCount = Number.parseInt(values.arcade ?? "1", 10);
+  const soakSeconds = Number.parseInt(
+    values.soak ?? (probeOnly ? "65" : "15"),
+    10,
+  );
+  if (!Number.isInteger(streambotCount) || streambotCount < 0) {
+    throw new Error("--streambot must be a non-negative integer");
+  }
+  if (!Number.isInteger(arcadeCount) || arcadeCount < 0) {
+    throw new Error("--arcade must be a non-negative integer");
+  }
+  if (!Number.isInteger(soakSeconds) || soakSeconds < 0 || soakSeconds > 600) {
+    throw new Error("--soak must be a whole number from 0 through 600");
+  }
+  await mintTokensCommand({
+    streambotCount,
+    arcadeCount,
+    profile: parseProfileName(values.profile),
+    soakSeconds,
+    tokenFile: values["token-file"],
+    probeOnly,
+    dryRun: values["dry-run"],
+    json: values.json,
+  });
+}
+
 function exitWithDiscordError(error: unknown): never {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(error instanceof DiscordLoginError ? error.exitCode : 1);
 }
 
+async function handleServe(args: string[]): Promise<void> {
+  // hidden: the daemon process itself, spawned by `daemon start`
+  const { runDiscordDaemon } = await import("#lib/discord/serve.ts");
+  await runDiscordDaemon({
+    passwordLogin: args.includes("--password-login"),
+    userOnly: args.includes("--user-only"),
+  });
+}
+
+async function handleChannels(args: string[]): Promise<void> {
+  const { values, positionals } = parseJsonFlag(args);
+  const guildId = requirePositional(
+    positionals,
+    0,
+    "guild id",
+    "toolkit discord channels <guildId> [--json]",
+  );
+  await channelsCommand(guildId, { json: values.json });
+}
+
+const DISCORD_SUBCOMMANDS: Readonly<
+  Record<string, (args: string[]) => Promise<void>>
+> = {
+  daemon: handleDaemon,
+  serve: handleServe,
+  whoami: async (args) => {
+    await daemonStatusCommand({ json: parseJsonFlag(args).values.json });
+  },
+  guilds: async (args) => {
+    await guildsCommand({ json: parseJsonFlag(args).values.json });
+  },
+  channels: handleChannels,
+  send: handleSend,
+  read: handleRead,
+  wait: handleWait,
+  slash: handleSlash,
+  voice: handleVoice,
+  "mint-tokens": handleMintTokens,
+};
+
 export async function handleDiscordCommand(
   subcommand: string | undefined,
   args: string[],
 ): Promise<void> {
+  if (
+    subcommand === undefined ||
+    subcommand === "--help" ||
+    subcommand === "help"
+  ) {
+    console.log(USAGE);
+    return;
+  }
+  const handler = DISCORD_SUBCOMMANDS[subcommand];
+  if (handler === undefined) {
+    console.error(`Unknown discord subcommand: ${subcommand}`);
+    console.log(USAGE);
+    process.exit(1);
+  }
   try {
-    switch (subcommand) {
-      case "daemon":
-        await handleDaemon(args);
-        break;
-      case "serve": {
-        // hidden: the daemon process itself, spawned by `daemon start`
-        const { runDiscordDaemon } = await import("#lib/discord/serve.ts");
-        await runDiscordDaemon({
-          passwordLogin: args.includes("--password-login"),
-          userOnly: args.includes("--user-only"),
-        });
-        break;
-      }
-      case "whoami":
-        await daemonStatusCommand({ json: parseJsonFlag(args).values.json });
-        break;
-      case "guilds":
-        await guildsCommand({ json: parseJsonFlag(args).values.json });
-        break;
-      case "channels": {
-        const { values, positionals } = parseJsonFlag(args);
-        const guildId = requirePositional(
-          positionals,
-          0,
-          "guild id",
-          "toolkit discord channels <guildId> [--json]",
-        );
-        await channelsCommand(guildId, { json: values.json });
-        break;
-      }
-      case "send":
-        await handleSend(args);
-        break;
-      case "read":
-        await handleRead(args);
-        break;
-      case "wait":
-        await handleWait(args);
-        break;
-      case "slash":
-        await handleSlash(args);
-        break;
-      case "voice":
-        await handleVoice(args);
-        break;
-      case undefined:
-      case "--help":
-      case "help":
-        console.log(USAGE);
-        break;
-      default:
-        console.error(`Unknown discord subcommand: ${subcommand}`);
-        console.log(USAGE);
-        process.exit(1);
-    }
+    await handler(args);
   } catch (error) {
     exitWithDiscordError(error);
   }

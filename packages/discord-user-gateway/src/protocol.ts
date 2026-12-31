@@ -1,5 +1,8 @@
 import { z } from "zod";
-import type { DiscordClientProperties } from "./fingerprint.ts";
+import type {
+  DiscordClientProfileName,
+  DiscordClientProperties,
+} from "./fingerprint.ts";
 
 export const DEFAULT_GATEWAY_URL =
   "wss://gateway.discord.gg/?v=9&encoding=json";
@@ -7,6 +10,7 @@ export const DISCORD_API_BASE_URL = "https://discord.com/api/v9";
 export const DEFAULT_RECONNECT_DELAY_MS = 1000;
 export const RESUMABLE_CLOSE_CODE = 4000;
 export const WS_READY_STATE_OPEN = 1;
+export const DEFAULT_GATEWAY_CAPABILITIES = 1_767_421;
 
 export const GATEWAY_OPCODES = {
   DISPATCH: 0,
@@ -25,6 +29,7 @@ export const GATEWAY_OPCODES = {
 
 /** Discord Gateway close codes that indicate a permanently non-resumable session. */
 export const NON_RESUMABLE_CLOSE_CODES: ReadonlySet<number> = new Set([
+  4003, // Not authenticated / session invalidated
   4004, // Authentication failed
   4010, // Invalid shard
   4011, // Sharding required
@@ -135,6 +140,9 @@ export type GatewayFetchLike = (
 export type GatewayClientOptions = {
   readonly gatewayUrl?: string;
   readonly apiBaseUrl?: string;
+  readonly profile?: DiscordClientProfileName;
+  readonly properties?: DiscordClientProperties;
+  readonly capabilities?: number;
   readonly createWebSocket?: GatewayWebSocketFactory;
   readonly fetchImpl?: GatewayFetchLike;
   readonly reconnectDelayMs?: number;
@@ -159,15 +167,24 @@ export function formatUserTag(user: {
 export function buildIdentifyPayload(
   token: string,
   properties: DiscordClientProperties,
+  capabilities: number = DEFAULT_GATEWAY_CAPABILITIES,
 ): GatewayWsBroadcastPayload {
+  const {
+    client_heartbeat_session_id: _omittedInIdentify,
+    ...identifyProperties
+  } = properties;
   return {
     op: GATEWAY_OPCODES.IDENTIFY,
     d: {
       token,
-      capabilities: 0,
-      properties,
+      capabilities,
+      properties: {
+        ...identifyProperties,
+        is_fast_connect: false,
+        gateway_connect_reasons: "AppSkeleton",
+      },
       presence: {
-        status: "online",
+        status: "unknown",
         since: 0,
         activities: [],
         afk: false,

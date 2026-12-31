@@ -79,6 +79,11 @@ export const RawGuildRoleSchema = z.object({
 export const RawGuildSummarySchema = z.object({
   id: z.string(),
   name: z.string().optional(),
+  properties: z
+    .object({
+      name: z.string().optional(),
+    })
+    .optional(),
 });
 
 const SlashCommandOptionSchema = z.object({
