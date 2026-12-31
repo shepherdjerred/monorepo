@@ -1,9 +1,10 @@
 import { z } from "zod";
 import {
-  AccountIdSchema,
+  type AccountIdSchema,
   ChallengeContractV1Schema,
   ChallengeCoverageSchema,
   ChallengeProgressSchema,
+  SelectableAccountIdSchema,
   freezeChallengeCatalogs,
   type ChallengeContractV1,
   type ScoutUserId,
@@ -16,7 +17,7 @@ import { evaluateChallengeContractInDuckDb } from "#src/progression/challenges/d
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const ChallengeDraftPreviewSchema = z.strictObject({
-  accountIds: AccountIdSchema.array().min(1),
+  accountIds: SelectableAccountIdSchema.array().min(1),
   progress: ChallengeProgressSchema,
   coverage: ChallengeCoverageSchema,
 });

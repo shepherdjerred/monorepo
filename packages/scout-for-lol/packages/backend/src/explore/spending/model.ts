@@ -48,7 +48,7 @@ export function exploreSpendMiddleware(input: {
         ...reservationInput,
         inputBound,
         maxOutputTokens: params.maxOutputTokens ?? 32_768,
-        policy: exploreSpendPolicy(),
+        policy: exploreSpendPolicy("server"),
       });
       const result = await model.doGenerate({
         ...params,
@@ -68,7 +68,7 @@ export function exploreSpendMiddleware(input: {
         ...reservationInput,
         inputBound,
         maxOutputTokens: params.maxOutputTokens ?? 32_768,
-        policy: exploreSpendPolicy(),
+        policy: exploreSpendPolicy("server"),
       });
       const result = await model.doStream({
         ...params,

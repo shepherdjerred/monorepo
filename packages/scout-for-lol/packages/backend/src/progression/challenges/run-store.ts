@@ -1,11 +1,12 @@
 import { z } from "zod";
 import {
-  AccountIdSchema,
+  type AccountIdSchema,
   ChallengeContractV1Schema,
   ChallengeCoverageSchema,
   ChallengeProgressSchema,
   ChallengeRunStatusSchema,
   LeaguePuuidSchema,
+  SelectableAccountIdSchema,
   freezeChallengeCatalogs,
   type ScoutUserId,
 } from "@scout-for-lol/data";
@@ -21,8 +22,13 @@ import { resolveNonOwnerAccountDisplayNames } from "#src/progression/challenges/
 import { parseProgressionJson } from "#src/progression/json.ts";
 import { fetchProgressionMatches } from "#src/progression/progression-lake-reads.ts";
 
+/**
+ * One stored account of a run. Every active run is read for every finished
+ * match, so this accepts an id form before anything writes it: a run this
+ * could not read would stop the step for everybody.
+ */
 export const ChallengeSelectedAccountSchema = z.strictObject({
-  accountId: AccountIdSchema,
+  accountId: SelectableAccountIdSchema,
   puuid: LeaguePuuidSchema,
   alias: z.string().min(1),
 });

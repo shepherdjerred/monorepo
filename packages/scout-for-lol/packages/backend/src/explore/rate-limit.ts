@@ -71,11 +71,11 @@ export type ExploreRateLimitTicket = {
  *
  * These ceilings bound question volume, so an operator has to be able to move
  * them — down during a cost surprise, or up for one environment — without a
- * rebuild. `exploreQuotaLimits()` is the typed configuration read; the
+ * rebuild. `exploreQuotaLimits("server")` is the typed configuration read; the
  * shipped policy is its default.
  */
 const engine = createQuotaEngine<ExploreQuotaScope, ExploreRateLimitIdentity>({
-  rules: () => exploreQuotaRules(exploreQuotaLimits()),
+  rules: () => exploreQuotaRules(exploreQuotaLimits("server")),
   scopeKey: (scope, identity) =>
     scope === "global" ? "global" : identity.userId,
 });

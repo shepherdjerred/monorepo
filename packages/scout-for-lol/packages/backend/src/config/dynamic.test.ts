@@ -5,6 +5,7 @@ import {
   exploreGuildAllowlist,
   exploreModel,
   exploreQuotaLimits,
+  exploreSpendPolicy,
   initializeDynamicConfig,
   isDynamicConfigReady,
   llmHourlyTokenBudget,
@@ -18,7 +19,14 @@ import {
   temporalCallGraphTracing,
   type DynamicConfigSeed,
 } from "#src/config/dynamic.ts";
-import { DEFAULT_EXPLORE_QUOTA_LIMITS } from "#src/configuration/explore-quota.ts";
+import {
+  DEFAULT_EXPLORE_QUOTA_LIMITS,
+  DEFAULT_EXPLORE_SOLO_QUOTA_LIMITS,
+} from "#src/configuration/explore-quota.ts";
+import {
+  DEFAULT_EXPLORE_SOLO_SPEND_POLICY,
+  DEFAULT_EXPLORE_SPEND_POLICY,
+} from "#src/configuration/explore-spend.ts";
 
 const DISABLED = { FEATURE_FLAGS_MODE: "disabled" } as const;
 
@@ -327,6 +335,30 @@ describe("scout dynamic config readiness", () => {
   });
 });
 
+describe("limits for people who share no server", () => {
+  test("changing them leaves the server policies alone", async () => {
+    await initializeDynamicConfig({
+      environment: DISABLED,
+      seed: SEED,
+      startPolling: false,
+      provider: new StaticProvider({
+        "scout-explore-solo-spend-policy": JSON.stringify({
+          ...DEFAULT_EXPLORE_SOLO_SPEND_POLICY,
+          userMonthlyMicros: 1,
+        }),
+        "scout-explore-solo-quota-limits": JSON.stringify({
+          ...DEFAULT_EXPLORE_SOLO_QUOTA_LIMITS,
+          userMinute: 1,
+        }),
+      }),
+    });
+    expect(exploreSpendPolicy("solo").userMonthlyMicros).toBe(1);
+    expect(exploreQuotaLimits("solo").userMinute).toBe(1);
+    expect(exploreSpendPolicy("server")).toEqual(DEFAULT_EXPLORE_SPEND_POLICY);
+    expect(exploreQuotaLimits("server")).toEqual(DEFAULT_EXPLORE_QUOTA_LIMITS);
+  });
+});
+
 describe("explore quota limits", () => {
   test("absence resolves to the shipped policy", async () => {
     await initializeDynamicConfig({
@@ -334,7 +366,7 @@ describe("explore quota limits", () => {
       seed: SEED,
       startPolling: false,
     });
-    expect(exploreQuotaLimits()).toEqual(DEFAULT_EXPLORE_QUOTA_LIMITS);
+    expect(exploreQuotaLimits("server")).toEqual(DEFAULT_EXPLORE_QUOTA_LIMITS);
   });
 
   test("env supplies the whole policy as one JSON object", async () => {
@@ -349,7 +381,7 @@ describe("explore quota limits", () => {
       seed: SEED,
       startPolling: false,
     });
-    expect(exploreQuotaLimits().userMinute).toBe(4);
+    expect(exploreQuotaLimits("server").userMinute).toBe(4);
   });
 
   test("a flag outranks env, so a cost rollback needs no deploy", async () => {
@@ -368,8 +400,8 @@ describe("explore quota limits", () => {
         }),
       }),
     });
-    expect(exploreQuotaLimits().userMinute).toBe(1);
-    expect(exploreQuotaLimits().userHour).toBe(2);
+    expect(exploreQuotaLimits("server").userMinute).toBe(1);
+    expect(exploreQuotaLimits("server").userHour).toBe(2);
   });
 
   test("a policy whose windows shrink as they widen is refused", async () => {
@@ -386,7 +418,7 @@ describe("explore quota limits", () => {
       seed: SEED,
       startPolling: false,
     });
-    expect(exploreQuotaLimits()).toEqual(DEFAULT_EXPLORE_QUOTA_LIMITS);
+    expect(exploreQuotaLimits("server")).toEqual(DEFAULT_EXPLORE_QUOTA_LIMITS);
   });
 
   test("a user ceiling above its own global window is refused", async () => {
@@ -405,7 +437,7 @@ describe("explore quota limits", () => {
       seed: SEED,
       startPolling: false,
     });
-    expect(exploreQuotaLimits()).toEqual(DEFAULT_EXPLORE_QUOTA_LIMITS);
+    expect(exploreQuotaLimits("server")).toEqual(DEFAULT_EXPLORE_QUOTA_LIMITS);
   });
 
   test("a user ceiling above the global one is refused", async () => {
@@ -422,7 +454,7 @@ describe("explore quota limits", () => {
       seed: SEED,
       startPolling: false,
     });
-    expect(exploreQuotaLimits()).toEqual(DEFAULT_EXPLORE_QUOTA_LIMITS);
+    expect(exploreQuotaLimits("server")).toEqual(DEFAULT_EXPLORE_QUOTA_LIMITS);
   });
 
   test("malformed JSON keeps the seed rather than guessing", async () => {
@@ -431,7 +463,7 @@ describe("explore quota limits", () => {
       seed: SEED,
       startPolling: false,
     });
-    expect(exploreQuotaLimits()).toEqual(DEFAULT_EXPLORE_QUOTA_LIMITS);
+    expect(exploreQuotaLimits("server")).toEqual(DEFAULT_EXPLORE_QUOTA_LIMITS);
   });
 
   test("unknown keys and numeric strings are refused, keeping the seed", async () => {
@@ -453,7 +485,7 @@ describe("explore quota limits", () => {
         },
         startPolling: false,
       });
-      expect(exploreQuotaLimits().userMinute).toBe(3);
+      expect(exploreQuotaLimits("server").userMinute).toBe(3);
       await shutdownDynamicConfig();
     }
   });

@@ -591,6 +591,82 @@
       "additionalProperties": false
     }
   },
+  "scout-explore-solo-quota-limits": {
+    "encoding": "json",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "userMinute": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "userHour": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "userDay": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "userWeek": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "globalHour": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "globalDay": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "globalWeek": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "userMinute",
+        "userHour",
+        "userDay",
+        "userWeek",
+        "globalHour",
+        "globalDay",
+        "globalWeek"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "scout-explore-solo-spend-policy": {
+    "encoding": "json",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "globalMonthlyMicros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 80000000
+        },
+        "userMonthlyMicros": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40000000
+        },
+        "turnMicros": { "type": "integer", "minimum": 0, "maximum": 20000000 }
+      },
+      "required": ["globalMonthlyMicros", "userMonthlyMicros", "turnMicros"],
+      "additionalProperties": false
+    }
+  },
   "scout-explore-spend-policy": {
     "encoding": "json",
     "schema": {

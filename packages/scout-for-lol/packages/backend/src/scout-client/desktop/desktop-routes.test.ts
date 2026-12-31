@@ -1028,7 +1028,8 @@ describe("desktop turns share the owner's Explore quota with the web", () => {
   });
 
   test("questions asked on the web count against the desktop", async () => {
-    for (let turn = 0; turn < exploreQuotaLimits().userMinute; turn += 1) {
+    const perMinute = exploreQuotaLimits("server").userMinute;
+    for (let turn = 0; turn < perMinute; turn += 1) {
       const web = tryStartExploreTurn({ userId: OWNER_ID });
       if (!web.allowed) throw new Error("the web turn should start");
       web.commit();

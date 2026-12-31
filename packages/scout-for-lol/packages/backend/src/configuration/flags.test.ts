@@ -114,6 +114,20 @@ describe("production hard-disable policy", () => {
     await shutdownFeatureFlags();
   });
 
+  test.each(["beta", "prod"])(
+    "keeps access without a server off in %s until it is turned on",
+    (environment) => {
+      Bun.env["ENVIRONMENT"] = environment;
+      resetConfigurationForTests();
+      for (const user of [ME, SOMEONE]) {
+        expect(getFlag("scout_solo_access_enabled", { user })).toBe(false);
+        expect(
+          getFlag("scout_solo_access_enabled", { user, server: MY_SERVER }),
+        ).toBe(false);
+      }
+    },
+  );
+
   test("drops beta rollouts from the production fallback", () => {
     Bun.env["ENVIRONMENT"] = "prod";
     resetConfigurationForTests();

@@ -15,7 +15,7 @@ export async function exploreStatusFor(userId: ScoutUserId) {
   const status = await durableExploreQuotaStatus(userId);
   return {
     modelPickerEnabled: exploreModelPickerEnabled(),
-    spending: await exploreSpendingStatus(userId, exploreSpendPolicy()),
+    spending: await exploreSpendingStatus(userId, exploreSpendPolicy("server")),
     quota: status.quota,
   };
 }

@@ -33,6 +33,8 @@ export const DEFAULT_STATIC_FLAG_OVERRIDES = {
   scout_operations_console_enabled: true,
   scout_support_conversations_enabled: false,
   scout_support_central_intake_enabled: false,
+  // On, so the `dev:login --persona` people have something to look at.
+  scout_solo_access_enabled: true,
   "scout-consumer-player-profiles-enabled": true,
   // Local dev sets TELEMETRY_ENABLED=false; connected-runtime refuses call-graph tracing without telemetry.
   "scout-temporal-call-graph-tracing": false,

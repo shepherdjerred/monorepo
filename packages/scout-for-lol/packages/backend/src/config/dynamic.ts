@@ -1,9 +1,11 @@
 import configuration from "#src/configuration.ts";
+import type { ExploreQuotaLimits } from "#src/configuration/explore-quota.ts";
 import {
-  DEFAULT_EXPLORE_QUOTA_LIMITS,
-  type ExploreQuotaLimits,
-} from "#src/configuration/explore-quota.ts";
-import { DEFAULT_EXPLORE_SPEND_POLICY } from "#src/configuration/explore-spend.ts";
+  EXPLORE_POLICY_DEFINITION,
+  EXPLORE_POLICY_FLAG_KINDS,
+  EXPLORE_POLICY_SEED,
+  type ExplorePool,
+} from "#src/config/explore-policy-definition.ts";
 import {
   EVIDENCE_RECOVERY_FLAG,
   evidenceRecoveryDefault,
@@ -88,12 +90,7 @@ export const DEFAULT_SCOUT_CLIENT_MINIMUM_VERSION = "0.1.0";
  * keeps the last good value rather than reverting.
  */
 const DEFINITION = {
-  exploreSpendPolicy: {
-    schema: flagValueSchema("scout-explore-spend-policy"),
-    sources: ["flag", "default"],
-    default: DEFAULT_EXPLORE_SPEND_POLICY,
-    names: { flag: "scout-explore-spend-policy" },
-  },
+  ...EXPLORE_POLICY_DEFINITION,
   exploreAnalysisEnabled: {
     schema: z.boolean(),
     sources: ["flag", "default"],
@@ -124,24 +121,6 @@ const DEFINITION = {
     sources: ["flag", "env", "default"],
     default: "",
     names: { env: "EXPLORE_GUILD_ALLOWLIST" },
-  },
-  /**
-   * Explore's question ceilings, as one object.
-   *
-   * Flag-capable because these bound model spend: a cost surprise should be
-   * answerable by moving the ceiling, not by waiting for a deploy. The schema
-   * rejects a partially-sane policy rather than letting one through, since an
-   * unreachable window refuses requests while naming a limit the caller has
-   * not actually reached.
-   */
-  exploreQuotaLimits: {
-    schema: flagValueSchema("scout-explore-quota-limits"),
-    sources: ["flag", "env", "default"],
-    default: DEFAULT_EXPLORE_QUOTA_LIMITS,
-    names: {
-      flag: "scout-explore-quota-limits",
-      env: "EXPLORE_QUOTA_LIMITS",
-    },
   },
   llmHourlyTokenBudget: {
     schema: flagValueSchema("llm-hourly-token-budget"),
@@ -342,8 +321,7 @@ function buildSnapshot(
               targetingKey: "scout-backend",
               kinds: {
                 exploreGuildAllowlist: flagValueKind("explore-guild-allowlist"),
-                exploreQuotaLimits: flagValueKind("scout-explore-quota-limits"),
-                exploreSpendPolicy: flagValueKind("scout-explore-spend-policy"),
+                ...EXPLORE_POLICY_FLAG_KINDS,
                 llmHourlyTokenBudget: flagValueKind("llm-hourly-token-budget"),
                 llmDailyTokenBudget: flagValueKind("llm-daily-token-budget"),
                 reportAiModel: flagValueKind("scout-report-ai-model"),
@@ -387,7 +365,7 @@ function buildSnapshot(
   return createConfigSnapshot({
     resolver,
     seed: {
-      exploreSpendPolicy: DEFAULT_EXPLORE_SPEND_POLICY,
+      ...EXPLORE_POLICY_SEED,
       exploreAnalysisEnabled: true,
       exploreModelPickerEnabled: false,
       evidenceRecoveryEnabled: evidenceRecoveryDefault(environment),
@@ -494,10 +472,11 @@ export function exploreGuildAllowlist(): string[] {
  * Read per request rather than captured at module load, so an operator's
  * change lands on the next question instead of the next deploy.
  */
-export function exploreQuotaLimits(): ExploreQuotaLimits {
-  return (
-    snapshot?.get("exploreQuotaLimits") ?? configuration.exploreQuotaLimits
-  );
+export function exploreQuotaLimits(pool: ExplorePool): ExploreQuotaLimits {
+  return pool === "solo"
+    ? (snapshot?.get("exploreSoloQuotaLimits") ??
+        EXPLORE_POLICY_SEED.exploreSoloQuotaLimits)
+    : (snapshot?.get("exploreQuotaLimits") ?? configuration.exploreQuotaLimits);
 }
 
 export function llmHourlyTokenBudget(): number {
@@ -542,8 +521,9 @@ export function exploreAnalysisEnabled(): boolean {
 export function exploreModelPickerEnabled(): boolean {
   return snapshot?.get("exploreModelPickerEnabled") ?? false;
 }
-export function exploreSpendPolicy() {
-  return snapshot?.get("exploreSpendPolicy") ?? DEFAULT_EXPLORE_SPEND_POLICY;
+export function exploreSpendPolicy(pool: ExplorePool) {
+  const key = pool === "solo" ? "exploreSoloSpendPolicy" : "exploreSpendPolicy";
+  return snapshot?.get(key) ?? EXPLORE_POLICY_SEED[key];
 }
 
 export async function refreshDynamicConfig(): Promise<void> {

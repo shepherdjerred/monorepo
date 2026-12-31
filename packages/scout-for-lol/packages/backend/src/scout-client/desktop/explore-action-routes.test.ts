@@ -576,7 +576,8 @@ describe("edit and regenerate run through runs/start", () => {
   });
 
   test("a regenerate spends the quota questions on the web spent", async () => {
-    for (let turn = 0; turn < exploreQuotaLimits().userMinute; turn += 1) {
+    const perMinute = exploreQuotaLimits("server").userMinute;
+    for (let turn = 0; turn < perMinute; turn += 1) {
       const web = tryStartExploreTurn(OWNER_IDENTITY);
       if (!web.allowed) throw new Error("the web turn should start");
       web.commit();

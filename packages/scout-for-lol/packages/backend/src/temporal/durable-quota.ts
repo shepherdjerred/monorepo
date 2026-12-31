@@ -151,7 +151,7 @@ export async function durableExploreQuotaRejection(
   }
   // Every user window is checked before any global one, so a person at their
   // own ceiling is told so rather than that Explore is busy.
-  for (const rule of exploreQuotaRules(exploreQuotaLimits())) {
+  for (const rule of exploreQuotaRules(exploreQuotaLimits("server"))) {
     const durationMs = QUOTA_WINDOW_MS[rule.window];
     const start = startOfWindow(now, durationMs);
     const used = await countSince({
@@ -180,7 +180,7 @@ export async function durableExploreQuotaStatus(
   now = Date.now(),
   database: QuotaClient = prisma,
 ) {
-  const rules = exploreQuotaRules(exploreQuotaLimits());
+  const rules = exploreQuotaRules(exploreQuotaLimits("server"));
   const quota = await Promise.all(
     rules.map(async (rule) => {
       const durationMs = QUOTA_WINDOW_MS[rule.window];

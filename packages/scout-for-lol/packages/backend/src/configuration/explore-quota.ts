@@ -41,6 +41,21 @@ export const DEFAULT_EXPLORE_QUOTA_LIMITS: ExploreQuotaLimits = {
 };
 
 /**
+ * The policy for people who share no server with Scout, a fraction of the
+ * one above. The global windows count only their questions, so they can never
+ * use up a server person's.
+ */
+export const DEFAULT_EXPLORE_SOLO_QUOTA_LIMITS: ExploreQuotaLimits = {
+  userMinute: 3,
+  userHour: 15,
+  userDay: 30,
+  userWeek: 100,
+  globalHour: 60,
+  globalDay: 200,
+  globalWeek: 600,
+};
+
+/**
  * Parse the JSON object an operator supplies through an environment variable
  * or a flag payload. Both carry strings; the object form is what a typed
  * caller passes.

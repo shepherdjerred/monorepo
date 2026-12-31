@@ -1648,13 +1648,41 @@
     "scout-explore-quota-limits": [
       {
         "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+        "file": "packages/scout-for-lol/packages/backend/src/config/explore-policy-definition.ts",
         "kind": "call-argument",
         "count": 2
       },
       {
         "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+        "file": "packages/scout-for-lol/packages/backend/src/config/explore-policy-definition.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "scout-explore-solo-quota-limits": [
+      {
+        "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/config/explore-policy-definition.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/config/explore-policy-definition.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "scout-explore-solo-spend-policy": [
+      {
+        "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/config/explore-policy-definition.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/config/explore-policy-definition.ts",
         "kind": "config-flag-name",
         "count": 1
       }
@@ -1662,13 +1690,13 @@
     "scout-explore-spend-policy": [
       {
         "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+        "file": "packages/scout-for-lol/packages/backend/src/config/explore-policy-definition.ts",
         "kind": "call-argument",
         "count": 2
       },
       {
         "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+        "file": "packages/scout-for-lol/packages/backend/src/config/explore-policy-definition.ts",
         "kind": "config-flag-name",
         "count": 1
       }
@@ -1943,6 +1971,14 @@
       {
         "package": "@scout-for-lol/backend",
         "file": "packages/scout-for-lol/packages/backend/src/operations/operations-commands.ts",
+        "kind": "call-argument",
+        "count": 1
+      }
+    ],
+    "scout_solo_access_enabled": [
+      {
+        "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/consumer/viewer/solo-access.ts",
         "kind": "call-argument",
         "count": 1
       }

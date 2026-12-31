@@ -1,10 +1,10 @@
-import type { AccountId, LeaguePuuid } from "@scout-for-lol/data";
+import type { LeaguePuuid, SelectableAccountId } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { authorizedGuildsWhere } from "#src/database/tenancy/prisma.ts";
 import type { AuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
 
 export type SelectedRunAccount = {
-  readonly accountId: AccountId;
+  readonly accountId: SelectableAccountId;
   readonly puuid: LeaguePuuid;
   readonly alias: string;
 };
@@ -18,8 +18,14 @@ export async function resolveNonOwnerAccountDisplayNames(
   db: ExtendedPrismaClient,
   viewerScope: AuthorizedGuildScope,
   accounts: readonly SelectedRunAccount[],
-): Promise<ReadonlyMap<number, string>> {
-  const accountIds = [...new Set(accounts.map((a) => a.accountId))];
+): Promise<ReadonlyMap<SelectableAccountId, string>> {
+  const accountIds = [
+    ...new Set(
+      accounts
+        .map((account) => account.accountId)
+        .filter((id) => typeof id === "number"),
+    ),
+  ];
   const puuids = [...new Set(accounts.map((a) => a.puuid))];
   const [sharedAccounts, indexedSummoners, preferences] = await Promise.all([
     accountIds.length === 0
@@ -43,7 +49,7 @@ export async function resolveNonOwnerAccountDisplayNames(
           select: { puuid: true, gameName: true, tagLine: true },
         }),
   ]);
-  const sharedAliasById = new Map(
+  const sharedAliasById = new Map<SelectableAccountId, string>(
     sharedAccounts.map((account) => [account.id, account.alias]),
   );
   const riotIdByPuuid = new Map<string, string>();
@@ -56,7 +62,7 @@ export async function resolveNonOwnerAccountDisplayNames(
       `${summoner.gameName}#${summoner.tagLine}`,
     );
   }
-  const labels = new Map<number, string>();
+  const labels = new Map<SelectableAccountId, string>();
   for (const account of accounts) {
     const sharedAlias = sharedAliasById.get(account.accountId);
     labels.set(
