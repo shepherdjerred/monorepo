@@ -139,6 +139,9 @@ function appHeaders(count: number, extra: Record<string, string> = {}) {
   });
 }
 
+/** A request answered at once: these tests are not about late answers. */
+const atOnce = (priority: RiotPriority) => ({ priority, sentAt: Infinity });
+
 const input = (priority: RiotPriority, method = "match") => ({
   route: ROUTE,
   method,
@@ -154,7 +157,7 @@ describe("RiotBudgetLedger", () => {
       waitMs: DEFAULT_RIOT_BUDGET_CONFIG.probeWaitMs,
       reason: "probe-in-flight",
     });
-    ledger.observe(ROUTE, "match", appHeaders(1), "realtime");
+    ledger.observe(ROUTE, "match", appHeaders(1), atOnce("realtime"));
     expect(ledger.admit(input("realtime"))).toEqual({ ok: true });
   });
 
@@ -169,12 +172,12 @@ describe("RiotBudgetLedger", () => {
     for (const [priority, cap] of caps) {
       const { ledger, advance } = setup();
       ledger.admit(input("realtime"));
-      ledger.observe(ROUTE, "match", appHeaders(cap - 1), "realtime");
+      ledger.observe(ROUTE, "match", appHeaders(cap - 1), atOnce("realtime"));
       // The crawl is paced through each window; near the short window's end
       // it may have reached its whole ceiling.
       advance(10 * SECOND - 1);
       expect(ledger.admit(input(priority)).ok).toBe(true);
-      ledger.observe(ROUTE, "match", appHeaders(cap), "realtime");
+      ledger.observe(ROUTE, "match", appHeaders(cap), atOnce("realtime"));
       expect(ledger.admit(input(priority)).ok).toBe(false);
     }
   });
@@ -182,7 +185,7 @@ describe("RiotBudgetLedger", () => {
   test("stale headers fall back to a single probe instead of trusting old counts", () => {
     const { ledger, advance } = setup();
     ledger.admit(input("realtime"));
-    ledger.observe(ROUTE, "match", appHeaders(490), "realtime");
+    ledger.observe(ROUTE, "match", appHeaders(490), atOnce("realtime"));
     expect(ledger.admit(input("realtime")).ok).toBe(false);
 
     // The 10s window has certainly rolled over; the 490 means nothing now.
@@ -197,7 +200,7 @@ describe("RiotBudgetLedger", () => {
   test("a full window reports when it can reopen", () => {
     const { ledger } = setup();
     ledger.admit(input("crawl"));
-    ledger.observe(ROUTE, "match", appHeaders(125), "crawl");
+    ledger.observe(ROUTE, "match", appHeaders(125), atOnce("crawl"));
     expect(ledger.admit(input("crawl"))).toEqual({
       ok: false,
       waitMs: 10 * SECOND,
@@ -212,7 +215,7 @@ describe("RiotBudgetLedger", () => {
       "x-rate-limit-type": "application",
       "retry-after": "4",
     });
-    ledger.observe(ROUTE, "match", headers, "realtime");
+    ledger.observe(ROUTE, "match", headers, atOnce("realtime"));
     ledger.recordRateLimited(ROUTE, "match", headers, "realtime");
 
     advance(1 * SECOND);
@@ -239,7 +242,7 @@ describe("RiotBudgetLedger", () => {
       "x-rate-limit-type": "method",
       "retry-after": "5",
     });
-    ledger.observe(ROUTE, "slow", headers, "realtime");
+    ledger.observe(ROUTE, "slow", headers, atOnce("realtime"));
     ledger.recordRateLimited(ROUTE, "slow", headers, "realtime");
 
     expect(ledger.admit(input("realtime", "slow"))).toMatchObject({
@@ -247,7 +250,7 @@ describe("RiotBudgetLedger", () => {
       reason: "retry-after",
     });
     ledger.admit(input("realtime", "fast"));
-    ledger.observe(ROUTE, "fast", appHeaders(10), "realtime");
+    ledger.observe(ROUTE, "fast", appHeaders(10), atOnce("realtime"));
     expect(ledger.admit(input("realtime", "fast"))).toEqual({ ok: true });
   });
 
@@ -258,7 +261,7 @@ describe("RiotBudgetLedger", () => {
       "x-rate-limit-type": "service",
       "retry-after": "30",
     });
-    ledger.observe(ROUTE, "match", headers, "realtime");
+    ledger.observe(ROUTE, "match", headers, atOnce("realtime"));
     ledger.recordRateLimited(ROUTE, "match", headers, "realtime");
     expect(ledger.admit(input("realtime"))).toEqual({ ok: true });
   });
@@ -273,7 +276,7 @@ describe("RiotBudgetLedger", () => {
   test("a probe response without app headers keeps the route unlearned", () => {
     const { ledger } = setup();
     expect(ledger.admit(input("realtime"))).toEqual({ ok: true });
-    ledger.observe(ROUTE, "match", new Headers(), "realtime");
+    ledger.observe(ROUTE, "match", new Headers(), atOnce("realtime"));
     expect(ledger.admit(input("realtime"))).toEqual({ ok: true });
     expect(ledger.admit(input("realtime"))).toEqual({
       ok: false,

@@ -451,6 +451,7 @@ export class RateLimiter {
         (this.runtime.now() - queuedAt) / 1000,
       );
       let response: Response;
+      const sent = { priority, sentAt: this.runtime.now() };
       try {
         response = await executeRequest();
       } catch (error) {
@@ -458,18 +459,14 @@ export class RateLimiter {
         throw new RiotTransportError(url, error);
       }
 
-      this.ledger.observe(route, method, response.headers, priority);
-      this.recordUsage(route, method, response.headers);
+      const { headers } = response;
+      this.ledger.observe(route, method, headers, sent);
+      this.recordUsage(route, method, headers);
 
       if (response.status === 429) {
-        const limitType = parseRateLimitType(response.headers);
+        const limitType = parseRateLimitType(headers);
         riotApi429Total.inc({ route, limit_type: limitType, priority });
-        this.ledger.recordRateLimited(
-          route,
-          method,
-          response.headers,
-          priority,
-        );
+        this.ledger.recordRateLimited(route, method, headers, priority);
         // Establish the cooldown before releasing the semaphore slot so
         // queued calls cannot start during Riot's Retry-After window. A
         // service 429 sets none: execute() backs off that request alone.
