@@ -1,0 +1,78 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { page } from "vitest/browser";
+import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
+import { openSite } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
+import { SERVER_ANSWERS } from "./fixtures.ts";
+
+const PHONE: [number, number] = [390, 844];
+const DESKTOP: [number, number] = [1440, 900];
+
+const SECTIONS = [
+  ["/server", "Server and trends", "When people play"],
+  ["/server#activity", "Activity", "When people play"],
+  ["/server#new-players", "New players", "How far new players get"],
+  ["/server#coming-back", "Coming back", "How active everyone is"],
+  ["/server#community", "Community", "Playing together"],
+] as const;
+
+const heading = (level: number, name: string) =>
+  page.getByRole("heading", { level, name, exact: true });
+
+// React reports invalid markup and missing keys on the console.
+beforeEach(async () => {
+  const errors = vi.spyOn(console, "error");
+  await page.viewport(...DESKTOP);
+  return () => {
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  };
+});
+
+describe("server and trends", () => {
+  test.each(SECTIONS)("%s shows its panels", async (address, name, panel) => {
+    await openSite(address, { answers: { ...SERVER_ANSWERS } });
+    await expect.element(heading(1, name)).toBeVisible();
+    await expect.element(heading(2, panel)).toBeVisible();
+    await expectAccessible();
+  });
+
+  test.each([
+    ["light", DESKTOP],
+    ["light", PHONE],
+    ["dark", DESKTOP],
+    ["dark", PHONE],
+  ] as const)("every section fits in %s at %s", async (mode, size) => {
+    await page.viewport(...size);
+    const router = await openSite("/server", {
+      mode,
+      answers: { ...SERVER_ANSWERS },
+    });
+    for (const [address, , panel] of SECTIONS) {
+      await router.navigate({ href: address });
+      await expect.element(heading(2, panel)).toBeVisible();
+      await expectAccessible();
+      expect(document.documentElement.scrollWidth).toBe(size[0]);
+    }
+  });
+
+  test("a phone's player list keeps the sorted column", async () => {
+    await page.viewport(...PHONE);
+    await openSite("/server?sort=sessions", {
+      answers: {
+        ...SERVER_ANSWERS,
+        "/api/v1/server-page/explore?sort=sessions":
+          SERVER_ANSWERS["/api/v1/server-page/explore"],
+      },
+    });
+    await expect
+      .element(page.getByRole("columnheader", { name: "Sessions" }))
+      .toBeVisible();
+  });
+
+  test("a public visitor sees no staff links or addresses", async () => {
+    await openSite("/server#community", { answers: { ...SERVER_ANSWERS } });
+    await expect.element(heading(2, "Joins")).toBeVisible();
+    expect(document.querySelector('a[href^="/staff/"]')).toBeNull();
+    expect(document.body.textContent).not.toContain("join.ts-mc.net");
+  });
+});
