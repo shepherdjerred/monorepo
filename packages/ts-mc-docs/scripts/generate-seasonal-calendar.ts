@@ -1,5 +1,5 @@
 import { z } from "astro/zod";
-import type { SeasonalEvent } from "#src/seasonal-calendar.ts";
+import type { SeasonalEvent } from "@shepherdjerred/storm-theme/seasonal-calendar";
 
 const source = new URL(
   "../../the-storm/server/owned/plugins/TheStorm/seasonal.yml",

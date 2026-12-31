@@ -163,6 +163,12 @@ Both test tasks hash those external pages. Verification explicitly selects the
 theme tests for page edits because the docs already depend on this theme, so a
 reverse workspace dependency would create a cycle.
 
+## Seasonal calendar
+
+`@shepherdjerred/storm-theme/seasonal-calendar` holds the event calendar logic
+that Docs and Stats share: Pacific calendar days, month grids, events that span
+New Year, and date labels. The event data stays in The Storm's `seasonal.yml`.
+
 ## Original branding
 
 `assets/logo.svg` is the original cloud wordmark. `assets/brand/` holds the

@@ -3,7 +3,7 @@ import { themeCatalog } from "@shepherdjerred/storm-theme";
 import {
   formatSeasonalDates,
   type SeasonalEvent,
-} from "#src/seasonal-calendar.ts";
+} from "@shepherdjerred/storm-theme/seasonal-calendar";
 import { loadSeasonalCalendar } from "#src/seasonal-calendar-data.ts";
 
 const events = loadSeasonalCalendar();
@@ -176,7 +176,7 @@ const cards = events.map((event) => ({ event, image: artwork(event) }));
     shiftCalendarMonth,
     type CalendarDay,
     type CalendarMonth,
-  } from "#src/seasonal-calendar.ts";
+  } from "@shepherdjerred/storm-theme/seasonal-calendar";
 
   const dayLabel = new Intl.DateTimeFormat("en-US", {
     dateStyle: "full",

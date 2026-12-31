@@ -14,6 +14,7 @@
     "./navigation.json": "./navigation.json",
     "./art": "./src/art.ts",
     "./browser": "./src/browser.ts",
+    "./seasonal-calendar": "./src/seasonal-calendar.ts",
     "./brand.svg": "./assets/brand/mark.svg",
     "./chrome": "./src/chrome/site-chrome.ts",
     "./react": "./src/react/index.ts",
