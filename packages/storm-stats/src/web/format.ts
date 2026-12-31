@@ -261,16 +261,6 @@ export function formatTrackLevel(level: number): string {
     : `Level ${roman}`;
 }
 
-/** A Storm Shard tier by name, such as "Storm Shard tier IV". */
-export function formatShardTier(tier: number): string {
-  return `Storm Shard ${formatTrackLevel(tier).replace("Level", "tier")}`;
-}
-
-/** An arena's name inside a sentence: "beat the Colosseum". */
-export function formatArenaInSentence(id: string): string {
-  return formatArenaLabel(id).replace(/^The /u, "the ");
-}
-
 export function formatArenaLabel(id: string): string {
   return ARENA_LABELS[id] ?? formatTitleIdentifier(id);
 }

@@ -1,9 +1,9 @@
 import {
   formatCalendarDayLabel,
-  formatArenaLabel,
   formatCount,
   formatInt,
 } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatArenaInSentence } from "@shepherdjerred/storm-stats/web/format-names.ts";
 import { arenaHref } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
 import { daysAgo } from "@shepherdjerred/storm-stats/server/queries/overview/days.ts";
 import {
@@ -65,13 +65,12 @@ export const winHighlight: HighlightSource = (db, now) => {
   if (team === null) return null;
   const { player, size } = team;
   const day = toPacificDay(run.at);
-  const arena = formatArenaLabel(run.arena).replace(/^The /u, "the ");
   return {
     kind: "win",
     day,
     highlight: {
       id: `win ${run.id}`,
-      title: `${player.name}${size === 1 ? "" : "'s team"} beat ${arena}`,
+      title: `${player.name}${size === 1 ? "" : "'s team"} beat ${formatArenaInSentence(run.arena)}`,
       text: `${size === 1 ? "Alone" : `${formatInt(size)} players`}, ${formatCount(run.waves, run.mode === "survival" ? "round" : "wave")}, on ${formatCalendarDayLabel(day)}.`,
       href: arenaHref(run.arena),
       action: "Mob arenas",

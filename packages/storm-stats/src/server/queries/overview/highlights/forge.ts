@@ -1,8 +1,8 @@
 import {
   formatCalendarDayLabel,
   formatCount,
-  formatTrackLevel,
 } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatTier } from "@shepherdjerred/storm-stats/web/format-names.ts";
 import { inWords } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import { daysAgo } from "@shepherdjerred/storm-stats/server/queries/overview/days.ts";
 import { loadForges } from "@shepherdjerred/storm-stats/server/queries/overview/events-log.ts";
@@ -12,9 +12,6 @@ import type { HighlightSource } from "./candidate.ts";
 
 const DAYS = 30;
 const LOWEST_TIER_TOLD = 3;
-
-const tier = (level: number) =>
-  formatTrackLevel(level).replace("Level", "tier");
 
 /** The highest Storm Shard tier forged lately, newest first. */
 export const forgeHighlight: HighlightSource = (db, now) => {
@@ -35,8 +32,8 @@ export const forgeHighlight: HighlightSource = (db, now) => {
       day,
       highlight: {
         id: `forge ${forge.id}`,
-        title: `${player.name} forged a ${tier(forge.tier)} ${item}`,
-        text: `On ${formatCalendarDayLabel(day)}. ${tier(forge.tier).replace("tier", "Tier")} or better has been forged ${formatCount(times, "time")}.`,
+        title: `${player.name} forged a ${formatTier(forge.tier)} ${item}`,
+        text: `On ${formatCalendarDayLabel(day)}. ${formatTier(forge.tier).replace("tier", "Tier")} or better has been forged ${formatCount(times, "time")}.`,
         href: "/adventure#shards",
         action: "Storm Shards",
         player,
