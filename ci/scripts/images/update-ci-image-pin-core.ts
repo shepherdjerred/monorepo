@@ -16,27 +16,24 @@ type PlaywrightPackageTarget = {
   readonly dependency: "playwright" | "playwright-core" | "@playwright/test";
 };
 
-const devTargets = (
+const targets = (
   dependency: PlaywrightPackageTarget["dependency"],
   paths: readonly string[],
+  section: PlaywrightPackageTarget["section"] = "devDependencies",
 ): readonly PlaywrightPackageTarget[] =>
-  paths.map((path) => ({ path, section: "devDependencies", dependency }));
+  paths.map((path) => ({ path, section, dependency }));
 
 // List every exact Playwright pin here so image promotions keep the workspace's
 // `Page` types in lockstep. The coverage test rejects unlisted exact pins.
 export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
-  {
-    path: "packages/arcade/packages/backend/package.json",
-    section: "dependencies",
-    dependency: "playwright-core",
-  },
-  {
-    path: "packages/monarch/package.json",
-    section: "dependencies",
-    dependency: "playwright",
-  },
-  ...devTargets("playwright-core", ["packages/toolkit/package.json"]),
-  ...devTargets("@playwright/test", [
+  ...targets(
+    "playwright-core",
+    ["packages/arcade/packages/backend/package.json"],
+    "dependencies",
+  ),
+  ...targets("playwright", ["packages/monarch/package.json"], "dependencies"),
+  ...targets("playwright-core", ["packages/toolkit/package.json"]),
+  ...targets("@playwright/test", [
     "packages/sjer.red/package.json",
     "packages/scout-for-lol/packages/design-audit/package.json",
     "packages/alert-dashboard/package.json",
@@ -48,7 +45,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     "packages/orange/package.json",
   ]),
   // Vitest browser mode drives Chromium through the `playwright` package.
-  ...devTargets("playwright", [
+  ...targets("playwright", [
     "packages/scout-for-lol/packages/design-system/package.json",
     "packages/scout-for-lol/packages/app/package.json",
     "packages/console-ui/package.json",
@@ -65,6 +62,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     "packages/errors/package.json",
     "packages/experiments/package.json",
     "packages/feeds/package.json",
+    "packages/finance/package.json",
     "packages/flags/package.json",
     "packages/golink/package.json",
     "packages/incidents/package.json",

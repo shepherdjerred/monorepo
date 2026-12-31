@@ -9,7 +9,7 @@ import {
 import { useTRPC } from "@shepherdjerred/finance/client/trpc.ts";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 
 const TYPING_PAUSE_MS = 250;
 
@@ -36,7 +36,8 @@ function SearchBox({ value }: { readonly value: string }) {
   const filter = useFilter();
   const [text, setText] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
+  // Leaving the page must not search it afterwards.
+  const stopWhenGone = useCallback(
     () => () => {
       clearTimeout(timer.current);
     },
@@ -46,6 +47,7 @@ function SearchBox({ value }: { readonly value: string }) {
     <label className="field filter-search">
       <span>Search</span>
       <input
+        ref={stopWhenGone}
         type="search"
         placeholder="Shop, note, category or account"
         value={text}

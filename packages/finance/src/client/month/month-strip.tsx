@@ -6,7 +6,7 @@ import {
 } from "@shepherdjerred/finance/client/format.ts";
 import type { MonthSummary } from "@shepherdjerred/finance/server/ledger/months.ts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import type { KeyboardEvent } from "react";
 
 type Months = {
   readonly months: readonly MonthSummary[];
@@ -70,35 +70,28 @@ function linkTo(month: string, today: string) {
     : ({ to: "/month/$month", params: { month } } as const);
 }
 
-export function MonthStrip({ months, selected, today }: Months) {
-  const strip = useRef<HTMLElement>(null);
-  const scale = barScale(months);
+/** Keeps the selected month in the middle of the strip. */
+function keepCentered(name: HTMLElement | null) {
+  const link = name?.closest("a");
+  const strip = name?.closest("nav");
+  if (!link || !strip) return;
+  // Runs at once, and again whenever the strip changes width.
+  const center = new ResizeObserver(() => {
+    strip.scrollLeft =
+      link.offsetLeft - (strip.clientWidth - link.offsetWidth) / 2;
+  });
+  center.observe(strip);
+  return () => {
+    center.disconnect();
+  };
+}
 
-  useEffect(() => {
-    const element = strip.current;
-    const current = element?.querySelector<HTMLElement>("[aria-current]");
-    if (element === null || current === null || current === undefined) {
-      return;
-    }
-    // Runs at once, and again whenever the strip changes width.
-    const center = new ResizeObserver(() => {
-      element.scrollLeft =
-        current.offsetLeft - (element.clientWidth - current.offsetWidth) / 2;
-    });
-    center.observe(element);
-    return () => {
-      center.disconnect();
-    };
-  }, [selected]);
+export function MonthStrip({ months, selected, today }: Months) {
+  const scale = barScale(months);
 
   return (
     <div className="months">
-      <nav
-        ref={strip}
-        className="month-strip"
-        aria-label="Months"
-        onKeyDown={focusMonth}
-      >
+      <nav className="month-strip" aria-label="Months" onKeyDown={focusMonth}>
         {months.map((month, index) => {
           const isSelected = month.month === selected;
           const isYearStart = index === 0 || month.month.endsWith("-01");
@@ -114,7 +107,7 @@ export function MonthStrip({ months, selected, today }: Months) {
                 {isYearStart ? month.month.slice(0, 4) : null}
               </span>
               <MonthBar month={month} scale={scale} />
-              <span>
+              <span ref={isSelected ? keepCentered : undefined}>
                 {shortMonth(month.month)}
                 <span className="visually-hidden">{restOfName(month)}</span>
               </span>

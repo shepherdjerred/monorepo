@@ -5,7 +5,7 @@ import {
 } from "@shepherdjerred/console-ui/testing/browser.ts";
 import { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { App } from "./app.tsx";
@@ -34,6 +34,11 @@ const heading = (name: string | RegExp) =>
   page.getByRole("heading", { level: 1, name });
 const button = (name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
+
+function middle(element: Element): number {
+  const { left, width } = element.getBoundingClientRect();
+  return left + width / 2;
+}
 
 beforeEach(async () => {
   await setViewport(VIEWPORTS.desktop);
@@ -85,6 +90,20 @@ describe("month", () => {
     expect(history.location.pathname).toBe("/month/2028-02");
     history.back();
     await expect.element(heading("Up $150 in April")).toBeVisible();
+  });
+
+  test("keeps the chosen month in the middle of the strip", async () => {
+    await setViewport(VIEWPORTS.mobile);
+    await open("/");
+    await page
+      .getByRole("combobox", { name: /^Go to/u })
+      .selectOptions("2029-03");
+    await expect.element(heading("Up $150 in March 2029")).toBeVisible();
+    const strip = page.getByRole("navigation", { name: "Months" });
+    const chosen = strip.getByRole("link", { name: "Mar 2029, +$150" });
+    await expect
+      .poll(() => Math.abs(middle(chosen.element()) - middle(strip.element())))
+      .toBeLessThan(2);
   });
 
   test("moves along the months with the arrow keys", async () => {
@@ -483,6 +502,24 @@ describe("trends", () => {
       )
       .toBeVisible();
     expect(history.location.search).toBe("?range=6M&category=Pets");
+  });
+});
+
+describe("leaving a search half typed", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("does not come back to search it", async () => {
+    const { history } = await open("/transactions");
+    const search = page.getByRole("searchbox", { name: "Search" });
+    await expect.element(search).toBeVisible();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await search.fill("shop");
+    await page.getByRole("link", { name: "Bills" }).click();
+    await expect.element(heading("$40 of bills left in April")).toBeVisible();
+    vi.advanceTimersByTime(1000);
+    expect(history.location.pathname).toBe("/bills");
   });
 });
 

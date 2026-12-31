@@ -4,7 +4,7 @@ import {
   percentOfBps,
   shortDollars,
 } from "@shepherdjerred/finance/client/format.ts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { onThemeChange } from "./theme.ts";
@@ -166,9 +166,9 @@ function loneReadings(chart: uPlot, series: number): number[] {
 function chartOptions(
   root: HTMLElement,
   onPoint: (index: number | null) => void,
-  current: () => ChartProps,
+  chart: ChartProps,
 ): uPlot.Options {
-  const { lines, unit = "dollars", hasDots = false } = current();
+  const { lines, unit = "dollars", hasDots = false } = chart;
   const axis = {
     stroke: () => colorOf(root, "--soft"),
     font: FONT,
@@ -180,7 +180,7 @@ function chartOptions(
     height: Math.max(root.clientHeight, 1),
     tzDate: (seconds) => uPlot.tzDate(new Date(seconds * 1e3), "Etc/UTC"),
     legend: { show: false },
-    padding: [8, labelRoom(current()), 0, 0],
+    padding: [8, labelRoom(chart), 0, 0],
     cursor: {
       y: false,
       drag: { x: false, y: false },
@@ -212,18 +212,18 @@ function chartOptions(
     ],
     hooks: {
       drawClear: [
-        (chart) => {
-          shade(chart, root, current().shaded ?? 0);
+        (plot) => {
+          shade(plot, root, chart.shaded ?? 0);
         },
       ],
       draw: [
-        (chart) => {
-          drawNames(chart, root, current().lines);
+        (plot) => {
+          drawNames(plot, root, lines);
         },
       ],
       setCursor: [
-        (chart) => {
-          onPoint(chart.cursor.idx ?? null);
+        (plot) => {
+          onPoint(plot.cursor.idx ?? null);
         },
       ],
     },
@@ -267,60 +267,54 @@ function Tip({
   );
 }
 
+function plotData({ months, lines }: ChartProps): uPlot.AlignedData {
+  return [
+    months.map((month) => Date.parse(`${month}-01T00:00:00Z`) / 1e3),
+    ...lines.map(({ values }) => [...values]),
+  ];
+}
+
+/** Draws what it was first given. */
 function Plot(props: ChartProps) {
-  const { months, lines, label } = props;
-  const chart = useRef<uPlot | null>(null);
-  const latest = useRef(props);
+  const [chart] = useState(props);
   const [active, setActive] = useState<number | null>(null);
 
-  const mount = useCallback((root: HTMLDivElement | null) => {
-    if (root === null) return;
-    const plot = new uPlot(
-      chartOptions(root, setActive, () => latest.current),
-      [[], ...latest.current.lines.map(() => [])],
-      root,
-    );
-    chart.current = plot;
-    const resize = new ResizeObserver(() => {
-      if (root.clientWidth > 0) {
-        plot.setSize({ width: root.clientWidth, height: root.clientHeight });
-      }
-    });
-    resize.observe(root);
-    const stopFollowing = onThemeChange(() => {
-      plot.redraw();
-    });
-    return () => {
-      stopFollowing();
-      resize.disconnect();
-      plot.destroy();
-      chart.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    latest.current = props;
-    chart.current?.setData([
-      months.map((month) => Date.parse(`${month}-01T00:00:00Z`) / 1e3),
-      ...lines.map(({ values }) => [...values]),
-    ]);
-  }, [props, months, lines]);
+  const mount = useCallback(
+    (root: HTMLDivElement | null) => {
+      if (root === null) return;
+      const plot = new uPlot(
+        chartOptions(root, setActive, chart),
+        plotData(chart),
+        root,
+      );
+      const resize = new ResizeObserver(() => {
+        if (root.clientWidth > 0) {
+          plot.setSize({ width: root.clientWidth, height: root.clientHeight });
+        }
+      });
+      resize.observe(root);
+      const stopFollowing = onThemeChange(() => {
+        plot.redraw();
+      });
+      return () => {
+        stopFollowing();
+        resize.disconnect();
+        plot.destroy();
+      };
+    },
+    [chart],
+  );
 
   return (
-    <div className="chart" role="img" aria-label={label}>
+    <div className="chart" role="img" aria-label={chart.label}>
       <div ref={mount} className="chart-plot" />
-      {active === null ? null : <Tip chart={props} index={active} />}
+      {active === null ? null : <Tip chart={chart} index={active} />}
     </div>
   );
 }
 
 /** Months joined by lines, broken where nothing is known. Point to read one. */
 export function LineChart(props: ChartProps) {
-  // The drawing code takes its lines once, so other lines are another chart.
-  return (
-    <Plot
-      key={props.lines.map((line) => `${line.name}:${line.color}`).join("|")}
-      {...props}
-    />
-  );
+  // A plot is drawn once, so anything different is another plot.
+  return <Plot key={JSON.stringify(props)} {...props} />;
 }
