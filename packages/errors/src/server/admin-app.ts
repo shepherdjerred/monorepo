@@ -9,7 +9,6 @@ import {
 } from "@shepherdjerred/console-server";
 import type { Hono } from "hono";
 import type { IngestRateLimiter } from "#domain/rate-limit.ts";
-import { parsePositiveIntId } from "#infrastructure/repository-helpers.ts";
 import {
   createErrorsMetrics,
   type ErrorsMetrics,
@@ -83,45 +82,10 @@ function registerEnvelopeRoutes(
   }
 }
 
-/** Old Bugsink URLs from alert mail and bookmarks keep working. */
-function registerLegacyRedirects(
-  app: Hono<ConsoleEnv>,
-  deps: AdminAppDeps,
-): void {
-  // /issues/issue/:uuid(/...) -> 301 /issues/:uuid
-  app.get("/issues/issue/:uuid", (c) =>
-    c.redirect(`/issues/${encodeURIComponent(c.req.param("uuid"))}`, 301),
-  );
-  app.get("/issues/issue/:uuid/*", (c) =>
-    c.redirect(`/issues/${encodeURIComponent(c.req.param("uuid"))}`, 301),
-  );
-
-  // /issues/:projectId(/) -> 301 /projects/:slug; any other segment is an
-  // issue page, left to the SPA fallback.
-  for (const route of ["/issues/:segment", "/issues/:segment/"]) {
-    app.get(route, async (c, next) => {
-      const numericId = parsePositiveIntId(c.req.param("segment") ?? "");
-      if (numericId === null) {
-        await next();
-        return;
-      }
-      const project = await deps.repo.getProjectAuth(numericId);
-      const destination =
-        project === null
-          ? `/issues?project=${String(numericId)}`
-          : `/projects/${project.slug}`;
-      return new Response(null, {
-        status: 301,
-        headers: { Location: destination },
-      });
-    });
-  }
-}
-
 /**
  * The console listener on the shared server kit: health, metrics, request
  * logs, tracing, identity, tRPC at `/trpc` and the client build, plus the
- * REST admin API, the envelope routes and the legacy Bugsink redirects.
+ * REST admin API and the envelope routes.
  */
 export function createAdminServer(deps: AdminAppDeps): ConsoleServer {
   const metrics = deps.metrics ?? createErrorsMetrics();
@@ -167,7 +131,6 @@ export function createAdminServer(deps: AdminAppDeps): ConsoleServer {
       registerEnvelopeRoutes(app, ingestRuntime);
       registerAdminApiRoutes(app, deps);
       app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
-      registerLegacyRedirects(app, deps);
     },
     ...(deps.onShutdown === undefined ? {} : { onShutdown: deps.onShutdown }),
   });

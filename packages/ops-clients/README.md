@@ -14,7 +14,7 @@ without leaking payloads.
 | `prometheus.ts`     | Instant and range PromQL queries.                                                                                                                                                 |
 | `kubernetes.ts`     | Nodes, non-completed pods, ArgoCD history, and Velero Schedules with required owner-published monitoring annotations.                                                             |
 | `alertmanager.ts`   | Unsilenced, uninhibited firing alerts and active silences (v2 API).                                                                                                               |
-| `bugsink.ts`        | Projects, unresolved issues, and bounded-concurrency project summaries on the configured origin only.                                                                             |
+| `errors.ts`         | Projects, unresolved issues, and bounded-concurrency project summaries on the configured origin only.                                                                             |
 | `github.ts`         | GraphQL + REST: open PRs (exact-head review), merged PRs, rate limits, PR bodies, upstream releases, and commit compares.                                                         |
 | `renovate.ts`       | Pure parser for Dependency Dashboard markers, Ignored/Blocked items, deprecations, lookup warnings, and truncation.                                                               |
 | `renovate/cli.ts`   | `toolkit renovate` CLI (`status`, `list`, `show`) reading Hub's `/api/v1/ops/facets/renovate` facet.                                                                              |
