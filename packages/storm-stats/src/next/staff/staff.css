@@ -36,7 +36,7 @@
 }
 
 .staffCode {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-family: ui-monospace, monospace;
 }
 
