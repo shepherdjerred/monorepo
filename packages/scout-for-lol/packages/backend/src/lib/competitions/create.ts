@@ -41,6 +41,10 @@ import type { Db } from "#src/database/index.ts";
 import { CompetitionDatesSchema } from "#src/database/competition/competition-dates.ts";
 import { validateCompetitionConfiguration } from "#src/database/competition/configuration-validation.ts";
 import {
+  refuseUnscorableCompetition,
+  type UnscorableCompetition,
+} from "#src/lib/competitions/scorable.ts";
+import {
   bulkEnrollTrackedPlayers,
   enrollInitialPlayers,
 } from "#src/database/competition/participants.ts";
@@ -62,6 +66,8 @@ export type CreateCompetitionFailure =
   | { kind: "rate_limited"; message: string }
   /** The server or owner already holds its maximum of active competitions. */
   | { kind: "limit_reached"; message: string }
+  /** Nothing of this game version could ever send a result. */
+  | UnscorableCompetition
   /** `competitions:invite` or `competitions:schedule` is missing. */
   | { kind: "missing_permission"; message: string };
 
@@ -199,6 +205,12 @@ export async function createCompetitionForActor(
   } catch (error) {
     return { kind: "invalid_configuration", message: failureMessage(error) };
   }
+
+  const unscorable = await refuseUnscorableCompetition({
+    guildId,
+    gameVariant: input.gameVariant,
+  });
+  if (unscorable !== null) return unscorable;
 
   const rateLimited = checkCreationRateLimit({
     permissions,

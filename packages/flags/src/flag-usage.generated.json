@@ -1824,6 +1824,12 @@
     "scout_client_ingestion": [
       {
         "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/lib/competitions/scorable.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@scout-for-lol/backend",
         "file": "packages/scout-for-lol/packages/backend/src/scout-client/access/authentication.ts",
         "kind": "call-argument",
         "count": 1

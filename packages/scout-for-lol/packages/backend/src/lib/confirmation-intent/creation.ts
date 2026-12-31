@@ -231,7 +231,8 @@ async function executeCompetition(
   });
   if (result.kind !== "created") {
     const outcome: CreationIntentOutcome =
-      result.kind === "invalid_configuration"
+      result.kind === "invalid_configuration" ||
+      result.kind === "results_unavailable"
         ? { kind: "invalid_configuration", message: result.message }
         : result.kind === "rate_limited"
           ? { kind: "rate_limited", message: result.message }

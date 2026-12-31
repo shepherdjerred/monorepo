@@ -11,6 +11,7 @@ import {
 } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
 import { CompetitionDatesSchema } from "#src/database/competition/competition-dates.ts";
 import { validateCompetitionConfiguration } from "#src/database/competition/configuration-validation.ts";
+import { refuseUnscorableCompetition } from "#src/lib/competitions/scorable.ts";
 import {
   creationRefusal,
   lookupGuildAccess,
@@ -107,6 +108,14 @@ export async function prepareCompetitionCreation(
       "invalid",
       `That criteria and game variant do not go together: ${failureMessage(error)}.`,
     );
+  }
+
+  const unscorable = await refuseUnscorableCompetition({
+    guildId: parsed.guildId,
+    gameVariant: write.gameVariant,
+  });
+  if (unscorable !== null) {
+    return creationRefusal("invalid", unscorable.message);
   }
 
   const subPermission = subPermissionRefusal(lookup.guild.permissions, write);

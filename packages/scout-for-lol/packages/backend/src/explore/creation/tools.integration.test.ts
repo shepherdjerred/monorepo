@@ -1,4 +1,16 @@
-import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import {
+  afterAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  afterEach,
+} from "vitest";
+import {
+  addFlagOverride,
+  resetFlagOverrides,
+} from "#src/configuration/flags.ts";
+import { CLASSIC_UNSCORABLE_MESSAGE } from "#src/lib/competitions/scorable.ts";
 import {
   ConfirmationIntentPayloadSchema,
   rootPermissions,
@@ -764,6 +776,27 @@ describe("prepare_competition_creation", () => {
 
     expect(result.kind).toBe("invalid");
     expect(result.message).toContain("90 days");
+    await expect(prisma.confirmationIntent.count()).resolves.toBe(0);
+  });
+});
+
+describe("prepare_competition_creation for League Classic", () => {
+  afterEach(() => {
+    resetFlagOverrides("scout_client_ingestion");
+  });
+
+  test("is refused before anything is minted", async () => {
+    addFlagOverride("scout_client_ingestion", false, { server: GUILD });
+    const result = await executors().prepareCompetition(
+      competitionInput({
+        gameVariant: "CLASSIC",
+        criteria: { type: "MOST_GAMES_PLAYED", queues: ["classic"] },
+      }),
+    );
+
+    expect(result.kind).toBe("invalid");
+    expect(result.intent).toBeNull();
+    expect(result.message).toBe(CLASSIC_UNSCORABLE_MESSAGE);
     await expect(prisma.confirmationIntent.count()).resolves.toBe(0);
   });
 });
