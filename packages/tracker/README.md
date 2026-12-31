@@ -49,8 +49,8 @@ Operational behavior comes from the typed configuration package and the
 `tracker/prod` Flags deployment (`FLAGS_TRANSPORT=trpc`).
 `tracker-attachment-max-bytes` defaults to 26214400 (25 MiB) and is bounded at
 100 MiB. `tracker-telemetry-enabled` defaults on in production; tracing requires
-`OTEL_EXPORTER_OTLP_ENDPOINT`. `ERRORS_DSN` (with legacy `BUGSINK_DSN` fallback)
-is an optional error-reporting credential. Telemetry
+`OTEL_EXPORTER_OTLP_ENDPOINT`. `ERRORS_DSN` is an optional error-reporting
+credential. Telemetry
 does not send request bodies, actor metadata or issue descriptions.
 
 ## Browser data layer

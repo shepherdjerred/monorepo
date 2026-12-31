@@ -23,7 +23,6 @@ export const BootstrapSchema = z.object({
   AWS_ACCESS_KEY_ID: z.string().min(1),
   AWS_SECRET_ACCESS_KEY: z.string().min(1),
   ERRORS_DSN: optionalNonEmpty(z.url()),
-  BUGSINK_DSN: optionalNonEmpty(z.url()),
   VERSION: z.string().min(1).optional(),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
   AGENTS_API_URL: optionalNonEmpty(z.url()),

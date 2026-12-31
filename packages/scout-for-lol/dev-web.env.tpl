@@ -80,7 +80,6 @@ DATABASE_URL=postgres://scout@127.0.0.1:5472/scout_dev_3000
 #   bun run --filter='./packages/scout-for-lol' dev:seed
 S3_BUCKET_NAME=scout-beta
 
-# ── Optional: silence Bugsink locally ──────────────────────────────────
+# ── Optional: silence Errors locally ──────────────────────────────────
 ERRORS_DSN=
-BUGSINK_DSN=
 TELEMETRY_ENABLED=false

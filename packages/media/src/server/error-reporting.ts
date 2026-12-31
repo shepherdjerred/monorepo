@@ -6,7 +6,7 @@ import {
 } from "@shepherdjerred/errors-config/server";
 import { mediaRequestFailure } from "./validation.ts";
 
-/** Start first-party Errors reporting from `ERRORS_DSN` (or `BUGSINK_DSN`). */
+/** Start first-party Errors reporting from `ERRORS_DSN`. */
 export function initMediaErrorReporting(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): void {

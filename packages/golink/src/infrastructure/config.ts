@@ -9,6 +9,9 @@ function emptyStringToUndefined(value: unknown): unknown {
   return value === "" ? undefined : value;
 }
 
+const optionalEnv = <S extends z.ZodType>(schema: S) =>
+  z.preprocess(emptyStringToUndefined, schema.optional());
+
 export const SeedEntrySchema = z.object({
   short: UpsertManualLinkInputSchema.shape.short,
   targetUrl: UpsertManualLinkInputSchema.shape.targetUrl,
@@ -23,44 +26,27 @@ export const BootstrapSchema = z.object({
   HOST: z.string().min(1).default("0.0.0.0"),
   PORT: z.coerce.number().int().min(0).max(65_535).default(7352),
   TAILNET_DOMAIN: z.string().min(1).default("tailnet-1a49.ts.net"),
-  GOLINK_CLIENT_ROOT: z.preprocess(
-    emptyStringToUndefined,
-    z.string().min(1).optional(),
+  GOLINK_CLIENT_ROOT: optionalEnv(z.string().min(1)),
+  GOLINK_PLATFORM_MODEL_PATH: optionalEnv(z.string().min(1)),
+  GOLINK_SEED_JSON: optionalEnv(
+    z.string().transform((value, context) => {
+      try {
+        const parsed: unknown = JSON.parse(value);
+        return SeedEntryListSchema.parse(parsed);
+      } catch {
+        context.addIssue({
+          code: "custom",
+          message:
+            "GOLINK_SEED_JSON must be a valid JSON array of { short, targetUrl, createdBy? }",
+        });
+        return z.NEVER;
+      }
+    }),
   ),
-  GOLINK_PLATFORM_MODEL_PATH: z.preprocess(
-    emptyStringToUndefined,
-    z.string().min(1).optional(),
-  ),
-  GOLINK_SEED_JSON: z.preprocess(
-    emptyStringToUndefined,
-    z
-      .string()
-      .transform((value, context) => {
-        try {
-          const parsed: unknown = JSON.parse(value);
-          return SeedEntryListSchema.parse(parsed);
-        } catch {
-          context.addIssue({
-            code: "custom",
-            message:
-              "GOLINK_SEED_JSON must be a valid JSON array of { short, targetUrl, createdBy? }",
-          });
-          return z.NEVER;
-        }
-      })
-      .optional(),
-  ),
-  FEATURE_FLAGS_MODE: z.preprocess(
-    emptyStringToUndefined,
-    FeatureFlagModeSchema.optional(),
-  ),
-  ERRORS_DSN: z.preprocess(emptyStringToUndefined, z.url().optional()),
-  BUGSINK_DSN: z.preprocess(emptyStringToUndefined, z.url().optional()),
-  VERSION: z.preprocess(emptyStringToUndefined, z.string().min(1).optional()),
-  OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(
-    emptyStringToUndefined,
-    z.url().optional(),
-  ),
+  FEATURE_FLAGS_MODE: optionalEnv(FeatureFlagModeSchema),
+  ERRORS_DSN: optionalEnv(z.url()),
+  VERSION: optionalEnv(z.string().min(1)),
+  OTEL_EXPORTER_OTLP_ENDPOINT: optionalEnv(z.url()),
   ENVIRONMENT: z
     .enum(["production", "beta", "development", "test"])
     .default("production"),

@@ -66,7 +66,6 @@ export const BootstrapSchema = z.object({
     FeatureFlagModeSchema.default("disabled"),
   ),
   FLAGS_DEPLOYMENT: z.string().min(1).default("orange/prod"),
-  BUGSINK_DSN: z.preprocess(emptyStringToUndefined, z.url().optional()),
   ANALYTICS_INGEST_URL: z.preprocess(
     emptyStringToUndefined,
     z.url().optional(),

@@ -21,7 +21,7 @@ describe("Tracker error reporting", () => {
     });
     try {
       initTrackerErrorReporting({
-        BUGSINK_DSN: `http://public@127.0.0.1:${String(ingest.port)}/1`,
+        ERRORS_DSN: `http://public@127.0.0.1:${String(ingest.port)}/1`,
         ENVIRONMENT: "test",
         VERSION: "tracker-test",
       });
@@ -32,18 +32,19 @@ describe("Tracker error reporting", () => {
         }),
         { route: "/trpc/issue.create" },
       );
-      // Bootstrap must pass on both names: startup already resolved the first.
       const config = BootstrapSchema.parse({
         DATABASE_URL: "postgresql://tracker.invalid/tracker",
         S3_ENDPOINT: "http://s3.invalid",
         AWS_ACCESS_KEY_ID: "fake",
         AWS_SECRET_ACCESS_KEY: "fake",
         ERRORS_DSN: `http://public@127.0.0.1:${String(ingest.port)}/1`,
-        BUGSINK_DSN: "http://old@errors.invalid/2",
       });
       initializeObservability(config, false);
       expect(() => {
-        initializeObservability({ ...config, ERRORS_DSN: undefined }, false);
+        initializeObservability(
+          { ...config, ERRORS_DSN: "http://other@errors.invalid/2" },
+          false,
+        );
       }).toThrow("different DSN");
       await shutdownObservability();
       expect(envelopes).toHaveLength(1);

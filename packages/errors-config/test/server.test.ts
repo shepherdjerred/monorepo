@@ -16,7 +16,7 @@ test("server options pass every SDK-resolved setting explicitly", () => {
     dsn: "https://public@example.com/1",
     environment: "production",
     release: "2.0.0-1",
-    env: { BUGSINK_DSN: "https://public@example.com/1" },
+    env: { ERRORS_DSN: "https://public@example.com/1" },
   });
   expect(options).toEqual({
     dsn: "https://public@example.com/1",
@@ -162,17 +162,17 @@ test.each(["SENTRY_DSN", "SENTRY_TRACE", "SENTRY_FOO"])(
   },
 );
 
-test("the environment guard lists every Sentry variable and ignores Bugsink ones", () => {
+test("the environment guard lists every Sentry variable and ignores Errors ones", () => {
   expect(() =>
     assertNoSentryEnvironment({
       SENTRY_RELEASE: "x",
-      BUGSINK_DSN: "y",
+      ERRORS_DSN: "y",
       SENTRY_DEBUG: "",
     }),
   ).toThrow(
     "Unsupported Sentry SDK environment variables: SENTRY_DEBUG, SENTRY_RELEASE.",
   );
   expect(() =>
-    assertNoSentryEnvironment({ BUGSINK_DSN: "y", BUGSINK_RELEASE: "z" }),
+    assertNoSentryEnvironment({ ERRORS_DSN: "y", ERRORS_RELEASE: "z" }),
   ).not.toThrow();
 });
