@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
-import { itemSheet } from "@shepherdjerred/storm-theme/art";
 import { economySections } from "@shepherdjerred/storm-stats/next/economy/sections.ts";
 import {
   sectionGroup,
@@ -10,7 +9,10 @@ import {
   ITEMS_TRADES_API,
   ItemTradesResponseSchema,
 } from "@shepherdjerred/storm-stats/shared/next/items.ts";
-import { itemRows } from "@shepherdjerred/storm-stats/shared/next/items-list.ts";
+import {
+  ALL_ITEMS,
+  itemRows,
+} from "@shepherdjerred/storm-stats/shared/next/items-list.ts";
 import type { Price } from "@shepherdjerred/storm-stats/shared/next/items-pricing.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { ItemIcon } from "./item-icon.tsx";
@@ -33,8 +35,7 @@ export function useItemRows() {
   const query = useApiQuery(ITEMS_TRADES_API, ItemTradesResponseSchema);
   const trades = Loaded.getOrElse(query.state, undefined);
   const rows = useMemo(
-    () =>
-      trades === undefined ? undefined : itemRows(itemSheet.items, trades),
+    () => (trades === undefined ? undefined : itemRows(ALL_ITEMS, trades)),
     [trades],
   );
   return { query, rows };
@@ -50,7 +51,11 @@ const SIDE_PICTURES = [
 ];
 
 /** Item prices is one of the Economy pages, so its list leads to the others. */
-export function economyGroups(itemsHref: string): SideGroup[] {
+export function economyGroups(
+  itemsHref: string,
+  /** On a page below the list, such as one item's. */
+  underItems = false,
+): SideGroup[] {
   const economy = sectionGroup(
     "/economy",
     economySections,
@@ -58,7 +63,7 @@ export function economyGroups(itemsHref: string): SideGroup[] {
   );
   const links = [
     ...economy.links,
-    { href: itemsHref, label: "Item prices" },
+    { href: itemsHref, label: "Item prices", current: underItems },
   ].map((link, index) => {
     const id = SIDE_PICTURES[index];
     return id === undefined

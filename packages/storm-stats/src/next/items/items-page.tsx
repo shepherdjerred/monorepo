@@ -72,7 +72,7 @@ const COLUMNS: DataColumn<ItemRow>[] = [
     key: "worth",
     header: "Worth, each",
     align: "end",
-    cell: ({ price }) =>
+    cell: ({ price, trades }) =>
       price === null ? (
         <span className="itemsMuted">No price yet</span>
       ) : (
@@ -81,6 +81,10 @@ const COLUMNS: DataColumn<ItemRow>[] = [
             {BOUND_WORDS[price.bound].toLowerCase()}
           </span>{" "}
           <b>{formatEach(price.each)}</b>
+          {/* A phone has no trades column to say how thin this price is. */}
+          {price.basis === "trades" && trades?.trades === 1 ? (
+            <span className="itemsOneTrade">1 trade</span>
+          ) : null}
         </>
       ),
   },

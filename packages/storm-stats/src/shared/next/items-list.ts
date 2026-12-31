@@ -1,3 +1,4 @@
+import { itemSheet } from "@shepherdjerred/storm-theme/art";
 import { itemSources } from "./items-catalog.ts";
 import {
   priceItems,
@@ -107,6 +108,15 @@ export function itemKind(id: string): ItemKind {
 }
 
 export type Item = { readonly id: string; readonly name: string };
+
+/** The server's shops or quests deal in these; the sheet has no picture of them. */
+const UNPICTURED: readonly Item[] = [
+  { id: "ender_chest", name: "Ender Chest" },
+  { id: "wither_skeleton_skull", name: "Wither Skeleton Skull" },
+];
+
+/** Every item the site lists. */
+export const ALL_ITEMS: readonly Item[] = [...itemSheet.items, ...UNPICTURED];
 
 export type ItemRow = Item & {
   readonly kind: ItemKind;
