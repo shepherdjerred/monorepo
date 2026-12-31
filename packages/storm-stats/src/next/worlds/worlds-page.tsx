@@ -11,14 +11,12 @@ import "./worlds.css";
 export function WorldsPage() {
   const section = useCurrentSection(worldsSections);
   return (
-    <>
-      <PageHeader title="Worlds" />
-      <SideNavLayout
-        title="Worlds"
-        groups={[sectionGroup("/worlds", worldsSections)]}
-      >
-        <NotBuiltYet title={section?.label ?? "Everything"} />
-      </SideNavLayout>
-    </>
+    <SideNavLayout
+      title="Worlds"
+      header={<PageHeader title="Worlds" />}
+      groups={[sectionGroup("/worlds", worldsSections)]}
+    >
+      <NotBuiltYet title={section?.label ?? "Everything"} />
+    </SideNavLayout>
   );
 }

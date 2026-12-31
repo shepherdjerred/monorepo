@@ -291,7 +291,9 @@ A page uses the parts in `src/next/ui` and
 a `QueryRegion`, which handles loading, errors and stale data. A `DataPanel`
 hides itself without data and can say when counting began. A section is a
 fragment (`/adventure#shards`), listed in the page's `sections.ts`; keep the ids
-that redirects use. Replace each `NotBuiltYet` with real data, never with sample
+that redirects use. Pass the page's `PageHeader` to `SideNavLayout` as `header`
+to put the title beside the side list; a section's `picture` shows in that list.
+Replace each `NotBuiltYet` with real data, never with sample
 numbers.
 
 Shared charts (lines, columns, heatmaps, money flow, sparkline) are in

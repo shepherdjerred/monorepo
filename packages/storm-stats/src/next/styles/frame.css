@@ -41,6 +41,7 @@ html[data-storm-surface="stats"] .stormSiteMain:focus {
 
 #root,
 .statsRegion,
+.statsSideHeader,
 .statsSideContent {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
