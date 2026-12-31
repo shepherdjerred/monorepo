@@ -1950,12 +1950,6 @@
     "scout_support_central_intake_enabled": [
       {
         "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/configuration/flags.ts",
-        "kind": "call-argument",
-        "count": 1
-      },
-      {
-        "package": "@scout-for-lol/backend",
         "file": "packages/scout-for-lol/packages/backend/src/support/intake.ts",
         "kind": "call-argument",
         "count": 1
