@@ -79,7 +79,7 @@ export function loadPerkStargates(
     total: [...gates.values()].reduce((sum, owned) => sum + owned, 0),
     trips: loadTrips(db, now),
     builders: loadOwners(people, gates),
+    ...loadNetworks(db),
     newest: loadNewestGates(db, people),
-    networks: loadNetworks(db, people),
   });
 }

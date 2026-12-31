@@ -84,9 +84,11 @@ export const PerkStargatesResponseSchema = z.strictObject({
     }),
   ),
   /**
-   * The newest gate in each network, newest first. A network is left out when
-   * its newest gate's builder isn't listed.
+   * Private networks are in neither list: their names and owners aren't public.
+   * `networkCount` is every other network with a gate.
    */
+  networkCount: NonNegIntSchema,
+  /** The newest gate of up to ten networks, newest first. */
   newest: z.array(
     z.strictObject({
       network: NetworkName,
@@ -94,11 +96,11 @@ export const PerkStargatesResponseSchema = z.strictObject({
       builtAt: z.iso.datetime({ offset: true }),
     }),
   ),
-  /** Networks whose owner is listed, most gates first. */
+  /** The ten largest, most gates first. */
   networks: z.array(
     z.strictObject({
       name: NetworkName,
-      owner: PerkPlayerSchema,
+      /** Null for a network anyone may use. */
       town: z.string().nullable(),
       gates: NonNegIntSchema,
     }),

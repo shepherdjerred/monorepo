@@ -18,15 +18,21 @@ afterAll(() => {
 
 beforeAll(() => {
   store.read((db) => {
-    for (const [name, owner, gates] of [
-      ["harbor", "Tester1", 3],
-      ["ridge", "Gone", 9],
-      ["spawn", null, 4],
+    for (const [name, kind, owner, town, gates] of [
+      ["harbor", "public", null, null, 3],
+      ["ridge", "town", null, "Exampleton", 9],
+      ["den", "private", "Tester1", null, 20],
+      ["vault", "something-new", null, null, 30],
+      ...Array.from(
+        { length: 10 },
+        (_, index) =>
+          [`line-${String(index)}`, "public", null, null, 1] as const,
+      ),
     ] as const)
       db.run(
         `INSERT INTO stargate_networks (name, kind, owner_name, town_name,
-           gate_count) VALUES (?, 'private', ?, NULL, ?)`,
-        [name, owner, gates],
+           gate_count) VALUES (?, ?, ?, ?, ?)`,
+        [name, kind, owner, town, gates],
       );
     for (const [network, owner, built] of [
       ["harbor", 1, "2026-12-01T20:00:00.000Z"],
@@ -34,8 +40,9 @@ beforeAll(() => {
       // Gone built this network's newest gate, so it has no row at all.
       ["ridge", 1, "2026-12-02T20:00:00.000Z"],
       ["ridge", 3, "2026-12-10T20:00:00.000Z"],
-      ["spawn", 2, null],
-      ["old", 1, "2025-06-01T20:00:00.000Z"],
+      ["den", 1, "2026-12-11T20:00:00.000Z"],
+      ["line-0", 2, null],
+      ["line-1", 1, "2025-06-01T20:00:00.000Z"],
     ] as const)
       db.run(
         `INSERT INTO stargate_gate_owners (network_name, owner_uuid, gates,
@@ -53,7 +60,11 @@ test("one newest gate per network, never an older one in its place", () => {
   );
 });
 
-test("a network is listed only with a listed owner", () => {
-  const networks = store.read((db) => loadNetworks(db, PEOPLE));
-  expect(networks.map(({ name }) => name)).toEqual(["harbor"]);
+test("the ten largest open networks; private and unknown kinds never", () => {
+  const { networks, networkCount } = store.read(loadNetworks);
+  expect(networkCount).toBe(12);
+  expect(networks).toHaveLength(10);
+  expect(networks[0]).toEqual({ name: "ridge", town: "Exampleton", gates: 9 });
+  expect(networks.map(({ name }) => name)).not.toContain("den");
+  expect(networks.map(({ name }) => name)).not.toContain("vault");
 });

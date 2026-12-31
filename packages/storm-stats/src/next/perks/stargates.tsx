@@ -57,7 +57,7 @@ function Builders({ builders }: { readonly builders: readonly Builder[] }) {
 }
 
 function Content({ data }: { readonly data: PerkStargatesResponse }) {
-  const { total, trips, builders, newest, networks } = data;
+  const { total, trips, builders, newest, networks, networkCount } = data;
   const owners = builders.filter((builder) => hasSomethingToSay(builder));
   const mechanics = builders.filter(({ level }) => level > 0).length;
   if (total === 0 && trips.length === 0 && networks.length === 0)
@@ -122,8 +122,8 @@ function Content({ data }: { readonly data: PerkStargatesResponse }) {
             someone can be over the limit.
           </p>
         </DataPanel>
-        <NewestGates gates={newest} />
-        <NetworkList networks={networks} />
+        <NewestGates gates={newest} of={networkCount} />
+        <NetworkList networks={networks} of={networkCount} />
       </div>
     </>
   );
