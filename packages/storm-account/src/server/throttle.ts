@@ -55,36 +55,93 @@ export class Throttle {
 }
 
 /**
- * Limits trips to Discord. Everyone together has a limit, or Discord would block
- * us for a while. Each visitor also has one for each network they could be moving
- * around in: an address or IPv6 /64, then its /56 and /48, which a home connection
- * can also be given.
- *
- * A wider network may do more, so one person cannot use up a neighbour's share.
- * None may take more than a quarter of the rate that everyone shares. They
- * remember at most 10,000 networks between them.
+ * Limits each network a visitor could be moving around in: an address or IPv6
+ * /64, then its /56 and /48, which a home connection can also be given. A wider
+ * network may do more, so one person cannot use up a neighbour's share. It
+ * remembers at most 10,000 networks.
  */
-export class TripThrottle {
-  readonly #inTotal = new Throttle({ burst: 30, seconds: 1, maxCallers: 1 });
+class NetworkThrottle {
   readonly #widths = [
     new Throttle({ burst: 10, seconds: 10, maxCallers: 6000 }),
     new Throttle({ burst: 15, seconds: 8, maxCallers: 2000 }),
     new Throttle({ burst: 20, seconds: 4, maxCallers: 2000 }),
   ];
 
+  /** `networks` is narrowest first. This records nothing. */
+  allows(networks: readonly string[], now: number): boolean {
+    return this.#pairs(networks).every(([width, network]) =>
+      width.allows(network, now),
+    );
+  }
+
+  /** Counts one act that was allowed. */
+  record(networks: readonly string[], now: number): void {
+    for (const [width, network] of this.#pairs(networks))
+      width.record(network, now);
+  }
+
+  #pairs(networks: readonly string[]): [Throttle, string][] {
+    return networks.flatMap((network, index): [Throttle, string][] => {
+      const width = this.#widths[index];
+      return width === undefined ? [] : [[width, network]];
+    });
+  }
+}
+
+/**
+ * Limits trips to Discord. Everyone together has a limit, or Discord would block
+ * us for a while. No network may take more than a quarter of it.
+ */
+export class TripThrottle {
+  readonly #inTotal = new Throttle({ burst: 30, seconds: 1, maxCallers: 1 });
+  readonly #networks = new NetworkThrottle();
+
   /**
    * `networks` is narrowest first. A refused trip counts against nobody, so
    * trying again cannot use up anyone's room or push them out of memory.
    */
   take(networks: readonly string[], now: number): boolean {
-    const limits: [Throttle, string][] = [[this.#inTotal, "everyone"]];
-    for (const [index, network] of networks.entries()) {
-      const width = this.#widths[index];
-      if (width !== undefined) limits.push([width, network]);
-    }
-    if (!limits.every(([limit, caller]) => limit.allows(caller, now)))
+    if (
+      !this.#inTotal.allows("everyone", now) ||
+      !this.#networks.allows(networks, now)
+    )
       return false;
-    for (const [limit, caller] of limits) limit.record(caller, now);
+    this.#inTotal.record("everyone", now);
+    this.#networks.record(networks, now);
+    return true;
+  }
+}
+
+/**
+ * Limits tries at typed codes. A limit for everyone together would let someone
+ * with many networks lock everyone out. So when there are more than ten tries a
+ * second, each network gets only three in five minutes until that stops.
+ */
+export class GuessThrottle {
+  readonly #inTotal = new Throttle({ burst: 50, seconds: 0.1, maxCallers: 1 });
+  readonly #networks = new NetworkThrottle();
+  /** By the widest network, so moving around inside one does not help. */
+  readonly #recent = new Throttle({
+    burst: 3,
+    seconds: 100,
+    maxCallers: 10_000,
+  });
+
+  /** How many networks it remembers for a slow-down. */
+  get size(): number {
+    return this.#recent.size;
+  }
+
+  /** Counts a try and returns true, or refuses it. `networks` is narrowest first. */
+  take(networks: readonly string[], now: number): boolean {
+    const widest = networks.at(-1) ?? "unknown";
+    const calm = this.#inTotal.allows("everyone", now);
+    const fresh = this.#recent.allows(widest, now);
+    if (!this.#networks.allows(networks, now) || !(calm || fresh)) return false;
+    this.#networks.record(networks, now);
+    // Counting beyond a full limit would make it last long after a flood.
+    if (calm) this.#inTotal.record("everyone", now);
+    if (fresh) this.#recent.record(widest, now);
     return true;
   }
 }

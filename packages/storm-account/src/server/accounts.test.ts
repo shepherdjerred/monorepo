@@ -9,6 +9,7 @@ import { Identity, type IdentityKind, type Proof } from "./identity.ts";
 import { openDatabase } from "./migrations.ts";
 import { publicApp } from "./public.ts";
 import { AccountStore } from "./store.ts";
+import { noCodes } from "./test-world.ts";
 
 const TIME = 1_800_000_000;
 const PLAYER = {
@@ -986,6 +987,7 @@ test("no public response names the Discord or forum user on the account", async 
   });
   const app = publicApp({
     queue: new ChangeQueue(store),
+    codes: noCodes(store),
     origin: "http://localhost:7424",
     loginKey: Buffer.alloc(32, 3),
     clientRoot: "/missing-test-client",

@@ -4,7 +4,9 @@ import { vi } from "vitest";
 import { z } from "zod";
 import { LOGIN_TTL_SECONDS, SESSION_COOKIE } from "./auth.ts";
 import { ChangeQueue } from "./change-queue.ts";
+import { Codes } from "./codes/codes.ts";
 import { Discord } from "./discord.ts";
+import { internalApp } from "./internal.ts";
 import { publicApp } from "./public.ts";
 import type { ConnectedAccountRouter } from "./rpc.ts";
 import { AccountStore } from "./store.ts";
@@ -15,7 +17,20 @@ export const CLIENT_SECRET = "made-up-client-secret";
 export const ACCESS_TOKEN = "made-up-access-token";
 export const DISCORD_ID = "100000000000000001";
 export const PLAYER = "11111111-1111-4111-8111-111111111111";
+export const INTERNAL_TOKEN = "made-up-internal-token";
 const HMAC_KEY = Buffer.alloc(32, 3);
+
+const off = () => Promise.resolve(false);
+
+/** For tests that need no codes. */
+export function noCodes(store: AccountStore): Codes {
+  return new Codes({
+    store,
+    linkKey: HMAC_KEY,
+    enabled: { "sign-in": off, connect: off },
+    now: () => TIME,
+  });
+}
 
 export function signedLink(
   path: "/login" | "/connect",
@@ -40,7 +55,28 @@ export class World {
     username: "made_up",
     global_name: "Made Up",
   };
-  app = this.build();
+  readonly codes = new Codes({
+    store: this.store,
+    linkKey: HMAC_KEY,
+    enabled: {
+      "sign-in": () => Promise.resolve(this.site),
+      connect: async () => this.site && (await this.readFlag()),
+    },
+    now: () => this.clock,
+  });
+  site = true;
+  readonly clientRoot: string;
+  readonly game = internalApp(
+    new ChangeQueue(this.store),
+    INTERNAL_TOKEN,
+    this.codes,
+  );
+  app: ReturnType<World["build"]>;
+
+  constructor(clientRoot = "/missing-test-client") {
+    this.clientRoot = clientRoot;
+    this.app = this.build();
+  }
 
   answer: (url: string) => Response | Promise<Response> = (url) =>
     url.endsWith("/oauth2/token")
@@ -54,9 +90,10 @@ export class World {
       queue: new ChangeQueue(this.store),
       origin: ORIGIN,
       loginKey: HMAC_KEY,
-      clientRoot: "/missing-test-client",
+      clientRoot: this.clientRoot,
       now: () => this.clock,
-      enabled: () => Promise.resolve(true),
+      codes: this.codes,
+      enabled: () => Promise.resolve(this.site),
       connections: {
         enabled: () => this.readFlag(),
         report: this.reported,

@@ -2,10 +2,16 @@ import { reportServerError } from "@shepherdjerred/errors-config/server";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { Acknowledgement, PlayerId, Snapshot } from "#account/contract.ts";
+import {
+  Acknowledgement,
+  CodeRequest,
+  PlayerId,
+  Snapshot,
+} from "#account/contract.ts";
 import { bearerMatches } from "./auth.ts";
 import { snapshotProblem } from "./catalog.ts";
 import type { ChangeQueue } from "./change-queue.ts";
+import type { Codes } from "./codes/codes.ts";
 import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
 
 const Wait = z
@@ -23,6 +29,7 @@ function invalidSnapshot(c: Context, reason: string) {
 export function internalApp(
   queue: ChangeQueue,
   token: string,
+  codes: Codes,
   metrics?: StormAccountMetrics,
 ) {
   const app = new Hono();
@@ -64,6 +71,37 @@ export function internalApp(
     const problem = snapshotProblem(body.data);
     if (problem !== null) return invalidSnapshot(c, problem);
     queue.store.replaceSnapshot(id.data.toLowerCase(), body.data);
+    return c.body(null, 204);
+  });
+
+  // Neither answer may repeat the link, because the game logs what it gets.
+  app.post("/internal/v1/codes", async (c) => {
+    const body = CodeRequest.safeParse(
+      await c.req.json<unknown>().catch(() => null),
+    );
+    if (!body.success) return c.json({ error: "invalid_link" }, 400);
+    const issued = await codes.issue(body.data.link);
+    switch (issued.status) {
+      case "issued":
+        return c.json({
+          version: 1,
+          code: issued.code,
+          expiresAt: issued.expiresAt,
+        });
+      case "invalid":
+        return c.json({ error: "invalid_link" }, 400);
+      case "off":
+        return c.json({ error: "codes_off" }, 409);
+      case "busy":
+        return c.json({ error: "too_many_requests" }, 429);
+      case "full":
+        return c.json({ error: "codes_full" }, 503);
+    }
+  });
+
+  // The game has a flag of its own that this service cannot read.
+  app.delete("/internal/v1/codes", (c) => {
+    codes.drop();
     return c.body(null, 204);
   });
 

@@ -15,9 +15,13 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/login",
   "/login/discord/callback",
   "/connect",
+  "/connect/code",
+  "/code",
+  "/code/confirm",
   "/logout",
   "/settings",
   "/internal/v1/changes",
+  "/internal/v1/codes",
   "/internal/v1/notices",
   "/api/trpc/session",
   "/api/trpc/settings",
@@ -85,8 +89,19 @@ export function createStormAccountMetrics(options?: {
     registers: [register],
   });
 
+  const codesTotal = new Counter({
+    name: "storm_account_codes_total",
+    help: "One-time codes issued, and tries at typing one, by outcome",
+    labelNames: ["outcome"] as const,
+    registers: [register],
+  });
+  // Prometheus cannot see an increase from a series that did not exist yet.
+  for (const outcome of ["issued", "right", "wrong", "limited"])
+    codesTotal.inc({ outcome }, 0);
+
   return {
     register,
+    codesTotal,
     httpRequestsTotal,
     httpRequestDurationSeconds,
   };

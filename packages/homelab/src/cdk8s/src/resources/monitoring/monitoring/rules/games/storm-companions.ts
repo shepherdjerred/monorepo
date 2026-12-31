@@ -14,6 +14,10 @@ const throttlingPeriods = (metric: "throttled_periods" | "periods") =>
   `sum by (namespace, container) (increase(container_cpu_cfs_${metric}_total{${SCOPE},container!=""}[15m]))`;
 const THROTTLED_EXPR = `${throttlingPeriods("throttled_periods")} / (${throttlingPeriods("periods")} > 0) > ${THROTTLED_SHARE.toString()}`;
 
+/** Far more wrong codes than the 20 players on the server could mistype. */
+const WRONG_CODES_PER_TEN_MINUTES = 100;
+const CODE_GUESSING_EXPR = `sum(increase(storm_account_codes_total{outcome=~"wrong|limited"}[10m])) > ${WRONG_CODES_PER_TEN_MINUTES.toString()}`;
+
 /** The services beside the game server: stats, account, forum and brain. */
 export function getStormCompanionRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
@@ -44,6 +48,19 @@ export function getStormCompanionRuleGroups(): PrometheusRuleSpecGroups[] {
             ),
             description: escapePrometheusTemplate(
               "The {{ $labels.container }} container in {{ $labels.namespace }} was throttled in {{ $value | humanizePercentage }} of its CPU periods, so requests are slow and its liveness probe may fail next. Find the slow request or query before raising the CPU limit.",
+            ),
+          },
+        },
+        {
+          alert: "StormAccountCodeGuessing",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            CODE_GUESSING_EXPR,
+          ),
+          labels: { severity: "warning" },
+          annotations: {
+            summary: "Someone is guessing Storm Account codes",
+            description: escapePrometheusTemplate(
+              "{{ $value | humanize }} one-time codes were refused in ten minutes. The limits on tries make a hit very unlikely, but compare the right codes with the issued ones. The storm-account README says how to turn codes off.",
             ),
           },
         },

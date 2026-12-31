@@ -1,13 +1,15 @@
 import path from "node:path";
 import { reportServerError } from "@shepherdjerred/errors-config/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { SESSION_COOKIE, SESSION_OPTIONS, nowSeconds } from "./auth.ts";
 import type { ChangeQueue } from "./change-queue.ts";
+import { addCodeRoutes } from "./codes/routes.ts";
+import type { Codes } from "./codes/codes.ts";
 import { addLoginRoutes } from "./login.ts";
 import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
 import {
@@ -24,6 +26,8 @@ export type PublicOptions = {
   clientRoot: string;
   enabled: () => Promise<boolean>;
   connections: ConnectionOptions;
+  /** Shared with the internal listener, where the game asks for them. */
+  codes: Codes;
   now?: () => number;
   metrics?: StormAccountMetrics;
 };
@@ -36,6 +40,7 @@ export function publicApp(options: PublicOptions) {
     origin,
     clientRoot,
     enabled,
+    codes,
     now = nowSeconds,
     metrics,
   } = options;
@@ -97,15 +102,16 @@ export function publicApp(options: PublicOptions) {
     return (await file.exists()) ? file.text() : null;
   };
 
-  addLoginRoutes(app, {
+  const shared = {
     store: queue.store,
-    loginKey,
     origin,
     now,
     settingsPage,
-    sessionOf: async (c) =>
+    sessionOf: async (c: Context) =>
       connections.sessionOf(c, await connections.enabled()),
-  });
+  };
+  addLoginRoutes(app, { ...shared, loginKey });
+  addCodeRoutes(app, { ...shared, codes, connections });
   connections.addRoutes(app);
 
   app.post("/logout", (c) => {

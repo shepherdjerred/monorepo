@@ -105,6 +105,50 @@ ts-mc.net site from moving someone to a different account:
   link up. The session it replaces ends. That page loads no script, so analytics
   cannot send away the link in its address.
 
+## One-time codes
+
+Players on Bedrock Edition cannot open a link from chat. For them the game trades
+its signed link for a code of nine characters, such as `H7K-3QX-9WM`. Typing it at
+`/code` does what a sign-in link does, and at `/connect/code` what a connect link
+does. The code is in [`codes.ts`](src/server/codes/codes.ts).
+
+- **A code is a link.** The player, the kind and the expiry come from the verified
+  link, which may last five minutes at most, and both share one nonce. Using
+  either one ends the other.
+- **Always asked.** A code only leads to "Sign in as X?". The answer is a POST from
+  this site with a secret from the `__Host-storm-code` cookie, never the code.
+- **One answer.** Wrong, expired, used and wrong-kind codes look the same and all
+  count as tries. Without a change started in this browser, a connect code is
+  refused before it is looked at.
+- **In memory only.** A restart cancels every code, which is why there can only be
+  one replica. The memory holds a keyed hash of the code with the player, kind,
+  nonce and times. The nonce is recorded as used in the database before anything
+  acts on it.
+- **At most 40 at a time**: both kinds for each of the 20 players who fit on the
+  server. More live codes would make a guess likelier to hit. With 40, and ten
+  guesses a second without a break, a hit takes about 63 years. Beyond 40 the
+  game gets `codes_full`. Nobody's code is pushed out.
+- **Limits on tries.** Each network has the limits from the table below, counted
+  apart from Discord. A network over its limit is refused before its code is
+  looked at, even if it is right. When everyone together passes ten tries a
+  second, each IPv4 address or IPv6 /48 gets three tries in five minutes. That
+  ends by itself, seconds after the flood does.
+- `StormAccountCodeGuessing` warns about more than 100 refused codes in ten
+  minutes.
+
+**To turn codes off**, choose by what else may stop. No switch stops only codes:
+
+| Flag                                       | Stops                                                                   |
+| ------------------------------------------ | ----------------------------------------------------------------------- |
+| `the-storm-web-settings-enabled`           | New sign-in links and codes. The game also cancels the codes given out. |
+| `storm-account-connected-accounts-enabled` | Connect links and codes, and Discord sign-in.                           |
+| `storm-account-enabled`                    | The whole website, so every link and code.                              |
+
+The service reads its own two flags whenever a code is used, so codes already
+given out stop too. It cannot read the first one, which belongs to the game. If
+the game is down, or to be sure, cancel every code by restarting the service. That
+leaves people signed in.
+
 ## Discord sign-in
 
 `storm-account-connected-accounts-enabled` turns it on. While it is off, its
@@ -254,6 +298,14 @@ workspace after updating the executable validators.
   `"purpose": "connect"` added to the claims (`ConnectClaims`). Issue it only from
   its own command. Tell the player that it connects another sign-in to their
   account and must not be shared.
+- `POST /internal/v1/codes` with a `CodeRequest`, the part of a sign-in or connect
+  link after `t=`, returns a `CodeReply`. Give that link five minutes at most. It
+  returns 400 `invalid_link`, 409 `codes_off`, 429 `too_many_requests` (a player
+  may ask five times at once, then once every 30 seconds) or 503 `codes_full`.
+  Never log the request or the reply. Before the code, tell the player which kind
+  it is and that anyone they tell it to can get into their account.
+- `DELETE /internal/v1/codes` cancels every code and returns 204. Call it when the
+  game's own flag for web settings goes off.
 - `GET /internal/v1/notices` returns a `NoticeBatch` of at most 50, oldest first:
   a sign-in method was added to or removed from a player's account. Continue a
   full page with `after=<last notice UUID>`. **Fetch every page before you

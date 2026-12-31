@@ -31,6 +31,7 @@ import { internalApp } from "./internal.ts";
 import { publicApp } from "./public.ts";
 import type { AccountRouter } from "./rpc.ts";
 import { AccountStore } from "./store.ts";
+import { noCodes } from "./test-world.ts";
 
 const reported = vi.fn<(error: unknown) => void>();
 
@@ -72,9 +73,10 @@ beforeEach(() => {
   reported.mockClear();
   store = new AccountStore(":memory:");
   const queue = new ChangeQueue(store);
-  internalServer = internalApp(queue, INTERNAL);
+  internalServer = internalApp(queue, INTERNAL, noCodes(store));
   publicServer = publicApp({
     queue,
+    codes: noCodes(store),
     origin: ORIGIN,
     loginKey: HMAC_KEY,
     clientRoot,

@@ -13,7 +13,9 @@ import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-sou
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { z } from "zod";
 import { Bootstrap, databasePath } from "./bootstrap.ts";
+import { nowSeconds } from "./auth.ts";
 import { ChangeQueue } from "./change-queue.ts";
+import { Codes } from "./codes/codes.ts";
 import { Discord } from "./discord.ts";
 import { internalApp } from "./internal.ts";
 import { createStormAccountMetrics, metricsApp } from "./metrics.ts";
@@ -81,12 +83,28 @@ async function start(
   const store = new AccountStore(env.STORM_ACCOUNT_DATABASE_PATH);
   const queue = new ChangeQueue(store);
   const metrics = createStormAccountMetrics();
+  const linkKey = Buffer.from(env.STORM_ACCOUNT_LOGIN_HMAC_KEY, "base64url");
+  const siteOn = () => behavior.value("enabled");
+  const codes = new Codes({
+    store,
+    linkKey,
+    enabled: {
+      "sign-in": siteOn,
+      connect: async () =>
+        (await siteOn()) && (await behavior.value("connections")),
+    },
+    now: nowSeconds,
+    count: (outcome) => {
+      metrics.codesTotal.inc({ outcome });
+    },
+  });
   const web = publicApp({
     queue,
-    loginKey: Buffer.from(env.STORM_ACCOUNT_LOGIN_HMAC_KEY, "base64url"),
+    codes,
+    loginKey: linkKey,
     origin: env.STORM_ACCOUNT_PUBLIC_ORIGIN,
     clientRoot: env.STORM_ACCOUNT_CLIENT_ROOT,
-    enabled: () => behavior.value("enabled"),
+    enabled: siteOn,
     connections: {
       enabled: () => behavior.value("connections"),
       discord:
@@ -102,6 +120,7 @@ async function start(
   const internal = internalApp(
     queue,
     env.STORM_ACCOUNT_INTERNAL_TOKEN,
+    codes,
     metrics,
   );
   const metricsEndpoint = metricsApp(metrics);

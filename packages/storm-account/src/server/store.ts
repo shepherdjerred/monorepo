@@ -100,12 +100,30 @@ export class AccountStore {
     )
       return null;
     const from = held.find(({ kind }) => kind === "minecraft")?.subject;
-    const nameOf = (playerId: string) =>
-      this.snapshot(playerId)?.playerName ?? playerId;
     return {
-      from: from === undefined ? null : nameOf(from),
-      to: nameOf(identity.subject),
+      from: from === undefined ? null : this.playerName(from),
+      to: this.playerName(identity.subject),
     };
+  }
+
+  /** What to call a player, which is the ID of one who never sent settings. */
+  playerName(playerId: string): string {
+    return this.snapshot(playerId)?.playerName ?? playerId;
+  }
+
+  /**
+   * Uses up a proof and gives a new one for the step that follows, good only as
+   * long as the old one. Null if the proof is used, expired, or refused.
+   */
+  exchange(proof: Proof, now: number): Proof | null {
+    return this.#db
+      .transaction(() => {
+        prune(this.#db, now);
+        if (!this.#sessions.acceptsProof(proof, now)) return null;
+        this.#sessions.spend(proof);
+        return { ...proof, nonce: crypto.randomUUID() };
+      })
+      .immediate();
   }
 
   /** Records a nonce. Returns false if it was already used. */
