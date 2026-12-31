@@ -21,7 +21,7 @@ type CameraManager = {
  * follow methods are prototype methods (so a detached call throws), and each
  * frame `update()` copies the followed player's position into the camera.
  */
-export class FakeMapControls {
+class FakeMapControls {
   readonly data: { followingPlayer: BlueMapPlayerMarker | null };
   manager: CameraManager | null = null;
 
