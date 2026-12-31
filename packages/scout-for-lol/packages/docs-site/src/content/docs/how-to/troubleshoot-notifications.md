@@ -98,9 +98,9 @@ in history after a few minutes, but they never produce recaps, Dare results,
 earnings, or other automatic messages. Only games completed after the import's
 snapshot can notify.
 
-## 9. Check the audit log
+## 9. Check History
 
-Open **Audit**. If a subscription was deleted, moved, muted, or filtered, it is
+Open **History**. If a subscription was deleted, moved, muted, or filtered, it is
 recorded there with who did it. On a server with several admins this is
 frequently the whole answer.
 

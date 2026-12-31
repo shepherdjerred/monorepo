@@ -7,8 +7,8 @@ sidebar:
 
 The dashboard is served at `https://scout-for-lol.com/app/`. Signing in uses
 Discord OAuth and the session is a cookie. Subscription, player, account, and
-permission changes are recorded in the audit log; see [Audit](#audit) for what
-the log does and does not cover.
+permission changes are recorded in History; see [History](#history) for what it
+does and does not cover.
 
 A beta deployment of the same dashboard runs at
 `https://beta.scout-for-lol.com/app/` against separate data.
@@ -70,7 +70,7 @@ read is not shown. Every member holds the Player role, so **Players**,
 | **Competitions**  | `competitions`  | Competitions, participants, and standings                             |
 | **Reports**       | `reports`       | Saved ScoutQL reports, schedules, and run history                     |
 | **Hall of Fame**  | `hall-of-fame`  | Enabled queue families, records, baseline state, and delivery channel |
-| **Audit**         | `audit`         | Who changed what, and when                                            |
+| **History**       | `audit`         | Who changed what, and when                                            |
 | **Access**        | `access`        | Who has Scout access, and what they hold                              |
 
 **Manage server**'s channel pages are at
@@ -150,19 +150,24 @@ See the [competitive progression
 reference](/docs/reference/competitive-progression/) for routes, records,
 reducers, formats, and limits.
 
-## Audit
+## History
 
-A record of subscription, player, account, and permission changes — the actor,
+Changes are listed as sentences, by day, newest first. **All**, **Players**,
+**Channels**, **Reports**, and **Access** filter them, and the arrow on a row
+shows the stored entry. It is a record of subscription, player, account, and permission changes — the actor,
 the action, and the time. Includes changes made from Discord commands, not only
 dashboard changes.
 
 Competition and report mutations are not audited yet: creating, editing,
-cancelling, and deleting them leaves no entry in this log.
+cancelling, and deleting them leaves no entry here.
 
 ## Access
 
-Grant and revoke Scout permissions, by role preset or individual permission. See
-the [permission reference](/docs/reference/permissions/).
+**People** lists those with access; **Change** edits or removes a person's.
+**Give access** takes a person and what they can manage: **Players**,
+**Reports**, **Competitions**, **Access**, or **Everything**. **More choices**
+holds the **Dashboard viewer** and **Manager** roles and the single permissions.
+See the [permission reference](/docs/reference/permissions/).
 
 ## Related
 

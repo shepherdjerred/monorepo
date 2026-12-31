@@ -138,7 +138,7 @@ Link-only commands:
 ## What is deliberately not a command
 
 Filters, additional channels, queue selection, mute, competitions, saved report
-configuration, roles, permissions, audit history, merges, transfers, Discord
+configuration, roles, permissions, History, merges, transfers, Discord
 links, and Explore follow-ups are dashboard-only. See [Why Scout is
 web-first](/docs/explanation/web-first/).
 

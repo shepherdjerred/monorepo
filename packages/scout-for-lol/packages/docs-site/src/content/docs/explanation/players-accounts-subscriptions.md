@@ -86,7 +86,7 @@ Two operations look similar and mean opposite things:
   two players remain distinct people.
 
 Reaching for merge when you meant transfer silently fuses two people's records
-into one. The [audit log](/docs/reference/dashboard/) is how you find out that
+into one. [History](/docs/reference/dashboard/#history) is how you find out that
 happened, and it is a good argument for restricting who can do either.
 
 ## Related

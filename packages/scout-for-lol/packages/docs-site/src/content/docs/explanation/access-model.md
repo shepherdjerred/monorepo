@@ -1,6 +1,6 @@
 ---
 title: About Scout's access model
-description: Why Scout has its own permissions instead of relying on Discord roles, and the reasoning behind roles, delegation limits, and the audit log.
+description: Why Scout has its own permissions instead of relying on Discord roles, and the reasoning behind roles, delegation limits, and History.
 sidebar:
   order: 3
 ---
@@ -35,7 +35,7 @@ web protected nothing — it only left members with an empty dashboard.
 
 So every member holds the **Player** role implicitly, and grants only ever add
 to it. What stays behind a grant is management: which channels notify whom, the
-channel list, the audit log, and every change.
+channel list, History, and every change.
 
 ## Roles are presets, not containers
 
@@ -65,17 +65,17 @@ grant _every_ access, since the holder could promote themselves through someone
 else. With it, delegation can only ever narrow. That is what makes it safe to
 hand out the roles permission at all.
 
-## The audit log is what makes delegation reasonable
+## History is what makes delegation reasonable
 
-Access control decides what someone _can_ do. The audit log records what they
+Access control decides what someone _can_ do. History records what they
 _did_ — player, account, subscription, and permission changes, with the actor
 and the time, including changes made through Discord commands rather than the
 dashboard. Competition and report changes are not yet covered.
 
-The log is the more important half. Permissions alone force you to predict every
+That record is the more important half. Permissions alone force you to predict every
 way someone might cause damage, and predicting badly gives you either an
 over-restricted setup nobody can work in or an over-permissive one you cannot
-reason about afterwards. A complete log makes mistakes diagnosable and
+reason about afterwards. A complete record makes mistakes diagnosable and
 reversible, so you can afford to grant generously and correct later.
 
 That is the intended posture: grant people the access their job needs, rely on
