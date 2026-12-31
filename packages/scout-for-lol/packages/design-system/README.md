@@ -121,6 +121,22 @@ preview with the installed Node runtime.
 Cross-browser visual coverage lives in `@scout-for-lol/design-audit`, which
 exercises the shipped Scout surfaces nightly. This package runs chromium only.
 
+## Star chart art
+
+`@scout-for-lol/design-system/art` draws Scout's own art from data: rings and
+star trails are people and progress, tick marks are time left, contour lines are
+exploring or an empty result, and the compass star is Scout itself, a record or
+a win. `Art/ContactSheet` shows every piece.
+
+- The highlight colour marks you, and nobody else. Pass `you` only for the
+  signed-in reader. Scout's star, and the one line of land it found, share it.
+- Pieces take values, never paths, and the same data always draws the same
+  picture, so they render on a server with no script.
+- A piece is hidden from assistive technology until it gets a `label`. Give one
+  whenever the words beside it don't already say what it shows.
+- Scenes go behind words with `ArtStage`, or with `ArtBackdrop` inside a panel
+  that lays out its own words. `--scout-art-words` is how wide those words are.
+
 ## Rich tooltips
 
 `RichTooltip` (`components/overlays/rich-tooltip`) is a layered shell: hover

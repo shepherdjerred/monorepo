@@ -732,16 +732,16 @@
     "packages/scout-for-lol/packages/design-system": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 18757,
-        "modules": 168,
-        "transitivePairs": 690,
-        "edgesPerModule": 1.82,
-        "exports": 959,
-        "entryPoints": 32,
+        "sourceLines": 20819,
+        "modules": 184,
+        "transitivePairs": 782,
+        "edgesPerModule": 1.91,
+        "exports": 1093,
+        "entryPoints": 33,
         "versionedIds": 2,
         "workspaceDeps": 6
       },
-      "reason": null
+      "reason": "1. Requirement: AI-2798, the Scout redesign, puts star chart art drawn from real data on every Scout page and the public site, so the pieces live once in src/art. About 40% of the lines in src/art are stories, fixtures and tests, and most of the added exports are props types, re-exports from the art entry point and stories. 2. Existing modules: src/brand draws only the fixed emblem and wordmark, and src/domain/charts draws axis charts for reading values; neither draws rings, skies or land from data, and widening either would mix decoration into it. 3. Nothing is deleted: no Scout page has drawn this art before, so there is no older copy to remove."
     },
     "packages/scout-for-lol/packages/domain": {
       "mode": "growing",
