@@ -769,7 +769,7 @@
         "versionedIds": 7,
         "workspaceDeps": 8
       },
-      "reason": "Requirement: the approved homepage and sign-in screens of the Scout redesign. Existing module: the homepage's Astro marketing components (cards, previews, banner) did this job and are not reused, because they are the old look and cannot compose the React design-system panels and art; Panel, ArtStage, the rows and portraits come from design-system, and only page sections are new, one module each to stay under the file caps. Deleted in exchange: ConsumerExperiencePreviews.astro, WhatsNewBanner.astro and consumer-previews.ts."
+      "reason": "Requirement: the approved what's new, getting started and support screens of the Scout redesign. Existing module: Header.astro and InfoBox.astro drew these pages' headings and callouts and are not reused, because they are Astro-only markup in the old look that cannot hold the design-system panels and art; page-hero.tsx and Panel replace them, and the homepage's install panel is moved, not copied. Deleted in exchange: Header.astro and InfoBox.astro."
     },
     "packages/scout-for-lol/packages/report": {
       "mode": "growing",
