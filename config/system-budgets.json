@@ -760,11 +760,11 @@
     "packages/scout-for-lol/packages/frontend": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 6039,
-        "modules": 56,
-        "transitivePairs": 74,
-        "edgesPerModule": 1,
-        "exports": 230,
+        "sourceLines": 6365,
+        "modules": 60,
+        "transitivePairs": 87,
+        "edgesPerModule": 1.08,
+        "exports": 237,
         "entryPoints": 0,
         "versionedIds": 7,
         "workspaceDeps": 8
