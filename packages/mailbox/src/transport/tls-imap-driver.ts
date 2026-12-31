@@ -218,8 +218,19 @@ export class TlsImapSession implements ImapSessionDriver, ArchiveImapSession {
     const frames = await this.sendCommand(
       `EXAMINE ${quoteImapString(folderPath)}`,
     );
-    const { uidValidity } = parseSelectResponse(frames, this.capabilities);
-    return { uidValidity, uidNext: parseUidNext(frames) };
+    const { uidValidity, exists } = parseSelectResponse(
+      frames,
+      this.capabilities,
+    );
+    const uidNext = parseUidNext(frames);
+    if (uidNext !== null) return { uidValidity, uidNext };
+    // A server may leave UIDNEXT out, so ask for the newest message instead.
+    const newest =
+      exists === 0 ? [] : await this.sendCommand("UID SEARCH UID *");
+    return {
+      uidValidity,
+      uidNext: (parseSearchUids(newest, 0).at(-1) ?? 0) + 1,
+    };
   }
 
   async searchSenders(search: ArchiveSearch): Promise<readonly number[]> {

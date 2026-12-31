@@ -230,10 +230,13 @@ const ANGLE_ADDRESS = /<([^<>]*)>\s*$/u;
 
 /**
  * Whether a From header's address is at this domain or below it. The display
- * name is free text, so it never counts.
+ * name and any (comment) are free text, so they never count.
  */
 export function isFromDomain(fromAddress: string, domain: string): boolean {
-  const address = ANGLE_ADDRESS.exec(fromAddress)?.[1] ?? fromAddress;
+  const unquoted = fromAddress
+    .replaceAll(/"(?:[^"\\]|\\.)*"/gu, "")
+    .replaceAll(/\([^()]*\)/gu, "");
+  const address = ANGLE_ADDRESS.exec(unquoted)?.[1] ?? unquoted;
   const host = address.trim().toLowerCase().split("@").at(-1) ?? "";
   return host === domain || host.endsWith(`.${domain}`);
 }

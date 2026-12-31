@@ -1,13 +1,16 @@
 /** Decoding of MIME text: transfer encodings, encoded words, HTML. */
 
-const WESTERN_CHARSETS = new Set(["iso-8859-1", "iso-8859-15", "windows-1252"]);
+/** Mail labelled ISO-8859-1 often holds the windows-1252 additions. */
+const WESTERN_CHARSETS = new Map<string, "windows-1252" | "iso-8859-15">([
+  ["iso-8859-1", "windows-1252"],
+  ["iso-8859-15", "iso-8859-15"],
+  ["windows-1252", "windows-1252"],
+]);
 
 /** Everything but the Western single-byte charsets reads as UTF-8. */
 function decodeBytes(bytes: Uint8Array, charset: string | null): string {
-  const isWestern = WESTERN_CHARSETS.has((charset ?? "").toLowerCase());
-  return new TextDecoder(isWestern ? "windows-1252" : "utf8", {
-    fatal: false,
-  }).decode(bytes);
+  const label = WESTERN_CHARSETS.get((charset ?? "").toLowerCase()) ?? "utf8";
+  return new TextDecoder(label, { fatal: false }).decode(bytes);
 }
 
 function quotedPrintableBytes(input: string): Uint8Array {
@@ -108,6 +111,7 @@ function decodeEntities(text: string): string {
 const LINE_BREAK_TAGS = new Set([
   "br",
   "p",
+  "pre",
   "div",
   "li",
   "ul",
@@ -136,13 +140,16 @@ type OpenRow = {
 class HtmlTextCollector {
   private readonly parts: string[] = [];
   private readonly rows: OpenRow[] = [];
+  private isPreformatted = false;
 
   text(raw: string): void {
     if (raw.length === 0) return;
-    this.parts.push(decodeEntities(raw).replaceAll(/\s+/gu, " "));
+    const spaces = this.isPreformatted ? /[^\S\n]+/gu : /\s+/gu;
+    this.parts.push(decodeEntities(raw).replaceAll(spaces, " "));
   }
 
   tag(name: string, closing: boolean): void {
+    if (name === "pre") this.isPreformatted = !closing;
     if (name === "tr") {
       if (closing) this.closeRow();
       else this.openRow();

@@ -193,6 +193,10 @@ function collectMultipartText(body: string, boundary: string): TextParts {
 
 /** First plain-text and first HTML part of an entity, both as text. */
 function collectTextParts(headers: ParsedHeaders, body: string): TextParts {
+  const disposition = getFirstHeader(headers, "content-disposition") ?? "";
+  if (/^attachment\b/iu.test(disposition)) {
+    return { plain: null, html: null };
+  }
   const contentType = getFirstHeader(headers, "content-type") ?? "text/plain";
   const lowerType = contentType.toLowerCase();
   if (lowerType.startsWith("multipart/")) {
@@ -215,12 +219,14 @@ function collectTextParts(headers: ParsedHeaders, body: string): TextParts {
     : { plain: decoded, html: null };
 }
 
-const MONEY_AMOUNT = /\d\.\d{2}\b/u;
+/** Not part of a dotted date or a version, such as 12.30.2026 or v2.10. */
+const MONEY_AMOUNT = /(?<![\w.])\d[\d,]*\.\d{2}(?!\w|\.\d)/u;
 
 /**
  * Text for the excerpt and for the full body. Both prefer the plain-text part;
  * the full body takes the HTML part when only that one holds amounts, because
- * some senders put "view this in a browser" in the plain part.
+ * some senders put "view this in a browser" in the plain part. Without a text
+ * part the full body is empty, and only the excerpt shows the raw content.
  */
 function selectTexts(
   headers: ParsedHeaders,
@@ -235,9 +241,10 @@ function selectTexts(
       getFirstHeader(headers, "content-transfer-encoding"),
       "",
     );
+  const text = plain ?? html ?? "";
   const htmlHoldsAmounts =
-    html !== null && MONEY_AMOUNT.test(html) && !MONEY_AMOUNT.test(excerpt);
-  return { excerpt, full: htmlHoldsAmounts ? html : excerpt };
+    html !== null && MONEY_AMOUNT.test(html) && !MONEY_AMOUNT.test(text);
+  return { excerpt, full: htmlHoldsAmounts ? html : text };
 }
 
 export type ParseRawEmailOptions = {

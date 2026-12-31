@@ -35,6 +35,17 @@ describe("computeStableMessageKey", () => {
   });
 });
 
+/** A message with these parts; each is its headers, then its body. */
+function multipart(...parts: readonly (readonly [string, string])[]) {
+  const raw = [
+    'Content-Type: multipart/mixed; boundary="b"',
+    "",
+    ...parts.flatMap(([headers, body]) => ["--b", headers, "", body]),
+    "--b--",
+  ].join("\r\n");
+  return parseRawEmail(new TextEncoder().encode(raw));
+}
+
 describe("parseRawEmail", () => {
   test("extracts all spam-signal headers and multipart plain-text body", () => {
     const raw = [
@@ -148,6 +159,46 @@ describe("parseRawEmail", () => {
     expect(parsed.bodyText).toBe(
       "Example Widget $12.99\nOrder Total: $14.29\nThanks &lt; you",
     );
+  });
+
+  test("takes the full body from the message, not from an attachment", () => {
+    const attached = "Content-Type: text/plain\r\nContent-Disposition: ";
+    expect(
+      multipart(
+        [`${attached}attachment; filename=a.txt`, "Attached $1.00"],
+        ["Content-Type: text/plain", "Total $2.00"],
+      ).bodyText,
+    ).toBe("Total $2.00");
+    expect(multipart(["Content-Type: image/png", "AAAA"]).bodyText).toBe("");
+  });
+
+  test.each([
+    ["Sent 12.30.2026. View in a browser.", "Total $5.00"],
+    ["App v2.10. View in a browser.", "Total $5.00"],
+    ["Total 1,234.50.", "Total 1,234.50."],
+  ])("looks for an amount in the plain part: %s", (plain, expected) => {
+    const parsed = multipart(
+      ["Content-Type: text/plain", plain],
+      ["Content-Type: text/html", "<p>Total $5.00</p>"],
+    );
+    expect(parsed.bodyText).toBe(expected);
+  });
+
+  test("keeps the lines of preformatted HTML", () => {
+    const html = "<p>a\r\nb</p><pre>Item  $1.00\r\nTotal $1.00</pre>";
+    expect(multipart(["Content-Type: text/html", html]).bodyText).toBe(
+      "a b\nItem $1.00\nTotal $1.00",
+    );
+  });
+
+  test("reads the euro sign of ISO-8859-15", () => {
+    const type = "Content-Type: text/plain; charset=iso-8859-15";
+    expect(
+      multipart([
+        `${type}\r\nContent-Transfer-Encoding: quoted-printable`,
+        "=A45.00",
+      ]).bodyText,
+    ).toBe("€5.00");
   });
 
   test("caps the full body and drops characters PostgreSQL rejects", () => {

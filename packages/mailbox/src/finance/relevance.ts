@@ -90,7 +90,11 @@ const FINANCE_SUBJECT_PATTERNS = [
  * not hold exactly one. The display name never counts: it is free text.
  */
 export function senderAddressDomain(fromHeader: string): string | null {
-  const unquoted = fromHeader.replaceAll(/"(?:[^"\\]|\\.)*"/gu, "").trim();
+  // Quoted names and (comments) are free text too.
+  const unquoted = fromHeader
+    .replaceAll(/"(?:[^"\\]|\\.)*"/gu, "")
+    .replaceAll(/\([^()]*\)/gu, "")
+    .trim();
   const angled = /^[^<>]*<([^<>\s]+)>$/u.exec(unquoted)?.[1];
   const address = angled ?? (/^[^<>\s]+$/u.test(unquoted) ? unquoted : null);
   if (address === null) return null;

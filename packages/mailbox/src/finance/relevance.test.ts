@@ -12,6 +12,8 @@ describe("senderAddressDomain", () => {
     ["Apple <no_reply@email.apple.com>", "email.apple.com"],
     ['"a@chase.com" <x@example.com>', "example.com"],
     ["a@chase.com <x@example.com>", "example.com"],
+    ["Venmo <venmo@venmo.com> (payments)", "venmo.com"],
+    ["x@example.com (a@chase.com)", "example.com"],
     ["<x@example.com>, <a@chase.com>", null],
     ["chase.com", null],
     ["", null],

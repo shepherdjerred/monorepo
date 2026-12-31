@@ -6,7 +6,9 @@ describe("isFromDomain", () => {
   it.each([
     ["receipts@costco.com", true],
     ["Costco <receipts@mail.costco.com>", true],
+    ["Costco <receipts@costco.com> (orders)", true],
     ['"receipts@costco.com" <someone@example.com>', false],
+    ["Someone <someone@example.com> (receipts@costco.com)", false],
     ["receipts@costco.com.example.com", false],
     ["receipts@notcostco.com", false],
     ["", false],
@@ -27,5 +29,21 @@ describe("Apple receipt lines", () => {
       ].join("\n"),
     );
     expect(receipt?.items.map((item) => item.title)).toEqual(["Example App"]);
+  });
+
+  it("keeps an item whose title starts like the subtotal row", () => {
+    const receipt = parseAppleReceiptText(
+      [
+        "ORDER ID: MK0000000X",
+        "Example App $4.00",
+        "Subtotal Calculator $5.00",
+        "Subtotal $9.00",
+        "Visa 0000 $9.00",
+      ].join("\n"),
+    );
+    expect(receipt?.items.map((item) => item.title)).toEqual([
+      "Example App",
+      "Subtotal Calculator",
+    ]);
   });
 });

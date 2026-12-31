@@ -2,12 +2,14 @@ import type { FolderInfo, RawTransportMessage } from "./types.ts";
 
 export type ExaminedMailbox = {
   readonly uidValidity: bigint;
-  /** Null when the server does not report it. */
-  readonly uidNext: number | null;
+  /** Every message in the folder when it was opened is below this UID. */
+  readonly uidNext: number;
 };
 
 export type ArchiveSearch = {
   readonly afterUid: number;
+  /** Newest UID to look at, so mail arriving meanwhile waits for next time. */
+  readonly throughUid: number;
   readonly since: Date;
   readonly senderDomains: readonly string[];
 };
@@ -111,7 +113,7 @@ export function buildSenderSearchCommands(
     // IMAP's OR takes exactly two keys: OR a OR b c.
     const anySender = keys.reduceRight((rest, key) => `OR ${key} ${rest}`);
     commands.push(
-      `UID SEARCH UID ${String(search.afterUid + 1)}:* SINCE ${imapDate(search.since)} ${anySender}`,
+      `UID SEARCH UID ${String(search.afterUid + 1)}:${String(search.throughUid)} SINCE ${imapDate(search.since)} ${anySender}`,
     );
   }
   return commands;

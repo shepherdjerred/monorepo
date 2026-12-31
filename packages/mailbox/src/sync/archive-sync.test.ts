@@ -132,7 +132,7 @@ describe("ArchiveSync", () => {
       hasMore: false,
     });
     expect(server.commands.find((c) => c.startsWith("UID SEARCH"))).toContain(
-      `UID ${String(ARCHIVE_LIMITS.messagesPerPass + 1)}:* SINCE 3-Jul-2026 `,
+      `UID ${String(ARCHIVE_LIMITS.messagesPerPass + 1)}:${String(total)} SINCE 3-Jul-2026 `,
     );
     expect(await store.listEventsSince(0n)).toHaveLength(total);
 
@@ -155,6 +155,65 @@ describe("ArchiveSync", () => {
       knownCount: 1,
     });
     expect(await store.listEventsSince(0n)).toHaveLength(1);
+  });
+
+  test("records a message's new UID when its folder is renumbered", async () => {
+    const { server, store, startArchive } = setup();
+    server.deliver(ALL_MAIL, 5, email("one"));
+    await startArchive().runIfDue(ACCOUNT);
+    server.folder(ALL_MAIL).uidValidity = 8;
+    server.folder(ALL_MAIL).messages.clear();
+    server.deliver(ALL_MAIL, 1, email("one"));
+    await startArchive().runIfDue(ACCOUNT);
+    expect(await store.listMessages({})).toMatchObject([{ currentUid: 1 }]);
+  });
+
+  test.each([true, false])(
+    "finds mail that arrives during a search next time (UIDNEXT: %s)",
+    async (reportsUidNext) => {
+      const { server, store, startArchive } = setup();
+      server.reportsUidNext = reportsUidNext;
+      server.deliver(ALL_MAIL, 1, email("one"));
+      server.afterSearch = () => {
+        // The first sender search is over, but later ones could see UID 3.
+        server.deliver(ALL_MAIL, 2, email("two"));
+        server.deliver(ALL_MAIL, 3, email("three", "alerts@schwab.com"));
+      };
+      await startArchive().runIfDue(ACCOUNT);
+      expect(await store.listMessages({})).toHaveLength(1);
+      await startArchive().runIfDue(ACCOUNT);
+      expect(await store.listMessages({})).toHaveLength(3);
+    },
+  );
+
+  test("reads the text that follows a large attachment", async () => {
+    const { server, store, startArchive } = setup();
+    server.deliver(
+      ALL_MAIL,
+      1,
+      [
+        "From: receipts@costco.com",
+        "Message-ID: <large@example.com>",
+        "Subject: Your receipt",
+        'Content-Type: multipart/mixed; boundary="b"',
+        "",
+        "--b",
+        "Content-Type: application/pdf",
+        "Content-Transfer-Encoding: base64",
+        "",
+        "A".repeat(ARCHIVE_LIMITS.maxBytesPerMessage),
+        "--b",
+        "Content-Type: text/plain",
+        "",
+        "Total: $10.00",
+        "--b--",
+      ].join("\r\n"),
+    );
+    await startArchive().runIfDue(ACCOUNT);
+    const [message] = await store.listMessages({});
+    const stored = await store.getMessage(message?.id ?? "");
+    expect(stored?.rawBody).toBe("Total: $10.00");
+    expect(stored?.excerptText).toBe("Total: $10.00");
   });
 
   test("sends only commands that cannot change the mailbox", async () => {

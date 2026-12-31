@@ -9,6 +9,7 @@ import {
 } from "@shepherdjerred/mailbox/transport/imap-archive.ts";
 import type {
   AccountConnectionConfig,
+  NormalizedEmailMessage,
   RawTransportMessage,
 } from "@shepherdjerred/mailbox/transport/types.ts";
 import { parseRawEmail } from "./parse-email.ts";
@@ -27,8 +28,10 @@ export const ARCHIVE_LIMITS = {
   messagesPerPass: 25,
   /** Messages downloaded, stored, and checkpointed together. */
   messagesPerFetch: 5,
-  /** Attachments follow the text, so the start of a message is enough. */
+  /** Attachments normally follow the text, so the start is enough. */
   maxBytesPerMessage: 1024 * 1024,
+  /** Second try, one message at a time, when the start held no text. */
+  maxBytesWithoutText: 16 * 1024 * 1024,
   /** Wait between passes once an account has no backlog. */
   caughtUpIntervalMs: 10 * 60_000,
 } as const;
@@ -62,7 +65,7 @@ type PassCounts = { stored: number; known: number; rejected: number };
  * a restart continues where the last pass stopped. A message that is already
  * stored is left alone whatever folder it is recorded in: Gmail lists each
  * INBOX message in All Mail too, and treating that as a move would send it back
- * and forth on every poll.
+ * and forth on every poll. Only a new UID in the same folder is recorded.
  */
 export class ArchiveSync {
   private readonly deps: ArchiveSyncDeps;
@@ -133,14 +136,14 @@ export class ArchiveSync {
     const { uidValidity, uidNext } = await session.examineMailbox(folderPath);
     const afterUid =
       folder.uidValidity === uidValidity ? folder.lastSeenUid : 0;
-    // Every message now in the folder is at or below this UID.
-    const newestUid = uidNext === null ? afterUid : uidNext - 1;
-    if (uidNext !== null && newestUid <= afterUid) {
+    const newestUid = uidNext - 1;
+    if (newestUid <= afterUid) {
       return { fetched: 0, hasMore: false };
     }
 
     const matches = await session.searchSenders({
       afterUid,
+      throughUid: newestUid,
       since: new Date(
         this.now().getTime() - ARCHIVE_LIMITS.lookbackDays * DAY_MS,
       ),
@@ -167,19 +170,20 @@ export class ArchiveSync {
         ARCHIVE_LIMITS.maxBytesPerMessage,
       );
       for (const message of messages) {
-        input.counts[await this.storeMessage(folder, message)] += 1;
+        input.counts[await this.storeMessage(session, folder, message)] += 1;
       }
       await checkpoint(uids.at(-1) ?? afterUid);
     }
 
     const hasMore = page.length < matches.length;
     if (!hasMore) {
-      await checkpoint(Math.max(afterUid, newestUid, page.at(-1) ?? 0));
+      await checkpoint(newestUid);
     }
     return { fetched: page.length, hasMore };
   }
 
   private async storeMessage(
+    session: ArchiveImapSession,
     folder: MailboxFolderRecord,
     message: RawTransportMessage,
   ): Promise<keyof PassCounts> {
@@ -199,20 +203,59 @@ export class ArchiveSync {
       folder.accountId,
       parsed.stableKey,
     );
-    if (existing !== undefined) return "known";
+    if (existing !== undefined) {
+      // The folder was renumbered: a later move needs the UID it has now.
+      if (
+        existing.folderId === folder.id &&
+        existing.currentUid !== message.uid
+      ) {
+        const moved = await this.deps.store.moveMessageWithEvent({
+          messageId: existing.id,
+          targetFolderId: folder.id,
+          targetFolderPath: folder.folderPath,
+          newUid: message.uid,
+        });
+        await this.deps.eventHub.publish(moved.event);
+      }
+      return "known";
+    }
 
+    const complete = await withText(session, message, parsed);
     const { event } = await this.deps.store.insertMessageWithEvent({
       accountId: folder.accountId,
       folderId: folder.id,
       folderPath: folder.folderPath,
       currentUid: message.uid,
-      s3RawKey: `mailbox/${folder.accountId}/${parsed.contentSha256}.eml`,
-      rawBody: financeRawBody(parsed, folder.folderPath),
-      parsed,
+      s3RawKey: `mailbox/${folder.accountId}/${complete.contentSha256}.eml`,
+      rawBody: financeRawBody(complete, folder.folderPath),
+      parsed: complete,
     });
     await this.deps.eventHub.publish(event);
     return "stored";
   }
+}
+
+/** Downloads more of a cut-off message whose text had not started yet. */
+async function withText(
+  session: ArchiveImapSession,
+  message: RawTransportMessage,
+  parsed: NormalizedEmailMessage,
+): Promise<NormalizedEmailMessage> {
+  const isCutOff =
+    message.rawBytes.byteLength >= ARCHIVE_LIMITS.maxBytesPerMessage;
+  if (!isCutOff || parsed.bodyText.length > 0) return parsed;
+  const [longer] = await session.peekMessages(
+    message.folderPath,
+    [message.uid],
+    ARCHIVE_LIMITS.maxBytesWithoutText,
+  );
+  if (longer === undefined) return parsed;
+  const complete = parseRawEmail(longer.rawBytes, {
+    gmailMessageId: message.gmailMessageId,
+    fallbackReceivedAt: message.receivedAt,
+  });
+  // A key made from the content has to stay the one later passes compute.
+  return { ...complete, stableKey: parsed.stableKey };
 }
 
 function summarize(counts: PassCounts, hasMore: boolean): ArchivePassSummary {

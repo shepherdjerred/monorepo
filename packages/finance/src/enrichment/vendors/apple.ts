@@ -51,7 +51,9 @@ const SUBTOTAL_PATTERN = /\bSubtotal:?\s*\$?([\d,]+\.\d{2})/i;
 const TAX_PATTERN = /\bTax:?\s*\$?([\d,]+\.\d{2})/i;
 
 const ITEM_REGION_END = /\bSubtotal\b|\bBilling and Payment\b|\bTOTAL\b/i;
-const LINE_ITEMS_END = /\bSubtotal\b|\bBilling and Payment\b/i;
+/** The label alone on its line, so an item titled "Subtotal ..." stays. */
+const LINE_ITEMS_END =
+  /^[ \t]*(?:Subtotal|Billing and Payment):?(?:[ \t]*\$?[\d,]+\.\d{2})?[ \t]*\r?$/im;
 const ITEM_REGION_START = /DOCUMENT\s+NO\.?:?\s*\d+|APPLE\s+ACCOUNT:?\s*\S+/gi;
 const PRICE_GLOBAL = /\$(\d+(?:,\d{3})*\.\d{2})/g;
 const FIRST_PRICE = /\$\d+(?:,\d{3})*\.\d{2}/;

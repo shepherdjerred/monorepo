@@ -21,15 +21,25 @@ export function quoteImapString(value: string): string {
  */
 export class ImapFrameParser {
   private buffer: Buffer = Buffer.alloc(0);
+  private received: Uint8Array[] = [];
+  private receivedBytes = 0;
   private pendingText = "";
   private pendingLiterals: Uint8Array[] = [];
   private awaitingLiteralBytes: number | null = null;
 
   push(chunk: Buffer | Uint8Array): readonly ImapFrame[] {
-    this.buffer =
-      this.buffer.length === 0
-        ? Buffer.from(chunk)
-        : Buffer.concat([this.buffer, chunk]);
+    this.received.push(chunk);
+    this.receivedBytes += chunk.length;
+    // Join a large literal once, not again for every chunk of it.
+    if (
+      this.buffer.length + this.receivedBytes <
+      (this.awaitingLiteralBytes ?? 0)
+    ) {
+      return [];
+    }
+    this.buffer = Buffer.concat([this.buffer, ...this.received]);
+    this.received = [];
+    this.receivedBytes = 0;
     const frames: ImapFrame[] = [];
     while (this.tryConsumeStep(frames)) {
       // Drain all complete frames in the buffer.
@@ -108,6 +118,22 @@ function parseListFlags(raw: string): Partial<FolderInfo> {
   };
 }
 
+/** A mailbox name comes as an atom, a quoted string, or a literal. */
+function parseMailboxName(
+  raw: string,
+  literals: readonly Uint8Array[],
+): string {
+  if (/^\{\d+\}$/u.test(raw)) {
+    return new TextDecoder().decode(literals.at(-1));
+  }
+  return raw.startsWith('"') && raw.endsWith('"')
+    ? raw
+        .slice(1, -1)
+        .replaceAll(String.raw`\"`, '"')
+        .replaceAll(String.raw`\\`, "\\")
+    : raw;
+}
+
 export function parseListResponse(
   frames: readonly ImapFrame[],
 ): readonly FolderInfo[] {
@@ -117,14 +143,7 @@ export function parseListResponse(
       frame.text,
     );
     if (match === null) continue;
-    const rawName = (match[3] ?? "").trim();
-    const path =
-      rawName.startsWith('"') && rawName.endsWith('"')
-        ? rawName
-            .slice(1, -1)
-            .replaceAll(String.raw`\"`, '"')
-            .replaceAll(String.raw`\\`, "\\")
-        : rawName;
+    const path = parseMailboxName((match[3] ?? "").trim(), frame.literals);
     if (path.length === 0) continue;
     folders.push({
       path,

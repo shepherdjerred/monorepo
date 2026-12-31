@@ -14,6 +14,10 @@ const OPEN_COMMAND = /^(?:SELECT|EXAMINE) "([^"]+)"$/u;
 export class FakeImapServer {
   readonly commands: string[] = [];
   readonly folders = new Map<string, FakeFolder>();
+  /** Some servers leave UIDNEXT out of their EXAMINE reply. */
+  reportsUidNext = true;
+  /** Runs once, after the next sender search is answered. */
+  afterSearch: (() => void) | undefined;
   private opened: FakeFolder | undefined;
 
   addFolder(path: string, flags = String.raw`\HasNoChildren`): void {
@@ -82,11 +86,24 @@ export class FakeImapServer {
   private open(folder: FakeFolder): string {
     this.opened = folder;
     const next = Math.max(0, ...folder.messages.keys()) + 1;
-    return `* OK [UIDVALIDITY ${String(folder.uidValidity)}] ok\r\n* OK [UIDNEXT ${String(next)}] ok\r\n`;
+    return [
+      `* ${String(folder.messages.size)} EXISTS\r\n`,
+      `* OK [UIDVALIDITY ${String(folder.uidValidity)}] ok\r\n`,
+      this.reportsUidNext ? `* OK [UIDNEXT ${String(next)}] ok\r\n` : "",
+    ].join("");
   }
 
   private search(command: string): string {
-    const from = Number(/ UID (\d+):\*/u.exec(command)?.[1] ?? "1");
+    if (command === "UID SEARCH UID *") {
+      const newest = Math.max(0, ...(this.opened?.messages.keys() ?? []));
+      return `* SEARCH ${String(newest)}\r\n`;
+    }
+    const range = / UID (\d+):(\d+|\*)/u.exec(command);
+    const from = Number(range?.[1] ?? "1");
+    const through =
+      range?.[2] === undefined || range[2] === "*"
+        ? Number.POSITIVE_INFINITY
+        : Number(range[2]);
     const senders = [...command.matchAll(/FROM "([^"]+)"/gu)].map(
       (match) => match[1] ?? "",
     );
@@ -95,20 +112,26 @@ export class FakeImapServer {
         const header = /^From: (.*)$/mu.exec(raw)?.[1] ?? "";
         return (
           uid >= from &&
+          uid <= through &&
           (senders.length === 0 ||
             senders.some((sender) => header.includes(sender)))
         );
       })
       .map(([uid]) => String(uid));
+    const hook = this.afterSearch;
+    this.afterSearch = undefined;
+    hook?.();
     return `* SEARCH ${uids.join(" ")}\r\n`;
   }
 
   private fetch(command: string): string {
     const uids = /^UID FETCH ([\d,]+) /u.exec(command)?.[1] ?? "";
+    const limit = Number(/<0\.(\d+)>/u.exec(command)?.[1] ?? "Infinity");
     return uids
       .split(",")
       .map((uid) => {
-        const raw = this.opened?.messages.get(Number(uid)) ?? "";
+        const whole = this.opened?.messages.get(Number(uid)) ?? "";
+        const raw = whole.slice(0, limit);
         return `* 1 FETCH (UID ${uid} BODY[] {${String(Buffer.byteLength(raw))}}\r\n${raw})\r\n`;
       })
       .join("");
