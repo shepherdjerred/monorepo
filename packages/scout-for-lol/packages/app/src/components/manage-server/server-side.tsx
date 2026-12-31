@@ -74,18 +74,18 @@ export function PlayersSection(props: {
           ))}
         </ul>
       )}
-      {items.length === 0 ? null : (
-        <div>
-          <Link
-            to={`/g/${props.guildId}/players`}
-            className={chipVariants({ variant: "ghost" })}
-          >
-            {nextCursor === null && items.length > SHOWN_PLAYERS
+      <div>
+        <Link
+          to={`/g/${props.guildId}/players`}
+          className={chipVariants({ variant: "ghost" })}
+        >
+          {items.length === 0
+            ? "Open"
+            : nextCursor === null && items.length > SHOWN_PLAYERS
               ? `See all ${items.length.toString()}`
               : "See all"}
-          </Link>
-        </div>
-      )}
+        </Link>
+      </div>
     </ManageSection>
   );
 }
@@ -205,14 +205,12 @@ export function ChangesSection(props: { guildId: DiscordGuildId }) {
       title="Latest changes"
       variant="open"
       action={
-        rows.length === 0 ? undefined : (
-          <Link
-            to={`/g/${props.guildId}/audit`}
-            className={chipVariants({ variant: "ghost" })}
-          >
-            See all
-          </Link>
-        )
+        <Link
+          to={`/g/${props.guildId}/audit`}
+          className={chipVariants({ variant: "ghost" })}
+        >
+          {rows.length === 0 ? "Open" : "See all"}
+        </Link>
       }
     >
       {rows.length === 0 ? (

@@ -1,6 +1,7 @@
 import type { DiscordGuildId, PermissionSet } from "@scout-for-lol/data";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { Link } from "react-router";
+import { ManageSection } from "#src/components/manage-server/manage-section.tsx";
 import {
   AccessSection,
   ChangesSection,
@@ -30,15 +31,27 @@ export function OverviewSide(props: {
         />
       ) : null}
       {perms.can("audit", "read") ? <ChangesSection guildId={guildId} /> : null}
-      <ul className="m-0 flex list-none flex-wrap gap-2 px-4 sm:px-6">
-        {props.more.map((link) => (
-          <li key={link.to}>
-            <Link to={link.to} className={chipVariants({ variant: "ghost" })}>
-              {link.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="px-4 sm:px-6">
+        <Link to="/welcome" className={chipVariants({ variant: "ghost" })}>
+          Setup guide
+        </Link>
+      </div>
+      {props.more.length === 0 ? null : (
+        <ManageSection title="More" variant="open">
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {props.more.map((link) => (
+              <li key={link.to}>
+                <Link
+                  to={link.to}
+                  className={chipVariants({ variant: "ghost" })}
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </ManageSection>
+      )}
     </div>
   );
 }

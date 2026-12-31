@@ -211,7 +211,7 @@ export function ChannelView(props: {
   const changed = (message: string) => {
     notice.done(message);
     setDialog(undefined);
-    invalidate();
+    void invalidate();
   };
   const forms = useSubscriptionForms({
     guildId,
@@ -332,7 +332,7 @@ export function ChannelView(props: {
         onOpen={setDialog}
         onDone={changed}
         onAdded={() => {
-          invalidate();
+          void invalidate();
           setDialog(undefined);
         }}
       />

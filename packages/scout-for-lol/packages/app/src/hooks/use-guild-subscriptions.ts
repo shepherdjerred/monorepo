@@ -44,17 +44,18 @@ function excludeAramMessage(result: {
 export function useInvalidateSubscriptions() {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  return () => {
+  return async () => {
     // pathKey matches both the plain and infinite query caches.
-    for (const queryKey of [
+    const queryKeys = [
       trpc.subscription.list.pathKey(),
       trpc.subscription.permissionErrors.pathKey(),
       trpc.subscription.listAuditLog.pathKey(),
       trpc.player.getPlayer.pathKey(),
       trpc.player.listPlayers.pathKey(),
-    ]) {
-      void queryClient.invalidateQueries({ queryKey });
-    }
+    ];
+    await Promise.all(
+      queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    );
   };
 }
 
@@ -125,9 +126,9 @@ export function useSubscriptionActions(
   const excludeAram = useMutation(
     trpc.subscription.excludeQueues.mutationOptions({
       meta: analyticsMeta("subscription_channel_filters_set"),
-      onSuccess: (result) => {
+      onSuccess: async (result) => {
         notice.done(excludeAramMessage(result));
-        invalidate();
+        await invalidate();
       },
       onError: (err) => {
         notice.failed(err.message);
@@ -137,11 +138,11 @@ export function useSubscriptionActions(
   const remove = useMutation(
     trpc.subscription.remove.mutationOptions({
       meta: analyticsMeta("subscription_removed"),
-      onSuccess: (result) => {
+      onSuccess: async (result) => {
         const outcome = removeResultOutcome(result);
         if (outcome.ok) {
           notice.done(outcome.message);
-          invalidate();
+          await invalidate();
           return;
         }
         notice.failed(outcome.message);

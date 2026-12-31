@@ -94,6 +94,8 @@ read is not shown. Every member holds the Player role, so **Players**,
   channel.
 - **Every channel at once** holds **Exclude ARAM for all**, **Set games for a
   channel**, and **Move channel**.
+- **More** leads to what has no panel on the page: **Hall settings**,
+  **Customs**, **Duels**, and **Dares**, each only where it is on.
 
 A channel's page lists its **Players**. **Change** on a player offers **Edit
 filters**, **Move to another channel**, **Mute** or **Unmute**, **Add channel**,

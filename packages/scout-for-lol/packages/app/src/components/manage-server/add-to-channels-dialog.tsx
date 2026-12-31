@@ -111,7 +111,7 @@ export function AddToChannelsDialog(props: AddToChannelsProps) {
       next.push(await addOne(alias, channelId));
     }
     setPending(false);
-    invalidate();
+    void invalidate();
     if (next.every((result) => result.outcome !== "failed")) {
       props.onDone(
         channelAddLines(next, props.channels)

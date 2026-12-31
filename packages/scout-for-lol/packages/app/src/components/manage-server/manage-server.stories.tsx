@@ -83,7 +83,7 @@ const meta = {
     server: {
       name: "Rift Study Group",
       ownerName: "Northstar",
-      more: [{ to: "/welcome", label: "Setup guide" }],
+      more: [],
     },
   },
 } satisfies Meta<typeof ServerOverviewView>;
@@ -132,7 +132,10 @@ export const LongNames: Story = {
     server: {
       name: LONG,
       ownerName: "Northstar",
-      more: [{ to: "/welcome", label: "Setup guide" }],
+      more: [
+        { to: `/g/${MANAGE_GUILD_ID}/hall-of-fame`, label: "Hall settings" },
+        { to: `/duels/${MANAGE_GUILD_ID}`, label: "Duels" },
+      ],
     },
   },
 };

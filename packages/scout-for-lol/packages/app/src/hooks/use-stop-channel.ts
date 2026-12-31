@@ -57,7 +57,7 @@ export function useStopChannel(input: {
     }
     setPending(false);
     setFailures(failed);
-    invalidate();
+    await invalidate();
     const removed = aliases.length - failed.length;
     if (removed > 0) {
       input.onDone(

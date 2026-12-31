@@ -110,7 +110,7 @@ export function ServerOverviewView(props: {
   const changed = (message: string) => {
     notice.done(message);
     setDialog(undefined);
-    invalidate();
+    void invalidate();
   };
   const forms = useSubscriptionForms({
     guildId,
@@ -213,7 +213,7 @@ export function ServerOverviewView(props: {
         }}
         onDone={changed}
         onAdded={() => {
-          invalidate();
+          void invalidate();
           setDialog(undefined);
         }}
       />

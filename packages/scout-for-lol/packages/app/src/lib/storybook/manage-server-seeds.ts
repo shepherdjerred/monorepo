@@ -58,6 +58,8 @@ export type ManageWorld = {
   permissions?: readonly Permission[];
   isOwner?: boolean;
   failing?: boolean;
+  /** Whether custom games and the Hall of Fame are on. */
+  features?: boolean;
 };
 
 function subscriptionItems(names: readonly string[]) {
@@ -236,8 +238,8 @@ export function manageWorld(world: ManageWorld = {}): StorySeed {
         icon: null,
         isOwner: world.isOwner ?? true,
         isDiscordAdmin: world.isOwner ?? true,
-        customsHistoryAvailable: false,
-        hallOfFameEnabled: false,
+        customsHistoryAvailable: world.features ?? false,
+        hallOfFameEnabled: world.features ?? false,
         permissions: [...(world.permissions ?? ALL_PERMISSIONS)],
       },
     ]);
