@@ -9,28 +9,6 @@ const signedBuild = z.object({
   inputDigest: z.string(),
 });
 
-export function signedArtifactArgument(
-  args: readonly string[],
-  platform: string,
-): string | undefined {
-  if (args.length === 0) return undefined;
-  const artifact = args[1];
-  if (
-    artifact === undefined ||
-    artifact.length === 0 ||
-    args.length !== 2 ||
-    args[0] !== "--from-signed-artifact"
-  ) {
-    throw new Error(
-      "Usage: bun run install:local [--from-signed-artifact <file>]",
-    );
-  }
-  if (platform !== "darwin") {
-    throw new Error("Signed Toolkit artifact installation requires macOS");
-  }
-  return artifact;
-}
-
 /** Run against the staged file, before replacing or executing the live binary. */
 export async function verifySignedToolkit(
   stagedPath: string,

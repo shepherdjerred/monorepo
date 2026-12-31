@@ -8,7 +8,6 @@ import {
   rm,
 } from "node:fs/promises";
 import path from "node:path";
-import { z } from "zod";
 
 export type InstallPlatform = "darwin" | "linux" | "win32";
 
@@ -204,9 +203,9 @@ export type InstallBinaryOptions = {
     | ((stagedPath: string, identifierName: string) => Promise<void>)
     | undefined;
   readonly fs?: Partial<InstallBinaryFs> | undefined;
+  readonly beforeReplace?: (() => void) | undefined;
 };
 
-const ErrnoSchema = z.looseObject({ code: z.string() });
 const IGNORED_STALE_CODES = new Set([
   "ENOENT",
   "EPERM",
@@ -216,8 +215,9 @@ const IGNORED_STALE_CODES = new Set([
 ]);
 
 function errorCode(error: unknown): string | undefined {
-  const parsed = ErrnoSchema.safeParse(error);
-  return parsed.success ? parsed.data.code : undefined;
+  if (error === null || typeof error !== "object") return undefined;
+  const code: unknown = Reflect.get(error, "code");
+  return typeof code === "string" ? code : undefined;
 }
 
 function isIgnoredStaleError(error: unknown): boolean {
@@ -299,14 +299,22 @@ async function installWindowsBinary(params: {
   readonly tmpPath: string;
   readonly oldPath: string;
   readonly fsOps: InstallBinaryFs;
+  readonly beforeReplace: InstallBinaryOptions["beforeReplace"];
 }): Promise<void> {
-  const { source, destination, tmpPath, oldPath, fsOps } = params;
+  const { source, destination, tmpPath, oldPath, fsOps, beforeReplace } =
+    params;
   await cleanStaleWindowsBinaries(
     path.dirname(destination),
     path.basename(destination),
     fsOps,
   );
   await fsOps.copyFile(source, tmpPath);
+  try {
+    beforeReplace?.();
+  } catch (error) {
+    await bestEffortRm(tmpPath, fsOps);
+    throw error;
+  }
   const movedOld = await moveExistingBinaryToOld(
     destination,
     oldPath,
@@ -345,6 +353,7 @@ async function installPosixBinary(params: {
     if (options.sign !== undefined) {
       await options.sign(tmpPath, path.basename(destination));
     }
+    options.beforeReplace?.();
     await fsOps.rename(tmpPath, destination);
   } catch (error) {
     await bestEffortRm(tmpPath, fsOps);
@@ -387,6 +396,7 @@ export async function installBinary(
       tmpPath,
       oldPath,
       fsOps,
+      beforeReplace: options.beforeReplace,
     });
     return;
   }

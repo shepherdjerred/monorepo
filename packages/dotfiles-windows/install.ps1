@@ -22,7 +22,7 @@ $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [En
 
 # MSYS2 fish shares the Windows home and PATH, so it reads the chezmoi-managed
 # ~/.config/fish and finds native tools.
-Invoke-Native { & "$msys\usr\bin\bash.exe" -lc 'pacman -S --needed --noconfirm fish' }
+Invoke-Native { & "$msys\usr\bin\bash.exe" -lc 'pacman -S --needed --noconfirm fish diffutils' }
 $nsswitch = "$msys\etc\nsswitch.conf"
 (Get-Content $nsswitch) -replace '^db_home:.*$', 'db_home: windows' | Set-Content $nsswitch
 [Environment]::SetEnvironmentVariable('MSYS2_PATH_TYPE', 'inherit', 'User')

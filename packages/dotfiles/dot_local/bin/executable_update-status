@@ -1,0 +1,63 @@
+#!/bin/sh
+
+# The assistant-host profile can run this without Bun or Toolkit enrollment.
+export LC_ALL=C
+status=0
+
+printf '\nDevice update status\n'
+
+if packages=$(HOMEBREW_NO_AUTO_UPDATE=1 brew outdated --json=v2 --greedy-auto-updates) \
+  && outdated=$(printf '%s\n' "$packages" | jq -er '
+        if (.formulae | type) != "array" or (.casks | type) != "array" then
+            error("unexpected Homebrew inventory")
+        else
+            [.formulae[], .casks[] | "\(.name) \(.current_version)"] | join(", ")
+        end
+    '); then
+  if [ -n "$outdated" ]; then
+    printf 'Pending Homebrew updates: %s\n' "$outdated"
+  else
+    printf 'Current Homebrew packages\n'
+  fi
+else
+  printf 'Failed to check Homebrew updates\n' >&2
+  status=1
+fi
+
+if updates=$(/usr/bin/timeout 90 /usr/sbin/softwareupdate --list 2>&1); then
+  if printf '%s\n' "$updates" | grep -q '^[*] Label:'; then
+    printf 'Pending Apple Software Update entries:\n'
+    printf '%s\n' "$updates" | awk '/^[*] Label:|^[[:space:]]+Title:/ { print "  " $0 }'
+  elif printf '%s\n' "$updates" | grep -q 'No new software available'; then
+    printf 'Current macOS according to Software Update\n'
+  else
+    printf 'Failed to interpret Apple Software Update: %s\n' "$updates" >&2
+    status=1
+  fi
+else
+  printf 'Failed to check Apple Software Update: %s\n' "$updates" >&2
+  status=1
+fi
+
+if versions=$(tailscale version --json --daemon) \
+  && pair=$(printf '%s\n' "$versions" | jq -er '
+        .majorMinorPatch as $client | .daemonLong as $daemon
+        | if ($client | type) == "string" and ($daemon | type) == "string" then
+            [($client | capture("^(?<v>[0-9]+\\.[0-9]+\\.[0-9]+)").v),
+             ($daemon | capture("^(?<v>[0-9]+\\.[0-9]+\\.[0-9]+)").v)] | @tsv
+        else error("missing Tailscale client or daemon version") end
+    '); then
+  tab=$(printf '\t')
+  client=${pair%%"$tab"*}
+  daemon=${pair#*"$tab"}
+  if [ "$client" = "$daemon" ]; then
+    printf 'Current Tailscale daemon for installed client (%s)\n' "$daemon"
+  else
+    printf 'Pending Tailscale version reconciliation: running daemon %s, installed client %s\n' "$daemon" "$client"
+  fi
+else
+  printf 'Failed to check the running Tailscale version\n' >&2
+  status=1
+fi
+
+exit "$status"

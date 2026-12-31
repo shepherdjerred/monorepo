@@ -155,17 +155,25 @@ directly via `~/.local/bin/bun.exe`) to keep this PC up to date:
 1. Runs `chezmoi update --init` (fail-fast).
 2. Queries `winget upgrade --source winget`, upgrades managed non-game IDs
    from `packages.yaml` (minus `upgrade_exclude`), and refreshes `~/.local/bin`
-   shims if a portable CLI upgraded. When run non-elevated, upgrades user-scope
-   packages only and lists any pending machine-scope packages (run `update` in
-   an Administrator terminal or pass `--include-machine` to upgrade those too).
-3. In parallel, runs `mise upgrade`, MSYS2 `pacman -Syu` followed by `fisher
-   update` and `fish_update_completions`, direct updaters for non-winget agent
+   shims if a portable CLI upgraded. A non-elevated run finishes user-scope
+   WinGet work, then requests UAC once for eligible machine-scope packages.
+   The elevated pass requests silent installers and writes a transcript
+   under `~/.local/state/dotfiles-update`. Declining UAC or running without an
+   interactive Windows session leaves those packages pending.
+3. In parallel, runs `mise upgrade`, the full MSYS2 package upgrade, Fish
+   maintenance, direct updaters for non-winget agent
    CLIs (`grok update`), conditional Neovim Lazy sync,
-   and `bun run install:local` in `packages/toolkit`.
-4. Prints a read-only drift summary of any untracked non-game, non-runtime
-   `winget` packages not yet in `packages.yaml`.
+   and `bun run install:local --if-stale` in `packages/toolkit`.
+   An MSYS2 core upgrade waits for active MSYS2 processes to close unless
+   `--allow-msys2-restart` is passed. The full upgrade installs `diffutils`
+   for Fisher, and Fisher waits when `cmp.exe` is unavailable.
+4. Reports untracked non-game, non-runtime WinGet packages and prints a
+   completion summary with pending work and failures. Pending work is
+   informational. Failed commands produce a nonzero exit code.
 
-Flags: `--dry-run`, `--all`, `--include-machine`, `--wsl` (also runs
+Flags: `--dry-run` (shows plans without requesting UAC), `--all`,
+`--include-machine` (retained for compatibility), `--allow-msys2-restart`,
+`--wsl` (also runs
 `~/bin/update.ts` inside `Ubuntu-24.04`), `--skip-chezmoi`, `--skip-winget`,
 `--skip-toolkit`, `--source <dir>`.
 

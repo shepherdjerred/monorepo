@@ -1,12 +1,8 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type {
-  CaptureCommand,
-  Command,
-  CommandOutput,
-  RunCommand,
-} from "./update_windows_core.ts";
+import type { Command, RunCommand } from "./update-command.ts";
+import type { CaptureCommand, CommandOutput } from "./update_windows_core.ts";
 
 const POWERSHELL = String.raw`C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`;
 

@@ -118,7 +118,7 @@ export function isWindowsRuntimeWingetId(id: string): boolean {
   return RUNTIME_WINGET_PREFIXES.some((pattern) => pattern.test(id));
 }
 
-function isLikelyWingetId(token: string): boolean {
+export function isLikelyWingetId(token: string): boolean {
   return WINGET_ID_REGEX.test(token) && !DOTTED_VERSION_REGEX.test(token);
 }
 
