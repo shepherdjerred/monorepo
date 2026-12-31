@@ -1,5 +1,5 @@
 import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/ports/types.ts";
-import type { EnrichmentProposal } from "@shepherdjerred/finance/enrichment/types.ts";
+import type { GroomingStore } from "./grooming/types.ts";
 import { ACCOUNT_GROUP_META, INITIAL_ACCOUNTS } from "./demo-accounts.ts";
 import { CASHFLOW_PERIODS, createInitialBudgets } from "./demo-financials.ts";
 import { HISTORICAL_MONTHS } from "./demo-history.ts";
@@ -14,7 +14,6 @@ import {
   type DemoTxState,
 } from "./demo-store-ops.ts";
 import {
-  demoApplyEnrichmentProposals,
   demoIngestConnectorSyncResult,
   type ConnectorIngestSummary,
 } from "./demo-store-sync-ops.ts";
@@ -139,13 +138,11 @@ export type FinanceStore = {
     source: SourceId,
     result: ConnectorSyncResult,
   ) => MaybePromise<ConnectorIngestSummary>;
-  readonly applyEnrichmentProposals: (
-    proposals: readonly EnrichmentProposal[],
-  ) => MaybePromise<{ readonly appliedCount: number }>;
   readonly getMailboxCursor: () => MaybePromise<number>;
   readonly setMailboxCursor: (cursor: number) => MaybePromise<number>;
   /** Present when a database backs the store. */
   readonly accountAdmin?: AccountAdmin;
+  readonly grooming?: GroomingStore;
   readonly importMonarchData?: (
     transactionsCsv: string,
     balancesCsv?: string,
@@ -362,9 +359,6 @@ export function createDemoFinanceStore(): FinanceStore {
       );
       return summary;
     },
-
-    applyEnrichmentProposals: (proposals) =>
-      demoApplyEnrichmentProposals(txState, proposals),
 
     getMailboxCursor: () => mailboxCursor,
 

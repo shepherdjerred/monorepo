@@ -40,6 +40,15 @@ export function loadBootstrap(
   return BootstrapSchema.parse(env);
 }
 
+/** Limits for one model categorization run (`src/enrichment/llm`). */
+const LlmCategorizerLimitsSchema = z.strictObject({
+  maxConcurrency: z.int().min(1).max(8),
+  maxCallsPerRun: z.int().positive(),
+  maxCostUsdPerRun: z.number().positive(),
+  largeAmountCents: z.int().positive(),
+  callTimeoutMs: z.int().positive(),
+});
+
 export function createBehaviorConfig() {
   return defineConfig({
     definition: {
@@ -47,6 +56,18 @@ export function createBehaviorConfig() {
         schema: z.boolean(),
         sources: ["default"],
         default: true,
+      },
+      llmCategorizerLimits: {
+        schema: LlmCategorizerLimitsSchema,
+        sources: ["default"],
+        // Below the daily budget of the `finance` key in packages/llm-policy.
+        default: {
+          maxConcurrency: 4,
+          maxCallsPerRun: 1500,
+          maxCostUsdPerRun: 2,
+          largeAmountCents: 50_000,
+          callTimeoutMs: 90_000,
+        },
       },
     },
     sources: {},

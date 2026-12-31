@@ -3,19 +3,10 @@ import type {
   NormalizedAccount,
   NormalizedTransaction,
 } from "@shepherdjerred/finance/connectors/ports/types.ts";
-import { absCents } from "@shepherdjerred/finance/engine/money.ts";
-import type { EnrichmentProposal } from "@shepherdjerred/finance/enrichment/types.ts";
 import type { DemoTxState } from "./demo-store-ops.ts";
-import {
-  mapNormalizedAccountGroup,
-  reconcileSplitCents,
-} from "./enrichment-apply-helpers.ts";
-import {
-  centsToDollars,
-  dollarsToCents,
-  formatShortDate,
-} from "./prisma-store-mappers.ts";
-import type { Account, Transaction, TransactionSplit } from "./types.ts";
+import { mapNormalizedAccountGroup } from "./enrichment-apply-helpers.ts";
+import { centsToDollars, formatShortDate } from "./prisma-store-mappers.ts";
+import type { Account, Transaction } from "./types.ts";
 
 export type ConnectorIngestSummary = {
   readonly transactionsIngested: number;
@@ -153,70 +144,4 @@ export function demoIngestConnectorSyncResult(params: {
     balancesUpdated: updatedBalanceAccounts.size,
     syncedAt: result.syncedAt,
   };
-}
-
-function applyProposalToDemoTx(
-  existing: Transaction,
-  proposal: EnrichmentProposal,
-): Transaction {
-  const targetAbsCents = absCents(dollarsToCents(existing.amount));
-  const splitProposals = proposal.splits ?? [];
-  const reconciled = reconcileSplitCents(targetAbsCents, splitProposals);
-  const mappedSplits: TransactionSplit[] | undefined =
-    reconciled.length > 0
-      ? splitProposals.map((s, idx) => ({
-          id: `${existing.id}-split-${String(idx)}`,
-          item: s.label,
-          sku: "",
-          category:
-            s.category ?? proposal.proposedCategory ?? existing.category,
-          amount: centsToDollars(reconciled[idx] ?? 0n),
-        }))
-      : undefined;
-
-  const nextStatus =
-    proposal.status === "auto_approved" ? "approved" : "review";
-  const nextCategory =
-    mappedSplits === undefined
-      ? (proposal.proposedCategory ?? existing.category)
-      : `Split (${String(mappedSplits.length)} items)`;
-  const nextNote = proposal.note.length > 0 ? proposal.note : existing.note;
-
-  return {
-    ...existing,
-    merchant: proposal.proposedMerchant ?? existing.merchant,
-    category: nextCategory,
-    source: proposal.vendor ?? existing.source,
-    sourceTruth: existing.sourceTruth || proposal.sourceTruth,
-    confidence: Math.max(existing.confidence, proposal.confidence),
-    status: nextStatus,
-    kind: mappedSplits === undefined ? existing.kind : "split",
-    ...(nextNote === undefined ? {} : { note: nextNote }),
-    ...(mappedSplits === undefined ? {} : { splits: mappedSplits }),
-    audit: [
-      ...existing.audit.map((a) => ({ ...a, latest: false })),
-      {
-        ts: "Just now",
-        text: `Enriched (${nextStatus})${proposal.vendor === null ? "" : ` via ${proposal.vendor}`}`,
-        latest: true,
-      },
-    ],
-  };
-}
-
-export function demoApplyEnrichmentProposals(
-  txState: DemoTxState,
-  proposals: readonly EnrichmentProposal[],
-): { readonly appliedCount: number } {
-  const byId = new Map<string, EnrichmentProposal>(
-    proposals.map((p) => [p.transactionId, p]),
-  );
-  let appliedCount = 0;
-  txState.transactions = txState.transactions.map((tx) => {
-    const proposal = byId.get(tx.id);
-    if (proposal === undefined) return tx;
-    appliedCount += 1;
-    return applyProposalToDemoTx(tx, proposal);
-  });
-  return { appliedCount };
 }

@@ -35,6 +35,7 @@ export const GATEWAY_WORKLOADS = [
   "hermes",
   "herdr-naming",
   "monarch",
+  "finance",
   "mc-harness",
   "pr-fleet",
   "developer",

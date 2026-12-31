@@ -83,6 +83,19 @@ export function categoryTypeForName(name: string): CategoryType {
   return "expense";
 }
 
+/** What filing money under a category claims it did. */
+export type CategoryPurpose = CategoryType | "debt payment" | "investment";
+
+export function categoryPurpose(
+  name: string,
+  type: CategoryType,
+): CategoryPurpose {
+  const key = name.trim().toLowerCase();
+  if (DEBT_CATEGORIES.has(key)) return "debt payment";
+  if (INVESTMENT_CATEGORIES.has(key)) return "investment";
+  return type;
+}
+
 /** The far side of a payment or trade, already counted where the cash moved. */
 function isInternalMove(tx: FlowTransaction, category: string): boolean {
   if (tx.isTransfer || tx.categoryType === "transfer") return true;

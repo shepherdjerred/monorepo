@@ -340,16 +340,16 @@
     "packages/finance": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 25056,
-        "modules": 126,
-        "transitivePairs": 1431,
+        "sourceLines": 26549,
+        "modules": 138,
+        "transitivePairs": 1786,
         "edgesPerModule": 3.42,
-        "exports": 609,
+        "exports": 646,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 8
+        "workspaceDeps": 10
       },
-      "reason": "1. Requirement: real 401(k), brokerage and card balances from SnapTrade, and an honest state for every source (connected, stale, needs login, failing, not configured) that the Sources page, health endpoint, metric and alerts share. 2. Existing module: SyncConnection rows and the connector registry are reused, but nothing in finance derived health from them; the old health check only counted configured adapters, and packages/monarch reads Monarch's API rather than the institutions. The new ledger modules (connections, source-health, estimates, account-links, walletfeed) also take code out of prisma-store. 3. Deleted in exchange: the Teller, Fidelity, Robinhood (two) and Costco adapters, the adapters index and the inactive collector deployment."
+      "reason": "1. Requirement: replace Monarch Money's transaction grooming: a model categorizer on the LLM gateway, batched grooming with reasons, stored finance emails, and source health. 2. Existing module: packages/monarch holds the old classifier but is tied to Monarch's API and is being removed; llm-runtime and llm-policy provide the model calls. 3. Deleted in exchange: the Teller, Fidelity, Robinhood and Costco adapters and the collector deployment in this stack; packages/monarch (12,315 lines) at the end of it."
     },
     "packages/flags": {
       "mode": "growing",

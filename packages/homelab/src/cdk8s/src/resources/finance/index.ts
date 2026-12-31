@@ -12,9 +12,11 @@ import {
 import {
   externalHttpsEgressRule,
   flagsEgress,
+  llmGatewayEgress,
   nsPeer,
   otlpEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { llmDedicatedKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { MAILBOX_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/mailbox/index.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
@@ -54,6 +56,7 @@ export function createFinanceDeployment(chart: Chart) {
     extraEnv: {
       ...flagsEnv({ deployment: "finance/prod" }),
       ...telemetryEnv({ serviceName: "finance" }),
+      ...llmDedicatedKeyEnvVars(chart, "finance"),
       WALLETFEED_HMAC_SECRET: EnvValue.fromSecretValue({
         secret: credentialsSecret,
         key: "WALLETFEED_HMAC_SECRET",
@@ -78,6 +81,7 @@ export function createFinanceDeployment(chart: Chart) {
     extraEgress: [
       flagsEgress(),
       otlpEgress(),
+      llmGatewayEgress(),
       externalHttpsEgressRule(),
       { to: [MAILBOX_ENDPOINT.peer()], ports: [MAILBOX_ENDPOINT.tcp()] },
     ],

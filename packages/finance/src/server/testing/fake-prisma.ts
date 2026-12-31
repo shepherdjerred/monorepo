@@ -20,6 +20,8 @@ import {
 } from "./fake-transactions.ts";
 
 import { createAccountDelegates } from "./fake-accounts.ts";
+import { createEmailDelegate } from "./fake-emails.ts";
+
 function createCategoryDelegates(
   state: FakeFinanceState,
 ): Pick<FinancePrismaTx, "categoryGroup" | "category" | "budgetAllocation"> {
@@ -149,12 +151,14 @@ export function createFakeFinancePrisma(): {
     rules: new Map(),
     connections: new Map(),
     audits: [],
+    emails: new Map(),
     disconnected: false,
   };
 
   const tx: FinancePrismaTx = {
     ...createAccountDelegates(state),
     ...createCategoryDelegates(state),
+    financeEmailRef: createEmailDelegate(state),
     transaction: createTransactionDelegate(state),
     recurringSeries: {
       findMany: () =>

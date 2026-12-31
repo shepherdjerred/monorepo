@@ -6,7 +6,12 @@ import {
   resolveMigrationsDir,
   runCliPrismaMigrations,
 } from "@shepherdjerred/prisma-migrator";
-import { type Bootstrap, loadBootstrap } from "./config.ts";
+import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
+import {
+  type Bootstrap,
+  createBehaviorConfig,
+  loadBootstrap,
+} from "./config.ts";
 import { SimpleFinAdapter } from "./connectors/adapters/simplefin.ts";
 import { SnapTradeAdapter } from "./connectors/adapters/snaptrade.ts";
 import { ConnectorRegistry } from "./connectors/ports/registry.ts";
@@ -14,7 +19,8 @@ import {
   initializeObservability,
   shutdownObservability,
 } from "./observability.ts";
-import { startServer } from "./server.ts";
+import { createLlmCategorizerRun } from "./enrichment/llm/categorizer.ts";
+import { type CreateHandlerOptions, startServer } from "./server.ts";
 import type { SourceId } from "./server/ledger/source-health.ts";
 import { createPrismaFinanceStore } from "./server/prisma-store.ts";
 
@@ -79,6 +85,23 @@ function configureSources(config: Bootstrap): {
   return { connectorRegistry, sources };
 }
 
+/** Without the gateway's settings grooming runs on rules and history alone. */
+function configureModel(): Pick<CreateHandlerOptions, "startModelRun"> {
+  const credentials = providerCredentialsFromEnv(Bun.env, {
+    caller: "finance",
+  });
+  if (credentials.gateway === undefined) return {};
+  const behavior = createBehaviorConfig();
+  return {
+    startModelRun: async (metricsRegister) =>
+      createLlmCategorizerRun({
+        credentials,
+        limits: await behavior.value("llmCategorizerLimits"),
+        metricsRegister,
+      }),
+  };
+}
+
 async function runFinanceMain(): Promise<void> {
   await runWithServerErrors(() => {
     const config = loadBootstrap();
@@ -95,6 +118,7 @@ async function runFinanceMain(): Promise<void> {
         ? { clientRoot }
         : {}),
       connectorRegistry,
+      ...configureModel(),
     });
     const shutdown = () => {
       void (async () => {

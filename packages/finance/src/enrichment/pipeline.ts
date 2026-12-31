@@ -132,7 +132,7 @@ function toVendorContext(
 function resolveConfidenceAndStatus(
   decision: CategorizationDecision,
   evidence: VendorMatchEvidence | undefined,
-  threshold: number,
+  options: { readonly threshold: number; readonly hasCategory: boolean },
 ): { readonly confidence: number; readonly status: EnrichmentDecisionStatus } {
   if (decision.blockedByTransferGuard.length > 0) {
     return { confidence: 0, status: "review" };
@@ -141,8 +141,11 @@ function resolveConfidenceAndStatus(
     return { confidence: decision.confidence, status: decision.status };
   }
   const confidence = evidence?.confidence ?? decision.confidence;
+  // A receipt proves the purchase, not a category nobody has chosen.
   const vendorAutoApproved =
-    evidence?.sourceTruth === true && confidence >= threshold;
+    options.hasCategory &&
+    evidence?.sourceTruth === true &&
+    confidence >= options.threshold;
   return {
     confidence,
     status: vendorAutoApproved ? "auto_approved" : decision.status,
@@ -184,7 +187,10 @@ function assembleProposal(
   const { confidence, status } = resolveConfidenceAndStatus(
     decision,
     evidence,
-    threshold,
+    {
+      threshold,
+      hasCategory: (decision.category ?? tx.category ?? null) !== null,
+    },
   );
   return {
     transactionId: tx.id,
@@ -192,7 +198,11 @@ function assembleProposal(
     sourceTruth: evidence?.sourceTruth ?? false,
     confidence,
     status,
-    note: evidence?.note ?? decision.reasoning ?? "",
+    note: evidence?.note ?? "",
+    reason: decision.reasoning ?? "",
+    ...(decision.suggestedCategory === undefined
+      ? {}
+      : { suggestedCategory: decision.suggestedCategory }),
     emailRefIds: evidence?.emailRefIds ?? [],
     ...optionalProposalFields(evidence, decision),
   };
@@ -271,16 +281,18 @@ export async function runEnrichmentPipeline(
     input.emails,
   );
 
-  const proposals: EnrichmentProposal[] = [];
-  for (const tx of input.transactions) {
-    const evidence = vendorEvidenceByTx.get(tx.id);
-    const decision = await categorizeTransaction(
-      tx,
-      categorizationContext,
-      toVendorContext(evidence),
-    );
-    proposals.push(assembleProposal(tx, evidence, decision, threshold));
-  }
+  // The model adapter limits its own concurrency.
+  const proposals = await Promise.all(
+    input.transactions.map(async (tx) => {
+      const evidence = vendorEvidenceByTx.get(tx.id);
+      const decision = await categorizeTransaction(
+        tx,
+        categorizationContext,
+        toVendorContext(evidence),
+      );
+      return assembleProposal(tx, evidence, decision, threshold);
+    }),
+  );
 
   return {
     proposals,

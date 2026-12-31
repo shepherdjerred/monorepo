@@ -781,6 +781,30 @@
       }
     },
     {
+      "name": "finance",
+      "workload": "finance",
+      "owner": "homelab",
+      "description": "Finance: transaction categorizer and merchant research",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna", "gpt-6.1-terra"],
+      "rpmLimit": 240,
+      "tpmLimit": 1000000,
+      "budgets": {
+        "daily": {
+          "softUsd": 1,
+          "hardUsd": 3
+        },
+        "monthly": {
+          "softUsd": 5,
+          "hardUsd": 12
+        }
+      },
+      "onePassword": {
+        "item": "finance-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
       "name": "mc-harness",
       "workload": "mc-harness",
       "owner": "jerred",

@@ -83,3 +83,39 @@ toolkit finance account merge "<stray account>" "<real account>"
 ```
 
 Every correction is recorded in `audit_events`.
+
+## How transactions are groomed
+
+The daily Temporal run calls `POST /internal/enrichment/daily` until nothing is
+left. Each call (`src/server/grooming`) reads the whole review queue, decides
+what it can, asks the model about at most 25 rows and saves.
+
+1. Rules, then what a person filed for the same merchant before. Finance's own
+   approvals never count as history.
+2. Receipts and statements found in email. They add a note and items.
+3. The model, for everything else.
+
+- A decision is filed without review at 0.90 confidence or more. Below that the
+  best guess is shown with its reason in `externalRefs.grooming`.
+- A change between income, expense and transfer is only ever a suggestion.
+- The model is not asked again about a row until its receipt, notes, the hints
+  or the category list change.
+- A person's note, and a row reviewed while the model was answering, are kept.
+
+Hints are plain sentences for the model, or `pattern => Category` lines that act
+as rules. Emails are kept in `finance_email_refs`.
+
+## How the model sorts transactions
+
+Rules and merchant history come first. `createLlmCategorizerRun`
+(`src/enrichment/llm`) handles what is left, through the LLM gateway:
+
+- One cheap call sorts each transaction. An unsure or large result, or an
+  untyped transaction that would become a transfer or income, gets a second
+  call on a stronger model. An unsure one also gets a web search first, which
+  sees only the merchant and its bank description.
+- A failed call gives no category. `summary()` lists each failure and its kind.
+- The run stops at the limits in `llmCategorizerLimits` (`src/config.ts`), when
+  a gateway budget is spent, or after three failures in a row.
+- The pipeline, not the model, blocks changes between income, expense and
+  transfer, and decides what to approve.

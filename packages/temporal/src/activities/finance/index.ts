@@ -1,6 +1,7 @@
 import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import { z } from "zod";
+import { GroomingBatchSchema, groomInBatches } from "./grooming.ts";
 
 const CONNECTOR_AUTH_ERROR_TYPE = "ConnectorAuthError";
 const CONNECTOR_DRIFT_ERROR_TYPE = "ConnectorDriftError";
@@ -35,19 +36,12 @@ const MailboxEventsResponseSchema = z.object({
       sender: z.string(),
       receivedAt: z.string(),
       excerptText: z.string().default(""),
+      rawBody: z.string().optional(),
       financeRelevant: z.boolean(),
     }),
   ),
 });
 const MailboxIngestResponseSchema = z.object({ ingestedCount: NonNegInt });
-const DailyEnrichmentResponseSchema = z.object({
-  enrichedAt: z.string(),
-  transactionsProcessed: NonNegInt,
-  tier1Categorized: NonNegInt,
-  tier2Categorized: NonNegInt,
-  tier3Categorized: NonNegInt,
-  uncategorizedRemaining: NonNegInt,
-});
 const SourceHealthResponseSchema = z.object({
   checkedAt: z.string(),
   sources: z.array(
@@ -243,7 +237,8 @@ async function pollMailboxSinceCursor(
   });
   const financeRelevant = res.events.filter((e) => e.financeRelevant);
   let ingestedCount = 0;
-  if (financeRelevant.length > 0) {
+  // Also without finance mail, or the same pages would be read again.
+  if (financeRelevant.length > 0 || res.nextCursor > res.previousCursor) {
     hb(deps, "ingest-mailbox-events");
     const ingest = await requestJson(c.fetchImpl, {
       url: `${c.financeBaseUrl}/internal/mailbox/ingest`,
@@ -278,17 +273,20 @@ async function runDailyEnrichment(
   deps: FinanceActivityDependencies = {},
 ) {
   const c = resolveConfig(deps);
-  hb(deps, "run-daily-enrichment");
-  const result = await requestJson(c.fetchImpl, {
-    url: `${c.financeBaseUrl}/internal/enrichment/daily`,
-    method: "POST",
-    token: c.financeInternalToken,
-    schema: DailyEnrichmentResponseSchema,
-    label: "finance.runDailyEnrichment",
-    body: input,
-  });
-  hb(deps, "daily-enrichment-complete");
-  return result;
+  return groomInBatches(
+    () =>
+      requestJson(c.fetchImpl, {
+        url: `${c.financeBaseUrl}/internal/enrichment/daily`,
+        method: "POST",
+        token: c.financeInternalToken,
+        schema: GroomingBatchSchema,
+        label: "finance.runDailyEnrichment",
+        body: input,
+      }),
+    () => {
+      hb(deps, "run-daily-enrichment");
+    },
+  );
 }
 
 async function verifyAdapterHealth(deps: FinanceActivityDependencies = {}) {

@@ -6,6 +6,7 @@ import type {
   CategorizationRule as PrismaCategorizationRule,
   Category as PrismaCategory,
   CategoryGroup as PrismaCategoryGroup,
+  FinanceEmailRef,
   Prisma,
   RecurringSeries as PrismaRecurringSeries,
   SyncConnection as PrismaSyncConnection,
@@ -54,6 +55,7 @@ export type FakeFinanceState = {
   readonly rules: Map<string, PrismaCategorizationRule>;
   readonly connections: Map<string, PrismaSyncConnection>;
   readonly audits: PrismaAuditEvent[];
+  readonly emails: Map<string, FinanceEmailRef>;
   disconnected: boolean;
 };
 
