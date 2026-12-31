@@ -18,7 +18,9 @@ Replaces `discord.js-selfbot-v13` for voice/Go-Live streaming services (`@shephe
 - `@shepherdjerred/discord-user-gateway/dispatch` (`src/dispatch.ts`) — `GatewaySessionState` (user/session/guild hydration)
 - `@shepherdjerred/discord-user-gateway/events` (`src/events.ts`) — `GatewayEventHub` (typed event emitter)
 - `@shepherdjerred/discord-user-gateway/gateway` (`src/gateway.ts`) — `GatewayHeartbeatController` and `GatewaySocketSession`
-- `@shepherdjerred/discord-user-gateway/rest` (`src/rest.ts`) — `postStreamPreview` and `DiscordRestError`
+- `@shepherdjerred/discord-user-gateway/fingerprint` (`src/fingerprint.ts`) — Client profiles (`chrome`, `safari`, `firefox`, `edge`, `discord_desktop`), `X-Super-Properties` / REST / WS header builders, minimal safe headers, and live `client_build_number` resolution
+- `@shepherdjerred/discord-user-gateway/handoff` (`src/handoff.ts`) — Safe headerless token checks (`checkUserToken`), same-IP `/auth/handoff` session minting (`mintHandoffToken`), and clean session revocation (`logoutUserToken`)
+- `@shepherdjerred/discord-user-gateway/rest` (`src/rest.ts`) — `discordRestRequest`, `postStreamPreview`, `DiscordRestError`, and `DiscordRateLimitError`
 
 ## Build and test
 

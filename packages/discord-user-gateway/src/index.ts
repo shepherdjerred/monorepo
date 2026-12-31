@@ -5,6 +5,7 @@ import {
   DEFAULT_CLIENT_BUILD_NUMBER,
   buildClientProperties,
   buildGatewayUpgradeHeaders,
+  type DiscordClientProfileName,
   type DiscordClientProperties,
 } from "./fingerprint.ts";
 import { GatewayTransport } from "./gateway.ts";
@@ -54,6 +55,9 @@ export class DiscordUserGatewayClient {
   private readonly explicitGatewayUrl: string | undefined;
   private readonly gatewayUrl: string;
   private readonly apiBaseUrl: string;
+  private readonly profile: DiscordClientProfileName | undefined;
+  private readonly explicitProperties: DiscordClientProperties | undefined;
+  private readonly capabilities: number | undefined;
   private readonly fetchImpl: GatewayFetchLike | undefined;
   private readonly resolveBuildNumber: (() => Promise<number>) | undefined;
   private readonly transport: GatewayTransport;
@@ -76,6 +80,9 @@ export class DiscordUserGatewayClient {
     this.gatewayUrl = options.gatewayUrl ?? DEFAULT_GATEWAY_URL;
     this.activeGatewayUrl = this.gatewayUrl;
     this.apiBaseUrl = options.apiBaseUrl ?? DISCORD_API_BASE_URL;
+    this.profile = options.profile;
+    this.explicitProperties = options.properties;
+    this.capabilities = options.capabilities;
     this.fetchImpl = options.fetchImpl;
     this.resolveBuildNumber = options.resolveBuildNumber;
     this.transport = new GatewayTransport({
@@ -107,19 +114,15 @@ export class DiscordUserGatewayClient {
   get user(): GatewayUser | null {
     return this.state.user;
   }
-
   get token(): string | null {
     return this.activeToken;
   }
-
   get sessionId(): string | null {
     return this.state.sessionId;
   }
-
   get clientProperties(): DiscordClientProperties | null {
     return this.activeProperties;
   }
-
   guildIds(): readonly string[] {
     return this.state.guildIds();
   }
@@ -131,7 +134,6 @@ export class DiscordUserGatewayClient {
     this.events.on(event, listener);
     return this;
   }
-
   once<K extends keyof GatewayEventListenerMap>(
     event: K,
     listener: GatewayEventListenerMap[K],
@@ -139,7 +141,6 @@ export class DiscordUserGatewayClient {
     this.events.once(event, listener);
     return this;
   }
-
   off<K extends keyof GatewayEventListenerMap>(
     event: K,
     listener: GatewayEventListenerMap[K],
@@ -147,11 +148,9 @@ export class DiscordUserGatewayClient {
     this.events.off(event, listener);
     return this;
   }
-
   listenerCount(event: keyof GatewayEventListenerMap): number {
     return this.events.listenerCount(event);
   }
-
   sendOpcode(op: number, d: unknown): void {
     this.transport.sendJson({ op, d });
   }
@@ -210,10 +209,10 @@ export class DiscordUserGatewayClient {
     this.activeToken = token;
 
     const bootstrap = await resolveLoginBootstrap({
-      token,
       explicitGatewayUrl: this.explicitGatewayUrl,
       fallbackGatewayUrl: this.gatewayUrl,
-      apiBaseUrl: this.apiBaseUrl,
+      profile: this.profile,
+      explicitProperties: this.explicitProperties,
       fetchImpl: this.fetchImpl,
       resolveBuildNumber: this.resolveBuildNumber,
       onError: (error) => {
@@ -221,11 +220,6 @@ export class DiscordUserGatewayClient {
       },
     });
     if (this.isDestroyed()) throw new Error("Discord gateway client destroyed");
-    if (!bootstrap.ok) {
-      const error = new DiscordGatewayCloseError(4004);
-      this.invalidateSession(error);
-      throw error;
-    }
 
     this.activeProperties = bootstrap.properties;
     this.activeGatewayUrl = bootstrap.gatewayUrl;
@@ -281,6 +275,7 @@ export class DiscordUserGatewayClient {
         break;
       case GATEWAY_OPCODES.HEARTBEAT_ACK:
         this.transport.heartbeat.acknowledge();
+        this.events.emitHeartbeatAck();
         break;
       case GATEWAY_OPCODES.DISPATCH:
         this.handleDispatch(payload);
@@ -308,7 +303,10 @@ export class DiscordUserGatewayClient {
     if (this.activeToken === null) return;
     const properties =
       this.activeProperties ??
-      buildClientProperties(DEFAULT_CLIENT_BUILD_NUMBER);
+      buildClientProperties(
+        DEFAULT_CLIENT_BUILD_NUMBER,
+        this.profile === undefined ? undefined : { profile: this.profile },
+      );
     this.transport.sendJson(
       this.shouldResume && this.state.sessionId !== null
         ? buildResumePayload({
@@ -316,7 +314,7 @@ export class DiscordUserGatewayClient {
             sessionId: this.state.sessionId,
             seq: this.state.lastSequence,
           })
-        : buildIdentifyPayload(this.activeToken, properties),
+        : buildIdentifyPayload(this.activeToken, properties, this.capabilities),
     );
   }
 

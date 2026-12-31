@@ -5,6 +5,7 @@ import {
   buildClientProperties,
   buildDiscordRestHeaders,
   buildGatewayUpgradeHeaders,
+  buildMinimalDiscordHeaders,
   clearBuildNumberCache,
   encodeSuperProperties,
   resolveLiveClientBuildNumber,
@@ -19,6 +20,7 @@ describe("fingerprint & build number resolution", () => {
     const props = buildClientProperties(701_234, {
       launchId: "launch-1",
       launchSignature: "sig-1",
+      heartbeatSessionId: "hb-1",
     });
 
     expect(props).toMatchObject({
@@ -34,6 +36,7 @@ describe("fingerprint & build number resolution", () => {
       client_event_source: null,
       client_launch_id: "launch-1",
       launch_signature: "sig-1",
+      client_heartbeat_session_id: "hb-1",
       client_app_state: "focused",
     });
     expect(props.browser_user_agent).toContain("Chrome/156.0.0.0");
@@ -45,7 +48,10 @@ describe("fingerprint & build number resolution", () => {
 
     const wsHeaders = buildGatewayUpgradeHeaders(props);
     expect(wsHeaders).toEqual({
+      "Accept-Language": "en-US,en;q=0.9",
+      "Cache-Control": "no-cache",
       Origin: DISCORD_WEB_ORIGIN,
+      Pragma: "no-cache",
       "User-Agent": props.browser_user_agent,
     });
 
@@ -55,14 +61,47 @@ describe("fingerprint & build number resolution", () => {
       contentType: "application/json",
     });
     expect(restHeaders["Authorization"]).toBe("tok-123");
+    expect(restHeaders["X-Discord-TC"]).toBe("sl-v1");
     expect(restHeaders["Content-Type"]).toBe("application/json");
     expect(restHeaders["Origin"]).toBe(DISCORD_WEB_ORIGIN);
     expect(restHeaders["X-Super-Properties"]).toBe(encoded);
     expect(restHeaders["User-Agent"]).toBe(props.browser_user_agent);
+    expect(restHeaders["Sec-CH-UA"]).toContain('"Google Chrome"');
 
     const unauthHeaders = buildDiscordRestHeaders({ properties: props });
     expect(unauthHeaders["Authorization"]).toBeUndefined();
+    expect(unauthHeaders["X-Discord-TC"]).toBeUndefined();
     expect(unauthHeaders["Content-Type"]).toBeUndefined();
+  });
+
+  it("supports explicit non-Chrome browser profiles without Chromium client hints", () => {
+    const safariProps = buildClientProperties(700_817, { profile: "safari" });
+    expect(safariProps.browser).toBe("Safari");
+    expect(safariProps.os).toBe("Mac OS X");
+    const safariHeaders = buildDiscordRestHeaders({
+      properties: safariProps,
+      profile: "safari",
+    });
+    expect(safariHeaders["Sec-CH-UA"]).toBeUndefined();
+
+    const desktopProps = buildClientProperties(700_817, {
+      profile: "discord_desktop",
+    });
+    expect(desktopProps.browser).toBe("Discord Client");
+    expect(desktopProps.client_version).toBeDefined();
+    expect(desktopProps.native_build_number).toBeGreaterThan(0);
+  });
+
+  it("builds minimal safe REST headers with no X-Super-Properties or client hints", () => {
+    const minimal = buildMinimalDiscordHeaders({
+      token: "tok-safe",
+      contentType: "application/json",
+    });
+    expect(minimal["Authorization"]).toBe("tok-safe");
+    expect(minimal["Content-Type"]).toBe("application/json");
+    expect(minimal["X-Super-Properties"]).toBeUndefined();
+    expect(minimal["Sec-CH-UA"]).toBeUndefined();
+    expect(minimal["Origin"]).toBeUndefined();
   });
 
   it("scrapes live buildNumber from /login -> assets/web.<hash>.js and caches it", async () => {

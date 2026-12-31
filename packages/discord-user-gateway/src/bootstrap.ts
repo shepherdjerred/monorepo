@@ -1,10 +1,10 @@
 import {
   buildClientProperties,
   resolveLiveClientBuildNumber,
+  type DiscordClientProfileName,
   type DiscordClientProperties,
 } from "./fingerprint.ts";
 import type { GatewayFetchLike, GatewaySocketLike } from "./protocol.ts";
-import { DiscordRestError, fetchGatewayUrl } from "./rest.ts";
 
 export function createNativeWebSocket(
   url: string,
@@ -17,56 +17,37 @@ export function createNativeWebSocket(
 }
 
 export async function resolveLoginBootstrap(params: {
-  readonly token: string;
   readonly explicitGatewayUrl: string | undefined;
   readonly fallbackGatewayUrl: string;
-  readonly apiBaseUrl: string;
+  readonly profile: DiscordClientProfileName | undefined;
+  readonly explicitProperties: DiscordClientProperties | undefined;
   readonly fetchImpl: GatewayFetchLike | undefined;
   readonly resolveBuildNumber: (() => Promise<number>) | undefined;
   readonly onError: (error: Error) => void;
-}): Promise<
-  | {
-      readonly ok: true;
-      readonly properties: DiscordClientProperties;
-      readonly gatewayUrl: string;
-    }
-  | { readonly ok: false; readonly status: 401 }
-> {
-  const buildNumber =
-    params.resolveBuildNumber === undefined
-      ? await resolveLiveClientBuildNumber({
-          ...(params.fetchImpl === undefined
-            ? {}
-            : { fetchImpl: params.fetchImpl }),
-          onFallback: params.onError,
-        })
-      : await params.resolveBuildNumber();
-
-  const properties = buildClientProperties(buildNumber);
-
-  if (params.explicitGatewayUrl !== undefined) {
-    return { ok: true, properties, gatewayUrl: params.fallbackGatewayUrl };
-  }
-
-  try {
-    const gatewayUrl = await fetchGatewayUrl({
-      token: params.token,
-      properties,
-      apiBaseUrl: params.apiBaseUrl,
-      ...(params.fetchImpl === undefined
-        ? {}
-        : { fetchImpl: params.fetchImpl }),
-    });
-    return { ok: true, properties, gatewayUrl };
-  } catch (error) {
-    if (error instanceof DiscordRestError && error.status === 401) {
-      return { ok: false, status: 401 };
-    }
-    params.onError(
-      error instanceof Error
-        ? error
-        : new Error("Failed to resolve Discord gateway URL", { cause: error }),
+}): Promise<{
+  readonly ok: true;
+  readonly properties: DiscordClientProperties;
+  readonly gatewayUrl: string;
+}> {
+  const properties =
+    params.explicitProperties ??
+    buildClientProperties(
+      params.resolveBuildNumber === undefined
+        ? await resolveLiveClientBuildNumber({
+            ...(params.fetchImpl === undefined
+              ? {}
+              : { fetchImpl: params.fetchImpl }),
+            onFallback: params.onError,
+          })
+        : await params.resolveBuildNumber(),
+      params.profile === undefined ? undefined : { profile: params.profile },
     );
-    return { ok: true, properties, gatewayUrl: params.fallbackGatewayUrl };
-  }
+
+  // Real Discord Web never calls authenticated `GET /api/v9/gateway` before
+  // connecting — it opens `wss://gateway.discord.gg` directly.
+  return {
+    ok: true,
+    properties,
+    gatewayUrl: params.explicitGatewayUrl ?? params.fallbackGatewayUrl,
+  };
 }

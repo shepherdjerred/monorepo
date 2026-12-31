@@ -342,14 +342,17 @@ export class ToolkitDiscordUserClient {
       .safeParse(data);
     if (!parsed.success) return;
     for (const guild of parsed.data.guilds) {
-      if (guild.name !== undefined) this.guildNames.set(guild.id, guild.name);
+      const name = guild.name ?? guild.properties?.name;
+      if (name !== undefined) this.guildNames.set(guild.id, name);
     }
   }
 
   private recordGuildSummary(data: unknown): void {
     const parsed = RawGuildSummarySchema.safeParse(data);
-    if (parsed.success && parsed.data.name !== undefined) {
-      this.guildNames.set(parsed.data.id, parsed.data.name);
+    if (!parsed.success) return;
+    const name = parsed.data.name ?? parsed.data.properties?.name;
+    if (name !== undefined) {
+      this.guildNames.set(parsed.data.id, name);
     }
   }
 
