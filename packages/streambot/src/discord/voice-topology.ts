@@ -31,6 +31,29 @@ const log = logger.child("voice-topology");
  */
 const ALONE_GRACE_MS = 30_000;
 
+function nullVoiceStateDiagnostics(
+  oldState: VoiceState,
+  newState: VoiceState,
+  oldChannelId: ChannelId,
+) {
+  const oldChannel = oldState.guild.channels.cache.get(oldChannelId);
+  return {
+    guildId: oldState.guild.id,
+    channelId: oldChannelId,
+    sessionIdChanged: oldState.sessionId !== newState.sessionId,
+    oldHadSession: oldState.sessionId !== null,
+    newHasSession: newState.sessionId !== null,
+    oldServerMute: oldState.serverMute,
+    newServerMute: newState.serverMute,
+    oldServerDeaf: oldState.serverDeaf,
+    newServerDeaf: newState.serverDeaf,
+    oldStreaming: oldState.streaming,
+    oldSuppress: oldState.suppress,
+    channelMemberCount:
+      oldChannel?.isVoiceBased() === true ? oldChannel.members.size : null,
+  };
+}
+
 function parseVoiceChannelId(raw: string | null): ChannelId | null {
   if (raw === null) {
     return null;
@@ -83,12 +106,13 @@ export class VoiceTopologyWatcher {
       });
     }
     if (
-      this.handleStreamerTopology(
-        guildId.data,
-        newState.id,
+      this.handleStreamerTopology({
+        guildId: guildId.data,
+        oldState,
+        newState,
         oldChannelId,
         newChannelId,
-      )
+      })
     ) {
       return;
     }
@@ -112,12 +136,15 @@ export class VoiceTopologyWatcher {
   }
 
   /** True when the event was about the streamer itself and has been fully handled. */
-  private handleStreamerTopology(
-    guildId: GuildId,
-    userId: string,
-    oldChannelId: ChannelId | null,
-    newChannelId: ChannelId | null,
-  ): boolean {
+  private handleStreamerTopology(params: {
+    guildId: GuildId;
+    oldState: VoiceState;
+    newState: VoiceState;
+    oldChannelId: ChannelId | null;
+    newChannelId: ChannelId | null;
+  }): boolean {
+    const { guildId, oldState, newState, oldChannelId, newChannelId } = params;
+    const userId = newState.id;
     const sessions = this.deps.getSessions();
     const oldMeta =
       oldChannelId === null
@@ -147,6 +174,13 @@ export class VoiceTopologyWatcher {
         toChannelId: newChannelId,
         ...(oldMeta?.userIds === undefined ? {} : { userId }),
       });
+      log.info("streamer moved voice channels", {
+        guildId,
+        fromChannelId: oldChannelId,
+        toChannelId: newChannelId,
+        moved,
+        sessionIdChanged: oldState.sessionId !== newState.sessionId,
+      });
       if (moved) {
         this.clearAloneTimer(guildId, newChannelId);
       }
@@ -155,10 +189,10 @@ export class VoiceTopologyWatcher {
 
     if (oldChannelId !== null && newChannelId === null) {
       this.clearAloneTimer(guildId, oldChannelId);
-      log.warn("streamer voice state went null — notifying session manager", {
-        guildId,
-        channelId: oldChannelId,
-      });
+      log.warn(
+        "streamer voice state went null — notifying session manager",
+        nullVoiceStateDiagnostics(oldState, newState, oldChannelId),
+      );
       // The session manager classifies the loss (kick vs transient) via the voice ws close code
       // and decides whether to stay down or reconnect-with-resume.
       sessions.notifyStreamerDetached({

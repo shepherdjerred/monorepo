@@ -323,6 +323,7 @@ export class StreambotStreamer implements StreamerLike {
       input,
       receiveAudio: this.config.voice.enabled,
       now: this.now,
+      user: this.client.user?.username,
       ...(signal === undefined ? {} : { signal }),
       onClose: (info) => {
         if (generation === this.voiceGeneration)
@@ -332,10 +333,6 @@ export class StreambotStreamer implements StreamerLike {
       receiveObserver: this.voiceReceiveObserver,
     });
     this.streamer.voiceConnection?.setSpeaking(false);
-    log.info("joined voice", {
-      guildId: input.guildId,
-      channelId: input.channelId,
-    });
     return { guildId: input.guildId, channelId: input.channelId };
   };
 
@@ -568,7 +565,7 @@ export class StreambotStreamer implements StreamerLike {
 
   readonly leaveVoice = async (_input: LeaveVoiceInput): Promise<void> => {
     this.safeStop();
-    log.info("left voice");
+    log.info("left voice", { user: this.client.user?.username });
     await Promise.resolve();
   };
   private enterTransport(isMusic: boolean, volume: number): void {
