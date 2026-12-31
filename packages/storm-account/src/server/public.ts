@@ -3,19 +3,15 @@ import { reportServerError } from "@shepherdjerred/errors-config/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { deleteCookie, getCookie } from "hono/cookie";
+import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import {
-  SESSION_COOKIE,
-  SESSION_OPTIONS,
-  SESSION_TTL_SECONDS,
-  nowSeconds,
-  readLogin,
-  sessionToken,
-} from "./auth.ts";
+import { SESSION_COOKIE, SESSION_OPTIONS, nowSeconds } from "./auth.ts";
 import type { ChangeQueue } from "./change-queue.ts";
+import { addLoginRoutes } from "./login.ts";
 import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
-import { accountRouter } from "./rpc.ts";
+import { Connections, type ConnectionOptions } from "./connections.ts";
+import { accountRouter, connectedAccountRouter } from "./rpc.ts";
 
 export type PublicOptions = {
   queue: ChangeQueue;
@@ -23,6 +19,7 @@ export type PublicOptions = {
   origin: string;
   clientRoot: string;
   enabled: () => Promise<boolean>;
+  connections: ConnectionOptions;
   now?: () => number;
   metrics?: StormAccountMetrics;
 };
@@ -38,6 +35,8 @@ export function publicApp(options: PublicOptions) {
     now = nowSeconds,
     metrics,
   } = options;
+  const { report = reportServerError } = options.connections;
+  const connections = new Connections(options.connections, queue.store, now);
   if (metrics !== undefined) {
     attachRequestMetrics(app, metrics, "public");
   }
@@ -75,41 +74,31 @@ export function publicApp(options: PublicOptions) {
     return next();
   });
   app.onError((error, c) => {
-    reportServerError(error);
+    if (error instanceof HTTPException) {
+      // Below 500 the request was at fault, for example for being too large.
+      if (error.status >= 500) report(error);
+      return error.getResponse();
+    }
+    report(error);
     console.error("Storm Account public request failed");
     return c.text("Storm Account could not complete this request.", 500);
   });
 
-  app.get("/login", (c) => {
-    if (c.req.header("Sec-Purpose")?.includes("prefetch") === true)
-      return c.body(null, 204);
-    const currentTime = now();
-    const claims = readLogin(c.req.query("t"), loginKey, currentTime);
-    const session = sessionToken();
-    if (
-      claims === null ||
-      !queue.store.consume(
-        {
-          nonce: claims.nonce,
-          issuedAt: claims.issuedAt,
-          expiresAt: claims.expiresAt,
-          identity: {
-            kind: "minecraft",
-            subject: claims.playerId.toLowerCase(),
-          },
-        },
-        session,
-        currentTime,
-      )
-    ) {
-      return c.redirect("/settings?login=expired", 303);
-    }
-    setCookie(c, SESSION_COOKIE, session, {
-      ...SESSION_OPTIONS,
-      maxAge: SESSION_TTL_SECONDS.minecraft,
-    });
-    return c.redirect("/settings", 303);
+  const settingsPage = async () => {
+    const file = Bun.file(path.resolve(clientRoot, "index.html"));
+    return (await file.exists()) ? file.text() : null;
+  };
+
+  addLoginRoutes(app, {
+    store: queue.store,
+    loginKey,
+    origin,
+    now,
+    settingsPage,
+    sessionOf: async (c) =>
+      connections.sessionOf(c, await connections.enabled()),
   });
+  connections.addRoutes(app);
 
   app.post("/logout", (c) => {
     if (c.req.header("Origin") !== origin) return c.text("Forbidden", 403);
@@ -123,26 +112,33 @@ export function publicApp(options: PublicOptions) {
   app.all("/api/trpc/*", async (c) => {
     if (c.req.method === "POST" && c.req.header("Origin") !== origin)
       return c.text("Forbidden", 403);
+    const connected = await connections.enabled();
     return fetchRequestHandler({
       endpoint: "/api/trpc",
       req: c.req.raw,
-      router: accountRouter,
-      createContext: () => ({
-        playerId: queue.store.playerForSession(
-          getCookie(c, SESSION_COOKIE),
-          now(),
-        ),
-        queue,
-      }),
+      router: connected ? connectedAccountRouter : accountRouter,
+      createContext: ({ resHeaders }) => {
+        // Hono drops the header set above from a response it did not build.
+        resHeaders.set("Cache-Control", "no-store");
+        return {
+          playerId: queue.store.playerForSession(
+            connections.sessionOf(c, connected),
+            now(),
+          ),
+          queue,
+          connections,
+          headers: resHeaders,
+        };
+      },
     });
   });
 
   app.get("/", (c) => c.redirect("/settings"));
   app.get("/settings", async (c) => {
-    const file = Bun.file(path.resolve(clientRoot, "index.html"));
-    return (await file.exists())
-      ? c.html(await file.text())
-      : c.text("Settings build unavailable", 503);
+    const page = await settingsPage();
+    return page === null
+      ? c.text("Settings build unavailable", 503)
+      : c.html(page);
   });
   app.get("/assets/:name", async (c) => {
     const name = c.req.param("name");

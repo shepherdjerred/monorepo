@@ -135,7 +135,60 @@ function everything() {
   ].map((table) => rows(table));
 }
 
+test("ending everyone's Discord sessions leaves the others", () => {
+  const minecraft = signIn(PLAYER);
+  const discord = [signIn(DISCORD), signIn(DISCORD)];
+  // As the command does, beside the server that has the database open.
+  const beside = new AccountStore(file, TIME);
+  expect(beside.endSessionsFrom("discord")).toBe(2);
+  beside.close();
+  for (const token of discord) expect(store.session(token, TIME)).toBeNull();
+  expect(store.session(minecraft, TIME)).not.toBeNull();
+});
+
+/** Runs the real entry point, as someone would in the pod. */
+async function endDiscordSessions(database: string) {
+  const command = Bun.spawn(
+    [
+      process.execPath,
+      path.join(import.meta.dirname, "index.ts"),
+      "--end-discord-sessions",
+    ],
+    {
+      env: { STORM_ACCOUNT_DATABASE_PATH: database },
+      stderr: "pipe",
+      windowsHide: true,
+    },
+  );
+  const output = await new Response(command.stdout).text();
+  return { code: await command.exited, output };
+}
+
+test("the command that ends Discord sessions needs an existing database", async () => {
+  signIn(DISCORD);
+  expect(await endDiscordSessions(file)).toEqual({
+    code: 0,
+    output: "Ended 1 Discord sessions\n",
+  });
+  const missing = path.join(dir, "missing.sqlite");
+  expect(await endDiscordSessions(missing)).toEqual({ code: 1, output: "" });
+  expect(await Bun.file(missing).exists()).toBe(false);
+});
+
 describe("sign-in", () => {
+  test("keeps the latest username, and only for Discord", () => {
+    for (const username of ["made_up", "made_up_2"])
+      store.consume({ ...proofOf(DISCORD), username }, sessionToken(), TIME);
+    signIn(DISCORD);
+    signIn(PLAYER);
+    expect(
+      raw.query("SELECT kind, username FROM identities ORDER BY kind").all(),
+    ).toEqual([
+      { kind: "discord", username: "made_up_2" },
+      { kind: "minecraft", username: null },
+    ]);
+  });
+
   test("creates one account for a player and reuses it", () => {
     const first = store.session(signIn(PLAYER), TIME);
     const second = store.session(signIn(PLAYER), TIME);
@@ -799,6 +852,7 @@ test("no public response names the Discord or forum user on the account", async 
     clientRoot: "/missing-test-client",
     now: () => TIME,
     enabled: async () => true,
+    connections: { enabled: async () => true, discord: null },
   });
   const headers = { cookie: `__Host-storm-account=${signIn(DISCORD)}` };
   const input = encodeURIComponent(

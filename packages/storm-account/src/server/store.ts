@@ -11,7 +11,7 @@ import {
 import { Accounts } from "./accounts.ts";
 import { SESSION_TTL_SECONDS, nowSeconds } from "./auth.ts";
 import { accepts, webSettings } from "./catalog.ts";
-import { Identity, type Proof } from "./identity.ts";
+import { Identity, type IdentityKind, type Proof } from "./identity.ts";
 import { openDatabase } from "./migrations.ts";
 import { prune } from "./retention.ts";
 import { Sessions, type Session } from "./sessions.ts";
@@ -40,9 +40,15 @@ export class AccountStore {
 
   /**
    * Uses up a proof and starts a session, creating an account if needed.
-   * Returns false if the proof is used, expired, or refused.
+   * Returns false if the proof is used, expired, or refused. `replaces` is the
+   * session this browser already had, which ends with the change.
    */
-  consume(proof: Proof, token: string, now: number): boolean {
+  consume(
+    proof: Proof,
+    token: string,
+    now: number,
+    replaces?: string,
+  ): boolean {
     const identity = Identity.parse(proof.identity);
     return this.#db
       .transaction(() => {
@@ -50,8 +56,11 @@ export class AccountStore {
         const checked = { ...proof, identity };
         if (!this.#sessions.acceptsProof(checked, now)) return false;
         this.#sessions.spend(checked);
+        const accountId = this.accounts.findOrCreate(identity, now);
+        this.accounts.rememberUsername(checked);
+        if (replaces !== undefined) this.#sessions.end(replaces);
         this.#sessions.start(token, {
-          accountId: this.accounts.findOrCreate(identity, now),
+          accountId,
           source: identity,
           startedAt: now,
           expiresAt: now + SESSION_TTL_SECONDS[identity.kind],
@@ -59,6 +68,56 @@ export class AccountStore {
         return true;
       })
       .immediate();
+  }
+
+  /**
+   * The players' names, if a sign-in with `proof` would move this session to
+   * another account. Null if it would not, or if the proof would be refused.
+   */
+  switching(
+    proof: Proof,
+    token: string | undefined,
+    now: number,
+  ): { from: string | null; to: string } | null {
+    const { identity } = proof;
+    const session = this.session(token, now);
+    if (session === null || !this.#sessions.acceptsProof(proof, now))
+      return null;
+    const held = this.accounts.identities(session.accountId);
+    if (
+      held.some(
+        ({ kind, subject }) =>
+          kind === identity.kind && subject === identity.subject,
+      )
+    )
+      return null;
+    const from = held.find(({ kind }) => kind === "minecraft")?.subject;
+    const nameOf = (playerId: string) =>
+      this.snapshot(playerId)?.playerName ?? playerId;
+    return {
+      from: from === undefined ? null : nameOf(from),
+      to: nameOf(identity.subject),
+    };
+  }
+
+  /** Records a nonce. Returns false if it was already used. */
+  useOnce(nonce: string, expiresAt: number, now: number): boolean {
+    return this.#db
+      .transaction(() => {
+        prune(this.#db, now);
+        return (
+          this.#db.run(
+            "INSERT OR IGNORE INTO login_nonces (nonce, expires_at) VALUES (?, ?)",
+            [nonce, expiresAt],
+          ).changes === 1
+        );
+      })
+      .immediate();
+  }
+
+  /** For an incident: signs out everyone who signed in this way. */
+  endSessionsFrom(kind: IdentityKind): number {
+    return this.#sessions.endKind(kind);
   }
 
   /** The session's account and the identity that started it, for server use only. */

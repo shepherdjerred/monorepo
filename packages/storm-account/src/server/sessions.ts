@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
 import { LOGIN_TTL_SECONDS, sessionHash, sessionToken } from "./auth.ts";
-import { Identity, type Proof } from "./identity.ts";
+import { Identity, type IdentityKind, type Proof } from "./identity.ts";
 
 export type Session = {
   accountId: string;
@@ -81,6 +81,13 @@ export class Sessions {
     this.#db.run("DELETE FROM account_sessions WHERE account_id = ?", [
       accountId,
     ]);
+  }
+
+  /** Ends every session that began with this kind, and returns how many. */
+  endKind(kind: IdentityKind): number {
+    return this.#db.run("DELETE FROM account_sessions WHERE source_kind = ?", [
+      kind,
+    ]).changes;
   }
 
   /** Ends every session an identity started, and returns how many. */

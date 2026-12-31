@@ -3,9 +3,16 @@ import { NewChange, PlayerId } from "#account/contract.ts";
 import { z } from "zod";
 import { accepts, webCategories, webSettings } from "./catalog.ts";
 import type { ChangeQueue } from "./change-queue.ts";
+import type { Connections } from "./connections.ts";
 
 const rpc = initTRPC
-  .context<{ playerId: string | null; queue: ChangeQueue }>()
+  .context<{
+    playerId: string | null;
+    queue: ChangeQueue;
+    connections: Connections;
+    /** Headers for the response, to set cookies on. */
+    headers: Headers;
+  }>()
   .create({ isDev: false });
 const signedIn = rpc.procedure.use(({ ctx, next }) => {
   if (ctx.playerId === null) throw new TRPCError({ code: "UNAUTHORIZED" });
@@ -61,3 +68,17 @@ export const accountRouter = rpc.router({
 });
 
 export type AccountRouter = typeof accountRouter;
+
+/**
+ * Served instead of `accountRouter` while other sign-in methods are on. While
+ * they are off, these procedures are as unknown as any made-up name.
+ */
+export const connectedAccountRouter = rpc.mergeRouters(
+  accountRouter,
+  rpc.router({
+    startDiscordSignIn: rpc.procedure.mutation(({ ctx }) =>
+      ctx.connections.startSignIn(ctx.headers),
+    ),
+  }),
+);
+export type ConnectedAccountRouter = typeof connectedAccountRouter;

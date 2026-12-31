@@ -1,6 +1,17 @@
 import { createHmac } from "node:crypto";
+import { tmpdir } from "node:os";
 import { createTRPCClient, routerType, httpLink } from "@trpc/client";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
+import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import {
   ChangeBatch,
@@ -14,6 +25,8 @@ import { internalApp } from "./internal.ts";
 import { publicApp } from "./public.ts";
 import type { AccountRouter } from "./rpc.ts";
 import { AccountStore } from "./store.ts";
+
+const reported = vi.fn<(error: unknown) => void>();
 
 const ORIGIN = "http://localhost:7424";
 const INTERNAL = "fake-test-token-used-only-in-account-tests";
@@ -29,8 +42,19 @@ const SNAPSHOT = {
   settings: { [KEY]: { status: "available", value: true } },
 } satisfies Snapshot;
 
+/** A built client with only the page the server reads. */
+const clientRoot = `${tmpdir()}/storm-account-client-${crypto.randomUUID()}`;
+const builtPage = Bun.file(`${clientRoot}/index.html`);
+beforeAll(async () => {
+  await builtPage.write(
+    '<link rel="stylesheet" crossorigin href="/assets/index-made_up.css">',
+  );
+});
+afterAll(async () => builtPage.delete());
+
 let clock: number;
 let enabled: boolean;
+let connected: () => Promise<boolean>;
 let store: AccountStore;
 let publicServer: ReturnType<typeof publicApp>;
 let internalServer: ReturnType<typeof internalApp>;
@@ -38,6 +62,8 @@ let internalServer: ReturnType<typeof internalApp>;
 beforeEach(() => {
   clock = TIME;
   enabled = true;
+  connected = async () => false;
+  reported.mockClear();
   store = new AccountStore(":memory:");
   const queue = new ChangeQueue(store);
   internalServer = internalApp(queue, INTERNAL);
@@ -45,9 +71,14 @@ beforeEach(() => {
     queue,
     origin: ORIGIN,
     loginKey: HMAC_KEY,
-    clientRoot: "/missing-test-client",
+    clientRoot,
     now: () => clock,
     enabled: async () => enabled,
+    connections: {
+      enabled: () => connected(),
+      discord: null,
+      report: reported,
+    },
   });
 });
 afterEach(() => store.close());
@@ -174,6 +205,30 @@ describe("Storm Account snapshots", () => {
   });
 });
 
+describe("requests that fail", () => {
+  test.each(["/login", "/api/trpc/change"])(
+    "a body that is too large for %s is refused, not reported",
+    async (route) => {
+      const body = "x".repeat(16 * 1024 + 1);
+      const response = await publicServer.request(route, {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-length": String(body.length) },
+        body,
+      });
+      expect(response.status).toBe(413);
+      expect(reported).not.toHaveBeenCalled();
+    },
+  );
+
+  test("a failure of ours is still reported", async () => {
+    const failure = new HTTPException(503);
+    connected = () => Promise.reject(failure);
+    const response = await publicServer.request("/api/trpc/session");
+    expect(response.status).toBe(503);
+    expect(reported).toHaveBeenCalledExactlyOnceWith(failure);
+  });
+});
+
 describe("Storm Account login", () => {
   test("accepts the shared JVM token test vector with its published encoding", async () => {
     const vectorFile = new URL(
@@ -268,6 +323,115 @@ describe("Storm Account login", () => {
     });
     expect(sameOriginLogout.status).toBe(303);
     expect(await rpc.session.query()).toBeNull();
+  });
+});
+
+/** Someone signed in, and a fresh link for another player. */
+async function signedInWithOtherLink() {
+  for (const [id, playerName] of [
+    [PLAYER, "MadeUpAlex"],
+    [OTHER, "<b>MadeUpSam</b>"],
+  ] as const)
+    store.replaceSnapshot(id, { ...SNAPSHOT, playerName });
+  const cookie = cookieFrom(await login(token()));
+  const link = token({ playerId: OTHER, nonce: crypto.randomUUID() });
+  return { cookie, link };
+}
+
+const open = (link: string, headers: Record<string, string>) =>
+  publicServer.request(`/login?t=${link}`, { headers });
+
+function agree(link: string, cookie: string, origin = ORIGIN) {
+  return publicServer.request("/login", {
+    method: "POST",
+    headers: {
+      cookie,
+      origin,
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({ t: link }).toString(),
+  });
+}
+
+describe("a sign-in link the person did not choose to open", () => {
+  test.each(["image", "iframe", "empty", "script"])(
+    "does nothing when a page loads it as %s, and still works after",
+    async (destination) => {
+      const { cookie, link } = await signedInWithOtherLink();
+      const response = await open(link, {
+        cookie,
+        "sec-fetch-dest": destination,
+      });
+      expect(response.status).toBe(403);
+      expect(response.headers.has("Set-Cookie")).toBe(false);
+      expect(await browser(cookie).session.query()).toMatchObject({
+        playerId: PLAYER,
+      });
+      const opened = await open(link, { "sec-fetch-dest": "document" });
+      expect(opened.headers.get("Location")).toBe("/settings");
+    },
+  );
+
+  test("asks before switching accounts, without using the link up", async () => {
+    const { cookie, link } = await signedInWithOtherLink();
+    const response = await open(link, { cookie });
+    expect(response.status).toBe(200);
+    expect(response.headers.has("Set-Cookie")).toBe(false);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const page = await response.text();
+    expect(page).toContain("Sign in as &lt;b&gt;MadeUpSam&lt;/b&gt;?");
+    expect(page).toContain("MadeUpAlex");
+    expect(page).not.toContain("<b>");
+    expect(page).toContain('href="/assets/index-made_up.css"');
+    // Analytics would send away the address, and the link in it still works.
+    expect(page).not.toContain("<script");
+    expect(await browser(cookie).session.query()).toMatchObject({
+      playerId: PLAYER,
+    });
+
+    expect(await status(agree(link, cookie, "https://unrelated.test"))).toBe(
+      403,
+    );
+    const agreed = await agree(link, cookie);
+    expect(agreed.headers.get("Location")).toBe("/settings");
+    expect(await browser(cookieFrom(agreed)).session.query()).toMatchObject({
+      playerId: OTHER,
+    });
+    // The account it left is signed out, and the link is used up.
+    expect(await browser(cookie).session.query()).toBeNull();
+    const again = await agree(link, cookieFrom(agreed));
+    expect(again.headers.get("Location")).toBe("/settings?login=expired");
+  });
+
+  test("treats an answer it cannot read as a missing link", async () => {
+    const { cookie } = await signedInWithOtherLink();
+    const response = await publicServer.request("/login", {
+      method: "POST",
+      headers: {
+        cookie,
+        origin: ORIGIN,
+        "content-type": "multipart/form-data; boundary=made-up",
+      },
+      body: "not a form",
+    });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/settings?login=expired");
+    expect(await browser(cookie).session.query()).toMatchObject({
+      playerId: PLAYER,
+    });
+  });
+
+  test("does not ask when there is nothing to switch", async () => {
+    const { cookie } = await signedInWithOtherLink();
+    const own = await open(token({ nonce: crypto.randomUUID() }), { cookie });
+    expect(own.headers.get("Location")).toBe("/settings");
+    // The first session was replaced, so its cookie is worth nothing now.
+    const other = token({ playerId: OTHER, nonce: crypto.randomUUID() });
+    const opened = await open(other, { cookie });
+    expect(opened.headers.get("Location")).toBe("/settings");
+    // Nor does a used link ask.
+    const used = await open(other, { cookie: cookieFrom(own) });
+    expect(used.headers.get("Location")).toBe("/settings?login=expired");
   });
 });
 

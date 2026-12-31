@@ -95,6 +95,15 @@ export class Accounts {
       .immediate();
   }
 
+  /** Keeps the username a proof names. It can change between sign-ins. */
+  rememberUsername({ identity, username }: Proof): void {
+    if (username === undefined) return;
+    this.#db.run(
+      "UPDATE identities SET username = ? WHERE kind = ? AND subject = ?",
+      [username, identity.kind, identity.subject],
+    );
+  }
+
   /**
    * Links the identity `added` proves to the session's account. Every session
    * on the account ends, because each would otherwise gain what it adds.

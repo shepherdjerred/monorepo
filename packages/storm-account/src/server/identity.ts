@@ -39,4 +39,6 @@ export type Proof = {
   issuedAt: number;
   /** On the issuer's clock. */
   expiresAt: number;
+  /** The Discord username, kept so the account's owner can recognize it. */
+  username?: string;
 };
