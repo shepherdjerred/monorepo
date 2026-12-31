@@ -452,11 +452,11 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 32094,
-        "modules": 136,
-        "transitivePairs": 1877,
-        "edgesPerModule": 2.44,
-        "exports": 660,
+        "sourceLines": 29551,
+        "modules": 128,
+        "transitivePairs": 1808,
+        "edgesPerModule": 2.41,
+        "exports": 618,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 9

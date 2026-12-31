@@ -12,7 +12,7 @@ import {
   SquarePen,
 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
-import { ImportedSourceBadge } from "#src/features/import/import-badge.tsx";
+import { ImportedSourceBadge } from "#src/features/shell/source-badge.tsx";
 import { MobileContextRingButton } from "#src/features/mobile/mobile-composer-chrome.tsx";
 import {
   useIsCoarsePointer,

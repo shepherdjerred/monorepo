@@ -26,7 +26,7 @@ import "#src/styles/interactive-chat.css";
 import "#src/styles/research-mode.css";
 import "#src/styles/motion-native.css";
 import "#src/styles/pwa-native.css";
-import "#src/styles/import-history.css";
+import "#src/styles/source-badge.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";

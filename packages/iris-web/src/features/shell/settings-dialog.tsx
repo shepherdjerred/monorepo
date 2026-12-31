@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useState } from "react";
-import { SettingsImportSection } from "#src/features/import/settings-import-section.tsx";
 import { SheetModalDialog } from "#src/features/mobile/mobile-sheet.tsx";
 import { SettingsPushSection } from "#src/features/mobile/pwa-banners.tsx";
 import { SettingsSyncAppsSection } from "#src/features/shell/settings-sync-apps-section.tsx";
@@ -172,15 +171,6 @@ export function SettingsDialog({
       {open ? <SettingsPushSection open={open} /> : null}
 
       <hr className="iris-ui-divider" />
-
-      <details className="iris-settings-details">
-        <summary className="iris-settings-details-summary">
-          Import Chat History
-        </summary>
-        <div className="iris-settings-details-body">
-          <SettingsImportSection />
-        </div>
-      </details>
 
       <details
         className="iris-settings-details"

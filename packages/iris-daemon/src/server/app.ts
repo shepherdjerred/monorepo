@@ -12,7 +12,6 @@ import {
   serveAttachmentWithRange,
   serveSandboxedHtmlPreview,
 } from "#src/server/attachments.ts";
-import { registerImportRoutes } from "#src/import/import-routes.ts";
 import { registerAvatarRoutes } from "#src/server/avatar-routes.ts";
 import { registerBrowserRoutes } from "#src/server/browser-routes.ts";
 import { registerLibraryRoutes } from "#src/server/library-routes.ts";
@@ -243,7 +242,6 @@ export function createIrisApp(ctx: IrisRouterContext): Hono {
   registerTranscribeRoutes(app, ctx);
   registerBrowserRoutes(app, ctx);
   registerLibraryRoutes(app, ctx);
-  registerImportRoutes(app, ctx);
 
   app.get("/api/stream", (c) => {
     const sessionId = c.req.query("sessionId") ?? "";

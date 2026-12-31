@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Archive, ChevronRight, PanelLeftClose, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ImportedSourceBadge } from "#src/features/import/import-badge.tsx";
+import { ImportedSourceBadge } from "#src/features/shell/source-badge.tsx";
 import {
   useIsCoarsePointer,
   useIsCompactViewport,
