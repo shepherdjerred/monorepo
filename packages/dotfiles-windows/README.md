@@ -126,6 +126,11 @@ modes. fish
 defines the same wrappers with `__agent_exec`; change both together. The
 agent git and `gh` identity used on the Macs is not set up here.
 
+During a gateway outage, run `agent-direct codex` in PowerShell or
+`NO_GATEWAY=1 codex` in fish. Substitute your usual agent and arguments.
+The wrapper uses your existing provider login and clears proxy variables
+for that launch. Run the usual command again to return to the gateway.
+
 In a kept Herdr terminal, supported interactive PowerShell wrappers start
 `toolkit agent resume-report` in the same console. A registered conversation
 reopens through the profile with `AGENT_SAFE=1` preserved when it was set

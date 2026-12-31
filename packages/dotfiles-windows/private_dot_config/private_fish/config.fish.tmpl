@@ -216,7 +216,16 @@ function __agent_exec
   # LLM gateway proxy (opt-in): activates only when ~/.toolkit/llm-gateway/config.json
   # exists with enabled=true or LLM_GATEWAY_PROXY_URL is set. Applies locally so
   # native Windows .exe children inherit native paths without polluting the shell.
-  if test -f "$HOME/.toolkit/llm-gateway/config.json"; or test -n "$LLM_GATEWAY_PROXY_URL"
+  if test "$NO_GATEWAY" = 1
+    for var in HTTP_PROXY http_proxy HTTPS_PROXY https_proxy ALL_PROXY all_proxy NO_PROXY no_proxy
+      set -a unset -u $var
+    end
+    if test "$name" = grok
+      set -l leader_socket (/usr/bin/cygpath -w "$HOME/.grok/leader-no-gateway.sock")
+      or return $status
+      set -p bypass --leader-socket "$leader_socket"
+    end
+  else if test -f "$HOME/.toolkit/llm-gateway/config.json"; or test -n "$LLM_GATEWAY_PROXY_URL"
     if test -z "$launch"
       echo "Cannot create agent launch ID" >&2
       return 1

@@ -166,7 +166,14 @@ function Invoke-AgentCli {
         }
     }
     $gatewayConfig = if ($env:USERPROFILE) { Join-Path $env:USERPROFILE '.toolkit\llm-gateway\config.json' }
-    if ($env:LLM_GATEWAY_PROXY_URL -or ($gatewayConfig -and (Test-Path -LiteralPath $gatewayConfig -PathType Leaf))) {
+    if ($env:NO_GATEWAY -eq '1') {
+        foreach ($key in @('HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY')) {
+            $set[$key] = $null
+        }
+        if ($Name -eq 'grok') {
+            $flags = @('--leader-socket', (Join-Path $env:USERPROFILE '.grok\leader-no-gateway.sock')) + $flags
+        }
+    } elseif ($env:LLM_GATEWAY_PROXY_URL -or ($gatewayConfig -and (Test-Path -LiteralPath $gatewayConfig -PathType Leaf))) {
         $launcher = "$env:USERPROFILE\.local\bin\agent-launch.exe"
         # Dotfiles may update before the Toolkit installer adds the fast helper.
         if (-not [IO.File]::Exists($launcher)) { $launcher = 'toolkit.exe' }
@@ -289,6 +296,19 @@ function agent-safe {
         & $command @rest
     } finally {
         $env:AGENT_SAFE = $saved
+    }
+}
+
+# Scope the outage override to the launch made by this command.
+function agent-direct {
+    $command = $args[0]
+    $rest = @($args | Select-Object -Skip 1)
+    $saved = $env:NO_GATEWAY
+    $env:NO_GATEWAY = '1'
+    try {
+        & $command @rest
+    } finally {
+        $env:NO_GATEWAY = $saved
     }
 }
 

@@ -28,6 +28,14 @@ afterEach(async () => {
 });
 
 const inspectedKeys = [
+  "HTTP_PROXY",
+  "http_proxy",
+  "HTTPS_PROXY",
+  "https_proxy",
+  "ALL_PROXY",
+  "all_proxy",
+  "NO_PROXY",
+  "no_proxy",
   "AGENT_CLI",
   "AI_AGENT",
   "AGENT_LAUNCH_ID",
@@ -667,6 +675,60 @@ test.skipIf(process.platform === "win32")(
 );
 
 test.skipIf(process.platform === "win32")(
+  "NO_GATEWAY=1 launches directly even with an enabled config and proxy override",
+  async () => {
+    const harness = await createHarness("claude");
+    const configDir = path.join(harness.homeDir, ".toolkit", "llm-gateway");
+    const configFile = path.join(configDir, "config.json");
+    const config = JSON.stringify({
+      enabled: true,
+      proxyUrl: "http://127.0.0.1:9",
+      adminUrl: "https://gateway.example.com",
+    });
+    await mkdir(configDir, { recursive: true });
+    await Bun.write(configFile, config);
+    const toolkit = path.join(path.dirname(harness.dummyBinary), "toolkit");
+    await Bun.write(toolkit, "#!/bin/sh\nexit 99\n");
+    await chmod(toolkit, 0o755);
+
+    const proxyKeys = [
+      "HTTP_PROXY",
+      "http_proxy",
+      "HTTPS_PROXY",
+      "https_proxy",
+      "ALL_PROXY",
+      "all_proxy",
+      "NO_PROXY",
+      "no_proxy",
+    ];
+    const inherited = Object.fromEntries(
+      proxyKeys.map((key) => [key, "http://127.0.0.1:9"]),
+    );
+    const result = harness.run(
+      {
+        ...inherited,
+        NO_GATEWAY: "1",
+        LLM_GATEWAY_PROXY_URL: "http://127.0.0.1:9",
+        HC_TERMINAL_ID: "",
+        OSC7577_TOKEN: "",
+      },
+      ["--resume", "conversation-id"],
+    );
+    expect(result.args).toEqual(["--auto", "--resume", "conversation-id"]);
+    for (const key of proxyKeys) expect(result.env[key]).toBeNull();
+    expect(await Bun.file(configFile).text()).toBe(config);
+
+    const grok = await createHarness("grok");
+    expect(grok.run({ NO_GATEWAY: "1" }).args).toEqual([
+      "--leader-socket",
+      path.join(grok.homeDir, ".grok", "leader-no-gateway.sock"),
+      "--auto",
+      "hello",
+    ]);
+  },
+);
+
+test.skipIf(process.platform === "win32")(
   "agent-exec recycles only stale unproxied grok agent-host daemons when llm-proxy is active",
   async () => {
     const harness = await createHarness("grok");
@@ -694,6 +756,8 @@ test.skipIf(process.platform === "win32")(
       ["41006", ["HOME=/Users/dev", "PATH=/usr/bin"]],
       ["41004", []],
       ["41005", ["HOME=/Users/dev", "HTTPS_PROXY=http://macbook:x@proxy:8080"]],
+      ["41007", ["HOME=/Users/dev", "PATH=/usr/bin"]],
+      ["41008", ["HOME=/Users/dev", "NO_GATEWAY=1"]],
     ] as const) {
       const pidDir = path.join(procRoot, pid);
       await mkdir(pidDir, { recursive: true });
@@ -715,6 +779,8 @@ test.skipIf(process.platform === "win32")(
         String.raw`  printf "41004 /opt/homebrew/bin/agent ah run\n"`,
         String.raw`  printf "41005 /Users/dev/.grok/runtime/node /Users/dev/.grok/runtime/agent-host/index.js\n"`,
         String.raw`  printf "41006 /opt/homebrew/bin/grok --no-memory who is the leader of agent-host run ?\n"`,
+        String.raw`  printf "41007 /opt/homebrew/bin/grok leader --leader-socket %s/.grok/leader-no-gateway.sock\n" "$HOME"`,
+        String.raw`  printf "41008 /opt/homebrew/bin/grok host-server\n"`,
         "  exit 0",
         "fi",
         "exit 0",
