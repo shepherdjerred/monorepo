@@ -1,12 +1,14 @@
 package com.shepherdjerred.thestorm.skills.adapter.db;
 
 import static com.shepherdjerred.thestorm.skills.adapter.db.generated.Tables.SKILLS_EXPERIENCE;
+import static com.shepherdjerred.thestorm.skills.adapter.db.generated.Tables.SKILLS_LOADOUT;
 import static com.shepherdjerred.thestorm.skills.adapter.db.generated.Tables.SKILLS_PLAYER;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.skills.app.SkillStatsRead;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,6 +47,33 @@ public final class JooqSkillStatsRead implements SkillStatsRead {
             dsl.select(SKILLS_PLAYER.PLAYER_ID)
                 .from(SKILLS_PLAYER)
                 .fetchSet(row -> UUID.fromString(row.value1()))));
+  }
+
+  @Override
+  public CompletableFuture<List<PlayerSpecializations>> specializations() {
+    return database.read(JooqSkillStatsRead::readSpecializations);
+  }
+
+  private static List<PlayerSpecializations> readSpecializations(DSLContext dsl) {
+    var players = new LinkedHashMap<UUID, List<Specialization>>();
+    dsl.select(
+            SKILLS_LOADOUT.PLAYER_ID,
+            SKILLS_LOADOUT.SKILL,
+            SKILLS_LOADOUT.SPEC_TIER1,
+            SKILLS_LOADOUT.SPEC_TIER2)
+        .from(SKILLS_LOADOUT)
+        .orderBy(SKILLS_LOADOUT.PLAYER_ID, SKILLS_LOADOUT.SKILL)
+        .forEach(row -> {
+          var choices =
+              players.computeIfAbsent(UUID.fromString(row.value1()), id -> new ArrayList<>());
+          if (row.value3() != null || row.value4() != null) {
+            var skill = Skill.valueOf(row.value2()).name().toLowerCase(Locale.ROOT);
+            choices.add(new Specialization(skill, row.value3(), row.value4()));
+          }
+        });
+    return players.entrySet().stream()
+        .map(entry -> new PlayerSpecializations(entry.getKey(), entry.getValue()))
+        .toList();
   }
 
   private static DetailedSkillProgress readDetailed(DSLContext dsl, String id) {

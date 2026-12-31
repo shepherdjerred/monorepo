@@ -5,6 +5,8 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Friends;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
+import com.shepherdjerred.thestorm.skills.app.SkillStatsRead;
 import com.shepherdjerred.thestorm.stats.adapter.db.InsightsExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
@@ -56,13 +58,16 @@ final class StatsExports implements AutoCloseable {
     unsubscribe = context.analytics().observeInteractions(this::recordFeatureAction);
     counters = new GameCounterExport(context, service, ids);
     worldActivity = WorldActivityCounts.start(context);
-    details = new DetailsExport(context, service, detailStreams());
+    details = new DetailsExport(context, service, detailStreams(context));
   }
 
-  private static List<DetailStream<?>> detailStreams() {
+  private static List<DetailStream<?>> detailStreams(ModuleContext context) {
     return Stream.of(
             new TownDetails().streams(),
-            new SkillDetails().streams(),
+            new SkillDetails(
+                    context.services().find(SkillStatsRead.class),
+                    context.services().find(EconomyStatsRead.class))
+                .streams(),
             new MiningAndShopDetails().streams(),
             new SeasonalDetails().streams())
         .<DetailStream<?>>flatMap(List::stream)
