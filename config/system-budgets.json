@@ -704,16 +704,16 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 211278,
-        "modules": 1265,
-        "transitivePairs": 131225,
+        "sourceLines": 213225,
+        "modules": 1281,
+        "transitivePairs": 134858,
         "edgesPerModule": 3.85,
-        "exports": 5270,
+        "exports": 5332,
         "entryPoints": 3,
         "versionedIds": 16,
         "workspaceDeps": 17
       },
-      "reason": "competition.mine and report.mine add one shared per-server read check, two list procedures and their tests. AI-2799: an account key is no longer a Discord ID, so database/identity and trpc/discord-link own the conversion, and most account code imports them; that adds 14 modules."
+      "reason": "Ending rank climbs at a rank reset adds modules for a climb's ranks around a reset, for settling its starting ranks, and for a Dare's current ranks. The leaderboard uses them, so most report code reaches them."
     },
     "packages/scout-for-lol/packages/data": {
       "mode": "growing",

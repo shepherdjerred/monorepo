@@ -7,7 +7,6 @@ import {
   parseCompetition,
   type CompetitionWithCriteria,
   type RankedQueueType,
-  type Region,
 } from "@scout-for-lol/data/index.ts";
 import * as Sentry from "@sentry/bun";
 import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
@@ -125,7 +124,7 @@ async function hasRankSince(
 async function startIsDue(
   prismaClient: UnscopedPrismaClient,
   input: {
-    climb: { startDate: Date; endDate: Date; regions: readonly Region[] };
+    climb: { startDate: Date; endDate: Date };
     queues: readonly RankedQueueType[];
     player: ClimbPlayer;
     takenAt: Date | undefined;
@@ -135,8 +134,7 @@ async function startIsDue(
   const { climb, queues, player, takenAt, now } = input;
   if (now >= climb.endDate || climbIsOver(climb, player, now)) return false;
   const opens = player.accounts.flatMap(
-    ({ region }) =>
-      climbCountsFrom(climb.startDate, climb.regions, region) ?? [],
+    ({ region }) => climbCountsFrom(climb.startDate, region) ?? [],
   );
   if (opens.some((at) => now < at)) return false;
   if (takenAt !== undefined) return startMustBeRetaken(climb, player, takenAt);
@@ -174,10 +172,9 @@ export async function settleClimbStarts(
     ) {
       continue;
     }
-    const regions = climbRegions(players);
     for (const player of players) {
       const due = await startIsDue(prismaClient, {
-        climb: { startDate, endDate, regions },
+        climb: { startDate, endDate },
         queues: criteria.queues,
         player,
         takenAt: startTakenAt.get(player.id),

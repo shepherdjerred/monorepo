@@ -83,26 +83,45 @@ describe("a climb and the yearly reset", () => {
 });
 
 describe("a climb that starts while servers change over", () => {
-  const servers = ["AMERICA_NORTH", "OCEANIA"] as const;
-
   test("counts on each server from when that one opens", () => {
     const start = new Date("2027-01-06T18:00Z");
-    expect(climbCountsFrom(start, servers, "AMERICA_NORTH")).toEqual(
+    expect(climbCountsFrom(start, "AMERICA_NORTH")).toEqual(
       new Date("2027-01-07T20:00Z"),
     );
-    expect(climbCountsFrom(start, servers, "OCEANIA")).toEqual(
+    expect(climbCountsFrom(start, "OCEANIA")).toEqual(
       SEASONS["2027_SEASON_1_ACT_1"].rankReset?.servers.get("OCEANIA")?.until,
     );
   });
 
   test.each([
-    ["before the first of them closes", "2027-01-06T12:00Z", servers],
-    ["before its only server closes", "2027-01-06T18:00Z", ["AMERICA_NORTH"]],
-    ["after the last of them opens", "2027-01-07T20:00Z", servers],
-  ] as const)("counts from its start %s", (_name, start, regions) => {
-    expect(
-      climbCountsFrom(new Date(start), regions, "AMERICA_NORTH"),
-    ).toBeNull();
+    ["before the first server closes", "2027-01-06T12:58Z", null],
+    ["once it has closed", "2027-01-06T12:59Z", "2027-01-07T20:00Z"],
+    ["at midnight in New York", "2027-01-07T05:00Z", "2027-01-07T20:00Z"],
+    ["after the last one opens", "2027-01-07T20:00Z", null],
+  ])("counts in North America when it starts %s", (_name, start, from) => {
+    expect(climbCountsFrom(new Date(start), "AMERICA_NORTH")).toEqual(
+      from === null ? null : new Date(from),
+    );
+  });
+
+  test("never counts from before its own start", () => {
+    const start = new Date("2027-01-07T08:00Z");
+    expect(climbCountsFrom(start, "OCEANIA")).toEqual(start);
+  });
+
+  test("is not ended by the reset of a server still to close", () => {
+    const [before, after, midnight] = [
+      "2027-01-06T12:58Z",
+      "2027-01-06T12:59Z",
+      "2027-01-07T05:00Z",
+    ].map((start) =>
+      rankResetDuringClimb(climb(start, "2027-02-01T00:00Z"), [
+        "AMERICA_NORTH",
+      ]),
+    );
+    expect(before).toMatchObject({ closesBy: new Date("2027-01-07T07:59Z") });
+    expect(after).toBeNull();
+    expect(midnight).toBeNull();
   });
 });
 

@@ -8,40 +8,27 @@ import {
 } from "@scout-for-lol/data/index.ts";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
-import {
-  climbRegions,
-  closedTooLongAgo,
-} from "#src/league/competition/climb/climb-ranks.ts";
+import { closedTooLongAgo } from "#src/league/competition/climb/climb-ranks.ts";
 import {
   getStoredSnapshot,
   isRiotsAnswer,
 } from "#src/league/competition/snapshot-store.ts";
 
-/** A rank competition's dates, and every server it has someone on. */
+/** A rank competition's dates. */
 export async function rankCompetitionOf(
   prisma: ExtendedPrismaClient,
   id: CompetitionId,
   serverId: DiscordGuildId,
 ) {
-  const { participants, ...row } = await prisma.competition.findUniqueOrThrow({
+  const row = await prisma.competition.findUniqueOrThrow({
     where: { id, serverId },
-    include: {
-      ...competitionWithSeasonInclude,
-      participants: {
-        where: { joinedAt: { not: null } },
-        include: { player: { include: { accounts: true } } },
-      },
-    },
+    include: competitionWithSeasonInclude,
   });
   const { startDate, endDate } = parseCompetition(row);
   if (startDate === null || endDate === null) {
     throw new Error(`Competition ${id.toString()} has no resolved dates`);
   }
-  return {
-    startDate,
-    endDate,
-    regions: climbRegions(participants.map(({ player }) => player)),
-  };
+  return { startDate, endDate };
 }
 
 /**

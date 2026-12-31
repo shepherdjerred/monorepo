@@ -31,7 +31,6 @@ import {
 } from "#src/league/competition/processors/index.ts";
 import {
   climbEndRanks,
-  climbRegions,
   startIsFromNextLadder,
   startMustBeRetaken,
 } from "#src/league/competition/climb/climb-ranks.ts";
@@ -93,7 +92,6 @@ async function climbSnapshots(
       `Competition ${competition.id.toString()} has no resolved dates`,
     );
   }
-  const regions = climbRegions(players);
   const startSnapshots: SnapshotData["startSnapshots"] = {};
   const endSnapshots: SnapshotData["endSnapshots"] = {};
   await Promise.all(
@@ -110,14 +108,14 @@ async function climbSnapshots(
       const started = await snapshot("START");
       if (
         started === null ||
-        startMustBeRetaken({ startDate, regions }, player, started.takenAt)
+        startMustBeRetaken({ startDate }, player, started.takenAt)
       ) {
         return;
       }
       const start = snapshotRanksAt(started);
       if (
         start === undefined ||
-        startIsFromNextLadder({ startDate, regions }, player, start)
+        startIsFromNextLadder({ startDate }, player, start)
       ) {
         return;
       }

@@ -8,7 +8,6 @@ import {
   type HighestRankCriteria,
   type MostRankClimbCriteria,
   type PlayerId,
-  type Region,
   type SnapshotType,
   rankForQueue,
 } from "@scout-for-lol/data/index.ts";
@@ -115,7 +114,7 @@ type ClimbSnapshotInput = {
   competitionId: CompetitionId;
   criteria: MostRankClimbCriteria;
   player: ClimbPlayer;
-  climb: { startDate: Date; endDate: Date; regions: readonly Region[] };
+  climb: { startDate: Date; endDate: Date };
   lookUp: RankLookup;
 };
 

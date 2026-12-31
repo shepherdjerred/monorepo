@@ -76,14 +76,21 @@ export function nextRankReset(
 
 /**
  * The reset that ends a climb before its planned end, if one does. A climb that
- * starts once the first of its servers has closed belongs to the new ladder.
+ * starts once the first of Riot's servers has closed belongs to the new ladder,
+ * even when its own servers are still to close. See {@link climbCountsFrom}.
  */
 export function rankResetDuringClimb(
   climb: { startDate: Date; endDate: Date },
   regions: readonly ResetServer[] = [],
 ): NextRankReset | null {
+  const anywhere = nextRankReset([], climb.startDate);
   const reset = nextRankReset(regions, climb.startDate);
-  return reset !== null && reset.closesFrom < climb.endDate ? reset : null;
+  return anywhere !== null &&
+    reset !== null &&
+    anywhere.closesFrom <= reset.closesFrom &&
+    reset.closesFrom < climb.endDate
+    ? reset
+    : null;
 }
 
 /** What to say while someone sets up a climb that a reset will end early. */
@@ -98,26 +105,35 @@ export function climbResetNotice(climb: {
 }
 
 /**
+ * What a yearly reset means for a competition with fixed dates, to say while
+ * someone sets it up; `null` when there is nothing to say.
+ */
+export function rankResetNotice(
+  criteriaType: string,
+  dates: { startDate: Date; endDate: Date },
+): string | null {
+  return criteriaType === "MOST_RANK_CLIMB" ? climbResetNotice(dates) : null;
+}
+
+/**
  * When a climb begins to count on one server, if it started while Riot was
- * changing its servers over; `null` when it started with all of them open. It
- * is then a climb on the new ladder, even for a server still to close.
+ * changing servers over; `null` when it did not. It is then a climb on the new
+ * ladder, even for a server still to close, so that server counts from its
+ * opening. All of Riot's servers decide this, not only the climb's: midnight on
+ * the reset day in New York is three hours before North America closes, and a
+ * climb from then is meant for the new season.
  */
 export function climbCountsFrom(
   startDate: Date,
-  regions: readonly ResetServer[],
   region: ResetServer,
 ): Date | null {
-  for (const reset of resetsOldestFirst()) {
-    if (reset.whose !== "everyone") continue;
-    const windows = windowsFor(reset, regions);
-    if (
-      windows.some(({ from }) => from <= startDate) &&
-      windows.some(({ until }) => startDate < until)
-    ) {
-      return reset.servers.get(region)?.until ?? null;
-    }
-  }
-  return null;
+  const reset = resetsOldestFirst().find(
+    ({ whose, from, until }) =>
+      whose === "everyone" && from <= startDate && startDate < until,
+  );
+  const opens = reset?.servers.get(region)?.until;
+  if (opens === undefined) return null;
+  return opens > startDate ? opens : startDate;
 }
 
 /** One server's own reset, of everyone or of only Master and above. */

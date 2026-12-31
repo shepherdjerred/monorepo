@@ -41,12 +41,12 @@ export function climbRegions(players: readonly ClimbPlayer[]): Region[] {
  * ladder, so a player's climb counts from when their own server opens.
  */
 export function startMustBeRetaken(
-  climb: { startDate: Date; regions: readonly Region[] },
+  climb: { startDate: Date },
   player: ClimbPlayer,
   takenAt: Date,
 ): boolean {
   return player.accounts.some(({ region }) => {
-    const opens = climbCountsFrom(climb.startDate, climb.regions, region);
+    const opens = climbCountsFrom(climb.startDate, region);
     return opens !== null && takenAt < opens;
   });
 }
@@ -56,13 +56,13 @@ export function startMustBeRetaken(
  * play on. The rank they hold now is on the next ladder, so it is no start.
  */
 export function climbIsOver(
-  climb: { startDate: Date; regions: readonly Region[] },
+  climb: { startDate: Date },
   player: ClimbPlayer,
   now: Date,
 ): boolean {
   return player.accounts.every(
     ({ region }) =>
-      climbCountsFrom(climb.startDate, climb.regions, region) === null &&
+      climbCountsFrom(climb.startDate, region) === null &&
       serverRankResets(region, climb.startDate, now).some(
         ({ whose }) => whose === "everyone",
       ),
@@ -75,7 +75,7 @@ export function climbIsOver(
  * but versions from before 2027 did, for anyone still without one.
  */
 export function startIsFromNextLadder(
-  climb: { startDate: Date; regions: readonly Region[] },
+  climb: { startDate: Date },
   player: ClimbPlayer,
   start: RanksAt,
 ): boolean {
@@ -97,7 +97,7 @@ const LATE_OPENING_MS = 24 * 60 * 60 * 1000;
  * new ladder starts its game count over, so it cannot have as many games.
  */
 export function stillOnOldLadder(input: {
-  climb: { startDate: Date; regions: readonly Region[] };
+  climb: { startDate: Date };
   player: ClimbPlayer;
   queues: readonly RankedQueueType[];
   stored: RanksAt;
@@ -107,7 +107,7 @@ export function stillOnOldLadder(input: {
   const { climb, player, queues, stored, fresh, now } = input;
   const account = climbAccount(player, stored);
   if (account === undefined || fresh.puuid !== stored.puuid) return false;
-  const opens = climbCountsFrom(climb.startDate, climb.regions, account.region);
+  const opens = climbCountsFrom(climb.startDate, account.region);
   if (
     opens === null ||
     stored.at >= opens ||

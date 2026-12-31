@@ -1,4 +1,4 @@
-import { climbResetNotice } from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
+import { rankResetNotice } from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
 import {
   P,
   WebCompetitionDatesSchema,
@@ -144,8 +144,8 @@ export async function prepareCompetitionCreation(
         ? `, enrolling ${write.initialPlayerIds.length.toString()} selected player(s)`
         : ", starting with an empty roster";
   const resetNotice =
-    write.criteria.type === "MOST_RANK_CLIMB" && dates.type === "FIXED_DATES"
-      ? climbResetNotice(dates)
+    dates.type === "FIXED_DATES"
+      ? rankResetNotice(write.criteria.type, dates)
       : null;
   return await mintCreationIntent(context, {
     payload,

@@ -294,6 +294,55 @@ async function endedAt(): Promise<(Date | null)[]> {
   return rows.map(({ endProcessedAt }) => endProcessedAt);
 }
 
+describe("a climb between North American players alone", () => {
+  const players: { alias: string; region: Region }[] = [
+    { alias: "Active", region: "AMERICA_NORTH" },
+    { alias: "Waiting", region: "AMERICA_NORTH" },
+  ];
+
+  test.each([
+    ["just after the first server closes", "2027-01-06T12:59Z"],
+    ["at midnight in New York", "2027-01-07T05:00Z"],
+  ])("is on the new ladder when it starts %s", async (_name, start) => {
+    const climb = await seedClimb({ start, end: "2027-02-01T00:00Z" }, players);
+    const [active, waiting] = climb.puuids;
+    riot.set(active, rank("gold", 4, 0));
+    riot.set(waiting, rank("gold", 4, 0));
+    await check("2027-01-07T05:05Z");
+    await played(active, "2027-01-07T07:00Z", rank("gold", 3, 0, 65));
+
+    riot.set(active, "unranked");
+    riot.set(waiting, "unranked");
+    await check("2027-01-07T09:00Z");
+    await check("2027-01-07T20:05Z");
+    expect(await finalPosts()).toEqual([]);
+
+    await played(active, "2027-01-09T00:00Z", rank("iron", 4, 0, 5));
+    riot.set(active, rank("iron", 4, 0, 5));
+    await check("2027-01-09T00:15Z");
+    riot.set(active, rank("iron", 3, 20, 9));
+    await check("2027-02-01T00:05Z");
+    // Up 120 LP since being placed; the other one never was.
+    expect(saved).toMatchObject([
+      { entries: [{ playerName: "Active", score: 120 }] },
+    ]);
+  });
+
+  test("ends at the reset when it starts just before the first close", async () => {
+    const start = "2027-01-06T12:58Z";
+    const { puuids } = await seedClimb(
+      { start, end: "2027-02-01T00:00Z" },
+      players,
+    );
+    for (const puuid of puuids) riot.set(puuid, rank("gold", 4, 0));
+    await check(start);
+    await played(puuids[0], "2027-01-07T07:00Z", rank("gold", 4, 40, 62));
+    await check("2027-01-07T08:00Z");
+    expect(saved).toMatchObject([{ entries: [{ score: 40 }, { score: 0 }] }]);
+    expect(await finalPosts()).toEqual([expect.stringContaining(EARLY_END)]);
+  });
+});
+
 describe("ranks Scout must not score a climb on", () => {
   test("a starting rank from the next ladder, whichever version took it", async () => {
     const { puuids } = await seedClimb(
