@@ -38,7 +38,8 @@ An account holds at most one Minecraft player, one Discord user and one forum
 user, and each of those belongs to at most one account. Unique keys in the
 database enforce both rules. People sign in from Minecraft, or with Discord once
 its flag is on. The store operations for linking, unlinking and merging are in
-[`accounts.ts`](src/server/accounts.ts), and no route calls them yet.
+[`accounts.ts`](src/server/accounts.ts), and the steps before them in
+[`pending.ts`](src/server/pending.ts).
 
 - **Proofs.** A proof shows that someone controls an identity now: the identity, a
   nonce, and when it was issued and expires. The store refuses one that is used,
@@ -53,14 +54,16 @@ its flag is on. The store operations for linking, unlinking and merging are in
   sessions last 30 days and forum sessions 12 hours.
 - **Link** refuses an identity that another account holds, and a second identity
   of a kind the account already has.
-- **Unlink** ends the sessions that identity started. It refuses to remove the
-  last identity that can sign in.
+- **Unlink** refuses to remove the last identity that can sign in.
 - **Merge** moves everything from the proven identity's account to the session's
   account. It refuses if both hold the same kind of identity, since choosing one
   would silently unlink the other.
-- **Link and merge end every session** on the accounts involved, and refuse proofs
-  issued up to that second, because each would open the larger account. The
-  caller gets a replacement with the same end time, and must set its cookie.
+- **Link, unlink and merge end every session** on the accounts involved, and refuse
+  proofs issued up to that second. After a link or merge each would open the
+  larger account. Before an unlink, whoever added the removed identity may have
+  signed in another way too, or kept a link. The caller gets a replacement with
+  the same end time, and must set its cookie. It gets none if it signed in with
+  the identity it removed.
 - **Ending an identity's sessions**, for example after a forum ban, also refuses
   its proofs issued up to a given time. Take that time from the issuer's clock,
   not this server's.
@@ -158,10 +161,67 @@ If it does not, everyone gets `login=failed`.
   restart ends sign-ins in progress, and those people start again.
 - Discord does not say when it checked someone. The proof counts from the start
   of the attempt, so ending someone's sessions also refuses attempts begun before.
-- A callback can only lead to `/settings`, with `login=expired`, `cancelled` or
-  `failed` if it did not work.
+- A callback can only lead to `/settings`, with `login=expired`, `cancelled`,
+  `failed` or `busy` if it did not work.
+- Two limits decide who is sent on to Discord. The rest get `login=busy`, and can
+  reload to continue. Each network has its own, from the table. Everyone together
+  may try 30 times at once, then once a second, so a flood from several IPv6 /48s
+  or many IPv4 addresses can still make others wait. A refused try counts against
+  nobody.
+
+  | Network                | At once | Then one every |
+  | ---------------------- | ------- | -------------- |
+  | IPv4 address, IPv6 /64 | 10      | 10 seconds     |
+  | IPv6 /56               | 15      | 8 seconds      |
+  | IPv6 /48               | 20      | 4 seconds      |
+
+- The address comes from `CF-Connecting-IP`. **Only
+  Cloudflare may be able to set that header**: keep the public port reachable only
+  through its tunnel and the tailnet. Requests without it share one limit.
+  Addresses stay in memory and are never logged.
 - Errors name the step that failed, never what Discord sent. A refused code is not
   reported, because anyone can cause one.
+
+## Connecting sign-in methods
+
+The same flag controls this. All of it is under `connections` in
+[`rpc.ts`](src/server/rpc.ts), and every change is a POST from this origin.
+
+1. **Start.** `startLink` or `startUnlink` opens a change for ten minutes. It
+   belongs to this session, and to this browser through `__Host-storm-change`. A
+   stolen session cannot join a change its owner began.
+2. **Prove.** A change needs a new proof of a method already on the account, and
+   a link also needs one of the new method. `proveWithDiscord` proves a Discord
+   user. A **connect link** from the game, `GET /connect?t=`, proves a player.
+3. **Look.** `pending` lists what is still needed. After that it gives a preview:
+   `link`, `merge`, `unlink`, `kind-conflict` or `forum-unsupported`, with the
+   methods on both sides.
+   Only what was just proven has its name. Everything else is by kind, because
+   whoever holds a shared connect link sees this too.
+4. **Confirm.** `confirm` takes the preview's `id` and does exactly that. If a
+   proof or either account changed since, it answers `changed` and does nothing.
+
+- **Signing in and proving never mix.** A sign-in link is refused as a proof, and
+  a connect link never signs anyone in. A Discord sign-in never adds a proof, and
+  a Discord proof never changes who is signed in.
+- **A proof stays put.** Until it expires, only the same identity can replace it.
+  Proving someone else leads to `connect=different`, and the person must start
+  again. `/connect` also refuses requests that the browser marks as anything but a
+  page, without using the link up.
+- **A shared connect link can still pull its player into someone else's account.**
+  The game's warning and notice are what protect them. They can undo it: sign in
+  from Minecraft and unlink the Discord user, which also signs the other person
+  out.
+- **Two accounts merge only if they share no kind of method.** Unlink one first
+  otherwise. The routes also refuse a merge that involves a forum user, because
+  nobody can prove one yet.
+- **`list`** gives an account's methods, never the Discord ID. The username is
+  there only for a session that began with Discord, or while this browser's open
+  change holds a proof of that Discord user. Otherwise `name` is null. `startedWithDiscord` is true when this very sign-in
+  created the account, so the page can say which Discord user it used.
+- **Signed out by a change.** `list` answers `ended: "linked"`, `"unlinked"` or
+  `"merged"` to a browser whose session a change ended, so the page can say why.
+  Only the holder of that old cookie can ask.
 
 ## Production image
 
@@ -190,6 +250,18 @@ workspace after updating the executable validators.
   provides a synthetic key and exact output. Time fields use Unix seconds.
   Issue a random nonce and give the link at most ten minutes. Successful
   consumption creates a host-scoped, 30-day session and redirects to `/settings`.
+- A connect link is `/connect?t=`, encoded and signed the same way, with
+  `"purpose": "connect"` added to the claims (`ConnectClaims`). Issue it only from
+  its own command. Tell the player that it connects another sign-in to their
+  account and must not be shared.
+- `GET /internal/v1/notices` returns a `NoticeBatch` of at most 50, oldest first:
+  a sign-in method was added to or removed from a player's account. Continue a
+  full page with `after=<last notice UUID>`. **Fetch every page before you
+  acknowledge any notice.** Acknowledging deletes it, and `after` with a deleted
+  notice returns 404; start again without `after` then. Tell the player when they
+  are online, then call `POST /internal/v1/notices/{id}/ack`, which always returns 204. A
+  notice waits 90 days. `kind` is `minecraft` when the player themselves was
+  removed, and it never says which Discord or forum user.
 - `PUT /internal/v1/players/{uuid}/settings` accepts a `Snapshot` and returns 204. A refused snapshot returns 400 with a `reason` that names the field or setting, never its value. Player IDs can be Floodgate IDs, which are not RFC 4122 UUIDs. Each entry has an authoritative available value or a player-readable
   unavailability reason. Send only `web: true` keys from the player-settings
   catalog. A missing key is unavailable. Send the full current snapshot on join

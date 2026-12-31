@@ -17,6 +17,29 @@ export const LoginClaims = z.strictObject({
   expiresAt: EpochSeconds,
 });
 
+/**
+ * Proves a player for a change to their account. The purpose keeps the two
+ * kinds of link apart: each parser refuses the other's.
+ */
+export const ConnectClaims = LoginClaims.extend({
+  purpose: z.literal("connect"),
+});
+
+/** A sign-in method was added to or removed from a player's account. */
+export const Notice = z.strictObject({
+  id: z.uuid(),
+  playerId: PlayerId,
+  action: z.enum(["added", "removed"]),
+  /** Never which Discord or forum user. `minecraft` is the player themselves. */
+  kind: z.enum(["minecraft", "discord", "forum"]),
+  at: EpochSeconds,
+});
+export type Notice = z.infer<typeof Notice>;
+export const NoticeBatch = z.strictObject({
+  version: z.literal(1),
+  notices: z.array(Notice).max(50),
+});
+
 export const SettingValue = z.union([
   z.boolean(),
   z.string().min(1).max(96),

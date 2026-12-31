@@ -1,0 +1,188 @@
+import { createHmac } from "node:crypto";
+import { createTRPCClient, httpLink, routerType } from "@trpc/client";
+import { vi } from "vitest";
+import { z } from "zod";
+import { LOGIN_TTL_SECONDS, SESSION_COOKIE } from "./auth.ts";
+import { ChangeQueue } from "./change-queue.ts";
+import { Discord } from "./discord.ts";
+import { publicApp } from "./public.ts";
+import type { ConnectedAccountRouter } from "./rpc.ts";
+import { AccountStore } from "./store.ts";
+
+export const TIME = 1_800_000_000;
+export const ORIGIN = "https://account.example.com";
+export const CLIENT_SECRET = "made-up-client-secret";
+export const ACCESS_TOKEN = "made-up-access-token";
+export const DISCORD_ID = "100000000000000001";
+export const PLAYER = "11111111-1111-4111-8111-111111111111";
+const HMAC_KEY = Buffer.alloc(32, 3);
+
+export function signedLink(
+  path: "/login" | "/connect",
+  claims: Record<string, unknown>,
+): string {
+  const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  const signature = createHmac("sha256", HMAC_KEY).update(payload);
+  return `${path}?t=${payload}.${signature.digest("base64url")}`;
+}
+
+/** The public site, a clock, and a pretend Discord. */
+export class World {
+  clock = TIME;
+  flag = true;
+  readonly store = new AccountStore(":memory:", TIME);
+  readonly reported = vi.fn<(error: unknown) => void>();
+  /** What Discord received. */
+  readonly sent: { url: string; init: RequestInit }[] = [];
+  /** Who Discord says is there. */
+  user: Record<string, unknown> = {
+    id: DISCORD_ID,
+    username: "made_up",
+    global_name: "Made Up",
+  };
+  app = this.build();
+
+  answer: (url: string) => Response | Promise<Response> = (url) =>
+    url.endsWith("/oauth2/token")
+      ? Response.json({ access_token: ACCESS_TOKEN, token_type: "Bearer" })
+      : Response.json(this.user);
+
+  readFlag = () => Promise.resolve(this.flag);
+
+  build(secret: string | null = CLIENT_SECRET) {
+    return publicApp({
+      queue: new ChangeQueue(this.store),
+      origin: ORIGIN,
+      loginKey: HMAC_KEY,
+      clientRoot: "/missing-test-client",
+      now: () => this.clock,
+      enabled: () => Promise.resolve(true),
+      connections: {
+        enabled: () => this.readFlag(),
+        report: this.reported,
+        discord:
+          secret === null
+            ? null
+            : new Discord({
+                secret,
+                origin: ORIGIN,
+                request: async (url, init) => {
+                  this.sent.push({ url, init });
+                  return this.answer(url);
+                },
+              }),
+      },
+    });
+  }
+
+  link(
+    path: "/login" | "/connect",
+    playerId = PLAYER,
+    changes: Record<string, unknown> = {},
+  ): string {
+    return signedLink(path, {
+      version: 1,
+      ...(path === "/connect" ? { purpose: "connect" } : {}),
+      playerId,
+      nonce: crypto.randomUUID(),
+      issuedAt: this.clock,
+      expiresAt: this.clock + LOGIN_TTL_SECONDS,
+      ...changes,
+    });
+  }
+}
+
+let browsers = 0;
+
+/** Keeps cookies as a browser would. Each one is on a network of its own. */
+export class Browser {
+  readonly cookies = new Map<string, string>();
+  readonly world: World;
+  /** What Cloudflare says, or null when a request did not come through it. */
+  address: string | null = `2001:db8:${(++browsers).toString(16)}::1`;
+
+  constructor(world: World) {
+    this.world = world;
+  }
+
+  async send(path: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(init.headers);
+    const cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+    if (cookie !== "") headers.set("cookie", cookie);
+    if (this.address !== null) headers.set("cf-connecting-ip", this.address);
+    const response = await this.world.app.request(path, { ...init, headers });
+    for (const line of response.headers.getSetCookie()) {
+      const [pair = "", ...attributes] = line.split("; ");
+      const [name = "", value = ""] = pair.split("=");
+      if (attributes.includes("Max-Age=0")) this.cookies.delete(name);
+      else this.cookies.set(name, value);
+    }
+    return response;
+  }
+
+  async go(path: string): Promise<string | null> {
+    const response = await this.send(path);
+    return response.headers.get("Location");
+  }
+
+  rpc(origin = ORIGIN) {
+    return createTRPCClient({
+      router: routerType<ConnectedAccountRouter>(),
+      links: [
+        httpLink({
+          url: `${ORIGIN}/api/trpc`,
+          headers: { origin },
+          fetch: async (input, init) =>
+            this.send(new Request(input).url, {
+              method: init?.method ?? "GET",
+              headers: new Headers(init?.headers),
+              ...(typeof init?.body === "string" ? { body: init.body } : {}),
+            }),
+        }),
+      ],
+    });
+  }
+
+  /** Where Discord sends the browser back after `url`. */
+  back(url: string, changes: Record<string, string | null> = {}): string {
+    const query = new URLSearchParams({
+      code: "made-up-code",
+      state: new URL(url).searchParams.get("state") ?? "",
+      iss: "https://discord.com",
+    });
+    for (const [name, value] of Object.entries(changes))
+      if (value === null) query.delete(name);
+      else query.set(name, value);
+    return `/login/discord/callback?${query.toString()}`;
+  }
+
+  async startSignIn(changes: Record<string, string | null> = {}) {
+    const { url } = await this.rpc().startDiscordSignIn.mutate();
+    return this.back(url, changes);
+  }
+
+  async startProof(changes: Record<string, string | null> = {}) {
+    const { url } = await this.rpc().connections.proveWithDiscord.mutate();
+    return this.back(url, changes);
+  }
+
+  copy(): Browser {
+    const twin = new Browser(this.world);
+    for (const [name, value] of this.cookies) twin.cookies.set(name, value);
+    return twin;
+  }
+
+  session() {
+    return this.world.store.session(
+      this.cookies.get(SESSION_COOKIE),
+      this.world.clock,
+    );
+  }
+}
+
+/** What a browser's owner could read in the attempt cookie. */
+export function attemptIn(payload: string) {
+  return z
+    .looseObject({ secret: z.string() })
+    .parse(JSON.parse(Buffer.from(payload, "base64url").toString()));
+}

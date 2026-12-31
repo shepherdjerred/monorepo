@@ -32,13 +32,14 @@ export type IdentityKind = Identity["kind"];
  * asked for to do this. Without the last two, someone could be tricked into
  * proving an identity for another person's request.
  */
-export type Proof = {
-  nonce: string;
-  identity: Identity;
+export const Proof = z.strictObject({
+  nonce: z.string().min(1),
+  identity: Identity,
   /** On the issuer's clock. */
-  issuedAt: number;
+  issuedAt: z.int(),
   /** On the issuer's clock. */
-  expiresAt: number;
+  expiresAt: z.int(),
   /** The Discord username, kept so the account's owner can recognize it. */
-  username?: string;
-};
+  username: z.string().optional(),
+});
+export type Proof = z.infer<typeof Proof>;

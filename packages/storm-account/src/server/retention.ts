@@ -1,6 +1,8 @@
 import type { Database } from "bun:sqlite";
 import { LOGIN_TTL_SECONDS } from "./auth.ts";
 
+/** How long a notice waits for its player to join. */
+const NOTICE_TTL_SECONDS = 90 * 24 * 60 * 60;
 const ERASE_AFTER_SECONDS = 90 * 24 * 60 * 60;
 
 /** Drops what has run out. Call it inside a write transaction. */
@@ -9,6 +11,9 @@ export function prune(db: Database, now: number): void {
   db.run("DELETE FROM account_sessions WHERE expires_at <= ?", [now]);
   db.run("DELETE FROM connection_changes WHERE expires_at <= ?", [now]);
   db.run("DELETE FROM ended_sessions WHERE expires_at <= ?", [now]);
+  db.run("DELETE FROM player_notices WHERE at <= ?", [
+    now - NOTICE_TTL_SECONDS,
+  ]);
   // No proof lives longer than this, so every one it refused has expired. That
   // holds on any issuer's clock: a proof's expiry is on the clock of its cutoff.
   db.run("DELETE FROM identity_cutoffs WHERE issued_through <= ?", [

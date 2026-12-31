@@ -3,11 +3,20 @@ import { z } from "zod";
 import {
   Acknowledgement,
   ChangeBatch,
+  ConnectClaims,
   LoginClaims,
+  NoticeBatch,
   Snapshot,
 } from "#account/contract.ts";
 
-const schemas = { Acknowledgement, ChangeBatch, LoginClaims, Snapshot };
+const schemas = {
+  Acknowledgement,
+  ChangeBatch,
+  ConnectClaims,
+  LoginClaims,
+  NoticeBatch,
+  Snapshot,
+};
 const definitions = Object.fromEntries(
   Object.entries(schemas).map(([name, schema]) => {
     const { $schema: _dialect, ...definition } = z.toJSONSchema(schema);

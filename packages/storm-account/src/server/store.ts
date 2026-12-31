@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   Acknowledgement,
   Change,
+  Notice,
   PlayerId,
   SettingValue,
   Snapshot,
@@ -13,8 +14,9 @@ import { SESSION_TTL_SECONDS, nowSeconds } from "./auth.ts";
 import { accepts, webSettings } from "./catalog.ts";
 import { Identity, type IdentityKind, type Proof } from "./identity.ts";
 import { openDatabase } from "./migrations.ts";
+import { PendingChanges } from "./pending.ts";
 import { prune } from "./retention.ts";
-import { Sessions, type Session } from "./sessions.ts";
+import { Sessions, type EndReason, type Session } from "./sessions.ts";
 
 const ChangeState = z.strictObject({
   id: z.uuid(),
@@ -27,11 +29,17 @@ export class AccountStore {
   readonly #db: Database;
   readonly #sessions: Sessions;
   readonly accounts: Accounts;
+  readonly pendingChanges: PendingChanges;
 
   constructor(path: string, now = nowSeconds()) {
     this.#db = openDatabase(path, now);
     this.#sessions = new Sessions(this.#db);
     this.accounts = new Accounts(this.#db, this.#sessions);
+    this.pendingChanges = new PendingChanges(
+      this.#db,
+      this.#sessions,
+      this.accounts,
+    );
   }
 
   close(): void {
@@ -123,6 +131,35 @@ export class AccountStore {
   /** The session's account and the identity that started it, for server use only. */
   session(token: string | undefined, now: number): Session | null {
     return this.#sessions.live(token, now);
+  }
+
+  /** Why this token's session was ended by a change to the account, if it was. */
+  endReason(token: string | undefined, now: number): EndReason | null {
+    return this.#sessions.endReason(token, now);
+  }
+
+  /** Notices waiting for players, oldest first, after the one named. */
+  notices(after: string | undefined): Notice[] | null {
+    const from =
+      after === undefined
+        ? { seq: 0 }
+        : this.#db
+            .query("SELECT seq FROM player_notices WHERE id = ?")
+            .get(after);
+    if (from === null) return null;
+    return z.array(Notice).parse(
+      this.#db
+        .query(
+          `SELECT id, player_id AS playerId, action, kind, at FROM player_notices
+           WHERE seq > ? ORDER BY seq LIMIT 50`,
+        )
+        .all(z.object({ seq: z.int() }).parse(from).seq),
+    );
+  }
+
+  /** Forgets a notice its player has seen. Repeating it is harmless. */
+  noticeSeen(id: string): void {
+    this.#db.run("DELETE FROM player_notices WHERE id = ?", [id]);
   }
 
   /** The Minecraft player on the session's account, whichever way it signed in. */
