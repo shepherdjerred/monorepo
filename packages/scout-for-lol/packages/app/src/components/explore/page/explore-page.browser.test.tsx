@@ -4,9 +4,12 @@ import { page, userEvent } from "vitest/browser";
 import { cleanup, render } from "vitest-browser-react";
 import preview from "#storybook/preview.tsx";
 import * as pageStories from "./explore-page.stories.tsx";
+import * as sharedStories from "./explore-shared-page.stories.tsx";
 
-const { AnswerShared, AnswerWithRing, Landing, Working } = composeStories(
-  pageStories,
+const { AnswerShared, AnswerWithRing, Landing, MakingSomething, Working } =
+  composeStories(pageStories, preview);
+const { MatchDetails, SharedChat, SharedChatUnavailable } = composeStories(
+  sharedStories,
   preview,
 );
 
@@ -83,6 +86,12 @@ describe("Explore answer", () => {
     await expect.element(button("Share")).toBeVisible();
     expect(button("Make it weekly").query()).toBeNull();
   });
+
+  test("offers no weekly report of something it prepared", async () => {
+    await render(<MakingSomething actions={{ onFollowUp: vi.fn() }} />);
+    await expect.element(button("Post to Discord")).toBeVisible();
+    expect(button("Make it weekly").query()).toBeNull();
+  });
 });
 
 describe("Explore sharing", () => {
@@ -115,5 +124,105 @@ describe("Explore page", () => {
     await render(<Working />);
     await expect.element(page.getByText("Reading games")).toBeVisible();
     await expect.element(button("Stop")).toBeEnabled();
+  });
+});
+
+describe("Explore making something", () => {
+  test("shows a change in the facts before anything is started", async () => {
+    await render(<MakingSomething />);
+    await expect.element(page.getByText("Most Ahri wins")).toBeVisible();
+    await expect
+      .element(
+        page.getByText(
+          "RiverQuartz, TidalWren, Oakheart, FernHollow, PebbleDrift",
+        ),
+      )
+      .toBeVisible();
+    await expect.element(button("Start it")).toBeEnabled();
+
+    await userEvent.click(button("Change"));
+    await userEvent.fill(
+      page.getByRole("textbox", { name: "Title" }),
+      "Ahri month",
+    );
+    await userEvent.click(
+      page.getByRole("checkbox", { name: "All tracked players" }),
+    );
+    await expect
+      .element(page.getByRole("heading", { name: "Ahri month" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByText("All tracked players, up to 100"))
+      .toBeVisible();
+
+    await userEvent.click(button("Change"));
+    expect(page.getByRole("textbox", { name: "Title" }).query()).toBeNull();
+  });
+});
+
+describe("Explore making something on a phone", () => {
+  test("lets Start it scroll clear of the ask box", async () => {
+    await page.viewport(390, 844);
+    await render(<MakingSomething />);
+    await expect.element(button("Start it")).toBeVisible();
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const start = button("Start it").element().getBoundingClientRect();
+    const box = page
+      .getByRole("textbox")
+      .element()
+      .closest("form")
+      ?.getBoundingClientRect();
+    if (box === undefined) throw new Error("The ask box has no form");
+    expect(start.top).toBeGreaterThan(0);
+    expect(start.bottom).toBeLessThan(box.top);
+    // Nothing else sits over it either, such as the jump button or the fade.
+    for (const x of [start.left + 8, start.right - 8]) {
+      const hit = document.elementFromPoint(x, (start.top + start.bottom) / 2);
+      expect(button("Start it").element().contains(hit)).toBe(true);
+    }
+  });
+});
+
+describe("A shared chat", () => {
+  test("shows the chat and one way on, and nothing to change it with", async () => {
+    await render(<SharedChat />);
+    await expect
+      .element(page.getByRole("heading", { level: 1 }))
+      .toHaveTextContent("Who should I duo with?");
+    await expect
+      .element(page.getByText("Shared chat · Asked Aug 14, 2026"))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Open Explore" }))
+      .toBeVisible();
+    expect(button("Share").query()).toBeNull();
+    expect(button("Try again").query()).toBeNull();
+    expect(page.getByRole("textbox").query()).toBeNull();
+  });
+
+  test("says when the link no longer works", async () => {
+    await render(<SharedChatUnavailable />);
+    await expect
+      .element(page.getByRole("heading", { level: 1 }))
+      .toHaveTextContent("This chat isn't available");
+    await expect
+      .element(page.getByRole("link", { name: "Open Explore" }))
+      .toBeVisible();
+  });
+});
+
+describe("A game from a chat", () => {
+  test("names the game and lets the reader pick a player", async () => {
+    await render(<MatchDetails />);
+    await expect
+      .element(page.getByRole("heading", { level: 1 }))
+      .toHaveTextContent("Ranked Solo");
+    await userEvent.selectOptions(
+      page.getByRole("combobox", { name: "Player" }),
+      "RiverQuartz · Ahri",
+    );
+    await expect
+      .element(page.getByRole("heading", { name: "RiverQuartz · Ahri" }))
+      .toBeVisible();
   });
 });

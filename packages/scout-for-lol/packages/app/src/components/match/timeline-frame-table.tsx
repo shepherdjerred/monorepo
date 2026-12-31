@@ -10,15 +10,20 @@ import {
   TimelinePagination,
   type TimelineCursor,
 } from "#src/components/match/timeline-pagination.tsx";
+import {
+  sentenceCase,
+  timelinePlayerName,
+  type TimelinePlayer,
+} from "#src/components/match/timeline-event-fields.ts";
+import { matchClock } from "#src/lib/player/match-review.ts";
 import type { RouterOutputs } from "#src/lib/query/trpc.ts";
 
 type TimelineFrame = RouterOutputs["consumerMatch"]["frames"]["rows"][number];
 
+/** What a row says about its player; who the player is has its own column. */
 export const FRAME_COLUMNS: readonly (keyof TimelineFrame)[] = [
   "frame_index",
   "frame_timestamp_ms",
-  "participant_id",
-  "puuid",
   "position_x",
   "position_y",
   "current_gold",
@@ -45,12 +50,26 @@ export const FRAME_COLUMNS: readonly (keyof TimelineFrame)[] = [
   "total_damage_taken",
 ];
 
-function displayCell(value: TimelineFrame[keyof TimelineFrame]): string {
-  return value === null ? "—" : String(value);
+const FRAME_LABELS: Partial<Record<keyof TimelineFrame, string>> = {
+  frame_index: "Frame",
+  frame_timestamp_ms: "Time",
+  xp: "XP",
+};
+
+function displayCell(
+  column: keyof TimelineFrame,
+  value: TimelineFrame[keyof TimelineFrame],
+): string {
+  if (value === null) return "—";
+  if (typeof value === "string") return value;
+  return column === "frame_timestamp_ms"
+    ? matchClock(value)
+    : value.toLocaleString();
 }
 
 export function TimelineFrameTable(props: {
   rows: TimelineFrame[];
+  players: readonly TimelinePlayer[];
   error: boolean;
   pending: boolean;
   page: number;
@@ -63,13 +82,14 @@ export function TimelineFrameTable(props: {
   }
   return (
     <>
-      <div className="overflow-x-auto rounded-md border">
+      <div className="overflow-x-auto rounded-3xl border border-scout-border bg-scout-surface">
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Player</TableHead>
               {FRAME_COLUMNS.map((column) => (
                 <TableHead key={column}>
-                  {column.replaceAll("_", " ")}
+                  {FRAME_LABELS[column] ?? sentenceCase(column)}
                 </TableHead>
               ))}
             </TableRow>
@@ -79,9 +99,12 @@ export function TimelineFrameTable(props: {
               <TableRow
                 key={`${frame.frame_index.toString()}:${frame.participant_id.toString()}`}
               >
+                <TableCell className="font-medium whitespace-nowrap">
+                  {timelinePlayerName(props.players, frame.participant_id)}
+                </TableCell>
                 {FRAME_COLUMNS.map((column) => (
                   <TableCell key={column}>
-                    {displayCell(frame[column])}
+                    {displayCell(column, frame[column])}
                   </TableCell>
                 ))}
               </TableRow>

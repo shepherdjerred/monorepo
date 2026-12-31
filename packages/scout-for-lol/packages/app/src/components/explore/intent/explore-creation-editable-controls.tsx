@@ -10,6 +10,17 @@ export type EditableChannelOption = {
   readonly name: string;
 };
 
+/** Whether anything about this creation can still be changed on the card. */
+export function hasEditableControls(
+  kind: CreationIntentKind,
+  values: EditableIntentDefaults,
+  channels: readonly EditableChannelOption[],
+): boolean {
+  return Object.values(
+    editableControlsVisibility(kind, values, channels),
+  ).includes(true);
+}
+
 function editableControlsVisibility(
   kind: CreationIntentKind,
   values: EditableIntentDefaults,
@@ -30,7 +41,6 @@ function editableControlsVisibility(
     showChannel,
     showSchedule,
     showIncludeAll,
-    anyVisible: showTitle || showChannel || showSchedule || showIncludeAll,
   };
 }
 
@@ -42,13 +52,13 @@ function ScheduleOverrideFields(props: {
   readonly onChange: (patch: Partial<EditableIntentDefaults>) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {props.cronExpression !== undefined && (
         <label
           className="flex flex-col gap-1"
           htmlFor={`${props.idPrefix}-schedule`}
         >
-          <span className="font-medium text-scout-subtle">Schedule</span>
+          <span className="text-[0.9375rem] text-scout-subtle">Schedule</span>
           <select
             id={`${props.idPrefix}-schedule`}
             name="cronExpression"
@@ -57,7 +67,7 @@ function ScheduleOverrideFields(props: {
             onChange={(event) => {
               props.onChange({ cronExpression: event.target.value });
             }}
-            className="h-8 rounded-md border border-scout-border bg-scout-surface px-2 text-xs text-scout-ink focus:border-scout-primary focus:outline-none"
+            className="scout-control"
           >
             {scheduleOptionsFor(props.cronExpression).map((option) => (
               <option key={option.value} value={option.value}>
@@ -69,7 +79,7 @@ function ScheduleOverrideFields(props: {
       )}
       {props.scheduleTimezone !== undefined && (
         <label className="flex flex-col gap-1" htmlFor={`${props.idPrefix}-tz`}>
-          <span className="font-medium text-scout-subtle">Timezone</span>
+          <span className="text-[0.9375rem] text-scout-subtle">Timezone</span>
           <input
             id={`${props.idPrefix}-tz`}
             name="scheduleTimezone"
@@ -79,7 +89,7 @@ function ScheduleOverrideFields(props: {
             onChange={(event) => {
               props.onChange({ scheduleTimezone: event.target.value });
             }}
-            className="h-8 rounded-md border border-scout-border bg-scout-surface px-2 text-xs text-scout-ink focus:border-scout-primary focus:outline-none"
+            className="scout-control"
           />
         </label>
       )}
@@ -88,6 +98,7 @@ function ScheduleOverrideFields(props: {
 }
 
 export function EditableIntentControls(props: {
+  readonly id: string;
   readonly kind: CreationIntentKind;
   readonly values: EditableIntentDefaults;
   readonly channels: readonly EditableChannelOption[];
@@ -97,16 +108,17 @@ export function EditableIntentControls(props: {
   const idPrefix = useId();
   const { kind, values, channels, disabled, onChange } = props;
   const visibility = editableControlsVisibility(kind, values, channels);
-  if (!visibility.anyVisible) return null;
 
   return (
     <div
-      className="grid gap-2 rounded-md border border-scout-border/70 bg-scout-canvas/60 p-2.5 text-xs"
-      aria-label="Adjust before confirming"
+      id={props.id}
+      role="group"
+      aria-label="Changes"
+      className="scout-friendly grid gap-3"
     >
       {visibility.showTitle && (
         <label className="flex flex-col gap-1" htmlFor={`${idPrefix}-title`}>
-          <span className="font-medium text-scout-subtle">Title</span>
+          <span className="text-[0.9375rem] text-scout-subtle">Title</span>
           <input
             id={`${idPrefix}-title`}
             name="title"
@@ -117,14 +129,14 @@ export function EditableIntentControls(props: {
             onChange={(event) => {
               onChange({ title: event.target.value });
             }}
-            className="h-8 rounded-md border border-scout-border bg-scout-surface px-2 text-xs text-scout-ink focus:border-scout-primary focus:outline-none"
+            className="scout-control"
           />
         </label>
       )}
 
       {visibility.showChannel && (
         <label className="flex flex-col gap-1" htmlFor={`${idPrefix}-channel`}>
-          <span className="font-medium text-scout-subtle">Channel</span>
+          <span className="text-[0.9375rem] text-scout-subtle">Channel</span>
           <select
             id={`${idPrefix}-channel`}
             name="channelId"
@@ -138,7 +150,7 @@ export function EditableIntentControls(props: {
                 onChange({ channelId: selected.id });
               }
             }}
-            className="h-8 rounded-md border border-scout-border bg-scout-surface px-2 text-xs text-scout-ink focus:border-scout-primary focus:outline-none"
+            className="scout-control"
           >
             {channels.map((channel) => (
               <option key={channel.id} value={channel.id}>
@@ -161,7 +173,7 @@ export function EditableIntentControls(props: {
 
       {visibility.showIncludeAll && (
         <label
-          className="flex cursor-pointer items-center gap-2 pt-0.5 text-xs text-scout-ink"
+          className="flex min-h-11 cursor-pointer items-center gap-3"
           htmlFor={`${idPrefix}-include-all`}
         >
           <input
@@ -173,9 +185,9 @@ export function EditableIntentControls(props: {
             onChange={(event) => {
               onChange({ includeAllTrackedPlayers: event.target.checked });
             }}
-            className="size-3.5 rounded border-scout-border"
+            className="size-5 accent-scout-brand"
           />
-          <span>Include all tracked players in this server</span>
+          <span>All tracked players</span>
         </label>
       )}
     </div>

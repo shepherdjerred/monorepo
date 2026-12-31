@@ -2,11 +2,9 @@ import { Link } from "react-router";
 import {
   championNameToDisplayName,
   computeKda,
-  laneToString,
   type Lane,
   type MatchLoadout,
 } from "@scout-for-lol/data";
-import { Badge } from "@scout-for-lol/design-system/components/badge";
 import {
   Card,
   CardContent,
@@ -22,7 +20,11 @@ import {
   TableRow,
 } from "@scout-for-lol/design-system/components/table";
 import { ChampionIcon } from "#src/components/match/champion-icon.tsx";
-import { MatchObjectivesSummary } from "#src/components/match/match-objectives-summary.tsx";
+import {
+  MatchObjectivesSummary,
+  TeamResult,
+} from "#src/components/match/match-objectives-summary.tsx";
+import { formatPosition } from "#src/lib/player/position.ts";
 import { MatchLoadoutDisplay } from "#src/components/match/match-loadout.tsx";
 import { formatRiotId } from "#src/lib/format/riot-id-format.ts";
 
@@ -137,7 +139,7 @@ export function MatchScoreboards(props: {
   return (
     <div className="space-y-5">
       {props.teams.map((team) => (
-        <Card key={team.teamId}>
+        <Card key={team.teamId} className="overflow-hidden rounded-3xl">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle className="flex items-center gap-2">
@@ -146,9 +148,7 @@ export function MatchScoreboards(props: {
                   : team.teamId === 200
                     ? "Red team"
                     : `Team ${team.teamId.toString()}`}
-                <Badge variant={team.win ? "default" : "outline"}>
-                  {team.win ? "Victory" : "Defeat"}
-                </Badge>
+                <TeamResult win={team.win} />
               </CardTitle>
               <p className="text-xs text-scout-subtle">
                 <MatchObjectivesSummary objectives={team.objectives} />
@@ -156,7 +156,7 @@ export function MatchScoreboards(props: {
             </div>
           </CardHeader>
           <CardContent className="overflow-x-auto p-0">
-            <Table>
+            <Table className="whitespace-nowrap">
               <TableHeader>
                 <TableRow>
                   <TableHead>Player</TableHead>
@@ -225,7 +225,9 @@ export function MatchScoreboards(props: {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>{participant.position || "—"}</TableCell>
+                    <TableCell>
+                      {formatPosition(participant.position) || "—"}
+                    </TableCell>
                     <TableCell className="text-right">
                       {participant.kills.toString()} /{" "}
                       {participant.deaths.toString()} /{" "}
@@ -385,7 +387,7 @@ function LaneDelta(props: { matchup: RoleMatchup; redPerspective: boolean }) {
   return (
     <div className="px-2 text-center">
       <p className="text-xs font-semibold uppercase tracking-wide text-scout-subtle">
-        {laneToString(props.matchup.role)}
+        {formatPosition(props.matchup.role)}
       </p>
       {props.matchup.at15 === null ? (
         <p className="mt-2 text-xs text-scout-subtle">15m unavailable</p>
@@ -413,15 +415,13 @@ export function RolePairedMatchScoreboard(props: {
   const blue = requireTeam(props.teams, 100);
   const red = requireTeam(props.teams, 200);
   return (
-    <Card>
+    <Card className="overflow-hidden rounded-3xl">
       <CardHeader>
         <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-[minmax(0,1fr)_140px_minmax(0,1fr)]">
           <div>
             <CardTitle className="flex items-center gap-2">
               Blue team
-              <Badge variant={blue.win ? "default" : "outline"}>
-                {blue.win ? "Victory" : "Defeat"}
-              </Badge>
+              <TeamResult win={blue.win} />
             </CardTitle>
             <p className="mt-1 text-xs text-scout-subtle">
               <MatchObjectivesSummary objectives={blue.objectives} />
@@ -432,9 +432,7 @@ export function RolePairedMatchScoreboard(props: {
           </p>
           <div className="text-right">
             <CardTitle className="flex items-center justify-end gap-2">
-              <Badge variant={red.win ? "default" : "outline"}>
-                {red.win ? "Victory" : "Defeat"}
-              </Badge>
+              <TeamResult win={red.win} />
               Red team
             </CardTitle>
             <p className="mt-1 text-xs text-scout-subtle">

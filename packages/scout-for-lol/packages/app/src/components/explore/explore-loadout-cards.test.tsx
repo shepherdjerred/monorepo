@@ -58,10 +58,22 @@ describe("ExploreLoadoutCards", () => {
     expect(markup).toContain("Final build");
     expect(markup).toContain("Trinket: Farsight Alteration");
     expect(markup).toContain("Conqueror");
-    expect(markup).toContain("offense: 5008");
+    // Shards have no name in Scout's data, and the card says no bare ids.
+    expect(markup).not.toContain("5008");
+    expect(markup).not.toContain("NA1_");
     expect(markup).toContain("1m");
     expect(markup).toContain("Sold");
     expect(markup).toContain("Level 1: Q");
+  });
+
+  test("names the champion in words, not by Riot's key", () => {
+    const markup = renderToStaticMarkup(
+      <ExploreLoadoutCards
+        cards={[{ ...card(), championId: 4, championName: "TwistedFate" }]}
+      />,
+    );
+    expect(markup).toContain("Twisted Fate loadout");
+    expect(markup).not.toContain("TwistedFate loadout");
   });
 
   test("explains when timeline data was not recorded", () => {

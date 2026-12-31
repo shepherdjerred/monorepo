@@ -27,6 +27,7 @@ import { AssistantTurnChoices } from "#src/components/explore/transcript/explore
 import { PostToDiscordButton } from "#src/components/explore/transcript/explore-post-to-discord.tsx";
 import { ExploreShareChip } from "#src/components/explore/explore-chat-actions.tsx";
 import { ExploreReply } from "#src/components/explore/transcript/explore-reply.tsx";
+import { intentCardsFromTrace } from "#src/lib/explore/explore-intent-cards.ts";
 import { ToolPayloadContext } from "#src/lib/explore/tool-payload-context.ts";
 import { MarkdownAnswer } from "#src/components/scoutql/markdown-answer.tsx";
 import { ExploreToolTrace } from "#src/components/explore/explore-tool-trace.tsx";
@@ -187,6 +188,8 @@ function canGoWeekly(
   return (
     chat !== null &&
     message.queryText !== null &&
+    // Something it prepared, such as a weekly report, is not an answer.
+    intentCardsFromTrace(message.trace).length === 0 &&
     message.guildIds.some((guildId) => chat.reportGuildIds.has(guildId))
   );
 }

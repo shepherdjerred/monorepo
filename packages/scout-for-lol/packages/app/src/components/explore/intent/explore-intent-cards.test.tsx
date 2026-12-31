@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vitest";
 import {
+  ChampionIdSchema,
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
   ExploreMessageSchema,
@@ -10,7 +11,10 @@ import {
   type ExploreMessage,
   type ExploreTraceEntry,
 } from "@scout-for-lol/data";
-import { CreationConfirmationView } from "#src/components/explore/intent/explore-creation-intent-card.tsx";
+import {
+  CreationConfirmationView,
+  type CreationDetails,
+} from "#src/components/explore/intent/explore-creation-intent-card.tsx";
 import { ExploreTranscript } from "#src/components/explore/transcript/explore-transcript.tsx";
 import {
   intentCardsFromTrace,
@@ -178,7 +182,7 @@ describe("creation cards in the transcript", () => {
     // would invite a reader who is not the actor to press it.
     const owner = renderOwnerTranscript(creationTrace("competition"));
     expect(owner).toContain("A weekly KDA report in #general");
-    expect(owner).toContain("Start this competition");
+    expect(owner).toContain("Start it");
     expect(owner).toContain('data-confirmation-state="pending"');
 
     const shared = renderToStaticMarkup(
@@ -188,113 +192,116 @@ describe("creation cards in the transcript", () => {
       />,
     );
     expect(shared).not.toContain("data-confirmation-state");
-    expect(shared).not.toContain("Start this competition");
+    expect(shared).not.toContain("Start it");
     expect(shared).not.toContain("A weekly KDA report in #general");
   });
 });
 
+const CHANNEL = DiscordChannelIdSchema.parse("200000000000000001");
+
+const COMPETITION = {
+  facts: {
+    kind: "competition",
+    description: "Ranked only",
+    criteria: {
+      type: "MOST_WINS_CHAMPION",
+      championId: ChampionIdSchema.parse(103),
+      queues: ["solo"],
+    },
+    gameVariant: "MODERN",
+    dates: {
+      type: "FIXED_DATES",
+      startDate: "2027-01-01T00:00:00.000Z",
+      endDate: "2027-01-31T23:59:00.000Z",
+    },
+    timezone: "UTC",
+    visibility: "INVITE_ONLY",
+    players: {
+      names: [
+        "RiverQuartz",
+        "TidalWren",
+        "Oakheart",
+        "FernHollow",
+        "PebbleDrift",
+      ],
+      missing: 0,
+    },
+    maxParticipants: 100,
+    standings: null,
+  },
+  values: { title: "January Ahri race", channelId: CHANNEL },
+} satisfies CreationDetails;
+
+function detailedView(
+  overrides: Partial<React.ComponentProps<typeof CreationConfirmationView>>,
+): string {
+  return renderToStaticMarkup(
+    <MemoryRouter>
+      <CreationConfirmationView
+        intent={creationIntent("competition")}
+        outcome={null}
+        expiresInMs={9 * 60 * 1000}
+        expired={false}
+        confirming={false}
+        errorMessage={null}
+        details={COMPETITION}
+        server="Rift Study Group"
+        channels={[{ id: CHANNEL, name: "general" }]}
+        onEdit={() => null}
+        onConfirm={() => null}
+        {...overrides}
+      />
+    </MemoryRouter>,
+  );
+}
+
 describe("CreationConfirmationView", () => {
-  test("asks for confirmation, saying plainly that nothing exists yet", () => {
+  test("offers the prepared thing, saying it does not exist yet", () => {
     const markup = pendingView("report");
     expect(markup).toContain('data-confirmation-state="pending"');
-    expect(markup).toContain("Create this report");
-    expect(markup).toContain("Nothing has been created yet.");
-    expect(markup).toContain("expires in");
+    expect(markup).toContain("Create it");
+    expect(markup).toContain("Not created");
     expect(markup).toContain("09:00");
     expect(markup).not.toContain("disabled");
+    // Until the facts arrive, the prepared summary says what it is.
+    expect(markup).toContain("A weekly KDA report in #general");
   });
 
   test("labels the ask per kind", () => {
-    expect(pendingView("subscription")).toContain("Track this player");
-    expect(pendingView("subscription_update")).toContain("Update player feeds");
-    expect(pendingView("competition")).toContain("Start this competition");
+    expect(pendingView("subscription")).toContain("Track them");
+    expect(pendingView("subscription_update")).toContain("Update it");
+    expect(pendingView("competition")).toContain("Start it");
   });
 
-  test("renders inline editable controls on pending cards and hides them once settled", () => {
-    const channelA = DiscordChannelIdSchema.parse("200000000000000001");
-    const channelB = DiscordChannelIdSchema.parse("200000000000000002");
-    const pendingComp = renderToStaticMarkup(
-      <MemoryRouter>
-        <CreationConfirmationView
-          intent={creationIntent("competition")}
-          outcome={null}
-          expiresInMs={9 * 60 * 1000}
-          expired={false}
-          confirming={false}
-          errorMessage={null}
-          editable={{
-            title: "Weekly Ladder",
-            channelId: channelA,
-            includeAllTrackedPlayers: true,
-          }}
-          channels={[
-            { id: channelA, name: "general" },
-            { id: channelB, name: "league-bot" },
-          ]}
-          onEdit={() => null}
-          onConfirm={() => null}
-        />
-      </MemoryRouter>,
-    );
-    expect(pendingComp).toContain('aria-label="Adjust before confirming"');
-    expect(pendingComp).toContain("Weekly Ladder");
-    expect(pendingComp).toContain("#general");
-    expect(pendingComp).toContain("#league-bot");
-    expect(pendingComp).toContain("Include all tracked players in this server");
+  test("shows the facts instead of the summary once they are all known", () => {
+    const markup = detailedView({});
+    expect(markup).toContain("January Ahri race");
+    expect(markup).toContain("Most Ahri wins");
+    expect(markup).toContain("#general");
+    expect(markup).toContain("Rift Study Group");
+    expect(markup).toContain("Change");
+    expect(markup).not.toContain("A weekly KDA report");
+  });
 
-    const settledComp = renderToStaticMarkup(
-      <MemoryRouter>
-        <CreationConfirmationView
-          intent={creationIntent("competition")}
-          outcome={{
-            status: "confirmed",
-            message: "Competition created.",
-            created: {
-              entity: "competition",
-              entityId: 9,
-              guildId: GUILD_ID,
-            },
-          }}
-          expiresInMs={0}
-          expired
-          confirming={false}
-          errorMessage={null}
-          editable={{
-            title: "Weekly Ladder",
-            channelId: channelA,
-            includeAllTrackedPlayers: true,
-          }}
-          channels={[{ id: channelA, name: "general" }]}
-          onEdit={() => null}
-          onConfirm={() => null}
-        />
-      </MemoryRouter>,
+  test("keeps the summary when it cannot name the channel or server", () => {
+    const summary = "A weekly KDA report in #general";
+    expect(detailedView({ channels: [] })).toContain(summary);
+    expect(detailedView({ server: undefined })).toContain(summary);
+    expect(detailedView({ channels: [], namesLoading: true })).not.toContain(
+      summary,
     );
-    expect(settledComp).not.toContain('aria-label="Adjust before confirming"');
+  });
 
-    const pendingReport = renderToStaticMarkup(
-      <MemoryRouter>
-        <CreationConfirmationView
-          intent={creationIntent("report")}
-          outcome={null}
-          expiresInMs={9 * 60 * 1000}
-          expired={false}
-          confirming={false}
-          errorMessage={null}
-          editable={{
-            title: "Weekly Server Recap",
-            channelId: channelA,
-            cronExpression: "0 9 * * 1",
-            scheduleTimezone: "America/Los_Angeles",
-          }}
-          channels={[{ id: channelA, name: "general" }]}
-          onEdit={() => null}
-          onConfirm={() => null}
-        />
-      </MemoryRouter>,
-    );
-    expect(pendingReport).toContain("Weekly · Mondays at 9:00 AM");
-    expect(pendingReport).not.toContain("Schedule (cron)");
+  test("offers no change once it is settled", () => {
+    const markup = detailedView({
+      outcome: {
+        status: "confirmed",
+        message: "Competition created.",
+        created: { entity: "competition", entityId: 9, guildId: GUILD_ID },
+      },
+    });
+    expect(markup).toContain("January Ahri race");
+    expect(markup).not.toContain("<button");
   });
 
   test("disables the button while the confirmation is in flight", () => {
@@ -313,12 +320,11 @@ describe("CreationConfirmationView", () => {
   test("deep-links each confirmed entity to where it now lives", () => {
     const report = confirmedView("report", 7, "Report created.");
     expect(report).toContain('data-confirmation-state="confirmed"');
-    expect(report).toContain("Report created");
+    expect(report).toContain("Report created.");
     expect(report).toContain(`href="/g/${GUILD_ID}/reports/7"`);
     // A settled card drops the countdown rather than showing 00:00.
-    expect(report).not.toContain("expires in");
-    // It once said "Nothing has been created yet" under a created report.
-    expect(report).not.toContain("Nothing has been created");
+    expect(report).not.toContain(" left");
+    expect(report).not.toContain("Not created");
 
     expect(confirmedView("competition", 12)).toContain(
       `href="/g/${GUILD_ID}/competitions/12"`,
@@ -327,20 +333,6 @@ describe("CreationConfirmationView", () => {
     expect(confirmedView("subscription", 4)).toContain(
       `href="/g/${GUILD_ID}/subscriptions"`,
     );
-  });
-
-  test("an expired card says nothing was created and how to get it back", () => {
-    const markup = renderView({
-      kind: "report",
-      outcome: null,
-      expiresInMs: -1000,
-      expired: true,
-      confirming: false,
-    });
-    expect(markup).toContain(
-      "Nothing was created. Ask Scout to prepare it again.",
-    );
-    expect(markup).not.toContain("Nothing has been created yet");
   });
 
   test("stops offering an expired confirmation", () => {
@@ -352,9 +344,8 @@ describe("CreationConfirmationView", () => {
       confirming: false,
     });
     expect(markup).toContain('data-confirmation-state="expired"');
-    expect(markup).toContain("This confirmation expired");
-    expect(markup).toContain("has expired");
-    expect(markup).toContain("disabled");
+    expect(markup).toContain("Expired · Not tracked");
+    expect(markup).not.toContain("<button");
   });
 
   test("reports a refusal without offering a retry that cannot succeed", () => {
@@ -370,7 +361,7 @@ describe("CreationConfirmationView", () => {
       confirming: false,
     });
     expect(markup).toContain('data-confirmation-state="failed"');
-    expect(markup).toContain("Report was not created");
+    expect(markup).toContain("Not created");
     expect(markup).toContain("That server already has 25 reports.");
     expect(markup).not.toContain("<button");
   });

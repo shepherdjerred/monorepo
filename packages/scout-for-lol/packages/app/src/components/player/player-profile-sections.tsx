@@ -18,6 +18,7 @@ import {
   CardTitle,
 } from "@scout-for-lol/design-system/components/card";
 import { ChampionIcon } from "#src/components/match/champion-icon.tsx";
+import { formatPosition } from "#src/lib/player/position.ts";
 import { MatchLoadoutDisplay } from "#src/components/match/match-loadout.tsx";
 import { formatRiotId } from "#src/lib/format/riot-id-format.ts";
 import { regionName } from "#src/lib/regions.ts";
@@ -81,21 +82,6 @@ export function RankValue(props: {
       className="text-scout-ink"
     />
   );
-}
-
-export function formatPosition(position: string): string {
-  const normalized = position.trim().toUpperCase();
-  const map: Record<string, string> = {
-    TOP: "Top",
-    JUNGLE: "Jungle",
-    MIDDLE: "Mid",
-    MID: "Mid",
-    BOTTOM: "Bot",
-    BOT: "Bot",
-    UTILITY: "Support",
-    SUPPORT: "Support",
-  };
-  return map[normalized] ?? position;
 }
 
 type RecentForm = {

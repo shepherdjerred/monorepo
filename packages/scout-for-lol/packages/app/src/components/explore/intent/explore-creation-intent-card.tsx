@@ -1,30 +1,41 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router";
 import type { CreationIntentKind } from "@scout-for-lol/data";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import {
-  ConfirmationOutcomeMessage,
-  ExploreConfirmationCard,
-} from "#src/components/explore/intent/explore-confirmation-card.tsx";
+  IntentFactList,
+  IntentMessage,
+  IntentPanel,
+} from "#src/components/explore/intent/explore-intent-panel.tsx";
 import {
   EditableIntentControls,
+  hasEditableControls,
   type EditableChannelOption,
 } from "#src/components/explore/intent/explore-creation-editable-controls.tsx";
 import { useNow } from "#src/hooks/use-now.ts";
+import { useSpaLink } from "#src/hooks/use-spa-link.ts";
 import { track } from "#src/lib/analytics.ts";
 import {
+  CREATION_NAME,
+  CREATION_WORDS,
   computeIntentOverrides,
   confirmationCardState,
-  creationCardHeading,
-  creationCardNote,
   creationConfirmedEvent,
+  creationStatus,
   createdEntityLink,
   type CreationIntentCardData,
   type EditableIntentDefaults,
 } from "#src/lib/explore/explore-intent-cards.ts";
 import {
+  factsNeedSummary,
+  intentFactRows,
+  intentTitle,
+  type IntentFacts,
+  type IntentNames,
+} from "#src/lib/explore/explore-intent-facts.ts";
+import {
   classifyCreationIntentConfirmation,
+  type CreatedEntity,
   type CreationConfirmationOutcome,
 } from "#src/lib/intent-confirmation.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
@@ -33,22 +44,16 @@ import { useTRPC } from "#src/lib/query/trpc.ts";
  * The card that turns a prepared report, subscription or competition into a
  * real one.
  *
- * The model minted an intent and nothing else. On pending cards the user may
- * adjust key defaults inline (title, channel, schedule, timezone, or whether
- * to enroll all tracked players) before confirming; confirming is a
- * CSRF-protected mutation that merges those edits and re-runs the whole
- * authorization and channel-ownership decision server-side.
+ * The model minted an intent and nothing else. The reader may change a few
+ * defaults first; confirming is a CSRF-protected mutation that merges those
+ * edits and re-runs the whole authorization and channel-ownership decision
+ * server-side.
  */
-
-function CreatedEntityLink(props: { outcome: CreationConfirmationOutcome }) {
-  if (props.outcome.status !== "confirmed") return null;
-  const link = createdEntityLink(props.outcome.created);
-  return (
-    <Button asChild size="sm">
-      <Link to={link.href}>{link.label} →</Link>
-    </Button>
-  );
-}
+export type CreationDetails = {
+  readonly facts: IntentFacts;
+  /** The editable defaults, with the reader's changes applied. */
+  readonly values: EditableIntentDefaults;
+};
 
 export function CreationConfirmationView(props: {
   intent: CreationIntentCardData;
@@ -65,73 +70,139 @@ export function CreationConfirmationView(props: {
   confirming: boolean;
   /** A transport or authorization failure, which never consumes the intent. */
   errorMessage: string | null;
-  /** Optional inline editable defaults shown while pending. */
-  editable?: EditableIntentDefaults;
+  /** What the server says it would do; absent until that arrives. */
+  details?: CreationDetails | undefined;
+  server?: string | undefined;
   channels?: readonly EditableChannelOption[];
+  /** The names in the rows are still on their way. */
+  namesLoading?: boolean;
   onEdit?: (patch: Partial<EditableIntentDefaults>) => void;
   onConfirm: () => void;
 }) {
+  const { details, intent, outcome, channels = [] } = props;
   const state = confirmationCardState({
-    outcome: props.outcome,
+    outcome,
     confirming: props.confirming,
     expired: props.expired,
   });
-  const note = creationCardNote(state, props.intent.kind);
-  const isUpdate =
-    props.intent.kind === "report_update" ||
-    props.intent.kind === "subscription_update";
+  const names: IntentNames = {
+    server: props.server,
+    channel: (id) => channels.find((channel) => channel.id === id)?.name,
+  };
+  const showSummary =
+    details === undefined ||
+    (props.namesLoading !== true &&
+      factsNeedSummary(details.facts, details.values, names));
   return (
-    <ExploreConfirmationCard
+    <IntentPanel
       state={state}
-      heading={creationCardHeading(props.intent.kind, state)}
-      expiresInMs={props.expiresInMs}
-      footer={
-        <>
-          {props.outcome === null ? (
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                disabled={props.confirming || props.expired}
-                onClick={props.onConfirm}
-              >
-                {props.confirming
-                  ? isUpdate
-                    ? "Updating…"
-                    : "Creating…"
-                  : "Confirm"}
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <ConfirmationOutcomeMessage
-                status={props.outcome.status}
-                message={props.outcome.message}
-              />
-              <CreatedEntityLink outcome={props.outcome} />
-            </div>
-          )}
-          {props.errorMessage !== null && (
-            <p className="text-sm text-scout-danger">{props.errorMessage}</p>
-          )}
-        </>
+      title={
+        details === undefined
+          ? CREATION_NAME[intent.kind]
+          : intentTitle(details.facts, details.values)
       }
+      status={creationStatus(intent.kind, state)}
+      expiresInMs={props.expiresInMs}
     >
-      <p className="whitespace-pre-wrap text-sm">{props.intent.summary}</p>
-      {state === "pending" &&
-        props.editable !== undefined &&
-        props.onEdit !== undefined && (
-          <EditableIntentControls
-            kind={props.intent.kind}
-            values={props.editable}
-            channels={props.channels ?? []}
-            disabled={props.confirming || props.expired}
-            onChange={props.onEdit}
-          />
-        )}
-      {note !== null && <p className="text-xs text-scout-subtle">{note}</p>}
-    </ExploreConfirmationCard>
+      {showSummary && (
+        <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">
+          {intent.summary}
+        </p>
+      )}
+      {details !== undefined && (
+        <IntentFactList
+          rows={intentFactRows(details.facts, details.values, names)}
+        />
+      )}
+      {(state === "pending" || state === "confirming") && (
+        <CreationActions
+          kind={intent.kind}
+          values={details?.values}
+          channels={channels}
+          confirming={props.confirming}
+          onEdit={props.onEdit}
+          onConfirm={props.onConfirm}
+        />
+      )}
+      {outcome !== null && <CreationOutcome outcome={outcome} />}
+      {props.errorMessage !== null && (
+        <IntentMessage failed>{props.errorMessage}</IntentMessage>
+      )}
+    </IntentPanel>
   );
+}
+
+function CreationActions(props: {
+  readonly kind: CreationIntentKind;
+  readonly values: EditableIntentDefaults | undefined;
+  readonly channels: readonly EditableChannelOption[];
+  readonly confirming: boolean;
+  readonly onEdit:
+    | ((patch: Partial<EditableIntentDefaults>) => void)
+    | undefined;
+  readonly onConfirm: () => void;
+}) {
+  const { kind, values, channels, confirming, onEdit } = props;
+  const [changing, setChanging] = useState(false);
+  const controlsId = useId();
+  const editable =
+    onEdit !== undefined &&
+    values !== undefined &&
+    hasEditableControls(kind, values, channels);
+  return (
+    <>
+      {editable && changing && (
+        <EditableIntentControls
+          id={controlsId}
+          kind={kind}
+          values={values}
+          channels={channels}
+          disabled={confirming}
+          onChange={onEdit}
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Chip variant="go" disabled={confirming} onClick={props.onConfirm}>
+          {confirming
+            ? CREATION_WORDS[kind].confirming
+            : CREATION_WORDS[kind].confirm}
+        </Chip>
+        {editable && (
+          <Chip
+            variant="ghost"
+            disabled={confirming}
+            aria-expanded={changing}
+            aria-controls={changing ? controlsId : undefined}
+            onClick={() => {
+              setChanging((current) => !current);
+            }}
+          >
+            Change
+          </Chip>
+        )}
+      </div>
+    </>
+  );
+}
+
+function CreationOutcome(props: {
+  readonly outcome: CreationConfirmationOutcome;
+}) {
+  const { outcome } = props;
+  if (outcome.status === "failed") {
+    return <IntentMessage failed>{outcome.message}</IntentMessage>;
+  }
+  return (
+    <>
+      <IntentMessage>{outcome.message}</IntentMessage>
+      <CreatedLink created={outcome.created} />
+    </>
+  );
+}
+
+function CreatedLink(props: { readonly created: CreatedEntity }) {
+  const link = createdEntityLink(props.created);
+  return <Chip {...useSpaLink(link.href)}>{link.label}</Chip>;
 }
 
 /**
@@ -185,6 +256,7 @@ type PersistedCreationStatus = {
   state: "consumed" | "expired" | "pending";
   result: unknown;
   editable: EditableIntentDefaults;
+  facts: IntentFacts;
 };
 
 function deriveCreationCardState(input: {
@@ -201,23 +273,19 @@ function deriveCreationCardState(input: {
   const displayedOutcome =
     input.outcome ??
     replayedCreationOutcome(input.intent.kind, input.persistedData);
-  const isPending =
-    displayedOutcome === null &&
-    !expired &&
-    input.persistedData?.state === "pending";
-  const initialEditable = input.persistedData?.editable;
-  const mergedEditable =
-    initialEditable === undefined
-      ? undefined
-      : { ...initialEditable, ...input.draft };
+  const persisted = input.persistedData;
   return {
     expiresInMs,
     expired,
     displayedOutcome,
-    isPending,
-    initialEditable,
-    mergedEditable,
-    shouldLoadChannels: isPending && initialEditable?.channelId !== undefined,
+    initialEditable: persisted?.editable,
+    details:
+      persisted === undefined
+        ? undefined
+        : {
+            facts: persisted.facts,
+            values: { ...persisted.editable, ...input.draft },
+          },
     errorMessage:
       input.mutationErrorMessage ?? input.persistedErrorMessage ?? null,
   };
@@ -258,8 +326,9 @@ export function ExploreCreationIntentCard(props: {
   });
   const channelsQuery = useQuery({
     ...trpc.guild.listChannels.queryOptions({ guildId: props.intent.guildId }),
-    enabled: card.shouldLoadChannels,
+    enabled: card.initialEditable?.channelId !== undefined,
   });
+  const guildsQuery = useQuery(trpc.guild.listManageable.queryOptions());
 
   function confirm(): void {
     const overrides = computeIntentOverrides(card.initialEditable, draft);
@@ -305,10 +374,13 @@ export function ExploreCreationIntentCard(props: {
       expired={card.expired}
       confirming={mutation.isPending}
       errorMessage={card.errorMessage}
-      {...(card.mergedEditable === undefined
-        ? {}
-        : { editable: card.mergedEditable })}
+      details={card.details}
+      server={
+        guildsQuery.data?.find((guild) => guild.id === props.intent.guildId)
+          ?.name
+      }
       channels={channelsQuery.data ?? []}
+      namesLoading={channelsQuery.isLoading || guildsQuery.isLoading}
       onEdit={(patch) => {
         setDraft((current) => ({ ...current, ...patch }));
       }}

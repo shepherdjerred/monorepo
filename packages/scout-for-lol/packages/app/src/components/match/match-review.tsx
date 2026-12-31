@@ -7,6 +7,7 @@ import {
   TabsTrigger,
   TabsContent,
 } from "@scout-for-lol/design-system/components/tabs";
+import { NEUTRAL_TAB, PILL_SELECT } from "#src/components/friendly-classes.ts";
 import {
   MatchScoreboards,
   RolePairedMatchScoreboard,
@@ -83,12 +84,12 @@ function MatchReviewContent(props: {
     })),
   }));
   return (
-    <div className="space-y-5">
-      <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
-        Review player
+    <div className="min-w-0 space-y-5">
+      <label className="flex flex-wrap items-center gap-3 font-semibold">
+        Player
         <select
           name="reviewPlayer"
-          className="max-w-full rounded-md border bg-background p-2"
+          className={PILL_SELECT}
           value={selectedId ?? ""}
           onChange={(event) => {
             setSelectedId(
@@ -121,9 +122,13 @@ function MatchReviewContent(props: {
           setParams(next, { replace: true });
         }}
       >
-        <TabsList aria-label="Match review">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="timeline">Timeline</TabsTrigger>
+        <TabsList aria-label="Match review" className="!border-b-0">
+          <TabsTrigger value="overview" className={NEUTRAL_TAB}>
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="timeline" className={NEUTRAL_TAB}>
+            Timeline
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="space-y-6">
           {selected !== undefined && (
@@ -266,16 +271,16 @@ function TeamComparison(props: { teams: MatchTeam[] }) {
               <span className="text-right">{right.toLocaleString()}</span>
             </div>
             <div
-              className="mt-1 flex h-1.5 overflow-hidden rounded bg-muted"
+              className="mt-1 flex h-1.5 gap-0.5 overflow-hidden rounded-full"
               aria-hidden="true"
             >
               <span
-                className="bg-sky-600"
+                className="bg-[color-mix(in_srgb,var(--scout-color-text)_72%,transparent)] forced-colors:bg-[CanvasText]"
                 style={{
                   width: `${(left + right === 0 ? 50 : (left / (left + right)) * 100).toString()}%`,
                 }}
               />
-              <span className="flex-1 bg-rose-500" />
+              <span className="flex-1 bg-[color-mix(in_srgb,var(--scout-color-text)_26%,transparent)] forced-colors:bg-[GrayText]" />
             </div>
           </div>
         );

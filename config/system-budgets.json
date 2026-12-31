@@ -774,16 +774,16 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 77102,
-        "modules": 529,
-        "transitivePairs": 5607,
-        "edgesPerModule": 2.83,
-        "exports": 1837,
+        "sourceLines": 80458,
+        "modules": 568,
+        "transitivePairs": 6464,
+        "edgesPerModule": 2.9,
+        "exports": 1961,
         "entryPoints": 0,
         "versionedIds": 1,
         "workspaceDeps": 10
       },
-      "reason": "New /competitions and /reports pages across servers add their routes, loaders and section components."
+      "reason": "Explore is rebuilt around the chat: its landing, thread, chats sheet, match, shared-chat and confirmation views are separate components, with the facts and progress wording behind them in lib/explore. The shared pieces come from the design system; no module in this app drew a chat, or turned a prepared competition or report into facts. Deleted in exchange: the Explore console header, the chat list in the app menu, the separate confirmation bodies for each kind of thing, and the second position map."
     },
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",

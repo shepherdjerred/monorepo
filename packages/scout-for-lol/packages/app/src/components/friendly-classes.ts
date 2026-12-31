@@ -26,3 +26,15 @@ export const PAGE_COLUMN =
 /** Two columns from the width where the mockups switch to them. */
 export const TWO_COLUMNS =
   "grid items-start gap-7 min-[1181px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]";
+
+/** A neutral selected state for a chip or tab: gold means the reader. */
+export const NEUTRAL_PRESSED =
+  "aria-pressed:!bg-[var(--scout-surface-inset-strong)] aria-pressed:!text-scout-ink";
+
+/** The same, for the tabs, which mark the open one with a data attribute. */
+export const NEUTRAL_TAB =
+  "rounded-full !border-b-0 !px-4 !py-2 font-semibold data-[state=active]:!bg-[var(--scout-surface-inset-strong)]";
+
+/** A native select in the shape of a chip. */
+export const PILL_SELECT =
+  "min-h-11 max-w-full rounded-full border border-scout-border bg-scout-surface px-4 py-2";

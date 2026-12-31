@@ -1,18 +1,21 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FilePenLine } from "lucide-react";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { Disclosure } from "#src/components/explore/explore-disclosure.tsx";
 import {
-  ConfirmationOutcomeMessage,
-  ExploreConfirmationCard,
-} from "#src/components/explore/intent/explore-confirmation-card.tsx";
+  IntentFactList,
+  IntentMessage,
+  IntentPanel,
+} from "#src/components/explore/intent/explore-intent-panel.tsx";
 import { ScoutQlCode } from "#src/components/scoutql/scoutql-code.tsx";
 import { useNow } from "#src/hooks/use-now.ts";
 import {
   confirmationCardState,
+  type ConfirmationCardState,
   type DareDraftCardData,
   type DareIntentCardData,
 } from "#src/lib/explore/explore-intent-cards.ts";
+import type { FactRow } from "#src/lib/explore/explore-intent-facts.ts";
 import {
   classifyDareIntentConfirmation,
   type IntentConfirmationOutcome,
@@ -20,63 +23,65 @@ import {
 import { useTRPC } from "#src/lib/query/trpc.ts";
 
 /**
- * The Dares half of the Explore confirmation cards.
- *
- * A draft is not a confirmation — nothing is staked until someone funds it —
- * so it keeps its own plain panel and only the intent card wears the shared
- * confirmation shell.
+ * The Dares half of the Explore cards. A draft stakes nothing until someone
+ * funds it, so it has no button; an action does, and wears the same panel.
  */
 
-export function ExploreDareDraftCard(props: { draft: DareDraftCardData }) {
-  const [showQuery, setShowQuery] = useState(false);
-  const queryLabel =
-    props.draft.sqlIsBinding === true ? "binding SQL" : "ScoutQL";
+function DareTerms(props: {
+  readonly plainLanguage: string | undefined;
+  readonly proof: string | undefined;
+  readonly rows: readonly FactRow[];
+  readonly query: string | undefined;
+  readonly binding: boolean;
+}) {
   return (
-    <section className="space-y-3 rounded-lg border border-scout-border bg-scout-surface p-4">
-      <div className="flex items-center gap-2">
-        <FilePenLine className="size-4 text-scout-primary" />
-        <h3 className="font-medium">
-          Dare #{props.draft.dareId.toString()} draft · revision{" "}
-          {props.draft.revision.toString()}
-        </h3>
-      </div>
-      <p className="whitespace-pre-wrap text-sm">{props.draft.plainLanguage}</p>
-      {props.draft.originalText !== undefined && (
-        <p className="text-xs text-scout-subtle">
-          Original wording: {props.draft.originalText}
+    <>
+      {props.plainLanguage !== undefined && (
+        <p className="[overflow-wrap:anywhere] whitespace-pre-wrap">
+          {props.plainLanguage}
         </p>
       )}
-      <dl className="grid gap-1 text-xs text-scout-subtle sm:grid-cols-2">
-        <div>
-          <dt className="inline font-medium">Targets: </dt>
-          <dd className="inline">{props.draft.targetAliases.join(", ")}</dd>
-        </div>
-        <div>
-          <dt className="inline font-medium">Opening stake: </dt>
-          <dd className="inline">{props.draft.openingStake.toString()} BB</dd>
-        </div>
-      </dl>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          setShowQuery((shown) => !shown);
-        }}
-      >
-        {showQuery ? `Hide ${queryLabel}` : `Show ${queryLabel}`}
-      </Button>
-      {showQuery && (
-        <div className="space-y-2">
-          {props.draft.sqlIsBinding === true && (
-            <p className="text-xs font-medium text-scout-primary">
-              This canonical SQL is the binding Dare contract.
-            </p>
-          )}
-          <ScoutQlCode queryText={props.draft.canonicalScoutQl} />
-        </div>
+      <IntentFactList rows={props.rows} />
+      {props.proof !== undefined && (
+        <p className="text-[0.9375rem] whitespace-pre-wrap text-scout-subtle">
+          {props.proof}
+        </p>
       )}
-    </section>
+      {props.query !== undefined && (
+        <Disclosure label={props.binding ? "Binding SQL" : "ScoutQL"}>
+          <ScoutQlCode queryText={props.query} />
+        </Disclosure>
+      )}
+    </>
+  );
+}
+
+function askedRow(originalText: string | undefined): FactRow[] {
+  return originalText === undefined
+    ? []
+    : [{ label: "Asked", value: originalText }];
+}
+
+export function ExploreDareDraftCard(props: { draft: DareDraftCardData }) {
+  const { draft } = props;
+  return (
+    <IntentPanel
+      state="draft"
+      title={`Dare #${draft.dareId.toString()} draft`}
+      status={`Revision ${draft.revision.toString()}`}
+    >
+      <DareTerms
+        plainLanguage={draft.plainLanguage}
+        proof={undefined}
+        rows={[
+          ...askedRow(draft.originalText),
+          { label: "Who", value: draft.targetAliases.join(", ") },
+          { label: "Stake", value: `${draft.openingStake.toString()} BB` },
+        ]}
+        query={draft.canonicalScoutQl}
+        binding={draft.sqlIsBinding === true}
+      />
+    </IntentPanel>
   );
 }
 
@@ -97,47 +102,28 @@ function persistedDareOutcome(
     : null;
 }
 
-function dareIntentHeading(
-  action: DareIntentCardData["action"],
-  outcome: IntentConfirmationOutcome | null,
-): string {
-  if (outcome === null) return `Confirm ${action}`;
-  return outcome.status === "confirmed"
-    ? "Action confirmed"
-    : "Action was not confirmed";
-}
+const DARE_WORDS: Record<
+  DareIntentCardData["action"],
+  { readonly confirm: string; readonly waiting: string; readonly done: string }
+> = {
+  fund: { confirm: "Fund it", waiting: "Not funded", done: "Funded" },
+  accept: { confirm: "Accept it", waiting: "Not accepted", done: "Accepted" },
+  decline: { confirm: "Decline it", waiting: "Not declined", done: "Declined" },
+  contribute: { confirm: "Add to it", waiting: "Not added", done: "Added" },
+  cancel: {
+    confirm: "Cancel the dare",
+    waiting: "Not cancelled",
+    done: "Cancelled",
+  },
+};
 
-function DareIntentSummary(props: { intent: DareIntentCardData }) {
-  return (
-    <>
-      <p className="text-sm text-scout-subtle">
-        Dare #{props.intent.dareId.toString()}, revision{" "}
-        {props.intent.revision.toString()}.
-      </p>
-      {props.intent.originalText !== undefined && (
-        <div className="space-y-2 rounded-md border border-scout-border bg-scout-surface p-3 text-sm">
-          <p>
-            <span className="font-medium">Original wording:</span>{" "}
-            {props.intent.originalText}
-          </p>
-          <p>{props.intent.plainLanguage}</p>
-          {props.intent.semanticProofPlan !== undefined && (
-            <p className="whitespace-pre-wrap text-xs text-scout-subtle">
-              {props.intent.semanticProofPlan}
-            </p>
-          )}
-          {props.intent.sqlIsBinding === true && (
-            <p className="text-xs font-medium text-scout-primary">
-              The canonical SQL below is the binding contract.
-            </p>
-          )}
-          {props.intent.canonicalScoutQl !== undefined && (
-            <ScoutQlCode queryText={props.intent.canonicalScoutQl} />
-          )}
-        </div>
-      )}
-    </>
-  );
+function dareStatus(
+  action: DareIntentCardData["action"],
+  state: ConfirmationCardState,
+): string {
+  const words = DARE_WORDS[action];
+  if (state === "confirmed") return words.done;
+  return state === "expired" ? `Expired · ${words.waiting}` : words.waiting;
 }
 
 export function ExploreDareIntentCard(props: { intent: DareIntentCardData }) {
@@ -185,61 +171,69 @@ export function ExploreDareIntentCard(props: { intent: DareIntentCardData }) {
     );
   }
 
+  const { intent } = props;
+  const answerable =
+    state !== "expired" &&
+    expiresInMs > 0 &&
+    (displayedOutcome === null || displayedOutcome.retryable);
   return (
-    <ExploreConfirmationCard
+    <IntentPanel
       state={state}
-      heading={dareIntentHeading(props.intent.action, displayedOutcome)}
+      title={`Dare #${intent.dareId.toString()}`}
+      status={dareStatus(intent.action, state)}
       expiresInMs={expiresInMs}
-      footer={
-        <>
-          {displayedOutcome === null || displayedOutcome.retryable ? (
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                disabled={mutation.isPending || expiresInMs <= 0}
-                onClick={confirm}
-              >
-                {mutation.isPending
-                  ? "Confirming…"
-                  : displayedOutcome === null
-                    ? "Confirm"
-                    : "Try again"}
-              </Button>
-            </div>
-          ) : (
-            <ConfirmationOutcomeMessage
-              status={displayedOutcome.status}
-              message={displayedOutcome.message}
-              capitalize
-            />
-          )}
-          {displayedOutcome?.status === "failed" &&
-            displayedOutcome.retryable && (
-              <p className="text-sm capitalize text-scout-danger">
-                {displayedOutcome.message}
-              </p>
-            )}
-          {persisted.error !== null && (
-            <p className="text-sm text-scout-danger">
-              {persisted.error.message}
-            </p>
-          )}
-          {outcome?.deliveryWarning !== null &&
-            outcome?.deliveryWarning !== undefined && (
-              <p className="text-sm text-scout-danger">
-                {outcome.deliveryWarning}
-              </p>
-            )}
-          {mutation.error !== null && (
-            <p className="text-sm text-scout-danger">
-              {mutation.error.message}
-            </p>
-          )}
-        </>
-      }
     >
-      <DareIntentSummary intent={props.intent} />
-    </ExploreConfirmationCard>
+      <DareTerms
+        plainLanguage={intent.plainLanguage}
+        proof={intent.semanticProofPlan}
+        rows={[
+          ...askedRow(intent.originalText),
+          { label: "Revision", value: intent.revision.toString() },
+        ]}
+        query={intent.canonicalScoutQl}
+        binding={intent.sqlIsBinding === true}
+      />
+      {answerable && (
+        <Chip variant="go" disabled={mutation.isPending} onClick={confirm}>
+          {mutation.isPending
+            ? "Confirming…"
+            : displayedOutcome === null
+              ? DARE_WORDS[intent.action].confirm
+              : "Try again"}
+        </Chip>
+      )}
+      <DareMessages
+        outcome={displayedOutcome}
+        warning={outcome?.deliveryWarning}
+        errors={[persisted.error?.message, mutation.error?.message]}
+      />
+    </IntentPanel>
+  );
+}
+
+function DareMessages(props: {
+  readonly outcome: IntentConfirmationOutcome | null;
+  readonly warning: string | null | undefined;
+  readonly errors: readonly (string | undefined)[];
+}) {
+  const { outcome } = props;
+  const failures = [props.warning, ...props.errors].filter(
+    (message) => message !== null && message !== undefined,
+  );
+  return (
+    <>
+      {outcome !== null && (
+        <IntentMessage failed={outcome.status === "failed"}>
+          <span className="inline-block first-letter:capitalize">
+            {outcome.message}
+          </span>
+        </IntentMessage>
+      )}
+      {failures.map((message) => (
+        <IntentMessage key={message} failed>
+          {message}
+        </IntentMessage>
+      ))}
+    </>
   );
 }

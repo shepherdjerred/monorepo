@@ -4,6 +4,7 @@ import type {
   ReportResultColumn,
 } from "@scout-for-lol/data";
 import { Button } from "@scout-for-lol/design-system/components/button";
+import { NEUTRAL_PRESSED } from "#src/components/friendly-classes.ts";
 import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import {
   Select,
@@ -32,7 +33,7 @@ export function ExploreViewTabs(props: {
           key={tab}
           variant="ghost"
           aria-pressed={activeTab === tab}
-          className="!h-8 !px-3 !text-sm aria-pressed:!bg-[var(--scout-surface-inset-strong)] aria-pressed:!text-scout-ink max-sm:!h-10"
+          className={`!h-8 !px-3 !text-sm max-sm:!h-10 ${NEUTRAL_PRESSED}`}
           onClick={() => {
             onTabChange(tab);
           }}

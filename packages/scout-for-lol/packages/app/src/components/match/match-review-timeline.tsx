@@ -2,7 +2,13 @@ import type { RiotMatchId, PersonId } from "@scout-for-lol/data";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { PageLoading } from "@scout-for-lol/design-system/domain/profile/page-states";
+import {
+  NEUTRAL_PRESSED,
+  PILL_SELECT,
+  SECTION_HEADING,
+} from "#src/components/friendly-classes.ts";
 import {
   GoldChart,
   RiftMap,
@@ -12,6 +18,7 @@ import {
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import type { NumberedMatchTeam } from "./match-scoreboard.tsx";
 import { MatchTimeline } from "./match-timeline.tsx";
+import { timelinePlayers } from "./timeline-event-fields.ts";
 import {
   eventDescription,
   eventTeam,
@@ -82,12 +89,12 @@ function TimelineQuery(
   props: Props & { value: Loaded<ReviewTimeline>; onRetry: () => void },
 ) {
   if (props.value.status === "loading")
-    return <p role="status">Loading timeline…</p>;
+    return <PageLoading label="Loading the timeline" />;
   if (props.value.status === "error")
     return (
       <div className="space-y-3">
         <p>Timeline couldn’t load.</p>
-        <Button onClick={props.onRetry}>Retry timeline</Button>
+        <Chip onClick={props.onRetry}>Retry</Chip>
       </div>
     );
   const data = props.value.data;
@@ -153,9 +160,9 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
   );
   return (
     <div className="space-y-6">
-      <section className="space-y-3" aria-label="Match time">
+      <section className="grid gap-3" aria-label="Match time">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-xl font-semibold">Gold advantage</h2>
+          <h2 className={SECTION_HEADING}>Gold advantage</h2>
           <output
             className="text-2xl font-semibold tabular-nums"
             htmlFor="review-time"
@@ -170,7 +177,7 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
         <input
           id="review-time"
           name="reviewTime"
-          className="w-full accent-primary"
+          className="w-full accent-[var(--scout-color-text)]"
           type="range"
           min={first.timestampMs}
           max={end}
@@ -188,16 +195,14 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
               .map((value) => [value, matchClock(value)] as const),
             [end, "End"] as const,
           ].map(([value, label]) => (
-            <Button
+            <Chip
               key={label}
-              size="sm"
-              variant="outline"
               onClick={() => {
                 setTime(value);
               }}
             >
               {label}
-            </Button>
+            </Chip>
           ))}
         </div>
         <p className="text-sm text-scout-subtle" aria-live="polite">
@@ -206,9 +211,9 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
             : `Snapshot ${matchClock(snapshot.timestampMs)} · ${goldLead(snapshot.goldDifference)}`}
         </p>
       </section>
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <section className="space-y-3">
-          <h3 className="text-lg font-semibold">Map positions</h3>
+      <div className="grid items-start gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+        <section className="grid gap-3">
+          <h3 className={SECTION_HEADING}>Map positions</h3>
           {snapshot !== undefined && props.showRiftMap ? (
             <RiftMap
               snapshot={snapshot}
@@ -226,18 +231,14 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
             {snapshot === undefined ? "—" : matchClock(snapshot.timestampMs)}.
           </p>
         </section>
-        <section className="space-y-4">
-          <h3 className="text-lg font-semibold">Player comparison</h3>
+        <section className="grid gap-4">
+          <h3 className={SECTION_HEADING}>Player comparison</h3>
           <ComparePlayer
             teams={props.teams}
             selectedId={props.selectedId}
             onSelect={props.onSelect}
           />
-          {selected === undefined ? (
-            <p className="text-sm text-scout-subtle">
-              Choose a player to compare their lane.
-            </p>
-          ) : frame === undefined ? (
+          {selected === undefined ? null : frame === undefined ? (
             <p className="text-sm text-scout-subtle">
               No snapshot for {participantName(selected)} at this time.
             </p>
@@ -284,8 +285,8 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
           )}
         </section>
       </div>
-      <section className="space-y-3">
-        <h3 className="text-xl font-semibold">Key moments</h3>
+      <section className="grid gap-3">
+        <h3 className={SECTION_HEADING}>Key moments</h3>
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex gap-1" role="group" aria-label="Event type">
             {[
@@ -293,24 +294,24 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
               ["kills", "Kills"],
               ["objectives", "Objectives"],
             ].map(([value, label]) => (
-              <Button
+              <Chip
                 key={value}
-                size="sm"
-                variant={category === value ? "default" : "outline"}
+                variant="ghost"
                 aria-pressed={category === value}
+                className={NEUTRAL_PRESSED}
                 onClick={() => {
                   setCategory(value ?? "all");
                 }}
               >
                 {label}
-              </Button>
+              </Chip>
             ))}
           </div>
           <label className="text-sm">
             Team
             <select
               name="teamFilter"
-              className="ml-2 rounded border bg-background p-2"
+              className={`ml-2 ${PILL_SELECT}`}
               value={teamFilter}
               onChange={(event) => {
                 setTeamFilter(Number(event.target.value));
@@ -328,7 +329,7 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
             Player
             <select
               name="playerFilter"
-              className="ml-2 max-w-52 rounded border bg-background p-2"
+              className={`ml-2 ${PILL_SELECT}`}
               value={playerFilter}
               onChange={(event) => {
                 setPlayerFilter(Number(event.target.value));
@@ -349,14 +350,14 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
           </p>
         ) : (
           <ol
-            className="max-h-96 divide-y overflow-y-auto rounded-md border"
+            className="max-h-96 divide-y divide-scout-border overflow-y-auto rounded-3xl border border-scout-border bg-scout-surface"
             aria-label="Key moments"
           >
             {events.map((event) => (
               <li key={event.id}>
                 <button
                   type="button"
-                  className="flex w-full gap-4 px-4 py-3 text-left text-sm hover:bg-muted aria-pressed:bg-primary/10"
+                  className="flex w-full gap-4 px-4 py-3 text-left text-sm hover:bg-[var(--scout-surface-inset)] aria-pressed:bg-[var(--scout-surface-inset-strong)]"
                   aria-pressed={event.timestampMs === time}
                   onClick={() => {
                     setTime(event.timestampMs);
@@ -385,7 +386,7 @@ function TimelineReview(props: Props & { data: ReviewTimeline }) {
             source={props.source}
             matchId={props.matchId}
             coverage={props.data.coverage}
-            participantIds={participants.map((p) => p.participantId)}
+            players={timelinePlayers(participants)}
           />
         )}
       </details>
