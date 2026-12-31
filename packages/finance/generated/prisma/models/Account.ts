@@ -54,6 +54,8 @@ export type AccountMinAggregateOutputType = {
   isAsset: boolean | null
   isHidden: boolean | null
   isArchived: boolean | null
+  status: $Enums.AccountStatus | null
+  statusReason: string | null
   externalId: string | null
   lastActivityAt: Date | null
   lastSyncedAt: Date | null
@@ -77,6 +79,8 @@ export type AccountMaxAggregateOutputType = {
   isAsset: boolean | null
   isHidden: boolean | null
   isArchived: boolean | null
+  status: $Enums.AccountStatus | null
+  statusReason: string | null
   externalId: string | null
   lastActivityAt: Date | null
   lastSyncedAt: Date | null
@@ -100,6 +104,8 @@ export type AccountCountAggregateOutputType = {
   isAsset: number
   isHidden: number
   isArchived: number
+  status: number
+  statusReason: number
   externalId: number
   externalRefs: number
   lastActivityAt: number
@@ -138,6 +144,8 @@ export type AccountMinAggregateInputType = {
   isAsset?: true
   isHidden?: true
   isArchived?: true
+  status?: true
+  statusReason?: true
   externalId?: true
   lastActivityAt?: true
   lastSyncedAt?: true
@@ -161,6 +169,8 @@ export type AccountMaxAggregateInputType = {
   isAsset?: true
   isHidden?: true
   isArchived?: true
+  status?: true
+  statusReason?: true
   externalId?: true
   lastActivityAt?: true
   lastSyncedAt?: true
@@ -184,6 +194,8 @@ export type AccountCountAggregateInputType = {
   isAsset?: true
   isHidden?: true
   isArchived?: true
+  status?: true
+  statusReason?: true
   externalId?: true
   externalRefs?: true
   lastActivityAt?: true
@@ -295,6 +307,8 @@ export type AccountGroupByOutputType = {
   isAsset: boolean
   isHidden: boolean
   isArchived: boolean
+  status: $Enums.AccountStatus
+  statusReason: string | null
   externalId: string | null
   externalRefs: runtime.JsonValue
   lastActivityAt: Date | null
@@ -342,6 +356,8 @@ export type AccountWhereInput = {
   isAsset?: Prisma.BoolFilter<"Account"> | boolean
   isHidden?: Prisma.BoolFilter<"Account"> | boolean
   isArchived?: Prisma.BoolFilter<"Account"> | boolean
+  status?: Prisma.EnumAccountStatusFilter<"Account"> | $Enums.AccountStatus
+  statusReason?: Prisma.StringNullableFilter<"Account"> | string | null
   externalId?: Prisma.StringNullableFilter<"Account"> | string | null
   externalRefs?: Prisma.JsonFilter<"Account">
   lastActivityAt?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
@@ -372,6 +388,8 @@ export type AccountOrderByWithRelationInput = {
   isAsset?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isArchived?: Prisma.SortOrder
+  status?: Prisma.SortOrder
+  statusReason?: Prisma.SortOrderInput | Prisma.SortOrder
   externalId?: Prisma.SortOrderInput | Prisma.SortOrder
   externalRefs?: Prisma.SortOrder
   lastActivityAt?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -405,6 +423,8 @@ export type AccountWhereUniqueInput = Prisma.AtLeast<{
   isAsset?: Prisma.BoolFilter<"Account"> | boolean
   isHidden?: Prisma.BoolFilter<"Account"> | boolean
   isArchived?: Prisma.BoolFilter<"Account"> | boolean
+  status?: Prisma.EnumAccountStatusFilter<"Account"> | $Enums.AccountStatus
+  statusReason?: Prisma.StringNullableFilter<"Account"> | string | null
   externalId?: Prisma.StringNullableFilter<"Account"> | string | null
   externalRefs?: Prisma.JsonFilter<"Account">
   lastActivityAt?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
@@ -435,6 +455,8 @@ export type AccountOrderByWithAggregationInput = {
   isAsset?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isArchived?: Prisma.SortOrder
+  status?: Prisma.SortOrder
+  statusReason?: Prisma.SortOrderInput | Prisma.SortOrder
   externalId?: Prisma.SortOrderInput | Prisma.SortOrder
   externalRefs?: Prisma.SortOrder
   lastActivityAt?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -467,6 +489,8 @@ export type AccountScalarWhereWithAggregatesInput = {
   isAsset?: Prisma.BoolWithAggregatesFilter<"Account"> | boolean
   isHidden?: Prisma.BoolWithAggregatesFilter<"Account"> | boolean
   isArchived?: Prisma.BoolWithAggregatesFilter<"Account"> | boolean
+  status?: Prisma.EnumAccountStatusWithAggregatesFilter<"Account"> | $Enums.AccountStatus
+  statusReason?: Prisma.StringNullableWithAggregatesFilter<"Account"> | string | null
   externalId?: Prisma.StringNullableWithAggregatesFilter<"Account"> | string | null
   externalRefs?: Prisma.JsonWithAggregatesFilter<"Account">
   lastActivityAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Account"> | Date | string | null
@@ -490,6 +514,8 @@ export type AccountCreateInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -520,6 +546,8 @@ export type AccountUncheckedCreateInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -548,6 +576,8 @@ export type AccountUpdateInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -578,6 +608,8 @@ export type AccountUncheckedUpdateInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -607,6 +639,8 @@ export type AccountCreateManyInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -630,6 +664,8 @@ export type AccountUpdateManyMutationInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -654,6 +690,8 @@ export type AccountUncheckedUpdateManyInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -688,6 +726,8 @@ export type AccountCountOrderByAggregateInput = {
   isAsset?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isArchived?: Prisma.SortOrder
+  status?: Prisma.SortOrder
+  statusReason?: Prisma.SortOrder
   externalId?: Prisma.SortOrder
   externalRefs?: Prisma.SortOrder
   lastActivityAt?: Prisma.SortOrder
@@ -718,6 +758,8 @@ export type AccountMaxOrderByAggregateInput = {
   isAsset?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isArchived?: Prisma.SortOrder
+  status?: Prisma.SortOrder
+  statusReason?: Prisma.SortOrder
   externalId?: Prisma.SortOrder
   lastActivityAt?: Prisma.SortOrder
   lastSyncedAt?: Prisma.SortOrder
@@ -741,6 +783,8 @@ export type AccountMinOrderByAggregateInput = {
   isAsset?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isArchived?: Prisma.SortOrder
+  status?: Prisma.SortOrder
+  statusReason?: Prisma.SortOrder
   externalId?: Prisma.SortOrder
   lastActivityAt?: Prisma.SortOrder
   lastSyncedAt?: Prisma.SortOrder
@@ -830,6 +874,10 @@ export type BoolFieldUpdateOperationsInput = {
   set?: boolean
 }
 
+export type EnumAccountStatusFieldUpdateOperationsInput = {
+  set?: $Enums.AccountStatus
+}
+
 export type AccountCreateNestedOneWithoutBalanceSnapshotsInput = {
   create?: Prisma.XOR<Prisma.AccountCreateWithoutBalanceSnapshotsInput, Prisma.AccountUncheckedCreateWithoutBalanceSnapshotsInput>
   connectOrCreate?: Prisma.AccountCreateOrConnectWithoutBalanceSnapshotsInput
@@ -917,6 +965,8 @@ export type AccountCreateWithoutConnectionInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -945,6 +995,8 @@ export type AccountUncheckedCreateWithoutConnectionInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1003,6 +1055,8 @@ export type AccountScalarWhereInput = {
   isAsset?: Prisma.BoolFilter<"Account"> | boolean
   isHidden?: Prisma.BoolFilter<"Account"> | boolean
   isArchived?: Prisma.BoolFilter<"Account"> | boolean
+  status?: Prisma.EnumAccountStatusFilter<"Account"> | $Enums.AccountStatus
+  statusReason?: Prisma.StringNullableFilter<"Account"> | string | null
   externalId?: Prisma.StringNullableFilter<"Account"> | string | null
   externalRefs?: Prisma.JsonFilter<"Account">
   lastActivityAt?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
@@ -1026,6 +1080,8 @@ export type AccountCreateWithoutBalanceSnapshotsInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1055,6 +1111,8 @@ export type AccountUncheckedCreateWithoutBalanceSnapshotsInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1098,6 +1156,8 @@ export type AccountUpdateWithoutBalanceSnapshotsInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1127,6 +1187,8 @@ export type AccountUncheckedUpdateWithoutBalanceSnapshotsInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1154,6 +1216,8 @@ export type AccountCreateWithoutTransactionsInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1183,6 +1247,8 @@ export type AccountUncheckedCreateWithoutTransactionsInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1226,6 +1292,8 @@ export type AccountUpdateWithoutTransactionsInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1255,6 +1323,8 @@ export type AccountUncheckedUpdateWithoutTransactionsInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1282,6 +1352,8 @@ export type AccountCreateWithoutRecurringSeriesInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1311,6 +1383,8 @@ export type AccountUncheckedCreateWithoutRecurringSeriesInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1354,6 +1428,8 @@ export type AccountUpdateWithoutRecurringSeriesInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1383,6 +1459,8 @@ export type AccountUncheckedUpdateWithoutRecurringSeriesInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1410,6 +1488,8 @@ export type AccountCreateWithoutHoldingsInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1439,6 +1519,8 @@ export type AccountUncheckedCreateWithoutHoldingsInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1482,6 +1564,8 @@ export type AccountUpdateWithoutHoldingsInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1511,6 +1595,8 @@ export type AccountUncheckedUpdateWithoutHoldingsInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1538,6 +1624,8 @@ export type AccountCreateWithoutLoanProfileInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1567,6 +1655,8 @@ export type AccountUncheckedCreateWithoutLoanProfileInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1610,6 +1700,8 @@ export type AccountUpdateWithoutLoanProfileInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1639,6 +1731,8 @@ export type AccountUncheckedUpdateWithoutLoanProfileInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1666,6 +1760,8 @@ export type AccountCreateManyConnectionInput = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
   externalId?: string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Date | string | null
@@ -1689,6 +1785,8 @@ export type AccountUpdateWithoutConnectionInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1717,6 +1815,8 @@ export type AccountUncheckedUpdateWithoutConnectionInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1745,6 +1845,8 @@ export type AccountUncheckedUpdateManyWithoutConnectionInput = {
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1827,6 +1929,8 @@ export type AccountSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: boolean
+  statusReason?: boolean
   externalId?: boolean
   externalRefs?: boolean
   lastActivityAt?: boolean
@@ -1858,6 +1962,8 @@ export type AccountSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: boolean
+  statusReason?: boolean
   externalId?: boolean
   externalRefs?: boolean
   lastActivityAt?: boolean
@@ -1883,6 +1989,8 @@ export type AccountSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: boolean
+  statusReason?: boolean
   externalId?: boolean
   externalRefs?: boolean
   lastActivityAt?: boolean
@@ -1908,6 +2016,8 @@ export type AccountSelectScalar = {
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
+  status?: boolean
+  statusReason?: boolean
   externalId?: boolean
   externalRefs?: boolean
   lastActivityAt?: boolean
@@ -1916,7 +2026,7 @@ export type AccountSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "connectionId" | "name" | "officialName" | "institutionName" | "mask" | "type" | "subtype" | "currency" | "balanceCents" | "availableCents" | "creditLimitCents" | "isAsset" | "isHidden" | "isArchived" | "externalId" | "externalRefs" | "lastActivityAt" | "lastSyncedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["account"]>
+export type AccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "connectionId" | "name" | "officialName" | "institutionName" | "mask" | "type" | "subtype" | "currency" | "balanceCents" | "availableCents" | "creditLimitCents" | "isAsset" | "isHidden" | "isArchived" | "status" | "statusReason" | "externalId" | "externalRefs" | "lastActivityAt" | "lastSyncedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["account"]>
 export type AccountInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   connection?: boolean | Prisma.Account$connectionArgs<ExtArgs>
   balanceSnapshots?: boolean | Prisma.Account$balanceSnapshotsArgs<ExtArgs>
@@ -1958,7 +2068,15 @@ export type $AccountPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     creditLimitCents: bigint | null
     isAsset: boolean
     isHidden: boolean
+    /**
+     * Superseded by status; drop once no deployed version reads it.
+     */
     isArchived: boolean
+    /**
+     * closed counts only in months it reported; excluded never counts.
+     */
+    status: $Enums.AccountStatus
+    statusReason: string | null
     externalId: string | null
     externalRefs: runtime.JsonValue
     lastActivityAt: Date | null
@@ -2409,6 +2527,8 @@ export interface AccountFieldRefs {
   readonly isAsset: Prisma.FieldRef<"Account", 'Boolean'>
   readonly isHidden: Prisma.FieldRef<"Account", 'Boolean'>
   readonly isArchived: Prisma.FieldRef<"Account", 'Boolean'>
+  readonly status: Prisma.FieldRef<"Account", 'AccountStatus'>
+  readonly statusReason: Prisma.FieldRef<"Account", 'String'>
   readonly externalId: Prisma.FieldRef<"Account", 'String'>
   readonly externalRefs: Prisma.FieldRef<"Account", 'Json'>
   readonly lastActivityAt: Prisma.FieldRef<"Account", 'DateTime'>

@@ -4,37 +4,13 @@ import {
   type InspectorTarget,
 } from "@shepherdjerred/finance/client/state/workbench.tsx";
 import { useTRPC } from "@shepherdjerred/finance/client/trpc.ts";
-import type {
-  BudgetBucket,
-  BudgetCategory,
-} from "@shepherdjerred/finance/server/types.ts";
+import type { BudgetCategory } from "@shepherdjerred/finance/server/types.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-
-const BUCKETS: readonly {
-  readonly key: BudgetBucket;
-  readonly title: string;
-  readonly sub: string;
-}[] = [
-  {
-    key: "Fixed",
-    title: "Fixed Expenses",
-    sub: "Rent, USAA, Utilities, Audi Interest",
-  },
-  {
-    key: "Non-Monthly",
-    title: "Non-Monthly Rollover",
-    sub: "Auto Maint, Travel, Gifts (+$1,150 roll)",
-  },
-  {
-    key: "Flexible",
-    title: "Flexible Discretionary",
-    sub: "Groceries, Dining, Shopping, Subs",
-  },
-];
+import { BUCKETS } from "./budget-buckets.ts";
 
 function BudgetHeaderBar({
   totalSpent,
@@ -58,10 +34,16 @@ function BudgetHeaderBar({
     <div className="sheet" style={{ flexShrink: 0 }}>
       <div className="sheet-bar">
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <h1 className="sheet-title">December 2026 Budget</h1>
-          <span className={`st-pill ${rem >= 0 ? "auto" : "hike"}`}>
-            {fmtUSD(totalSpent)} / {fmtUSD(totalBudget)} ·{" "}
-            {rem >= 0 ? `${fmtUSD(rem)} left` : `${fmtUSD(Math.abs(rem))} over`}
+          <h1 className="sheet-title">This month's budget</h1>
+          <span
+            className={`st-pill ${totalBudget === 0 || rem >= 0 ? "auto" : "hike"}`}
+          >
+            {fmtUSD(totalSpent)} spent ·{" "}
+            {totalBudget === 0
+              ? "No budget set"
+              : rem >= 0
+                ? `${fmtUSD(rem)} left`
+                : `${fmtUSD(Math.abs(rem))} over`}
           </span>
           <span className="mono subtle" style={{ fontSize: 11 }}>
             Day {dayOfMonth} of {daysInMonth} ({pacePct}% pace)
@@ -110,9 +92,10 @@ function FlexBucketGrid({
       {BUCKETS.map((bk) => {
         const items = categories.filter((b) => b.bucket === bk.key);
         const sp = items.reduce((s, x) => s + x.spent, 0);
-        const bg = items.reduce((s, x) => s + x.budget, 0);
+        const bg = items.reduce((s, x) => s + (x.budget ?? 0), 0);
         const pct = Math.min(100, Math.round((sp / Math.max(1, bg)) * 100));
-        const fillCls = sp > bg ? "over" : pct > 95 ? "warn" : "";
+        const fillCls =
+          bg === 0 ? "" : sp > bg ? "over" : pct > 95 ? "warn" : "";
         return (
           <div key={bk.key} className="flex-card">
             <div
@@ -124,12 +107,14 @@ function FlexBucketGrid({
             >
               <span className="eyebrow">{bk.title}</span>
               <span
-                className={`mono ${sp > bg ? "neg" : "pos"}`}
+                className={`mono ${bg > 0 && sp > bg ? "neg" : "pos"}`}
                 style={{ fontSize: 11, fontWeight: 600 }}
               >
-                {bg - sp >= 0
-                  ? `${fmtUSD(bg - sp)} left`
-                  : `${fmtUSD(sp - bg)} over`}
+                {bg === 0
+                  ? "No budget set"
+                  : bg - sp >= 0
+                    ? `${fmtUSD(bg - sp)} left`
+                    : `${fmtUSD(sp - bg)} over`}
               </span>
             </div>
             <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
@@ -137,7 +122,7 @@ function FlexBucketGrid({
                 {fmtUSD(sp)}
               </span>
               <span className="mono muted" style={{ fontSize: 12 }}>
-                / {fmtUSD(bg)}
+                {bg === 0 ? "" : `/ ${fmtUSD(bg)}`}
               </span>
             </div>
             <div
@@ -146,7 +131,7 @@ function FlexBucketGrid({
             >
               <div
                 className={`pace-fill ${fillCls}`}
-                style={{ width: `${String(pct)}%` }}
+                style={{ width: `${String(bg === 0 ? 0 : pct)}%` }}
               />
               <div
                 className="pace-marker"
@@ -160,6 +145,14 @@ function FlexBucketGrid({
         );
       })}
     </div>
+  );
+}
+
+function percentUsed(category: BudgetCategory): number {
+  if (category.budget === null) return 0;
+  return Math.min(
+    100,
+    Math.round((category.spent / Math.max(1, category.budget)) * 100),
   );
 }
 
@@ -183,12 +176,12 @@ function BudgetCategoryTable({
       <div className="sheet-bar" style={{ minHeight: 36 }}>
         <span className="eyebrow">
           {isCatEdit
-            ? "By Category · Edit Monthly Targets Inline (Live Recalculation)"
+            ? "Monthly targets"
             : "Flex Bucket Breakdown · Click any category to inspect details"}
         </span>
         <span className="mono subtle" style={{ fontSize: 10.5 }}>
           {isCatEdit
-            ? "Changes persist via tRPC & update KPI bar immediately"
+            ? "Empty targets suggest the six-month average"
             : "Switch to By Category to edit targets inline"}
         </span>
       </div>
@@ -224,13 +217,12 @@ function BudgetCategoryTable({
             {categories.map((b) => {
               const isSel =
                 inspector.type === "budget" && inspector.id === b.id;
-              const left = b.budget + b.rollover - b.spent;
-              const pct = Math.min(
-                100,
-                Math.round((b.spent / Math.max(1, b.budget)) * 100),
-              );
+              const target = b.budget ?? 0;
+              const isSet = b.budget !== null;
+              const left = target + b.rollover - b.spent;
+              const pct = percentUsed(b);
               const fillCls =
-                b.spent > b.budget ? "over" : pct > 95 ? "warn" : "";
+                isSet && b.spent > target ? "over" : pct > 95 ? "warn" : "";
               return (
                 <tr
                   key={b.id}
@@ -258,10 +250,12 @@ function BudgetCategoryTable({
                         step={10}
                         min={0}
                         className="budget-input"
-                        defaultValue={b.budget}
+                        defaultValue={b.budget ?? ""}
+                        placeholder={String(b.suggested)}
                         key={`${b.id}-${String(b.budget)}`}
                         aria-label={`Monthly budget target for ${b.name}`}
                         onBlur={(e) => {
+                          if (e.target.value === "") return;
                           const nextVal = Math.max(
                             0,
                             Number(e.target.value) || 0,
@@ -276,16 +270,18 @@ function BudgetCategoryTable({
                           }
                         }}
                       />
+                    ) : isSet ? (
+                      fmtUSD(target)
                     ) : (
-                      fmtUSD(b.budget)
+                      <span className="subtle">Not set</span>
                     )}
                   </td>
                   <td className="num">{fmtUSD(b.spent)}</td>
                   <td
-                    className={`num ${left < 0 ? "neg" : "pos"}`}
+                    className={`num ${isSet ? (left < 0 ? "neg" : "pos") : "subtle"}`}
                     style={{ fontWeight: 600 }}
                   >
-                    {fmtUSD(left, true)}
+                    {isSet ? fmtUSD(left, true) : "—"}
                   </td>
                   <td>
                     <div className="pace-track" style={{ height: 7 }}>

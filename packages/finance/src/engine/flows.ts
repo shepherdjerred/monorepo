@@ -1,0 +1,169 @@
+/**
+ * What a transaction means for cash flow. A category alone is not enough: loan
+ * payments and retirement contributions leave a bank account without being
+ * spending, and a stock sale is not ordinary income.
+ */
+
+import type { CategoryType } from "./budget-types.ts";
+import { type Cents, ratioBps } from "./money.ts";
+
+export type FlowType =
+  | "income"
+  | "equity_sale"
+  | "spending"
+  | "debt_payment"
+  | "investment"
+  | "transfer";
+
+/** `bank` holds spendable cash; money inside `retirement` is never cash flow. */
+export type AccountKind =
+  | "bank"
+  | "card"
+  | "loan"
+  | "investment"
+  | "retirement"
+  | "other";
+
+export type FlowTransaction = {
+  readonly amountCents: Cents; // positive = inflow, negative = outflow
+  readonly categoryName: string | null;
+  readonly categoryType: CategoryType | null;
+  readonly merchantName: string;
+  readonly isTransfer: boolean;
+  readonly accountKind: AccountKind;
+  readonly flowOverride?: FlowType | null;
+};
+
+const INCOME_CATEGORIES = new Set([
+  "paychecks",
+  "interest",
+  "business income",
+  "other income",
+  "dividends & capital gains",
+  "rewards",
+]);
+const TRANSFER_CATEGORIES = new Set([
+  "transfer",
+  "credit card payment",
+  "balance adjustments",
+]);
+const DEBT_CATEGORIES = new Set([
+  "loan repayment",
+  "auto payment",
+  "student loans",
+  "mortgage",
+]);
+const INVESTMENT_CATEGORIES = new Set(["buy", "investment contribution"]);
+const EQUITY_SALE_CATEGORIES = new Set(["rsu sale", "stock sale"]);
+/** Brokerages name a share sale after the security, e.g. "Example Inc Class A". */
+const SHARE_CLASS_PATTERN = /\b(?:class|cl) [a-c]\b/iu;
+
+const UNCATEGORIZED = "uncategorized";
+const INCOME_NAME_PATTERN = /\b(?:salary|paychecks?|income)$/iu;
+
+/** A category's type by name; the sign of its first transaction says nothing. */
+export function categoryTypeForName(name: string): CategoryType {
+  const key = name.trim().toLowerCase();
+  if (TRANSFER_CATEGORIES.has(key)) return "transfer";
+  if (
+    key === "sell" ||
+    INCOME_CATEGORIES.has(key) ||
+    EQUITY_SALE_CATEGORIES.has(key) ||
+    INCOME_NAME_PATTERN.test(key)
+  ) {
+    return "income";
+  }
+  return "expense";
+}
+
+/** The far side of a payment or trade, already counted where the cash moved. */
+function isInternalMove(tx: FlowTransaction, category: string): boolean {
+  if (tx.isTransfer || tx.categoryType === "transfer") return true;
+  switch (tx.accountKind) {
+    case "retirement":
+      return true;
+    case "loan":
+      return tx.amountCents > 0n;
+    case "card":
+      return tx.amountCents > 0n && DEBT_CATEGORIES.has(category);
+    case "investment":
+      return INVESTMENT_CATEGORIES.has(category);
+    case "bank":
+    case "other":
+      return false;
+  }
+}
+
+function isEquitySale(tx: FlowTransaction, category: string): boolean {
+  if (EQUITY_SALE_CATEGORIES.has(category)) return true;
+  if (tx.amountCents <= 0n) return false;
+  const sellsShares =
+    category === "sell" &&
+    (tx.accountKind === "investment" || tx.accountKind === "other");
+  return sellsShares || SHARE_CLASS_PATTERN.test(tx.merchantName);
+}
+
+export function classifyFlow(tx: FlowTransaction): FlowType {
+  if (tx.flowOverride !== undefined && tx.flowOverride !== null) {
+    return tx.flowOverride;
+  }
+  const category = tx.categoryName?.trim().toLowerCase() ?? UNCATEGORIZED;
+  if (isInternalMove(tx, category)) return "transfer";
+  if (isEquitySale(tx, category)) return "equity_sale";
+  if (INVESTMENT_CATEGORIES.has(category)) return "investment";
+  if (DEBT_CATEGORIES.has(category)) return "debt_payment";
+  // "Uncategorized" says nothing, whatever type its category row has.
+  if (category === UNCATEGORIZED || tx.categoryType === null) {
+    return tx.amountCents > 0n ? "income" : "spending";
+  }
+  return tx.categoryType === "income" ? "income" : "spending";
+}
+
+export type FlowTotals = {
+  readonly incomeCents: Cents;
+  readonly equitySaleCents: Cents;
+  readonly spendingCents: Cents;
+  readonly debtPaymentCents: Cents;
+  readonly investmentCents: Cents;
+  /** Income minus spending; debt payments and investments are kept money. */
+  readonly savedCents: Cents;
+  readonly savedWithEquityCents: Cents;
+  /** Null when there was no income to take a share of. */
+  readonly savingsRateBps: number | null;
+  readonly savingsRateWithEquityBps: number | null;
+};
+
+export function totalFlows(
+  rows: readonly { readonly flow: FlowType; readonly amountCents: Cents }[],
+): FlowTotals {
+  const net: Record<FlowType, Cents> = {
+    income: 0n,
+    equity_sale: 0n,
+    spending: 0n,
+    debt_payment: 0n,
+    investment: 0n,
+    transfer: 0n,
+  };
+  for (const row of rows) net[row.flow] += row.amountCents;
+
+  const incomeCents = net.income;
+  const equitySaleCents = net.equity_sale;
+  const spendingCents = -net.spending; // refunds reduce spending
+  const savedCents = incomeCents - spendingCents;
+  const savedWithEquityCents = savedCents + equitySaleCents;
+  const incomeWithEquity = incomeCents + equitySaleCents;
+  return {
+    incomeCents,
+    equitySaleCents,
+    spendingCents,
+    debtPaymentCents: -net.debt_payment,
+    investmentCents: -net.investment,
+    savedCents,
+    savedWithEquityCents,
+    savingsRateBps: incomeCents > 0n ? ratioBps(savedCents, incomeCents) : null,
+    savingsRateWithEquityBps:
+      incomeWithEquity > 0n
+        ? ratioBps(savedWithEquityCents, incomeWithEquity)
+        : null,
+  };
+}

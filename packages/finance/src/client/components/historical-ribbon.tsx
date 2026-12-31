@@ -141,7 +141,11 @@ export function HistoricalRibbon({
   const [timeframe, setTimeframe] = useState<RibbonTimeframe>("1Y");
   const [metric, setMetric] = useState<MetricMode>("nw");
 
-  const months = timeframe === "6M" ? allMonths.slice(6) : allMonths;
+  const lastYear = allMonths.at(-1)?.id.slice(0, 4) ?? "";
+  const months =
+    timeframe === "YTD"
+      ? allMonths.filter((m) => m.id.startsWith(lastYear))
+      : allMonths.slice(timeframe === "6M" ? -6 : -12);
   const isAD = metric === "ad";
   const foundIdx = months.findIndex((m) => m.id === selectedMonthId);
   const selLocalIdx =
@@ -151,11 +155,7 @@ export function HistoricalRibbon({
   return (
     <div className="sheet ribbon-sheet">
       <div className="sheet-bar" style={{ minHeight: 38, padding: "5px 14px" }}>
-        <h1 className="sheet-title">
-          {timeframe === "6M"
-            ? "6-Month Financial Ribbon"
-            : "12-Month Financial Ribbon (2026)"}
-        </h1>
+        <h1 className="sheet-title">Net worth and cash flow</h1>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <div className="seg-group" role="group" aria-label="Ribbon timeframe">

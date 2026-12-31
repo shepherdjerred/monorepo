@@ -2304,6 +2304,8 @@ export const AccountScalarFieldEnum = {
   isAsset: 'isAsset',
   isHidden: 'isHidden',
   isArchived: 'isArchived',
+  status: 'status',
+  statusReason: 'statusReason',
   externalId: 'externalId',
   externalRefs: 'externalRefs',
   lastActivityAt: 'lastActivityAt',
@@ -2411,6 +2413,7 @@ export const TransactionScalarFieldEnum = {
   owner: 'owner',
   pending: 'pending',
   isTransfer: 'isTransfer',
+  flowOverride: 'flowOverride',
   isHidden: 'isHidden',
   isSplitParent: 'isSplitParent',
   needsReview: 'needsReview',
@@ -2830,6 +2833,20 @@ export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
 
 
 /**
+ * Reference to a field of type 'AccountStatus'
+ */
+export type EnumAccountStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AccountStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'AccountStatus[]'
+ */
+export type ListEnumAccountStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AccountStatus[]'>
+    
+
+
+/**
  * Reference to a field of type 'CategoryType'
  */
 export type EnumCategoryTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CategoryType'>
@@ -2868,6 +2885,20 @@ export type EnumFlexBucketFieldRefInput<$PrismaModel> = FieldRefInputType<$Prism
  * Reference to a field of type 'FlexBucket[]'
  */
 export type ListEnumFlexBucketFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'FlexBucket[]'>
+    
+
+
+/**
+ * Reference to a field of type 'FlowType'
+ */
+export type EnumFlowTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'FlowType'>
+    
+
+
+/**
+ * Reference to a field of type 'FlowType[]'
+ */
+export type ListEnumFlowTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'FlowType[]'>
     
 
 

@@ -32,7 +32,7 @@ function PrimaryNav({
   pendingReviewCount,
 }: {
   readonly pathname: string;
-  readonly pendingReviewCount: number;
+  readonly pendingReviewCount: number | undefined;
 }): ReactNode {
   return (
     <nav className="primary-nav" aria-label="Workspace sections">
@@ -59,7 +59,7 @@ function PrimaryNav({
             <span
               className={`nav-badge ${pendingReviewCount === 0 ? "clear" : ""}`}
             >
-              {pendingReviewCount}
+              {pendingReviewCount ?? "—"}
             </span>
           </Link>
         </li>
@@ -181,11 +181,11 @@ export function Sidebar({
   rescuedCount,
   totalNetWorth,
 }: {
-  readonly syncedAccounts: number;
-  readonly totalAccounts: number;
-  readonly pendingReviewCount: number;
-  readonly rescuedCount: number;
-  readonly totalNetWorth: number;
+  readonly syncedAccounts: number | undefined;
+  readonly totalAccounts: number | undefined;
+  readonly pendingReviewCount: number | undefined;
+  readonly rescuedCount: number | undefined;
+  readonly totalNetWorth: number | undefined;
 }): ReactNode {
   const { inspector, inspect, accountFilter, setCmdkOpen } = useWorkbench();
   const trpc = useTRPC();
@@ -222,14 +222,14 @@ export function Sidebar({
         <button
           type="button"
           className="sync-chip"
-          title={`All ${String(totalAccounts)} accounts synced`}
+          title="Open sync status"
           onClick={() => {
             void navigate({ to: "/sync" });
           }}
         >
           <span className="dot" aria-hidden="true" />
           <span>
-            {syncedAccounts}/{totalAccounts} · 100%
+            {syncedAccounts ?? "—"}/{totalAccounts ?? "—"}
           </span>
         </button>
       </div>
@@ -294,9 +294,9 @@ export function Sidebar({
       </div>
 
       <div className="sidebar-foot">
-        <span>Net Worth ({totalAccounts} accts)</span>
+        <span>Net Worth ({totalAccounts ?? "—"} accts)</span>
         <strong style={{ color: "var(--ink-primary)" }}>
-          {fmtUSD(totalNetWorth)}
+          {totalNetWorth === undefined ? "—" : fmtUSD(totalNetWorth)}
         </strong>
       </div>
     </aside>

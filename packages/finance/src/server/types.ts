@@ -156,10 +156,15 @@ export type CashFlowMerchant = {
 export type CashFlowPeriodData = {
   readonly period: CashFlowPeriodId;
   readonly label: string;
+  /** Pay, interest and other ordinary income; share sales are separate. */
   readonly incomeTotal: number;
+  readonly rsuTotal: number;
   readonly expenseTotal: number;
+  readonly debtPaid: number;
+  readonly invested: number;
   readonly netSaved: number;
   readonly rate: string;
+  readonly rateWithRsu: string;
   readonly sources: readonly CashFlowNode[];
   readonly targets: readonly CashFlowNode[];
   readonly cats: readonly CategoryMover[];
@@ -173,7 +178,10 @@ export type BudgetCategory = {
   readonly name: string;
   readonly bucket: BudgetBucket;
   readonly spent: number;
-  readonly budget: number;
+  /** Null until someone sets a target. */
+  readonly budget: number | null;
+  /** Six-month average, offered as a starting target. */
+  readonly suggested: number;
   readonly rollover: number;
   readonly note: string;
 };

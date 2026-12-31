@@ -188,7 +188,7 @@ export function createDemoFinanceStore(): FinanceStore {
     txState.transactions.filter((t) => t.status === "review").length;
   const budgetTotals = () => ({
     totalSpent: budgets.reduce((s, b) => s + b.spent, 0),
-    totalBudget: budgets.reduce((s, b) => s + b.budget, 0),
+    totalBudget: budgets.reduce((s, b) => s + (b.budget ?? 0), 0),
   });
 
   return {

@@ -34,6 +34,21 @@ enum AccountType {
   other
 }
 
+enum AccountStatus {
+  active
+  closed
+  excluded
+}
+
+enum FlowType {
+  income
+  equity_sale
+  spending
+  debt_payment
+  investment
+  transfer
+}
+
 enum SyncConnectionStatus {
   active
   degraded
@@ -116,27 +131,31 @@ model ConnectorDriftEvent {
 }
 
 model Account {
-  id               String      @id @default(uuid())
-  connectionId     String?     @map("connection_id")
+  id               String        @id @default(uuid())
+  connectionId     String?       @map("connection_id")
   name             String
-  officialName     String?     @map("official_name")
-  institutionName  String?     @map("institution_name")
+  officialName     String?       @map("official_name")
+  institutionName  String?       @map("institution_name")
   mask             String?
-  type             AccountType @default(other)
+  type             AccountType   @default(other)
   subtype          String?
-  currency         String      @default("USD")
-  balanceCents     BigInt      @default(0) @map("balance_cents")
-  availableCents   BigInt?     @map("available_cents")
-  creditLimitCents BigInt?     @map("credit_limit_cents")
-  isAsset          Boolean     @default(true) @map("is_asset")
-  isHidden         Boolean     @default(false) @map("is_hidden")
-  isArchived       Boolean     @default(false) @map("is_archived")
-  externalId       String?     @map("external_id")
-  externalRefs     Json        @default("{}") @map("external_refs")
-  lastActivityAt   DateTime?   @map("last_activity_at") @db.Timestamptz(6)
-  lastSyncedAt     DateTime?   @map("last_synced_at") @db.Timestamptz(6)
-  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  currency         String        @default("USD")
+  balanceCents     BigInt        @default(0) @map("balance_cents")
+  availableCents   BigInt?       @map("available_cents")
+  creditLimitCents BigInt?       @map("credit_limit_cents")
+  isAsset          Boolean       @default(true) @map("is_asset")
+  isHidden         Boolean       @default(false) @map("is_hidden")
+  /// Superseded by status; drop once no deployed version reads it.
+  isArchived       Boolean       @default(false) @map("is_archived")
+  /// closed counts only in months it reported; excluded never counts.
+  status           AccountStatus @default(active)
+  statusReason     String?       @map("status_reason")
+  externalId       String?       @map("external_id")
+  externalRefs     Json          @default("{}") @map("external_refs")
+  lastActivityAt   DateTime?     @map("last_activity_at") @db.Timestamptz(6)
+  lastSyncedAt     DateTime?     @map("last_synced_at") @db.Timestamptz(6)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   connection       SyncConnection?   @relation(fields: [connectionId], references: [id], onDelete: SetNull)
   balanceSnapshots BalanceSnapshot[]
@@ -265,6 +284,8 @@ model Transaction {
   owner               String?
   pending             Boolean   @default(false)
   isTransfer          Boolean   @default(false) @map("is_transfer")
+  /// Set by a person or a document import; wins over the category.
+  flowOverride        FlowType? @map("flow_override")
   isHidden            Boolean   @default(false) @map("is_hidden")
   isSplitParent       Boolean   @default(false) @map("is_split_parent")
   needsReview         Boolean   @default(false) @map("needs_review")

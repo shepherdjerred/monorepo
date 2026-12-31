@@ -1,6 +1,5 @@
 import type {
   Account as PrismaAccount,
-  CategoryType as PrismaCategoryType,
   FlexBucket as PrismaFlexBucket,
   Transaction as PrismaTransaction,
 } from "#generated/prisma/client.ts";
@@ -353,24 +352,6 @@ export function mapConnectorClass(provider: string): {
   return { cls: "c2", clsLabel: "Class 2 · Portal" };
 }
 
-export function inferCategoryType(
-  categoryName: string,
-  amountCents: Cents,
-  isTransfer: boolean,
-): PrismaCategoryType {
-  if (isTransfer) return "transfer";
-  if (amountCents > 0n) return "income";
-  const lower = categoryName.toLowerCase();
-  if (
-    lower.includes("salary") ||
-    lower.includes("income") ||
-    lower.includes("paycheck")
-  ) {
-    return "income";
-  }
-  return "expense";
-}
-
 export function dateWindowForPeriod(
   period: CashFlowPeriodId,
   referenceDate: Date,
@@ -387,15 +368,16 @@ export function dateWindowForPeriod(
     };
   }
   if (period === "q4") {
+    const start = new Date(Date.UTC(year, month - 2, 1));
     return {
-      start: new Date(Date.UTC(year, Math.max(0, month - 2), 1)),
+      start,
       end,
-      label: `Q4 ${String(year)}`,
+      label: `${MONTH_SHORT[start.getUTCMonth()] ?? "Oct"} to ${MONTH_SHORT[month] ?? "Dec"} ${String(year)}`,
     };
   }
   return {
     start: new Date(Date.UTC(year, 0, 1)),
     end,
-    label: `FY ${String(year)}`,
+    label: `${String(year)} to date`,
   };
 }
