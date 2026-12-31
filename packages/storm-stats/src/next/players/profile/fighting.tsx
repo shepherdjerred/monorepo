@@ -4,16 +4,17 @@ import {
   PlayerPageFightingSchema,
   type PlayerPageFighting,
 } from "@shepherdjerred/storm-stats/shared/next/players-profile.ts";
-import type { CombatFeedRow } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import {
-  formatDateTime,
   formatDecimal,
   formatInt,
   formatTitleIdentifier,
   formatWorldLabel,
 } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatShortDay } from "@shepherdjerred/storm-stats/next/players/format.ts";
 import { FactsPanel, ProfileRead, ProfileTable } from "./parts.tsx";
+
+type Fight = PlayerPageFighting["combat"]["recentCombat"][number];
 
 function opponent(
   uuid: string | null,
@@ -24,20 +25,23 @@ function opponent(
   return mob === null ? "The world" : formatTitleIdentifier(mob);
 }
 
-function fight(row: CombatFeedRow) {
+function fight(row: Fight, nowIso: string) {
   const killer = opponent(row.killerUuid, row.killerName, row.mobType);
   const victim = opponent(row.victimUuid, row.victimName, row.mobType);
   return {
     key: row.eventId,
     cells: [
       `${killer} killed ${victim}`,
-      formatWorldLabel(row.world),
-      formatDateTime(row.occurredAt),
+      row.world === null ? "—" : formatWorldLabel(row.world),
+      formatShortDay(row.occurredAt, nowIso).replaceAll(" ", "\u{A0}"),
     ],
   };
 }
 
-function Fighting({ combat }: PlayerPageFighting) {
+function Fighting({
+  combat,
+  nowIso,
+}: PlayerPageFighting & { readonly nowIso: string }) {
   return (
     <>
       <FactsPanel
@@ -67,7 +71,7 @@ function Fighting({ combat }: PlayerPageFighting) {
         title="Recent fights"
         headers={["What happened", "World", "When"]}
         empty="No fights recorded yet."
-        rows={combat.recentCombat.map((row) => fight(row))}
+        rows={combat.recentCombat.map((row) => fight(row, nowIso))}
       />
     </>
   );
@@ -75,8 +79,10 @@ function Fighting({ combat }: PlayerPageFighting) {
 
 export function FightingSection({
   uuid,
+  nowIso,
 }: {
   readonly uuid: string;
+  readonly nowIso: string;
 }): ReactNode {
   return (
     <ProfileRead
@@ -85,7 +91,7 @@ export function FightingSection({
       schema={PlayerPageFightingSchema}
       label="Loading fights"
     >
-      {(data) => <Fighting {...data} />}
+      {(data) => <Fighting {...data} nowIso={nowIso} />}
     </ProfileRead>
   );
 }

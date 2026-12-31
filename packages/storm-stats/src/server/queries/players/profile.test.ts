@@ -18,6 +18,7 @@ import {
 import {
   findSubject,
   LAST_PLAYED_SQL,
+  queryPageFighting,
   queryPageHeader,
   queryPageOverview,
   SUBJECT_SQL,
@@ -92,6 +93,69 @@ test("places count only players who still play", () => {
   expect(overview("Gone").activeMs.place).toBeNull();
   expect(overview("First").mobsSlain.place).toBeNull();
   expect(overview("First").days.at(0)).toMatchObject({ day: "2026-12-18" });
+});
+
+/** A fight as the game server reports it. */
+function fight({
+  combatKind,
+  killer = null,
+  victim = null,
+  world,
+  occurredAt = RECENT,
+}: {
+  combatKind: "pvp" | "pve_kill" | "pve_death" | "env_death";
+  killer?: { uuid: string; name: string } | null;
+  victim?: { uuid: string; name: string } | null;
+  world: "frontier" | "skylands" | "world_nether" | "world_the_end";
+  occurredAt?: string;
+}) {
+  send({
+    events: [
+      {
+        type: "combat_event",
+        eventId: crypto.randomUUID(),
+        occurredAt,
+        sessionId: null,
+        combatKind,
+        killerUuid: killer?.uuid ?? null,
+        killerName: killer?.name ?? null,
+        victimUuid: victim?.uuid ?? null,
+        victimName: victim?.name ?? null,
+        mobType: combatKind === "pvp" ? null : "blaze",
+        weapon: "bow",
+        world,
+        mobLevel: null,
+      },
+    ],
+  });
+}
+
+test("a fight where a player died never says where", () => {
+  const hero = play("Hero", RECENT);
+  const rival = play("Rival", RECENT);
+  fight({ combatKind: "pve_kill", killer: hero, world: "frontier" });
+  fight({ combatKind: "pvp", killer: hero, victim: rival, world: "skylands" });
+  fight({
+    combatKind: "pvp",
+    killer: rival,
+    victim: hero,
+    world: "world_the_end",
+  });
+  fight({ combatKind: "pve_death", victim: hero, world: "world_nether" });
+  fight({ combatKind: "env_death", victim: hero, world: "world_nether" });
+  const answer = store().read((db) => queryPageFighting(db, subject("Hero")));
+  expect(
+    answer.combat.recentCombat
+      .map((row) => `${row.combatKind} ${row.world ?? "-"}`)
+      .toSorted(),
+  ).toEqual([
+    "env_death -",
+    "pve_death -",
+    "pve_kill frontier",
+    "pvp -",
+    "pvp -",
+  ]);
+  expect(JSON.stringify(answer)).not.toMatch(/skylands|the_end|nether/u);
 });
 
 test("a player is looked up by index", () => {

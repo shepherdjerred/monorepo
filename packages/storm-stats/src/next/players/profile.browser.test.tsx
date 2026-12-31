@@ -79,7 +79,23 @@ const fighting: PlayerPageFighting = {
     envDeaths: 3,
     highestMobLevelSlain: 20,
     favoriteWeapons: [{ weapon: "bow", kills: 40, sharePercent: 100 }],
-    recentCombat: [],
+    recentCombat: [
+      {
+        eventId: "5e5e5e5e-0000-4000-8000-000000000009",
+        occurredAt: "2026-12-19T20:00:00.000Z",
+        combatKind: "env_death",
+        killerUuid: null,
+        killerName: null,
+        killerSkinHash: null,
+        victimUuid: ID,
+        victimName: "Aspen_Sample",
+        victimSkinHash: null,
+        mobType: "blaze",
+        weapon: "fire",
+        world: null,
+        mobLevel: null,
+      },
+    ],
   },
 };
 
@@ -157,6 +173,7 @@ test("tabs open their own sections and keep the address", async () => {
   await expectAccessible();
   await userEvent.click(tab("Fighting"));
   await expect.element(page.getByText("Favourite weapons")).toBeVisible();
+  await expect.element(page.getByText("Dec 19", { exact: true })).toBeVisible();
   await userEvent.click(tab("Sessions"));
   await expect
     .element(page.getByText("No sessions match these filters."))

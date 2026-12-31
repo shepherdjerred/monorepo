@@ -3,6 +3,7 @@
  * one leaves the rest of the page.
  */
 import { z } from "zod";
+import { CombatFeedRowSchema } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import {
   ActivityGroupSchema,
   DayStringSchema,
@@ -139,7 +140,12 @@ export const PlayerPageSurvivalSchema = z.strictObject({
 export type PlayerPageSurvival = z.infer<typeof PlayerPageSurvivalSchema>;
 
 export const PlayerPageFightingSchema = z.strictObject({
-  combat: PlayerCombatSummarySchema,
+  combat: PlayerCombatSummarySchema.extend({
+    recentCombat: z.array(
+      // Null wherever a player died: that is never said of one person.
+      CombatFeedRowSchema.extend({ world: WorldBucketSchema.nullable() }),
+    ),
+  }),
 });
 export type PlayerPageFighting = z.infer<typeof PlayerPageFightingSchema>;
 

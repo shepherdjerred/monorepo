@@ -95,3 +95,20 @@
 .playersSide .playersField input {
   inline-size: 100%;
 }
+
+/* The header and its tabs are one card. */
+.profileCard {
+  row-gap: 0;
+}
+
+.profileCard > .statsPageHeader {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  border-block-end: 0;
+}
+
+.profileCard nav .stormTabs {
+  border-inline: 1px solid var(--storm-border-color);
+  border-end-start-radius: 4px;
+  border-end-end-radius: 4px;
+}

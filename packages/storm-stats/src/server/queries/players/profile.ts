@@ -302,12 +302,21 @@ export function queryPageFighting(
   player: PlayerRow,
 ): PlayerPageFighting {
   const progression = buildPlayerProgressionCard(db, player.uuid);
+  const combat = buildPlayerCombatSummary(
+    db,
+    player,
+    progression?.highestMobLevelSlain ?? 0,
+  );
   return {
-    combat: buildPlayerCombatSummary(
-      db,
-      player,
-      progression?.highestMobLevelSlain ?? 0,
-    ),
+    combat: {
+      ...combat,
+      // Only a mob kill says where it happened; every other fight is a
+      // player's death, and where someone died is never theirs alone.
+      recentCombat: combat.recentCombat.map((row) => ({
+        ...row,
+        world: row.combatKind === "pve_kill" ? row.world : null,
+      })),
+    },
   };
 }
 

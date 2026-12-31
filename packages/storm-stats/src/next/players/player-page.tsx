@@ -52,7 +52,9 @@ const SECTIONS: Readonly<
   perks: (player) => <PerksSection uuid={player.uuid} />,
   progress: (player) => <ProgressSection uuid={player.uuid} />,
   survival: (player) => <SurvivalSection uuid={player.uuid} />,
-  fighting: (player) => <FightingSection uuid={player.uuid} />,
+  fighting: (player) => (
+    <FightingSection uuid={player.uuid} nowIso={player.generatedAt} />
+  ),
   trade: (player) => <TradeSection uuid={player.uuid} home={player.home} />,
   games: (player) => <GamesSection uuid={player.uuid} />,
 };
@@ -129,7 +131,7 @@ function Profile({
   const [history, ...others] = TABS;
   return (
     <div className="playersLayout">
-      <div className="playersHead">
+      <div className="playersHead profileCard">
         <ProfileHeader player={player} />
         <Tabs
           label="Player sections"
