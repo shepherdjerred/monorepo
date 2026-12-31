@@ -154,7 +154,7 @@ public final class SndModule implements StormModule {
         .register(id(), reset::reset);
     var matches = new JooqMatchStore(context.database());
     var wallets = context.services().require(Wallets.class);
-    var payouts = new PayoutService(wallets, matches, context.time());
+    var payouts = new PayoutService(wallets, matches);
     replayPayouts(context, payouts);
     var random = context.random();
     var shop =
