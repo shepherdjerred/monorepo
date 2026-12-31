@@ -1,12 +1,14 @@
 import { FreeHandGatewayRunner } from "#src/brain/agent-runner.ts";
 import { PhotonBridge } from "#src/channels/photon/photon-bridge.ts";
 import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
-import { MAX_IMPORT_UPLOAD_BYTES } from "#src/import/import-routes.ts";
 import { ApprovalBroker } from "#src/node/approval-broker.ts";
 import { LocalJobsSeatbeltTarget } from "#src/node/seatbelt-target.ts";
 import { createIrisApp } from "#src/server/app.ts";
 import { startKvmProxyServer } from "#src/server/kvm-proxy.ts";
 import { FileSqliteSessionStore } from "#src/store/session-store.ts";
+
+/** Bun refuses more than 128 MB by default, which is too small for a video. */
+const MAX_REQUEST_BYTES = 512 * 1024 * 1024;
 
 async function main(): Promise<void> {
   const config = await loadDaemonConfig();
@@ -58,7 +60,7 @@ async function main(): Promise<void> {
     hostname: config.host,
     port: config.port,
     idleTimeout: 0,
-    maxRequestBodySize: MAX_IMPORT_UPLOAD_BYTES + 4 * 1024 * 1024,
+    maxRequestBodySize: MAX_REQUEST_BYTES,
     fetch: app.fetch,
   });
 

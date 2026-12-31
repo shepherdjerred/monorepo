@@ -177,7 +177,6 @@ const SIGNED_CLI_NAMES = [
   "iris-heartbeat",
   "iris-obsidian",
   "iris-sync-apps",
-  "iris-import",
   "iris-vault-req",
 ] as const;
 

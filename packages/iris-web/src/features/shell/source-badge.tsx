@@ -1,6 +1,6 @@
 import type { ExternalChatSource } from "@shepherdjerred/iris-protocol/sessions";
 
-export function formatExternalSourceLabel(source: ExternalChatSource): string {
+function formatExternalSourceLabel(source: ExternalChatSource): string {
   switch (source) {
     case "chatgpt":
       return "ChatGPT";
