@@ -6,7 +6,7 @@ const MAX_LEN = 8192;
 
 const SECRET_KEY_RE =
   /(?:^|[_-])(?:authorization|cookies?|dsn)$|(?:(?:api|access|private|secret)[_-]?key|secret|password|passwd|token|credentials?|signature)$/iu;
-const QUERY_SECRET_RE = /^(?:sig|key|code)$/iu;
+const QUERY_SECRET_RE = /^(?:sig|key|code|t)$/iu;
 
 const SECRET_PATTERNS = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/gu,

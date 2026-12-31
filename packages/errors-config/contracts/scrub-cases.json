@@ -61,6 +61,11 @@
       "output": "GET https://api.example.test/v1?api_key=[REDACTED]&page=2 401"
     },
     {
+      "name": "one-time sign-in link and OAuth code",
+      "input": "GET https://account.example.test/login?t=abc.def&page=2 then /callback?state=1&code=xyz",
+      "output": "GET https://account.example.test/login?t=[REDACTED]&page=2 then /callback?state=1&code=[REDACTED]"
+    },
+    {
       "name": "signed URL",
       "input": "https://s3.example.test/o?X-Amz-Expires=60&X-Amz-Signature=deadbeef",
       "output": "https://s3.example.test/o?X-Amz-Expires=60&X-Amz-Signature=[REDACTED]"

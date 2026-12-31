@@ -182,7 +182,7 @@ public static partial class ErrorScrubber
             return false;
         }
         return IsSecretKey(name)
-            || (isParameter && name.ToUpperInvariant() is ("SIG" or "KEY" or "CODE"));
+            || (isParameter && name.ToUpperInvariant() is ("SIG" or "KEY" or "CODE" or "T"));
     }
 
     /// <summary>Where a quoted value ends, or the end of its line when it was cut off.</summary>

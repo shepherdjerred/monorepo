@@ -19,7 +19,7 @@ final class ErrorScrubber {
   static final String REDACTED = "[REDACTED]";
   private static final int MAX_TEXT_LENGTH = 8192;
   private static final int MAX_DEPTH = 8;
-  private static final Set<String> SECRET_PARAMETERS = Set.of("sig", "key", "code");
+  private static final Set<String> SECRET_PARAMETERS = Set.of("sig", "key", "code", "t");
 
   private static final Pattern SECRET_KEY =
       ignoringCase(

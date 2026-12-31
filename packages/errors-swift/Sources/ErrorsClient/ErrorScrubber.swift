@@ -167,7 +167,7 @@ public enum ErrorScrubber {
             // The header rule has done authorization.
             if name.hasSuffix("authorization") { return false }
             return ErrorScrubber.isSecretKey(name)
-                || (isParameter && ["sig", "key", "code"].contains(name))
+                || (isParameter && ["sig", "key", "code", "t"].contains(name))
         }
 
         /// "Unexpected token: x" is a parser talking.
