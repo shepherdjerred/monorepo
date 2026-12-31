@@ -122,7 +122,13 @@ export const spotlight: OverviewSpotlightResponse = {
 
 export const firsts: OverviewFirstsResponse = {
   firsts: [
-    { kind: "shard", tier: 4, day: "2026-12-26", player: alex },
+    {
+      kind: "shard",
+      tier: 4,
+      item: "netherite_helmet",
+      day: "2026-12-26",
+      player: alex,
+    },
     {
       kind: "arena",
       arena: "colosseum",

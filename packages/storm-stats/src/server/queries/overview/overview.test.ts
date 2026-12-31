@@ -236,6 +236,16 @@ test("a first belongs to whoever was first, or to nobody", async () => {
       addForge(db, gone, 3, "2026-12-01T20:00:00.000Z");
       addForge(db, alice, 4, "2026-12-26T20:00:00.000Z");
       addForge(db, bob, 4, "2026-12-27T20:00:00.000Z");
+      // Another arena and an earlier survival run are never a "clear".
+      addArenaRun(db, {
+        id: "s",
+        at: "2026-12-05T20:00:00.000Z",
+        waves: 12,
+        mode: "survival",
+        arena: "settlement",
+        victory: true,
+        team: [alice],
+      });
       addArenaRun(db, {
         id: "r",
         at: "2026-12-28T20:00:00.000Z",

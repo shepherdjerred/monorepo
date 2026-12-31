@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { OverviewFirstsResponse } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
-import { loadArenaRuns, loadForges, runTeam } from "./events-log.ts";
+import { firstColosseumClear, firstForges } from "./events-log.ts";
 import { playerLookup } from "./people.ts";
 
 /** Lower tiers are too common for a first to mean much. */
@@ -17,39 +17,42 @@ type First = OverviewFirstsResponse["firsts"][number];
  */
 export function loadOverviewFirsts(db: Database): OverviewFirstsResponse {
   const playerOf = playerLookup(db);
-  const forges = loadForges(db);
-  const best = Math.max(0, ...forges.map(({ tier }) => tier));
+  const forges = firstForges(db);
+  const best = Math.max(0, ...forges.keys());
   const firsts: { readonly at: string; readonly first: First }[] = [];
   for (
     let tier = best;
     tier >= Math.max(LOWEST_TIER_LISTED, best - TIERS_LISTED + 1);
     tier -= 1
   ) {
-    const forge = forges.find((entry) => entry.tier >= tier);
+    const forge = forges.get(tier);
     if (forge === undefined) continue;
     const player = playerOf(forge.uuid);
     if (player !== null)
       firsts.push({
         at: forge.at,
-        first: { kind: "shard", tier, day: toPacificDay(forge.at), player },
-      });
-  }
-  const wins = loadArenaRuns(db).filter(({ victory }) => victory === 1);
-  for (const [arena, runs] of Map.groupBy(wins, (run) => run.arena)) {
-    const [run] = runs;
-    if (run === undefined) continue;
-    const team = runTeam(db, run.id, playerOf);
-    if (team !== null)
-      firsts.push({
-        at: run.at,
         first: {
-          kind: "arena",
-          arena,
-          day: toPacificDay(run.at),
-          others: team.size - 1,
-          player: team.player,
+          kind: "shard",
+          tier,
+          item: forge.material.toLowerCase(),
+          day: toPacificDay(forge.at),
+          player,
         },
       });
+  }
+  const clear = firstColosseumClear(db, playerOf);
+  if (clear !== null && clear !== undefined) {
+    const { at, player, others } = clear;
+    firsts.push({
+      at,
+      first: {
+        kind: "arena",
+        arena: "colosseum",
+        day: toPacificDay(at),
+        others,
+        player,
+      },
+    });
   }
   return {
     firsts: firsts

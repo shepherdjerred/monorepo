@@ -278,13 +278,13 @@ export function buildDemoPlayerArenaDetail(
     favoriteClass: ARENA_CLASSES[ref.index % ARENA_CLASSES.length] ?? "Knight",
     survivalProgress: [
       {
-        arenaId: "frost_gauntlet",
+        arenaId: "settlement",
         runs: Math.max(1, Math.round(runs * 0.6)),
         xp: Math.round((180 + rand() * 640) * ref.mult),
         bestEvent: `round_${String(Math.max(1, Math.round(6 * ref.mult)))}`,
       },
       {
-        arenaId: "nether_crucible",
+        arenaId: "rustworks",
         runs: Math.max(0, Math.round(runs * 0.4)),
         xp: Math.round((120 + rand() * 520) * ref.mult),
         bestEvent: `round_${String(Math.max(1, Math.round(4 * ref.mult)))}`,

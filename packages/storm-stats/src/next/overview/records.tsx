@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { itemPictureFile } from "@shepherdjerred/storm-theme/art";
+import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
 import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { Panel } from "@shepherdjerred/storm-theme/react";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
@@ -19,8 +19,14 @@ import { Column, Head, Name, Row } from "./parts.tsx";
 
 type First = OverviewFirstsResponse["firsts"][number];
 
+/** An empty slot for an item the theme doesn't draw. */
 function FirstArt({ item }: { readonly item: string }) {
-  return <Picture file={itemPictureFile(item)} size={32} slot />;
+  const file = itemArt(item);
+  return file === undefined ? (
+    <span className="stormSlot" aria-hidden="true" />
+  ) : (
+    <Picture file={file} size={32} slot />
+  );
 }
 
 function FirstRow({ first }: { readonly first: First }): ReactNode {
@@ -28,11 +34,7 @@ function FirstRow({ first }: { readonly first: First }): ReactNode {
   const day = formatCalendarDayLabel(first.day);
   return (
     <Row
-      lead={
-        <FirstArt
-          item={first.kind === "shard" ? "netherite_sword" : "shield"}
-        />
-      }
+      lead={<FirstArt item={first.kind === "shard" ? first.item : "shield"} />}
       title={
         first.kind === "shard" ? (
           <b>{formatShardTier(first.tier)}</b>

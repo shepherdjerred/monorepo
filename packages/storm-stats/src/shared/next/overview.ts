@@ -129,6 +129,8 @@ export const OverviewFirstsResponseSchema = z.strictObject({
       z.strictObject({
         kind: z.literal("shard"),
         tier: CountSchema,
+        /** The item forged, such as `netherite_sword`. */
+        item: z.string(),
         day: DaySchema,
         player: OverviewPlayerSchema,
       }),
