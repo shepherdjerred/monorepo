@@ -217,3 +217,41 @@ export const SemanticFormStates: Story = {
     </form>
   ),
 };
+
+function FriendlyFields() {
+  const id = useId();
+  return (
+    <div className="scout-friendly scout-stack" style={{ maxWidth: "28rem" }}>
+      <DescribedField />
+      <ErroredField />
+      <Field>
+        <Label htmlFor={`${id}-long`}>
+          A label that is much too long to sit on one line of a phone screen
+        </Label>
+        <Input
+          id={`${id}-long`}
+          defaultValue="Asummonerwithanamemuchtoolongtofitononeline#NA1"
+        />
+      </Field>
+      <Field>
+        <Label htmlFor={`${id}-empty`}>Name in Scout</Label>
+        <Input id={`${id}-empty`} placeholder="Finch" />
+      </Field>
+      <Field>
+        <Label htmlFor={`${id}-off`}>Region</Label>
+        <Input id={`${id}-off`} defaultValue="North America" disabled />
+      </Field>
+      <Field>
+        <Label htmlFor={`${id}-message`}>Your message</Label>
+        <Textarea id={`${id}-message`} />
+      </Field>
+      <FormActions>
+        <Button variant="outline">Cancel</Button>
+        <Button>Send</Button>
+      </FormActions>
+    </div>
+  );
+}
+
+/** The redesigned look: opt in with `.scout-friendly`. */
+export const Friendly: Story = { render: () => <FriendlyFields /> };

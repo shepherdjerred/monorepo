@@ -8,6 +8,11 @@
 @import "./friendly-charts.css";
 @import "./friendly-recent-changes.css";
 @import "./friendly-matchup-picker.css";
+@import "./forms.css";
+@import "./page-title.css";
+@import "./rows.css";
+@import "./pickers.css";
+@import "./art-slots.css";
 @import "./tooltips.css";
 @import "./generated-tips.css";
 

@@ -1,0 +1,71 @@
+/* Where a piece of art sits in a hero panel and in the empty, error and
+   loading states. */
+
+/* ---------- art slot: empty, error and loading ---------- */
+
+.scout-page-state__art > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.scout-page-state[data-art="slot"],
+.scout-page-loading[data-art="slot"] {
+  position: relative;
+  isolation: isolate;
+  min-height: 15rem;
+  overflow: hidden;
+}
+
+.scout-page-state[data-art="slot"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.scout-page-state[data-art="slot"] > * {
+  position: relative;
+  z-index: 1;
+  max-width: min(100%, 32rem);
+  overflow-wrap: anywhere;
+}
+
+.scout-page-state[data-art="slot"] .scout-page-state__actions {
+  justify-content: center;
+}
+
+.scout-page-state[data-art="slot"] > .scout-page-state__art,
+.scout-page-loading[data-art="slot"] > .scout-page-state__art {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  pointer-events: none;
+  mask-image: radial-gradient(
+    ellipse max(22%, 11rem) 48% at center,
+    transparent 65%,
+    var(--scout-color-text)
+  );
+}
+
+/* ---------- art slot: hero panel ---------- */
+
+/* ArtBackdrop draws and fades the art. The panel tells it how wide the words
+   are, and leaves room above them for the band a narrow panel gets. */
+.scout-hero-panel[data-art="slot"] {
+  --scout-art-words: 60%;
+  --scout-art-band: 11.25rem;
+  container-type: inline-size;
+  isolation: isolate;
+}
+
+@container (max-width: 44rem) {
+  .scout-hero-panel[data-art="slot"] > .scout-hero-panel__text {
+    width: 100%;
+    margin: 0;
+    padding-top: calc(var(--scout-art-band) - 0.75rem);
+  }
+}

@@ -1,0 +1,128 @@
+/* The redesigned look for the existing fields, select and dialog. It is opt-in:
+   every selector needs `.scout-friendly`, on the element or above it, so pages
+   that have not been redesigned do not change. Portaled content (select menus,
+   dialogs) takes the class itself. */
+
+:is(.scout-friendly, .scout-friendly *).scout-control {
+  min-height: 3.25rem;
+  padding: 0.625rem 1.25rem;
+  border: 1.5px solid
+    color-mix(
+      in srgb,
+      var(--scout-color-text-muted) 60%,
+      var(--scout-color-surface)
+    );
+  border-radius: var(--scout-radius-pill);
+  background: var(--scout-surface-inset);
+  font-size: 1rem;
+}
+
+select.scout-control:is(.scout-friendly, .scout-friendly *) {
+  block-size: 3.25rem;
+}
+
+button.scout-control:is(.scout-friendly, .scout-friendly *) {
+  font-weight: 600;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-textarea {
+  min-height: 7.5rem;
+  padding-block: 0.875rem;
+  border-radius: var(--scout-radius-panel);
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-control[aria-invalid="true"],
+:is(.scout-friendly, .scout-friendly *).scout-control:user-invalid {
+  border-color: var(--scout-color-danger-on-surface);
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-label {
+  color: var(--scout-color-text-muted);
+  font-size: 0.9375rem;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-field {
+  gap: 0.5rem;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-form-section {
+  padding: 0;
+  border: 0;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-button {
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+  border-radius: var(--scout-radius-pill);
+  font-size: 0.9375rem;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-button--icon {
+  padding-inline: 0;
+  width: 2.75rem;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-select-content {
+  padding: 0.75rem;
+  border: 0;
+  border-radius: var(--scout-radius-panel);
+  background: var(--scout-color-surface);
+  box-shadow: var(--scout-shadow-float);
+  font-size: 1rem;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-select-item {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--scout-radius-panel);
+  font-size: 1rem;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-select-item:focus {
+  background: var(--scout-surface-inset);
+  box-shadow: inset 0 0 0 2px var(--scout-color-focus);
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-dialog {
+  box-sizing: border-box;
+  padding: 1.875rem 2.25rem 2rem;
+  border: 0;
+  border-radius: var(--scout-radius-panel);
+  box-shadow: var(--scout-shadow-float);
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-dialog__title {
+  padding-inline-end: 2.5rem;
+  font-size: 1.75rem;
+  overflow-wrap: anywhere;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-dialog__header {
+  margin-bottom: 1.25rem;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-dialog__footer {
+  flex-wrap: wrap;
+  margin-top: 1.75rem;
+}
+
+/* Cancel is an outlined button, whichever quiet variant the page passes. */
+:is(.scout-friendly, .scout-friendly *).scout-dialog__footer
+  .scout-button--ghost {
+  border-color: color-mix(
+    in srgb,
+    var(--scout-color-text-muted) 60%,
+    var(--scout-color-surface)
+  );
+  color: var(--scout-color-text);
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-dialog__footer:empty {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  :is(.scout-friendly, .scout-friendly *).scout-dialog {
+    padding: 1.5rem 1.375rem 1.625rem;
+  }
+}

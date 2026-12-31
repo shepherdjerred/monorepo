@@ -732,16 +732,16 @@
     "packages/scout-for-lol/packages/design-system": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 20819,
-        "modules": 184,
-        "transitivePairs": 782,
-        "edgesPerModule": 1.91,
-        "exports": 1093,
+        "sourceLines": 22522,
+        "modules": 201,
+        "transitivePairs": 869,
+        "edgesPerModule": 2,
+        "exports": 1178,
         "entryPoints": 33,
         "versionedIds": 2,
         "workspaceDeps": 6
       },
-      "reason": "1. Requirement: AI-2798, the Scout redesign, puts star chart art drawn from real data on every Scout page and the public site, so the pieces live once in src/art. About 40% of the lines in src/art are stories, fixtures and tests, and most of the added exports are props types, re-exports from the art entry point and stories. 2. Existing modules: src/brand draws only the fixed emblem and wordmark, and src/domain/charts draws axis charts for reading values; neither draws rings, skies or land from data, and widening either would mix decoration into it. 3. Nothing is deleted: no Scout page has drawn this art before, so there is no older copy to remove."
+      "reason": "1. Requirement: AI-2798, the Scout redesign, has about 17 pages that need the same title, rows, pickers, forms and empty states, so they are built once in the design system. About 40% of the added lines are stories and tests. 2. Existing modules: Panel, Chip, Fold, the fields, select, dialog, HeroPanel and the page states are reused or extended; none offered a page title, sentence, switch or standings row, radio cards or a multi-select. 3. Nothing is deleted: the pages that will use these pieces still carry their own markup, which each page PR replaces."
     },
     "packages/scout-for-lol/packages/domain": {
       "mode": "growing",

@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Chip } from "#src/components/surfaces/chip.tsx";
+import { ContourMap, QuietRings } from "#src/art/index.tsx";
+import { places } from "#src/art/art.fixtures.ts";
+import { phoneFrame } from "#src/storybook/phone.tsx";
 import { PageLoading, PageState } from "./page-states.tsx";
 
 const meta = {
@@ -18,6 +21,8 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+const quiet = <QuietRings />;
 
 export const Empty: Story = {
   args: {
@@ -91,4 +96,69 @@ export const LoadingPanel: Story = {
 export const LoadingList: Story = {
   parameters: { controls: { disable: true } },
   render: () => <PageLoading shape="list" rows={5} label="Loading players" />,
+};
+
+/** A title and a fact, with no second sentence. */
+export const EmptyWithArt: Story = {
+  render: () => (
+    <PageState
+      kind="empty"
+      id="art-empty"
+      title="Nobody's playing"
+      detail="Last game 3 hours ago"
+      art={quiet}
+      actions={
+        <Chip variant="go" href="#last">
+          See the last game
+        </Chip>
+      }
+    />
+  ),
+};
+
+export const ErrorWithArt: Story = {
+  render: () => (
+    <PageState
+      kind="unavailable"
+      id="art-error"
+      title="Games are unavailable right now"
+      art={quiet}
+      actions={<Chip href="#retry">Try again</Chip>}
+    />
+  ),
+};
+
+export const LongNameWithArtOnPhone: Story = {
+  render: () => (
+    <PageState
+      kind="not-found"
+      id="art-long"
+      title="No player called Asummonerwithanamemuchtoolongtofitononeline"
+      art={<ContourMap places={places} layout="centre" />}
+      actions={
+        <>
+          <Chip variant="go" href="#try">
+            Try Northstar
+          </Chip>
+          <Chip variant="ghost" href="#clear">
+            Clear
+          </Chip>
+        </>
+      }
+    />
+  ),
+  decorators: [phoneFrame],
+};
+
+/** An action that cannot be used yet. */
+export const DisabledActionWithArt: Story = {
+  args: {
+    art: quiet,
+    actions: <Chip disabled>Add a player</Chip>,
+  },
+};
+
+export const LoadingWithArt: Story = {
+  parameters: { controls: { disable: true } },
+  render: () => <PageLoading art={quiet} />,
 };
