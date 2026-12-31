@@ -7,7 +7,7 @@ import {
   rememberSetupReturn,
   setupReturnPath,
   skipLinkStep,
-  takeSetupReturn,
+  peekSetupReturn,
 } from "#src/lib/onboarding/link-return.ts";
 
 const GUILD = DiscordGuildIdSchema.parse("377554990325301252");
@@ -27,18 +27,19 @@ class TabStorage {
 }
 
 describe("returning to setup after linking", () => {
-  test("is used once and keeps the server being set up", () => {
+  test("keeps the server being set up until it is forgotten", () => {
     const storage = new TabStorage();
     rememberSetupReturn(storage, GUILD, 1000);
-    expect(takeSetupReturn(storage, 2000)).toEqual({ guild: GUILD });
-    expect(takeSetupReturn(storage, 2000)).toBeNull();
+    expect(peekSetupReturn(storage, 2000)).toEqual({ guild: GUILD });
+    expect(peekSetupReturn(storage, 2000)).toEqual({ guild: GUILD });
+    forgetSetupReturn(storage);
+    expect(peekSetupReturn(storage, 2000)).toBeNull();
   });
 
-  test("expires after 15 minutes, and is still cleared", () => {
+  test("expires after 15 minutes", () => {
     const storage = new TabStorage();
     rememberSetupReturn(storage, null, 0);
-    expect(takeSetupReturn(storage, LINK_RETURN_TTL_MS + 1)).toBeNull();
-    expect(storage.values.size).toBe(0);
+    expect(peekSetupReturn(storage, LINK_RETURN_TTL_MS + 1)).toBeNull();
   });
 
   test("never follows a stored address", () => {
@@ -49,7 +50,7 @@ describe("returning to setup after linking", () => {
       JSON.stringify({ to: "setup", guild: "//evil.example.com", at: 0 }),
     ]) {
       storage.setItem("scout_riot_link_return", stored);
-      expect(takeSetupReturn(storage, 1)).toBeNull();
+      expect(peekSetupReturn(storage, 1)).toBeNull();
     }
   });
 
@@ -57,7 +58,7 @@ describe("returning to setup after linking", () => {
     const storage = new TabStorage();
     rememberSetupReturn(storage, GUILD, 0);
     forgetSetupReturn(storage);
-    expect(takeSetupReturn(storage, 1)).toBeNull();
+    expect(peekSetupReturn(storage, 1)).toBeNull();
   });
 
   test("builds only setup paths", () => {

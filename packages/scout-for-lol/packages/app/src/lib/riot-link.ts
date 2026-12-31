@@ -59,6 +59,7 @@ export async function startRiotLink(): Promise<void> {
     method: "POST",
     credentials: "include",
     headers: { "X-CSRF-Token": readCsrfCookie() ?? "" },
+    signal: AbortSignal.timeout(30_000),
   });
   const body: unknown = await response.json();
   if (!response.ok) {

@@ -42,14 +42,16 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** Reads and clears what was remembered. Null when setup did not start this. */
-export function takeSetupReturn(
+/**
+ * What was remembered, or null when setup did not start this. Reading it leaves
+ * it there; `forgetSetupReturn` clears it once it has been used.
+ */
+export function peekSetupReturn(
   storage: TabStorage,
   now: number,
 ): { guild: DiscordGuildId | null } | null {
   const stored = storage.getItem(RETURN_KEY);
   if (stored === null) return null;
-  storage.removeItem(RETURN_KEY);
   const parsed = ReturnSchema.safeParse(parseJson(stored));
   if (!parsed.success) return null;
   const age = now - parsed.data.at;

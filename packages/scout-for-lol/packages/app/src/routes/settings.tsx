@@ -16,7 +16,7 @@ import {
 import {
   forgetSetupReturn,
   setupReturnPath,
-  takeSetupReturn,
+  peekSetupReturn,
 } from "#src/lib/onboarding/link-return.ts";
 
 export function AccountSettings() {
@@ -29,11 +29,12 @@ export function AccountSettings() {
   const navigate = useNavigate();
   const arrived = useRef(false);
   // Set when setup started this link: the result belongs there.
-  const setupReturn = useRef<ReturnType<typeof takeSetupReturn>>(null);
+  const [setupBack] = useState(() =>
+    peekSetupReturn(globalThis.window.sessionStorage, Date.now()),
+  );
   const returnToSetup = (result: RiotLinkResult) => {
-    const back = setupReturn.current;
-    if (back === null) return;
-    void navigate(setupReturnPath(back.guild, result), { replace: true });
+    if (setupBack === null) return;
+    void navigate(setupReturnPath(setupBack.guild, result), { replace: true });
   };
   const accounts = useQuery(trpc.riotAccount.list.queryOptions());
   const refresh = () => {
@@ -60,7 +61,7 @@ export function AccountSettings() {
         returnToSetup("failed");
       },
       onSettled: () => {
-        if (setupReturn.current === null) setParams({}, { replace: true });
+        if (setupBack === null) setParams({}, { replace: true });
       },
     }),
   );
@@ -68,17 +69,17 @@ export function AccountSettings() {
   useEffect(() => {
     if (callback === null || arrived.current) return;
     arrived.current = true;
-    const back = takeSetupReturn(globalThis.window.sessionStorage, Date.now());
-    setupReturn.current = back;
+    // Used now, so a later visit doesn't go back to setup.
+    forgetSetupReturn(globalThis.window.sessionStorage);
     if (callback === "complete") {
       finishLink();
       return;
     }
     // Riot said no before there was anything to finish.
-    if (back !== null) {
+    if (setupBack !== null) {
       void navigate(
         setupReturnPath(
-          back.guild,
+          setupBack.guild,
           callback === "cancelled" ||
             callback === "expired" ||
             callback === "project-mismatch"
@@ -88,7 +89,7 @@ export function AccountSettings() {
         { replace: true },
       );
     }
-  }, [callback, finishLink, navigate]);
+  }, [callback, finishLink, navigate, setupBack]);
   const toggle = useMutation(
     trpc.riotAccount.setMatchNotifications.mutationOptions({
       retry: false,
