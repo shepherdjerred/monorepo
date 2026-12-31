@@ -1,10 +1,10 @@
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
-import { EmptyState } from "@scout-for-lol/design-system/layout";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { FailureState, MissingState } from "#src/components/page-notices.tsx";
 import { ServerLinks } from "#src/components/server/server-links.tsx";
-import type { ServerLink } from "#src/lib/server/my-servers.ts";
 import { DelayedLoadingState } from "#src/components/chrome/section-skeleton.tsx";
+import type { ServerLink } from "#src/lib/server/my-servers.ts";
 
 /** The column the Server page sits in. */
 export function ServerShell(props: { children: ReactNode }) {
@@ -30,19 +30,11 @@ export function ServerUnavailable(props: {
 }) {
   return (
     <ServerShell>
-      <EmptyState>
-        <h1 className="m-0 font-display text-2xl font-bold">
-          This server could not be loaded
-        </h1>
-        <button
-          type="button"
-          className={chipVariants({ variant: "default" })}
-          onClick={props.onRetry}
-        >
-          Retry
-        </button>
-        <ServerLinks links={props.links} />
-      </EmptyState>
+      <FailureState
+        title="This server could not be loaded"
+        onRetry={props.onRetry}
+        also={<ServerLinks links={props.links} inline />}
+      />
     </ServerShell>
   );
 }
@@ -51,16 +43,14 @@ export function ServerUnavailable(props: {
 export function ServerGone() {
   return (
     <ServerShell>
-      <EmptyState>
-        <h1 className="m-0 font-display text-2xl font-bold">
-          This server is not available
-        </h1>
-        <div className="flex flex-wrap justify-center gap-2">
+      <MissingState
+        title="This server is not available"
+        actions={
           <Link to="/players" className={chipVariants({ variant: "default" })}>
             Friends
           </Link>
-        </div>
-      </EmptyState>
+        }
+      />
     </ServerShell>
   );
 }

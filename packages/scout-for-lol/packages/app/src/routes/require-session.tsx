@@ -2,10 +2,8 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { useDelayedLoading } from "@shepherdjerred/loaded/react.tsx";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ErrorState,
-  LoadingState,
-} from "@scout-for-lol/design-system/domain/states";
+import { LoadingState } from "@scout-for-lol/design-system/domain/states";
+import { FailureState } from "#src/components/page-notices.tsx";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import {
   resolveSessionGuardState,
@@ -33,9 +31,9 @@ export function RequireSession() {
   if (guardState === "unavailable") {
     return (
       <div className="mx-auto max-w-5xl px-6 py-8 sm:px-8 sm:py-12">
-        <ErrorState
+        <FailureState
           title="Reconnecting to Scout"
-          message="Scout is temporarily unavailable. Your sign-in is still intact, and this page will retry automatically."
+          detail="You’re still signed in. Retrying automatically."
           onRetry={() => {
             void refetch();
           }}

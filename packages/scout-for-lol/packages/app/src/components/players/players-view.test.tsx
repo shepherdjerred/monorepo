@@ -29,6 +29,7 @@ function view(
   options: {
     guildIds?: DiscordGuildId[];
     search?: SearchState;
+    find?: string;
   } = {},
 ): string {
   return render(
@@ -36,7 +37,7 @@ function view(
       roster={roster}
       guildIds={options.guildIds}
       onGuildIds={NOOP}
-      find=""
+      find={options.find ?? ""}
       onFind={NOOP}
       search={options.search ?? { kind: "idle" }}
       nowMs={NOW_MS}
@@ -186,8 +187,12 @@ describe("PlayersView", () => {
     expect(found).toContain("Results");
     expect(found).toContain("TidalWren");
     expect(found).not.toContain("Your friends");
-    const none = view(roster, { search: { kind: "found", players: [] } });
-    expect(none).toContain("No players found");
+    const none = view(roster, {
+      find: "Nrothstar",
+      search: { kind: "found", players: [] },
+    });
+    expect(none).toContain("No player called Nrothstar");
+    expect(none).toContain("Clear");
     const loading = view(roster, { search: { kind: "loading" } });
     expect(loading).toContain("Searching…");
     const failed = view(roster, {

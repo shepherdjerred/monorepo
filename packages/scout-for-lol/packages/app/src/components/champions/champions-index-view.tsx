@@ -1,3 +1,4 @@
+import { QuietRings } from "@scout-for-lol/design-system/art";
 import type { DiscordGuildId } from "@scout-for-lol/data";
 import { HeroPanel } from "@scout-for-lol/design-system/domain/profile/hero-panel";
 import { PageState } from "@scout-for-lol/design-system/domain/profile/page-states";
@@ -42,7 +43,7 @@ export function ChampionsIndexView(props: {
       <ChampionsShell>
         {servers}
         <PageState
-          kind="empty"
+          kind={data.servers === "unavailable" ? "unavailable" : "empty"}
           level={1}
           id="champions-empty"
           title="Champions"
@@ -51,6 +52,9 @@ export function ChampionsIndexView(props: {
               ? refusalText("servers_unavailable")
               : "No champion games yet"
           }
+          {...(data.servers === "unavailable"
+            ? {}
+            : { art: <QuietRings /> })}
         />
       </ChampionsShell>
     );

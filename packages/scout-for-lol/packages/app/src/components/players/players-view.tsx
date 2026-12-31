@@ -1,9 +1,11 @@
 import type { DiscordGuildId } from "@scout-for-lol/data";
+import { QuietRings } from "@scout-for-lol/design-system/art";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { HeroPanel } from "@scout-for-lol/design-system/domain/profile/hero-panel";
 import { PageState } from "@scout-for-lol/design-system/domain/profile/page-states";
 import { ServerChips } from "#src/components/champions/server-chips.tsx";
 import { HeroWords } from "#src/components/champions/hero-words.tsx";
+import { MissingState } from "#src/components/page-notices.tsx";
 import { FriendlyPage } from "#src/components/friendly-page.tsx";
 import { TWO_COLUMNS } from "#src/components/friendly-classes.ts";
 import { HeroSearch } from "#src/components/hero-search.tsx";
@@ -34,9 +36,39 @@ function emptyText(servers: Roster["servers"], empty: string): string {
 function SearchResults(props: {
   state: SearchState;
   servers: Roster["servers"];
+  find: string;
+  onClear: () => void;
   nowMs: number;
 }) {
   const { state } = props;
+  if (state.kind === "found" && state.players.length === 0) {
+    // Nobody found is only true when Scout could look in their servers.
+    if (props.servers === "unavailable") {
+      return (
+        <PageState
+          kind="unavailable"
+          id="search-unavailable"
+          title="Results"
+          lead={refusalText("servers_unavailable")}
+        />
+      );
+    }
+    return (
+      <MissingState
+        level={2}
+        title={`No player called ${props.find.trim()}`}
+        actions={
+          <button
+            type="button"
+            className={chipVariants()}
+            onClick={props.onClear}
+          >
+            Clear
+          </button>
+        }
+      />
+    );
+  }
   if (state.kind === "failed") {
     return (
       <PageState
@@ -62,11 +94,7 @@ function SearchResults(props: {
       title="Results"
       players={state.kind === "found" ? state.players : []}
       nowMs={props.nowMs}
-      empty={
-        state.kind === "loading"
-          ? "Searching…"
-          : emptyText(props.servers, "No players found")
-      }
+      empty="Searching…"
       everyone
     />
   );
@@ -87,11 +115,14 @@ export function PlayersView(props: {
     return (
       <FriendlyPage>
         <PageState
-          kind="empty"
+          kind={roster.servers === "unavailable" ? "unavailable" : "empty"}
           level={1}
           id="players-empty"
           title="Players"
           lead={emptyText(roster.servers, "No players yet")}
+          {...(roster.servers === "unavailable"
+            ? {}
+            : { art: <QuietRings /> })}
         />
       </FriendlyPage>
     );
@@ -148,6 +179,10 @@ export function PlayersView(props: {
           <SearchResults
             state={props.search}
             servers={roster.servers}
+            find={props.find}
+            onClear={() => {
+              props.onFind("");
+            }}
             nowMs={props.nowMs}
           />
         )}

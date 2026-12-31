@@ -18,13 +18,13 @@ const meta = {
   component: RiotAccountsSettings,
   decorators: [
     (renderStory) => (
-      <div className="mx-auto max-w-2xl space-y-8 px-6 py-10">
-        <h1 className="text-2xl font-semibold">Privacy settings</h1>
+      <div className="scout-friendly mx-auto grid max-w-3xl gap-7 px-4 py-5 sm:px-8">
         {renderStory()}
       </div>
     ),
   ],
   args: {
+    username: "northstar",
     data: {
       accounts: [account],
       linkingEnabled: true,

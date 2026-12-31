@@ -1,3 +1,4 @@
+import { QuietRings } from "@scout-for-lol/design-system/art";
 import { ServersUnavailable } from "#src/components/servers-unavailable.tsx";
 import { refusalText } from "#src/lib/query/access-refusal.ts";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
@@ -48,7 +49,7 @@ export function ChampionView(props: {
       <ChampionsShell>
         {props.servers}
         <PageState
-          kind="empty"
+          kind={props.serversState === "unavailable" ? "unavailable" : "empty"}
           level={1}
           id="champion-empty"
           title={props.name}
@@ -59,6 +60,9 @@ export function ChampionView(props: {
                 ? `Nobody in your servers has played ${props.name}`
                 : `You have not played ${props.name} yet`
           }
+          {...(props.serversState === "unavailable"
+            ? {}
+            : { art: <QuietRings /> })}
           actions={
             <Link
               to="/champions"

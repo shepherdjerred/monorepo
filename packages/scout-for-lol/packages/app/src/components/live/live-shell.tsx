@@ -1,7 +1,7 @@
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
-import { EmptyState } from "@scout-for-lol/design-system/layout";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { FailureState, MissingState } from "#src/components/page-notices.tsx";
 import { DelayedLoadingState } from "#src/components/chrome/section-skeleton.tsx";
 
 /** The column the Live pages sit in. */
@@ -25,21 +25,15 @@ export function LiveLoading() {
 export function LiveUnavailable(props: { title: string; onRetry: () => void }) {
   return (
     <LiveShell>
-      <EmptyState>
-        <h1 className="m-0 font-display text-2xl font-bold">{props.title}</h1>
-        <div className="flex flex-wrap justify-center gap-2">
-          <button
-            type="button"
-            className={chipVariants({ variant: "default" })}
-            onClick={props.onRetry}
-          >
-            Retry
-          </button>
+      <FailureState
+        title={props.title}
+        onRetry={props.onRetry}
+        also={
           <Link to="/players" className={chipVariants({ variant: "ghost" })}>
             Players
           </Link>
-        </div>
-      </EmptyState>
+        }
+      />
     </LiveShell>
   );
 }
@@ -48,19 +42,19 @@ export function LiveUnavailable(props: { title: string; onRetry: () => void }) {
 export function LiveGameGone() {
   return (
     <LiveShell>
-      <EmptyState>
-        <h1 className="m-0 font-display text-2xl font-bold">
-          This game is no longer available
-        </h1>
-        <div className="flex flex-wrap justify-center gap-2">
-          <Link to="/live" className={chipVariants({ variant: "default" })}>
-            Live games
-          </Link>
-          <Link to="/players" className={chipVariants({ variant: "ghost" })}>
-            Players
-          </Link>
-        </div>
-      </EmptyState>
+      <MissingState
+        title="This game is no longer available"
+        actions={
+          <>
+            <Link to="/live" className={chipVariants({ variant: "default" })}>
+              Live games
+            </Link>
+            <Link to="/players" className={chipVariants({ variant: "ghost" })}>
+              Players
+            </Link>
+          </>
+        }
+      />
     </LiveShell>
   );
 }
