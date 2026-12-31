@@ -16,6 +16,7 @@ import {
   type VendorCategorizationContext,
   categorizeTransaction,
 } from "./categorizer.ts";
+import { purposeOfName } from "@shepherdjerred/finance/engine/flows.ts";
 import { HistoricalMemoryIndex } from "./memory.ts";
 import type {
   ActiveVendor,
@@ -47,9 +48,15 @@ import {
   parseWorkdayPayslipEmail,
 } from "./vendors/workday-payslip.ts";
 
+/** The same for every copy of one receipt, and different for any other. */
+function evidenceKey({ documentTitle, note }: VendorMatchEvidence): string {
+  return `${documentTitle ?? ""}|${note}`;
+}
+
 function collectVendorEvidence(
   transactions: readonly EnrichmentTransactionInput[],
   emails: readonly EnrichmentEmailInput[],
+  claimed: ReadonlySet<string>,
 ): Map<string, VendorMatchEvidence> {
   const costcoReceipts = emails
     .map((email) => parseCostcoEmail(email))
@@ -95,6 +102,7 @@ function collectVendorEvidence(
 
   const byTx = new Map<string, VendorMatchEvidence>();
   for (const match of allMatches) {
+    if (claimed.has(evidenceKey(match))) continue;
     const existing = byTx.get(match.transactionId);
     if (
       existing === undefined ||
@@ -169,6 +177,7 @@ function optionalProposalFields(
       : { proposedCategoryId: decision.categoryId }),
     ...(decision.tags.length > 0 ? { tags: decision.tags } : {}),
     ...(splits !== undefined && splits.length > 0 ? { splits } : {}),
+    ...(evidence === undefined ? {} : { evidenceKey: evidenceKey(evidence) }),
     ...(evidence?.documentTitle === undefined
       ? {}
       : { documentTitle: evidence.documentTitle }),
@@ -178,12 +187,41 @@ function optionalProposalFields(
   };
 }
 
+/**
+ * Items count instead of their purchase, so they may not say the money did
+ * something else. Only a lender knows how a payment splits into debt and
+ * interest, and only for money that was not a transfer or income.
+ */
+function describeMovedItems(
+  tx: EnrichmentTransactionInput,
+  evidence: VendorMatchEvidence | undefined,
+  decision: CategorizationDecision,
+): string | null {
+  const category = decision.category ?? tx.category ?? null;
+  if (category === null) return null;
+  const purpose = purposeOfName(category);
+  if (
+    evidence?.vendor === "loan-statement" &&
+    (purpose === "expense" || purpose === "debt payment")
+  ) {
+    return null;
+  }
+  const moved = (evidence?.splits ?? []).find(
+    (split) =>
+      split.category !== undefined && purposeOfName(split.category) !== purpose,
+  );
+  return moved?.category === undefined
+    ? null
+    : `The items include ${moved.category}, which would change part of this from ${purpose} to ${purposeOfName(moved.category)}.`;
+}
+
 function assembleProposal(
   tx: EnrichmentTransactionInput,
   evidence: VendorMatchEvidence | undefined,
   decision: CategorizationDecision,
   threshold: number,
 ): EnrichmentProposal {
+  const moved = describeMovedItems(tx, evidence, decision);
   const { confidence, status } = resolveConfidenceAndStatus(
     decision,
     evidence,
@@ -197,9 +235,9 @@ function assembleProposal(
     vendor: evidence?.vendor ?? null,
     sourceTruth: evidence?.sourceTruth ?? false,
     confidence,
-    status,
+    status: moved === null ? status : "review",
     note: evidence?.note ?? "",
-    reason: decision.reasoning ?? "",
+    reason: moved ?? decision.reasoning ?? "",
     ...(decision.suggestedCategory === undefined
       ? {}
       : { suggestedCategory: decision.suggestedCategory }),
@@ -276,13 +314,17 @@ export async function runEnrichmentPipeline(
     autoApproveThreshold: threshold,
   };
 
+  const claimed = input.claimedEvidence ?? new Set<string>();
   const vendorEvidenceByTx = collectVendorEvidence(
     input.transactions,
     input.emails,
+    claimed,
   );
   // A document agreed with its own printed totals before it was stored.
   for (const match of input.documentEvidence ?? []) {
-    vendorEvidenceByTx.set(match.transactionId, match);
+    if (!claimed.has(evidenceKey(match))) {
+      vendorEvidenceByTx.set(match.transactionId, match);
+    }
   }
 
   // The model adapter limits its own concurrency.

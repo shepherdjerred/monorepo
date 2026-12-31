@@ -10,6 +10,7 @@ describe("matching", () => {
     amountCents: -5000n,
     accountKind: "bank",
     mayBePayment: false,
+    isUnsorted: true,
   };
   const card: PaymentCandidate = {
     ...bank,
@@ -33,6 +34,24 @@ describe("matching", () => {
     );
     expect(pairCardPayments([bank, { ...card, date: "2030-01-10" }])).toEqual(
       [],
+    );
+  });
+
+  test("waits longer for the other side when only one row can be it", () => {
+    const late = { ...card, date: "2030-01-18" };
+    const pair = [{ bankId: "bank-1", cardId: "card-1" }];
+    expect(pairCardPayments([bank, late])).toEqual(pair);
+    const others = [
+      [bank, { ...late, date: "2030-01-17" }],
+      [bank, late, { ...late, id: "card-2", date: "2030-01-19" }],
+      [bank, { ...bank, id: "bank-2" }, late],
+      [{ ...bank, isUnsorted: false }, late],
+      [bank, { ...late, mayBePayment: false }],
+    ];
+    for (const rows of others) expect(pairCardPayments(rows)).toEqual([]);
+    // The near one is still the pair, and the far one is left over.
+    expect(pairCardPayments([bank, card, { ...late, id: "card-2" }])).toEqual(
+      pair,
     );
   });
 

@@ -2,21 +2,19 @@ import { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports/regi
 import { ConnectorAuthError } from "@shepherdjerred/finance/connectors/ports/types.ts";
 import { createHandler } from "@shepherdjerred/finance/server.ts";
 import { describe, expect, test } from "vitest";
-import type { MonarchImportSummary } from "./prisma-store-types.ts";
 import { PrismaFinanceStore } from "./prisma-store.ts";
-import { createDemoFinanceStore, type FinanceStore } from "./store.ts";
 import { createFakeFinancePrisma } from "./testing/fake-prisma.ts";
 
 const SAMPLE_TRANSACTIONS_CSV = [
   "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags,Owner,Reviewed,Reviewed At,Reviewed By,Pending,Id",
-  "2026-12-20,Trader Joes,Groceries,Chase Sapphire,TRADER JOES #123,🧾 Weekly groceries,-84.50,food,Jerred,true,2026-12-21T00:00:00Z,Jerred,false,mon-1",
-  "2026-12-21,Blue Bottle Coffee,Dining & Coffee,Apple Card,BLUE BOTTLE SEATTLE,,-7.25,,Jerred,false,,,false,mon-2",
+  "2026-12-20,Example Grocer,Groceries,Example Card,EXAMPLE GROCER #123,🧾 Weekly groceries,-84.50,food,Owner,true,2026-12-21T00:00:00Z,Owner,false,mon-1",
+  "2026-12-21,Example Coffee,Dining & Coffee,Other Card,EXAMPLE COFFEE,,-7.25,,Owner,false,,,false,mon-2",
 ].join("\n");
 
 const SAMPLE_BALANCES_CSV = [
   "Date,Balance,Account",
-  "2026-12-20,-1420.50,Chase Sapphire",
-  "2026-12-21,-312.75,Apple Card",
+  "2026-12-20,-1420.50,Example Card",
+  "2026-12-21,-312.75,Other Card",
 ].join("\n");
 
 describe("finance internal Temporal endpoints", () => {
@@ -85,7 +83,18 @@ describe("finance internal Temporal endpoints", () => {
 
 describe("finance internal connector sync endpoint", () => {
   test("POST /internal/connectors/sync stores what each source returns and records the ones that fail", async () => {
-    const store = createDemoFinanceStore();
+    const fake = createFakeFinancePrisma();
+    await fake.prisma.account.create({
+      data: {
+        name: "Example Checking",
+        type: "checking",
+        isAsset: true,
+        externalId: "sf-checking",
+      },
+    });
+    const store = new PrismaFinanceStore(fake.prisma, {
+      clock: () => new Date("2026-12-27T00:00:00.000Z"),
+    });
     const registry = new ConnectorRegistry();
     const dedupHash = "b".repeat(64);
     let simplefinCalls = 0;
@@ -103,8 +112,8 @@ describe("finance internal connector sync endpoint", () => {
           accounts: [
             {
               externalId: "sf-checking",
-              institutionName: "SoFi",
-              name: "SoFi Checking",
+              institutionName: "Example Bank",
+              name: "Example Checking",
               type: "checking",
               currency: "USD",
               balance: {
@@ -124,8 +133,8 @@ describe("finance internal connector sync endpoint", () => {
               postedDate: "2026-12-26",
               amountCents: -4250,
               currency: "USD",
-              merchantName: "Trader Joes",
-              statementDescription: "TRADER JOES #44",
+              merchantName: "Example Grocer",
+              statementDescription: "EXAMPLE GROCER #44",
               pending: false,
               category: "Groceries",
               adapterKey: "simplefin",
@@ -188,8 +197,10 @@ describe("finance internal connector sync endpoint", () => {
     });
 
     // Synced transaction is persisted in the store
-    const txs = await store.listTransactions();
-    expect(txs.transactions.some((t) => t.id === "sf-tx-99")).toBe(true);
+    const { transactions } = await store.transactions.list({});
+    expect(transactions.map((t) => [t.merchant, t.amount])).toEqual([
+      ["Example Grocer", -42.5],
+    ]);
 
     const health = await handle(
       new Request("http://localhost/internal/connectors/health", {
@@ -204,7 +215,7 @@ describe("finance internal connector sync endpoint", () => {
           status: "needs_login",
           detail: expect.stringContaining("Key was revoked"),
         },
-        { provider: "walletfeed", status: "connected" },
+        { provider: "walletfeed", status: "stale" },
       ],
     });
     const metrics = await handle(new Request("http://localhost/metrics"));
@@ -374,13 +385,12 @@ describe("finance internal mailbox, enrichment, and health endpoints", () => {
     });
 
     // Verify durable mutation in the store from excerptText parsing
-    const afterEnrich = await store.listTransactions();
-    const enriched = afterEnrich.transactions.find(
-      (t) => t.id === seeded.transactionId,
-    );
+    const enriched = await store.transactions.get(seeded.transactionId);
     expect(enriched?.merchant).toBe("Costco");
     expect(enriched?.status).toBe("approved");
-    expect(enriched?.sourceTruth).toBe(true);
+    expect(enriched?.receipts.map((r) => r.subject)).toEqual([
+      "Receipt Notification",
+    ]);
     expect(enriched?.note).toContain("Costco");
     expect(enriched?.splits).toHaveLength(2);
     expect(enriched?.splits?.map((s) => s.item)).toEqual([
@@ -391,8 +401,10 @@ describe("finance internal mailbox, enrichment, and health endpoints", () => {
 });
 
 describe("Monarch CSV import endpoint", () => {
-  test("POST /api/import/monarch parses CSVs on demo store idempotently and rejects invalid headers", async () => {
-    const { handle } = createHandler();
+  test("POST /api/import/monarch parses CSVs idempotently and rejects invalid headers", async () => {
+    const { handle } = createHandler({
+      store: new PrismaFinanceStore(createFakeFinancePrisma().prisma),
+    });
 
     const firstRes = await handle(
       new Request("http://localhost/api/import/monarch", {
@@ -440,53 +452,41 @@ describe("Monarch CSV import endpoint", () => {
     );
     expect(badRes.status).toBe(400);
   });
+});
 
-  test("POST /api/import/monarch delegates to store.importMonarchData when available", async () => {
-    const baseStore = createDemoFinanceStore();
-    let capturedTxCsv = "";
-    let capturedBalCsv: string | undefined;
-
-    const prismaLikeStore: FinanceStore & {
-      readonly importMonarchData: (
-        transactionsCsv: string,
-        balancesCsv?: string,
-      ) => Promise<MonarchImportSummary>;
-    } = {
-      ...baseStore,
-      importMonarchData: (txCsv, balCsv) => {
-        capturedTxCsv = txCsv;
-        capturedBalCsv = balCsv;
+describe("POST /internal/enrichment/daily", () => {
+  test("starts the model with what the run already used", async () => {
+    const seen: unknown[] = [];
+    const { handle } = createHandler({
+      internalToken: "tok",
+      store: new PrismaFinanceStore(createFakeFinancePrisma().prisma),
+      startModelRun: (_register, spent) => {
+        seen.push(spent);
         return Promise.resolve({
-          accountsUpserted: 2,
-          categoriesUpserted: 2,
-          transactionsInserted: 2,
-          transactionsSkipped: 1,
-          balanceSnapshotsUpserted: 2,
-          errors: [],
+          categorize: () => Promise.resolve(null),
+          summary: () => ({
+            calls: 0,
+            costUsd: 0,
+            stopped: false,
+            failures: [],
+            notStarted: [],
+          }),
         });
       },
-    };
-
-    const { handle } = createHandler({ store: prismaLikeStore });
-    const res = await handle(
-      new Request("http://localhost/api/import/monarch", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          transactionsCsv: SAMPLE_TRANSACTIONS_CSV,
-          balancesCsv: SAMPLE_BALANCES_CSV,
-        }),
-      }),
-    );
-
-    expect(res.status).toBe(200);
-    expect(capturedTxCsv).toBe(SAMPLE_TRANSACTIONS_CSV);
-    expect(capturedBalCsv).toBe(SAMPLE_BALANCES_CSV);
-    expect(await res.json()).toMatchObject({
-      importedTransactions: 2,
-      importedBalances: 2,
-      skippedDuplicates: 1,
-      status: "ok",
     });
+    const post = (body: object) =>
+      handle(
+        new Request("http://localhost/internal/enrichment/daily", {
+          method: "POST",
+          headers: { authorization: "Bearer tok" },
+          body: JSON.stringify(body),
+        }),
+      );
+    const spent = { calls: 12, costUsd: 0.5 };
+    const first = await post({ spent });
+    expect(first.status).toBe(200);
+    const refused = await post({ spent: { calls: -1, costUsd: 0 } });
+    expect(refused.status).toBe(400);
+    expect(seen).toEqual([spent]);
   });
 });

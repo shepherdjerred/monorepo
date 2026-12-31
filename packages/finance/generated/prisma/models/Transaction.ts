@@ -55,6 +55,7 @@ export type TransactionMinAggregateOutputType = {
   needsReview: boolean | null
   reviewedAt: Date | null
   reviewedBy: string | null
+  flaggedAt: Date | null
   dedupHash: string | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -81,6 +82,7 @@ export type TransactionMaxAggregateOutputType = {
   needsReview: boolean | null
   reviewedAt: Date | null
   reviewedBy: string | null
+  flaggedAt: Date | null
   dedupHash: string | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -107,6 +109,7 @@ export type TransactionCountAggregateOutputType = {
   needsReview: number
   reviewedAt: number
   reviewedBy: number
+  flaggedAt: number
   dedupHash: number
   externalRefs: number
   createdAt: number
@@ -144,6 +147,7 @@ export type TransactionMinAggregateInputType = {
   needsReview?: true
   reviewedAt?: true
   reviewedBy?: true
+  flaggedAt?: true
   dedupHash?: true
   createdAt?: true
   updatedAt?: true
@@ -170,6 +174,7 @@ export type TransactionMaxAggregateInputType = {
   needsReview?: true
   reviewedAt?: true
   reviewedBy?: true
+  flaggedAt?: true
   dedupHash?: true
   createdAt?: true
   updatedAt?: true
@@ -196,6 +201,7 @@ export type TransactionCountAggregateInputType = {
   needsReview?: true
   reviewedAt?: true
   reviewedBy?: true
+  flaggedAt?: true
   dedupHash?: true
   externalRefs?: true
   createdAt?: true
@@ -310,6 +316,7 @@ export type TransactionGroupByOutputType = {
   needsReview: boolean
   reviewedAt: Date | null
   reviewedBy: string | null
+  flaggedAt: Date | null
   dedupHash: string
   externalRefs: runtime.JsonValue
   createdAt: Date
@@ -360,6 +367,7 @@ export type TransactionWhereInput = {
   needsReview?: Prisma.BoolFilter<"Transaction"> | boolean
   reviewedAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
   reviewedBy?: Prisma.StringNullableFilter<"Transaction"> | string | null
+  flaggedAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
   dedupHash?: Prisma.StringFilter<"Transaction"> | string
   externalRefs?: Prisma.JsonFilter<"Transaction">
   createdAt?: Prisma.DateTimeFilter<"Transaction"> | Date | string
@@ -397,6 +405,7 @@ export type TransactionOrderByWithRelationInput = {
   needsReview?: Prisma.SortOrder
   reviewedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   reviewedBy?: Prisma.SortOrderInput | Prisma.SortOrder
+  flaggedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   dedupHash?: Prisma.SortOrder
   externalRefs?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -438,6 +447,7 @@ export type TransactionWhereUniqueInput = Prisma.AtLeast<{
   needsReview?: Prisma.BoolFilter<"Transaction"> | boolean
   reviewedAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
   reviewedBy?: Prisma.StringNullableFilter<"Transaction"> | string | null
+  flaggedAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
   externalRefs?: Prisma.JsonFilter<"Transaction">
   createdAt?: Prisma.DateTimeFilter<"Transaction"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Transaction"> | Date | string
@@ -474,6 +484,7 @@ export type TransactionOrderByWithAggregationInput = {
   needsReview?: Prisma.SortOrder
   reviewedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   reviewedBy?: Prisma.SortOrderInput | Prisma.SortOrder
+  flaggedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   dedupHash?: Prisma.SortOrder
   externalRefs?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -509,6 +520,7 @@ export type TransactionScalarWhereWithAggregatesInput = {
   needsReview?: Prisma.BoolWithAggregatesFilter<"Transaction"> | boolean
   reviewedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Transaction"> | Date | string | null
   reviewedBy?: Prisma.StringNullableWithAggregatesFilter<"Transaction"> | string | null
+  flaggedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Transaction"> | Date | string | null
   dedupHash?: Prisma.StringWithAggregatesFilter<"Transaction"> | string
   externalRefs?: Prisma.JsonWithAggregatesFilter<"Transaction">
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Transaction"> | Date | string
@@ -531,6 +543,7 @@ export type TransactionCreateInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -568,6 +581,7 @@ export type TransactionUncheckedCreateInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -595,6 +609,7 @@ export type TransactionUpdateInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -632,6 +647,7 @@ export type TransactionUncheckedUpdateInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -664,6 +680,7 @@ export type TransactionCreateManyInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -686,6 +703,7 @@ export type TransactionUpdateManyMutationInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -713,6 +731,7 @@ export type TransactionUncheckedUpdateManyInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -755,6 +774,7 @@ export type TransactionCountOrderByAggregateInput = {
   needsReview?: Prisma.SortOrder
   reviewedAt?: Prisma.SortOrder
   reviewedBy?: Prisma.SortOrder
+  flaggedAt?: Prisma.SortOrder
   dedupHash?: Prisma.SortOrder
   externalRefs?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -786,6 +806,7 @@ export type TransactionMaxOrderByAggregateInput = {
   needsReview?: Prisma.SortOrder
   reviewedAt?: Prisma.SortOrder
   reviewedBy?: Prisma.SortOrder
+  flaggedAt?: Prisma.SortOrder
   dedupHash?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -812,6 +833,7 @@ export type TransactionMinOrderByAggregateInput = {
   needsReview?: Prisma.SortOrder
   reviewedAt?: Prisma.SortOrder
   reviewedBy?: Prisma.SortOrder
+  flaggedAt?: Prisma.SortOrder
   dedupHash?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -1132,6 +1154,7 @@ export type TransactionCreateWithoutAccountInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1167,6 +1190,7 @@ export type TransactionUncheckedCreateWithoutAccountInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1228,6 +1252,7 @@ export type TransactionScalarWhereInput = {
   needsReview?: Prisma.BoolFilter<"Transaction"> | boolean
   reviewedAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
   reviewedBy?: Prisma.StringNullableFilter<"Transaction"> | string | null
+  flaggedAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
   dedupHash?: Prisma.StringFilter<"Transaction"> | string
   externalRefs?: Prisma.JsonFilter<"Transaction">
   createdAt?: Prisma.DateTimeFilter<"Transaction"> | Date | string
@@ -1250,6 +1275,7 @@ export type TransactionCreateWithoutCategoryInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1285,6 +1311,7 @@ export type TransactionUncheckedCreateWithoutCategoryInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1338,6 +1365,7 @@ export type TransactionCreateWithoutMerchantInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1373,6 +1401,7 @@ export type TransactionUncheckedCreateWithoutMerchantInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1426,6 +1455,7 @@ export type TransactionCreateWithoutSplitChildrenInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1462,6 +1492,7 @@ export type TransactionUncheckedCreateWithoutSplitChildrenInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1493,6 +1524,7 @@ export type TransactionCreateWithoutParentTransactionInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1528,6 +1560,7 @@ export type TransactionUncheckedCreateWithoutParentTransactionInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1576,6 +1609,7 @@ export type TransactionUpdateWithoutSplitChildrenInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1612,6 +1646,7 @@ export type TransactionUncheckedUpdateWithoutSplitChildrenInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1654,6 +1689,7 @@ export type TransactionCreateWithoutTagsInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1690,6 +1726,7 @@ export type TransactionUncheckedCreateWithoutTagsInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1732,6 +1769,7 @@ export type TransactionUpdateWithoutTagsInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1768,6 +1806,7 @@ export type TransactionUncheckedUpdateWithoutTagsInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1794,6 +1833,7 @@ export type TransactionCreateWithoutEnrichmentsInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1830,6 +1870,7 @@ export type TransactionUncheckedCreateWithoutEnrichmentsInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1872,6 +1913,7 @@ export type TransactionUpdateWithoutEnrichmentsInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1908,6 +1950,7 @@ export type TransactionUncheckedUpdateWithoutEnrichmentsInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1934,6 +1977,7 @@ export type TransactionCreateWithoutRecurringSeriesInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -1969,6 +2013,7 @@ export type TransactionUncheckedCreateWithoutRecurringSeriesInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -2022,6 +2067,7 @@ export type TransactionCreateWithoutDocumentsInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -2058,6 +2104,7 @@ export type TransactionUncheckedCreateWithoutDocumentsInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -2100,6 +2147,7 @@ export type TransactionUpdateWithoutDocumentsInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2136,6 +2184,7 @@ export type TransactionUncheckedUpdateWithoutDocumentsInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2162,6 +2211,7 @@ export type TransactionCreateWithoutEmailRefsInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -2198,6 +2248,7 @@ export type TransactionUncheckedCreateWithoutEmailRefsInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -2240,6 +2291,7 @@ export type TransactionUpdateWithoutEmailRefsInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2276,6 +2328,7 @@ export type TransactionUncheckedUpdateWithoutEmailRefsInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2306,6 +2359,7 @@ export type TransactionCreateManyAccountInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -2328,6 +2382,7 @@ export type TransactionUpdateWithoutAccountInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2363,6 +2418,7 @@ export type TransactionUncheckedUpdateWithoutAccountInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2394,6 +2450,7 @@ export type TransactionUncheckedUpdateManyWithoutAccountInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2420,6 +2477,7 @@ export type TransactionCreateManyCategoryInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -2442,6 +2500,7 @@ export type TransactionUpdateWithoutCategoryInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2477,6 +2536,7 @@ export type TransactionUncheckedUpdateWithoutCategoryInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2508,6 +2568,7 @@ export type TransactionUncheckedUpdateManyWithoutCategoryInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2534,6 +2595,7 @@ export type TransactionCreateManyMerchantInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -2556,6 +2618,7 @@ export type TransactionUpdateWithoutMerchantInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2591,6 +2654,7 @@ export type TransactionUncheckedUpdateWithoutMerchantInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2622,6 +2686,7 @@ export type TransactionUncheckedUpdateManyWithoutMerchantInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2648,6 +2713,7 @@ export type TransactionCreateManyParentTransactionInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -2670,6 +2736,7 @@ export type TransactionUpdateWithoutParentTransactionInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2705,6 +2772,7 @@ export type TransactionUncheckedUpdateWithoutParentTransactionInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2736,6 +2804,7 @@ export type TransactionUncheckedUpdateManyWithoutParentTransactionInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2762,6 +2831,7 @@ export type TransactionCreateManyRecurringSeriesInput = {
   needsReview?: boolean
   reviewedAt?: Date | string | null
   reviewedBy?: string | null
+  flaggedAt?: Date | string | null
   dedupHash: string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
@@ -2784,6 +2854,7 @@ export type TransactionUpdateWithoutRecurringSeriesInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2819,6 +2890,7 @@ export type TransactionUncheckedUpdateWithoutRecurringSeriesInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2850,6 +2922,7 @@ export type TransactionUncheckedUpdateManyWithoutRecurringSeriesInput = {
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
   reviewedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   reviewedBy?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  flaggedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dedupHash?: Prisma.StringFieldUpdateOperationsInput | string
   externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2944,6 +3017,7 @@ export type TransactionSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   needsReview?: boolean
   reviewedAt?: boolean
   reviewedBy?: boolean
+  flaggedAt?: boolean
   dedupHash?: boolean
   externalRefs?: boolean
   createdAt?: boolean
@@ -2982,6 +3056,7 @@ export type TransactionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   needsReview?: boolean
   reviewedAt?: boolean
   reviewedBy?: boolean
+  flaggedAt?: boolean
   dedupHash?: boolean
   externalRefs?: boolean
   createdAt?: boolean
@@ -3014,6 +3089,7 @@ export type TransactionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   needsReview?: boolean
   reviewedAt?: boolean
   reviewedBy?: boolean
+  flaggedAt?: boolean
   dedupHash?: boolean
   externalRefs?: boolean
   createdAt?: boolean
@@ -3046,13 +3122,14 @@ export type TransactionSelectScalar = {
   needsReview?: boolean
   reviewedAt?: boolean
   reviewedBy?: boolean
+  flaggedAt?: boolean
   dedupHash?: boolean
   externalRefs?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type TransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "categoryId" | "merchantId" | "parentTransactionId" | "recurringSeriesId" | "date" | "amountCents" | "merchantName" | "originalStatement" | "notes" | "owner" | "pending" | "isTransfer" | "flowOverride" | "isHidden" | "isSplitParent" | "needsReview" | "reviewedAt" | "reviewedBy" | "dedupHash" | "externalRefs" | "createdAt" | "updatedAt", ExtArgs["result"]["transaction"]>
+export type TransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "categoryId" | "merchantId" | "parentTransactionId" | "recurringSeriesId" | "date" | "amountCents" | "merchantName" | "originalStatement" | "notes" | "owner" | "pending" | "isTransfer" | "flowOverride" | "isHidden" | "isSplitParent" | "needsReview" | "reviewedAt" | "reviewedBy" | "flaggedAt" | "dedupHash" | "externalRefs" | "createdAt" | "updatedAt", ExtArgs["result"]["transaction"]>
 export type TransactionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   account?: boolean | Prisma.AccountDefaultArgs<ExtArgs>
   category?: boolean | Prisma.Transaction$categoryArgs<ExtArgs>
@@ -3119,6 +3196,10 @@ export type $TransactionPayload<ExtArgs extends runtime.Types.Extensions.Interna
     needsReview: boolean
     reviewedAt: Date | null
     reviewedBy: string | null
+    /**
+     * Set while a person says this looks wrong; nothing files it until then.
+     */
+    flaggedAt: Date | null
     dedupHash: string
     externalRefs: runtime.JsonValue
     createdAt: Date
@@ -3576,6 +3657,7 @@ export interface TransactionFieldRefs {
   readonly needsReview: Prisma.FieldRef<"Transaction", 'Boolean'>
   readonly reviewedAt: Prisma.FieldRef<"Transaction", 'DateTime'>
   readonly reviewedBy: Prisma.FieldRef<"Transaction", 'String'>
+  readonly flaggedAt: Prisma.FieldRef<"Transaction", 'DateTime'>
   readonly dedupHash: Prisma.FieldRef<"Transaction", 'String'>
   readonly externalRefs: Prisma.FieldRef<"Transaction", 'Json'>
   readonly createdAt: Prisma.FieldRef<"Transaction", 'DateTime'>

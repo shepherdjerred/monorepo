@@ -249,6 +249,13 @@ export type BigIntNullableFilter<$PrismaModel = never> = {
   not?: Prisma.NestedBigIntNullableFilter<$PrismaModel> | bigint | number | null
 }
 
+export type EnumCreditLimitSourceNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditLimitSource | Prisma.EnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  in?: $Enums.CreditLimitSource[] | Prisma.ListEnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.CreditLimitSource[] | Prisma.ListEnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCreditLimitSourceNullableFilter<$PrismaModel> | $Enums.CreditLimitSource | null
+}
+
 export type BoolFilter<$PrismaModel = never> = {
   equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
   not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
@@ -301,6 +308,16 @@ export type BigIntNullableWithAggregatesFilter<$PrismaModel = never> = {
   _sum?: Prisma.NestedBigIntNullableFilter<$PrismaModel>
   _min?: Prisma.NestedBigIntNullableFilter<$PrismaModel>
   _max?: Prisma.NestedBigIntNullableFilter<$PrismaModel>
+}
+
+export type EnumCreditLimitSourceNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditLimitSource | Prisma.EnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  in?: $Enums.CreditLimitSource[] | Prisma.ListEnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.CreditLimitSource[] | Prisma.ListEnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCreditLimitSourceNullableWithAggregatesFilter<$PrismaModel> | $Enums.CreditLimitSource | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCreditLimitSourceNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCreditLimitSourceNullableFilter<$PrismaModel>
 }
 
 export type BoolWithAggregatesFilter<$PrismaModel = never> = {
@@ -559,6 +576,40 @@ export type EnumEquityVestStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumEquityVestStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumEquityVestStatusFilter<$PrismaModel>
+}
+
+export type EnumCreditBureauFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditBureau | Prisma.EnumCreditBureauFieldRefInput<$PrismaModel>
+  in?: $Enums.CreditBureau[] | Prisma.ListEnumCreditBureauFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CreditBureau[] | Prisma.ListEnumCreditBureauFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCreditBureauFilter<$PrismaModel> | $Enums.CreditBureau
+}
+
+export type EnumCreditScoreOriginFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditScoreOrigin | Prisma.EnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  in?: $Enums.CreditScoreOrigin[] | Prisma.ListEnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CreditScoreOrigin[] | Prisma.ListEnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCreditScoreOriginFilter<$PrismaModel> | $Enums.CreditScoreOrigin
+}
+
+export type EnumCreditBureauWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditBureau | Prisma.EnumCreditBureauFieldRefInput<$PrismaModel>
+  in?: $Enums.CreditBureau[] | Prisma.ListEnumCreditBureauFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CreditBureau[] | Prisma.ListEnumCreditBureauFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCreditBureauWithAggregatesFilter<$PrismaModel> | $Enums.CreditBureau
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCreditBureauFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCreditBureauFilter<$PrismaModel>
+}
+
+export type EnumCreditScoreOriginWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditScoreOrigin | Prisma.EnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  in?: $Enums.CreditScoreOrigin[] | Prisma.ListEnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CreditScoreOrigin[] | Prisma.ListEnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCreditScoreOriginWithAggregatesFilter<$PrismaModel> | $Enums.CreditScoreOrigin
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCreditScoreOriginFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCreditScoreOriginFilter<$PrismaModel>
 }
 
 export type JsonNullableFilter<$PrismaModel = never> =
@@ -833,6 +884,13 @@ export type NestedBigIntNullableFilter<$PrismaModel = never> = {
   not?: Prisma.NestedBigIntNullableFilter<$PrismaModel> | bigint | number | null
 }
 
+export type NestedEnumCreditLimitSourceNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditLimitSource | Prisma.EnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  in?: $Enums.CreditLimitSource[] | Prisma.ListEnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.CreditLimitSource[] | Prisma.ListEnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCreditLimitSourceNullableFilter<$PrismaModel> | $Enums.CreditLimitSource | null
+}
+
 export type NestedBoolFilter<$PrismaModel = never> = {
   equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
   not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
@@ -907,6 +965,16 @@ export type NestedFloatNullableFilter<$PrismaModel = never> = {
   gt?: number | Prisma.FloatFieldRefInput<$PrismaModel>
   gte?: number | Prisma.FloatFieldRefInput<$PrismaModel>
   not?: Prisma.NestedFloatNullableFilter<$PrismaModel> | number | null
+}
+
+export type NestedEnumCreditLimitSourceNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditLimitSource | Prisma.EnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  in?: $Enums.CreditLimitSource[] | Prisma.ListEnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.CreditLimitSource[] | Prisma.ListEnumCreditLimitSourceFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCreditLimitSourceNullableWithAggregatesFilter<$PrismaModel> | $Enums.CreditLimitSource | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCreditLimitSourceNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCreditLimitSourceNullableFilter<$PrismaModel>
 }
 
 export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
@@ -1143,6 +1211,40 @@ export type NestedEnumEquityVestStatusWithAggregatesFilter<$PrismaModel = never>
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumEquityVestStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumEquityVestStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumCreditBureauFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditBureau | Prisma.EnumCreditBureauFieldRefInput<$PrismaModel>
+  in?: $Enums.CreditBureau[] | Prisma.ListEnumCreditBureauFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CreditBureau[] | Prisma.ListEnumCreditBureauFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCreditBureauFilter<$PrismaModel> | $Enums.CreditBureau
+}
+
+export type NestedEnumCreditScoreOriginFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditScoreOrigin | Prisma.EnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  in?: $Enums.CreditScoreOrigin[] | Prisma.ListEnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CreditScoreOrigin[] | Prisma.ListEnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCreditScoreOriginFilter<$PrismaModel> | $Enums.CreditScoreOrigin
+}
+
+export type NestedEnumCreditBureauWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditBureau | Prisma.EnumCreditBureauFieldRefInput<$PrismaModel>
+  in?: $Enums.CreditBureau[] | Prisma.ListEnumCreditBureauFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CreditBureau[] | Prisma.ListEnumCreditBureauFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCreditBureauWithAggregatesFilter<$PrismaModel> | $Enums.CreditBureau
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCreditBureauFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCreditBureauFilter<$PrismaModel>
+}
+
+export type NestedEnumCreditScoreOriginWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CreditScoreOrigin | Prisma.EnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  in?: $Enums.CreditScoreOrigin[] | Prisma.ListEnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CreditScoreOrigin[] | Prisma.ListEnumCreditScoreOriginFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCreditScoreOriginWithAggregatesFilter<$PrismaModel> | $Enums.CreditScoreOrigin
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCreditScoreOriginFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCreditScoreOriginFilter<$PrismaModel>
 }
 
 export type NestedJsonNullableFilter<$PrismaModel = never> =

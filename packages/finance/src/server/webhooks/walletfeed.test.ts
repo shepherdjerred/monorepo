@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { createHandler } from "@shepherdjerred/finance/server.ts";
+import { createTestLedger } from "@shepherdjerred/finance/server/testing/ledger.ts";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import {
@@ -201,16 +202,19 @@ describe("parseWalletFeedPayload", () => {
 
 describe("POST /api/ingest/walletfeed with Standard Webhooks", () => {
   test("ingests signed WalletFeed v2 transaction.created event", async () => {
-    const { handle } = createHandler({ walletFeedSecret: WHSEC_SECRET });
+    const { handle, store } = createHandler({
+      store: createTestLedger().store,
+      walletFeedSecret: WHSEC_SECRET,
+    });
     const rawBody = JSON.stringify({
       id: "evt_wf_201",
       type: "transaction.created",
       timestamp: "2026-12-29T19:00:00Z",
       data: {
         id: "tx_wf_201",
-        account_name: "Apple Card",
+        account_name: "Example Card",
         amount: -9.5,
-        merchant: "Stumptown Coffee",
+        merchant: "Example Roasters",
         category: "Dining & Coffee",
         date: "2026-12-29",
       },
@@ -239,11 +243,17 @@ describe("POST /api/ingest/walletfeed with Standard Webhooks", () => {
     expect(response.status).toBe(202);
     const body = IngestedResponseSchema.parse(await response.json());
     expect(body.accepted).toBe(true);
-    expect(body.transactionId).toBe("WF-tx_wf_201");
+    expect(await store.transactions.get(body.transactionId)).toMatchObject({
+      merchant: "Example Roasters",
+      amount: -9.5,
+    });
   });
 
   test("updates existing transaction on transaction.updated while keeping duplicate transaction.created idempotent", async () => {
-    const { handle, store } = createHandler({ walletFeedSecret: WHSEC_SECRET });
+    const { handle, store } = createHandler({
+      store: createTestLedger().store,
+      walletFeedSecret: WHSEC_SECRET,
+    });
     const ts = String(Math.floor(Date.now() / 1000));
 
     const sendEvent = async (
@@ -276,7 +286,7 @@ describe("POST /api/ingest/walletfeed with Standard Webhooks", () => {
       type: "transaction.created",
       data: {
         id: "tx_upd_1",
-        account_name: "Apple Card",
+        account_name: "Example Card",
         amount: -10,
         merchant: "Pending Cafe",
         category: "Dining & Coffee",
@@ -284,6 +294,9 @@ describe("POST /api/ingest/walletfeed with Standard Webhooks", () => {
       },
     });
     expect(createdRes.status).toBe(202);
+    const { transactionId } = IngestedResponseSchema.parse(
+      await createdRes.json(),
+    );
 
     // Duplicate transaction.created should remain idempotent and not overwrite
     const dupRes = await sendEvent("msg_upd_2", {
@@ -291,7 +304,7 @@ describe("POST /api/ingest/walletfeed with Standard Webhooks", () => {
       type: "transaction.created",
       data: {
         id: "tx_upd_1",
-        account_name: "Apple Card",
+        account_name: "Example Card",
         amount: -99,
         merchant: "Should Not Overwrite",
         category: "Other",
@@ -300,8 +313,7 @@ describe("POST /api/ingest/walletfeed with Standard Webhooks", () => {
     });
     expect(dupRes.status).toBe(202);
 
-    const dupList = await store.listTransactions({});
-    const afterDup = dupList.transactions.find((t) => t.id === "WF-tx_upd_1");
+    const afterDup = await store.transactions.get(transactionId);
     expect(afterDup?.merchant).toBe("Pending Cafe");
     expect(afterDup?.amount).toBe(-10);
 
@@ -311,7 +323,7 @@ describe("POST /api/ingest/walletfeed with Standard Webhooks", () => {
       type: "transaction.updated",
       data: {
         id: "tx_upd_1",
-        account_name: "Apple Card",
+        account_name: "Example Card",
         amount: -12.5,
         merchant: "Posted Cafe + Tip",
         category: "Restaurants",
@@ -320,18 +332,18 @@ describe("POST /api/ingest/walletfeed with Standard Webhooks", () => {
     });
     expect(updatedRes.status).toBe(202);
 
-    const updatedList = await store.listTransactions({});
-    const afterUpdate = updatedList.transactions.find(
-      (t) => t.id === "WF-tx_upd_1",
-    );
+    const afterUpdate = await store.transactions.get(transactionId);
     expect(afterUpdate?.merchant).toBe("Posted Cafe + Tip");
     expect(afterUpdate?.amount).toBe(-12.5);
     expect(afterUpdate?.category).toBe("Restaurants");
-    expect(afterUpdate?.fullDate).toBe("2026-12-29");
+    expect(afterUpdate?.date).toBe("2026-12-29");
   });
 
   test("returns 200 accepted/ignored for signed WalletFeed v2 test and ping events", async () => {
-    const { handle } = createHandler({ walletFeedSecret: WHSEC_SECRET });
+    const { handle } = createHandler({
+      store: createTestLedger().store,
+      walletFeedSecret: WHSEC_SECRET,
+    });
     const ts = String(Math.floor(Date.now() / 1000));
 
     for (const eventType of ["test", "ping", "webhook.test"]) {
@@ -371,7 +383,10 @@ describe("POST /api/ingest/walletfeed with Standard Webhooks", () => {
   });
 
   test("rejects stale timestamp with 401", async () => {
-    const { handle } = createHandler({ walletFeedSecret: WHSEC_SECRET });
+    const { handle } = createHandler({
+      store: createTestLedger().store,
+      walletFeedSecret: WHSEC_SECRET,
+    });
     const rawBody = JSON.stringify({ id: "evt_stale", type: "test" });
     const staleTs = String(Math.floor(Date.now() / 1000) - 600);
     const sig = signStandardWebhook({

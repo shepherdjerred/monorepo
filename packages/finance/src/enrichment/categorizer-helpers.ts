@@ -2,8 +2,8 @@
  * Helper types and pure lookup/guard utilities for the 3-tier categorizer.
  */
 
-import type { CategoryType } from "@shepherdjerred/finance/engine/budget-types.ts";
 import {
+  type CategoryType,
   type CategoryPurpose,
   categoryPurpose,
 } from "@shepherdjerred/finance/engine/flows.ts";
@@ -21,6 +21,7 @@ export type CategoryLookup = {
   readonly byId: Map<string, CategoryOption>;
   readonly byNameLower: Map<string, CategoryOption>;
   readonly typeById: Map<string, CategoryType>;
+  readonly purposeById: Map<string, CategoryPurpose>;
 };
 
 export function buildCategoryLookup(
@@ -29,13 +30,15 @@ export function buildCategoryLookup(
   const byId = new Map<string, CategoryOption>();
   const byNameLower = new Map<string, CategoryOption>();
   const typeById = new Map<string, CategoryType>();
+  const purposeById = new Map<string, CategoryPurpose>();
 
   for (const cat of categories ?? []) {
     byId.set(cat.id, cat);
     byNameLower.set(cat.name.toLowerCase(), cat);
     typeById.set(cat.id, cat.type);
+    purposeById.set(cat.id, categoryPurpose(cat.name, cat.type));
   }
-  return { byId, byNameLower, typeById };
+  return { byId, byNameLower, typeById, purposeById };
 }
 
 function inferHintCategoryType(categoryName: string): CategoryType {
@@ -66,6 +69,10 @@ export function hintRuleToDef(
       type: inferredType,
     };
     lookup.typeById.set(targetId, inferredType);
+    lookup.purposeById.set(
+      targetId,
+      categoryPurpose(synthetic.name, inferredType),
+    );
     lookup.byId.set(targetId, synthetic);
     lookup.byNameLower.set(hint.targetCategoryName.toLowerCase(), synthetic);
   }
@@ -115,7 +122,6 @@ export function resolveCurrentPurpose(
 }
 
 export type GuardCheckInput = {
-  readonly currentType: CategoryType | null;
   readonly currentPurpose: CategoryPurpose | null;
   readonly proposedCategory: string;
   readonly proposedCategoryId?: string;
@@ -131,7 +137,6 @@ export function checkProposedCategoryGuard(
   input: GuardCheckInput,
 ): GuardCheckResult {
   const {
-    currentType,
     currentPurpose,
     proposedCategory,
     proposedCategoryId,
@@ -153,7 +158,10 @@ export function checkProposedCategoryGuard(
     };
   }
 
-  const guard = applyTransferGuard(currentType, catOption.type);
+  const guard = applyTransferGuard(
+    currentPurpose,
+    categoryPurpose(catOption.name, catOption.type),
+  );
   if (!guard.allowed) {
     return {
       allowed: false,
@@ -162,20 +170,6 @@ export function checkProposedCategoryGuard(
         targetCategoryId: catOption.id,
         fromType: guard.fromType,
         toType: guard.toType,
-      },
-    };
-  }
-
-  // Loan interest and loan principal are both expenses, but only one is spending.
-  const proposedPurpose = categoryPurpose(catOption.name, catOption.type);
-  if (currentPurpose !== null && currentPurpose !== proposedPurpose) {
-    return {
-      allowed: false,
-      blocked: {
-        ruleId: sourceRuleId,
-        targetCategoryId: catOption.id,
-        fromType: currentPurpose,
-        toType: proposedPurpose,
       },
     };
   }

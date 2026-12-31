@@ -3,11 +3,12 @@ import { runAccountCommand } from "#commands/finance/account.ts";
 
 const ACCOUNTS = [
   { id: "a1", name: "Example Checking", balance: 12.5 },
+  { id: "c1", name: "Example Card", balance: -5, type: "credit_card" },
   { id: "a2", name: "Twin", balance: 0 },
   { id: "a3", name: "Twin", balance: 0 },
 ].map((account) => ({
-  ...account,
   type: "checking",
+  ...account,
   status: "active",
   statusReason: null,
   lastSyncedAt: null,
@@ -79,6 +80,27 @@ describe("toolkit finance account", () => {
       balance: "-10.25",
       date: "2030-01-02",
     });
+  });
+
+  test("stores what is owed on a card below zero, and a credit above", async () => {
+    const { deps, posts } = harness();
+    const on = ["--date", "2030-01-02"];
+    await runAccountCommand(["balance", "c1", "10.25", ...on], deps);
+    await runAccountCommand(["balance", ...on, "--", "c1", "-10.25"], deps);
+    await runAccountCommand(
+      ["balance", "c1", "10.25", "--credit", ...on],
+      deps,
+    );
+    expect(posts.map(({ body }) => body)).toEqual(
+      ["-10.25", "-10.25", "10.25"].map((balance) => ({
+        id: "c1",
+        balance,
+        date: "2030-01-02",
+      })),
+    );
+    await expect(
+      runAccountCommand(["balance", "a1", "5", "--credit"], deps),
+    ).rejects.toThrow("on a card or loan");
   });
 
   test("refuses an ambiguous name, a missing reason and an unknown account", async () => {

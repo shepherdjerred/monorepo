@@ -1,45 +1,22 @@
-import { Loaded } from "@shepherdjerred/loaded";
-import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { RouterProvider } from "@tanstack/react-router";
+import { QueryClient } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { App } from "./app.tsx";
 import { router } from "./router.tsx";
-import { WorkbenchProvider } from "./state/workbench.tsx";
-import "./styles/workbench.css";
-import { trpcClient, TRPCProvider } from "./trpc.ts";
+import { applyTheme } from "./shell/theme.ts";
+import "./styles/index.css";
+import { trpcClient } from "./trpc.ts";
 
+const root = document.querySelector("#root");
+if (root === null) throw new Error("Missing #root mount element");
+
+applyTheme();
 const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      retry: 1,
-    },
-  },
+  defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
 });
 
-const rootEl = document.querySelector("#root");
-if (rootEl === null) {
-  throw new Error("Missing #root mount element");
-}
-
-createRoot(rootEl).render(
+createRoot(root).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <LoadingBlockDefaults
-          fallback={<div className="loading-sheet">Loading ledger…</div>}
-          renderError={(errors) => (
-            <div className="error-sheet" role="alert">
-              Failed to load data: {Loaded.messageOf(errors[0].error)}
-            </div>
-          )}
-        >
-          <WorkbenchProvider>
-            <RouterProvider router={router} />
-          </WorkbenchProvider>
-        </LoadingBlockDefaults>
-      </TRPCProvider>
-    </QueryClientProvider>
+    <App queryClient={queryClient} router={router} trpcClient={trpcClient} />
   </StrictMode>,
 );

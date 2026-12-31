@@ -1,12 +1,10 @@
-import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { parseDocument } from "@shepherdjerred/finance/documents/parse.ts";
 import {
   DocumentContentSchema,
   DocumentKindSchema,
 } from "@shepherdjerred/finance/documents/types.ts";
-import { t, type TrpcContext } from "@shepherdjerred/finance/server/trpc.ts";
-import type { DocumentArchive } from "./archive.ts";
+import { t } from "@shepherdjerred/finance/server/trpc.ts";
 
 /** A few years of payslips in one PDF is under a megabyte of text. */
 export const DOCUMENT_IMPORT_MAX_BYTES = 8 * 1024 * 1024;
@@ -23,18 +21,8 @@ const DocumentImportSchema = z.object({
   dryRun: z.boolean().default(false),
 });
 
-function requireArchive(ctx: TrpcContext): DocumentArchive {
-  if (ctx.store.documents === undefined) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "Importing documents needs a database",
-    });
-  }
-  return ctx.store.documents;
-}
-
 export const documentsRouter = t.router({
-  list: t.procedure.query(({ ctx }) => requireArchive(ctx).list()),
+  list: t.procedure.query(({ ctx }) => ctx.store.documents.list()),
 
   /** A file that cannot be read is a `failed` result, not an HTTP error. */
   import: t.procedure
@@ -47,7 +35,7 @@ export const documentsRouter = t.router({
       }
       const recordCount = parsed.records.items.length;
       if (dryRun) return { status: "parsed" as const, recordCount };
-      const { status } = await requireArchive(ctx).save(file, parsed.records);
+      const { status } = await ctx.store.documents.save(file, parsed.records);
       return { status, recordCount };
     }),
 });

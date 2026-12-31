@@ -1,0 +1,114 @@
+.sheet-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(10 8 20 / 0.42);
+  transition: opacity 0.18s;
+}
+
+.sheet {
+  position: fixed;
+  z-index: 51;
+  inset: 0 0 0 auto;
+  width: min(480px, 100vw);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--card);
+  color: var(--ink);
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+.sheet-backdrop[data-starting-style],
+.sheet-backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+  opacity: 0;
+  transform: translateX(24px);
+}
+
+.sheet-head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 12px 24px;
+  background: inherit;
+}
+
+.sheet-title {
+  min-width: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.sheet-body {
+  display: grid;
+  gap: 16px;
+  padding: 4px 24px calc(40px + env(safe-area-inset-bottom, 0px));
+}
+
+.sheet-body > * {
+  min-width: 0;
+}
+
+.sheet-body section {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.sheet-body section > .rows,
+.sheet-body section > .picker,
+.sheet-body section > .chart-space,
+.sheet-body section > .more {
+  width: 100%;
+}
+
+.sheet-body h3 {
+  margin-top: 10px;
+}
+
+.lead {
+  font-size: 2.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.lead + .soft {
+  margin-top: -8px;
+}
+
+.sheet .chart-space {
+  height: 170px;
+}
+
+.sheet-body .quiet {
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.quiet .button.plain {
+  margin-left: -8px;
+}
+
+.statement {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}

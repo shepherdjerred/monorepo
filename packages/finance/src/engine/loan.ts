@@ -3,7 +3,7 @@
  * Pure TypeScript — zero DB, DOM, or React dependencies, zero floating-point math.
  */
 
-import { shiftYearMonth } from "./cashflow.ts";
+import { shiftYearMonth } from "./months.ts";
 import { type Cents, divideRoundHalfUp, minCents } from "./money.ts";
 
 export type LoanSplitInput = {

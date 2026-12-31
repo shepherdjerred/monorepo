@@ -6,4 +6,8 @@ declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;
   }
+  interface HistoryState {
+    /** The sheet was opened from the page behind it, so back closes it. */
+    openedDetail?: boolean;
+  }
 }

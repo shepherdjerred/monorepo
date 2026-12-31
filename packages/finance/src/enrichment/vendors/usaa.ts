@@ -35,7 +35,6 @@ export type UsaaStatement = {
   readonly emailId?: string;
 };
 
-const USAA_SUBJECT_PATTERN = /usaa|auto\s+and\s+property\s+insurance/i;
 const USAA_MERCHANT_PATTERN = /\busaa\b/i;
 
 const STATEMENT_DATE_PATTERN = /Statement\s+Date:\s*(\d{1,2}\/\d{1,2}\/\d{4})/i;
@@ -50,10 +49,7 @@ const MAX_DAYS_DIFF = 3;
 const AMOUNT_TOLERANCE_CENTS = 2n;
 
 export function isUsaaEmail(email: EnrichmentEmailInput): boolean {
-  return (
-    isFromDomain(email.fromAddress, "usaa.com") ||
-    USAA_SUBJECT_PATTERN.test(email.subject)
-  );
+  return isFromDomain(email.fromAddress, "usaa.com");
 }
 
 export function isUsaaTransaction(tx: EnrichmentTransactionInput): boolean {

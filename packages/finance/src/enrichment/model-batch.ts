@@ -14,8 +14,8 @@ export type ModelBatch = {
   readonly port: LlmCategorizerPort;
   /** Rows left for the next batch. */
   readonly deferred: ReadonlySet<string>;
-  /** Rows whose earlier answer still stands. */
-  readonly unchanged: ReadonlySet<string>;
+  /** Rows not worth asking about now: answered already, or just failed. */
+  readonly settled: ReadonlySet<string>;
   /** Rows asked about in this batch without an answer. */
   readonly unanswered: ReadonlySet<string>;
   /** What each answered row was asked, to recognise the question next time. */
@@ -49,9 +49,11 @@ export function createModelBatch(options: {
   readonly port: LlmCategorizerPort;
   readonly maxTransactions: number;
   readonly answered: ReadonlyMap<string, string>;
+  /** Rows whose last attempt failed not long ago. */
+  readonly resting: ReadonlySet<string>;
 }): ModelBatch {
   const deferred = new Set<string>();
-  const unchanged = new Set<string>();
+  const settled = new Set<string>();
   const unanswered = new Set<string>();
   const fingerprints = new Map<string, string>();
   let asked = 0;
@@ -61,8 +63,8 @@ export function createModelBatch(options: {
       async categorize(input) {
         const { id } = input.transaction;
         const question = fingerprint(input);
-        if (options.answered.get(id) === question) {
-          unchanged.add(id);
+        if (options.resting.has(id) || options.answered.get(id) === question) {
+          settled.add(id);
           return null;
         }
         if (asked >= options.maxTransactions) {
@@ -80,7 +82,7 @@ export function createModelBatch(options: {
       },
     },
     deferred,
-    unchanged,
+    settled,
     unanswered,
     fingerprints,
   };

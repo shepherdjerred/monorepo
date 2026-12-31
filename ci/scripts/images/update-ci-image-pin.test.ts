@@ -459,6 +459,7 @@ describe("Playwright candidate promotion", () => {
       "packages/errors/package.json",
       "packages/experiments/package.json",
       "packages/feeds/package.json",
+      "packages/finance/package.json",
       "packages/flags/package.json",
       "packages/golink/package.json",
       "packages/incidents/package.json",

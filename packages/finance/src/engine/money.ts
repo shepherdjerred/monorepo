@@ -29,6 +29,12 @@ export function sumCents(values: readonly Cents[]): Cents {
   return total;
 }
 
+/** The middle value, or the higher of the two in the middle. */
+export function medianCents(values: readonly Cents[]): Cents {
+  const sorted = values.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return sorted[Math.floor(sorted.length / 2)] ?? 0n;
+}
+
 export function minCents(a: Cents, b: Cents): Cents {
   return a < b ? a : b;
 }

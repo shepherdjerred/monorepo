@@ -1,8 +1,12 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { createTRPCClient, routerType, httpLink } from "@trpc/client";
 import { expect, test } from "vitest";
 import { z } from "zod";
 import type { AppRouter } from "./server/router.ts";
-import { createHandler } from "./server.ts";
+import { type CreateHandlerOptions, createHandler } from "./server.ts";
+import { createTestLedger } from "./server/testing/ledger.ts";
 
 function createTestTrpcClient(handle: (request: Request) => Promise<Response>) {
   return createTRPCClient({
@@ -22,8 +26,12 @@ function createTestTrpcClient(handle: (request: Request) => Promise<Response>) {
   });
 }
 
+function createTestHandler(options: Omit<CreateHandlerOptions, "store"> = {}) {
+  return createHandler({ ...options, store: createTestLedger().store });
+}
+
 test("reports liveness, readiness, and Prometheus metrics", async () => {
-  const { handle } = createHandler();
+  const { handle } = createTestHandler();
   const health = await handle(new Request("http://localhost/healthz"));
   expect(health.status).toBe(200);
   expect(await health.text()).toBe("ok");
@@ -37,114 +45,80 @@ test("reports liveness, readiness, and Prometheus metrics", async () => {
 });
 
 test("answers 404 elsewhere", async () => {
-  const { handle } = createHandler({
+  const { handle } = createTestHandler({
     clientRoot: "/nonexistent-client-dir",
   });
   const response = await handle(new Request("http://localhost/unknown-route"));
   expect(response.status).toBe(404);
 });
 
-test("tRPC overview and accounts reconcile 29 accounts to $486,420 with 9 rescued gaps", async () => {
-  const { handle } = createHandler();
-  const client = createTestTrpcClient(handle);
-
-  const overview = await client.overview.get.query();
-  expect(overview.netWorth).toBe(486_420);
-  expect(overview.totalAccounts).toBe(29);
-  expect(overview.rescuedAccounts).toBe(9);
-  expect(overview.months).toHaveLength(12);
-  expect(overview.pendingReviewCount).toBe(4);
-
-  const allAccounts = await client.accounts.list.query({});
-  expect(allAccounts.accounts).toHaveLength(29);
-  expect(allAccounts.totalNetWorth).toBe(486_420);
-  expect(allAccounts.totalAssets).toBe(526_140);
-  expect(allAccounts.totalDebt).toBe(39_720);
-
-  const rescued = await client.accounts.list.query({ rescuedOnly: true });
-  expect(rescued.accounts).toHaveLength(9);
+test("serves the app at every page address, and nowhere else", async () => {
+  const clientRoot = await mkdtemp(path.join(tmpdir(), "finance-client-"));
+  try {
+    await Bun.write(path.join(clientRoot, "index.html"), "<title>app</title>");
+    const { handle } = createTestHandler({ clientRoot });
+    const statusOf = async (url: string) => {
+      const response = await handle(new Request(`http://localhost${url}`));
+      return response.status;
+    };
+    for (const url of [
+      "/",
+      "/month/2030-04?category=Groceries",
+      "/review",
+      "/trends",
+      "/bills",
+      "/accounts",
+      "/transactions?search=shop",
+      "/rules",
+    ]) {
+      expect(await statusOf(url), url).toBe(200);
+    }
+    for (const url of ["/budgets", "/month", "/month/april", "/review/1"]) {
+      expect(await statusOf(url), url).toBe(404);
+    }
+  } finally {
+    await rm(clientRoot, { recursive: true });
+  }
 });
 
-test("tRPC transactions support approve, undo, split save, and bulk high-confidence approval", async () => {
-  const { handle } = createHandler();
+test("tRPC reads and edits the ledger end to end", async () => {
+  const l = createTestLedger();
+  const bank = await l.account("Bank", "checking", 90_000n);
+  await l.balance(bank, "2030-03-31", 100_000n);
+  await l.category("Groceries");
+  const id = await l.tx({
+    accountId: bank,
+    date: "2030-04-05",
+    amountCents: -10_000n,
+    needsReview: true,
+  });
+  const { handle } = createHandler({ store: l.store });
   const client = createTestTrpcClient(handle);
 
-  const approved = await client.transactions.approve.mutate({ id: "TX-8841" });
-  expect(approved.transaction.status).toBe("approved");
-  expect(approved.nextPendingId).toBe("TX-8836");
+  const { months } = await client.months.list.query();
+  expect(months.map((month) => month.netWorth)).toEqual([1000, 900]);
+  const april = await client.months.get.query({ month: "2030-04" });
+  expect(april.bridge).toMatchObject({ start: 1000, end: 900, change: -100 });
+  await expect(client.months.get.query({ month: "2020-01" })).rejects.toThrow(
+    "no history",
+  );
 
-  const undone = await client.transactions.undo.mutate();
-  expect(undone.revertedIds).toEqual(["TX-8841"]);
-  const afterUndo = await client.transactions.list.query({ status: "review" });
-  expect(afterUndo.pendingReviewCount).toBe(4);
-
-  const saved = await client.transactions.saveSplits.mutate({
-    id: "TX-8841",
-    splits: [
-      {
-        id: "s1",
-        item: "KS Organic Chicken & Produce",
-        sku: "SKU 44810",
-        category: "Groceries",
-        amount: 80,
-      },
-      {
-        id: "s2",
-        item: "Household & Auto",
-        sku: "SKU 88214",
-        category: "Household Supplies",
-        amount: 104.2,
-      },
-    ],
+  expect(await client.review.count.query()).toBe(1);
+  const filed = await client.transactions.setCategory.mutate({
+    id,
+    category: "Groceries",
   });
-  expect(saved.transaction.splits).toHaveLength(2);
-  expect(saved.transaction.category).toBe("Split (2 items)");
+  expect(await client.review.count.query()).toBe(0);
+  if (filed.undoId === null) throw new Error("Expected an undo");
+  await client.transactions.undo.mutate({ undoId: filed.undoId });
+  expect(await client.review.count.query()).toBe(1);
 
-  const bulk = await client.transactions.approveHighConfidence.mutate({
-    minConfidence: 0.95,
-  });
-  expect(bulk.count).toBe(3);
-  const remaining = await client.transactions.list.query({ status: "review" });
-  expect(remaining.pendingReviewCount).toBe(1);
-});
-
-test("tRPC cashflow, budgets, recurring, rules, and sync procedures work end-to-end", async () => {
-  const { handle } = createHandler();
-  const client = createTestTrpcClient(handle);
-
-  const cfFy = await client.cashflow.get.query({ period: "fy" });
-  expect(cfFy.incomeTotal).toBe(188_880);
-  expect(cfFy.netSaved).toBe(118_820);
-
-  const initialBudgets = await client.budgets.get.query();
-  expect(initialBudgets.totalSpent).toBe(5420);
-  expect(initialBudgets.totalBudget).toBe(5600);
-
-  const updatedBudget = await client.budgets.updateTarget.mutate({
-    id: "b-groc",
-    budget: 700,
-  });
-  expect(updatedBudget.category.budget).toBe(700);
-  expect(updatedBudget.totalBudget).toBe(5650);
-
-  const recurring = await client.recurring.list.query();
-  expect(recurring.priceHikeAlerts).toBe(1);
-  expect(recurring.subscriptions.some((s) => s.hike === "+$3/mo")).toBe(true);
-
-  const toggled = await client.rules.toggle.mutate({ id: "r1" });
-  expect(toggled.rule.enabled).toBe(false);
-
-  const hints = await client.rules.saveHints.mutate({
-    hintsText: "# updated policy\n",
-  });
-  expect(hints.hintsText).toBe("# updated policy\n");
-
+  const hints = await client.rules.saveHints.mutate({ hintsText: "# new\n" });
+  expect(hints.hintsText).toBe("# new\n");
   const sources = await client.sources.list.query();
-  expect(sources.map((source) => source.status)).toEqual([
-    "connected",
-    "connected",
-    "connected",
-  ]);
+  expect(sources.map((s) => s.status)).toEqual(["stale", "stale", "stale"]);
+  const accounts = await client.accounts.all.query();
+  expect(accounts.map((row) => row.name)).toEqual(["Bank"]);
 });
 
 const WalletFeedResponseSchema = z.object({
@@ -154,14 +128,14 @@ const WalletFeedResponseSchema = z.object({
 
 test("WalletFeed HMAC webhook validates signature and ingests transaction", async () => {
   const secret = "test-walletfeed-hmac-secret";
-  const { handle } = createHandler({ walletFeedSecret: secret });
+  const { handle, store } = createTestHandler({ walletFeedSecret: secret });
   const payload = JSON.stringify({
     id: "evt-9001",
-    merchant: "Blue Bottle Coffee Seattle",
+    merchant: "Example Coffee",
     amount: -7.5,
-    accountId: "apple-card",
+    accountId: "Example Card",
     category: "Dining & Coffee",
-    occurredAt: "Dec 26, 2026",
+    occurredAt: "2026-12-26T18:00:00.000Z",
   });
 
   const badRes = await handle(
@@ -192,5 +166,6 @@ test("WalletFeed HMAC webhook validates signature and ingests transaction", asyn
   expect(okRes.status).toBe(202);
   const body = WalletFeedResponseSchema.parse(await okRes.json());
   expect(body.accepted).toBe(true);
-  expect(body.transactionId).toBe("WF-evt-9001");
+  const listed = await store.transactions.get(body.transactionId);
+  expect(listed).toMatchObject({ merchant: "Example Coffee", amount: -7.5 });
 });

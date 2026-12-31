@@ -17,12 +17,14 @@
     "dev:client": "vite",
     "start": "bun src/index.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture && uv tool run --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/0002_account_status_and_flows"
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && uv tool run --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/0002_account_status_and_flows prisma/migrations/0003_card_limits_flags_and_credit_scores"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
+    "@fontsource-variable/schibsted-grotesk": "5.3.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
     "@opentelemetry/resources": "^3.1.1",
@@ -51,21 +53,26 @@
     "prom-client": "^15.1.3",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "uplot": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/llm-policy": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.5.0",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-istanbul": "catalog:",
     "fast-check": "catalog:",
+    "playwright": "1.65.2",
     "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "vitest-browser-react": "^2.3.0"
   }
 }

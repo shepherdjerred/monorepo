@@ -47,6 +47,7 @@ import {
 import {
   createLimiter,
   type LlmCategorizerLimits,
+  type ModelSpend,
   RunSpend,
 } from "./run-limits.ts";
 
@@ -67,6 +68,8 @@ export type LlmCategorizerFailure = {
   readonly transactionId: string;
   readonly kind: LlmCategorizerFailureKind;
   readonly message: string;
+  /** The fault may lie with this transaction, not with the run. */
+  readonly isOwn: boolean;
 };
 
 export type LlmCategorizerRunSummary = {
@@ -75,6 +78,8 @@ export type LlmCategorizerRunSummary = {
   /** The run gave up, so another one now would fail the same way. */
   readonly stopped: boolean;
   readonly failures: readonly LlmCategorizerFailure[];
+  /** Transactions there was no time to start on; the next batch may. */
+  readonly notStarted: readonly string[];
 };
 
 export type LlmCategorizerRun = LlmCategorizerPort & {
@@ -85,11 +90,14 @@ export type LlmCategorizerRun = LlmCategorizerPort & {
 export type LlmCategorizerRunOptions = {
   readonly credentials: LlmRuntimeOptions["credentials"];
   readonly limits: LlmCategorizerLimits;
+  /** What earlier batches of the same run used. */
+  readonly spent?: ModelSpend | undefined;
   /** Pass the pipeline's `autoApproveThreshold` if it is not the default. */
   readonly autoApproveThreshold?: number | undefined;
   readonly metricsRegister?: LlmRuntimeOptions["metricsRegister"];
   /** Replaces the network in tests. */
   readonly fetch?: LlmRuntimeOptions["fetch"];
+  readonly now?: (() => number) | undefined;
 };
 
 type Decision = {
@@ -124,7 +132,6 @@ function needsSecondPass(
 ): boolean {
   const { input, lookup, currentType } = decision;
   const guard = checkProposedCategoryGuard({
-    currentType,
     currentPurpose: resolveCurrentPurpose(input.transaction, lookup),
     proposedCategory: first.category,
     lookup,
@@ -220,8 +227,13 @@ export function createLlmCategorizerRun(
     metricsRegister: options.metricsRegister,
     fetch: options.fetch,
   });
-  const spend = new RunSpend(limits);
-  const calls = createModelCalls(runtime, spend, limits);
+  const now = options.now ?? Date.now;
+  const stopStartingAt = now() + limits.startWindowMs;
+  const batchEnd = AbortSignal.timeout(limits.batchTimeoutMs);
+  const spend = new RunSpend(limits, options.spent);
+  const calls = createModelCalls(runtime, spend, () =>
+    AbortSignal.any([batchEnd, AbortSignal.timeout(limits.callTimeoutMs)]),
+  );
   const research = createResearcher(calls);
   const checkConsistency = createConsistencyCheck();
   const limiter = createLimiter(limits.maxConcurrency);
@@ -230,6 +242,7 @@ export function createLlmCategorizerRun(
     largeAmountCents: limits.largeAmountCents,
   };
   const failures: LlmCategorizerFailure[] = [];
+  const notStarted: string[] = [];
   let consecutiveFailures = 0;
   let stoppedBy: LlmCategorizerError | undefined;
 
@@ -261,7 +274,10 @@ export function createLlmCategorizerRun(
   }
 
   function fail(transactionId: string, failure: LlmCategorizerError): null {
-    if (failure.kind !== "invalid_answer") consecutiveFailures += 1;
+    // A batch out of time says nothing about the gateway.
+    if (failure.kind === "gateway_unavailable" && !batchEnd.aborted) {
+      consecutiveFailures += 1;
+    }
     if (
       RUN_ENDING_KINDS.has(failure.kind) ||
       consecutiveFailures >= MAX_CONSECUTIVE_FAILURES
@@ -273,6 +289,7 @@ export function createLlmCategorizerRun(
       transactionId,
       kind: failure.kind,
       message: failure.message,
+      isOwn: !RUN_ENDING_KINDS.has(failure.kind),
     });
     return null;
   }
@@ -283,6 +300,7 @@ export function createLlmCategorizerRun(
       transactionId,
       kind: reason.kind,
       message: `Not attempted, because the run stopped: ${reason.message}`,
+      isOwn: false,
     });
     return null;
   }
@@ -292,6 +310,10 @@ export function createLlmCategorizerRun(
       limiter(async () => {
         const { id } = input.transaction;
         if (stoppedBy !== undefined) return skip(id, stoppedBy);
+        if (now() >= stopStartingAt) {
+          notStarted.push(id);
+          return null;
+        }
         try {
           const answer = await decide(input);
           consecutiveFailures = 0;
@@ -307,6 +329,7 @@ export function createLlmCategorizerRun(
       costUsd: spend.costUsd,
       stopped: stoppedBy !== undefined,
       failures: [...failures],
+      notStarted: [...notStarted],
     }),
   };
 }

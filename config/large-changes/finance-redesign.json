@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "The new pages and the server queries behind them replace the old client and its budget queries together: the old client cannot run against the new router, and the new pages have no data without it. A split into the month, review, bills and accounts pages first, then trends, surprises, card limits and credit scores, was considered and rejected. The second part rewrites the review and accounts pages of the first and corrects how it shows share sales, so a reviewer would read code that the next pull request replaces, and both parts would still be over the limit.",
+  "addedSourceLines": 12684,
+  "createdWorkspaces": [],
+  "checks": {
+    "bun run verify": {
+      "notRun": "The Merge Train runs it. Finance's own unit tests, typecheck and lint passed, with knip, the cap ratchet and the system budgets."
+    },
+    "bun run verify:extended": {
+      "notRun": "The extended tier runs nightly on main."
+    },
+    "bun run e2e:affected": {
+      "result": "The dependency lockfile change selects all 25 browser targets. 24 passed on this branch: 23 in the affected run or a direct run of the suites it had not reached, and Hub's component suite when run again alone, after 2 of its 171 tests failed on a loaded machine. tasknotes-web failed: its sign-in and deep-link tests hit their 5 second limits. No file in that app or in the server and protocol packages it uses differs from main, and the same two tests repeated on an unchanged main failed 11 of 32 times, against 12 of 32 here, so the cause is an existing timing fault under load. Finance's own browser suite passed its 40 tests."
+    }
+  }
+}

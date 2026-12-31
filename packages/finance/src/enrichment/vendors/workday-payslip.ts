@@ -24,6 +24,7 @@ import {
 import {
   daysBetween,
   extractEmailBody,
+  isFromDomain,
   parseUsDate,
   tryParseDollarsToCents,
 } from "./utils.ts";
@@ -86,18 +87,15 @@ const MAX_DAYS_DIFF = 5;
 const AMOUNT_TOLERANCE_CENTS = 2n;
 
 export function isWorkdayPayslipEmail(email: EnrichmentEmailInput): boolean {
-  const body = extractEmailBody(email);
   return (
-    WORKDAY_SUBJECT_PATTERN.test(email.subject) ||
-    /Pay\s+Period\s+Begin/i.test(body)
+    isFromDomain(email.fromAddress, "workday.com", "myworkday.com") &&
+    (WORKDAY_SUBJECT_PATTERN.test(email.subject) ||
+      /Pay\s+Period\s+Begin/i.test(extractEmailBody(email)))
   );
 }
 
 function normalizeDateToken(raw: string | undefined): string | undefined {
-  if (raw === undefined) {
-    return undefined;
-  }
-  return raw.includes("/") ? parseUsDate(raw) : raw;
+  return raw?.includes("/") === true ? parseUsDate(raw) : raw;
 }
 
 type HeaderDates = {

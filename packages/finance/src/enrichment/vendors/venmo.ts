@@ -203,7 +203,7 @@ function buildVenmoEvidence(
     note: `${NOTE_PREFIX}Venmo: ${verb} ${payment.counterparty} ${formatCents(absCents(payment.amountCents))}${memoSuffix}`,
     proposedMerchant: `Venmo — ${payment.counterparty}`,
     emailRefIds: payment.emailId === undefined ? [] : [payment.emailId],
-    documentTitle: `Venmo ${docKind} (${payment.counterparty})`,
+    documentTitle: `Venmo ${docKind} (${payment.counterparty}) ${payment.date}`,
   };
 }
 

@@ -6,7 +6,6 @@ import {
   type Cents,
 } from "@shepherdjerred/finance/engine/money.ts";
 import type { EnrichmentSplitProposal } from "@shepherdjerred/finance/enrichment/types.ts";
-import type { AccountGroupId } from "./types.ts";
 
 /**
  * Reconciles split amounts to positive bigint cents summing exactly to `targetAbsCents`.
@@ -48,32 +47,10 @@ const NORMALIZED_TO_PRISMA_ACCOUNT_TYPE: Readonly<
   other: "other",
 };
 
-const NORMALIZED_TO_ACCOUNT_GROUP: Readonly<
-  Record<NormalizedAccount["type"], AccountGroupId>
-> = {
-  checking: "cash",
-  savings: "cash",
-  cash: "cash",
-  brokerage: "investments",
-  retirement_401k: "investments",
-  hsa: "investments",
-  education_529: "investments",
-  crypto: "investments",
-  credit_card: "credit",
-  loan: "loans",
-  other: "cash",
-};
-
 export function mapNormalizedAccountType(
   type: NormalizedAccount["type"],
 ): PrismaAccountType {
   return NORMALIZED_TO_PRISMA_ACCOUNT_TYPE[type];
-}
-
-export function mapNormalizedAccountGroup(
-  type: NormalizedAccount["type"],
-): AccountGroupId {
-  return NORMALIZED_TO_ACCOUNT_GROUP[type];
 }
 
 export function isAssetAccountType(type: NormalizedAccount["type"]): boolean {

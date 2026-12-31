@@ -1,0 +1,271 @@
+:root {
+  color-scheme: light dark;
+  --font: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --radius: 10px;
+  --gutter: 32px;
+  --nav-height: 0px;
+
+  --bg: light-dark(#fbfafc, #1f1a26);
+  --card: light-dark(#ffffff, #28222f);
+  --ink: light-dark(#2a1838, #f1ecf6);
+  --soft: light-dark(#6a5b77, #b3a6c0);
+  --line: light-dark(#e6e0eb, #3b3345);
+  /* Outlines a control, so it needs 3:1 against the page. */
+  --edge: light-dark(#8f819d, #84768f);
+  --wash: light-dark(#f0ebf4, #322a3b);
+  --accent: light-dark(#5b2a86, #cfaef0);
+  --on-accent: light-dark(#ffffff, #24142f);
+  --warn: light-dark(#8a5a00, #e5b45a);
+  --bad: light-dark(#b3263f, #f490a2);
+
+  /* One color for each step of the bridge, always the same one. */
+  --pay: light-dark(#2f6fde, #5b93f0);
+  --sale: light-dark(#c98500, #c98a1c);
+  --spending: light-dark(#cf3f68, #e0607f);
+  --investments: light-dark(#6f62d9, #9a8cf2);
+  --property: light-dark(#8d8497, #8f869a);
+  --accounts: light-dark(#8d8497, #8f869a);
+  --other: light-dark(#8d8497, #8f869a);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --gutter: 18px;
+    --nav-height: calc(60px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-bottom: calc(var(--nav-height) + 16px);
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  padding-bottom: var(--nav-height);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+
+fieldset {
+  min-width: 0;
+  border: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+
+button,
+summary,
+select {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+main:focus {
+  outline: none;
+}
+
+.soft {
+  color: var(--soft);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button.primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.button.plain {
+  padding-inline: 8px;
+  border-color: transparent;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.button:disabled {
+  border-color: var(--line);
+  background: var(--wash);
+  color: var(--soft);
+  cursor: default;
+}
+
+.icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+}
+
+.icon-button:hover {
+  background: var(--wash);
+}
+
+table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+
+.digits {
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: right;
+}
+
+th:first-child {
+  text-align: left;
+}
+
+th + th,
+td {
+  padding-left: 12px;
+}
+
+thead th {
+  color: var(--soft);
+}
+
+.changing {
+  opacity: 0.55;
+  transition: opacity 0.15s 0.15s;
+}
+
+@media (max-width: 760px) {
+  .button {
+    min-height: 44px;
+  }
+
+  .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

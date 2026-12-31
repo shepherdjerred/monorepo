@@ -78,7 +78,7 @@ describe("runEnrichmentPipeline", () => {
       {
         id: "em-workday",
         subject: "Workday Payslip",
-        fromAddress: "payroll@acme.test",
+        fromAddress: "example@myworkday.com",
         receivedAt: "2026-06-15T07:00:00Z",
         excerptText: [
           "Pay Period Begin  Pay Period End  Check Date",

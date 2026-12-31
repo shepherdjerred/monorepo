@@ -1,0 +1,207 @@
+/*
+ * The same markup draws both layouts. Positions are fractions of the scale:
+ * upwards on a wide screen, left to right on a narrow one.
+ */
+.bridge {
+  margin-top: 14px;
+}
+
+.bridge-stop,
+.bridge-link {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  gap: 4px 12px;
+  min-height: 52px;
+  padding: 8px 0;
+  text-decoration: none;
+}
+
+.bridge-stop {
+  margin: 4px 0;
+  border-block: 1px solid var(--line);
+}
+
+.bridge-caption {
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.bridge-caption small {
+  margin-left: 4px;
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.bridge-value {
+  font-size: 1.0625rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.bridge-stop .bridge-value {
+  font-size: 1.25rem;
+}
+
+.bridge-plot {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  height: 10px;
+}
+
+.bridge-join {
+  display: none;
+}
+
+.bridge-level {
+  position: absolute;
+  left: calc(var(--at) * 100%);
+  width: 4px;
+  height: 100%;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.bridge-bar {
+  position: absolute;
+  left: calc(var(--low) * 100%);
+  width: calc(var(--size) * 100%);
+  min-width: 3px;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--bar);
+}
+
+.bridge-move .bridge-bar {
+  border: 2px dashed var(--bar);
+  background: none;
+}
+
+.bridge-link:hover .bridge-caption {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bridge-scale {
+  max-width: 90ch;
+  margin-top: 8px;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 1001px) {
+  .bridge {
+    --plot: 280px;
+    --above: 34px;
+    --below: 86px;
+
+    display: grid;
+    grid-template-columns: 0.9fr repeat(var(--steps), 1fr) 0.9fr;
+    margin-top: 12px;
+  }
+
+  .bridge-stop,
+  .bridge-step {
+    position: relative;
+    height: calc(var(--above) + var(--plot) + var(--below));
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .bridge-link {
+    position: absolute;
+    display: block;
+    inset: 0;
+    padding: 0;
+  }
+
+  .bridge-plot {
+    position: absolute;
+    inset: var(--above) 0 var(--below);
+    height: auto;
+  }
+
+  .bridge-level {
+    right: 0;
+    bottom: calc(var(--at) * 100%);
+    left: 0;
+    width: auto;
+    height: 4px;
+    margin: 0;
+  }
+
+  .bridge-bar {
+    right: 40%;
+    bottom: calc(var(--low) * 100%);
+    left: 8%;
+    width: auto;
+    height: calc(var(--size) * 100%);
+    min-height: 3px;
+    border-radius: 5px;
+  }
+
+  .bridge-link:hover .bridge-bar {
+    filter: brightness(1.1);
+  }
+
+  .bridge-join {
+    position: absolute;
+    bottom: calc(var(--from) * 100%);
+    left: -40%;
+    display: block;
+    width: 48%;
+    height: 1px;
+    background: var(--edge);
+  }
+
+  .bridge-stop + .bridge-step .bridge-join {
+    left: 0;
+    width: 8%;
+  }
+
+  .bridge-stop .bridge-join {
+    display: none;
+  }
+
+  .bridge-last .bridge-join {
+    bottom: calc(var(--at) * 100%);
+    left: -44%;
+    display: block;
+    width: 44%;
+  }
+
+  .bridge-value {
+    position: absolute;
+    bottom: calc(var(--below) + var(--plot) * var(--at) + 5px);
+    left: 8%;
+    font-size: 1.25rem;
+    line-height: 1.2;
+  }
+
+  .bridge-stop .bridge-value {
+    left: 0;
+    font-size: 1.5rem;
+  }
+
+  .bridge-caption {
+    position: absolute;
+    top: calc(var(--above) + var(--plot) + 14px);
+    right: 6px;
+    left: 8%;
+  }
+
+  .bridge-stop .bridge-caption {
+    left: 0;
+  }
+
+  .bridge-caption small {
+    display: block;
+    margin: 0;
+    line-height: 1.25;
+  }
+}

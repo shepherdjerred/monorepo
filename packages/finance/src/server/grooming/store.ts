@@ -16,22 +16,39 @@ import type {
 import {
   asJsonRecord,
   readStringField,
+  UNCATEGORIZED,
 } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
-import type {
-  FinancePrismaClient,
-  PrismaRuleWithCategory,
-  PrismaTransactionWithRelations,
+import {
+  AWAITING_REVIEW,
+  type FinancePrismaClient,
+  type PrismaRuleWithCategory,
+  type PrismaTransactionWithRelations,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { isForAPerson } from "@shepherdjerred/finance/server/split-items.ts";
 import { z } from "zod";
-import { AUTO_REVIEWER, applyProposals, readGroomingRecord } from "./apply.ts";
+import {
+  AUTO_REVIEWER,
+  applyProposals,
+  EVIDENCE_KEY,
+  FAILED_AT_KEY,
+  readGroomingRecord,
+  rememberFailures,
+} from "./apply.ts";
 import type { GroomingInput, GroomingStore } from "./types.ts";
 
-const UNCATEGORIZED = "Uncategorized";
 /** Names that sort nothing, so nothing should be filed under them. */
 const NOT_CATEGORIES = new Set([UNCATEGORIZED, "other"]);
 
 /** Receipts arrive around the purchase; statements within a month or two. */
 const EMAIL_WINDOW_DAYS = 200;
+
+/** Shorter than the day between two runs, longer than any one run. */
+const FAILURE_REST_MS = 12 * 3_600_000;
+
+/** Longer than a batch can take, so the lock outlives the work it guards. */
+const LOCK_TIMEOUT_MS = 10 * 60_000;
+
+const LockSchema = z.tuple([z.object({ locked: z.boolean() })]);
 
 const MatchFieldSchema: z.ZodType<RuleMatchField> = z.enum([
   "merchant",
@@ -74,8 +91,11 @@ function toQueueRow(
   };
 }
 
+/** A person saw nothing unusual and let our guess stand, among many others. */
+export const GUESS_REVIEWER = "workbench:bulk-guess";
+
 /** Only a person's decisions teach; learning from our own would compound. */
-function toHistory(
+export function toHistory(
   rows: readonly PrismaTransactionWithRelations[],
 ): HistoricalTransactionRecord[] {
   return rows.flatMap((row) => {
@@ -83,6 +103,7 @@ function toHistory(
     const taught =
       row.reviewedBy !== null &&
       row.reviewedBy !== AUTO_REVIEWER &&
+      row.reviewedBy !== GUESS_REVIEWER &&
       !row.isSplitParent;
     return category === undefined || category === UNCATEGORIZED || !taught
       ? []
@@ -108,6 +129,17 @@ function uniqueCategories(categories: readonly CategoryOption[]) {
     }
   }
   return [...byKey.values()].toSorted((a, b) => a.name.localeCompare(b.name));
+}
+
+/** A rule for the spelling that was dropped files into the one that was kept. */
+function keptCategoryId(
+  id: string | null,
+  all: readonly CategoryOption[],
+  kept: readonly CategoryOption[],
+): string | null {
+  const name = all.find((category) => category.id === id)?.name.toLowerCase();
+  const match = kept.find((category) => category.name.toLowerCase() === name);
+  return match?.id ?? id;
 }
 
 function toRule(row: PrismaRuleWithCategory): CategorizationRuleDef {
@@ -168,12 +200,7 @@ async function readInput(
   const [queue, reviewed, categories, rules, hintsText, emails, documents] =
     await Promise.all([
       prisma.transaction.findMany({
-        where: {
-          isHidden: false,
-          parentTransactionId: null,
-          needsReview: true,
-          account: { status: { not: "excluded" } },
-        },
+        where: AWAITING_REVIEW,
         include: { account: true, category: true },
         orderBy: { date: "desc" },
       }),
@@ -192,27 +219,92 @@ async function readInput(
       sources.readDocuments(),
     ]);
 
+  // A person thinks a flagged one is wrong, and what counts of a split one is
+  // its items. Neither is for a rule or a model to settle.
+  const open = queue.filter(
+    (row) =>
+      row.flaggedAt === null &&
+      !row.isSplitParent &&
+      !isForAPerson(row.externalRefs),
+  );
+  const allOptions = categories
+    .filter((category) => !NOT_CATEGORIES.has(category.name))
+    .map(({ id, name }) => ({ id, name, type: categoryTypeForName(name) }));
+  const options = uniqueCategories(allOptions);
   const answered = new Map<string, string>();
-  for (const row of queue) {
+  for (const row of open) {
     const asked = readGroomingRecord(row.externalRefs)?.fingerprint;
     if (asked !== undefined && asked !== null) answered.set(row.id, asked);
   }
+  const failedAt = new Map(
+    open.map((row) => [
+      row.id,
+      readStringField(asJsonRecord(row.externalRefs), FAILED_AT_KEY, ""),
+    ]),
+  );
+  const restingSince = new Date(now.getTime() - FAILURE_REST_MS).toISOString();
+  const openIds = new Set(open.map((row) => row.id));
+  const claimedEvidence = new Set(
+    [...queue, ...reviewed]
+      .filter((row) => !openIds.has(row.id))
+      .map((row) =>
+        readStringField(asJsonRecord(row.externalRefs), EVIDENCE_KEY, ""),
+      )
+      .filter((key) => key !== ""),
+  );
   return {
-    transactions: queue
+    transactions: open
       .map((row) => toQueueRow(row))
-      .toSorted((a, b) => a.merchant.localeCompare(b.merchant)),
+      .toSorted(
+        (a, b) =>
+          (failedAt.get(a.id) ?? "").localeCompare(failedAt.get(b.id) ?? "") ||
+          a.merchant.localeCompare(b.merchant),
+      ),
+    versions: new Map(open.map((row) => [row.id, row.updatedAt])),
     answered,
-    history: toHistory(reviewed),
-    categories: uniqueCategories(
-      categories
-        .filter((category) => !NOT_CATEGORIES.has(category.name))
-        .map(({ id, name }) => ({ id, name, type: categoryTypeForName(name) })),
+    resting: new Set(
+      [...failedAt].filter(([, at]) => at > restingSince).map(([id]) => id),
     ),
-    rules: rules.map((row) => toRule(row)),
+    history: toHistory(reviewed),
+    categories: options,
+    rules: rules.map((row) => ({
+      ...toRule(row),
+      targetCategoryId: keptCategoryId(
+        row.targetCategoryId,
+        allOptions,
+        options,
+      ),
+    })),
     hintsText,
     emails,
     documents,
+    claimedEvidence,
   };
+}
+
+/**
+ * One groomer at a time, in any process. The lock belongs to a transaction that
+ * does nothing else, so PostgreSQL drops it if the process dies.
+ */
+function exclusively<T>(
+  prisma: FinancePrismaClient,
+  work: () => Promise<T>,
+): Promise<T | null> {
+  return prisma.$transaction(
+    async (tx) => {
+      // The in-memory database has one groomer.
+      if (tx.$queryRaw !== undefined) {
+        const [{ locked }] = LockSchema.parse(
+          await tx.$queryRaw`
+            SELECT pg_try_advisory_xact_lock(hashtext('finance-grooming')) AS "locked"
+          `,
+        );
+        if (!locked) return null;
+      }
+      return work();
+    },
+    { timeout: LOCK_TIMEOUT_MS },
+  );
 }
 
 export function createGroomingStore(
@@ -222,7 +314,10 @@ export function createGroomingStore(
 ): GroomingStore {
   return {
     readInput: () => readInput(prisma, clock(), sources),
-    apply: (proposals) => applyProposals(prisma, clock(), proposals),
+    apply: (proposals, versions) =>
+      applyProposals(prisma, clock(), { proposals, versions }),
+    rememberFailures: (ids) => rememberFailures(prisma, clock(), ids),
+    exclusively: (work) => exclusively(prisma, work),
     async saveEmails(emails) {
       const saved = await prisma.financeEmailRef.createMany({
         data: emails.map((email) => ({

@@ -1,5 +1,6 @@
 /** Says plainly whether each source is working. Unknown never reads as healthy. */
 
+import type { FinancePrismaClient } from "@shepherdjerred/finance/server/prisma-store-types.ts";
 import type {
   SourceHealth,
   SourceStatus,
@@ -23,7 +24,7 @@ export type SourceId = keyof typeof SOURCES;
 export const SOURCE_IDS = ["simplefin", "snaptrade", "walletfeed"] as const;
 
 /** A long weekend passes without a market or bank update. */
-const LIVE_BALANCE_DAYS = 4;
+export const LIVE_BALANCE_DAYS = 4;
 
 /** Marks an account a source reported that nobody has placed yet. */
 export const NEW_ACCOUNT_REASON =
@@ -143,5 +144,24 @@ export function sourceHealth(input: {
         .filter((account) => account.status === "active")
         .map((account) => account.name),
     }));
+  });
+}
+
+export async function querySources(
+  prisma: FinancePrismaClient,
+  configured: readonly SourceId[],
+  now: Date,
+): Promise<readonly SourceHealth[]> {
+  const connections = await prisma.syncConnection.findMany({
+    include: { accounts: true },
+    orderBy: { provider: "asc" },
+  });
+  return sourceHealth({
+    connections: connections.map((row) => ({
+      ...row,
+      accounts: row.accounts ?? [],
+    })),
+    configured,
+    now,
   });
 }

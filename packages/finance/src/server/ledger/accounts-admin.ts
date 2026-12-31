@@ -9,10 +9,16 @@ import {
   centsToDollars,
   formatFullDate,
 } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
-import type {
-  FinancePrismaClient,
-  FinancePrismaTx,
+import {
+  BATCH_TRANSACTION,
+  type FinancePrismaClient,
+  type FinancePrismaTx,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import {
+  lockAccount,
+  lockAccounts,
+  lockPurchasesOf,
+} from "@shepherdjerred/finance/server/row-lock.ts";
 import { mergedIntoId } from "./account-links.ts";
 import { ledgerDay } from "./date.ts";
 import { ESTIMATED_SOURCE, refreshEstimatedBalance } from "./estimates.ts";
@@ -40,6 +46,12 @@ export type AccountAdmin = {
     readonly balanceCents: bigint;
     readonly date: string;
   }) => Promise<AccountRecord>;
+  /** Null forgets the limit. */
+  readonly setLimit: (input: {
+    readonly id: string;
+    readonly limitCents: bigint | null;
+    readonly date: string;
+  }) => Promise<AccountRecord>;
   readonly merge: (input: {
     readonly fromId: string;
     readonly intoId: string;
@@ -65,9 +77,17 @@ async function requireAccount(
   tx: FinancePrismaTx,
   id: string,
 ): Promise<PrismaAccount> {
-  const row = await tx.account.findFirst({ where: { id } });
+  const row = await lockAccount(tx, id);
   if (row === null) throw new Error(`Account not found: ${id}`);
   return row;
+}
+
+function dayUpTo(date: string, now: Date, what: string): Date {
+  const day = new Date(`${date}T00:00:00.000Z`);
+  if (day.getTime() > ledgerDay(now).getTime()) {
+    throw new Error(`${what} date is in the future: ${date}`);
+  }
+  return day;
 }
 
 export function createAccountAdmin(
@@ -109,15 +129,12 @@ export function createAccountAdmin(
           },
         });
         return toRecord(after);
-      }),
+      }, BATCH_TRANSACTION),
 
     setBalance: ({ id, balanceCents, date }) =>
       prisma.$transaction(async (tx) => {
         const before = await requireAccount(tx, id);
-        const asOfDate = new Date(`${date}T00:00:00.000Z`);
-        if (asOfDate.getTime() > ledgerDay(clock()).getTime()) {
-          throw new Error(`Balance date is in the future: ${date}`);
-        }
+        const asOfDate = dayUpTo(date, clock(), "Balance");
         const snapshots = await tx.balanceSnapshot.findMany({
           where: { accountId: id },
           orderBy: { asOfDate: "desc" },
@@ -126,7 +143,13 @@ export function createAccountAdmin(
         await tx.balanceSnapshot.upsert({
           where: { accountId_asOfDate: { accountId: id, asOfDate } },
           update: { balanceCents, source: "manual", createdAt: clock() },
-          create: { accountId: id, asOfDate, balanceCents, source: "manual" },
+          create: {
+            accountId: id,
+            asOfDate,
+            balanceCents,
+            source: "manual",
+            createdAt: clock(),
+          },
         });
         // An older value fills in history without changing today's.
         const isNewest =
@@ -150,13 +173,45 @@ export function createAccountAdmin(
           },
         });
         return toRecord(after);
-      }),
+      }, BATCH_TRANSACTION),
+
+    setLimit: ({ id, limitCents, date }) =>
+      prisma.$transaction(async (tx) => {
+        const before = await requireAccount(tx, id);
+        if (before.type !== "credit_card") {
+          throw new Error(`${before.name} is not a credit card`);
+        }
+        const asOf = dayUpTo(date, clock(), "Limit");
+        const after = await tx.account.update({
+          where: { id },
+          data: {
+            creditLimitCents: limitCents,
+            creditLimitSource: limitCents === null ? null : "manual",
+            creditLimitAsOf: limitCents === null ? null : asOf,
+          },
+        });
+        await tx.auditEvent.create({
+          data: {
+            actor: "operator",
+            action: "account.set_limit",
+            entityType: "account",
+            entityId: id,
+            before: {
+              limitCents: before.creditLimitCents?.toString() ?? null,
+              source: before.creditLimitSource,
+            },
+            after: { limitCents: limitCents?.toString() ?? null, date },
+          },
+        });
+        return toRecord(after);
+      }, BATCH_TRANSACTION),
 
     merge: ({ fromId, intoId }) =>
       prisma.$transaction(async (tx) => {
         if (fromId === intoId) {
           throw new Error("Cannot merge an account into itself");
         }
+        await lockAccounts(tx, [fromId, intoId]);
         const from = await requireAccount(tx, fromId);
         const into = await requireAccount(tx, intoId);
         if (into.status === "excluded") {
@@ -164,6 +219,7 @@ export function createAccountAdmin(
             `${into.name} is excluded, so nothing can merge into it`,
           );
         }
+        await lockPurchasesOf(tx, [fromId]);
         const moved = await tx.transaction.updateMany({
           where: { accountId: fromId },
           data: { accountId: intoId },
@@ -194,6 +250,6 @@ export function createAccountAdmin(
           },
         });
         return { into: toRecord(into), movedTransactions: moved.count };
-      }),
+      }, BATCH_TRANSACTION),
   };
 }

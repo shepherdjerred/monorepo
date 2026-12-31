@@ -93,10 +93,11 @@ function configureModel(): Pick<CreateHandlerOptions, "startModelRun"> {
   if (credentials.gateway === undefined) return {};
   const behavior = createBehaviorConfig();
   return {
-    startModelRun: async (metricsRegister) =>
+    startModelRun: async (metricsRegister, spent) =>
       createLlmCategorizerRun({
         credentials,
         limits: await behavior.value("llmCategorizerLimits"),
+        spent,
         metricsRegister,
       }),
   };
@@ -108,12 +109,9 @@ async function runFinanceMain(): Promise<void> {
     const clientRoot = Bun.env["FINANCE_CLIENT_ROOT"]?.trim();
     initializeObservability(config);
     const { connectorRegistry, sources } = configureSources(config);
-    const prismaStore =
-      config.DATABASE_URL === undefined
-        ? undefined
-        : createPrismaFinanceStore(config.DATABASE_URL, sources);
+    const store = createPrismaFinanceStore(config.DATABASE_URL, sources);
     const server = startServer(config.PORT, config.HOST, {
-      ...(prismaStore === undefined ? {} : { store: prismaStore }),
+      store,
       ...(clientRoot !== undefined && clientRoot.length > 0
         ? { clientRoot }
         : {}),
@@ -125,7 +123,7 @@ async function runFinanceMain(): Promise<void> {
         try {
           await server.stop();
         } finally {
-          await prismaStore?.disconnect();
+          await store.disconnect();
           await shutdownObservability();
         }
       })();

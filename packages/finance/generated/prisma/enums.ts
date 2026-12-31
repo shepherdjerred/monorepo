@@ -105,6 +105,31 @@ export const LoanType = {
 export type LoanType = (typeof LoanType)[keyof typeof LoanType]
 
 
+export const CreditLimitSource = {
+  reported: 'reported',
+  manual: 'manual'
+} as const
+
+export type CreditLimitSource = (typeof CreditLimitSource)[keyof typeof CreditLimitSource]
+
+
+export const CreditBureau = {
+  equifax: 'equifax',
+  experian: 'experian',
+  transunion: 'transunion'
+} as const
+
+export type CreditBureau = (typeof CreditBureau)[keyof typeof CreditBureau]
+
+
+export const CreditScoreOrigin = {
+  manual: 'manual',
+  automatic: 'automatic'
+} as const
+
+export type CreditScoreOrigin = (typeof CreditScoreOrigin)[keyof typeof CreditScoreOrigin]
+
+
 export const EquityGrantType = {
   rsu: 'rsu',
   iso: 'iso',

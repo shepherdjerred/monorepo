@@ -4,8 +4,9 @@
  * spending, and a stock sale is not ordinary income.
  */
 
-import type { CategoryType } from "./budget-types.ts";
 import { type Cents, ratioBps } from "./money.ts";
+
+export type CategoryType = "income" | "expense" | "transfer";
 
 export type FlowType =
   | "income"
@@ -58,6 +59,12 @@ const EQUITY_SALE_CATEGORIES = new Set(["rsu sale", "stock sale"]);
 /** Brokerages name a share sale after the security, e.g. "Example Inc Class A". */
 const SHARE_CLASS_PATTERN = /\b(?:class|cl) [a-c]\b/iu;
 
+/**
+ * What a bank files such a deposit under. Any other category says what the
+ * money was, and that wins over a name: a dividend also names the security.
+ */
+const VAGUE_SALE_CATEGORIES = new Set(["uncategorized", "sell", "interest"]);
+
 const PAYMENT_PATTERN = /\b(?:payment|autopay|pymt|thank you)\b/iu;
 
 const UNCATEGORIZED = "uncategorized";
@@ -90,10 +97,16 @@ export function categoryPurpose(
   name: string,
   type: CategoryType,
 ): CategoryPurpose {
+  // Money in a transfer category is a transfer whatever its name says.
+  if (type === "transfer") return type;
   const key = name.trim().toLowerCase();
   if (DEBT_CATEGORIES.has(key)) return "debt payment";
   if (INVESTMENT_CATEGORIES.has(key)) return "investment";
   return type;
+}
+
+export function purposeOfName(name: string): CategoryPurpose {
+  return categoryPurpose(name, categoryTypeForName(name));
 }
 
 /** The far side of a payment or trade, already counted where the cash moved. */
@@ -128,7 +141,13 @@ function isEquitySale(tx: FlowTransaction, category: string): boolean {
   const sellsShares =
     category === "sell" &&
     (tx.accountKind === "investment" || tx.accountKind === "other");
-  return sellsShares || SHARE_CLASS_PATTERN.test(tx.merchantName);
+  return (
+    sellsShares ||
+    // Money back on a card is a refund, as from a class at a studio.
+    (tx.accountKind !== "card" &&
+      VAGUE_SALE_CATEGORIES.has(category) &&
+      SHARE_CLASS_PATTERN.test(tx.merchantName))
+  );
 }
 
 export function classifyFlow(tx: FlowTransaction): FlowType {

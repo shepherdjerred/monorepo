@@ -47,8 +47,6 @@ export type CostcoReceipt = {
   readonly emailId?: string;
 };
 
-const COSTCO_SUBJECT_PATTERN =
-  /costco|warehouse\s+receipt|your\s+costco\.com\s+order/i;
 const COSTCO_MERCHANT_PATTERN = /\bcostco\b/i;
 
 const ORDER_ID_PATTERN =
@@ -94,10 +92,7 @@ type MutableCostcoItem = {
 };
 
 export function isCostcoEmail(email: EnrichmentEmailInput): boolean {
-  return (
-    isFromDomain(email.fromAddress, "costco.com") ||
-    COSTCO_SUBJECT_PATTERN.test(email.subject)
-  );
+  return isFromDomain(email.fromAddress, "costco.com");
 }
 
 export function isCostcoTransaction(tx: EnrichmentTransactionInput): boolean {

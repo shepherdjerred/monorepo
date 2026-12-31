@@ -293,6 +293,25 @@ describe("3-Tier categorizer Transfer Guard", () => {
       });
     });
 
+    it("is not refiled as principal by a rule about the lender", async () => {
+      const decision = await categorizeTransaction(interest, {
+        categories: [
+          ...categories,
+          { id: "auto", name: "Auto Payment", type: "expense" },
+        ],
+        hintsText: "Example Lender => Auto Payment",
+      });
+      expect(decision).toMatchObject({
+        tier: 1,
+        category: "Loan Interest",
+        suggestedCategory: "Auto Payment",
+        status: "review",
+      });
+      expect(decision.reasoning).toBe(
+        "Looks like Auto Payment, which would change this from expense to debt payment. One of your rules covers it.",
+      );
+    });
+
     it("only suggests principal when the model proposes it", async () => {
       const decision = await categorizeTransaction(interest, {
         categories,

@@ -3,7 +3,7 @@
  * Pure TypeScript — zero DB, DOM, or React dependencies.
  */
 
-import { absCents, type Cents, ratioBps } from "./money.ts";
+import { absCents, type Cents, medianCents, ratioBps } from "./money.ts";
 
 export type RecurringCadence =
   | "weekly"
@@ -32,17 +32,22 @@ export type DetectedRecurringSeries = {
   readonly nextDueDate: string;
   readonly occurrenceCount: number;
   readonly confidenceBps: number;
-  readonly dates: readonly string[];
+  /** Oldest first. */
+  readonly charges: readonly RecurringCharge[];
 };
 
-export type PriceChangeEvent = {
-  readonly merchantName: string;
+export type RecurringCharge = {
+  /** The transaction it came from, when that had one. */
+  readonly id?: string;
+  readonly date: string; // YYYY-MM-DD
+  readonly amountCents: Cents;
+};
+
+export type PriceChange = {
   readonly previousCents: Cents;
   readonly currentCents: Cents;
-  readonly deltaCents: Cents;
-  readonly deltaBps: number;
-  readonly direction: "increase" | "decrease";
-  readonly effectiveDate: string;
+  /** The first charge at the new price. */
+  readonly since: string;
 };
 
 const DATE_PATTERN =
@@ -164,11 +169,6 @@ export function classifyCadenceFromIntervals(
   return { cadence: matchedWindow.cadence, confidenceBps };
 }
 
-function medianCents(values: readonly Cents[]): Cents {
-  const sorted = [...values].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  return sorted[Math.floor(sorted.length / 2)] ?? 0n;
-}
-
 function normalizeMerchantKey(name: string): string {
   return name.trim().toLowerCase().replaceAll(/\s+/g, " ");
 }
@@ -250,7 +250,11 @@ function detectSeriesForGroup(
     nextDueDate: addCadenceToDate(last.date, classified.cadence),
     occurrenceCount: sorted.length,
     confidenceBps: classified.confidenceBps,
-    dates: sorted.map((item) => item.date),
+    charges: sorted.map(({ id, date, amountCents }) => ({
+      ...(id === undefined ? {} : { id }),
+      date,
+      amountCents,
+    })),
   };
 }
 
@@ -282,79 +286,63 @@ export function detectRecurringSeries(
   );
 }
 
-export type DetectPriceChangesOptions = {
-  readonly minDeltaCents?: Cents;
-  readonly minDeltaBps?: number;
-};
+const PRICE_STEP_CENTS = 50n;
+const PRICE_STEP_BPS = 200;
 
-function detectPriceChangeForGroup(
-  items: readonly RecurringTransactionInput[],
-  minDeltaCents: Cents,
-  minDeltaBps: number,
-): PriceChangeEvent | null {
-  if (items.length < 2) {
-    return null;
-  }
-  const sorted = [...items].toSorted((a, b) => a.date.localeCompare(b.date));
-  const latest = sorted.at(-1);
-  if (latest === undefined) {
-    return null;
-  }
-
-  const priorMagnitudes = sorted
-    .slice(0, -1)
-    .map((tx) => absCents(tx.amountCents));
-  const previousCents = medianCents(priorMagnitudes);
-  const currentCents = absCents(latest.amountCents);
-  const deltaCents = currentCents - previousCents;
-  const deltaBps = ratioBps(deltaCents, previousCents);
-
-  if (
-    absCents(deltaCents) < minDeltaCents ||
-    Math.abs(deltaBps) < minDeltaBps
-  ) {
-    return null;
-  }
-
-  return {
-    merchantName: latest.merchantName,
-    previousCents,
-    currentCents,
-    deltaCents,
-    deltaBps,
-    direction: deltaCents > 0n ? "increase" : "decrease",
-    effectiveDate: latest.date,
-  };
+function isSamePrice(a: Cents, b: Cents): boolean {
+  const delta = absCents(absCents(a) - absCents(b));
+  return (
+    delta < PRICE_STEP_CENTS || ratioBps(delta, absCents(b)) < PRICE_STEP_BPS
+  );
 }
 
 /**
- * Detects recurring merchant price hikes (or drops) by comparing the most recent
- * charge magnitude against the median of prior occurrences.
+ * The latest move from one fixed price to another. A metered bill is different
+ * every month, so it has no price to change: both sides of the move must hold,
+ * the old price for at least two charges and the new one ever since.
  */
-export function detectPriceChanges(
-  transactions: readonly RecurringTransactionInput[],
-  options: DetectPriceChangesOptions = {},
-): PriceChangeEvent[] {
-  const minDeltaCents = options.minDeltaCents ?? 50n;
-  const minDeltaBps = options.minDeltaBps ?? 200; // 2.00%
-  const groups = groupTransactionsByMerchant(transactions);
-  const events: PriceChangeEvent[] = [];
-
-  for (const group of groups.values()) {
-    const event = detectPriceChangeForGroup(
-      group.items,
-      minDeltaCents,
-      minDeltaBps,
-    );
-    if (event !== null) {
-      events.push(event);
+export function findPriceChange(
+  charges: readonly RecurringCharge[],
+): PriceChange | null {
+  const latest = charges.at(-1);
+  if (latest === undefined) return null;
+  let start = charges.length - 1;
+  while (start > 0) {
+    const before = charges[start - 1];
+    if (
+      before === undefined ||
+      !isSamePrice(before.amountCents, latest.amountCents)
+    ) {
+      break;
     }
+    start -= 1;
   }
+  const first = charges[start];
+  const previous = charges[start - 1];
+  const earlier = charges[start - 2];
+  if (
+    first === undefined ||
+    previous === undefined ||
+    earlier === undefined ||
+    !isSamePrice(earlier.amountCents, previous.amountCents)
+  ) {
+    return null;
+  }
+  return {
+    previousCents: absCents(previous.amountCents),
+    currentCents: absCents(latest.amountCents),
+    since: first.date,
+  };
+}
 
-  return events.toSorted((a, b) => {
-    if (b.deltaCents !== a.deltaCents) {
-      return b.deltaCents > a.deltaCents ? 1 : -1;
-    }
-    return a.merchantName.localeCompare(b.merchantName);
-  });
+/** Whether the last few charges were the same, so the next one is known. */
+export function hasSteadyPrice(charges: readonly RecurringCharge[]): boolean {
+  const recent = charges.slice(-3);
+  const latest = recent.at(-1);
+  return (
+    latest !== undefined &&
+    recent.every((charge) =>
+      isSamePrice(charge.amountCents, latest.amountCents),
+    )
+  );
 }

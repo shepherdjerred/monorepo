@@ -8,7 +8,10 @@ export function createEmailDelegate(state: FakeFinanceState): EmailRefDelegate {
       const since = args?.where?.receivedAt?.gte;
       return Promise.resolve(
         [...state.emails.values()].filter(
-          (email) => since === undefined || email.receivedAt >= since,
+          (email) =>
+            (since === undefined || email.receivedAt >= since) &&
+            (args?.where?.transactionId === undefined ||
+              email.transactionId === args.where.transactionId),
         ),
       );
     },

@@ -2,103 +2,109 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
-  Outlet,
+  type RouterHistory,
 } from "@tanstack/react-router";
-import { z } from "zod";
-import { WorkbenchShell } from "./components/workbench-shell.tsx";
-import { BudgetsView } from "./views/budgets-view.tsx";
-import { CashFlowView } from "./views/cash-flow-view.tsx";
-import { OverviewView } from "./views/overview-view.tsx";
-import { RecurringView } from "./views/recurring-view.tsx";
-import { SyncView } from "./views/sync-view.tsx";
-import { TransactionsView } from "./views/transactions-view.tsx";
+import { MonthPage } from "./month/month-page.tsx";
+import {
+  readDetail,
+  readReviewSearch,
+  readTransactionSearch,
+  readTrendsSearch,
+} from "./search.ts";
+import { pageOf } from "./shell/code.tsx";
+import { NotFound } from "./shell/not-found.tsx";
+import { Shell } from "./shell/shell.tsx";
 
 const rootRoute = createRootRoute({
-  component: () => (
-    <WorkbenchShell>
-      <Outlet />
-    </WorkbenchShell>
-  ),
+  validateSearch: readDetail,
+  component: Shell,
+  notFoundComponent: NotFound,
 });
 
-const overviewRoute = createRoute({
+const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: OverviewView,
+  component: MonthPage,
 });
-
-const TransactionsTabSchema = z.enum(["ledger", "rules"]);
-const TransactionsFilterSchema = z.enum(["all", "review", "auto", "splits"]);
-
+const monthRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/month/$month",
+  component: MonthPage,
+});
+const reviewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/review",
+  validateSearch: readReviewSearch,
+  component: pageOf(
+    "review",
+    () => import("./review/review-page.tsx"),
+    (code) => <code.ReviewPage />,
+  ),
+});
+const trendsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/trends",
+  validateSearch: readTrendsSearch,
+  component: pageOf(
+    "trends",
+    () => import("./trends/trends-page.tsx"),
+    (code) => <code.TrendsPage />,
+  ),
+});
+const billsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/bills",
+  component: pageOf(
+    "bills",
+    () => import("./bills/bills-page.tsx"),
+    (code) => <code.BillsPage />,
+  ),
+});
+const accountsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/accounts",
+  component: pageOf(
+    "accounts",
+    () => import("./accounts/accounts-page.tsx"),
+    (code) => <code.AccountsPage />,
+  ),
+});
 const transactionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/transactions",
-  validateSearch: (search: Record<string, unknown>) => {
-    const tabRes = TransactionsTabSchema.safeParse(search["tab"]);
-    const filterRes = TransactionsFilterSchema.safeParse(search["filter"]);
-    return {
-      tab: tabRes.success ? tabRes.data : ("ledger" as const),
-      filter: filterRes.success ? filterRes.data : undefined,
-    };
-  },
-  component: function TransactionsRouteComponent() {
-    const { tab, filter } = transactionsRoute.useSearch();
-    return <TransactionsView initialTab={tab} initialFilter={filter} />;
-  },
+  validateSearch: readTransactionSearch,
+  component: pageOf(
+    "transactions",
+    () => import("./transactions/transactions-page.tsx"),
+    (code) => <code.TransactionsPage />,
+  ),
 });
-
-const CashFlowPeriodSchema = z.enum(["dec", "q4", "fy"]);
-
-const cashFlowRoute = createRoute({
+const rulesRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/cashflow",
-  validateSearch: (search: Record<string, unknown>) => {
-    const res = CashFlowPeriodSchema.safeParse(search["period"]);
-    return { period: res.success ? res.data : ("dec" as const) };
-  },
-  component: function CashFlowRouteComponent() {
-    const { period } = cashFlowRoute.useSearch();
-    return <CashFlowView period={period} />;
-  },
-});
-
-const BudgetsModeSchema = z.enum(["flex", "category"]);
-
-const budgetsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/budgets",
-  validateSearch: (search: Record<string, unknown>) => {
-    const res = BudgetsModeSchema.safeParse(search["mode"]);
-    return { mode: res.success ? res.data : ("flex" as const) };
-  },
-  component: function BudgetsRouteComponent() {
-    const { mode } = budgetsRoute.useSearch();
-    return <BudgetsView mode={mode} />;
-  },
-});
-
-const recurringRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/recurring",
-  component: RecurringView,
-});
-
-const syncRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/sync",
-  component: SyncView,
+  path: "/rules",
+  component: pageOf(
+    "rules",
+    () => import("./rules/rules-page.tsx"),
+    (code) => <code.RulesPage />,
+  ),
 });
 
 const routeTree = rootRoute.addChildren([
-  overviewRoute,
+  homeRoute,
+  monthRoute,
+  reviewRoute,
+  trendsRoute,
+  billsRoute,
+  accountsRoute,
   transactionsRoute,
-  cashFlowRoute,
-  budgetsRoute,
-  recurringRoute,
-  syncRoute,
+  rulesRoute,
 ]);
 
-export const router = createRouter({
-  routeTree,
-  defaultPreload: "intent",
-});
+export function createFinanceRouter(history?: RouterHistory) {
+  return createRouter({
+    routeTree,
+    ...(history === undefined ? {} : { history }),
+  });
+}
+
+export const router = createFinanceRouter();

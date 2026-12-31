@@ -17,10 +17,10 @@ import {
 } from "./internal-routes-helpers.ts";
 import type { SourceFailure } from "./ledger/connections.ts";
 import { registerMonarchImportRoute } from "./monarch-import-route.ts";
-import type { FinanceStore } from "./store.ts";
+import type { PrismaFinanceStore } from "./prisma-store.ts";
 
 type InternalRouteState = {
-  readonly store: FinanceStore;
+  readonly store: PrismaFinanceStore;
   readonly connectorRegistry: ConnectorRegistry | undefined;
   readonly requestsTotal: Counter<"path" | "status">;
 };

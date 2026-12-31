@@ -3,8 +3,8 @@
  * account totals) comes from this series, so they cannot disagree.
  */
 
-import { shiftYearMonth } from "./cashflow.ts";
 import type { Cents } from "./money.ts";
+import { monthsBetween } from "./months.ts";
 
 /**
  * - `active`: counts now, and its last known balance carries forward.
@@ -17,6 +17,7 @@ export type NetWorthAccount = {
   readonly id: string;
   readonly status: AccountStatus;
   readonly isAsset: boolean;
+  /** Below zero is owed. Above zero on a card or loan, the bank owes it. */
   readonly currentBalanceCents: Cents;
 };
 
@@ -32,14 +33,6 @@ export type NetWorthPoint = {
   readonly debtCents: Cents; // positive amount owed
   readonly netWorthCents: Cents;
 };
-
-/** Some sources report money owed as a positive number. */
-export function signedBalanceCents(
-  account: Pick<NetWorthAccount, "isAsset">,
-  balanceCents: Cents,
-): Cents {
-  return !account.isAsset && balanceCents > 0n ? -balanceCents : balanceCents;
-}
 
 function closingBalancesByAccount(
   snapshots: readonly NetWorthSnapshot[],
@@ -58,14 +51,6 @@ function closingBalancesByAccount(
   return byAccount;
 }
 
-function monthsBetween(first: string, last: string): string[] {
-  const months: string[] = [];
-  for (let month = first; month <= last; month = shiftYearMonth(month, 1)) {
-    months.push(month);
-  }
-  return months;
-}
-
 function balanceInMonth(
   account: NetWorthAccount,
   known: {
@@ -80,15 +65,25 @@ function balanceInMonth(
   return known.isCurrentMonth ? account.currentBalanceCents : known.carried;
 }
 
-/**
- * Month-end net worth from the first snapshot through `currentMonth`. The last
- * point always uses current balances of active accounts.
- */
-export function netWorthSeries(input: {
+export type MonthlyBalances = {
+  readonly month: string; // YYYY-MM
+  /** Signed, so money owed is negative. An account that did not count is absent. */
+  readonly balances: ReadonlyMap<string, Cents>;
+};
+
+type NetWorthInput = {
   readonly accounts: readonly NetWorthAccount[];
   readonly snapshots: readonly NetWorthSnapshot[];
   readonly currentMonth: string;
-}): readonly NetWorthPoint[] {
+};
+
+/**
+ * Month-end balances from the first snapshot through `currentMonth`. The last
+ * month always uses current balances of active accounts.
+ */
+export function monthlyBalances(
+  input: NetWorthInput,
+): readonly MonthlyBalances[] {
   const { currentMonth } = input;
   const accounts = input.accounts.filter((a) => a.status !== "excluded");
   const included = new Set(accounts.map((a) => a.id));
@@ -105,28 +100,38 @@ export function netWorthSeries(input: {
 
   const carried = new Map<string, Cents>();
   return monthsBetween(firstMonth, currentMonth).map((month) => {
-    let assetsCents = 0n;
-    let debtCents = 0n;
+    const balances = new Map<string, Cents>();
     for (const account of accounts) {
       const closing = closings.get(account.id)?.get(month)?.balanceCents;
       if (closing !== undefined) carried.set(account.id, closing);
-
       const balance = balanceInMonth(account, {
         isCurrentMonth: month === currentMonth,
         closing,
         carried: carried.get(account.id),
       });
-      if (balance === undefined) continue;
-
-      const signed = signedBalanceCents(account, balance);
-      if (signed >= 0n) assetsCents += signed;
-      else debtCents += -signed;
+      if (balance !== undefined) {
+        balances.set(account.id, balance);
+      }
     }
-    return {
-      month,
-      assetsCents,
-      debtCents,
-      netWorthCents: assetsCents - debtCents,
-    };
+    return { month, balances };
   });
+}
+
+export function netWorthPoint(row: MonthlyBalances): NetWorthPoint {
+  let assetsCents = 0n;
+  let debtCents = 0n;
+  for (const signed of row.balances.values()) {
+    if (signed >= 0n) assetsCents += signed;
+    else debtCents += -signed;
+  }
+  return {
+    month: row.month,
+    assetsCents,
+    debtCents,
+    netWorthCents: assetsCents - debtCents,
+  };
+}
+
+export function netWorthSeries(input: NetWorthInput): readonly NetWorthPoint[] {
+  return monthlyBalances(input).map((row) => netWorthPoint(row));
 }

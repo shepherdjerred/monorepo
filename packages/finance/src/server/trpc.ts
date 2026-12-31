@@ -1,8 +1,8 @@
 import { initTRPC } from "@trpc/server";
-import type { FinanceStore } from "./store.ts";
+import type { PrismaFinanceStore } from "./prisma-store.ts";
 
 export type TrpcContext = {
-  readonly store: FinanceStore;
+  readonly store: PrismaFinanceStore;
 };
 
 export const t = initTRPC.context<TrpcContext>().create();

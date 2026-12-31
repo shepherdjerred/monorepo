@@ -1,13 +1,13 @@
 /** Internal routes the daily Temporal run calls to groom the ledger. */
 
 import type { LlmCategorizerRun } from "@shepherdjerred/finance/enrichment/llm/categorizer.ts";
-import type { FinanceStore } from "@shepherdjerred/finance/server/store.ts";
+import type { ModelSpend } from "@shepherdjerred/finance/enrichment/llm/run-limits.ts";
+import type { PrismaFinanceStore } from "@shepherdjerred/finance/server/prisma-store.ts";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Counter } from "prom-client";
 import { z } from "zod";
 import { runGroomingBatch } from "./run.ts";
-import type { GroomingStore } from "./types.ts";
 
 const MailboxIngestRequestSchema = z.object({
   previousCursor: z.number().int().nonnegative().optional(),
@@ -26,11 +26,23 @@ const MailboxIngestRequestSchema = z.object({
   ),
 });
 
+const GroomingRequestSchema = z.object({
+  /** What earlier batches of the same run used. */
+  spent: z
+    .object({
+      calls: z.number().int().nonnegative(),
+      costUsd: z.number().nonnegative(),
+    })
+    .optional(),
+});
+
 export type GroomingRoutesDeps = {
-  readonly store: FinanceStore;
+  readonly store: PrismaFinanceStore;
   readonly requestsTotal: Counter<"path" | "status">;
   /** Starts a model run; absent when the gateway key is not configured. */
-  readonly startModelRun?: (() => Promise<LlmCategorizerRun>) | undefined;
+  readonly startModelRun?:
+    | ((spent: ModelSpend | undefined) => Promise<LlmCategorizerRun>)
+    | undefined;
 };
 
 export function registerGroomingRoutes(
@@ -42,16 +54,14 @@ export function registerGroomingRoutes(
   const respond = (
     c: Context,
     path: string,
-    status: 200 | 400 | 503,
+    status: 200 | 400,
     body: object,
   ) => {
     requestsTotal.inc({ path, status: String(status) });
     return c.json(body, status);
   };
-  const withoutDatabase = (c: Context, path: string) =>
-    respond(c, path, 503, { error: "Grooming needs a database" });
 
-  async function ingestMailbox(c: Context, grooming: GroomingStore) {
+  async function ingestMailbox(c: Context) {
     const path = "/internal/mailbox/ingest";
     const body = MailboxIngestRequestSchema.safeParse(
       await c.req.json().catch(() => null),
@@ -62,7 +72,7 @@ export function registerGroomingRoutes(
         issues: body.error.issues,
       });
     }
-    const ingestedCount = await grooming.saveEmails(
+    const ingestedCount = await store.grooming.saveEmails(
       body.data.events
         .filter((event) => event.financeRelevant)
         .map((event) => ({
@@ -83,10 +93,7 @@ export function registerGroomingRoutes(
   app.post(
     "/internal/mailbox/ingest",
     bodyLimit({ maxSize: 8 * 1024 * 1024 }),
-    (c) =>
-      store.grooming === undefined
-        ? withoutDatabase(c, "/internal/mailbox/ingest")
-        : ingestMailbox(c, store.grooming),
+    (c) => ingestMailbox(c),
   );
 
   app.get("/internal/mailbox/cursor", async (c) => {
@@ -96,10 +103,18 @@ export function registerGroomingRoutes(
 
   app.post("/internal/enrichment/daily", async (c) => {
     const path = "/internal/enrichment/daily";
-    if (store.grooming === undefined) return withoutDatabase(c, path);
+    const body = GroomingRequestSchema.safeParse(
+      await c.req.json().catch(() => ({})),
+    );
+    if (!body.success) {
+      return respond(c, path, 400, {
+        error: "Validation failed",
+        issues: body.error.issues,
+      });
+    }
     const result = await runGroomingBatch(
       store.grooming,
-      await deps.startModelRun?.(),
+      await deps.startModelRun?.(body.data.spent),
     );
     return respond(c, path, 200, {
       enrichedAt: new Date().toISOString(),

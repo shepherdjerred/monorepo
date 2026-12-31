@@ -9,13 +9,17 @@ export type PaymentCandidate = {
   readonly date: string; // YYYY-MM-DD
   readonly amountCents: Cents;
   readonly accountKind: "bank" | "card" | "other";
-  /** Already a transfer, or not categorized yet. */
+  /** Already a transfer, or worded as a payment. */
   readonly mayBePayment: boolean;
+  /** Nobody, and no source, has said what it was. */
+  readonly isUnsorted: boolean;
 };
 
 export type PaymentPair = { readonly bankId: string; readonly cardId: string };
 
 const PAYMENT_WINDOW_DAYS = 5;
+/** For a pair with nothing else it could be. Some banks post a week apart. */
+const LONE_PAYMENT_WINDOW_DAYS = 10;
 const DUPLICATE_WINDOW_DAYS = 3;
 /** Shops that put the order number on the statement, e.g. "SHOP*7QX41ZP09". */
 const ORDER_REFERENCE_PATTERN = /\*(?=[a-z]*\d)[a-z\d]{8,}$/iu;
@@ -32,6 +36,25 @@ function dayGap(a: string, b: string): number {
 export function pairCardPayments(
   rows: readonly PaymentCandidate[],
 ): readonly PaymentPair[] {
+  const options = paymentOptions(rows);
+  const unsorted = new Set(rows.filter((r) => r.isUnsorted).map((r) => r.id));
+  const isLone = (bankId: string, cardId: string) =>
+    unsorted.has(bankId) &&
+    options.filter((o) => o.bankId === bankId || o.cardId === cardId).length ===
+      1;
+  const used = new Set<string>();
+  const pairs: PaymentPair[] = [];
+  for (const { bankId, cardId, gap } of options) {
+    if (used.has(bankId) || used.has(cardId)) continue;
+    if (gap > PAYMENT_WINDOW_DAYS && !isLone(bankId, cardId)) continue;
+    used.add(bankId).add(cardId);
+    pairs.push({ bankId, cardId });
+  }
+  return pairs;
+}
+
+/** Every payment the rows allow, the closest days first. */
+function paymentOptions(rows: readonly PaymentCandidate[]) {
   const cards = rows.filter(
     (r) => r.accountKind === "card" && r.amountCents > 0n && r.mayBePayment,
   );
@@ -41,7 +64,7 @@ export function pairCardPayments(
     for (const card of cards) {
       if (card.amountCents !== -bank.amountCents) continue;
       const gap = dayGap(bank.date, card.date);
-      if (gap <= PAYMENT_WINDOW_DAYS) {
+      if (gap <= LONE_PAYMENT_WINDOW_DAYS) {
         options.push({ bankId: bank.id, cardId: card.id, gap });
       }
     }
@@ -52,14 +75,7 @@ export function pairCardPayments(
       a.bankId.localeCompare(b.bankId) ||
       a.cardId.localeCompare(b.cardId),
   );
-  const used = new Set<string>();
-  const pairs: PaymentPair[] = [];
-  for (const { bankId, cardId } of options) {
-    if (used.has(bankId) || used.has(cardId)) continue;
-    used.add(bankId).add(cardId);
-    pairs.push({ bankId, cardId });
-  }
-  return pairs;
+  return options;
 }
 
 export type LedgerRow = {
