@@ -13,7 +13,8 @@ import { GuildWorkspace } from "./guild-workspace.tsx";
 
 const guildId = DiscordGuildIdSchema.parse("1084396924348997663");
 
-function setup(permissions?: Permission[]) {
+/** `section` picks a page that shares the heading or draws its own. */
+function setup(permissions?: Permission[], section = "players") {
   const client = createStoryQueryClient([]);
   const trpc = createTRPCOptionsProxy({
     client: storyTrpcClient,
@@ -41,10 +42,10 @@ function setup(permissions?: Permission[]) {
       renderToStaticMarkup(
         <QueryClientProvider client={client}>
           <TRPCProvider trpcClient={storyTrpcClient} queryClient={client}>
-            <MemoryRouter initialEntries={[`/g/${guildId}/players`]}>
+            <MemoryRouter initialEntries={[`/g/${guildId}/${section}`]}>
               <Routes>
                 <Route path="/g/:guildId" element={<GuildWorkspace />}>
-                  <Route path="players" Component={child} />
+                  <Route path={section} Component={child} />
                 </Route>
               </Routes>
             </MemoryRouter>
@@ -73,10 +74,13 @@ test("mounts the child route when the required section permission is present", (
 });
 
 test("links to every section the member can read, and no other", () => {
-  const html = setup([P("players", "read"), P("audit", "read")]).render();
+  const html = setup(
+    [P("reports", "read"), P("audit", "read")],
+    "reports",
+  ).render();
   expect(
     [...html.matchAll(/href="\/g\/\d+\/([^"]+)"/g)].map((match) => match[1]),
-  ).toEqual(["players", "audit"]);
+  ).toEqual(["reports", "audit"]);
 });
 
 test("withholds the child route when another guild section is readable", () => {
