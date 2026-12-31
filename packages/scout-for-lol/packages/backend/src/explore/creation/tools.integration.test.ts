@@ -755,6 +755,25 @@ describe("prepare_competition_creation", () => {
     await expect(prisma.competition.count()).resolves.toBe(0);
   });
 
+  test("says when a rank reset will end a climb early", async () => {
+    const input = competitionInput({
+      criteria: {
+        type: "MOST_RANK_CLIMB",
+        queues: ["solo"],
+        aggregation: "MAX",
+      },
+      dates: {
+        type: "FIXED_DATES",
+        startDate: "2026-12-20T00:00:00.000Z",
+        endDate: "2027-01-31T00:00:00.000Z",
+      },
+    });
+    const result = await executors().prepareCompetition(input);
+    expect(result.intent?.summary).toMatch(
+      /\. Ranks reset around January 6\. This climb ends then\.$/u,
+    );
+  });
+
   test("allows explicit includeAllTrackedPlayers: false for an empty roster", async () => {
     const result = await executors().prepareCompetition(
       competitionInput({ includeAllTrackedPlayers: false }),

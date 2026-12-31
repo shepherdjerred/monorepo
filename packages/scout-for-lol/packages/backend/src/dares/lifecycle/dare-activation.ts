@@ -1,6 +1,11 @@
+import { rankedClosedUntil } from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
 import type { Prisma } from "#generated/prisma/client/index.js";
 import { parseDareTargets } from "#src/dares/dare-common.ts";
 import { buildDareContract } from "#src/dares/evaluation/dare-contract-build.ts";
+import {
+  activationDeadline,
+  targetAccountsOf,
+} from "#src/dares/lifecycle/activation-deadline.ts";
 import { improvementBaselineSnapshot } from "#src/dares/lifecycle/dare-activation-evaluation.ts";
 import { pendingDareCalloutRefresh } from "#src/dares/presentation/dare-callout-refresh-state.ts";
 import { mintDareStatusIntents } from "#src/dares/presentation/notify/dare-status-intent.ts";
@@ -20,10 +25,10 @@ import {
   type DareSqlCompilation,
   type DareTargetBinding,
   type Rank,
+  type Region,
 } from "@scout-for-lol/data";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 
-const ACTIVATION_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 const ACTIVATION_RETRY_MS = 5 * 60 * 1000;
 
 type ActivatingRow = Prisma.DareGetPayload<{
@@ -91,6 +96,19 @@ type SnapshotInput = {
   now: Date;
 };
 
+/** A rank taken while Riot changes a server over could be from either ladder. */
+function requireRankedOpen(
+  targetKey: string,
+  accounts: readonly { region: Region }[],
+  now: Date,
+): void {
+  if (accounts.some(({ region }) => rankedClosedUntil(region, now) !== null)) {
+    throw new TransientActivationError(
+      `Riot is resetting ranks on the server ${targetKey} plays on.`,
+    );
+  }
+}
+
 async function rankSnapshot(
   input: SnapshotInput,
 ): Promise<DareActivationSnapshot> {
@@ -98,17 +116,10 @@ async function rankSnapshot(
   if (compilation.activation.kind !== "rank") {
     throw new Error("Rank snapshot requested for a non-rank activation.");
   }
-  const frozenPuuids = targets.flatMap((target) =>
-    target.accounts.map((account) => account.puuid),
+  const accounts = await targetAccountsOf(
+    { serverId: row.serverId, targets },
+    dependencies.prismaClient,
   );
-  const accounts = await dependencies.prismaClient.account.findMany({
-    where: {
-      serverId: row.serverId,
-      playerId: { in: targets.map((target) => target.playerId) },
-      puuid: { in: frozenPuuids },
-    },
-    select: { playerId: true, puuid: true, region: true },
-  });
   const snapshots: DareActivationSnapshot["targets"] = [];
   for (const target of targets) {
     const targetPuuids = new Set(
@@ -121,6 +132,7 @@ async function rankSnapshot(
     if (targetAccounts.length === 0) {
       throw new Error(`Target ${target.key} has no persisted Riot account.`);
     }
+    requireRankedOpen(target.key, targetAccounts, now);
     const ranked: { rank: Rank; puuid: LeaguePuuid }[] = [];
     for (const account of targetAccounts) {
       const result = await dependencies.getRank(account.puuid, account.region);
@@ -232,13 +244,22 @@ async function activateOne(
   const job = row.activation;
   if (job === null)
     throw new Error(`Dare ${row.id.toString()} has no activation job.`);
-  if (now.getTime() - job.requestedAt.getTime() >= ACTIVATION_TIMEOUT_MS) {
+  const { revision, compilation, targets } = compilationFor(row);
+  const deadline = await activationDeadline(
+    {
+      requestedAt: job.requestedAt,
+      activation: compilation.activation,
+      serverId: row.serverId,
+      targets,
+    },
+    dependencies.prismaClient,
+  );
+  if (now >= deadline) {
     await voidDare(row, "activation_timeout", dependencies.prismaClient, {
       now,
     });
     return "voided";
   }
-  const { revision, compilation, targets } = compilationFor(row);
   await dependencies.prismaClient.dareActivation.update({
     where: { dareId: row.id },
     data: {

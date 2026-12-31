@@ -26,6 +26,7 @@ export const layers = [
   "model/riot",
   "model/scoutql",
   "polling-config",
+  "rank-resets",
   "scout-client",
   "seasons",
   "testing",

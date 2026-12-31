@@ -2,16 +2,19 @@ import type { DiscordAccountId } from "@scout-for-lol/domain/identity/discord.ts
 import {
   CompetitionIdSchema,
   RankSchema,
+  getCompetitionStatus,
   parseCompetition,
   rankToLeaguePoints,
   rankToString,
   type CachedLeaderboardEntry,
+  type CompetitionWithCriteria,
 } from "@scout-for-lol/data";
 import type {
   ScoutQlOutput,
   ScoutQlPlan,
 } from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import { loadCachedLeaderboard } from "#src/storage/s3-leaderboard.ts";
 import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
 import { collectAggregateColumnNames } from "#src/reports/duckdb/aggregate-sql.ts";
 import {
@@ -66,6 +69,7 @@ export type RankReportInput = {
   competitionId: number;
   now: Date;
   rowLimitCeiling?: number | undefined;
+  loadRecorded?: typeof loadCachedLeaderboard | undefined;
 };
 
 type RankGroup = {
@@ -75,6 +79,49 @@ type RankGroup = {
   keys: LakeScalar[];
   entries: RankedLeaderboardEntry[];
 };
+
+/**
+ * A finished competition's recorded final standings, or the standings worked
+ * out now. One that finished before Scout recorded them has only a daily copy
+ * from before its end, so it is worked out from its snapshots.
+ */
+async function competitionStandings(
+  input: RankReportInput,
+  competition: CompetitionWithCriteria,
+): Promise<RankedLeaderboardEntry[]> {
+  const { prisma, loadRecorded = loadCachedLeaderboard } = input;
+  if (
+    getCompetitionStatus(competition) === "ENDED" &&
+    competition.endDate !== null
+  ) {
+    const recorded = await loadRecorded(competition.id);
+    if (
+      recorded !== null &&
+      new Date(recorded.calculatedAt) >= competition.endDate
+    ) {
+      const players = await prisma.player.findMany({
+        where: {
+          id: { in: recorded.entries.map(({ playerId }) => playerId) },
+          serverId: competition.serverId,
+        },
+        select: { id: true, discordId: true },
+      });
+      const discordIds = new Map(
+        players.map(({ id, discordId }) => [id, discordId]),
+      );
+      return recorded.entries.map(({ metadata, ...entry }) => ({
+        ...entry,
+        ...(metadata === undefined ? {} : { metadata }),
+        discordId: discordIds.get(entry.playerId) ?? null,
+      }));
+    }
+  }
+  // Dynamic import breaks the eager cycle with leaderboard.ts, whose match
+  // criteria evaluate through query-engine.ts (which dispatches rank sources here).
+  const { calculateLeaderboard } =
+    await import("#src/league/competition/leaderboard.ts");
+  return await calculateLeaderboard(prisma, competition);
+}
 
 export async function rankReportResult(
   input: RankReportInput,
@@ -88,11 +135,7 @@ export async function rankReportResult(
     throw new Error("Competition not found.");
   }
   const competition = parseCompetition(row);
-  // Dynamic import breaks the eager cycle with leaderboard.ts, whose match
-  // criteria evaluate through query-engine.ts (which dispatches rank sources here).
-  const { calculateLeaderboard } =
-    await import("#src/league/competition/leaderboard.ts");
-  const leaderboard = await calculateLeaderboard(input.prisma, competition);
+  const leaderboard = await competitionStandings(input, competition);
   const showsRankNames = competition.criteria.type === "HIGHEST_RANK";
 
   return resultFromPlanRows({

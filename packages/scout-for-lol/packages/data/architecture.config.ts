@@ -19,8 +19,8 @@ import { surfaces } from "./architecture/surfaces.ts";
  * - `surfaces`: customs, the desktop client's contracts, examples and barrels.
  *
  * These pairs import each other, so no rule orders them: `model/core/` with
- * `model/riot/`, `data-dragon/` with `model/riot/`, and `game-facts/` with
- * `tips/`. `model/reports/` and `scout-client/` do too, for the coach context
+ * `model/riot/`, `data-dragon/` with `model/riot/`, `game-facts/` with
+ * `tips/`, and `seasons.ts` with `rank-resets/`. `model/reports/` and `scout-client/` do too, for the coach context
  * and the Explore turn. Each of these layers is still limited to its partner and
  * the layers below it.
  *

@@ -1,5 +1,6 @@
 import {
   DareActivationSnapshotSchema,
+  ladderPointsChange,
   rankToLeaguePoints,
   tierToOrdinal,
   type DareActivation,
@@ -7,6 +8,7 @@ import {
   type DareContract,
   type DareSqlEvidence,
   type Rank,
+  type Region,
 } from "@scout-for-lol/data";
 
 export function improvementBaselineSnapshot(input: {
@@ -196,15 +198,21 @@ export function evaluateImprovementEvidence(
   };
 }
 
+/** A rank, when Riot was asked for it, and the server it is on if known. */
+export type RankHeld = { rank: Rank; at: Date; region?: Region | undefined };
+
 export function evaluateRankEvidence(
   contract: DareContract,
   evidence: DareSqlEvidence,
-  currentRanks: ReadonlyMap<string, Rank>,
+  currentRanks: ReadonlyMap<string, RankHeld>,
 ): DareSqlEvidence {
   if (contract.activation.kind !== "rank") return evidence;
   const activation = contract.activation;
+  const frozen = contract.activationSnapshot;
+  if (frozen === null) throw new Error("Rank Dare has no frozen ranks.");
+  const frozenAt = new Date(frozen.activatedAt);
   const rows = contract.targets.map((target) => {
-    const snapshot = contract.activationSnapshot?.targets.find(
+    const snapshot = frozen.targets.find(
       (candidate) =>
         candidate.kind === "rank" && candidate.targetKey === target.key,
     );
@@ -215,17 +223,20 @@ export function evaluateRankEvidence(
     if (current === undefined) {
       throw new Error(`Rank Dare target ${target.key} has no current rank.`);
     }
-    const currentLp = rankToLeaguePoints(current);
-    const baselineLp = rankToLeaguePoints(snapshot.baseline);
+    const gained = ladderPointsChange(
+      { rank: snapshot.baseline, at: frozenAt },
+      current,
+      current.region,
+    );
     const goalMet =
       activation.goal.kind === "gain"
-        ? currentLp - baselineLp >= activation.goal.normalizedLp
-        : rankReachesGoal(current, activation.goal);
+        ? gained !== null && gained >= activation.goal.normalizedLp
+        : rankReachesGoal(current.rank, activation.goal);
     return {
       targetKey: target.key,
       baseline: snapshot.baseline,
-      current,
-      normalizedDelta: currentLp - baselineLp,
+      current: current.rank,
+      normalizedDelta: gained,
       goalMet,
     };
   });

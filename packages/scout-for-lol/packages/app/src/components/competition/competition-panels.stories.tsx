@@ -56,7 +56,11 @@ function seedPermissions(permissions: Permission[]): StorySeed {
   };
 }
 
-function seedLeaderboard(entries: number): StorySeed {
+function seedLeaderboard(
+  entries: number,
+  thirdNote?: string,
+  unrecorded?: string,
+): StorySeed {
   return (trpc, queryClient) => {
     queryClient.setQueryData(
       trpc.competition.leaderboard.queryOptions({
@@ -88,9 +92,22 @@ function seedLeaderboard(entries: number): StorySeed {
                 playerId: PlayerIdSchema.parse(13),
                 playerName: "hunter",
                 score: 19,
+                ...(thirdNote === undefined
+                  ? {}
+                  : { metadata: { resetNote: thirdNote } }),
                 rank: 3,
               },
             ],
+            ...(unrecorded === undefined
+              ? {}
+              : {
+                  unrecorded: [
+                    {
+                      playerId: PlayerIdSchema.parse(14),
+                      playerName: unrecorded,
+                    },
+                  ],
+                }),
           },
     );
   };
@@ -182,6 +199,33 @@ export const Standings: Story = {
   args: LEADERBOARD_ARGS,
   parameters: {
     seedQueries: [seedPermissions(ORGANIZER_PERMISSIONS), seedLeaderboard(3)],
+  },
+};
+
+export const StandingsAfterMasterReset: Story = {
+  args: {
+    ...LEADERBOARD_ARGS,
+    criteria: { type: "MOST_RANK_CLIMB", queues: ["solo"], aggregation: "MAX" },
+  },
+  parameters: {
+    seedQueries: [
+      seedPermissions(READ_ONLY_PERMISSIONS),
+      seedLeaderboard(3, "Riot reset this player's rank on April 29."),
+    ],
+  },
+};
+
+export const StandingsWithoutRank: Story = {
+  args: {
+    ...LEADERBOARD_ARGS,
+    status: "ENDED",
+    criteria: { type: "MOST_RANK_CLIMB", queues: ["solo"], aggregation: "MAX" },
+  },
+  parameters: {
+    seedQueries: [
+      seedPermissions(READ_ONLY_PERMISSIONS),
+      seedLeaderboard(3, undefined, "quillon"),
+    ],
   },
 };
 

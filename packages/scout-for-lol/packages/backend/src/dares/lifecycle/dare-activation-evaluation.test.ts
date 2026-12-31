@@ -8,11 +8,15 @@ import {
   DareContractSchema,
   DareSqlEvidenceSchema,
   type DareContract,
+  type Rank,
 } from "@scout-for-lol/data";
+import { testPuuid } from "#src/testing/test-ids.ts";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { describe, expect, test } from "vitest";
 
 const HASH = "a".repeat(64);
+/** After the Dares here activate, and clear of any ranked reset. */
+const HELD_AT = new Date("2026-02-05T00:00:00.000Z");
 const BASELINE = {
   tier: "silver",
   division: 1,
@@ -74,6 +78,92 @@ function evidence(values: number[]) {
     queryHash: HASH,
   });
 }
+
+function gainDare(baseline: Rank, activatedAt: string) {
+  return contract(
+    {
+      kind: "rank",
+      queue: "solo",
+      goal: { kind: "gain", normalizedLp: 100 },
+    },
+    {
+      version: 1,
+      activatedAt,
+      targets: [
+        {
+          kind: "rank",
+          targetKey: "T1",
+          queue: "solo",
+          sourcePuuid: testPuuid("rank-gain"),
+          baseline,
+        },
+      ],
+    },
+  );
+}
+
+describe("rank Dare gains", () => {
+  test.each([
+    ["AMERICA_NORTH", "2027-01-06T12:00Z", 200],
+    ["AMERICA_NORTH", "2027-01-06T18:00Z", 200],
+    ["AMERICA_NORTH", "2027-01-07T07:59Z", 200],
+    ["AMERICA_NORTH", "2027-01-07T08:00Z", null],
+    ["OCEANIA", "2027-01-06T12:00Z", 200],
+    ["OCEANIA", "2027-01-06T18:00Z", null],
+    // A server Scout has no region for: any of them may have reset it.
+    [undefined, "2027-01-06T12:00Z", 200],
+    [undefined, "2027-01-06T18:00Z", null],
+  ] as const)(
+    "a gain on %s recorded at %s is settled by that server's own reset",
+    (region, at, gained) => {
+      const result = evaluateRankEvidence(
+        gainDare(
+          { tier: "gold", division: 4, lp: 10, wins: 60, losses: 50 },
+          "2027-01-02T00:00:00.000Z",
+        ),
+        evidence([]),
+        new Map([
+          [
+            "T1",
+            {
+              rank: { tier: "gold", division: 2, lp: 10, wins: 70, losses: 52 },
+              at: new Date(at),
+              region,
+            },
+          ],
+        ]),
+      );
+      expect(result.achieved).toBe(gained !== null);
+      expect(result.rank?.targets[0]?.normalizedDelta).toBe(gained);
+    },
+  );
+
+  test.each([
+    {
+      name: "counts a climb into Master as its LP, not the gap between tiers",
+      baseline: { tier: "diamond", division: 1, lp: 99, wins: 60, losses: 50 },
+      current: { tier: "master", division: 1, lp: 20, wins: 62, losses: 51 },
+      gained: 21,
+    },
+    {
+      name: "states no gain once a new season has begun",
+      baseline: { tier: "silver", division: 4, lp: 0, wins: 60, losses: 50 },
+      current: { tier: "gold", division: 1, lp: 20, wins: 5, losses: 3 },
+      gained: null,
+    },
+  ] as const)("rank gain $name", ({ baseline, current, gained }) => {
+    const result = evaluateRankEvidence(
+      gainDare(baseline, "2026-02-01T00:00:00.000Z"),
+      evidence([]),
+      new Map([["T1", { rank: current, at: HELD_AT }]]),
+    );
+    expect(result.achieved).toBe(false);
+    expect(result.rank?.targets[0]).toMatchObject({
+      normalizedDelta: gained,
+      goalMet: false,
+    });
+  });
+});
 
 describe("Dare activation evaluation", () => {
   test("freezes the latest exact N baseline samples and their source IDs", () => {
@@ -215,7 +305,7 @@ describe("Dare rank and improvement evaluation", () => {
     const result = evaluateRankEvidence(
       dare,
       evidence([]),
-      new Map([["T1", current]]),
+      new Map([["T1", { rank: current, at: HELD_AT }]]),
     );
     expect(result.achieved).toBe(true);
     expect(result.rank?.targets[0]).toMatchObject({
@@ -251,7 +341,13 @@ describe("Dare rank and improvement evaluation", () => {
       dare,
       evidence([]),
       new Map([
-        ["T1", { tier: "gold", division: 3, lp: 49, wins: 1, losses: 2 }],
+        [
+          "T1",
+          {
+            rank: { tier: "gold", division: 3, lp: 49, wins: 1, losses: 2 },
+            at: HELD_AT,
+          },
+        ],
       ]),
     );
     expect(result.achieved).toBe(false);
@@ -373,7 +469,13 @@ test("treats every Master-plus tier as above lower tiers regardless of LP", () =
     dare,
     evidence([]),
     new Map([
-      ["T1", { tier: "challenger", division: 1, lp: 0, wins: 1, losses: 2 }],
+      [
+        "T1",
+        {
+          rank: { tier: "challenger", division: 1, lp: 0, wins: 1, losses: 2 },
+          at: HELD_AT,
+        },
+      ],
     ]),
   );
   expect(result.achieved).toBe(true);

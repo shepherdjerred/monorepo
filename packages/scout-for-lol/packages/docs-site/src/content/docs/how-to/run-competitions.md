@@ -67,7 +67,15 @@ Choose either:
 - **Season** — the competition follows a League season's boundaries.
 
 Use a season for a climb race that should end when the season does; use fixed
-dates for anything shorter. A season changes only the dates. Game version and
+dates for anything shorter. Riot resets everyone's rank once a year, and a rank
+climb that would run past that ends there: the final standings use each player's
+last rank before their own server closed. Scout says so when you create one.
+A climb that starts once the first of Riot's servers has closed for the reset
+belongs to the new season: each player counts from when ranked opens again on
+their server, and joins the standings once they are placed.
+If Riot does not answer for a player when a competition ends, Scout uses the last
+rank it recorded for them, and lists them as "No rank recorded" when it has none.
+A season changes only the dates. Game version and
 queues decide which matches count. Fixed dates mean local day start through
 local day end in the **Competition timezone**, including on daylight-saving
 transitions.

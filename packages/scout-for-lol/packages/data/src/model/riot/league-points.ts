@@ -6,6 +6,7 @@ import {
   type Division,
 } from "#src/model/riot/division.ts";
 import { TierSchema, type Tier } from "#src/model/riot/tier.ts";
+import type { Region } from "#src/model/riot/league-account.ts";
 import { rankResetBetween } from "#src/seasons.ts";
 import { startCase } from "#src/util.ts";
 
@@ -76,19 +77,28 @@ export function ladderPointsBetween(from: RankLike, to: RankLike): number {
  * `SEASONS`. A lower game total backs that up, since a season never loses
  * games: it catches a reset whose window is wrong or missing, but only for
  * someone who had played more games before it than since.
+ *
+ * Give the account's `region` wherever the change decides a result: servers
+ * reset up to a day apart, and without it any of them may have.
  */
 export function ladderPointsChange(
   previous: RankAt | undefined,
   next: RankAt | undefined,
+  region?: Region,
 ): number | null {
   if (previous === undefined || next === undefined) return null;
   const from = previous.rank;
   const to = next.rank;
   if (to.wins + to.losses < from.wins + from.losses) return null;
-  if (rankResetBetween(previous.at, next.at, MASTER_PLUS.has(from.tier))) {
+  const wasMasterOrAbove = isMasterOrAbove(from.tier);
+  if (rankResetBetween(previous.at, next.at, wasMasterOrAbove, region)) {
     return null;
   }
   return ladderPointsBetween(from, to);
+}
+
+export function isMasterOrAbove(tier: Tier): boolean {
+  return MASTER_PLUS.has(tier);
 }
 
 export function tierToOrdinal(tier: Tier): number {

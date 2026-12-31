@@ -1,9 +1,7 @@
 import {
   DareProgressSchema,
   DareSqlEvidenceSchema,
-  rankToSimpleString,
   rankToString,
-  type DareActivation,
   type DareProgress,
   type DareSqlCompilation,
 } from "@scout-for-lol/data";
@@ -12,6 +10,13 @@ import {
   type RiotMatchId,
 } from "@scout-for-lol/domain/identity/brands.ts";
 import { z } from "zod";
+import {
+  directionOf,
+  rankDirection,
+  rankGainText,
+  type ProgressDirection,
+  rankGoalTarget,
+} from "#src/dares/presentation/dare-rank-text.ts";
 
 const SourceReferenceSchema = z.array(
   z.union([
@@ -45,22 +50,6 @@ function currentStreak(rows: readonly { matched: boolean | null }[]): number {
   return length;
 }
 
-function rankGoalTarget(
-  goal: Extract<DareActivation, { kind: "rank" }>["goal"],
-): string {
-  if (goal.kind === "gain") {
-    return `${goal.normalizedLp.toString()} normalized LP`;
-  }
-  const rank = {
-    tier: goal.tier,
-    division: goal.division,
-    lp: goal.lp ?? 0,
-    wins: 0,
-    losses: 0,
-  };
-  return goal.lp === undefined ? rankToSimpleString(rank) : rankToString(rank);
-}
-
 function activationConditions(
   compilation: DareSqlCompilation,
   latest: ReturnType<typeof parseEvidence> | null,
@@ -77,7 +66,7 @@ function activationConditions(
       current: rankToString(target.current),
       target: rankGoalTarget(activation.goal),
       remaining:
-        activation.goal.kind === "gain"
+        activation.goal.kind === "gain" && target.normalizedDelta !== null
           ? Math.max(0, activation.goal.normalizedLp - target.normalizedDelta)
           : null,
       matchedGames: 0,
@@ -202,15 +191,6 @@ function conditionRegressed(
   );
 }
 
-function rankDelta(evidence: ParsedEvidence | null): number {
-  return (
-    evidence?.rank?.targets.reduce(
-      (total, target) => total + target.normalizedDelta,
-      0,
-    ) ?? 0
-  );
-}
-
 function improvementRegressed(
   compilation: DareSqlCompilation,
   latest: ParsedEvidence,
@@ -233,7 +213,7 @@ function improvementRegressed(
 type ChangeState = {
   material: boolean;
   raceChanged: boolean;
-  regressed: boolean;
+  direction: ProgressDirection;
 };
 
 function changeState(
@@ -242,14 +222,14 @@ function changeState(
   previous: ParsedEvidence | null,
 ): ChangeState {
   if (latest === null) {
-    return { material: false, raceChanged: false, regressed: false };
+    return { material: false, raceChanged: false, direction: "advance" };
   }
   if (latest.rank !== null) {
     const material = changed(latest.rank.targets, previous?.rank?.targets);
     return {
       material,
       raceChanged: false,
-      regressed: material && rankDelta(latest) < rankDelta(previous),
+      direction: rankDirection(latest, previous),
     };
   }
   if (latest.improvement !== null) {
@@ -273,13 +253,14 @@ function changeState(
     return {
       material,
       raceChanged: false,
-      regressed:
-        material && improvementRegressed(compilation, latest, previous),
+      direction: directionOf(
+        improvementRegressed(compilation, latest, previous),
+      ),
     };
   }
   if (latest.race !== null) {
     const raceChanged = changed(latest.race.leaders, previous?.race?.leaders);
-    return { material: raceChanged, raceChanged, regressed: false };
+    return { material: raceChanged, raceChanged, direction: "advance" };
   }
   const latestConditions = sqlProgressConditions(compilation, latest);
   const previousConditions = sqlProgressConditions(compilation, previous);
@@ -295,7 +276,7 @@ function changeState(
   return {
     material,
     raceChanged: false,
-    regressed,
+    direction: directionOf(regressed),
   };
 }
 
@@ -313,7 +294,7 @@ function materialChange(input: {
       : `Race leader: ${race?.leaders.join(", ") ?? "unknown"}.`
     : `SQL progress changed after match ${input.row.matchId}.`;
   return {
-    kind: input.change.regressed ? "regression" : "advance",
+    kind: input.change.direction,
     matchId: input.row.matchId,
     occurredAt: input.row.gameEndAt.toISOString(),
     summary,
@@ -374,7 +355,7 @@ function activeSummary(input: {
     return evidence.rank.targets
       .map(
         (target) =>
-          `${target.targetKey}: ${rankToString(target.current)} (${target.normalizedDelta >= 0 ? "+" : ""}${target.normalizedDelta.toString()} normalized LP)`,
+          `${target.targetKey}: ${rankToString(target.current)} (${rankGainText(target.normalizedDelta)})`,
       )
       .join("; ");
   }

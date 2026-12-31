@@ -18,6 +18,7 @@ import type {
   DareProof,
   DareSettlementSummary,
 } from "#src/dares/settlement/dare-settle-types.ts";
+import { currentDareRanks } from "#src/dares/settlement/dare-current-ranks.ts";
 import { claimActiveDareSettlement } from "#src/dares/settlement/dare-settlement-claim.ts";
 import {
   decisiveTargetDependencies,
@@ -25,11 +26,9 @@ import {
 } from "#src/dares/sql/dare-sql.ts";
 import type { Db, ExtendedPrismaClient } from "#src/database/index.ts";
 import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
-import { getLatestRankAfterAndAtOrBefore } from "#src/league/model/rank-history.ts";
 import {
   DareContractSchema,
   DareSqlCompilationSchema,
-  LeaguePuuidSchema,
   resolveQueueTypeFromGame,
   type DareContract,
   type DareSqlEvidence,
@@ -190,27 +189,13 @@ async function evaluateContract(
   if (contract.activation.kind === "improvement") {
     return evaluateImprovementEvidence(contract, sqlEvidence);
   }
-  if (contract.activation.kind !== "rank") return sqlEvidence;
-  const snapshots = contract.activationSnapshot?.targets.filter(
-    (target) => target.kind === "rank",
+  const { activation } = contract;
+  if (activation.kind !== "rank") return sqlEvidence;
+  return evaluateRankEvidence(
+    contract,
+    sqlEvidence,
+    await currentDareRanks({ ...contract, activation }, end, prismaClient),
   );
-  if (snapshots?.length !== contract.targets.length) {
-    throw new Error("Rank Dare is missing activation snapshots.");
-  }
-  const ranks = new Map<string, (typeof snapshots)[number]["baseline"]>();
-  for (const snapshot of snapshots) {
-    const current = await getLatestRankAfterAndAtOrBefore(
-      LeaguePuuidSchema.parse(snapshot.sourcePuuid),
-      contract.activation.queue,
-      {
-        afterTimestamp: new Date(contract.activationAt).getTime(),
-        timestamp: end.getTime(),
-      },
-      prismaClient,
-    );
-    ranks.set(snapshot.targetKey, current ?? snapshot.baseline);
-  }
-  return evaluateRankEvidence(contract, sqlEvidence, ranks);
 }
 
 export function dareSqlUsesEvidenceTargetDependencies(

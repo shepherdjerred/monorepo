@@ -55,13 +55,14 @@ function compilation(activation: DareActivation) {
 async function seedActivatingDare(
   activation: DareActivation,
   requestedAt = NOW,
+  puuids = [PUUID],
 ) {
   const playerId = PlayerIdSchema.parse(
     await createTrackedTestPlayer(db, {
       alias: "Activation Player",
       serverId: SERVER,
       discordId: TARGET,
-      accounts: [PUUID],
+      accounts: puuids,
       creatorDiscordId: CHALLENGER,
       createdAt: new Date("2026-01-01T00:00:00.000Z"),
     }),
@@ -71,7 +72,10 @@ async function seedActivatingDare(
     discordId: TARGET,
     playerId,
     alias: "Activation Player",
-    accounts: [{ puuid: PUUID, trackingStartedAt: "2026-01-01T00:00:00.000Z" }],
+    accounts: puuids.map((puuid) => ({
+      puuid,
+      trackingStartedAt: "2026-01-01T00:00:00.000Z",
+    })),
   };
   return await db.dare.create({
     data: {
@@ -282,6 +286,80 @@ describe("Dare activation worker", () => {
     );
     expect(
       await db.dare.findUniqueOrThrow({ where: { id: timedOut.id } }),
+    ).toMatchObject({ dareState: "voided", voidReason: "activation_timeout" });
+  });
+});
+
+describe("a rank Dare asked for during Riot's yearly reset", () => {
+  test("waits for ranked to open again on the target's server", async () => {
+    const closed = new Date("2027-01-07T12:00:00.000Z");
+    const dare = await seedActivatingDare(
+      {
+        kind: "rank",
+        queue: "solo",
+        goal: { kind: "gain", normalizedLp: 10 },
+      },
+      closed,
+    );
+    await expect(
+      activatePendingDares(
+        {
+          prismaClient: db,
+          getRank: async () => {
+            throw new Error("Riot must not be asked while ranked is closed");
+          },
+          executeSql: async () => NO_SQL_EVIDENCE,
+          clock: () => closed,
+        },
+        closed,
+      ),
+    ).resolves.toEqual({ activated: 0, voided: 0, retrying: 1 });
+    expect(
+      await db.dare.findUniqueOrThrow({ where: { id: dare.id } }),
+    ).toMatchObject({ dareState: "activating" });
+  });
+
+  test("gets its day from the last server's opening when the wait is longer", async () => {
+    const requestedAt = new Date("2027-01-06T13:00:00.000Z");
+    const servers = [
+      { puuid: PUUID, region: "OCEANIA" },
+      { puuid: LATER_PUUID, region: "EU_WEST" },
+      { puuid: leagueTestPuuid(73), region: "AMERICA_NORTH" },
+    ] as const;
+    const dare = await seedActivatingDare(
+      {
+        kind: "rank",
+        queue: "solo",
+        goal: { kind: "reach", tier: "silver", division: 4 },
+      },
+      requestedAt,
+      servers.map(({ puuid }) => puuid),
+    );
+    for (const { puuid, region } of servers) {
+      await db.account.updateMany({ where: { puuid }, data: { region } });
+    }
+    const checkAt = async (at: string) => {
+      const now = new Date(at);
+      return await activatePendingDares(
+        {
+          prismaClient: db,
+          getRank: async () => ({ status: "error" }),
+          executeSql: async () => NO_SQL_EVIDENCE,
+          clock: () => now,
+        },
+        now,
+      );
+    };
+    const retried = { activated: 0, voided: 0, retrying: 1 };
+
+    // North America opens at 20:00 on January 7, 31 hours after the request.
+    await expect(checkAt("2027-01-07T19:00Z")).resolves.toEqual(retried);
+    await expect(checkAt("2027-01-08T19:45Z")).resolves.toEqual(retried);
+    await expect(checkAt("2027-01-08T20:00Z")).resolves.toMatchObject({
+      voided: 1,
+    });
+    expect(
+      await db.dare.findUniqueOrThrow({ where: { id: dare.id } }),
     ).toMatchObject({ dareState: "voided", voidReason: "activation_timeout" });
   });
 });
