@@ -215,7 +215,7 @@ export function createBehaviorConfig() {
     sources: {
       flag: createFlagConfigSource({
         targetingKey: "support",
-        kinds: { [replies]: "boolean", [codeDrafts]: "boolean" },
+        kinds: { repliesEnabled: "boolean", codeDraftsEnabled: "boolean" },
       }),
     },
     definition: {
