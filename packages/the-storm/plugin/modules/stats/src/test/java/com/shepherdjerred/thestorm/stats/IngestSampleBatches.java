@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.stats;
 
 import com.shepherdjerred.thestorm.stats.app.GameCounterWire;
+import com.shepherdjerred.thestorm.stats.app.GateWire;
 import com.shepherdjerred.thestorm.stats.app.PlayerJourney;
 import com.shepherdjerred.thestorm.stats.app.SeasonalWire;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
@@ -132,12 +133,20 @@ final class IngestSampleBatches {
             List.of(
                 new StatsWire.CreativePlotSnapshot(
                     1, 2, ALICE, "Alice", "Tower", "Tall", "minecraft:plains", 64, 128, 4.5, 2, 1)),
-            List.of(
-                new StatsWire.StargateNetworkSnapshot("north", "town", "Alice", "Rivermouth", 3)),
+            List.of(stargate()),
             List.of(
                 new StatsWire.RwfBotSnapshot("brawler", "Brawler", 10, 6, 40, 12, 3, 2, 27.5, 4.1)),
             List.of(new StatsWire.RwfMapSnapshot("dust", 5, 3, 2, 0, 240_000L, 40, 5, 3)),
             sampleSeasonal()));
+  }
+
+  static GateWire.Network stargate() {
+    return new GateWire.Network(
+        new GateWire.NetworkHeader("north", "town", "Alice", "Rivermouth"),
+        3,
+        List.of(
+            new GateWire.Owner(ALICE, 2, "2026-12-20T12:00:00Z"),
+            new GateWire.Owner(BOB, 1, null)));
   }
 
   private static StatsWire.ProtectionDenialsEvent protectionDenials() {
@@ -228,7 +237,9 @@ final class IngestSampleBatches {
             List.of(
                 new StatsWire.CreativePlotSnapshot(
                     0, 0, BOB, "Bob", null, null, "minecraft:plains", -47, -47, 0.0, 0, 0)),
-            List.of(new StatsWire.StargateNetworkSnapshot("wild", "public", null, null, 0)),
+            List.of(
+                new GateWire.Network(
+                    new GateWire.NetworkHeader("wild", "public", null, null), 0, null)),
             List.of(),
             List.of(),
             null));

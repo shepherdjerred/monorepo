@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.stats.app.DetailsWire;
 import com.shepherdjerred.thestorm.stats.app.GameCounterWire;
+import com.shepherdjerred.thestorm.stats.app.GateWire;
 import com.shepherdjerred.thestorm.stats.app.SeasonalWire;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.app.SurvivalWire;
@@ -44,6 +45,8 @@ final class DetailContractTest {
           Map.entry("nationFields", DetailsWire.Nation.class),
           Map.entry("townDayFields", DetailsWire.TownDay.class),
           Map.entry("townVisitFields", DetailsWire.TownVisit.class),
+          Map.entry("stargateNetworkFields", GateWire.Network.class),
+          Map.entry("gateOwnerFields", GateWire.Owner.class),
           Map.entry("survivalRunFields", SurvivalWire.Run.class),
           Map.entry("survivalRunPlayerFields", SurvivalWire.Player.class),
           Map.entry("survivalUpgradeFields", SurvivalWire.Upgrades.class),
@@ -59,6 +62,7 @@ final class DetailContractTest {
   @Test
   void recordsAndLimitsMatchTheContract() throws IOException {
     var contract = IngestFixtures.readContract(JSON);
+    assertThat(GateWire.MAX_OWNERS).isEqualTo(contract.required("maxGateOwners").asInt());
     // IngestContractTest covers the types up to and including the gameplay totals.
     var types = strings(contract.required("eventTypes"));
     assertThat(types.subList(types.indexOf(GameCounterWire.TYPE) + 1, types.size()))

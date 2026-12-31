@@ -1,8 +1,12 @@
+import path from "node:path";
 import type { Bot } from "mineflayer";
 import { Vec3 } from "vec3";
+import { expect } from "vitest";
+import { z } from "zod";
 import { test } from "#e2e/fixtures.ts";
 import { waitForMessage, waitUntil } from "#e2e/harness/bot.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
+import { copyStormDatabase, querySqlite } from "#e2e/harness/storm-data.ts";
 import {
   buildClassicStargateFrame,
   openStargateSign,
@@ -47,7 +51,9 @@ async function setMechanic(
 test("Mechanic levels cap total gates, and a player can own four always-open gates and create another after removal", async ({
   bot,
   rcon,
+  server,
 }) => {
+  const started = Date.now();
   await setMechanic(bot, rcon, 2, "II");
   await rcon.command("forceload add 496 -16 544 0");
   await rcon.command("fill 496 69 0 545 69 5 minecraft:stone");
@@ -87,4 +93,26 @@ test("Mechanic levels cap total gates, and a player can own four always-open gat
     return result.includes("Test passed");
   });
   await editGate(bot, rcon, 4, /Stargate Gate4 created/u);
+
+  const database = await copyStormDatabase(
+    server,
+    path.join(import.meta.dirname, "../../../.cache/e2e/stargate-limit"),
+  );
+  const gates = z
+    .array(z.object({ name: z.string(), built_at: z.number() }))
+    .parse(
+      await querySqlite(
+        database,
+        "SELECT name, built_at FROM mechanics_stargate_gate WHERE name LIKE 'Gate_' ORDER BY name",
+      ),
+    );
+  expect(gates.map(({ name }) => name)).toEqual([
+    "Gate1",
+    "Gate2",
+    "Gate3",
+    "Gate4",
+  ]);
+  // Minutes of slack: the server has its own clock.
+  for (const gate of gates)
+    expect(Math.abs(gate.built_at - started)).toBeLessThan(10 * 60_000);
 });

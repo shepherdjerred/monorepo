@@ -229,6 +229,8 @@ Eleven event types carry details the snapshots don't: `town_details` (roster, ro
 
 The game sends detail events only after `GET /api/v1/ingest/capabilities` answers `details: true`. It must wait for `arenaRunDetails`, `townVisits` and `sharedPlay` before it sends run details, `town_visits` and `shared_play_optins`: a build without them refuses those events. A game server without them leaves the tables empty, so either side can deploy first. A town's `claimLimit` (the most chunks the game lets it hold now, staff grants included) waits for `townClaimLimits: true` in the same way, and is null in `town_details` until then.
 
+A Stargate network's `gateOwners` (each owner's number of gates and newest build time) waits for `gateOwners: true` in the same way. It is kept in `stargate_gate_owners` for counting only: owner UUIDs never appear in a public answer. `stargate_networks.gate_owners_known` is 0 when the game sent no list, which means unknown, not zero.
+
 ## Player Heads
 
 Player snapshots carry `skinTextureHash` (`playerSnapshotFields`): the Mojang texture id of the player's skin, lowercase hex, 16-64 characters. `null` means no custom skin is known, so the site draws its generated avatar; that is the intended display, not a fallback. Plugin builds that predate the field omit the key. Only a non-null hash updates `players.skin_texture_hash`, so an absent key or a `null` never erases a known skin, and an out-of-order snapshot never rewinds it.

@@ -28,6 +28,11 @@ public interface StargateStore {
     return createGate(gate);
   }
 
+  /** As {@link #indexGate}, for a gate a player has just built: also records when. */
+  default CompletableFuture<Void> buildGate(StargateNetwork network, Stargate gate) {
+    return indexGate(network, gate);
+  }
+
   CompletableFuture<Void> createNetworkAndGate(StargateNetwork network, Stargate gate);
 
   CompletableFuture<Boolean> deleteGate(UUID id);

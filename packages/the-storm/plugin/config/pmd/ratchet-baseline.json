@@ -750,7 +750,7 @@
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/app/StatsConfig.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/app/StatsService.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/app/StatsStore.java": 1,
-    "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/app/StatsWire.java": 49,
+    "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/app/StatsWire.java": 48,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/app/StatsWrite.java": 3,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/domain/CombatClassifier.java": 1,
     "modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/domain/ConnectionFunnel.java": 1,

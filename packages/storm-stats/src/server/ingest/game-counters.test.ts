@@ -163,6 +163,7 @@ test("announces the capabilities the game waits for", async () => {
       arenaRunDetails: true,
       details: true,
       townClaimLimits: true,
+      gateOwners: true,
       gameCounters: true,
       sharedPlay: true,
       townVisits: true,

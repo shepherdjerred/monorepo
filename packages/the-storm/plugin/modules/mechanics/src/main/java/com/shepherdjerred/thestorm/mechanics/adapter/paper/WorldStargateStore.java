@@ -202,7 +202,7 @@ public final class WorldStargateStore implements StargateStore, Listener {
     var network = Optional.ofNullable(networks.get(gate.networkId())).orElseThrow();
     world.write(gate, network);
     gates.put(gate.id(), gate);
-    return cache(index.indexGate(network, gate), "create " + gate.name());
+    return cache(index.buildGate(network, gate), "create " + gate.name());
   }
 
   @Override

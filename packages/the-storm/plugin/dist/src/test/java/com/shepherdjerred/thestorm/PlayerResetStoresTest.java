@@ -93,7 +93,8 @@ final class PlayerResetStoresTest {
       await(
           new com.shepherdjerred.thestorm.mail.adapter.db.JooqPlayerReset(database).reset(player));
       await(
-          new com.shepherdjerred.thestorm.mechanics.adapter.db.JooqStargateStore(database)
+          new com.shepherdjerred.thestorm.mechanics.adapter.db.JooqStargateStore(
+                  database, InstantSource.system())
               .resetPlayer(player));
       await(new com.shepherdjerred.thestorm.qol.adapter.db.JooqPlayerReset(database).reset(player));
       await(

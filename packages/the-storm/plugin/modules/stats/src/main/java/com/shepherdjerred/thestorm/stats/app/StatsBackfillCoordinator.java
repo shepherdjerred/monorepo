@@ -43,6 +43,7 @@ public final class StatsBackfillCoordinator {
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private final StatsService service;
+  private final GateWire gateWire;
   private final StatsAnalyticsPorts ports;
   private final PlayerSnapshotAssembler assembler;
   private final VanillaPlayerData vanillaData;
@@ -86,6 +87,7 @@ public final class StatsBackfillCoordinator {
 
   public StatsBackfillCoordinator(Dependencies deps, InstantSource time, Logger logger) {
     this.service = deps.service();
+    this.gateWire = new GateWire(service);
     this.ports = deps.ports();
     this.assembler = deps.assembler();
     this.vanillaData = deps.vanillaData();
@@ -133,7 +135,8 @@ public final class StatsBackfillCoordinator {
     var gatesFuture =
         ports.stargateStats().isEmpty()
             ? CompletableFuture.completedFuture(List.<StargateStatsRead.NetworkSummary>of())
-            : safe(ports.stargateStats().orElseThrow().networks(), List.of(), "stargate networks");
+            : safe(
+                gateWire.read(ports.stargateStats().orElseThrow()), List.of(), "stargate networks");
     var botsFuture =
         ports.rwfBotsAnalytics().isEmpty()
             ? CompletableFuture.completedFuture(
@@ -179,7 +182,7 @@ public final class StatsBackfillCoordinator {
     var townNames = SeasonalWire.townNamesById(a.names().towns());
     var shopMarket = a.market().map(m -> toShopMarket(m, names)).orElse(null);
     var plots = toCreativePlots(a.plots(), names);
-    var stargates = toStargateNetworks(gates, names, townNames);
+    var stargates = gateWire.toWire(gates, names, townNames);
     var bots = RwfWire.bots(b.gb().bots());
     var maps = RwfWire.maps(b.ms().maps());
     var seasonal = b.ms().seasonal().map(s -> SeasonalWire.toSnapshot(s, names)).orElse(null);
@@ -546,21 +549,6 @@ public final class StatsBackfillCoordinator {
                 Math.max(0.0, p.avgRating()),
                 Math.max(0, p.ratingCount()),
                 Math.max(0, p.trustedCount())))
-        .toList();
-  }
-
-  private static List<StatsWire.StargateNetworkSnapshot> toStargateNetworks(
-      List<StargateStatsRead.NetworkSummary> networks,
-      Map<UUID, String> playerNames,
-      Map<UUID, String> townNames) {
-    return networks.stream()
-        .map(n ->
-            new StatsWire.StargateNetworkSnapshot(
-                n.name(),
-                n.kind(),
-                n.ownerUuid() == null ? null : resolveName(n.ownerUuid(), playerNames),
-                n.townId() == null ? null : townNames.get(n.townId()),
-                Math.max(0, n.gateCount())))
         .toList();
   }
 

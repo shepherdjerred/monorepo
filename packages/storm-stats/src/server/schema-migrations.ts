@@ -18,6 +18,11 @@ export function migrateLegacyColumns(db: Database): void {
   if (!columnNamesFor(db, "town_details").has("claim_limit")) {
     db.run("ALTER TABLE town_details ADD COLUMN claim_limit INTEGER;");
   }
+  if (!columnNamesFor(db, "stargate_networks").has("gate_owners_known")) {
+    db.run(
+      "ALTER TABLE stargate_networks ADD COLUMN gate_owners_known INTEGER NOT NULL DEFAULT 0;",
+    );
+  }
 }
 
 function migrateSurvivalRunColumns(db: Database): void {

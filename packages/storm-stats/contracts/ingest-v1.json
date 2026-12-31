@@ -141,6 +141,7 @@
   "maxFriendPairs": 4096,
   "maxShopTrades": 250,
   "townRoles": ["owner", "assistant", "member"],
+  "maxGateOwners": 200,
   "maxDetailTowns": 512,
   "maxTownDays": 500,
   "maxSharedPlayOptIns": 5000,
@@ -945,8 +946,10 @@
     "kind",
     "ownerName",
     "townName",
-    "gateCount"
+    "gateCount",
+    "gateOwners"
   ],
+  "gateOwnerFields": ["ownerUuid", "gates", "newestBuiltAt"],
   "rwfBotFields": [
     "personalityId",
     "displayName",

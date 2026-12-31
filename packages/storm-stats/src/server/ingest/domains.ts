@@ -2,10 +2,12 @@ import type { Database } from "bun:sqlite";
 import type {
   DomainSnapshots,
   EconomySummarySnapshot,
+  IngestStargateNetwork,
   ShopMarketSnapshot,
   TownSummarySnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import type { IngestEvent } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import { wasReset } from "@shepherdjerred/storm-stats/server/details/player-reset.ts";
 import { ensurePlayerRow } from "./sessions.ts";
 
 export function applyRwfMatchCompleted(
@@ -224,6 +226,39 @@ function replaceShopMarket(
   }
 }
 
+function applyStargateNetworks(
+  db: Database,
+  capturedAt: string,
+  networks: readonly IngestStargateNetwork[],
+): void {
+  db.run("DELETE FROM stargate_networks; DELETE FROM stargate_gate_owners;");
+  const addNetwork = db.query(
+    `INSERT INTO stargate_networks (
+      name, kind, owner_name, town_name, gate_count, gate_owners_known
+    ) VALUES (?, ?, ?, ?, ?, ?)`,
+  );
+  const addOwner = db.query(
+    `INSERT INTO stargate_gate_owners (
+      network_name, owner_uuid, gates, newest_built_at, captured_at
+    ) VALUES (?, ?, ?, ?, ?)`,
+  );
+  for (const n of networks) {
+    const known = n.gateOwners === undefined ? 0 : 1;
+    addNetwork.run(n.name, n.kind, n.ownerName, n.townName, n.gateCount, known);
+    for (const owner of n.gateOwners ?? []) {
+      if (!wasReset(db, owner.ownerUuid, capturedAt)) {
+        addOwner.run(
+          n.name,
+          owner.ownerUuid,
+          owner.gates,
+          owner.newestBuiltAt,
+          capturedAt,
+        );
+      }
+    }
+  }
+}
+
 function replaceDomainTables(db: Database, snap: DomainSnapshots): void {
   if (snap.shopMarket !== null) {
     replaceShopMarket(db, snap.capturedAt, snap.shopMarket);
@@ -254,15 +289,7 @@ function replaceDomainTables(db: Database, snap: DomainSnapshots): void {
     }
   }
   if (snap.stargateNetworks !== null) {
-    db.query("DELETE FROM stargate_networks").run();
-    const insertNet = db.query(
-      `INSERT INTO stargate_networks (
-        name, kind, owner_name, town_name, gate_count
-      ) VALUES (?, ?, ?, ?, ?)`,
-    );
-    for (const n of snap.stargateNetworks) {
-      insertNet.run(n.name, n.kind, n.ownerName, n.townName, n.gateCount);
-    }
+    applyStargateNetworks(db, snap.capturedAt, snap.stargateNetworks);
   }
   if (snap.rwfBots !== null) {
     db.query("DELETE FROM rwf_bots").run();

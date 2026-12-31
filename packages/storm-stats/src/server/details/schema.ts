@@ -155,5 +155,24 @@ export function initializeDetailSchema(db: Database): void {
       PRIMARY KEY (event_id, year, activity_id, player_uuid)
     );
     CREATE INDEX IF NOT EXISTS idx_seasonal_standings_player ON seasonal_standings(player_uuid);
+
+    CREATE TABLE IF NOT EXISTS stargate_networks (
+      name TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      owner_name TEXT,
+      town_name TEXT,
+      gate_count INTEGER NOT NULL DEFAULT 0,
+      gate_owners_known INTEGER NOT NULL DEFAULT 0
+    );
+    -- Whose gates each Stargate network holds, for counting only. The UUIDs never
+    -- leave the server. Complete for a network with gate_owners_known = 1.
+    CREATE TABLE IF NOT EXISTS stargate_gate_owners (
+      network_name TEXT NOT NULL,
+      owner_uuid TEXT NOT NULL,
+      gates INTEGER NOT NULL,
+      newest_built_at TEXT,
+      captured_at TEXT NOT NULL,
+      PRIMARY KEY (network_name, owner_uuid)
+    );
   `);
 }

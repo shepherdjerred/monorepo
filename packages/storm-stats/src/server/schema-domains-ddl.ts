@@ -351,14 +351,6 @@ CREATE TABLE IF NOT EXISTS creative_plots (
 
 CREATE INDEX IF NOT EXISTS idx_creative_plots_owner ON creative_plots(owner_uuid);
 
-CREATE TABLE IF NOT EXISTS stargate_networks (
-  name TEXT PRIMARY KEY,
-  kind TEXT NOT NULL,
-  owner_name TEXT,
-  town_name TEXT,
-  gate_count INTEGER NOT NULL DEFAULT 0
-);
-
 CREATE TABLE IF NOT EXISTS server_health_samples (
   captured_at TEXT PRIMARY KEY,
   tps_1m REAL NOT NULL,
