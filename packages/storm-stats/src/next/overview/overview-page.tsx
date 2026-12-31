@@ -37,7 +37,8 @@ function WeekNumbers({ data }: { readonly data: OverviewWeekResponse }) {
           <b>{formatInt(data.players)}</b> players
         </span>
         <span>
-          <b>{formatInt(data.newPlayers)}</b> new faces
+          <b>{formatInt(data.newPlayers)}</b> new{" "}
+          {data.newPlayers === 1 ? "face" : "faces"}
         </span>
         <span>
           <b>{formatInt(data.hours)}</b> hours played
