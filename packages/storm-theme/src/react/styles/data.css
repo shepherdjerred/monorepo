@@ -70,7 +70,7 @@
 }
 .stormStatTile {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 11px;
   color: var(--storm-text-color);
   text-decoration: none;
