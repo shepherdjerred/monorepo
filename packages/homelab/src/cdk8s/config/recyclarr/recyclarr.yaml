@@ -21,7 +21,6 @@ sonarr:
     base_url: http://media-sonarr-service:8989
     api_key: !secret sonarr_api_key
     delete_old_custom_formats: true
-    replace_existing_custom_formats: true
 
     quality_definition:
       type: series
@@ -137,7 +136,6 @@ radarr:
     base_url: http://media-radarr-service:7878
     api_key: !secret radarr_api_key
     delete_old_custom_formats: true
-    replace_existing_custom_formats: true
 
     quality_definition:
       type: movie

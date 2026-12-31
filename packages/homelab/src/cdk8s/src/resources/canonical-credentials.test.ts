@@ -2,6 +2,8 @@ import { App, Chart, Testing } from "cdk8s";
 import { expect, test } from "vitest";
 import { z } from "zod";
 import { createRecyclarrDeployment } from "./torrents/recyclarr.ts";
+import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { synthManifests } from "@shepherdjerred/homelab/cdk8s/src/testing/synth-manifests.ts";
 import { createChartsDeployment } from "./charts/index.ts";
 import { createWoodpeckerCredentialBoundaries } from "./argo-applications/ci/woodpecker-credentials.ts";
 import {
@@ -53,6 +55,61 @@ test("Recyclarr and ARR provider jobs bind the same canonical credentials", asyn
   expect(serialized).not.toContain("/legacy");
   expect(serialized).toContain("/credentials/radarr/api-key");
   expect(serialized).toContain("/credentials/sonarr/api-key");
+});
+
+test("Recyclarr runs the scheduled server with a private API credential", async () => {
+  const chart = new Chart(new App(), "recyclarr-server", {
+    namespace: "media",
+  });
+  await createRecyclarrDeployment(chart);
+  const resources = synthManifests(chart);
+  expect(resources.of("OnePasswordItem")).toContainEqual(
+    expect.objectContaining({
+      metadata: expect.objectContaining({ name: "recyclarr-api-credentials" }),
+      spec: { itemPath: vaultItemPath("recyclarr-api-credentials") },
+    }),
+  );
+  expect(resources.of("Deployment")[0]).toMatchObject({
+    spec: {
+      template: {
+        spec: {
+          securityContext: { fsGroup: 1000 },
+          initContainers: [
+            {
+              name: "render-config",
+              securityContext: { runAsUser: 1000, runAsNonRoot: true },
+            },
+          ],
+          containers: [
+            {
+              env: expect.arrayContaining([
+                {
+                  name: "RECYCLARR_API_KEY",
+                  valueFrom: {
+                    secretKeyRef: {
+                      name: "recyclarr-api-credentials",
+                      key: "RECYCLARR_API_KEY",
+                    },
+                  },
+                },
+                { name: "TZ", value: "America/Los_Angeles" },
+              ]),
+              readinessProbe: { httpGet: { path: "/readyz", port: 7983 } },
+              securityContext: {
+                runAsUser: 1000,
+                runAsNonRoot: true,
+                readOnlyRootFilesystem: true,
+              },
+            },
+          ],
+        },
+      },
+    },
+  });
+  expect(JSON.stringify(resources.manifests)).not.toContain("CRON_SCHEDULE");
+  expect(resources.of("NetworkPolicy")[0]).toMatchObject({
+    spec: { policyTypes: ["Ingress", "Egress"], ingress: [] },
+  });
 });
 
 test("Charts server and CI share one owning 1Password item", () => {
