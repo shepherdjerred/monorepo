@@ -2545,6 +2545,14 @@
         "count": 1
       }
     ],
+    "support-content-moderation-enabled": [
+      {
+        "package": "@shepherdjerred/support",
+        "file": "packages/support/src/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
     "support-replies-enabled": [
       {
         "package": "@shepherdjerred/support",

@@ -48,6 +48,12 @@ export const BootstrapSchema = z.object({
   SUPPORT_HUB_TOKEN: optionalToken,
   SUPPORT_MEDIA_TOKEN: optionalToken,
   SUPPORT_STREAMBOT_TOKEN: optionalToken,
+  SUPPORT_MODERATION_WORKER_TOKEN: optionalToken,
+  SUPPORT_MODERATION_GATEWAY_KEY: optionalToken,
+  SUPPORT_SCOUT_PROD_IMAGE_ORIGIN: z.httpUrl().optional(),
+  SUPPORT_SCOUT_BETA_IMAGE_ORIGIN: z.httpUrl().optional(),
+  SUPPORT_SCOUT_PROD_IMAGE_TOKEN: optionalToken,
+  SUPPORT_SCOUT_BETA_IMAGE_TOKEN: optionalToken,
   SUPPORT_ADAPTER_CREDENTIALS: z.preprocess(
     emptyStringToUndefined,
     z.string().optional(),
@@ -197,6 +203,15 @@ export function machineCredentials(config: Bootstrap) {
         ]),
     ...gitHubCredential("ingest", config.SUPPORT_GITHUB_INGEST_TOKEN),
     ...gitHubCredential("delivery", config.SUPPORT_GITHUB_DELIVERY_TOKEN),
+    ...(config.SUPPORT_MODERATION_WORKER_TOKEN === undefined
+      ? []
+      : [
+          {
+            id: "support-moderation-worker",
+            token: config.SUPPORT_MODERATION_WORKER_TOKEN,
+            scopes: ["support:moderation:drain"],
+          },
+        ]),
     ...adapters.map(({ id, token, grants }) => ({
       id,
       token,
@@ -212,11 +227,16 @@ export function machineCredentials(config: Bootstrap) {
 export function createBehaviorConfig() {
   const replies = "support-replies-enabled";
   const codeDrafts = "support-code-drafts-enabled";
+  const moderation = "support-content-moderation-enabled";
   return defineConfig({
     sources: {
       flag: createFlagConfigSource({
         targetingKey: "support",
-        kinds: { repliesEnabled: "boolean", codeDraftsEnabled: "boolean" },
+        kinds: {
+          repliesEnabled: "boolean",
+          codeDraftsEnabled: "boolean",
+          moderationEnabled: "boolean",
+        },
       }),
     },
     definition: {
@@ -231,6 +251,12 @@ export function createBehaviorConfig() {
         sources: ["flag", "default"],
         names: { flag: codeDrafts },
         default: managedBooleanDefault(codeDrafts),
+      },
+      moderationEnabled: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        names: { flag: moderation },
+        default: managedBooleanDefault(moderation),
       },
     },
   });

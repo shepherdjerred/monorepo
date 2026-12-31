@@ -787,6 +787,7 @@ export const MAILBOX_FLAG_KEYS = [
 export type MailboxFlagKey = (typeof MAILBOX_FLAG_KEYS)[number];
 
 export const SUPPORT_BOOLEAN_FLAG_KEYS = [
+  "support-content-moderation-enabled",
   "support-code-drafts-enabled",
   "support-replies-enabled",
 ] as const;
