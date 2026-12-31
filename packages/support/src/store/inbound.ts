@@ -19,6 +19,12 @@ import {
   uniqueCollision,
 } from "./primitives.ts";
 import { scoutHistoricalSignature, sourceEventKey } from "./scout-receipts.ts";
+import {
+  attachScoutFiles,
+  type ScoutIntakeAttachments,
+} from "./scout-attachments.ts";
+import { lockScoutSenderPolicy } from "./scout-sender-policy.ts";
+import { queueScoutReceipt } from "./scout-notifications.ts";
 
 function readableChannels(channel: string): string[] {
   return channel === "scout-web" || channel === "scout-discord"
@@ -92,11 +98,7 @@ async function lockScoutSender(tx: Prisma.TransactionClient, input: Inbound) {
       "Invalid Scout conversation identity",
     );
   }
-  const key = { environment, requesterId };
-  await tx.scoutSenderPolicy.createMany({ data: key, skipDuplicates: true });
-  await tx.$queryRaw`SELECT requester_id FROM scout_sender_policy
-    WHERE environment = ${environment} AND requester_id = ${requesterId} FOR UPDATE`;
-  return { environment_requesterId: key };
+  return lockScoutSenderPolicy(tx, { environment, requesterId });
 }
 
 async function consumeScoutBudget(
@@ -230,15 +232,55 @@ async function append(
   });
 }
 
+async function recordScoutIntakeDetails(
+  tx: Prisma.TransactionClient,
+  owner: { environment: Inbound["environment"]; requesterId: string },
+  row: { number: number; revision: number },
+  {
+    key,
+    needsReceipt,
+    attachments,
+  }: {
+    key: string;
+    needsReceipt: boolean;
+    attachments: ScoutIntakeAttachments | undefined;
+  },
+) {
+  if (attachments === undefined && !needsReceipt) return;
+  const message = await tx.supportMessage.findUniqueOrThrow({
+    where: {
+      caseNumber_sequence: { caseNumber: row.number, sequence: row.revision },
+    },
+    select: { id: true },
+  });
+  if (attachments !== undefined)
+    await attachScoutFiles(tx, owner, message.id, attachments);
+  if (needsReceipt) await queueScoutReceipt(tx, owner, message.id, key);
+}
+
 export async function ingest(
   db: PrismaClient,
   input: Inbound,
   scoutDetails?: Prisma.InputJsonObject,
+  attachments?: ScoutIntakeAttachments,
 ): Promise<IngressResult> {
   const { product, environment, channel, eventId } = input;
   const key = sourceEventKey(product, environment, channel, eventId);
   const expected = signature(
-    scoutDetails === undefined ? input : { input, scoutDetails },
+    scoutDetails === undefined
+      ? input
+      : {
+          input,
+          scoutDetails,
+          ...(attachments === undefined
+            ? {}
+            : {
+                web: attachments.web,
+                discord: attachments.discord.map(
+                  ({ url: _url, ...file }) => file,
+                ),
+              }),
+        },
   );
   const where = { key };
   const original = await db.supportSourceEvent.findUnique({ where });
@@ -286,6 +328,17 @@ export async function ingest(
                 },
               })
             : await append(tx, input, existing.number, scoutDetails);
+        if (scout !== null)
+          await recordScoutIntakeDetails(
+            tx,
+            scout.environment_requesterId,
+            row,
+            {
+              key,
+              needsReceipt: scoutDetails?.["source"] === "DISCORD_DM",
+              attachments,
+            },
+          );
         await tx.supportSourceEvent.create({
           data: {
             key,

@@ -1,7 +1,4 @@
-import {
-  createConsoleTRPC,
-  type ConsoleTRPCContext,
-} from "@shepherdjerred/console-server";
+import { createConsoleTRPC } from "@shepherdjerred/console-server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { mapGitHubSupportEvent } from "./adapters/github.ts";
@@ -9,6 +6,7 @@ import {
   casePrincipal,
   hubScope,
   requireAdapter,
+  requireDeliveryAdapter,
   requireOperator,
   requireRequesterAdapter,
 } from "./access.ts";
@@ -33,44 +31,24 @@ import {
   TriageSchema,
   WatchSchema,
   WriteCaseSchema,
+  type Environment,
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import {
   ScoutConversationSchema,
+  ScoutEraseSchema,
   ScoutIntakeSchema,
   ScoutIntakeStatusSchema,
   ScoutMarkReadSchema,
   ScoutRequesterSchema,
+  ScoutRequesterScopeSchema,
   scoutSourceChannel,
 } from "@shepherdjerred/ops-model/support/scout.ts";
-import type { SupportStore } from "./store/index.ts";
-import { SupportStoreError } from "./store/primitives.ts";
-import type { CodeDraftGenerator } from "./code-drafts/generate.ts";
 import { TsmcHistoryScopeSchema } from "@shepherdjerred/ops-model/support/tsmc.ts";
-
-type Context = ConsoleTRPCContext & {
-  readonly request: Request;
-  readonly store: SupportStore;
-  readonly repliesEnabled: () => Promise<boolean>;
-  readonly codeDrafts?: CodeDraftGenerator | undefined;
-  readonly codeDraftsEnabled: () => Promise<boolean>;
-};
+import { perform, type Context } from "./router/context.ts";
+import { scoutAttachmentRouter } from "./router/scout-attachments.ts";
+import { scoutNotificationRouter } from "./router/scout-notifications.ts";
 
 const { router, publicProcedure } = createConsoleTRPC<Context>();
-
-async function perform<T>(operation: () => Promise<T>): Promise<T> {
-  try {
-    return await operation();
-  } catch (error) {
-    if (error instanceof SupportStoreError) {
-      throw new TRPCError({ code: error.code, message: error.message });
-    }
-    // Driver errors can contain SQL, connection details or support content.
-    throw new TRPCError({
-      code: "INTERNAL_SERVER_ERROR",
-      message: "Support storage operation failed",
-    });
-  }
-}
 
 const caseProcedure = publicProcedure.use(({ ctx, type, next }) => {
   const actor = casePrincipal(ctx.identity, ctx.request, type === "mutation");
@@ -90,7 +68,29 @@ async function requireRepliesEnabled(ctx: Context): Promise<void> {
   }
 }
 
+async function scoutIntakeStatus(ctx: Context, environment: Environment) {
+  const missing = ctx.missingScoutCredentials(environment);
+  if (missing.length > 0) return { ready: false, pending: missing };
+  const imported = await perform(() =>
+    ctx.store.scoutHistoryImported(environment),
+  );
+  return {
+    ready: imported,
+    pending: imported ? [] : ["frozen history import"],
+  };
+}
+
+function requireScoutWeb(ctx: Context, environment: Environment) {
+  requireAdapter(ctx.identity, {
+    product: "scout",
+    environment,
+    channel: "scout-web",
+  });
+}
+
 const adapters = router({
+  scoutAttachments: scoutAttachmentRouter,
+  scoutNotifications: scoutNotificationRouter,
   ingest: publicProcedure.input(InboundSchema).mutation(({ ctx, input }) => {
     requireRequesterAdapter(ctx.identity, input);
     if (input.channel === "github-issue") {
@@ -144,40 +144,47 @@ const adapters = router({
   scoutConversation: publicProcedure
     .input(ScoutConversationSchema)
     .query(({ ctx, input }) => {
-      requireAdapter(ctx.identity, {
-        product: "scout",
-        environment: input.environment,
-        channel: "scout-web",
-      });
+      requireScoutWeb(ctx, input.environment);
       return perform(() => ctx.store.scoutConversation(input));
+    }),
+  scoutUnread: publicProcedure
+    .input(ScoutRequesterScopeSchema)
+    .query(({ ctx, input }) => {
+      requireScoutWeb(ctx, input.environment);
+      return perform(() => ctx.store.scoutUnread(input));
     }),
   scoutIngest: publicProcedure
     .input(ScoutIntakeSchema)
-    .mutation(({ ctx, input }) => {
+    .mutation(async ({ ctx, input }) => {
       requireAdapter(ctx.identity, {
         product: "scout",
         environment: input.environment,
         channel: scoutSourceChannel(input.source),
       });
+      const { ready } = await scoutIntakeStatus(ctx, input.environment);
+      if (!ready)
+        throw new TRPCError({
+          code: "SERVICE_UNAVAILABLE",
+          message: "Scout intake has not transferred to Support",
+        });
       return perform(() => ctx.store.scoutIngest(input));
     }),
   scoutIntakeStatus: publicProcedure
     .input(ScoutIntakeStatusSchema)
     .query(({ ctx, input }) => {
       requireAdapter(ctx.identity, { product: "scout", ...input });
-      return {
-        ready: false,
-        pending: ["screenshots", "erasure", "notifications"],
-      };
+      return scoutIntakeStatus(ctx, input.environment);
+    }),
+  scoutErase: publicProcedure
+    .input(ScoutEraseSchema)
+    .mutation(({ ctx, input }) => {
+      requireScoutWeb(ctx, input.environment);
+      return perform(() => ctx.store.scoutErase(input));
     }),
   scoutMarkRead: publicProcedure
     .input(ScoutMarkReadSchema)
     .mutation(({ ctx, input }) => {
-      requireAdapter(ctx.identity, {
-        product: "scout",
-        environment: input.environment,
-        channel: "scout-web",
-      });
+      requireScoutWeb(ctx, input.environment);
       return perform(() => ctx.store.scoutMarkRead(input));
     }),
   tsmcImport: publicProcedure
@@ -204,11 +211,7 @@ const adapters = router({
   claimDelivery: publicProcedure
     .input(DeliveryClaimSchema)
     .mutation(async ({ ctx, input }) => {
-      requireAdapter(
-        ctx.identity,
-        input,
-        input.channel === "github-issue" ? "delivery" : undefined,
-      );
+      requireDeliveryAdapter(ctx.identity, input);
       await requireRepliesEnabled(ctx);
       const workerId =
         ctx.identity.kind === "machine" ? ctx.identity.id : input.workerId;
@@ -217,11 +220,7 @@ const adapters = router({
   updateDelivery: publicProcedure
     .input(DeliveryUpdateSchema)
     .mutation(({ ctx, input }) => {
-      requireAdapter(
-        ctx.identity,
-        input,
-        input.channel === "github-issue" ? "delivery" : undefined,
-      );
+      requireDeliveryAdapter(ctx.identity, input);
       return perform(() => ctx.store.updateDelivery(input));
     }),
 });

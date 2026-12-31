@@ -12,6 +12,7 @@ import {
   type CasePage,
   type DeliveryClaimSchema,
   type DeliveryUpdateSchema,
+  type Environment,
   type Inbound,
   type ListSchema,
   type Principal,
@@ -21,8 +22,10 @@ import {
 import {
   scoutInbound,
   type ScoutConversationSchema,
+  type ScoutEraseSchema,
   type ScoutIntakeSchema,
   type ScoutMarkReadSchema,
+  type ScoutRequesterScopeSchema,
 } from "@shepherdjerred/ops-model/support/scout.ts";
 import type { z } from "zod";
 import {
@@ -37,7 +40,31 @@ import { CaseWrites } from "./case-writes.ts";
 import { claimDelivery, updateDelivery } from "./delivery.ts";
 import { ingest, requesterGet, requesterList } from "./inbound.ts";
 import { SupportStoreError } from "./primitives.ts";
-import { scoutConversation, scoutMarkRead } from "./scout-history.ts";
+import {
+  eraseScoutRequester,
+  scoutConversation,
+  scoutMarkRead,
+  scoutUnread,
+} from "./scout-history.ts";
+import {
+  completeScoutDraft,
+  findScoutDownload,
+  removeScoutDraft,
+  reserveScoutDraft,
+  scoutDrafts,
+} from "./scout-attachments.ts";
+import {
+  checkScoutAttachmentJob,
+  claimScoutAttachmentJob,
+  retryScoutArchive,
+  settleScoutAttachmentJob,
+} from "./scout-attachment-jobs.ts";
+import {
+  checkScoutNotification,
+  claimScoutNotification,
+  queueScoutRejection,
+  settleScoutNotification,
+} from "./scout-notifications.ts";
 import { eraseTsmcHistory, importTsmcHistory } from "./tsmc-history.ts";
 
 function searchScope(
@@ -80,6 +107,37 @@ function queueScope(
 }
 
 export class SupportStore extends CaseWrites {
+  readonly scoutNotifications = {
+    claim: (environment: Environment) =>
+      claimScoutNotification(this.db, environment),
+    check: (input: Parameters<typeof checkScoutNotification>[1]) =>
+      checkScoutNotification(this.db, input),
+    reject: (input: Parameters<typeof queueScoutRejection>[1]) =>
+      queueScoutRejection(this.db, input),
+    settle: (input: Parameters<typeof settleScoutNotification>[1]) =>
+      settleScoutNotification(this.db, input),
+  };
+
+  readonly scoutAttachments = {
+    drafts: (input: Parameters<typeof scoutDrafts>[1]) =>
+      scoutDrafts(this.db, input),
+    reserve: (input: Parameters<typeof reserveScoutDraft>[1]) =>
+      reserveScoutDraft(this.db, input),
+    complete: (input: Parameters<typeof completeScoutDraft>[1]) =>
+      completeScoutDraft(this.db, input),
+    download: (input: Parameters<typeof findScoutDownload>[1]) =>
+      findScoutDownload(this.db, input),
+    remove: (input: Parameters<typeof removeScoutDraft>[1]) =>
+      removeScoutDraft(this.db, input),
+    retry: (input: Parameters<typeof retryScoutArchive>[1]) =>
+      retryScoutArchive(this.db, input),
+    claim: (environment: Environment) =>
+      claimScoutAttachmentJob(this.db, environment),
+    check: (input: Parameters<typeof checkScoutAttachmentJob>[1]) =>
+      checkScoutAttachmentJob(this.db, input),
+    settle: (input: Parameters<typeof settleScoutAttachmentJob>[1]) =>
+      settleScoutAttachmentJob(this.db, input),
+  };
   async list(
     actor: Principal,
     input: z.output<typeof ListSchema>,
@@ -214,15 +272,24 @@ export class SupportStore extends CaseWrites {
   scoutMarkRead(input: z.output<typeof ScoutMarkReadSchema>) {
     return scoutMarkRead(this.db, input);
   }
+  scoutErase(input: z.output<typeof ScoutEraseSchema>) {
+    return eraseScoutRequester(this.db, input);
+  }
+  scoutUnread(input: z.output<typeof ScoutRequesterScopeSchema>) {
+    return scoutUnread(this.db, input);
+  }
+  async scoutHistoryImported(environment: Environment) {
+    return (
+      (await this.db.scoutLegacyImport.count({ where: { environment } })) === 1
+    );
+  }
   scoutIngest(input: z.output<typeof ScoutIntakeSchema>) {
-    if (input.attachmentIds.length > 0 || input.discordAttachments.length > 0) {
-      throw new SupportStoreError(
-        "BAD_REQUEST",
-        "Send Scout screenshots through the current Scout inbox",
-      );
-    }
     const { body, details } = scoutInbound(input);
-    return ingest(this.db, body, details);
+    const attachments =
+      input.attachmentIds.length + input.discordAttachments.length === 0
+        ? undefined
+        : { web: input.attachmentIds, discord: input.discordAttachments };
+    return ingest(this.db, body, details, attachments);
   }
   importTsmcHistory(
     identity: ConsoleIdentity,

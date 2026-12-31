@@ -23,6 +23,10 @@ const github = {
   channel: "github-issue",
   environment: "prod",
 };
+const scoutAttachmentWorkerToken =
+  "scout-attachment-worker-token-for-local-tests";
+const scoutNotificationWorkerToken =
+  "scout-notification-worker-token-for-local-tests";
 const db = new PrismaClient({
   adapter: createDatabaseAdapter("postgresql://localhost/support_unused"),
 });
@@ -48,6 +52,16 @@ const server = createApp({
           environment: "beta",
         }),
       ],
+    },
+    {
+      id: "scout-attachments-beta",
+      token: scoutAttachmentWorkerToken,
+      scopes: ["support:adapter:scout:beta:scout-attachments"],
+    },
+    {
+      id: "scout-notifications-beta",
+      token: scoutNotificationWorkerToken,
+      scopes: ["support:adapter:scout:beta:scout-notifications"],
     },
     {
       id: "media-prod",
@@ -295,6 +309,59 @@ test("separates authenticated GitHub inlet from approved reply delivery", async 
   }
 });
 
+test("keeps Scout automatic notices in the correct stage and worker scope", async () => {
+  for (const bearer of [scoutWebToken, scoutAttachmentWorkerToken]) {
+    await expect(
+      rpc("adapters.scoutNotifications.claim", {
+        bearer,
+        input: { environment: "beta" },
+      }),
+    ).resolves.toMatchObject({ status: 403 });
+  }
+  await expect(
+    rpc("adapters.scoutNotifications.claim", {
+      bearer: scoutNotificationWorkerToken,
+      input: { environment: "prod" },
+    }),
+  ).resolves.toMatchObject({ status: 403 });
+  await expect(
+    rpc("adapters.scoutNotifications.reject", {
+      bearer: scoutNotificationWorkerToken,
+      input: {
+        environment: "beta",
+        requesterId: "discord:100000000000000001",
+        sourceId: "100000000000000002",
+        reason: "rate-limited",
+      },
+    }),
+  ).resolves.toMatchObject({ status: 403 });
+});
+
+test("scopes Scout screenshot jobs to their stage and keeps worker credentials out of web writes", async () => {
+  await expect(
+    rpc("adapters.scoutAttachments.claim", {
+      bearer: scoutWebToken,
+      input: { environment: "beta" },
+    }),
+  ).resolves.toMatchObject({ status: 403 });
+  await expect(
+    rpc("adapters.scoutAttachments.claim", {
+      bearer: scoutAttachmentWorkerToken,
+      input: { environment: "prod" },
+    }),
+  ).resolves.toMatchObject({ status: 403 });
+  await expect(
+    rpc("adapters.scoutAttachments.remove", {
+      bearer: scoutAttachmentWorkerToken,
+      input: {
+        environment: "beta",
+        requesterId: "discord:100000000000000001",
+        id: crypto.randomUUID(),
+      },
+    }),
+  ).resolves.toMatchObject({ status: 403 });
+});
+
 test("requires the exact Scout channel and stage for intake", async () => {
   const requesterId = "discord:100000000000000001";
   const input = {
@@ -315,6 +382,11 @@ test("requires the exact Scout channel and stage for intake", async () => {
   });
   expect(wrongStage.status).toBe(403);
   expect(wrongChannel.status).toBe(403);
+  const awaitingWorker = await rpc("adapters.scoutIngest", {
+    bearer: scoutWebToken,
+    input,
+  });
+  expect(awaitingWorker.status).toBe(503);
   const generic = await rpc("adapters.ingest", {
     bearer: scoutWebToken,
     input: {

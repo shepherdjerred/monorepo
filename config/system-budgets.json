@@ -634,16 +634,16 @@
     "packages/ops-model": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 15528,
-        "modules": 97,
-        "transitivePairs": 187,
-        "edgesPerModule": 0.98,
-        "exports": 976,
+        "sourceLines": 15659,
+        "modules": 99,
+        "transitivePairs": 192,
+        "edgesPerModule": 1,
+        "exports": 999,
         "entryPoints": 23,
         "versionedIds": 14,
         "workspaceDeps": 3
       },
-      "reason": "TSMC requires one shared definition of its machine grant for requester routes, import and erasure. This reuses the existing Support environment schema and case contract. The generic adapter scope has no server or operation and Scout's scope ties one Discord requester to a stage and channel, so neither can authorize a Minecraft server's legacy data. No contract is removed because the generic and Scout scopes still authorize their current workloads."
+      "reason": "AI-2638 needs stage-scoped Scout history, screenshot, and automatic receipt schemas. They reuse Support's environment and case contracts and replace the inline Discord attachment validator and repeated screenshot limit. TSMC's separate server and operation grant remains the authority for Minecraft history and erasure."
     },
     "packages/orange": {
       "mode": "growing",
@@ -886,16 +886,16 @@
     "packages/support": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 6979,
-        "modules": 40,
-        "transitivePairs": 339,
-        "edgesPerModule": 2.1,
-        "exports": 100,
+        "sourceLines": 8530,
+        "modules": 50,
+        "transitivePairs": 533,
+        "edgesPerModule": 2.2,
+        "exports": 139,
         "entryPoints": 1,
         "versionedIds": 1,
         "workspaceDeps": 14
       },
-      "reason": "TSMC requires transactional import of its legacy ticket identities, public and staff history, and agent records, plus server-scoped account erasure. This reuses the Support case and message store and transaction primitives. The Scout importer identifies Discord conversation messages and classifies their attachments. It has no SQLite ticket incarnation, staff triage or moderation decision ownership to reconcile or erase. No writer is removed in this change because SQLite must remain authoritative through import rehearsal and link reconciliation."
+      "reason": "AI-2638 needs Support to retain Scout requester history and private screenshots and reconcile automatic receipts after the legacy writer is fenced. The case and message store keeps authority over case history and idempotency. This replaces the readiness placeholder and moves inline storage error translation to the shared router context. The same store retains TSMC's transactional ticket import and server-scoped erasure. Each legacy writer remains available until its transfer is accepted."
     },
     "packages/tasknotes-server": {
       "mode": "growing",

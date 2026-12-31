@@ -10,6 +10,7 @@ import { PrismaClient } from "#prisma/client.ts";
 import {
   AdapterCaseSchema,
   caseId,
+  caseNumber,
   DraftFromCodeSchema,
   DraftSchema,
   InboundSchema,
@@ -102,6 +103,59 @@ function write({ id, revision }: WriteReceipt) {
   return { id, expectedRevision: revision, requestId: crypto.randomUUID() };
 }
 
+function legacyNotificationThrottle(discordId: string, stamp: string) {
+  return {
+    discordId,
+    inboundAt: [],
+    uploadAt: [],
+    lastAlertAt: null,
+    lastReceiptAt: stamp,
+    lastFailureNoticeAt: stamp,
+  };
+}
+
+async function expectImportedScoutState(
+  database: PrismaClient,
+  requesterId: string,
+  stampedAt: string,
+) {
+  const policy = await database.scoutSenderPolicy.findUnique({
+    where: { environment_requesterId: { environment: "beta", requesterId } },
+  });
+  expect(policy).toMatchObject({
+    lastReceiptAt: new Date(stampedAt),
+    lastFailureNoticeAt: new Date(stampedAt),
+  });
+  expect(await database.scoutNotification.count()).toBe(0);
+  await expect(store.scoutHistoryImported("beta")).resolves.toBe(true);
+  await expect(store.scoutHistoryImported("prod")).resolves.toBe(false);
+}
+
+async function expectPrivateHistoricalAttachment(requesterId: string) {
+  const file = {
+    environment: "beta",
+    requesterId,
+    id: "synthetic-screenshot",
+  } as const;
+  await expect(store.scoutAttachments.download(file)).resolves.toMatchObject({
+    id: "synthetic-screenshot",
+    objectKey: "private/key",
+  });
+  await expect(
+    store.scoutAttachments.download({
+      ...file,
+      requesterId: scoutRequesterId("100000000000000002"),
+    }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(
+    store.scoutAttachments.download({
+      ...file,
+      requesterId: scoutRequesterId("100000000000000002"),
+      operator: true,
+    }),
+  ).resolves.toMatchObject({ objectKey: "private/key" });
+}
+
 test("imports Scout history once without sending or exposing private attachment references", async () => {
   if (db === undefined) throw new Error("Expected Support database");
   const createdAt = "2026-10-04T01:02:03.000Z";
@@ -180,7 +234,7 @@ test("imports Scout history once without sending or exposing private attachment 
         visibility,
       },
     ],
-    throttles: [],
+    throttles: [legacyNotificationThrottle(discordId, createdAt)],
     jobs: [],
   };
   const report = inspectScoutHistory(snapshot);
@@ -192,6 +246,7 @@ test("imports Scout history once without sending or exposing private attachment 
     importScoutHistory(db, snapshot, report.digest),
   ]);
   expect(attempts.filter((attempt) => attempt.created)).toHaveLength(1);
+  await expectImportedScoutState(db, requesterId, createdAt);
   const cases = await db.supportCase.findMany({
     where: { conversationId: requesterId },
     include: { scoutHistory: true, deliveries: true },
@@ -272,7 +327,7 @@ test("imports Scout history once without sending or exposing private attachment 
   expect(afterMutedAttempt.messages).toHaveLength(2);
   const native = { environment: "beta", requesterId } as const;
   const timeline = await store.scoutConversation(native);
-  expect(timeline.unreadReplies).toBe(1);
+  expect(await store.scoutUnread(native)).toEqual({ count: 1 });
   expect(timeline.messages).toMatchObject([
     { kind: "reply", legacyId: 2, attachments: [] },
     {
@@ -282,6 +337,7 @@ test("imports Scout history once without sending or exposing private attachment 
     },
   ]);
   expect(JSON.stringify(timeline)).not.toContain("private/key");
+  await expectPrivateHistoricalAttachment(requesterId);
   const reply = timeline.messages[0];
   if (reply === undefined) throw new Error("Expected historical reply");
   await expect(
@@ -295,9 +351,343 @@ test("imports Scout history once without sending or exposing private attachment 
     { read: true },
   );
   const seenTimeline = await store.scoutConversation(native);
-  expect(seenTimeline.unreadReplies).toBe(0);
+  expect(seenTimeline.userReadAt).toBe(reply.createdAt);
+  expect(await store.scoutUnread(native)).toEqual({ count: 0 });
   const unchanged = await store.requesterGet(request);
   expect(unchanged.updatedAt).toBe(repliedAt);
+});
+
+function screenshotDraft(environment: "beta" | "prod", suffix: string) {
+  return {
+    environment,
+    requesterId: scoutRequesterId(suffix),
+    id: crypto.randomUUID(),
+    name: "synthetic.png",
+    size: 12,
+    contentType: "image/png",
+    digest: "a".repeat(64),
+  } as const;
+}
+
+test("coalesces Discord receipts for five minutes and claims them once", async () => {
+  if (db === undefined) throw new Error("Expected Support database");
+  const environment = "beta";
+  const requesterId = scoutRequesterId("100000000000000117");
+  const input = (
+    sourceId: string,
+    source: "DISCORD_DM" | "DISCORD_MODAL" = "DISCORD_DM",
+  ) =>
+    ScoutIntakeSchema.parse({
+      environment,
+      requesterId,
+      requester: "Synthetic user",
+      source,
+      sourceId,
+      body: "Synthetic feedback",
+    });
+  const first = input("100000000000000118");
+  const initial = await store.scoutIngest(first);
+  expect(await store.scoutIngest(first)).toEqual(initial);
+  await store.scoutIngest(input("100000000000000119"));
+  await store.scoutIngest(input("100000000000000120", "DISCORD_MODAL"));
+  const attempts = await Promise.all([
+    store.scoutNotifications.claim(environment),
+    store.scoutNotifications.claim(environment),
+  ]);
+  const claimed = attempts.find((attempt) => attempt !== null);
+  if (claimed === undefined) throw new Error("Missing receipt claim");
+  expect(attempts.filter((attempt) => attempt === null)).toHaveLength(1);
+  const notice = {
+    environment,
+    id: claimed.id,
+    attemptId: claimed.attemptId,
+  } as const;
+  expect(await store.scoutNotifications.check(notice)).toEqual({
+    kind: "receipt",
+    pendingScreenshots: false,
+  });
+  await db.scoutNotification.update({
+    where: { id: notice.id },
+    data: { claimedAt: new Date(0) },
+  });
+  expect(await store.scoutNotifications.claim(environment)).toBeNull();
+  expect(await store.scoutNotifications.check(notice)).toBeNull();
+  expect(
+    await store.scoutNotifications.settle({ ...notice, state: "sent" }),
+  ).toEqual({ settled: false });
+  await db.scoutSenderPolicy.update({
+    where: { environment_requesterId: { environment, requesterId } },
+    data: { lastReceiptAt: new Date(Date.now() - 5 * 60_000) },
+  });
+  await store.scoutIngest(input("100000000000000121"));
+  const afterWindow = await store.scoutNotifications.claim(environment);
+  if (afterWindow === null)
+    throw new Error("Missing receipt after coalescing window");
+  expect(
+    await store.scoutNotifications.settle({
+      id: afterWindow.id,
+      attemptId: afterWindow.attemptId,
+      environment,
+      state: "sent",
+    }),
+  ).toEqual({ settled: true });
+});
+
+test("coalesces typed rejection notices for one minute and ignores accepted events", async () => {
+  if (db === undefined) throw new Error("Expected Support database");
+  const environment = "beta";
+  const requesterId = scoutRequesterId("100000000000000122");
+  const rejected = {
+    environment,
+    requesterId,
+    sourceId: "100000000000000123",
+    reason: "invalid-screenshots",
+  } as const;
+  expect(await store.scoutNotifications.reject(rejected)).toEqual({
+    queued: true,
+  });
+  expect(
+    await store.scoutNotifications.reject({
+      ...rejected,
+      sourceId: "100000000000000124",
+    }),
+  ).toEqual({ queued: false });
+  const claim = await store.scoutNotifications.claim(environment);
+  if (claim === null) throw new Error("Missing rejection notice");
+  const attempt = {
+    environment,
+    id: claim.id,
+    attemptId: claim.attemptId,
+  } as const;
+  expect(await store.scoutNotifications.check(attempt)).toEqual({
+    kind: "rejection",
+    reason: "invalid-screenshots",
+  });
+  await store.scoutNotifications.settle({ ...attempt, state: "sent" });
+  await db.scoutSenderPolicy.update({
+    where: { environment_requesterId: { environment, requesterId } },
+    data: { lastFailureNoticeAt: new Date(Date.now() - 60_000) },
+  });
+  expect(await store.scoutNotifications.reject(rejected)).toEqual({
+    queued: false,
+  });
+  const { sourceId } = rejected;
+  await store.scoutIngest(
+    ScoutIntakeSchema.parse({
+      environment,
+      requesterId,
+      sourceId,
+      source: "DISCORD_DM",
+      requester: "Synthetic user",
+      body: "Accepted after retry",
+    }),
+  );
+  expect(
+    await store.scoutNotifications.reject({ ...rejected, sourceId }),
+  ).toEqual({ queued: false });
+  expect(
+    await store.scoutNotifications.reject({
+      ...rejected,
+      sourceId: "100000000000000125",
+    }),
+  ).toEqual({ queued: true });
+});
+
+test("reserves owner-scoped screenshot drafts and attaches a stored screenshot once", async () => {
+  const draft = screenshotDraft("prod", "100000000000000104");
+  const reserved = await store.scoutAttachments.reserve(draft);
+  expect(await store.scoutAttachments.reserve(draft)).toEqual(reserved);
+  await expect(
+    store.scoutAttachments.reserve({ ...draft, digest: "b".repeat(64) }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  const ref = {
+    environment: draft.environment,
+    requesterId: draft.requesterId,
+    id: draft.id,
+  };
+  const event = ScoutIntakeSchema.parse({
+    ...ref,
+    requester: "Synthetic user",
+    source: "WEB",
+    sourceId: crypto.randomUUID(),
+    body: "",
+    attachmentIds: [ref.id],
+  });
+  await expect(store.scoutIngest(event)).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+  });
+  await store.scoutAttachments.complete({
+    ...ref,
+    objectKey: reserved.objectKey,
+  });
+  await expect(
+    store.scoutAttachments.download({ ...ref, environment: "beta" }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  const accepted = await store.scoutIngest(event);
+  expect(await store.scoutIngest(event)).toEqual(accepted);
+  expect(await store.scoutAttachments.remove(ref)).toEqual({
+    removed: false,
+    saved: true,
+  });
+  expect(
+    await store.scoutAttachments.drafts({
+      environment: ref.environment,
+      requesterId: ref.requesterId,
+    }),
+  ).toEqual([]);
+  const history = await store.scoutConversation({
+    environment: ref.environment,
+    requesterId: ref.requesterId,
+  });
+  expect(history.messages).toMatchObject([
+    { body: "", attachments: [{ id: ref.id, status: "STORED" }] },
+  ]);
+  expect(JSON.stringify(history)).not.toContain(reserved.objectKey);
+});
+
+function discordScreenshot(id: string) {
+  return {
+    id,
+    url: `https://cdn.discordapp.com/attachments/100000000000000999/${id}/synthetic.png`,
+    name: "synthetic.png",
+    size: 12,
+    contentType: "image/png",
+  };
+}
+
+test("shares the five screenshot limit across web drafts and Discord with a durable archive", async () => {
+  const base = screenshotDraft("prod", "100000000000000105");
+  const owner = {
+    environment: base.environment,
+    requesterId: base.requesterId,
+  };
+  await Promise.all(
+    Array.from({ length: 4 }, () =>
+      store.scoutAttachments.reserve({ ...base, id: crypto.randomUUID() }),
+    ),
+  );
+  const file = discordScreenshot("100000000000000106");
+  const input = ScoutIntakeSchema.parse({
+    ...owner,
+    requester: "Synthetic user",
+    source: "DISCORD_DM",
+    sourceId: "100000000000000107",
+    body: "",
+    discordAttachments: [file],
+  });
+  expect(
+    ScoutIntakeSchema.safeParse({
+      ...input,
+      discordAttachments: [
+        { ...file, url: "https://example.test/attachments/invalid" },
+      ],
+    }).success,
+  ).toBe(false);
+  expect(
+    ScoutIntakeSchema.safeParse({
+      ...input,
+      discordAttachments: [{ ...file, url: "invalid" }],
+    }).success,
+  ).toBe(false);
+  const received = await store.scoutIngest(input);
+  const replay = ScoutIntakeSchema.parse({
+    ...input,
+    discordAttachments: [{ ...file, url: `${file.url}?updated=signature` }],
+  });
+  expect(await store.scoutIngest(replay)).toEqual(received);
+  await expect(store.scoutAttachments.reserve(base)).rejects.toMatchObject({
+    code: "TOO_MANY_REQUESTS",
+  });
+  expect(await store.scoutAttachments.claim("beta")).toBeNull();
+  const job = await store.scoutAttachments.claim("prod");
+  if (job === null) throw new Error("Expected a queued archive");
+  const attempt = {
+    environment: "prod",
+    objectKey: job.objectKey,
+    kind: job.kind,
+    attemptId: job.attemptId,
+  } as const;
+  expect(await store.scoutAttachments.check(attempt)).toMatchObject({
+    kind: "archive",
+    sourceUrl: file.url,
+  });
+  expect(
+    await store.scoutAttachments.check({
+      ...attempt,
+      attemptId: crypto.randomUUID(),
+    }),
+  ).toBeNull();
+  expect(
+    await store.scoutAttachments.settle({
+      ...attempt,
+      outcome: { status: "stored", size: 12, digest: base.digest },
+    }),
+  ).toEqual({ settled: true });
+  expect(await store.scoutAttachments.check(attempt)).toBeNull();
+  const history = await store.scoutConversation(owner);
+  expect(history.messages).toMatchObject([
+    { attachments: [{ status: "STORED", size: 12 }] },
+  ]);
+  expect(JSON.stringify(history)).not.toContain("cdn.discordapp.com");
+});
+
+test("queues private object deletion on both expired drafts and case erasure", async () => {
+  if (db === undefined) throw new Error("Expected Support database");
+  const draft = screenshotDraft("prod", "100000000000000108");
+  const owner = {
+    environment: draft.environment,
+    requesterId: draft.requesterId,
+  };
+  const reserved = await store.scoutAttachments.reserve(draft);
+  const { id } = draft;
+  await db.scoutAttachment.update({
+    where: { environment_id: { environment: draft.environment, id } },
+    data: { expiresAt: new Date(0) },
+  });
+  const cleanup = await store.scoutAttachments.claim("prod");
+  expect(cleanup).toMatchObject({
+    kind: "delete",
+    objectKey: reserved.objectKey,
+  });
+  await expect(store.scoutAttachments.reserve(draft)).rejects.toMatchObject({
+    code: "CONFLICT",
+  });
+  await expect(
+    store.scoutAttachments.complete({
+      ...owner,
+      id,
+      objectKey: reserved.objectKey,
+    }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  const source = ScoutIntakeSchema.parse({
+    ...owner,
+    requester: "Synthetic user",
+    source: "DISCORD_DM",
+    sourceId: "100000000000000109",
+    body: "",
+    discordAttachments: [discordScreenshot("100000000000000110")],
+  });
+  const accepted = created(await store.scoutIngest(source));
+  const claimed = await store.scoutAttachments.claim("prod");
+  if (claimed === null) throw new Error("Expected archive before case erasure");
+  await store.deleteCase(operator, write(accepted));
+  const scope = {
+    environment: owner.environment,
+    objectKey: claimed.objectKey,
+  };
+  expect(
+    await store.scoutAttachments.check({
+      ...scope,
+      kind: claimed.kind,
+      attemptId: claimed.attemptId,
+    }),
+  ).toBeNull();
+  expect(
+    await db.scoutAttachmentJob.findUnique({
+      where: { environment_objectKey_kind: { ...scope, kind: "delete" } },
+    }),
+  ).toMatchObject({ requesterId: owner.requesterId, sourceUrl: null });
+  expect(await store.scoutIngest(source)).toEqual({ deleted: true });
 });
 
 test("merges concurrent initial Scout web and Discord intake into a single case", async () => {
@@ -387,6 +777,110 @@ test("drafts from a general question without forwarding private case data or sen
     evidence: [{ path: "notifications.ts", revision: "demo" }],
   });
   expect(detailed.messages.map(({ body }) => body)).toEqual([report.body]);
+});
+
+test("Scout erasure revokes case and draft files, preserving other stages and replay tombstones", async () => {
+  if (db === undefined) throw new Error("Expected Support database");
+  const requesterId = scoutRequesterId("100000000000000004");
+  const report = ScoutIntakeSchema.parse({
+    requesterId,
+    requester: "Synthetic user",
+    environment: "prod",
+    source: "WEB",
+    sourceId: crypto.randomUUID(),
+    body: "Synthetic report to delete",
+  });
+  const receipt = created(await store.scoutIngest(report));
+  const message = await db.supportMessage.findFirstOrThrow({
+    where: { caseNumber: caseNumber(receipt.id) },
+    select: { id: true },
+  });
+  const file = {
+    requesterId,
+    name: "fixture.png",
+    contentType: "image/png",
+    size: 64,
+    state: "STORED",
+  };
+  const expiresAt = new Date(Date.now() + 60_000);
+  await db.scoutAttachment.createMany({
+    data: [
+      {
+        ...file,
+        id: "attached",
+        environment: "prod",
+        objectKey: "case/file",
+        messageId: message.id,
+      },
+      {
+        ...file,
+        id: "draft",
+        environment: "prod",
+        objectKey: "draft/file",
+        expiresAt,
+      },
+      {
+        ...file,
+        id: "other-stage",
+        environment: "beta",
+        objectKey: "beta/file",
+        expiresAt,
+      },
+    ],
+  });
+  const confirmation = {
+    environment: "prod",
+    requesterId,
+    confirmation: "DELETE",
+  } as const;
+  await db.scoutNotification.createMany({
+    data: [
+      {
+        environment: "prod",
+        requesterId,
+        sourceKey: "erase-prod",
+        kind: "rejection",
+        reason: "message-too-long",
+      },
+      {
+        environment: "beta",
+        requesterId,
+        sourceKey: "erase-beta",
+        kind: "rejection",
+        reason: "message-too-long",
+      },
+    ],
+  });
+  expect(await store.scoutErase(confirmation)).toEqual({ deleted: true });
+  expect(await store.scoutErase(confirmation)).toEqual({ deleted: true });
+  expect(await store.scoutIngest(report)).toEqual({ deleted: true });
+  expect(
+    await db.scoutAttachment.findMany({
+      where: { requesterId },
+      select: { environment: true, id: true },
+    }),
+  ).toEqual([{ environment: "beta", id: "other-stage" }]);
+  expect(
+    await db.scoutNotification.findMany({
+      where: { requesterId },
+      select: { environment: true, sourceKey: true },
+    }),
+  ).toEqual([{ environment: "beta", sourceKey: "erase-beta" }]);
+  expect(
+    await db.scoutAttachmentJob.findMany({
+      where: { requesterId, environment: "prod" },
+      orderBy: { objectKey: "asc" },
+      select: { kind: true, objectKey: true },
+    }),
+  ).toEqual([
+    { kind: "delete", objectKey: "case/file" },
+    { kind: "delete", objectKey: "draft/file" },
+  ]);
+  const policy = await db.scoutSenderPolicy.findUniqueOrThrow({
+    where: { environment_requesterId: { environment: "prod", requesterId } },
+  });
+  expect(policy.erasedAt).toBeInstanceOf(Date);
+  expect(policy.inboundAt).toHaveLength(1);
 });
 
 test("deduplicates concurrent intake and rejects a mismatched event retry", async () => {

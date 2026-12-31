@@ -85,18 +85,53 @@ bun run --cwd packages/support migrate:scout rehearse beta <inspected-digest>
 
 The command prints row counts and the digest of a consistent read-only source
 snapshot. The rehearsal confirms that the digest matches before applying one
-transaction. Repeating the same import replays its receipt. Existing Scout
-storage and authorization still govern attachment downloads. Imported replies
+transaction. Repeating the same import replays its receipt. The import links each
+historical screenshot to its message in Support and keeps the bytes in Scout's
+private bucket. Imported replies
 appear in history without creating delivery jobs. Historical cases require
 current replies through Scout while the legacy writer remains active.
+
+For a live transfer, connect the selected stage's frozen Scout database
+(`scout`) and the migrated Support database (`support`) over private loopback
+tunnels. Run `inspect` again after the Scout write fence commits, then apply that
+stage and digest. The importer holds the source fence across the Support commit.
+
+```sh
+bun run --cwd packages/support migrate:scout apply-frozen beta <inspected-digest>
+```
+
+Compare the returned counts and digest with the inspection. A repeat of the
+same digest returns the existing receipt. Keep the source frozen while you
+verify the imported conversations and finish switching callers.
+
+Scout requester erasure makes the case history and attachment access disappear
+in one transaction. The stored receipt tombstones remain to stop replay from
+recreating erased messages. A storage worker receives durable private object
+deletion jobs for attached and unsubmitted files. Before resuming the legacy
+writer after any central erasure, apply the requester erasure checkpoints to
+the frozen legacy inbox so an old copy cannot reappear.
 
 The native Scout adapter uses the verified Discord account as the shared web and
 Discord conversation identity. `adapters.scoutIngest` checks the source channel,
 deduplicates the submitted event, and applies one sender budget across both
 channels. `adapters.scoutConversation` and `adapters.scoutMarkRead` require a
-Scout web grant for the same environment. Check `adapters.scoutIntakeStatus`
-before routing production submissions. Its response identifies capabilities that
-still need to be connected before the transfer.
+Scout web grant for the same environment. `adapters.scoutIntakeStatus` reports
+whether that stage's frozen history import has committed. Verify the stage's
+Scout application, Discord gateway, and activity worker before switching writers.
+
+Scout's stage web grant reserves and finalizes screenshot drafts. A separate
+`scout-attachments` grant on the same stage activity worker leases Discord
+archive and object deletion jobs. Both tasks use Scout's existing private bucket.
+When a case or draft is erased, its files stop resolving immediately and
+the same database transaction queues idempotent byte deletion. Run the
+attachment migration before importing history so the stored object keys are
+registered for subsequent downloads and erasure.
+
+Support queues one automatic DM receipt per Scout requester in five minutes and
+one rejection notice per minute. Importing legacy history carries over both
+cooldowns without queuing a notice. Only Scout's stage activity worker can claim
+automatic notifications. A claimed notification stays out of the delivery queue
+if the worker loses confirmation.
 
 ## Rehearse a TSMC history import
 

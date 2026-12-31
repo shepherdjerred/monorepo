@@ -16,6 +16,10 @@ import {
   AdapterScopeSchema,
   ProductSchema,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import {
+  ScoutCredentialSchema,
+  scoutMachineCredentials,
+} from "./config/scout-credentials.ts";
 
 function emptyStringToUndefined(value: unknown): unknown {
   return value === "" ? undefined : value;
@@ -47,6 +51,7 @@ export const BootstrapSchema = z.object({
   ),
   SUPPORT_GITHUB_INGEST_TOKEN: z.string().min(32).optional(),
   SUPPORT_GITHUB_DELIVERY_TOKEN: z.string().min(32).optional(),
+  ...ScoutCredentialSchema.shape,
 });
 export type Bootstrap = z.infer<typeof BootstrapSchema>;
 
@@ -141,6 +146,7 @@ export function machineCredentials(config: Bootstrap) {
     });
   }
   return [
+    ...scoutMachineCredentials(config),
     ...(config.SUPPORT_AGENT_TOKEN === undefined
       ? []
       : [
