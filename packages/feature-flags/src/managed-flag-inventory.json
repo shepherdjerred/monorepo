@@ -1259,14 +1259,6 @@
       "thresholdRollouts": [],
       "defaultOffExceptions": [
         {
-          "environment": "beta",
-          "status": "implementing",
-          "reason": "Central Support intake requires scoped credentials, a frozen legacy inbox, and verified requester history, screenshots, and sender safeguards.",
-          "issue": "AI-2638",
-          "enableWhen": "Beta history is imported and central web and Discord intake, attachment lifecycle, requester permissions, and reply delivery pass end-to-end verification.",
-          "reviewBy": "2027-01-07"
-        },
-        {
           "environment": "prod",
           "status": "rollout_gated",
           "reason": "Production uses its legacy inbox until the central Support cutover is verified.",
@@ -4257,6 +4249,14 @@
       "overrides": [
         {
           "key": "scout_support_conversations_enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "scout_support_central_intake_enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
