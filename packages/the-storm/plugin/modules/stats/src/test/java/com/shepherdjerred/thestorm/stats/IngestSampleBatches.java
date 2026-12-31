@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.stats;
 
+import com.shepherdjerred.thestorm.stats.app.GameCounterWire;
 import com.shepherdjerred.thestorm.stats.app.SeasonalWire;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import java.util.List;
@@ -58,14 +59,8 @@ final class IngestSampleBatches {
                 "frontier",
                 true,
                 "nether_origin_mismatch"),
-            new StatsWire.ProtectionDenialsEvent(
-                "protection_denials",
-                "22222222-3333-4444-8555-666666666666",
-                AT,
-                "2026-12-09T11:55:00Z",
-                List.of(
-                    new StatsWire.ProtectionDenialRow("break", "claim", "town", 3L),
-                    new StatsWire.ProtectionDenialRow("pickup", "cancelled", "unknown", 1L)))),
+            protectionDenials(),
+            gameCounters()),
         List.of(player(ALICE, "Alice", true)),
         new StatsWire.ServerSnapshot(
             AT,
@@ -125,6 +120,30 @@ final class IngestSampleBatches {
                 new StatsWire.RwfBotSnapshot("brawler", "Brawler", 10, 6, 40, 12, 3, 2, 27.5, 4.1)),
             List.of(new StatsWire.RwfMapSnapshot("dust", 5, 3, 2, 0, 240_000L, 40, 5, 3)),
             sampleSeasonal()));
+  }
+
+  private static StatsWire.ProtectionDenialsEvent protectionDenials() {
+    return new StatsWire.ProtectionDenialsEvent(
+        "protection_denials",
+        "22222222-3333-4444-8555-666666666666",
+        AT,
+        "2026-12-09T11:55:00Z",
+        List.of(
+            new StatsWire.ProtectionDenialRow("break", "claim", "town", 3L),
+            new StatsWire.ProtectionDenialRow("pickup", "cancelled", "unknown", 1L)));
+  }
+
+  private static GameCounterWire.Event gameCounters() {
+    return new GameCounterWire.Event(
+        GameCounterWire.TYPE,
+        "33333333-4444-4555-8666-777777777777",
+        AT,
+        new GameCounterWire.Counts(
+            "2026-12-09T11:00:00Z",
+            List.of(
+                new GameCounterWire.Row("launch_tower_flights", "h", "skylands", 4L),
+                new GameCounterWire.Row("launch_tower_flights", "other", "skylands", 1L)),
+            List.of(new GameCounterWire.Tracked("launch_tower_flights", "2026-12-08T20:15:00Z"))));
   }
 
   private static SeasonalWire.Snapshot sampleSeasonal() {

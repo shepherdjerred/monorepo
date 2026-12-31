@@ -42,6 +42,7 @@ import {
   FeatureActionEventSchema,
   InsightsSnapshotEventSchema,
 } from "./ingest-gameplay.ts";
+import { GameCountersEventSchema } from "./ingest-game-counters.ts";
 import {
   ProtectionDenialsEventSchema,
   WorldChangeEventSchema,
@@ -290,6 +291,7 @@ export const IngestEventSchema = z.discriminatedUnion("type", [
   ProtectionDenialsEventSchema,
   FeatureActionEventSchema,
   InsightsSnapshotEventSchema,
+  GameCountersEventSchema,
 ]);
 export type IngestEvent = z.infer<typeof IngestEventSchema>;
 

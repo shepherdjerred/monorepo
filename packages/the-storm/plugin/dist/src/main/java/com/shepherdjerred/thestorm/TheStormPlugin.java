@@ -147,6 +147,9 @@ public final class TheStormPlugin extends JavaPlugin {
     services.provide(
         com.shepherdjerred.thestorm.core.world.TravelIntents.class,
         new com.shepherdjerred.thestorm.core.world.TravelIntents(InstantSource.system()));
+    services.provide(
+        com.shepherdjerred.thestorm.core.counters.GameCounters.class,
+        new com.shepherdjerred.thestorm.core.counters.GameCounters(InstantSource.system()));
     services.provide(PublicGameDirectory.class, new PublicGameDirectory());
     services.provide(
         com.shepherdjerred.thestorm.core.players.HostPresence.class,

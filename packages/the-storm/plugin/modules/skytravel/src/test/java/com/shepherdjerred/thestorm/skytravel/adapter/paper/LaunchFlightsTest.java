@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
+import com.shepherdjerred.thestorm.core.counters.GameCounter;
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -22,6 +24,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -58,6 +61,7 @@ final class LaunchFlightsTest {
   private final ManualMain main = new ManualMain();
   private final TestChecks checks = new TestChecks();
   private final Set<UUID> tagged = new HashSet<>();
+  private final GameCounters counters = new GameCounters(() -> Instant.EPOCH);
   private Instant now = Instant.parse("2026-11-07T12:00:00Z");
   private CompletableFuture<Boolean> flag = CompletableFuture.completedFuture(true);
 
@@ -70,6 +74,7 @@ final class LaunchFlightsTest {
     var plugin = MockBukkit.createMockPlugin();
     database = StormDatabase.open(directory.resolve("unused.db"));
     var services = new Services();
+    services.provide(GameCounters.class, counters);
     services.provide(
         CombatStatus.class,
         id -> tagged.contains(id) ? Optional.of(Duration.ofSeconds(10)) : Optional.empty());
@@ -131,6 +136,24 @@ final class LaunchFlightsTest {
     assertThat(alice.getAllowFlight()).isFalse();
     assertThat(bob.getVelocity().lengthSquared()).isZero();
     assertThat(alice.getVelocity().getY()).isPositive();
+  }
+
+  @Test
+  void onlyAFlightThatLeavesThePadIsCounted() {
+    click(alice, EquipmentSlot.HAND);
+    checks.available = false;
+    advance(2);
+    assertThat(counters.drain().counts()).isEmpty();
+
+    checks.available = true;
+    click(alice, EquipmentSlot.HAND);
+    advance(2);
+    assertThat(counters.drain().counts())
+        .containsExactly(
+            Map.entry(
+                new GameCounters.Cell(
+                    GameCounter.LAUNCH_TOWER_FLIGHTS, "h", "skylands", Instant.EPOCH),
+                1L));
   }
 
   @Test

@@ -51,6 +51,11 @@ public final class MonitoredStatsTransport implements StatsTransport {
   }
 
   @Override
+  public CompletableFuture<Boolean> supportsGameCounters() {
+    return delegate.supportsGameCounters();
+  }
+
+  @Override
   public void close() {
     closed = true;
     delegate.close();

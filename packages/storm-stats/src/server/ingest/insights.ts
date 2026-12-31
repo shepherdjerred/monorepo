@@ -63,9 +63,9 @@ function excluded(uuid: string | null): boolean {
   return isCitizensNpcUuid(uuid) || isAnalyticsExcludedUuid(uuid);
 }
 
-function observe(
+export function observe(
   db: Database,
-  stream: "features" | "friends" | "trades" | "balances",
+  stream: "features" | "friends" | "trades" | "balances" | `counter:${string}`,
   since: string,
   through = since,
 ): void {
