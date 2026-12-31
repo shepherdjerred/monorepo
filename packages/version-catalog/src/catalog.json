@@ -970,17 +970,15 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "v1.14.4@sha256:c85a7fa803569e3128c33e4f5766f84ab156c8d171c9f1dd2715581d45ce98fa",
+      "value": "v1.14.5@sha256:10e721576fcdad8b3cf2824015f8bab859d86282bb70f4492be80bec00ff5d84",
       "component": true,
       "notes": [
         "v1.14.1-1.14.2 send an empty x-amz-tagging header, which Cloudflare R2 rejects with",
         "501 NotImplemented; backup-metadata uploads then fail and leave orphaned ZFS/R2 data",
         "(incidents #5860 and #5849). renovate.json excludes that broken release window.",
-        "The upstream guard (velero-io/velero-plugin-for-aws#299) landed in v1.14.3. v1.14.4's",
-        "buildPutObjectInput sets Tagging only when configured. Its released source passed an",
-        "R2 upload/read-back/delete probe with this repository's storage-location settings.",
-        "Verify the released plugin's R2 upload path before future version bumps. A successful",
-        "object probe does not prove a complete Velero backup or restore."
+        "The upstream guard (velero-io/velero-plugin-for-aws#299) landed in v1.14.3.",
+        "The backup locations now use Backblaze B2. Verify the released plugin's S3 upload",
+        "path and checksum settings when upgrading. Verify backup and restore independently."
       ]
     },
     {
@@ -1867,7 +1865,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "v1.18.2@sha256:37396519f399536e5f01427d723565ae69294ec3fb5625cf1c87c09eaa9de16b",
+      "value": "v1.18.5@sha256:cb6211a50cc2e14392399b071ff2346585edf5f93a5039b61a5f3f7f88aab71e",
       "component": true
     },
     {
