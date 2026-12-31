@@ -84,8 +84,7 @@ export function GuildWorkspace() {
     location.pathname,
   );
   // Redesigned pages head themselves; the older sections share this heading.
-  const ownHeading =
-    hasOwnHeading(activeSection) || PLAYER_PAGE_PATH.test(location.pathname);
+  const ownHeading = OWN_HEADING.has(activeSection);
   return (
     <div
       className={
@@ -181,22 +180,16 @@ function SharedHeading(props: {
   );
 }
 
-/** One player's page draws its own title; the list of players does not. */
-const PLAYER_PAGE_PATH = /^\/g\/[^/]+\/players\/[^/]+$/;
-
 /** Sections whose page draws its own title; `undefined` is the index. */
 const OWN_HEADING: ReadonlySet<string | undefined> = new Set([
   undefined,
   "subscriptions",
   "channels",
   "add-player",
+  "players",
   "access",
   "audit",
 ]);
-
-function hasOwnHeading(section: string | undefined): boolean {
-  return OWN_HEADING.has(section);
-}
 
 /**
  * Index element for `/g/:guildId`: the server's overview, which shows each part
