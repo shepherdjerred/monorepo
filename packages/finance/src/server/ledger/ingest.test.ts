@@ -187,16 +187,17 @@ describe("ingestion", () => {
       }),
       item({ externalId: "refund", amountCents: 2000 }),
     ]);
-    const flow = await store.getCashFlow("dec");
     // The refund cancels the purchase; the payment is neither.
-    expect(flow.expenseTotal).toBe(0);
-    expect(flow.incomeTotal).toBe(0);
-    const listed = await store.listTransactions();
+    expect(await store.months.get("2030-04")).toMatchObject({
+      spending: 0,
+      income: 0,
+      equitySale: 0,
+    });
+    const listed = await store.transactions.list({
+      category: "Credit Card Payment",
+    });
     expect(
-      listed.transactions
-        .filter((tx) => tx.category === "Credit Card Payment")
-        .map((tx) => tx.amount)
-        .toSorted((a, b) => a - b),
+      listed.transactions.map((tx) => tx.amount).toSorted((a, b) => a - b),
     ).toEqual([-500, 500]);
   });
 
@@ -236,8 +237,7 @@ describe("account corrections", () => {
       status: "excluded",
       reason: "Not my money",
     });
-    const accounts = await store.listAccounts();
-    expect(accounts.totalAccounts).toBe(0);
+    expect(await store.accounts.overview()).toMatchObject({ count: 0 });
     const [record] = await store.accountAdmin.list();
     expect(record).toMatchObject({
       status: "excluded",
@@ -261,8 +261,8 @@ describe("account corrections", () => {
       date: "2030-02-01",
     });
     expect(after.balance).toBe(900);
-    const overview = await store.getOverview();
-    expect(overview.months.map((month) => month.nw)).toEqual([1000, 1000, 900]);
+    const { months } = await store.months.list();
+    expect(months.map((month) => month.netWorth)).toEqual([1000, 1000, 900]);
     await expect(
       setBalance({ id: row.id, balanceCents: 1n, date: "2030-05-01" }),
     ).rejects.toThrow("in the future");
@@ -279,8 +279,10 @@ describe("account corrections", () => {
     });
     expect(merged.movedTransactions).toBe(1);
     expect([...rows.values()][0]?.accountId).toBe(real.id);
-    const accounts = await store.listAccounts();
-    expect(accounts.accounts.map((a) => a.name)).toEqual(["Real card"]);
+    const { groups } = await store.accounts.overview();
+    expect(groups.flatMap((g) => g.accounts).map((a) => a.name)).toEqual([
+      "Real card",
+    ]);
   });
 
   it("refuses to merge into an account that is not counted", async () => {

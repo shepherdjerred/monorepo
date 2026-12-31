@@ -3,8 +3,13 @@
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "types": ["bun"],
+    "types": ["bun", "vite/client"],
     "noEmit": true
   },
-  "include": ["src", "oxlint.config.ts", "prisma.config.ts"]
+  "include": [
+    "src",
+    "oxlint.config.ts",
+    "prisma.config.ts",
+    "vitest.browser.config.ts"
+  ]
 }

@@ -1,0 +1,159 @@
+.rows {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+
+.row-left {
+  display: grid;
+  min-width: 0;
+}
+
+.row-title {
+  overflow-wrap: anywhere;
+}
+
+a.row:hover .row-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.row-title a {
+  text-decoration: none;
+}
+
+.row-title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.row-note {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.row-value {
+  flex: none;
+  max-width: 62%;
+  text-align: right;
+}
+
+.group-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 0 8px;
+  font-size: 1.0625rem;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  align-items: start;
+  gap: 0 64px;
+}
+
+.two > * {
+  min-width: 0;
+}
+
+.two .more {
+  margin-top: 20px;
+}
+
+.price-change {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.fresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.fresh svg {
+  flex: none;
+}
+
+.fresh-old {
+  color: var(--warn);
+}
+
+.status {
+  display: grid;
+  font-weight: 600;
+}
+
+.status small {
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.fixes {
+  display: grid;
+  gap: 10px;
+}
+
+.notice {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  background: var(--wash);
+}
+
+.notice h3 {
+  margin-bottom: 4px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.show-more {
+  margin-top: 20px;
+}
+
+@media (max-width: 1000px) {
+  .two {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .notice {
+    grid-template-columns: 1fr;
+  }
+
+  .two > :first-child > .group-head:first-child,
+  .two > :first-child > section:first-child > .group-head {
+    padding-top: 4px;
+  }
+
+  .fixes + .two {
+    margin-top: 24px;
+  }
+
+  .row-title a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+}

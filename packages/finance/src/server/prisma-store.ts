@@ -1,7 +1,7 @@
 import { PrismaClient } from "#generated/prisma/client.ts";
 import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/ports/types.ts";
+import { TRPCError } from "@trpc/server";
 import { createDatabaseAdapter } from "@shepherdjerred/finance/db.ts";
-import type { ConnectorIngestSummary } from "./demo-store-sync-ops.ts";
 import {
   createDocumentArchive,
   type DocumentArchive,
@@ -14,35 +14,27 @@ import { createGroomingStore } from "./grooming/store.ts";
 import type { GroomingStore } from "./grooming/types.ts";
 import { recordFailure, type SourceFailure } from "./ledger/connections.ts";
 import { ledgerDay } from "./ledger/date.ts";
-import { SOURCE_IDS, type SourceId } from "./ledger/source-health.ts";
+import {
+  querySources,
+  SOURCE_IDS,
+  type SourceId,
+} from "./ledger/source-health.ts";
 import { importMonarchDataTx } from "./prisma-monarch-import.ts";
 import {
+  type AccountReports,
+  createAccountReports,
+} from "./ledger/accounts-view.ts";
+import { type BillReports, createBillReports } from "./ledger/bills.ts";
+import { createMonthReports, type MonthReports } from "./ledger/months.ts";
+import {
   asJsonRecord,
-  dollarsToCents,
-  formatMonthKey,
   mapRule,
   readStringField,
+  UNCATEGORIZED,
 } from "./prisma-store-mappers.ts";
-import {
-  approveHighConfidenceOp,
-  approveTransactionOp,
-  flagTransactionForReviewOp,
-  saveTransactionSplitsOp,
-  undoLastActionOp,
-} from "./prisma-store-mutations.ts";
-import {
-  queryAccountsList,
-  queryCashFlow,
-  queryOverviewSnapshot,
-} from "./ledger/cashflow.ts";
-import {
-  queryBudgets,
-  querySources,
-  queryTransactionsList,
-} from "./prisma-store-queries.ts";
 import { ingestWalletFeedTx, updateWalletFeedTx } from "./ledger/walletfeed.ts";
-import { queryRecurring } from "./ledger/recurring.ts";
 import {
+  type ConnectorIngestSummary,
   getMailboxCursorOp,
   ingestConnectorSyncResultOp,
   setMailboxCursorOp,
@@ -51,25 +43,16 @@ import {
   BATCH_TRANSACTION,
   type FinancePrismaClient,
   type MonarchImportSummary,
-  type UndoEntry,
 } from "./prisma-store-types.ts";
-import type { FinanceStore } from "./store.ts";
-import type {
-  Account,
-  AccountGroupSummary,
-  BudgetCategory,
-  CashFlowPeriodData,
-  CashFlowPeriodId,
-  OverviewSnapshot,
-  RecurringSubscription,
-  RecurringUpcoming,
-  RuleItem,
-  SourceHealth,
-  Transaction,
-  TransactionListFilter,
-  TransactionSplit,
-  WalletFeedEvent,
-} from "./types.ts";
+import {
+  createTransactionEdits,
+  type TransactionEdits,
+} from "./transactions/edits.ts";
+import {
+  createTransactionReads,
+  type TransactionReads,
+} from "./transactions/reads.ts";
+import type { RuleItem, SourceHealth, WalletFeedEvent } from "./types.ts";
 
 /** Creates a PrismaClient backed by `@prisma/adapter-pg` for the finance database. */
 export function createFinancePrismaClient(
@@ -81,16 +64,21 @@ export function createFinancePrismaClient(
 }
 
 /**
- * PostgreSQL-backed `FinanceStore` implemented with Prisma 7.
+ * Everything Finance keeps, in PostgreSQL. There is no other store: without a
+ * database the service does not start.
  *
  * Monetary amounts are persisted as signed `BigInt` cents and converted cleanly
  * at the API boundary using `engine/money.ts` helpers.
  */
-export class PrismaFinanceStore implements FinanceStore {
+export class PrismaFinanceStore {
   private readonly prisma: FinancePrismaClient;
-  private readonly undoStack: UndoEntry[] = [];
   private readonly clock: () => Date;
   private readonly sources: readonly SourceId[];
+  readonly months: MonthReports;
+  readonly bills: BillReports;
+  readonly accounts: AccountReports;
+  readonly transactions: TransactionReads;
+  readonly edits: TransactionEdits;
   readonly accountAdmin: AccountAdmin;
   readonly grooming: GroomingStore;
   readonly documents: DocumentArchive;
@@ -106,6 +94,13 @@ export class PrismaFinanceStore implements FinanceStore {
     this.prisma = prisma;
     this.clock = options?.clock ?? (() => new Date());
     this.sources = options?.sources ?? SOURCE_IDS;
+    // Months and due dates follow the ledger's calendar day.
+    const today = () => ledgerDay(this.clock());
+    this.months = createMonthReports(prisma, today);
+    this.bills = createBillReports(prisma, today);
+    this.accounts = createAccountReports(prisma, this.clock);
+    this.transactions = createTransactionReads(prisma);
+    this.edits = createTransactionEdits(prisma, this.clock);
     this.accountAdmin = createAccountAdmin(prisma, this.clock);
     this.documents = createDocumentArchive(prisma);
     this.grooming = createGroomingStore(prisma, this.clock, {
@@ -115,11 +110,6 @@ export class PrismaFinanceStore implements FinanceStore {
       },
       readDocuments: () => this.documents.load(),
     });
-  }
-
-  /** Months, budgets and due dates follow the ledger's calendar day. */
-  private today(): Date {
-    return ledgerDay(this.clock());
   }
 
   async disconnect(): Promise<void> {
@@ -136,144 +126,15 @@ export class PrismaFinanceStore implements FinanceStore {
     );
   }
 
-  async getOverview(): Promise<OverviewSnapshot> {
-    const now = this.today();
-    const [accountsResult, budgetsResult, cashFlow] = await Promise.all([
-      this.listAccounts(),
-      this.getBudgets(),
-      this.getCashFlow("dec"),
-    ]);
-    return queryOverviewSnapshot(this.prisma, {
-      now,
-      canUndo: this.undoStack.length > 0,
-      totalSpent: budgetsResult.totalSpent,
-      totalBudget: budgetsResult.totalBudget,
-      cashFlow,
-      accountsResult,
+  /** Names a transaction can be filed under, in alphabetical order. */
+  async listCategories(): Promise<readonly string[]> {
+    const rows = await this.prisma.category.findMany({
+      where: { isHidden: false },
     });
-  }
-
-  async listAccounts(filter?: {
-    readonly rescuedOnly?: boolean | undefined;
-  }): Promise<{
-    readonly groups: readonly AccountGroupSummary[];
-    readonly accounts: readonly Account[];
-    readonly totalNetWorth: number;
-    readonly totalAssets: number;
-    readonly totalDebt: number;
-    readonly totalAccounts: number;
-    readonly rescuedCount: number;
-  }> {
-    return queryAccountsList(this.prisma, filter);
-  }
-
-  async listTransactions(filter?: TransactionListFilter): Promise<{
-    readonly transactions: readonly Transaction[];
-    readonly pendingReviewCount: number;
-    readonly highConfidencePendingCount: number;
-    readonly categories: readonly string[];
-    readonly canUndo: boolean;
-  }> {
-    return queryTransactionsList(
-      this.prisma,
-      this.undoStack.length > 0,
-      filter,
-    );
-  }
-
-  async approveTransaction(id: string): Promise<{
-    readonly transaction: Transaction;
-    readonly nextPendingId: string | null;
-  }> {
-    return approveTransactionOp(this.prisma, this.undoStack, this.clock(), id);
-  }
-
-  async undoLastAction(): Promise<{
-    readonly revertedIds: readonly string[];
-    readonly focusId: string | null;
-  }> {
-    return undoLastActionOp(this.prisma, this.undoStack);
-  }
-
-  async flagTransactionForReview(
-    id: string,
-  ): Promise<{ readonly transaction: Transaction }> {
-    return flagTransactionForReviewOp(this.prisma, id);
-  }
-
-  async saveTransactionSplits(
-    id: string,
-    splits: readonly TransactionSplit[],
-  ): Promise<{ readonly transaction: Transaction }> {
-    return saveTransactionSplitsOp(this.prisma, id, splits);
-  }
-
-  async approveHighConfidence(minConfidence = 0.95): Promise<{
-    readonly approvedIds: readonly string[];
-    readonly count: number;
-  }> {
-    return approveHighConfidenceOp(
-      this.prisma,
-      this.undoStack,
-      this.clock(),
-      minConfidence,
-    );
-  }
-
-  async getCashFlow(period: CashFlowPeriodId): Promise<CashFlowPeriodData> {
-    return queryCashFlow(this.prisma, period, this.today());
-  }
-
-  async getBudgets(): Promise<{
-    readonly categories: readonly BudgetCategory[];
-    readonly totalSpent: number;
-    readonly totalBudget: number;
-    readonly dayOfMonth: number;
-    readonly daysInMonth: number;
-  }> {
-    return queryBudgets(this.prisma, this.today());
-  }
-
-  async updateBudgetTarget(
-    id: string,
-    budget: number,
-  ): Promise<{
-    readonly category: BudgetCategory;
-    readonly totalSpent: number;
-    readonly totalBudget: number;
-  }> {
-    const existing = await this.prisma.category.findUnique({ where: { id } });
-    if (existing === null) throw new Error(`Budget category not found: ${id}`);
-
-    const month = formatMonthKey(this.today());
-    const plannedCents = dollarsToCents(Math.max(0, Math.round(budget)));
-    await this.prisma.budgetAllocation.upsert({
-      where: { categoryId_month: { categoryId: id, month } },
-      update: { plannedCents },
-      create: { categoryId: id, month, plannedCents },
-    });
-
-    const refreshed = await this.getBudgets();
-    const updated = refreshed.categories.find((c) => c.id === id);
-    if (updated === undefined) {
-      throw new Error(`Budget category not found after update: ${id}`);
-    }
-    return {
-      category: updated,
-      totalSpent: refreshed.totalSpent,
-      totalBudget: refreshed.totalBudget,
-    };
-  }
-
-  async listRecurring(): Promise<{
-    readonly upcoming: readonly RecurringUpcoming[];
-    readonly subscriptions: readonly RecurringSubscription[];
-    readonly monthlyFixedTotal: number;
-    readonly activeSubsMonthly: number;
-    readonly upcomingNext14d: number;
-    readonly priceHikeAlerts: number;
-  }> {
-    return queryRecurring(this.prisma, this.today());
+    return rows
+      .map((row) => row.name)
+      .filter((name) => name !== UNCATEGORIZED)
+      .toSorted((a, b) => a.localeCompare(b));
   }
 
   async listRules(): Promise<{
@@ -306,7 +167,9 @@ export class PrismaFinanceStore implements FinanceStore {
       where: { id },
       include: { targetCategory: true },
     });
-    if (existing === null) throw new Error(`Rule not found: ${id}`);
+    if (existing === null) {
+      throw new TRPCError({ code: "NOT_FOUND", message: "Rule not found" });
+    }
     const updated = await this.prisma.categorizationRule.update({
       where: { id },
       data: { isEnabled: !existing.isEnabled },

@@ -1,0 +1,167 @@
+.field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.field > span {
+  font-size: 0.875rem;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-weight: 400;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field [aria-invalid="true"] {
+  border-color: var(--bad);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: 2fr repeat(4, 1fr);
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.picker {
+  display: grid;
+  gap: 12px;
+}
+
+.picker-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.picker-list .button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  min-height: 48px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.picker-list small {
+  color: var(--soft);
+  font-weight: 400;
+}
+
+.picker-list .suggested {
+  border: 2px solid var(--accent);
+}
+
+.balance-form,
+.split-form,
+.hints {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.hints .field,
+.split-form fieldset {
+  width: 100%;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 8px;
+  width: 100%;
+}
+
+.fields .button {
+  min-height: 44px;
+}
+
+.split-item {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr auto;
+  align-items: end;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.split-item legend {
+  padding: 0 6px;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.split-name {
+  grid-column: 1 / -1;
+}
+
+.switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 46px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--wash);
+}
+
+.switch[data-checked] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.switch-thumb {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--soft);
+  transition: transform 0.15s;
+}
+
+.switch-thumb[data-checked] {
+  background: var(--on-accent);
+  transform: translateX(18px);
+}
+
+@media (max-width: 1000px) {
+  .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .filter-search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 420px) {
+  .fields {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .fields .button {
+    grid-column: 1 / -1;
+  }
+}

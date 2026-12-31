@@ -12,7 +12,7 @@ const optionalNonEmpty = () =>
   );
 
 export const BootstrapSchema = z.object({
-  DATABASE_URL: optionalUrl(),
+  DATABASE_URL: z.url({ error: "DATABASE_URL must be a PostgreSQL URL" }),
   ERRORS_DSN: optionalUrl(),
   SIMPLEFIN_ACCESS_URL: optionalUrl(),
   /** A SnapTrade Personal key needs no user ID or user secret. */

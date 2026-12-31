@@ -1,9 +1,8 @@
-import { buildMonarchImportPlan } from "@shepherdjerred/finance/import/monarch-csv.ts";
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Counter } from "prom-client";
 import { z } from "zod";
-import type { FinanceStore } from "./store.ts";
+import type { PrismaFinanceStore } from "./prisma-store.ts";
 
 const MonarchImportRequestSchema = z.object({
   transactionsCsv: z.string().min(1),
@@ -11,7 +10,7 @@ const MonarchImportRequestSchema = z.object({
 });
 
 export type RegisterMonarchImportRouteDeps = {
-  readonly store: FinanceStore;
+  readonly store: PrismaFinanceStore;
   readonly requestsTotal: Counter<"path" | "status">;
 };
 
@@ -20,7 +19,6 @@ export function registerMonarchImportRoute(
   deps: RegisterMonarchImportRouteDeps,
 ): void {
   const { store, requestsTotal } = deps;
-  const demoImportedDedupHashes = new Set<string>();
 
   app.post(
     "/api/import/monarch",
@@ -43,46 +41,20 @@ export function registerMonarchImportRoute(
       }
 
       try {
-        if (store.importMonarchData !== undefined) {
-          const summary = await store.importMonarchData(
-            parsedBody.data.transactionsCsv,
-            parsedBody.data.balancesCsv,
-          );
-          requestsTotal.inc({ path: "/api/import/monarch", status: "200" });
-          return c.json(
-            {
-              importedTransactions: summary.transactionsInserted,
-              importedBalances: summary.balanceSnapshotsUpserted,
-              skippedDuplicates: summary.transactionsSkipped,
-              accountsUpserted: summary.accountsUpserted,
-              categoriesUpserted: summary.categoriesUpserted,
-              errors: summary.errors,
-              status: summary.errors.length === 0 ? "ok" : "partial",
-            },
-            200,
-          );
-        }
-
-        const plan = buildMonarchImportPlan({
-          transactionsCsv: parsedBody.data.transactionsCsv,
-          ...(parsedBody.data.balancesCsv === undefined
-            ? {}
-            : { balancesCsv: parsedBody.data.balancesCsv }),
-          existingDedupHashes: demoImportedDedupHashes,
-        });
-        for (const tx of plan.newTransactions) {
-          demoImportedDedupHashes.add(tx.dedupHash);
-        }
-
+        const summary = await store.importMonarchData(
+          parsedBody.data.transactionsCsv,
+          parsedBody.data.balancesCsv,
+        );
         requestsTotal.inc({ path: "/api/import/monarch", status: "200" });
         return c.json(
           {
-            importedTransactions: plan.newTransactions.length,
-            importedBalances: plan.balances.length,
-            skippedDuplicates: plan.skippedDuplicateCount,
-            accountsUpserted: plan.accounts.length,
-            errors: plan.errors,
-            status: plan.errors.length === 0 ? "ok" : "partial",
+            importedTransactions: summary.transactionsInserted,
+            importedBalances: summary.balanceSnapshotsUpserted,
+            skippedDuplicates: summary.transactionsSkipped,
+            accountsUpserted: summary.accountsUpserted,
+            categoriesUpserted: summary.categoriesUpserted,
+            errors: summary.errors,
+            status: summary.errors.length === 0 ? "ok" : "partial",
           },
           200,
         );

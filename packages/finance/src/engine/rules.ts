@@ -4,8 +4,7 @@
  * Pure TypeScript — zero DB, DOM, or React dependencies.
  */
 
-import type { CategoryType } from "./budget-types.ts";
-import type { CategoryPurpose } from "./flows.ts";
+import type { CategoryPurpose, CategoryType } from "./flows.ts";
 import {
   type CategorizationRuleDef,
   type HintsParseError,

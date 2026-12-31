@@ -3,7 +3,7 @@
  * Pure TypeScript — zero DB, DOM, or React dependencies.
  */
 
-import type { CategoryType } from "./budget-types.ts";
+import type { CategoryType } from "./flows.ts";
 import type { Cents } from "./money.ts";
 
 export type RuleMatchField =

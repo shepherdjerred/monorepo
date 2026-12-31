@@ -1,4 +1,4 @@
-/** Statements and budgets follow the owner's calendar, not UTC. */
+/** Statements and bills follow the owner's calendar, not UTC. */
 const LEDGER_TIME_ZONE = "America/Los_Angeles";
 
 const dayFormat = new Intl.DateTimeFormat("en-CA", {

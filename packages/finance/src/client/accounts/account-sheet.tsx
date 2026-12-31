@@ -1,0 +1,141 @@
+import {
+  cents,
+  localToday,
+  longMonth,
+  shortDay,
+  signedCents,
+  categoryLabel,
+} from "@shepherdjerred/finance/client/format.ts";
+import { HistoryChart } from "@shepherdjerred/finance/client/shell/history-chart.tsx";
+import { StaleNotice } from "@shepherdjerred/finance/client/shell/load-failed.tsx";
+import { Row } from "@shepherdjerred/finance/client/shell/rows.tsx";
+import { Sheet } from "@shepherdjerred/finance/client/shell/sheet.tsx";
+import { useTRPC } from "@shepherdjerred/finance/client/trpc.ts";
+import type { AccountDetail } from "@shepherdjerred/finance/server/ledger/accounts-view.ts";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { BalanceForm } from "./balance-form.tsx";
+import { Freshness } from "./freshness.tsx";
+
+const LATEST = 12;
+
+function Latest({ accountId }: { readonly accountId: string }) {
+  const trpc = useTRPC();
+  const query = useQuery(
+    trpc.transactions.list.queryOptions({ accountId, limit: LATEST }),
+  );
+  return (
+    <section>
+      <h3>Latest transactions</h3>
+      <LoadingBlock values={{ list: Loaded.fromQuery(query) }}>
+        {({ list }) =>
+          list.transactions.length === 0 ? (
+            <p className="soft">There are none for this account.</p>
+          ) : (
+            <>
+              <div className="rows">
+                {list.transactions.map((row) => (
+                  <Row
+                    key={row.id}
+                    title={row.merchant}
+                    note={`${shortDay(row.date, localToday())}, ${row.splits.length > 0 ? "Split into items" : categoryLabel(row.category)}`}
+                    value={signedCents(row.amount)}
+                    opens={{ tx: row.id }}
+                  />
+                ))}
+              </div>
+              {list.total > list.transactions.length ? (
+                <p className="page-link">
+                  <Link to="/transactions" search={{ in: accountId }}>
+                    See all {list.total.toLocaleString("en-US")}
+                  </Link>
+                </p>
+              ) : null}
+            </>
+          )
+        }
+      </LoadingBlock>
+    </section>
+  );
+}
+
+function History({ account }: { readonly account: AccountDetail }) {
+  const today = localToday();
+  if (account.history.length < 2) return null;
+  const points = account.history.map(({ month, balance }) => ({
+    month,
+    value: balance,
+  }));
+  return (
+    <section>
+      <HistoryChart
+        points={points}
+        label={`${account.name} balance over time`}
+        today={today}
+      />
+      <details className="more">
+        <summary>Show as a table</summary>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Month</th>
+              <th scope="col">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {points.toReversed().map(({ month, value }) => (
+              <tr key={month}>
+                <th scope="row">{longMonth(month, today)}</th>
+                <td>{cents(value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </section>
+  );
+}
+
+function Body({ account }: { readonly account: AccountDetail }) {
+  const place = [
+    ...(account.institution === null ? [] : [account.institution]),
+    ...(account.mask === null ? [] : [`ending in ${account.mask}`]),
+  ].join(", ");
+  return (
+    <>
+      <p className="lead">
+        {account.origin === "unknown" ? "Not known" : cents(account.balance)}
+      </p>
+      {place === "" ? null : <p className="soft">{place}</p>}
+      <p>
+        <Freshness account={account} today={localToday()} />
+      </p>
+      <History account={account} />
+      {account.origin === "synced" && !account.isOld ? null : (
+        <BalanceForm account={account} />
+      )}
+      <Latest accountId={account.id} />
+    </>
+  );
+}
+
+export function AccountSheet({ id }: { readonly id: string }) {
+  const trpc = useTRPC();
+  const query = useQuery(
+    trpc.accounts.get.queryOptions({ id }, { retry: false }),
+  );
+  return (
+    <Sheet title={query.data?.name ?? "Account"}>
+      <LoadingBlock values={{ account: Loaded.fromQuery(query) }}>
+        {({ account }, meta) => (
+          <>
+            <StaleNotice errors={meta.errors} />
+            <Body account={account} />
+          </>
+        )}
+      </LoadingBlock>
+    </Sheet>
+  );
+}

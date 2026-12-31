@@ -1,10 +1,8 @@
 import type {
   AuditEvent as PrismaAuditEvent,
-  BudgetAllocation as PrismaBudgetAllocation,
   CategorizationRule as PrismaCategorizationRule,
   Category as PrismaCategory,
   CategoryGroup as PrismaCategoryGroup,
-  RecurringSeries as PrismaRecurringSeries,
   SyncConnection as PrismaSyncConnection,
 } from "#generated/prisma/client.ts";
 import type {
@@ -25,7 +23,7 @@ import { createDocumentDelegates } from "./fake-documents.ts";
 
 function createCategoryDelegates(
   state: FakeFinanceState,
-): Pick<FinancePrismaTx, "categoryGroup" | "category" | "budgetAllocation"> {
+): Pick<FinancePrismaTx, "categoryGroup" | "category"> {
   return {
     categoryGroup: {
       upsert: ({ where, create }) => {
@@ -55,20 +53,7 @@ function createCategoryDelegates(
         if (args?.where?.isHidden !== undefined) {
           list = list.filter((c) => c.isHidden === args.where?.isHidden);
         }
-        const monthFilter =
-          typeof args?.include?.budgetAllocations === "object"
-            ? args.include.budgetAllocations.where?.month
-            : undefined;
-        return Promise.resolve(
-          list.map((cat) => ({
-            ...cat,
-            budgetAllocations: [...state.budgets.values()].filter(
-              (b) =>
-                b.categoryId === cat.id &&
-                (monthFilter === undefined || b.month === monthFilter),
-            ),
-          })),
-        );
+        return Promise.resolve(list);
       },
       findUnique: ({ where }) => {
         if ("id" in where) {
@@ -90,7 +75,7 @@ function createCategoryDelegates(
           name: create.name,
           icon: null,
           type: create.type,
-          flexBucket: create.flexBucket ?? "flexible",
+          flexBucket: "flexible",
           isRollover: false,
           rolloverStartMonth: null,
           isHidden: false,
@@ -102,34 +87,6 @@ function createCategoryDelegates(
         return Promise.resolve(created);
       },
     },
-    budgetAllocation: {
-      upsert: ({ where, update, create }) => {
-        const key = `${where.categoryId_month.categoryId}:${where.categoryId_month.month}`;
-        const existing = state.budgets.get(key);
-        const now = new Date();
-        if (existing !== undefined) {
-          const updated: PrismaBudgetAllocation = {
-            ...existing,
-            plannedCents: update.plannedCents,
-            updatedAt: now,
-          };
-          state.budgets.set(key, updated);
-          return Promise.resolve(updated);
-        }
-        const created: PrismaBudgetAllocation = {
-          id: crypto.randomUUID(),
-          categoryId: create.categoryId,
-          month: create.month,
-          plannedCents: create.plannedCents,
-          rolloverAdjustmentCents: 0n,
-          notes: null,
-          createdAt: now,
-          updatedAt: now,
-        };
-        state.budgets.set(key, created);
-        return Promise.resolve(created);
-      },
-    },
   };
 }
 
@@ -137,7 +94,6 @@ function createCategoryDelegates(
 export function createFakeFinancePrisma(): {
   readonly prisma: FinancePrismaClient;
   readonly seedRule: (rule: PrismaCategorizationRule) => void;
-  readonly seedRecurring: (series: PrismaRecurringSeries) => void;
   readonly seedConnection: (conn: PrismaSyncConnection) => void;
   readonly state: FakeFinanceState;
 } {
@@ -147,8 +103,6 @@ export function createFakeFinancePrisma(): {
     categoryGroups: new Map(),
     categories: new Map(),
     transactions: new Map(),
-    budgets: new Map(),
-    recurring: new Map(),
     rules: new Map(),
     connections: new Map(),
     audits: [],
@@ -164,23 +118,6 @@ export function createFakeFinancePrisma(): {
     financeEmailRef: createEmailDelegate(state),
     ...createDocumentDelegates(state),
     transaction: createTransactionDelegate(state),
-    recurringSeries: {
-      findMany: () =>
-        Promise.resolve(
-          [...state.recurring.values()].map((r) => ({
-            ...r,
-            account:
-              r.accountId === null
-                ? null
-                : (state.accounts.get(r.accountId) ?? null),
-            category:
-              r.categoryId === null
-                ? null
-                : (state.categories.get(r.categoryId) ?? null),
-            merchant: null,
-          })),
-        ),
-    },
     categorizationRule: {
       findMany: () =>
         Promise.resolve(
@@ -315,9 +252,6 @@ export function createFakeFinancePrisma(): {
     prisma,
     seedRule: (rule) => {
       state.rules.set(rule.id, rule);
-    },
-    seedRecurring: (series) => {
-      state.recurring.set(series.id, series);
     },
     seedConnection: (conn) => {
       state.connections.set(conn.id, conn);

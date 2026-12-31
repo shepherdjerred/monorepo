@@ -51,7 +51,10 @@ export type GroomingRecord = {
 
 export type EmailRefDelegate = {
   readonly findMany: (args?: {
-    readonly where?: { readonly receivedAt?: { readonly gte: Date } };
+    readonly where?: {
+      readonly receivedAt?: { readonly gte: Date };
+      readonly transactionId?: string;
+    };
     readonly orderBy?: { readonly receivedAt: "asc" | "desc" };
   }) => Promise<FinanceEmailRef[]>;
   readonly createMany: (args: {

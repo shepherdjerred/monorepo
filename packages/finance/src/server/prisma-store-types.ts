@@ -7,21 +7,17 @@ import type {
   AccountType as PrismaAccountType,
   AuditEvent as PrismaAuditEvent,
   BalanceSnapshot as PrismaBalanceSnapshot,
-  BudgetAllocation as PrismaBudgetAllocation,
   CategorizationRule as PrismaCategorizationRule,
   Category as PrismaCategory,
   CategoryGroup as PrismaCategoryGroup,
   CategoryType as PrismaCategoryType,
-  FlexBucket as PrismaFlexBucket,
   FlowType as PrismaFlowType,
   Prisma,
-  RecurringSeries as PrismaRecurringSeries,
   SyncConnection as PrismaSyncConnection,
   Transaction as PrismaTransaction,
   TransactionEnrichment as PrismaTransactionEnrichment,
 } from "#generated/prisma/client.ts";
 import type { MonarchImportError } from "@shepherdjerred/finance/import/monarch-csv-types.ts";
-import type { TransactionStatus } from "./types.ts";
 
 export type PrismaAccountWithConnection = PrismaAccount & {
   readonly connection?: PrismaSyncConnection | null;
@@ -45,18 +41,8 @@ export type PrismaTransactionWithRelations = PrismaTransaction & {
   readonly enrichments?: readonly PrismaTransactionEnrichment[];
 };
 
-export type PrismaCategoryWithBudgets = PrismaCategory & {
-  readonly budgetAllocations?: readonly PrismaBudgetAllocation[];
-};
-
 export type PrismaRuleWithCategory = PrismaCategorizationRule & {
   readonly targetCategory?: PrismaCategory | null;
-};
-
-export type PrismaRecurringWithRelations = PrismaRecurringSeries & {
-  readonly account?: PrismaAccount | null;
-  readonly category?: PrismaCategory | null;
-  readonly merchant?: { readonly name: string } | null;
 };
 
 type PrismaAccountMutableFields = {
@@ -78,6 +64,7 @@ type PrismaStringFilter = {
 };
 
 export type PrismaTransactionWhereInput = {
+  readonly id?: { readonly in: string[] };
   readonly isHidden?: boolean;
   readonly parentTransactionId?: string | null;
   readonly needsReview?: boolean;
@@ -94,10 +81,8 @@ export type PrismaTransactionWhereInput = {
     readonly name?: PrismaStringFilter;
     readonly status?: { readonly not: PrismaAccountStatus };
   };
-  readonly enrichments?: { readonly some?: Record<string, never> };
-  readonly externalRefs?: {
-    readonly path: string[];
-    readonly equals: boolean;
+  readonly splitChildren?: {
+    readonly some: { readonly category: { readonly name: string } };
   };
   readonly date?: { readonly gte?: Date; readonly lte?: Date };
   readonly AND?: PrismaTransactionWhereInput[];
@@ -174,13 +159,8 @@ export type FinancePrismaTx = DocumentDelegates & {
         readonly type?: PrismaCategoryType;
         readonly isHidden?: boolean;
       };
-      readonly include?: {
-        readonly budgetAllocations?:
-          | boolean
-          | { readonly where?: { readonly month: string } };
-      };
       readonly orderBy?: { readonly sortOrder?: "asc" | "desc" };
-    }) => Promise<PrismaCategoryWithBudgets[]>;
+    }) => Promise<PrismaCategory[]>;
     readonly findUnique: (args: {
       readonly where: { readonly id: string } | { readonly name: string };
     }) => Promise<PrismaCategory | null>;
@@ -191,7 +171,6 @@ export type FinancePrismaTx = DocumentDelegates & {
         readonly name: string;
         readonly groupId: string;
         readonly type: PrismaCategoryType;
-        readonly flexBucket?: PrismaFlexBucket;
       };
     }) => Promise<PrismaCategory>;
   };
@@ -204,8 +183,10 @@ export type FinancePrismaTx = DocumentDelegates & {
         | {
             readonly date?: "asc" | "desc";
             readonly createdAt?: "asc" | "desc";
+            readonly id?: "asc" | "desc";
           }[];
       readonly take?: number;
+      readonly skip?: number;
     }) => Promise<PrismaTransactionWithRelations[]>;
     readonly count: (args?: {
       readonly where?: PrismaTransactionWhereInput;
@@ -222,11 +203,7 @@ export type FinancePrismaTx = DocumentDelegates & {
       };
     }) => Promise<PrismaTransactionWithRelations | null>;
     readonly findFirst: (args: {
-      readonly where: {
-        readonly needsReview?: boolean;
-        readonly isHidden?: boolean;
-        readonly parentTransactionId?: string | null;
-      };
+      readonly where: PrismaTransactionWhereInput;
       readonly orderBy?: { readonly date: "asc" | "desc" };
     }) => Promise<PrismaTransaction | null>;
     readonly create: (args: {
@@ -267,43 +244,22 @@ export type FinancePrismaTx = DocumentDelegates & {
         readonly categoryId?: string | null;
         readonly notes?: string | null;
         readonly externalRefs?: Prisma.InputJsonValue;
+        readonly isHidden?: boolean;
+        readonly flowOverride?: PrismaFlowType | null;
       };
       readonly include?: PrismaTransactionInclude;
     }) => Promise<PrismaTransactionWithRelations>;
     readonly updateMany: (args: {
-      readonly where: { readonly accountId: string };
-      readonly data: { readonly accountId: string };
+      readonly where:
+        | { readonly accountId: string }
+        | { readonly parentTransactionId: string };
+      readonly data:
+        | { readonly accountId: string }
+        | { readonly isHidden: boolean };
     }) => Promise<{ readonly count: number }>;
     readonly deleteMany: (args: {
       readonly where: { readonly parentTransactionId: string };
     }) => Promise<{ readonly count: number }>;
-  };
-  readonly budgetAllocation: {
-    readonly upsert: (args: {
-      readonly where: {
-        readonly categoryId_month: {
-          readonly categoryId: string;
-          readonly month: string;
-        };
-      };
-      readonly update: { readonly plannedCents: bigint };
-      readonly create: {
-        readonly categoryId: string;
-        readonly month: string;
-        readonly plannedCents: bigint;
-      };
-    }) => Promise<PrismaBudgetAllocation>;
-  };
-  readonly recurringSeries: {
-    readonly findMany: (args?: {
-      readonly where?: { readonly isActive?: boolean };
-      readonly include?: {
-        readonly account?: boolean;
-        readonly category?: boolean;
-        readonly merchant?: boolean;
-      };
-      readonly orderBy?: { readonly nextDueDate: "asc" | "desc" };
-    }) => Promise<PrismaRecurringWithRelations[]>;
   };
   readonly categorizationRule: {
     readonly findMany: (args?: {
@@ -368,14 +324,17 @@ export type MonarchImportSummary = {
 /** Prisma's five-second default is too short for a full account sync. */
 export const BATCH_TRANSACTION = { timeout: 120_000 } as const;
 
-export type UndoEntry = {
-  readonly ids: readonly string[];
-  readonly prevStatus: TransactionStatus;
-};
-
 export const TX_INCLUDE = {
   account: true,
   category: true,
   splitChildren: { include: { category: true } },
   enrichments: true,
 } as const;
+
+/** Transactions a person still has to look at. */
+export const AWAITING_REVIEW = {
+  isHidden: false,
+  parentTransactionId: null,
+  needsReview: true,
+  account: { status: { not: "excluded" } },
+} as const satisfies PrismaTransactionWhereInput;

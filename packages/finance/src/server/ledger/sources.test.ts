@@ -80,7 +80,7 @@ describe("new accounts", () => {
     const known = await account("Example 401(k)", "retirement", 480_000n);
 
     await sync([brokerage()]);
-    expect(await store.listAccounts()).toMatchObject({ totalNetWorth: 4800 });
+    expect(await store.accounts.overview()).toMatchObject({ netWorth: 4800 });
     expect(await source("Example Brokerage")).toMatchObject({
       detail: "Not counted yet: Retirement Plan",
     });
@@ -91,9 +91,11 @@ describe("new accounts", () => {
     await store.accountAdmin.merge({ fromId: held.id, intoId: known.id });
     await sync([brokerage({ cents: 510_000 })]);
 
-    const { accounts, totalNetWorth } = await store.listAccounts();
-    expect(accounts.map((row) => row.name)).toEqual(["Example 401(k)"]);
-    expect(totalNetWorth).toBe(5100);
+    const { groups, netWorth } = await store.accounts.overview();
+    expect(
+      groups.flatMap((group) => group.accounts).map((row) => row.name),
+    ).toEqual(["Example 401(k)"]);
+    expect(netWorth).toBe(5100);
     expect(await source("Example Brokerage")).toMatchObject({
       status: "connected",
       detail: null,

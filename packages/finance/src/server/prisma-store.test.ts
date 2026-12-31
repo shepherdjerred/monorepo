@@ -6,14 +6,14 @@ import type { FinancePrismaClient } from "./prisma-store-types.ts";
 
 const SAMPLE_TX_CSV = [
   "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags,Owner,Reviewed,Reviewed At,Reviewed By,Pending,Id",
-  "2026-12-20,Costco Wholesale,Groceries,Citi Costco Card,COSTCO WHSE #001,Weekly run,-184.50,bulk,Jerred,false,,,false,m-1",
-  "2026-12-15,Pinterest Payroll,Salary,SoFi Checking,PINTEREST PAYROLL,,6500.00,,Jerred,true,2026-12-15T12:00:00Z,Jerred,false,m-2",
+  "2026-12-20,Example Wholesale,Groceries,Example Card,EXAMPLE WHSE #001,Weekly run,-184.50,bulk,Owner,false,,,false,m-1",
+  "2026-12-15,Example Payroll,Salary,Example Checking,EXAMPLE PAYROLL,,6500.00,,Owner,true,2026-12-15T12:00:00Z,Owner,false,m-2",
 ].join("\n");
 
 const SAMPLE_BAL_CSV = [
   "Date,Balance,Account",
-  "2026-12-20,-184.50,Citi Costco Card",
-  "2026-12-20,12400.00,SoFi Checking",
+  "2026-12-20,-184.50,Example Card",
+  "2026-12-20,12400.00,Example Checking",
 ].join("\n");
 
 describe("PrismaFinanceStore", () => {
@@ -24,7 +24,7 @@ describe("PrismaFinanceStore", () => {
     expect(centsToDollars(650_000n)).toBe(6500);
   });
 
-  it("idempotently imports Monarch CSV data and computes overview, accounts, cash flow, and budgets", async () => {
+  it("idempotently imports Monarch CSV data and computes accounts and the month", async () => {
     const fake = createFakeFinancePrisma();
     const store = new PrismaFinanceStore(fake.prisma, {
       clock: () => new Date("2026-12-26T12:00:00.000Z"),
@@ -41,30 +41,19 @@ describe("PrismaFinanceStore", () => {
     expect(second.transactionsInserted).toBe(0);
     expect(second.transactionsSkipped).toBe(2);
 
-    const accounts = await store.listAccounts();
-    expect(accounts.totalAccounts).toBe(2);
-    expect(accounts.totalAssets).toBe(12_400);
-    expect(accounts.totalDebt).toBe(184.5);
-    expect(accounts.totalNetWorth).toBe(12_215.5);
-
-    const cashFlow = await store.getCashFlow("dec");
-    expect(cashFlow.incomeTotal).toBe(6500);
-    expect(cashFlow.expenseTotal).toBe(184.5);
-    expect(cashFlow.netSaved).toBe(6315.5);
-
-    const budgets = await store.getBudgets();
-    const groceries = budgets.categories.find((c) => c.name === "Groceries");
-    expect(groceries?.spent).toBe(184.5);
-    if (groceries === undefined) throw new Error("Expected Groceries category");
-
-    const updatedBudget = await store.updateBudgetTarget(groceries.id, 600);
-    expect(updatedBudget.category.budget).toBe(600);
-    expect(updatedBudget.totalBudget).toBe(600);
-
-    const overview = await store.getOverview();
-    expect(overview.netWorth).toBe(12_215.5);
-    expect(overview.pendingReviewCount).toBe(1);
-    expect(overview.totalBudgetTarget).toBe(600);
+    expect(await store.accounts.overview()).toMatchObject({
+      count: 2,
+      owned: 12_400,
+      owed: 184.5,
+      netWorth: 12_215.5,
+    });
+    expect(await store.months.get("2026-12")).toMatchObject({
+      netWorth: 12_215.5,
+      income: 6500,
+      spending: 184.5,
+      kept: 6315.5,
+    });
+    expect(await store.transactions.waitingCount()).toBe(1);
   });
 
   it("supports transaction review, undo, splits validation, and WalletFeed idempotency", async () => {
@@ -74,55 +63,69 @@ describe("PrismaFinanceStore", () => {
     });
 
     await store.importMonarchData(SAMPLE_TX_CSV, SAMPLE_BAL_CSV);
-    const listed = await store.listTransactions({ status: "review" });
-    expect(listed.transactions).toHaveLength(1);
-    const costcoTx = listed.transactions[0];
-    if (costcoTx === undefined) throw new Error("Expected pending transaction");
+    const [waiting] = await store.transactions.queue();
+    if (waiting === undefined) throw new Error("Expected a waiting row");
+    const waitingTx = waiting.transaction;
 
-    const approved = await store.approveTransaction(costcoTx.id);
-    expect(approved.transaction.status).toBe("approved");
-    expect(approved.nextPendingId).toBeNull();
+    const approved = await store.edits.approve(waitingTx.id);
+    expect(await store.transactions.get(waitingTx.id)).toMatchObject({
+      status: "approved",
+    });
+    expect(await store.transactions.waitingCount()).toBe(0);
+    if (approved.undoId === null) throw new Error("Expected an undo");
 
-    const undone = await store.undoLastAction();
-    expect(undone.revertedIds).toEqual([costcoTx.id]);
+    const undone = await store.edits.undo(approved.undoId);
+    expect(undone.ids).toEqual([waitingTx.id]);
+    expect(await store.transactions.get(waitingTx.id)).toMatchObject({
+      status: "review",
+    });
 
-    const flagged = await store.flagTransactionForReview(costcoTx.id);
-    expect(flagged.transaction.status).toBe("review");
+    await store.edits.approve(waitingTx.id);
+    await store.edits.flagReview(waitingTx.id);
+    expect(await store.transactions.get(waitingTx.id)).toMatchObject({
+      status: "review",
+    });
 
     await expect(
-      store.saveTransactionSplits(costcoTx.id, [
-        {
-          id: "s1",
-          item: "Apples",
-          sku: "101",
-          category: "Groceries",
-          amount: 100,
-        },
-      ]),
+      store.edits.saveSplits({
+        id: waitingTx.id,
+        splits: [
+          {
+            id: "s1",
+            item: "Apples",
+            sku: "101",
+            category: "Groceries",
+            amount: 100,
+          },
+        ],
+      }),
     ).rejects.toThrow("must equal transaction total");
 
-    const splitResult = await store.saveTransactionSplits(costcoTx.id, [
-      {
-        id: "s1",
-        item: "Organic Produce",
-        sku: "101",
-        category: "Groceries",
-        amount: 120,
-      },
-      {
-        id: "s2",
-        item: "Paper Towels",
-        sku: "202",
-        category: "Household",
-        amount: 64.5,
-      },
-    ]);
-    expect(splitResult.transaction.kind).toBe("split");
-    expect(splitResult.transaction.splits).toHaveLength(2);
+    await store.edits.saveSplits({
+      id: waitingTx.id,
+      splits: [
+        {
+          id: "s1",
+          item: "Organic Produce",
+          sku: "101",
+          category: "Groceries",
+          amount: 120,
+        },
+        {
+          id: "s2",
+          item: "Paper Towels",
+          sku: "202",
+          category: "Household",
+          amount: 64.5,
+        },
+      ],
+    });
+    const split = await store.transactions.get(waitingTx.id);
+    expect(split?.splits).toHaveLength(2);
 
     const wf1 = await store.ingestWalletFeed({
       id: "evt-99",
-      merchant: "Blue Bottle Coffee",
+      merchant: "Example Coffee",
       amount: -6.75,
       category: "Dining & Coffee",
       occurredAt: "2026-12-26T10:15:00.000Z",
@@ -136,35 +139,26 @@ describe("PrismaFinanceStore", () => {
     });
     expect(wf1.accepted).toBe(true);
     expect(wf2.transactionId).toBe(wf1.transactionId);
-    const dupList = await store.listTransactions({});
-    const afterDup = dupList.transactions.find(
-      (t) => t.id === wf1.transactionId,
-    );
-    expect(afterDup?.merchant).toBe("Blue Bottle Coffee");
+    const afterDup = await store.transactions.get(wf1.transactionId);
+    expect(afterDup?.merchant).toBe("Example Coffee");
     expect(afterDup?.amount).toBe(-6.75);
 
     const wf3 = await store.ingestWalletFeed({
       id: "evt-99",
-      merchant: "Blue Bottle Coffee + Tip",
+      merchant: "Example Coffee + Tip",
       amount: -8.25,
       category: "Restaurants",
       occurredAt: "2026-12-27T10:15:00.000Z",
       isUpdate: true,
     });
     expect(wf3.transactionId).toBe(wf1.transactionId);
-    const updatedList = await store.listTransactions({});
-    const afterUpdate = updatedList.transactions.find(
-      (t) => t.id === wf1.transactionId,
-    );
-    expect(afterUpdate?.merchant).toBe("Blue Bottle Coffee + Tip");
+    const afterUpdate = await store.transactions.get(wf1.transactionId);
+    expect(afterUpdate?.merchant).toBe("Example Coffee + Tip");
     expect(afterUpdate?.amount).toBe(-8.25);
     expect(afterUpdate?.category).toBe("Restaurants");
-
-    const bulk = await store.approveHighConfidence(0.95);
-    expect(bulk.approvedIds).toContain(wf1.transactionId);
   });
 
-  it("handles rules, hints, recurring series, sync connections, and disconnect", async () => {
+  it("handles rules, hints and disconnect", async () => {
     const fake = createFakeFinancePrisma();
     const now = new Date("2026-12-26T12:00:00.000Z");
     fake.seedRule({
@@ -174,46 +168,25 @@ describe("PrismaFinanceStore", () => {
       isEnabled: true,
       matchField: "merchant",
       matchOperator: "contains",
-      matchPattern: "Blue Bottle",
+      matchPattern: "Example Coffee",
       minAmountCents: null,
       maxAmountCents: null,
       targetCategoryId: null,
-      targetMerchantName: "Blue Bottle Coffee",
+      targetMerchantName: "Example Coffee",
       addTags: [],
       setNeedsReview: false,
       source: "user",
       createdAt: now,
       updatedAt: now,
     });
-    fake.seedRecurring({
-      id: "rec-1",
-      accountId: null,
-      categoryId: null,
-      merchantId: null,
-      name: "Apple One",
-      cadence: "monthly",
-      expectedAmountCents: -3300n,
-      lastAmountCents: -3000n,
-      nextDueDate: new Date("2026-12-30T00:00:00.000Z"),
-      lastSeenDate: new Date("2026-11-30T00:00:00.000Z"),
-      isActive: true,
-      isAutoDetected: true,
-      createdAt: now,
-      updatedAt: now,
-    });
     const store = new PrismaFinanceStore(fake.prisma, { clock: () => now });
-    await store.saveHints("Blue Bottle => Dining & Coffee");
+    await store.saveHints("Example Coffee => Dining & Coffee");
     const rulesBefore = await store.listRules();
     expect(rulesBefore.rules).toHaveLength(1);
-    expect(rulesBefore.hintsText).toBe("Blue Bottle => Dining & Coffee");
+    expect(rulesBefore.hintsText).toBe("Example Coffee => Dining & Coffee");
 
     const toggled = await store.toggleRule("rule-1");
     expect(toggled.rule.enabled).toBe(false);
-
-    const rec = await store.listRecurring();
-    expect(rec.subscriptions).toHaveLength(1);
-    expect(rec.priceHikeAlerts).toBe(1);
-    expect(rec.upcomingNext14d).toBe(33);
 
     await store.disconnect();
     expect(fake.state.disconnected).toBe(true);
@@ -238,7 +211,7 @@ describe("PrismaFinanceStore WalletFeed account normalization", () => {
     const ingested = await store.ingestWalletFeed({
       id: "wf-nbsp-1",
       accountId: "Apple\u{00A0}Card",
-      merchant: "Apple Store",
+      merchant: "Example Store",
       amount: -49.99,
       category: "Electronics",
       occurredAt: "2026-12-30T10:00:00.000Z",
@@ -285,12 +258,12 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
       });
     }
 
-    const overview = await store.getOverview();
-    const dec = overview.months.find((m) => m.id === "2026-12");
+    const { months } = await store.months.list();
+    const dec = months.find((m) => m.month === "2026-12");
     expect(dec).toBeDefined();
     // Must be $1,000 (closing snapshot), NOT $30,000 (sum of 30 daily snapshots)
-    expect(dec?.nw).toBe(1000);
-    expect(dec?.assets).toBe(1000);
+    expect(dec?.netWorth).toBe(1000);
+    expect(dec?.owned).toBe(1000);
   });
 
   it("persists connector sync ingestion, enrichment proposals, and mailbox cursor", async () => {
@@ -298,7 +271,7 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
     const now = new Date("2026-12-26T12:00:00.000Z");
     await fake.prisma.account.create({
       data: {
-        name: "SoFi Checking",
+        name: "Example Checking",
         type: "checking",
         isAsset: true,
         externalId: "sf-acct-1",
@@ -314,8 +287,8 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
       accounts: [
         {
           externalId: "sf-acct-1",
-          institutionName: "SoFi",
-          name: "SoFi Checking",
+          institutionName: "Example Bank",
+          name: "Example Checking",
           type: "checking",
           currency: "USD",
           balance: {
@@ -335,8 +308,8 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
           postedDate: "2026-12-25",
           amountCents: -10_000,
           currency: "USD",
-          merchantName: "COSTCO WHSE #101",
-          statementDescription: "COSTCO WHSE #101",
+          merchantName: "EXAMPLE WHSE #101",
+          statementDescription: "EXAMPLE WHSE #101",
           pending: false,
           adapterKey: "simplefin",
         },
@@ -348,7 +321,7 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
 
     expect(synced.transactionsIngested).toBe(1);
     expect(synced.balancesUpdated).toBe(1);
-    const listed = await store.listTransactions();
+    const listed = await store.transactions.list({});
     const tx = listed.transactions[0];
     if (tx === undefined) throw new Error("Expected synced transaction");
 
@@ -359,13 +332,13 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
         sourceTruth: true,
         confidence: 0.99,
         status: "auto_approved",
-        note: "🧾 Costco warehouse #12345",
+        note: "🧾 Example warehouse #12345",
         reason: "",
-        proposedMerchant: "Costco",
+        proposedMerchant: "Example Wholesale",
         proposedCategory: "Groceries",
         splits: [
           {
-            label: "Kirkland Olive Oil",
+            label: "Olive Oil",
             amountCents: -6000n,
             category: "Groceries",
           },
@@ -375,12 +348,11 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
       },
     ]);
 
-    const afterEnrich = await store.listTransactions();
-    const enrichedTx = afterEnrich.transactions.find((t) => t.id === tx.id);
-    expect(enrichedTx?.merchant).toBe("Costco");
+    const enrichedTx = await store.transactions.get(tx.id);
+    expect(enrichedTx?.merchant).toBe("Example Wholesale");
     expect(enrichedTx?.status).toBe("approved");
-    expect(enrichedTx?.sourceTruth).toBe(true);
-    expect(enrichedTx?.note).toBe("🧾 Costco warehouse #12345");
+    expect(enrichedTx?.filedBy).toBe("finance");
+    expect(enrichedTx?.note).toBe("🧾 Example warehouse #12345");
     expect(enrichedTx?.splits).toHaveLength(2);
 
     expect(await store.getMailboxCursor()).toBe(0);
@@ -389,65 +361,8 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
   });
 });
 
-describe("PrismaFinanceStore query bounds and raw SQL optimizations", () => {
-  it("bounds transactions.list with take and pushes down filters", async () => {
-    const fake = createFakeFinancePrisma();
-    const now = new Date("2026-12-26T12:00:00.000Z");
-    const store = new PrismaFinanceStore(fake.prisma, { clock: () => now });
-
-    const acct = await fake.prisma.account.create({
-      data: {
-        name: "Checking",
-        type: "checking",
-        isAsset: true,
-        balanceCents: 500_000n,
-      },
-    });
-    const group = await fake.prisma.categoryGroup.upsert({
-      where: { name: "Spending" },
-      update: {},
-      create: { name: "Spending", type: "expense" },
-    });
-    const groceries = await fake.prisma.category.upsert({
-      where: { name: "Groceries" },
-      update: {},
-      create: { name: "Groceries", groupId: group.id, type: "expense" },
-    });
-
-    for (let i = 0; i < 12; i += 1) {
-      await fake.prisma.transaction.create({
-        data: {
-          accountId: acct.id,
-          categoryId: i % 2 === 0 ? groceries.id : null,
-          date: new Date(
-            `2026-12-${String(i + 1).padStart(2, "0")}T00:00:00.000Z`,
-          ),
-          amountCents: -1000n,
-          merchantName: i === 0 ? "Target Special" : `Store ${String(i)}`,
-          needsReview: i < 5,
-          dedupHash: `bound-${String(i)}`,
-          externalRefs: i < 2 ? { confidence: 0.99 } : { confidence: 0.8 },
-        },
-      });
-    }
-
-    const bounded = await store.listTransactions({ limit: 3 });
-    expect(bounded.transactions).toHaveLength(3);
-    expect(bounded.pendingReviewCount).toBe(5);
-    expect(bounded.highConfidencePendingCount).toBe(2);
-    expect(bounded.categories).toEqual(["Groceries"]);
-
-    const uncategorized = await store.listTransactions({
-      category: "Uncategorized",
-    });
-    expect(uncategorized.transactions).toHaveLength(6);
-
-    const searched = await store.listTransactions({ search: "target" });
-    expect(searched.transactions).toHaveLength(1);
-    expect(searched.transactions[0]?.merchant).toBe("Target Special");
-  });
-
-  it("uses transaction.count and $queryRaw DISTINCT ON path in overview when available", async () => {
+describe("PrismaFinanceStore raw SQL", () => {
+  it("reads one closing balance per month with $queryRaw DISTINCT ON", async () => {
     const fake = createFakeFinancePrisma();
     const now = new Date("2026-12-30T12:00:00.000Z");
 
@@ -488,20 +403,16 @@ describe("PrismaFinanceStore query bounds and raw SQL optimizations", () => {
         expect(sql).toContain("DISTINCT ON");
         return Promise.resolve([
           {
-            id: "snap-1",
             accountId: acct.id,
             asOfDate: "2026-11-30",
             balanceCents: "200000",
-            availableCents: null,
             source: "monarch",
             createdAt: "2026-11-30T00:00:00.000Z",
           },
           {
-            id: "snap-2",
             accountId: acct.id,
             asOfDate: new Date("2026-12-30T00:00:00.000Z"),
             balanceCents: 250_000n,
-            availableCents: null,
             source: "monarch",
             createdAt: new Date("2026-12-30T00:00:00.000Z"),
           },
@@ -510,11 +421,11 @@ describe("PrismaFinanceStore query bounds and raw SQL optimizations", () => {
     };
 
     const store = new PrismaFinanceStore(prismaWithRaw, { clock: () => now });
-    const overview = await store.getOverview();
+    const { months } = await store.months.list();
     expect(rawSqlCalled).toBe(true);
     expect(findManySnapshotsCalled).toBe(false);
-    expect(overview.pendingReviewCount).toBe(1);
-    expect(overview.months.map((m) => [m.id, m.nw])).toEqual([
+    expect(await store.transactions.waitingCount()).toBe(1);
+    expect(months.map((m) => [m.month, m.netWorth])).toEqual([
       ["2026-11", 2000],
       ["2026-12", 2500],
     ]);
@@ -528,7 +439,7 @@ describe("PrismaFinanceStore query bounds and raw SQL optimizations", () => {
 
     const existing = await fake.prisma.account.create({
       data: {
-        name: "Citi Costco Card",
+        name: "Example Card",
         type: "credit_card",
         isAsset: false,
         balanceCents: -18_450n,
@@ -544,8 +455,8 @@ describe("PrismaFinanceStore query bounds and raw SQL optimizations", () => {
         {
           externalId: "sf-acct-1",
           adapterKey: "simplefin",
-          institutionName: "Citibank",
-          name: "Citi Costco Card",
+          institutionName: "Example Bank",
+          name: "Example Card",
           mask: "1234",
           type: "other",
           currency: "USD",

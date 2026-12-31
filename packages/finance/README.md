@@ -9,8 +9,29 @@ First-party web service (bun runtime).
 ## Verification
 
 ```bash
-bunx turbo run build typecheck test lint --filter=@shepherdjerred/finance
+bunx turbo run typecheck lint --filter=@shepherdjerred/finance
+cd packages/finance
+bun run test
+bun run test:browser # the app in Chromium, against a made-up API
 ```
+
+The service needs `DATABASE_URL` and does not start without it. There is no demo
+data: tests use an in-memory database (`src/server/testing`).
+
+## Pages
+
+| Address          | What it is for                                                    |
+| ---------------- | ----------------------------------------------------------------- |
+| `/`              | This month: what changed net worth, what was kept and spent       |
+| `/month/2030-04` | The same for any month with history                               |
+| `/review`        | Transactions waiting for a category                               |
+| `/bills`         | Regular payments still to come and already paid this month        |
+| `/accounts`      | Balances, how fresh each one is, and connections that need a fix  |
+| `/transactions`  | Search and filters over everything, including hidden transactions |
+| `/rules`         | Rules and hints                                                   |
+
+A transaction, an account or one figure of a month opens as a sheet whose id is
+in the address (`?tx=`, `?account=`, `?figure=`), so back closes it.
 
 ## Endpoints
 
@@ -35,7 +56,34 @@ pages cannot disagree.
   flow.
 - Split items count in their own categories; the parent row does not count.
 - A transaction's `flowOverride` wins over its category.
+- A hidden transaction, and the items of one, count nowhere.
 - Months follow Pacific time.
+
+## How a month is explained
+
+`buildBridge` (`src/engine/bridge.ts`) turns one month's change in net worth
+into steps. The two ends come from the net worth series, and the steps always
+add up to the difference, to the cent.
+
+| Step                   | Where it comes from                                                                                             |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Pay, Spending          | The month's transactions                                                                                        |
+| Investments            | The change in investment balances, less money moved in, plus shares sold                                        |
+| Property and cars      | A new value, usually typed in by hand                                                                           |
+| New or closed accounts | An account's first or last balance, which is neither a gain nor a loss                                          |
+| Other changes          | What is left: balances that moved without matching transactions, loan interest, transfers seen on one side only |
+
+A share sale is not a step. The shares already counted, so selling them moves
+money from investments to cash and changes nothing. The page draws it hollow.
+
+A month with no balance before it has no bridge. The page says so.
+
+## How bills are found
+
+`detectRecurringSeries` (`src/engine/recurring.ts`) looks for payments that
+repeat at a regular pace over 13 months. A bill still expected has the amount of
+the last one; when the amount varies, the page says "About". A price change is
+shown only when the amount was steady before and after it.
 
 ## How rows are matched
 
@@ -60,16 +108,18 @@ same amount reaching a card within five days and marks both as transfers.
 | SnapTrade  | 401(k), brokerages and the Robinhood card     | Daily pull    |
 | WalletFeed | Apple Card, Apple Savings (transactions only) | Signed pushes |
 
-- Each institution has one `sync_connections` row. The Sources page, the health
+- Each institution has one `sync_connections` row. The Accounts page, the health
   endpoint and the `finance_source_status` metric all read `sourceHealth`
   (`src/server/ledger/source-health.ts`): connected, stale, needs login, failing
-  or not configured.
+  or not configured. The page calls these Connected, Late, Signed out, Not
+  working and Not set up.
 - A balance is dated by when the source read it, not when Finance asked, because
   a disconnected brokerage keeps returning its last balance.
 - When a login breaks, use the reconnect option at SimpleFIN or SnapTrade. A new
   connection gets new account IDs.
 - Apple sends no balance. Finance adds later transactions to the last known one;
-  set a new known balance with `toolkit finance account balance`.
+  set a new known balance on the account's sheet, or with
+  `toolkit finance account balance`.
 - An account a source reports for the first time is stored but not counted. Merge
   it into the account that has its history, or set it active.
 
@@ -104,6 +154,17 @@ what it can, asks the model about at most 25 rows and saves.
 
 Hints are plain sentences for the model, or `pattern => Category` lines that act
 as rules. Emails are kept in `finance_email_refs`.
+
+In Review, "Accept N matches" covers only merchants a person filed at least twice
+before, always under the same category. The server checks that again when the
+button is pressed. Every change can be undone until the service restarts or 100
+more are made, unless a later change touched the same transaction.
+
+## Unused tables
+
+Finance has no budgets. `budget_allocations`, `recurring_series` and the
+`flex_bucket`, `is_rollover` and `rollover_start_month` columns of `categories`
+are left in the database but nothing reads or writes them.
 
 ## Importing documents
 

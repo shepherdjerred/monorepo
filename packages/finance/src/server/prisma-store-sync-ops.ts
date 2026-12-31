@@ -3,7 +3,6 @@ import type {
   ConnectorSyncResult,
   NormalizedAccount,
 } from "@shepherdjerred/finance/connectors/ports/types.ts";
-import type { ConnectorIngestSummary } from "./demo-store-sync-ops.ts";
 import {
   isAssetAccountType,
   mapNormalizedAccountType,
@@ -20,6 +19,12 @@ import {
   type FinancePrismaClient,
   type FinancePrismaTx,
 } from "./prisma-store-types.ts";
+
+export type ConnectorIngestSummary = {
+  readonly transactionsIngested: number;
+  readonly balancesUpdated: number;
+  readonly syncedAt: string;
+};
 
 type AccountSync = {
   readonly source: SourceId;

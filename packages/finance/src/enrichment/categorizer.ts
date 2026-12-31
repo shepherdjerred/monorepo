@@ -9,8 +9,10 @@
  * Non-negotiable invariant: `applyTransferGuard` is enforced across ALL tiers.
  */
 
-import type { CategoryType } from "@shepherdjerred/finance/engine/budget-types.ts";
-import type { CategoryPurpose } from "@shepherdjerred/finance/engine/flows.ts";
+import type {
+  CategoryPurpose,
+  CategoryType,
+} from "@shepherdjerred/finance/engine/flows.ts";
 import type { CategorizationRuleDef } from "@shepherdjerred/finance/engine/hints-parser.ts";
 import {
   type BlockedRuleRecord,
@@ -165,7 +167,7 @@ function tryTier1Rules(env: TierEvalEnv): CategorizationDecision | null {
     tags: ruleResult.tags,
     confidence: blocked.length > 0 ? 0.5 : 1,
     status: needsReview ? "review" : "auto_approved",
-    reasoning: `Matched rule(s): ${ruleResult.matchedRuleIds.join(", ")}`,
+    reasoning: "One of your rules covers it.",
     blockedByTransferGuard: blocked,
   };
 }

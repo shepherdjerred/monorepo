@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import type { CategoryType } from "@shepherdjerred/finance/engine/budget-types.ts";
+import type { CategoryType } from "@shepherdjerred/finance/engine/flows.ts";
 import type { CategorizationRuleDef } from "@shepherdjerred/finance/engine/hints-parser.ts";
 import type { Cents } from "@shepherdjerred/finance/engine/money.ts";
 import type { BlockedRuleRecord } from "@shepherdjerred/finance/engine/rules.ts";

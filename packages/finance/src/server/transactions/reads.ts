@@ -1,0 +1,211 @@
+/** Lists of transactions, and everything known about one. */
+
+import {
+  classifyFlow,
+  type FlowType,
+} from "@shepherdjerred/finance/engine/flows.ts";
+import { lastDayOfMonth } from "@shepherdjerred/finance/engine/months.ts";
+import {
+  AUTO_REVIEWER,
+  readGroomingRecord,
+} from "@shepherdjerred/finance/server/grooming/apply.ts";
+import { accountKind } from "@shepherdjerred/finance/server/ledger/flows.ts";
+import {
+  formatFullDate,
+  mapTransaction,
+  UNCATEGORIZED,
+} from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
+import {
+  AWAITING_REVIEW,
+  type FinancePrismaClient,
+  type PrismaTransactionWhereInput,
+  type PrismaTransactionWithRelations,
+  TX_INCLUDE,
+} from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import type { TransactionRow } from "@shepherdjerred/finance/server/types.ts";
+import { loadQueue, type Suggestion } from "./suggestions.ts";
+
+export type TransactionFilter = {
+  readonly search?: string | undefined;
+  readonly accountId?: string | undefined;
+  readonly category?: string | undefined;
+  readonly month?: string | undefined;
+  readonly show?: "all" | "review" | "splits" | "hidden" | undefined;
+  readonly offset?: number | undefined;
+  readonly limit?: number | undefined;
+};
+
+export type TransactionPage = {
+  readonly transactions: readonly TransactionRow[];
+  readonly total: number;
+};
+
+export type Receipt = {
+  readonly id: string;
+  readonly subject: string;
+  readonly from: string;
+  readonly receivedAt: string;
+};
+
+export type TransactionDetail = TransactionRow & {
+  readonly statement: string | null;
+  /** What it does to the month's figures. */
+  readonly countsAs: FlowType;
+  readonly receipts: readonly Receipt[];
+  /** Who filed it: a person, or Finance on its own. */
+  readonly filedBy: "person" | "finance" | null;
+  readonly filedOn: string | null;
+  /** Why this category was picked or suggested. */
+  readonly reason: string | null;
+};
+
+export type ReviewItem = {
+  readonly transaction: TransactionRow;
+  readonly suggestion: Suggestion | null;
+  readonly reason: string | null;
+};
+
+export type TransactionReads = {
+  readonly list: (filter: TransactionFilter) => Promise<TransactionPage>;
+  readonly get: (id: string) => Promise<TransactionDetail | null>;
+  readonly waitingCount: () => Promise<number>;
+  readonly queue: () => Promise<readonly ReviewItem[]>;
+};
+
+const DEFAULT_LIMIT = 100;
+
+function searchWhere(search: string): PrismaTransactionWhereInput {
+  const ci = { contains: search, mode: "insensitive" } as const;
+  return {
+    OR: [
+      { merchantName: ci },
+      { originalStatement: ci },
+      { notes: ci },
+      { category: { name: ci } },
+      { account: { name: ci } },
+    ],
+  };
+}
+
+/** A split purchase is in every category its items are in. */
+function categoryWhere(category: string): PrismaTransactionWhereInput {
+  return category === UNCATEGORIZED
+    ? {
+        isSplitParent: false,
+        OR: [{ categoryId: null }, { category: { name: category } }],
+      }
+    : {
+        OR: [
+          { isSplitParent: false, category: { name: category } },
+          { splitChildren: { some: { category: { name: category } } } },
+        ],
+      };
+}
+
+function buildWhere(filter: TransactionFilter): PrismaTransactionWhereInput {
+  const search = filter.search?.trim() ?? "";
+  const { month, category, accountId, show } = filter;
+  return {
+    parentTransactionId: null,
+    isHidden: show === "hidden",
+    AND: [
+      ...(show === "review" ? [AWAITING_REVIEW] : []),
+      ...(show === "splits" ? [{ isSplitParent: true }] : []),
+      ...(accountId === undefined ? [] : [{ accountId }]),
+      ...(category === undefined ? [] : [categoryWhere(category)]),
+      ...(search === "" ? [] : [searchWhere(search)]),
+      ...(month === undefined
+        ? []
+        : [
+            {
+              date: {
+                gte: new Date(`${month}-01T00:00:00.000Z`),
+                lte: new Date(`${lastDayOfMonth(month)}T00:00:00.000Z`),
+              },
+            },
+          ]),
+    ],
+  };
+}
+
+function toDetail(
+  row: PrismaTransactionWithRelations,
+  receipts: readonly Receipt[],
+): TransactionDetail {
+  if (row.account === null || row.account === undefined) {
+    throw new Error(`Transaction ${row.id} has no account`);
+  }
+  const reason = readGroomingRecord(row.externalRefs)?.reason ?? "";
+  return {
+    ...mapTransaction(row),
+    statement: row.originalStatement,
+    countsAs: classifyFlow({
+      amountCents: row.amountCents,
+      categoryName: row.category?.name ?? null,
+      categoryType: row.category?.type ?? null,
+      merchantName: row.merchantName,
+      isTransfer: row.isTransfer,
+      accountKind: accountKind(row.account.type),
+      flowOverride: row.flowOverride,
+    }),
+    receipts,
+    filedBy:
+      row.reviewedBy === null
+        ? null
+        : row.reviewedBy === AUTO_REVIEWER
+          ? "finance"
+          : "person",
+    filedOn: row.reviewedAt === null ? null : formatFullDate(row.reviewedAt),
+    reason: reason === "" ? null : reason,
+  };
+}
+
+export function createTransactionReads(
+  prisma: FinancePrismaClient,
+): TransactionReads {
+  return {
+    async list(filter) {
+      const where = buildWhere(filter);
+      const [rows, total] = await Promise.all([
+        prisma.transaction.findMany({
+          where,
+          include: TX_INCLUDE,
+          orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+          take: filter.limit ?? DEFAULT_LIMIT,
+          skip: filter.offset ?? 0,
+        }),
+        prisma.transaction.count({ where }),
+      ]);
+      return { transactions: rows.map((row) => mapTransaction(row)), total };
+    },
+
+    async get(id) {
+      const [row, emails] = await Promise.all([
+        prisma.transaction.findUnique({ where: { id }, include: TX_INCLUDE }),
+        prisma.financeEmailRef.findMany({ where: { transactionId: id } }),
+      ]);
+      return row === null
+        ? null
+        : toDetail(
+            row,
+            emails.map((email) => ({
+              id: email.id,
+              subject: email.subject,
+              from: email.fromAddress,
+              receivedAt: email.receivedAt.toISOString(),
+            })),
+          );
+    },
+
+    waitingCount: () => prisma.transaction.count({ where: AWAITING_REVIEW }),
+
+    async queue() {
+      const items = await loadQueue(prisma);
+      return items.map(({ row, suggestion, reason }) => ({
+        transaction: mapTransaction(row),
+        suggestion,
+        reason,
+      }));
+    },
+  };
+}

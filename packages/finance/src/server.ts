@@ -9,7 +9,7 @@ import { reportError } from "./observability.ts";
 import { registerInternalRoutes } from "./server/internal-routes.ts";
 import { DOCUMENT_IMPORT_MAX_BYTES } from "./server/documents/router.ts";
 import { appRouter } from "./server/router.ts";
-import { createDemoFinanceStore, type FinanceStore } from "./server/store.ts";
+import type { PrismaFinanceStore } from "./server/prisma-store.ts";
 import type { SourceHealth } from "./server/types.ts";
 import {
   parseWalletFeedPayload,
@@ -20,12 +20,12 @@ export type ServerHandle = {
   readonly handle: (request: Request) => Promise<Response>;
   readonly register: Registry;
   readonly app: Hono;
-  readonly store: FinanceStore;
+  readonly store: PrismaFinanceStore;
 };
 
 export type CreateHandlerOptions = {
   readonly isReady?: () => boolean;
-  readonly store?: FinanceStore;
+  readonly store: PrismaFinanceStore;
   readonly connectorRegistry?: ConnectorRegistry;
   readonly clientRoot?: string;
   readonly walletFeedSecret?: string;
@@ -34,29 +34,17 @@ export type CreateHandlerOptions = {
   readonly startModelRun?: (register: Registry) => Promise<LlmCategorizerRun>;
 };
 
-const SPA_ROUTES = new Set([
-  "/",
-  "/transactions",
-  "/cashflow",
-  "/budgets",
-  "/recurring",
-  "/sync",
-]);
+/** Pages the client router owns; a reload of any of them serves the app. */
+const SPA_ROUTE =
+  /^\/(?:month\/\d{4}-\d{2}|review|bills|accounts|transactions|rules)?$/u;
 
 /**
  * Answers kubelet liveness/readiness probes, Prometheus scrapes, tRPC API,
- * WalletFeed HMAC webhook ingestion, and the built Concept A v3 SPA.
+ * WalletFeed HMAC webhook ingestion, and the built app.
  */
-export function createHandler(
-  isReadyOrOptions: (() => boolean) | CreateHandlerOptions = () => true,
-): ServerHandle {
-  const options: CreateHandlerOptions =
-    typeof isReadyOrOptions === "function"
-      ? { isReady: isReadyOrOptions }
-      : isReadyOrOptions;
-
+export function createHandler(options: CreateHandlerOptions): ServerHandle {
   const isReady = options.isReady ?? (() => true);
-  const store = options.store ?? createDemoFinanceStore();
+  const { store } = options;
   const clientRoot = options.clientRoot ?? path.resolve("dist/client");
   const walletFeedSecret =
     options.walletFeedSecret ?? Bun.env["WALLETFEED_HMAC_SECRET"];
@@ -214,7 +202,7 @@ export function createHandler(
 
   app.get("*", async (c) => {
     const pathname = new URL(c.req.url).pathname;
-    if (SPA_ROUTES.has(pathname)) {
+    if (SPA_ROUTE.test(pathname)) {
       const indexFile = Bun.file(path.resolve(clientRoot, "index.html"));
       if (await indexFile.exists()) {
         requestsTotal.inc({ path: "spa", status: "200" });
@@ -234,9 +222,9 @@ export function createHandler(
 export function startServer(
   port: number,
   hostname: string,
-  isReadyOrOptions?: (() => boolean) | CreateHandlerOptions,
+  options: CreateHandlerOptions,
 ) {
-  const { handle } = createHandler(isReadyOrOptions);
+  const { handle } = createHandler(options);
   // A grooming batch waits on the model for minutes; the caller has a timeout.
   const server = Bun.serve({ port, hostname, fetch: handle, idleTimeout: 0 });
   console.warn(`finance listening on :${String(server.port)}`);

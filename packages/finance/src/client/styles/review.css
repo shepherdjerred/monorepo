@@ -1,0 +1,135 @@
+.review {
+  max-width: 1000px;
+}
+
+.matches {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 12px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: var(--wash);
+}
+
+.matches .button {
+  flex: none;
+}
+
+.review-row {
+  display: grid;
+  grid-template-columns: 96px 1.35fr 92px 1fr;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.review-day {
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+.review-who {
+  display: grid;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.review-who b {
+  font-weight: 650;
+}
+
+.review-who:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.review-who span {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.review-who .review-guess {
+  display: none;
+}
+
+.review-amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.review-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dock {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  body:has(.dock) {
+    --dock: 180px;
+
+    padding-bottom: calc(var(--nav-height) + var(--dock));
+  }
+
+  .matches {
+    display: grid;
+    gap: 12px;
+  }
+
+  .review-row {
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+  }
+
+  .review-day,
+  .review-actions {
+    display: none;
+  }
+
+  .review-who .review-guess {
+    display: block;
+  }
+
+  .review-next {
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 14px var(--gutter);
+    background: var(--wash);
+  }
+
+  .dock {
+    position: fixed;
+    z-index: 15;
+    inset: auto 0 var(--nav-height);
+    display: grid;
+    gap: 10px;
+    padding: 12px var(--gutter) 14px;
+    border-top: 1px solid var(--line);
+    background: var(--card);
+    box-shadow: 0 -10px 24px rgb(42 24 56 / 0.1);
+  }
+
+  .dock p {
+    overflow: hidden;
+    font-size: 0.9375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dock-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .dock .primary {
+    grid-column: 1 / -1;
+    min-height: 54px;
+    font-size: 1.0625rem;
+  }
+}

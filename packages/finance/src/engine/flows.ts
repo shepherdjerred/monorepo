@@ -4,8 +4,9 @@
  * spending, and a stock sale is not ordinary income.
  */
 
-import type { CategoryType } from "./budget-types.ts";
 import { type Cents, ratioBps } from "./money.ts";
+
+export type CategoryType = "income" | "expense" | "transfer";
 
 export type FlowType =
   | "income"

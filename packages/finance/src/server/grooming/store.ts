@@ -16,17 +16,18 @@ import type {
 import {
   asJsonRecord,
   readStringField,
+  UNCATEGORIZED,
 } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
-import type {
-  FinancePrismaClient,
-  PrismaRuleWithCategory,
-  PrismaTransactionWithRelations,
+import {
+  AWAITING_REVIEW,
+  type FinancePrismaClient,
+  type PrismaRuleWithCategory,
+  type PrismaTransactionWithRelations,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
 import { z } from "zod";
 import { AUTO_REVIEWER, applyProposals, readGroomingRecord } from "./apply.ts";
 import type { GroomingInput, GroomingStore } from "./types.ts";
 
-const UNCATEGORIZED = "Uncategorized";
 /** Names that sort nothing, so nothing should be filed under them. */
 const NOT_CATEGORIES = new Set([UNCATEGORIZED, "other"]);
 
@@ -75,7 +76,7 @@ function toQueueRow(
 }
 
 /** Only a person's decisions teach; learning from our own would compound. */
-function toHistory(
+export function toHistory(
   rows: readonly PrismaTransactionWithRelations[],
 ): HistoricalTransactionRecord[] {
   return rows.flatMap((row) => {
@@ -168,12 +169,7 @@ async function readInput(
   const [queue, reviewed, categories, rules, hintsText, emails, documents] =
     await Promise.all([
       prisma.transaction.findMany({
-        where: {
-          isHidden: false,
-          parentTransactionId: null,
-          needsReview: true,
-          account: { status: { not: "excluded" } },
-        },
+        where: AWAITING_REVIEW,
         include: { account: true, category: true },
         orderBy: { date: "desc" },
       }),

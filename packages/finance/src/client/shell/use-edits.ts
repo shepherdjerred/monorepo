@@ -1,0 +1,129 @@
+/** Every change to a transaction: apply it, say so, and offer to undo it. */
+
+import { Toast } from "@base-ui/react/toast";
+import { plural } from "@shepherdjerred/finance/client/format.ts";
+import {
+  problemOf,
+  useTRPC,
+  useTRPCClient,
+} from "@shepherdjerred/finance/client/trpc.ts";
+import type { EditResult } from "@shepherdjerred/finance/server/transactions/edits.ts";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+const EDIT_KEY = ["edit"];
+
+type Edit = {
+  readonly run: () => Promise<EditResult>;
+  /** What to say once it worked. */
+  readonly done: (result: EditResult) => string;
+  /** Leave the review list at once, without waiting for the server. */
+  readonly sorted?: readonly string[];
+};
+
+type Named = { readonly id: string; readonly merchant: string };
+
+export function useEdits() {
+  const trpc = useTRPC();
+  const client = useTRPCClient();
+  const queryClient = useQueryClient();
+  const toasts = Toast.useToastManager();
+
+  const { mutate } = useMutation({
+    mutationKey: EDIT_KEY,
+    // One at a time and in order, however quickly they are tapped.
+    scope: { id: "edit" },
+    mutationFn: (edit: Edit) => edit.run(),
+    onMutate: async ({ sorted }) => {
+      if (sorted === undefined) return;
+      const list = trpc.review.list.queryKey();
+      const count = trpc.review.count.queryKey();
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: list }),
+        queryClient.cancelQueries({ queryKey: count }),
+      ]);
+      const before = queryClient.getQueryData(list);
+      const after = before?.filter(
+        (item) => !sorted.includes(item.transaction.id),
+      );
+      if (after === undefined) return;
+      queryClient.setQueryData(list, after);
+      queryClient.setQueryData(count, after.length);
+    },
+    onSuccess: (result, { done }) => {
+      const { undoId } = result;
+      toasts.close();
+      toasts.add({
+        title: done(result),
+        ...(undoId === null
+          ? {}
+          : {
+              actionProps: {
+                children: "Undo",
+                onClick: () => {
+                  undo(undoId);
+                },
+              },
+            }),
+      });
+    },
+    onError: (error) => {
+      toasts.add({
+        title: `That did not work. ${problemOf(error)}`,
+        priority: "high",
+      });
+    },
+    onSettled: () => {
+      // A refresh in the middle of several edits would bring rows back.
+      if (queryClient.isMutating({ mutationKey: EDIT_KEY }) === 1) {
+        void queryClient.invalidateQueries();
+      }
+    },
+  });
+
+  function undo(undoId: string): void {
+    mutate({
+      run: () => client.transactions.undo.mutate({ undoId }),
+      done: () => "Undone.",
+    });
+  }
+
+  return {
+    setCategory: ({ id, merchant }: Named, category: string) => {
+      mutate({
+        run: () => client.transactions.setCategory.mutate({ id, category }),
+        done: () => `${merchant} is in ${category}.`,
+        sorted: [id],
+      });
+    },
+    approve: ({ id, merchant }: Named) => {
+      mutate({
+        run: () => client.transactions.approve.mutate({ id }),
+        done: () => `${merchant} is sorted.`,
+        sorted: [id],
+      });
+    },
+    acceptMatches: (ids: readonly string[]) => {
+      mutate({
+        run: () => client.review.acceptMatches.mutate({ ids: [...ids] }),
+        done: (result) => `${plural(result.ids.length, "transaction")} sorted.`,
+        sorted: ids,
+      });
+    },
+    setHidden: ({ id, merchant }: Named, hidden: boolean) => {
+      mutate({
+        run: () => client.transactions.setHidden.mutate({ id, hidden }),
+        done: () =>
+          hidden
+            ? `${merchant} is hidden and no longer counts.`
+            : `${merchant} counts again.`,
+        ...(hidden ? { sorted: [id] } : {}),
+      });
+    },
+    sendToReview: ({ id, merchant }: Named) => {
+      mutate({
+        run: () => client.transactions.flagReview.mutate({ id }),
+        done: () => `${merchant} is back in Review.`,
+      });
+    },
+  };
+}

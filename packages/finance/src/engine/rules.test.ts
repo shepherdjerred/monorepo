@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import type { CategoryType } from "./budget-types.ts";
+import type { CategoryType } from "./flows.ts";
 import type { CategorizationRuleDef } from "./hints-parser.ts";
 import { applyTransferGuard, evaluateRules, parseHintsTxt } from "./rules.ts";
 

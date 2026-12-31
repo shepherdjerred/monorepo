@@ -340,16 +340,16 @@
     "packages/finance": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 28732,
-        "modules": 159,
-        "transitivePairs": 2551,
-        "edgesPerModule": 3.53,
-        "exports": 712,
+        "sourceLines": 24556,
+        "modules": 162,
+        "transitivePairs": 3790,
+        "edgesPerModule": 3.59,
+        "exports": 691,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 10
+        "workspaceDeps": 11
       },
-      "reason": "1. Requirement: replace Monarch Money's grooming, including its parsers for payslips, brokerage, Venmo, insurance, warehouse and loan files, which say what a paycheck withheld and what a loan payment paid off. 2. Existing module: packages/monarch holds the old parsers and classifier but is tied to Monarch's API and is being removed; the parsers here extend Finance's own enrichment. 3. Deleted in exchange: four unused connector adapters in this stack, and packages/monarch (12,315 lines) at the end of it."
+      "reason": "1. Requirement: replace Monarch Money's grooming, including its parsers for payslips, brokerage, Venmo, insurance, warehouse and loan files, which say what a paycheck withheld and what a loan payment paid off. 2. Existing module: packages/monarch holds the old parsers and classifier but is tied to Monarch's API and is being removed; the parsers here extend Finance's own enrichment. 3. Deleted in exchange: four unused connector adapters in this stack, and packages/monarch (12,315 lines) at the end of it. The redesign adds modules, pairs and one workspace dependency: 1. Requirement: the month bridge, Review, Bills and Accounts pages Jerred chose, each in small files. 2. Existing module: the old workbench client was one screen built around budgets, and console-ui supplies the browser test helpers. 3. Deleted in exchange: that client, budgets, the cash-flow diagram and the demo store, for about 4,200 fewer lines."
     },
     "packages/flags": {
       "mode": "growing",

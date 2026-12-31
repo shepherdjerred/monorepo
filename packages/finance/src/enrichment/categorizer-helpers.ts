@@ -2,8 +2,8 @@
  * Helper types and pure lookup/guard utilities for the 3-tier categorizer.
  */
 
-import type { CategoryType } from "@shepherdjerred/finance/engine/budget-types.ts";
 import {
+  type CategoryType,
   type CategoryPurpose,
   categoryPurpose,
 } from "@shepherdjerred/finance/engine/flows.ts";

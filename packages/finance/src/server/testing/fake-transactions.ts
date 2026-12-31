@@ -3,14 +3,12 @@ import type {
   ArchivedDocument as PrismaArchivedDocument,
   AuditEvent as PrismaAuditEvent,
   BalanceSnapshot as PrismaBalanceSnapshot,
-  BudgetAllocation as PrismaBudgetAllocation,
   CategorizationRule as PrismaCategorizationRule,
   Category as PrismaCategory,
   CategoryGroup as PrismaCategoryGroup,
   FinanceEmailRef,
   Payslip as PrismaPayslip,
   Prisma,
-  RecurringSeries as PrismaRecurringSeries,
   SyncConnection as PrismaSyncConnection,
   Transaction as PrismaTransaction,
 } from "#generated/prisma/client.ts";
@@ -52,8 +50,6 @@ export type FakeFinanceState = {
   readonly categoryGroups: Map<string, PrismaCategoryGroup>;
   readonly categories: Map<string, PrismaCategory>;
   readonly transactions: Map<string, PrismaTransaction>;
-  readonly budgets: Map<string, PrismaBudgetAllocation>;
-  readonly recurring: Map<string, PrismaRecurringSeries>;
   readonly rules: Map<string, PrismaCategorizationRule>;
   readonly connections: Map<string, PrismaSyncConnection>;
   readonly audits: PrismaAuditEvent[];
@@ -102,19 +98,28 @@ function matchesStringFilter(
     : value.includes(filter.contains);
 }
 
+/** Prisma leaves a column alone when its value is undefined. */
+function changed<T>(next: T | undefined, now: T): T {
+  if (next === undefined) return now;
+  return next;
+}
+
 function matchesTxFlags(
   t: PrismaTransaction,
   w: PrismaTransactionWhereInput,
 ): boolean {
+  const equal = [
+    "isHidden",
+    "parentTransactionId",
+    "needsReview",
+    "isTransfer",
+    "accountId",
+    "categoryId",
+    "isSplitParent",
+  ] as const;
   const checks = [
-    w.isHidden === undefined || t.isHidden === w.isHidden,
-    w.parentTransactionId === undefined ||
-      t.parentTransactionId === w.parentTransactionId,
-    w.needsReview === undefined || t.needsReview === w.needsReview,
-    w.isTransfer === undefined || t.isTransfer === w.isTransfer,
-    w.accountId === undefined || t.accountId === w.accountId,
-    w.categoryId === undefined || t.categoryId === w.categoryId,
-    w.isSplitParent === undefined || t.isSplitParent === w.isSplitParent,
+    w.id === undefined || w.id.in.includes(t.id),
+    equal.every((key) => w[key] === undefined || t[key] === w[key]),
     w.reviewedAt !== null || t.reviewedAt === null,
     w.reviewedAt?.not !== null || t.reviewedAt !== null,
     w.date?.gte === undefined || t.date.getTime() >= w.date.gte.getTime(),
@@ -135,19 +140,21 @@ function matchesOptionalString(
   return matchesStringFilter(value, filter);
 }
 
-function matchesTxExternalRefs(
+function matchesSplitChildren(
+  state: FakeFinanceState,
   t: PrismaTransaction,
   w: PrismaTransactionWhereInput,
 ): boolean {
-  if (w.externalRefs === undefined) return true;
-  const key = w.externalRefs.path[0];
-  const refs =
-    typeof t.externalRefs === "object" &&
-    t.externalRefs !== null &&
-    !Array.isArray(t.externalRefs)
-      ? t.externalRefs
-      : {};
-  return key !== undefined && refs[key] === w.externalRefs.equals;
+  const name = w.splitChildren?.some.category.name;
+  return (
+    name === undefined ||
+    [...state.transactions.values()].some(
+      (child) =>
+        child.parentTransactionId === t.id &&
+        child.categoryId !== null &&
+        state.categories.get(child.categoryId)?.name === name,
+    )
+  );
 }
 
 function matchesTxAccount(
@@ -176,8 +183,7 @@ function matchesTxTextAndRelations(
     matchesOptionalString(t.originalStatement, w.originalStatement) &&
     matchesOptionalString(t.notes, w.notes) &&
     matchesOptionalString(catName, w.category?.name) &&
-    w.enrichments?.some === undefined &&
-    matchesTxExternalRefs(t, w)
+    matchesSplitChildren(state, t, w)
   );
 }
 
@@ -213,7 +219,9 @@ export function createTransactionDelegate(
         .filter((t) => matchesTxWhere(state, t, args?.where))
         .toSorted((a, b) => b.date.getTime() - a.date.getTime());
       const bounded =
-        args?.take === undefined ? list : list.slice(0, args.take);
+        args?.take === undefined
+          ? list
+          : list.slice(args.skip ?? 0, (args.skip ?? 0) + args.take);
       return Promise.resolve(bounded.map((t) => hydrateTx(state, t)));
     },
     count: (args) => {
@@ -236,18 +244,12 @@ export function createTransactionDelegate(
       }
       return Promise.resolve(null);
     },
-    findFirst: ({ where }) => {
-      const list = [...state.transactions.values()]
-        .filter(
-          (t) =>
-            (where.needsReview === undefined ||
-              t.needsReview === where.needsReview) &&
-            (where.isHidden === undefined || t.isHidden === where.isHidden) &&
-            (where.parentTransactionId === undefined ||
-              t.parentTransactionId === where.parentTransactionId),
-        )
-        .toSorted((a, b) => b.date.getTime() - a.date.getTime());
-      return Promise.resolve(list[0] ?? null);
+    findFirst: ({ where, orderBy }) => {
+      const direction = orderBy?.date === "asc" ? 1 : -1;
+      const [first] = [...state.transactions.values()]
+        .filter((t) => matchesTxWhere(state, t, where))
+        .toSorted((a, b) => direction * (a.date.getTime() - b.date.getTime()));
+      return Promise.resolve(first ?? null);
     },
     create: ({ data }) => {
       const now = new Date();
@@ -287,20 +289,19 @@ export function createTransactionDelegate(
       }
       const updated: PrismaTransaction = {
         ...existing,
-        needsReview: data.needsReview ?? existing.needsReview,
-        pending: data.pending ?? existing.pending,
-        isTransfer: data.isTransfer ?? existing.isTransfer,
-        reviewedAt:
-          data.reviewedAt === undefined ? existing.reviewedAt : data.reviewedAt,
-        reviewedBy:
-          data.reviewedBy === undefined ? existing.reviewedBy : data.reviewedBy,
-        isSplitParent: data.isSplitParent ?? existing.isSplitParent,
-        merchantName: data.merchantName ?? existing.merchantName,
-        amountCents: data.amountCents ?? existing.amountCents,
-        date: data.date ?? existing.date,
-        categoryId:
-          data.categoryId === undefined ? existing.categoryId : data.categoryId,
-        notes: data.notes === undefined ? existing.notes : data.notes,
+        needsReview: changed(data.needsReview, existing.needsReview),
+        pending: changed(data.pending, existing.pending),
+        isTransfer: changed(data.isTransfer, existing.isTransfer),
+        reviewedAt: changed(data.reviewedAt, existing.reviewedAt),
+        reviewedBy: changed(data.reviewedBy, existing.reviewedBy),
+        isSplitParent: changed(data.isSplitParent, existing.isSplitParent),
+        isHidden: changed(data.isHidden, existing.isHidden),
+        flowOverride: changed(data.flowOverride, existing.flowOverride),
+        merchantName: changed(data.merchantName, existing.merchantName),
+        amountCents: changed(data.amountCents, existing.amountCents),
+        date: changed(data.date, existing.date),
+        categoryId: changed(data.categoryId, existing.categoryId),
+        notes: changed(data.notes, existing.notes),
         externalRefs:
           data.externalRefs === undefined
             ? existing.externalRefs
@@ -313,8 +314,12 @@ export function createTransactionDelegate(
     updateMany: ({ where, data }) => {
       let count = 0;
       for (const [key, item] of state.transactions.entries()) {
-        if (item.accountId !== where.accountId) continue;
-        state.transactions.set(key, { ...item, accountId: data.accountId });
+        const isMatch =
+          "accountId" in where
+            ? item.accountId === where.accountId
+            : item.parentTransactionId === where.parentTransactionId;
+        if (!isMatch) continue;
+        state.transactions.set(key, { ...item, ...data });
         count += 1;
       }
       return Promise.resolve({ count });
