@@ -149,18 +149,8 @@
       "namespace": "support",
       "source": "code",
       "purpose": "Allow operators to draft a reply from a general product question and committed source excerpts.",
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "rollout_gated",
-          "reason": "Verify the scoped source checkout and dedicated Gateway key before offering model-backed drafting.",
-          "issue": "AI-2638",
-          "enableWhen": "The pinned Support image passes checkout verification and the Support drafting Gateway key has been provisioned.",
-          "reviewBy": "2027-01-06"
-        }
-      ],
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
