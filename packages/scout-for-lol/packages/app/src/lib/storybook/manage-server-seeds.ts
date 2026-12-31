@@ -18,7 +18,7 @@ export const MANAGE_GUILD_ID = DiscordGuildIdSchema.parse("469558207670419456");
 export const MATCH_REPORTS = DiscordChannelIdSchema.parse(
   "1069813984308248657",
 );
-const RANKED_ONLY = DiscordChannelIdSchema.parse("1069814032311730227");
+export const RANKED_ONLY = DiscordChannelIdSchema.parse("1069814032311730227");
 const CLASH_NIGHT = DiscordChannelIdSchema.parse("1069814077526343710");
 const VIEWER = DiscordAccountIdSchema.parse("100000000000000007");
 
@@ -47,6 +47,8 @@ const RANKED: SubscriptionFilterSpec = {
 
 export type ManageWorld = {
   serverName?: string;
+  /** The busiest channel's name. */
+  matchChannelName?: string;
   names?: readonly string[];
   permissions?: readonly Permission[];
   isOwner?: boolean;
@@ -235,7 +237,11 @@ export function manageWorld(world: ManageWorld = {}): StorySeed {
     ]);
     client.setQueryData(
       trpc.guild.listChannels.queryOptions({ guildId }).queryKey,
-      CHANNELS,
+      CHANNELS.map((channel) =>
+        channel.id === MATCH_REPORTS && world.matchChannelName !== undefined
+          ? { ...channel, name: world.matchChannelName }
+          : channel,
+      ),
     );
     client.setQueryData(
       trpc.subscription.list.infiniteQueryOptions(

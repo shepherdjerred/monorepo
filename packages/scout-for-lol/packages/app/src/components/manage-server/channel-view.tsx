@@ -19,6 +19,7 @@ import {
   AlsoPostsHere,
   ChannelFolds,
   ChannelGames,
+  useChannelExtras,
 } from "#src/components/manage-server/channel-side.tsx";
 import { ChangeNotice } from "#src/components/manage-server/manage-section.tsx";
 import { PostingFailures } from "#src/components/manage-server/posting-failures.tsx";
@@ -83,6 +84,12 @@ function ChannelSideColumn(props: {
   const { guildId, channelId, here, perms, forms, stop } = props;
   const canUpdate = perms.can("subscriptions", "update");
   const filters = channelFilters(here);
+  const extras = useChannelExtras({
+    guildId,
+    channelId,
+    readReports: perms.can("reports", "read"),
+    readCompetitions: perms.can("competitions", "read"),
+  });
   return (
     <div className="grid min-w-0 gap-4">
       {here.length === 0 ? null : (
@@ -101,12 +108,7 @@ function ChannelSideColumn(props: {
           }
         />
       )}
-      <AlsoPostsHere
-        guildId={guildId}
-        channelId={channelId}
-        readReports={perms.can("reports", "read")}
-        readCompetitions={perms.can("competitions", "read")}
-      />
+      <AlsoPostsHere guildId={guildId} extras={extras} />
       <ChannelFolds
         count={here.length}
         onMove={
@@ -125,7 +127,10 @@ function ChannelSideColumn(props: {
                 pending: stop.pending,
                 failures: stop.failures,
                 onStop: () =>
-                  void stop.stop(here.map((sub) => sub.player.alias)),
+                  void stop.stop(
+                    here.map((sub) => sub.player.alias),
+                    extras.reports.length + extras.competitions.length > 0,
+                  ),
               }
             : undefined
         }

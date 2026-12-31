@@ -1,5 +1,4 @@
 import type { DiscordGuildId } from "@scout-for-lol/data";
-import { ArtFigure, PeopleRings } from "@scout-for-lol/design-system/art";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { HeroPanel } from "@scout-for-lol/design-system/domain/profile/hero-panel";
 import { Link } from "react-router";
@@ -7,34 +6,19 @@ import { HERO_TITLE } from "#src/components/friendly-classes.ts";
 
 /**
  * The top of a server's management page: its name, how much Scout follows
- * there, and the things to start. The figure has one ring for each followed
- * player, the viewer's in their own colour.
+ * there, and the things to start.
  */
 export function ServerManageHero(props: {
   guildId: DiscordGuildId;
   name: string;
   /** Omitted when the viewer may not read subscriptions. */
   line: string | undefined;
-  rings: readonly { id: string; you: boolean }[];
   onAddPlayer: (() => void) | undefined;
   canCreateReport: boolean;
   canCreateCompetition: boolean;
 }) {
   return (
-    <HeroPanel
-      aria-labelledby="manage-h"
-      {...(props.rings.length === 0
-        ? {}
-        : {
-            artSlot: (
-              <ArtFigure>
-                <PeopleRings
-                  people={props.rings.map((ring) => ({ ...ring, value: 1 }))}
-                />
-              </ArtFigure>
-            ),
-          })}
-    >
+    <HeroPanel aria-labelledby="manage-h">
       <div className="grid min-w-0 justify-items-start gap-4">
         <h1 id="manage-h" className={HERO_TITLE}>
           {props.name}

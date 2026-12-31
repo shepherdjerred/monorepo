@@ -15,6 +15,7 @@ import { useTRPC } from "#src/lib/query/trpc.ts";
 import {
   channelAddLines,
   channelGroups,
+  pendingPairs,
   type ChannelAddResult,
   type PickerChannel,
 } from "#src/lib/server/manage.ts";
@@ -97,17 +98,21 @@ export function AddToChannelsDialog(props: AddToChannelsProps) {
     }
     setError(null);
     setPending(true);
-    const next: ChannelAddResult[] = [];
-    for (const channelId of channelIds.map((id) =>
-      DiscordChannelIdSchema.parse(id),
-    )) {
-      for (const alias of players) {
-        next.push(await addOne(alias, channelId));
-      }
+    const picked = channelIds.map((id) => DiscordChannelIdSchema.parse(id));
+    const todo = pendingPairs(picked, players, results);
+    // What took on an earlier try stays listed and is not sent again.
+    const next = results.filter(
+      (result) =>
+        result.outcome !== "failed" &&
+        picked.includes(result.channelId) &&
+        players.includes(result.alias),
+    );
+    for (const { channelId, alias } of todo) {
+      next.push(await addOne(alias, channelId));
     }
     setPending(false);
     invalidate();
-    if (next.every((result) => result.outcome === "added")) {
+    if (next.every((result) => result.outcome !== "failed")) {
       props.onDone(
         channelAddLines(next, props.channels)
           .map((line) => line.text)

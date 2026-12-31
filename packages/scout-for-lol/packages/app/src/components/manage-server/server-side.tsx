@@ -2,6 +2,7 @@ import {
   ROLES,
   type DerivedRole,
   type DiscordGuildId,
+  type Permission,
 } from "@scout-for-lol/data";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { PersonInitial } from "@scout-for-lol/design-system/domain/profile/person-initial";
@@ -20,7 +21,7 @@ import { useDiscordNames } from "#src/hooks/use-discord-names.ts";
 import { relativeWhen } from "#src/lib/format/relative-time.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
-import { auditPhrase, plural } from "#src/lib/server/manage.ts";
+import { accessSummary, auditPhrase } from "#src/lib/server/manage.ts";
 
 const SHOWN_PLAYERS = 7;
 
@@ -73,23 +74,29 @@ export function PlayersSection(props: {
           ))}
         </ul>
       )}
-      <div>
-        <Link
-          to={`/g/${props.guildId}/players`}
-          className={chipVariants({ variant: "ghost" })}
-        >
-          {nextCursor === null && items.length > SHOWN_PLAYERS
-            ? `See all ${items.length.toString()}`
-            : "See all"}
-        </Link>
-      </div>
+      {items.length === 0 ? null : (
+        <div>
+          <Link
+            to={`/g/${props.guildId}/players`}
+            className={chipVariants({ variant: "ghost" })}
+          >
+            {nextCursor === null && items.length > SHOWN_PLAYERS
+              ? `See all ${items.length.toString()}`
+              : "See all"}
+          </Link>
+        </div>
+      )}
     </ManageSection>
   );
 }
 
-function accessLine(role: DerivedRole, permissionCount: number): string {
+function accessLine(
+  role: DerivedRole,
+  permissions: readonly Permission[],
+): string {
   return match(role)
-    .with("custom", () => plural(permissionCount, "permission"))
+    .with("admin", () => "Can manage everything")
+    .with("custom", () => accessSummary(permissions))
     .with("player", () => "Player")
     .otherwise((id) => ROLES.find((entry) => entry.id === id)?.label ?? id);
 }
@@ -162,7 +169,7 @@ export function AccessSection(props: {
               sentence={
                 <b className="[overflow-wrap:anywhere]">{member.username}</b>
               }
-              detail={accessLine(member.role, member.permissions.length)}
+              detail={accessLine(member.role, member.permissions)}
             />
           ))}
         </RowList>
@@ -198,12 +205,14 @@ export function ChangesSection(props: { guildId: DiscordGuildId }) {
       title="Latest changes"
       variant="open"
       action={
-        <Link
-          to={`/g/${props.guildId}/audit`}
-          className={chipVariants({ variant: "ghost" })}
-        >
-          See all
-        </Link>
+        rows.length === 0 ? undefined : (
+          <Link
+            to={`/g/${props.guildId}/audit`}
+            className={chipVariants({ variant: "ghost" })}
+          >
+            See all
+          </Link>
+        )
       }
     >
       {rows.length === 0 ? (

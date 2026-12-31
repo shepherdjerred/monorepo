@@ -14,8 +14,8 @@ import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { scheduleLabel } from "#src/lib/server/manage.ts";
 
-/** The reports and competitions that post to one channel. */
-export function AlsoPostsHere(props: {
+/** The reports and running competitions that post to one channel. */
+export function useChannelExtras(props: {
   guildId: DiscordGuildId;
   channelId: DiscordChannelId;
   readReports: boolean;
@@ -29,13 +29,22 @@ export function AlsoPostsHere(props: {
       { enabled: props.readCompetitions, staleTime: STALE_TIME_SLOW_LIST },
     ),
   );
-  const here = (reports.data ?? []).filter(
-    (report) => report.channelId === props.channelId,
-  );
-  const running = (competitions.data?.items ?? []).filter(
-    (competition) => competition.channelId === props.channelId,
-  );
-  const failed = reports.isError || competitions.isError;
+  return {
+    reports: (reports.data ?? []).filter(
+      (report) => report.channelId === props.channelId,
+    ),
+    competitions: (competitions.data?.items ?? []).filter(
+      (competition) => competition.channelId === props.channelId,
+    ),
+    failed: reports.isError || competitions.isError,
+  };
+}
+
+export function AlsoPostsHere(props: {
+  guildId: DiscordGuildId;
+  extras: ReturnType<typeof useChannelExtras>;
+}) {
+  const { reports: here, competitions: running, failed } = props.extras;
   if (!failed && here.length === 0 && running.length === 0) return null;
   return (
     <ManageSection title="Also posts here" variant="open">

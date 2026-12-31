@@ -68,7 +68,7 @@ export function muteResultOutcome(
     return {
       ok: true,
       message: isMuted
-        ? "Subscription muted — no more match notifications."
+        ? "Subscription muted. No more match notifications."
         : "Subscription unmuted.",
     };
   }

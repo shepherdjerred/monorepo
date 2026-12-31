@@ -1,4 +1,4 @@
-import type { DiscordGuildId } from "@scout-for-lol/data";
+import type { DiscordGuildId, PermissionSet } from "@scout-for-lol/data";
 import { StaleState } from "@scout-for-lol/design-system/domain/states";
 import { useState } from "react";
 import { FriendlyPage } from "#src/components/friendly-page.tsx";
@@ -39,6 +39,15 @@ export type ManagedServer = {
 };
 
 type OpenDialog = { kind: "add-player" } | { kind: "add-channel" } | undefined;
+
+/** One column when the viewer may see nothing that belongs in the second. */
+function columnsFor(perms: PermissionSet): string {
+  return perms.can("players", "read") ||
+    perms.can("roles", "read") ||
+    perms.can("audit", "read")
+    ? TWO_COLUMNS
+    : "grid gap-7";
+}
 
 /** Adding a new player, or putting followed players into another channel. */
 function OverviewDialogs(props: {
@@ -131,10 +140,6 @@ export function ServerOverviewView(props: {
             ? followingLine(subscriptions)
             : undefined
         }
-        rings={players.map((player) => ({
-          id: player.id.toString(),
-          you: player.discordId === viewerId,
-        }))}
         onAddPlayer={
           canCreate
             ? () => {
@@ -165,7 +170,7 @@ export function ServerOverviewView(props: {
         }
       />
       {access.status === "loading" ? <SectionPending state="loading" /> : null}
-      <div className={TWO_COLUMNS}>
+      <div className={columnsFor(perms)}>
         <div className="grid min-w-0 gap-7">
           {canReadSubs ? (
             <ChannelsColumn

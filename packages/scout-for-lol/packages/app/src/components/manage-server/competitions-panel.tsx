@@ -54,6 +54,16 @@ export function CompetitionsPanel(props: { guildId: DiscordGuildId }) {
       { staleTime: STALE_TIME_SLOW_LIST },
     ),
   );
+  // With nothing running, finished ones are still only reachable from here.
+  const finished = useQuery(
+    trpc.competition.list.queryOptions(
+      { guildId: props.guildId, activeOnly: false, limit: 1 },
+      {
+        enabled: query.data?.items.length === 0,
+        staleTime: STALE_TIME_SLOW_LIST,
+      },
+    ),
+  );
   if (query.data === undefined) {
     return query.isError ? (
       <SectionPending
@@ -69,12 +79,15 @@ export function CompetitionsPanel(props: { guildId: DiscordGuildId }) {
     <ManageSection
       title="Competitions"
       action={
-        <Link
-          to={`/g/${props.guildId}/competitions`}
-          className={chipVariants({ variant: "ghost" })}
-        >
-          See all
-        </Link>
+        query.data.items.length > 0 ||
+        (finished.data?.items.length ?? 0) > 0 ? (
+          <Link
+            to={`/g/${props.guildId}/competitions`}
+            className={chipVariants({ variant: "ghost" })}
+          >
+            See all
+          </Link>
+        ) : undefined
       }
     >
       {query.data.items.length === 0 ? (

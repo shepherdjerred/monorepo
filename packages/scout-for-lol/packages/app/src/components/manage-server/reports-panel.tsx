@@ -35,14 +35,16 @@ export function ReportsPanel(props: {
     <ManageSection
       title="Reports"
       action={
-        <Link
-          to={`/g/${props.guildId}/reports`}
-          className={chipVariants({ variant: "ghost" })}
-        >
-          {reports.length > SHOWN
-            ? `See all ${reports.length.toString()}`
-            : "See all"}
-        </Link>
+        reports.length === 0 ? undefined : (
+          <Link
+            to={`/g/${props.guildId}/reports`}
+            className={chipVariants({ variant: "ghost" })}
+          >
+            {reports.length > SHOWN
+              ? `See all ${reports.length.toString()}`
+              : "See all"}
+          </Link>
+        )
       }
     >
       {reports.length === 0 ? (

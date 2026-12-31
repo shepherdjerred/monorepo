@@ -42,8 +42,11 @@ export function useStopChannel(input: {
     }
   };
 
-  const stop = async (aliases: readonly string[]) => {
-    const question = `Stop posting ${plural(aliases.length, "player")}’s games in ${input.channelLabel}?`;
+  const stop = async (aliases: readonly string[], othersPost: boolean) => {
+    const others = othersPost
+      ? " Reports and competitions in this channel keep posting."
+      : "";
+    const question = `Stop posting ${plural(aliases.length, "player")}’s games in ${input.channelLabel}?${others}`;
     if (!globalThis.confirm(question)) return;
     setPending(true);
     setFailures([]);

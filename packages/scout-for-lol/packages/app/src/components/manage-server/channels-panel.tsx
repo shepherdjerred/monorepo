@@ -35,6 +35,15 @@ function ChannelRow(props: {
   const href = useHref(props.to);
   const navigate = useNavigate();
   const { subscriptions, label } = props.channel;
+  const faces = (
+    <FaceStack
+      max={3}
+      people={subscriptions.map((subscription) => ({
+        name: subscription.player.alias,
+        you: subscription.player.discordId === props.viewerId,
+      }))}
+    />
+  );
   return (
     <SentenceRow
       leading={
@@ -43,22 +52,20 @@ function ChannelRow(props: {
         </RowIcon>
       }
       sentence={<b className="[overflow-wrap:anywhere]">{label}</b>}
-      detail={channelDetail(subscriptions)}
+      detail={
+        <>
+          <span className="block">{channelDetail(subscriptions)}</span>
+          {/* On a phone the name gets the width; the faces go under it. */}
+          <span className="mt-1 block sm:hidden">{faces}</span>
+        </>
+      }
       href={href}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
         void navigate(props.to);
       }}
-      trailing={
-        <FaceStack
-          max={3}
-          people={subscriptions.map((subscription) => ({
-            name: subscription.player.alias,
-            you: subscription.player.discordId === props.viewerId,
-          }))}
-        />
-      }
+      trailing={<span className="max-sm:hidden">{faces}</span>}
     />
   );
 }

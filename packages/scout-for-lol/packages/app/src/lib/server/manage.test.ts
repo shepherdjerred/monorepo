@@ -1,8 +1,11 @@
-import { DiscordChannelIdSchema } from "@scout-for-lol/data";
+import { DiscordChannelIdSchema, P } from "@scout-for-lol/data";
 import { describe, expect, test } from "vitest";
 import {
+  accessSummary,
   auditPhrase,
   channelAddLines,
+  pendingPairs,
+  scheduleLabel,
   channelGroups,
   channelFacts,
   competitionWhen,
@@ -129,5 +132,48 @@ describe("managed server", () => {
         text: `channel ${RANKED}: Ada not added (offline)`,
       },
     ]);
+  });
+
+  test("does not send again what already took", () => {
+    expect(
+      pendingPairs(
+        [MATCHES, RANKED],
+        ["Ada", "Bo"],
+        [
+          { channelId: MATCHES, alias: "Ada", outcome: "added" },
+          { channelId: MATCHES, alias: "Bo", outcome: "already" },
+          { channelId: RANKED, alias: "Ada", outcome: "failed" },
+        ],
+      ),
+    ).toEqual([
+      { channelId: RANKED, alias: "Ada" },
+      { channelId: RANKED, alias: "Bo" },
+    ]);
+  });
+
+  test("says preset schedules in words and keeps custom ones", () => {
+    expect(scheduleLabel("0 0 * * 1")).toBe("Mondays at midnight");
+    expect(scheduleLabel("5 4 * * 2")).toBe("5 4 * * 2");
+  });
+
+  test("names what a set of permissions is for", () => {
+    expect(
+      accessSummary([
+        P("reports", "read"),
+        P("reports", "create"),
+        P("players", "read"),
+      ]),
+    ).toBe("Can manage reports");
+    expect(accessSummary([P("reports", "read"), P("players", "read")])).toBe(
+      "Can see reports and players",
+    );
+    expect(
+      accessSummary([
+        P("reports", "create"),
+        P("players", "update"),
+        P("competitions", "create"),
+        P("roles", "grant"),
+      ]),
+    ).toBe("Can manage reports, players and 2 more");
   });
 });

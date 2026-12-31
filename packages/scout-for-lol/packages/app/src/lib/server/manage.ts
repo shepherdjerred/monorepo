@@ -2,6 +2,7 @@ import {
   subscriptionFilterQueues,
   describeSubscriptionFilters,
   type DiscordChannelId,
+  type Permission,
   type SubscriptionFilterSpec,
 } from "@scout-for-lol/data";
 import { CronPresets } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
@@ -116,8 +117,22 @@ export function followingLine(
   return `Scout follows ${plural(players, "player")} in ${plural(channels, "channel")}.`;
 }
 
+type PresetCron = (typeof CronPresets)[number]["value"];
+
+/** Each preset schedule in words. */
+const SCHEDULE_WORDS: Readonly<Record<PresetCron, string>> = {
+  "0 0 * * *": "Daily at midnight",
+  "0 9 * * *": "Daily at 9am",
+  "0 12 * * *": "Daily at noon",
+  "0 0 * * 0": "Sundays at midnight",
+  "0 0 * * 1": "Mondays at midnight",
+  "0 0 1 * *": "Monthly on the 1st at midnight",
+};
+
+/** "Mondays at midnight"; a custom schedule stays as written. */
 export function scheduleLabel(cron: string): string {
-  return CronPresets.find((entry) => entry.value === cron)?.label ?? cron;
+  const preset = CronPresets.find((entry) => entry.value === cron);
+  return preset === undefined ? cron : SCHEDULE_WORDS[preset.value];
 }
 
 const DAY_MS = 86_400_000;
@@ -145,6 +160,42 @@ export function competitionWhen(
   return days <= 1
     ? `${verb} within a day`
     : `${verb} in ${plural(days, "day")}`;
+}
+
+const AREA_WORDS: Readonly<Record<Permission["resource"], string>> = {
+  subscriptions: "subscriptions",
+  players: "players",
+  accounts: "Riot accounts",
+  competitions: "competitions",
+  reports: "reports",
+  channels: "channels",
+  customs: "custom games",
+  audit: "history",
+  roles: "access",
+};
+
+/**
+ * What a hand-picked set of permissions comes to: "Can manage reports and
+ * players". Areas the person can only look at are named when that is all.
+ */
+export function accessSummary(permissions: readonly Permission[]): string {
+  const changes = permissions.filter(
+    (permission) => permission.action !== "read",
+  );
+  const verb = changes.length > 0 ? "manage" : "see";
+  const areas = [
+    ...new Set(
+      (changes.length > 0 ? changes : permissions).map(
+        (permission) => AREA_WORDS[permission.resource],
+      ),
+    ),
+  ];
+  const [first, second] = areas;
+  if (first === undefined) return "No permissions";
+  if (second === undefined) return `Can ${verb} ${first}`;
+  return areas.length === 2
+    ? `Can ${verb} ${first} and ${second}`
+    : `Can ${verb} ${first}, ${second} and ${(areas.length - 2).toString()} more`;
 }
 
 /**
@@ -271,6 +322,29 @@ function joined(names: readonly string[]): string {
   return names.length < 2
     ? last
     : `${names.slice(0, -1).join(", ")} and ${last}`;
+}
+
+export type ChannelPair = { channelId: DiscordChannelId; alias: string };
+
+/** The picks still to send: whatever has not already taken. */
+export function pendingPairs(
+  channelIds: readonly DiscordChannelId[],
+  aliases: readonly string[],
+  results: readonly ChannelAddResult[],
+): ChannelPair[] {
+  return channelIds.flatMap((channelId) =>
+    aliases
+      .filter(
+        (alias) =>
+          !results.some(
+            (result) =>
+              result.outcome !== "failed" &&
+              result.channelId === channelId &&
+              result.alias === alias,
+          ),
+      )
+      .map((alias) => ({ channelId, alias })),
+  );
 }
 
 /** What happened in each channel, when several were picked at once. */

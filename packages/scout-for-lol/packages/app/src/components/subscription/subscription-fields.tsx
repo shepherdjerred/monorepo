@@ -140,7 +140,7 @@ export const SubscriptionFields = withScoutForm({
                           const changed = match !== null && match !== region;
                           setRegionNotice(
                             changed
-                              ? `Region set to ${regionLabel(match)} — that's where ${riotId} plays. Change it above if that's not the account you meant.`
+                              ? `Region set to ${regionLabel(match)}.`
                               : null,
                           );
                           field.handleChange(riotId);
