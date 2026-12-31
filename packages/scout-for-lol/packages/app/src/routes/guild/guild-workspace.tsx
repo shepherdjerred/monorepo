@@ -1,7 +1,9 @@
 import { useRouteGuildId } from "#src/lib/routes/route-params.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { Link, Navigate, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
+import { FriendlyPageLoading } from "#src/components/friendly-page.tsx";
+import { GuildOverview } from "#src/routes/lazy-routes.ts";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { Permission } from "@scout-for-lol/data";
@@ -81,34 +83,47 @@ export function GuildWorkspace() {
   const actionRoutePermissions = permissionsForGuildActionRoute(
     location.pathname,
   );
+  // Redesigned pages head themselves; the older sections share this heading.
+  const ownHeading = hasOwnHeading(activeSection);
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-6 py-8 sm:px-8 sm:py-12">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-scout-subtle">
-            Guild
-          </p>
-          <h1 className="font-serif text-3xl font-bold tracking-tight text-scout-ink">
-            {(hasAccess ? guild?.name : undefined) ?? "…"}
-          </h1>
-        </div>
-        <Link
-          to="/welcome"
-          className="text-sm font-medium text-scout-subtle hover:text-scout-ink"
-        >
-          Setup guide
-        </Link>
-      </div>
-      {hasAccess ? (
-        <GuildSectionNav
-          guildId={guildId}
-          items={visibleGuildNavigationItems(
-            (permission) => perms.can(permission.resource, permission.action),
-            guild?.customsHistoryAvailable ?? false,
-            guild?.hallOfFameEnabled ?? false,
-          )}
-        />
-      ) : null}
+    <div
+      className={
+        ownHeading
+          ? undefined
+          : "mx-auto max-w-5xl space-y-6 px-6 py-8 sm:px-8 sm:py-12"
+      }
+    >
+      {ownHeading ? null : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-scout-subtle">
+                Guild
+              </p>
+              <h1 className="font-serif text-3xl font-bold tracking-tight text-scout-ink">
+                {(hasAccess ? guild?.name : undefined) ?? "…"}
+              </h1>
+            </div>
+            <Link
+              to="/welcome"
+              className="text-sm font-medium text-scout-subtle hover:text-scout-ink"
+            >
+              Setup guide
+            </Link>
+          </div>
+          {hasAccess ? (
+            <GuildSectionNav
+              guildId={guildId}
+              items={visibleGuildNavigationItems(
+                (permission) =>
+                  perms.can(permission.resource, permission.action),
+                guild?.customsHistoryAvailable ?? false,
+                guild?.hallOfFameEnabled ?? false,
+              )}
+            />
+          ) : null}
+        </>
+      )}
       <LoadingBlock
         values={{ access }}
         renderError={(errors) => (
@@ -149,12 +164,22 @@ export function GuildWorkspace() {
   );
 }
 
+/** Sections whose page draws its own title; `undefined` is the index. */
+const OWN_HEADING: ReadonlySet<string | undefined> = new Set([
+  undefined,
+  "subscriptions",
+  "channels",
+]);
+
+function hasOwnHeading(section: string | undefined): boolean {
+  return OWN_HEADING.has(section);
+}
+
 /**
- * Index element for `/g/:guildId` — redirect to the first section the caller can
- * actually read, rather than always sending them to Subscriptions (which a
- * member without `subscriptions:read` cannot open). Rendered inside
+ * Index element for `/g/:guildId`: the server's overview, which shows each part
+ * the caller may read. Rendered inside
  * {@link GuildWorkspace}'s outlet, so the "no access at all" case is already
- * handled by the parent; this only picks a landing tab.
+ * handled by the parent.
  */
 export function GuildSectionIndex() {
   const guildId = useRouteGuildId();
@@ -166,7 +191,9 @@ export function GuildSectionIndex() {
   );
   const { perms, access } = usePermissions(guildId);
 
-  if (access.status === "loading" || guildsQuery.isLoading) return null;
+  if (access.status === "loading" || guildsQuery.isLoading) {
+    return <FriendlyPageLoading />;
+  }
   if (access.status === "error")
     return (
       <PermissionLoadError message={Loaded.messageOf(access.errors[0].error)} />
@@ -185,7 +212,7 @@ export function GuildSectionIndex() {
       />
     );
   }
-  return <Navigate to={first} replace />;
+  return <GuildOverview />;
 }
 
 /** Block a form route unless the caller holds every required permission. */

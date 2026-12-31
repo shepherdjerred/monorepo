@@ -36,6 +36,8 @@ export type PostableChannel = {
   id: DiscordChannelId;
   name: string;
   parentId: string | null;
+  /** The category the channel sits under, for grouping it in a picker. */
+  categoryName?: string;
 };
 
 export type PostableChannelDependencies = {
@@ -182,15 +184,28 @@ export async function listPostableChannels(
   const guild = await readGuildChannelPostability(guildId, dependencies);
   if (guild === null) return [];
 
+  // Compared as a number: Discord's wire `type` is an open integer.
+  const categoryType: number = ChannelType.GuildCategory;
+  const categoryNames = new Map(
+    guild.channels
+      .filter((channel) => channel.type === categoryType)
+      .map((channel) => [channel.id, channel.name]),
+  );
   const postable = guild.channels
     .filter((channel) =>
       guild.isPostable(channel, options.needsAttachments ?? false),
     )
-    .map((channel) => ({
-      id: DiscordChannelIdSchema.parse(channel.id),
-      name: channel.name,
-      parentId: channel.parent_id ?? null,
-    }));
+    .map((channel) => {
+      const parentId = channel.parent_id ?? null;
+      const categoryName =
+        parentId === null ? undefined : categoryNames.get(parentId);
+      return {
+        id: DiscordChannelIdSchema.parse(channel.id),
+        name: channel.name,
+        parentId,
+        ...(categoryName === undefined ? {} : { categoryName }),
+      };
+    });
 
   // Keep the response deterministic.
   postable.sort((a, b) => a.name.localeCompare(b.name));

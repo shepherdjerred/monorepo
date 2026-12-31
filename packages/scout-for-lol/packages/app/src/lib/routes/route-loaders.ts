@@ -323,7 +323,7 @@ export function subscriptionsLoader({ params }: LoaderFunctionArgs): null {
   void preloadQuery(
     queryClient.infiniteQuery(
       trpcOptions.subscription.list.infiniteQueryOptions(
-        { guildId, limit: 50 },
+        { guildId, limit: 100 },
         { getNextPageParam: (lastPage) => lastPage.nextCursor },
       ),
     ),

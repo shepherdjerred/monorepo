@@ -47,7 +47,6 @@ import {
   GuildAudit,
   GuildPermissionsGate,
   GuildSectionIndex,
-  GuildSubscriptions,
   GuildWorkspace,
   HallOfFame,
   HallPicker,
@@ -58,8 +57,6 @@ import {
   OperationsInbox,
   OperationsMatches,
   OperationsWorkspace,
-  PlayerDetail,
-  PlayerList,
   ReportDetail,
   ReportForm,
   ReportHelp,
@@ -90,13 +87,11 @@ import {
   exploreLoader,
   guildLoader,
   operationsLoader,
-  playerDetailLoader,
-  playersLoader,
   reportDetailLoader,
   reportsLoader,
   requireSessionLoader,
-  subscriptionsLoader,
 } from "#src/lib/routes/route-loaders.ts";
+import { guildManagementRoutes } from "#src/routes/guild/guild-management-routes.tsx";
 
 // Each `/g/:guildId` child carries its own errorElement so a section failure
 // renders inside GuildWorkspace's outlet — the workspace nav chrome survives.
@@ -106,28 +101,7 @@ const guildChildren: RouteObject[] = [
     element: <GuildSectionIndex />,
     errorElement: <RouteErrorPanel />,
   },
-  {
-    path: SCOUT_GUILD_PAGES.subscriptions,
-    element: <GuildSubscriptions />,
-    loader: subscriptionsLoader,
-    errorElement: <RouteErrorPanel />,
-  },
-  {
-    path: SCOUT_GUILD_PAGES.players,
-    element: <PlayerList />,
-    loader: playersLoader,
-    errorElement: <RouteErrorPanel />,
-  },
-  {
-    path: "players/:alias",
-    element: <PlayerDetail />,
-    loader: playerDetailLoader,
-    errorElement: <RouteErrorPanel />,
-  },
-  {
-    path: "players/:alias/manage",
-    element: <Navigate to="../" replace relative="path" />,
-  },
+  ...guildManagementRoutes,
   {
     path: SCOUT_GUILD_PAGES.competitions,
     element: <CompetitionList />,

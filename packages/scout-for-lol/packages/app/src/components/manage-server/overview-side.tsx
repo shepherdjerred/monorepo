@@ -1,0 +1,44 @@
+import type { DiscordGuildId, PermissionSet } from "@scout-for-lol/data";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { Link } from "react-router";
+import {
+  AccessSection,
+  ChangesSection,
+  PlayersSection,
+} from "#src/components/manage-server/server-side.tsx";
+
+/** The narrow column: players, who can change things, and recent changes. */
+export function OverviewSide(props: {
+  guildId: DiscordGuildId;
+  perms: PermissionSet;
+  viewerId: string | undefined;
+  ownerName: string | undefined;
+  more: readonly { to: string; label: string }[];
+}) {
+  const { guildId, perms, viewerId } = props;
+  return (
+    <div className="grid min-w-0 gap-4">
+      {perms.can("players", "read") ? (
+        <PlayersSection guildId={guildId} viewerId={viewerId} />
+      ) : null}
+      {perms.can("roles", "read") ? (
+        <AccessSection
+          guildId={guildId}
+          viewerId={viewerId}
+          ownerName={props.ownerName}
+          canGrant={perms.can("roles", "grant")}
+        />
+      ) : null}
+      {perms.can("audit", "read") ? <ChangesSection guildId={guildId} /> : null}
+      <ul className="m-0 flex list-none flex-wrap gap-2 px-4 sm:px-6">
+        {props.more.map((link) => (
+          <li key={link.to}>
+            <Link to={link.to} className={chipVariants({ variant: "ghost" })}>
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

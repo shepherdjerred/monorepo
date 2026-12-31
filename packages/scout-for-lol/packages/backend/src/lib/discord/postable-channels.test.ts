@@ -100,7 +100,7 @@ describe("listPostableChannels", () => {
             id: "100000000000000003",
             name: "news",
             type: ChannelType.GuildAnnouncement,
-            parentId: "cat",
+            parentId: "100000000000000005",
           }),
           channel({
             id: "100000000000000004",
@@ -117,7 +117,12 @@ describe("listPostableChannels", () => {
     });
     expect(channels).toEqual([
       { id: "100000000000000001", name: "alpha", parentId: null },
-      { id: "100000000000000003", name: "news", parentId: "cat" },
+      {
+        id: "100000000000000003",
+        name: "news",
+        parentId: "100000000000000005",
+        categoryName: "Category",
+      },
       { id: "100000000000000002", name: "zulu", parentId: null },
     ]);
   });
