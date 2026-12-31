@@ -247,6 +247,32 @@ async fn handle_proxy(
         caller: &caller.caller,
         provider: route_provider,
     };
+    let operation = Operation::infer(&parts.method, &rest);
+    let is_zero_cost_endpoint = operation.is_zero_cost_moderation(&parts.method, &rest);
+    if parts.headers.remove("x-llm-private-content").is_some()
+        && key.workload != "support-moderation"
+    {
+        return rejections
+            .refuse(PolicyRejection::new(
+                RejectionReason::ModelDenied,
+                GatewayError::Forbidden(
+                    "Private moderation requires a Support moderation key".to_owned(),
+                ),
+            ))
+            .await;
+    }
+    if key.workload == "support-moderation"
+        && (entry != Entry::Provider(Provider::Openai) || !is_zero_cost_endpoint)
+    {
+        return rejections
+            .refuse(PolicyRejection::new(
+                RejectionReason::ModelDenied,
+                GatewayError::Forbidden(
+                    "Support moderation requires the OpenAI moderation endpoint".to_owned(),
+                ),
+            ))
+            .await;
+    }
     if route_provider == Provider::Anthropic {
         match BatchRoute::from_path(&parts.method, &rest) {
             Ok(Some(route)) => {
@@ -322,7 +348,6 @@ async fn handle_proxy(
         provider: default_provider,
         ..rejections
     };
-    let operation = Operation::infer(&parts.method, &rest);
     let runs_model = operation.runs_model(&parts.method, &rest);
     if !key.allowed_models.is_empty() && runs_model && requested_model.is_none() {
         return rejections
@@ -336,7 +361,6 @@ async fn handle_proxy(
             .await;
     }
 
-    let is_zero_cost_endpoint = operation.is_zero_cost_moderation(&parts.method, &rest);
     let decision = match state
         .policy
         .evaluate_request_with_cost_hint(

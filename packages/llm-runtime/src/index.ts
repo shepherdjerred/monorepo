@@ -57,6 +57,7 @@ export {
 
 export {
   TextModerationError,
+  createContentModeration,
   createTextModeration,
 } from "./text-moderation.ts";
 

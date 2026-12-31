@@ -323,6 +323,19 @@ impl Gateway {
         }
     }
 
+    pub(super) async fn set_workload(&self, workload: &str) {
+        if let Some(key) = self
+            .store
+            .state
+            .write()
+            .await
+            .virtual_keys
+            .get_mut(&self.key_id)
+        {
+            key.workload = workload.to_owned();
+        }
+    }
+
     pub(super) async fn rejection_reasons(&self) -> Vec<&'static str> {
         let rejections = self.telemetry.rejections.lock().await;
         rejections

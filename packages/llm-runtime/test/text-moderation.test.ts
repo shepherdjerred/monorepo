@@ -1,10 +1,48 @@
 import { describe, expect, test, vi } from "vitest";
 import {
+  createContentModeration,
   createTextModeration,
   GatewayBudgetExceededError,
   gatewayBudgetExceededFrom,
   TextModerationError,
 } from "#src/index.ts";
+
+test("classifies image bytes through the gateway without an external image URL", async () => {
+  const fetcher = vi.fn(async () =>
+    Response.json({
+      model: "omni-moderation-latest",
+      results: [
+        { flagged: true, categories: { violence: true, sexual: false } },
+      ],
+    }),
+  );
+  const classify = createContentModeration({ credentials, fetcher });
+  await expect(
+    classify({
+      kind: "image",
+      contentType: "image/png",
+      bytes: Uint8Array.of(137, 80, 78, 71),
+    }),
+  ).resolves.toEqual({
+    model: "omni-moderation-latest",
+    flagged: true,
+    categories: ["violence"],
+  });
+  expect(fetcher).toHaveBeenCalledWith(
+    "https://llm-gateway.test/openai/v1/moderations",
+    expect.objectContaining({
+      body: JSON.stringify({
+        model: "omni-moderation-latest",
+        input: [
+          {
+            type: "image_url",
+            image_url: { url: "data:image/png;base64,iVBORw==" },
+          },
+        ],
+      }),
+    }),
+  );
+});
 
 const credentials = {
   gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },

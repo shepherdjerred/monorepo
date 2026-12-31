@@ -227,6 +227,39 @@ async fn operations_are_named_after_the_endpoint() -> TestResult {
 }
 
 #[tokio::test]
+async fn support_moderation_records_no_customer_payload() -> TestResult {
+    let marker = "synthetic support content";
+    let app = Router::new().route(
+        "/v1/moderations",
+        post(|axum::Json(input): axum::Json<Value>| async move { axum::Json(input) }),
+    );
+    let gw = Gateway::start(app).await?;
+    gw.set_workload("support-moderation").await;
+    let response = gw
+        .post_json(
+            "/openai/v1/moderations",
+            &json!({"model": "omni-moderation-latest", "input": marker}),
+        )
+        .await?;
+    assert_eq!(serde_json::from_str::<Value>(&response)?["input"], marker);
+    let turn = gw.turn().await?;
+    assert_eq!(turn.operation, "moderations");
+    assert!(turn.request_body.is_null());
+    assert_eq!(turn.response_body["raw_bytes"], 0);
+    assert!(turn.request_headers.is_empty());
+    assert!(turn.response_headers.is_empty());
+    let denied = gw
+        .post(
+            "/openai/v1/responses",
+            "application/json",
+            br#"{"model":"omni-moderation-latest","input":"synthetic support content"}"#.to_vec(),
+        )
+        .await?;
+    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+    Ok(())
+}
+
+#[tokio::test]
 async fn cost_basis_says_whether_a_price_was_expected() -> TestResult {
     let ok = || async { axum::Json(json!({"usage": {"input_tokens": 5}})) };
     let failed = || async { (StatusCode::BAD_REQUEST, axum::Json(json!({"error": {}}))) };

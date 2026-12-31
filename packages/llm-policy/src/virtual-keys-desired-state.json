@@ -544,6 +544,21 @@
       }
     },
     {
+      "name": "support-moderation",
+      "workload": "support-moderation",
+      "owner": "jerred",
+      "description": "Support text and image moderation with metadata-only Gateway recording",
+      "providers": ["openai"],
+      "models": ["omni-moderation-latest"],
+      "rpmLimit": 60,
+      "tpmLimit": 6000000,
+      "budgets": { "monthly": { "softUsd": 0.01, "hardUsd": 0.05 } },
+      "onePassword": {
+        "item": "support-moderation-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
       "name": "orange-categorizer",
       "workload": "orange",
       "owner": "orange",
