@@ -804,18 +804,6 @@
       "component": true
     },
     {
-      "name": "pgsty/silo",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "docker"
-      },
-      "value": "RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329"
-    },
-    {
       "name": "aquasec/trivy",
       "category": "upstream",
       "artifactType": "image",
@@ -1173,22 +1161,6 @@
         "versioning": "docker"
       },
       "value": "1.38.0-glibc@sha256:e4d2621adcb9d3faccbe09f959971a16c1b34e1fdeafa8b62d37f8b139abf67b"
-    },
-    {
-      "name": "mikefarah/yq",
-      "category": "upstream",
-      "artifactType": "image",
-      "management": {
-        "managed": true,
-        "datasource": "docker",
-        "registryUrl": "https://docker.io",
-        "versioning": "docker"
-      },
-      "value": "4.54.3@sha256:7834187596ad56fd5a81436114e0b0b9dd54c91bb43946d1f7145b2be5f9c3d2",
-      "notes": [
-        "Alpine-based image bundling yq + busybox coreutils; used by Woodpecker CI",
-        "pipeline steps."
-      ]
     },
     {
       "name": "library/alpine",

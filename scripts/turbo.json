@@ -82,6 +82,7 @@
     },
     "test": {
       "inputs": [
+        "$TURBO_ROOT$/packages/homelab/src/cdk8s/src/**/*.ts",
         "$TURBO_ROOT$/packages/woodpecker-config-extension/src/images.ts",
         "$TURBO_ROOT$/packages/woodpecker-config-extension/src/pipeline/**/*.ts",
         "$TURBO_ROOT$/mise.lock",
@@ -146,6 +147,7 @@
       "passThroughEnv": ["MISE_DATA_DIR"],
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
+        "$TURBO_ROOT$/packages/homelab/src/cdk8s/src/**/*.ts",
         "$TURBO_ROOT$/packages/woodpecker-config-extension/src/images.ts",
         "$TURBO_ROOT$/packages/woodpecker-config-extension/src/pipeline/**/*.ts",
         "$TURBO_DEFAULT$",

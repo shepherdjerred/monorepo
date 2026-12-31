@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { parseVersionCatalog } from "@shepherdjerred/version-catalog";
 import {
   checkVersionCatalogCompat,
   extractCatalogImageNames,
@@ -15,6 +16,61 @@ import {
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 const tempDirs: string[] = [];
+
+function readSource(file: string) {
+  return Bun.file(path.join(REPOSITORY_ROOT, file)).text();
+}
+
+// The generated map contains every entry, including unused ones. Count
+// authored references and the other places that consume upstream images.
+async function managedImageConsumers(): Promise<Set<string>> {
+  const consumers = new Set(
+    extractCatalogImageNames(await readSource(IMAGES_SOURCE_PATH)),
+  );
+  const source = "packages/homelab/src/cdk8s/src";
+  const files = [
+    "packages/woodpecker-config-extension/src/pipeline/source-cache.ts",
+  ];
+  for await (const file of new Bun.Glob("**/*.ts").scan({
+    cwd: path.join(REPOSITORY_ROOT, source),
+  })) {
+    if (!file.endsWith(".generated.ts") && !file.endsWith(".test.ts"))
+      files.push(`${source}/${file}`);
+  }
+  for (const text of await Promise.all(files.map((file) => readSource(file)))) {
+    for (const match of text.matchAll(
+      /\b(?:versions\[|(?:catalogPin|imageTag|splitImagePin|imageSha|imageDigest)\()\s*"([^"]+)"|\bversions\.(\w+)/gu,
+    )) {
+      const name = match[1] ?? match[2];
+      if (name !== undefined) consumers.add(name);
+    }
+  }
+  // The Swift builder and the live cluster pins have dedicated mirror checks.
+  const builder = await readSource("ci/ci-image/Dockerfile");
+  const swift = /^ARG SWIFTLINT_BUILDER_IMAGE=([^:]+):/mu.exec(builder)?.[1];
+  if (swift !== undefined) consumers.add(swift);
+  for (const name of [
+    "siderolabs/kubelet",
+    "siderolabs/installer-liskov",
+    "siderolabs/installer-torvalds",
+  ])
+    consumers.add(name);
+  return consumers;
+}
+
+test("each managed upstream image has a consumer outside generated maps", async () => {
+  const catalog = parseVersionCatalog(
+    await Bun.file(path.join(REPOSITORY_ROOT, VERSION_CATALOG_PATH)).json(),
+  );
+  const consumers = await managedImageConsumers();
+  const orphaned = catalog.entries.filter(
+    (entry) =>
+      entry.artifactType === "image" &&
+      entry.management.managed &&
+      !consumers.has(entry.name),
+  );
+  expect(orphaned.map((entry) => entry.name)).toEqual([]);
+});
 
 afterEach(async () => {
   for (const dir of tempDirs.splice(0)) {
