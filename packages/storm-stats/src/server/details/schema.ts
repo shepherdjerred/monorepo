@@ -156,6 +156,22 @@ export function initializeDetailSchema(db: Database): void {
     );
     CREATE INDEX IF NOT EXISTS idx_seasonal_standings_player ON seasonal_standings(player_uuid);
 
+    -- Deaths in Search and Destroy matches. killer_kind is player, bot or none;
+    -- a null victim_uuid is a bot. The match itself can arrive later.
+    CREATE TABLE IF NOT EXISTS rwf_kills (
+      match_id TEXT NOT NULL,
+      sequence INTEGER NOT NULL,
+      occurred_at TEXT NOT NULL,
+      killer_kind TEXT NOT NULL,
+      killer_uuid TEXT,
+      victim_uuid TEXT,
+      killer_kit TEXT,
+      cause TEXT NOT NULL,
+      PRIMARY KEY (match_id, sequence)
+    );
+    CREATE INDEX IF NOT EXISTS idx_rwf_kills_killer ON rwf_kills(killer_uuid);
+    CREATE INDEX IF NOT EXISTS idx_rwf_kills_victim ON rwf_kills(victim_uuid);
+
     CREATE TABLE IF NOT EXISTS stargate_networks (
       name TEXT PRIMARY KEY,
       kind TEXT NOT NULL,

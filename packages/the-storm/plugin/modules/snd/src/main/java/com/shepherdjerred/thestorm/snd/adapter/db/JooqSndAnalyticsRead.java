@@ -2,12 +2,14 @@ package com.shepherdjerred.thestorm.snd.adapter.db;
 
 import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_KIT_OWNED;
 import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_MATCH;
+import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_MATCH_EVENT;
 import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_MATCH_PLAYER;
 import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_PLAYER_KIT_STATS;
 import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_PLAYER_STATS;
 import static org.jooq.impl.DSL.avg;
 import static org.jooq.impl.DSL.coalesce;
 import static org.jooq.impl.DSL.count;
+import static org.jooq.impl.DSL.row;
 import static org.jooq.impl.DSL.sum;
 import static org.jooq.impl.DSL.when;
 
@@ -28,11 +30,13 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
 import org.jspecify.annotations.Nullable;
 
 /**
  * {@link SndAnalyticsRead} over {@code snd_match}, {@code snd_match_player}, {@code
- * snd_player_stats}, {@code snd_player_kit_stats}, and {@code snd_kit_owned}.
+ * snd_match_event}, {@code snd_player_stats}, {@code snd_player_kit_stats}, and {@code
+ * snd_kit_owned}.
  */
 public final class JooqSndAnalyticsRead implements SndAnalyticsRead {
 
@@ -159,6 +163,41 @@ public final class JooqSndAnalyticsRead implements SndAnalyticsRead {
             .where(SND_MATCH.ID.eq(id))
             .fetchOptional()
             .map(match -> toMatchSummary(match, loadPlayersByMatch(dsl, List.of(id)))));
+  }
+
+  @Override
+  public CompletableFuture<List<Kill>> kills(Instant since, Optional<LogEntry> after, int limit) {
+    var next =
+        after
+            .map(last ->
+                row(SND_MATCH_EVENT.MATCH_ID, SND_MATCH_EVENT.SEQ)
+                    .gt(last.matchId().toString(), last.sequence()))
+            .orElseGet(DSL::noCondition);
+    return database.read(dsl ->
+        dsl.select(
+                SND_MATCH_EVENT.MATCH_ID,
+                SND_MATCH_EVENT.SEQ,
+                SND_MATCH_EVENT.AT,
+                SND_MATCH_EVENT.ACTOR,
+                SND_MATCH_EVENT.TARGET,
+                SND_MATCH_EVENT.KIT,
+                SND_MATCH_EVENT.CAUSE)
+            .from(SND_MATCH_EVENT)
+            .where(SND_MATCH_EVENT.KIND.eq("kill"))
+            .and(SND_MATCH_EVENT.AT.ge(since.toEpochMilli()))
+            .and(next)
+            .orderBy(SND_MATCH_EVENT.MATCH_ID, SND_MATCH_EVENT.SEQ)
+            .limit(limit)
+            .fetch(kill -> {
+              @Nullable String killer = kill.value4();
+              return new Kill(
+                  new LogEntry(UUID.fromString(kill.value1()), kill.value2()),
+                  Instant.ofEpochMilli(kill.value3()),
+                  new Fighters(
+                      killer == null ? null : UUID.fromString(killer),
+                      UUID.fromString(kill.value5())),
+                  new KillMethod(kill.value6(), kill.value7()));
+            }));
   }
 
   @Override

@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
 import com.shepherdjerred.thestorm.stats.app.details.DetailStream;
 import com.shepherdjerred.thestorm.stats.app.details.MiningAndShopDetails;
+import com.shepherdjerred.thestorm.stats.app.details.RwfKillDetails;
 import com.shepherdjerred.thestorm.stats.app.details.SeasonalDetails;
 import com.shepherdjerred.thestorm.stats.app.details.SkillDetails;
 import com.shepherdjerred.thestorm.stats.app.details.TownDetails;
@@ -81,6 +82,13 @@ final class StatsExports implements AutoCloseable {
                         claimLimits(context, service))
                     .streams())
             .orElseGet(List::of);
+    var kills =
+        ports
+            .rwfAnalytics()
+            .map(read ->
+                new RwfKillDetails(read, () -> service.supports(StatsTransport::supportsRwfKills))
+                    .streams())
+            .orElseGet(List::of);
     return Stream.of(
             towns,
             new SkillDetails(
@@ -88,7 +96,8 @@ final class StatsExports implements AutoCloseable {
                     context.services().find(EconomyStatsRead.class))
                 .streams(),
             new MiningAndShopDetails().streams(),
-            new SeasonalDetails().streams())
+            new SeasonalDetails().streams(),
+            kills)
         .<DetailStream<?>>flatMap(List::stream)
         .toList();
   }

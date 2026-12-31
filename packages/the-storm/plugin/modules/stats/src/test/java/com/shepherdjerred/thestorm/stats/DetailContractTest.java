@@ -34,7 +34,8 @@ final class DetailContractTest {
           Map.entry(DetailsWire.SEASONAL_CALENDAR, DetailsWire.SeasonalCalendar.class),
           Map.entry(DetailsWire.SEASONAL_RESULT, DetailsWire.SeasonalResult.class),
           Map.entry(DetailsWire.TOWN_VISITS, DetailsWire.TownVisits.class),
-          Map.entry(DetailsWire.SHARED_PLAY_OPTINS, DetailsWire.SharedPlayOptIns.class));
+          Map.entry(DetailsWire.SHARED_PLAY_OPTINS, DetailsWire.SharedPlayOptIns.class),
+          Map.entry(DetailsWire.RWF_KILLS, DetailsWire.RwfKills.class));
 
   private static final Map<String, Class<? extends Record>> ROWS =
       Map.ofEntries(
@@ -50,6 +51,8 @@ final class DetailContractTest {
           Map.entry("survivalRunFields", SurvivalWire.Run.class),
           Map.entry("survivalRunPlayerFields", SurvivalWire.Player.class),
           Map.entry("survivalUpgradeFields", SurvivalWire.Upgrades.class),
+          Map.entry("rwfKillFields", DetailsWire.RwfKill.class),
+          Map.entry("rwfFighterFields", DetailsWire.RwfFighter.class),
           Map.entry("playerSpecializationsFields", DetailsWire.Specializations.class),
           Map.entry("skillSpecializationFields", DetailsWire.SkillSpecialization.class),
           Map.entry("trackPromotionFields", DetailsWire.TrackPromotion.class),
@@ -87,6 +90,7 @@ final class DetailContractTest {
     assertThat(DetailsWire.MAX_PLAYERS).isEqualTo(contract.required("maxDetailPlayers").asInt());
     assertThat(DetailsWire.MAX_TRACK_PROMOTIONS)
         .isEqualTo(contract.required("maxTrackPromotions").asInt());
+    assertThat(DetailsWire.MAX_RWF_KILLS).isEqualTo(contract.required("maxRwfKills").asInt());
   }
 
   /** An older storm-stats refuses an unknown key, even a null one. */
