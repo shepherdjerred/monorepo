@@ -39,9 +39,12 @@ describe("refreshRenovateRanking", () => {
   });
 
   test("retains the prior ranking and publishes only the fixed rate-limit reason", async () => {
-    const failure = new MissingInventoryError([
-      { err: { response: { statusCode: 429, body: "sensitive" } } },
-    ]);
+    const baseSha = "b".repeat(40);
+    const failure = new MissingInventoryError({
+      baseSha,
+      problems: [{ err: { response: { statusCode: 429, body: "sensitive" } } }],
+      repositories: [{ packageFiles: {} }],
+    });
     dependencies.collect.mockRejectedValueOnce(failure);
     await expect(
       renovateAutomationActivities.refreshRenovateRanking(),
@@ -52,6 +55,14 @@ describe("refreshRenovateRanking", () => {
         status: "failed",
         reason:
           "Renovate did not return an inventory for the cloned repository. An upstream service rate-limited the lookup (HTTP 429).",
+        baseSha,
+        inventoryFailure: {
+          kind: "no-package-files",
+          repositoryCount: 1,
+          packageFileCount: 0,
+          problemCount: 1,
+          httpStatuses: [429],
+        },
       }),
     );
   });

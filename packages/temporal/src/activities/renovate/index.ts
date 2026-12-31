@@ -188,12 +188,15 @@ async function collectAndSaveRanking(
     return ranking;
   } catch (error: unknown) {
     // Runner diagnostics may contain registry authentication details. The
-    // persisted status is limited to this summary and a fixed failure reason.
+    // Persist only the cloned revision, counts and allowlisted status codes.
     await store.writeScanAttempt({
       startedAt: startedAt.toISOString(),
       finishedAt: new Date().toISOString(),
       status: "failed",
       reason: scanFailureReason(error),
+      ...(error instanceof MissingInventoryError
+        ? { baseSha: error.baseSha, inventoryFailure: error.inventoryFailure }
+        : {}),
     });
     throw error;
   }

@@ -1,34 +1,85 @@
-import type {
-  RenovateScanDeprecation,
-  RenovateScanExclusion,
+import {
+  RenovateInventoryStatusSchema,
+  type RenovateInventoryFailure,
+  type RenovateScanDeprecation,
+  type RenovateScanExclusion,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod";
 
 import { sanitizeHttpsUrl } from "#activities/ops/renovate-delta/semver-utils.ts";
 import type { AgeConfig } from "./ranking-age.ts";
-import type { Dependency } from "./ranking-lookup/ranking-report-schema.ts";
+import type {
+  Dependency,
+  RepositoryReportSchema,
+} from "./ranking-lookup/ranking-report-schema.ts";
 
 // The CLI can exit successfully after a host failure, without recording
 // packageFiles. Problem records include request headers and private URLs.
-const RateLimitProblem = z.object({
-  err: z.object({ response: z.object({ statusCode: z.literal(429) }) }),
+const HttpProblem = z.object({
+  err: z.object({
+    response: z.object({ statusCode: RenovateInventoryStatusSchema }),
+  }),
 });
+
+function inventoryFailureKind(
+  repositories: number,
+  files: number,
+): RenovateInventoryFailure["kind"] {
+  if (repositories === 0) return "no-repository";
+  if (repositories > 1) return "multiple-repositories";
+  return files === 0 ? "no-package-files" : "no-dependencies";
+}
+
+function inventoryReason(failure: RenovateInventoryFailure): string {
+  const missing =
+    "Renovate did not return an inventory for the cloned repository.";
+  if (failure.httpStatuses.includes(429))
+    return `${missing} An upstream service rate-limited the lookup (HTTP 429).`;
+  if (failure.httpStatuses.length > 0)
+    return `${missing} Upstream HTTP responses included ${failure.httpStatuses.join(", ")}.`;
+  switch (failure.kind) {
+    case "no-repository":
+      return missing;
+    case "multiple-repositories":
+      return `${missing} Expected one repository and received ${String(failure.repositoryCount)}.`;
+    case "no-package-files":
+      return `${missing} The repository had no package files.`;
+    case "no-dependencies":
+      return "Renovate returned an empty dependency inventory.";
+  }
+}
 
 export class MissingInventoryError extends Error {
   override readonly name = "MissingInventoryError";
   readonly reason: string;
+  readonly inventoryFailure: RenovateInventoryFailure;
+  readonly baseSha: string | undefined;
 
-  constructor(problems: readonly unknown[]) {
-    const missing =
-      "Renovate did not return an inventory for the cloned repository.";
-    const limited = problems.some(
-      (problem) => RateLimitProblem.safeParse(problem).success,
-    );
-    const reason = limited
-      ? `${missing} An upstream service rate-limited the lookup (HTTP 429).`
-      : missing;
+  constructor(input: {
+    baseSha: string | undefined;
+    repositories: readonly z.infer<typeof RepositoryReportSchema>[];
+    problems: readonly unknown[];
+  }) {
+    const statuses = input.problems.flatMap((problem) => {
+      const result = HttpProblem.safeParse(problem);
+      return result.success ? [result.data.err.response.statusCode] : [];
+    });
+    const repositoryCount = input.repositories.length;
+    const packageFileCount = input.repositories
+      .flatMap((item) => Object.values(item.packageFiles))
+      .reduce((count, files) => count + files.length, 0);
+    const failure: RenovateInventoryFailure = {
+      kind: inventoryFailureKind(repositoryCount, packageFileCount),
+      repositoryCount,
+      packageFileCount,
+      problemCount: input.problems.length,
+      httpStatuses: [...new Set(statuses)].toSorted((a, b) => a - b),
+    };
+    const reason = inventoryReason(failure);
     super(reason);
     this.reason = reason;
+    this.inventoryFailure = failure;
+    this.baseSha = input.baseSha;
   }
 }
 
