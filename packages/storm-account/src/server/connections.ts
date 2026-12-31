@@ -1,4 +1,4 @@
-import { reportServerError } from "@shepherdjerred/bugsink-config/server";
+import { reportServerError } from "@shepherdjerred/errors-config/server";
 import { TRPCError } from "@trpc/server";
 import type { Context, Hono } from "hono";
 import {
