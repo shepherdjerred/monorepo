@@ -580,5 +580,6 @@ test("Windows Antigravity statusLine invokes the AOT binary directly when destDi
     buildTemplate,
   );
   expect(buildScript).toMatch(/# Source hash: [0-9a-f]{64}/);
-  expect(buildScript).toContain("build --compile --aot --trim");
+  expect(buildScript).toMatch(/# Module hash: [0-9a-f]{64}/);
+  expect(buildScript).toContain("build -trimpath '-ldflags=-s -w'");
 });

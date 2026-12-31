@@ -105,7 +105,6 @@ packages/homelab:build
 packages/dotfiles:build
 packages/dotfiles-windows:build
 packages/dotfiles-windows:test
-packages/dotfiles-windows:lint
 packages/dotfiles-windows:typecheck
 packages/discord-plays-mario-kart:build
 packages/discord-plays-pokemon:build

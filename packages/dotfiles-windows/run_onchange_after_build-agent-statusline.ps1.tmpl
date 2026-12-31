@@ -1,36 +1,46 @@
-# Builds a standalone Bun AOT native executable for agent-statusline on Windows.
-# Source hash: {{ include (joinPath (dir .chezmoi.sourceDir) "dotfiles" "dot_local/share/agent-statusline.mjs") | sha256sum }}
-# Build flags: --compile --aot --trim
+# Builds a standalone native Go executable for agent-statusline on Windows.
+# Source hash: {{ include "agent-statusline/main.go" | sha256sum }}
+# Module hash: {{ include "agent-statusline/go.mod" | sha256sum }}
+# Build flags: -trimpath -ldflags=-s -w
 $ErrorActionPreference = 'Stop'
 
+$SourceDir = '{{ .chezmoi.sourceDir | replace "'" "''" }}'
 $DestDir = '{{ .chezmoi.destDir | replace "'" "''" }}'
-$SrcScript = Join-Path $DestDir '.local\share\agent-statusline.mjs'
+$GoSrcDir = Join-Path $SourceDir 'agent-statusline'
 $BinDir = Join-Path $DestDir '.local\bin'
 $OutExe = Join-Path $BinDir 'agent-statusline.exe'
 $TmpExe = Join-Path $BinDir "agent-statusline.$([System.Guid]::NewGuid().ToString('N')).tmp.exe"
 
-if (-not (Test-Path -LiteralPath $SrcScript -PathType Leaf)) {
-    throw "Missing agent-statusline source script: $SrcScript"
-}
-
-$BunExe = Join-Path $BinDir 'bun.exe'
-if (-not (Test-Path -LiteralPath $BunExe -PathType Leaf)) {
-    $cmd = Get-Command bun.exe -ErrorAction Stop
-    $BunExe = $cmd.Source
+if (-not (Test-Path -LiteralPath (Join-Path $GoSrcDir 'main.go') -PathType Leaf)) {
+    throw "Missing agent-statusline Go source: $GoSrcDir"
 }
 
 New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
 
+Push-Location -LiteralPath $GoSrcDir
 try {
-    & $BunExe build --compile --aot --trim $SrcScript --outfile $TmpExe
+    $GoExe = (Get-Command go.exe -ErrorAction Stop).Source
+    & $GoExe build -trimpath '-ldflags=-s -w' -o $TmpExe .
     if ($LASTEXITCODE -ne 0) {
-        throw "bun build --compile --aot --trim failed with exit code $LASTEXITCODE"
+        throw "go build failed with exit code $LASTEXITCODE"
     }
     if (-not (Test-Path -LiteralPath $TmpExe -PathType Leaf)) {
         throw "Expected compiled binary at $TmpExe"
     }
-    Move-Item -LiteralPath $TmpExe -Destination $OutExe -Force
+    try {
+        Move-Item -LiteralPath $TmpExe -Destination $OutExe -Force
+    } catch {
+        # If an active agent holds the old binary open, move it aside first.
+        $OldExe = "$OutExe.old"
+        if (Test-Path -LiteralPath $OldExe -PathType Leaf) {
+            Remove-Item -LiteralPath $OldExe -Force -ErrorAction SilentlyContinue
+        }
+        Move-Item -LiteralPath $OutExe -Destination $OldExe -Force
+        Move-Item -LiteralPath $TmpExe -Destination $OutExe -Force
+        Remove-Item -LiteralPath $OldExe -Force -ErrorAction SilentlyContinue
+    }
 } finally {
+    Pop-Location
     if (Test-Path -LiteralPath $TmpExe -PathType Leaf) {
         Remove-Item -LiteralPath $TmpExe -Force -ErrorAction SilentlyContinue
     }

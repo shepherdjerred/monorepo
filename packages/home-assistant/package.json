@@ -45,7 +45,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc -p tsconfig.build.json",
+    "build": "bunx --no-install @typescript/native -p tsconfig.build.json",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",

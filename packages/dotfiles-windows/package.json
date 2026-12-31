@@ -1,5 +1,8 @@
 {
   "name": "@shepherdjerred/dotfiles-windows",
   "private": true,
-  "description": "Windows chezmoi dotfiles source; rendered and applied on Windows hosts"
+  "description": "Windows chezmoi dotfiles source; rendered and applied on Windows hosts",
+  "scripts": {
+    "lint": "cd agent-statusline && go vet ./... && golangci-lint run"
+  }
 }

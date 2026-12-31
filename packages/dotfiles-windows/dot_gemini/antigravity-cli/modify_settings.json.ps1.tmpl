@@ -1,6 +1,6 @@
 {{- $prefs := include (joinPath (dir .chezmoi.sourceDir) "dotfiles" "agent-policy" "agent-preferences.json") | fromJson -}}
 {{- /* Antigravity's cmd.exe launcher passes quotes in the configured command literally, and
-       invoking the Bun AOT native binary avoids .cmd and JS runtime startup overhead under agy's 5s timeout. */ -}}
+       invoking the small native Go binary avoids .cmd and Bun/JS runtime startup spikes under agy's statusline timeout. */ -}}
 {{- $home := replace "/" "\\" .chezmoi.destDir -}}
 {{- $exe := printf "%s\\.local\\bin\\agent-statusline.exe" $home -}}
 {{- $command := "agent-statusline.cmd agy" -}}
