@@ -704,16 +704,16 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 213225,
+        "sourceLines": 213233,
         "modules": 1281,
         "transitivePairs": 134858,
         "edgesPerModule": 3.85,
-        "exports": 5332,
+        "exports": 5333,
         "entryPoints": 3,
         "versionedIds": 16,
         "workspaceDeps": 17
       },
-      "reason": "Ending rank climbs at a rank reset adds modules for a climb's ranks around a reset, for settling its starting ranks, and for a Dare's current ranks. The leaderboard uses them, so most report code reaches them."
+      "reason": "1. Requirement: Riot resets every rank on January 6, 2027, and a rank climb or Dare across it would score everyone on a drop of thousands of LP (AI-2836). 2. Existing modules: leaderboard.ts and snapshots.ts read Riot's rank of the moment and know nothing of a reset. Both need the rule, and so do the lifecycle task and Dares, so it is in climb-ranks.ts (climbs), climb-resets.ts (the task that ends them) and dare-current-ranks.ts (Dares), over the shared reset calendar in the data package. 3. Deleted in exchange: fetchSnapshotData in leaderboard.ts, which served both callers through a purpose flag, and the Dare's own LP difference (rankDelta). Nothing else, because no code handled a reset before."
     },
     "packages/scout-for-lol/packages/data": {
       "mode": "growing",

@@ -271,6 +271,28 @@ describe("a climb that starts while servers change over", () => {
     expect(post).not.toContain("Riot reset");
     expect(post).toMatch(/Oceania\*\* - 200.*North\*\* - 100/su);
   });
+
+  test("starts a player on the account they were placed on, first or not", async () => {
+    const { north } = await seedClimbDuringChangeover();
+    const other = testPuuid("climb-reset-north-other");
+    const { id: _, ...account } = await db.account.findFirstOrThrow({
+      where: { puuid: north },
+    });
+    await db.account.create({ data: { ...account, puuid: other } });
+
+    riot.set(north, "unranked");
+    riot.set(other, rank("iron", 1, 0, 5));
+    await check("2027-01-07T20:05Z");
+    expect(await startOf(north)).toMatchObject({
+      puuid: other,
+      solo: { tier: "iron" },
+    });
+    riot.set(other, rank("bronze", 4, 0, 30));
+    await check("2027-02-01T00:05Z");
+    expect(saved[0]?.entries).toMatchObject([
+      { playerName: "North", score: 100 },
+    ]);
+  });
 });
 
 /** Stores a starting rank as an older version would have, at a moment. */

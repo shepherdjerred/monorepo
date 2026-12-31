@@ -59,13 +59,12 @@ async function climbStartData(
   const now = new Date();
   if (now >= climb.endDate || climbIsOver(climb, player, now)) return "keep";
   const current = await lookUp(player);
-  const account = current.byAccount[0];
-  if (
-    account !== undefined &&
-    criteria.queues.some(
-      (queue) => rankForQueue(account.ranks, queue) !== undefined,
-    )
-  ) {
+  // The first account that has a rank: someone placed on another account has
+  // started their climb.
+  const account = current.byAccount.find(({ ranks }) =>
+    criteria.queues.some((queue) => rankForQueue(ranks, queue) !== undefined),
+  );
+  if (account !== undefined) {
     const fresh = { ...account.ranks, puuid: account.puuid };
     const stored = await climbStart(prisma, {
       competitionId,
