@@ -53,6 +53,23 @@ export class MailboxSyncEngine {
     this.eventHub = deps.eventHub;
   }
 
+  private async maybeBackfillProviderId(
+    existing: {
+      readonly id: string;
+      readonly providerMessageId?: string | null | undefined;
+    },
+    providerMessageId: string | undefined,
+  ): Promise<void> {
+    if (
+      providerMessageId !== undefined &&
+      (existing.providerMessageId === null ||
+        existing.providerMessageId === undefined) &&
+      this.store.updateMessageProviderId !== undefined
+    ) {
+      await this.store.updateMessageProviderId(existing.id, providerMessageId);
+    }
+  }
+
   async syncFolder(
     account: AccountConnectionConfig,
     transport: MailboxTransport,
@@ -95,6 +112,10 @@ export class MailboxSyncEngine {
           (existing.currentUid === rawMessage.uid ||
             account.transportKey === "ms_graph")
         ) {
+          await this.maybeBackfillProviderId(
+            existing,
+            rawMessage.providerMessageId,
+          );
           skippedCount += 1;
           continue;
         }

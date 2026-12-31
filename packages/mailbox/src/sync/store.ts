@@ -211,6 +211,17 @@ export class InMemoryMailboxStore implements MailboxStore {
     return Promise.resolve({ message: updated, event });
   }
 
+  updateMessageProviderId(
+    messageId: string,
+    providerMessageId: string,
+  ): Promise<void> {
+    const existing = this.messages.get(messageId);
+    if (existing !== undefined) {
+      this.messages.set(messageId, { ...existing, providerMessageId });
+    }
+    return Promise.resolve();
+  }
+
   listEventsSince(
     sinceEventSeq: bigint,
     limit = 100,

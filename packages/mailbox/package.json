@@ -18,7 +18,7 @@
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture && uvx --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/0002_delta_link_and_provider_message_id"
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && uv tool run --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/0002_delta_link_and_provider_message_id"
   },
   "dependencies": {
     "@opentelemetry/context-async-hooks": "^3.1.1",

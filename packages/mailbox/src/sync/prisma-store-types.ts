@@ -124,7 +124,7 @@ export type MailboxPrismaTx = {
         readonly folderId?: string;
         readonly currentUid?: number;
         readonly providerMessageId?: string | null;
-        readonly eventSeq: bigint;
+        readonly eventSeq?: bigint;
       };
       readonly include: {
         readonly folder: { readonly select: { readonly folderPath: true } };

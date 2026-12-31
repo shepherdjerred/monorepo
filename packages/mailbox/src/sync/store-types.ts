@@ -160,6 +160,10 @@ export type MailboxStore = {
     readonly message: MailboxMessageRecord;
     readonly event: MailboxEventRecord;
   }>;
+  readonly updateMessageProviderId?: (
+    messageId: string,
+    providerMessageId: string,
+  ) => Promise<void>;
   readonly listEventsSince: (
     sinceEventSeq: bigint,
     limit?: number,

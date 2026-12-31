@@ -115,7 +115,7 @@ function createMessageDelegate(
           data.providerMessageId === undefined
             ? existing.providerMessageId
             : data.providerMessageId,
-        eventSeq: data.eventSeq,
+        eventSeq: data.eventSeq ?? existing.eventSeq,
         updatedAt: new Date(),
       };
       state.messages.set(updated.id, updated);

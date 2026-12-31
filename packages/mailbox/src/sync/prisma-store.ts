@@ -5,32 +5,29 @@ import type {
   FolderWatchMode,
 } from "@shepherdjerred/mailbox/transport/types.ts";
 import {
+  createMessageWithArrivedEvent,
+  FOLDER_INCLUDE,
+  moveExistingMessageInTx,
+} from "./prisma-store-tx.ts";
+import {
   isUniqueConstraintError,
   mapAccount,
   mapActionLog,
   mapEvent,
   mapFolder,
   mapMessage,
-  serializeSpamHeaders,
-  type MailboxMessageWithFolder,
   type MailboxPrismaClient,
-  type MailboxPrismaTx,
   type UpsertMailboxMessageParams,
   type UpsertMailboxMessageResult,
 } from "./prisma-store-types.ts";
-import {
-  extractEnvelopeFields,
-  type MailboxAccountRecord,
-  type MailboxActionLogRecord,
-  type MailboxEventRecord,
-  type MailboxFolderRecord,
-  type MailboxMessageRecord,
-  type MailboxStore,
+import type {
+  MailboxAccountRecord,
+  MailboxActionLogRecord,
+  MailboxEventRecord,
+  MailboxFolderRecord,
+  MailboxMessageRecord,
+  MailboxStore,
 } from "./store-types.ts";
-
-const FOLDER_INCLUDE = {
-  folder: { select: { folderPath: true } },
-} as const;
 
 /** Creates a PrismaClient backed by `@prisma/adapter-pg` for the mailbox database. */
 export function createMailboxPrismaClient(
@@ -39,87 +36,6 @@ export function createMailboxPrismaClient(
   return new PrismaClient({
     adapter: createDatabaseAdapter(connectionString),
   });
-}
-
-async function createMessageWithArrivedEvent(
-  tx: MailboxPrismaTx,
-  params: UpsertMailboxMessageParams,
-): Promise<{
-  readonly message: MailboxMessageRecord;
-  readonly event: MailboxEventRecord;
-}> {
-  const created = await tx.mailboxMessage.create({
-    data: {
-      accountId: params.accountId,
-      stableKey: params.parsed.stableKey,
-      folderId: params.folderId,
-      currentUid: params.currentUid,
-      providerMessageId: params.providerMessageId ?? null,
-      s3RawKey: params.s3RawKey,
-      toAddresses: [...params.parsed.toAddresses],
-      xSpamHeadersJson: serializeSpamHeaders(params.parsed.xSpamHeaders),
-      ...extractEnvelopeFields(params.parsed),
-      eventSeq: 0n,
-    },
-    include: FOLDER_INCLUDE,
-  });
-
-  const eventRow = await tx.mailboxEvent.create({
-    data: {
-      kind: "message_arrived",
-      accountId: params.accountId,
-      messageId: created.id,
-      fromFolderPath: null,
-      toFolderPath: params.folderPath,
-    },
-  });
-
-  const synced = await tx.mailboxMessage.update({
-    where: { id: created.id },
-    data: { eventSeq: eventRow.eventSeq },
-    include: FOLDER_INCLUDE,
-  });
-
-  return { message: mapMessage(synced), event: mapEvent(eventRow) };
-}
-
-async function moveExistingMessageInTx(
-  tx: MailboxPrismaTx,
-  existing: MailboxMessageWithFolder,
-  target: {
-    readonly targetFolderId: string;
-    readonly targetFolderPath: string;
-    readonly newUid: number;
-    readonly newProviderMessageId?: string | null | undefined;
-  },
-): Promise<{
-  readonly message: MailboxMessageRecord;
-  readonly event: MailboxEventRecord;
-}> {
-  const eventRow = await tx.mailboxEvent.create({
-    data: {
-      kind: "message_moved",
-      accountId: existing.accountId,
-      messageId: existing.id,
-      fromFolderPath: existing.folder.folderPath,
-      toFolderPath: target.targetFolderPath,
-    },
-  });
-
-  const updated = await tx.mailboxMessage.update({
-    where: { id: existing.id },
-    data: {
-      folderId: target.targetFolderId,
-      currentUid: target.newUid,
-      ...(target.newProviderMessageId === undefined
-        ? {}
-        : { providerMessageId: target.newProviderMessageId }),
-      eventSeq: eventRow.eventSeq,
-    },
-    include: FOLDER_INCLUDE,
-  });
-
-  return { message: mapMessage(updated), event: mapEvent(eventRow) };
 }
 
 /**
@@ -315,6 +231,17 @@ export class PrismaMailboxStore implements MailboxStore {
 
       const arrived = await createMessageWithArrivedEvent(tx, params);
       return { outcome: "arrived", ...arrived };
+    });
+  }
+
+  async updateMessageProviderId(
+    messageId: string,
+    providerMessageId: string,
+  ): Promise<void> {
+    await this.prisma.mailboxMessage.update({
+      where: { id: messageId },
+      data: { providerMessageId },
+      include: FOLDER_INCLUDE,
     });
   }
 
