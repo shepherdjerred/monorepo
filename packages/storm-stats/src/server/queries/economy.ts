@@ -194,6 +194,8 @@ export function queryEconomyOverview(
     .query<StargateNetworkRow, []>(
       `SELECT name, kind, owner_name, town_name, gate_count
        FROM stargate_networks
+       -- Never private ones, so the gate total below leaves them out too.
+       WHERE kind IN ('public', 'town')
        ORDER BY gate_count DESC, name ASC`,
     )
     .all();

@@ -161,7 +161,9 @@ function EconomyContent({
           value={formatInt(supply.activeChestShops)}
           detail={
             <>
-              <strong>{formatCount(supply.totalStargates, "stargate")}</strong>{" "}
+              <strong>
+                {formatCount(supply.totalStargates, "public or town stargate")}
+              </strong>{" "}
               ·{" "}
               <strong>
                 {formatCount(supply.totalCreativePlots, "creative plot")}
