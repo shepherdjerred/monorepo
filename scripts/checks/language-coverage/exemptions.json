@@ -377,7 +377,6 @@
         "packages/storm-account": 1,
         "packages/storm-forum": 1,
         "packages/storm-livemap": 1,
-        "packages/storm-stats": 1,
         "packages/streambot": 1,
         "packages/tasknotes-web": 1,
         "packages/test-engine": 1,

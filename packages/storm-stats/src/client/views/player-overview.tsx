@@ -3,7 +3,7 @@ import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-nam
 import {
   formatCount,
   formatHours,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { playerProfilePathFor } from "@shepherdjerred/storm-stats/client/router.ts";
 import {
   ActivityCalendarHeatmap,

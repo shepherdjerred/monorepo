@@ -5,7 +5,7 @@ import {
   formatDecimal,
   formatInt,
   formatPercent,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import {
   ResponsiveTable,
   SortableTh,

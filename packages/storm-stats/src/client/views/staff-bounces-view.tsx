@@ -7,14 +7,14 @@ import {
   StaffBouncesResponseSchema,
   type StaffBouncesResponse,
 } from "@shepherdjerred/storm-stats/shared/staff-contract.ts";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatBounceCategory,
   formatCount,
   formatDateTime,
   formatInt,
   formatRelativeTime,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
 import {
   PlayerIdentityLink,

@@ -9,14 +9,12 @@ import {
   type PlayerSortField,
   type ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import {
-  buildPlayersApiUrl,
-  useApiQuery,
-} from "@shepherdjerred/storm-stats/client/api.ts";
+import { buildPlayersApiUrl } from "@shepherdjerred/storm-stats/client/api-urls.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCount,
   formatInt,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { useAnnounce } from "@shepherdjerred/storm-stats/client/live-announcer.tsx";
 import {
   buildRouteHref,

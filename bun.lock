@@ -3376,6 +3376,7 @@
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.0.1",
         "@vitest/coverage-istanbul": "5.1.2",
+        "html-validate": "catalog:",
         "tsrs": "catalog:",
         "typescript": "^6.0.3",
         "vite": "^8.0.11",

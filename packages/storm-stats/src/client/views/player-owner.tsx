@@ -2,13 +2,16 @@ import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { fetchForum } from "@shepherdjerred/storm-stats/client/api.ts";
+import {
+  fetchForum,
+  useForumViewer,
+} from "@shepherdjerred/storm-stats/web/forum.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
 import {
   formatDateTime,
   formatDurationMs,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { playerProfilePath } from "@shepherdjerred/storm-stats/client/router.ts";
 import {
   CO_PLAY_DAYS,
@@ -22,7 +25,6 @@ import {
   type OwnerConnectionResponse,
 } from "@shepherdjerred/storm-stats/shared/owner-connection.ts";
 import { ConnectionHistory } from "./player-connection.tsx";
-import { useForumViewer } from "./moderation-view.tsx";
 import { row, TablePanel } from "./player-profile-panels.tsx";
 
 type ForumViewer = ReturnType<typeof useForumViewer>;

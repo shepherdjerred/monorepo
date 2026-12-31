@@ -8,10 +8,11 @@ import {
   formatPercent,
   formatRelativeTime,
   formatWorldMode,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { playerProfilePathFor } from "@shepherdjerred/storm-stats/client/router.ts";
 import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
-import { PlatformBadge, PlayerAvatar } from "./brand.tsx";
+import { PlatformBadge } from "./brand.tsx";
+import { PlayerAvatar } from "@shepherdjerred/storm-stats/web/player-head.tsx";
 import { SpaLink } from "./spa-link.tsx";
 
 export function SessionsAccordion({

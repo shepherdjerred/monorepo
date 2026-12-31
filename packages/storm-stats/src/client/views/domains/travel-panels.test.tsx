@@ -5,7 +5,7 @@ import type {
   ProtectionDenialsResponse,
   WorldChangesResponse,
 } from "@shepherdjerred/storm-stats/shared/travel-contract.ts";
-import { ViewerRoleContext } from "@shepherdjerred/storm-stats/client/api.ts";
+import { ViewerRoleContext } from "@shepherdjerred/storm-stats/web/api.ts";
 import { TravelPanels } from "./travel-panels.tsx";
 
 const GENERATED_AT = "2026-12-10T20:00:00.000Z";

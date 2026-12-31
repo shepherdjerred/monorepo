@@ -7,7 +7,7 @@ import {
   type SeasonalSnapshotView,
 } from "@shepherdjerred/storm-stats/shared/seasonal-contracts.ts";
 import { SEASONAL_API_PATH } from "@shepherdjerred/storm-stats/shared/routes.ts";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCalendarDayLabel,
   formatCount,
@@ -16,7 +16,7 @@ import {
   formatPercent,
   formatRelativeTime,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import {
   PlayerRowHeader,
   renderQueryGate,

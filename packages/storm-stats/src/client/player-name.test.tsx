@@ -14,7 +14,7 @@ import {
   openSeededTestApps,
   requestJson,
 } from "@shepherdjerred/storm-stats/server/test-harness.ts";
-import { buildPlayerApiUrl } from "./api.ts";
+import { buildPlayerApiUrl } from "./api-urls.ts";
 import { PlayerIdentityLink } from "./components/brand.tsx";
 import { PlayerProfileView } from "./views/player-profile-view.tsx";
 

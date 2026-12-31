@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, test } from "vitest";
 import type { SeasonalOverviewResponse } from "@shepherdjerred/storm-stats/shared/seasonal-contracts.ts";
 import { SEASONAL_API_PATH } from "@shepherdjerred/storm-stats/shared/routes.ts";
-import { ViewerRoleContext } from "@shepherdjerred/storm-stats/client/api.ts";
+import { ViewerRoleContext } from "@shepherdjerred/storm-stats/web/api.ts";
 import { SeasonalEventsPanel } from "./seasonal-panels.tsx";
 
 const PLAYER_UUID = "069a79f4-44e9-4726-a5be-fca90e38aaf5";

@@ -8,7 +8,7 @@ import {
   type NewPlayerJourneyWindow,
   type OnlineActivityResponse,
 } from "@shepherdjerred/storm-stats/shared/activity-contract.ts";
-import { ViewerRoleContext } from "@shepherdjerred/storm-stats/client/api.ts";
+import { ViewerRoleContext } from "@shepherdjerred/storm-stats/web/api.ts";
 import { ActivityView } from "./activity-view.tsx";
 import { NewPlayerJourneyPanel } from "./new-player-journey-panel.tsx";
 

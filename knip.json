@@ -879,7 +879,15 @@
     },
     "packages/storm-stats": {
       // check-architecture loads this config by filename from the package root.
-      "entry": ["architecture.config.ts"]
+      // knip can't load vite.config.ts: it imports the pages' HTML parts, which
+      // only Vite understands.
+      "entry": [
+        "architecture.config.ts",
+        "vite.config.ts",
+        "src/**/*.test.{ts,tsx}"
+      ],
+      "vite": false,
+      "vitest": false
     },
     "packages/voice-assistant": {
       // check-architecture loads this config by filename from the package root.

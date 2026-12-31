@@ -14,7 +14,7 @@ import {
   formatStarRating,
   formatTitleIdentifier,
   formatTrackLevel,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
 import { PlayerIdentityLink } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import {

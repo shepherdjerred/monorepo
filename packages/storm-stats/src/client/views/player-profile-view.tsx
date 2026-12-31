@@ -12,11 +12,11 @@ import {
   displayPlayerName,
   knownPlayerName,
 } from "@shepherdjerred/storm-stats/shared/player-name.ts";
+import { buildPlayerApiUrl } from "@shepherdjerred/storm-stats/client/api-urls.ts";
 import {
-  buildPlayerApiUrl,
   isNotFoundError,
   useApiQuery,
-} from "@shepherdjerred/storm-stats/client/api.ts";
+} from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatActiveRatio,
   formatDateTime,
@@ -29,7 +29,7 @@ import {
   formatRelativeTime,
   formatTitleIdentifier,
   formatWorldLabel,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import {
   buildRouteHref,
   DEFAULT_PLAYERS_QUERY,
@@ -44,9 +44,9 @@ import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.
 import {
   ActivityGroupBadge,
   PlatformBadge,
-  PlayerAvatar,
   renderQueryGate,
 } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
+import { PlayerAvatar } from "@shepherdjerred/storm-stats/web/player-head.tsx";
 import { PlayerOverviewTab } from "./player-overview.tsx";
 import {
   SearchableTabPanel,
@@ -69,7 +69,7 @@ import { PlayerStaffInspectPanel } from "./player-staff-panel.tsx";
 import { PlayerHistory } from "./player-history.tsx";
 import { PlayerCompare } from "./player-compare.tsx";
 import { PlayerOwnerPanel, verifiedPlayer } from "./player-owner.tsx";
-import { useForumViewer } from "./moderation-view.tsx";
+import { useForumViewer } from "@shepherdjerred/storm-stats/web/forum.ts";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 
 export function PlayerProfileView({

@@ -17,16 +17,16 @@ import {
   type ServerHealthWindow,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import type { ServerHealthDetail } from "@shepherdjerred/storm-stats/shared/health-sample.ts";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCount,
   formatDateTime,
   formatDecimal,
   formatInt,
-  formatMoonPhase,
   formatPercent,
   formatRelativeTime,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatMoonPhase } from "@shepherdjerred/storm-stats/web/format-minecraft.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { HealthTimeline } from "./server-health-timeline.tsx";
 import { ConnectionTimeline } from "./server-connection-timeline.tsx";

@@ -10,11 +10,14 @@ import {
   type ServerOverviewResponse,
   type ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { useApiQuery, ViewerRoleContext } from "./api.ts";
+import {
+  useApiQuery,
+  ViewerRoleContext,
+} from "@shepherdjerred/storm-stats/web/api.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { formatInt } from "./format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
 import { LiveAnnouncerProvider } from "./live-announcer.tsx";
 import {
   buildRouteHref,
@@ -44,7 +47,8 @@ import { OverviewView } from "./views/overview-view.tsx";
 import { PlayerProfileView } from "./views/player-profile-view.tsx";
 import { PlayersView } from "./views/players-view.tsx";
 import { PvpView } from "./views/pvp-view.tsx";
-import { ModerationView, useForumViewer } from "./views/moderation-view.tsx";
+import { ModerationView } from "./views/moderation-view.tsx";
+import { useForumViewer } from "@shepherdjerred/storm-stats/web/forum.ts";
 import {
   PageHeader,
   PageHeaderSlotContext,

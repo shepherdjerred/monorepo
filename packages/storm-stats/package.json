@@ -16,7 +16,7 @@
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture"
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && html-validate --max-warnings 0 index.html \"src/rendering/chrome/*.html\""
   },
   "dependencies": {
     "@sentry/bun": "^11.18.0",
@@ -40,6 +40,7 @@
     "@types/bun": "1.5.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "html-validate": "catalog:",
     "tsrs": "catalog:",
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/coverage-istanbul": "5.1.2",

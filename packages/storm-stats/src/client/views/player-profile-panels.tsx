@@ -18,7 +18,7 @@ import {
   formatShardOutcome,
   formatTitleIdentifier,
   formatTrackLevel,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { ResponsiveTable } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 
 const CUSTOM_ADV_TOTAL = 148;

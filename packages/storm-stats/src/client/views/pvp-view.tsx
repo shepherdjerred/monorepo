@@ -9,7 +9,7 @@ import {
   type SurvivalStreakRow,
   type WeaponStat,
 } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCount,
   formatDecimal,
@@ -17,7 +17,7 @@ import {
   formatInt,
   formatPercent,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { PlayerLeaderboardPanel } from "@shepherdjerred/storm-stats/client/views/pvp-leaderboard-panel.tsx";

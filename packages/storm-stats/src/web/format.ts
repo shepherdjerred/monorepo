@@ -335,19 +335,6 @@ export function activityGroupDescription(group: ActivityGroup): string {
   }
 }
 
-export function activityGroupPillClass(group: ActivityGroup): string {
-  switch (group) {
-    case "regular":
-      return "pill pill-group pill-regular";
-    case "active":
-      return "pill pill-group pill-active";
-    case "irregular":
-      return "pill pill-group pill-irregular";
-    case "inactive":
-      return "pill pill-group pill-inactive";
-  }
-}
-
 export function formatTitleIdentifier(raw: string): string {
   const normalized = /^[A-Z0-9_-]+$/u.test(raw) ? raw.toLowerCase() : raw;
   return normalized
@@ -356,94 +343,11 @@ export function formatTitleIdentifier(raw: string): string {
     .replaceAll(/\b[a-z]/gu, (ch) => ch.toUpperCase());
 }
 
-const AVATAR_PALETTES: readonly (readonly [string, string, string])[] = [
-  ["#0d5c50", "#2dd4bf", "#d9fbee"],
-  ["#1d4ed8", "#60a5fa", "#dbeafe"],
-  ["#6d28d9", "#a78bfa", "#ede9fe"],
-  ["#9a3412", "#fb923c", "#ffedd5"],
-  ["#0f766e", "#34d399", "#d1fae5"],
-  ["#854d0e", "#facc15", "#fef9c3"],
-  ["#9f1239", "#fb7185", "#ffe4e6"],
-  ["#1e3a8a", "#38bdf8", "#e0f2fe"],
-];
-
-export type AvatarDescriptor = {
-  readonly bg: string;
-  readonly primary: string;
-  readonly highlight: string;
-  readonly activePixels: readonly (readonly [number, number])[];
-};
-
-function hashSeed(seed: string): number {
-  let hash = 2_166_136_261;
-  for (const ch of seed) {
-    const code = ch.codePointAt(0) ?? 0;
-    hash ^= code;
-    hash = Math.imul(hash, 16_777_619);
-  }
-  return hash >>> 0;
-}
-
-export function buildAvatarDescriptor(seed: string): AvatarDescriptor {
-  const hash = hashSeed(seed.toLowerCase());
-  const palette = AVATAR_PALETTES[hash % AVATAR_PALETTES.length] ?? [
-    "#0d5c50",
-    "#2dd4bf",
-    "#d9fbee",
-  ];
-  const pixels: [number, number][] = [];
-  let bitCursor = hash ^ 2_779_096_410;
-
-  for (let y = 1; y < 7; y += 1) {
-    for (let x = 1; x < 4; x += 1) {
-      const bit = bitCursor & 1;
-      bitCursor = (bitCursor >>> 1) | ((bitCursor & 1) << 30);
-      const isEyeSlot = y === 3 && x === 2;
-      if (bit === 1 && !isEyeSlot) {
-        pixels.push([x, y], [7 - x, y]);
-      }
-    }
-  }
-
-  return {
-    bg: palette[0],
-    primary: palette[1],
-    highlight: palette[2],
-    activePixels: pixels,
-  };
-}
-
 export function formatDistanceKm(cm: number): string {
   const km = Math.max(0, cm) / 100_000;
   return km < 1
     ? `${INT_FORMAT.format(Math.round(Math.max(0, cm) / 100))} m`
     : `${ONE_DEC_FORMAT.format(km)} km`;
-}
-
-const MOON_PHASE_LABELS: readonly string[] = [
-  "Full Moon",
-  "Waning Gibbous",
-  "Last Quarter",
-  "Waning Crescent",
-  "New Moon",
-  "Waxing Crescent",
-  "First Quarter",
-  "Waxing Gibbous",
-];
-
-export function formatMoonPhase(phase: number): string {
-  const normalized = ((Math.trunc(phase) % 8) + 8) % 8;
-  return MOON_PHASE_LABELS[normalized] ?? "Full Moon";
-}
-
-export function formatMinecraftTime(dayTime: number): string {
-  const ticks = ((Math.trunc(dayTime) % 24_000) + 24_000) % 24_000;
-  const totalMinutes = Math.floor(((ticks + 6000) % 24_000) * (1440 / 24_000));
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  const period = hours >= 12 ? "PM" : "AM";
-  const displayHour = hours % 12 === 0 ? 12 : hours % 12;
-  return `${String(displayHour)}:${String(minutes).padStart(2, "0")} ${period}`;
 }
 
 export function buildLiveMapUrl(

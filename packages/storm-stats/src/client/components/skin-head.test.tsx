@@ -2,10 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import {
   PlayerAvatar,
-  PlayerIdentityLink,
-  PlayerRowHeader,
   skinHeadUrl,
-} from "./brand.tsx";
+} from "@shepherdjerred/storm-stats/web/player-head.tsx";
+import { PlayerIdentityLink, PlayerRowHeader } from "./brand.tsx";
 
 const HASH = "3f9a1c52e7b84d06a1f0c9d8e7b6a5f4";
 const UUID = "069a79f4-44e9-4726-a5be-fca90e38aaf5";

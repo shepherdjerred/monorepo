@@ -8,7 +8,7 @@ import type {
   ServerHealthResponse,
   ServerHealthSamplePoint,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   buildRouteHref,
   navigate,
@@ -29,7 +29,7 @@ import {
   formatDecimal,
   formatInt,
   formatPing,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { LiveWorldsPanel } from "./server-health-worlds.tsx";
 
 const timeFormat = new Intl.DateTimeFormat("en-US", {

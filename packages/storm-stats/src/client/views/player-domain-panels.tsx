@@ -34,7 +34,7 @@ import {
   formatRelativeTime,
   formatStarRating,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
 import {
   kpi,

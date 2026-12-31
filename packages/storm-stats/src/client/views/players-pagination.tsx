@@ -1,4 +1,4 @@
-import { formatInt } from "@shepherdjerred/storm-stats/client/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
 import {
   buildRouteHref,
   type PlayersRouteQuery,

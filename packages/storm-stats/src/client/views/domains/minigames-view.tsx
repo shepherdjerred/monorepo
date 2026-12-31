@@ -4,11 +4,11 @@ import {
   RwfMatchDetailResponseSchema,
   type MinigamesOverviewResponse,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatInt,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { boardSearch } from "@shepherdjerred/storm-stats/shared/minigames.ts";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
 import { useMinigamesLocation } from "./minigames-leaderboard.tsx";
