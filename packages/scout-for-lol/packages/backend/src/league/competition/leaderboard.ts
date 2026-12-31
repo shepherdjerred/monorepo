@@ -131,17 +131,6 @@ async function climbSnapshots(
   const endSnapshots: SnapshotData["endSnapshots"] = {};
   const unanswered = new Set<PlayerId>();
   const climb = { startDate };
-  const withoutStart = async (player: PlayerWithAccounts) => {
-    if (status === "ENDED") return;
-    const known = await hasNoRankYet({
-      climb,
-      player,
-      queues: criteria.queues,
-      now: new Date(),
-      lookUp,
-    });
-    if (!known) unanswered.add(player.id);
-  };
   await Promise.all(
     players.map(async (player) => {
       const snapshot = async (snapshotType: SnapshotType) =>
@@ -154,16 +143,23 @@ async function climbSnapshots(
       // Unranked players have no starting rank until they are placed, so they
       // are left out until then.
       const started = await snapshot("START");
+      const start = started === null ? undefined : snapshotRanksAt(started);
       if (
-        started === null ||
-        startMustBeRetaken(climb, player, started.takenAt)
+        start === undefined ||
+        startMustBeRetaken(climb, player, start.at) ||
+        startIsFromNextLadder(climb, player, start)
       ) {
-        await withoutStart(player);
-        return;
-      }
-      const start = snapshotRanksAt(started);
-      if (start === undefined || startIsFromNextLadder(climb, player, start)) {
-        await withoutStart(player);
+        if (status === "ENDED") return;
+        const known = await hasNoRankYet({
+          prisma,
+          climb,
+          player,
+          queues: criteria.queues,
+          stored: start,
+          now: new Date(),
+          lookUp,
+        });
+        if (!known) unanswered.add(player.id);
         return;
       }
       startSnapshots[player.id] = start;

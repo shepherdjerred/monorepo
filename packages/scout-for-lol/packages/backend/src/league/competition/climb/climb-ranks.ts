@@ -13,10 +13,12 @@ import {
   type Ranks,
   type Region,
 } from "@scout-for-lol/data";
-import type { RankSnapshotData } from "@scout-for-lol/data/model/competitions/rank-snapshot.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { climbAccount } from "#src/league/competition/processors/most-rank-climb.ts";
-import type { RankLookup } from "#src/league/competition/current-ranks.ts";
+import type {
+  CurrentRanks,
+  RankLookup,
+} from "#src/league/competition/current-ranks.ts";
 import type {
   HeldRank,
   PlayerWithAccounts,
@@ -87,69 +89,122 @@ export function startIsFromNextLadder(
 }
 
 /**
- * How long after a server was due to open a retaken start may still be waiting
- * for Riot to reset it. The announced time is only a day until Riot says more.
+ * How long after a server was due to open Riot may still be showing the old
+ * ladder. Scout only guesses the hour until Riot announces it, so this leaves
+ * room for an opening that is more than a day late.
  */
-const LATE_OPENING_MS = 24 * 60 * 60 * 1000;
+const LATE_OPENING_MS = 2 * 24 * 60 * 60 * 1000;
 
-/**
- * Whether Riot is still showing the old ladder when a start is taken again: a
- * new ladder starts its game count over, so it cannot have as many games.
- */
-export function stillOnOldLadder(input: {
-  climb: { startDate: Date };
+/** Whether Scout recorded a ranked game an account began since a moment. */
+async function playedRankedSince(
+  prisma: ExtendedPrismaClient,
+  puuid: LeaguePuuid,
+  since: Date,
+): Promise<boolean> {
+  const game = await prisma.matchRankHistory.findFirst({
+    where: {
+      puuid,
+      capturedAt: { gte: since },
+      matchGameCreationAt: { gte: since },
+    },
+    select: { id: true },
+  });
+  return game !== null;
+}
+
+/** When a server was due to open, if that is so recent Riot may be late. */
+function recentOpening(region: Region, now: Date): Date | undefined {
+  return serverRankResets(region, new Date(0), now).find(
+    ({ whose, until }) =>
+      whose === "everyone" &&
+      until <= now &&
+      now.getTime() < until.getTime() + LATE_OPENING_MS,
+  )?.until;
+}
+
+/** A player to find a starting rank for, and the one stored for them so far. */
+type StartQuery = {
+  prisma: ExtendedPrismaClient;
   player: ClimbPlayer;
   queues: readonly RankedQueueType[];
-  stored: RanksAt;
-  fresh: RankSnapshotData;
+  stored: RanksAt | undefined;
   now: Date;
-}): boolean {
-  const { climb, player, queues, stored, fresh, now } = input;
-  const account = climbAccount(player, stored);
-  if (account === undefined || fresh.puuid !== stored.puuid) return false;
-  const opens = climbCountsFrom(climb.startDate, account.region);
+};
+
+/**
+ * Whether Riot may still be showing an account's rank from before a yearly
+ * reset, once its server was due to open.
+ *
+ * A new ladder starts its game count over, so a rank with fewer games than the
+ * one stored before the opening is on it. With none stored to compare, only a
+ * ranked game played since the opening says so.
+ */
+async function mayBeOldLadder(
+  input: StartQuery,
+  answer: { puuid: LeaguePuuid; ranks: Ranks },
+): Promise<boolean> {
+  const { prisma, player, queues, stored, now } = input;
+  const account = player.accounts.find(({ puuid }) => puuid === answer.puuid);
+  const opens = account && recentOpening(account.region, now);
+  if (opens === undefined) return false;
   if (
-    opens === null ||
-    stored.at >= opens ||
-    now.getTime() >= opens.getTime() + LATE_OPENING_MS
+    stored !== undefined &&
+    stored.at < opens &&
+    climbAccount(player, stored)?.puuid === answer.puuid
   ) {
-    return false;
+    for (const queue of queues) {
+      const before = rankForQueue(stored.ranks, queue);
+      const after = rankForQueue(answer.ranks, queue);
+      if (before === undefined || after === undefined) continue;
+      return after.wins + after.losses >= before.wins + before.losses;
+    }
   }
-  return queues.some((queue) => {
-    const before = rankForQueue(stored.ranks, queue);
-    const after = rankForQueue(fresh, queue);
-    return (
-      before !== undefined &&
-      after !== undefined &&
-      after.wins + after.losses >= before.wins + before.losses
+  return !(await playedRankedSince(prisma, answer.puuid, opens));
+}
+
+/**
+ * The first account Riot gives a rank for on the ladder open now. Someone
+ * placed on another account than their first has started their climb. `waiting`
+ * is set when Riot gave only ranks that may be from before the reset.
+ */
+export async function rankedOnLadder(
+  input: StartQuery,
+  { byAccount }: CurrentRanks,
+): Promise<{
+  account: CurrentRanks["byAccount"][number] | undefined;
+  waiting: boolean;
+}> {
+  let waiting = false;
+  for (const answer of byAccount) {
+    const ranked = input.queues.some(
+      (queue) => rankForQueue(answer.ranks, queue) !== undefined,
     );
-  });
+    if (!ranked) continue;
+    if (!(await mayBeOldLadder(input, answer))) {
+      return { account: answer, waiting: false };
+    }
+    waiting = true;
+  }
+  return { account: undefined, waiting };
 }
 
 /**
  * Whether a player without a starting rank is known to have no rank yet. When
  * Riot does not answer, or says they have one, they are not without a rank:
- * their start is only still to be taken. Riot is not asked while their server
- * is still to open or once a reset ended their climb, because any rank it gave
- * would be on another ladder.
+ * their start is only still to be taken. A rank from before the reset is none.
+ * Riot is not asked while their server is still to open or once a reset ended
+ * their climb, because any rank it gave would be on another ladder.
  */
-export async function hasNoRankYet(input: {
-  climb: { startDate: Date };
-  player: ClimbPlayer;
-  queues: readonly RankedQueueType[];
-  now: Date;
-  lookUp: RankLookup;
-}): Promise<boolean> {
-  const { climb, player, queues, now, lookUp } = input;
+export async function hasNoRankYet(
+  input: StartQuery & { climb: { startDate: Date }; lookUp: RankLookup },
+): Promise<boolean> {
+  const { climb, player, now, lookUp } = input;
   if (startMustBeRetaken(climb, player, now) || climbIsOver(climb, player, now))
     return true;
-  const { byAccount, complete } = await lookUp(player);
-  return (
-    complete &&
-    byAccount.every(({ ranks }) =>
-      queues.every((queue) => rankForQueue(ranks, queue) === undefined),
-    )
-  );
+  const current = await lookUp(player);
+  if (!current.complete) return false;
+  const { account } = await rankedOnLadder(input, current);
+  return account === undefined;
 }
 
 /**
