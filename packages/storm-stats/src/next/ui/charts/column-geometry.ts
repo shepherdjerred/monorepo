@@ -1,22 +1,30 @@
 /** Where each category's part of a stacked column starts and ends. */
 export function stackColumns(
-  rows: readonly (readonly (number | null)[])[],
+  series: readonly {
+    readonly values: readonly (number | null)[];
+    /** Stacks below zero; its values are still zero or more. */
+    readonly down: boolean;
+  }[],
   count: number,
 ) {
   return Array.from({ length: count }, (_, index) => {
-    let total = 0;
-    const parts = rows.flatMap((row, series) => {
-      const value = row[index] ?? null;
+    let up = 0;
+    let down = 0;
+    const parts = series.flatMap(({ values, down: below }, position) => {
+      const value = values[index] ?? null;
       if (value === null) return [];
       if (value < 0) throw new Error("A column can't be negative");
-      const from = total;
-      total += value;
-      return value === 0 ? [] : [{ series, from, to: total }];
+      const near = below ? -down : up;
+      if (below) down += value;
+      else up += value;
+      const far = below ? -down : up;
+      return value === 0 ? [] : [{ series: position, near, far }];
     });
     return {
       parts,
-      total,
-      missing: rows.every((row) => (row[index] ?? null) === null),
+      up,
+      down,
+      missing: series.every(({ values }) => (values[index] ?? null) === null),
     };
   });
 }

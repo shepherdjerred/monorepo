@@ -3,20 +3,24 @@ import type { ReactNode } from "react";
 import { ChartFrame, EmptyChart } from "./chart-frame.tsx";
 import { lineRuns } from "./line-geometry.ts";
 import { axisTicks, formatValue } from "./scale.ts";
-import { lineStyle } from "./series-style.tsx";
+import { chartPaint, namedColors } from "./palette.ts";
 import { TimePlot, type TimeScale } from "./time-plot.tsx";
 import { alignSeries, formatFullDay, type TimeSeries } from "./time-series.ts";
 
+/** A dash per series too, so colour is never the only cue. */
+const DASHES = [undefined, "8 4", "2 4", "10 4 2 4"] as const;
+
 function Line({
   values,
-  index,
+  color,
+  dash,
   scale,
 }: {
   readonly values: readonly (number | null)[];
-  readonly index: number;
+  readonly color: string;
+  readonly dash: string | undefined;
   readonly scale: TimeScale;
 }) {
-  const { color, dash } = lineStyle(index);
   return (
     <g aria-hidden="true">
       {lineRuns(values).map((run) => {
@@ -51,8 +55,13 @@ function Line({
   );
 }
 
-function Swatch({ index }: { readonly index: number }) {
-  const { color, dash } = lineStyle(index);
+function Swatch({
+  color,
+  dash,
+}: {
+  readonly color: string;
+  readonly dash: string | undefined;
+}) {
   return (
     <svg width="28" height="8" aria-hidden="true">
       <line
@@ -81,6 +90,12 @@ export function LineChart({
   readonly format?: (value: number) => string;
   readonly legend?: boolean;
 }): ReactNode {
+  if (series.length > DASHES.length)
+    throw new Error(
+      `This chart tells at most ${String(DASHES.length)} lines apart`,
+    );
+  const colors = namedColors(series);
+  const paint = (name: string) => chartPaint(colors.get(name) ?? "grey");
   const { days, rows } = alignSeries(series);
   const present = rows.flat().filter((value) => value !== null);
   if (present.length === 0) return <EmptyChart label={label} />;
@@ -96,7 +111,7 @@ export function LineChart({
         legend
           ? series.map(({ name }, index) => ({
               name,
-              swatch: <Swatch index={index} />,
+              swatch: <Swatch color={paint(name)} dash={DASHES[index]} />,
             }))
           : []
       }
@@ -123,7 +138,8 @@ export function LineChart({
             <Line
               key={series[index]?.name}
               values={values}
-              index={index}
+              color={paint(series[index]?.name ?? "")}
+              dash={DASHES[index]}
               scale={scale}
             />
           ))

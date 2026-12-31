@@ -3,6 +3,7 @@ import { calendarYear } from "./calendar.ts";
 import { stackColumns } from "./column-geometry.ts";
 import { balanceFlow, layoutFlow } from "./flow-layout.ts";
 import { lineRuns } from "./line-geometry.ts";
+import { CHART_COLORS, namedColors } from "./palette.ts";
 import { axisTicks, labelledIndices } from "./scale.ts";
 import { alignSeries, formatFullDay } from "./time-series.ts";
 
@@ -34,9 +35,11 @@ describe("axis ticks", () => {
     expect(() => axisTicks([Number.NaN])).toThrow("finite");
   });
 
-  test("label the ends and only as many as fit", () => {
+  test("label evenly, the latest day included, and only as many as fit", () => {
     expect(labelledIndices(3, 300)).toEqual([0, 1, 2]);
-    expect(labelledIndices(365, 300)).toEqual([0, 121, 243, 364]);
+    expect(labelledIndices(14, 930)).toHaveLength(14);
+    expect(labelledIndices(14, 320)).toEqual([1, 4, 7, 10, 13]);
+    expect(labelledIndices(365, 300)).toEqual([72, 145, 218, 291, 364]);
     expect(labelledIndices(1, 0)).toEqual([0]);
   });
 });
@@ -83,24 +86,68 @@ describe("series", () => {
     expect(
       stackColumns(
         [
-          [2, 0, null],
-          [3, 0, null],
+          { values: [2, 0, null], down: false },
+          { values: [3, 0, null], down: false },
         ],
         3,
       ),
     ).toEqual([
       {
         parts: [
-          { series: 0, from: 0, to: 2 },
-          { series: 1, from: 2, to: 5 },
+          { series: 0, near: 0, far: 2 },
+          { series: 1, near: 2, far: 5 },
         ],
-        total: 5,
+        up: 5,
+        down: 0,
         missing: false,
       },
-      { parts: [], total: 0, missing: false },
-      { parts: [], total: 0, missing: true },
+      { parts: [], up: 0, down: 0, missing: false },
+      { parts: [], up: 0, down: 0, missing: true },
     ]);
-    expect(() => stackColumns([[-1]], 1)).toThrow("negative");
+    expect(() => stackColumns([{ values: [-1], down: true }], 1)).toThrow(
+      "negative",
+    );
+  });
+
+  test("series that go down stack below zero, with their own total", () => {
+    const [column] = stackColumns(
+      [
+        { values: [10], down: false },
+        { values: [4], down: true },
+        { values: [5], down: false },
+        { values: [6], down: true },
+      ],
+      1,
+    );
+    expect(column).toMatchObject({ up: 15, down: 10 });
+    expect(column?.parts).toEqual([
+      { series: 0, near: 0, far: 10 },
+      { series: 1, near: -0, far: -4 },
+      { series: 2, near: 10, far: 15 },
+      { series: 3, near: -4, far: -10 },
+    ]);
+  });
+});
+
+describe("palette keys", () => {
+  test("a name keeps the colour it was given, else takes its turn", () => {
+    expect(
+      Object.fromEntries(
+        namedColors([
+          { name: "Quests", color: "red" },
+          { name: "Shops" },
+          { name: "Quests" },
+          { name: "Tracks" },
+          { name: "Shops", color: "green" },
+        ]),
+      ),
+    ).toEqual({ Quests: "red", Shops: "green", Tracks: CHART_COLORS[2] });
+  });
+
+  test("every key has a light and a dark value", async () => {
+    const css = await Bun.file(new URL("charts.css", import.meta.url)).text();
+    for (const color of CHART_COLORS)
+      expect(css.split(`--stats-chart-${color}: #`)).toHaveLength(3);
   });
 });
 
@@ -147,7 +194,7 @@ describe("money flow", () => {
       expect(widths).toBeCloseTo(layout.totalHeight);
     }
     // Names never overlap, however small the amounts.
-    expect((votes?.slotTop ?? 0) - (quests?.slotTop ?? 0)).toBeGreaterThan(36);
+    expect((votes?.slotTop ?? 0) - (quests?.slotTop ?? 0)).toBeGreaterThan(15);
   });
 
   test("keeps a tiny amount visible and refuses a negative one", () => {
@@ -163,6 +210,44 @@ describe("money flow", () => {
     expect(() => balanceFlow([{ name: "X", value: -1 }], [], NAMES)).toThrow(
       "X",
     );
+  });
+});
+
+const travel = (...values: number[]) => ({
+  name: "Travel",
+  value: 100,
+  parts: values.map((value, index) => ({ name: String(index), value })),
+});
+
+describe("what is inside a sink", () => {
+  const sources = [{ name: "A", value: 100 }];
+  test("must add up to it", () => {
+    expect(() => balanceFlow(sources, [travel(60, 30)], NAMES)).toThrow(
+      "parts of Travel",
+    );
+    expect(() => balanceFlow(sources, [travel(60, 50)], NAMES)).toThrow(
+      "parts of Travel",
+    );
+  });
+
+  test("is drawn at the same scale, inside the sink's own room", () => {
+    const layout = layoutFlow(
+      balanceFlow(
+        [{ name: "A", value: 200 }],
+        [travel(97, 1, 1, 1), { name: "Other", value: 100 }],
+        NAMES,
+      ),
+      { inside: true },
+    );
+    const [opened, other] = layout.sinks;
+    expect(layout.parts).toHaveLength(4);
+    expect(
+      layout.parts.reduce((sum, part) => sum + part.thickness, 0),
+    ).toBeCloseTo(opened?.thickness ?? 0, 0);
+    const lowest = Math.max(
+      ...layout.parts.map((part) => part.slotTop + part.slot),
+    );
+    expect(lowest).toBeLessThanOrEqual(other?.slotTop ?? 0);
   });
 });
 

@@ -1,4 +1,35 @@
 /* The shared charts in next/ui/charts/. */
+
+/* The category colours of palette.ts, validated against each mode's panel.
+   The theme names its mode on <html>. light-dark() would read more simply,
+   but the build rewrites it into variables that only CSS color-scheme sets. */
+.statsChart,
+.statsSparkline {
+  --stats-chart-gold: #a87900;
+  --stats-chart-blue: #2f62c4;
+  --stats-chart-red: #c23b3b;
+  --stats-chart-teal: #008c9a;
+  --stats-chart-orange: #c85a0a;
+  --stats-chart-purple: #7a45c4;
+  --stats-chart-green: #2e7d32;
+  --stats-chart-pink: #b8388a;
+  --stats-chart-slate: #5d6b86;
+  --stats-chart-grey: #8a8a8a;
+}
+
+:root[data-storm-mode="dark"] :is(.statsChart, .statsSparkline) {
+  --stats-chart-gold: #c28f00;
+  --stats-chart-blue: #4a7fd9;
+  --stats-chart-red: #d9605f;
+  --stats-chart-teal: #17a2ad;
+  --stats-chart-orange: #e0782b;
+  --stats-chart-purple: #9d6fe0;
+  --stats-chart-green: #3f9e5a;
+  --stats-chart-pink: #d566a8;
+  --stats-chart-slate: #8f9bb0;
+  --stats-chart-grey: #c9c9c9;
+}
+
 .statsChart {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -192,6 +223,36 @@
   margin-inline-start: 10px;
 }
 
+/* Columns, the note under them and the legend's squares. */
+.statsChartNote {
+  margin: 0;
+  font-size: 12px;
+}
+
+.statsChartSwatch {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+/* Sparkline */
+.statsSparkline {
+  display: block;
+  width: 100%;
+  height: 32px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.statsSparkline polyline {
+  vector-effect: non-scaling-stroke;
+}
+
 /* The flow diagram */
 .statsFlow {
   position: relative;
@@ -202,64 +263,93 @@
 }
 
 .statsFlowLink {
-  fill: var(--storm-accent);
-  opacity: 0.4;
-}
-
-.statsFlowLink[data-side="sink"] {
-  fill: var(--storm-text-color-emphasized);
-  opacity: 0.22;
+  opacity: 0.42;
 }
 
 .statsFlowPart:is(:hover, :focus-visible) .statsFlowLink {
-  opacity: 0.7;
+  opacity: 0.8;
 }
 
 .statsFlowTotal {
-  fill: var(--storm-text-color-muted);
+  fill: var(--storm-text-color);
 }
 
 .statsFlowName,
 .statsFlowSum {
   position: absolute;
   font-size: 12px;
-  line-height: 16px;
-  pointer-events: none;
-}
-
-.statsFlowName {
-  display: grid;
-  translate: 0 -50%;
-}
-
-.statsFlowName[data-side="source"] {
-  left: 0;
-  text-align: end;
-}
-
-.statsFlowName[data-side="sink"] {
-  right: 0;
-}
-
-.statsFlowName > * {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 15px;
   white-space: nowrap;
-}
-
-.statsFlowSum {
-  left: 50%;
-  translate: -50%;
-  /* It can sit over the start of a link. */
+  pointer-events: none;
+  /* Names can sit over a link. */
   text-shadow:
     0 0 3px var(--storm-content-bg),
     0 0 3px var(--storm-content-bg);
-  white-space: nowrap;
+}
+
+.statsFlowName {
+  display: flex;
+  gap: 6px;
+  translate: 0 -50%;
+}
+
+.statsFlowName[data-end="true"] {
+  justify-content: end;
+}
+
+.statsFlowName[data-stacked="true"] {
+  flex-direction: column;
+  gap: 0;
+  align-items: start;
+}
+
+.statsFlowName[data-stacked="true"][data-end="true"] {
+  align-items: end;
+}
+
+.statsFlowName > * {
+  max-width: 100%;
+}
+
+/* The name gives way first; an amount is never cut. */
+.statsFlowName > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statsFlowName > b {
+  flex: none;
+}
+
+.statsFlowSum {
+  translate: -50%;
+}
+
+.statsFlowInside p {
+  margin: 0 0 4px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.statsFlowInside ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsFlowInside li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: center;
+  padding: 2px 0;
 }
 
 /* Forced colours remove backgrounds and repaint fills that carry the data. */
 @media (forced-colors: active) {
   .statsChart svg,
+  .statsChartSwatch,
+  .statsSparkline,
   .statsHeatCell {
     forced-color-adjust: none;
   }

@@ -8,6 +8,7 @@ import { ColumnChart } from "./column-chart.tsx";
 import { FlowChart } from "./flow-chart.tsx";
 import { CalendarHeatmap, WeekHourHeatmap } from "./heatmap.tsx";
 import { LineChart } from "./line-chart.tsx";
+import { Sparkline } from "./sparkline.tsx";
 
 // Every value here is made up.
 const day = (index: number) =>
@@ -18,13 +19,67 @@ const wave = (length: number, size: number, shift: number) =>
     value: Math.round(size * (1.2 + Math.sin((index + shift) / 4))),
   }));
 
-const CATEGORIES = [
+const EARNED = [
   "Sample quests",
-  "Sample votes",
-  "Sample trades",
   "Sample events",
+  "Sample shops",
+  "Sample milestones",
   "Sample arena",
-  "Everything else with a very long sample name that has to wrap",
+  "Sample rounds",
+  "Sample gifts",
+  "Sample grants",
+  "Sample travel, plots and other",
+];
+const SPENT = [
+  "Sample travel, plots and other",
+  "Sample tracks",
+  "Sample shops",
+];
+
+const columnSeries = [
+  ...EARNED.map((name, category) => ({
+    name,
+    points: Array.from({ length: 14 }, (_, index) => ({
+      day: day(index),
+      value: (9 - category) * 120 + ((index * (category + 3)) % 7) * 90,
+    })),
+  })),
+  ...SPENT.map((name, category) => ({
+    name,
+    direction: "down" as const,
+    points: Array.from({ length: 14 }, (_, index) => ({
+      day: day(index),
+      value: (3 - category) * 260 + ((index * 5) % 6) * 110,
+    })),
+  })),
+];
+
+const SOURCES = [
+  { name: "Sample gifts", value: 25_000 },
+  { name: "Sample grants", value: 13_600 },
+  { name: "Sample quests", value: 5700 },
+  { name: "Sample events", value: 4100 },
+  { name: "Sample shops", value: 2200 },
+  { name: "Sample milestones", value: 640 },
+  { name: "Sample arena", value: 250 },
+  { name: "Sample rounds", value: 80 },
+  { name: "A source with a very long sample name", value: 40 },
+  { name: "Sample travel, plots and other", value: 30 },
+];
+
+const SINKS = [
+  {
+    name: "Sample travel, plots and other",
+    value: 13_000,
+    parts: [
+      { name: "Sample teleports", value: 8000 },
+      { name: "Sample plot rent", value: 2700 },
+      { name: "Sample gates", value: 1400 },
+      { name: "Sample town upkeep", value: 900 },
+    ],
+  },
+  { name: "Sample tracks", value: 3600 },
+  { name: "Sample shops", value: 620 },
 ];
 
 function Charts() {
@@ -43,33 +98,19 @@ function Charts() {
         />
       </Panel>
       <Panel title="Columns">
-        <ColumnChart
-          label="Sample crystals earned per week"
-          every="week"
-          series={CATEGORIES.map((name, category) => ({
-            name,
-            points: Array.from({ length: 12 }, (_, week) => ({
-              day: day(week * 7),
-              value: (category + 1) * 90_000 + ((week * 7) % 5) * 60_000,
-            })),
-          }))}
-        />
+        <ColumnChart label="Sample crystals per day" series={columnSeries} />
       </Panel>
       <Panel title="Flow">
         <FlowChart
           label="Sample crystals in and out"
           totalName="Players"
-          sources={[
-            { name: "Sample quests", value: 4_200_000 },
-            { name: "Sample votes", value: 1_100_000 },
-            { name: "A source with a very long sample name", value: 9000 },
-          ]}
-          sinks={[
-            { name: "Sample shops", value: 2_000_000 },
-            { name: "Sample travel", value: 300_000 },
-            { name: "Sample plots", value: 1 },
-          ]}
+          surplusName="Kept by players"
+          sources={SOURCES}
+          sinks={SINKS}
         />
+      </Panel>
+      <Panel title="Prices">
+        <Sparkline label="Sample price" points={wave(14, 20, 3)} />
       </Panel>
       <Panel title="Week">
         <WeekHourHeatmap
@@ -95,13 +136,20 @@ function Charts() {
   );
 }
 
+const points = (value: number) => [{ day: "2026-11-01", value }];
+
 const LABELS = [
   "Sample visitors per day",
-  "Sample crystals earned per week",
+  "Sample crystals per day",
   "Sample crystals in and out",
   "Sample activity by weekday and hour",
   "Sample active days in 2026",
 ];
+
+function style(selector: string) {
+  const element = document.querySelector(selector);
+  return element === null ? undefined : getComputedStyle(element);
+}
 
 const noPageScroll = () =>
   document.documentElement.scrollWidth <= document.documentElement.clientWidth;
@@ -109,6 +157,8 @@ const noPageScroll = () =>
 async function open(part: ReactNode, mode: "light" | "dark", width: number) {
   await page.viewport(width, 900);
   await openSite("/", { mode, part });
+  // In the app storm-theme's script sets this; the test page has no script.
+  document.documentElement.dataset["stormMode"] = mode;
 }
 
 test.each([
@@ -116,6 +166,14 @@ test.each([
   ["dark", 390],
 ] as const)("the charts are accessible in %s at %ipx", async (mode, width) => {
   await open(<Charts />, mode, width);
+  // The stylesheet is in force: lines aren't filled, the legend has no dots.
+  expect(style(".statsChartLine")?.fill).toBe("none");
+  expect(style(".statsChartLegend")?.listStyleType).toBe("none");
+  // The category colours follow the mode.
+  const gold = document.querySelector(".statsChartSwatch");
+  expect(gold === null ? "" : getComputedStyle(gold).backgroundColor).toBe(
+    mode === "light" ? "rgb(168, 121, 0)" : "rgb(194, 143, 0)",
+  );
   for (const label of LABELS)
     await expect
       .element(page.getByRole("group", { name: label }))
@@ -183,8 +241,79 @@ test("a value is read by keyboard and by pointer", async () => {
   expect(page.getByRole("list", { name: "Legend" }).query()).toBeNull();
 });
 
+test("columns that go down give their parts and both totals", async () => {
+  await open(
+    <Panel title="Both ways">
+      <ColumnChart
+        label="Sample both ways"
+        series={[
+          { name: "Shops", color: "green", points: points(30) },
+          { name: "Quests", color: "gold", points: points(70) },
+          {
+            name: "Shops",
+            color: "green",
+            direction: "down",
+            points: points(25),
+          },
+        ]}
+      />
+    </Panel>,
+    "light",
+    1440,
+  );
+  await expect
+    .element(
+      page.getByRole("img", {
+        name: "Nov 1, 2026: Earned 100 (Shops 30; Quests 70). Spent 25 (Shops 25)",
+      }),
+    )
+    .toBeInTheDocument();
+  // One legend entry for a category that goes both ways.
+  expect(
+    page.getByRole("list", { name: "Legend" }).element().children,
+  ).toHaveLength(2);
+  // No axis label has a minus sign.
+  for (const tick of document.querySelectorAll(".statsChartPlot text"))
+    expect(tick.textContent).not.toContain("-");
+  document.querySelector<HTMLElement>(".statsChartTable summary")?.click();
+  for (const name of [
+    "Shops earned",
+    "Shops spent",
+    "Total earned",
+    "Total spent",
+  ])
+    await expect
+      .element(page.getByRole("columnheader", { name }))
+      .toBeVisible();
+  await expectAccessible();
+});
+
+test("a sparkline is named by its first and last values", async () => {
+  await open(
+    <Panel title="Price">
+      <Sparkline
+        label="Sample price"
+        points={[
+          { day: "2026-11-01", value: 30 },
+          { day: "2026-11-02", value: null },
+          { day: "2026-11-03", value: 28.5 },
+        ]}
+      />
+    </Panel>,
+    "light",
+    390,
+  );
+  await expect
+    .element(
+      page.getByRole("img", {
+        name: "Sample price: from 30 on Nov 1, 2026 to 28.5 on Nov 3, 2026",
+      }),
+    )
+    .toBeVisible();
+  await expectAccessible();
+});
+
 test("charts without data say so, and zeros still draw", async () => {
-  const points = [{ day: "2026-11-01", value: 0 }];
   await open(
     <Panel title="Empty">
       <LineChart label="No lines" series={[]} />
@@ -192,8 +321,14 @@ test("charts without data say so, and zeros still draw", async () => {
       <WeekHourHeatmap label="No week" cells={[]} />
       <CalendarHeatmap label="No year" year={2026} days={[]} />
       <FlowChart label="No flow" sources={[]} sinks={[]} />
-      <LineChart label="Zero line" series={[{ name: "A", points }]} />
-      <ColumnChart label="Zero column" series={[{ name: "A", points }]} />
+      <LineChart
+        label="Zero line"
+        series={[{ name: "A", points: points(0) }]}
+      />
+      <ColumnChart
+        label="Zero column"
+        series={[{ name: "A", points: points(0) }]}
+      />
     </Panel>,
     "light",
     390,

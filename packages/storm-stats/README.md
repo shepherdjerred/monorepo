@@ -294,6 +294,9 @@ fragment (`/adventure#shards`), listed in the page's `sections.ts`; keep the ids
 that redirects use. Replace each `NotBuiltYet` with real data, never with sample
 numbers.
 
+Shared charts (lines, columns, heatmaps, money flow, sparkline) are in
+`src/next/ui/charts`; give a category the same `color` key on every chart.
+
 #### Data rules for a read
 
 The rules are in `src/server/next/rules/`.

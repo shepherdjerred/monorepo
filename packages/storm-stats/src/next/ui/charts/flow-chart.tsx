@@ -1,149 +1,53 @@
 /** Where money comes from and where it goes: sources, total, sinks. */
-import { useId, type ReactNode } from "react";
-import { TooltipGroup, tooltipMark } from "@shepherdjerred/storm-theme/react";
-import { formatCompact } from "@shepherdjerred/storm-stats/web/format.ts";
+import type { ReactNode } from "react";
+import { TooltipGroup } from "@shepherdjerred/storm-theme/react";
 import { ChartFrame, EmptyChart, useMeasuredWidth } from "./chart-frame.tsx";
-import { balanceFlow, layoutFlow, type FlowAmount } from "./flow-layout.ts";
+import { FlowDiagram, fitsInside } from "./flow-diagram.tsx";
+import {
+  balanceFlow,
+  layoutFlow,
+  type FlowAmount,
+  type FlowNode,
+  type FlowSink,
+} from "./flow-layout.ts";
+import { chartPaint, namedColors } from "./palette.ts";
 import { formatValue } from "./scale.ts";
-import { FillPatterns, fillPaint } from "./series-style.tsx";
 
-const NODE = 12;
-
-/** A link's shape: `from` and `to` are its ends, each by its top edge. */
-function ribbon(
-  from: { readonly x: number; readonly y: number },
-  to: { readonly x: number; readonly y: number },
-  thickness: number,
-): string {
-  const middle = String((from.x + to.x) / 2);
-  return `M${String(from.x)} ${String(from.y)}C${middle} ${String(from.y)} ${middle} ${String(to.y)} ${String(to.x)} ${String(to.y)}v${String(thickness)}C${middle} ${String(to.y + thickness)} ${middle} ${String(from.y + thickness)} ${String(from.x)} ${String(from.y + thickness)}z`;
+function percent(value: number, whole: number): string {
+  const share = (value / whole) * 100;
+  return share < 1 ? "under 1%" : `${String(Math.round(share))}%`;
 }
 
-type Side = "source" | "sink";
-type Placed = ReturnType<typeof layoutFlow>["sources"][number];
-
-function Diagram({
-  layout,
-  width,
-  total,
-  totalName,
-  describe,
+/** What is inside each sink, written out where a fourth column doesn't fit. */
+function PartLists({
+  sinks,
+  paint,
   format,
 }: {
-  readonly layout: ReturnType<typeof layoutFlow>;
-  readonly width: number;
-  readonly total: number;
-  readonly totalName: string;
-  readonly describe: (node: Placed, side: Side) => string;
+  readonly sinks: readonly FlowNode[];
+  readonly paint: (part: FlowAmount) => string;
   readonly format: (value: number) => string;
 }) {
-  const patternId = useId();
-  // Names go outside the nodes, in columns that leave the links most room.
-  const gutter = Math.round(Math.min(190, Math.max(88, width * 0.24)));
-  const middle = width / 2;
-  const sides = [
-    { side: "source" as const, nodes: layout.sources, node: gutter },
-    {
-      side: "sink" as const,
-      nodes: layout.sinks,
-      node: width - gutter - NODE,
-    },
-  ];
-  return (
-    <div className="statsFlow" style={{ height: layout.height }}>
-      <svg width={width} height={layout.height}>
-        <FillPatterns id={patternId} count={4} />
-        {sides.flatMap(({ side, nodes, node }) =>
-          nodes.map((flow) => {
-            const source = side === "source";
-            // Ink for money going out; hatched for the part that balances.
-            const paint = fillPaint(
-              patternId,
-              (source ? 0 : 1) + (flow.balance ? 2 : 0),
-            );
-            return (
-              <g
-                key={`${side}-${flow.name}`}
-                className="statsFlowPart"
-                {...tooltipMark(describe(flow, side))}
-              >
-                <rect
-                  className="statsFlowHit"
-                  x={source ? 0 : node}
-                  y={flow.slotTop}
-                  width={gutter + NODE}
-                  height={flow.slot}
-                />
-                <path
-                  className="statsFlowLink"
-                  data-side={side}
-                  d={
-                    source
-                      ? ribbon(
-                          { x: node + NODE, y: flow.top },
-                          { x: middle - NODE / 2, y: flow.joined },
-                          flow.thickness,
-                        )
-                      : ribbon(
-                          { x: middle + NODE / 2, y: flow.joined },
-                          { x: node, y: flow.top },
-                          flow.thickness,
-                        )
-                  }
-                />
-                <rect
-                  x={node}
-                  y={flow.top}
-                  width={NODE}
-                  height={flow.thickness}
-                  fill={paint}
-                />
-              </g>
-            );
-          }),
-        )}
-        <rect
-          className="statsFlowTotal"
-          x={middle - NODE / 2}
-          y={layout.totalTop}
-          width={NODE}
-          height={layout.totalHeight}
-          {...tooltipMark(`${totalName}: ${format(total)}`)}
-        />
-      </svg>
-      {sides.flatMap(({ side, nodes }) =>
-        nodes.map((flow) => (
-          <span
-            key={`${side}-${flow.name}`}
-            className="statsFlowName"
-            data-side={side}
-            aria-hidden="true"
-            style={{
-              top: flow.slotTop + flow.slot / 2,
-              width: gutter - 8,
-            }}
-          >
-            <span>{flow.name}</span>
-            <b>{formatCompact(flow.value)}</b>
-          </span>
-        )),
-      )}
-      <span
-        className="statsFlowSum"
-        aria-hidden="true"
-        style={{ top: layout.totalTop - 20 }}
-      >
-        {totalName}
-      </span>
-      <span
-        className="statsFlowSum"
-        aria-hidden="true"
-        style={{ top: layout.totalTop + layout.totalHeight + 4 }}
-      >
-        <b>{formatCompact(total)}</b>
-      </span>
+  return sinks.map((sink) => (
+    <div key={sink.name} className="statsFlowInside">
+      <p>Inside {sink.name}</p>
+      <ul aria-label={`Inside ${sink.name}`}>
+        {sink.parts.map((part) => (
+          <li key={part.name}>
+            <span
+              className="statsChartSwatch"
+              style={{ background: paint(part) }}
+              aria-hidden="true"
+            />
+            <span>{part.name}</span> <b>{format(part.value)}</b>{" "}
+            <span className="stormMuted">
+              {percent(part.value, sink.value)}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
-  );
+  ));
 }
 
 export function FlowChart({
@@ -158,7 +62,8 @@ export function FlowChart({
   /** Names the chart and says what flows. */
   readonly label: string;
   readonly sources: readonly FlowAmount[];
-  readonly sinks: readonly FlowAmount[];
+  /** A sink may say what it is made of, one level down. */
+  readonly sinks: readonly FlowSink[];
   /** The node in the middle. */
   readonly totalName?: string;
   /** The sink added when more came in than went out. */
@@ -173,12 +78,21 @@ export function FlowChart({
     shortfall: shortfallName,
   });
   if (flow.total === 0) return <EmptyChart label={label} />;
-  const share = (value: number) => {
-    const percent = (value / flow.total) * 100;
-    return percent < 1 ? "under 1%" : `${String(Math.round(percent))}%`;
+  const colors = namedColors([...sources, ...sinks]);
+  // A sink's parts are coloured among themselves.
+  const parts = flow.sinks.flatMap((sink) => sink.parts);
+  const partColors = namedColors(parts);
+  const partPaint = (part: FlowAmount) =>
+    chartPaint(partColors.get(part.name) ?? "grey");
+  const colorOf = (node: FlowAmount & { balance?: boolean; sink?: string }) => {
+    if (node.sink !== undefined) return partPaint(node);
+    // The added node isn't a category, so it wears the theme's accent.
+    return node.balance === true
+      ? "var(--storm-accent)"
+      : chartPaint(colors.get(node.name) ?? "grey");
   };
-  const describe = (node: FlowAmount, side: Side) =>
-    `${node.name}: ${format(node.value)}, ${share(node.value)} of money ${side === "source" ? "in" : "out"}`;
+  const inside = parts.length > 0 && fitsInside(width);
+  const opened = flow.sinks.filter((sink) => sink.parts.length > 0);
 
   return (
     <ChartFrame
@@ -191,11 +105,18 @@ export function FlowChart({
           header: node.name,
           cells: [format(node.value), ""],
         })),
-        ...flow.sinks.map((node) => ({
-          key: `sink-${node.name}`,
-          header: node.name,
-          cells: ["", format(node.value)],
-        })),
+        ...flow.sinks.flatMap((node) => [
+          {
+            key: `sink-${node.name}`,
+            header: node.name,
+            cells: ["", format(node.value)],
+          },
+          ...node.parts.map((part) => ({
+            key: `part-${node.name}-${part.name}`,
+            header: `${node.name}: ${part.name}`,
+            cells: ["", format(part.value)],
+          })),
+        ]),
         {
           key: "total",
           header: totalName,
@@ -206,17 +127,27 @@ export function FlowChart({
       <div ref={measure} className="statsChartPlot">
         {width === 0 ? null : (
           <TooltipGroup label={label}>
-            <Diagram
-              layout={layoutFlow(flow)}
+            <FlowDiagram
+              layout={layoutFlow(flow, { inside })}
               width={width}
               total={flow.total}
               totalName={totalName}
-              describe={describe}
+              colorOf={colorOf}
+              describe={(node, side) => {
+                const share =
+                  typeof side === "string"
+                    ? `${percent(node.value, flow.total)} of money ${side === "source" ? "in" : "out"}`
+                    : `${percent(node.value, opened.find((sink) => sink.name === side.of)?.value ?? node.value)} of ${side.of}`;
+                return `${node.name}: ${format(node.value)}, ${share}`;
+              }}
               format={format}
             />
           </TooltipGroup>
         )}
       </div>
+      {inside ? null : (
+        <PartLists sinks={opened} paint={partPaint} format={format} />
+      )}
     </ChartFrame>
   );
 }

@@ -1,8 +1,10 @@
 /** Series over days or weeks, lined up on one calendar for a chart. */
+import type { ChartColor } from "./palette.ts";
 import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/web/format.ts";
 
 export type TimeSeries = {
   readonly name: string;
+  readonly color?: ChartColor;
   readonly points: readonly {
     /** A Pacific day, "2026-11-03". For weekly data, the week's first day. */
     readonly day: string;

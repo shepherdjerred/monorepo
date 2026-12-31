@@ -12,7 +12,7 @@ export function formatValue(value: number): string {
  * least the largest value. Whole-number data never gets fractions, and no step
  * is finer than a tenth, so compact labels never repeat.
  */
-export function axisTicks(values: readonly number[]): number[] {
+export function axisTicks(values: readonly number[], intervals = 4): number[] {
   let low = 0;
   let high = 0;
   let whole = true;
@@ -24,7 +24,7 @@ export function axisTicks(values: readonly number[]): number[] {
     whole &&= Number.isInteger(value);
   }
   if (low === high) high = 1;
-  const rough = Math.max((high - low) / 4, whole ? 1 : 0.1);
+  const rough = Math.max((high - low) / intervals, whole ? 1 : 0.1);
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = ([1, 2, 5].find((unit) => unit * power >= rough) ?? 10) * power;
   const first = Math.floor(low / step);
@@ -34,15 +34,19 @@ export function axisTicks(values: readonly number[]): number[] {
   );
 }
 
-/** Which of `count` positions get a label, `spacing` pixels apart or more. */
+/**
+ * Which of `count` positions get a label: evenly spaced, `spacing` pixels apart
+ * or more, always including the latest.
+ */
 export function labelledIndices(
   count: number,
   width: number,
-  spacing = 72,
+  spacing = 60,
 ): number[] {
   const room = Math.max(2, Math.floor(width / spacing));
-  if (count <= room) return Array.from({ length: count }, (_, index) => index);
-  return Array.from({ length: room }, (_, index) =>
-    Math.round((index * (count - 1)) / (room - 1)),
+  const stride = Math.max(1, Math.ceil(count / room));
+  return Array.from(
+    { length: Math.ceil(count / stride) },
+    (_, index) => ((count - 1) % stride) + index * stride,
   );
 }

@@ -8,7 +8,6 @@ import {
 import { useMeasuredWidth } from "./chart-frame.tsx";
 import { labelledIndices } from "./scale.ts";
 
-const HEIGHT = 220;
 const LEFT = 44;
 const RIGHT = 10;
 const TOP = 10;
@@ -32,6 +31,8 @@ export function TimePlot({
   days,
   ticks,
   describe,
+  height = 220,
+  magnitudes = false,
   children,
 }: {
   readonly label: string;
@@ -39,6 +40,9 @@ export function TimePlot({
   readonly ticks: readonly number[];
   /** The tooltip and accessible name of one day. */
   readonly describe: (index: number) => string;
+  readonly height?: number;
+  /** Labels the axis without minus signs, for a mirrored chart. */
+  readonly magnitudes?: boolean;
   /** The marks, drawn inside the SVG. */
   readonly children: (scale: TimeScale) => ReactNode;
 }): ReactNode {
@@ -51,14 +55,14 @@ export function TimePlot({
     slot,
     x: (index) => LEFT + (index + 0.5) * slot,
     y: (value) =>
-      TOP + ((high - value) / (high - low)) * (HEIGHT - TOP - BOTTOM),
+      TOP + ((high - value) / (high - low)) * (height - TOP - BOTTOM),
   };
 
   return (
     <div ref={measure} className="statsChartPlot">
       {width === 0 ? null : (
         <TooltipGroup label={label}>
-          <svg width={width} height={HEIGHT}>
+          <svg width={width} height={height}>
             {ticks.map((tick) => (
               <g key={tick} aria-hidden="true">
                 <line
@@ -69,7 +73,7 @@ export function TimePlot({
                   y2={scale.y(tick)}
                 />
                 <text x={LEFT - 6} y={scale.y(tick) + 4} textAnchor="end">
-                  {formatCompact(tick)}
+                  {formatCompact(magnitudes ? Math.abs(tick) : tick)}
                 </text>
               </g>
             ))}
@@ -78,7 +82,7 @@ export function TimePlot({
                 key={index}
                 aria-hidden="true"
                 x={scale.x(index)}
-                y={HEIGHT - 8}
+                y={height - 8}
                 textAnchor={anchorFor(scale.x(index), width)}
               >
                 {formatCalendarDayLabel(days[index] ?? "")}
@@ -92,7 +96,7 @@ export function TimePlot({
                 x={LEFT + index * slot}
                 y={TOP}
                 width={slot}
-                height={HEIGHT - TOP - BOTTOM}
+                height={height - TOP - BOTTOM}
                 {...tooltipMark(describe(index))}
               />
             ))}
