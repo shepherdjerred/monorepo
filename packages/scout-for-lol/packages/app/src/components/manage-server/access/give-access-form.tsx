@@ -13,7 +13,7 @@ import {
   Label,
 } from "@scout-for-lol/design-system/components/forms/field";
 import { useSelector } from "@tanstack/react-form";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { DiscordMemberCombobox } from "#src/components/discord-member-combobox.tsx";
 import { AccessChoices } from "#src/components/manage-server/access/access-choices.tsx";
 import type {
@@ -78,10 +78,12 @@ export function GiveAccessForm(props: {
     onSubmit: ({ value }) => {
       const parsed = GuildAccessFormSchema.parse(value);
       const member = memberOf(parsed.discordUserId);
-      // The list may have changed since the choices were made: show what the
-      // person has now and let them be saved from there.
-      if (member !== undefined && loaded.current !== signatureOf(member)) {
-        adopt(member);
+      // The list may have changed since the person was picked: show what they
+      // have now, or drop access they no longer hold, before anything is sent.
+      if (
+        (member === undefined ? null : signatureOf(member)) !== loaded.current
+      ) {
+        pick(parsed.discordUserId);
         return;
       }
       const done = () => {
@@ -105,7 +107,6 @@ export function GiveAccessForm(props: {
   const chosen = useSelector(form.store, (state) => state.values.permissions);
   const picked = useSelector(form.store, (state) => state.values.discordUserId);
   const member = memberOf(picked);
-  const signature = member === undefined ? null : signatureOf(member);
 
   /** Put a member's access in the choices, keeping any already pressed. */
   function adopt(current: AccessMember) {
@@ -116,15 +117,17 @@ export function GiveAccessForm(props: {
     loaded.current = signatureOf(current);
   }
 
-  useEffect(() => {
-    if (member !== undefined) {
-      if (loaded.current !== signature) adopt(member);
+  /** Picking someone with access loads it; picking anyone else drops it. */
+  function pick(id: string) {
+    const current = memberOf(id);
+    if (current !== undefined) {
+      if (loaded.current !== signatureOf(current)) adopt(current);
     } else if (loaded.current !== null) {
-      // The choices were someone else's access, not a pick for this person.
       loaded.current = null;
       form.setFieldValue("permissions", []);
     }
-  });
+  }
+
   const saving = member !== undefined;
   const busy = props.pending || props.savePending;
   return (
@@ -157,7 +160,10 @@ export function GiveAccessForm(props: {
                       name={field.name}
                       guildId={props.guildId}
                       value={field.state.value}
-                      onChange={field.handleChange}
+                      onChange={(id) => {
+                        field.handleChange(id);
+                        pick(id);
+                      }}
                       required
                       {...(error === undefined
                         ? {}

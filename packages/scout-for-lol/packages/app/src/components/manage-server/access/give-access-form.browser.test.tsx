@@ -75,7 +75,7 @@ describe("Give access to someone who already has it", () => {
     expect(onGive).not.toHaveBeenCalled();
   });
 
-  test("loads their access when the list arrives after the pick", async () => {
+  test("shows their access before saving, if the list arrives late", async () => {
     const onSave = vi.fn<FormProps["onSave"]>();
     const onGive = vi.fn();
     const queryClient = new QueryClient();
@@ -86,6 +86,11 @@ describe("Give access to someone who already has it", () => {
     await screen.getByLabelText("Person").fill(MEMBER);
     await screen.getByRole("button", { name: "Reports" }).click();
     await screen.rerender(form(queryClient, { onGive, onSave }));
+    await screen.getByRole("button", { name: "Save" }).click();
+    await expect
+      .element(screen.getByRole("button", { name: "Competitions" }))
+      .toHaveAttribute("aria-pressed", "true");
+    expect(onSave).not.toHaveBeenCalled();
     await screen.getByRole("button", { name: "Save" }).click();
 
     await expect.poll(() => onSave.mock.calls.length).toBe(1);

@@ -34,6 +34,11 @@ export type PersonChanges = {
   onRemove: (discordUserId: string) => void;
 };
 
+/** The safe answer takes focus when the question appears. */
+function focusOnMount(button: HTMLButtonElement | null) {
+  button?.focus();
+}
+
 function PersonEditor(
   props: PersonChanges & { member: AccessMember; onClose: () => void },
 ) {
@@ -73,7 +78,7 @@ function PersonEditor(
           </button>
           <Chip
             variant="ghost"
-            autoFocus
+            ref={focusOnMount}
             onClick={() => {
               setConfirming(false);
             }}
