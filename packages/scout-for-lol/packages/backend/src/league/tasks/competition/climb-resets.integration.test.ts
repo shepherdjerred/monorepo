@@ -2,12 +2,15 @@ import {
   LeaguePuuidSchema,
   RiotMatchIdSchema,
   type CachedLeaderboard,
+  type CompetitionId,
   type LeaguePuuid,
   type Rank,
   type Region,
 } from "@scout-for-lol/data";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { getCompetitionById } from "#src/database/competition/queries.ts";
 import type { RankLookup } from "#src/league/competition/current-ranks.ts";
+import { calculateStandings } from "#src/league/competition/leaderboard.ts";
 import { saveMatchRankHistory } from "#src/league/model/rank-history.ts";
 import {
   climbsStoppedByReset,
@@ -258,6 +261,7 @@ describe("a climb that starts while servers change over", () => {
 
     riot.set(north, rank("iron", 1, 0, 5));
     riot.set(oceania, rank("iron", 2, 0, 5));
+    await played(oceania, "2027-01-07T06:00Z", rank("iron", 2, 0, 5));
     await check("2027-01-07T19:00Z");
     expect(await startOf(north)).toMatchObject({ solo: { tier: "gold" } });
     expect(await startOf(oceania)).toMatchObject({ solo: { tier: "iron" } });
@@ -282,7 +286,11 @@ describe("a climb that starts while servers change over", () => {
 
     riot.set(north, "unranked");
     riot.set(other, rank("iron", 1, 0, 5));
+    // Nothing says yet that this is not last season's rank on that account.
     await check("2027-01-07T20:05Z");
+    expect(await startOf(north)).toMatchObject({ solo: { tier: "gold" } });
+    await played(other, "2027-01-07T21:00Z", rank("iron", 1, 0, 5));
+    await check("2027-01-07T21:05Z");
     expect(await startOf(north)).toMatchObject({
       puuid: other,
       solo: { tier: "iron" },
@@ -346,7 +354,10 @@ describe("a climb between North American players alone", () => {
     await check("2027-02-01T00:05Z");
     // Up 120 LP since being placed; the other one never was.
     expect(saved).toMatchObject([
-      { entries: [{ playerName: "Active", score: 120 }] },
+      {
+        entries: [{ playerName: "Active", score: 120 }],
+        unrecorded: [{ playerName: "Waiting" }],
+      },
     ]);
   });
 
@@ -363,6 +374,103 @@ describe("a climb between North American players alone", () => {
     expect(saved).toMatchObject([{ entries: [{ score: 40 }, { score: 0 }] }]);
     expect(await finalPosts()).toEqual([expect.stringContaining(EARLY_END)]);
   });
+});
+
+function minutesAfter(at: string, minutes: number): string {
+  return new Date(Date.parse(at) + minutes * 60_000).toISOString();
+}
+
+/** Who the standings list now, and who they say has no rank yet. */
+async function standingsNow(id: CompetitionId) {
+  const competition = await getCompetitionById(db, id);
+  if (competition === undefined) throw new Error("no competition");
+  const { entries, unrecorded } = await calculateStandings(
+    db,
+    competition,
+    lookUp,
+  );
+  return {
+    scored: entries.map(({ playerName }) => playerName),
+    waiting: unrecorded.map(({ playerName }) => playerName).toSorted(),
+  };
+}
+
+describe("a new season's climb while Riot still shows last season's ranks", () => {
+  const players: { alias: string; region: Region }[] = [
+    { alias: "Active", region: "AMERICA_NORTH" },
+    { alias: "Waiting", region: "AMERICA_NORTH" },
+  ];
+  const NOBODY_RANKED = { scored: [], waiting: ["Active", "Waiting"] };
+
+  // North America is due to open at 20:00Z on January 7.
+  test.each([
+    ["on time", "2027-01-07T05:00Z", "2027-01-07T20:00Z"],
+    ["some hours late", "2027-01-07T05:00Z", "2027-01-08T02:00Z"],
+    ["a day late", "2027-01-07T05:00Z", "2027-01-08T20:00Z"],
+    ["a day and some hours late", "2027-01-07T05:00Z", "2027-01-09T04:00Z"],
+    ["late, for a climb from after", "2027-01-08T05:00Z", "2027-01-08T20:00Z"],
+  ])("Riot opens %s", async (_name, start, opens) => {
+    const climb = await seedClimb({ start, end: "2027-02-01T00:00Z" }, players);
+    const [active, waiting] = climb.puuids;
+    // Riot answers for only one of them as it starts, so only they have a
+    // last-season rank stored to compare with.
+    riot.set(active, rank("gold", 4, 0));
+    await check(minutesAfter(start, 5));
+    riot.set(waiting, rank("gold", 4, 0));
+
+    for (
+      let at = Date.parse(start) + 3_600_000;
+      at < Date.parse(opens);
+      at += 3_600_000
+    ) {
+      await check(new Date(at).toISOString());
+      expect(await standingsNow(climb.id)).toEqual(NOBODY_RANKED);
+    }
+    riot.set(active, "unranked");
+    riot.set(waiting, "unranked");
+    await check(minutesAfter(opens, 5));
+    expect(await standingsNow(climb.id)).toEqual(NOBODY_RANKED);
+
+    const placed = rank("iron", 4, 0, 5);
+    riot.set(active, { ...placed, losses: 0 });
+    await played(active, minutesAfter(opens, 180), placed);
+    await check(minutesAfter(opens, 185));
+    expect(await startOf(active)).toMatchObject({ solo: { tier: "iron" } });
+    expect(await standingsNow(climb.id)).toEqual({
+      scored: ["Active"],
+      waiting: ["Waiting"],
+    });
+
+    // Missing from an update is only for when Riot does not answer.
+    riot.delete(waiting);
+    expect(await standingsNow(climb.id)).toEqual({
+      scored: ["Active"],
+      waiting: [],
+    });
+  });
+});
+
+test("only someone Riot says is unplaced has no rank yet", async () => {
+  const { id, puuids } = await seedClimb(
+    { start: "2027-03-01T00:00Z", end: "2027-04-01T00:00Z" },
+    [
+      { alias: "North", region: "AMERICA_NORTH" },
+      { alias: "Oceania", region: "OCEANIA" },
+    ],
+  );
+  const [north, oceania] = puuids;
+  const waitingNow = async () => {
+    const { waiting } = await standingsNow(id);
+    return waiting;
+  };
+  // Riot answers for neither, when it starts and now.
+  await check("2027-03-01T00:05Z");
+  expect(await waitingNow()).toEqual([]);
+
+  // One is ranked: only their starting rank is still to be taken.
+  riot.set(north, rank("gold", 4, 10));
+  riot.set(oceania, "unranked");
+  expect(await waitingNow()).toEqual(["Oceania"]);
 });
 
 describe("ranks Scout must not score a climb on", () => {
@@ -386,7 +494,7 @@ describe("ranks Scout must not score a climb on", () => {
     expect(saved).toMatchObject([{ entries: [{ score: 30 }] }]);
     expect(saved[0]?.entries).toHaveLength(1);
     const [post] = await finalPosts();
-    expect(post).not.toContain("Oceania");
+    expect(post).toContain("**Oceania** - No rank recorded");
   });
 
   test.each([

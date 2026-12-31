@@ -1,5 +1,4 @@
 import {
-  type CachedLeaderboard,
   type CompetitionCriteria,
   type CompetitionWithCriteria,
   type RiotMatchId,
@@ -12,7 +11,8 @@ import { prisma } from "#src/database/index.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import { createSnapshot } from "#src/league/competition/snapshots.ts";
-import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
+import { calculateStandings } from "#src/league/competition/leaderboard.ts";
+import { cachedStandings } from "#src/league/competition/leaderboard-types.ts";
 import { fetchMatchIdsForTimeRange } from "#src/league/tasks/recovery/backfill-to-s3.ts";
 import { fetchMatchData } from "#src/league/tasks/postmatch/match-data-fetcher.ts";
 import { saveCachedLeaderboard } from "#src/storage/s3-leaderboard.ts";
@@ -225,14 +225,10 @@ async function repairCompetition(
       matchesSaved += 1;
     }
 
-    const leaderboard = await calculateLeaderboard(prisma, competition);
-    const cachedLeaderboard: CachedLeaderboard = {
-      version: "v1",
-      competitionId: competition.id,
-      calculatedAt: new Date().toISOString(),
-      entries: leaderboard,
-    };
-    await saveCachedLeaderboard(cachedLeaderboard);
+    const standings = await calculateStandings(prisma, competition);
+    await saveCachedLeaderboard(
+      cachedStandings(competition.id, standings, new Date()),
+    );
   }
 
   return {

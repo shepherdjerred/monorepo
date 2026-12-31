@@ -5,7 +5,10 @@ import {
 } from "@scout-for-lol/data";
 import { EmbedBuilder } from "discord.js";
 import { match } from "ts-pattern";
-import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
+import type {
+  RankedLeaderboardEntry,
+  Standings,
+} from "#src/league/competition/leaderboard-types.ts";
 import {
   formatCriteriaDescription,
   formatScore,
@@ -13,11 +16,19 @@ import {
   getStatusText,
   getMedalEmoji,
 } from "#src/discord/embeds/competition-format-helpers.ts";
+import {
+  postedName,
+  standingsLines,
+} from "#src/discord/embeds/standings-lines.ts";
+
+/** Discord's limit for one field of an embed. */
+const FIELD_VALUE_LIMIT = 1024;
 
 function formatLeaderboardPlayerName(entry: RankedLeaderboardEntry): string {
+  const name = postedName(entry.playerName);
   return entry.metadata?.["participantStatus"] === "LEFT"
-    ? `${entry.playerName} (left)`
-    : entry.playerName;
+    ? `${name} (left)`
+    : name;
 }
 
 // ============================================================================
@@ -31,7 +42,8 @@ function formatLeaderboardPlayerName(entry: RankedLeaderboardEntry): string {
  * - Competition title and description
  * - Status with time information
  * - Participant count
- * - Top 10 leaderboard entries (or fewer if less participants)
+ * - Top 10 leaderboard entries (or fewer if less participants), then the
+ *   players of a rank competition who have no rank
  * - User's position if viewing user is specified and outside top 10
  * - Footer with criteria description and last updated time
  */
@@ -56,15 +68,17 @@ function createCompetitionHeaderEmbed(competition: CompetitionWithCriteria) {
 
 export function generateLeaderboardEmbed(
   competition: CompetitionWithCriteria,
-  leaderboard: RankedLeaderboardEntry[],
+  { entries: leaderboard, unrecorded }: Standings,
   viewingUserId?: string,
 ): EmbedBuilder {
   const { embed, status } = createCompetitionHeaderEmbed(competition);
 
+  const participantCount = leaderboard.length + unrecorded.length;
+
   // Add participant count
   embed.addFields({
     name: "Participants",
-    value: `${leaderboard.length.toString()}/${competition.maxParticipants.toString()}`,
+    value: `${participantCount.toString()}/${competition.maxParticipants.toString()}`,
     inline: true,
   });
 
@@ -82,47 +96,41 @@ export function generateLeaderboardEmbed(
     .with("CANCELLED", () => "📊 Standings (at cancellation)")
     .otherwise(() => "📊 Standings");
 
-  // Show top 10 entries
-  const top10 = leaderboard.slice(0, 10);
+  const { lines, placedShown } = standingsLines(
+    leaderboard.map((entry) => {
+      const medal = getMedalEmoji(entry.rank);
+      const score = formatScore(
+        entry.score,
+        competition.criteria,
+        entry.metadata,
+      );
+      const isViewingUser =
+        viewingUserId !== undefined &&
+        viewingUserId.length > 0 &&
+        entry.discordId === viewingUserId;
+      const playerName = formatLeaderboardPlayerName(entry);
+      const baseText = `${medal} **${entry.rank.toString()}.** ${playerName} - ${score}`;
+      return isViewingUser ? `${baseText} 👤` : baseText;
+    }),
+    unrecorded.map(({ playerName }) => postedName(playerName)),
+    { limit: FIELD_VALUE_LIMIT, status },
+  );
 
-  if (top10.length === 0) {
+  embed.addFields({
+    name: standingsTitle,
+    value:
+      lines.length === 0
+        ? "No participants have scores yet."
+        : lines.join("\n"),
+    inline: false,
+  });
+
+  if (leaderboard.length > placedShown) {
     embed.addFields({
-      name: standingsTitle,
-      value: "No participants have scores yet.",
+      name: "\u{200B}",
+      value: `(Showing top ${placedShown.toString()} of ${participantCount.toString()} participants)`,
       inline: false,
     });
-  } else {
-    const leaderboardText = top10
-      .map((entry) => {
-        const medal = getMedalEmoji(entry.rank);
-        const score = formatScore(
-          entry.score,
-          competition.criteria,
-          entry.metadata,
-        );
-        const isViewingUser =
-          viewingUserId !== undefined &&
-          viewingUserId.length > 0 &&
-          entry.discordId === viewingUserId;
-        const playerName = formatLeaderboardPlayerName(entry);
-        const baseText = `${medal} **${entry.rank.toString()}.** ${playerName} - ${score}`;
-        return isViewingUser ? `${baseText} 👤` : baseText;
-      })
-      .join("\n");
-
-    embed.addFields({
-      name: standingsTitle,
-      value: leaderboardText,
-      inline: false,
-    });
-
-    if (leaderboard.length > 10) {
-      embed.addFields({
-        name: "\u{200B}",
-        value: `(Showing top 10 of ${leaderboard.length.toString()} participants)`,
-        inline: false,
-      });
-    }
   }
 
   // Add viewing user's position if they're outside top 10

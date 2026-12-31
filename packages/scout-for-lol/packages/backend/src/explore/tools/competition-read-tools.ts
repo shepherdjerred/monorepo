@@ -6,6 +6,8 @@ import {
   DiscordGuildIdSchema,
   getCompetitionStatus,
   parseCompetition,
+  type CachedLeaderboard,
+  type CompetitionStatus,
   type CompetitionWithCriteria,
 } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
@@ -38,6 +40,37 @@ export const CompetitionReadResultSchema = z.strictObject({
   message: z.string(),
   data: z.unknown(),
 });
+
+/** What an answer needs from a competition's stored standings. */
+function readStandings(
+  board: CachedLeaderboard | null,
+  status: CompetitionStatus,
+  limit: number,
+) {
+  const { calculatedAt = null, entries = [], unrecorded = [] } = board ?? {};
+  const rank = status === "ACTIVE" ? "yet" : "recorded";
+  return {
+    message: [
+      board === null
+        ? "Standings have not been computed for this competition yet. Say that, rather than that nobody is playing."
+        : `Standings as of ${board.calculatedAt}.`,
+      // So that an answer does not leave these players out.
+      ...(unrecorded.length === 0
+        ? []
+        : [
+            `The ${unrecorded.length.toString()} in playersWithoutRank take part too and have no rank ${rank}. Mention them, without a place or a score.`,
+          ]),
+    ].join(" "),
+    calculatedAt,
+    entries: entries.slice(0, limit).map((entry) => ({
+      rank: entry.rank,
+      player: entry.playerName,
+      score: entry.score,
+    })),
+    // Players in a rank competition who have no rank, so no place.
+    playersWithoutRank: unrecorded.map((player) => player.playerName),
+  };
+}
 
 function competitionSummary(
   competition: CompetitionWithCriteria,
@@ -147,7 +180,7 @@ export function createCompetitionReadTools(
             message:
               data.length === 0
                 ? "No competitions were found in the user's servers."
-                : "These are the servers' competitions. A leader of null means no standings have been computed yet.",
+                : "These are the servers' competitions. A leader of null means nobody has a score yet, or no standings have been computed.",
             data,
           };
         }),
@@ -186,28 +219,21 @@ export function createCompetitionReadTools(
           }
           const board = await dependencies.loadLeaderboard(competition.id);
           const names = await serverNames(options.db, [competition.serverId]);
+          const { message, ...standings } = readStandings(
+            board,
+            getCompetitionStatus(competition),
+            input.limit ?? 10,
+          );
           return {
             kind: "competition_standings",
-            message:
-              board === null
-                ? "Standings have not been computed for this competition yet. Say that, rather than that nobody is playing."
-                : `Standings as of ${board.calculatedAt}.`,
+            message,
             data: {
               competition: competitionSummary(
                 competition,
                 null,
                 names.get(competition.serverId) ?? competition.serverId,
               ),
-              calculatedAt: board?.calculatedAt ?? null,
-              entries:
-                board?.entries.slice(0, input.limit ?? 10).map((entry) => ({
-                  rank: entry.rank,
-                  player: entry.playerName,
-                  score: entry.score,
-                })) ?? [],
-              // Players with no score because no rank was recorded at the end.
-              noRankRecorded:
-                board?.unrecorded?.map((player) => player.playerName) ?? [],
+              ...standings,
             },
           };
         }),

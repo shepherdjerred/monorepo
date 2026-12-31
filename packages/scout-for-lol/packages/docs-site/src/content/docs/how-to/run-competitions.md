@@ -72,7 +72,10 @@ climb that would run past that ends there: the final standings use each player's
 last rank before their own server closed. Scout says so when you create one.
 A climb that starts once the first of Riot's servers has closed for the reset
 belongs to the new season: each player counts from when ranked opens again on
-their server, and joins the standings once they are placed.
+their server. Until they are placed, the standings list them as "No rank yet",
+also while Riot still shows last season's rank. A climb follows one account: the
+player's first with a rank when their climb starts. Games on their other accounts
+do not count.
 If Riot does not answer for a player when a competition ends, Scout uses the last
 rank it recorded for them, and lists them as "No rank recorded" when it has none.
 A season changes only the dates. Game version and

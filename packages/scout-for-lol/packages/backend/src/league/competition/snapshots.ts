@@ -9,15 +9,14 @@ import {
   type MostRankClimbCriteria,
   type PlayerId,
   type SnapshotType,
-  rankForQueue,
 } from "@scout-for-lol/data/index.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import {
   climbEndRanks,
   climbIsOver,
   closedTooLongAgo,
+  rankedOnLadder,
   startIsFromNextLadder,
-  stillOnOldLadder,
   type ClimbPlayer,
 } from "#src/league/competition/climb/climb-ranks.ts";
 import {
@@ -63,30 +62,17 @@ async function climbStartData(
   const now = new Date();
   if (now >= climb.endDate || climbIsOver(climb, player, now)) return "keep";
   const current = await lookUp(player);
-  // The first account that has a rank: someone placed on another account has
-  // started their climb.
-  const account = current.byAccount.find(({ ranks }) =>
-    criteria.queues.some((queue) => rankForQueue(ranks, queue) !== undefined),
+  const stored = await climbStart(prisma, {
+    competitionId,
+    playerId: player.id,
+    criteria,
+  });
+  const { account, waiting } = await rankedOnLadder(
+    { prisma, player, queues: criteria.queues, stored, now },
+    current,
   );
-  if (account !== undefined) {
-    const fresh = { ...account.ranks, puuid: account.puuid };
-    const stored = await climbStart(prisma, {
-      competitionId,
-      playerId: player.id,
-      criteria,
-    });
-    return stored !== undefined &&
-      stillOnOldLadder({
-        climb,
-        player,
-        queues: criteria.queues,
-        stored,
-        fresh,
-        now,
-      })
-      ? "keep"
-      : fresh;
-  }
+  if (account !== undefined) return { ...account.ranks, puuid: account.puuid };
+  if (waiting) return "keep";
   if (
     player.accounts.some(
       ({ region }) => rankedClosedUntil(region, now) !== null,

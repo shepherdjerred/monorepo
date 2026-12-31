@@ -43,6 +43,16 @@ function board(competitionId: number): CachedLeaderboard {
   });
 }
 
+/** The same, with someone who has no rank. */
+function boardWithBob(competitionId: number): Promise<CachedLeaderboard> {
+  return Promise.resolve(
+    CachedLeaderboardSchema.parse({
+      ...board(competitionId),
+      unrecorded: [{ playerId: 2, playerName: "Bob" }],
+    }),
+  );
+}
+
 function tools(overrides: Partial<CompetitionReadDependencies> = {}) {
   return createCompetitionReadTools(
     {
@@ -101,6 +111,16 @@ describe("list_competitions", () => {
 });
 
 describe("get_competition_standings", () => {
+  test("names the players who have no rank yet, and says to mention them", async () => {
+    const result = await run(
+      tools({ loadLeaderboard: boardWithBob }).get_competition_standings
+        .execute,
+      { competitionId: CompetitionIdSchema.parse(mineId) },
+    );
+    expect(result.data).toMatchObject({ playersWithoutRank: ["Bob"] });
+    expect(result.message).toContain("have no rank");
+  });
+
   test("reads a competition in one of the user's servers", async () => {
     const result = await run(tools().get_competition_standings.execute, {
       competitionId: CompetitionIdSchema.parse(mineId),

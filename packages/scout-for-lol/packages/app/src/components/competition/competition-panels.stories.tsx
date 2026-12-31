@@ -58,8 +58,10 @@ function seedPermissions(permissions: Permission[]): StorySeed {
 
 function seedLeaderboard(
   entries: number,
-  thirdNote?: string,
-  unrecorded?: string,
+  {
+    thirdNote,
+    unranked = [],
+  }: { thirdNote?: string; unranked?: string[] } = {},
 ): StorySeed {
   return (trpc, queryClient) => {
     queryClient.setQueryData(
@@ -67,7 +69,7 @@ function seedLeaderboard(
         guildId: GUILD_ID,
         competitionId: COMPETITION_ID,
       }).queryKey,
-      entries === 0
+      entries + unranked.length === 0
         ? null
         : {
             version: "v1",
@@ -97,17 +99,11 @@ function seedLeaderboard(
                   : { metadata: { resetNote: thirdNote } }),
                 rank: 3,
               },
-            ],
-            ...(unrecorded === undefined
-              ? {}
-              : {
-                  unrecorded: [
-                    {
-                      playerId: PlayerIdSchema.parse(14),
-                      playerName: unrecorded,
-                    },
-                  ],
-                }),
+            ].slice(0, entries),
+            unrecorded: unranked.map((playerName, index) => ({
+              playerId: PlayerIdSchema.parse(14 + index),
+              playerName,
+            })),
           },
     );
   };
@@ -210,7 +206,9 @@ export const StandingsAfterMasterReset: Story = {
   parameters: {
     seedQueries: [
       seedPermissions(READ_ONLY_PERMISSIONS),
-      seedLeaderboard(3, "Riot reset this player's rank on April 29."),
+      seedLeaderboard(3, {
+        thirdNote: "Riot reset this player's rank on April 29.",
+      }),
     ],
   },
 };
@@ -224,7 +222,36 @@ export const StandingsWithoutRank: Story = {
   parameters: {
     seedQueries: [
       seedPermissions(READ_ONLY_PERMISSIONS),
-      seedLeaderboard(3, undefined, "quillon"),
+      seedLeaderboard(3, { unranked: ["quillon"] }),
+    ],
+  },
+};
+
+const NEW_SEASON_ARGS = {
+  ...LEADERBOARD_ARGS,
+  criteria: {
+    type: "MOST_RANK_CLIMB" as const,
+    queues: ["solo" as const],
+    aggregation: "MAX" as const,
+  },
+};
+
+export const StandingsBeforeAnyoneIsPlaced: Story = {
+  args: NEW_SEASON_ARGS,
+  parameters: {
+    seedQueries: [
+      seedPermissions(READ_ONLY_PERMISSIONS),
+      seedLeaderboard(0, { unranked: ["ashby", "calloway", "marlowe"] }),
+    ],
+  },
+};
+
+export const StandingsWithPlayersWaiting: Story = {
+  args: NEW_SEASON_ARGS,
+  parameters: {
+    seedQueries: [
+      seedPermissions(READ_ONLY_PERMISSIONS),
+      seedLeaderboard(2, { unranked: ["marlowe", "quillon"] }),
     ],
   },
 };

@@ -598,8 +598,9 @@ export const CachedLeaderboardSchema = z.object({
   }), // ISO 8601 timestamp
   entries: z.array(CachedLeaderboardEntrySchema),
   /**
-   * Players with no score because nobody knows where they stood at the end.
-   * Kept apart from `entries`, so nothing ranks, plots or averages them.
+   * Players of a rank competition with no rank to score: none yet while it
+   * runs, and none recorded once it has ended. Kept apart from `entries`, so
+   * nothing ranks, plots or averages them.
    */
   unrecorded: z
     .array(z.object({ playerId: PlayerIdSchema, playerName: z.string() }))
