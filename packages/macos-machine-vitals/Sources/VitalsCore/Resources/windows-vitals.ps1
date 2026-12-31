@@ -29,7 +29,7 @@ function Read-Process {
     }
     $processes = @(Read-Cim Win32_Process $processFilter)
     $counters = @{}
-    foreach ($counter in (Read-OptionalCim Win32_PerfFormattedData_PerfProc_Process $counterFilter)) {
+    foreach ($counter in @(Read-OptionalCim Win32_PerfFormattedData_PerfProc_Process $counterFilter)) {
         $counters[[int]$counter.IDProcess] = $counter
     }
     $now = [DateTime]::UtcNow
@@ -48,9 +48,13 @@ function Read-Process {
                 $counter = $null
             }
             $cpu = $null
+            $read = $null
+            $write = $null
             if ($counter) {
                 $percent = [double]$counter.PercentProcessorTime / $cores
                 if ($percent -ge 0 -and $percent -le 100) { $cpu = $percent }
+                $read = $counter.IOReadBytesPersec
+                $write = $counter.IOWriteBytesPersec
             }
             @{
                 pid       = $process.ProcessId
@@ -60,8 +64,8 @@ function Read-Process {
                 memory    = $process.WorkingSetSize
                 threads   = $process.ThreadCount
                 handles   = $process.HandleCount
-                read      = $counter.IOReadBytesPersec
-                write     = $counter.IOWriteBytesPersec
+                read      = $read
+                write     = $write
             }
         })
     ConvertTo-Json -InputObject $rows -Depth 3 -Compress
@@ -115,15 +119,15 @@ $now = [DateTimeOffset]::UtcNow
     cpu             = $cpu.PercentProcessorTime
     memoryTotal     = $os.TotalVisibleMemorySize * 1KB
     memoryAvailable = $os.FreePhysicalMemory * 1KB
-    committed       = $memory.CommittedBytes
-    commitLimit     = $memory.CommitLimit
+    committed       = if ($memory) { $memory.CommittedBytes } else { $null }
+    commitLimit     = if ($memory) { $memory.CommitLimit } else { $null }
     volumes         = $volumes
     disks           = $disks
     network         = $network
-    handles         = $process.HandleCount
-    processes       = $system.Processes
-    threads         = $system.Threads
-    runQueue        = $system.ProcessorQueueLength
+    handles         = if ($process) { $process.HandleCount } else { $null }
+    processes       = if ($system) { $system.Processes } else { $null }
+    threads         = if ($system) { $system.Threads } else { $null }
+    runQueue        = if ($system) { $system.ProcessorQueueLength } else { $null }
     pageUsed        = $pageUsed
     pageTotal       = $pageTotal
 } | ConvertTo-Json -Depth 4 -Compress

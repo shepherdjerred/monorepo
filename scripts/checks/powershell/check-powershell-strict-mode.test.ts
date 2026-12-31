@@ -5,16 +5,21 @@ import {
 } from "./check-powershell-strict-mode.ts";
 
 describe("strictModeProblem", () => {
-  test("accepts Set-StrictMode -Version Latest after comments, #Requires, attributes, and param block", () => {
+  test("accepts Set-StrictMode -Version Latest after comments, #Requires, using, nested OutputType, and comments in param block", () => {
     const script = [
       "<#",
       ".SYNOPSIS",
       "Fixture script",
       "#>",
+      "using namespace System.Collections.Generic",
+      "using module Pester",
       "#Requires -Version 7.4",
       "[CmdletBinding()]",
+      "[OutputType([string])]",
       "param(",
-      "    [string]$Name = 'demo (1)'",
+      "    # don't close early on ) in a comment",
+      "    <# block comment with ) and ' #>",
+      "    [string]$Name = 'demo (1) ''quoted'''",
       ")",
       "",
       "Set-StrictMode -Version Latest",

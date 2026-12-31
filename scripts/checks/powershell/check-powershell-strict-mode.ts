@@ -21,35 +21,59 @@ import {
   runStrictModeGate,
 } from "../shell/check-shell-strict-mode.ts";
 
-function skipBalancedParens(text: string, startIndex: number): string {
-  let depth = 1;
-  let index = startIndex;
-  let quote: string | null = null;
-  while (index < text.length && depth > 0) {
-    const ch = text[index] ?? "";
-    if (quote !== null) {
-      if (quote === '"' && ch === "`") {
+function skipString(text: string, start: number, quote: "'" | '"'): number {
+  let index = start + 1;
+  while (index < text.length) {
+    const ch = text[index];
+    if (quote === '"' && ch === "`") {
+      index += 2;
+      continue;
+    }
+    if (ch === quote) {
+      if (quote === "'" && text[index + 1] === "'") {
         index += 2;
         continue;
       }
-      if (ch === quote) quote = null;
-      index += 1;
+      return index + 1;
+    }
+    index += 1;
+  }
+  return text.length;
+}
+
+function skipComment(text: string, start: number): number | undefined {
+  if (text.startsWith("<#", start)) {
+    const end = text.indexOf("#>", start + 2);
+    return end === -1 ? text.length : end + 2;
+  }
+  if (text[start] === "#") {
+    const newline = text.indexOf("\n", start + 1);
+    return newline === -1 ? text.length : newline + 1;
+  }
+  return undefined;
+}
+
+function skipBalanced(
+  text: string,
+  startIndex: number,
+  open: string,
+  close: string,
+): string {
+  let depth = 1;
+  let index = startIndex;
+  while (index < text.length && depth > 0) {
+    const ch = text[index];
+    if (ch === "'" || ch === '"') {
+      index = skipString(text, index, ch);
       continue;
     }
-    switch (ch) {
-      case "'":
-      case '"':
-        quote = ch;
-        break;
-      case "(":
-        depth += 1;
-        break;
-      case ")":
-        depth -= 1;
-        break;
-      default:
-        break;
+    const afterComment = skipComment(text, index);
+    if (afterComment !== undefined) {
+      index = afterComment;
+      continue;
     }
+    if (ch === open) depth += 1;
+    else if (ch === close) depth -= 1;
     index += 1;
   }
   return text.slice(index);
@@ -58,18 +82,17 @@ function skipBalancedParens(text: string, startIndex: number): string {
 function stripOnePreambleItem(text: string): string | undefined {
   const trimmed = text.trimStart();
   if (trimmed !== text) return trimmed;
-  if (text.startsWith("<#")) {
-    const end = text.indexOf("#>");
-    return end === -1 ? "" : text.slice(end + 2);
-  }
-  if (text.startsWith("#")) {
+  const afterComment = skipComment(text, 0);
+  if (afterComment !== undefined) return text.slice(afterComment);
+  if (/^using\s+(?:namespace|module|assembly)\b/iu.test(text)) {
     const newline = text.indexOf("\n");
     return newline === -1 ? "" : text.slice(newline + 1);
   }
-  const attr = /^\[(?:CmdletBinding|OutputType)\b[^\]]*\]/iu.exec(text);
-  if (attr !== null) return text.slice(attr[0].length);
+  if (/^\[(?:CmdletBinding|OutputType)\b/iu.test(text)) {
+    return skipBalanced(text, 1, "[", "]");
+  }
   const param = /^param\s*\(/iu.exec(text);
-  if (param !== null) return skipBalancedParens(text, param[0].length);
+  if (param !== null) return skipBalanced(text, param[0].length, "(", ")");
   return undefined;
 }
 
