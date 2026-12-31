@@ -1,0 +1,38 @@
+/* Something on the page is broken and can be fixed. */
+
+/* An Alert at page level: one column, no stripe, the loss tint. */
+.scout-warning-banner {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  padding: 1.125rem 1.75rem;
+  border: 0;
+  border-radius: var(--scout-radius-panel);
+  background: var(--scout-loss-soft);
+}
+
+.scout-warning-banner__row {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.scout-warning-banner__text {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 16rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.scout-warning-banner__text b {
+  font: 700 1.25rem/1.3 var(--scout-font-display);
+}
+
+.scout-warning-banner__action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

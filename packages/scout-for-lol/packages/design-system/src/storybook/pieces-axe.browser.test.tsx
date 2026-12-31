@@ -11,8 +11,10 @@ import { collectComposedStories, mountStory } from "./browser.ts";
 const modules = import.meta.glob(
   [
     "../domain/page/*.stories.tsx",
+    "../domain/ask/*.stories.tsx",
+    "../domain/rows/face-stack.stories.tsx",
     "../domain/rows/{sentence,switch,standings}-row.stories.tsx",
-    "../domain/profile/{hero-panel,page-states}.stories.tsx",
+    "../domain/profile/{hero-panel,page-states,progress-bar}.stories.tsx",
     "../domain/form-dialog.stories.tsx",
     "../components/forms/{field,radio-cards,multi-select}.stories.tsx",
   ],

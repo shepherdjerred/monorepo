@@ -1,0 +1,63 @@
+/* A labelled progress bar on the native element. */
+
+.scout-progress {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.5rem 0.75rem;
+  color: var(--scout-color-text);
+}
+
+.scout-progress__label {
+  grid-column: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.scout-progress__value {
+  grid-column: 2;
+  font: 700 1.0625rem/1.3 var(--scout-font-display);
+}
+
+.scout-progress__bar {
+  overflow: hidden;
+  width: 100%;
+  height: 0.875rem;
+  grid-column: 1 / -1;
+  border: 0;
+  border-radius: var(--scout-radius-pill);
+  appearance: none;
+  background: var(--scout-surface-inset);
+  box-shadow: var(--scout-ring);
+}
+
+.scout-progress__bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+.scout-progress__bar::-webkit-progress-value {
+  border-radius: var(--scout-radius-pill);
+  background: color-mix(
+    in srgb,
+    var(--scout-color-text-muted) 70%,
+    var(--scout-surface-inset)
+  );
+}
+
+.scout-progress__bar::-moz-progress-bar {
+  border-radius: var(--scout-radius-pill);
+  background: color-mix(
+    in srgb,
+    var(--scout-color-text-muted) 70%,
+    var(--scout-surface-inset)
+  );
+}
+
+.scout-progress[data-you="true"] .scout-progress__bar::-webkit-progress-value {
+  background: var(--scout-color-primary);
+}
+
+.scout-progress[data-you="true"] .scout-progress__bar::-moz-progress-bar {
+  background: var(--scout-color-primary);
+}

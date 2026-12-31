@@ -66,6 +66,6 @@
   .scout-hero-panel[data-art="slot"] > .scout-hero-panel__text {
     width: 100%;
     margin: 0;
-    padding-top: calc(var(--scout-art-band) - 0.75rem);
+    padding-top: calc(var(--scout-art-band) + 1.625rem);
   }
 }
