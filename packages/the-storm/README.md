@@ -5361,6 +5361,11 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   are all counted as `private`, so no one's gate movements are kept. A gate is `g` plus a short hash of its ID
   (`mechanics.app.StargateCounterKeys`), and a World Gate trip is `from>world:<world>`. A pair is
   declared when first travelled. Pairs past the first 512 are counted as `other`.
+- Perk use leaves out NPCs and staff in vanish (`GameCounters.countable`). Elevator rides and
+  switches, light switches included, are `mechanic_uses`. `skill_abilities` counts each ability
+  that starts. `spell_hits` counts a cast once when its first blow lands through `Harm` (per-player
+  casts are already in the stats snapshot). Spells that only move, trap or help never count, nor do
+  the retaliation of a defensive buff or a summoned creature's own attacks.
 
 ### Game health metrics
 

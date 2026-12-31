@@ -19,6 +19,7 @@ import com.shepherdjerred.thestorm.spells.adapter.paper.Teleports;
 import com.shepherdjerred.thestorm.spells.adapter.paper.TemporaryBlocks;
 import com.shepherdjerred.thestorm.spells.adapter.paper.Waypoints;
 import com.shepherdjerred.thestorm.spells.adapter.paper.WispLights;
+import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import java.time.InstantSource;
 import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
@@ -60,4 +61,33 @@ public record Toolbox(
     // Spells batch 5
     Spellbinds binds,
     // Spells batch 1
-    Predicate<Player> openWorkbench) {}
+    Predicate<Player> openWorkbench) {
+
+  /** The same, with {@link #harm()} counting what lands as {@code kind}'s. */
+  Toolbox forSpell(SpellKind kind) {
+    return new Toolbox(
+        targets,
+        guard,
+        harm.of(kind),
+        teleports,
+        blocks,
+        state,
+        waypoints,
+        fx,
+        say,
+        server,
+        time,
+        random,
+        sealed,
+        changes,
+        projectiles,
+        mobs,
+        allies,
+        lights,
+        lasting,
+        summons,
+        flight,
+        binds,
+        openWorkbench);
+  }
+}

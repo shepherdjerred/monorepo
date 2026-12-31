@@ -24,7 +24,8 @@ public final class MechanicsPaper {
     context
         .services()
         .provide(com.shepherdjerred.thestorm.mechanics.app.MechanicActions.class, actions);
-    MechanicUses.count(actions, context.services().require(GameCounters.class), plugin.getServer());
+    var uses = new MechanicUses(context.services().require(GameCounters.class));
+    uses.count(actions, plugin.getServer());
     var kit =
         new Kit(
             config,
@@ -39,7 +40,7 @@ public final class MechanicsPaper {
     var copier = new SignCopier(kit);
     var handlers =
         new SignClickListener.Handlers(
-            new Elevators(kit), structures, new CookingPots(kit), new LightSwitches(kit));
+            new Elevators(kit), structures, new CookingPots(kit), new LightSwitches(kit, uses));
     var creation = new SignCreation(gatekeeper, CreationRules.standard(config));
     var events = plugin.getServer().getPluginManager();
     events.registerEvents(new SignWriteListener(creation, kit, protection, structures), plugin);

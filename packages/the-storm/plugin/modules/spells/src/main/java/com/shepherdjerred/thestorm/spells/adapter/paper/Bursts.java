@@ -29,7 +29,8 @@ final class Bursts {
           || parts.sealed().isSealed(target.getWorld())) {
         continue;
       }
-      if (parts.harm().strike(caster, target, Harm.Blow.none().withDamage(burst.damage()))) {
+      var blow = Harm.Blow.none().withDamage(burst.damage());
+      if (parts.harm().of(burst.spell()).strike(caster, target, blow)) {
         SpellKind.byId(burst.spell())
             .ifPresent(kind -> {
               var chest = target.getLocation().add(0, target.getHeight() / 2, 0);

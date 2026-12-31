@@ -90,7 +90,7 @@ public final class TetherTimer implements Listener {
         case Tethers.Yank.Pull(var velocity) -> {
           var pull =
               Harm.Blow.none().withVelocity(new Vector(velocity.x(), velocity.y(), velocity.z()));
-          if (!parts.harm().strike(caster, creature, pull)) {
+          if (!parts.harm().of(tether.spell()).strike(caster, creature, pull)) {
             tethers.release(tether.holder());
           }
         }

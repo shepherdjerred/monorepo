@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
@@ -92,6 +93,7 @@ public final class SpellsPaper {
     var waypoints = new Waypoints(store, async);
     var targets = new Targets(immune(config));
     var harm = new Harm(guard, state, context.time(), say);
+    SpellHitCounts.count(harm.hits(), context.services().require(GameCounters.class), server);
     var changes = context.services().require(BlockChanges.class);
     var fx = fx(config);
     var blocks =

@@ -233,7 +233,7 @@ public final class Spells {
     }
     var spells = new EnumMap<SpellKind, Spell>(SpellKind.class);
     FACTORIES.forEach((kind, factory) -> {
-      var spell = factory.build(kind, book, tools);
+      var spell = factory.build(kind, book, tools.forSpell(kind));
       if (spell.kind() != kind) {
         throw new IllegalStateException(kind + " built the spell for " + spell.kind());
       }
