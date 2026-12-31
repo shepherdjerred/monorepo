@@ -27,6 +27,7 @@ import {
   applyShardUpgrade,
   replaceTownsDirectory,
 } from "./domains.ts";
+import { applyGameCounters } from "./game-counters.ts";
 import { applyServerHealthSample } from "./health-samples.ts";
 import {
   applyCrystalBalance,
@@ -257,6 +258,10 @@ function dispatchIngestEvent(
     applyProtectionDenials(db, event);
     return;
   }
+  if (event.type === "game_counters") {
+    applyGameCounters(db, event);
+    return;
+  }
   if (event.type === "insights_snapshot") {
     applyInsightsSnapshot(db, event);
     return;
@@ -285,6 +290,7 @@ function dispatchPlayerEvent(
         | "rwf_match_completed"
         | "arena_run_completed"
         | "protection_denials"
+        | "game_counters"
         | "insights_snapshot"
         | "feature_action"
         | "connection_diagnostic";

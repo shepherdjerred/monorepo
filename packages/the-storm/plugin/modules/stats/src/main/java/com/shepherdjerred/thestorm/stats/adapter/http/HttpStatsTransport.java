@@ -14,7 +14,6 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -34,33 +33,33 @@ public final class HttpStatsTransport implements StatsTransport {
     this.endpoint = endpoint;
   }
 
-  private record Capabilities(
-      boolean staffEvidence,
-      boolean staffStanding,
-      @Nullable Boolean insights,
-      @Nullable Boolean connectionDiagnostics) {}
-
   @Override
   public CompletableFuture<Boolean> supportsConnectionDiagnostics() {
-    return capabilities().thenApply(value -> Boolean.TRUE.equals(value.connectionDiagnostics()));
+    return supports("connectionDiagnostics");
   }
 
   @Override
   public CompletableFuture<Boolean> supportsInsights() {
-    return capabilities().thenApply(value -> Boolean.TRUE.equals(value.insights()));
+    return supports("insights");
   }
 
   @Override
   public CompletableFuture<Boolean> supportsStaffEvidence() {
-    return capabilities().thenApply(Capabilities::staffEvidence);
+    return supports("staffEvidence");
   }
 
   @Override
   public CompletableFuture<Boolean> supportsStaffStanding() {
-    return capabilities().thenApply(Capabilities::staffStanding);
+    return supports("staffStanding");
   }
 
-  private CompletableFuture<Capabilities> capabilities() {
+  @Override
+  public CompletableFuture<Boolean> supportsGameCounters() {
+    return supports("gameCounters");
+  }
+
+  /** An older or unreachable storm-stats does not name the capability, which means no. */
+  private CompletableFuture<Boolean> supports(String capability) {
     var uri = endpoint.ingestUri().resolve(endpoint.ingestUri().getPath() + "/capabilities");
     var request =
         HttpRequest.newBuilder(uri)
@@ -72,9 +71,8 @@ public final class HttpStatsTransport implements StatsTransport {
         .sendAsync(request, HttpResponse.BodyHandlers.ofString())
         .thenApply(response ->
             response.statusCode() == 200
-                ? json.readValue(response.body(), Capabilities.class)
-                : new Capabilities(false, false, false, false))
-        .exceptionally(ignored -> new Capabilities(false, false, false, false));
+                && json.readTree(response.body()).path(capability).asBoolean(false))
+        .exceptionally(ignored -> false);
   }
 
   @Override

@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.protection.ProtectionDenials;
 import com.shepherdjerred.thestorm.core.world.TravelRoute;
 import com.shepherdjerred.thestorm.stats.app.ConnectionWire;
+import com.shepherdjerred.thestorm.stats.app.GameCounterWire;
 import com.shepherdjerred.thestorm.stats.app.InsightsWire;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementNamespace;
@@ -410,7 +411,6 @@ final class IngestContractTest {
             ts,
             ts,
             List.of(new StatsWire.ProtectionDenialRow("break", "claim", "town", 1L)));
-
     var feature =
         new InsightsWire.FeatureActionEvent(
             "feature_action", id, ts, new InsightsWire.Interaction(id, "shops", "bought"));
@@ -442,9 +442,9 @@ final class IngestContractTest {
             worldChange.type(),
             denials.type(),
             feature.type(),
-            insights.type());
+            insights.type(),
+            GameCounterWire.TYPE);
     assertThat(eventTypes).containsExactlyElementsOf(stringArray(contract.required("eventTypes")));
-
     var eventFields = contract.required("eventFields");
     assertJsonKeysMatch(eventFields.required("session_started"), started);
     assertJsonKeysMatch(eventFields.required("session_interval"), interval);

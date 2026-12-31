@@ -5348,6 +5348,15 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   minutes for each container pair and reason. Every 5 minutes the gained counts go to storm-stats as
   one `protection_denials` event. Reason `cancelled` is no longer recorded; storm-stats keeps it so
   earlier builds' batches and rows stay valid.
+- Gameplay totals are counted through `core.counters.GameCounters`, by subkey and world, with no
+  player or position. To add one, add a `GameCounter` constant with its subkey limit, call
+  `declare(counter, subkeys)` when the module enables, and call `add(counter, subkey, world)` on the
+  main thread. Subkeys must come from code or server content, never from players or player-chosen
+  names. An undeclared subkey, or one past the limit, is counted as `other`, adds to
+  `thestorm_game_counters_folded_total`, and logs one warning per counter. `GameCounterExport`
+  saves counts by hour every 10 seconds and on shutdown; an abrupt stop can lose the last 10
+  seconds. Every 5 minutes it queues them for storm-stats, if the capability endpoint accepts
+  `gameCounters`. Otherwise they stay in `stats_counter_pending` and go out later.
 
 ### Game health metrics
 

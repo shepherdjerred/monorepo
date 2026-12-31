@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.core.compute.ComputePool;
 import com.shepherdjerred.thestorm.core.compute.ComputeSettings;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.compute.PlatformComputePool;
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -191,6 +192,7 @@ final class StatsPaperTest {
     services.provide(GameMetrics.class, metrics);
     services.provide(ProtectionDenials.class, new ProtectionDenials(metrics));
     services.provide(TravelIntents.class, new TravelIntents(java.time.InstantSource.system()));
+    services.provide(GameCounters.class, new GameCounters(java.time.InstantSource.system()));
     services.provide(ServerHealthReadings.class, FakeServerHealthReadings.healthy());
     return services;
   }
@@ -216,7 +218,6 @@ final class StatsPaperTest {
     // Real human players join
     var alice = addHumanPlayer("Alice");
     var bob = addHumanPlayer("Bob");
-
     now.set(now.get().plusSeconds(45));
     var skylands = server.getWorld("skylands");
     assertThat(skylands).isNotNull();
@@ -237,7 +238,6 @@ final class StatsPaperTest {
         .callEvent(
             new PlayerGameModeChangeEvent(
                 alice, GameMode.SURVIVAL, PlayerGameModeChangeEvent.Cause.COMMAND, null));
-
     // Survival PvP kill: Alice kills Bob with a diamond sword
     alice.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND_SWORD));
     bob.setKiller(alice);

@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
 import com.shepherdjerred.thestorm.stats.app.InsightsWire;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
+import com.shepherdjerred.thestorm.stats.app.StatsTransport;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -23,6 +24,7 @@ final class StatsExports implements AutoCloseable {
   private final InsightsExporter exporter;
   private final Cancellable staffTask;
   private final Runnable unsubscribe;
+  private final GameCounterExport counters;
   private volatile boolean stopped;
   private volatile boolean insightsSupported;
 
@@ -42,6 +44,7 @@ final class StatsExports implements AutoCloseable {
                 shops));
     staffTask = scheduleStaffExport();
     unsubscribe = context.analytics().observeInteractions(this::recordFeatureAction);
+    counters = new GameCounterExport(context, service, ids);
   }
 
   // Confirm receiver support once so transient failures do not disable local queueing.
@@ -51,7 +54,9 @@ final class StatsExports implements AutoCloseable {
     var id = ids.get();
     var now = context.time().instant();
     var ready =
-        insightsSupported ? CompletableFuture.completedFuture(true) : service.supportsInsights();
+        insightsSupported
+            ? CompletableFuture.completedFuture(true)
+            : service.supports(StatsTransport::supportsInsights);
     var _ =
         ready
             .thenCompose(supported -> {
@@ -115,9 +120,9 @@ final class StatsExports implements AutoCloseable {
             () -> {
               var _ =
                   service
-                      .supportsStaffEvidence()
+                      .supports(StatsTransport::supportsStaffEvidence)
                       .thenCombine(
-                          service.supportsStaffStanding(),
+                          service.supports(StatsTransport::supportsStaffStanding),
                           (evidence, standing) -> new boolean[] {evidence, standing})
                       .thenCompose(supported -> {
                         if (!supported[0]) return CompletableFuture.completedFuture(0);
@@ -140,5 +145,6 @@ final class StatsExports implements AutoCloseable {
     stopped = true;
     unsubscribe.run();
     staffTask.cancel();
+    counters.close();
   }
 }

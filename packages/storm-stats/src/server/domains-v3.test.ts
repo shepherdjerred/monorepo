@@ -65,6 +65,11 @@ import {
   SeasonalStandingSnapshotSchema,
   SeasonalUpcomingEventSnapshotSchema,
 } from "@shepherdjerred/storm-stats/shared/ingest-seasonal-schemas.ts";
+import {
+  GameCounterRowSchema,
+  GameCounterTrackedSchema,
+  GameCountersEventSchema,
+} from "@shepherdjerred/storm-stats/shared/ingest-game-counters.ts";
 import * as gameplay from "@shepherdjerred/storm-stats/shared/ingest-gameplay.ts";
 import {
   CombatEventSchema,
@@ -171,6 +176,15 @@ test("schemaVersion 3 Zod schemas match contracts/ingest-v1.json 1-to-1", () => 
   );
   expect(Object.keys(ProtectionDenialRowSchema.shape)).toEqual(
     INGEST_CONTRACT.protectionDenialFields,
+  );
+  expect(Object.keys(GameCountersEventSchema.shape)).toEqual(
+    INGEST_CONTRACT.eventFields.game_counters,
+  );
+  expect(Object.keys(GameCounterRowSchema.shape)).toEqual(
+    INGEST_CONTRACT.gameCounterFields,
+  );
+  expect(Object.keys(GameCounterTrackedSchema.shape)).toEqual(
+    INGEST_CONTRACT.gameCounterTrackedFields,
   );
 
   expect(Object.keys(RwfMatchPlayerSchema.shape)).toEqual(

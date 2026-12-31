@@ -120,6 +120,11 @@
   ],
   "protectionLands": ["town", "camp", "region", "none", "unknown"],
   "maxProtectionDenialRows": 256,
+  "maxGameCounters": 64,
+  "maxGameCounterRows": 256,
+  "maxGameCounterSubkeyLength": 64,
+  "gameCounterKeyPattern": "^[a-z][a-z0-9_]{0,47}$",
+  "gameCounterSubkeyPattern": "^(?!.*[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12})[a-z][a-z0-9_]*(?:[.:/>-][a-z][a-z0-9_]*)*$",
   "maxFriendPairs": 4096,
   "maxShopTrades": 250,
   "featureActions": [
@@ -181,7 +186,8 @@
     "world_change",
     "protection_denials",
     "feature_action",
-    "insights_snapshot"
+    "insights_snapshot",
+    "game_counters"
   ],
   "batchFields": [
     "schemaVersion",
@@ -473,6 +479,14 @@
       "friendships",
       "trades",
       "moreTrades"
+    ],
+    "game_counters": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "bucketStart",
+      "counts",
+      "tracked"
     ]
   },
   "friendPairFields": ["playerLow", "playerHigh", "since"],
@@ -532,6 +546,8 @@
     "survivalXp"
   ],
   "protectionDenialFields": ["action", "reason", "land", "count"],
+  "gameCounterFields": ["key", "subkey", "world", "count"],
+  "gameCounterTrackedFields": ["key", "since"],
   "playerSnapshotFields": [
     "playerUuid",
     "playerName",

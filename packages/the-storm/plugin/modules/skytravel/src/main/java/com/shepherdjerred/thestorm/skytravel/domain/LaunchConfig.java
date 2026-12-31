@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.skytravel.domain;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 
 /** Shared tower catalog. Only commissioned towers become public controls or map markers. */
 public record LaunchConfig(
@@ -51,6 +52,11 @@ public record LaunchConfig(
           || Math.abs(button.y() - pad.y()) > 2)
         throw new IllegalArgumentException("Invalid launch tower " + id);
       entrances = List.copyOf(entrances);
+    }
+
+    /** The tower's name in gameplay totals: its id in lowercase. */
+    public String counterKey() {
+      return id.toLowerCase(Locale.ROOT);
     }
 
     /** Standing within the three by three launch pad, rather than beside its button. */

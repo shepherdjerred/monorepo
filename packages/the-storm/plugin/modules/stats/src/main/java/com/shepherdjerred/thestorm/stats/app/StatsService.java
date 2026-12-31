@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -230,22 +231,12 @@ public final class StatsService implements AutoCloseable {
         "save " + wireEvent.type());
   }
 
-  public CompletableFuture<Boolean> supportsInsights() {
+  /** Whether storm-stats has {@code capability}; false while it is unconfigured or unreachable. */
+  public CompletableFuture<Boolean> supports(
+      Function<StatsTransport, CompletableFuture<Boolean>> capability) {
     return stopped || transport == null
         ? CompletableFuture.completedFuture(false)
-        : transport.supportsInsights();
-  }
-
-  public CompletableFuture<Boolean> supportsStaffEvidence() {
-    return stopped || transport == null
-        ? CompletableFuture.completedFuture(false)
-        : transport.supportsStaffEvidence();
-  }
-
-  public CompletableFuture<Boolean> supportsStaffStanding() {
-    return stopped || transport == null
-        ? CompletableFuture.completedFuture(false)
-        : transport.supportsStaffStanding();
+        : capability.apply(transport);
   }
 
   public void recordSpellCast(UUID playerUuid, String spellId) {

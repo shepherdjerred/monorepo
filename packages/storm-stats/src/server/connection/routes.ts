@@ -56,6 +56,7 @@ export function registerIngestCapabilities(
         staffStanding: true,
         insights: true,
         connectionDiagnostics: true,
+        gameCounters: true,
       },
       200,
       {

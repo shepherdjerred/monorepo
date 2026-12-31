@@ -195,6 +195,17 @@ The Activity page's **New Player Journey** panel groups players by first session
 
 Both are stored one row per event (`world_changes`) or per event row (`protection_denials`, keyed by event, action, reason and land). The `processed_events` ledger applies each event once, so a replayed batch never double counts. The Server Health page shows the public aggregates for its selected window; per-player unexpected changes are only on the staff listener.
 
+## Gameplay Totals
+
+`game_counters` events carry anonymous totals: how often something (`key`, `subkey`) happened in a world during one UTC hour. The first is launch tower flights by tower. The game owns the list of keys (`GameCounter` in The Storm's core), so a new counter needs no contract or schema change here.
+
+- **No players or places:** the event has no player, name or position field. Subkeys are words the game declared in code. The contract pattern refuses UUIDs and coordinates, but it can't recognize a name, so the game must never declare player text.
+- **No double counting:** counts add to their hour in `game_counters`. The `processed_events` ledger applies each event once, in the same transaction.
+- **Bounded rows:** each counter has a subkey limit in the game. Counts past it, or with an undeclared subkey, arrive as `other`.
+- **Tracked since:** `stats_collection_coverage` has a `counter:<key>` row. `tracked_since` is when the game began counting, and `updated_at` is the time up to which every count has arrived. No row means the counter is not collected, which is different from zero.
+
+The game sends these only after `GET /api/v1/ingest/capabilities` answers `gameCounters: true`. Until then it keeps the counts in its own database, so either side can deploy first.
+
 ## Player Heads
 
 Player snapshots carry `skinTextureHash` (`playerSnapshotFields`): the Mojang texture id of the player's skin, lowercase hex, 16-64 characters. `null` means no custom skin is known, so the site draws its generated avatar; that is the intended display, not a fallback. Plugin builds that predate the field omit the key. Only a non-null hash updates `players.skin_texture_hash`, so an absent key or a `null` never erases a known skin, and an out-of-order snapshot never rewinds it.

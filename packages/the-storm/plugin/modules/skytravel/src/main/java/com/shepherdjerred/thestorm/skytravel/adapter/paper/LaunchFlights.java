@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.skytravel.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.counters.GameCounter;
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -53,6 +55,7 @@ public final class LaunchFlights implements Listener {
   private final CombatStatus combat;
   private final ManagedGameplay flags;
   private final FlightChecks checks;
+  private final GameCounters counters;
   private final Map<UUID, FlightLease> flights = new HashMap<>();
   private final Map<UUID, Pending> pending = new HashMap<>();
   private final Map<UUID, Pending> committing = new HashMap<>();
@@ -69,6 +72,10 @@ public final class LaunchFlights implements Listener {
     this.checks = checks;
     combat = context.services().require(CombatStatus.class);
     flags = context.services().require(ManagedGameplay.class);
+    counters = context.services().require(GameCounters.class);
+    counters.declare(
+        GameCounter.LAUNCH_TOWER_FLIGHTS,
+        config.towers().stream().map(LaunchConfig.Tower::counterKey).toList());
   }
 
   public void start() {
@@ -260,6 +267,10 @@ public final class LaunchFlights implements Listener {
                   if (!assistChecks(player)) return;
                   player.setFallDistance(0);
                   player.setVelocity(new Vector(0, 3.5, 0));
+                  counters.add(
+                      GameCounter.LAUNCH_TOWER_FLIGHTS,
+                      writing.tower().counterKey(),
+                      player.getWorld());
                   player.sendMessage(Component.text(SkytravelCopy.launchStarted()));
                 },
                 context.scheduler().mainThread());

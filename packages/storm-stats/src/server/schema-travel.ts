@@ -1,10 +1,12 @@
 import type { Database } from "bun:sqlite";
 
 /**
- * World travel and protection refusal telemetry. `CREATE ... IF NOT EXISTS`
- * adds both tables to existing databases on the next start. Each applier runs
- * once per event id (the `processed_events` ledger), and the primary keys
- * repeat that guarantee so a replayed batch can never double count.
+ * World travel, protection refusals and anonymous gameplay totals. `CREATE ...
+ * IF NOT EXISTS` adds the tables to existing databases on the next start. Each
+ * applier runs once per event id (the `processed_events` ledger), so a replayed
+ * batch can never double count. `world_changes` and `protection_denials` repeat
+ * that guarantee in their primary keys; `game_counters` adds events together
+ * per UTC hour, so there the ledger is the only guard.
  */
 export function initializeTravelSchema(db: Database): void {
   db.run(`CREATE TABLE IF NOT EXISTS world_changes (
@@ -38,7 +40,18 @@ export function initializeTravelSchema(db: Database): void {
     PRIMARY KEY (event_id, action, reason, land)
   );
   CREATE INDEX IF NOT EXISTS idx_protection_denials_occurred
-    ON protection_denials(occurred_at);`);
+    ON protection_denials(occurred_at);
+  CREATE TABLE IF NOT EXISTS game_counters (
+    counter TEXT NOT NULL,
+    subkey TEXT NOT NULL,
+    world TEXT NOT NULL,
+    bucket_start TEXT NOT NULL,
+    pacific_day TEXT NOT NULL,
+    count INTEGER NOT NULL CHECK (count > 0),
+    PRIMARY KEY (counter, subkey, world, bucket_start)
+  ) WITHOUT ROWID;
+  CREATE INDEX IF NOT EXISTS idx_game_counters_day
+    ON game_counters(counter, pacific_day);`);
 }
 
 export type WorldChangeRow = {
