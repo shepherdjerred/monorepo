@@ -42,6 +42,7 @@ describe("matching", () => {
     date: "2030-01-10",
     amountCents: -700n,
     pending: false,
+    merchant: "Shop",
     statement: null,
     sourceIds: { csv: "c1" },
   };
@@ -52,6 +53,7 @@ describe("matching", () => {
     date: "2030-01-12",
     amountCents: -700n,
     pending: false,
+    merchant: "Shop",
     statement: null,
   };
 
@@ -124,6 +126,11 @@ describe("matching", () => {
         part("b", -400n, "SHOP 2"),
       ]),
     ).toEqual([]);
+    // Another shop's charge can equal the sum by chance, even in the same city.
+    for (const statement of [null, "PHARMACY 22 EXAMPLE SHOP CITY"]) {
+      const other = { ...incoming, merchant: "Example Pharmacy", statement };
+      expect(findExistingRows(other, parts)).toEqual([]);
+    }
     const claimed = parts.map((row) => ({
       ...row,
       sourceIds: { simplefin: "s1" },

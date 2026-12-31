@@ -68,6 +68,7 @@ export type LedgerRow = {
   readonly date: string; // YYYY-MM-DD
   readonly amountCents: Cents;
   readonly pending: boolean;
+  readonly merchant: string;
   /** The bank's own wording, which the parts of a split charge share. */
   readonly statement: string | null;
   /** The id each source gave this row, keyed by source. */
@@ -83,6 +84,7 @@ export type IncomingRow = {
   readonly purchaseDate?: string | undefined;
   readonly amountCents: Cents;
   readonly pending: boolean;
+  readonly merchant: string;
   readonly statement: string | null;
 };
 
@@ -106,6 +108,22 @@ function sumOf(rows: readonly LedgerRow[]): Cents {
   return rows.reduce((total, row) => total + row.amountCents, 0n);
 }
 
+type Named = Pick<LedgerRow, "merchant" | "statement">;
+
+function wordsIn(text: string): readonly string[] {
+  return text.toLowerCase().match(/\p{L}{3,}/gu) ?? [];
+}
+
+/** Words naming the shop. A statement ends in codes and places, so it gives two. */
+function shopWords({ merchant, statement }: Named): readonly string[] {
+  return [...wordsIn(merchant), ...wordsIn(statement ?? "").slice(0, 2)];
+}
+
+function maySameShop(a: Named, b: Named): boolean {
+  const names = new Set(shopWords(a));
+  return shopWords(b).some((word) => names.has(word));
+}
+
 /**
  * Imported history can hold one charge as several rows, one per item, while the
  * bank reports the total. Another charge may share the shop and day, so the
@@ -121,7 +139,8 @@ function findSplitCharge(
         row.accountId === incoming.accountId &&
         row.statement !== null &&
         row.sourceIds[incoming.source] === undefined &&
-        incomingGap(incoming, row.date) <= DUPLICATE_WINDOW_DAYS,
+        incomingGap(incoming, row.date) <= DUPLICATE_WINDOW_DAYS &&
+        maySameShop(incoming, row),
     ),
     (row) => `${row.date} ${row.statement ?? ""}`,
   );

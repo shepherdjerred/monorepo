@@ -157,6 +157,24 @@ describe("source health", () => {
     });
   });
 
+  it("needs a login at every institution that lost it, even with no accounts", async () => {
+    const { sync, source } = setup();
+    const names = ["Example Brokerage", "Second Broker"];
+    await sync(
+      [],
+      names.map((institutionName) => ({
+        kind: "needs_auth" as const,
+        adapterKey: "snaptrade",
+        institutionName,
+        message: "Reconnect it",
+        detectedAt: NOW.toISOString(),
+      })),
+    );
+    for (const name of names) {
+      expect(await source(name)).toMatchObject({ status: "needs_login" });
+    }
+  });
+
   it("is out of date when a working source repeats an old balance", async () => {
     const { account, sync, source } = setup();
     await account("Retirement Plan", "retirement");
@@ -239,6 +257,51 @@ describe("estimated balances", () => {
       isUpdate: true,
     });
     expect(fake.state.accounts.get(card.id)?.balanceCents).toBe(-2400n);
+  });
+
+  it("leaves a charge held item by item alone when an update arrives", async () => {
+    const { fake, store, account } = setup();
+    const card = await account("Example Card", "credit_card");
+    for (const [id, amountCents] of [
+      ["a", -300n],
+      ["b", -400n],
+    ] as const) {
+      await fake.prisma.transaction.create({
+        data: {
+          accountId: card.id,
+          date: new Date("2030-04-19T00:00:00.000Z"),
+          amountCents,
+          merchantName: "Example Shop",
+          originalStatement: "EXAMPLE SHOP 001",
+          needsReview: false,
+          dedupHash: id,
+        },
+      });
+    }
+    const update = (amount: number) =>
+      store.ingestWalletFeed({
+        id: "w1",
+        merchant: "Example Shop",
+        amount,
+        accountId: "Example Card",
+        occurredAt: "2030-04-19",
+        isUpdate: true,
+      });
+    const rows = () =>
+      [...fake.state.transactions.values()].map((row) => [
+        row.amountCents,
+        row.needsReview,
+      ]);
+    await update(-7);
+    expect(rows()).toEqual([
+      [-300n, false],
+      [-400n, false],
+    ]);
+    await update(-8);
+    expect(rows()).toEqual([
+      [-300n, true],
+      [-400n, true],
+    ]);
   });
 
   it("leaves an account with no known balance alone", async () => {

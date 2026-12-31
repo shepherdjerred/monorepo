@@ -138,8 +138,18 @@ export async function ingestWalletFeedTx(
       confidence: 0.96,
     },
   });
-  if (!row.created && event.isUpdate === true) {
+  if (row.matched.length === 1 && event.isUpdate === true) {
     return updateWalletFeedTx(tx, row.id, event, now);
+  }
+  // Only a person can say which item a changed total belongs to.
+  const held = row.matched.reduce((sum, part) => sum + part.amountCents, 0n);
+  if (held !== amountCents && row.matched.length > 1) {
+    for (const part of row.matched) {
+      await tx.transaction.update({
+        where: { id: part.id },
+        data: { needsReview: true },
+      });
+    }
   }
   await refreshEstimatedBalance(tx, targetAccount.id, now);
   await tx.auditEvent.create({

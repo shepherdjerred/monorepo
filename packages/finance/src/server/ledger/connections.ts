@@ -1,7 +1,10 @@
 /** Keeps one connection row per institution a source reaches. */
 
 import type { SyncConnection as PrismaSyncConnection } from "#generated/prisma/client.ts";
-import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/ports/types.ts";
+import type {
+  ConnectorDriftSignal,
+  ConnectorSyncResult,
+} from "@shepherdjerred/finance/connectors/ports/types.ts";
 import type {
   FinancePrismaClient,
   FinancePrismaTx,
@@ -63,7 +66,7 @@ export async function recordSync(
   const logins = result.driftSignals.filter(
     (signal) => signal.kind === "needs_auth",
   );
-  const attributed = new Set<string>();
+  const attributed = new Set<ConnectorDriftSignal>();
   const connectionIds = new Map<string, string>();
   const institutions = new Set(
     result.accounts.map((account) => account.institutionName),
@@ -74,7 +77,7 @@ export async function recordSync(
         signal.institutionName === institution ||
         signal.message.toLowerCase().includes(institution.toLowerCase()),
     );
-    if (login !== undefined) attributed.add(login.message);
+    if (login !== undefined) attributed.add(login);
     connectionIds.set(
       institution,
       await saveConnection(tx, source, institution, {
@@ -84,11 +87,12 @@ export async function recordSync(
       }),
     );
   }
-  const unattributed = logins.find((signal) => !attributed.has(signal.message));
-  if (unattributed !== undefined) {
-    await saveConnection(tx, source, unattributed.institutionName ?? null, {
+  // An institution without a login may report no accounts at all.
+  for (const signal of logins) {
+    if (attributed.has(signal)) continue;
+    await saveConnection(tx, source, signal.institutionName ?? null, {
       status: "disconnected",
-      lastError: unattributed.message,
+      lastError: signal.message,
     });
   }
   return connectionIds;
