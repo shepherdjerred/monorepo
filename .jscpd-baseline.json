@@ -1228,10 +1228,6 @@
       "clones": 1,
       "tokens": 66
     },
-    "packages/tasknotes-server/src/__tests__/v1-sync-extended.test.ts|packages/tasknotes-server/src/__tests__/v1-sync.test.ts": {
-      "clones": 1,
-      "tokens": 66
-    },
     "packages/tasknotes-server/src/__tests__/v1-tokens-audit.integration.test.ts|packages/tasknotes-server/src/__tests__/v1-voice-notes.integration.test.ts": {
       "clones": 1,
       "tokens": 66

@@ -23,6 +23,7 @@ import {
   deleteInMemoryTimestamped,
   ensureInMemoryUser,
   mutateInMemoryWithAudit,
+  toPromise,
 } from "./in-memory-store-core.ts";
 import * as tasks from "./in-memory-tasks.ts";
 import * as tokensAudit from "./in-memory-tokens-audit.ts";
@@ -77,7 +78,6 @@ export class InMemoryFacetStore implements V1.FacetStore {
   lockUser(_userId: string): Promise<void> {
     return Promise.resolve();
   }
-
   getSyncSequence(userId: string): Promise<bigint> {
     return Promise.resolve(this.state.users.get(userId)?.syncSequence ?? 0n);
   }
@@ -163,14 +163,14 @@ export class InMemoryFacetStore implements V1.FacetStore {
   }
 
   createTask(data: V1.CreateTaskInput): Promise<Task> {
-    return Promise.resolve(tasks.createInMemoryTask(this.secondaryCtx(), data));
+    return toPromise(() => tasks.createInMemoryTask(this.secondaryCtx(), data));
   }
   updateTask(
     id: string,
     userId: string,
     data: V1.UpdateTaskInput,
   ): Promise<Task | null> {
-    return Promise.resolve(
+    return toPromise(() =>
       tasks.updateInMemoryTask(
         this.secondaryCtx(),
         this.state.attachments,
@@ -184,7 +184,7 @@ export class InMemoryFacetStore implements V1.FacetStore {
     userId: string,
     completedAt?: Date,
   ): Promise<Task | null> {
-    return Promise.resolve(
+    return toPromise(() =>
       tasks.completeInMemoryTask(
         this.secondaryCtx(),
         this.state.attachments,
@@ -234,7 +234,7 @@ export class InMemoryFacetStore implements V1.FacetStore {
   }
 
   createProject(data: V1.CreateProjectInput): Promise<Project> {
-    return Promise.resolve(
+    return toPromise(() =>
       sec.createInMemoryProject(this.secondaryCtx(), data),
     );
   }
@@ -243,7 +243,7 @@ export class InMemoryFacetStore implements V1.FacetStore {
     userId: string,
     data: V1.UpdateProjectInput,
   ): Promise<Project | null> {
-    return Promise.resolve(
+    return toPromise(() =>
       sec.updateInMemoryProject(this.secondaryCtx(), id, userId, data),
     );
   }
@@ -269,7 +269,7 @@ export class InMemoryFacetStore implements V1.FacetStore {
   }
 
   createSection(data: V1.CreateSectionInput): Promise<Section> {
-    return Promise.resolve(
+    return toPromise(() =>
       sec.createInMemorySection(this.secondaryCtx(), data),
     );
   }
@@ -278,7 +278,7 @@ export class InMemoryFacetStore implements V1.FacetStore {
     userId: string,
     data: V1.UpdateSectionInput,
   ): Promise<Section | null> {
-    return Promise.resolve(
+    return toPromise(() =>
       sec.updateInMemorySection(this.secondaryCtx(), id, userId, data),
     );
   }
@@ -304,14 +304,14 @@ export class InMemoryFacetStore implements V1.FacetStore {
   }
 
   createLabel(data: V1.CreateLabelInput): Promise<Label> {
-    return Promise.resolve(sec.createInMemoryLabel(this.secondaryCtx(), data));
+    return toPromise(() => sec.createInMemoryLabel(this.secondaryCtx(), data));
   }
   updateLabel(
     id: string,
     userId: string,
     data: V1.UpdateLabelInput,
   ): Promise<Label | null> {
-    return Promise.resolve(
+    return toPromise(() =>
       sec.updateInMemoryLabel(this.secondaryCtx(), id, userId, data),
     );
   }
@@ -330,7 +330,7 @@ export class InMemoryFacetStore implements V1.FacetStore {
   }
 
   createFilter(data: V1.CreateFilterInput): Promise<Filter> {
-    return Promise.resolve(
+    return toPromise(() =>
       remFlt.createInMemoryFilter(this.secondaryCtx(), data),
     );
   }
@@ -339,7 +339,7 @@ export class InMemoryFacetStore implements V1.FacetStore {
     userId: string,
     data: V1.UpdateFilterInput,
   ): Promise<Filter | null> {
-    return Promise.resolve(
+    return toPromise(() =>
       remFlt.updateInMemoryFilter(this.secondaryCtx(), id, userId, data),
     );
   }
@@ -370,7 +370,7 @@ export class InMemoryFacetStore implements V1.FacetStore {
   createVoiceNote(
     data: V1.CreateVoiceNoteInput,
   ): Promise<V1.CreateVoiceNoteResult> {
-    return Promise.resolve(
+    return toPromise(() =>
       voiceNotes.createInMemoryVoiceNote(
         this.secondaryCtx(),
         this.state.voiceNoteAudio,
@@ -383,7 +383,7 @@ export class InMemoryFacetStore implements V1.FacetStore {
     userId: string,
     data: V1.UpdateVoiceNoteInput,
   ): Promise<VoiceNote | null> {
-    return Promise.resolve(
+    return toPromise(() =>
       voiceNotes.updateInMemoryVoiceNote(this.secondaryCtx(), id, userId, data),
     );
   }

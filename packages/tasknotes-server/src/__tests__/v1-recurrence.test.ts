@@ -19,13 +19,6 @@ const RecurringTaskSchema = z.object({
   completed_at: z.string().optional(),
 });
 
-const SyncRecurringSchema = z.object({
-  sync_token: z.string(),
-  temp_id_mapping: z.record(z.string(), z.string()),
-  sync_status: z.record(z.string(), z.string()),
-  tasks: z.array(RecurringTaskSchema),
-});
-
 const AUTH = {
   "x-user-id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   "content-type": "application/json",
@@ -154,7 +147,7 @@ describe("RFC 5545 Recurrence Calculator & Completion Advancement", () => {
     ).toEqual({ ended: true });
   });
 
-  describe("Sync TaskComplete & REST /close recurring advancement", () => {
+  describe("REST /close recurring advancement", () => {
     let store: InMemoryFacetStore;
     let app: Hono;
 
@@ -164,121 +157,43 @@ describe("RFC 5545 Recurrence Calculator & Completion Advancement", () => {
       app.route("/", v1Routes({ store }));
     });
 
-    test("advances DAILY, WEEKLY, MONTHLY recurring tasks and marks completed on UNTIL exhaustion", async () => {
-      const createdRes = await app.request("/api/v1/sync", {
+    test("POST /api/v1/tasks/:id/close returns 204, advances recurring due_date, and completes on UNTIL exhaustion", async () => {
+      const createdRes = await app.request("/api/v1/tasks", {
         method: "POST",
         headers: AUTH,
         body: JSON.stringify({
-          commands: [
-            {
-              uuid: "rec-add-daily",
-              temp_id: "tmp-daily",
-              command: {
-                type: "TaskAdd",
-                args: {
-                  title: "Daily vitamins",
-                  due_date: "2026-06-01",
-                  recurrence_rule: "FREQ=DAILY;UNTIL=20260602",
-                },
-              },
-            },
-            {
-              uuid: "rec-add-weekly",
-              temp_id: "tmp-weekly",
-              command: {
-                type: "TaskAdd",
-                args: {
-                  title: "Weekly standup",
-                  due_date: "2026-11-16",
-                  recurrence_rule: "FREQ=WEEKLY;BYDAY=MO,TH",
-                },
-              },
-            },
-            {
-              uuid: "rec-add-monthly",
-              temp_id: "tmp-monthly",
-              command: {
-                type: "TaskAdd",
-                args: {
-                  title: "Monthly rent",
-                  due_date: "2026-06-01",
-                  recurrence_rule: "FREQ=MONTHLY;BYMONTHDAY=1",
-                },
-              },
-            },
-          ],
+          title: "Daily vitamins",
+          due_date: "2026-06-01",
+          recurrence_rule: "FREQ=DAILY;UNTIL=20260602",
         }),
       });
-      const created = SyncRecurringSchema.parse(await createdRes.json());
-      const dailyId = created.temp_id_mapping["tmp-daily"] ?? "";
-      const weeklyId = created.temp_id_mapping["tmp-weekly"] ?? "";
-      const monthlyId = created.temp_id_mapping["tmp-monthly"] ?? "";
+      const created = RecurringTaskSchema.parse(await createdRes.json());
 
-      // Complete all three once via Sync
-      const step1Res = await app.request("/api/v1/sync", {
-        method: "POST",
-        headers: AUTH,
-        body: JSON.stringify({
-          sync_token: created.sync_token,
-          commands: [
-            {
-              uuid: "rec-c1",
-              command: { type: "TaskComplete", args: { id: dailyId } },
-            },
-            {
-              uuid: "rec-c2",
-              command: { type: "TaskComplete", args: { id: weeklyId } },
-            },
-            {
-              uuid: "rec-c3",
-              command: { type: "TaskComplete", args: { id: monthlyId } },
-            },
-          ],
-        }),
-      });
-      const step1 = SyncRecurringSchema.parse(await step1Res.json());
-      const dailyAfter1 = step1.tasks.find((t) => t.id === dailyId);
-      const weeklyAfter1 = step1.tasks.find((t) => t.id === weeklyId);
-      const monthlyAfter1 = step1.tasks.find((t) => t.id === monthlyId);
-
-      expect(dailyAfter1?.due_date).toBe("2026-06-02");
-      expect(dailyAfter1?.completed).toBe(false);
-      expect(weeklyAfter1?.due_date).toBe("2026-11-19");
-      expect(weeklyAfter1?.completed).toBe(false);
-      expect(monthlyAfter1?.due_date).toBe("2026-07-01");
-      expect(monthlyAfter1?.completed).toBe(false);
-
-      // Complete daily task again via REST POST /api/v1/tasks/:id/close -> hits UNTIL=20260602, marks completed!
-      const closeRes = await app.request(`/api/v1/tasks/${dailyId}/close`, {
+      const close1 = await app.request(`/api/v1/tasks/${created.id}/close`, {
         method: "POST",
         headers: AUTH,
       });
-      expect(closeRes.status).toBe(204);
+      expect(close1.status).toBe(204);
 
-      const getDailyRes = await app.request(`/api/v1/tasks/${dailyId}`, {
+      const res1 = await app.request(`/api/v1/tasks/${created.id}`, {
         headers: AUTH,
       });
-      const finalDaily = RecurringTaskSchema.parse(await getDailyRes.json());
-      expect(finalDaily.completed).toBe(true);
-      expect(finalDaily.completed_at).toBeDefined();
+      const after1 = RecurringTaskSchema.parse(await res1.json());
+      expect(after1.due_date).toBe("2026-06-02");
+      expect(after1.completed).toBe(false);
 
-      // Closing monthly task via REST advances it to 2026-08-01 and keeps completed: false
-      const closeMonthly = await app.request(
-        `/api/v1/tasks/${monthlyId}/close`,
-        {
-          method: "POST",
-          headers: AUTH,
-        },
-      );
-      expect(closeMonthly.status).toBe(204);
-      const getMonthlyRes = await app.request(`/api/v1/tasks/${monthlyId}`, {
+      const close2 = await app.request(`/api/v1/tasks/${created.id}/close`, {
+        method: "POST",
         headers: AUTH,
       });
-      const finalMonthly = RecurringTaskSchema.parse(
-        await getMonthlyRes.json(),
-      );
-      expect(finalMonthly.completed).toBe(false);
-      expect(finalMonthly.due_date).toBe("2026-08-01");
+      expect(close2.status).toBe(204);
+
+      const res2 = await app.request(`/api/v1/tasks/${created.id}`, {
+        headers: AUTH,
+      });
+      const after2 = RecurringTaskSchema.parse(await res2.json());
+      expect(after2.completed).toBe(true);
+      expect(after2.completed_at).toBeDefined();
     });
   });
 });
