@@ -63,3 +63,19 @@ export function preserveRawJson<T>(schema: z.ZodType<T>): z.ZodType<T> {
     return z.NEVER;
   });
 }
+
+/**
+ * `raw` with only the fields `schema` knows, at every depth. For a document
+ * that mustn't carry something nobody has looked at yet. Throws when a known
+ * field is wrong.
+ */
+export function withoutUnknownFields<T>(schema: z.ZodType<T>, raw: unknown): T {
+  const candidate: unknown = structuredClone(raw);
+  const first = schema.safeParse(candidate);
+  if (first.success) return first.data;
+  for (const issue of first.error.issues) {
+    if (issue.code === "unrecognized_keys")
+      removeUnrecognized(candidate, issue);
+  }
+  return schema.parse(candidate);
+}
