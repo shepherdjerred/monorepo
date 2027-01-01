@@ -18,6 +18,7 @@ import { getGeneratedScoutShowcaseAssetSrc } from "#src/data/scout-showcase.ts";
 import { loadShowcaseVariantManifest } from "#src/data/scout-showcase-variant-manifest.ts";
 import { showcaseSrcSet } from "#src/data/scout-showcase-variants.ts";
 import { APP_LOGIN_URL } from "#src/lib/marketing-constants.ts";
+import { LIVE_REGION_CODES, LIVE_REGION_COUNT } from "#src/lib/live-regions.ts";
 
 const postmatchImg = getGeneratedScoutShowcaseAssetSrc(
   "ranked-solo-1-postmatch",
@@ -33,48 +34,55 @@ const comparisonRows = [
     feature: "Setup & server management",
     scout:
       "Web dashboard + focused Discord slash commands — configure channels, players, and filters visually.",
-    zoe: "Centered around Discord slash commands and in-channel info-panel configuration.",
+    zoe: "Discord slash commands, plus a web dashboard.",
   },
   {
     feature: "Adding a friend group",
-    scout: "Automatic friend discovery after entering one Riot ID.",
-    zoe: "Manual player registration per Discord member or Riot account.",
+    scout: "Enter one Riot ID, then pick from suggested teammates.",
+    zoe: "Register each player with /create player, or let members use /register.",
   },
   {
     feature: "Post-match Discord cards",
     scout:
       "High-resolution rendered scoreboard images showing full teams, items, damage, gold, CS, ranks, and LP deltas.",
-    zoe: "Discord embeds, rank updates, and live/post-game text summaries.",
+    zoe: "LP change and new rank after each ranked game, with champion, KDA, CS, and build. A match history channel adds full scoreboards.",
   },
   {
     feature: "Queue filters & channel routing",
     scout:
-      "Per-channel queue filters: track Solo/Duo, Flex, Clash, or Arena and exclude ARAM with a few clicks.",
-    zoe: "Channel-based tracking and info-panels configured via bot commands.",
+      "Per-channel queue filters: track Solo/Duo, Flex, Clash, or Arena and exclude ARAM with a few clicks. Riot doesn’t publish every Clash result, so some Clash games get a pre-match card only.",
+    zoe: "Ranked posts and live game cards can be filtered by game type.",
   },
   {
     feature: "Weekly summaries & competitions",
     scout:
       "Built-in scheduled weekly Discord reports plus custom date-range and season climb competitions.",
-    zoe: "Server rank leaderboards and ongoing live status panels.",
+    zoe: "Weekly and monthly LP recaps, leaderboards, and bets on friends’ games.",
   },
   {
-    feature: "Match Q&A & deep analytics",
-    scout:
-      "Built-in Explore AI Q&A and /scout ask to query recorded server match history in natural language.",
-    zoe: "Focused on live game tracking, player stats lookups, and server info-panels.",
-  },
-  {
-    feature: "Riot regions & languages",
-    scout:
-      "All 11 Riot regions (EUW, EUNE, NA, KR, BR, LAS, LAN, OCE, JP, SG, RU) with international Riot ID support.",
-    zoe: "Broad Riot region coverage for international League servers.",
+    feature: "Riot regions",
+    scout: `${LIVE_REGION_COUNT} regions: ${LIVE_REGION_CODES}.`,
+    zoe: "EUW, EUNE, NA, BR, KR, JP, LAN, LAS, OCE, TR, RU, SEA, VN, TW, and ME.",
   },
   {
     feature: "Player privacy controls",
     scout:
-      "Built-in Riot account privacy opt-out so players control whether their accounts are tracked.",
-    zoe: "Managed through server configuration and bot permissions.",
+      "Link your Riot account to turn off the game posts it triggers. A friend’s post can still include you.",
+    zoe: "Verified account owners can remove their account from other servers and block it with /banaccount.",
+  },
+] as const;
+
+const zoeSources = [
+  { label: "website", href: "https://zoe-discord-bot.ch/" },
+  { label: "setup guide", href: "https://wiki.zoe-discord-bot.ch/en/setup" },
+  {
+    label: "settings",
+    href: "https://wiki.zoe-discord-bot.ch/en/Zoe-Configuration",
+  },
+  { label: "FAQ", href: "https://wiki.zoe-discord-bot.ch/en/faq" },
+  {
+    label: "/banaccount",
+    href: "https://wiki.zoe-discord-bot.ch/en/commands/player/banaccount",
   },
 ] as const;
 
@@ -82,36 +90,35 @@ const faqs = [
   {
     question: "Can we run Scout alongside Zoe while we try it out?",
     answer:
-      "Yes. Scout can post to a dedicated test channel without interfering with Zoe or any other bot already in your Discord server. Many servers try Scout in one channel for a few nights before deciding how they want to organize their channels.",
+      "Yes. Point Scout at its own channel. Keep it apart from Zoe’s info channel, which deletes other messages.",
   },
   {
     question: "How is Scout different from Zoe day to day?",
     answer:
-      "Zoe popularized Discord info-panels and slash-command League tracking. Scout focuses on a visual, low-maintenance experience: a web dashboard for managing players and channels, automatic teammate discovery, rendered post-match scoreboard images, per-channel queue filters (like excluding ARAM), scheduled weekly recaps, and Explore AI Q&A for asking questions about your server’s games.",
+      "Zoe posts LP updates, a live info panel, leaderboards, recaps, and bets. Scout posts rendered scoreboard images, suggests teammates, filters queues per channel, schedules weekly reports, and answers questions about your server’s games with Explore.",
   },
   {
     question: "Do I have to re-type every friend’s Riot ID when switching?",
     answer:
-      "No. Add your own Riot ID (or one active friend’s Riot ID), and Scout looks at recent games to suggest the rest of your regular teammates so you can add them in a few clicks.",
+      "No. Add your own Riot ID (or one active friend’s Riot ID), and Scout looks at recent games to suggest teammates for you to pick from.",
   },
   {
     question: "Does Scout work for EUW, EUNE, KR, BR, and other Riot regions?",
-    answer:
-      "Yes. Scout supports all 11 Riot regions — EUW, EUNE, NA, KR, BR, LAS, LAN, OCE, JP, SG, and RU — and supports tracking friends across multiple regions in the same Discord server.",
+    answer: `Yes. Scout supports ${LIVE_REGION_COUNT} Riot regions: ${LIVE_REGION_CODES}. You can track friends from different regions in the same Discord server.`,
   },
   {
-    question: "Can a player opt out if they do not want their games posted?",
+    question: "Can a player stop their games being posted?",
     answer:
-      "Yes. Scout includes Riot account privacy opt-out controls, and server admins can also mute, filter, or remove any subscription at any time from the web dashboard.",
+      "Link your Riot account to turn off the posts your games trigger. A friend’s game post can still include you. Server admins can also mute, filter, or remove a subscription from the web dashboard.",
   },
 ] as const;
 
 const faqSchema = buildFaqPageSchema(faqs);
 const features = [
   {
-    title: "Automatic Friend Discovery",
+    title: "Friend Suggestions",
     description:
-      "Add one Riot ID and let Scout suggest frequent duo partners and teammates from recent games so onboarding takes a minute instead of an evening.",
+      "Add one Riot ID. Scout suggests teammates from your recent games and you pick who to add.",
   },
   {
     title: "Clean Post-Match Visual Cards",
@@ -126,7 +133,7 @@ const features = [
   {
     title: "Queue Filters (Exclude ARAM)",
     description:
-      "Keep your main channel focused on Ranked Solo/Duo, Ranked Flex, or Clash by filtering out ARAM — or route casual modes to their own channel.",
+      "Keep your main channel focused on Ranked Solo/Duo, Ranked Flex, or Clash by filtering out ARAM — or route casual modes to their own channel. Riot doesn’t publish every Clash result, so some Clash games get a pre-match card only.",
   },
   {
     title: "Weekly Summaries & Competitions",
@@ -134,9 +141,9 @@ const features = [
       "Schedule recurring weekly server digests and run climb competitions with automatic standings updates.",
   },
   {
-    title: "Explore AI Q&A & Riot Privacy Opt-Out",
+    title: "Explore AI Q&A & Post Controls",
     description:
-      "Ask natural-language questions across your server’s match history with Explore and /scout ask, backed by built-in Riot privacy opt-out controls.",
+      "Ask questions about your server’s match history with Explore and /scout ask. Link your Riot account to turn off the game posts it triggers.",
   },
 ] as const;
 
@@ -146,8 +153,8 @@ const steps = [
     text: "Sign in with Discord and add Scout without removing your existing bots. Point it at any channel you choose.",
   },
   {
-    title: "Import your squad automatically",
-    text: "Enter one Riot ID and accept the teammate suggestions Scout finds from recent matches.",
+    title: "Pick your friends",
+    text: "Enter one Riot ID and pick from the teammates Scout suggests.",
   },
   {
     title: "Tune queues & recaps",
@@ -158,7 +165,7 @@ const steps = [
 
 <Layout
   title="Scout vs Zoe · League of Legends Discord Bot Alternative"
-  description="Looking for a Zoe Discord bot alternative? Compare Scout’s automatic teammate discovery, visual post-match cards, queue filters, web setup, weekly recaps, and Explore AI Q&A."
+  description="Looking for a Zoe Discord bot alternative? Compare Scout’s teammate suggestions, visual post-match cards, queue filters, web setup, weekly recaps, and Explore AI Q&A."
   jsonLd={faqSchema}
 >
   <div class="public-page">
@@ -167,7 +174,7 @@ const steps = [
       <div class="public-wrap">
         <LandingHero
           title="A visual alternative to Zoe."
-          lead="Rendered post-match scoreboards, automatic friend discovery, queue filters, and a clean web dashboard — free for your server."
+          lead="Rendered post-match scoreboards, friend suggestions, queue filters, and a clean web dashboard — free for your server."
           actions={[
             {
               text: "Try Scout Free",
@@ -199,9 +206,6 @@ const steps = [
             </h2>
             <p class="public-quiet">
               Both bots help League servers follow friends’ matches in Discord.
-              The biggest difference is workflow and output: Scout pairs a fast
-              web dashboard with rendered scoreboard cards, granular queue
-              filtering, and recorded match analytics.
             </p>
           </div>
 
@@ -221,7 +225,7 @@ const steps = [
                   <th scope="col" class="scout-compare-table__scout">
                     Scout for LoL
                   </th>
-                  <th scope="col">Zoe (classic slash-command approach)</th>
+                  <th scope="col">Zoe</th>
                 </tr>
               </thead>
               <tbody>
@@ -237,9 +241,15 @@ const steps = [
           </div>
 
           <p class="public-quiet scout-compare-note">
-            Note: Third-party bots update over time. This table highlights
-            Scout’s core design choices and typical differences rather than
-            claiming an exhaustive audit of every Zoe command or tier.
+            Zoe details checked 31 December 2026:{" "}
+            {zoeSources.map((source, index) => (
+              <>
+                {index > 0 && " · "}
+                <a href={source.href} rel="noopener">
+                  {source.label}
+                </a>
+              </>
+            ))}
           </p>
         </section>
 
@@ -247,7 +257,7 @@ const steps = [
           id="why-scout-heading"
           kicker="Where Scout Shines"
           title="Built for servers that want cleaner recaps and less admin work"
-          text="Everything below works out of the box across all 11 Riot regions — EUW, EUNE, NA, KR, BR, LAS, LAN, OCE, JP, SG, and RU."
+          text={`Scout supports ${LIVE_REGION_COUNT} Riot regions: ${LIVE_REGION_CODES}.`}
           features={features}
         />
         <LandingSteps
@@ -263,7 +273,7 @@ const steps = [
         />
         <LandingOffer
           title="Ready to try Scout in your Discord server?"
-          text="Add Scout for free, find your friends automatically, and see your next match recap right in Discord."
+          text="Add Scout for free, pick your friends from its suggestions, and see your next match recap right in Discord."
           actions={[
             {
               text: "Get Started",
@@ -300,7 +310,7 @@ const steps = [
     font-size: 15px;
     text-align: start;
     --label-2: "Scout for LoL";
-    --label-3: "Zoe (classic slash-command approach)";
+    --label-3: "Zoe";
   }
 
   .scout-compare-table th,

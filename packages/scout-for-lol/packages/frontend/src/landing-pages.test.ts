@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
+import { RegionSchema } from "@scout-for-lol/data/model/riot/league-account.ts";
 import { buildFaqPageSchema } from "#src/lib/faq-schema.ts";
+import { LIVE_REGIONS } from "#src/lib/live-regions.ts";
+import { LLMS_TEXT } from "#src/lib/llms-text.ts";
 
 const discordBotPage = await Bun.file(
   new URL("pages/league-of-legends-discord-bot.astro", import.meta.url),
@@ -9,9 +12,6 @@ const zoeComparePage = await Bun.file(
 ).text();
 const footer = await Bun.file(
   new URL("components/layout/Footer.astro", import.meta.url),
-).text();
-const llmsTxt = await Bun.file(
-  new URL("../public/llms.txt", import.meta.url),
 ).text();
 
 describe("SEO and AI-search landing pages", () => {
@@ -42,27 +42,21 @@ describe("SEO and AI-search landing pages", () => {
     expect(footer).toContain('href="/getting-started/"');
   });
 
-  test("league-of-legends-discord-bot page covers core positioning, all 11 Riot regions, and FAQPage JSON-LD", () => {
+  test("lists every live region, without PBE", () => {
+    expect(LIVE_REGIONS).toHaveLength(RegionSchema.options.length - 1);
+    expect(LIVE_REGIONS.map((region) => region.code)).not.toContain("PBE");
+    for (const code of ["TR", "VN", "TW"]) {
+      expect(LIVE_REGIONS.map((region) => region.code)).toContain(code);
+    }
+  });
+
+  test("league-of-legends-discord-bot page covers core positioning, live regions, and FAQPage JSON-LD", () => {
     expect(discordBotPage).toContain("buildFaqPageSchema(faqs)");
     expect(discordBotPage).toContain("APP_LOGIN_URL");
-    expect(discordBotPage).toContain("Automatic Friend Discovery");
+    expect(discordBotPage).toContain("Friend Suggestions");
     expect(discordBotPage).toContain("Queue Filtering");
     expect(discordBotPage).toContain("Weekly Recaps");
-    for (const region of [
-      "EUW",
-      "EUNE",
-      "NA",
-      "KR",
-      "BR",
-      "LAS",
-      "LAN",
-      "OCE",
-      "JP",
-      "SG",
-      "RU",
-    ]) {
-      expect(discordBotPage).toContain(`code: "${region}"`);
-    }
+    expect(discordBotPage).toContain("LIVE_REGIONS.map");
   });
 
   test("compare/zoe-alternative page provides factual comparison, responsive table, and FAQPage JSON-LD", () => {
@@ -70,19 +64,21 @@ describe("SEO and AI-search landing pages", () => {
     expect(zoeComparePage).toContain("APP_LOGIN_URL");
     expect(zoeComparePage).toContain('role="region"');
     expect(zoeComparePage).toContain("container-type: inline-size");
-    expect(zoeComparePage).toContain("Automatic Friend Discovery");
+    expect(zoeComparePage).toContain("Friend Suggestions");
     expect(zoeComparePage).toContain("Queue Filters (Exclude ARAM)");
-    expect(zoeComparePage).toContain("Riot Privacy Opt-Out");
+    expect(zoeComparePage).toContain("Post Controls");
     expect(zoeComparePage).toContain("Explore AI Q&A");
   });
 
-  test("llms.txt indexes the new landing pages and global Riot regions", () => {
-    expect(llmsTxt).toContain(
+  test("llms.txt indexes the new landing pages and live Riot regions", () => {
+    expect(LLMS_TEXT).toContain(
       "https://scout-for-lol.com/league-of-legends-discord-bot/",
     );
-    expect(llmsTxt).toContain(
+    expect(LLMS_TEXT).toContain(
       "https://scout-for-lol.com/compare/zoe-alternative/",
     );
-    expect(llmsTxt).toContain("all 11 Riot platform regions");
+    expect(LLMS_TEXT).toContain(
+      `${LIVE_REGIONS.length.toString()} Riot platform regions`,
+    );
   });
 });
