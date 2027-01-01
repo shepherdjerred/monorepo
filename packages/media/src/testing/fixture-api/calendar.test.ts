@@ -5,6 +5,7 @@ import { calendarReadPath, visibleRange } from "#client/calendar/view.ts";
 import { readEveryPage } from "#client/ui/use-cursor-list.ts";
 import { CalendarPageSchema } from "#shared/household/calendar.ts";
 import { BINGE_DROP_DAY, BUSY_DAY } from "./fixtures/calendar-seeds.ts";
+import { AIRING_EPISODES } from "./fixtures/titles.ts";
 import { routeFixture } from "./router.ts";
 import type { FixtureScenario } from "./scenario.ts";
 
@@ -47,6 +48,12 @@ function month(
 }
 
 describe("the calendar fixture", () => {
+  it("keeps airing episodes off the busy day, whose releases must not depend on today", () => {
+    expect(AIRING_EPISODES.filter((airing) => airing.day === BUSY_DAY)).toEqual(
+      [],
+    );
+  });
+
   it("groups binge drops, hides owned items by default, and separates TBA into view=tba", () => {
     const defaultPage = read(month(THIS_MONTH).path(null));
     const { days, undated } = releaseDays(defaultPage.events);

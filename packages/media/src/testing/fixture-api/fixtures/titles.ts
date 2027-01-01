@@ -189,7 +189,11 @@ type Airing = {
   episodes: readonly string[];
 };
 
-/** Episodes airing this month. The calendar and the episode pages share them. */
+/**
+ * Episodes airing this month. The calendar and the episode pages share them.
+ * None airs on the calendar's `BUSY_DAY`: an episode is hidden once it has
+ * aired, so that day's releases would change as the month goes on.
+ */
 export const AIRINGS: readonly Airing[] = [
   {
     series: "Slow Horses",
@@ -209,7 +213,7 @@ export const AIRINGS: readonly Airing[] = [
     series: "Frieren: Beyond Journey's End",
     season: 2,
     firstEpisode: 5,
-    startDay: 6,
+    startDay: 7,
     episodes: [
       "The Northern Lands",
       "Flowers",
@@ -221,7 +225,7 @@ export const AIRINGS: readonly Airing[] = [
     series: "Silo",
     season: 3,
     firstEpisode: 1,
-    startDay: 13,
+    startDay: 14,
     episodes: ["The Engineer", "Order", "Solo"],
   },
   {
