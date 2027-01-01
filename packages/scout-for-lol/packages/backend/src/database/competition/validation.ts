@@ -1,20 +1,8 @@
 import type { Db } from "#src/database/index.ts";
-import {
-  CompetitionCriteriaSchema,
-  CompetitionGameVariantSchema,
-  CompetitionVisibilitySchema,
-  type DiscordAccountId,
-  DiscordAccountIdSchema,
-  DiscordChannelIdSchema,
-  type DiscordGuildId,
-  DiscordGuildIdSchema,
-} from "@scout-for-lol/data";
-import { z } from "zod";
+import type { DiscordAccountId, DiscordGuildId } from "@scout-for-lol/data";
 
 import { getLimit } from "#src/configuration/flags.ts";
 import { activeOnlyWhere } from "#src/database/competition/queries.ts";
-import { CompetitionDatesSchema } from "#src/database/competition/competition-dates.ts";
-import { validateCompetitionConfiguration } from "#src/database/competition/configuration-validation.ts";
 
 // ============================================================================
 // Helper Functions
@@ -38,73 +26,6 @@ export function isCompetitionActive(
 // Zod Schemas for Validation
 // ============================================================================
 
-/**
- * Schema for competition creation input with comprehensive validation
- */
-export const CompetitionCreationSchema = z
-  .object({
-    // Identity fields (Discord snowflakes - 17-19 digits)
-    // Use branded schemas which validate AND transform to branded types
-    serverId: DiscordGuildIdSchema,
-    ownerId: DiscordAccountIdSchema,
-    channelId: DiscordChannelIdSchema,
-
-    // Content fields
-    title: z
-      .string()
-      .min(1, "Title cannot be empty")
-      .max(100, "Title cannot exceed 100 characters")
-      .trim(),
-    description: z
-      .string()
-      .min(1, "Description cannot be empty")
-      .max(500, "Description cannot exceed 500 characters")
-      .trim(),
-
-    // Configuration
-    visibility: CompetitionVisibilitySchema,
-    maxParticipants: z
-      .number()
-      .int("Max participants must be an integer")
-      .min(2, "Competition must allow at least 2 participants")
-      .max(100, "Competition cannot exceed 100 participants")
-      .default(100),
-
-    gameVariant: CompetitionGameVariantSchema.default("MODERN"),
-
-    // Dates (discriminated union enforces XOR)
-    dates: CompetitionDatesSchema,
-
-    // Criteria (type + config as JSON string)
-    criteriaType: z.string().min(1),
-    criteriaConfig: z.string().min(1), // JSON string
-  })
-  .refine(
-    (data) => {
-      // Validate criteriaConfig is valid JSON and matches criteriaType schema
-      try {
-        const config: unknown = JSON.parse(data.criteriaConfig);
-        const objectResult = z
-          .record(z.string(), z.unknown())
-          .safeParse(config);
-        if (!objectResult.success) {
-          return false;
-        }
-        const criteria = { type: data.criteriaType, ...objectResult.data };
-        const parsedCriteria = CompetitionCriteriaSchema.safeParse(criteria);
-        if (!parsedCriteria.success) return false;
-        validateCompetitionConfiguration(parsedCriteria.data, data.gameVariant);
-        return true;
-      } catch {
-        return false;
-      }
-    },
-    {
-      error:
-        "criteriaConfig must be valid JSON matching the criteriaType schema",
-      path: ["criteriaConfig"],
-    },
-  );
 // ============================================================================
 // Database Validation Functions
 // ============================================================================

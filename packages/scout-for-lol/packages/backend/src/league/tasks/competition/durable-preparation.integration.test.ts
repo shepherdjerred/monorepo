@@ -4,7 +4,7 @@ import {
   createCompetitionFixture,
   resetCompetitionFixtures,
 } from "#src/testing/competition-fixtures.ts";
-import { getCompetitionById } from "#src/database/competition/queries.ts";
+import { getGuildCompetitionById } from "#src/database/competition/queries.ts";
 import type * as CompetitionParticipants from "#src/database/competition/participants.ts";
 
 const io = vi.hoisted(() => ({
@@ -55,7 +55,7 @@ afterAll(async () => await db.$disconnect());
 
 async function competition() {
   const created = await createCompetitionFixture(db);
-  const found = await getCompetitionById(db, created.id);
+  const found = await getGuildCompetitionById(db, created.id, created.serverId);
   if (found === undefined) throw new Error("Expected competition fixture");
   return found;
 }
@@ -83,6 +83,10 @@ test("durable preparation preserves scheduled standings and image history while 
     `competition-${input.id.toString()}-standings.png`,
   );
   expect(prepared.artifacts).toHaveLength(1);
+  expect(prepared.message.content).toBe(
+    `📊 **Daily Leaderboard Update** - ${input.title}`,
+  );
+  expect(prepared.message.embeds).toHaveLength(1);
 });
 
 test.each(["standings", "image"] as const)(

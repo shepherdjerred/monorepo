@@ -1,11 +1,9 @@
-import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import {
   GetObjectCommand,
   ListObjectsV2Command,
   type ListObjectsV2CommandOutput,
   type S3Client,
 } from "@aws-sdk/client-s3";
-import { format } from "date-fns";
 import { z } from "zod";
 import { computeSha256Digest } from "#src/storage/object-integrity.ts";
 
@@ -49,23 +47,6 @@ export function classifyRawObjectKey(key: string): RawObjectKind {
 // --- Deterministic key builders (must match storage/s3-helpers.ts +
 // storage/s3-prematch.ts byte-for-byte). `keyDate` is the same value the live
 // write path uses: match = gameCreation; timeline + prematch = upload time. ---
-
-function datePath(keyDate: Date): string {
-  return format(keyDate, "yyyy/MM/dd");
-}
-
-export function matchObjectKey(matchId: RiotMatchId, keyDate: Date): string {
-  return `${MATCH_PREFIX}${datePath(keyDate)}/${matchId}/match.json`;
-}
-
-export function timelineObjectKey(matchId: RiotMatchId, keyDate: Date): string {
-  return `${MATCH_PREFIX}${datePath(keyDate)}/${matchId}/timeline.json`;
-}
-
-/** The current spelling; `resourceId` is `storage/s3-prematch.ts`'s. */
-export function prematchObjectKey(resourceId: string, keyDate: Date): string {
-  return `${PREMATCH_PREFIX}${datePath(keyDate)}/${resourceId}/spectator-data.json`;
-}
 
 export type RawObjectRef = {
   key: string;

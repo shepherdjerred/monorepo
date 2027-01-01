@@ -50,7 +50,7 @@ import {
 const stubs = vi.hoisted(() => ({
   requireIntentRecord: vi.fn(),
   resolveScoutObservedMatchContext: vi.fn(),
-  generateMatchReport: vi.fn(),
+  prepareMatchReport: vi.fn(),
   readAttestedPostmatchArtifact: vi.fn(),
   readAttestedPrematchArtifact: vi.fn(),
   resolveNotificationGate: vi.fn(),
@@ -73,7 +73,7 @@ vi.mock("#src/temporal/match/match-context.ts", () => ({
   resolveScoutObservedMatchContext: stubs.resolveScoutObservedMatchContext,
 }));
 vi.mock("#src/league/tasks/postmatch/match-report-generator.ts", () => ({
-  generateMatchReport: stubs.generateMatchReport,
+  prepareMatchReport: stubs.prepareMatchReport,
 }));
 vi.mock("#src/temporal/notification/notification-artifact.ts", async () => {
   // The readers are stubbed; the error class is the real one, because the
@@ -395,7 +395,7 @@ describe("a failure before the request could have left", () => {
         outcome: "failed",
         failure: { classification: "terminal", reason: "content-unavailable" },
       });
-      expect(stubs.generateMatchReport).not.toHaveBeenCalled();
+      expect(stubs.prepareMatchReport).not.toHaveBeenCalled();
       expect(stubs.send).not.toHaveBeenCalled();
     },
   );
@@ -466,7 +466,7 @@ describe("the prematch-shaped path", () => {
       "NA1_9301",
     );
     expect(stubs.readAttestedPostmatchArtifact).not.toHaveBeenCalled();
-    expect(stubs.generateMatchReport).not.toHaveBeenCalled();
+    expect(stubs.prepareMatchReport).not.toHaveBeenCalled();
     expect(stubs.resolveScoutObservedMatchContext).not.toHaveBeenCalled();
     const sent = SentMessageSchema.parse(stubs.send.mock.calls[0]?.[0]);
     expect(sent.content).toBe("someone started a game");
@@ -542,7 +542,7 @@ describe("what the send assembles", () => {
   test("never runs the report generator, the Riot read or the model", async () => {
     await deliverNotification(attemptRef());
 
-    expect(stubs.generateMatchReport).not.toHaveBeenCalled();
+    expect(stubs.prepareMatchReport).not.toHaveBeenCalled();
     expect(stubs.resolveScoutObservedMatchContext).not.toHaveBeenCalled();
   });
 

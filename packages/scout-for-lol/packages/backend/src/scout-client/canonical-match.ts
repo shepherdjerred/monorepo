@@ -246,42 +246,6 @@ export function carriesClientTimeline(payload: unknown): boolean {
   return TimelineBundleSchema.safeParse(embeddedPayload(payload)).success;
 }
 
-/**
- * Where a match's timeline comes from. A match whose canonical payload is the
- * client's exists because Riot can't see the game, so its timeline comes from
- * the client too: `timeline` is the client's capture in Match-V5 shape, or
- * `null` when the client sent none or it doesn't convert. Asking Riot instead
- * would wait on something that never appears.
- */
-export type TimelineSelection =
-  | { readonly source: "ARCHIVED"; readonly timeline: RawTimeline }
-  | { readonly source: "RIOT"; readonly clientTimeline?: RawTimeline }
-  | { readonly source: "SCOUT_CLIENT"; readonly timeline: RawTimeline | null };
-
-export async function readTimelineSelection(
-  riotMatchId: RiotMatchId,
-  expectedMatch?: RawMatch,
-): Promise<TimelineSelection> {
-  const frozen = await readFrozenTimeline(riotMatchId);
-  if (frozen !== null) return { source: "ARCHIVED", timeline: frozen };
-  if (!(await isScoutClientEvidenceLive())) return { source: "RIOT" };
-  const selected = await prisma.scoutClientCanonicalMatch.findUnique({
-    where: { riotMatchId },
-    include: { sourceObservation: true },
-  });
-  const candidates = await readClientTimelineCandidates(
-    riotMatchId,
-    expectedMatch,
-  );
-  const timeline = candidates[0]?.timeline;
-  return selected === null
-    ? {
-        source: "RIOT",
-        ...(timeline === undefined ? {} : { clientTimeline: timeline }),
-      }
-    : { source: "SCOUT_CLIENT", timeline: timeline ?? null };
-}
-
 /** Timeline candidates are independent of which source supplied the result. */
 export async function readClientTimelineCandidates(
   riotMatchId: RiotMatchId,
@@ -389,28 +353,6 @@ export function localCanonicalMatchesAgree(
     Math.abs(first.info.gameEndTimestamp - candidate.info.gameEndTimestamp) <=
       LOCAL_MATCH_TIMING_DRIFT_MS
   );
-}
-
-/**
- * Resolve or select an immutable local canonical payload. Selection is
- * allowed only after the observation has been present for two minutes, giving
- * Riot the first opportunity to supply its payload — unless Riot withholds
- * this game's result (a custom, or a queue it never publishes), when the
- * client's payload is used as soon as it arrives.
- */
-export async function resolveLocalCanonicalMatch(
-  riotMatchId: RiotMatchId,
-  now = new Date(),
-): Promise<RawMatch | null> {
-  if (!(await isScoutClientEvidenceLive())) return null;
-  const selected = await readSelectedLocalCanonicalMatch(riotMatchId);
-  if (selected !== null) return selected;
-
-  const candidates = await readLocalCanonicalCandidates(riotMatchId);
-  const valid = candidates.filter((entry) => entry.eligibleAt <= now);
-  return valid.length === 0
-    ? null
-    : await selectLocalCanonicalMatch(riotMatchId, valid, now);
 }
 
 /** Every accepted `post_game` observation of this game, oldest first. */

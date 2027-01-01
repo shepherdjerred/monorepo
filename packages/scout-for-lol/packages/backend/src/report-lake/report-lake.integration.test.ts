@@ -34,7 +34,7 @@ import {
 import { lakeSchemaFingerprint } from "#src/report-lake/schema.ts";
 import { readRawDocuments } from "#src/explore/analysis/raw-lake-read.ts";
 import { readCurrentBuildDir } from "#src/report-lake/paths.ts";
-import { matchObjectKey } from "#src/report-store/s3-raw-source.ts";
+import { generateS3Key } from "#src/storage/s3-helpers.ts";
 import {
   listStagingFiles,
   writeCompetitionRankHistoryStagingFile,
@@ -265,8 +265,10 @@ async function seedCurrentLake(
   lakeDir: string,
   match: RawMatch,
 ): Promise<string> {
-  const key = matchObjectKey(
+  const key = generateS3Key(
     match.metadata.matchId,
+    "match",
+    "json",
     new Date(match.info.gameCreation),
   );
   seedS3Matches([{ key, body: JSON.stringify(match) }]);
@@ -289,8 +291,10 @@ describe("current-schema rebuild", () => {
         const staged = await stageSingleMatch(lakeDir, match);
         seedS3Matches([
           {
-            key: matchObjectKey(
+            key: generateS3Key(
               match.metadata.matchId,
+              "match",
+              "json",
               new Date(match.info.gameCreation),
             ),
             body: JSON.stringify(match),
@@ -354,8 +358,10 @@ describe("current-schema rebuild", () => {
         ...match,
         metadata: { ...match.metadata, matchId: "NA1_9999999999" },
       });
-      const key = matchObjectKey(
+      const key = generateS3Key(
         match.metadata.matchId,
+        "match",
+        "json",
         new Date(match.info.gameCreation),
       );
       s3Mock.on(GetObjectCommand, { Key: key }).callsFake(async () => {
@@ -396,8 +402,10 @@ describe("current-schema rebuild", () => {
       seedS3Matches([
         { key, body: JSON.stringify(match) },
         {
-          key: matchObjectKey(
+          key: generateS3Key(
             late.metadata.matchId,
+            "match",
+            "json",
             new Date(late.info.gameCreation),
           ),
           body: JSON.stringify(late),
@@ -803,8 +811,10 @@ describe("compactor", () => {
     });
     seedS3Matches([
       {
-        key: matchObjectKey(
+        key: generateS3Key(
           match.metadata.matchId,
+          "match",
+          "json",
           new Date(match.info.gameCreation),
         ),
         body: JSON.stringify(match),
@@ -844,8 +854,10 @@ describe("compactor", () => {
   test("rebuild skips malformed rawJson but still publishes", async () => {
     seedS3Matches([
       {
-        key: matchObjectKey(
+        key: generateS3Key(
           RiotMatchIdSchema.parse("NA1_9100000000"),
+          "match",
+          "json",
           new Date("2026-07-01T00:00:00Z"),
         ),
         body: JSON.stringify({ not: "a match" }),

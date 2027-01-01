@@ -40,7 +40,7 @@ import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
  * hold now.
  *
  * Mutation proof: put the generator back on the delivery path (call
- * `generateMatchReport` inside `buildAttestedMessage`'s `postmatch` arm) and
+ * `prepareMatchReport` inside `buildAttestedMessage`'s `postmatch` arm) and
  * the stand-in below runs, rewriting `rankAfter` — "leaves the rank captured
  * at render untouched" fails on the rewritten LP.
  */
@@ -128,7 +128,7 @@ vi.mock(
     // v1's generator stands in for exactly the side effect under test: it
     // refetches the player and writes this match's rank history with the rank
     // they hold NOW. The fixed delivery never reaches it.
-    generateMatchReport: async () => {
+    prepareMatchReport: async () => {
       const { saveMatchRankHistory } =
         await import("#src/league/model/rank-history.ts");
       stubs.generatorRuns += 1;

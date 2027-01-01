@@ -1,5 +1,4 @@
 import {
-  ReportIdSchema,
   calendarDateInTimeZone,
   type Report,
   type ReportRunId,
@@ -37,18 +36,6 @@ function isReportCompileFailure(queryText: string): boolean {
 
 const logger = createLogger("report-scheduler");
 
-export type ScheduledReportDispatch = {
-  report: Report;
-  result: ReportRunResult;
-};
-
-type RunDueReportsParams = {
-  prisma: UnscopedPrismaClient;
-  now?: Date;
-  limit?: number;
-  reportId?: number;
-};
-
 type ScheduledReportClaim = {
   report: Report;
   runId: ReportRunId;
@@ -62,71 +49,6 @@ type RunScheduledReportOccurrenceParams = {
   workflowRunId: string;
   now?: Date;
 };
-
-export async function getDueReports(
-  prisma: UnscopedPrismaClient,
-  now: Date,
-  limit: number,
-  reportId?: number,
-): Promise<Report[]> {
-  return await prisma.report.findMany({
-    where: {
-      ...(reportId === undefined ? {} : { id: ReportIdSchema.parse(reportId) }),
-      isEnabled: true,
-      OR: [{ nextScheduledRunAt: null }, { nextScheduledRunAt: { lte: now } }],
-    },
-    orderBy: [{ nextScheduledRunAt: "asc" }, { id: "asc" }],
-    take: limit,
-  });
-}
-
-export async function runDueReports(
-  params: RunDueReportsParams,
-): Promise<ScheduledReportDispatch[]> {
-  const now = params.now ?? new Date();
-  const limit = params.limit ?? 10;
-  scheduledReportsActive.set(
-    await params.prisma.report.count({ where: { isEnabled: true } }),
-  );
-  const reports = await getDueReports(
-    params.prisma,
-    now,
-    limit,
-    params.reportId,
-  );
-  scheduledReportsDueTotal.inc(reports.length);
-  if (reports.length > 0) {
-    logger.info(
-      `[ReportScheduler] Found ${reports.length.toString()} due report(s)`,
-    );
-  }
-  const dispatched: ScheduledReportDispatch[] = [];
-  let earlyFailures = 0;
-
-  for (const report of reports) {
-    const claim = await claimScheduledReport({
-      prisma: params.prisma,
-      report,
-      now,
-    });
-    if (claim === null) continue;
-    try {
-      const result = await executeScheduledReportClaim(params.prisma, claim);
-      dispatched.push({ report, result });
-    } catch (error) {
-      earlyFailures++;
-      recordScheduledReportFailure(report, error);
-    }
-  }
-
-  if (reports.length > 0) {
-    logger.info(
-      `[ReportScheduler] Dispatched ${dispatched.length.toString()}, early-failed ${earlyFailures.toString()} of ${reports.length.toString()}`,
-    );
-  }
-
-  return dispatched;
-}
 
 /**
  * Run one Temporal Schedule occurrence. The Temporal Workflow Run ID is the
@@ -166,13 +88,11 @@ async function claimScheduledReport(params: {
   prisma: UnscopedPrismaClient;
   report: Report;
   now: Date;
-  workflowRunId?: string;
+  workflowRunId: string;
 }): Promise<ScheduledReportClaim | null> {
   const { prisma, report, now, workflowRunId } = params;
-  if (workflowRunId !== undefined) {
-    const existing = await findWorkflowClaim(prisma, report, workflowRunId);
-    if (existing !== null) return existing;
-  }
+  const existing = await findWorkflowClaim(prisma, report, workflowRunId);
+  if (existing !== null) return existing;
 
   const scheduledAt = report.nextScheduledRunAt ?? now;
   const localDate = scheduledLocalDate(scheduledAt, report.scheduleTimezone);
@@ -208,23 +128,21 @@ async function claimScheduledReport(params: {
         },
       });
       if (claim.count === 0) {
-        if (workflowRunId !== undefined) {
-          const raced = await tx.reportRun.findUnique({
-            where: { temporalWorkflowRunId: workflowRunId },
-          });
-          if (raced !== null) {
-            if (raced.reportId !== report.id || raced.trigger !== "SCHEDULED") {
-              throw new Error(
-                `Temporal Workflow Run ${workflowRunId} raced with an incompatible report execution`,
-              );
-            }
-            return {
-              report,
-              runId: raced.id,
-              status: raced.status,
-              isNew: false,
-            };
+        const raced = await tx.reportRun.findUnique({
+          where: { temporalWorkflowRunId: workflowRunId },
+        });
+        if (raced !== null) {
+          if (raced.reportId !== report.id || raced.trigger !== "SCHEDULED") {
+            throw new Error(
+              `Temporal Workflow Run ${workflowRunId} raced with an incompatible report execution`,
+            );
           }
+          return {
+            report,
+            runId: raced.id,
+            status: raced.status,
+            isNew: false,
+          };
         }
         const duplicate = await tx.report.updateMany({
           where: {
@@ -258,9 +176,7 @@ async function claimScheduledReport(params: {
           startedAt: now,
           querySnapshot: report.queryText,
           deliveryState: "PENDING",
-          ...(workflowRunId === undefined
-            ? {}
-            : { temporalWorkflowRunId: workflowRunId }),
+          temporalWorkflowRunId: workflowRunId,
         },
       });
       if (report.sourceCompetitionId !== null) {
@@ -275,27 +191,22 @@ async function claimScheduledReport(params: {
       return { report, runId: run.id, status: run.status, isNew: true };
     });
   } catch (error) {
-    if (workflowRunId !== undefined) {
-      const existing = await prisma.reportRun.findUnique({
-        where: { temporalWorkflowRunId: workflowRunId },
-      });
-      if (existing !== null) {
-        if (
-          existing.reportId !== report.id ||
-          existing.trigger !== "SCHEDULED"
-        ) {
-          throw new Error(
-            `Temporal Workflow Run ${workflowRunId} raced with an incompatible report execution`,
-            { cause: error },
-          );
-        }
-        return {
-          report,
-          runId: existing.id,
-          status: existing.status,
-          isNew: false,
-        };
+    const raced = await prisma.reportRun.findUnique({
+      where: { temporalWorkflowRunId: workflowRunId },
+    });
+    if (raced !== null) {
+      if (raced.reportId !== report.id || raced.trigger !== "SCHEDULED") {
+        throw new Error(
+          `Temporal Workflow Run ${workflowRunId} raced with an incompatible report execution`,
+          { cause: error },
+        );
       }
+      return {
+        report,
+        runId: raced.id,
+        status: raced.status,
+        isNew: false,
+      };
     }
     throw error;
   }

@@ -1,25 +1,18 @@
-import type {
-  RawCurrentGameInfo,
-  RawMatch,
-  RawTimeline,
-} from "@scout-for-lol/data";
+import type { RawMatch, RawTimeline } from "@scout-for-lol/data";
 import type { ArtifactDescriptor } from "@scout-for-lol/domain/artifacts/descriptors.ts";
 import { resolveLakeDir } from "#src/report-lake/paths.ts";
 import {
   archiveMatchReceipted,
-  archivePrematchReceipted,
   archiveTimelineReceipted,
 } from "#src/report-lake/receipted-archive.ts";
 import {
   ReceiptedStagingError,
   stageMatchReceipted,
-  stagePrematchReceipted,
   stageTimelineReceipted,
   type ReceiptedStagingResult,
 } from "#src/report-lake/receipted-staging.ts";
 import {
   writeMatchStagingFile,
-  writePrematchStagingFile,
   writeTimelineStagingFiles,
 } from "#src/report-lake/staging.ts";
 
@@ -104,8 +97,10 @@ export async function ingestMatch(
   }
   // Lake staging so the DuckDB report engine sees this match before the next
   // compaction; a failure is reported, never thrown. The rows come from the
-  // bytes the receipt will NAME — see `ingestPrematch` for why that is not
-  // always this caller's own payload.
+  // bytes the receipt will NAME, which are not always this caller's own
+  // payload: when an earlier capture already archived this match, the receipt
+  // names that object, and staging anything else would leave the lake
+  // disagreeing with both its receipt and S3.
   const canonical =
     archived.status === "already_archived" ? archived.canonical : match;
   const staged = await stagedForV1(() =>
@@ -134,36 +129,6 @@ export async function ingestTimeline(
     archived.status === "already_archived" ? archived.canonical : timeline;
   return await stagedForV1(() =>
     stageTimelineReceipted(lakeDir, canonical, new Date(), {
-      source: archived.artifact,
-    }),
-  );
-}
-
-export async function ingestPrematch(
-  gameInfo: RawCurrentGameInfo,
-  observedAt: Date,
-  trackedPlayerAliases: string[],
-): Promise<void> {
-  // Authoritative: throws on failure (missing bucket is a graceful no-op).
-  const archived = await archivePrematchReceipted(
-    gameInfo,
-    trackedPlayerAliases,
-  );
-  const lakeDir = resolveLakeDir();
-  if (archived.status === "skipped_no_bucket") {
-    await writePrematchStagingFile(lakeDir, gameInfo, observedAt);
-    return;
-  }
-  // Stage the bytes the receipt will NAME, which are not always the ones this
-  // caller is holding. When the door reports the snapshot already archived, its
-  // descriptor describes an earlier capture of the same game — a spectator
-  // payload advances between polls — and projecting this run's fresher payload
-  // under that descriptor would leave the lake disagreeing with both its
-  // staging receipt and canonical S3.
-  const canonical =
-    archived.status === "already_archived" ? archived.canonical : gameInfo;
-  await stagedForV1(() =>
-    stagePrematchReceipted(lakeDir, canonical, observedAt, {
       source: archived.artifact,
     }),
   );

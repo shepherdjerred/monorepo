@@ -65,7 +65,6 @@ const fetchCurrentRanks = vi.fn(() =>
 const recordMatchForReportStore = vi.fn(() =>
   Promise.resolve({ staged: true, stored: true }),
 );
-const runReportLakeFold = vi.fn(() => Promise.resolve({ buildId: "test" }));
 
 vi.doMock("#src/league/initial-history/riot.ts", () => ({
   INITIAL_HISTORY_MATCH_COUNT: 20,
@@ -76,9 +75,6 @@ vi.doMock("#src/league/initial-history/riot.ts", () => ({
 vi.doMock("#src/report-store/live-ingest.ts", () => ({
   recordMatchForReportStore,
 }));
-vi.doMock("#src/report-lake/compactor.ts", () => ({
-  runReportLakeFold,
-}));
 
 const { getPuuidsBlockedFromLivePolling } =
   await import("#src/league/initial-history/live-polling.ts");
@@ -86,11 +82,40 @@ const {
   enqueueInitialMatchHistoryImport,
   initialMatchHistoryImportLockWaiters,
 } = await import("#src/league/initial-history/enqueue.ts");
-const { resetInitialHistoryWorkerStateForTests, runInitialHistoryImportTick } =
-  await import("#src/league/initial-history/worker.ts");
+const { processInitialHistoryWorkflowPage } =
+  await import("#src/league/initial-history/workflow-page.ts");
+
+const NOW = new Date("2026-08-23T12:00:00.000Z");
+
+/** Run one Workflow page, which spends at most one Riot call before its rank read. */
+async function runPage(now = NOW, cursor?: string) {
+  return await processInitialHistoryWorkflowPage(
+    {
+      stage: "dev",
+      puuid: importedPuuid,
+      pagesProcessed: 0,
+      pagesInCurrentRun: 0,
+      ...(cursor === undefined ? {} : { cursor }),
+    },
+    prisma,
+    now,
+  );
+}
+
+/** Page until the import completes, as the Workflow does. */
+async function runToCompletion() {
+  let cursor: string | undefined;
+  let folds = 0;
+  for (let page = 0; page < 30; page += 1) {
+    const result = await runPage(NOW, cursor);
+    if (result.complete) return { folds };
+    if (result.nextAction === "fold-lake") folds += 1;
+    cursor = result.nextCursor;
+  }
+  throw new Error("The import did not complete within its page budget");
+}
 
 beforeEach(async () => {
-  resetInitialHistoryWorkerStateForTests();
   vi.clearAllMocks();
   await deleteIfExists(() => prisma.initialMatchHistoryImport.deleteMany());
   await deleteIfExists(() => prisma.currentRankSnapshot.deleteMany());
@@ -184,10 +209,10 @@ async function verifyConcurrentReenqueueWins(): Promise<void> {
   });
   await transactionReady.promise;
 
-  const workerTick = runInitialHistoryImportTick(prisma, initialRequestAt);
+  const workerPage = runPage(initialRequestAt);
   // The worker must already be blocked on THIS puuid's advisory lock before we
   // commit. A fixed sleep lets a slow claim start after the re-enqueue, so the
-  // tick legitimately advances the new job to `matches`. So does any wait that
+  // page legitimately advances the new job to `matches`. So does any wait that
   // can be satisfied by someone else's lock: `pg_locks` is cluster-wide and the
   // suites of this package share one Postgres server, so a count of all
   // contended advisory locks is answered by a neighbouring suite — or another
@@ -198,7 +223,7 @@ async function verifyConcurrentReenqueueWins(): Promise<void> {
     ).toBeGreaterThan(0);
   }, 10_000);
   releaseTransaction.resolve(undefined);
-  await Promise.all([accountCreation, workerTick]);
+  await Promise.all([accountCreation, workerPage]);
 
   await expect(
     prisma.initialMatchHistoryImport.findUniqueOrThrow({
@@ -217,21 +242,13 @@ async function verifyConcurrentReenqueueWins(): Promise<void> {
 }
 
 describe("initial history worker", () => {
-  test("imports exactly 20 games in five budgeted ticks and publishes quietly", async () => {
+  test("imports exactly 20 games and publishes quietly", async () => {
     await createTrackedJob();
 
     expect(await getPuuidsBlockedFromLivePolling(prisma)).toContain(
       importedPuuid,
     );
-    for (let minute = 0; minute < 5; minute += 1) {
-      await runInitialHistoryImportTick(
-        prisma,
-        new Date(`2026-08-23T12:0${minute.toString()}:00.000Z`),
-      );
-      const expectedCalls = [4, 9, 14, 19, 20][minute];
-      if (expectedCalls === undefined) throw new Error("missing call budget");
-      expect(fetchInitialMatch).toHaveBeenCalledTimes(expectedCalls);
-    }
+    expect(await runToCompletion()).toEqual({ folds: 1 });
 
     const job = await prisma.initialMatchHistoryImport.findUniqueOrThrow({
       where: { puuid: importedPuuid },
@@ -246,7 +263,7 @@ describe("initial history worker", () => {
       phase: "complete",
       nextMatchIndex: 20,
       newestMatchId: matchIds[0],
-      cursorHandedOffAt: new Date("2026-08-23T12:04:00.000Z"),
+      cursorHandedOffAt: NOW,
       errorCode: null,
     });
     expect(account.lastProcessedMatchId).toBe(matchIds[0]);
@@ -264,33 +281,11 @@ describe("initial history worker", () => {
     expect(fetchInitialMatch).toHaveBeenCalledTimes(20);
     expect(fetchCurrentRanks).toHaveBeenCalledTimes(1);
     expect(recordMatchForReportStore).toHaveBeenCalledTimes(20);
-    expect(runReportLakeFold).toHaveBeenCalledTimes(1);
     expect(await getPuuidsBlockedFromLivePolling(prisma)).not.toContain(
       importedPuuid,
     );
 
     expect(await prisma.matchRankHistory.count()).toBe(0);
-  });
-
-  test("rotates fairly between due PUUIDs", async () => {
-    const secondPuuid = testPuuid("initial-worker-second");
-    await createTrackedJob(importedPuuid);
-    await createTrackedJob(secondPuuid);
-
-    await runInitialHistoryImportTick(
-      prisma,
-      new Date("2026-08-23T12:00:00.000Z"),
-    );
-    await runInitialHistoryImportTick(
-      prisma,
-      new Date("2026-08-23T12:01:00.000Z"),
-    );
-
-    const jobs = await prisma.initialMatchHistoryImport.findMany({
-      orderBy: { puuid: "asc" },
-    });
-    expect(jobs).toHaveLength(2);
-    expect(jobs.every((job) => job.nextMatchIndex === 4)).toBe(true);
   });
 
   test("cancels without Riot traffic when no account remains", async () => {
@@ -305,7 +300,7 @@ describe("initial history worker", () => {
       },
     });
 
-    await runInitialHistoryImportTick(prisma, now);
+    await runPage(now);
 
     expect(fetchInitialMatchIds).not.toHaveBeenCalled();
     expect(
@@ -324,7 +319,7 @@ describe("initial history worker", () => {
     const now = new Date("2026-08-23T12:00:00.000Z");
     await createTrackedJob();
 
-    await runInitialHistoryImportTick(prisma, now);
+    await runToCompletion();
 
     const job = await prisma.initialMatchHistoryImport.findUniqueOrThrow({
       where: { puuid: importedPuuid },
@@ -344,10 +339,7 @@ describe("initial history worker", () => {
     fetchInitialMatchIds.mockResolvedValueOnce(shortHistory);
     await createTrackedJob();
 
-    await runInitialHistoryImportTick(
-      prisma,
-      new Date("2026-08-23T12:00:00.000Z"),
-    );
+    await runToCompletion();
 
     const job = await prisma.initialMatchHistoryImport.findUniqueOrThrow({
       where: { puuid: importedPuuid },
@@ -365,10 +357,7 @@ describe("initial history worker", () => {
     fetchInitialMatch.mockResolvedValueOnce(null);
     await createTrackedJob();
 
-    await runInitialHistoryImportTick(
-      prisma,
-      new Date("2026-08-23T12:00:00.000Z"),
-    );
+    for (let page = 0; page < 5; page += 1) await runPage();
 
     const job = await prisma.initialMatchHistoryImport.findUniqueOrThrow({
       where: { puuid: importedPuuid },
@@ -393,7 +382,7 @@ describe("initial history worker failure handling", () => {
     const now = new Date("2026-08-23T12:00:00.000Z");
     await createTrackedJob();
 
-    await runInitialHistoryImportTick(prisma, now);
+    await expect(runPage(now)).rejects.toThrow();
 
     expect(
       await prisma.initialMatchHistoryImport.findUniqueOrThrow({
@@ -432,7 +421,7 @@ describe("initial history worker failure handling", () => {
       if (attemptAt === undefined || expectedNextAttemptAt === undefined) {
         throw new Error("missing retry schedule fixture");
       }
-      await runInitialHistoryImportTick(prisma, new Date(attemptAt));
+      await expect(runPage(new Date(attemptAt))).rejects.toThrow();
       const job = await prisma.initialMatchHistoryImport.findUniqueOrThrow({
         where: { puuid: importedPuuid },
       });
@@ -440,7 +429,7 @@ describe("initial history worker failure handling", () => {
     }
   });
 
-  test("restarts backoff after progress within the same tick", async () => {
+  test("restarts backoff after progress on an earlier page", async () => {
     const upstreamError = new RiotHttpError({
       status: 503,
       statusText: "Service Unavailable",
@@ -456,7 +445,8 @@ describe("initial history worker failure handling", () => {
       data: { attemptCount: 4 },
     });
 
-    await runInitialHistoryImportTick(prisma, now);
+    await runPage(now);
+    await expect(runPage(now)).rejects.toThrow();
 
     expect(
       await prisma.initialMatchHistoryImport.findUniqueOrThrow({
@@ -483,7 +473,7 @@ describe("initial history worker failure handling", () => {
     const now = new Date("2026-08-23T12:00:00.000Z");
     await createTrackedJob();
 
-    await runInitialHistoryImportTick(prisma, now);
+    await expect(runPage(now)).rejects.toThrow();
 
     expect(
       await prisma.initialMatchHistoryImport.findUniqueOrThrow({
@@ -518,38 +508,46 @@ describe("initial history worker failure handling", () => {
   });
 });
 
-describe("initial history worker storage and publish failures", () => {
-  test("does not checkpoint when canonical S3 storage is unavailable", async () => {
-    recordMatchForReportStore.mockResolvedValueOnce({
-      staged: true,
-      stored: false,
-    });
-    const now = new Date("2026-08-23T12:00:00.000Z");
+describe("initial history lake publish", () => {
+  test("an import waiting to publish asks for a fold and stays open", async () => {
     await createTrackedJob();
+    await prisma.initialMatchHistoryImport.update({
+      where: { puuid: importedPuuid },
+      data: { phase: "publish" },
+    });
 
-    await runInitialHistoryImportTick(prisma, now);
-
+    // No cursor: a new workflow run, after one whose fold failed.
+    expect(await runPage()).toMatchObject({
+      complete: false,
+      nextAction: "fold-lake",
+      nextCursor: "lake-folded",
+    });
     expect(
       await prisma.initialMatchHistoryImport.findUniqueOrThrow({
         where: { puuid: importedPuuid },
       }),
-    ).toMatchObject({
-      phase: "matches",
-      nextMatchIndex: 0,
-      attemptCount: 1,
+    ).toMatchObject({ phase: "publish", completedAt: null });
+  });
+});
+
+describe("initial history worker storage failures", () => {
+  test.each([
+    {
+      failure: "canonical S3 storage is unavailable",
+      result: { staged: true, stored: false },
       errorCode: "storage",
-    });
-  });
-
-  test("does not checkpoint when immediate lake staging fails", async () => {
-    recordMatchForReportStore.mockResolvedValueOnce({
-      staged: false,
-      stored: true,
-    });
-    const now = new Date("2026-08-23T12:00:00.000Z");
+    },
+    {
+      failure: "immediate lake staging fails",
+      result: { staged: false, stored: true },
+      errorCode: "staging",
+    },
+  ])("does not checkpoint when $failure", async ({ result, errorCode }) => {
+    recordMatchForReportStore.mockResolvedValueOnce(result);
     await createTrackedJob();
 
-    await runInitialHistoryImportTick(prisma, now);
+    await runPage();
+    await expect(runPage()).rejects.toThrow();
 
     expect(
       await prisma.initialMatchHistoryImport.findUniqueOrThrow({
@@ -559,58 +557,7 @@ describe("initial history worker storage and publish failures", () => {
       phase: "matches",
       nextMatchIndex: 0,
       attemptCount: 1,
-      errorCode: "staging",
-    });
-  });
-
-  test("retries a failed report-lake fold as a staging failure", async () => {
-    const now = new Date("2026-08-23T12:00:00.000Z");
-    runReportLakeFold.mockRejectedValueOnce(new Error("fold failed"));
-    await createTrackedJob();
-    await prisma.initialMatchHistoryImport.update({
-      where: { puuid: importedPuuid },
-      data: { phase: "publish" },
-    });
-
-    await runInitialHistoryImportTick(prisma, now);
-
-    const job = await prisma.initialMatchHistoryImport.findUniqueOrThrow({
-      where: { puuid: importedPuuid },
-    });
-    expect(job).toMatchObject({
-      phase: "publish",
-      attemptCount: 1,
-      errorCode: "staging",
-      nextAttemptAt: new Date("2026-08-23T12:01:00.000Z"),
-    });
-  });
-
-  test("does not complete a publish generation accepted during the fold", async () => {
-    const now = new Date("2026-08-23T12:00:00.000Z");
-    const newerRequestAt = new Date("2026-08-23T12:01:00.000Z");
-    await createTrackedJob();
-    await prisma.initialMatchHistoryImport.update({
-      where: { puuid: importedPuuid },
-      data: { phase: "publish" },
-    });
-    runReportLakeFold.mockImplementationOnce(async () => {
-      await prisma.initialMatchHistoryImport.update({
-        where: { puuid: importedPuuid },
-        data: { requestedAt: newerRequestAt },
-      });
-      return { buildId: "stale-fold" };
-    });
-
-    await runInitialHistoryImportTick(prisma, now);
-
-    await expect(
-      prisma.initialMatchHistoryImport.findUniqueOrThrow({
-        where: { puuid: importedPuuid },
-      }),
-    ).resolves.toMatchObject({
-      phase: "publish",
-      requestedAt: newerRequestAt,
-      completedAt: null,
+      errorCode,
     });
   });
 });

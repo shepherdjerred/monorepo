@@ -9,13 +9,3 @@ export const MAX_DISCORD_ALERT_AGE_MS = 3 * 60 * 60 * 1000;
 export function postmatchReportFreshnessDeadline(gameCreation: number): Date {
   return new Date(gameCreation + MAX_DISCORD_ALERT_AGE_MS);
 }
-
-/** Both this and `beginSend` compare STRICTLY after, so the deadline itself still delivers. */
-export function isPostmatchReportStale(
-  gameCreation: number,
-  now: Date,
-): boolean {
-  return (
-    now.getTime() > postmatchReportFreshnessDeadline(gameCreation).getTime()
-  );
-}

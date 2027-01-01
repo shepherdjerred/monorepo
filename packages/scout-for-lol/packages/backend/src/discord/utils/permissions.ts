@@ -253,20 +253,6 @@ export function hasReadMessageHistoryPermission(
 }
 
 /**
- * Get a user-friendly error message for permission failures
- */
-export function getPermissionErrorMessage(
-  channelId: DiscordChannelId,
-  reason?: string,
-): string {
-  const baseMessage = `Unable to send message to channel <#${channelId}>`;
-
-  return reason !== undefined && reason.length > 0
-    ? `${baseMessage}: ${reason}`
-    : `${baseMessage}. The bot may be missing the 'Send Messages' or 'View Channel' permission.`;
-}
-
-/**
  * Format error message for logging
  */
 export function formatPermissionErrorForLog(

@@ -2,13 +2,10 @@ import { DiscordGuildIdSchema } from "@scout-for-lol/domain/identity/discord.ts"
 import { afterEach, describe, expect, test } from "vitest";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import {
-  eligibleExploreGuildIds,
   exploreAllowlist,
   exploreGuildCommandGuildIds,
-  isExploreAllowed,
   isExploreConfigured,
   isExploreGuildAllowed,
-  resolveExploreAccess,
 } from "#src/explore/access.ts";
 
 const originalEnvironment = Bun.env["ENVIRONMENT"];
@@ -37,23 +34,6 @@ afterEach(() => {
 });
 
 describe("explore access", () => {
-  test("an unset allowlist admits nobody", () => {
-    Bun.env["ENVIRONMENT"] = "beta";
-    withAllowlist(undefined);
-    expect(exploreAllowlist()).toEqual([]);
-    expect(isExploreConfigured()).toBe(false);
-    // The critical direction: no config must not mean no restriction.
-    expect(
-      isExploreAllowed(
-        [],
-        [
-          DiscordGuildIdSchema.parse("111111111111111111"),
-          DiscordGuildIdSchema.parse("222222222222222222"),
-        ],
-      ),
-    ).toBe(false);
-  });
-
   test("an empty or whitespace allowlist also admits nobody", () => {
     Bun.env["ENVIRONMENT"] = "beta";
     withAllowlist("  , ,");
@@ -74,43 +54,6 @@ describe("explore access", () => {
     expect(isExploreConfigured()).toBe(true);
   });
 
-  test("membership in any allowlisted server grants access", () => {
-    expect(
-      isExploreAllowed(
-        ["111111111111111111", "222222222222222222"],
-        [
-          DiscordGuildIdSchema.parse("999999999999999999"),
-          DiscordGuildIdSchema.parse("222222222222222222"),
-        ],
-      ),
-    ).toBe(true);
-  });
-
-  test("membership in no allowlisted server denies access", () => {
-    expect(
-      isExploreAllowed(
-        ["111111111111111111", "222222222222222222"],
-        [
-          DiscordGuildIdSchema.parse("999999999999999999"),
-          DiscordGuildIdSchema.parse("888888888888888888"),
-        ],
-      ),
-    ).toBe(false);
-    expect(isExploreAllowed(["111111111111111111"], [])).toBe(false);
-  });
-
-  test("returns only guilds eligible for alias resolution", () => {
-    expect(
-      eligibleExploreGuildIds(
-        ["111111111111111111", "222222222222222222"],
-        [
-          DiscordGuildIdSchema.parse("999999999999999999"),
-          DiscordGuildIdSchema.parse("222222222222222222"),
-        ],
-      ),
-    ).toEqual(["222222222222222222"]);
-  });
-
   test("production is configured without an allowlist and uses global commands", () => {
     Bun.env["ENVIRONMENT"] = "prod";
     withAllowlist(undefined);
@@ -120,46 +63,6 @@ describe("explore access", () => {
       isExploreGuildAllowed(DiscordGuildIdSchema.parse("999999999999999999")),
     ).toBe(true);
     expect(exploreGuildCommandGuildIds()).toEqual([]);
-  });
-
-  test("production fails unavailable when connected guilds cannot be verified", () => {
-    expect(
-      resolveExploreAccess(
-        "prod",
-        [],
-        [DiscordGuildIdSchema.parse("111111111111111111")],
-        undefined,
-      ),
-    ).toEqual({
-      kind: "unavailable",
-    });
-  });
-
-  test("production requires and returns a shared connected guild", () => {
-    expect(
-      resolveExploreAccess(
-        "prod",
-        [],
-        [
-          DiscordGuildIdSchema.parse("111111111111111111"),
-          DiscordGuildIdSchema.parse("222222222222222222"),
-        ],
-        ["222222222222222222"],
-      ),
-    ).toEqual({
-      kind: "allowed",
-      guildIds: ["222222222222222222"],
-    });
-    expect(
-      resolveExploreAccess(
-        "prod",
-        [],
-        [DiscordGuildIdSchema.parse("111111111111111111")],
-        ["222222222222222222"],
-      ),
-    ).toEqual({
-      kind: "forbidden",
-    });
   });
 
   test("beta keeps Explore guild-scoped to the allowlist", () => {

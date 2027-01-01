@@ -87,7 +87,7 @@ export function rawCurrentGameInfoFixture(): RawCurrentGameInfo {
  * seated first.
  *
  * {@link rawCurrentGameInfoFixture} carries one participant, which
- * `isPrematchRosterComplete` correctly refuses as a lobby that has not finished
+ * `prematchRosterCompletion` correctly refuses as a lobby that has not finished
  * loading in. Any suite driving the capture past that gate needs ten, and the
  * nine seats after the tracked ones are filler.
  */

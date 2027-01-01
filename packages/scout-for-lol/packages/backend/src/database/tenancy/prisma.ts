@@ -235,24 +235,6 @@ export const MULTI_GUILD_SERVER_ORDER = [
 ];
 
 /**
- * Deterministic ordering for multi-guild reads on `guildId`-scoped models.
- */
-export const MULTI_GUILD_GUILD_ORDER = [
-  { guildId: "asc" as const },
-  { id: "asc" as const },
-];
-
-/**
- * Build a single-guild `where` filter that satisfies `TenantSafePrismaClient`.
- */
-export function guildWhere<TWhere extends Record<string, unknown>>(
-  guildId: DiscordGuildId,
-  where: TWhere,
-): TWhere & { readonly serverId: DiscordGuildId } {
-  return { ...where, serverId: guildId };
-}
-
-/**
  * Build a multi-guild `where` filter from an `AuthorizedGuildScope` capability token.
  */
 export function authorizedGuildsWhere<TWhere extends Record<string, unknown>>(

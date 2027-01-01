@@ -1,8 +1,6 @@
+import type { ReportId } from "@scout-for-lol/data";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
-import {
-  runDueReports,
-  runScheduledReportOccurrence,
-} from "#src/reports/schedule/scheduler.ts";
+import { runScheduledReportOccurrence } from "#src/reports/schedule/scheduler.ts";
 import { runScoutReportActivity } from "#src/temporal/report-activity.ts";
 import { scoutScheduledReportLastSuccessTimestamp } from "#src/metrics/reports/report-runs.ts";
 import {
@@ -41,8 +39,22 @@ const REPORT_DEFAULTS = {
   scheduleTimezone: "America/Los_Angeles",
 } as const;
 
-describe("runDueReports", () => {
-  test("returns empty + writes nothing when no reports are due", async () => {
+/** Run one occurrence of a report whose query has no data, so the run fails. */
+async function runFailingOccurrence(
+  reportId: ReportId,
+  workflowRunId: string,
+  now: Date,
+): Promise<void> {
+  const report = await prisma.report.findFirstOrThrow({
+    where: { id: reportId },
+  });
+  await expect(
+    runScheduledReportOccurrence({ prisma, report, workflowRunId, now }),
+  ).rejects.toThrow();
+}
+
+describe("runScheduledReportOccurrence", () => {
+  test("writes nothing when the report is not due", async () => {
     const future = new Date(Date.now() + 60 * 60 * 1000);
     await prisma.report.create({
       data: {
@@ -57,8 +69,13 @@ describe("runDueReports", () => {
     const before = await prisma.report.findFirstOrThrow({
       orderBy: { id: "asc" },
     });
-    const dispatches = await runDueReports({ prisma });
-    expect(dispatches).toHaveLength(0);
+    expect(
+      await runScheduledReportOccurrence({
+        prisma,
+        report: before,
+        workflowRunId: "not-due",
+      }),
+    ).toBeNull();
 
     const after = await prisma.report.findUniqueOrThrow({
       where: { id: before.id },
@@ -87,7 +104,7 @@ describe("runDueReports", () => {
     });
 
     const now = new Date();
-    await runDueReports({ prisma, now });
+    await runFailingOccurrence(report.id, "first", now);
 
     const after = await prisma.report.findUniqueOrThrow({
       where: { id: report.id },
@@ -95,9 +112,15 @@ describe("runDueReports", () => {
     expect(after.nextScheduledRunAt?.getTime()).toBeGreaterThan(now.getTime());
     expect(after.lastScheduledRunAt?.getTime()).toBe(now.getTime());
 
-    // Re-running the dispatcher in the same tick must NOT double-fire.
-    const second = await runDueReports({ prisma, now });
-    expect(second).toHaveLength(0);
+    // A second occurrence in the same minute must NOT double-fire.
+    expect(
+      await runScheduledReportOccurrence({
+        prisma,
+        report: after,
+        workflowRunId: "second",
+        now,
+      }),
+    ).toBeNull();
   });
 
   test("freshness gauge is not set when a scheduled run errored", async () => {
@@ -125,7 +148,7 @@ describe("runDueReports", () => {
       42,
     );
 
-    await runDueReports({ prisma });
+    await runFailingOccurrence(report.id, "gauge", new Date());
 
     const snapshot = await scoutScheduledReportLastSuccessTimestamp.get();
     const value =
@@ -146,12 +169,22 @@ describe("runDueReports", () => {
       },
     });
 
-    await runDueReports({ prisma, now });
+    await runFailingOccurrence(report.id, "first", now);
     await prisma.report.update({
       where: { id: report.id },
       data: { nextScheduledRunAt: new Date(now.getTime() - 30_000) },
     });
-    await runDueReports({ prisma, now: new Date(now.getTime() + 60_000) });
+    const rescheduled = await prisma.report.findUniqueOrThrow({
+      where: { id: report.id },
+    });
+    expect(
+      await runScheduledReportOccurrence({
+        prisma,
+        report: rescheduled,
+        workflowRunId: "second",
+        now: new Date(now.getTime() + 60_000),
+      }),
+    ).toBeNull();
 
     expect(
       await prisma.reportRun.count({ where: { reportId: report.id } }),
@@ -171,7 +204,7 @@ describe("runDueReports", () => {
       },
     });
 
-    await runDueReports({ prisma, now: firstWorkerRunAt });
+    await runFailingOccurrence(report.id, "first", firstWorkerRunAt);
     const afterFirst = await prisma.report.findUniqueOrThrow({
       where: { id: report.id },
     });
@@ -182,10 +215,11 @@ describe("runDueReports", () => {
       where: { id: report.id },
       data: { nextScheduledRunAt: secondScheduledAt },
     });
-    await runDueReports({
-      prisma,
-      now: new Date("2026-07-13T07:03:00.000Z"),
-    });
+    await runFailingOccurrence(
+      report.id,
+      "second",
+      new Date("2026-07-13T07:03:00.000Z"),
+    );
 
     const afterSecond = await prisma.report.findUniqueOrThrow({
       where: { id: report.id },

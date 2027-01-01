@@ -73,22 +73,6 @@ async function frozenCanonicalMatch(
     : { ...selected, sourceId: selected.observationId };
 }
 
-/** The only complete-match selection boundary. Consumers never fetch a source. */
-export async function resolveCompleteMatch(
-  matchId: RiotMatchId,
-): Promise<EvidenceResolution<RawMatch>> {
-  const frozen = await frozenCanonicalMatch(matchId);
-  if (frozen === null) return await resolveOpenCompleteMatch(matchId);
-  // An end-of-game record is final too: this game never gets a complete one.
-  return frozen.coverage === "complete"
-    ? available(frozen.match, frozen.sourceId, true)
-    : {
-        kind: "unavailable",
-        reason: "The game is frozen as an end-of-game record",
-        definitiveAbsence: undefined,
-      };
-}
-
 /** Complete-match selection for a game nothing has frozen yet. */
 async function resolveOpenCompleteMatch(
   matchId: RiotMatchId,

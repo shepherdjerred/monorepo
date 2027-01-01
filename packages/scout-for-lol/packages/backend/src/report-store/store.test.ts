@@ -3,16 +3,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
-import type { RawCurrentGameInfo } from "@scout-for-lol/data";
 import { MATCHES_STAGING_DIR } from "#src/report-lake/paths.ts";
-import { listStagingFiles } from "#src/report-lake/staging.ts";
-import {
-  loadRawMatchFixture,
-  rawCurrentGameInfoFixture,
-} from "#src/testing/report-lake/raw-capture-fixtures.ts";
+import { loadRawMatchFixture } from "#src/testing/report-lake/raw-capture-fixtures.ts";
 import {
   getValidatedPutCommand,
-  mockS3ObjectStore,
   mockSuccessfulPut,
   resetS3TestState,
   setS3TestBucket,
@@ -42,8 +36,7 @@ vi.mock("#src/database/durable/receipt-repository.ts", () => ({
   listReceipts: () => Promise.resolve(mocks.standingReceipts),
 }));
 
-const { ingestMatch, ingestPrematch } =
-  await import("#src/report-store/store.ts");
+const { ingestMatch } = await import("#src/report-store/store.ts");
 
 let lakeDir: string;
 
@@ -54,11 +47,6 @@ let lakeDir: string;
  */
 const RecordedReceiptSchema = z.object({
   receipt: z.object({ kind: z.string() }),
-});
-
-/** Only the field that tells the two captures of one game apart. */
-const StagedPrematchRowSchema = z.object({
-  game_start_at: z.string().nullable(),
 });
 
 function receiptKinds(): string[] {
@@ -135,57 +123,5 @@ describe("match ingest", () => {
     // Nothing was archived, so there is no source object a staging receipt
     // could name and no archive to attest to.
     expect(mocks.recordReceipt).not.toHaveBeenCalled();
-  });
-});
-
-/** The same live game, captured twice as its spectator payload advances. */
-function gameSeenAt(gameStartTime: number): RawCurrentGameInfo {
-  return {
-    ...rawCurrentGameInfoFixture(),
-    gameId: 7_700_000_001,
-    gameStartTime,
-  };
-}
-
-async function stagedPrematchRows(
-  gameInfo: RawCurrentGameInfo,
-): Promise<unknown[]> {
-  const files = await listStagingFiles(lakeDir, "prematch");
-  const file = files[0];
-  if (file === undefined || files.length !== 1) {
-    throw new Error(
-      `Expected one committed prematch projection for ${gameInfo.platformId}`,
-    );
-  }
-  const text = await Bun.file(file).text();
-  return text
-    .split("\n")
-    .filter((line) => line.length > 0)
-    .map((line: string): unknown => JSON.parse(line));
-}
-
-describe("prematch ingest", () => {
-  test("stages the ARCHIVED snapshot when a later capture finds one standing", async () => {
-    const s3 = mockS3ObjectStore();
-    // The first capture archives the game before it started, so its rows carry
-    // no start timestamp.
-    const archived = gameSeenAt(0);
-    await ingestPrematch(archived, new Date("2026-09-13T00:00:00.000Z"), []);
-    expect(s3.putCount()).toBe(1);
-
-    // A later capture of the SAME game now sees a started game. The door
-    // answers `already_archived`, so this ingest must project the snapshot that
-    // is actually in S3 — not the payload it happens to be holding.
-    const fresher = gameSeenAt(1_700_000_000_000);
-    await ingestPrematch(fresher, new Date("2026-09-13T00:05:00.000Z"), []);
-
-    expect(s3.putCount()).toBe(1);
-    const rows = await stagedPrematchRows(archived);
-    expect(rows.length).toBeGreaterThan(0);
-    // Staging the fresher payload under the archived object's descriptor would
-    // leave the lake disagreeing with both its own receipt and canonical S3.
-    for (const row of rows) {
-      expect(StagedPrematchRowSchema.parse(row).game_start_at).toBeNull();
-    }
   });
 });

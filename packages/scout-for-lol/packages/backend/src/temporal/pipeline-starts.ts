@@ -1,5 +1,4 @@
 import {
-  WorkflowExecutionAlreadyStartedError,
   WorkflowIdConflictPolicy,
   type Client,
   type WorkflowStartOptions,
@@ -9,7 +8,6 @@ import {
   SCOUT_WORKFLOW_NAMES,
   scoutClientMatchDispatchWorkflowId,
   scoutLakeProjectionWorkflowId,
-  scoutMatchProcessingWorkflowId,
   scoutNotificationWorkflowId,
   scoutPipelineReconciliationWorkflowId,
   scoutTaskQueues,
@@ -18,12 +16,10 @@ import {
 import {
   scoutLakeProjectionInputCodec,
   scoutClientMatchDispatchInputCodec,
-  scoutMatchProcessingInputCodec,
   scoutNotificationInputCodec,
   scoutPipelineReconciliationInputCodec,
   type ScoutLakeProjectionInput,
   type ScoutClientMatchDispatchBatch,
-  type ScoutMatchProcessingInput,
   type ScoutNotificationInput,
   type ScoutPipelineReconciliationInput,
 } from "@scout-for-lol/temporal/workflow-contracts";
@@ -73,9 +69,6 @@ const JOIN_RUNNING_EXECUTION = {
   workflowIdConflictPolicy: WorkflowIdConflictPolicy.USE_EXISTING,
 } as const;
 
-/** Give Riot first refusal before a native payload may become canonical. */
-export const SCOUT_CLIENT_MATCH_START_DELAY = "2 minutes";
-
 /**
  * The slice of `Client` these starts need, and the handle field the caller
  * reads back. Structural so a test can pass a plain object and assert the exact
@@ -123,38 +116,6 @@ function apiStartMetadata(
     summary,
     description,
   });
-}
-
-/** Start or join the durable per-match pipeline for native-client ingress. */
-export async function startScoutMatchProcessing(
-  client: ScoutPipelineWorkflowStarter,
-  input: ScoutMatchProcessingInput,
-): Promise<{ firstExecutionRunId: string } | null> {
-  try {
-    return await client.workflow.start(SCOUT_WORKFLOW_NAMES.matchProcessing, {
-      ...JOIN_RUNNING_EXECUTION,
-      workflowIdReusePolicy:
-        SCOUT_REUSE_POLICIES[SCOUT_WORKFLOW_NAMES.matchProcessing],
-      workflowId: scoutMatchProcessingWorkflowId(
-        input.stage,
-        input.riotMatchId,
-      ),
-      taskQueue: scoutTaskQueues(input.stage).workflow,
-      startDelay: SCOUT_CLIENT_MATCH_START_DELAY,
-      args: [scoutMatchProcessingInputCodec.serialize(input)],
-      ...apiStartMetadata(
-        input.stage,
-        "Ingest a native Scout match observation",
-        "Runs the existing post-match pipeline with Riot-first, paired-client gap filling.",
-      ),
-    });
-  } catch (error) {
-    // The caller acknowledges the deterministic start conflict only after it
-    // reconciles any Custom or duel binding that arrived after this execution
-    // passed its binding-dependent stages.
-    if (error instanceof WorkflowExecutionAlreadyStartedError) return null;
-    throw error;
-  }
 }
 
 /** Durably enqueue native matches behind the environment's serial dispatcher. */

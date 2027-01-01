@@ -4,7 +4,6 @@ import {
   isPermissionError,
   isMissingChannelError,
   checkSendMessagePermission,
-  getPermissionErrorMessage,
   formatPermissionErrorForLog,
   hasReadMessageHistoryPermission,
   hasResolvedGuild,
@@ -297,31 +296,6 @@ describe("checkSendMessagePermission - member resolution", () => {
     });
     const result = await checkSendMessagePermission(channel, BOT_USER_ID);
     expect(result.status).toBe("allowed");
-  });
-});
-
-describe("getPermissionErrorMessage", () => {
-  test("includes channel ID in message", () => {
-    const message = getPermissionErrorMessage(
-      DiscordChannelIdSchema.parse("821958380719944229"),
-    );
-    expect(message).toContain("<#821958380719944229>");
-  });
-
-  test("includes reason when provided", () => {
-    const message = getPermissionErrorMessage(
-      DiscordChannelIdSchema.parse("821958380719944229"),
-      "Missing Send Messages permission",
-    );
-    expect(message).toContain("Missing Send Messages permission");
-  });
-
-  test("provides default message when no reason given", () => {
-    const message = getPermissionErrorMessage(
-      DiscordChannelIdSchema.parse("821958380719944229"),
-    );
-    expect(message).toContain("Send Messages");
-    expect(message).toContain("View Channel");
   });
 });
 

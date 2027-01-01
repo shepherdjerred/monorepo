@@ -2,7 +2,6 @@ import type { DiscordChannelId, DiscordGuildId } from "@scout-for-lol/data";
 import { z } from "zod";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import type { DeliveryFailureKind } from "#src/database/delivery-failure.ts";
-import { subDays } from "date-fns";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000;
@@ -207,25 +206,4 @@ export async function listActiveGuildPermissionErrors(
       lastOccurrence: true,
     },
   });
-}
-
-/**
- * Clean up old error records (optional maintenance)
- * Removes records that have been successfully resolved for more than 30 days
- */
-export async function cleanupOldErrorRecords(
-  prisma: ExtendedPrismaClient,
-): Promise<number> {
-  const cutoffDate = subDays(new Date(), 30);
-
-  const result = await prisma.guildPermissionError.deleteMany({
-    where: {
-      consecutiveErrorCount: 0,
-      lastSuccessfulSend: {
-        lte: cutoffDate,
-      },
-    },
-  });
-
-  return result.count;
 }

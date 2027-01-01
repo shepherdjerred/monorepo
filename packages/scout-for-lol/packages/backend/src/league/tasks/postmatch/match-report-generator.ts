@@ -261,8 +261,6 @@ export type GenerateMatchReportOptions = {
   /** Player/rank data captured before Dare settlement. */
   prefetchedPlayers?: Player[] | undefined;
   prefetchedRankChanges?: PostmatchRankChanges | undefined;
-  /** An already-rendered, verified report image; see `createMatchImage`. */
-  prerenderedImage?: Uint8Array | undefined;
 };
 
 export type GenerateMatchReportDependencies = {
@@ -413,26 +411,4 @@ export async function attachPreparedMatchReport(
     reportsFailedTotal.inc({ queue_type: queueType });
     throw error;
   }
-}
-
-/** Build a report for callers that prepare and attach in the same process. */
-export async function generateMatchReport(
-  matchData: CanonicalMatch,
-  roster: GuildTrackedRoster,
-  options: GenerateMatchReportOptions = {},
-  dependencies: GenerateMatchReportDependencies = defaultGenerateMatchReportDependencies,
-): Promise<MessageCreateOptions | undefined> {
-  const prepared = await prepareMatchReport(
-    matchData,
-    roster,
-    options,
-    dependencies,
-  );
-  if (prepared === undefined) return undefined;
-  if ("notice" in prepared) return prepared.notice;
-  return await attachPreparedMatchReport(
-    prepared,
-    matchData.metadata.matchId,
-    options.prerenderedImage,
-  );
 }

@@ -3,7 +3,7 @@ import {
   RawMatchSchema,
   ScoutClientObservationBatchSchema,
 } from "@scout-for-lol/data";
-import { acceptedClientMatchDispatches } from "./dispatch-policy.ts";
+import { evaluateClientPostGames } from "./dispatch-policy.ts";
 import { acceptedClientBindingMatchIds } from "./accepted-observations.ts";
 import { LOCAL_CANONICAL_DELAY_MS } from "#src/evidence/source-grace.ts";
 import {
@@ -57,6 +57,14 @@ function accepted(observationId: string) {
   return { observationId, outcome: "accepted" } as const;
 }
 
+function acceptedDispatches(
+  batch: Parameters<typeof evaluateClientPostGames>[0],
+  receipts: Parameters<typeof evaluateClientPostGames>[1],
+  at: Date,
+) {
+  return evaluateClientPostGames(batch, receipts, at, new Map()).dispatches;
+}
+
 describe("native match dispatch selection", () => {
   test("classifies recent match history as a silent backfill", () => {
     const row = observation({
@@ -69,7 +77,7 @@ describe("native match dispatch selection", () => {
     });
 
     expect(
-      acceptedClientMatchDispatches(batch, [accepted(row.observationId)], now),
+      acceptedDispatches(batch, [accepted(row.observationId)], now),
     ).toEqual([
       {
         riotMatchId: fixture.metadata.matchId,
@@ -101,7 +109,7 @@ describe("native match dispatch selection", () => {
     });
 
     expect(
-      acceptedClientMatchDispatches(
+      acceptedDispatches(
         batch,
         [accepted(historical.observationId), accepted(completed.observationId)],
         now,
@@ -125,11 +133,7 @@ describe("native match dispatch selection", () => {
     });
 
     expect(
-      acceptedClientMatchDispatches(
-        batch,
-        [accepted(completed.observationId)],
-        now,
-      ),
+      acceptedDispatches(batch, [accepted(completed.observationId)], now),
     ).toMatchObject([{ readyAt: now.toISOString() }]);
   });
 
@@ -143,14 +147,14 @@ describe("native match dispatch selection", () => {
       observations: [row],
     });
     expect(
-      acceptedClientMatchDispatches(
+      acceptedDispatches(
         batch,
         [accepted(row.observationId)],
         new Date(now.getTime() + 3_600_000),
       ),
     ).toMatchObject([{ deliveryMode: "silent-backfill" }]);
     expect(
-      acceptedClientMatchDispatches(
+      acceptedDispatches(
         batch,
         [accepted(row.observationId)],
         new Date(now.getTime() - 3_600_000),
@@ -179,7 +183,7 @@ describe("native match dispatch selection", () => {
     });
 
     expect(
-      acceptedClientMatchDispatches(
+      acceptedDispatches(
         batch,
         [
           accepted(partial.observationId),
@@ -206,11 +210,7 @@ describe("native match dispatch selection", () => {
     });
 
     expect(
-      acceptedClientMatchDispatches(
-        batch,
-        [accepted(partial.observationId)],
-        now,
-      ),
+      acceptedDispatches(batch, [accepted(partial.observationId)], now),
     ).toEqual([]);
     expect(
       acceptedClientBindingMatchIds(batch, [accepted(partial.observationId)]),
@@ -263,7 +263,7 @@ function dispatch(
   const receipts = rows.map((row) => accepted(row.observationId));
   return withEndOfGameDispatches(
     {
-      dispatches: acceptedClientMatchDispatches(batch, receipts, uploadedAt),
+      dispatches: acceptedDispatches(batch, receipts, uploadedAt),
       evaluations: [],
       games: new Map(),
     },

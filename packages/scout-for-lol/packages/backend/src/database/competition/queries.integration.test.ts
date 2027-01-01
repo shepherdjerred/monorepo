@@ -1,3 +1,5 @@
+import { createCompetitionFixture } from "#src/testing/competition-fixtures.ts";
+import { getSeasonFilterTimes } from "#src/testing/season-filter-times.ts";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import {
   testGuildId,
@@ -8,22 +10,15 @@ import {
   type CreateCompetitionInput,
   cancelCompetition,
   createCompetition,
-  getActiveCompetitions,
-  getCompetitionById,
-  getCompetitionsByServer,
+  getGuildCompetitionById,
   getCompetitionsByServerPaginated,
   getDueCompetitions,
 } from "#src/database/competition/queries.ts";
-import {
-  ChampionIdSchema,
-  DiscordGuildIdSchema,
-  SEASONS,
-} from "@scout-for-lol/data";
+import { ChampionIdSchema, SEASONS } from "@scout-for-lol/data";
 import {
   createTestDatabase,
   deleteIfExists,
 } from "#src/testing/test-database.ts";
-import { getSeasonFilterTimes } from "#src/testing/season-filter-times.ts";
 
 // Create a test database
 const { prisma } = createTestDatabase("competition-queries-test");
@@ -190,7 +185,11 @@ describe("createCompetition", () => {
     };
 
     const created = await createCompetition(prisma, input);
-    const retrieved = await getCompetitionById(prisma, created.id);
+    const retrieved = await getGuildCompetitionById(
+      prisma,
+      created.id,
+      created.serverId,
+    );
 
     expect(retrieved).not.toBeNull();
     expect(retrieved?.criteria.type).toBe("MOST_WINS_CHAMPION");
@@ -198,10 +197,10 @@ describe("createCompetition", () => {
 });
 
 // ============================================================================
-// getCompetitionById
+// getGuildCompetitionById
 // ============================================================================
 
-describe("getCompetitionById", () => {
+describe("getGuildCompetitionById", () => {
   test("returns competition when it exists", async () => {
     const input: CreateCompetitionInput = {
       serverId: testGuildId("123456789012345678"),
@@ -216,20 +215,28 @@ describe("getCompetitionById", () => {
     };
 
     const created = await createCompetition(prisma, input);
-    const found = await getCompetitionById(prisma, created.id);
+    const found = await getGuildCompetitionById(
+      prisma,
+      created.id,
+      created.serverId,
+    );
 
     expect(found).not.toBeNull();
     expect(found?.id).toBe(created.id);
   });
 
   test("returns null for non-existent ID", async () => {
-    const found = await getCompetitionById(prisma, 99_999);
+    const found = await getGuildCompetitionById(
+      prisma,
+      99_999,
+      testGuildId("123456789012345678"),
+    );
     expect(found).toBeUndefined();
   });
 });
 
 // ============================================================================
-// getCompetitionsByServer
+// getCompetitionsByServerPaginated
 // ============================================================================
 
 async function seedSeasonCompetitions(count: number) {
@@ -248,35 +255,10 @@ async function seedSeasonCompetitions(count: number) {
   }
 }
 
-async function createActiveFixedCompetition(now: Date) {
-  return createCompetition(prisma, {
-    serverId: testGuildId("123456789012345678"),
-    ownerId: testAccountId("987654321098765432"),
-    channelId: testChannelId("111222333444555666"),
-    title: "Active",
-    description: "Test",
-    visibility: "OPEN",
-    maxParticipants: 50,
-    dates: {
-      type: "FIXED_DATES",
-      startDate: now,
-      endDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-    },
-    criteria: mostSoloGamesCriteria,
-  });
-}
+const SERVER_ID = testGuildId("123456789012345678");
+const SEASON_ID = "2026_SEASON_2_ACT_2";
 
-describe("getCompetitionsByServer", () => {
-  test("returns all competitions for a server", async () => {
-    await seedSeasonCompetitions(3);
-
-    const competitions = await getCompetitionsByServer(
-      prisma,
-      testGuildId("123456789012345678"),
-    );
-    expect(competitions).toHaveLength(3);
-  });
-
+describe("getCompetitionsByServerPaginated", () => {
   test("paginates with a cursor and never repeats rows", async () => {
     await seedSeasonCompetitions(3);
 
@@ -303,269 +285,90 @@ describe("getCompetitionsByServer", () => {
     expect(new Set([...firstIds, ...secondIds]).size).toBe(3);
   });
 
-  test("filters by activeOnly", async () => {
-    const now = new Date();
-
-    // Active competition
-    await createActiveFixedCompetition(now);
-
-    // Ended competition
-    await createCompetition(prisma, {
-      serverId: testGuildId("123456789012345678"),
-      ownerId: testAccountId("111111111111111111"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Ended",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: {
-        type: "FIXED_DATES",
-        startDate: new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000),
-        endDate: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000),
-      },
-      criteria: mostSoloGamesCriteria,
+  test("filters by owner", async () => {
+    const owner = testAccountId("111111111111111111");
+    const mine = await createCompetitionFixture(prisma, {
+      serverId: SERVER_ID,
+      ownerId: owner,
     });
-
-    const activeOnly = await getCompetitionsByServer(
-      prisma,
-      testGuildId("123456789012345678"),
-      {
-        activeOnly: true,
-      },
-    );
-
-    expect(activeOnly).toHaveLength(1);
-    expect(activeOnly[0]?.title).toBe("Active");
-  });
-
-  test("activeOnly excludes season-based comp tied to an ended season", async () => {
-    const seasonId = "2026_SEASON_2_ACT_2";
-    const { inactiveAt } = await getSeasonFilterTimes(prisma, seasonId);
-
-    await createCompetition(prisma, {
-      serverId: testGuildId("123456789012345678"),
-      ownerId: testAccountId("987654321098765432"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Ended-Season Comp",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: { type: "SEASON", seasonId },
-      criteria: { type: "HIGHEST_RANK", aggregation: "MAX", queues: ["solo"] },
-    });
-
-    const activeOnly = await getCompetitionsByServer(
-      prisma,
-      testGuildId("123456789012345678"),
-      { activeOnly: true, now: inactiveAt },
-    );
-
-    expect(activeOnly).toHaveLength(0);
-  });
-
-  test("activeOnly includes season-based comp tied to a future-ending season", async () => {
-    const seasonId = "2026_SEASON_2_ACT_2";
-    const { activeAt } = await getSeasonFilterTimes(prisma, seasonId);
-
-    await createCompetition(prisma, {
-      serverId: testGuildId("123456789012345678"),
-      ownerId: testAccountId("987654321098765432"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Active-Season Comp",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: { type: "SEASON", seasonId },
-      criteria: { type: "HIGHEST_RANK", aggregation: "MAX", queues: ["solo"] },
-    });
-
-    const activeOnly = await getCompetitionsByServer(
-      prisma,
-      testGuildId("123456789012345678"),
-      { activeOnly: true, now: activeAt },
-    );
-
-    expect(activeOnly).toHaveLength(1);
-    expect(activeOnly[0]?.title).toBe("Active-Season Comp");
-  });
-
-  test("activeOnly excludes comp with endProcessedAt set even if season is still active", async () => {
-    const seasonId = "2026_SEASON_2_ACT_2";
-    const { activeAt } = await getSeasonFilterTimes(prisma, seasonId);
-
-    const comp = await createCompetition(prisma, {
-      serverId: testGuildId("123456789012345678"),
-      ownerId: testAccountId("987654321098765432"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Already-Processed Comp",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: { type: "SEASON", seasonId },
-      criteria: { type: "HIGHEST_RANK", aggregation: "MAX", queues: ["solo"] },
-    });
-
-    // Simulate the lifecycle cron having wrapped this comp up early
-    // (e.g., season was later extended). State-machine rule: once ended, stays ended.
-    await prisma.competition.update({
-      where: { id: comp.id },
-      data: { endProcessedAt: new Date() },
-    });
-
-    const activeOnly = await getCompetitionsByServer(
-      prisma,
-      testGuildId("123456789012345678"),
-      { activeOnly: true, now: activeAt },
-    );
-
-    expect(activeOnly).toHaveLength(0);
-  });
-
-  test("filters by ownerId", async () => {
-    // Create competitions with different owners
-    await createCompetition(prisma, {
-      serverId: testGuildId("123456789012345678"),
-      ownerId: testAccountId("111111111111111111"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Owner 1 Competition",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: { type: "SEASON", seasonId: "2025_SEASON_3_ACT_1" },
-      criteria: mostSoloGamesCriteria,
-    });
-
-    await createCompetition(prisma, {
-      serverId: testGuildId("123456789012345678"),
+    await createCompetitionFixture(prisma, {
+      serverId: SERVER_ID,
       ownerId: testAccountId("222222222222222222"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Owner 2 Competition",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: { type: "SEASON", seasonId: "2025_SEASON_3_ACT_1" },
-      criteria: mostSoloGamesCriteria,
     });
 
-    const owner1Comps = await getCompetitionsByServer(
+    const { items } = await getCompetitionsByServerPaginated(
       prisma,
-      testGuildId("123456789012345678"),
-      {
-        ownerId: testAccountId("111111111111111111"),
-      },
+      SERVER_ID,
+      { ownerId: owner, limit: 10 },
     );
-
-    expect(owner1Comps).toHaveLength(1);
-    expect(owner1Comps[0]?.title).toBe("Owner 1 Competition");
+    expect(items.map((item) => item.id)).toEqual([mine.id]);
   });
 });
 
-// ============================================================================
-// getActiveCompetitions
-// ============================================================================
+const DAY_MS = 86_400_000;
 
-describe("getActiveCompetitions", () => {
-  test("returns active competitions from multiple servers", async () => {
+async function activeIds(now: Date) {
+  const { items } = await getCompetitionsByServerPaginated(prisma, SERVER_ID, {
+    activeOnly: true,
+    limit: 10,
+    now,
+  });
+  return items.map((item) => item.id);
+}
+
+async function createSeasonCompetition() {
+  return await createCompetition(prisma, {
+    serverId: SERVER_ID,
+    ownerId: testAccountId("987654321098765432"),
+    channelId: testChannelId("111222333444555666"),
+    title: "Season",
+    description: "Test",
+    visibility: "OPEN",
+    maxParticipants: 50,
+    dates: { type: "SEASON", seasonId: SEASON_ID },
+    criteria: mostSoloGamesCriteria,
+  });
+}
+
+describe("getCompetitionsByServerPaginated activeOnly", () => {
+  test("keeps a fixed-date competition only until it ends or is cancelled", async () => {
     const now = new Date();
+    const running = await createCompetitionFixture(prisma, {
+      serverId: SERVER_ID,
+      startDate: now,
+      endDate: new Date(now.getTime() + 7 * DAY_MS),
+    });
+    await createCompetitionFixture(prisma, {
+      serverId: SERVER_ID,
+      startDate: new Date(now.getTime() - 14 * DAY_MS),
+      endDate: new Date(now.getTime() - 7 * DAY_MS),
+    });
+    expect(await activeIds(now)).toEqual([running.id]);
 
-    for (let i = 0; i < 3; i++) {
-      await createCompetition(prisma, {
-        serverId: DiscordGuildIdSchema.parse(
-          (100_000_000_000_000_000 + i).toString(),
-        ),
-        ownerId: testAccountId("987654321098765432"),
-        channelId: testChannelId("111222333444555666"),
-        title: `Server ${i.toString()}`,
-        description: "Test",
-        visibility: "OPEN",
-        maxParticipants: 50,
-        dates: {
-          type: "FIXED_DATES",
-          startDate: now,
-          endDate: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-        },
-        criteria: mostSoloGamesCriteria,
-      });
-    }
-
-    const active = await getActiveCompetitions(prisma);
-    expect(active).toHaveLength(3);
+    await cancelCompetition(prisma, running.id);
+    expect(await activeIds(now)).toEqual([]);
   });
 
-  test("excludes cancelled competitions", async () => {
-    const now = new Date();
+  test("keeps a season competition only while its season runs", async () => {
+    const { activeAt, inactiveAt } = await getSeasonFilterTimes(
+      prisma,
+      SEASON_ID,
+    );
+    const competition = await createSeasonCompetition();
 
-    const created = await createActiveFixedCompetition(now);
-
-    await cancelCompetition(prisma, created.id);
-
-    const active = await getActiveCompetitions(prisma);
-    expect(active).toHaveLength(0);
+    expect(await activeIds(activeAt)).toEqual([competition.id]);
+    expect(await activeIds(inactiveAt)).toEqual([]);
   });
 
-  test("excludes ended competitions", async () => {
-    const now = new Date();
-
-    // Create ended competition
-    await createCompetition(prisma, {
-      serverId: testGuildId("123456789012345678"),
-      ownerId: testAccountId("987654321098765432"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Ended",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: {
-        type: "FIXED_DATES",
-        startDate: new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000),
-        endDate: new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000), // Yesterday
-      },
-      criteria: mostSoloGamesCriteria,
+  test("leaves out a competition already processed as ended, even while its season runs", async () => {
+    const { activeAt } = await getSeasonFilterTimes(prisma, SEASON_ID);
+    const competition = await createSeasonCompetition();
+    await prisma.competition.update({
+      where: { id: competition.id },
+      data: { endProcessedAt: new Date() },
     });
 
-    const active = await getActiveCompetitions(prisma);
-    expect(active).toHaveLength(0);
-  });
-
-  test("excludes season-based comp tied to an ended season", async () => {
-    const seasonId = "2026_SEASON_2_ACT_2";
-    const { inactiveAt } = await getSeasonFilterTimes(prisma, seasonId);
-
-    await createCompetition(prisma, {
-      serverId: testGuildId("123456789012345678"),
-      ownerId: testAccountId("987654321098765432"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Ended-Season Cron Comp",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: { type: "SEASON", seasonId },
-      criteria: { type: "HIGHEST_RANK", aggregation: "MAX", queues: ["solo"] },
-    });
-
-    const active = await getActiveCompetitions(prisma, inactiveAt);
-    expect(active).toHaveLength(0);
-  });
-
-  test("includes season-based comp tied to a future-ending season", async () => {
-    const seasonId = "2026_SEASON_2_ACT_2";
-    const { activeAt } = await getSeasonFilterTimes(prisma, seasonId);
-
-    await createCompetition(prisma, {
-      serverId: testGuildId("123456789012345678"),
-      ownerId: testAccountId("987654321098765432"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Active-Season Cron Comp",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: { type: "SEASON", seasonId },
-      criteria: { type: "HIGHEST_RANK", aggregation: "MAX", queues: ["solo"] },
-    });
-
-    const active = await getActiveCompetitions(prisma, activeAt);
-    expect(active).toHaveLength(1);
-    expect(active[0]?.title).toBe("Active-Season Cron Comp");
+    expect(await activeIds(activeAt)).toEqual([]);
   });
 });
 

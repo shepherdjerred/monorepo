@@ -194,15 +194,6 @@ export async function stageMatchGeneration(
   }
 }
 
-export async function writePrematchStagingFile(
-  lakeDir: string,
-  gameInfo: RawCurrentGameInfo,
-  observedAt: Date,
-): Promise<boolean> {
-  const staged = await stagePrematchGeneration(lakeDir, gameInfo, observedAt);
-  return staged.success;
-}
-
 export async function stagePrematchGeneration(
   lakeDir: string,
   gameInfo: RawCurrentGameInfo,

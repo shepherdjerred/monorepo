@@ -2,7 +2,6 @@ import { describe, expect, test, beforeEach } from "vitest";
 import {
   recordPermissionError,
   recordSuccessfulSend,
-  cleanupOldErrorRecords,
 } from "#src/database/guild-permission-errors.ts";
 import {
   DiscordChannelIdSchema,
@@ -136,81 +135,6 @@ async function assertSuccessfulSendResetsErrors() {
   expect(record?.consecutiveErrorCount).toBe(0);
   expect(record?.lastSuccessfulSend).toBeDefined();
 }
-
-describe("cleanupOldErrorRecords", () => {
-  test("removes records with successful sends older than 30 days", async () => {
-    const fortyDaysAgo = new Date();
-    fortyDaysAgo.setDate(fortyDaysAgo.getDate() - 40);
-
-    // Old resolved error
-    await prisma.guildPermissionError.create({
-      data: {
-        serverId: testGuildId("00000000"),
-        channelId: testChannelId("1000000001"),
-        errorType: "none",
-        firstOccurrence: fortyDaysAgo,
-        lastOccurrence: fortyDaysAgo,
-        consecutiveErrorCount: 0,
-        lastSuccessfulSend: fortyDaysAgo,
-      },
-    });
-
-    const deletedCount = await cleanupOldErrorRecords(prisma);
-
-    expect(deletedCount).toBe(1);
-
-    const remaining = await prisma.guildPermissionError.findMany();
-    expect(remaining).toHaveLength(0);
-  });
-
-  test("keeps recent resolved errors", async () => {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    await prisma.guildPermissionError.create({
-      data: {
-        serverId: testGuildId("00000"),
-        channelId: testChannelId("1000000001"),
-        errorType: "none",
-        firstOccurrence: yesterday,
-        lastOccurrence: yesterday,
-        consecutiveErrorCount: 0,
-        lastSuccessfulSend: yesterday,
-      },
-    });
-
-    const deletedCount = await cleanupOldErrorRecords(prisma);
-
-    expect(deletedCount).toBe(0);
-
-    const remaining = await prisma.guildPermissionError.findMany();
-    expect(remaining).toHaveLength(1);
-  });
-
-  test("keeps unresolved errors regardless of age", async () => {
-    const fortyDaysAgo = new Date();
-    fortyDaysAgo.setDate(fortyDaysAgo.getDate() - 40);
-
-    // Old but still has errors
-    await prisma.guildPermissionError.create({
-      data: {
-        serverId: testGuildId("4000000001"),
-        channelId: testChannelId("1000000001"),
-        errorType: "proactive_check",
-        firstOccurrence: fortyDaysAgo,
-        lastOccurrence: new Date(),
-        consecutiveErrorCount: 100, // Still has errors
-      },
-    });
-
-    const deletedCount = await cleanupOldErrorRecords(prisma);
-
-    expect(deletedCount).toBe(0);
-
-    const remaining = await prisma.guildPermissionError.findMany();
-    expect(remaining).toHaveLength(1);
-  });
-});
 
 describe("Permission Error Workflow", () => {
   test("full workflow: error -> more errors -> success -> reset", async () => {

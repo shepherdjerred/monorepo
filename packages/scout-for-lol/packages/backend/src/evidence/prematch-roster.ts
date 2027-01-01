@@ -11,14 +11,6 @@ export type PrematchRosterCompletion =
   | "custom_roster_final"
   | "client_bots";
 
-export function isPrematchRosterComplete(game: RawCurrentGameInfo): boolean {
-  return (
-    isArenaQueueOrMode(game.gameQueueConfigId, game.gameMode) ||
-    game.participants.length >= 10 ||
-    isStartedCustomRosterFinal(game)
-  );
-}
-
 /** Consumers ask whether the roster is usable; adapters supply missing roster evidence. */
 export async function prematchRosterCompletion(
   game: RawCurrentGameInfo,

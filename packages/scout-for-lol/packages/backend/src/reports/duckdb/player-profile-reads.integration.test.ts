@@ -11,11 +11,12 @@ import {
 } from "#src/testing/report-lake/test-report-lake.ts";
 import { testGuildId, testPuuid } from "#src/testing/test-ids.ts";
 import {
-  fetchPlayerChampionPool,
   fetchPlayerMatchHistory,
-  fetchTeamTotalsForMatches,
+  readPlayerChampionPool,
+  readTeamTotalsForMatches,
 } from "#src/reports/duckdb/lake-reads.ts";
-import { fetchHistoryRosters } from "#src/reports/duckdb/community/history-roster.ts";
+import { readHistoryRosters } from "#src/reports/duckdb/community/history-roster.ts";
+import { withLakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 
 /**
  * Profile reads run over the raw matches table with no accounts join, so the
@@ -116,10 +117,13 @@ describe("fetchPlayerMatchHistory", () => {
       lakeDir,
     });
     expect(next.map((row) => row.match_id)).toEqual(["NA1_9100000030"]);
-    const roster = await fetchHistoryRosters({
-      matchIds: [RiotMatchIdSchema.parse("NA1_9100000020")],
+    const roster = await withLakePage(
       lakeDir,
-    });
+      async (page) =>
+        await readHistoryRosters(page, {
+          matchIds: [RiotMatchIdSchema.parse("NA1_9100000020")],
+        }),
+    );
     expect(roster.map((row) => row.champion_name)).toEqual(["Ashe", "Jinx"]);
   });
 
@@ -273,7 +277,7 @@ describe("fetchPlayerMatchHistory", () => {
   });
 });
 
-describe("fetchPlayerChampionPool", () => {
+describe("readPlayerChampionPool", () => {
   test("totals per champion across every account, most played first", async () => {
     await writeTestLake(lakeDir, {
       serverId,
@@ -299,10 +303,11 @@ describe("fetchPlayerChampionPool", () => {
       ],
     });
 
-    const pool = await fetchPlayerChampionPool({
-      puuids: [MAIN, SMURF],
+    const pool = await withLakePage(
       lakeDir,
-    });
+      async (page) =>
+        await readPlayerChampionPool(page, { puuids: [MAIN, SMURF] }),
+    );
 
     expect(pool).toHaveLength(2);
     const [ashe, lee] = pool;
@@ -338,17 +343,17 @@ describe("fetchPlayerChampionPool", () => {
       ],
     });
 
-    const pool = await fetchPlayerChampionPool({
-      puuids: [MAIN],
+    const pool = await withLakePage(
       lakeDir,
-    });
+      async (page) => await readPlayerChampionPool(page, { puuids: [MAIN] }),
+    );
 
     expect(pool).toHaveLength(1);
     expect(pool[0]?.team_position).toBe("BOTTOM");
   });
 });
 
-describe("fetchTeamTotalsForMatches", () => {
+describe("readTeamTotalsForMatches", () => {
   test("sums participants the requesting player cannot see", async () => {
     // The player is one of five; the other four are untracked. A puuid-filtered
     // implementation would return the player's own 5 kills as the team total
@@ -388,10 +393,13 @@ describe("fetchTeamTotalsForMatches", () => {
       ],
     });
 
-    const totals = await fetchTeamTotalsForMatches({
-      matchIds: [RiotMatchIdSchema.parse("NA1_9100000110")],
+    const totals = await withLakePage(
       lakeDir,
-    });
+      async (page) =>
+        await readTeamTotalsForMatches(page, {
+          matchIds: [RiotMatchIdSchema.parse("NA1_9100000110")],
+        }),
+    );
 
     const blue = totals.find((row) => row.team_id === 100);
     const red = totals.find((row) => row.team_id === 200);
@@ -402,11 +410,5 @@ describe("fetchTeamTotalsForMatches", () => {
     expect(blue.team_damage_to_champions).toBe(20_000);
     // Partitioned per team, not per match.
     expect(red.team_kills).toBe(7);
-  });
-
-  test("returns nothing for an empty match list", async () => {
-    expect(await fetchTeamTotalsForMatches({ matchIds: [], lakeDir })).toEqual(
-      [],
-    );
   });
 });

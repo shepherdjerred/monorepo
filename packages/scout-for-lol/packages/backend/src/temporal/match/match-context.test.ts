@@ -29,7 +29,6 @@ vi.mock("#src/league/tasks/postmatch/match-data-fetcher.ts", () => ({
 vi.mock("#src/scout-client/canonical-match.ts", async (original) => ({
   ...(await original()),
   readSelectedCanonicalMatch: mocks.readSelectedCanonicalMatch,
-  resolveLocalCanonicalMatch: mocks.resolveLocalCanonicalMatch,
   readLocalCanonicalCandidates: mocks.readLocalCanonicalCandidates,
   selectLocalCanonicalMatch: mocks.selectLocalCanonicalMatch,
 }));
@@ -41,7 +40,7 @@ vi.mock("#src/report-lake/receipted-archive.ts", () => ({
 }));
 
 const { resolveScoutMatchContext } = await import("./match-context.ts");
-const { resolveCompleteMatch } = await import("#src/evidence/matches.ts");
+const { resolveCanonicalMatch } = await import("#src/evidence/matches.ts");
 const fixture = RawMatchSchema.parse(
   await Bun.file("../../testdata/rift.json").json(),
 );
@@ -75,7 +74,6 @@ beforeEach(() => {
   ]);
   mocks.storedRawArchiveDescriptor.mockResolvedValue(null);
   mocks.readSelectedCanonicalMatch.mockResolvedValue(null);
-  mocks.resolveLocalCanonicalMatch.mockResolvedValue(null);
   mocks.readLocalCanonicalCandidates.mockResolvedValue([]);
   mocks.selectLocalCanonicalMatch.mockResolvedValue(localFixture);
   mocks.fetchMatchData.mockResolvedValue(fixture);
@@ -99,7 +97,6 @@ test("reuses an archived canonical match while retaining its source provenance",
   );
   expect(mocks.readSelectedCanonicalMatch).not.toHaveBeenCalled();
   expect(mocks.fetchMatchData).not.toHaveBeenCalled();
-  expect(mocks.resolveLocalCanonicalMatch).not.toHaveBeenCalled();
 });
 
 test("retains local provenance after the selected payload is archived", async () => {
@@ -120,7 +117,6 @@ test("retains local provenance after the selected payload is archived", async ()
   expect(context.matchData).toBe(localFixture);
   expect(context.matchDataSource).toBe("SCOUT_CLIENT");
   expect(mocks.fetchMatchData).not.toHaveBeenCalled();
-  expect(mocks.resolveLocalCanonicalMatch).not.toHaveBeenCalled();
 });
 
 test("uses local evidence only after Riot definitively lacks the match", async () => {
@@ -150,7 +146,6 @@ test("propagates an internal Riot failure without masking it with client evidenc
 
   await expect(resolveScoutMatchContext(riotMatchId)).rejects.toBe(failure);
 
-  expect(mocks.resolveLocalCanonicalMatch).not.toHaveBeenCalled();
   expect(mocks.selectLocalCanonicalMatch).not.toHaveBeenCalled();
 });
 
@@ -181,7 +176,7 @@ test("conflicting complete peer evidence remains explicit and unselected", async
       match: conflicting,
     },
   ]);
-  expect(await resolveCompleteMatch(riotMatchId)).toMatchObject({
+  expect(await resolveCanonicalMatch(riotMatchId)).toMatchObject({
     kind: "conflict",
     evidence: [
       { source: "SCOUT_CLIENT", sourceId: "client-fixture" },

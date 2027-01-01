@@ -1,3 +1,4 @@
+import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -25,15 +26,13 @@ import {
   writeMatchStagingFile,
   writeTimelineStagingFiles,
 } from "#src/report-lake/staging.ts";
-import {
-  matchObjectKey,
-  timelineObjectKey,
-} from "#src/report-store/s3-raw-source.ts";
+import { generateS3Key } from "#src/storage/s3-helpers.ts";
 import {
   fetchFullMatch,
   fetchTimelineCheckpointFrames,
 } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
-import { fetchLaneResultsForMatches } from "#src/reports/duckdb/lake/lane-results-reads.ts";
+import { withLakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
+import { readLaneResultsOnPage } from "#src/reports/duckdb/consumer/pages/lane-results-page-reads.ts";
 import {
   buildRoleMatchups,
   LANE_DELTA_CHECKPOINT_MS,
@@ -156,11 +155,11 @@ function seedS3Game(match: RawMatch, timeline: RawTimeline): void {
   const keyDate = new Date(match.info.gameCreation);
   seedS3([
     {
-      key: matchObjectKey(match.metadata.matchId, keyDate),
+      key: generateS3Key(match.metadata.matchId, "match", "json", keyDate),
       body: JSON.stringify(match),
     },
     {
-      key: timelineObjectKey(match.metadata.matchId, keyDate),
+      key: generateS3Key(match.metadata.matchId, "timeline", "json", keyDate),
       body: JSON.stringify(timeline),
     },
   ]);
@@ -174,10 +173,20 @@ async function makeLakeDir(): Promise<string> {
 }
 
 async function availableRows(lakeDir: string, match: RawMatch) {
-  return await fetchLaneResultsForMatches({
-    matchIds: [match.metadata.matchId],
+  const read = await withLakePage(
     lakeDir,
-  });
+    async (page) =>
+      await readLaneResultsOnPage(page, {
+        anyOf: {
+          puuid: match.metadata.participants.map((puuid) =>
+            LeaguePuuidSchema.parse(puuid),
+          ),
+          match_id: [match.metadata.matchId],
+        },
+      }),
+  );
+  if (read.status === "unavailable") throw new Error("no lane results");
+  return read.rows;
 }
 
 const ManifestSchema = z.looseObject({

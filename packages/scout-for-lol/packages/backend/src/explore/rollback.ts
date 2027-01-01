@@ -50,12 +50,3 @@ export async function rollbackUnstartedExploreTurnInTransaction(
     },
   });
 }
-
-export async function rollbackUnstartedExploreTurn(
-  prisma: ExtendedPrismaClient,
-  input: RollbackInput,
-): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    await rollbackUnstartedExploreTurnInTransaction(tx, input);
-  });
-}

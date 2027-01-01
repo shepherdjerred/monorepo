@@ -7,10 +7,7 @@ import {
   type RiotMatchId,
 } from "@scout-for-lol/data";
 import type { InitialMatchHistoryImport } from "#generated/prisma/client/index.js";
-import {
-  unscopedPrisma,
-  type UnscopedPrismaClient,
-} from "#src/database/tenancy/unscoped.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import { extractHttpStatus } from "#src/league/api/client/errors.ts";
 import {
   ImportStorageError,
@@ -24,9 +21,7 @@ import {
   INITIAL_HISTORY_MATCH_COUNT,
 } from "#src/league/initial-history/riot.ts";
 import { lockInitialMatchHistoryImport } from "#src/league/initial-history/enqueue.ts";
-import { publishReadyImports } from "#src/league/initial-history/publish.ts";
 import { upsertCurrentRankSnapshot } from "#src/league/rank-refresh/current-rank-snapshot.ts";
-import { createLogger } from "#src/logger.ts";
 import {
   initialHistoryImportJobs,
   initialHistoryImportMatchesTotal,
@@ -37,15 +32,9 @@ import {
 } from "#src/metrics/initial-history-import.ts";
 import { recordMatchForReportStore } from "#src/report-store/live-ingest.ts";
 
-const logger = createLogger("initial-history-import");
-const RIOT_CALLS_PER_TICK = 5;
 const RETRY_DELAYS_MS = [60_000, 300_000, 900_000, 3_600_000];
 const ACTIONABLE_PHASES = ["queued", "matches", "rank", "publish"];
 const ALL_PHASES = [...ACTIONABLE_PHASES, "complete", "failed"];
-let riotBudgetMinute: number | undefined;
-let riotCallsThisMinute = 0;
-let workerInProgress = false;
-
 const MatchSnapshotSchema = z
   .array(RiotMatchIdSchema)
   .max(INITIAL_HISTORY_MATCH_COUNT);
@@ -243,7 +232,6 @@ export async function processRiotPhases(
         });
       } finally {
         calls += 1;
-        riotCallsThisMinute += 1;
       }
       job = await db.initialMatchHistoryImport.update({
         where: { puuid: job.puuid },
@@ -282,22 +270,16 @@ export async function processRiotPhases(
         job = await ingestOneMatch(db, job, matchIds, now);
       } finally {
         calls += 1;
-        riotCallsThisMinute += 1;
       }
       continue;
     }
 
     if (job.phase === "rank") {
-      let ranks: Awaited<ReturnType<typeof fetchCurrentRanks>>;
-      try {
-        ranks = await fetchCurrentRanks({
-          puuid: job.puuid,
-          region: job.region,
-          priority: "backfill",
-        });
-      } finally {
-        riotCallsThisMinute += 1;
-      }
+      const ranks = await fetchCurrentRanks({
+        puuid: job.puuid,
+        region: job.region,
+        priority: "backfill",
+      });
       await upsertCurrentRankSnapshot(db, {
         puuid: LeaguePuuidSchema.parse(job.puuid),
         ranks,
@@ -401,79 +383,4 @@ export async function refreshQueueMetrics(
       ? 0
       : oldest.requestedAt.getTime() / 1000,
   );
-}
-
-export async function runInitialHistoryImportTick(
-  db: UnscopedPrismaClient = unscopedPrisma,
-  now = new Date(),
-): Promise<void> {
-  if (workerInProgress) return;
-  workerInProgress = true;
-  try {
-    const minute = Math.floor(now.getTime() / 60_000);
-    if (riotBudgetMinute !== minute) {
-      riotBudgetMinute = minute;
-      riotCallsThisMinute = 0;
-    }
-    const availableCalls = Math.max(
-      0,
-      RIOT_CALLS_PER_TICK - riotCallsThisMinute,
-    );
-    const selected = await db.initialMatchHistoryImport.findFirst({
-      where: {
-        phase: { in: ACTIONABLE_PHASES },
-        nextAttemptAt: { lte: now },
-      },
-      orderBy: [
-        { lastAttemptAt: { sort: "asc", nulls: "first" } },
-        { requestedAt: "asc" },
-      ],
-    });
-
-    if (selected !== null) {
-      const shouldProcess = await claimTrackedJobOrCompleteUntracked(
-        db,
-        selected,
-        now,
-      );
-      if (shouldProcess && selected.phase !== "publish" && availableCalls > 0) {
-        try {
-          await processRiotPhases(db, selected, now, availableCalls);
-        } catch (error) {
-          logger.error("Initial match history import attempt failed", error);
-          const latest = await db.initialMatchHistoryImport.findUniqueOrThrow({
-            where: { puuid: selected.puuid },
-          });
-          await persistFailure(db, latest, error, now);
-        }
-      }
-    }
-
-    try {
-      await publishReadyImports(db, now);
-    } catch (error) {
-      logger.error("Initial history report-lake publish failed", error);
-      const publishing = await db.initialMatchHistoryImport.findFirst({
-        where: { phase: "publish", nextAttemptAt: { lte: now } },
-        orderBy: { requestedAt: "asc" },
-      });
-      if (publishing !== null) {
-        await persistFailure(
-          db,
-          publishing,
-          new LakeStagingError("report-lake fold", error),
-          now,
-        );
-      }
-    }
-    await refreshQueueMetrics(db);
-  } finally {
-    workerInProgress = false;
-  }
-}
-
-export function resetInitialHistoryWorkerStateForTests(): void {
-  riotBudgetMinute = undefined;
-  riotCallsThisMinute = 0;
-  workerInProgress = false;
 }

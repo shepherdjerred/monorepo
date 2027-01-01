@@ -3,7 +3,6 @@ import {
   RawCurrentGameInfoSchema,
   type LeaguePuuid,
   type Region,
-  type RawCurrentGameInfo,
 } from "@scout-for-lol/data";
 import { prisma } from "#src/database/index.ts";
 import {
@@ -104,13 +103,4 @@ function addPrematchProvenance(
     identities:
       identities === null ? null : { ...identities, scoutClientEvidence },
   };
-}
-
-export async function readClientPrematch(
-  puuid: LeaguePuuid,
-  region: Region,
-  now = new Date(),
-): Promise<RawCurrentGameInfo | null> {
-  const evidence = await readClientPrematchEvidence(puuid, region, now);
-  return evidence?.game ?? null;
 }

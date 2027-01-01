@@ -16,10 +16,7 @@ import {
 } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
 import { match } from "ts-pattern";
 import type { Db, ExtendedPrismaClient } from "#src/database/index.ts";
-import type {
-  UnscopedDb,
-  UnscopedPrismaClient,
-} from "#src/database/tenancy/unscoped.ts";
+import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 import type { CompetitionDates } from "#src/database/competition/competition-dates.ts";
 import { validateCompetitionConfiguration } from "#src/database/competition/configuration-validation.ts";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
@@ -159,63 +156,9 @@ export async function getGuildCompetitionById(
 }
 
 /**
- * Get competition by ID without guild scoping (for global/internal lookups).
- *
- * @param prisma - Unscoped Prisma client instance
- * @param id - Competition ID
- * @returns Competition with parsed criteria, or undefined if not found
- */
-export async function getCompetitionById(
-  prisma: UnscopedDb,
-  id: number,
-): Promise<CompetitionWithCriteria | undefined> {
-  const raw = await prisma.competition.findUnique({
-    where: { id },
-    include: competitionWithSeasonInclude,
-  });
-
-  return raw ? parseCompetition(raw) : undefined;
-}
-
-/**
- * Get all competitions for a server
- *
- * @param prisma - Prisma client instance
- * @param serverId - Discord server ID
- * @param options - Filter options
- * @returns Array of competitions with parsed criteria
- */
-export async function getCompetitionsByServer(
-  prisma: ExtendedPrismaClient,
-  serverId: DiscordGuildId,
-  options?: {
-    activeOnly?: boolean;
-    ownerId?: DiscordAccountId;
-    now?: Date;
-  },
-): Promise<CompetitionWithCriteria[]> {
-  const now = options?.now ?? new Date();
-
-  const raw = await prisma.competition.findMany({
-    where: {
-      serverId,
-      ...(options?.ownerId && { ownerId: options.ownerId }),
-      ...(options?.activeOnly === true && activeOnlyWhere(now)),
-    },
-    orderBy: {
-      createdTime: "desc",
-    },
-    include: competitionWithSeasonInclude,
-  });
-
-  return raw.map((item) => parseCompetition(item));
-}
-
-/**
- * Cursor-paginated variant of {@link getCompetitionsByServer} for the web UI.
- * Kept separate so Discord/cron callers that expect a bare array are
- * unaffected. Cursor is the competition `id`; `id desc` is the stable
- * tiebreaker alongside the `createdTime desc` ordering.
+ * One server's competitions, newest first, a page at a time. Cursor is the
+ * competition `id`; `id desc` is the stable tiebreaker alongside the
+ * `createdTime desc` ordering.
  */
 export async function getCompetitionsByServerPaginated(
   prisma: ExtendedPrismaClient,
@@ -253,28 +196,6 @@ export async function getCompetitionsByServerPaginated(
     items: page.map((item) => parseCompetition(item)),
     nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null,
   };
-}
-
-/**
- * Get all active competitions across all servers
- * Used for cron jobs that need to process all active competitions
- *
- * @param prisma - Prisma client instance
- * @returns Array of active competitions with parsed criteria
- */
-export async function getActiveCompetitions(
-  prisma: UnscopedPrismaClient,
-  now = new Date(),
-): Promise<CompetitionWithCriteria[]> {
-  const raw = await prisma.competition.findMany({
-    where: activeOnlyWhere(now),
-    orderBy: {
-      createdTime: "desc",
-    },
-    include: competitionWithSeasonInclude,
-  });
-
-  return raw.map((item) => parseCompetition(item));
 }
 
 /**

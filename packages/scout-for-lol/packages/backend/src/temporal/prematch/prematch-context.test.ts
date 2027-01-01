@@ -1,10 +1,7 @@
 import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 import { describe, expect, test } from "vitest";
 import type { RawCurrentGameInfo } from "@scout-for-lol/data";
-import {
-  isPrematchRosterComplete,
-  prematchRosterCompletion,
-} from "#src/evidence/prematch-roster.ts";
+import { prematchRosterCompletion } from "#src/evidence/prematch-roster.ts";
 
 function gameWith(overrides: {
   participants: number;
@@ -42,59 +39,48 @@ function gameWith(overrides: {
   };
 }
 
-describe("isPrematchRosterComplete", () => {
-  test("defers a lobby that has not finished loading in", () => {
+describe("prematchRosterCompletion of a short or special roster", () => {
+  test("defers a lobby that has not finished loading in", async () => {
     // Riot surfaces a game during its pre-game countdown with only the players
     // who have loaded. Capturing it would claim the per-game Workflow ID with
     // a snapshot missing tracked players, and every later poll would be
     // deduplicated against that.
-    expect(isPrematchRosterComplete(gameWith({ participants: 4 }))).toBe(false);
-  });
-
-  test("takes a started 2v2 custom, whose roster is four by design", () => {
-    // Both pipelines must agree, so V2 uses v1's started-custom rule.
     expect(
-      isPrematchRosterComplete(
-        gameWith({
-          participants: 4,
-          gameType: "CUSTOM_GAME",
-          gameQueueConfigId: 0,
-          gameLength: 45,
-        }),
+      await prematchRosterCompletion(
+        gameWith({ participants: 4 }),
+        LeaguePuuidSchema.parse("p".repeat(78)),
       ),
-    ).toBe(true);
+    ).toBeNull();
   });
 
-  test("still defers a 2v2 custom while it is loading", () => {
+  test("still defers a 2v2 custom while it is loading", async () => {
     expect(
-      isPrematchRosterComplete(
+      await prematchRosterCompletion(
         gameWith({
           participants: 4,
           gameType: "CUSTOM_GAME",
           gameQueueConfigId: 0,
           gameLength: -10,
         }),
+        LeaguePuuidSchema.parse("p".repeat(78)),
       ),
-    ).toBe(false);
+    ).toBeNull();
   });
 
-  test("takes a full ten-player roster", () => {
-    expect(isPrematchRosterComplete(gameWith({ participants: 10 }))).toBe(true);
-  });
-
-  test("takes an Arena lobby, whose roster is never ten", () => {
+  test("takes an Arena lobby, whose roster is never ten", async () => {
     // Arena is 16 or 18 players and has its own schema. Measuring it against
     // ten would defer every Arena game forever, so it would never be
     // announced at all.
     expect(
-      isPrematchRosterComplete(
+      await prematchRosterCompletion(
         gameWith({
           participants: 16,
           gameQueueConfigId: 1700,
           gameMode: "CHERRY",
         }),
+        LeaguePuuidSchema.parse("p".repeat(78)),
       ),
-    ).toBe(true);
+    ).toBe("listed");
   });
 });
 

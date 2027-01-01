@@ -2,23 +2,12 @@ import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import {
   acceptInvitation,
   addParticipant,
-  canJoinCompetition,
-  getParticipantStatus,
   getParticipants,
   removeParticipant,
 } from "#src/database/competition/participants.ts";
-import {
-  createCompetition,
-  type CreateCompetitionInput,
-} from "#src/database/competition/queries.ts";
 import { ErrorSchema } from "#src/utils/errors.ts";
 import type { DiscordAccountId } from "@scout-for-lol/data";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
-import {
-  testGuildId,
-  testAccountId,
-  testChannelId,
-} from "#src/testing/test-ids.ts";
+import { testGuildId, testAccountId } from "#src/testing/test-ids.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import {
   createCompetitionFixture,
@@ -28,6 +17,7 @@ import {
 
 // Create a test database
 const { prisma } = createTestDatabase("participants-test");
+const FIXTURE_GUILD_ID = testGuildId("123456789012345678");
 
 // Test helpers
 async function createTestCompetition(maxParticipants = 50) {
@@ -59,7 +49,13 @@ async function fillCompetition(
       `Player${index.toString()}`,
       discordId,
     );
-    await addParticipant({ prisma, competitionId, playerId, status: "JOINED" });
+    await addParticipant({
+      prisma,
+      guildId: FIXTURE_GUILD_ID,
+      competitionId,
+      playerId,
+      status: "JOINED",
+    });
   }
 }
 
@@ -79,12 +75,14 @@ async function createMixedParticipants(leaveThird = false) {
   );
   await addParticipant({
     prisma,
+    guildId: FIXTURE_GUILD_ID,
     competitionId,
     playerId: joinedPlayerId,
     status: "JOINED",
   });
   await addParticipant({
     prisma,
+    guildId: FIXTURE_GUILD_ID,
     competitionId,
     playerId: invitedPlayerId,
     status: "INVITED",
@@ -92,6 +90,7 @@ async function createMixedParticipants(leaveThird = false) {
   });
   await addParticipant({
     prisma,
+    guildId: FIXTURE_GUILD_ID,
     competitionId,
     playerId: thirdPlayerId,
     status: "JOINED",
@@ -123,6 +122,7 @@ describe("addParticipant - JOINED status", () => {
 
     const participant = await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competitionId,
       playerId: playerId,
       status: "JOINED",
@@ -147,6 +147,7 @@ describe("addParticipant - JOINED status", () => {
     const before = new Date();
     const participant = await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competitionId,
       playerId: playerId,
       status: "JOINED",
@@ -180,6 +181,7 @@ describe("addParticipant - INVITED status", () => {
 
     const participant = await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competitionId,
       playerId: playerId,
       status: "INVITED",
@@ -202,6 +204,7 @@ describe("addParticipant - INVITED status", () => {
 
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId,
       playerId,
       status: "INVITED",
@@ -246,6 +249,7 @@ async function createJoinedThenLeftParticipant() {
   );
   await addParticipant({
     prisma,
+    guildId: FIXTURE_GUILD_ID,
     competitionId,
     playerId,
     status: "JOINED",
@@ -264,6 +268,7 @@ describe("addParticipant - duplicate prevention", () => {
 
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competitionId,
       playerId: playerId,
       status: "JOINED",
@@ -273,6 +278,7 @@ describe("addParticipant - duplicate prevention", () => {
       () =>
         addParticipant({
           prisma,
+          guildId: FIXTURE_GUILD_ID,
           competitionId,
           playerId,
           status: "JOINED",
@@ -288,6 +294,7 @@ describe("addParticipant - duplicate prevention", () => {
       () =>
         addParticipant({
           prisma,
+          guildId: FIXTURE_GUILD_ID,
           competitionId,
           playerId,
           status: "JOINED",
@@ -323,6 +330,7 @@ describe("addParticipant - max participants", () => {
       () =>
         addParticipant({
           prisma,
+          guildId: FIXTURE_GUILD_ID,
           competitionId,
           playerId,
           status: "JOINED",
@@ -345,12 +353,14 @@ describe("addParticipant - max participants", () => {
     );
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competitionId,
       playerId: p1,
       status: "JOINED",
     });
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competitionId,
       playerId: p2,
       status: "JOINED",
@@ -366,6 +376,7 @@ describe("addParticipant - max participants", () => {
     );
     const participant = await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competitionId,
       playerId: p3,
       status: "JOINED",
@@ -389,6 +400,7 @@ describe("removeParticipant", () => {
 
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competitionId,
       playerId: playerId,
       status: "JOINED",
@@ -415,6 +427,7 @@ describe("removeParticipant", () => {
 
     const added = await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competitionId,
       playerId: playerId,
       status: "JOINED",
@@ -490,245 +503,6 @@ describe("getParticipants - filtering", () => {
 });
 
 // ============================================================================
-// getParticipantStatus
-// ============================================================================
-
-describe("getParticipantStatus", () => {
-  test("returns JOINED for joined participant", async () => {
-    const { competitionId } = await createTestCompetition();
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
-    );
-
-    await addParticipant({
-      prisma,
-      competitionId: competitionId,
-      playerId: playerId,
-      status: "JOINED",
-    });
-
-    const status = await getParticipantStatus(prisma, competitionId, playerId);
-
-    expect(status).toBe("JOINED");
-  });
-
-  test("returns INVITED for invited participant", async () => {
-    const { competitionId } = await createTestCompetition();
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
-    );
-
-    await addParticipant({
-      prisma,
-      competitionId,
-      playerId,
-      status: "INVITED",
-      invitedBy: testAccountId("222222222222222222"),
-    });
-
-    const status = await getParticipantStatus(prisma, competitionId, playerId);
-
-    expect(status).toBe("INVITED");
-  });
-
-  test("returns LEFT for participant who left", async () => {
-    const { competitionId } = await createTestCompetition();
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
-    );
-
-    await addParticipant({
-      prisma,
-      competitionId: competitionId,
-      playerId: playerId,
-      status: "JOINED",
-    });
-    await removeParticipant(prisma, competitionId, playerId);
-
-    const status = await getParticipantStatus(prisma, competitionId, playerId);
-
-    expect(status).toBe("LEFT");
-  });
-
-  test("returns null for non-participant", async () => {
-    const { competitionId } = await createTestCompetition();
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
-    );
-
-    const status = await getParticipantStatus(prisma, competitionId, playerId);
-
-    expect(status).toBeNull();
-  });
-});
-
-// ============================================================================
-// canJoinCompetition validation
-// ============================================================================
-
-describe("canJoinCompetition validation", () => {
-  test("returns true for valid join scenario", async () => {
-    const { competitionId } = await createTestCompetition();
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
-    );
-
-    const result = await canJoinCompetition(prisma, competitionId, playerId);
-
-    expect(result.canJoin).toBe(true);
-    expect(result.reason).toBeUndefined();
-  });
-
-  test("returns false for cancelled competition", async () => {
-    const { competitionId } = await createTestCompetition();
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
-    );
-
-    // Cancel the competition
-    await prisma.competition.update({
-      where: { id: competitionId },
-      data: { isCancelled: true },
-    });
-
-    const result = await canJoinCompetition(prisma, competitionId, playerId);
-
-    expect(result.canJoin).toBe(false);
-    expect(result.reason).toContain("cancelled");
-  });
-
-  test("returns false for ended competition", async () => {
-    const now = new Date();
-    const input: CreateCompetitionInput = {
-      serverId: testGuildId("123456789012345678"),
-      ownerId: testAccountId("987654321098765432"),
-      channelId: testChannelId("111222333444555666"),
-      title: "Ended Competition",
-      description: "Test",
-      visibility: "OPEN",
-      maxParticipants: 50,
-      dates: {
-        type: "FIXED_DATES",
-        startDate: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000),
-        endDate: new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000),
-      },
-      criteria: {
-        type: "MOST_GAMES_PLAYED",
-        queues: ["solo"],
-      },
-    };
-
-    const competition = await createCompetition(prisma, input);
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
-    );
-
-    const result = await canJoinCompetition(prisma, competition.id, playerId);
-
-    expect(result.canJoin).toBe(false);
-    expect(result.reason).toContain("ended");
-  });
-
-  test("returns false when at participant limit", async () => {
-    const { competitionId } = await createTestCompetition(2);
-
-    // Fill the competition
-    const discordIds = ["111111111111111111", "111111111111111112"];
-    for (let i = 0; i < 2; i++) {
-      const { playerId } = await createTestPlayer(
-        `Player${i.toString()}`,
-        DiscordAccountIdSchema.parse(discordIds[i] ?? "111111111111111111"),
-      );
-      await addParticipant({
-        prisma,
-        competitionId: competitionId,
-        playerId: playerId,
-        status: "JOINED",
-      });
-    }
-
-    const { playerId } = await createTestPlayer(
-      "Player3",
-      testAccountId("333333333333333333"),
-    );
-
-    const result = await canJoinCompetition(prisma, competitionId, playerId);
-
-    expect(result.canJoin).toBe(false);
-    expect(result.reason).toContain("maximum participants");
-  });
-
-  test("returns false when already joined", async () => {
-    const { competitionId } = await createTestCompetition();
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
-    );
-
-    await addParticipant({
-      prisma,
-      competitionId: competitionId,
-      playerId: playerId,
-      status: "JOINED",
-    });
-
-    const result = await canJoinCompetition(prisma, competitionId, playerId);
-
-    expect(result.canJoin).toBe(false);
-    expect(result.reason).toContain("Already joined");
-  });
-
-  test("returns false when already invited", async () => {
-    const { competitionId } = await createTestCompetition();
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
-    );
-
-    await addParticipant({
-      prisma,
-      competitionId,
-      playerId,
-      status: "INVITED",
-      invitedBy: testAccountId("222222222222222222"),
-    });
-
-    const result = await canJoinCompetition(prisma, competitionId, playerId);
-
-    expect(result.canJoin).toBe(false);
-    expect(result.reason).toContain("invited");
-  });
-
-  test("returns false when previously left", async () => {
-    const { competitionId } = await createTestCompetition();
-    const { playerId } = await createTestPlayer(
-      "TestPlayer",
-      testAccountId("111111111111111111"),
-    );
-
-    await addParticipant({
-      prisma,
-      competitionId: competitionId,
-      playerId: playerId,
-      status: "JOINED",
-    });
-    await removeParticipant(prisma, competitionId, playerId);
-
-    const result = await canJoinCompetition(prisma, competitionId, playerId);
-
-    expect(result.canJoin).toBe(false);
-    expect(result.reason).toContain("Cannot rejoin");
-  });
-});
-
-// ============================================================================
 // Participant with Player relation
 // ============================================================================
 
@@ -742,6 +516,7 @@ describe("Participant with Player relation", () => {
 
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competitionId,
       playerId: playerId,
       status: "JOINED",

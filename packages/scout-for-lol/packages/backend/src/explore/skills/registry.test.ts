@@ -1,5 +1,4 @@
 import {
-  dareSkillBody,
   enabledExploreSkills,
   EXPLORE_SKILLS,
   exploreSkillIndexSection,
@@ -223,7 +222,7 @@ describe("skill bodies", () => {
   });
 
   test("the dare body describes only SQL contracts", () => {
-    const body = dareSkillBody();
+    const body = renderExploreSkillBody(skill("dares"));
     expect(body).toContain("game-set CTE");
     expect(body).toContain("get_dare_language");
     expect(body).toContain("Canonical standard SQL is the binding contract");

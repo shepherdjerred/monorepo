@@ -30,6 +30,7 @@ import {
 
 // Create a test database
 const { prisma } = createTestDatabase("snapshots-test");
+const FIXTURE_GUILD_ID = testGuildId("123456789012345678");
 
 // Test helpers
 async function createTestCompetition(criteria: CompetitionCriteria) {
@@ -99,7 +100,13 @@ describe("createSnapshot - START snapshot", () => {
       "AMERICA_NORTH",
     );
 
-    await addParticipant({ prisma, competitionId, playerId, status: "JOINED" });
+    await addParticipant({
+      prisma,
+      guildId: FIXTURE_GUILD_ID,
+      competitionId,
+      playerId,
+      status: "JOINED",
+    });
 
     // Create snapshot - this will fail gracefully if Riot API is unavailable
     // In a real test environment, we would mock the API
@@ -222,7 +229,13 @@ describe("createSnapshot - END snapshot", () => {
     const puuid = LeaguePuuidSchema.parse("b".repeat(78));
     const { playerId } = await createTestPlayer("RankPlayer", puuid, "EU_WEST");
 
-    await addParticipant({ prisma, competitionId, playerId, status: "JOINED" });
+    await addParticipant({
+      prisma,
+      guildId: FIXTURE_GUILD_ID,
+      competitionId,
+      playerId,
+      status: "JOINED",
+    });
 
     // Create both snapshots (will fail if API unavailable)
     try {
@@ -291,7 +304,13 @@ describe("createSnapshot - Idempotency", () => {
       "KOREA",
     );
 
-    await addParticipant({ prisma, competitionId, playerId, status: "JOINED" });
+    await addParticipant({
+      prisma,
+      guildId: FIXTURE_GUILD_ID,
+      competitionId,
+      playerId,
+      status: "JOINED",
+    });
 
     try {
       // Create snapshot first time
@@ -391,6 +410,7 @@ describe("createSnapshotsForAllParticipants", () => {
     for (const { playerId } of players) {
       await addParticipant({
         prisma,
+        guildId: FIXTURE_GUILD_ID,
         competitionId,
         playerId,
         status: "JOINED",
@@ -439,12 +459,14 @@ describe("createSnapshotsForAllParticipants", () => {
 
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId,
       playerId: joinedPlayerId,
       status: "JOINED",
     });
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId,
       playerId: invitedPlayerId,
       status: "INVITED",
