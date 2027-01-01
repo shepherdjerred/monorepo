@@ -64,6 +64,11 @@ public final class MapSync implements TownEvents {
           personal);
       return;
     }
+    if (town.get().historicalCustody()) {
+      // Staff hold it for a returning mayor, so it has no mayor or residents to show.
+      map.draw(townId, town.get().name(), ClaimOutlines.of(chunks));
+      return;
+    }
     var owner = town.get().owner();
     var mayor = new TownMap.Resident(owner, names.apply(owner));
     var residents =

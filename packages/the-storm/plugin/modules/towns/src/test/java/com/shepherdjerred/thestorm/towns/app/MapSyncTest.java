@@ -22,6 +22,7 @@ import com.shepherdjerred.thestorm.towns.domain.region.RegionIndex;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionProfile;
 import com.shepherdjerred.thestorm.towns.domain.town.MembershipPolicy;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
+import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -38,6 +39,8 @@ import org.junit.jupiter.api.Test;
 
 /** The web map follows claims, unclaims, renames, deletes and reloads. */
 final class MapSyncTest {
+
+  private static final UUID OLD_HALL = UUID.fromString("00000000-0000-4000-8000-0000000000aa");
 
   private final FakeTownsStore store = new FakeTownsStore();
   private final TownsState state = new TownsState(new RegionIndex(List.of()));
@@ -197,6 +200,19 @@ final class MapSyncTest {
   }
 
   @Test
+  void aHistoricalTownWithLandDoesNotStopTheRestOfTheMap() {
+    store.seed(Town.historical(OLD_HALL, "Old_Hall", Fixtures.FOUNDED), claim(OLD_HALL, 30, 30));
+    state.reload(store.snapshot());
+    state.attachHeritage(new HeritageIndex(List.of(exactSite())));
+
+    sync.redrawAll();
+
+    assertThat(map.drawn.keySet())
+        .containsExactlyInAnyOrder(TOWN_A, TOWN_B, OLD_HALL, heritageId());
+    assertThat(map.names).containsEntry(OLD_HALL, "Old_Hall");
+  }
+
+  @Test
   void aFailedSaveRedrawsEverythingFromStorage() {
     var _ = towns.claim(OWNER, chunk(1, 0));
     map.erasedAll = 0;
@@ -251,6 +267,11 @@ final class MapSyncTest {
             new Outline.Corner(-13, 9));
     assertThat(site.contains(-16, 64, 7)).isFalse();
     assertThat(site.contains(-4, 64, 7)).isTrue();
+  }
+
+  private static HeritageSite exactSite() {
+    return heritage(
+        Set.of(), new Cuboid("world", new BlockCorner(0, -64, 0), new BlockCorner(15, 319, 15)));
   }
 
   private static HeritageSite heritage(Set<HeritageSite.Chunk> chunks, Cuboid area) {
