@@ -46,18 +46,23 @@ public final class JooqPlayerReset {
               var server = support.serverId();
               var subject = player.toString();
               SupportTicketAuthority.require(dsl, support.environment(), server);
-              dsl.insertInto(TICKET_SUPPORT_ERASURE)
-                  .set(TICKET_SUPPORT_ERASURE.SERVER, server)
-                  .set(TICKET_SUPPORT_ERASURE.PLAYER_ID, subject)
-                  .execute();
-              decisions.erase(dsl, server, player);
-              erase(dsl, TICKET.SERVER.eq(server), subject);
-              dsl.deleteFrom(TICKET_SUPPORT_ERASURE)
-                  .where(TICKET_SUPPORT_ERASURE.SERVER.eq(server))
-                  .execute();
+              eraseRetained(dsl, server, subject, () -> decisions.erase(dsl, server, player));
               return true;
             }))
         .thenAccept(ignored -> {});
+  }
+
+  static void eraseRetained(
+      DSLContext dsl, String server, String subject, Runnable eraseDecisions) {
+    dsl.insertInto(TICKET_SUPPORT_ERASURE)
+        .set(TICKET_SUPPORT_ERASURE.SERVER, server)
+        .set(TICKET_SUPPORT_ERASURE.PLAYER_ID, subject)
+        .execute();
+    eraseDecisions.run();
+    erase(dsl, TICKET.SERVER.eq(server), subject);
+    dsl.deleteFrom(TICKET_SUPPORT_ERASURE)
+        .where(TICKET_SUPPORT_ERASURE.SERVER.eq(server))
+        .execute();
   }
 
   private static void erase(DSLContext dsl, Condition scope, String subject) {

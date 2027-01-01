@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.tickets.app.TicketConfig;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jooq.Condition;
@@ -116,11 +117,7 @@ public final class JooqSupportTicketLinks implements SupportTicketLinks {
   }
 
   static void checkReconciliation(DSLContext dsl, Reconciliation staged) {
-    var originals =
-        dsl.select(TICKET.ID, TICKET.CREATED_MS)
-            .from(TICKET)
-            .where(TICKET.SERVER.eq(staged.server()))
-            .fetchSet(row -> new LegacyTicket(staged.server(), row.value1(), row.value2()));
+    var originals = originals(dsl, staged.server());
     var expected = staged.links().stream().map(StagedLink::ticket).collect(toUnmodifiableSet());
     if (!originals.equals(expected)) {
       throw new IllegalStateException(
@@ -138,6 +135,17 @@ public final class JooqSupportTicketLinks implements SupportTicketLinks {
 
   static void requireReconciled(DSLContext dsl, Reconciliation reviewed) {
     checkReconciliation(dsl, reviewed);
+    requireStoredLinks(dsl, reviewed);
+  }
+
+  static Set<LegacyTicket> originals(DSLContext dsl, String server) {
+    return dsl.select(TICKET.ID, TICKET.CREATED_MS)
+        .from(TICKET)
+        .where(TICKET.SERVER.eq(server))
+        .fetchSet(row -> new LegacyTicket(server, row.value1(), row.value2()));
+  }
+
+  static void requireStoredLinks(DSLContext dsl, Reconciliation reviewed) {
     for (var link : reviewed.links()) {
       if (!dsl.fetchExists(
           TICKET_SUPPORT_LINK,

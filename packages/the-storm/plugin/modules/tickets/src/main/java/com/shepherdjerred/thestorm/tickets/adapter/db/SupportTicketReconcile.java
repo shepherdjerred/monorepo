@@ -11,7 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 
-/** Offline tool for previewing and applying one server's staged import receipt. */
+/** Offline tool for applying one server's receipt and retiring its imported content. */
 public final class SupportTicketReconcile {
 
   private SupportTicketReconcile() {}
@@ -23,11 +23,13 @@ public final class SupportTicketReconcile {
   static String run(String[] args) throws IOException {
     if (args.length < 6) {
       throw new IllegalArgumentException(
-          "Expected preview|apply|authorize, beta|prod, server, reviewed digest, receipt file, SQLite file");
+          "Expected preview|apply|authorize|preview-retire|retire, beta|prod, server, reviewed digest, receipt file, SQLite file");
     }
     var action = args[0];
-    if (args.length != (action.equals("authorize") ? 7 : 6)) {
-      throw new IllegalArgumentException("Authorize also requires the exact export fence run ID");
+    var requiresRun = requiresFenceRun(action);
+    if (args.length != (requiresRun ? 7 : 6)) {
+      throw new IllegalArgumentException(
+          "Provide the exact export fence run ID for authority or retirement");
     }
     var environment =
         switch (args[1]) {
@@ -42,14 +44,10 @@ public final class SupportTicketReconcile {
     if (!Files.isRegularFile(file)) {
       throw new IllegalArgumentException("Expected an existing SQLite file");
     }
-    if (action.equals("authorize")) {
+    if (requiresRun) {
       var run = UUID.fromString(args[6]);
       SupportImportReceipt.requireFenceRun(receipt, run);
-      try (var database = StormDatabase.open(file)) {
-        var authorization = new ReviewedReceipt(environment, run, args[3], reviewed);
-        database.write(dsl -> SupportTicketAuthority.authorize(dsl, authorization)).join();
-        return "Support authority recorded for " + environment.id() + "/" + config.serverId();
-      }
+      return runAuthorized(action, file, new ReviewedReceipt(environment, run, args[3], reviewed));
     }
     var count =
         switch (action) {
@@ -58,6 +56,30 @@ public final class SupportTicketReconcile {
           default -> throw new IllegalArgumentException("Expected preview or apply");
         };
     return action + " matched " + count + " Support links for " + config.serverId();
+  }
+
+  private static boolean requiresFenceRun(String action) {
+    return switch (action) {
+      case "preview", "apply" -> false;
+      case "authorize", "preview-retire", "retire" -> true;
+      default -> throw new IllegalArgumentException("Unknown Support ticket reconciliation action");
+    };
+  }
+
+  private static String runAuthorized(String action, Path file, ReviewedReceipt receipt) {
+    var scope = receipt.environment().id() + "/" + receipt.links().server();
+    if (action.equals("preview-retire")) {
+      var count = StormDatabase.inspect(file, dsl -> SupportTicketRetirement.preview(dsl, receipt));
+      return "preview-retire matched " + count + " legacy tickets for " + scope;
+    }
+    try (var database = StormDatabase.open(file)) {
+      if (action.equals("authorize")) {
+        database.write(dsl -> SupportTicketAuthority.authorize(dsl, receipt)).join();
+        return "Support authority recorded for " + scope;
+      }
+      var count = database.write(dsl -> SupportTicketRetirement.retire(dsl, receipt)).join();
+      return "retired " + count + " legacy tickets for " + scope;
+    }
   }
 
   private static int preview(Path file, Reconciliation reviewed) {
