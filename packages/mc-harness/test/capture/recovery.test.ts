@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import type { z } from "zod";
 import { archiveCaptureFailureDiagnostics } from "#src/capture/suite/archive.ts";
 import { restoreScene } from "#src/capture/recovery.ts";
@@ -95,6 +95,7 @@ class FakeTransport extends CaptureTransport {
   failPlayer = false;
   corruptTerrain = false;
   mismatch: "inventory" | "gameMode" | null = null;
+  mismatchOnce = false;
   restored = false;
   override world<T extends z.ZodType>(
     schema: T,
@@ -126,6 +127,8 @@ class FakeTransport extends CaptureTransport {
       expect(body).toEqual({ checkpoint, expectedInventory: "demo" });
       this.restored = true;
     }
+    if (action === "capture-player" && this.restored && this.mismatchOnce)
+      this.mismatch = null;
     return Promise.resolve(schema.parse(values[action]));
   }
 }
@@ -278,6 +281,29 @@ describe("capture recovery", () => {
 });
 
 describe("capture restoration", () => {
+  it("waits for the restored inventory to settle after restoring terrain", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "capture-recovery-"));
+    const directory = path.join(root, "run");
+    try {
+      const run = fixture();
+      await initializeRun(directory, run);
+      const transport = new FakeTransport("live", "test");
+      transport.mismatch = "inventory";
+      transport.mismatchOnce = true;
+
+      await restoreScene(directory, scene, run, driver(transport));
+
+      expect(transport.events.slice(-4)).toEqual([
+        "capture-player",
+        "capture-player-restore",
+        "capture-player",
+        "capture-player",
+      ]);
+      expect(run.cleanup).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
   it("replays durable compensation in reverse order and restores terrain before the original inventory", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "capture-recovery-"));
     const directory = path.join(root, "run");
@@ -370,6 +396,12 @@ describe("capture restoration", () => {
     async (field, label) => {
       const root = await mkdtemp(path.join(os.tmpdir(), "capture-recovery-"));
       const directory = path.join(root, "run");
+      let time = 0;
+      const clock = vi.spyOn(performance, "now").mockImplementation(() => time);
+      const sleep = vi.spyOn(Bun, "sleep").mockImplementation(() => {
+        time += 30_000;
+        return Promise.resolve();
+      });
       try {
         const run = fixture();
         await initializeRun(directory, run);
@@ -381,7 +413,13 @@ describe("capture restoration", () => {
           `Player restoration differs from checkpoint: ${label}`,
         );
         expect(run.checkpoint).toEqual(checkpoint);
+        expect(run.cleanup).toContainEqual({
+          kind: "command",
+          command: "restore-track",
+        });
       } finally {
+        sleep.mockRestore();
+        clock.mockRestore();
         await rm(root, { recursive: true, force: true });
       }
     },

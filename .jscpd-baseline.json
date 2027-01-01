@@ -597,8 +597,8 @@
       "tokens": 67
     },
     "packages/mc-harness/test/capture/recovery.test.ts|packages/mc-harness/test/capture/recovery.test.ts": {
-      "clones": 4,
-      "tokens": 263
+      "clones": 3,
+      "tokens": 202
     },
     "packages/mc-harness/test/client/prism-lifetime.test.ts|packages/mc-harness/test/client/prism-lifetime.test.ts": {
       "clones": 1,
