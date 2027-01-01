@@ -25,6 +25,10 @@ export type LaneResultsRead =
  * A page states that lane data is not available yet and never recomputes lane
  * results from timelines. An available table with no matching rows is a real
  * answer, an empty list.
+ *
+ * Every list in `predicate` must be one the rows have to match (`IN`). DuckDB
+ * cannot bind an empty list, and nothing is in one, so an empty list answers
+ * without querying.
  */
 export async function readLaneResultsOnPage(
   page: LakePage,
@@ -32,6 +36,10 @@ export async function readLaneResultsOnPage(
 ): Promise<LaneResultsRead> {
   const source = buildLaneResultsSource(page.files, predicate);
   if (source === undefined) return { status: "unavailable" };
+  const matchesNothing = predicate.params.some(
+    (param) => param.kind === "list" && param.values.length === 0,
+  );
+  if (matchesNothing) return { status: "available", rows: [] };
   return {
     status: "available",
     rows: await runSource({
