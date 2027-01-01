@@ -692,7 +692,8 @@ model RiotAccountPreference {
   createdAt                 DateTime @default(now())
   updatedAt                 DateTime @updatedAt
 
-  owner User? @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  owner    User?                @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  tracking RiotAccountTracking?
 
   @@index([ownerId])
   @@index([matchNotificationsEnabled])
@@ -2984,20 +2985,25 @@ model CrawlControl {
 /// (`report-lake/crawl/crawl-erasure-step.ts`): until `lakeErasedAt` is set the
 /// hash is a query-time tombstone on every global crawl read.
 model ErasedPuuid {
-  puuidHash          String    @id
-  erasedAt           DateTime  @default(now())
+  puuidHash              String    @id
+  erasedAt               DateTime  @default(now())
   /// Raw-segment sweep cursor: every `CrawlSegment` at or before
   /// (`createdAt`, `sha256`) has been checked and rewritten without the player.
-  rawCursorCreatedAt DateTime?
-  rawCursorSha256    String?
+  rawCursorCreatedAt     DateTime?
+  rawCursorSha256        String?
   /// Set once the sweep reached the last committed segment.
-  rawSweptAt         DateTime?
+  rawSweptAt             DateTime?
   /// Set once a published lake build no longer holds the player's matches.
-  lakeErasedAt       DateTime?
-  segmentsRewritten  Int       @default(0)
-  matchesRemoved     Int       @default(0)
+  lakeErasedAt           DateTime?
+  segmentsRewritten      Int       @default(0)
+  matchesRemoved         Int       @default(0)
   /// Explore tool payloads, messages and runs redacted at request time.
-  copiesRedacted     Int       @default(0)
+  copiesRedacted         Int       @default(0)
+  /// Set once no stored personal game file names the player, and none of the
+  /// files that did is left to delete.
+  personalFilesCleanedAt DateTime? @db.Timestamptz(3)
+  /// Set once neither the personal store nor its staged rows name the player.
+  personalStoreCleanedAt DateTime? @db.Timestamptz(3)
 
   @@index([lakeErasedAt])
   @@index([rawSweptAt])
@@ -3010,4 +3016,119 @@ model ErasedPuuid {
 model CrawlObjectDeletion {
   objectKey String   @id
   createdAt DateTime @default(now())
+}
+
+/// "Save your games" for one linked Riot account. Only its owner sees what it
+/// saves, and nothing here leads to a server post, competition or report.
+///
+/// The owner is not repeated here: it is the link's owner. The database deletes
+/// this row, and with it the game list, as soon as the link has no owner
+/// (`personal_tracking_needs_owner`), so the next owner starts empty.
+model RiotAccountTracking {
+  puuid           String    @id
+  enabled         Boolean   @default(false)
+  /// When saving was last turned on: "Since 4 December".
+  enabledAt       DateTime? @db.Timestamptz(3)
+  /// When the owner last answered "Save your games?". Null: still to be asked.
+  answeredAt      DateTime? @db.Timestamptz(3)
+  /// `continuous`, or `on_demand` after 30 days away.
+  mode            String    @default("continuous")
+  /// Null until Riot says where the account plays.
+  region          String?
+  regionCheckedAt DateTime? @db.Timestamptz(3)
+  /// `pending`, `running` or `done`.
+  importState     String    @default("pending")
+  importCursor    BigInt    @default(0)
+  lastMatchId     String?
+  lastMatchTime   DateTime? @db.Timestamptz(3)
+  lastCheckedAt   DateTime? @db.Timestamptz(3)
+  /// Null: no check is scheduled.
+  nextCheckAt     DateTime? @db.Timestamptz(3)
+  failures        BigInt    @default(0)
+  /// A short code such as `riot_404`. Never Riot's text, which holds IDs.
+  lastError       String?
+  /// The pass that holds this account. Cleared when saving is turned off or the
+  /// games are deleted, so a pass already running can save nothing more.
+  claimId         String?
+  claimedUntil    DateTime? @db.Timestamptz(3)
+  soloRank        String?
+  flexRank        String?
+  rankFetchedAt   DateTime? @db.Timestamptz(3)
+  /// The owner's game now, without the names of erased players.
+  liveGame        String?
+  liveCheckedAt   DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+
+  link     RiotAccountPreference @relation(fields: [puuid], references: [puuid], onDelete: Cascade)
+  games    PersonalMatch[]
+  requests PersonalRequest[]
+
+  @@index([enabled, nextCheckAt])
+}
+
+/// Which saved games are whose. A game is readable only through its row here.
+model PersonalMatch {
+  puuid       String
+  riotMatchId String
+  gameEndAt   DateTime @db.Timestamptz(3)
+  /// Where the game is stored: `personal`, or `main` when a server had it.
+  store       String
+  rankBefore  String?
+  rankAfter   String?
+  savedAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  tracking RiotAccountTracking @relation(fields: [puuid], references: [puuid], onDelete: Cascade)
+
+  @@id([puuid, riotMatchId])
+  @@index([puuid, gameEndAt])
+  @@index([riotMatchId])
+}
+
+/// The one stored copy of a game in the personal store, shared by everyone who
+/// saved it. It is written before the file, so no file is ever without a row.
+model PersonalMatchObject {
+  riotMatchId       String    @id
+  objectKey         String    @unique
+  digest            String
+  /// When the save now writing this row's file started. Set again when another
+  /// save takes the row over, so the sweep never deletes one still running.
+  saveStartedAt     DateTime  @default(now()) @db.Timestamptz(3)
+  /// Null: the file may not be there yet.
+  storedAt          DateTime? @db.Timestamptz(3)
+  /// When the game's rows were staged for the personal store.
+  stagedAt          DateTime? @db.Timestamptz(3)
+  /// SHA-256 of each player's PUUID, to find the games an erased person is in.
+  /// Never holds someone already erased.
+  participantHashes String[]
+
+  @@index([storedAt, saveStartedAt])
+  @@index([participantHashes], type: Gin)
+}
+
+/// A page asked the activity worker for something that needs Riot. Its ID opens
+/// nothing: every read checks the link's owner and the game list again.
+model PersonalRequest {
+  id          String    @id @default(uuid())
+  puuid       String
+  /// `check`, `live` or `timeline`.
+  kind        String
+  /// The game, for a timeline only.
+  riotMatchId String?
+  resultKey   String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt  DateTime? @db.Timestamptz(3)
+
+  tracking RiotAccountTracking @relation(fields: [puuid], references: [puuid], onDelete: Cascade)
+
+  @@index([puuid, createdAt])
+  @@index([createdAt])
+}
+
+/// A personal file that must be deleted: replaced by a cleaner copy, or on
+/// nobody's list. It is added in the transaction that stops naming the file, so
+/// an erased name can't stay behind in a file nothing points to.
+model PersonalObjectDeletion {
+  objectKey String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
 }
