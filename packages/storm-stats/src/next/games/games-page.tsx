@@ -1,24 +1,82 @@
+import type { ReactNode } from "react";
+import { Panel } from "@shepherdjerred/storm-theme/react";
+import type { MinigamesQuery } from "@shepherdjerred/storm-stats/shared/minigames.ts";
 import { NotBuiltYet } from "@shepherdjerred/storm-stats/next/ui/not-built.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/next/ui/page-header.tsx";
 import {
   SideNavLayout,
   sectionGroup,
-  useCurrentSection,
 } from "@shepherdjerred/storm-stats/next/ui/page-sections.tsx";
+import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
+import { gamesHref, useGamesAddress, type GamesSectionId } from "./address.ts";
+import { BotsSection } from "./bots.tsx";
+import { KitsSection } from "./kits.tsx";
+import { MapsSection } from "./maps.tsx";
+import { Scoreboard } from "./match-parts.tsx";
+import { MatchesSection } from "./matches.tsx";
+import { Overview } from "./overview.tsx";
+import { SearchAndDestroySection } from "./search-and-destroy.tsx";
 import { gamesSections } from "./sections.ts";
 import "./games.css";
 
+function Section({
+  id,
+  query,
+}: {
+  readonly id: GamesSectionId | null;
+  readonly query: MinigamesQuery;
+}): ReactNode {
+  switch (id) {
+    case null:
+      return <Overview />;
+    case "search-and-destroy":
+      return <SearchAndDestroySection query={query} />;
+    case "kits":
+      return <KitsSection />;
+    case "maps":
+      return <MapsSection />;
+    case "matches":
+      return <MatchesSection query={query} />;
+    case "bots":
+      return <BotsSection />;
+    case "colosseum":
+    case "settlement":
+    case "rustworks":
+      return (
+        <NotBuiltYet
+          title={
+            gamesSections.find((section) => section.id === id)?.label ?? id
+          }
+        />
+      );
+  }
+}
+
 export function GamesPage() {
-  const section = useCurrentSection(gamesSections);
+  const { section, query, match } = useGamesAddress();
   return (
-    <>
-      <PageHeader title="Games" />
-      <SideNavLayout
-        title="Games"
-        groups={[sectionGroup("/games", gamesSections)]}
-      >
-        <NotBuiltYet title={section?.label ?? "Everything"} />
-      </SideNavLayout>
-    </>
+    <SideNavLayout
+      title="Games"
+      header={
+        <PageHeader
+          title={
+            gamesSections.find(({ id }) => id === section)?.label ?? "Games"
+          }
+        />
+      }
+      groups={[sectionGroup("/games", gamesSections)]}
+    >
+      {match === null ? null : (
+        <Panel
+          title="Shared match"
+          action={
+            <SiteLink href={gamesHref(section, query)}>Close match</SiteLink>
+          }
+        >
+          <Scoreboard key={match} matchId={match} />
+        </Panel>
+      )}
+      <Section id={section} query={query} />
+    </SideNavLayout>
   );
 }

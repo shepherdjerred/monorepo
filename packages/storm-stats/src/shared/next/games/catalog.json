@@ -1,0 +1,437 @@
+{
+  "kits": [
+    {
+      "id": "trooper",
+      "name": "Trooper",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "berserker",
+      "name": "Berserker",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "demolitions",
+      "name": "Demolitions",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "dwarf",
+      "name": "Dwarf",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "explosive",
+      "name": "Explosive",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "ghost",
+      "name": "Ghost",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "juggernaut",
+      "name": "Juggernaut",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "longbow",
+      "name": "Longbow",
+      "category": "RANGED"
+    },
+    {
+      "id": "medic",
+      "name": "Medic",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "pyro",
+      "name": "Pyro",
+      "category": "RANGED"
+    },
+    {
+      "id": "rewind",
+      "name": "Rewind",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "shortbow",
+      "name": "Shortbow",
+      "category": "RANGED"
+    },
+    {
+      "id": "spy",
+      "name": "Spy",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "teleporter",
+      "name": "Teleporter",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "vampire",
+      "name": "Vampire",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "venom",
+      "name": "Venom",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "warper",
+      "name": "Warper",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "ninja",
+      "name": "Ninja",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "frost",
+      "name": "Frost",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "skinner",
+      "name": "Skinner",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "wraith",
+      "name": "Wraith",
+      "category": "RANGED"
+    },
+    {
+      "id": "bleeder",
+      "name": "Bleeder",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "equality",
+      "name": "Equality",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "inertia",
+      "name": "Inertia",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "sacrificial",
+      "name": "Sacrificial",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "sapper",
+      "name": "Sapper",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "saboteur",
+      "name": "Saboteur",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "spotter",
+      "name": "Spotter",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "grappler",
+      "name": "Grappler",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "bannerman",
+      "name": "Bannerman",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "engineer",
+      "name": "Engineer",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "tracker",
+      "name": "Tracker",
+      "category": "RANGED"
+    },
+    {
+      "id": "decoy",
+      "name": "Decoy",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "duelist",
+      "name": "Duelist",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "knight",
+      "name": "Knight",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "ravager",
+      "name": "Ravager",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "acrobat",
+      "name": "Acrobat",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "alchemist",
+      "name": "Alchemist",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "scavenger",
+      "name": "Scavenger",
+      "category": "CLASSIC"
+    },
+    {
+      "id": "arbalist",
+      "name": "Arbalist",
+      "category": "RANGED"
+    },
+    {
+      "id": "volley",
+      "name": "Volley",
+      "category": "RANGED"
+    },
+    {
+      "id": "marksman",
+      "name": "Marksman",
+      "category": "RANGED"
+    },
+    {
+      "id": "windrunner",
+      "name": "Windrunner",
+      "category": "RANGED"
+    },
+    {
+      "id": "harpooner",
+      "name": "Harpooner",
+      "category": "RANGED"
+    },
+    {
+      "id": "fletcher",
+      "name": "Fletcher",
+      "category": "RANGED"
+    },
+    {
+      "id": "lancer",
+      "name": "Lancer",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "maceguard",
+      "name": "Maceguard",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "quartermaster",
+      "name": "Quartermaster",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "warden",
+      "name": "Warden",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "smokescreen",
+      "name": "Smokescreen",
+      "category": "TACTICAL"
+    },
+    {
+      "id": "tactician",
+      "name": "Tactician",
+      "category": "TACTICAL"
+    }
+  ],
+  "maps": [
+    {
+      "id": "apex-expanse",
+      "name": "Apex Expanse"
+    },
+    {
+      "id": "bamboo-bastion",
+      "name": "Bamboo Bastion"
+    },
+    {
+      "id": "battle-scarred",
+      "name": "BattleScarred"
+    },
+    {
+      "id": "beanstalk",
+      "name": "Beanstalk"
+    },
+    {
+      "id": "catacombs",
+      "name": "Catacombs"
+    },
+    {
+      "id": "cloned-balance",
+      "name": "Cloned Balance"
+    },
+    {
+      "id": "cloned-beanstalks",
+      "name": "Four Stalk"
+    },
+    {
+      "id": "copperworks",
+      "name": "Copperworks"
+    },
+    {
+      "id": "cors-path",
+      "name": "Cor's Path"
+    },
+    {
+      "id": "fairylands",
+      "name": "Fairylands"
+    },
+    {
+      "id": "fancy-castles",
+      "name": "Fancy Mansions"
+    },
+    {
+      "id": "fjords",
+      "name": "Fjords"
+    },
+    {
+      "id": "floating-isles",
+      "name": "Floating Isles"
+    },
+    {
+      "id": "flying-ships",
+      "name": "FlyingShips"
+    },
+    {
+      "id": "frostline",
+      "name": "Frostline"
+    },
+    {
+      "id": "gardens",
+      "name": "Gardens"
+    },
+    {
+      "id": "grove-wars",
+      "name": "Grove Wars"
+    },
+    {
+      "id": "hemispheres",
+      "name": "Hemispheres"
+    },
+    {
+      "id": "main-street",
+      "name": "Main Street"
+    },
+    {
+      "id": "miner-dispute",
+      "name": "A Miner Dispute"
+    },
+    {
+      "id": "modified-tropicals",
+      "name": "TropicalsWith3Bombs"
+    },
+    {
+      "id": "mountains",
+      "name": "Hobbits castle"
+    },
+    {
+      "id": "overgrown-relay",
+      "name": "Overgrown Relay"
+    },
+    {
+      "id": "perfect-balance",
+      "name": "Perfect Balance"
+    },
+    {
+      "id": "pirate-island",
+      "name": "Pirate's Island"
+    },
+    {
+      "id": "railcut",
+      "name": "Railcut"
+    },
+    {
+      "id": "red-mesa",
+      "name": "Red Mesa"
+    },
+    {
+      "id": "rival-castles",
+      "name": "Rival Castles"
+    },
+    {
+      "id": "rotated-hemispheres",
+      "name": "Rotated Hemispheres"
+    },
+    {
+      "id": "saigon",
+      "name": "Saigon"
+    },
+    {
+      "id": "stormbreak",
+      "name": "Stormbreak"
+    },
+    {
+      "id": "sunspire",
+      "name": "Sunspire"
+    },
+    {
+      "id": "the-harshest-harvest",
+      "name": "The Harshest Harvest"
+    },
+    {
+      "id": "the-lost-kingdom",
+      "name": "The Lost Kingdom"
+    },
+    {
+      "id": "the-red-sand-seas",
+      "name": "The Red Sand Seas"
+    },
+    {
+      "id": "tidewatch",
+      "name": "Tidewatch"
+    },
+    {
+      "id": "training-yard",
+      "name": "Training Yard"
+    },
+    {
+      "id": "tropical-resort",
+      "name": "Tropical Resort"
+    },
+    {
+      "id": "valley",
+      "name": "Valley of Death"
+    },
+    {
+      "id": "village-skirmish",
+      "name": "Village Skirmish"
+    },
+    {
+      "id": "warlords-castles",
+      "name": "Warlords Castles"
+    },
+    {
+      "id": "warzone",
+      "name": "WarZone"
+    },
+    {
+      "id": "wet-britches",
+      "name": "Wet Britches"
+    },
+    {
+      "id": "wonderland",
+      "name": "Wonderland"
+    }
+  ]
+}

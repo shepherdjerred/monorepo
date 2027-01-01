@@ -1,1 +1,299 @@
 /* The games pages only. Shared styles are in next/styles/. */
+
+.gamesColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.gamesColumns > * {
+  min-inline-size: 0;
+}
+
+/* Panels in the page and its regions keep one spacing; in a row the gap does. */
+.statsSideContent > * + *,
+.statsSideContent .statsRegion > * + * {
+  margin-block-start: 16px;
+}
+
+.statsSideContent .statsRegion > .gamesColumns > * {
+  margin-block-start: 0;
+}
+
+.gamesColumnsThree {
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  margin-block-start: 12px;
+}
+
+.gamesScore {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.gamesFootnote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* A short list needs no column headings on screen; readers still get them. */
+.gamesRanking thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.gamesRanking td:first-child {
+  inline-size: 2em;
+}
+
+.gamesNote {
+  margin-block: 12px 0;
+  font-size: 12px;
+}
+
+.gamesFacts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: 0;
+}
+
+.gamesFacts :is(dt, dd) {
+  margin: 0;
+  padding-block: 6px;
+  border-block-end: 1px solid var(--storm-border-color-light);
+}
+
+.gamesFacts dd {
+  font-weight: bold;
+  text-align: end;
+}
+
+.gamesChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.gamesChips li {
+  padding: 3px 10px;
+  font-size: 12px;
+  border: 1px solid var(--storm-border-color);
+  border-radius: 4px;
+}
+
+.gamesFind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-end: 12px;
+}
+
+.gamesFind input {
+  min-inline-size: 0;
+  padding: 6px 10px;
+  color: var(--storm-text-color);
+  font: inherit;
+  background: var(--storm-content-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 4px;
+}
+
+.gamesPager,
+.gamesCopy,
+.gamesScoreboardHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.gamesPager {
+  margin-block-start: 12px;
+}
+
+.gamesPager a {
+  text-decoration: none;
+}
+
+.gamesCopy {
+  margin-block: 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.gamesScoreboardHead {
+  margin-block: 0 8px;
+}
+
+/* Team colours are the game's own, so they don't follow the season. */
+[data-team] {
+  --games-team: var(--storm-text-color-muted);
+}
+
+[data-team="RED"] {
+  --games-team: light-dark(#b23b35, #d1675f);
+}
+
+[data-team="BLUE"] {
+  --games-team: light-dark(#2f66ad, #5b8ed1);
+}
+
+[data-team="GREEN"] {
+  --games-team: light-dark(#3b7d3b, #68ad68);
+}
+
+[data-team="PURPLE"] {
+  --games-team: light-dark(#7a45a6, #a877d0);
+}
+
+[data-team="YELLOW"] {
+  --games-team: light-dark(#8f6d00, #d4ae3c);
+}
+
+/* The swatch and its name are one box, so they can't wrap apart. */
+.gamesTeam {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.gamesTeam::before {
+  content: "";
+  display: inline-block;
+  inline-size: 10px;
+  block-size: 10px;
+  margin-inline-end: 6px;
+  background: var(--games-team);
+  border-radius: 2px;
+}
+
+.gamesSides {
+  display: flex;
+  gap: 2px;
+  inline-size: min(220px, 100%);
+  min-inline-size: 90px;
+  min-block-size: 24px;
+  align-items: center;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.gamesSides span {
+  flex-basis: 0;
+  block-size: 10px;
+  background: var(--games-team);
+  border-radius: 2px;
+}
+
+@media (forced-colors: active) {
+  .gamesTeam::before,
+  .gamesSides span {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
+
+.gamesMatches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gamesMatches li + li {
+  border-block-start: 1px solid var(--storm-border-color-light);
+}
+
+.gamesMatches summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1.2fr)) minmax(
+      0,
+      1.6fr
+    );
+  gap: 4px 12px;
+  align-items: center;
+  padding-block: 9px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.gamesMatches summary::-webkit-details-marker {
+  display: none;
+}
+
+.gamesMatches summary > :first-child::before {
+  content: "▸";
+  display: inline-block;
+  inline-size: 1.4em;
+  color: var(--storm-text-color-muted);
+}
+
+.gamesMatches details[open] summary > :first-child::before {
+  content: "▾";
+}
+
+.gamesMatches summary > :last-child {
+  text-align: end;
+}
+
+.gamesMatchBody {
+  padding-block: 4px 16px;
+}
+
+@media (max-width: 650px) {
+  .gamesMatches summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gamesMatches summary > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.gamesRecordNote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: center;
+}
+
+.gamesLatest {
+  container-type: inline-size;
+}
+
+.gamesLatestNarrow {
+  display: none;
+}
+
+.gamesMatchStack {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  justify-items: start;
+  padding-block: 9px;
+}
+
+.gamesMatchStack > :first-child,
+.gamesMatchKills {
+  grid-column: 1 / -1;
+}
+
+@container (max-width: 640px) {
+  .gamesLatestWide {
+    display: none;
+  }
+
+  ul.gamesLatestNarrow,
+  p.gamesLatestNarrow {
+    display: block;
+  }
+}
