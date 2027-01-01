@@ -30,7 +30,7 @@ toolkit tracker api projects.update --mutation --input-json '{"slug":"...","desc
     autonomous agents uses native Tracker dispatch (`dispatch.enqueue`, the
     Issue Detail **Agent** section, or `toolkit agent dispatch`) rather than
     labels; dependency holds use native `blocks`/`blocked-by` relations.
-- **Cross-cutting filters:** `flaky`, `windows`, `security`. Never reintroduce
+- **Cross-cutting filters:** `browser-feedback`, `flaky`, `windows`, `security`. Never reintroduce
   legacy `Urgency:*`, `Impact:*`, `Effort:*`, or `area:*` labels.
 
 ```bash

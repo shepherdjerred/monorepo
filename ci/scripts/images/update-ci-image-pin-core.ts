@@ -54,6 +54,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     "packages/analytics/package.json",
     "packages/antispam/package.json",
     "packages/artifacts/package.json",
+    "packages/browser-feedback/package.json",
     "packages/charts/package.json",
     "packages/ci-cache/package.json",
     "packages/console-client/package.json",
@@ -424,11 +425,10 @@ export function playwrightPackageVersion(
   target: (typeof PLAYWRIGHT_PACKAGE_TARGETS)[number],
 ): string {
   const version = packageSection(source, target)[target.dependency];
-  if (typeof version !== "string") {
+  if (typeof version !== "string")
     throw new TypeError(
       `${target.path} is missing ${target.section}.${target.dependency}`,
     );
-  }
   return version;
 }
 

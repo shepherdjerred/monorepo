@@ -112,9 +112,9 @@
       "lines": 54.1,
       "functions": 45.4
     },
-    "@shepherdjerred/errors-config": {
-      "lines": 91.3,
-      "functions": 88.6
+    "@shepherdjerred/browser-feedback": {
+      "lines": 83.2,
+      "functions": 87.6
     },
     "@shepherdjerred/charts": {
       "lines": 69.6,
@@ -191,6 +191,10 @@
     "@shepherdjerred/errors": {
       "lines": 77.4,
       "functions": 76.9
+    },
+    "@shepherdjerred/errors-config": {
+      "lines": 91.3,
+      "functions": 88.6
     },
     "@shepherdjerred/experiments": {
       "lines": 83.3,

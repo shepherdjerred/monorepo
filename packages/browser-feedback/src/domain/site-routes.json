@@ -1,0 +1,281 @@
+{
+  "defaultTrackerUrl": "https://tracker.tailnet-1a49.ts.net",
+  "firstPartyHostPatterns": [
+    "https://tracker.tailnet-1a49.ts.net/*",
+    "https://*.tailnet-1a49.ts.net/*",
+    "https://ts-mc.net/*",
+    "https://*.ts-mc.net/*",
+    "https://sjer.red/*",
+    "https://*.sjer.red/*",
+    "https://scout-for-lol.com/*",
+    "https://*.scout-for-lol.com/*",
+    "https://glitter-boys.com/*",
+    "https://*.glitter-boys.com/*",
+    "https://better-skill-capped.com/*",
+    "https://*.better-skill-capped.com/*",
+    "https://discord-plays-pokemon.com/*",
+    "https://*.discord-plays-pokemon.com/*",
+    "https://statically-typed.com/*"
+  ],
+  "optionalHostPatterns": [
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "https://*/*"
+  ],
+  "builtinRoutes": [
+    {
+      "pattern": "ts-mc.net",
+      "projectSlug": "the-storm",
+      "label": "The Storm"
+    },
+    {
+      "pattern": "*.ts-mc.net",
+      "projectSlug": "the-storm",
+      "label": "The Storm"
+    },
+    {
+      "pattern": "streambot.sjer.red",
+      "projectSlug": "streambot",
+      "label": "Streambot"
+    },
+    {
+      "pattern": "arcade.sjer.red",
+      "projectSlug": "streambot",
+      "label": "Arcade"
+    },
+    {
+      "pattern": "discord-plays-pokemon.com",
+      "projectSlug": "streambot",
+      "label": "Discord Plays"
+    },
+    {
+      "pattern": "*.discord-plays-pokemon.com",
+      "projectSlug": "streambot",
+      "label": "Discord Plays"
+    },
+    {
+      "pattern": "scout-for-lol.com",
+      "projectSlug": "scout",
+      "label": "Scout"
+    },
+    {
+      "pattern": "*.scout-for-lol.com",
+      "projectSlug": "scout",
+      "label": "Scout"
+    },
+    {
+      "pattern": "tracker.tailnet-1a49.ts.net",
+      "projectSlug": "tracker",
+      "label": "Tracker"
+    },
+    {
+      "pattern": "delivery.tailnet-1a49.ts.net",
+      "projectSlug": "delivery",
+      "label": "Delivery"
+    },
+    {
+      "pattern": "errors.tailnet-1a49.ts.net",
+      "projectSlug": "errors",
+      "label": "Errors"
+    },
+    {
+      "pattern": "media.tailnet-1a49.ts.net",
+      "projectSlug": "media",
+      "label": "Media"
+    },
+    { "pattern": "plex.sjer.red", "projectSlug": "media", "label": "Media" },
+    { "pattern": "seerr.sjer.red", "projectSlug": "media", "label": "Media" },
+    {
+      "pattern": "tasknotes.tailnet-1a49.ts.net",
+      "projectSlug": "facet",
+      "label": "Facet"
+    },
+    {
+      "pattern": "hub.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Hub"
+    },
+    {
+      "pattern": "flags.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Flags"
+    },
+    {
+      "pattern": "analytics.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Analytics"
+    },
+    {
+      "pattern": "artifacts.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Artifacts"
+    },
+    {
+      "pattern": "mail.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Mail"
+    },
+    {
+      "pattern": "feeds.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Feeds"
+    },
+    {
+      "pattern": "go.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Golink"
+    },
+    {
+      "pattern": "charts.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Charts"
+    },
+    {
+      "pattern": "experiments.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Experiments"
+    },
+    {
+      "pattern": "agents.tailnet-1a49.ts.net",
+      "projectSlug": "ai-platform",
+      "label": "Agents"
+    },
+    {
+      "pattern": "llm-gateway.tailnet-1a49.ts.net",
+      "projectSlug": "ai-platform",
+      "label": "LLM Gateway"
+    },
+    {
+      "pattern": "mailbox.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Mailbox"
+    },
+    {
+      "pattern": "antispam.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Antispam"
+    },
+    {
+      "pattern": "finance.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Finance"
+    },
+    {
+      "pattern": "support.tailnet-1a49.ts.net",
+      "projectSlug": "ops-console",
+      "label": "Support"
+    },
+    {
+      "pattern": "woodpecker.sjer.red",
+      "projectSlug": "ci-verification",
+      "label": "Woodpecker"
+    },
+    {
+      "pattern": "tests.tailnet-1a49.ts.net",
+      "projectSlug": "ci-verification",
+      "label": "Test Engine"
+    },
+    {
+      "pattern": "ci-cache.tailnet-1a49.ts.net",
+      "projectSlug": "ci-verification",
+      "label": "CI Cache"
+    },
+    {
+      "pattern": "grafana.tailnet-1a49.ts.net",
+      "projectSlug": "homelab",
+      "label": "Grafana"
+    },
+    {
+      "pattern": "argocd.tailnet-1a49.ts.net",
+      "projectSlug": "homelab",
+      "label": "ArgoCD"
+    },
+    {
+      "pattern": "argocd.sjer.red",
+      "projectSlug": "homelab",
+      "label": "ArgoCD"
+    },
+    {
+      "pattern": "temporal-ui.tailnet-1a49.ts.net",
+      "projectSlug": "homelab",
+      "label": "Temporal"
+    },
+    {
+      "pattern": "homeassistant.tailnet-1a49.ts.net",
+      "projectSlug": "homelab",
+      "label": "Home Assistant"
+    },
+    {
+      "pattern": "homeassistant.sjer.red",
+      "projectSlug": "homelab",
+      "label": "Home Assistant"
+    },
+    {
+      "pattern": "prometheus.tailnet-1a49.ts.net",
+      "projectSlug": "homelab",
+      "label": "Prometheus"
+    },
+    {
+      "pattern": "alertmanager.tailnet-1a49.ts.net",
+      "projectSlug": "homelab",
+      "label": "Alertmanager"
+    },
+    {
+      "pattern": "orange.sjer.red",
+      "projectSlug": "homelab",
+      "label": "Orange"
+    },
+    { "pattern": "sjer.red", "projectSlug": "websites", "label": "sjer.red" },
+    { "pattern": "wiki.sjer.red", "projectSlug": "websites", "label": "Wiki" },
+    {
+      "pattern": "resume.sjer.red",
+      "projectSlug": "websites",
+      "label": "Resume"
+    },
+    {
+      "pattern": "stocks.sjer.red",
+      "projectSlug": "websites",
+      "label": "Stocks"
+    },
+    {
+      "pattern": "cook.sjer.red",
+      "projectSlug": "websites",
+      "label": "Cooklang"
+    },
+    {
+      "pattern": "webring.sjer.red",
+      "projectSlug": "websites",
+      "label": "Webring"
+    },
+    {
+      "pattern": "cross-compilers.sjer.red",
+      "projectSlug": "websites",
+      "label": "Cross Compilers"
+    },
+    {
+      "pattern": "glitter-boys.com",
+      "projectSlug": "websites",
+      "label": "Glitter Boys"
+    },
+    {
+      "pattern": "*.glitter-boys.com",
+      "projectSlug": "websites",
+      "label": "Glitter Boys"
+    },
+    {
+      "pattern": "better-skill-capped.com",
+      "projectSlug": "websites",
+      "label": "Better Skill Capped"
+    },
+    {
+      "pattern": "*.better-skill-capped.com",
+      "projectSlug": "websites",
+      "label": "Better Skill Capped"
+    },
+    {
+      "pattern": "statically-typed.com",
+      "projectSlug": "websites",
+      "label": "Statically Typed"
+    }
+  ]
+}

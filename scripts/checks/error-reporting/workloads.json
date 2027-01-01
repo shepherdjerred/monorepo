@@ -3,6 +3,10 @@
     "kind": "excluded",
     "reason": "Anki flashcard markdown deck source; no runtime process."
   },
+  "packages/browser-feedback": {
+    "kind": "excluded",
+    "reason": "Client-side Chrome MV3 extension running in the user's browser; excluded from cluster error telemetry by design."
+  },
   "packages/cooklang-for-obsidian": {
     "kind": "excluded",
     "reason": "Third-party Obsidian plugin running in external users' vaults; excluded from first-party telemetry by design."

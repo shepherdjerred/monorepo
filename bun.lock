@@ -545,6 +545,38 @@
         "vitest": "catalog:",
       },
     },
+    "packages/browser-feedback": {
+      "name": "@shepherdjerred/browser-feedback",
+      "version": "0.1.0",
+      "dependencies": {
+        "@shepherdjerred/agent-identity": "workspace:*",
+        "lucide-react": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@shepherdjerred/architecture": "workspace:*",
+        "@shepherdjerred/console-ui": "workspace:*",
+        "@shepherdjerred/oxlint-config": "workspace:*",
+        "@types/bun": "1.5.0",
+        "@types/chrome": "0.3.9",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "@vitejs/plugin-react": "catalog:",
+        "@vitest/browser-playwright": "5.1.2",
+        "@vitest/coverage-istanbul": "catalog:",
+        "axe-core": "^4.14.1",
+        "html-validate": "catalog:",
+        "playwright": "1.65.2",
+        "stylelint": "catalog:",
+        "stylelint-config-recommended": "catalog:",
+        "tsrs": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/charts": {
       "name": "@shepherdjerred/charts",
       "version": "0.1.0",
@@ -5729,6 +5761,8 @@
 
     "@shepherdjerred/browser": ["@shepherdjerred/browser@workspace:packages/browser"],
 
+    "@shepherdjerred/browser-feedback": ["@shepherdjerred/browser-feedback@workspace:packages/browser-feedback"],
+
     "@shepherdjerred/charts": ["@shepherdjerred/charts@workspace:packages/charts"],
 
     "@shepherdjerred/ci-cache": ["@shepherdjerred/ci-cache@workspace:packages/ci-cache"],
@@ -6267,6 +6301,8 @@
 
     "@types/chroma-js": ["@types/chroma-js@3.1.3", "", {}, "sha512-r4kI3HTbLdayBkY1f2Xv7/1TJaHTS//8f6Etv036NQMIj2jVPngUV11NczKiLFKyy01o6hGYVDypP7tJVoFPew=="],
 
+    "@types/chrome": ["@types/chrome@0.3.9", "", { "dependencies": { "@types/har-format": "*" } }, "sha512-zZP3RKBKKMOid/kHMdZ2y86bufkh4MGGXa9PE/prbqZGWW4jp+2dFVf8ztUVO9QhwCz6Dy2VYQst3pgFjy2HzQ=="],
+
     "@types/codemirror": ["@types/codemirror@5.60.8", "", { "dependencies": { "@types/tern": "*" } }, "sha512-VjFgDF/eB+Aklcy15TtOTLQeMjTo07k7KAjql8OK5Dirr7a6sJY4T1uVBDuTVG9VEmn1uUsohOpYnVfgC6/jyw=="],
 
     "@types/connect": ["@types/connect@3.4.38", "", { "dependencies": { "@types/node": "*" } }, "sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug=="],
@@ -6354,6 +6390,8 @@
     "@types/gensync": ["@types/gensync@1.0.5", "", {}, "sha512-MbsRCT7mTikHwKZ0X+LVUTLRrZZRLipTuXEO9qOYO+zmjMVk81axyClMROf6uoPD9MRVu46bx8zoR0Ad9q3NAg=="],
 
     "@types/geojson": ["@types/geojson@7946.0.16", "", {}, "sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg=="],
+
+    "@types/har-format": ["@types/har-format@1.2.16", "", {}, "sha512-fluxdy7ryD3MV6h8pTfTYpy/xQzCFC7m89nOH9y94cNqJ1mDIDPut7MnRHI3F6qRmh/cT2fUjG1MLdCNb4hE9A=="],
 
     "@types/hast": ["@types/hast@3.0.5", "", { "dependencies": { "@types/unist": "*" } }, "sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g=="],
 

@@ -1,0 +1,55 @@
+{
+  "name": "@shepherdjerred/browser-feedback",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#architecture": "./architecture.config.ts",
+    "#pkg": "./package.json",
+    "#*": "./src/*"
+  },
+  "scripts": {
+    "build": "bun scripts/build-extension.ts",
+    "pack": "bun scripts/pack-cws.ts",
+    "dev": "bun scripts/build-extension.ts --watch",
+    "typecheck": "bun --no-install run tsrs --noEmit",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && stylelint --max-warnings 0 \"src/**/*.css\" && html-validate --max-warnings 0 popup.html options.html",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
+    "test:e2e": "bun --no-install --bun vitest --config ../../vitest.config.ts run e2e --testTimeout 60000"
+  },
+  "stylelint": {
+    "extends": [
+      "stylelint-config-recommended"
+    ]
+  },
+  "dependencies": {
+    "@shepherdjerred/agent-identity": "workspace:*",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/console-ui": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@types/bun": "1.5.0",
+    "@types/chrome": "0.3.9",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@vitest/browser-playwright": "5.1.2",
+    "@vitest/coverage-istanbul": "catalog:",
+    "axe-core": "^4.14.1",
+    "html-validate": "catalog:",
+    "playwright": "1.65.2",
+    "stylelint": "catalog:",
+    "stylelint-config-recommended": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

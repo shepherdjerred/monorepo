@@ -1,0 +1,145 @@
+@import "../shared/theme.css";
+
+body {
+  margin: 0;
+  background: var(--bf-bg);
+  color: var(--bf-ink);
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+
+.options-shell {
+  max-width: 720px;
+  margin: 32px auto;
+  padding: 0 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.options-header h1 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.options-header p {
+  margin: 0;
+  color: var(--bf-muted);
+}
+
+.card {
+  background: var(--bf-panel);
+  border: 1px solid var(--bf-line);
+  border-radius: 10px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field.full {
+  grid-column: 1 / -1;
+}
+
+.field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bf-muted);
+}
+
+.field input,
+.route-row input {
+  padding: 8px 10px;
+  border: 1px solid var(--bf-line);
+  border-radius: 6px;
+  background: var(--bf-bg);
+  color: var(--bf-ink);
+  font: inherit;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  padding: 8px 14px;
+  border: 1px solid var(--bf-line);
+  border-radius: 6px;
+  background: var(--bf-panel);
+  color: var(--bf-ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+}
+
+.btn:hover {
+  background: var(--bf-hover);
+}
+
+.btn-primary {
+  background: var(--bf-accent);
+  border-color: var(--bf-accent);
+  color: var(--bf-on-accent);
+}
+
+.notice {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.notice[data-tone="ok"] {
+  background: var(--bf-ok-soft);
+  color: var(--bf-ok);
+}
+
+.notice[data-tone="err"] {
+  background: var(--bf-err-soft);
+  color: var(--bf-err);
+}
+
+.route-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.host-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.host-chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bf-head);
+  border: 1px solid var(--bf-line);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}

@@ -1,0 +1,233 @@
+@import "../shared/theme.css";
+
+body {
+  margin: 0;
+  width: 360px;
+  min-height: 300px;
+  background: var(--bf-bg);
+  color: var(--bf-ink);
+  font:
+    13px/1.45 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+
+.popup-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+
+.popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.popup-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.status-pill[data-state="ok"] {
+  background: var(--bf-ok-soft);
+  color: var(--bf-ok);
+}
+
+.status-pill[data-state="offline"] {
+  background: var(--bf-warn-soft);
+  color: var(--bf-warn);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.actions-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.action-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border: 1px solid var(--bf-line);
+  border-radius: 8px;
+  background: var(--bf-panel);
+  color: var(--bf-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.action-card:hover {
+  background: var(--bf-hover);
+  border-color: var(--bf-accent);
+}
+
+.action-card:focus-visible {
+  outline: 2px solid var(--bf-accent);
+  outline-offset: 1px;
+}
+
+.banner-error {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bf-err-soft);
+  color: var(--bf-err);
+  font-size: 12px;
+}
+
+.section-card {
+  background: var(--bf-panel);
+  border: 1px solid var(--bf-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: var(--bf-head);
+  border-bottom: 1px solid var(--bf-line);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bf-muted);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--bf-line);
+}
+
+.list-item:last-child {
+  border-bottom: none;
+}
+
+.item-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.item-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bf-ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.item-title:hover {
+  color: var(--bf-accent);
+}
+
+.item-meta {
+  display: block;
+  font-size: 11px;
+  color: var(--bf-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.btn-small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--bf-line);
+  border-radius: 5px;
+  background: var(--bf-panel);
+  color: var(--bf-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+
+.btn-small:hover {
+  background: var(--bf-hover);
+}
+
+.btn-small[data-variant="primary"] {
+  background: var(--bf-accent);
+  border-color: var(--bf-accent);
+  color: var(--bf-on-accent);
+}
+
+.empty-note {
+  padding: 12px 10px;
+  color: var(--bf-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.popup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--bf-muted);
+}
+
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--bf-muted);
+  cursor: pointer;
+  font: inherit;
+  padding: 2px 4px;
+}
+
+.link-btn:hover {
+  color: var(--bf-ink);
+}

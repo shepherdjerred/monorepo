@@ -148,6 +148,7 @@
     "packages/better-skill-capped",
     "packages/better-skill-capped-manifest",
     "packages/browser",
+    "packages/browser-feedback",
     "packages/charts",
     "packages/ci-cache",
     "packages/code-review",

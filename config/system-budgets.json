@@ -141,6 +141,20 @@
       },
       "reason": "1. Requirement: workstation-only zero-knowledge fillSecret with monotonic session exfiltration locks, ARIA textbox redaction, OOPIF validation, and operator preview screenshots (alongside main FailureReports). 2. Existing module: no existing module provides CDP secret-fill isolation; extends BrowserManager and FailureReports directly instead of creating a parallel browser daemon in iris-daemon. 3. Deleted in exchange: retired Hermes Chrome LaunchAgent and wrapper scripts in packages/dotfiles (com.jerred.chrome-hermes.plist.tmpl, run_onchange_after_chrome-hermes-app.sh.tmpl)."
     },
+    "packages/browser-feedback": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 6807,
+        "modules": 36,
+        "transitivePairs": 146,
+        "edgesPerModule": 2.72,
+        "exports": 177,
+        "entryPoints": 0,
+        "versionedIds": 1,
+        "workspaceDeps": 4
+      },
+      "reason": "1. Requirement: Chrome Manifest V3 extension for capturing annotated screenshots, pixel-blur redactions, clicked element context, and passive console/network traces on first-party sites into Tracker AI triage. 2. Existing module: packages/browser is an agent-driven Playwright/CDP daemon (not an in-browser Chrome MV3 extension with context menus or Shadow DOM editor), and workspace layering forbids sibling imports from packages/tracker; this reuses @shepherdjerred/agent-identity and Tracker's existing /api/attachments and /trpc/issues.create endpoints rather than adding a new backend service. 3. Deleted in exchange: nothing, because this introduces a new browser-extension client surface rather than replacing an existing extension or hosted workload."
+    },
     "packages/code-review": {
       "mode": "growing",
       "baseline": {
