@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.towns.adapter.livemap;
 
 import com.flowpowered.math.vector.Vector2d;
 import com.google.common.html.HtmlEscapers;
+import com.shepherdjerred.thestorm.core.livemap.OldPlaces;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.towns.app.TownMap;
 import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
@@ -22,16 +23,23 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Towns on BlueMap: each town's land as area markers in a "Towns" marker set on every map of its
- * world. Only loaded when BlueMap is installed; BlueMap's types never leave this package. Called on
- * the main thread; BlueMap's marker sets may be changed from any thread.
+ * world, and places from before the current world in sets of their own. Only loaded when BlueMap is
+ * installed; BlueMap's types never leave this package. Called on the main thread; BlueMap's marker
+ * sets may be changed from any thread.
  */
 public final class LiveMapTownMap implements TownMap {
 
-  private static final String SET_ID = "thestorm-towns";
-  private static final String SET_LABEL = TownsCopy.mapSetTowns();
   private static final String CAMP_SET_ID = "thestorm-camps";
   private static final String CAMP_SET_LABEL = TownsCopy.mapSetCamps();
-  private static final String HERITAGE_SET_ID = "thestorm-heritage";
+  private static final Layer TOWNS = new Layer("thestorm-towns", TownsCopy.mapSetTowns(), false);
+  private static final Layer OLD_TOWNS =
+      new Layer(
+          OldPlaces.PREFIX + "towns", TownsCopy.mapSetOldTowns(), OldPlaces.hiddenByDefault());
+  private static final Layer OLD_HERITAGE =
+      new Layer(
+          OldPlaces.PREFIX + "heritage",
+          TownsCopy.mapSetOldHeritage(),
+          OldPlaces.hiddenByDefault());
 
   /** Where the flat markers are drawn; BlueMap draws them over the terrain. */
   private static final float MARKER_Y = 64;
@@ -111,18 +119,23 @@ public final class LiveMapTownMap implements TownMap {
 
   @Override
   public void draw(UUID townId, String name, Map<String, List<Outline>> outlines) {
-    drawAreas(new Label(townId, name, "", false), outlines);
+    drawAreas(new Label(townId, name, "", TOWNS), outlines);
   }
 
   @Override
   public void drawTown(
       UUID townId, String name, Map<String, List<Outline>> outlines, TownMap.Residents residents) {
-    drawAreas(new Label(townId, name, townDetails(name, residents), false), outlines);
+    drawAreas(new Label(townId, name, townDetails(name, residents), TOWNS), outlines);
   }
 
   @Override
-  public void drawHeritage(UUID id, String name, Map<String, List<Outline>> outlines) {
-    drawAreas(new Label(id, name, "", true), outlines);
+  public void drawOld(TownMap.Old kind, UUID id, String name, Map<String, List<Outline>> outlines) {
+    var layer =
+        switch (kind) {
+          case TOWN -> OLD_TOWNS;
+          case HERITAGE -> OLD_HERITAGE;
+        };
+    drawAreas(new Label(id, name, "", layer), outlines);
   }
 
   private void drawAreas(Label label, Map<String, List<Outline>> outlines) {
@@ -133,8 +146,11 @@ public final class LiveMapTownMap implements TownMap {
         });
   }
 
+  /** A marker set for whole places. */
+  private record Layer(String id, String label, boolean hidden) {}
+
   /** A town as its markers name it. */
-  private record Label(UUID townId, String name, String detail, boolean heritage) {}
+  private record Label(UUID townId, String name, String detail, Layer layer) {}
 
   static String townDetails(String name, TownMap.Residents residents) {
     var others =
@@ -174,17 +190,7 @@ public final class LiveMapTownMap implements TownMap {
     api.getWorld(world)
         .ifPresent(blueWorld -> {
           for (var map : blueWorld.getMaps()) {
-            var set =
-                label.heritage()
-                    ? map.getMarkerSets()
-                        .computeIfAbsent(
-                            HERITAGE_SET_ID,
-                            id ->
-                                MarkerSet.builder()
-                                    .label(TownsCopy.mapSetHeritage())
-                                    .toggleable(true)
-                                    .build())
-                    : markers(map);
+            var set = markers(map, label.layer());
             for (var i = 0; i < pieces.size(); i++) {
               var area = marker(name, pieces.get(i), LINE, FILL);
               if (!label.detail().isEmpty()) area.setDetail(label.detail());
@@ -203,8 +209,14 @@ public final class LiveMapTownMap implements TownMap {
     var townPrefix = prefix(townId);
     var camps = campPrefix(townId);
     for (var map : api.getMaps()) {
-      removePrefix(map.getMarkerSets().get(SET_ID), townPrefix);
-      removePrefix(map.getMarkerSets().get(HERITAGE_SET_ID), townPrefix);
+      removePrefix(map.getMarkerSets().get(TOWNS.id()), townPrefix);
+      for (var layer : List.of(OLD_TOWNS, OLD_HERITAGE)) {
+        var set = map.getMarkerSets().get(layer.id());
+        removePrefix(set, townPrefix);
+        if (set != null && set.getMarkers().isEmpty()) {
+          map.getMarkerSets().remove(layer.id());
+        }
+      }
       removePrefix(map.getMarkerSets().get(CAMP_SET_ID), camps);
     }
   }
@@ -220,7 +232,7 @@ public final class LiveMapTownMap implements TownMap {
     BlueMapAPI.getInstance()
         .ifPresent(api -> {
           for (var map : api.getMaps()) {
-            var set = map.getMarkerSets().get(SET_ID);
+            var set = map.getMarkerSets().get(TOWNS.id());
             if (set != null) {
               set.getMarkers().clear();
             }
@@ -228,18 +240,22 @@ public final class LiveMapTownMap implements TownMap {
             if (camps != null) {
               camps.getMarkers().clear();
             }
-            var heritage = map.getMarkerSets().get(HERITAGE_SET_ID);
-            if (heritage != null) {
-              heritage.getMarkers().clear();
-            }
+            map.getMarkerSets().remove(OLD_TOWNS.id());
+            map.getMarkerSets().remove(OLD_HERITAGE.id());
           }
         });
   }
 
-  private static MarkerSet markers(BlueMapMap map) {
+  private static MarkerSet markers(BlueMapMap map, Layer layer) {
     return map.getMarkerSets()
         .computeIfAbsent(
-            SET_ID, id -> MarkerSet.builder().label(SET_LABEL).toggleable(true).build());
+            layer.id(),
+            id ->
+                MarkerSet.builder()
+                    .label(layer.label())
+                    .toggleable(true)
+                    .defaultHidden(layer.hidden())
+                    .build());
   }
 
   private record Stroke(

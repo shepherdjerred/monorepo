@@ -33,8 +33,14 @@ public interface TownMap {
     draw(townId, name, outlines);
   }
 
-  /** Shows the boundary of a protected heritage site. */
-  default void drawHeritage(UUID id, String name, Map<String, List<Outline>> outlines) {
+  /** Which kind of place from before the current world a shape is. */
+  enum Old {
+    TOWN,
+    HERITAGE
+  }
+
+  /** Shows a place from before the current world, apart from the current towns. */
+  default void drawOld(Old kind, UUID id, String name, Map<String, List<Outline>> outlines) {
     draw(id, name, outlines);
   }
 

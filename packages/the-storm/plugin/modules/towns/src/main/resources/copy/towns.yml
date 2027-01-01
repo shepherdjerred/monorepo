@@ -874,7 +874,8 @@ plot:
 map:
   set_towns: "Towns"
   set_camps: "Camps"
-  set_heritage: "Heritage sites"
+  set_old_towns: "Old towns"
+  set_old_heritage: "Old heritage sites"
   camp_label: "Camp {owner}"
   heritage_label: "{name} ({kind}; permanently protected)"
   holding_label: "{name} ({kind})"

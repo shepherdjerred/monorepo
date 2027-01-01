@@ -5,6 +5,8 @@ dependencies {
   compileOnly(libs.worldedit.bukkit)
   testImplementation(libs.worldedit.bukkit)
   compileOnly(libs.bluemap.api)
+  testImplementation(libs.bluemap.api)
+  testImplementation(libs.mockito)
   compileOnly(libs.grim) { isTransitive = false }
   implementation(project(":arena"))
 }

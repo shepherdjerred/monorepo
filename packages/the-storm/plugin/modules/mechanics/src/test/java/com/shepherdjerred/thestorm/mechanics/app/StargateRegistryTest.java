@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.mechanics.app;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Direction;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.NetworkAccess;
@@ -34,6 +35,25 @@ final class StargateRegistryTest {
         new StargateFrame(new Pos(x, 63, 0), Direction.EAST),
         null,
         false);
+  }
+
+  @Test
+  void onlyAnOwnerlessGateIsFromAnOlderMap() {
+    var owned = gate(1, "Market", 0);
+    var ownerless =
+        new Stargate(
+            owned.id(),
+            owned.networkId(),
+            owned.name(),
+            Protection.SERVER_HISTORICAL_GATE,
+            owned.worldId(),
+            owned.sign(),
+            owned.frame(),
+            owned.fixedDestination(),
+            owned.alwaysOpen());
+
+    assertThat(StargateRegistry.fromOlderMap(ownerless)).isTrue();
+    assertThat(StargateRegistry.fromOlderMap(owned)).isFalse();
   }
 
   @Test

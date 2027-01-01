@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.app;
 
+import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.NetworkAccess;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
@@ -91,6 +92,14 @@ public final class StargateRegistry {
         .filter(gate ->
             network(gate.networkId()).orElseThrow().access() instanceof NetworkAccess.Public)
         .toList();
+  }
+
+  /**
+   * Whether {@code gate} is left from an older map with nobody identified as its owner. A gate
+   * whose builder is known belongs to them and counts as current.
+   */
+  public static boolean fromOlderMap(Stargate gate) {
+    return gate.ownerId().equals(Protection.SERVER_HISTORICAL_GATE);
   }
 
   public List<StargateNetwork> networks() {

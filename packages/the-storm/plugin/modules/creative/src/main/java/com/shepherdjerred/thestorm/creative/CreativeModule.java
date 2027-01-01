@@ -351,12 +351,13 @@ public final class CreativeModule implements StormModule {
       List<PlotView> marked,
       Map<PlotId, String> signed,
       Map<UUID, String> known) {
+    var book = claims;
     var config = worldConfig;
-    if (config == null) {
+    if (config == null || book == null) {
       return;
     }
     var captioned = PlotMarkers.presented(marked, PlotMarkers.usernames(marked, signed, known));
-    plots.draw(PlotMarkers.select(worldName, config, captioned));
+    plots.draw(PlotMarkers.select(worldName, config, captioned), book::fromOlderMap);
   }
 
   /** {@code /spawn} and the exit item both leave through the creative visit. */

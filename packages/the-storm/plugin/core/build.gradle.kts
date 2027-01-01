@@ -89,6 +89,8 @@ dependencies {
   api(lib("jackson-yaml"))
   api(lib("jooq"))
   compileOnly(lib("bluemap-api"))
+  testImplementation(lib("bluemap-api"))
+  testImplementation(lib("mockito"))
   implementation(lib("flyway-core"))
   implementation(lib("hikari"))
   runtimeOnly(lib("sqlite-jdbc"))

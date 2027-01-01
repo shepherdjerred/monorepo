@@ -6,6 +6,7 @@ command:
 
 map:
   set_label: "Plots"
+  set_label_old: "Old plots"
   staff_label: "staff"
 
 exit_item:

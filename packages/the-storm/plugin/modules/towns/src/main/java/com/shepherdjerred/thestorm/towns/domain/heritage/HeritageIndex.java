@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 /** Chunk-indexed immutable floor; a proven editing footprint wins over overlapping buffers. */
 public final class HeritageIndex {
@@ -16,12 +17,14 @@ public final class HeritageIndex {
   private final Map<ChunkPos, List<HeritageSite>> chunks = new HashMap<>();
   private final Map<String, List<ChunkPos>> chunksByWorld = new HashMap<>();
   private final Map<String, Integer> footprintSizes = new HashMap<>();
+  private final Map<UUID, HeritageSite> byTown = new HashMap<>();
 
   public HeritageIndex(List<HeritageSite> sites) {
     this.sites = List.copyOf(sites);
     for (var site : sites) {
       var footprint = site.footprint();
       footprintSizes.put(site.id(), footprint.size());
+      site.activeTownId().ifPresent(town -> byTown.put(town, site));
       for (var chunk : footprint) {
         var here = chunks.computeIfAbsent(chunk, ignored -> new ArrayList<>());
         if (here.isEmpty()) {
@@ -34,6 +37,11 @@ public final class HeritageIndex {
 
   public List<HeritageSite> sites() {
     return sites;
+  }
+
+  /** The site whose town is {@code townId}. */
+  public Optional<HeritageSite> ofTown(UUID townId) {
+    return Optional.ofNullable(byTown.get(townId));
   }
 
   /**

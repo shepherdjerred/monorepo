@@ -16,6 +16,9 @@ import com.shepherdjerred.thestorm.towns.domain.claiming.Claiming;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
 import com.shepherdjerred.thestorm.towns.domain.map.Outline;
+import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelDefinition;
+import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelKind;
+import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelsConfig;
 import com.shepherdjerred.thestorm.towns.domain.region.BlockCorner;
 import com.shepherdjerred.thestorm.towns.domain.region.Cuboid;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionIndex;
@@ -210,6 +213,65 @@ final class MapSyncTest {
     assertThat(map.drawn.keySet())
         .containsExactlyInAnyOrder(TOWN_A, TOWN_B, OLD_HALL, heritageId());
     assertThat(map.names).containsEntry(OLD_HALL, "Old_Hall");
+    assertThat(map.old)
+        .containsExactlyInAnyOrderEntriesOf(
+            Map.of(OLD_HALL, TownMap.Old.TOWN, heritageId(), TownMap.Old.HERITAGE));
+  }
+
+  @Test
+  void aHeritageSiteIsAnOldTownUntilItsTownHasAMayor() {
+    var site = staffHeldSite();
+    var town = site.activeTownId().orElseThrow();
+    store.seed(Town.historical(town, site.activeTownName(), Fixtures.FOUNDED));
+    state.reload(store.snapshot());
+    state.attachHeritage(new HeritageIndex(List.of(site)));
+    sync.redrawAll();
+    assertThat(map.old).containsExactly(Map.entry(heritageId(), TownMap.Old.TOWN));
+
+    assertThat(
+            members
+                .assignHistoricalMayor(site.activeTownName(), new PlayerRef(NOMAD, "Ada"))
+                .isOk())
+        .isTrue();
+    store.succeed();
+
+    assertThat(map.old).containsExactly(Map.entry(heritageId(), TownMap.Old.HERITAGE));
+  }
+
+  @Test
+  void onlyRentalHoldingsAreCurrent() {
+    state.attachParcels(
+        new ParcelBook(
+            new ParcelsConfig(
+                List.of(
+                    holding("avenue", ParcelKind.RENTAL_SHOP, 0, 10),
+                    holding("market", ParcelKind.PERMANENT_SHOP, 20, 0),
+                    holding("embassy", ParcelKind.HERITAGE, 40, 0))),
+            InstantSource.fixed(Instant.EPOCH)));
+
+    sync.redrawAll();
+
+    assertThat(map.drawn).hasSize(5);
+    assertThat(map.old)
+        .containsExactlyInAnyOrderEntriesOf(
+            Map.of(
+                holdingId("market"), TownMap.Old.HERITAGE,
+                holdingId("embassy"), TownMap.Old.HERITAGE));
+  }
+
+  private static ParcelDefinition holding(String id, ParcelKind kind, int x, long rent) {
+    return new ParcelDefinition(
+        id,
+        id,
+        kind,
+        new Cuboid("world", new BlockCorner(x, 64, 0), new BlockCorner(x + 7, 70, 7)),
+        Set.of(),
+        "Test holding",
+        rent);
+  }
+
+  private static UUID holdingId(String id) {
+    return UUID.nameUUIDFromBytes(("holding:" + id).getBytes(StandardCharsets.UTF_8));
   }
 
   @Test
@@ -274,12 +336,24 @@ final class MapSyncTest {
         Set.of(), new Cuboid("world", new BlockCorner(0, -64, 0), new BlockCorner(15, 319, 15)));
   }
 
+  private static HeritageSite staffHeldSite() {
+    return heritage(
+        "Silk_Town",
+        Set.of(),
+        new Cuboid("world", new BlockCorner(0, -64, 0), new BlockCorner(15, 319, 15)));
+  }
+
   private static HeritageSite heritage(Set<HeritageSite.Chunk> chunks, Cuboid area) {
+    return heritage("", chunks, area);
+  }
+
+  private static HeritageSite heritage(
+      String activeTownName, Set<HeritageSite.Chunk> chunks, Cuboid area) {
     return new HeritageSite(
         "exact",
         "Exact heritage",
-        HeritageSite.Kind.SERVER,
-        "",
+        HeritageSite.Kind.HERITAGE,
+        activeTownName,
         "world",
         RegionProfile.PRESERVE,
         chunks,
@@ -303,6 +377,7 @@ final class MapSyncTest {
     final Map<UUID, Map<String, List<Outline>>> drawn = new LinkedHashMap<>();
     final Map<UUID, String> names = new LinkedHashMap<>();
     final Map<UUID, Residents> residents = new LinkedHashMap<>();
+    final Map<UUID, Old> old = new LinkedHashMap<>();
     final List<UUID> erased = new ArrayList<>();
     int erasedAll;
 
@@ -310,6 +385,13 @@ final class MapSyncTest {
     public void draw(UUID townId, String name, Map<String, List<Outline>> outlines) {
       drawn.put(townId, outlines);
       names.put(townId, name);
+      old.remove(townId);
+    }
+
+    @Override
+    public void drawOld(Old kind, UUID id, String name, Map<String, List<Outline>> outlines) {
+      draw(id, name, outlines);
+      old.put(id, kind);
     }
 
     @Override
@@ -322,6 +404,7 @@ final class MapSyncTest {
     @Override
     public void erase(UUID townId) {
       drawn.remove(townId);
+      old.remove(townId);
       residents.remove(townId);
       erased.add(townId);
     }
@@ -329,6 +412,7 @@ final class MapSyncTest {
     @Override
     public void eraseAll() {
       drawn.clear();
+      old.clear();
       residents.clear();
       erasedAll++;
     }

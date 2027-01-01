@@ -109,6 +109,7 @@ structure:
 
 stargate:
   map_label: "Stargates"
+  map_label_old: "Old Stargates"
   sign_name: "-{name}-"
   sign_selected: ">{destination}<"
   sign_prompt_top: "Right click"
