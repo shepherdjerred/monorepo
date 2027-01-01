@@ -100,19 +100,26 @@ final class MailCommandsTest {
         };
     services.provide(PlayerDirectory.class, playerDirectory);
     var plugin = MockBukkit.createMockPlugin();
-    context =
-        new ModuleContext(
-            plugin,
-            plugin.getLifecycleManager(),
-            directScheduler(),
-            new DirectComputePool(),
-            database,
-            services,
-            directory,
-            () -> NOW,
-            RandomGenerator.getDefault(),
-            plugin.getComponentLogger(),
-            ProductAnalytics.disabled());
+    context = testContext(plugin, database, services, directory);
+  }
+
+  static ModuleContext testContext(
+      org.bukkit.plugin.java.JavaPlugin plugin,
+      StormDatabase database,
+      Services services,
+      Path directory) {
+    return new ModuleContext(
+        plugin,
+        plugin.getLifecycleManager(),
+        directScheduler(),
+        new DirectComputePool(),
+        database,
+        services,
+        directory,
+        () -> NOW,
+        RandomGenerator.getDefault(),
+        plugin.getComponentLogger(),
+        ProductAnalytics.disabled());
   }
 
   @AfterEach
@@ -433,7 +440,7 @@ final class MailCommandsTest {
     };
   }
 
-  private static CommandSourceStack source(CommandSender viewer) {
+  static CommandSourceStack source(CommandSender viewer) {
     return (CommandSourceStack)
         java.lang.reflect.Proxy.newProxyInstance(
             CommandSourceStack.class.getClassLoader(),
@@ -445,7 +452,7 @@ final class MailCommandsTest {
   }
 
   /** The next {@code count} messages the player received, waiting for them to arrive. */
-  private static List<String> await(PlayerMock player, int count) {
+  static List<String> await(PlayerMock player, int count) {
     var lines = new ArrayList<String>();
     waitFor(() -> {
       var line = player.nextMessage();
@@ -466,7 +473,7 @@ final class MailCommandsTest {
     }
   }
 
-  private static <T> T await(CompletableFuture<T> future) {
+  static <T> T await(CompletableFuture<T> future) {
     return future.orTimeout(10, java.util.concurrent.TimeUnit.SECONDS).join();
   }
 }

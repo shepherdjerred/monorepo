@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.jooq.DSLContext;
 
 /** Exclusive option selection and delivery cursor advance are writer transactions. */
 public final class JooqMail implements Mail {
@@ -51,34 +52,39 @@ public final class JooqMail implements Mail {
             }
             return false;
           }
-          dsl.insertInto(MAIL_MESSAGES)
-              .set(MAIL_MESSAGES.MESSAGE_ID, message.id().toString())
-              .set(MAIL_MESSAGES.OWNER_ID, message.owner().toString())
-              .set(MAIL_MESSAGES.TITLE, message.title())
-              .set(MAIL_MESSAGES.PAYLOAD_HASH, hash)
-              .set(MAIL_MESSAGES.DELIVERED, 0)
-              .execute();
-          message
-              .options()
-              .forEach((option, items) -> {
-                dsl.insertInto(MAIL_OPTIONS)
-                    .set(MAIL_OPTIONS.MESSAGE_ID, message.id().toString())
-                    .set(MAIL_OPTIONS.OPTION_ID, option)
-                    .execute();
-                for (var i = 0; i < items.size(); i++) {
-                  dsl.insertInto(MAIL_ITEMS)
-                      .set(MAIL_ITEMS.MESSAGE_ID, message.id().toString())
-                      .set(MAIL_ITEMS.OPTION_ID, option)
-                      .set(MAIL_ITEMS.ITEM_INDEX, i)
-                      .set(MAIL_ITEMS.ITEM, items.get(i).bytes())
-                      .execute();
-                }
-              });
+          insert(dsl, message, hash);
           return true;
         })
         .thenAccept(written -> {
           if (written) notices.delivered(message.owner());
         });
+  }
+
+  static void insert(DSLContext dsl, Message message, String hash) {
+    var id = message.id().toString();
+    dsl.insertInto(MAIL_MESSAGES)
+        .set(MAIL_MESSAGES.MESSAGE_ID, id)
+        .set(MAIL_MESSAGES.OWNER_ID, message.owner().toString())
+        .set(MAIL_MESSAGES.TITLE, message.title())
+        .set(MAIL_MESSAGES.PAYLOAD_HASH, hash)
+        .set(MAIL_MESSAGES.DELIVERED, 0)
+        .execute();
+    message.options().forEach((option, items) -> insertOption(dsl, id, option, items));
+  }
+
+  private static void insertOption(DSLContext dsl, String id, String option, List<MailItem> items) {
+    dsl.insertInto(MAIL_OPTIONS)
+        .set(MAIL_OPTIONS.MESSAGE_ID, id)
+        .set(MAIL_OPTIONS.OPTION_ID, option)
+        .execute();
+    for (var i = 0; i < items.size(); i++) {
+      dsl.insertInto(MAIL_ITEMS)
+          .set(MAIL_ITEMS.MESSAGE_ID, id)
+          .set(MAIL_ITEMS.OPTION_ID, option)
+          .set(MAIL_ITEMS.ITEM_INDEX, i)
+          .set(MAIL_ITEMS.ITEM, items.get(i).bytes())
+          .execute();
+    }
   }
 
   @Override
@@ -227,7 +233,7 @@ public final class JooqMail implements Mail {
                 .fetchOne(MAIL_MESSAGES.SELECTED)));
   }
 
-  private static String hash(Message message) {
+  static String hash(Message message) {
     try {
       var digest = MessageDigest.getInstance("SHA-256");
       hashField(digest, message.owner().toString().getBytes(UTF_8));

@@ -24,6 +24,20 @@ claim:
 error:
   reconciliation: "Your mail is saved. Delivery needs staff reconciliation."
 
+restore:
+  title: "Staff item restoration"
+  permission: "Queue an exact replacement item for a player."
+  sealed_world: "Queue restorations outside of a sealed world."
+  invalid_ticket: "Use a lowercase key (1–64 letters, digits, underscores or hyphens, starting with a letter or digit) and a reason of 1–500 characters."
+  hold_one: "Hold exactly one replacement item in your main hand."
+  invalid_item: "That item cannot be stored in the mailbox."
+  unknown_player: "That player has never joined The Storm."
+  key_conflict: "That restoration key was already used for a different player, item or reason."
+  queued: "Queued a replacement for {player} (key {key})."
+  already_queued: "Restoration {key} is already queued."
+  already_claimed: "Restoration {key} was already claimed."
+  failed: "Could not queue that restoration. Retry with the same key."
+
 letter:
   entry_read: "[Letter] {sender} — {sent_at} "
   entry_unread: "[Unread letter] {sender} — {sent_at} "
