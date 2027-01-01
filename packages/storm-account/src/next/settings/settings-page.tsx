@@ -1,0 +1,236 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { Panel } from "@shepherdjerred/storm-theme/react";
+import {
+  HeaderAccount,
+  Sidebar,
+  SidebarBlock,
+  SignedInBlock,
+} from "#account/next/frame/chrome-parts.tsx";
+import {
+  ErrorState,
+  LoadingState,
+  PageTitle,
+} from "#account/next/frame/states.tsx";
+import { useTRPC, type Session, type Settings } from "#account/web/trpc.ts";
+import { CategoryList } from "./category-list.tsx";
+import { matchingCategories } from "./filter.ts";
+import { SettingRow } from "./setting-row.tsx";
+
+const SIGN_IN_PROBLEMS: Readonly<Record<string, string>> = {
+  expired:
+    "That sign-in link has expired or was already used. Get a new one below.",
+};
+
+function InGameBlock() {
+  return (
+    <SidebarBlock title="In game">
+      <p className="stormSiteSidebarContent">
+        Type <code>/settings</code> to change these without leaving Minecraft.
+      </p>
+    </SidebarBlock>
+  );
+}
+
+function SignIn() {
+  const problem = new URLSearchParams(location.search).get("login") ?? "";
+  return (
+    <>
+      <PageTitle title="Player settings">
+        <p>Sign in to change your settings on The Storm.</p>
+      </PageTitle>
+      {SIGN_IN_PROBLEMS[problem] === undefined ? null : (
+        <Panel>
+          <p role="alert">{SIGN_IN_PROBLEMS[problem]}</p>
+        </Panel>
+      )}
+      <Panel title="Sign in from Minecraft">
+        <p>
+          Join The Storm, type <code>/settings web</code>, and open the link it
+          gives you.
+        </p>
+      </Panel>
+      <Sidebar>
+        <InGameBlock />
+      </Sidebar>
+    </>
+  );
+}
+
+/** The header's Search link leads here, from this page or another. */
+function focusFromLink(field: HTMLInputElement) {
+  const focus = () => {
+    if (location.hash === "#settings-search") field.focus();
+  };
+  focus();
+  addEventListener("hashchange", focus);
+  return () => {
+    removeEventListener("hashchange", focus);
+  };
+}
+
+function SearchField({
+  value,
+  onChange,
+}: {
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}) {
+  return (
+    <search className="accountSearch">
+      <label htmlFor="settings-search">Search settings</label>
+      <input
+        ref={focusFromLink}
+        id="settings-search"
+        type="search"
+        autoComplete="off"
+        spellCheck={false}
+        value={value}
+        onChange={(event) => {
+          onChange(event.currentTarget.value);
+        }}
+      />
+    </search>
+  );
+}
+
+function SettingsList({
+  settings,
+  session,
+}: {
+  readonly settings: Settings;
+  readonly session: Session;
+}) {
+  const [search, setSearch] = useState("");
+  const categories = matchingCategories(settings.categories, search);
+  const found = categories.flatMap((category) => category.settings).length;
+  return (
+    <>
+      <PageTitle
+        title="Player settings"
+        action={<SearchField value={search} onChange={setSearch} />}
+      >
+        <p>Your settings on The Storm.</p>
+      </PageTitle>
+      <p className="stormVisuallyHidden" role="status">
+        {search.trim() === ""
+          ? ""
+          : `${String(found)} ${found === 1 ? "setting" : "settings"} found`}
+      </p>
+      {found === 0 ? (
+        <Panel>
+          <p>No settings match “{search}”.</p>
+        </Panel>
+      ) : null}
+      {categories.map((category) => (
+        <Panel key={category.id} id={category.id} title={category.label} flush>
+          {category.settings.map((setting) => {
+            const current = settings.settings[setting.key];
+            return (
+              <SettingRow
+                key={setting.key}
+                setting={setting}
+                current={current}
+                value={
+                  current?.status === "available"
+                    ? current.value
+                    : setting.default
+                }
+              />
+            );
+          })}
+        </Panel>
+      ))}
+      <Sidebar>
+        <SignedInBlock session={session} />
+        {categories.length === 0 ? null : (
+          <CategoryList categories={categories} />
+        )}
+        <InGameBlock />
+      </Sidebar>
+    </>
+  );
+}
+
+function NotSynced({ session }: { readonly session: Session }) {
+  return (
+    <>
+      <PageTitle title="Player settings">
+        <p>Join The Storm once to see your settings here.</p>
+      </PageTitle>
+      <Sidebar>
+        <SignedInBlock session={session} />
+      </Sidebar>
+    </>
+  );
+}
+
+function PlayerSettings({ session }: { readonly session: Session }) {
+  const trpc = useTRPC();
+  const query = useQuery(
+    trpc.settings.queryOptions(
+      { playerId: session.playerId },
+      { refetchInterval: 5000 },
+    ),
+  );
+  if (query.error?.data?.code === "UNAUTHORIZED") return <SignIn />;
+  return (
+    <>
+      <HeaderAccount name={session.playerName ?? "Signed in"} />
+      <LoadingBlock
+        values={{ settings: Loaded.fromQuery(query) }}
+        fallback={<LoadingState>Loading your settings…</LoadingState>}
+        renderError={() => (
+          <ErrorState onRetry={() => void query.refetch()}>
+            Your settings didn&apos;t load.
+          </ErrorState>
+        )}
+      >
+        {({ settings }, meta) => (
+          <>
+            {meta.errors.length === 0 ? null : (
+              <Panel>
+                <p role="status">
+                  Couldn&apos;t refresh. These are your last settings.
+                </p>
+              </Panel>
+            )}
+            {settings.synced ? (
+              <SettingsList settings={settings} session={session} />
+            ) : (
+              <NotSynced session={session} />
+            )}
+          </>
+        )}
+      </LoadingBlock>
+    </>
+  );
+}
+
+export function SettingsPage() {
+  const trpc = useTRPC();
+  const query = useQuery(
+    trpc.session.queryOptions(undefined, { refetchInterval: 15_000 }),
+  );
+  return (
+    <LoadingBlock
+      values={{ session: Loaded.fromQuery(query) }}
+      fallback={<LoadingState>Checking who you are…</LoadingState>}
+      renderError={() => (
+        <ErrorState onRetry={() => void query.refetch()}>
+          The page didn&apos;t load.
+        </ErrorState>
+      )}
+    >
+      {({ session }) =>
+        session === null ? (
+          <SignIn />
+        ) : (
+          <PlayerSettings key={session.playerId} session={session} />
+        )
+      }
+    </LoadingBlock>
+  );
+}

@@ -14,7 +14,7 @@ const Definition = z.strictObject({
   category: z.string(),
   label: z.string(),
   description: z.string(),
-  permission: z.string().optional(),
+  permission: z.string().exactOptional(),
   web: z.boolean(),
 });
 const Setting = z.discriminatedUnion("type", [

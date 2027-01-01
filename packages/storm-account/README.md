@@ -32,6 +32,26 @@ All listeners expose `GET /healthz`. The `storm-account-enabled` flag can close
 the website while the internal listener continues to synchronize settings and
 drain requests.
 
+## Two clients
+
+The site is being redesigned, so the build holds two pages:
+
+- `index.html` and `src/client` are the current site.
+- `next.html` and `src/next` are the redesigned one, with the shared Storm
+  header, seasonal theme and sidebar from `storm-theme`. People get it while
+  `storm-account-redesign-enabled` is on.
+
+`src/web` holds what both use. `src/client` is deleted once the redesigned site
+is live. The pages the server writes itself, such as "Switch account?", still
+take their styles from the current one.
+
+- The first colours and scenery go in a stylesheet at build time, because the
+  Content Security Policy refuses inline styles and scripts.
+- Someone's choice of appearance starts from the one they made on the forum and
+  is then kept on this site. The forum accepts it from its other sites only.
+- `bun run test:browser` opens the redesigned pages in Chromium with made-up
+  answers from the server.
+
 ## Accounts
 
 An account holds at most one Minecraft player, one Discord user and one forum

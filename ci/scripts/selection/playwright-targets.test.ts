@@ -111,6 +111,13 @@ const workspaces = new Map<string, WorkspacePackage>([
     { dir: "packages/ci-cache/", workspaceDependencies: [] },
   ],
   [
+    "@shepherdjerred/storm-account",
+    {
+      dir: "packages/storm-account/",
+      workspaceDependencies: ["@shepherdjerred/storm-theme"],
+    },
+  ],
+  [
     "@shepherdjerred/storm-livemap",
     {
       dir: "packages/storm-livemap/",
@@ -474,11 +481,13 @@ describe("Vitest browser-mode targets", () => {
       workspaces,
     );
     expect(packages(selection)).toEqual([
+      "@shepherdjerred/storm-account",
       "@shepherdjerred/storm-livemap",
       "@shepherdjerred/storm-stats",
       "@shepherdjerred/storm-theme",
     ]);
     expect(selection.targets.map((target) => playwrightTask(target))).toEqual([
+      "test:browser",
       "test:browser",
       "test:browser",
       "test:browser",

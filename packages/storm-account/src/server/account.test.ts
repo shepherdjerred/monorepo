@@ -61,6 +61,7 @@ afterAll(async () => builtPage.delete());
 
 let clock: number;
 let enabled: boolean;
+let redesigned: boolean;
 let connected: () => Promise<boolean>;
 let store: AccountStore;
 let publicServer: ReturnType<typeof publicApp>;
@@ -69,6 +70,7 @@ let internalServer: ReturnType<typeof internalApp>;
 beforeEach(() => {
   clock = TIME;
   enabled = true;
+  redesigned = false;
   connected = async () => false;
   reported.mockClear();
   store = new AccountStore(":memory:");
@@ -82,6 +84,7 @@ beforeEach(() => {
     clientRoot,
     now: () => clock,
     enabled: async () => enabled,
+    redesigned: async () => redesigned,
     connections: {
       enabled: () => connected(),
       discord: null,

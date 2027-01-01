@@ -56,6 +56,15 @@ async function start(
         default: managedBooleanDefault("storm-account-enabled", "prod"),
         names: { flag: "storm-account-enabled" },
       },
+      redesigned: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        default: managedBooleanDefault(
+          "storm-account-redesign-enabled",
+          "prod",
+        ),
+        names: { flag: "storm-account-redesign-enabled" },
+      },
       connections: {
         schema: z.boolean(),
         sources: ["flag", "default"],
@@ -70,7 +79,11 @@ async function start(
       ? {
           flag: createFlagConfigSource({
             targetingKey: "storm-account",
-            kinds: { enabled: "boolean", connections: "boolean" },
+            kinds: {
+              enabled: "boolean",
+              redesigned: "boolean",
+              connections: "boolean",
+            },
           }),
         }
       : {},
@@ -105,6 +118,7 @@ async function start(
     origin: env.STORM_ACCOUNT_PUBLIC_ORIGIN,
     clientRoot: env.STORM_ACCOUNT_CLIENT_ROOT,
     enabled: siteOn,
+    redesigned: () => behavior.value("redesigned"),
     connections: {
       enabled: () => behavior.value("connections"),
       discord:

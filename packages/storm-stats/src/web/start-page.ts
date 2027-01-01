@@ -1,5 +1,8 @@
 import { initStaticBrowserErrors } from "@shepherdjerred/errors-config/browser";
-import { startSiteHeader } from "@shepherdjerred/storm-theme/site-header";
+import {
+  startAppearancePicker,
+  startSiteHeader,
+} from "@shepherdjerred/storm-theme/site-header";
 
 export function requireElement(selector: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(selector);
@@ -22,21 +25,7 @@ export function startStormPage(): void {
 
   startSiteHeader(requireElement("#storm-theme-root"), { sidebar: null });
 
-  // The footer appearance picker closes on Escape and outside clicks, like docs.
-  for (const picker of document.querySelectorAll<HTMLDetailsElement>(
-    ".stormThemeControl",
-  )) {
-    picker.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape") return;
-      picker.open = false;
-      picker.querySelector("summary")?.focus();
-    });
-    document.addEventListener("click", (event) => {
-      if (event.target instanceof Node && !picker.contains(event.target)) {
-        picker.open = false;
-      }
-    });
-  }
+  startAppearancePicker();
 }
 
 /** Closes the phone menu after an in-app link, and moves focus to the page. */

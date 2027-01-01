@@ -22,21 +22,9 @@ body {
   text-decoration: underline;
 }
 
-/* The page is a column of panels on the scenery, so main draws nothing. */
 html[data-storm-surface="stats"] .stormSiteBody {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-}
-
-html[data-storm-surface="stats"] .stormSiteMain {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
-
-html[data-storm-surface="stats"] .stormSiteMain:focus {
-  outline: none;
 }
 
 #root,

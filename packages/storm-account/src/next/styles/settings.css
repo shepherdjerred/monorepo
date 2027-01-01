@@ -1,0 +1,108 @@
+/* One setting to a row: its name and what it does, then its control. */
+.accountSearch {
+  display: grid;
+  flex: 0 1 260px;
+  gap: 4px;
+}
+
+.accountSearch label {
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.accountSearch input,
+.accountSetting input[type="number"] {
+  min-block-size: 36px;
+  padding: 7px 9px;
+  color: var(--storm-input-text-color);
+  font: inherit;
+  background: var(--storm-input-bg-color);
+  border: 1px solid var(--storm-input-border-color);
+  border-radius: 4px;
+}
+
+.accountSetting {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 20px;
+  align-items: center;
+  padding: 12px 20px;
+}
+
+.accountSetting + .accountSetting {
+  border-block-start: 1px solid var(--storm-border-color-light);
+}
+
+.accountSetting:has(:enabled):hover {
+  background: var(--storm-content-highlight-bg);
+}
+
+/* The shared select's label and control are the row's own. */
+.accountSetting .stormSelect {
+  display: contents;
+}
+
+.accountSetting label,
+.accountSettingName {
+  grid-area: 1 / 1;
+  align-self: end;
+  color: var(--storm-text-color-emphasized);
+  font-size: 13px;
+  font-weight: bold;
+}
+
+/* The whole row works the control. */
+.accountSetting:has(:enabled) label::after {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  content: "";
+}
+
+.accountSettingText {
+  grid-area: 2 / 1;
+  align-self: start;
+  color: var(--storm-text-color-muted);
+}
+
+.accountSetting :is(input, select) {
+  position: relative;
+  z-index: 1;
+  grid-area: 1 / 2 / span 2;
+}
+
+.accountSetting select {
+  inline-size: 220px;
+}
+
+.accountSetting input[type="checkbox"] {
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+  accent-color: var(--storm-accent);
+  cursor: pointer;
+}
+
+.accountSetting input[type="number"] {
+  inline-size: 110px;
+}
+
+.accountStatus {
+  margin-block-start: 3px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+/* A list of choices goes under its description on phones. */
+@media (max-width: 650px) {
+  .accountSetting:has(select) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .accountSetting select {
+    grid-area: 3 / 1;
+    inline-size: 100%;
+    margin-block-start: 8px;
+  }
+}

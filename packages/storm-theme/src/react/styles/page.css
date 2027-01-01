@@ -1,0 +1,11 @@
+/* A site's page that is a column of panels on the scenery, so its main draws
+   nothing itself. Add stormSitePanels to the page's stormSiteMain. */
+html[data-storm-surface] .stormSitePanels {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+html[data-storm-surface] .stormSitePanels:focus {
+  outline: none;
+}

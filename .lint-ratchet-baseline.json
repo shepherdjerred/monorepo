@@ -822,7 +822,6 @@
     "packages/scout-for-lol/packages/design-system/.storybook/manager-errors.ts": 1,
     "packages/scout-for-lol/packages/design-system/.storybook/preview.tsx": 1,
     "packages/scout-for-lol/packages/frontend/src/lib/bugsink.ts": 1,
-    "packages/storm-account/src/client/main.tsx": 2,
     "packages/storm-account/src/server/public.ts": 3,
     "packages/storm-forum/browser/report-errors.ts": 1,
     "packages/storm-livemap/src/report-errors.ts": 1,

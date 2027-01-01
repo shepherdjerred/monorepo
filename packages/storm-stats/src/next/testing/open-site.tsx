@@ -9,6 +9,8 @@ import { render } from "vitest-browser-react";
 import "@shepherdjerred/storm-theme/styles.css";
 import "@shepherdjerred/storm-theme/site.css";
 import "@shepherdjerred/storm-theme/react.css";
+import { initialPaletteCss } from "@shepherdjerred/storm-theme/chrome";
+import { mountPageShell } from "@shepherdjerred/storm-theme/testing/page-shell";
 import nextHtml from "#page/next.html?raw";
 import { renderStatsChrome } from "@shepherdjerred/storm-stats/rendering/stats-chrome.ts";
 import {
@@ -80,25 +82,14 @@ export async function openSite(
     );
   });
 
-  // Scripts set through innerHTML don't run, so this adds only markup.
-  const shell = new DOMParser().parseFromString(
-    renderStatsChrome(nextHtml, new Date("2026-07-15T12:00:00Z"), {
+  const summer = new Date("2026-07-15T12:00:00Z");
+  mountPageShell(
+    renderStatsChrome(nextHtml, summer, {
       sections: STATS_SECTIONS,
       tabs: [EVENTS_TAB],
     }),
-    "text/html",
+    { palette: initialPaletteCss(summer), mode },
   );
-  const html = document.documentElement;
-  Object.assign(html.dataset, shell.documentElement.dataset);
-  html.lang = "en";
-  html.style.colorScheme = mode;
-  document.title = shell.title;
-  document.head.querySelector("style[data-palette]")?.remove();
-  const palette = document.createElement("style");
-  palette.dataset["palette"] = "";
-  palette.textContent = shell.head.querySelector("style")?.textContent ?? "";
-  document.head.append(palette);
-  document.body.innerHTML = shell.body.innerHTML;
   startStormPage();
 
   const router = createStatsRouter(

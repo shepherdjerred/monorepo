@@ -120,7 +120,8 @@ Base UI provides `Tabs` and the tooltip bubble's position and dismissal.
 `bun run test:browser` runs the parts' browser and axe tests, which cover every
 theme in both modes. A site built on this package uses
 `testing/browser-config.ts` for its own browser tests, and `expectAccessible`
-from `testing/accessibility.ts` for axe.
+from `testing/accessibility.ts` for axe. `mountPageShell` puts a site's real page
+HTML in the test document, and `failOnConsoleErrors` fails a test that logs one.
 
 ### Breadcrumbs
 

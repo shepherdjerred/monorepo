@@ -3690,6 +3690,35 @@
       "thresholdRollouts": []
     },
     {
+      "key": "storm-account-redesign-enabled",
+      "owner": "storm",
+      "namespace": "storm",
+      "source": "storm-account",
+      "purpose": "Serve the redesigned Settings site at account.ts-mc.net instead of the current one.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "beta",
+          "status": "no_deployed_consumer",
+          "reason": "Nothing deployed reads the storm/beta document: no beta release is active, and Storm Account runs only in production.",
+          "issue": "AI-2808",
+          "enableWhen": "A beta Storm Account is deployed that reads storm/beta."
+        },
+        {
+          "environment": "prod",
+          "status": "implementing",
+          "reason": "The redesigned pages are being built. Players keep the current site until saving and connected accounts work on the new one.",
+          "issue": "AI-2808",
+          "enableWhen": "The settings and connected accounts pages are built and reviewed, and Jerred has approved the site.",
+          "reviewBy": "2027-02-15"
+        }
+      ]
+    },
+    {
       "key": "storm-account-connected-accounts-enabled",
       "owner": "storm",
       "namespace": "storm",

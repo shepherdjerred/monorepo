@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { failOnConsoleErrors } from "@shepherdjerred/storm-theme/testing/console-errors";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 import { requireElement } from "@shepherdjerred/storm-stats/web/start-page.ts";
 import {
@@ -51,17 +52,9 @@ function currentLinks(container: string): string[] {
   ].map((link) => link.textContent.trim());
 }
 
-let consoleError = vi.spyOn(console, "error");
-
+failOnConsoleErrors();
 beforeEach(async () => {
-  consoleError = vi.spyOn(console, "error");
   await page.viewport(...DESKTOP);
-});
-
-afterEach(() => {
-  // React reports invalid markup and missing keys here.
-  expect(consoleError).not.toHaveBeenCalled();
-  consoleError.mockRestore();
 });
 
 describe("pages", () => {
