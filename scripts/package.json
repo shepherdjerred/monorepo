@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "ensure-prisma-engines": "bun run --cwd ../packages/script-kit ensure-prisma-engines",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture && bun tools/lint-ci-scripts.ts",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && bun tools/lint-ci-scripts.ts && bun run lint:swift",
+    "lint:swift": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet --config onepassword/.swiftlint.yml onepassword/enroll-service-account.swift onepassword/enroll-workstation-secret.swift",
     "test": "bun --no-install --bun vitest --config ../vitest.config.ts run . ../ci/scripts && bash ../ci/scripts/toolchain.test.sh",
     "test:coverage": "bun checks/script-coverage/run.ts --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage.thresholds.lines=90 --coverage.thresholds.functions=90 --coverage.thresholds.statements=90",
     "typecheck": "bun --no-install run tsrs --noEmit",

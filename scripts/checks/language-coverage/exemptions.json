@@ -474,14 +474,6 @@
         "packages/tracker": 10
       }
     },
-    "swift|lint": {
-      "closes": "D-S: SwiftLint for every Swift tree",
-      "files": {
-        "packages/macos-cross-compiler": 24,
-        "packages/macos-machine-vitals": 24,
-        "scripts": 2
-      }
-    },
     "terraform|format": {
       "closes": "B6: tofu fmt -check",
       "files": {

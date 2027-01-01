@@ -23,22 +23,22 @@ package struct Disk: Codable, Sendable {
     package let name: String
     package let read: Double?
     package let write: Double?
-    package var busy: Double? = nil
-    package var queue: Double? = nil
-    package var latency: Double? = nil
+    package var busy: Double?
+    package var queue: Double?
+    package var latency: Double?
 }
 
 package struct NetworkInterface: Codable, Sendable {
     package let name: String
     package let receive: Double?
     package let send: Double?
-    package var errors: Double? = nil
+    package var errors: Double?
     package var includeInTotal: Bool = true
-    package var errorCount: Double? = nil
+    package var errorCount: Double?
 }
 
 package struct Fact: Codable, Sendable {
-    package enum Unit: String, Codable, Sendable {
+    package enum Unit: String, Sendable {
         case count, percent, bytes, bytesPerSecond, seconds, milliseconds, scalar
     }
 
@@ -47,10 +47,12 @@ package struct Fact: Codable, Sendable {
     package let unit: Unit
 }
 
+extension Fact.Unit: Codable {}
+
 package struct HostSample: Sendable {
     package let host: Host
     package let sampledAt: Date
-    package var bootedAt: Date? = nil
+    package var bootedAt: Date?
     package let cpu: Double?
     package let memory: Capacity?
     package let volumes: [Volume]
@@ -128,11 +130,11 @@ package struct ProcessSample: Codable, Sendable {
     package let startedAt: Date?
     package let cpu: Double?
     package let memory: Double?
-    package var state: String? = nil
-    package var threads: Int? = nil
-    package var handles: Int? = nil
-    package var read: Double? = nil
-    package var write: Double? = nil
+    package var state: String?
+    package var threads: Int?
+    package var handles: Int?
+    package var read: Double?
+    package var write: Double?
 
     package func identity(on host: Host) -> TrackedProcess? {
         startedAt.map { TrackedProcess(host: host, pid: pid, startedAt: $0, name: name) }
@@ -229,34 +231,34 @@ struct MacPhysicalDisks: Decodable {
     enum CodingKeys: String, CodingKey { case identifiers = "AllDisks" }
 }
 
+struct MacAPFSPhysicalStore: Decodable {
+    let id: String
+
+    enum CodingKeys: String, CodingKey { case id = "DeviceIdentifier" }
+}
+
+struct MacAPFSVolumeEntry: Decodable {
+    let id: String
+    let roles: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case id = "DeviceIdentifier"
+        case roles = "Roles"
+    }
+}
+
+struct MacAPFSContainer: Decodable {
+    let stores: [MacAPFSPhysicalStore]
+    let volumes: [MacAPFSVolumeEntry]
+
+    enum CodingKeys: String, CodingKey {
+        case stores = "PhysicalStores"
+        case volumes = "Volumes"
+    }
+}
+
 struct MacAPFSVolumes: Decodable {
-    struct PhysicalStore: Decodable {
-        let id: String
-
-        enum CodingKeys: String, CodingKey { case id = "DeviceIdentifier" }
-    }
-
-    struct APFSVolume: Decodable {
-        let id: String
-        let roles: [String]
-
-        enum CodingKeys: String, CodingKey {
-            case id = "DeviceIdentifier"
-            case roles = "Roles"
-        }
-    }
-
-    struct Container: Decodable {
-        let stores: [PhysicalStore]
-        let volumes: [APFSVolume]
-
-        enum CodingKeys: String, CodingKey {
-            case stores = "PhysicalStores"
-            case volumes = "Volumes"
-        }
-    }
-
-    let containers: [Container]
+    let containers: [MacAPFSContainer]
 
     enum CodingKeys: String, CodingKey { case containers = "Containers" }
 

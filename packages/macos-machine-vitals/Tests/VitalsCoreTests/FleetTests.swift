@@ -58,7 +58,13 @@ import Testing
 @Test func historyUpgradePreservesAndPrunesSamplesByAgeAndProcessIdentity() async throws {
     let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
-    defer { try? FileManager.default.removeItem(at: file) }
+    defer {
+        do {
+            try FileManager.default.removeItem(at: file)
+        } catch let removeError as NSError {
+            Issue.record("Failed to clean up temp directory: \(removeError)")
+        }
+    }
     let path = file.appending(path: "history.sqlite3").path
     let now = Date()
     let firstSample = ProcessSample(pid: 42, name: "work", startedAt: now, cpu: 8, memory: 64)
@@ -102,14 +108,14 @@ import Testing
     #expect(output.prefix(6) == Data("prefix".utf8))
 }
 
-@Test func subprocessTimesOutAndCancels() async {
+@Test func subprocessTimesOutAndCancels() async throws {
     await #expect(throws: CommandRunner.Failure.self) {
         try await CommandRunner.run("/bin/sleep", arguments: ["10"], timeout: .milliseconds(50))
     }
     let task = Task {
         try await CommandRunner.run("/bin/sleep", arguments: ["10"])
     }
-    try? await Task.sleep(for: .milliseconds(50))
+    try await Task.sleep(for: .milliseconds(50))
     task.cancel()
     await #expect(throws: CancellationError.self) { try await task.value }
 }

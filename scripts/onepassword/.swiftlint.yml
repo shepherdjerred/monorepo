@@ -1,0 +1,2 @@
+parent_config: ../../packages/swift-config/.swiftlint.base.yml
+strict: true

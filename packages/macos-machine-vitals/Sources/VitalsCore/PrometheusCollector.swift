@@ -50,7 +50,8 @@ package struct PrometheusCollector: Sendable {
         let end = Int(now().timeIntervalSince1970) / step * step
         let start = end - 86_400
         let matrix: [MatrixSeries] = try await query(
-            queries.history, timeout: "12s", range: (start: start, end: end, step: step)
+            queries.history, timeout: "12s",
+            range: PrometheusQueryRange(start: start, end: end, step: step)
         )
         var byTime: [Int: [Signal: Double]] = [:]
         for series in matrix {
@@ -122,7 +123,7 @@ package struct PrometheusCollector: Sendable {
     }
 
     private func query<Result: Decodable>(
-        _ expression: String, timeout: String, range: (start: Int, end: Int, step: Int)? = nil
+        _ expression: String, timeout: String, range: PrometheusQueryRange? = nil
     ) async throws -> Result {
         let api = range == nil ? "query" : "query_range"
         let formCharacters = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
@@ -130,7 +131,9 @@ package struct PrometheusCollector: Sendable {
             let encoded = expression.addingPercentEncoding(withAllowedCharacters: formCharacters)
         else { throw PrometheusError.invalidRequest }
         var form = "timeout=\(timeout)&query=\(encoded)"
-        if let (start, end, step) = range { form += "&start=\(start)&end=\(end)&step=\(step)" }
+        if let range {
+            form += "&start=\(range.start)&end=\(range.end)&step=\(range.step)"
+        }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
@@ -171,7 +174,7 @@ package struct PrometheusCollector: Sendable {
     }
 }
 
-private enum Signal: String {
+enum Signal: String {
     case exporter, boot, cpu, ioWait, cpuPressure, load1, load5, load15, runnable, blocked
     case memoryTotal, memoryAvailable, memoryPercent, memoryPressure, memoryStalled
     case swapTotal, swapFree, fileHandles, fileHandleLimit, ioPressure, ioStalled
@@ -194,7 +197,11 @@ private enum Signal: String {
         case .fileHandleLimit: ("File handle limit", .count)
         case .ioPressure: ("I/O pressure", .percent)
         case .ioStalled: ("Full I/O stalls", .percent)
-        default: nil
+        case .exporter, .boot, .cpu, .memoryTotal, .memoryAvailable, .memoryPercent,
+            .swapTotal, .swapFree, .volumeTotal, .volumeFree, .volumePercent, .diskRead,
+            .diskWrite, .diskBusy, .diskQueue, .diskLatency, .receive, .send, .networkErrors,
+            .podExporter, .pod, .podCPU, .podMemory:
+            nil
         }
     }
 }
@@ -204,25 +211,29 @@ private struct HostValues {
     private let resources: [String: [Signal: Double]]
 
     init(_ samples: [VectorSample]) throws {
-        var scalars: [Signal: Double] = [:]
-        var resources: [String: [Signal: Double]] = [:]
+        var parsedScalars: [Signal: Double] = [:]
+        var parsedResources: [String: [Signal: Double]] = [:]
         for sample in samples {
             guard let signal = sample.signal else { throw PrometheusError.invalidResponse }
             guard let value = sample.point.value else { continue }
             if let resource = sample.labels["resource"] {
-                guard resources[resource, default: [:]].updateValue(value, forKey: signal) == nil
+                guard
+                    parsedResources[resource, default: [:]].updateValue(value, forKey: signal)
+                        == nil
                 else {
                     throw PrometheusError.invalidResponse
                 }
             } else {
-                guard scalars.updateValue(value, forKey: signal) == nil else {
+                guard parsedScalars.updateValue(value, forKey: signal) == nil else {
                     throw PrometheusError.invalidResponse
                 }
             }
         }
-        guard scalars.count > 1 || !resources.isEmpty else { throw PrometheusError.noReadings }
-        self.scalars = scalars
-        self.resources = resources
+        guard parsedScalars.count > 1 || !parsedResources.isEmpty else {
+            throw PrometheusError.noReadings
+        }
+        scalars = parsedScalars
+        resources = parsedResources
     }
 
     subscript(_ signal: Signal) -> Double? { scalars[signal] }
@@ -268,15 +279,15 @@ private struct HostValues {
             .ioWait, .cpuPressure, .blocked, .runnable, .load1, .load5, .load15, .ioPressure,
             .ioStalled, .memoryPressure, .memoryStalled, .fileHandles, .fileHandleLimit,
         ]
-        var facts = order.compactMap { key -> Fact? in
+        var result = order.compactMap { key -> Fact? in
             guard let value = self[key], let fact = key.fact else { return nil }
             return Fact(name: fact.name, value: value, unit: fact.unit)
         }
         if let swapTotal = self[.swapTotal], let swapFree = self[.swapFree] {
-            facts.append(Fact(name: "Swap used", value: swapTotal - swapFree, unit: .bytes))
-            facts.append(Fact(name: "Swap capacity", value: swapTotal, unit: .bytes))
+            result.append(Fact(name: "Swap used", value: swapTotal - swapFree, unit: .bytes))
+            result.append(Fact(name: "Swap capacity", value: swapTotal, unit: .bytes))
         }
-        return facts
+        return result
     }
 }
 
@@ -386,8 +397,8 @@ private struct HostQueries {
         return percent("(\(matching)) / ((\(total)) > 0)")
     }
 
-    private func diskRates(_ a: String, _ b: String) -> String {
-        "\(rate("node_disk_\(a)", physicalDisks)) + \(rate("node_disk_\(b)", physicalDisks))"
+    private func diskRates(_ first: String, _ second: String) -> String {
+        "\(rate("node_disk_\(first)", physicalDisks)) + \(rate("node_disk_\(second)", physicalDisks))"
     }
 
     private func networkErrors(_ network: String) -> String {
@@ -421,125 +432,5 @@ private struct HostQueries {
 
     private func percent(_ fraction: String) -> String {
         "clamp(100 * (\(fraction)), 0, 100)"
-    }
-}
-
-private struct WorkloadQueries {
-    private let node: String
-    private let podIdentity = "node,namespace,pod,uid"
-    private let stateJob = #"job="kube-state-metrics""#
-    private let cadvisorJob = #"job="kubelet",metrics_path="/metrics/cadvisor""#
-
-    init(_ host: Host) throws {
-        guard host.usesPrometheus else { throw PrometheusError.unsupportedHost }
-        node = #"node="\#(host.rawValue)""#
-    }
-
-    var current: String {
-        let stateUp = successfulTimestamp("up{\(stateJob)}")
-        let inventory = """
-            max by (\(podIdentity)) (
-              timestamp(kube_pod_info{\(stateJob),\(node)})
-              and on (job,instance) ((\(stateUp)) >= time() - 90)
-            )
-            """
-        let cadvisorUp = successfulTimestamp("up{\(cadvisorJob),\(node)}")
-        let selectors = [
-            cadvisorJob, node, #"pod!="""#, #"container!="""#, #"container!="POD""#, #"image!="""#,
-        ].joined(separator: ",")
-        let cpu = #"rate(container_cpu_usage_seconds_total{\#(selectors),cpu="total"}[2m])"#
-        let memory = "container_memory_working_set_bytes{\(selectors)}"
-        return batch([
-            (.podExporter, "max(\(stateUp))"),
-            (.pod, inventory),
-            (.podCPU, podResource(cpu, cadvisorUp: cadvisorUp, inventory: inventory)),
-            (.podMemory, podResource(memory, cadvisorUp: cadvisorUp, inventory: inventory)),
-        ])
-    }
-
-    private func podResource(_ expression: String, cadvisorUp: String, inventory: String) -> String
-    {
-        // Talos uses cgroupfs names .../pod<UID>/<container ID>.
-        let uid = #"label_replace((\#(expression)), "uid", "$1", "id", ".*/pod([^/]+)/.*")"#
-        return """
-            sum by (\(podIdentity)) (
-              (\(uid)) and on (job,instance,node) ((\(cadvisorUp)) >= time() - 45)
-            ) and on (\(podIdentity)) (\(inventory))
-            """
-    }
-}
-
-private func successfulTimestamp(_ up: String) -> String {
-    "timestamp(\(up)) and (\(up) == 1)"
-}
-
-private func batch(_ expressions: [(Signal, String)]) -> String {
-    expressions.map { signal, expression in
-        #"label_replace((\#(expression)), "vital", "\#(signal.rawValue)", "__name__", ".*")"#
-    }.joined(separator: " or ")
-}
-
-private func resource(_ expression: String, from label: String) -> String {
-    #"label_replace((\#(expression)), "resource", "$1", "\#(label)", "(.+)")"#
-}
-
-private struct PodKey: Hashable {
-    let namespace: String
-    let name: String
-    let uid: String
-
-    init?(_ labels: [String: String]) {
-        guard let namespace = labels["namespace"], let name = labels["pod"], let uid = labels["uid"]
-        else { return nil }
-        self.namespace = namespace
-        self.name = name
-        self.uid = uid
-    }
-}
-
-private struct PrometheusResponse<Result: Decodable>: Decodable {
-    struct ResponseData: Decodable {
-        let resultType: String
-        let result: Result
-    }
-
-    let status: String
-    let data: ResponseData
-}
-
-private struct PrometheusPoint: Decodable {
-    let time: Double
-    let value: Double?
-
-    init(from decoder: any Decoder) throws {
-        var sample = try decoder.unkeyedContainer()
-        time = try sample.decode(Double.self)
-        let raw = try sample.decode(String.self)
-        guard time.isFinite, let parsed = Double(raw), sample.isAtEnd else {
-            throw PrometheusError.invalidResponse
-        }
-        value = parsed.isFinite ? parsed : nil
-    }
-}
-
-private struct VectorSample: Decodable {
-    let labels: [String: String]
-    let point: PrometheusPoint
-    var signal: Signal? { labels["vital"].flatMap(Signal.init(rawValue:)) }
-
-    private enum CodingKeys: String, CodingKey {
-        case labels = "metric"
-        case point = "value"
-    }
-}
-
-private struct MatrixSeries: Decodable {
-    let labels: [String: String]
-    let points: [PrometheusPoint]
-    var signal: Signal? { labels["vital"].flatMap(Signal.init(rawValue:)) }
-
-    private enum CodingKeys: String, CodingKey {
-        case labels = "metric"
-        case points = "values"
     }
 }

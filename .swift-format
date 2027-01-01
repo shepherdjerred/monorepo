@@ -24,7 +24,7 @@
   "orderedImports": { "shouldGroupImports": true, "includeConditionalImports": false },
   "rules": {
     "AllPublicDeclarationsHaveDocumentation": false,
-    "AlwaysUseLiteralForEmptyCollectionInit": false,
+    "AlwaysUseLiteralForEmptyCollectionInit": true,
     "AlwaysUseLowerCamelCase": false,
     "AmbiguousTrailingClosureOverload": true,
     "AvoidRetroactiveConformances": true,
@@ -37,7 +37,7 @@
     "IdentifiersMustBeASCII": true,
     "NeverForceUnwrap": true,
     "NeverUseForceTry": true,
-    "NeverUseImplicitlyUnwrappedOptionals": false,
+    "NeverUseImplicitlyUnwrappedOptionals": true,
     "NoAccessLevelOnExtensionDeclaration": true,
     "NoAssignmentInExpressions": true,
     "NoBlockComments": true,
@@ -64,7 +64,7 @@
     "UseSingleLinePropertyGetter": true,
     "UseSynthesizedInitializer": true,
     "UseTripleSlashForDocumentationComments": true,
-    "UseWhereClausesInForLoops": false,
+    "UseWhereClausesInForLoops": true,
     "ValidateDocumentationComments": true
   }
 }

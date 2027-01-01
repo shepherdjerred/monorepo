@@ -77,6 +77,44 @@ opt_in_rules:
   - untyped_error_in_catch
   # Shadowing turns "which value is this?" into a reading-comprehension test.
   - variable_shadowing
+  # Semantic correctness, performance, and clarity (zero layout rules — layout
+  # stays exclusively with `.swift-format`).
+  - array_init
+  - contains_over_filter_count
+  - contains_over_filter_is_empty
+  - contains_over_first_not_nil
+  - contains_over_range_nil_comparison
+  - direct_return
+  - discarded_notification_center_observer
+  - empty_collection_literal
+  - empty_count
+  - empty_string
+  - explicit_init
+  - fallthrough
+  - first_where
+  - flatmap_over_map_reduce
+  - identical_operands
+  - last_where
+  - legacy_multiple
+  - lower_acl_than_parent
+  - modifier_order
+  - overridden_super_call
+  - prohibited_super_call
+  - reduce_boolean
+  - reduce_into
+  - redundant_nil_coalescing
+  - redundant_type_annotation
+  - return_value_from_void_function
+  - self_binding
+  - sorted_first_last
+  - static_operator
+  - toggle_bool
+  - unavailable_function
+  - unneeded_override
+  - unneeded_synthesized_initializer
+  - unowned_variable_capture
+  - weak_delegate
+  - yoda_condition
 
 # Left on from the default set and worth stating: `superfluous_disable_command`
 # turns a disable comment that no longer suppresses anything into an error, so

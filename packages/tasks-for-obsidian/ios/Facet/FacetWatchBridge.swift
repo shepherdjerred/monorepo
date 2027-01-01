@@ -22,7 +22,7 @@ nonisolated enum FacetWatchBridgeError: Error, LocalizedError, Sendable, Equatab
 
 /// Nonisolated `WCSessionDelegate` adapter that synchronously copies incoming Watch audio files
 /// into `FacetVoiceNoteUploadQueue` before returning control to WatchConnectivity.
-private nonisolated final class IOSWatchSessionDelegateProxy: NSObject, WCSessionDelegate, Sendable
+nonisolated private final class IOSWatchSessionDelegateProxy: NSObject, WCSessionDelegate, Sendable
 {
     private static let logger = Logger(
         subsystem: "org.reactjs.native.example.TasksForObsidian",
@@ -132,7 +132,7 @@ final class FacetWatchBridge {
         subsystem: "org.reactjs.native.example.TasksForObsidian",
         category: "FacetWatchBridge"
     )
-    private nonisolated static let maxSnapshotItems = 10
+    nonisolated private static let maxSnapshotItems = 10
 
     let taskSyncTransport = FacetIOSWatchTransport()
 
@@ -237,7 +237,7 @@ final class FacetWatchBridge {
         )
     }
 
-    private nonisolated static func statusItems(
+    nonisolated private static func statusItems(
         fromPending pendingUploads: [FacetPendingVoiceNoteUpload]
     ) -> [WatchVoiceNoteStatusItem] {
         pendingUploads
@@ -256,7 +256,7 @@ final class FacetWatchBridge {
             }
     }
 
-    private nonisolated static func statusItems(
+    nonisolated private static func statusItems(
         fromVoiceNotes voiceNotes: [VoiceNote]
     ) -> [WatchVoiceNoteStatusItem] {
         voiceNotes

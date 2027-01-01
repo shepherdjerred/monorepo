@@ -8,14 +8,15 @@ package struct MacCollector: Sendable {
         return try Self.parseHostSample(output, host: host)
     }
 
-    package func processes(_ host: Host, pids: [Int]? = nil) async throws -> [ProcessSample] {
-        let selected = Set(pids ?? []).filter { $0 > 0 }.sorted()
-        if pids != nil && selected.isEmpty { return [] }
+    package func processes(_ host: Host, pids: [Int] = []) async throws -> [ProcessSample] {
+        let allProcesses = pids.isEmpty
+        let selected = Set(pids).filter { $0 > 0 }.sorted()
+        if !allProcesses && selected.isEmpty { return [] }
 
         let psSelection =
-            pids == nil ? "-ax" : "-p " + selected.map(String.init).joined(separator: ",")
+            allProcesses ? "-ax" : "-p " + selected.map(String.init).joined(separator: ",")
         let topSelection = selected.map { "-pid \($0)" }.joined(separator: " ")
-        let limit = pids == nil ? 100_000 : selected.count
+        let limit = allProcesses ? 100_000 : selected.count
         let script = """
             set -eu
             export LC_ALL=C TZ=UTC
@@ -26,11 +27,11 @@ package struct MacCollector: Sendable {
 
             # A tracked process can exit before either call to ps. An empty selection is valid.
             printf 'VITALS_PS_BEFORE\\n'
-            identities \(pids == nil ? "" : "|| :")
+            identities \(allProcesses ? "" : "|| :")
             printf 'VITALS_TOP\\n'
             /usr/bin/top -F -R -l 2 -s 1 -n \(limit) \(topSelection) -stats pid,cpu,th
             printf 'VITALS_PS_AFTER\\n'
-            identities \(pids == nil ? "" : "|| :")
+            identities \(allProcesses ? "" : "|| :")
             """
         return try Self.parseProcesses(try await run(script, on: host))
     }
@@ -70,7 +71,7 @@ package struct MacCollector: Sendable {
         case .windows, .torvalds, .liskov:
             preconditionFailure("The macOS collector requires a Mac.")
         }
-        return String(decoding: output, as: UTF8.self)
+        return String(bytes: output, encoding: .utf8) ?? ""
     }
 
     // Counter samples are timed on the target. Only machine counters and
@@ -148,7 +149,6 @@ package struct MacCollector: Sendable {
                 values[String(pair[0])] = pair[1].drop(while: \.isWhitespace)
             }
         }
-
         var cpu: Double?
         if lines.filter({ $0.hasPrefix("CPU usage:") }).count == 2,
             let match = values["CPU usage"]?.firstMatch(of: #/([0-9.]+)% idle/#),
@@ -156,36 +156,56 @@ package struct MacCollector: Sendable {
         {
             cpu = 100 - idle
         }
+        let bootedAt = values["kern.boottime"]?.firstMatch(of: #/\bsec = (\d+)/#)
+            .flatMap { Double($0.1) }.map(Date.init(timeIntervalSince1970:))
+        let samples = output.components(separatedBy: "\nVITALS_COUNTERS ").dropFirst()
+            .compactMap(MacCounters.init)
+        let before = samples.count == 2 ? samples[0] : nil
+        let after = samples.count == 2 ? samples[1] : nil
+        let pressure = values["kern.memorystatus_vm_pressure_level"].flatMap { Int($0) }
+        return HostSample(
+            host: host, sampledAt: sampledAt, bootedAt: bootedAt, cpu: cpu,
+            memory: parseMemory(values),
+            volumes: volumes(lines, output: output),
+            disks: after?.disks(from: before) ?? [],
+            interfaces: after?.interfaces(from: before) ?? [],
+            facts: parseFacts(values, bootedAt: bootedAt, lastTimestamp: samples.last?.timestamp),
+            elevatedMemoryPressure: pressure == 2 || pressure == 4
+        )
+    }
+}
 
-        let pageSize = values["Mach Virtual Memory Statistics"]?
-            .firstMatch(of: #/page size of (\d+) bytes/#).flatMap { Double($0.1) }
-        let wired = pages(values["Pages wired down"])
-        let compressed = pages(values["Pages occupied by compressor"])
-        var memory: Capacity?
-        if let pageSize, pageSize > 0, let wired, let compressed,
+extension MacCollector {
+    private static func parseMemory(_ values: [String: Substring]) -> Capacity? {
+        guard
+            let pageSize = values["Mach Virtual Memory Statistics"]?
+                .firstMatch(of: #/page size of (\d+) bytes/#).flatMap({ Double($0.1) }),
+            pageSize > 0,
+            let wired = pages(values["Pages wired down"]),
+            let compressed = pages(values["Pages occupied by compressor"]),
             let anonymous = pages(values["Anonymous pages"]),
             let purgeable = pages(values["Pages purgeable"]),
             let total = values["hw.memsize"].flatMap(Double.init), total.isFinite, total > 0
-        {
-            // File cache is reclaimable. Count resident anonymous, wired, and
-            // physical compressor pages, letting purgeable memory remain available.
-            memory = Capacity(
-                used: min(total, (max(0, anonymous - purgeable) + wired + compressed) * pageSize),
-                total: total
-            )
-        }
+        else { return nil }
+        return Capacity(
+            used: min(total, (max(0, anonymous - purgeable) + wired + compressed) * pageSize),
+            total: total)
+    }
 
-        let bootedAt = values["kern.boottime"]?.firstMatch(of: #/\bsec = (\d+)/#)
-            .flatMap { Double($0.1) }.map(Date.init(timeIntervalSince1970:))
-
+    private static func parseFacts(
+        _ values: [String: Substring], bootedAt: Date?, lastTimestamp: Double?
+    ) -> [Fact] {
         var facts: [Fact] = []
         func add(_ name: String, _ value: Double?, _ unit: Fact.Unit) {
             if let value, value.isFinite && value >= 0 {
                 facts.append(Fact(name: name, value: value, unit: unit))
             }
         }
-
-        if let pageSize, let wired, let compressed {
+        let pageSize = values["Mach Virtual Memory Statistics"]?
+            .firstMatch(of: #/page size of (\d+) bytes/#).flatMap { Double($0.1) }
+        if let pageSize, let wired = pages(values["Pages wired down"]),
+            let compressed = pages(values["Pages occupied by compressor"])
+        {
             add("Wired memory", wired * pageSize, .bytes)
             add("Compressed memory", compressed * pageSize, .bytes)
         }
@@ -200,39 +220,23 @@ package struct MacCollector: Sendable {
             add("Running processes", counts["running"], .count)
             add("Threads", counts["threads"], .count)
         }
-
         if let load = values["vm.loadavg"]?.split(whereSeparator: \.isWhitespace).compactMap({
             Double($0)
-        }),
-            load.count == 3
-        {
+        }), load.count == 3 {
             add("Load average (1 min)", load[0], .scalar)
             add("Load average (5 min)", load[1], .scalar)
             add("Load average (15 min)", load[2], .scalar)
         }
-
         if let swap = values["vm.swapusage"]?.firstMatch(
             of: #/total = ([0-9.]+[BKMGT])\s+used = ([0-9.]+[BKMGT])/#)
         {
             add("Swap used", bytes(swap.2), .bytes)
             add("Swap allocated", bytes(swap.1), .bytes)
         }
-
-        let samples = output.components(separatedBy: "\nVITALS_COUNTERS ").dropFirst()
-            .compactMap(MacCounters.init)
-        if let bootedAt, let last = samples.last {
-            add("Uptime", last.timestamp - bootedAt.timeIntervalSince1970, .seconds)
+        if let bootedAt, let lastTimestamp {
+            add("Uptime", lastTimestamp - bootedAt.timeIntervalSince1970, .seconds)
         }
-        let before = samples.count == 2 ? samples[0] : nil
-        let after = samples.count == 2 ? samples[1] : nil
-        let disks = after?.disks(from: before) ?? []
-        let interfaces = after?.interfaces(from: before) ?? []
-        let pressure = values["kern.memorystatus_vm_pressure_level"].flatMap { Int($0) }
-        return HostSample(
-            host: host, sampledAt: sampledAt, bootedAt: bootedAt, cpu: cpu, memory: memory,
-            volumes: volumes(lines, output: output), disks: disks, interfaces: interfaces,
-            facts: facts, elevatedMemoryPressure: pressure == 2 || pressure == 4
-        )
+        return facts
     }
 
     private static func volumes(_ lines: [Substring], output: String) -> [Volume] {
@@ -289,7 +293,12 @@ package struct MacCollector: Sendable {
         guard let start = output.range(of: "\n\(beginning)\n")?.upperBound,
             let stop = output.range(of: "\n\(end)\n", range: start..<output.endIndex)?.lowerBound
         else { return nil }
-        return try? PropertyListDecoder().decode(type, from: Data(output[start..<stop].utf8))
+        do {
+            return try PropertyListDecoder().decode(type, from: Data(output[start..<stop].utf8))
+        } catch let decodeError as NSError {
+            _ = decodeError
+            return nil
+        }
     }
 
     private static func pages(_ text: Substring?) -> Double? {
@@ -371,21 +380,26 @@ package struct MacCollector: Sendable {
         return count
     }
 
-    private static func identities(_ output: String) -> [Int: (
-        start: String, state: String, memory: Double?, name: String
-    )] {
-        var identities: [Int: (start: String, state: String, memory: Double?, name: String)] = [:]
+    private struct ProcessIdentityRow {
+        let start: String
+        let state: String
+        let memory: Double?
+        let name: String
+    }
+
+    private static func identities(_ output: String) -> [Int: ProcessIdentityRow] {
+        var rows: [Int: ProcessIdentityRow] = [:]
         for row in output.split(whereSeparator: \.isNewline) {
             let fields = row.split(maxSplits: 8, whereSeparator: \.isWhitespace)
             if fields.count == 9, let pid = Int(fields[0]), pid > 0 {
-                identities[pid] = (
-                    fields[1...5].joined(separator: " "), String(fields[6]),
-                    UInt64(fields[7]).map { Double($0) * 1_024 },
-                    fields[8].trimmingCharacters(in: .whitespaces)
-                )
+                rows[pid] = ProcessIdentityRow(
+                    start: fields[1...5].joined(separator: " "),
+                    state: String(fields[6]),
+                    memory: UInt64(fields[7]).map { Double($0) * 1_024 },
+                    name: fields[8].trimmingCharacters(in: .whitespaces))
             }
         }
-        return identities
+        return rows
     }
 
     private static func stateName(_ code: String) -> String {
@@ -396,7 +410,7 @@ package struct MacCollector: Sendable {
         case "T": "Stopped"
         case "U": "Blocked"
         case "Z": "Zombie"
-        default: code
+        case _: code
         }
     }
 
@@ -410,107 +424,5 @@ package struct MacCollector: Sendable {
         formatter.timeZone = .gmt
         formatter.dateFormat = "EEE MMM d HH:mm:ss yyyy"
         return formatter
-    }
-}
-
-private struct MacCounters {
-    let timestamp: Double
-    private var links: [String: [UInt64?]] = [:]
-    private var devices: [String: (name: String, stats: [String: UInt64])] = [:]
-
-    init?(_ block: String) {
-        let lines = block.split(whereSeparator: \.isNewline)
-        guard let first = lines.first, let timestamp = Double(first), timestamp.isFinite,
-            lines.contains("VITALS_END_COUNTERS")
-        else { return nil }
-        self.timestamp = timestamp
-
-        var diskID: String?
-        var stats: [String: UInt64] = [:]
-        var whole = false
-        var name: String?
-        func recordDisk() {
-            if let diskID, let name, whole && !stats.isEmpty {
-                self.devices[diskID] = (name, stats)
-            }
-        }
-        for line in lines.dropFirst().prefix(while: { $0 != "VITALS_END_COUNTERS" }) {
-            if line.hasPrefix("Network ") {
-                let fields = line.split(separator: " ")
-                if fields.count == 6 && fields[1] != "lo0" {
-                    links[String(fields[1])] = fields[2...].map { UInt64($0) }
-                }
-            } else if line.hasPrefix("+-o ") {
-                recordDisk()
-                diskID = line.firstMatch(of: #/\bid (0x[0-9a-f]+),/#).map { String($0.1) }
-                stats = [:]
-                whole = false
-                name = nil
-            } else if line.contains("\"Statistics\" = ") {
-                for match in line.matches(of: #/"([A-Za-z ]+ \([A-Za-z]+\))"=(\d+)/#) {
-                    stats[String(match.1)] = UInt64(match.2)
-                }
-            } else if line.contains("\"Whole\" = Yes") {
-                whole = true
-            } else if let match = line.firstMatch(of: #/"BSD Name" = "(disk\d+)"/#) {
-                name = String(match.1)
-            }
-        }
-        recordDisk()
-    }
-
-    func disks(from previous: Self?) -> [Disk] {
-        guard let previous else { return [] }
-        let elapsed = timestamp - previous.timestamp
-        guard (0.5...20).contains(elapsed) else { return [] }
-        return devices.compactMap { id, device -> Disk? in
-            guard let prior = previous.devices[id], prior.name == device.name else { return nil }
-            func delta(_ key: String) -> Double? { Self.delta(prior.stats[key], device.stats[key]) }
-            var latency: Double?
-            if let reads = delta("Operations (Read)"), let writes = delta("Operations (Write)"),
-                reads + writes > 0, let readTime = delta("Total Time (Read)"),
-                let writeTime = delta("Total Time (Write)")
-            {
-                // IOKit accumulates one duration in nanoseconds per completed transfer.
-                latency = (readTime + writeTime) / (reads + writes) / 1_000_000
-            }
-            return Disk(
-                name: device.name, read: delta("Bytes (Read)").map { $0 / elapsed },
-                write: delta("Bytes (Write)").map { $0 / elapsed }, latency: latency
-            )
-        }.sorted { $0.name < $1.name }
-    }
-
-    func interfaces(from previous: Self?) -> [NetworkInterface] {
-        guard let previous else { return [] }
-        let elapsed = timestamp - previous.timestamp
-        guard (0.5...20).contains(elapsed) else { return [] }
-        return links.compactMap { name, current -> NetworkInterface? in
-            guard let prior = previous.links[name] else { return nil }
-            let rates = zip(prior, current).map { Self.delta($0, $1).map { $0 / elapsed } }
-            let errors = rates[2...3].compactMap { $0 }
-            return NetworkInterface(
-                name: name, receive: rates[0], send: rates[1],
-                errors: errors.count == 2 ? errors.reduce(0, +) : nil,
-                includeInTotal: name.wholeMatch(of: #/en\d+/#) != nil
-            )
-        }.sorted { $0.name < $1.name }
-    }
-
-    private static func delta(_ first: UInt64?, _ second: UInt64?) -> Double? {
-        guard let first, let second, second >= first else { return nil }
-        return Double(second - first)
-    }
-}
-
-private enum MacSampleError: LocalizedError {
-    case unrecognizedHost
-    case unrecognizedProcesses
-
-    var errorDescription: String? {
-        switch self {
-        case .unrecognizedHost: "The macOS host sample could not be recognized."
-        case .unrecognizedProcesses: "The macOS process list could not be recognized."
-        }
     }
 }

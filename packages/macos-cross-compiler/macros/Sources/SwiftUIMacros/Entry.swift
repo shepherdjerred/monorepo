@@ -32,7 +32,8 @@ public enum EntryMacro: AccessorMacro, PeerMacro {
             }
         }
         throw MacroError(
-            "@Entry must be declared in an extension of EnvironmentValues, Transaction, ContainerValues, or FocusedValues"
+            "@Entry must be declared in an extension of "
+                + "EnvironmentValues, Transaction, ContainerValues, or FocusedValues"
         )
     }
 

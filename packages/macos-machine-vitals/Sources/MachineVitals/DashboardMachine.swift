@@ -182,6 +182,17 @@ struct MachineDashboard: View {
         .dashboardPanel()
         .contentShape(.rect(cornerRadius: 14))
     }
+}
+
+extension MachineDashboard {
+    private struct MetricCardSpec {
+        let section: DashboardSection
+        let value: String
+        let detail: String
+        let history: [HistoryPoint]
+        let measurement: KeyPath<HistoryPoint, Double?>
+        var chartMaximum: Double = 100
+    }
 
     private var summaryCards: some View {
         let history = fleet.recentHistory[host] ?? []
@@ -192,61 +203,64 @@ struct MachineDashboard: View {
             columns: [GridItem(.flexible(), spacing: 13), GridItem(.flexible())], spacing: 13
         ) {
             metricCard(
-                .cpu, value: Display.percent(point?.cpu), detail: "Total host utilization",
-                history: history, measurement: \.cpu
-            ) {
-                open(.cpu)
-            }
+                MetricCardSpec(
+                    section: .cpu, value: Display.percent(point?.cpu),
+                    detail: "Total host utilization", history: history, measurement: \.cpu)
+            ) { open(.cpu) }
             metricCard(
-                .memory, value: Display.percent(point?.memory),
-                detail: memory.map {
-                    "\(Display.bytes($0.used)) used of \(Display.bytes($0.total))"
-                }
-                    ?? "Memory reading unavailable",
-                history: history, measurement: \.memory
+                MetricCardSpec(
+                    section: .memory, value: Display.percent(point?.memory),
+                    detail: memory.map {
+                        "\(Display.bytes($0.used)) used of \(Display.bytes($0.total))"
+                    } ?? "Memory reading unavailable",
+                    history: history, measurement: \.memory)
             ) { open(.memory) }
             metricCard(
-                .storage, value: Display.bytes(volume.map { $0.capacity.total - $0.capacity.used }),
-                detail: volume.map { "\($0.name) · \(Display.percent($0.capacity.percent)) used" }
-                    ?? "Volume reading unavailable",
-                history: history, measurement: \.disk
+                MetricCardSpec(
+                    section: .storage,
+                    value: Display.bytes(volume.map { $0.capacity.total - $0.capacity.used }),
+                    detail: volume.map {
+                        "\($0.name) · \(Display.percent($0.capacity.percent)) used"
+                    } ?? "Volume reading unavailable",
+                    history: history, measurement: \.disk)
             ) { open(.storage(volume: volume?.name, disk: nil)) }
             metricCard(
-                .network, value: Display.rate(point?.receive),
-                detail: "Receiving · \(Display.rate(point?.send)) sending",
-                history: history, measurement: \.receive,
-                chartMaximum: max(1, history.compactMap(\.receive).max() ?? 0)
+                MetricCardSpec(
+                    section: .network, value: Display.rate(point?.receive),
+                    detail: "Receiving · \(Display.rate(point?.send)) sending",
+                    history: history, measurement: \.receive,
+                    chartMaximum: max(1, history.compactMap(\.receive).max() ?? 0))
             ) { open(.network(interface: nil)) }
         }
     }
 
     private func metricCard(
-        _ section: DashboardSection, value: String, detail: String,
-        history: [HistoryPoint], measurement: KeyPath<HistoryPoint, Double?>,
-        chartMaximum: Double = 100,
+        _ spec: MetricCardSpec,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Label(section.rawValue, systemImage: section.symbol)
+                    Label(spec.section.rawValue, systemImage: spec.section.symbol)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(section.tint)
+                        .foregroundStyle(spec.section.tint)
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption)
                         .foregroundStyle(.tertiary).accessibilityHidden(true)
                 }
-                Text(value).font(.system(size: 29, weight: .medium)).monospacedDigit()
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(spec.value).font(.system(size: 29, weight: .medium)).monospacedDigit()
+                Text(spec.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Sparkline(
                     series: [
                         TrendSeries(
-                            name: section.rawValue,
-                            readings: history.map { ($0.sampledAt, $0[keyPath: measurement]) })
+                            name: spec.section.rawValue,
+                            readings: spec.history.map {
+                                ($0.sampledAt, $0[keyPath: spec.measurement])
+                            })
                     ],
                     maxGap: host.historyMaxGap, domain: HistorySpan.quarterHour.domain(ending: now),
-                    tint: section.tint,
-                    yMaximum: chartMaximum
+                    tint: spec.section.tint,
+                    yMaximum: spec.chartMaximum
                 )
                 .frame(height: 29)
             }
@@ -256,7 +270,7 @@ struct MachineDashboard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Open \(section.rawValue) details")
+        .accessibilityHint("Open \(spec.section.rawValue) details")
     }
 
     private func cpu(_ plots: DashboardPlots) -> some View {

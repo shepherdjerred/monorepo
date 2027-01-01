@@ -66,7 +66,8 @@ private func storeInKeychain(_ token: String) {
     guard addStatus == errSecSuccess else {
         if addStatus == errSecWrPerm {
             fail(
-                "Keychain add failed (OSStatus \(addStatus)): this process cannot write the login Keychain. \(outsideLoginSessionHint)"
+                "Keychain add failed (OSStatus \(addStatus)): "
+                    + "this process cannot write the login Keychain. \(outsideLoginSessionHint)"
             )
         }
         fail("Keychain add failed (OSStatus \(addStatus)).")
@@ -74,7 +75,9 @@ private func storeInKeychain(_ token: String) {
 }
 
 private let outsideLoginSessionHint =
-    "Run this from a terminal in the GUI login session. Direct SSH sessions (such as Tailscale SSH) and processes started by an SSH login see only the System keychain."
+    "Run this from a terminal in the GUI login session. "
+    + "Direct SSH sessions (such as Tailscale SSH) and processes started by an SSH login "
+    + "see only the System keychain."
 
 /// A process outside the login session resolves only the System keychain,
 /// so the token could never be saved; stop before asking for it.
@@ -90,7 +93,8 @@ private func requireLoginKeychain() {
     } catch {
         return
     }
-    let listing = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    let data = output.fileHandleForReading.readDataToEndOfFile()
+    let listing = String(bytes: data, encoding: .utf8) ?? ""
     process.waitUntilExit()
     guard process.terminationStatus == 0, !listing.contains("login.keychain") else {
         return

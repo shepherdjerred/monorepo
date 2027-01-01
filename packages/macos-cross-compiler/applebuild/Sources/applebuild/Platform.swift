@@ -175,15 +175,15 @@ struct SDKInfo {
         let settings = try readPlist(sdk.appendingPathComponent("SDKSettings.plist"))
         let system = try readPlist(
             sdk.appendingPathComponent("System/Library/CoreServices/SystemVersion.plist"))
-        guard let canonicalName = settings["CanonicalName"] as? String,
-            let version = settings["Version"] as? String,
-            let build = system["ProductBuildVersion"] as? String
+        guard let name = settings["CanonicalName"] as? String,
+            let sdkVersion = settings["Version"] as? String,
+            let productBuild = system["ProductBuildVersion"] as? String
         else {
             throw BuildError("\(sdk.path) is missing SDK identity keys")
         }
-        self.canonicalName = canonicalName
-        self.version = version
-        self.build = build
+        self.canonicalName = name
+        self.version = sdkVersion
+        self.build = productBuild
     }
 }
 
@@ -236,6 +236,22 @@ func headerSearchArguments(_ target: AppTarget, derived: URL) throws -> [String]
 func clangFlags(_ settings: BuildSettings, language: String) throws -> [String] {
     let isCPlusPlus = language.hasSuffix("c++")
     let isObjC = language.hasPrefix("objective-c")
+    var flags = clangLanguageAndModuleFlags(settings, isCPlusPlus: isCPlusPlus, isObjC: isObjC)
+    if settings.bool("GCC_ENABLE_PASCAL_STRINGS") { flags.append("-fpascal-strings") }
+    guard let level = settings["GCC_OPTIMIZATION_LEVEL"], !level.isEmpty else {
+        throw BuildError("GCC_OPTIMIZATION_LEVEL is not set")
+    }
+    flags.append("-O\(level)")
+    if settings.bool("GCC_NO_COMMON_BLOCKS") { flags.append("-fno-common") }
+    flags += settings.list("GCC_PREPROCESSOR_DEFINITIONS").map { "-D\($0)" }
+    flags += clangObjCAndVisibilityFlags(settings, isCPlusPlus: isCPlusPlus, isObjC: isObjC)
+    flags += settings.list(isCPlusPlus ? "OTHER_CPLUSPLUSFLAGS" : "OTHER_CFLAGS")
+    return flags
+}
+
+private func clangLanguageAndModuleFlags(
+    _ settings: BuildSettings, isCPlusPlus: Bool, isObjC: Bool
+) -> [String] {
     var flags: [String] = []
     if isCPlusPlus {
         if let standard = settings["CLANG_CXX_LANGUAGE_STANDARD"], !standard.isEmpty {
@@ -259,13 +275,13 @@ func clangFlags(_ settings: BuildSettings, language: String) throws -> [String] 
     if isCPlusPlus, let mode = libraryHardening(settings) {
         flags.append("-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_\(mode.uppercased())")
     }
-    if settings.bool("GCC_ENABLE_PASCAL_STRINGS") { flags.append("-fpascal-strings") }
-    guard let level = settings["GCC_OPTIMIZATION_LEVEL"], !level.isEmpty else {
-        throw BuildError("GCC_OPTIMIZATION_LEVEL is not set")
-    }
-    flags.append("-O\(level)")
-    if settings.bool("GCC_NO_COMMON_BLOCKS") { flags.append("-fno-common") }
-    flags += settings.list("GCC_PREPROCESSOR_DEFINITIONS").map { "-D\($0)" }
+    return flags
+}
+
+private func clangObjCAndVisibilityFlags(
+    _ settings: BuildSettings, isCPlusPlus: Bool, isObjC: Bool
+) -> [String] {
+    var flags: [String] = []
     if isObjC {
         if settings["ENABLE_NS_ASSERTIONS"] == "NO" { flags.append("-DNS_BLOCK_ASSERTIONS=1") }
         if settings.bool("ENABLE_STRICT_OBJC_MSGSEND") {
@@ -280,7 +296,6 @@ func clangFlags(_ settings: BuildSettings, language: String) throws -> [String] 
     if isCPlusPlus && settings.bool("GCC_INLINES_ARE_PRIVATE_EXTERN") {
         flags.append("-fvisibility-inlines-hidden")
     }
-    flags += settings.list(isCPlusPlus ? "OTHER_CPLUSPLUSFLAGS" : "OTHER_CFLAGS")
     return flags
 }
 
@@ -317,9 +332,17 @@ func swiftFlags(_ settings: BuildSettings) throws -> [String] {
         flags.append("-strict-concurrency=\(strict)")
     }
     if settings.bool("SWIFT_STRICT_MEMORY_SAFETY") { flags.append("-strict-memory-safety") }
-    if let isolation = settings["SWIFT_DEFAULT_ACTOR_ISOLATION"], isolation == "MainActor" {
+    if settings["SWIFT_DEFAULT_ACTOR_ISOLATION"] == "MainActor" {
         flags += ["-default-isolation", "MainActor"]
     }
+    for feature in upcomingSwiftFeatures(settings, major: major) {
+        flags += ["-enable-upcoming-feature", feature]
+    }
+    flags += settings.list("OTHER_SWIFT_FLAGS")
+    return flags
+}
+
+private func upcomingSwiftFeatures(_ settings: BuildSettings, major: Int) -> [String] {
     var features: [String] = []
     if settings.bool("SWIFT_APPROACHABLE_CONCURRENCY") {
         // Only the members still upcoming in the selected language mode, as Xcode does.
@@ -336,7 +359,5 @@ func swiftFlags(_ settings: BuildSettings) throws -> [String] {
         let words = key.dropFirst("SWIFT_UPCOMING_FEATURE_".count).split(separator: "_")
         features.append(words.map { $0.prefix(1) + $0.dropFirst().lowercased() }.joined())
     }
-    for feature in Set(features).sorted() { flags += ["-enable-upcoming-feature", feature] }
-    flags += settings.list("OTHER_SWIFT_FLAGS")
-    return flags
+    return Set(features).sorted()
 }

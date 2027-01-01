@@ -63,19 +63,19 @@ struct FindingsTests {
 
     @Test func windowsIORequiresThreeDistinctSamplesOnTheSameDisk() {
         var fixture = self
-        let a = Disk(name: "A", read: 10, write: 0, busy: 90, queue: 2)
-        let b = Disk(name: "B", read: 10, write: 0, busy: 95, queue: 3)
+        let diskA = Disk(name: "A", read: 10, write: 0, busy: 90, queue: 2)
+        let diskB = Disk(name: "B", read: 10, write: 0, busy: 95, queue: 3)
         let shortQueue = Disk(name: "B", read: 10, write: 0, busy: 95, queue: 1.99)
-        fixture.accept(.windows, at: 0, disks: [a, shortQueue])
-        fixture.accept(.windows, at: 0, disks: [a, b])
-        fixture.accept(.windows, at: 30, disks: [a, b])
-        fixture.accept(.windows, at: 10, disks: [a, b])
+        fixture.accept(.windows, at: 0, disks: [diskA, shortQueue])
+        fixture.accept(.windows, at: 0, disks: [diskA, diskB])
+        fixture.accept(.windows, at: 30, disks: [diskA, diskB])
+        fixture.accept(.windows, at: 10, disks: [diskA, diskB])
         #expect(fixture.findings(at: 30).isEmpty)
-        fixture.accept(.windows, at: 60, disks: [a, b])
+        fixture.accept(.windows, at: 60, disks: [diskA, diskB])
         #expect(fixture.findings(at: 60).map(\.destination) == [.storage(volume: nil, disk: "A")])
-        fixture.accept(.windows, at: 90, disks: [b])
+        fixture.accept(.windows, at: 90, disks: [diskB])
         #expect(fixture.findings(at: 90).map(\.destination) == [.storage(volume: nil, disk: "B")])
-        fixture.accept(.windows, at: 151, disks: [b])
+        fixture.accept(.windows, at: 151, disks: [diskB])
         #expect(fixture.findings(at: 151).isEmpty)
     }
 

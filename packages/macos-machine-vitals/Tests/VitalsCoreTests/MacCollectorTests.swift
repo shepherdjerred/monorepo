@@ -3,8 +3,14 @@ import Testing
 
 @testable import VitalsCore
 
-@Test func macHostUsesIntervalAndSharedAPFSHeadroom() throws {
-    let output = """
+private let macHostSampleFixture: String = {
+    let statsFirst =
+        #"{"Operations (Write)"=2,"Bytes (Read)"=100,"Total Time (Read)"=2000000,"#
+        + #""Total Time (Write)"=1000000,"Bytes (Write)"=100,"Operations (Read)"=5}"#
+    let statsSecond =
+        #"{"Operations (Write)"=3,"Bytes (Read)"=300,"Total Time (Read)"=5000000,"#
+        + #""Total Time (Write)"=2000000,"Bytes (Write)"=100,"Operations (Read)"=6}"#
+    return """
         VITALS_MAC
         hw.memsize: 1638400
         kern.num_files: 40
@@ -22,7 +28,7 @@ import Testing
         Network en0 100 200 5 10
         Network utun4 500 600 0 0
         +-o IOBlockStorageDriver  <class IOBlockStorageDriver, id 0xab, registered>
-            "Statistics" = {"Operations (Write)"=2,"Bytes (Read)"=100,"Total Time (Read)"=2000000,"Total Time (Write)"=1000000,"Bytes (Write)"=100,"Operations (Read)"=5}
+            "Statistics" = \(statsFirst)
             "Whole" = Yes
             "BSD Name" = "disk0"
         VITALS_END_COUNTERS
@@ -33,12 +39,15 @@ import Testing
         Network en0 300 100 6 11
         Network utun4 700 800 0 0
         +-o IOBlockStorageDriver  <class IOBlockStorageDriver, id 0xab, registered>
-            "Statistics" = {"Operations (Write)"=3,"Bytes (Read)"=300,"Total Time (Read)"=5000000,"Total Time (Write)"=2000000,"Bytes (Write)"=100,"Operations (Read)"=6}
+            "Statistics" = \(statsSecond)
             "Whole" = Yes
             "BSD Name" = "disk0"
         VITALS_END_COUNTERS
         """
-    let sample = try MacCollector.parseHostSample(output, host: .macbook)
+}()
+
+@Test func macHostUsesIntervalAndSharedAPFSHeadroom() throws {
+    let sample = try MacCollector.parseHostSample(macHostSampleFixture, host: .macbook)
     #expect(sample.cpu == 25)
     #expect(sample.memory?.percent == 50)
     #expect(sample.fullestVolume?.capacity.percent == 30)
@@ -85,23 +94,21 @@ import Testing
     #expect(rows.last?.threads == nil)
 }
 
-@Test func macAdditionalVolumesRequireWritablePhysicalDataBacking() throws {
-    func xml(_ plist: [String: Any]) throws -> String {
-        String(
-            decoding: try PropertyListSerialization.data(
-                fromPropertyList: plist, format: .xml, options: 0), as: UTF8.self)
-    }
+private func plistXML(_ plist: [String: Any]) throws -> String {
+    let data = try PropertyListSerialization.data(
+        fromPropertyList: plist, format: .xml, options: 0)
+    return try #require(String(bytes: data, encoding: .utf8))
+}
 
-    let physical = try xml([
+@Test func macAdditionalVolumesRequireWritablePhysicalDataBacking() throws {
+    let physical = try plistXML([
         "AllDisks": ["disk0", "disk0s2", "disk8", "disk8s1", "disk9", "disk9s1"]
     ])
-    let apfs = try xml([
+    let apfs = try plistXML([
         "Containers": [
             [
                 "PhysicalStores": [["DeviceIdentifier": "disk0s2"]],
-                "Volumes": [
-                    ["DeviceIdentifier": "disk3s5", "Roles": ["Recovery"]]
-                ],
+                "Volumes": [["DeviceIdentifier": "disk3s5", "Roles": ["Recovery"]]],
             ],
             [
                 "PhysicalStores": [["DeviceIdentifier": "disk8s1"]],
@@ -112,9 +119,7 @@ import Testing
             ],
             [
                 "PhysicalStores": [["DeviceIdentifier": "disk10s1"]],
-                "Volumes": [
-                    ["DeviceIdentifier": "disk13s1", "Roles": []]
-                ],
+                "Volumes": [["DeviceIdentifier": "disk13s1", "Roles": []]],
             ],
         ]
     ])

@@ -133,7 +133,7 @@ public final class FacetMacEnvironment {
 public final class TaskNotesApplicationDelegate: NSObject, NSApplicationDelegate {
     private var terminationConfirmed = false
 
-    public override init() {
+    override public init() {
         super.init()
     }
 

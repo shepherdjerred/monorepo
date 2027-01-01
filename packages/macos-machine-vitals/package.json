@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
+    "lint": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet --config .swiftlint.yml Package.swift Sources Tests",
     "format:check": "swift format lint --strict --recursive Package.swift Sources Tests",
     "test:macos": "swift test -Xswiftc -warnings-as-errors",
     "bundle:macos": "/bin/bash scripts/bundle.sh",

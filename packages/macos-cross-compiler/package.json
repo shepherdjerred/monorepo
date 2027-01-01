@@ -4,7 +4,8 @@
   "private": true,
   "description": "Docker images that build macOS, iOS, and Mac Catalyst software on Linux (Swift, SwiftUI, C, C++, Objective-C, Rust).",
   "scripts": {
-    "lint": "cd samples/rust && mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --all-targets --locked -- -D warnings",
+    "lint": "bun run lint:swift && (cd samples/rust && mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --all-targets --locked -- -D warnings)",
+    "lint:swift": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet --config .swiftlint.yml applebuild/Package.swift applebuild/Sources applebuild/Tests macros/Package.swift macros/Sources macros/Fixtures samples/ios-app samples/mixed-app samples/swift-cli samples/swiftui-app",
     "stage": "./scripts/stage-xcode.sh",
     "image:smoke": "docker build --build-context apt-snapshot=../../ci/scripts --target smoke --build-arg SDK=27 .",
     "image:build": "docker build --build-context apt-snapshot=../../ci/scripts --target image --build-arg SDK=27 -t docker.io/shepherdjerred/macos-cross-compiler:27 .",

@@ -93,7 +93,6 @@ packages/macos-cross-compiler:test
 packages/macos-cross-compiler:typecheck
 packages/macos-machine-vitals:build
 packages/macos-machine-vitals:test
-packages/macos-machine-vitals:lint
 packages/macos-machine-vitals:typecheck
 packages/release-tools:build
 packages/temporal:build

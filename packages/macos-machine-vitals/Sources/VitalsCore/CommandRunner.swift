@@ -62,18 +62,12 @@ enum CommandRunner {
             at: directory, withIntermediateDirectories: false,
             attributes: [.posixPermissions: 0o700]
         )
-        defer { try? files.removeItem(at: directory) }
+        defer { cleanupDirectory(directory) }
         let inputURL = directory.appending(path: "stdin")
         try (input ?? Data()).write(to: inputURL)
         let stdin = try FileHandle(forReadingFrom: inputURL)
-        defer { try? stdin.close() }
-        let stdout = Pipe()
-        let stderr = Pipe()
-        for pipe in [stdout, stderr] {
-            guard fcntl(pipe.fileHandleForReading.fileDescriptor, F_SETFL, O_NONBLOCK) != -1 else {
-                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-            }
-        }
+        defer { closeHandle(stdin) }
+        let (stdout, stderr) = try makeNonBlockingPipes()
         let process = Process()
         process.executableURL = URL(filePath: executable)
         process.arguments = arguments
@@ -82,14 +76,58 @@ enum CommandRunner {
         process.standardError = stderr
         let deadline = ContinuousClock.now.advanced(by: timeout)
         try process.run()
-        defer {
-            if process.isRunning {
-                process.terminate()
-                Thread.sleep(forTimeInterval: 0.1)
-                if process.isRunning { _ = kill(process.processIdentifier, SIGKILL) }
-                process.waitUntilExit()
+        defer { terminateIfRunning(process) }
+        let (output, errors) = try collectStreams(
+            process: process, stdout: stdout, stderr: stderr,
+            deadline: deadline, cancellation: cancellation)
+        process.waitUntilExit()
+        if cancellation.isCancelled { throw CancellationError() }
+        guard process.terminationStatus == 0 else {
+            let message = String(bytes: errors.prefix(8192), encoding: .utf8) ?? ""
+            throw Failure.unsuccessful(process.terminationStatus, classifiedError(message))
+        }
+        return output
+    }
+
+    private static func cleanupDirectory(_ directory: URL) {
+        do {
+            try FileManager.default.removeItem(at: directory)
+        } catch let error as NSError {
+            _ = error
+        }
+    }
+
+    private static func closeHandle(_ handle: FileHandle) {
+        do {
+            try handle.close()
+        } catch let error as NSError {
+            _ = error
+        }
+    }
+
+    private static func makeNonBlockingPipes() throws -> (Pipe, Pipe) {
+        let stdout = Pipe()
+        let stderr = Pipe()
+        for pipe in [stdout, stderr] {
+            guard fcntl(pipe.fileHandleForReading.fileDescriptor, F_SETFL, O_NONBLOCK) != -1 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
             }
         }
+        return (stdout, stderr)
+    }
+
+    private static func terminateIfRunning(_ process: Process) {
+        guard process.isRunning else { return }
+        process.terminate()
+        Thread.sleep(forTimeInterval: 0.1)
+        if process.isRunning { _ = kill(process.processIdentifier, SIGKILL) }
+        process.waitUntilExit()
+    }
+
+    private static func collectStreams(
+        process: Process, stdout: Pipe, stderr: Pipe,
+        deadline: ContinuousClock.Instant, cancellation: Cancellation
+    ) throws -> (Data, Data) {
         var output = Data()
         var errors = Data()
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
@@ -103,14 +141,7 @@ enum CommandRunner {
             if !running { break }
             Thread.sleep(forTimeInterval: 0.01)
         }
-
-        process.waitUntilExit()
-        if cancellation.isCancelled { throw CancellationError() }
-        guard process.terminationStatus == 0 else {
-            let message = String(decoding: errors.prefix(8192), as: UTF8.self)
-            throw Failure.unsuccessful(process.terminationStatus, classifiedError(message))
-        }
-        return output
+        return (output, errors)
     }
 
     private static func drain(

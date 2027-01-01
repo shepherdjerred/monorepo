@@ -15,10 +15,15 @@ a baseline. State `strict: true` there: SwiftLint does not inherit it through
 
 Using a tree today:
 
-| Tree                          | Configuration                                 |
-| ----------------------------- | --------------------------------------------- |
-| `packages/tasknotes-macos`    | `.swiftlint.yml`, plus `Tests/.swiftlint.yml` |
-| `packages/tasks-for-obsidian` | `ios/.swiftlint.yml`                          |
+| Tree                            | Configuration                                 |
+| ------------------------------- | --------------------------------------------- |
+| `packages/errors-swift`         | `.swiftlint.yml`                              |
+| `packages/iris-ios`             | `.swiftlint.yml`                              |
+| `packages/macos-cross-compiler` | `.swiftlint.yml`                              |
+| `packages/macos-machine-vitals` | `.swiftlint.yml`                              |
+| `packages/tasknotes-macos`      | `.swiftlint.yml`, plus `Tests/.swiftlint.yml` |
+| `packages/tasks-for-obsidian`   | `ios/.swiftlint.yml`                          |
+| `scripts/onepassword`           | `.swiftlint.yml`                              |
 
 The file name starts with a dot so that `check-config-suppressions` records
 every relaxation in it.
