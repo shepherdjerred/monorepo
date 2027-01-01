@@ -12,13 +12,15 @@
  *   bun run check-xml-wellformed
  */
 
-import path from "node:path";
 import { SyntaxValidator } from "fast-xml-validator";
 
-import { trackedExistingFiles } from "../../lib/tracked-files.ts";
+import {
+  checkFileContents,
+  checkRepositoryFiles,
+  type FileCheckResult,
+  REPO_ROOT,
+} from "../lib/file-content-check.ts";
 import { extensionOf } from "../../tools/quality-ratchet-files.ts";
-
-const ROOT = path.resolve(import.meta.dir, "..", "..", "..");
 
 export const XML_EXTENSIONS: ReadonlySet<string> = new Set([
   "csproj",
@@ -57,44 +59,25 @@ export function validateXmlContent(content: string): string | undefined {
   }
 }
 
-export type XmlCheckResult = {
-  readonly checked: number;
-  readonly failures: readonly string[];
-};
-
 export async function checkXmlFiles(
   files: readonly string[],
-  rootDir = ROOT,
-): Promise<XmlCheckResult> {
-  const failures: string[] = [];
-  await Promise.all(
-    files.map(async (file) => {
-      const fullPath = path.isAbsolute(file) ? file : path.join(rootDir, file);
-      const content = await Bun.file(fullPath).text();
-      const problem = validateXmlContent(content);
-      if (problem !== undefined) {
-        failures.push(`${file}: ${problem}`);
-      }
-    }),
-  );
-  failures.sort();
-  return { checked: files.length, failures };
+  rootDir = REPO_ROOT,
+): Promise<FileCheckResult> {
+  return checkFileContents(files, validateXmlContent, rootDir);
 }
 
 export async function checkRepository(
   trackedFiles?: readonly string[],
-  rootDir = ROOT,
-): Promise<XmlCheckResult> {
-  const tracked = trackedFiles ?? (await trackedExistingFiles());
-  const files = tracked
-    .filter((file) => isXmlWellformedCandidate(file))
-    .toSorted();
-  if (files.length === 0) {
-    throw new Error(
-      "check-xml-wellformed: no XML files found; the discovery rules are broken",
-    );
-  }
-  return checkXmlFiles(files, rootDir);
+  rootDir = REPO_ROOT,
+): Promise<FileCheckResult> {
+  return checkRepositoryFiles({
+    name: "check-xml-wellformed",
+    label: "XML",
+    isCandidate: isXmlWellformedCandidate,
+    validate: validateXmlContent,
+    trackedFiles,
+    rootDir,
+  });
 }
 
 if (import.meta.main) {

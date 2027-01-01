@@ -43,7 +43,6 @@
     "**/playwright-report/**",
     "**/ai_dev_log/**",
     "**/CHANGELOG.md",
-    "**/wasm-src/**",
     "sandbox/practice/**",
     "**/.terraform/**",
     "packages/dotfiles/dot_agents/skills/**",

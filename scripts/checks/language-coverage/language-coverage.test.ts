@@ -675,10 +675,13 @@ describe("workspace markup and database lint coverage", () => {
   test("credits Helm only for metadata staged by chart lint", () => {
     const chart = "packages/homelab/src/cdk8s/helm/support/Chart.yaml";
     const linted = { ...context, helmChartMetadata: new Set([chart]) };
-    expect(toolsReaching(chart, "yaml", "lint", linted)).toEqual(["helm lint"]);
+    expect(toolsReaching(chart, "yaml", "lint", linted)).toEqual([
+      "helm lint",
+      "check-yaml-lint",
+    ]);
     expect(
       toolsReaching(chart.replace("Chart", "values"), "yaml", "lint", linted),
-    ).toEqual([]);
+    ).toEqual(["check-yaml-lint"]);
   });
 });
 
@@ -885,8 +888,9 @@ describe("owners", () => {
       psscriptanalyzer: "x",
       "swift-format": "x",
       "check-xml-wellformed": "x",
+      "check-yaml-lint": "x",
     };
     expect(unwiredRootTools(scripts, Object.keys(scripts))).toEqual([]);
-    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(15);
+    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(16);
   });
 });

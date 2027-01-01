@@ -24,6 +24,7 @@ import { isSwiftFormatCandidate } from "../../lib/tracked-files.ts";
 import { isPythonScript } from "../../tools/python-scripts.ts";
 import { selectSchemas } from "../prisma/check-prisma-schemas.ts";
 import { isXmlWellformedCandidate } from "../xml/check-xml-wellformed.ts";
+import { isYamlLintCandidate } from "../yaml/check-yaml-lint.ts";
 import {
   extensionOf,
   type FileType,
@@ -188,9 +189,10 @@ export const TOOLS: readonly Tool[] = [
       !context.oxfmtIgnored(path),
   },
   rootTool(
-    ["markdownlint", "lint", ["markdown"], "markdownlint"],
+    ["markdownlint", "lint", ["markdown", "mdx"], "markdownlint"],
     (path, context) =>
-      extensionOf(path) === "md" && !context.markdownlintIgnored(path),
+      ["md", "mdx"].includes(extensionOf(path) ?? "") &&
+      !context.markdownlintIgnored(path),
   ),
   rootTool(
     ["shellcheck", "lint", ["shell"], "shellcheck"],
@@ -362,6 +364,9 @@ export const TOOLS: readonly Tool[] = [
       "check-xml-wellformed",
     ],
     (path) => isXmlWellformedCandidate(path),
+  ),
+  rootTool(["check-yaml-lint", "lint", ["yaml"], "check-yaml-lint"], (path) =>
+    isYamlLintCandidate(path),
   ),
 ];
 
