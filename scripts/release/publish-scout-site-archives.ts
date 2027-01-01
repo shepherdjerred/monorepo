@@ -15,7 +15,10 @@ import { readRequiredHandoff, writeJsonHandoff } from "../lib/ci/ci-handoff.ts";
 import {
   requireScoutArchiveBackendEpoch,
   scoutArchivePublicationBucket,
+} from "../lib/scout/scout-inbox-archive.ts";
+import {
   scoutArchiveRequirements,
+  ScoutDeliveryBackendSchema,
 } from "../lib/scout/scout-delivery-backend.ts";
 import { requireEnv } from "../lib/run.ts";
 
@@ -55,7 +58,9 @@ const sites = (
   archiveBucket: scoutArchivePublicationBucket(bucket),
 }));
 if (sites.some(({ bucket, archiveBucket }) => bucket !== archiveBucket))
-  await requireScoutArchiveBackendEpoch(backend);
+  await requireScoutArchiveBackendEpoch(
+    ScoutDeliveryBackendSchema.parse(backend),
+  );
 const scratch = await mkdtemp(path.join(tmpdir(), "scout-delivery-archive-"));
 try {
   const artifacts = [];

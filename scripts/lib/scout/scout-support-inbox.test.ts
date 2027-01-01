@@ -4,10 +4,11 @@ import {
   SCOUT_SUPPORT_INBOX_ARCHIVES,
   SCOUT_SUPPORT_INBOX_EPOCH,
 } from "@shepherdjerred/ops-model/static-release-targets.ts";
+import { run } from "../run.ts";
 import {
   requireScoutArchiveBackendEpoch,
   scoutArchivePublicationBucket,
-} from "./scout-delivery-backend.ts";
+} from "./scout-inbox-archive.ts";
 
 const bucket = "scout-frontend-beta";
 const compatibleBucket = "scout-frontend-beta-support-inbox-v1";
@@ -60,11 +61,24 @@ test("certifies a freshly built backend from its own exact source revision", asy
     sourceRevision: compatibleSource,
     repositoryId: 1,
     pipelineNumber: 42,
-  };
+  } as const;
   await expect(
     requireScoutArchiveBackendEpoch(image, async (source) => {
       expect(source).toBe(compatibleSource);
       return JSON.stringify({ epoch: SCOUT_SUPPORT_INBOX_EPOCH });
+    }),
+  ).resolves.toBeUndefined();
+});
+
+test("reads the committed qualification marker from the producing revision", async () => {
+  const { stdout } = await run(["git", "rev-parse", "HEAD"], {
+    capture: true,
+    echoCapturedStdout: false,
+  });
+  await expect(
+    requireScoutArchiveBackendEpoch({
+      provenance: "current-build",
+      sourceRevision: stdout.trim(),
     }),
   ).resolves.toBeUndefined();
 });
@@ -84,7 +98,7 @@ test("refuses an older retained backend even when the new archive comes from a c
       buildId: "ci/1/4",
       createdAt: "2027-01-01T00:01:00Z",
     },
-  };
+  } as const;
   await expect(
     requireScoutArchiveBackendEpoch(image, async (source) => {
       expect(source).toBe(oldSource);

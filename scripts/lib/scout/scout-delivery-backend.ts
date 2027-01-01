@@ -1,16 +1,6 @@
 import { z } from "zod";
 import { ArtifactVersionSchema } from "@shepherdjerred/delivery/contract";
 import type { ArtifactVersion } from "@shepherdjerred/delivery/contract";
-import {
-  CATALOG_CORE,
-  type CatalogCore,
-  firstPartyOwner,
-} from "@shepherdjerred/ops-model/delivery-catalog/core.ts";
-import {
-  SCOUT_SUPPORT_INBOX_ARCHIVES,
-  SCOUT_SUPPORT_INBOX_EPOCH,
-} from "@shepherdjerred/ops-model/static-release-targets.ts";
-import { run, runAllowExit } from "../run.ts";
 import type { ScoutReleaseState } from "./scout-release-state.ts";
 
 const Digest = z.string().regex(/^sha256:[a-f0-9]{64}$/u);
@@ -80,60 +70,6 @@ export function scoutDeliveryBackendDigest(raw: unknown): string {
   return selected.provenance === "current-build"
     ? selected.digest
     : selected.artifact.digest;
-}
-
-export function scoutArchivePublicationBucket(
-  bucket: string,
-  catalog: CatalogCore = CATALOG_CORE,
-): string {
-  const component = SCOUT_SUPPORT_INBOX_ARCHIVES[bucket];
-  if (component === undefined)
-    throw new Error(`Unknown Scout site bucket: ${bucket}`);
-  const owner = firstPartyOwner(component, catalog);
-  if (owner === undefined) return bucket;
-  if (owner.id !== "scout-for-lol" || owner.lifecycle !== "active")
-    throw new Error(`${component} must belong to the active Scout service`);
-  return component.slice("archive:".length);
-}
-
-const SCOUT_INBOX_MARKER =
-  "packages/scout-for-lol/packages/backend/src/database/support-inbox-schema.json";
-const ScoutInboxMarkerSchema = z.strictObject({
-  epoch: z.literal(SCOUT_SUPPORT_INBOX_EPOCH),
-});
-
-async function readScoutInboxMarker(sourceRevision: string): Promise<string> {
-  const options = { capture: true, echoCapturedStdout: false };
-  const present = await runAllowExit(
-    ["git", "rev-parse", "--quiet", "--verify", `${sourceRevision}^{commit}`],
-    options,
-  );
-  if (present.exitCode !== 0)
-    await run([
-      "git",
-      "fetch",
-      "--no-tags",
-      "--depth=1",
-      "origin",
-      sourceRevision,
-    ]);
-  const { stdout } = await run(
-    ["git", "show", `${sourceRevision}:${SCOUT_INBOX_MARKER}`],
-    options,
-  );
-  return stdout;
-}
-
-export async function requireScoutArchiveBackendEpoch(
-  rawBackend: unknown,
-  readMarker = readScoutInboxMarker,
-): Promise<void> {
-  const image = ScoutDeliveryBackendSchema.parse(rawBackend);
-  const sourceRevision =
-    image.provenance === "current-build"
-      ? image.sourceRevision
-      : image.artifact.sourceRevision;
-  ScoutInboxMarkerSchema.parse(JSON.parse(await readMarker(sourceRevision)));
 }
 
 export function scoutArchiveRequirements(
