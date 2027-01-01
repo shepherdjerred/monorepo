@@ -153,7 +153,7 @@ EOF
 # Ensure status is written on any exit
 on_exit_write_status() {
   local exit_code=$?
-  if [ $exit_code -eq 0 ]; then
+  if [ "$exit_code" -eq 0 ]; then
     write_status_json "success"
   else
     write_status_json "error"

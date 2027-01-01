@@ -10,7 +10,7 @@ target=$(apple-target "$0" "$@")
 read -r _ os triple sdk <<<"$target"
 arguments=(-target "$triple" -sdk "$sdk" -resource-dir /opt/apple/swift-resource
   -load-plugin-executable "/opt/apple/plugins/AppleMacros#SwiftUIMacros,PreviewsMacros")
-if [ "$os" = macabi ]; then
+if [ "$os" == macabi ]; then
   # Apple's compiler adds the iOSSupport tree for a macabi target; upstream does not.
   support=$sdk/System/iOSSupport
   arguments+=(-Fsystem "$support/System/Library/Frameworks" -I "$support/usr/lib/swift" -L "$support/usr/lib/swift")

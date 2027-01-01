@@ -50,7 +50,7 @@ if [ -d "$shims_dir" ]; then
             continue
         fi
         target="$(readlink "$shim")"
-        if [ "$target" = "$local_mise" ] || [ ! -e "$shim" ]; then
+        if [ "$target" == "$local_mise" ] || [ ! -e "$shim" ]; then
             rm -f "$shim"
             needs_reshim=1
         fi

@@ -21,7 +21,7 @@ expect() {
   archs=$(lipo -archs "$file" | tr -s ' \n' '\n' | grep -v '^$' | sort | tr '\n' ' ')
   local want
   want=$(printf '%s\n' "$@" | sort | tr '\n' ' ')
-  [ "$archs" = "$want" ] || {
+  [ "$archs" == "$want" ] || {
     echo "FAIL $file: architectures '$archs', want '$want'"
     exit 1
   }
@@ -35,7 +35,7 @@ expect() {
     got_platform=$(awk '/platform/ {print $2}' <<<"$build")
     got_minos=$(awk '/minos/ {print $2}' <<<"$build")
     got_sdk=$(awk '/ sdk/ {print $2}' <<<"$build")
-    [ "$got_platform" = "$want_platform" ] && [ "$got_minos" = "$minos" ] && [ "$got_sdk" = "$sdk_version" ] || {
+    [ "$got_platform" == "$want_platform" ] && [ "$got_minos" == "$minos" ] && [ "$got_sdk" == "$sdk_version" ] || {
       echo "FAIL $file ($arch): platform $got_platform minos $got_minos sdk $got_sdk; want $want_platform $minos $sdk_version"
       exit 1
     }

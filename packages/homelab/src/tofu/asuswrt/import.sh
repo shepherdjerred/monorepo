@@ -95,7 +95,7 @@ while IFS=$'\t' read -r addr id; do
   # adopt them when the operator has confirmed they already exist remotely.
   case "$addr" in
     asuswrt_port_forward.mario_kart_http | asuswrt_port_forward.mario_kart_https)
-      if [ "$import_mario_kart" = false ]; then
+      if [ "$import_mario_kart" == false ]; then
         echo "skip   $addr (created by apply; use --mario-kart-forwards-exist to adopt)"
         continue
       fi
@@ -105,13 +105,13 @@ while IFS=$'\t' read -r addr id; do
       asuswrt_port_forward.minecraft_tsmc_bedrock_default | \
       asuswrt_port_forward.minecraft_tsmc_bedrock_default_signaling | \
       asuswrt_port_forward.minecraft_tsmc_bedrock_gameplay)
-      if [ "$import_storm_forwards" = false ]; then
+      if [ "$import_storm_forwards" == false ]; then
         echo "skip   $addr (created by apply; use --storm-forwards-exist to adopt)"
         continue
       fi
       ;;
     asuswrt_dhcp_static_lease.be86u_ap)
-      if [ "$import_be86u_lease" = false ]; then
+      if [ "$import_be86u_lease" == false ]; then
         echo "skip   $addr (created by apply; use --be86u-lease-exists to adopt)"
         continue
       fi

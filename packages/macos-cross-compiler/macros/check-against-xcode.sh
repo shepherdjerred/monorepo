@@ -24,4 +24,4 @@ for fixture in Fixtures/*.swift; do
     status=1
   fi
 done
-exit $status
+exit "$status"

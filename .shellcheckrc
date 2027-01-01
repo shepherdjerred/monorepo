@@ -6,5 +6,9 @@ source-path=SCRIPTDIR
 external-sources=true
 
 # Optional checks that report nothing on the tree today; each one keeps it so.
+enable=avoid-negated-conditions
 enable=avoid-nullary-conditions
+enable=deprecate-which
+enable=quote-safe-variables
+enable=require-double-equals
 enable=useless-use-of-cat

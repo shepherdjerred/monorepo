@@ -23,6 +23,7 @@ import { isPowerShellFile } from "../../tools/psscriptanalyzer.ts";
 import { isSwiftFormatCandidate } from "../../lib/tracked-files.ts";
 import { isPythonScript } from "../../tools/python-scripts.ts";
 import { selectSchemas } from "../prisma/check-prisma-schemas.ts";
+import { isXmlWellformedCandidate } from "../xml/check-xml-wellformed.ts";
 import {
   extensionOf,
   type FileType,
@@ -352,6 +353,15 @@ export const TOOLS: readonly Tool[] = [
   rootTool(
     ["prisma validate", "lint", ["prisma"], "check-prisma-schemas"],
     (path) => selectSchemas([path]).length > 0,
+  ),
+  rootTool(
+    [
+      "check-xml-wellformed",
+      "lint",
+      ["xml", "msbuild", "xaml"],
+      "check-xml-wellformed",
+    ],
+    (path) => isXmlWellformedCandidate(path),
   ),
 ];
 

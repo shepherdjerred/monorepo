@@ -136,7 +136,7 @@ log_info "Machine profile: ${DOTFILES_PROFILE}"
 # Install Brewfile
 if command -v brew &>/dev/null; then
   log_info "Trusting third-party Homebrew formulae"
-  if [ "${DOTFILES_PROFILE}" = "assistant-host" ]; then
+  if [ "${DOTFILES_PROFILE}" == "assistant-host" ]; then
     # Only the third-party formulae .chezmoidata/assistant-host.yaml keeps.
     third_party_formulae=(
       "cormacrelf/tap/dark-notify"
@@ -230,7 +230,7 @@ if command -v brew &>/dev/null; then
     log_info "tailscaled system daemon already installed"
   fi
 
-  if [ "${DOTFILES_PROFILE}" = "workstation" ]; then
+  if [ "${DOTFILES_PROFILE}" == "workstation" ]; then
     log_info "Enabling Touch ID for sudo, including terminal multiplexer support"
     sudo-touchid --with-reattach
     log_success "Touch ID for sudo enabled"
@@ -270,7 +270,7 @@ open "/Applications/QLMarkdown.app" 2>/dev/null || true
 
 # Install language runtimes via mise. Assistant hosts keep mise only for the
 # shell's shims mode and install no runtimes.
-if [ "${DOTFILES_PROFILE}" = "assistant-host" ]; then
+if [ "${DOTFILES_PROFILE}" == "assistant-host" ]; then
   log_info "Assistant host: skipping mise runtimes"
 elif command -v mise &>/dev/null; then
   log_info "Installing language runtimes via mise"
@@ -319,7 +319,7 @@ fi
 
 # Neovim: install plugins, LSP servers, and tree-sitter parsers. Assistant hosts
 # have no tree-sitter CLI or compilers; plugins bootstrap on first launch.
-if [ "${DOTFILES_PROFILE}" = "assistant-host" ]; then
+if [ "${DOTFILES_PROFILE}" == "assistant-host" ]; then
   log_info "Assistant host: skipping Neovim plugin and parser install"
 elif command -v nvim &>/dev/null; then
   log_info "Installing Neovim plugins"
@@ -351,7 +351,7 @@ if command -v atuin &>/dev/null; then
     set -e
   fi
 
-  if [ "${DOTFILES_PROFILE}" = "workstation" ] && [ "$ATUIN_LOGGED_IN" -eq 0 ]; then
+  if [ "${DOTFILES_PROFILE}" == "workstation" ] && [ "$ATUIN_LOGGED_IN" -eq 0 ]; then
     atuin sync || true
   fi
   log_success "Atuin configured"
@@ -371,7 +371,7 @@ fi
 if command -v orbctl &>/dev/null; then
   log_info "Starting OrbStack and enabling launch at login"
   orbctl config set app.start_at_login true
-  if [ "${DOTFILES_PROFILE}" = "agent-host" ]; then
+  if [ "${DOTFILES_PROFILE}" == "agent-host" ]; then
     # The admin setup links the CLI into /usr/local/bin through a GUI admin
     # prompt that no one answers on a headless host, which also stalls the
     # per-user ~/.orbstack/bin and shell integration fish sources.
@@ -422,7 +422,7 @@ fi
 
 # Add fish to /etc/shells and set as default
 if command -v fish &>/dev/null; then
-  FISH_PATH="$(which fish)"
+  FISH_PATH="$(command -v fish)"
   if ! grep -qx "${FISH_PATH}" /etc/shells; then
     log_info "Adding fish to /etc/shells"
     echo "${FISH_PATH}" | sudo tee -a /etc/shells >/dev/null

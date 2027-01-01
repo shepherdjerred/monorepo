@@ -884,8 +884,9 @@ describe("owners", () => {
       "golangci-fmt": "x",
       psscriptanalyzer: "x",
       "swift-format": "x",
+      "check-xml-wellformed": "x",
     };
     expect(unwiredRootTools(scripts, Object.keys(scripts))).toEqual([]);
-    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(14);
+    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(15);
   });
 });

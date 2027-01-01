@@ -41,8 +41,7 @@
   },
   "php-suppressions": {},
   "shellcheck-disable": {
-    "packages/dotfiles/dot_local/share/agent-bin/executable_agent-exec": 1,
-    "packages/dotfiles/dot_local/share/agent-bin/executable_codex": 1
+    "packages/dotfiles/dot_local/share/agent-bin/executable_agent-exec": 1
   },
   "hadolint-ignore": {
     "ci/application-image-smoke.Dockerfile": 1,

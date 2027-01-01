@@ -76,7 +76,7 @@ mise_current() {
   installed=$(mise --version | awk 'NR == 1 {print $1}')
   [ -n "$installed" ] || return 1
   oldest=$(printf '%s\n%s\n' "${MISE_BOOTSTRAP_VERSION#v}" "$installed" | sort -V | head -n 1)
-  [ "$oldest" = "${MISE_BOOTSTRAP_VERSION#v}" ]
+  [ "$oldest" == "${MISE_BOOTSTRAP_VERSION#v}" ]
 }
 # SHA-256 of the pinned release's portable musl archives, copied from its
 # minisign-verified SHASUMS256.txt (the key ci/ci-image/Dockerfile pins).

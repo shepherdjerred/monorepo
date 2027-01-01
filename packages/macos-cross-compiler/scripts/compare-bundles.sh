@@ -79,4 +79,4 @@ done < <(cd "$reference" && find . -type f -perm -u+x -not -path '*/_CodeSignatu
 section "signature"
 if codesign --verify --deep --strict "$candidate" 2>&1; then echo "valid: codesign --verify --deep --strict"; else status=1; fi
 
-exit $status
+exit "$status"
