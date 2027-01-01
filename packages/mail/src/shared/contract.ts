@@ -22,6 +22,28 @@ export const ATTEMPT_OUTCOMES = [
 export const AttemptOutcomeSchema = z.enum(ATTEMPT_OUTCOMES);
 export type AttemptOutcome = z.infer<typeof AttemptOutcomeSchema>;
 
+export const SendMessageAttachmentSchema = z.object({
+  filename: z
+    .string()
+    .min(1)
+    .max(255)
+    .refine((value) => !/[\r\n/\\]/u.test(value), {
+      error: "Attachment filename must not contain CR, LF, or path separators",
+    }),
+  contentType: z
+    .string()
+    .min(1)
+    .max(255)
+    .refine((value) => !/[\r\n]/u.test(value), {
+      error: "Attachment contentType must not contain CR or LF",
+    }),
+  contentBase64: z
+    .string()
+    .min(1)
+    .max(15 * 1024 * 1024),
+});
+export type SendMessageAttachment = z.infer<typeof SendMessageAttachmentSchema>;
+
 export const SendMessageRequestSchema = z
   .object({
     to: z.array(z.string().min(1)).min(1).max(50),
@@ -36,6 +58,7 @@ export const SendMessageRequestSchema = z
       .max(10 * 1024 * 1024)
       .optional(),
     headers: z.record(z.string(), z.string()).optional(),
+    attachments: z.array(SendMessageAttachmentSchema).max(5).optional(),
     messageId: z.string().min(1).max(512).optional(),
     tag: z.string().min(1).max(256).optional(),
     idempotencyKey: z.string().min(1).max(512).optional(),

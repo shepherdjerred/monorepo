@@ -5,8 +5,8 @@ import {
 import {
   MailboxClientError,
   type MailboxClientPort,
-  type MailboxMessage,
 } from "@shepherdjerred/antispam/mailbox/client.ts";
+import type { MailboxMessage } from "@shepherdjerred/antispam/mailbox/schemas.ts";
 
 export const STANDARD_SENT_FOLDERS: readonly string[] = [
   "Sent",

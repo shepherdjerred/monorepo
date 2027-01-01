@@ -12,6 +12,8 @@ import {
   createMailboxClient,
   type MailboxClientPort,
 } from "./mailbox/client.ts";
+import { AbuseReporter } from "./service/reporter.ts";
+import type { AbuseReportingConfig } from "./service/reporter-preview.ts";
 import { appRouter } from "./router.ts";
 import { AntispamProcessor } from "./service/processor.ts";
 import { InMemoryAntispamRepository } from "./store/memory-repository.ts";
@@ -25,6 +27,8 @@ export type AppOptions = {
   readonly repository?: AntispamRepository;
   readonly mailbox?: MailboxClientPort;
   readonly processor?: AntispamProcessor;
+  readonly reporter?: AbuseReporter;
+  readonly reportingConfig?: AbuseReportingConfig;
   readonly getFlags?: () => Promise<PipelineRuntimeFlags>;
   readonly classifyWithModel?: ModelClassifyFn;
   readonly ready?: Readonly<Record<string, () => Promise<boolean>>>;
@@ -70,6 +74,13 @@ export function createApp(options: AppOptions = {}): ConsoleServer {
         ? {}
         : { classifyWithModel: options.classifyWithModel }),
     });
+  const reporter =
+    options.reporter ??
+    new AbuseReporter({
+      repository,
+      mailbox,
+      config: options.reportingConfig,
+    });
 
   return createConsoleServer({
     name: "antispam",
@@ -83,10 +94,31 @@ export function createApp(options: AppOptions = {}): ConsoleServer {
         requestId,
         repository,
         processor,
+        reporter,
         getFlags,
       }),
     },
     routes: (app) => {
+      app.get("/api/corpus/export.jsonl", async () => {
+        const labels = await repository.listTrainingLabels(10_000);
+        const lines = labels
+          .map((label) =>
+            JSON.stringify({
+              ...label,
+              labeledAt: label.labeledAt.toISOString(),
+            }),
+          )
+          .join("\n");
+        const body = lines.length > 0 ? `${lines}\n` : "";
+        return new Response(body, {
+          status: 200,
+          headers: {
+            "content-type": "application/x-ndjson; charset=utf-8",
+            "content-disposition":
+              'attachment; filename="antispam-corpus.jsonl"',
+          },
+        });
+      });
       app.post("/internal/reconcile", async (c) => {
         let body: unknown;
         try {

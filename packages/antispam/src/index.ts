@@ -134,6 +134,21 @@ async function runAntispamSmoke(
   );
 }
 
+async function syncAccountsSafe(processor: AntispamProcessor): Promise<void> {
+  try {
+    await processor.syncAccounts();
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(
+      JSON.stringify({
+        message: "antispam_initial_account_sync_failed",
+        service: "antispam",
+        error: message,
+      }),
+    );
+  }
+}
+
 async function runAntispamMain(): Promise<void> {
   await runWithServerErrors(async () => {
     const config = loadBootstrap();
@@ -202,6 +217,7 @@ async function runAntispamMain(): Promise<void> {
 
     const sseAbort = new AbortController();
     if (config.MAILBOX_TOKEN !== undefined) {
+      await syncAccountsSafe(processor);
       startLiveMailboxSseLoop({
         mailbox,
         repository,
@@ -217,6 +233,12 @@ async function runAntispamMain(): Promise<void> {
       repository,
       mailbox,
       processor,
+      reportingConfig: {
+        spamcopSubmitAddress: config.SPAMCOP_SUBMIT_ADDRESS,
+        abuseIpDbApiKey: config.ABUSEIPDB_API_KEY,
+        mailApiUrl: config.MAIL_API_URL,
+        mailApiToken: config.MAIL_API_TOKEN,
+      },
       getFlags: behavior.pipelineFlags,
       ...(classifyWithModel === undefined ? {} : { classifyWithModel }),
       ...(prisma === undefined

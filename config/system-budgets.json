@@ -60,16 +60,16 @@
     "packages/antispam": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 8488,
-        "modules": 40,
-        "transitivePairs": 315,
-        "edgesPerModule": 2.63,
-        "exports": 283,
+        "sourceLines": 10519,
+        "modules": 50,
+        "transitivePairs": 505,
+        "edgesPerModule": 2.82,
+        "exports": 342,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 10
+        "workspaceDeps": 11
       },
-      "reason": "1. Requirement: add an in-cluster inbound email anti-spam console (Stage 0-3 classifier engine, mailbox consumer, Prisma store, operator UI, and local MailMate eval CLI). 2. Existing modules: closest modules are packages/mail (outbound transactional SMTP relay only) and packages/mailbox (shared 5-account IMAP/Graph transport holding Mailbox-Automation credentials); packages/antispam cannot be merged into either without breaking credential isolation (antispam holds only a scoped move-only token, zero IMAP/Graph/bank secrets) and standalone console ownership. 3. Deleted in exchange: nothing — this adds the first in-cluster inbound email anti-spam capability rather than replacing an existing package."
+      "reason": "1. Requirement: add native spam marking, manual training corpus labeling/JSONL export, header forensics, manual 1-click legal abuse reporting (SpamCop, ESP abuse desks, AbuseIPDB), and Verdicts/Rules UI polish to the in-cluster anti-spam console. 2. Existing modules: extends packages/antispam cleanly across its declared store/service/client layers without depending on sibling services (calls packages/mail over HTTP). 3. Deleted in exchange: replaced overflowing chip-pill verdict details and placeholder account rows with dedicated expandable details and synced account policy columns."
     },
     "packages/arcade/packages/backend": {
       "mode": "growing",
@@ -550,16 +550,16 @@
     "packages/mailbox": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 6047,
-        "modules": 33,
-        "transitivePairs": 120,
-        "edgesPerModule": 2.27,
-        "exports": 161,
+        "sourceLines": 6497,
+        "modules": 35,
+        "transitivePairs": 135,
+        "edgesPerModule": 2.34,
+        "exports": 179,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 6
+        "workspaceDeps": 7
       },
-      "reason": "1. Requirement: Finance matches purchases to receipts, and most receipts are filed outside the inbox, so Mailbox has to search each account's archive and keep the full text of finance mail. 2. Existing module: the IMAP transport and sync engine are reused; packages/mail only sends mail. 3. Deleted in exchange: nothing; the inbox-only 4 KB snippet could not hold a receipt."
+      "reason": "1. Requirement: add provider-native markAsSpam (Fastmail Spam, Gmail [Gmail]/Spam, Outlook/Live Graph markAsJunk with junkemail fallback) and SeaweedFS S3 raw RFC 5322 .eml persistence + GET /v1/messages/:id/raw so antispam can inspect full headers for legal abuse reporting. 2. Existing module: reuses the existing IMAP/Graph transport, sync engine, and @shepherdjerred/s3-signed-request package. 3. Deleted in exchange: replaced NOOP_OBJECT_STORE with S3RawEmailObjectStore."
     },
     "packages/mc-build": {
       "mode": "growing",

@@ -1,5 +1,16 @@
-import { z } from "zod";
+import type { z } from "zod";
 import { MS_GRAPH_REQUIRED_SCOPES } from "./ms-graph-auth.ts";
+import {
+  GraphDeltaResponseSchema,
+  GraphFolderListSchema,
+  GraphFolderSchema,
+  GraphMoveResponseSchema,
+  JUNK_FALLBACK_STATUSES,
+  WELL_KNOWN_GRAPH_FOLDERS,
+  parseJunkResponseId,
+  stableGraphUid,
+  type GraphDeltaMessageSchema,
+} from "./ms-graph-helpers.ts";
 import { sleepAbortable } from "./poll-loop.ts";
 import type {
   AccountConnectionConfig,
@@ -9,49 +20,13 @@ import type {
   IdleEvent,
   IdleHandle,
   MailboxTransport,
+  MarkAsSpamRequest,
   MoveMessageRequest,
   MoveMessageResult,
   RawTransportMessage,
 } from "./types.ts";
 
-const GraphFolderSchema = z.object({
-  id: z.string(),
-  displayName: z.string(),
-  totalItemCount: z.number().int().optional(),
-});
-
-const GraphFolderListSchema = z.object({
-  value: z.array(GraphFolderSchema),
-});
-
-const GraphDeltaMessageSchema = z.object({
-  id: z.string(),
-  receivedDateTime: z.string().optional(),
-  "@removed": z.unknown().optional(),
-});
-
-const GraphDeltaResponseSchema = z.object({
-  value: z.array(GraphDeltaMessageSchema),
-  "@odata.nextLink": z.string().optional(),
-  "@odata.deltaLink": z.string().optional(),
-});
-
 const MAX_GRAPH_DELTA_PAGES = 20;
-
-/** Stable positive 31-bit integer UID derived from a Microsoft Graph message ID. */
-function stableGraphUid(providerMessageId: string): number {
-  let hash = 2_166_136_261;
-  for (let i = 0; i < providerMessageId.length; i += 1) {
-    hash ^= providerMessageId.codePointAt(i) ?? 0;
-    hash = Math.imul(hash, 16_777_619);
-  }
-  const positive = hash & 0x7f_ff_ff_ff;
-  return positive === 0 ? 1 : positive;
-}
-
-const GraphMoveResponseSchema = z.object({
-  id: z.string(),
-});
 
 export type MicrosoftGraphTransportOptions = {
   readonly baseUrl?: string;
@@ -69,11 +44,7 @@ function requireOAuthToken(account: AccountConnectionConfig): string {
   return account.credentials.accessToken;
 }
 
-/**
- * Swappable Microsoft Graph adapter for Outlook/Live and Georgia Tech M365.
- * Uses `Mail.ReadWrite` for read + non-destructive `POST /messages/{id}/move` only;
- * intentionally omits any `DELETE` / expunge method.
- */
+/** Swappable Microsoft Graph adapter for Outlook/Live and M365 (read + move-only). */
 export class MicrosoftGraphTransport implements MailboxTransport {
   readonly transportKey = "ms_graph" as const;
   readonly requiredScopes = MS_GRAPH_REQUIRED_SCOPES;
@@ -134,7 +105,13 @@ export class MicrosoftGraphTransport implements MailboxTransport {
         folder.displayName.trim().toLowerCase() === normalized ||
         folder.id.toLowerCase() === normalized,
     );
-    return match?.id;
+    if (match !== undefined) {
+      return match.id;
+    }
+    if (WELL_KNOWN_GRAPH_FOLDERS.has(normalized)) {
+      return normalized;
+    }
+    return undefined;
   }
 
   private async firstDeltaUrl(
@@ -343,5 +320,45 @@ export class MicrosoftGraphTransport implements MailboxTransport {
       newUid: null,
       providerMessageId: moved.id,
     };
+  }
+
+  async markAsSpam(
+    account: AccountConnectionConfig,
+    request: MarkAsSpamRequest,
+  ): Promise<MoveMessageResult> {
+    if (request.providerMessageId === undefined) {
+      throw new Error(
+        "MicrosoftGraphTransport.markAsSpam requires providerMessageId",
+      );
+    }
+    const targetFolder = request.targetFolder ?? "Junk Email";
+    const url = `${this.baseUrl}/me/messages/${encodeURIComponent(request.providerMessageId)}/markAsJunk`;
+    const response = await this.fetchImpl(url, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${requireOAuthToken(account)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ moveToJunk: true }),
+    });
+    if (response.ok) {
+      const id = await parseJunkResponseId(response, request.providerMessageId);
+      return {
+        previousFolder: request.sourceFolder,
+        targetFolder,
+        newUid: null,
+        providerMessageId: id,
+      };
+    }
+    if (JUNK_FALLBACK_STATUSES.has(response.status)) {
+      const moved = await this.moveMessage(account, {
+        ...request,
+        targetFolder: "junkemail",
+      });
+      return { ...moved, targetFolder };
+    }
+    throw new Error(
+      `Microsoft Graph POST ${url} failed with ${String(response.status)}`,
+    );
   }
 }

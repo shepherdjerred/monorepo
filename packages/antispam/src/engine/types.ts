@@ -102,6 +102,7 @@ export type AccountPolicyConfig = {
   readonly provider: string;
   readonly mode: AccountMode;
   readonly targetFolder: string;
+  readonly useNativeSpamFolder: boolean;
   readonly recruitingPolicy: SpecialCategoryPolicy;
   readonly referralPolicy: SpecialCategoryPolicy;
   readonly filterMarketing: boolean;
@@ -225,6 +226,13 @@ export type MoveMessageInput = {
   readonly reason: string;
 };
 
+export type MarkAsSpamInput = {
+  readonly idempotencyKey: string;
+  readonly accountId: string;
+  readonly messageId: string;
+  readonly reason: string;
+};
+
 export type MoveMessageResult = {
   readonly actionId: string;
 };
@@ -235,6 +243,7 @@ export type MoveMessageResult = {
  */
 export type MailboxActionPort = {
   readonly moveMessage: (input: MoveMessageInput) => Promise<MoveMessageResult>;
+  readonly markAsSpam?: (input: MarkAsSpamInput) => Promise<MoveMessageResult>;
 };
 
 export type PipelineStage =

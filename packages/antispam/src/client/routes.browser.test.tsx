@@ -117,6 +117,7 @@ function createMockState(): MockState {
         provider: "fastmail",
         mode: "shadow",
         targetFolder: "Suspected Spam",
+        useNativeSpamFolder: true,
         recruitingPolicy: "separate_folder",
         referralPolicy: "keep_inbox",
         filterMarketing: true,
@@ -234,6 +235,7 @@ function handleUpdatePolicy(
     .object({
       accountId: z.string(),
       mode: z.enum(["disabled", "shadow", "active"]).optional(),
+      useNativeSpamFolder: z.boolean().optional(),
       recruitingPolicy: z
         .enum(["keep_inbox", "separate_folder", "suspected_spam"])
         .optional(),
@@ -252,6 +254,9 @@ function handleUpdatePolicy(
   const updated: AccountPolicyItem = {
     ...existing,
     ...(parsed.mode === undefined ? {} : { mode: parsed.mode }),
+    ...(parsed.useNativeSpamFolder === undefined
+      ? {}
+      : { useNativeSpamFolder: parsed.useNativeSpamFolder }),
     ...(parsed.recruitingPolicy === undefined
       ? {}
       : { recruitingPolicy: parsed.recruitingPolicy }),
@@ -309,6 +314,11 @@ function handleRuleUpsert(state: MockState, input: unknown): RuleItem {
 
 const MOCK_HANDLERS: Readonly<Record<string, MockHandler>> = {
   overview: (state) => state.overview,
+  "corpus.stats": () => ({
+    totalLabeled: 0,
+    correctionsCount: 0,
+    byVerdict: {},
+  }),
   "verdicts.list": handleVerdictsList,
   "verdicts.undo": handleVerdictUndo,
   "verdicts.rescueAndAllow": handleRescueAndAllow,

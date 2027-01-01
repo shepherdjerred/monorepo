@@ -43,6 +43,7 @@ function buildMsGraphAccount(emailAddress: string): AccountConnectionConfig {
     watchedFolders: [
       { folderPath: "INBOX", watchMode: "idle" },
       { folderPath: "Sent Items", watchMode: "headers_only" },
+      { folderPath: "Junk Email", watchMode: "rescue_poll" },
       { folderPath: "Suspected Spam", watchMode: "rescue_poll" },
     ],
   };
@@ -78,6 +79,7 @@ export function resolveLiveTargetsFromEnv(
         watchedFolders: [
           { folderPath: "INBOX", watchMode: "idle" },
           { folderPath: "Sent", watchMode: "headers_only" },
+          { folderPath: "Spam", watchMode: "rescue_poll" },
           { folderPath: "Suspected Spam", watchMode: "rescue_poll" },
         ],
       },
@@ -104,6 +106,7 @@ export function resolveLiveTargetsFromEnv(
         watchedFolders: [
           { folderPath: "INBOX", watchMode: "idle" },
           { folderPath: "[Gmail]/Sent Mail", watchMode: "headers_only" },
+          { folderPath: "[Gmail]/Spam", watchMode: "rescue_poll" },
           { folderPath: "Suspected Spam", watchMode: "rescue_poll" },
         ],
       },

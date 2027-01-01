@@ -1,9 +1,7 @@
 import { classifyFeedbackFromMove } from "@shepherdjerred/antispam/engine/pipeline.ts";
 import type { FeedbackKind } from "@shepherdjerred/antispam/engine/types.ts";
-import type {
-  MailboxClientPort,
-  MailboxEvent,
-} from "@shepherdjerred/antispam/mailbox/client.ts";
+import type { MailboxClientPort } from "@shepherdjerred/antispam/mailbox/client.ts";
+import type { MailboxEvent } from "@shepherdjerred/antispam/mailbox/schemas.ts";
 import type {
   AntispamRepository,
   VerdictRecord,

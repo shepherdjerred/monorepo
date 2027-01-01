@@ -12,14 +12,17 @@ import type {
   MailboxFolderRecord,
   MailboxMessageRecord,
   MailboxStore,
+  MarkAsSpamExecutor,
   MoveExecutor,
 } from "@shepherdjerred/mailbox/sync/store-types.ts";
+import { getNativeSpamFolder } from "@shepherdjerred/mailbox/transport/presets.ts";
 
 export type MailboxTrpcContext = {
   readonly consumer: AuthenticatedConsumer | null;
   readonly store: MailboxStore;
   readonly eventHub: EventHub;
   readonly executeMove?: MoveExecutor | undefined;
+  readonly executeMarkAsSpam?: MarkAsSpamExecutor | undefined;
 };
 
 const t = initTRPC.context<MailboxTrpcContext>().create();
@@ -279,6 +282,46 @@ export const mailboxRouter = t.router({
             ? await defaultMoveExecutor(ctx, moveParams)
             : await ctx.executeMove(moveParams);
 
+        return {
+          deduplicated: result.deduplicated,
+          actionLog: serializeActionLog(result.actionLog),
+        };
+      }),
+    markAsSpam: moveProcedure
+      .input(
+        z.object({
+          idempotencyKey: z.string().min(1),
+          accountId: z.string().min(1),
+          messageId: z.string().min(1),
+          reason: z.string().min(1),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const markParams = {
+          idempotencyKey: input.idempotencyKey,
+          accountId: input.accountId,
+          messageId: input.messageId,
+          reason: input.reason,
+          actorConsumerId: ctx.consumer.consumerId,
+        };
+        if (ctx.executeMarkAsSpam !== undefined) {
+          const result = await ctx.executeMarkAsSpam(markParams);
+          return {
+            deduplicated: result.deduplicated,
+            actionLog: serializeActionLog(result.actionLog),
+          };
+        }
+        const account = await ctx.store.getAccount(input.accountId);
+        if (account === undefined) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: `Account ${input.accountId} not found`,
+          });
+        }
+        const result = await defaultMoveExecutor(ctx, {
+          ...markParams,
+          targetFolder: getNativeSpamFolder(account.provider),
+        });
         return {
           deduplicated: result.deduplicated,
           actionLog: serializeActionLog(result.actionLog),

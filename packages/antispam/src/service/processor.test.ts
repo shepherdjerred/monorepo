@@ -4,11 +4,11 @@ import type {
   MoveMessageInput,
   PipelineRuntimeFlags,
 } from "@shepherdjerred/antispam/engine/types.ts";
+import type { MailboxClientPort } from "@shepherdjerred/antispam/mailbox/client.ts";
 import type {
-  MailboxClientPort,
   MailboxEvent,
   MailboxMessage,
-} from "@shepherdjerred/antispam/mailbox/client.ts";
+} from "@shepherdjerred/antispam/mailbox/schemas.ts";
 import { InMemoryAntispamRepository } from "@shepherdjerred/antispam/store/memory-repository.ts";
 import type { SaveVerdictInput } from "@shepherdjerred/antispam/store/repository.ts";
 import { AntispamProcessor } from "./processor.ts";

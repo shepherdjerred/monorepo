@@ -94,6 +94,17 @@ export type MoveExecutor = (params: {
   readonly actionLog: MailboxActionLogRecord;
 }>;
 
+export type MarkAsSpamExecutor = (params: {
+  readonly idempotencyKey: string;
+  readonly accountId: string;
+  readonly messageId: string;
+  readonly reason: string;
+  readonly actorConsumerId: string;
+}) => Promise<{
+  readonly deduplicated: boolean;
+  readonly actionLog: MailboxActionLogRecord;
+}>;
+
 export type RawEmailObjectStore = {
   readonly putRawEmail: (key: string, bytes: Uint8Array) => Promise<void>;
   readonly getRawEmail: (key: string) => Promise<Uint8Array | undefined>;

@@ -241,6 +241,13 @@ describe("createMailChart", () => {
             {
               namespaceSelector: {
                 matchLabels: {
+                  "kubernetes.io/metadata.name": "antispam",
+                },
+              },
+            },
+            {
+              namespaceSelector: {
+                matchLabels: {
                   "kubernetes.io/metadata.name": "errors",
                 },
               },

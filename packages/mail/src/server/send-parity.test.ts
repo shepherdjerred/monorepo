@@ -1,5 +1,7 @@
+import PostalMime from "postal-mime";
 import { describe, expect, test } from "vitest";
 import {
+  SendMessageRequestSchema,
   SendMessageResponseSchema,
   type AdminMessageDetail,
   type SendMessageRequest,
@@ -250,5 +252,109 @@ describe("a send through the typed client stores what REST stores", () => {
       kind: "unreachable",
       status: undefined,
     });
+  });
+});
+
+describe("RFC 5322 attachment support", () => {
+  test("synthesizes valid MIME with a message/rfc822 attachment", async () => {
+    const rawEml = [
+      "From: Spammer <spam@example.com>",
+      "To: Victim <victim@example.com>",
+      "Subject: Unmodified spam sample",
+      "Message-ID: <sample-1@example.com>",
+      "MIME-Version: 1.0",
+      "Content-Type: text/plain; charset=utf-8",
+      "",
+      "Original spam body line 1.",
+      "",
+    ].join("\r\n");
+
+    const api = openApi();
+    const receipt = await api.sender.send({
+      to: ["abuse@example.com"],
+      from: "Antispam <alerts@sjer.red>",
+      subject: "Spam report",
+      plainBody: "Attached is the unmodified RFC 5322 spam message.",
+      attachments: [
+        {
+          filename: "spam-sample.eml",
+          contentType: "message/rfc822",
+          contentBase64: Buffer.from(rawEml, "utf8").toString("base64"),
+        },
+      ],
+    });
+
+    const stored = storedMessage(api.store, receipt.id);
+    expect(stored.rawMime).toContain("Content-Type: message/rfc822");
+    expect(stored.rawMime).toContain("spam-sample.eml");
+    expect(stored.rawMime).toContain(rawEml);
+
+    const parsed = await PostalMime.parse(stored.rawMime, {
+      forceRfc822Attachments: true,
+    });
+    expect(parsed.attachments).toHaveLength(1);
+    const [attachment] = parsed.attachments;
+    expect(attachment).toMatchObject({
+      filename: "spam-sample.eml",
+      mimeType: "message/rfc822",
+    });
+    const decoded =
+      attachment === undefined
+        ? ""
+        : new TextDecoder().decode(
+            typeof attachment.content === "string"
+              ? new TextEncoder().encode(attachment.content)
+              : attachment.content,
+          );
+    expect(decoded).toBe(rawEml);
+  });
+
+  test("rejects attachment filenames with CR/LF or path separators and contentType with CR/LF", () => {
+    const base = {
+      to: ["abuse@example.com"],
+      from: "Antispam <alerts@sjer.red>",
+      subject: "Spam report",
+      plainBody: "See attachment.",
+    };
+    const validContentBase64 = Buffer.from("hello", "utf8").toString("base64");
+
+    for (const badFilename of [
+      "../evil.eml",
+      "dir/sample.eml",
+      String.raw`dir\sample.eml`,
+      "bad\r\nname.eml",
+      "bad\nname.eml",
+    ]) {
+      expect(
+        SendMessageRequestSchema.safeParse({
+          ...base,
+          attachments: [
+            {
+              filename: badFilename,
+              contentType: "message/rfc822",
+              contentBase64: validContentBase64,
+            },
+          ],
+        }).success,
+      ).toBe(false);
+    }
+
+    for (const badContentType of [
+      "message/rfc822\r\nX-Injected: 1",
+      "message/rfc822\nX-Injected: 1",
+    ]) {
+      expect(
+        SendMessageRequestSchema.safeParse({
+          ...base,
+          attachments: [
+            {
+              filename: "sample.eml",
+              contentType: badContentType,
+              contentBase64: validContentBase64,
+            },
+          ],
+        }).success,
+      ).toBe(false);
+    }
   });
 });

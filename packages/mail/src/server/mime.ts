@@ -89,6 +89,29 @@ function sanitizeCustomHeaders(
   return sanitized;
 }
 
+function prepareAttachments(
+  attachments: SendMessageRequest["attachments"],
+): { filename: string; contentType: string; content: Buffer }[] | undefined {
+  if (attachments === undefined || attachments.length === 0) {
+    return undefined;
+  }
+  return attachments.map((attachment) => {
+    if (/[\r\n/\\]/u.test(attachment.filename)) {
+      throw new Error(
+        "Attachment filename must not contain CR, LF, or path separators",
+      );
+    }
+    if (/[\r\n]/u.test(attachment.contentType)) {
+      throw new Error("Attachment contentType must not contain CR or LF");
+    }
+    return {
+      filename: attachment.filename,
+      contentType: attachment.contentType,
+      content: Buffer.from(attachment.contentBase64, "base64"),
+    };
+  });
+}
+
 export async function synthesizeMimeMessage(
   input: SendMessageRequest,
   defaultDomain = "sjer.red",
@@ -113,6 +136,8 @@ export async function synthesizeMimeMessage(
     customHeaders["X-Mail-Tag"] = input.tag;
   }
 
+  const attachments = prepareAttachments(input.attachments);
+
   const info = await streamTransporter.sendMail({
     from: validatedFrom,
     to: validatedToList.join(", "),
@@ -120,6 +145,7 @@ export async function synthesizeMimeMessage(
     messageId: rfcMessageId,
     ...(input.plainBody === undefined ? {} : { text: input.plainBody }),
     ...(input.htmlBody === undefined ? {} : { html: input.htmlBody }),
+    ...(attachments === undefined ? {} : { attachments }),
     headers: customHeaders,
   });
 

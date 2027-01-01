@@ -1,11 +1,9 @@
-import { ShieldCheckIcon, Undo2Icon } from "lucide-react";
+import { FlagIcon, ShieldCheckIcon, Undo2Icon } from "lucide-react";
 import {
   Banner,
   Button,
   Chip,
   DataTable,
-  DescriptionList,
-  ExactTime,
   State,
   formatPercent,
   type DataTableColumn,
@@ -19,55 +17,23 @@ import {
   formatAliasClassLabel,
   formatVerdictLabel,
   verdictSeverity,
+  type LabelVerdictValue,
   type VerdictItem,
 } from "@shepherdjerred/antispam/client/format.ts";
+import { VerdictDetails } from "./verdict-details.tsx";
 
-function VerdictDetails({
-  row,
-}: {
-  readonly row: VerdictItem;
-}): React.JSX.Element {
-  return (
-    <div className="antispam-detail-box">
-      <DescriptionList
-        label="Verdict details"
-        items={[
-          { label: "Stage", value: row.stage, mono: true },
-          { label: "Model", value: row.modelId ?? "None", mono: true },
-          { label: "Category", value: row.category },
-          {
-            label: "Target folder",
-            value: row.targetFolder ?? "—",
-            mono: true,
-          },
-          { label: "Auth summary", value: row.authSummary ?? "—", mono: true },
-          {
-            label: "Obfuscation flags",
-            value:
-              row.obfuscationFlags.length === 0
-                ? "None"
-                : row.obfuscationFlags.join(", "),
-            mono: true,
-          },
-          {
-            label: "Classified at",
-            value: <ExactTime value={row.createdAt} />,
-          },
-        ]}
-      />
-      {row.excerptText === null || row.excerptText === "" ? null : (
-        <p className="antispam-excerpt">{row.excerptText}</p>
-      )}
-    </div>
-  );
-}
-
-function buildVerdictColumns(options: {
+type BuildColumnOptions = {
   readonly pendingVerdictId: string | null;
   readonly isMutating: boolean;
   readonly onUndo: (id: string) => void;
   readonly onRescue: (id: string) => void;
-}): readonly DataTableColumn<VerdictItem>[] {
+  readonly onFlagSpam: (id: string) => void;
+  readonly onMarkNativeSpam: (id: string) => void;
+};
+
+function buildVerdictColumns(
+  options: BuildColumnOptions,
+): readonly DataTableColumn<VerdictItem>[] {
   return [
     {
       key: "sender",
@@ -97,12 +63,13 @@ function buildVerdictColumns(options: {
       render: (row) => (
         <div className="antispam-cell-stack">
           <span className="ui-strong">{row.subject}</span>
-          <span className="ui-muted">{row.reason}</span>
+          <span className="ui-muted antispam-reason">{row.reason}</span>
           {row.pitchIndicators.length === 0 ? null : (
             <div className="ui-chips">
-              {row.pitchIndicators.map((indicator) => (
-                <Chip key={indicator}>{indicator}</Chip>
-              ))}
+              <Chip>
+                {String(row.pitchIndicators.length)}{" "}
+                {row.pitchIndicators.length === 1 ? "signal" : "signals"}
+              </Chip>
             </div>
           )}
         </div>
@@ -136,13 +103,37 @@ function buildVerdictColumns(options: {
       key: "actions",
       header: "Actions",
       render: (row) => {
-        if (!canActOnVerdict(row.actionStatus)) {
-          return <span className="ui-muted">—</span>;
-        }
         const isBusy =
           options.pendingVerdictId === row.id && options.isMutating;
+        if (!canActOnVerdict(row.actionStatus)) {
+          return (
+            <div className="antispam-inline-row">
+              <Button
+                disabled={isBusy}
+                onClick={() => {
+                  options.onFlagSpam(row.id);
+                }}
+              >
+                <FlagIcon aria-hidden="true" />
+                Flag Spam
+              </Button>
+            </div>
+          );
+        }
         return (
           <div className="antispam-inline-row">
+            {row.actionStatus === "shadow_would_move" ? (
+              <Button
+                variant="danger"
+                disabled={isBusy}
+                onClick={() => {
+                  options.onMarkNativeSpam(row.id);
+                }}
+              >
+                <FlagIcon aria-hidden="true" />
+                Mark Spam
+              </Button>
+            ) : null}
             <Button
               disabled={isBusy}
               onClick={() => {
@@ -179,6 +170,14 @@ export type VerdictsTableProps = {
   readonly isMutating: boolean;
   readonly onUndo: (id: string) => void;
   readonly onRescue: (id: string) => void;
+  readonly onFlagSpam: (id: string) => void;
+  readonly onMarkNativeSpam: (id: string) => void;
+  readonly onLabel: (input: {
+    readonly id: string;
+    readonly trueVerdict: LabelVerdictValue;
+    readonly applyAction: "none" | "mark_native_spam" | "rescue_inbox";
+  }) => void;
+  readonly onNotice: (severity: "ok" | "error", text: string) => void;
 };
 
 export function VerdictsTable({
@@ -191,6 +190,10 @@ export function VerdictsTable({
   isMutating,
   onUndo,
   onRescue,
+  onFlagSpam,
+  onMarkNativeSpam,
+  onLabel,
+  onNotice,
 }: VerdictsTableProps): React.JSX.Element {
   if (isPending) {
     return <State kind="loading">Loading verdicts…</State>;
@@ -205,6 +208,8 @@ export function VerdictsTable({
     isMutating,
     onUndo,
     onRescue,
+    onFlagSpam,
+    onMarkNativeSpam,
   });
   return (
     <>
@@ -221,7 +226,14 @@ export function VerdictsTable({
         rowKey={(row) => row.id}
         rowLabel={(row) => `${row.fromAddress} — ${row.subject}`}
         columns={columns}
-        renderExpanded={(row) => <VerdictDetails row={row} />}
+        renderExpanded={(row) => (
+          <VerdictDetails
+            row={row}
+            isBusy={pendingVerdictId === row.id && isMutating}
+            onLabel={onLabel}
+            onNotice={onNotice}
+          />
+        )}
         emptyMessage={
           hasActiveFilters
             ? "No verdicts match the current filters."

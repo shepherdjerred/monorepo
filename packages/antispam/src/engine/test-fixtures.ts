@@ -30,6 +30,7 @@ export function makePolicy(
     provider: "imap",
     mode: "shadow",
     targetFolder: "Suspected Spam",
+    useNativeSpamFolder: true,
     recruitingPolicy: "keep_inbox",
     referralPolicy: "keep_inbox",
     filterMarketing: false,

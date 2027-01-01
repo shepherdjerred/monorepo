@@ -58,7 +58,9 @@ export const ModelName = {
   RescuedMessage: 'RescuedMessage',
   AliasStats: 'AliasStats',
   SprayFingerprint: 'SprayFingerprint',
-  ConsumerCursor: 'ConsumerCursor'
+  ConsumerCursor: 'ConsumerCursor',
+  TrainingLabel: 'TrainingLabel',
+  AbuseReport: 'AbuseReport'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -83,6 +85,7 @@ export const AccountPolicyScalarFieldEnum = {
   provider: 'provider',
   mode: 'mode',
   targetFolder: 'targetFolder',
+  useNativeSpamFolder: 'useNativeSpamFolder',
   recruitingPolicy: 'recruitingPolicy',
   referralPolicy: 'referralPolicy',
   filterMarketing: 'filterMarketing',
@@ -199,6 +202,44 @@ export const ConsumerCursorScalarFieldEnum = {
 } as const
 
 export type ConsumerCursorScalarFieldEnum = (typeof ConsumerCursorScalarFieldEnum)[keyof typeof ConsumerCursorScalarFieldEnum]
+
+
+export const TrainingLabelScalarFieldEnum = {
+  id: 'id',
+  verdictId: 'verdictId',
+  mailboxMessageId: 'mailboxMessageId',
+  accountId: 'accountId',
+  trueVerdict: 'trueVerdict',
+  predictedVerdict: 'predictedVerdict',
+  predictedConfidence: 'predictedConfidence',
+  wasCorrection: 'wasCorrection',
+  fromAddress: 'fromAddress',
+  subject: 'subject',
+  deliveredTo: 'deliveredTo',
+  excerptText: 'excerptText',
+  s3RawKey: 's3RawKey',
+  notes: 'notes',
+  labeledBy: 'labeledBy',
+  labeledAt: 'labeledAt'
+} as const
+
+export type TrainingLabelScalarFieldEnum = (typeof TrainingLabelScalarFieldEnum)[keyof typeof TrainingLabelScalarFieldEnum]
+
+
+export const AbuseReportScalarFieldEnum = {
+  id: 'id',
+  verdictId: 'verdictId',
+  mailboxMessageId: 'mailboxMessageId',
+  accountId: 'accountId',
+  channel: 'channel',
+  recipient: 'recipient',
+  status: 'status',
+  externalId: 'externalId',
+  error: 'error',
+  reportedAt: 'reportedAt'
+} as const
+
+export type AbuseReportScalarFieldEnum = (typeof AbuseReportScalarFieldEnum)[keyof typeof AbuseReportScalarFieldEnum]
 
 
 export const SortOrder = {

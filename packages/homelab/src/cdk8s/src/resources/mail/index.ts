@@ -150,6 +150,7 @@ export function createMailDeployment(
           {
             from: [
               nsPeer("alert-dashboard"),
+              nsPeer("antispam"),
               nsPeer("errors"),
               {
                 ...nsPeer("media"),

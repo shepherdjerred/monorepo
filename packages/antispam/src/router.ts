@@ -5,18 +5,25 @@ import {
 } from "@shepherdjerred/console-server";
 import { z } from "zod";
 import { VERDICT_KINDS, type PipelineRuntimeFlags } from "./engine/types.ts";
+import {
+  ABUSE_REPORT_CHANNELS,
+  type AbuseReporter,
+} from "./service/reporter.ts";
 import type { AntispamProcessor } from "./service/processor.ts";
-import type {
-  AccountPolicyRecord,
-  AliasStatsRecord,
-  AntispamRepository,
-  RuleRecord,
-  VerdictRecord,
-} from "./store/repository.ts";
+import type { AntispamRepository, VerdictRecord } from "./store/repository.ts";
+import {
+  serializeAbuseReport,
+  serializeAccountPolicy,
+  serializeAliasStats,
+  serializeRule,
+  serializeTrainingLabel,
+  serializeVerdict,
+} from "./store/serializers.ts";
 
 export type AntispamTRPCContext = ConsoleTRPCContext & {
   readonly repository: AntispamRepository;
   readonly processor: AntispamProcessor;
+  readonly reporter: AbuseReporter;
   readonly getFlags: () => Promise<PipelineRuntimeFlags>;
 };
 
@@ -44,75 +51,24 @@ const RuleKindSchema = z.enum([
 ]);
 const RuleActionSchema = z.enum(["keep", "move_spam", "escalate"]);
 
-function serializeVerdict(record: VerdictRecord) {
-  return {
-    id: record.id,
-    accountId: record.accountId,
-    mailboxMessageId: record.mailboxMessageId,
-    mailboxEventSeq: record.mailboxEventSeq.toString(),
-    stage: record.stage,
-    tierUsed: record.tierUsed,
-    verdict: record.verdict,
-    confidence: record.confidence,
-    category: record.category,
-    reason: record.reason,
-    modelId: record.modelId,
-    actionStatus: record.actionStatus,
-    targetFolder: record.targetFolder,
-    mailboxActionId: record.mailboxActionId,
-    aliasClass: record.aliasClass,
-    deliveredTo: record.deliveredTo,
-    fromAddress: record.fromAddress,
-    subject: record.subject,
-    excerptText: record.excerptText,
-    pitchIndicators: [...record.pitchIndicators],
-    obfuscationFlags: [...record.obfuscationFlags],
-    authSummary: record.authSummary,
-    createdAt: record.createdAt.toISOString(),
-    updatedAt: record.updatedAt.toISOString(),
-  };
+async function requireVerdict(
+  repository: AntispamRepository,
+  id: string,
+): Promise<VerdictRecord> {
+  const existing = await repository.getVerdict(id);
+  if (existing === null) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: `Verdict not found: ${id}`,
+    });
+  }
+  return existing;
 }
 
-function serializeRule(record: RuleRecord) {
-  return {
-    id: record.id,
-    kind: record.kind,
-    scopeAccountId: record.scopeAccountId ?? null,
-    matchField: record.matchField ?? null,
-    matchValue: record.matchValue ?? null,
-    promptText: record.promptText ?? null,
-    action: record.action,
-    enabled: record.enabled,
-    createdAt: record.createdAt.toISOString(),
-    updatedAt: record.updatedAt.toISOString(),
-  };
-}
-
-function serializeAccountPolicy(record: AccountPolicyRecord) {
-  return {
-    accountId: record.accountId,
-    emailAddress: record.emailAddress,
-    provider: record.provider,
-    mode: record.mode,
-    targetFolder: record.targetFolder,
-    recruitingPolicy: record.recruitingPolicy,
-    referralPolicy: record.referralPolicy,
-    filterMarketing: record.filterMarketing,
-    createdAt: record.createdAt.toISOString(),
-    updatedAt: record.updatedAt.toISOString(),
-  };
-}
-
-function serializeAliasStats(record: AliasStatsRecord) {
-  return {
-    id: record.id,
-    accountId: record.accountId,
-    deliveredTo: record.deliveredTo,
-    totalCount: record.totalCount,
-    spamCount: record.spamCount,
-    rescuedCount: record.rescuedCount,
-    lastSeenAt: record.lastSeenAt.toISOString(),
-  };
+function actorLabel(identity: ConsoleTRPCContext["identity"]): string {
+  if (identity.kind === "viewer") return identity.login;
+  if (identity.kind === "machine") return identity.id;
+  return "operator";
 }
 
 /** Shared tRPC contract consumed by the browser, toolkit, Temporal, and CI. */
@@ -161,29 +117,15 @@ export const appRouter = router({
 
     get: publicProcedure
       .input(z.object({ id: z.string().min(1) }))
-      .query(async ({ ctx, input }) => {
-        const record = await ctx.repository.getVerdict(input.id);
-        if (record === null) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: `Verdict not found: ${input.id}`,
-          });
-        }
-        return serializeVerdict(record);
-      }),
+      .query(async ({ ctx, input }) =>
+        serializeVerdict(await requireVerdict(ctx.repository, input.id)),
+      ),
 
     undo: publicProcedure
       .input(z.object({ id: z.string().min(1) }))
       .mutation(async ({ ctx, input }) => {
-        const existing = await ctx.repository.getVerdict(input.id);
-        if (existing === null) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: `Verdict not found: ${input.id}`,
-          });
-        }
-        const updated = await ctx.processor.undoVerdict(input.id);
-        return serializeVerdict(updated);
+        await requireVerdict(ctx.repository, input.id);
+        return serializeVerdict(await ctx.processor.undoVerdict(input.id));
       }),
 
     rescueAndAllow: publicProcedure
@@ -194,13 +136,7 @@ export const appRouter = router({
         }),
       )
       .mutation(async ({ ctx, input }) => {
-        const existing = await ctx.repository.getVerdict(input.id);
-        if (existing === null) {
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: `Verdict not found: ${input.id}`,
-          });
-        }
+        await requireVerdict(ctx.repository, input.id);
         const result = await ctx.processor.rescueAndAllow(
           input.id,
           input.allowScope,
@@ -209,6 +145,79 @@ export const appRouter = router({
           verdict: serializeVerdict(result.verdict),
           rule: serializeRule(result.rule),
         };
+      }),
+
+    label: publicProcedure
+      .input(
+        z.object({
+          id: z.string().min(1),
+          trueVerdict: VerdictKindSchema,
+          applyAction: z
+            .enum(["none", "mark_native_spam", "rescue_inbox"])
+            .optional(),
+          notes: z.string().max(1000).nullable().optional(),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        await requireVerdict(ctx.repository, input.id);
+        const result = await ctx.processor.labelVerdict({
+          verdictId: input.id,
+          trueVerdict: input.trueVerdict,
+          applyAction: input.applyAction,
+          notes: input.notes,
+          labeledBy: actorLabel(ctx.identity),
+        });
+        return {
+          label: serializeTrainingLabel(result.label),
+          verdict: serializeVerdict(result.verdict),
+        };
+      }),
+
+    markNativeSpam: publicProcedure
+      .input(z.object({ id: z.string().min(1) }))
+      .mutation(async ({ ctx, input }) => {
+        await requireVerdict(ctx.repository, input.id);
+        return serializeVerdict(await ctx.processor.markNativeSpam(input.id));
+      }),
+
+    previewAbuseReport: publicProcedure
+      .input(z.object({ id: z.string().min(1) }))
+      .query(async ({ ctx, input }) => {
+        const existing = await requireVerdict(ctx.repository, input.id);
+        const preview = await ctx.reporter.preview(existing);
+        return {
+          ...preview,
+          existingReports: preview.existingReports.map((r) =>
+            serializeAbuseReport(r),
+          ),
+        };
+      }),
+
+    reportAbuse: publicProcedure
+      .input(
+        z.object({
+          id: z.string().min(1),
+          channels: z.array(z.enum(ABUSE_REPORT_CHANNELS)).min(1),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const existing = await requireVerdict(ctx.repository, input.id);
+        const reports = await ctx.reporter.dispatch(existing, input.channels);
+        return reports.map((r) => serializeAbuseReport(r));
+      }),
+  }),
+
+  corpus: router({
+    stats: publicProcedure.query(({ ctx }) => ctx.repository.getCorpusStats()),
+    list: publicProcedure
+      .input(
+        z
+          .object({ limit: z.number().int().min(1).max(1000).optional() })
+          .optional(),
+      )
+      .query(async ({ ctx, input }) => {
+        const items = await ctx.repository.listTrainingLabels(input?.limit);
+        return items.map((item) => serializeTrainingLabel(item));
       }),
   }),
 
@@ -231,17 +240,15 @@ export const appRouter = router({
           enabled: z.boolean().optional(),
         }),
       )
-      .mutation(async ({ ctx, input }) => {
-        const saved = await ctx.repository.upsertRule(input);
-        return serializeRule(saved);
-      }),
+      .mutation(async ({ ctx, input }) =>
+        serializeRule(await ctx.repository.upsertRule(input)),
+      ),
 
     delete: publicProcedure
       .input(z.object({ id: z.string().min(1) }))
-      .mutation(async ({ ctx, input }) => {
-        const deleted = await ctx.repository.deleteRule(input.id);
-        return { deleted };
-      }),
+      .mutation(async ({ ctx, input }) => ({
+        deleted: await ctx.repository.deleteRule(input.id),
+      })),
   }),
 
   accounts: router({
@@ -258,24 +265,22 @@ export const appRouter = router({
           provider: z.string().min(1).optional(),
           mode: AccountModeSchema.optional(),
           targetFolder: z.string().min(1).optional(),
+          useNativeSpamFolder: z.boolean().optional(),
           recruitingPolicy: SpecialCategoryPolicySchema.optional(),
           referralPolicy: SpecialCategoryPolicySchema.optional(),
           filterMarketing: z.boolean().optional(),
         }),
       )
-      .mutation(async ({ ctx, input }) => {
-        const updated = await ctx.repository.upsertAccountPolicy(input);
-        return serializeAccountPolicy(updated);
-      }),
+      .mutation(async ({ ctx, input }) =>
+        serializeAccountPolicy(await ctx.repository.upsertAccountPolicy(input)),
+      ),
   }),
 
   aliases: router({
     list: publicProcedure
       .input(
         z
-          .object({
-            limit: z.number().int().min(1).max(500).optional(),
-          })
+          .object({ limit: z.number().int().min(1).max(500).optional() })
           .optional(),
       )
       .query(async ({ ctx, input }) => {
@@ -288,9 +293,7 @@ export const appRouter = router({
     trigger: publicProcedure
       .input(
         z
-          .object({
-            limit: z.number().int().min(1).max(1000).optional(),
-          })
+          .object({ limit: z.number().int().min(1).max(1000).optional() })
           .optional(),
       )
       .mutation(async ({ ctx, input }) => {

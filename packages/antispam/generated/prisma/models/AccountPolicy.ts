@@ -30,6 +30,7 @@ export type AccountPolicyMinAggregateOutputType = {
   provider: string | null
   mode: string | null
   targetFolder: string | null
+  useNativeSpamFolder: boolean | null
   recruitingPolicy: string | null
   referralPolicy: string | null
   filterMarketing: boolean | null
@@ -43,6 +44,7 @@ export type AccountPolicyMaxAggregateOutputType = {
   provider: string | null
   mode: string | null
   targetFolder: string | null
+  useNativeSpamFolder: boolean | null
   recruitingPolicy: string | null
   referralPolicy: string | null
   filterMarketing: boolean | null
@@ -56,6 +58,7 @@ export type AccountPolicyCountAggregateOutputType = {
   provider: number
   mode: number
   targetFolder: number
+  useNativeSpamFolder: number
   recruitingPolicy: number
   referralPolicy: number
   filterMarketing: number
@@ -71,6 +74,7 @@ export type AccountPolicyMinAggregateInputType = {
   provider?: true
   mode?: true
   targetFolder?: true
+  useNativeSpamFolder?: true
   recruitingPolicy?: true
   referralPolicy?: true
   filterMarketing?: true
@@ -84,6 +88,7 @@ export type AccountPolicyMaxAggregateInputType = {
   provider?: true
   mode?: true
   targetFolder?: true
+  useNativeSpamFolder?: true
   recruitingPolicy?: true
   referralPolicy?: true
   filterMarketing?: true
@@ -97,6 +102,7 @@ export type AccountPolicyCountAggregateInputType = {
   provider?: true
   mode?: true
   targetFolder?: true
+  useNativeSpamFolder?: true
   recruitingPolicy?: true
   referralPolicy?: true
   filterMarketing?: true
@@ -183,6 +189,7 @@ export type AccountPolicyGroupByOutputType = {
   provider: string
   mode: string
   targetFolder: string
+  useNativeSpamFolder: boolean
   recruitingPolicy: string
   referralPolicy: string
   filterMarketing: boolean
@@ -217,6 +224,7 @@ export type AccountPolicyWhereInput = {
   provider?: Prisma.StringFilter<"AccountPolicy"> | string
   mode?: Prisma.StringFilter<"AccountPolicy"> | string
   targetFolder?: Prisma.StringFilter<"AccountPolicy"> | string
+  useNativeSpamFolder?: Prisma.BoolFilter<"AccountPolicy"> | boolean
   recruitingPolicy?: Prisma.StringFilter<"AccountPolicy"> | string
   referralPolicy?: Prisma.StringFilter<"AccountPolicy"> | string
   filterMarketing?: Prisma.BoolFilter<"AccountPolicy"> | boolean
@@ -230,6 +238,7 @@ export type AccountPolicyOrderByWithRelationInput = {
   provider?: Prisma.SortOrder
   mode?: Prisma.SortOrder
   targetFolder?: Prisma.SortOrder
+  useNativeSpamFolder?: Prisma.SortOrder
   recruitingPolicy?: Prisma.SortOrder
   referralPolicy?: Prisma.SortOrder
   filterMarketing?: Prisma.SortOrder
@@ -246,6 +255,7 @@ export type AccountPolicyWhereUniqueInput = Prisma.AtLeast<{
   provider?: Prisma.StringFilter<"AccountPolicy"> | string
   mode?: Prisma.StringFilter<"AccountPolicy"> | string
   targetFolder?: Prisma.StringFilter<"AccountPolicy"> | string
+  useNativeSpamFolder?: Prisma.BoolFilter<"AccountPolicy"> | boolean
   recruitingPolicy?: Prisma.StringFilter<"AccountPolicy"> | string
   referralPolicy?: Prisma.StringFilter<"AccountPolicy"> | string
   filterMarketing?: Prisma.BoolFilter<"AccountPolicy"> | boolean
@@ -259,6 +269,7 @@ export type AccountPolicyOrderByWithAggregationInput = {
   provider?: Prisma.SortOrder
   mode?: Prisma.SortOrder
   targetFolder?: Prisma.SortOrder
+  useNativeSpamFolder?: Prisma.SortOrder
   recruitingPolicy?: Prisma.SortOrder
   referralPolicy?: Prisma.SortOrder
   filterMarketing?: Prisma.SortOrder
@@ -278,6 +289,7 @@ export type AccountPolicyScalarWhereWithAggregatesInput = {
   provider?: Prisma.StringWithAggregatesFilter<"AccountPolicy"> | string
   mode?: Prisma.StringWithAggregatesFilter<"AccountPolicy"> | string
   targetFolder?: Prisma.StringWithAggregatesFilter<"AccountPolicy"> | string
+  useNativeSpamFolder?: Prisma.BoolWithAggregatesFilter<"AccountPolicy"> | boolean
   recruitingPolicy?: Prisma.StringWithAggregatesFilter<"AccountPolicy"> | string
   referralPolicy?: Prisma.StringWithAggregatesFilter<"AccountPolicy"> | string
   filterMarketing?: Prisma.BoolWithAggregatesFilter<"AccountPolicy"> | boolean
@@ -291,6 +303,7 @@ export type AccountPolicyCreateInput = {
   provider: string
   mode?: string
   targetFolder?: string
+  useNativeSpamFolder?: boolean
   recruitingPolicy?: string
   referralPolicy?: string
   filterMarketing?: boolean
@@ -304,6 +317,7 @@ export type AccountPolicyUncheckedCreateInput = {
   provider: string
   mode?: string
   targetFolder?: string
+  useNativeSpamFolder?: boolean
   recruitingPolicy?: string
   referralPolicy?: string
   filterMarketing?: boolean
@@ -317,6 +331,7 @@ export type AccountPolicyUpdateInput = {
   provider?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
   targetFolder?: Prisma.StringFieldUpdateOperationsInput | string
+  useNativeSpamFolder?: Prisma.BoolFieldUpdateOperationsInput | boolean
   recruitingPolicy?: Prisma.StringFieldUpdateOperationsInput | string
   referralPolicy?: Prisma.StringFieldUpdateOperationsInput | string
   filterMarketing?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -330,6 +345,7 @@ export type AccountPolicyUncheckedUpdateInput = {
   provider?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
   targetFolder?: Prisma.StringFieldUpdateOperationsInput | string
+  useNativeSpamFolder?: Prisma.BoolFieldUpdateOperationsInput | boolean
   recruitingPolicy?: Prisma.StringFieldUpdateOperationsInput | string
   referralPolicy?: Prisma.StringFieldUpdateOperationsInput | string
   filterMarketing?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -343,6 +359,7 @@ export type AccountPolicyCreateManyInput = {
   provider: string
   mode?: string
   targetFolder?: string
+  useNativeSpamFolder?: boolean
   recruitingPolicy?: string
   referralPolicy?: string
   filterMarketing?: boolean
@@ -356,6 +373,7 @@ export type AccountPolicyUpdateManyMutationInput = {
   provider?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
   targetFolder?: Prisma.StringFieldUpdateOperationsInput | string
+  useNativeSpamFolder?: Prisma.BoolFieldUpdateOperationsInput | boolean
   recruitingPolicy?: Prisma.StringFieldUpdateOperationsInput | string
   referralPolicy?: Prisma.StringFieldUpdateOperationsInput | string
   filterMarketing?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -369,6 +387,7 @@ export type AccountPolicyUncheckedUpdateManyInput = {
   provider?: Prisma.StringFieldUpdateOperationsInput | string
   mode?: Prisma.StringFieldUpdateOperationsInput | string
   targetFolder?: Prisma.StringFieldUpdateOperationsInput | string
+  useNativeSpamFolder?: Prisma.BoolFieldUpdateOperationsInput | boolean
   recruitingPolicy?: Prisma.StringFieldUpdateOperationsInput | string
   referralPolicy?: Prisma.StringFieldUpdateOperationsInput | string
   filterMarketing?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -382,6 +401,7 @@ export type AccountPolicyCountOrderByAggregateInput = {
   provider?: Prisma.SortOrder
   mode?: Prisma.SortOrder
   targetFolder?: Prisma.SortOrder
+  useNativeSpamFolder?: Prisma.SortOrder
   recruitingPolicy?: Prisma.SortOrder
   referralPolicy?: Prisma.SortOrder
   filterMarketing?: Prisma.SortOrder
@@ -395,6 +415,7 @@ export type AccountPolicyMaxOrderByAggregateInput = {
   provider?: Prisma.SortOrder
   mode?: Prisma.SortOrder
   targetFolder?: Prisma.SortOrder
+  useNativeSpamFolder?: Prisma.SortOrder
   recruitingPolicy?: Prisma.SortOrder
   referralPolicy?: Prisma.SortOrder
   filterMarketing?: Prisma.SortOrder
@@ -408,6 +429,7 @@ export type AccountPolicyMinOrderByAggregateInput = {
   provider?: Prisma.SortOrder
   mode?: Prisma.SortOrder
   targetFolder?: Prisma.SortOrder
+  useNativeSpamFolder?: Prisma.SortOrder
   recruitingPolicy?: Prisma.SortOrder
   referralPolicy?: Prisma.SortOrder
   filterMarketing?: Prisma.SortOrder
@@ -435,6 +457,7 @@ export type AccountPolicySelect<ExtArgs extends runtime.Types.Extensions.Interna
   provider?: boolean
   mode?: boolean
   targetFolder?: boolean
+  useNativeSpamFolder?: boolean
   recruitingPolicy?: boolean
   referralPolicy?: boolean
   filterMarketing?: boolean
@@ -448,6 +471,7 @@ export type AccountPolicySelectCreateManyAndReturn<ExtArgs extends runtime.Types
   provider?: boolean
   mode?: boolean
   targetFolder?: boolean
+  useNativeSpamFolder?: boolean
   recruitingPolicy?: boolean
   referralPolicy?: boolean
   filterMarketing?: boolean
@@ -461,6 +485,7 @@ export type AccountPolicySelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   provider?: boolean
   mode?: boolean
   targetFolder?: boolean
+  useNativeSpamFolder?: boolean
   recruitingPolicy?: boolean
   referralPolicy?: boolean
   filterMarketing?: boolean
@@ -474,6 +499,7 @@ export type AccountPolicySelectScalar = {
   provider?: boolean
   mode?: boolean
   targetFolder?: boolean
+  useNativeSpamFolder?: boolean
   recruitingPolicy?: boolean
   referralPolicy?: boolean
   filterMarketing?: boolean
@@ -481,7 +507,7 @@ export type AccountPolicySelectScalar = {
   updatedAt?: boolean
 }
 
-export type AccountPolicyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"accountId" | "emailAddress" | "provider" | "mode" | "targetFolder" | "recruitingPolicy" | "referralPolicy" | "filterMarketing" | "createdAt" | "updatedAt", ExtArgs["result"]["accountPolicy"]>
+export type AccountPolicyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"accountId" | "emailAddress" | "provider" | "mode" | "targetFolder" | "useNativeSpamFolder" | "recruitingPolicy" | "referralPolicy" | "filterMarketing" | "createdAt" | "updatedAt", ExtArgs["result"]["accountPolicy"]>
 
 export type $AccountPolicyPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AccountPolicy"
@@ -492,6 +518,7 @@ export type $AccountPolicyPayload<ExtArgs extends runtime.Types.Extensions.Inter
     provider: string
     mode: string
     targetFolder: string
+    useNativeSpamFolder: boolean
     recruitingPolicy: string
     referralPolicy: string
     filterMarketing: boolean
@@ -925,6 +952,7 @@ export interface AccountPolicyFieldRefs {
   readonly provider: Prisma.FieldRef<"AccountPolicy", 'String'>
   readonly mode: Prisma.FieldRef<"AccountPolicy", 'String'>
   readonly targetFolder: Prisma.FieldRef<"AccountPolicy", 'String'>
+  readonly useNativeSpamFolder: Prisma.FieldRef<"AccountPolicy", 'Boolean'>
   readonly recruitingPolicy: Prisma.FieldRef<"AccountPolicy", 'String'>
   readonly referralPolicy: Prisma.FieldRef<"AccountPolicy", 'String'>
   readonly filterMarketing: Prisma.FieldRef<"AccountPolicy", 'Boolean'>

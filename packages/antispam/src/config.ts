@@ -45,6 +45,19 @@ export const BootstrapSchema = z.object({
     emptyStringToUndefined,
     z.string().min(1).optional(),
   ),
+  MAIL_API_URL: z.preprocess(emptyStringToUndefined, z.url().optional()),
+  MAIL_API_TOKEN: z.preprocess(
+    emptyStringToUndefined,
+    z.string().min(1).optional(),
+  ),
+  SPAMCOP_SUBMIT_ADDRESS: z.preprocess(
+    emptyStringToUndefined,
+    z.string().min(1).optional(),
+  ),
+  ABUSEIPDB_API_KEY: z.preprocess(
+    emptyStringToUndefined,
+    z.string().min(1).optional(),
+  ),
   FEATURE_FLAGS_MODE: z.preprocess(
     emptyStringToUndefined,
     FeatureFlagModeSchema.optional(),

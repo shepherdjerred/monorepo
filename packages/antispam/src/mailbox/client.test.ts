@@ -1,11 +1,6 @@
 import { expect, test } from "vitest";
-import {
-  MailboxClient,
-  MailboxClientError,
-  toIncomingEmail,
-  type FetchLike,
-  type MailboxEvent,
-} from "./client.ts";
+import { MailboxClient, MailboxClientError, type FetchLike } from "./client.ts";
+import { toIncomingEmail, type MailboxEvent } from "./schemas.ts";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return Response.json(body, { status });

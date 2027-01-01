@@ -81,3 +81,13 @@ export type SprayFingerprint = Prisma.SprayFingerprintModel
  * 
  */
 export type ConsumerCursor = Prisma.ConsumerCursorModel
+/**
+ * Model TrainingLabel
+ * 
+ */
+export type TrainingLabel = Prisma.TrainingLabelModel
+/**
+ * Model AbuseReport
+ * 
+ */
+export type AbuseReport = Prisma.AbuseReportModel

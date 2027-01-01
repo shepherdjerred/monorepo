@@ -18,9 +18,14 @@ import {
   type LivePollTarget,
 } from "./live-targets.ts";
 import {
+  createRawEmailObjectStoreFromEnv,
+  NOOP_RAW_EMAIL_OBJECT_STORE,
+} from "./s3-object-store.ts";
+import {
   InProcessEventHub,
   type EventHub,
   type MailboxStore,
+  type MarkAsSpamExecutor,
   type MoveExecutor,
   type RawEmailObjectStore,
 } from "./store-types.ts";
@@ -51,11 +56,6 @@ export type AccountUpsertPrismaClient = {
   };
 };
 
-const NOOP_OBJECT_STORE: RawEmailObjectStore = {
-  putRawEmail: () => Promise.resolve(),
-  getRawEmail: () => Promise.resolve(undefined),
-};
-
 export function resolveLiveAccountsFromEnv(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): readonly AccountConnectionConfig[] {
@@ -65,11 +65,13 @@ export function resolveLiveAccountsFromEnv(
 export type LivePollerHandle = {
   readonly stop: () => void;
   readonly executeMove?: MoveExecutor | undefined;
+  readonly executeMarkAsSpam?: MarkAsSpamExecutor | undefined;
 };
 
 export type StartMailboxLivePollerOptions = {
   readonly prisma: AccountUpsertPrismaClient;
   readonly store: MailboxStore;
+  readonly objectStore?: RawEmailObjectStore;
   readonly eventHub?: EventHub;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly transport?: MailboxTransport;
@@ -209,9 +211,14 @@ export function startMailboxLivePoller(
       options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl },
     );
   const eventHub = options.eventHub ?? new InProcessEventHub();
+  const objectStore =
+    options.objectStore ??
+    (options.env === undefined
+      ? NOOP_RAW_EMAIL_OBJECT_STORE
+      : createRawEmailObjectStoreFromEnv(options.env, options.fetchImpl));
   const syncEngine = new MailboxSyncEngine({
     store: options.store,
-    objectStore: NOOP_OBJECT_STORE,
+    objectStore,
     eventHub,
   });
   const archiveSync = new ArchiveSync({
@@ -225,10 +232,10 @@ export function startMailboxLivePoller(
       target,
     ]),
   );
-  const executeMove: MoveExecutor = async (params) => {
-    const accountRecord = await options.store.getAccount(params.accountId);
+  const resolveTransportForAccount = async (accountId: string) => {
+    const accountRecord = await options.store.getAccount(accountId);
     if (accountRecord === undefined) {
-      throw new Error(`MailboxAccount ${params.accountId} not found`);
+      throw new Error(`MailboxAccount ${accountId} not found`);
     }
     const target = targetsByEmail.get(
       accountRecord.emailAddress.trim().toLowerCase(),
@@ -246,11 +253,33 @@ export function startMailboxLivePoller(
       resolvedAccount.transportKey === "ms_graph"
         ? msGraphTransport
         : imapTransport;
+    return { resolvedAccount, transport };
+  };
+  const executeMove: MoveExecutor = async (params) => {
+    const { resolvedAccount, transport } = await resolveTransportForAccount(
+      params.accountId,
+    );
     const result = await syncEngine.moveMessageWithAudit(transport, {
       idempotencyKey: params.idempotencyKey,
       account: resolvedAccount,
       messageId: params.messageId,
       targetFolder: params.targetFolder,
+      reason: params.reason,
+      actorConsumerId: params.actorConsumerId,
+    });
+    return {
+      deduplicated: result.deduplicated,
+      actionLog: result.actionLog,
+    };
+  };
+  const executeMarkAsSpam: MarkAsSpamExecutor = async (params) => {
+    const { resolvedAccount, transport } = await resolveTransportForAccount(
+      params.accountId,
+    );
+    const result = await syncEngine.markAsSpamWithAudit(transport, {
+      idempotencyKey: params.idempotencyKey,
+      account: resolvedAccount,
+      messageId: params.messageId,
       reason: params.reason,
       actorConsumerId: params.actorConsumerId,
     });
@@ -317,5 +346,6 @@ export function startMailboxLivePoller(
       }
     },
     executeMove,
+    executeMarkAsSpam,
   };
 }

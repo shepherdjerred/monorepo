@@ -1,5 +1,12 @@
 import type { PrismaClient } from "#generated/prisma/client.ts";
 import {
+  prismaGetCorpusStats,
+  prismaListAbuseReportsForVerdict,
+  prismaListTrainingLabels,
+  prismaRecordAbuseReport,
+  prismaUpsertTrainingLabel,
+} from "./corpus-store.ts";
+import {
   buildAccountPolicyUpsertPayloads,
   buildVerdictActionPatch,
   buildVerdictWritePayload,
@@ -19,12 +26,14 @@ import {
   type FeedbackEventInput,
   type FeedbackEventRecord,
   type OverviewStats,
+  type RecordAbuseReportInput,
   type RescuedMessageEntry,
   type RuleRecord,
   type SaveVerdictInput,
   type SprayHitInput,
   type UpsertAccountPolicyInput,
   type UpsertRuleInput,
+  type UpsertTrainingLabelInput,
   type VerdictActionPatch,
   type VerdictFilter,
   type VerdictRecord,
@@ -359,5 +368,25 @@ export class PrismaAntispamRepository implements AntispamRepository {
       data: { excerptText: null },
     });
     return result.count;
+  }
+
+  upsertTrainingLabel(input: UpsertTrainingLabelInput) {
+    return prismaUpsertTrainingLabel(this.prisma, input);
+  }
+
+  listTrainingLabels(limit = 1000) {
+    return prismaListTrainingLabels(this.prisma, limit);
+  }
+
+  getCorpusStats() {
+    return prismaGetCorpusStats(this.prisma);
+  }
+
+  recordAbuseReport(input: RecordAbuseReportInput) {
+    return prismaRecordAbuseReport(this.prisma, input);
+  }
+
+  listAbuseReportsForVerdict(verdictId: string) {
+    return prismaListAbuseReportsForVerdict(this.prisma, verdictId);
   }
 }

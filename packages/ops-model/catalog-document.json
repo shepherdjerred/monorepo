@@ -5840,6 +5840,11 @@
       "rule": "any-accepted"
     },
     {
+      "dependent": "mailbox/prod",
+      "prerequisite": "tofu-seaweedfs/prod",
+      "rule": "any-accepted"
+    },
+    {
       "dependent": "mc-router/prod",
       "prerequisite": "argocd/prod",
       "rule": "any-accepted"

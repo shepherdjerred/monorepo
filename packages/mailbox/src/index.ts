@@ -25,6 +25,7 @@ import {
   createMailboxPrismaClient,
   PrismaMailboxStore,
 } from "./sync/prisma-store.ts";
+import { createRawEmailObjectStoreFromEnv } from "./sync/s3-object-store.ts";
 import { InProcessEventHub } from "./sync/store-types.ts";
 
 const SMOKE_DATABASE_URL = "postgresql://smoke:smoke@127.0.0.1:15432/mailbox";
@@ -81,10 +82,25 @@ async function bootMailbox(): Promise<void> {
   const dbTokenStore =
     prisma === undefined ? undefined : new PrismaConsumerTokenStore(prisma);
   const eventHub = new InProcessEventHub();
+  const objectStore = createRawEmailObjectStoreFromEnv({
+    S3_ENDPOINT: cfg.S3_ENDPOINT,
+    S3_BUCKET: cfg.S3_BUCKET,
+    S3_ACCESS_KEY_ID: cfg.S3_ACCESS_KEY_ID,
+    S3_SECRET_ACCESS_KEY: cfg.S3_SECRET_ACCESS_KEY,
+    AWS_ACCESS_KEY_ID: cfg.AWS_ACCESS_KEY_ID,
+    AWS_SECRET_ACCESS_KEY: cfg.AWS_SECRET_ACCESS_KEY,
+    S3_REGION: cfg.S3_REGION,
+    AWS_REGION: cfg.AWS_REGION,
+  });
   const livePoller =
     prisma === undefined || dbStore === undefined
       ? undefined
-      : startMailboxLivePoller({ prisma, store: dbStore, eventHub });
+      : startMailboxLivePoller({
+          prisma,
+          store: dbStore,
+          objectStore,
+          eventHub,
+        });
   const httpServer = startServer(
     cfg.PORT,
     cfg.HOST,
@@ -92,11 +108,15 @@ async function bootMailbox(): Promise<void> {
       ? undefined
       : {
           store: dbStore,
+          objectStore,
           tokenStore: dbTokenStore,
           eventHub,
           ...(livePoller?.executeMove === undefined
             ? {}
             : { executeMove: livePoller.executeMove }),
+          ...(livePoller?.executeMarkAsSpam === undefined
+            ? {}
+            : { executeMarkAsSpam: livePoller.executeMarkAsSpam }),
         },
   );
   const stopAll = () => {

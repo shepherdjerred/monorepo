@@ -25,6 +25,7 @@ export type UpsertAccountPolicyInput = {
   readonly provider?: string | undefined;
   readonly mode?: AccountMode | undefined;
   readonly targetFolder?: string | undefined;
+  readonly useNativeSpamFolder?: boolean | undefined;
   readonly recruitingPolicy?: SpecialCategoryPolicy | undefined;
   readonly referralPolicy?: SpecialCategoryPolicy | undefined;
   readonly filterMarketing?: boolean | undefined;
@@ -131,6 +132,75 @@ export type OverviewStats = {
   readonly cursorEventSeq: bigint;
 };
 
+export type TrainingLabelRecord = {
+  readonly id: string;
+  readonly verdictId: string | null;
+  readonly mailboxMessageId: string;
+  readonly accountId: string;
+  readonly trueVerdict: VerdictKind;
+  readonly predictedVerdict: VerdictKind | null;
+  readonly predictedConfidence: number | null;
+  readonly wasCorrection: boolean;
+  readonly fromAddress: string;
+  readonly subject: string;
+  readonly deliveredTo: string | null;
+  readonly excerptText: string | null;
+  readonly s3RawKey: string | null;
+  readonly notes: string | null;
+  readonly labeledBy: string;
+  readonly labeledAt: Date;
+};
+
+export type UpsertTrainingLabelInput = {
+  readonly verdictId?: string | null | undefined;
+  readonly mailboxMessageId: string;
+  readonly accountId: string;
+  readonly trueVerdict: VerdictKind;
+  readonly predictedVerdict?: VerdictKind | null | undefined;
+  readonly predictedConfidence?: number | null | undefined;
+  readonly wasCorrection: boolean;
+  readonly fromAddress: string;
+  readonly subject: string;
+  readonly deliveredTo?: string | null | undefined;
+  readonly excerptText?: string | null | undefined;
+  readonly s3RawKey?: string | null | undefined;
+  readonly notes?: string | null | undefined;
+  readonly labeledBy?: string | undefined;
+};
+
+export type CorpusStats = {
+  readonly totalLabeled: number;
+  readonly correctionsCount: number;
+  readonly byVerdict: Readonly<Record<string, number>>;
+};
+
+export type AbuseReportChannel = "spamcop" | "esp_abuse" | "abuseipdb";
+export type AbuseReportStatus = "sent" | "failed";
+
+export type AbuseReportRecord = {
+  readonly id: string;
+  readonly verdictId: string;
+  readonly mailboxMessageId: string;
+  readonly accountId: string;
+  readonly channel: AbuseReportChannel;
+  readonly recipient: string;
+  readonly status: AbuseReportStatus;
+  readonly externalId: string | null;
+  readonly error: string | null;
+  readonly reportedAt: Date;
+};
+
+export type RecordAbuseReportInput = {
+  readonly verdictId: string;
+  readonly mailboxMessageId: string;
+  readonly accountId: string;
+  readonly channel: AbuseReportChannel;
+  readonly recipient: string;
+  readonly status: AbuseReportStatus;
+  readonly externalId?: string | null | undefined;
+  readonly error?: string | null | undefined;
+};
+
 export const SPAM_VERDICT_KINDS: ReadonlySet<VerdictKind> = new Set([
   "llm_cold_outreach",
   "traditional_spam",
@@ -152,6 +222,7 @@ export function defaultAccountPolicy(
     provider: defaults?.provider ?? "imap",
     mode: "shadow",
     targetFolder: DEFAULT_TARGET_FOLDER,
+    useNativeSpamFolder: true,
     recruitingPolicy: "keep_inbox",
     referralPolicy: "keep_inbox",
     filterMarketing: false,
@@ -231,4 +302,21 @@ export type AntispamRepository = {
   // Overview & Maintenance
   readonly getOverviewStats: (consumerId?: string) => Promise<OverviewStats>;
   readonly pruneOldExcerpts: (olderThan: Date) => Promise<number>;
+
+  // Training Corpus
+  readonly upsertTrainingLabel: (
+    input: UpsertTrainingLabelInput,
+  ) => Promise<TrainingLabelRecord>;
+  readonly listTrainingLabels: (
+    limit?: number,
+  ) => Promise<readonly TrainingLabelRecord[]>;
+  readonly getCorpusStats: () => Promise<CorpusStats>;
+
+  // Abuse Reporting
+  readonly recordAbuseReport: (
+    input: RecordAbuseReportInput,
+  ) => Promise<AbuseReportRecord>;
+  readonly listAbuseReportsForVerdict: (
+    verdictId: string,
+  ) => Promise<readonly AbuseReportRecord[]>;
 };
