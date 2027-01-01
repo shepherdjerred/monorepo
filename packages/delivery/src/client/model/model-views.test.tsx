@@ -656,10 +656,26 @@ describe("plan approval", () => {
     const html = plan(fixtures.planWaiting);
     expect(html).toContain("Plan approval");
     expect(html).toContain(fixtures.savedPlan.planDigest);
-    expect(html).toContain("Create 2 · update 1 · delete 0 · replace 0");
+    expect(html).toContain(
+      "Create 2 · update 1 · delete 0 · replace 0 · import unknown",
+    );
     expect(html).toContain("tofu-cloudflare:r7");
     expect(html).toMatch(/<button[^>]*>Approve plan<\/button>/u);
     expect(html).toMatch(/<button[^>]*>Reject plan<\/button>/u);
+  });
+
+  test("shows an import-only plan as requiring approval", () => {
+    const html = plan({
+      ...fixtures.planWaiting,
+      savedPlan: {
+        ...fixtures.savedPlan,
+        changes: { create: 0, update: 0, delete: 0, replace: 0, import: 1 },
+      },
+    });
+    expect(html).toContain(
+      "Create 0 · update 0 · delete 0 · replace 0 · import 1",
+    );
+    expect(html).toMatch(/<button[^>]*>Approve plan<\/button>/u);
   });
 
   test("a reader without approval access sees the plan but cannot approve it", () => {

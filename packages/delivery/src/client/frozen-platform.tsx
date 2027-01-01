@@ -53,7 +53,8 @@ export function FrozenPlatform({
               Create {snapshot.plan.changes.create} · update{" "}
               {snapshot.plan.changes.update} · delete{" "}
               {snapshot.plan.changes.delete} · replace{" "}
-              {snapshot.plan.changes.replace}
+              {snapshot.plan.changes.replace} · import{" "}
+              {snapshot.plan.changes.import ?? "unknown"}
             </Fact>
             <Fact label="Plan expiry">
               <Deadline value={snapshot.plan.expiresAt} />

@@ -37,7 +37,8 @@ function PlanFacts({ plan }: { plan: SavedPlan }) {
       </Fact>
       <Fact label="Changes">
         Create {changes.create} · update {changes.update} · delete{" "}
-        {changes.delete} · replace {changes.replace}
+        {changes.delete} · replace {changes.replace} · import{" "}
+        {changes.import ?? "unknown"}
       </Fact>
       <Fact label="Expires">
         <Deadline value={plan.expiresAt} />

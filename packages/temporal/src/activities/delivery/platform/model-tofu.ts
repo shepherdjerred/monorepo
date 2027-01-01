@@ -141,19 +141,21 @@ function isZeroChangePlan(changes: {
   update: number;
   delete: number;
   replace: number;
+  import?: number | undefined;
 }): boolean {
   return (
     changes.create === 0 &&
     changes.update === 0 &&
     changes.delete === 0 &&
-    changes.replace === 0
+    changes.replace === 0 &&
+    changes.import === 0
   );
 }
 
 /**
  * The approve step waits for a human's one decision on the exact saved plan
- * (4.13), unless the saved plan proposes zero changes (AI-907), and never past
- * the plan's expiry. A rejection (H3) settles the step failed, so no stage
+ * (4.13), unless its counts confirm zero changes including imports (AI-907).
+ * The decision must arrive before expiry. A rejection (H3) fails the step, so no stage
  * stays running and the failed deployment releases its locks; the plan was
  * discarded with the decision and is never applied.
  */

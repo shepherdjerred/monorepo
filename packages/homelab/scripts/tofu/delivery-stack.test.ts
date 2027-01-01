@@ -259,9 +259,10 @@ test("public review counts replacement once and reject unknown provider actions"
         { change: { actions: ["delete", "create"] } },
         { change: { actions: ["update"] } },
         { change: { actions: ["delete"] } },
+        { change: { actions: ["no-op"], importing: { id: "existing" } } },
       ],
     }),
-  ).toEqual({ create: 1, replace: 1, update: 1, delete: 1 });
+  ).toEqual({ create: 1, replace: 1, update: 1, delete: 1, import: 1 });
   expect(() =>
     deliveryTofuChanges({
       resource_changes: [{ change: { actions: ["unknown"] } }],
