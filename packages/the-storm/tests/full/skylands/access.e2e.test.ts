@@ -12,6 +12,7 @@ import type { RconClient } from "#e2e/harness/rcon.ts";
 import type { SkylandsAccess } from "#e2e/harness/brain/skylands-access.ts";
 
 const closed = /Skylands is being rebuilt/u;
+// Open sky, clear of the protected arrival area.
 const inside = "execute in minecraft:skylands";
 /** The list is read, and players are sent out, every ten seconds. */
 const refresh = 30_000;
@@ -44,7 +45,7 @@ async function inSkylands(rcon: RconClient, name: string): Promise<boolean> {
 
 /** An operator teleport, which asks no travel feature first. */
 function send(rcon: RconClient, name: string): Promise<string> {
-  return rcon.command(`${inside} run minecraft:tp ${name} 8.5 251 8.5`);
+  return rcon.command(`${inside} run minecraft:tp ${name} 1000.5 251 1000.5`);
 }
 
 async function arrives(rcon: RconClient, name: string): Promise<void> {
@@ -66,13 +67,17 @@ async function refused(bot: Bot, command: () => unknown): Promise<void> {
 }
 
 async function buildPlatform(rcon: RconClient): Promise<void> {
-  await rcon.command(`${inside} run forceload add 8 8`);
+  await rcon.command(`${inside} run forceload add 1000 1000`);
   await waitUntil("the Skylands platform is loaded", async () => {
-    const reply = await rcon.command(`${inside} if loaded 8 250 8`);
+    const reply = await rcon.command(`${inside} if loaded 1000 250 1000`);
     return reply.includes("Test passed");
   });
-  await rcon.command(`${inside} run fill 0 250 0 15 250 15 minecraft:stone`);
-  await rcon.command(`${inside} run fill 0 251 0 15 255 15 minecraft:air`);
+  await rcon.command(
+    `${inside} run fill 993 250 993 1007 250 1007 minecraft:stone`,
+  );
+  await rcon.command(
+    `${inside} run fill 993 251 993 1007 255 1007 minecraft:air`,
+  );
 }
 
 test("only listed players get into Skylands, by any route, and losing access moves them out", async ({
@@ -91,11 +96,11 @@ test("only listed players get into Skylands, by any route, and losing access mov
     await arrives(rcon, listed);
     await arrives(rcon, outsider);
     for (const player of [bot, secondBot]) {
-      const saved = waitForMessage(player, /Home sky/u);
+      const saved = waitForMessage(player, /Home sky/u, refresh);
       player.chat("/sethome sky");
       await saved;
     }
-    await rcon.command(`${inside} run spawnpoint ${outsider} 8 251 8`);
+    await rcon.command(`${inside} run spawnpoint ${outsider} 1000 251 1000`);
 
     // Taken off the list while inside.
     const sentOut = waitForMessage(secondBot, closed, refresh);
@@ -117,14 +122,24 @@ test("only listed players get into Skylands, by any route, and losing access mov
     expect(await inSkylands(rcon, outsider)).toBe(false);
 
     // A respawn point inside is not a way back in.
-    const respawned = new Promise<void>((resolve) => {
-      secondBot.once("respawn", () => {
-        resolve();
-      });
+    // Nobody can die in Spawn's safe zone.
+    await rcon.command(
+      `execute in minecraft:frontier run minecraft:tp ${outsider} 800.5 -60 800.5`,
+    );
+    let died = false;
+    secondBot.once("death", () => {
+      died = true;
     });
-    await rcon.command(`kill ${outsider}`);
-    await respawned;
-    await waitUntil("the outsider is alive again", () => secondBot.health > 0);
+    await waitUntil(
+      "the outsider can die and come back",
+      async () => {
+        if (died) return secondBot.health > 0;
+        await rcon.command(`minecraft:kill ${outsider}`);
+        await secondBot.waitForTicks(20);
+        return false;
+      },
+      refresh,
+    );
     expect(await inSkylands(rcon, outsider)).toBe(false);
 
     // The listed player comes and goes freely.
@@ -157,7 +172,7 @@ test("only listed players get into Skylands, by any route, and losing access mov
     expect(await inSkylands(rcon, outsider)).toBe(false);
   } finally {
     await setAccess(brain.port, { open: true, players: [] });
-    await rcon.command(`${inside} run forceload remove 8 8`);
+    await rcon.command(`${inside} run forceload remove 1000 1000`);
     if (returning !== undefined) await disconnectBot(returning);
   }
 }, 240_000);
