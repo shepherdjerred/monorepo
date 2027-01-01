@@ -10,7 +10,8 @@
     {
       "id": "stormMap",
       "title": "LiveMap",
-      "href": "https://livemap.ts-mc.net"
+      "href": "https://livemap.ts-mc.net",
+      "surface": "livemap"
     },
     {
       "id": "stormDocs",

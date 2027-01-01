@@ -1,8 +1,11 @@
 import { resolveTheme, themeCatalog } from "#src/catalog.ts";
 import { renderSiteNavigation, type SiteSection } from "#src/navigation.ts";
+import { startSiteHeader } from "#src/site-header.ts";
 import footer from "./footer.html?raw";
 import head from "./head.html?raw";
 import header from "./header.html?raw";
+
+const FORUM = "https://ts-mc.net";
 
 type StormTheme = (typeof themeCatalog.themes)[number];
 
@@ -105,7 +108,7 @@ export function renderSiteChrome(
   const theme = themeOn(now);
   const navigation = renderSiteNavigation({
     surface: site.surface,
-    forum: "https://ts-mc.net",
+    forum: FORUM,
     forumMenus: true,
     ...(site.sections === undefined ? {} : { sections: site.sections }),
     ...(site.tabs === undefined ? {} : { tabs: site.tabs }),
@@ -137,4 +140,65 @@ export function renderSiteChrome(
     (page, [marker, value]) => replaceMarker(page, marker, value),
     html,
   );
+}
+
+function part(parent: ParentNode, selector: string): HTMLElement {
+  const element = parent.querySelector<HTMLElement>(selector);
+  if (element === null)
+    throw new Error(`The Storm header is missing ${selector}`);
+  return element;
+}
+
+/**
+ * Adds the shared header to a page that fills the window, as the first thing
+ * in `#storm-theme-root`. It has no masthead and no forum search: the element
+ * returned, at the end of the navigation row, is for the page's own search.
+ *
+ * The adapter in `./browser` fills the root's `[data-storm-account]`, so that
+ * element moves into the header. The page serves this package's `assets` at
+ * `/storm/`.
+ */
+export function mountAppHeader(root: HTMLElement, now: Date): HTMLElement {
+  const theme = themeOn(now);
+  const navigation = renderSiteNavigation({
+    surface: "livemap",
+    forum: FORUM,
+    forumMenus: true,
+  });
+
+  const markers: readonly (readonly [marker: string, value: string])[] = [
+    ["__STORM_LOGO__", theme.logos.light],
+    ["<!-- storm:navigation -->", navigation.tabs],
+    ["<!-- storm:drawer-navigation -->", navigation.drawer],
+    [
+      "<!-- storm:account -->",
+      `<a href="${FORUM}/login/">Log in</a><a href="${FORUM}/register/">Register</a>`,
+    ],
+  ];
+  const html = markers.reduce(
+    (page, [marker, value]) => replaceMarker(page, marker, value),
+    header,
+  );
+  const chrome = new DOMParser().parseFromString(html, "text/html");
+  const bar = part(chrome, ".stormSiteHeader");
+  // These describe the page's theme root, which this page already has.
+  for (const name of bar.getAttributeNames())
+    if (name !== "class") bar.removeAttribute(name);
+  bar.dataset["stormMasthead"] = "none";
+  part(bar, ".stormSiteTop").remove();
+  part(bar, ".stormSiteSmallLogo").removeAttribute("tabindex");
+
+  const account = part(root, "[data-storm-account]");
+  account.hidden = false;
+  account.removeAttribute("aria-hidden");
+  const signedOut = part(bar, "[data-storm-account]");
+  // Until the adapter knows who is visiting; it may have answered already.
+  if (account.childElementCount === 0) account.append(...signedOut.childNodes);
+  signedOut.replaceWith(account);
+
+  const search = part(bar, ".stormSiteDiscovery");
+  search.replaceChildren();
+  root.prepend(part(chrome, ".stormSitePageHeader"));
+  startSiteHeader(bar, { sidebar: null });
+  return search;
 }

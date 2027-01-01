@@ -227,3 +227,17 @@ describe("shared Storm navigation", () => {
     ).toThrow("unique");
   });
 });
+
+describe("LiveMap in the shared navigation", () => {
+  test("gives LiveMap its own tab", () => {
+    const { tabs, drawer } = renderSiteNavigation({
+      surface: "livemap",
+      forum: "https://ts-mc.net",
+      forumMenus: true,
+    });
+    for (const html of [tabs, drawer]) {
+      expect(html).toContain('<a href="/" aria-current="page">LiveMap</a>');
+      expect(html.match(/aria-current/g)).toHaveLength(1);
+    }
+  });
+});
