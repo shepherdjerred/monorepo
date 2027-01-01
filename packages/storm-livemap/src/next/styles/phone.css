@@ -1,0 +1,372 @@
+/* The phone layout: the map fills the screen, and the shared menu's row
+   becomes a card over it. Every edge keeps clear of the notch. */
+@layer ui.app {
+  body:has(.lmPhone) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  }
+}
+#storm-theme-root:has(.lmPhone) {
+  --lm-top: env(safe-area-inset-top, 0px);
+  --lm-right: env(safe-area-inset-right, 0px);
+  --lm-bottom: env(safe-area-inset-bottom, 0px);
+  --lm-left: env(safe-area-inset-left, 0px);
+  --lm-bar-width: calc(100vw - 24px - var(--lm-left) - var(--lm-right));
+}
+:has(> #storm-theme-root .lmPhone) > #map-container,
+.lmPhone {
+  grid-area: 1 / 1;
+}
+
+/* The bar: menu, search and who is online */
+#storm-theme-root:has(.lmPhone) .stormSitePageHeader {
+  position: relative;
+  z-index: 2;
+  place-self: start;
+  width: var(--lm-bar-width);
+  margin: calc(10px + var(--lm-top)) 0 0 calc(12px + var(--lm-left));
+}
+#storm-theme-root:has(.lmPhone) .stormSiteHeader[data-storm-masthead] {
+  color: var(--storm-text-color);
+  background: var(--storm-content-bg);
+  border: 1px solid var(--storm-border-color);
+  border-top: 3px solid var(--storm-accent);
+  border-radius: 8px;
+  box-shadow: 0 3px 12px
+    color-mix(in srgb, var(--storm-masthead-shadow-color) 47%, transparent);
+}
+#storm-theme-root:has(.lmPhone) .stormSiteNavigation {
+  background: none;
+}
+#storm-theme-root:has(.lmPhone) .stormSiteHeader .stormSiteNavInner {
+  gap: 0;
+  padding: 0;
+}
+#storm-theme-root:has(.lmPhone) .stormSiteHeader .stormSiteSmallLogo {
+  display: none !important;
+}
+#storm-theme-root:has(.lmPhone) .stormSiteHeader .stormSiteMenuToggle {
+  flex: 0 0 50px;
+  width: 50px;
+  height: 50px;
+  color: inherit;
+  background: none;
+  border-radius: 5px 0 0 7px;
+}
+.stormSiteDiscovery:has(.lmGoBar) {
+  flex: 1;
+  min-width: 0;
+}
+.lmGoBar {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.stormSiteDiscovery .lmGoBar :is(.lmGo, .lmGoPlayers) {
+  min-height: 50px;
+  padding-block: 0;
+  color: inherit;
+  border-radius: 0;
+}
+.stormSiteDiscovery .lmGoBar .lmGo {
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  padding-inline: 12px;
+  color: var(--storm-text-color-muted);
+  border-left: 1px solid var(--storm-border-color-light);
+  font-size: 16px;
+  white-space: nowrap;
+}
+.stormSiteDiscovery .lmGoBar .lmGoPlayers {
+  gap: 0;
+  min-width: 44px;
+  padding-inline: 17px 10px;
+}
+.lmGoPlayers .lmHead {
+  width: 26px;
+  height: 26px;
+  margin-left: -7px;
+  border: 2px solid var(--storm-content-bg);
+}
+.lmFind .lmHeadPicture,
+.lmGoPlayers .lmHeadPicture {
+  width: 100%;
+  height: 100%;
+}
+#storm-theme-root:has(.lmPhone) .stormSiteDrawer {
+  box-sizing: content-box;
+  max-width: calc(100vw - 60px - var(--lm-left));
+  height: calc(100dvh - var(--lm-top) - var(--lm-bottom));
+  padding: var(--lm-top) 0 var(--lm-bottom) var(--lm-left);
+}
+
+/* Filters, over the map and in the search page */
+.lmChips {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.lmPhone > .lmChips {
+  position: absolute;
+  top: calc(72px + var(--lm-top));
+  right: 0;
+  left: 0;
+  padding: 0 calc(12px + var(--lm-right)) 10px calc(12px + var(--lm-left));
+}
+.lmChip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 13px;
+  color: var(--storm-text-color);
+  background: var(--storm-content-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: bold;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lmPhone > .lmChips > .lmChip {
+  box-shadow: 0 2px 8px
+    color-mix(in srgb, var(--storm-masthead-shadow-color) 40%, transparent);
+}
+.lmChip[aria-pressed="true"] {
+  color: var(--storm-button-primary-color);
+  background: var(--storm-button-primary-bg);
+  border-color: var(--storm-accent);
+}
+[data-storm-surface] .lmChip:focus-visible {
+  outline-offset: -3px;
+}
+[data-storm-surface] .lmChip[aria-pressed="true"]:focus-visible {
+  outline-color: currentColor;
+}
+
+/* The bottom: messages, coordinates, camera buttons and place cards */
+.lmPhone {
+  pointer-events: none;
+}
+.lmStage > .lmBottom {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.lmCorners {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 calc(10px + var(--lm-right)) calc(12px + var(--lm-bottom))
+    calc(10px + var(--lm-left));
+}
+.lmCorners:has(+ .lmDeck) {
+  padding-bottom: 0;
+}
+.lmCorner {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+.lmBottom :is(.lmToolGroup, .lmCoordinates, .lmDeck) {
+  pointer-events: auto;
+}
+.lmPhone .lmToolGroup {
+  flex: none;
+}
+.lmPhone .lmTool {
+  width: 46px;
+  height: 46px;
+}
+.lmPhone .lmCoordinates {
+  position: static;
+  align-items: center;
+  min-height: 44px;
+}
+:is(.lmPhone, .lmFind) .lmToast {
+  position: absolute;
+  top: calc(128px + var(--lm-top));
+  left: 50%;
+  z-index: 1;
+  max-width: calc(100% - 32px);
+  border-top: 3px solid var(--storm-accent);
+  border-radius: 0 0 6px 6px;
+  translate: -50%;
+}
+
+.lmDeck {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 14px calc(16px + var(--lm-right)) calc(12px + var(--lm-bottom))
+    calc(16px + var(--lm-left));
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+}
+.lmCard {
+  display: flex;
+  flex: 0 0 min(330px, 100% - 12px);
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 0 14px 12px;
+  background: var(--storm-content-bg);
+  color: var(--storm-text-color);
+  border: 1px solid var(--storm-border-color);
+  border-top: 3px solid var(--storm-accent);
+  border-radius: 8px;
+  box-shadow: var(--lm-shadow);
+  scroll-snap-align: center;
+}
+.lmCard:only-child {
+  margin: auto;
+}
+.lmCardTitle {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin: 0 -14px 10px;
+  padding-block: 0;
+  padding-right: 2px;
+  border-radius: 5px 5px 0 0;
+}
+.lmCardName {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.lmCardName:focus {
+  outline: none;
+}
+.lmCardButton {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.lmCardButton:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.lmFacts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  margin: 0 0 10px;
+  overflow: hidden;
+  background: var(--storm-border-color-light);
+  border: 1px solid var(--storm-border-color-light);
+  border-radius: 6px;
+}
+.lmFact {
+  min-width: 0;
+  padding: 7px 11px;
+  background: var(--storm-content-bg);
+}
+.lmFact:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.lmFactLabel {
+  font-size: 12px;
+}
+.lmFactValue {
+  margin: 0;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.lmCardActions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+/* One button fits beside its message. */
+.lmPhone .lmBanner:not(:has(> :nth-child(3))) {
+  flex-wrap: nowrap;
+}
+.lmPhone .lmBanner .lmButton {
+  min-height: 44px;
+}
+.lmPhone .lmCardActions .lmButton {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+/* On its side: the filters go beside the bar, and the cards to the left. */
+@media (orientation: landscape) {
+  #storm-theme-root:has(.lmPhone) {
+    --lm-bar-width: min(390px, 48vw);
+    --lm-deck-width: min(400px, 50vw);
+  }
+  /* Puts the middle of the map in the middle of what the cards leave free. */
+  :has(> #storm-theme-root .lmDeck) > #map-container {
+    margin-right: calc(-1 * min(400px, 50vw) - env(safe-area-inset-left, 0px));
+  }
+  .lmPhone > .lmChips {
+    top: calc(14px + var(--lm-top));
+    left: calc(20px + var(--lm-bar-width) + var(--lm-left));
+    padding-left: 0;
+  }
+  .lmStage > .lmBottom {
+    flex-direction: row-reverse;
+    align-items: end;
+    justify-content: space-between;
+  }
+  .lmCorners,
+  .lmCorners:has(+ .lmDeck) {
+    flex: 1;
+    justify-content: end;
+    min-width: 0;
+    padding-bottom: calc(12px + var(--lm-bottom));
+  }
+  .lmCorner {
+    justify-items: end;
+  }
+  .lmPhone .lmToolGroup {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lmPhone .lmTool:nth-child(2) {
+    border-top: 0;
+  }
+  .lmPhone .lmTool:nth-child(even) {
+    border-left: 1px solid var(--storm-border-color-light);
+  }
+  .lmDeck {
+    flex: none;
+    gap: 40px;
+    box-sizing: border-box;
+    width: calc(var(--lm-deck-width) + var(--lm-left));
+    padding-right: 16px;
+  }
+  .lmCard {
+    flex-basis: 100%;
+  }
+  :is(.lmPhone, .lmFind) .lmToast {
+    top: calc(72px + var(--lm-top));
+  }
+}

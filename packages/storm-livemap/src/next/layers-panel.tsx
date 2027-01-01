@@ -4,7 +4,6 @@ import type {
   MarkerItem,
   MarkerSetSummary,
 } from "#src/engine/livemap-contract.ts";
-import { DockPanel } from "#src/next/panels.tsx";
 import { cleanMarkerLabel } from "#src/worlds/search.ts";
 
 /** BlueMap's own set of player heads, which has the Players panel. */
@@ -21,6 +20,10 @@ const LAYER_COLOURS: ReadonlyMap<string, string> = new Map([
   ["camps", "#e0a045"],
   ["border", "#e03c31"],
 ]);
+
+export function layerColour(id: string): string | undefined {
+  return LAYER_COLOURS.get(id.replace(/^thestorm-/u, ""));
+}
 
 function Places({
   label,
@@ -91,12 +94,21 @@ function Layer({
   const isPlayers = layer.id === PLAYER_SET_ID;
   const label = isPlayers ? "Player heads" : layer.label;
   const places = isPlayers ? [] : layer.markers.filter(({ listed }) => listed);
-  const colour = LAYER_COLOURS.get(layer.id.replace(/^thestorm-/u, ""));
   const name = (
     <>
-      <span className="lmSwatch" style={{ backgroundColor: colour }} />
-      <strong>{label}</strong>
-      {isPlayers ? null : <span className="lmMuted">{layer.count}</span>}
+      <span
+        className="lmSwatch"
+        style={{ backgroundColor: layerColour(layer.id) }}
+      />
+      <strong className="lmLayerLabel">{label}</strong>
+      {isPlayers ? null : (
+        <span className="lmMuted">
+          {layer.count}
+          <span className="lmUnit">
+            {layer.count === 1 ? " place" : " places"}
+          </span>
+        </span>
+      )}
     </>
   );
   return (
@@ -136,33 +148,28 @@ function Layer({
   );
 }
 
-export function LayersPanel({
+/** The world's layers, which open to the places in them. */
+export function LayersList({
   layers,
-  startsOpen,
   onToggleLayer,
   onGoTo,
 }: {
   readonly layers: readonly MarkerSetSummary[];
-  readonly startsOpen: boolean;
   readonly onToggleLayer: (setId: string, visible: boolean) => void;
   readonly onGoTo: (place: MarkerItem) => void;
 }): React.JSX.Element {
-  return (
-    <DockPanel title="Layers" startsOpen={startsOpen}>
-      {layers.length === 0 ? (
-        <p className="lmNote">This world has nothing marked on it.</p>
-      ) : (
-        <ul className="lmLayers">
-          {layers.map((layer) => (
-            <Layer
-              key={layer.id}
-              layer={layer}
-              onToggle={onToggleLayer}
-              onGoTo={onGoTo}
-            />
-          ))}
-        </ul>
-      )}
-    </DockPanel>
+  return layers.length === 0 ? (
+    <p className="lmNote">This world has nothing marked on it.</p>
+  ) : (
+    <ul className="lmLayers">
+      {layers.map((layer) => (
+        <Layer
+          key={layer.id}
+          layer={layer}
+          onToggle={onToggleLayer}
+          onGoTo={onGoTo}
+        />
+      ))}
+    </ul>
   );
 }

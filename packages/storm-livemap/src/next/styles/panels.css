@@ -48,6 +48,10 @@
   border: 1px solid var(--storm-border-color);
   border-radius: 3px;
 }
+/* The phone layout has room to say what is counted. */
+.lmUnit {
+  display: none;
+}
 .lmChevron {
   flex: none;
   margin-left: auto;

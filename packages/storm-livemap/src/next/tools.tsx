@@ -11,9 +11,9 @@ import {
   Plus,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { ViewMode } from "#src/engine/livemap-contract.ts";
+import type { MapSummary, ViewMode } from "#src/engine/livemap-contract.ts";
 
-function Tool({
+export function Tool({
   label,
   onClick,
   children,
@@ -30,6 +30,27 @@ function Tool({
       </button>
     </Tooltip>
   );
+}
+
+/** Flying takes a keyboard and a mouse, which only-touch devices lack. */
+const POINTS_PRECISELY = "(any-pointer: fine)";
+
+/** The views a world allows on this device. */
+export function usableViews(map: MapSummary | undefined): readonly ViewMode[] {
+  const views: ViewMode[] = [];
+  if (map?.flatView !== false) {
+    views.push("flat");
+  }
+  if (map?.perspectiveView !== false) {
+    views.push("perspective");
+  }
+  if (
+    map?.freeFlightView !== false &&
+    globalThis.matchMedia(POINTS_PRECISELY).matches
+  ) {
+    views.push("free");
+  }
+  return views;
 }
 
 const VIEWS: readonly { readonly mode: ViewMode; readonly label: string }[] = [

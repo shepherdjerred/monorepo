@@ -3,12 +3,15 @@ import "@shepherdjerred/storm-theme/site.css";
 import "@shepherdjerred/storm-theme/react.css";
 import { mountAppHeader } from "@shepherdjerred/storm-theme/chrome";
 import { keepMapSized } from "#src/engine/map-size.ts";
+import { startWithPhoneDetail } from "#src/engine/phone-detail.ts";
 import { mountApp } from "#src/mount-app.tsx";
 import { NextApp } from "#src/next/app.tsx";
 import "#src/styles/tokens.css";
 import "#src/styles/livemap-markers.css";
 import "#src/next/styles/frame.css";
 import "#src/next/styles/panels.css";
+import "#src/next/styles/find.css";
+import "#src/next/styles/phone.css";
 import "#src/next/styles/search.css";
 
 function pageElement(selector: string): HTMLElement {
@@ -19,7 +22,13 @@ function pageElement(selector: string): HTMLElement {
   return element;
 }
 
+// The phone layout keeps its parts clear of the notch itself.
+pageElement('meta[name="viewport"]').setAttribute(
+  "content",
+  "width=device-width, initial-scale=1, viewport-fit=cover",
+);
 keepMapSized(pageElement("#map-container"));
+startWithPhoneDetail();
 const searchSlot = mountAppHeader(pageElement("#storm-theme-root"), new Date());
 
 mountApp((map) => <NextApp {...map} searchSlot={searchSlot} />);

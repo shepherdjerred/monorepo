@@ -36,12 +36,15 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/** What opens search, which is a text field or stands in for one. */
+export type SearchTarget = Pick<HTMLInputElement, "focus" | "select">;
+
 /** `/` and Ctrl/Cmd+K focus search; Escape closes whatever is open. */
 export function useLiveMapShortcuts({
   searchInputRef,
   onEscape,
 }: {
-  readonly searchInputRef: RefObject<HTMLInputElement | null>;
+  readonly searchInputRef: RefObject<SearchTarget | null>;
   readonly onEscape: () => void;
 }): void {
   useEffect(() => {
@@ -284,15 +287,23 @@ export function useLiveMapActions({
   );
 
   const handleFlyToMarker = useCallback(
-    (marker: MarkerItem) => {
+    (
+      marker: MarkerItem,
+      {
+        distance = 140,
+        quiet = false,
+      }: { distance?: number; quiet?: boolean } = {},
+    ) => {
       runEngineAction(`Couldn't center on ${marker.label}`, async () => {
         await engine.flyTo(
           marker.position.x,
           marker.position.y,
           marker.position.z,
-          140,
+          distance,
         );
-        showToast(`Centered on ${marker.label}`);
+        if (!quiet) {
+          showToast(`Centered on ${marker.label}`);
+        }
       });
     },
     [engine, runEngineAction, showToast],
@@ -373,3 +384,5 @@ export function useLiveMapActions({
     resetAllSettings,
   };
 }
+
+export type LiveMapActions = ReturnType<typeof useLiveMapActions>;

@@ -6,7 +6,6 @@ import type {
   LiveMapEngine,
   RenderSettings,
 } from "#src/engine/livemap-contract.ts";
-import { DockPanel } from "#src/next/panels.tsx";
 import {
   getStormThemeCatalog,
   useStormTheme,
@@ -31,7 +30,7 @@ const QUALITY: readonly Choice<number>[] = [
   { value: 2, label: "Crisp" },
 ];
 
-function Choices<Value extends string | number>({
+export function Choices<Value extends string | number>({
   label,
   value,
   choices,
@@ -175,11 +174,12 @@ function Look(): React.JSX.Element {
 }
 
 /** How the site and the map look, and how the map is moved around. */
-export function DisplayPanel({
+export function DisplaySettings({
   engine,
   renderSettings,
   controlsSettings,
   canFly,
+  onSetDetail = engine.setSuperSampling,
   onReset,
 }: {
   readonly engine: LiveMapEngine;
@@ -187,103 +187,102 @@ export function DisplayPanel({
   readonly controlsSettings: ControlsSettings;
   /** Mouse speed and direction only change flying. */
   readonly canFly: boolean;
+  readonly onSetDetail?: (scale: number) => void;
   readonly onReset: () => void;
 }): React.JSX.Element {
   const { hiresDistance, lowresDistance } = renderSettings;
   return (
-    <DockPanel title="Display">
-      <div className="lmPanelBody lmDisplay">
-        <Look />
+    <div className="lmPanelBody lmDisplay">
+      <Look />
 
-        <h3 className="lmDisplayHeading">Sunlight</h3>
-        <Choices
-          label="Sunlight"
-          value={renderSettings.sunlight}
-          choices={SUNLIGHT}
-          onChange={engine.setSunlight}
-        />
-        <Slider
-          label="Strength"
-          value={Math.round(renderSettings.sunlight * 100)}
-          text={`${String(Math.round(renderSettings.sunlight * 100))}%`}
-          range={[15, 100, 1]}
-          onChange={(percent) => {
-            engine.setSunlight(percent / 100);
-          }}
-        />
+      <h3 className="lmDisplayHeading">Sunlight</h3>
+      <Choices
+        label="Sunlight"
+        value={renderSettings.sunlight}
+        choices={SUNLIGHT}
+        onChange={engine.setSunlight}
+      />
+      <Slider
+        label="Strength"
+        value={Math.round(renderSettings.sunlight * 100)}
+        text={`${String(Math.round(renderSettings.sunlight * 100))}%`}
+        range={[15, 100, 1]}
+        onChange={(percent) => {
+          engine.setSunlight(percent / 100);
+        }}
+      />
 
-        <h3 className="lmDisplayHeading">Detail</h3>
-        <Choices
-          label="Detail"
-          value={renderSettings.superSampling}
-          choices={QUALITY}
-          onChange={engine.setSuperSampling}
-        />
-        <Slider
-          label="Sharp terrain"
-          value={hiresDistance}
-          text={`${String(Math.round(hiresDistance))} blocks`}
-          range={[50, 500, 10]}
-          onChange={(blocks) => {
-            engine.setViewDistances(blocks, lowresDistance);
-          }}
-        />
-        <Slider
-          label="Distant terrain"
-          value={lowresDistance}
-          text={`${String(Math.round(lowresDistance))} blocks`}
-          range={[500, 5000, 100]}
-          onChange={(blocks) => {
-            engine.setViewDistances(hiresDistance, blocks);
-          }}
-        />
-        <Check
-          checked={renderSettings.chunkBorders}
-          onChange={engine.setChunkBorders}
-        >
-          Chunk borders
-        </Check>
-        <Check
-          checked={renderSettings.pauseTileLoading}
-          onChange={engine.setPauseTileLoading}
-        >
-          Pause loading while moving
-        </Check>
+      <h3 className="lmDisplayHeading">Detail</h3>
+      <Choices
+        label="Detail"
+        value={renderSettings.superSampling}
+        choices={QUALITY}
+        onChange={onSetDetail}
+      />
+      <Slider
+        label="Sharp terrain"
+        value={hiresDistance}
+        text={`${String(Math.round(hiresDistance))} blocks`}
+        range={[50, 500, 10]}
+        onChange={(blocks) => {
+          engine.setViewDistances(blocks, lowresDistance);
+        }}
+      />
+      <Slider
+        label="Distant terrain"
+        value={lowresDistance}
+        text={`${String(Math.round(lowresDistance))} blocks`}
+        range={[500, 5000, 100]}
+        onChange={(blocks) => {
+          engine.setViewDistances(hiresDistance, blocks);
+        }}
+      />
+      <Check
+        checked={renderSettings.chunkBorders}
+        onChange={engine.setChunkBorders}
+      >
+        Chunk borders
+      </Check>
+      <Check
+        checked={renderSettings.pauseTileLoading}
+        onChange={engine.setPauseTileLoading}
+      >
+        Pause loading while moving
+      </Check>
 
-        <h3 className="lmDisplayHeading">Controls</h3>
-        {canFly ? (
-          <>
-            <Slider
-              label="Fly mouse speed"
-              value={controlsSettings.mouseSensitivity}
-              text={`${controlsSettings.mouseSensitivity.toFixed(1)}×`}
-              range={[0.5, 2.5, 0.1]}
-              onChange={(mouseSensitivity) => {
-                engine.setControlsSettings({ mouseSensitivity });
-              }}
-            />
-            <Check
-              checked={controlsSettings.invertMouse}
-              onChange={(invertMouse) => {
-                engine.setControlsSettings({ invertMouse });
-              }}
-            >
-              Invert mouse when flying
-            </Check>
-          </>
-        ) : null}
-        <Check
-          checked={controlsSettings.screenshotToClipboard}
-          onChange={(screenshotToClipboard) => {
-            engine.setControlsSettings({ screenshotToClipboard });
-          }}
-        >
-          Copy pictures to clipboard
-        </Check>
-        <button type="button" className="lmButton" onClick={onReset}>
-          Reset map settings
-        </button>
-      </div>
-    </DockPanel>
+      <h3 className="lmDisplayHeading">Controls</h3>
+      {canFly ? (
+        <>
+          <Slider
+            label="Fly mouse speed"
+            value={controlsSettings.mouseSensitivity}
+            text={`${controlsSettings.mouseSensitivity.toFixed(1)}×`}
+            range={[0.5, 2.5, 0.1]}
+            onChange={(mouseSensitivity) => {
+              engine.setControlsSettings({ mouseSensitivity });
+            }}
+          />
+          <Check
+            checked={controlsSettings.invertMouse}
+            onChange={(invertMouse) => {
+              engine.setControlsSettings({ invertMouse });
+            }}
+          >
+            Invert mouse when flying
+          </Check>
+        </>
+      ) : null}
+      <Check
+        checked={controlsSettings.screenshotToClipboard}
+        onChange={(screenshotToClipboard) => {
+          engine.setControlsSettings({ screenshotToClipboard });
+        }}
+      >
+        Copy pictures to clipboard
+      </Check>
+      <button type="button" className="lmButton" onClick={onReset}>
+        Reset map settings
+      </button>
+    </div>
   );
 }

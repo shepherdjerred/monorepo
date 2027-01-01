@@ -25,6 +25,26 @@ export function DockPanel({
   );
 }
 
+/** A player's head, or their initial until it loads. */
+export function Head({
+  player,
+}: {
+  readonly player: OnlinePlayer;
+}): React.JSX.Element {
+  return (
+    <Avatar.Root className="lmHead" aria-hidden="true">
+      <Avatar.Image
+        className="lmHeadPicture"
+        src={player.headUrl}
+        alt=""
+        width={24}
+        height={24}
+      />
+      <Avatar.Fallback>{player.name.slice(0, 1)}</Avatar.Fallback>
+    </Avatar.Root>
+  );
+}
+
 function PlayerRow({
   player,
   following,
@@ -38,10 +58,7 @@ function PlayerRow({
 }): React.JSX.Element {
   return (
     <li className="lmPlayer">
-      <Avatar.Root className="lmHead" aria-hidden="true">
-        <Avatar.Image src={player.headUrl} alt="" width={24} height={24} />
-        <Avatar.Fallback>{player.name.slice(0, 1)}</Avatar.Fallback>
-      </Avatar.Root>
+      <Head player={player} />
       <div className="lmPlayerName">
         <strong>{player.name}</strong>
         <span className="lmMuted">
@@ -76,12 +93,12 @@ function PlayerRow({
   );
 }
 
-export function PlayersPanel({
+/** Who is online, and which of them the visitor is. */
+export function PlayersList({
   players,
   followingPlayerUuid,
   rememberedName,
   nameInputRef,
-  startsOpen,
   onFollowPlayer,
   onStopFollowing,
   onRememberPlayer,
@@ -90,7 +107,6 @@ export function PlayersPanel({
   readonly followingPlayerUuid: string | null;
   readonly rememberedName: string;
   readonly nameInputRef: RefObject<HTMLInputElement | null>;
-  readonly startsOpen: boolean;
   readonly onFollowPlayer: (player: OnlinePlayer) => void;
   readonly onStopFollowing: () => void;
   readonly onRememberPlayer: (identity: {
@@ -114,10 +130,7 @@ export function PlayersPanel({
     );
   };
   return (
-    <DockPanel
-      title={`Players · ${String(players.length)}`}
-      startsOpen={startsOpen}
-    >
+    <>
       {players.length === 0 ? (
         <p className="lmNote">Nobody is online right now.</p>
       ) : (
@@ -156,41 +169,39 @@ export function PlayersPanel({
           Save
         </button>
       </form>
-    </DockPanel>
+    </>
   );
 }
 
-export function AboutPanel({
+export function About({
   engineVersion,
 }: {
   readonly engineVersion: string | null;
 }): React.JSX.Element {
   return (
-    <DockPanel title="About this map">
-      <div className="lmPanelBody">
-        <p className="lmText">
-          Not an official Minecraft product. Not approved by or associated with
-          Mojang or Microsoft.
-        </p>
-        <p className="lmText">
-          Map drawn by{" "}
-          <a className="lmLink" href="https://bluemap.bluecolored.de/">
-            {engineVersion === null ? "BlueMap" : `BlueMap ${engineVersion}`}
-          </a>
-          .
-        </p>
-        <p className="lmText">
-          <a className="lmLink" href="https://docs.ts-mc.net/survival/livemap/">
-            LiveMap guide
-          </a>
-        </p>
-        <p className="lmText">
-          This is a preview of the new LiveMap.{" "}
-          <a className="lmLink" href="./">
-            Use the current design
-          </a>
-        </p>
-      </div>
-    </DockPanel>
+    <div className="lmPanelBody">
+      <p className="lmText">
+        Not an official Minecraft product. Not approved by or associated with
+        Mojang or Microsoft.
+      </p>
+      <p className="lmText">
+        Map drawn by{" "}
+        <a className="lmLink" href="https://bluemap.bluecolored.de/">
+          {engineVersion === null ? "BlueMap" : `BlueMap ${engineVersion}`}
+        </a>
+        .
+      </p>
+      <p className="lmText">
+        <a className="lmLink" href="https://docs.ts-mc.net/survival/livemap/">
+          LiveMap guide
+        </a>
+      </p>
+      <p className="lmText">
+        This is a preview of the new LiveMap.{" "}
+        <a className="lmLink" href="./">
+          Use the current design
+        </a>
+      </p>
+    </div>
   );
 }

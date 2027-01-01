@@ -1,10 +1,6 @@
 import { useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
-import type {
-  LiveMapEngine,
-  MapSummary,
-  ViewMode,
-} from "#src/engine/livemap-contract.ts";
+import type { LiveMapEngine } from "#src/engine/livemap-contract.ts";
 import {
   useLiveMapActions,
   useLiveMapShortcuts,
@@ -13,37 +9,25 @@ import {
   useWorldPlayers,
   type ReadPlayersIn,
 } from "#src/engine/use-world-players.ts";
-import { DisplayPanel } from "#src/next/display-panel.tsx";
-import { LayersPanel, PLAYER_SET_ID } from "#src/next/layers-panel.tsx";
+import { DisplaySettings } from "#src/next/display-panel.tsx";
+import { LayersList, PLAYER_SET_ID } from "#src/next/layers-panel.tsx";
 import { MapSearch } from "#src/next/map-search.tsx";
-import { AboutPanel, PlayersPanel } from "#src/next/panels.tsx";
+import { About, DockPanel, PlayersList } from "#src/next/panels.tsx";
 import { Coordinates, StatusBanner, Toast } from "#src/next/status.tsx";
-import { Tools } from "#src/next/tools.tsx";
+import { Tools, usableViews } from "#src/next/tools.tsx";
 import { WorldBar } from "#src/next/world-bar.tsx";
 import { getStormWorldName } from "#src/worlds/storm-worlds.ts";
 
-/** Below this the panels sit under the map's tools, so they start closed. */
-const NARROW = "(width <= 800px)";
+/** The open panels would cover much of a smaller map. */
+const NARROW = "(width <= 960px)";
 
-/** Flying takes a keyboard and a mouse, which only-touch devices lack. */
-const POINTS_PRECISELY = "(any-pointer: fine)";
-
-function usableViews(map: MapSummary | undefined): readonly ViewMode[] {
-  const views: ViewMode[] = [];
-  if (map?.flatView !== false) {
-    views.push("flat");
-  }
-  if (map?.perspectiveView !== false) {
-    views.push("perspective");
-  }
-  if (
-    map?.freeFlightView !== false &&
-    globalThis.matchMedia(POINTS_PRECISELY).matches
-  ) {
-    views.push("free");
-  }
-  return views;
-}
+export type FrameProps = {
+  readonly engine: LiveMapEngine;
+  readonly mockPreview: boolean;
+  /** The place for the search box in the shared menu. */
+  readonly searchSlot: HTMLElement;
+  readonly readPlayersIn: ReadPlayersIn;
+};
 
 /**
  * The shared menu and the world bar take their own rows above the map.
@@ -54,13 +38,7 @@ export function Frame({
   mockPreview,
   searchSlot,
   readPlayersIn,
-}: {
-  readonly engine: LiveMapEngine;
-  readonly mockPreview: boolean;
-  /** The place for the search box in the shared menu. */
-  readonly searchSlot: HTMLElement;
-  readonly readPlayersIn: ReadPlayersIn;
-}): React.JSX.Element {
+}: FrameProps): React.JSX.Element {
   const searchRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
@@ -120,47 +98,43 @@ export function Frame({
           onToggleFullscreen={actions.toggleFullscreen}
         />
         <div className="lmMessages">
-          <StatusBanner
-            followingPlayerName={snapshot.followingPlayerName}
-            viewMode={snapshot.viewMode}
-            centeredPlayer={autoLocate.centeredPlayer}
-            disambiguationPlayers={autoLocate.disambiguationPlayers}
-            onStopFollowing={actions.stopFollowingFromBanner}
-            onStopFlying={() => {
-              engine.setViewMode("perspective");
-            }}
-            onFollowPlayer={actions.followPlayer}
-            onNotMe={autoLocate.clearNotMe}
-            onChoosePlayer={actions.chooseDisambiguatedPlayer}
-            onDismiss={autoLocate.dismissBanner}
-          />
+          <StatusBanner engine={engine} actions={actions} />
           <Toast message={actions.toastMessage} />
         </div>
         <aside className="lmPanels" aria-label="Map panels">
-          <PlayersPanel
-            players={players}
-            followingPlayerUuid={snapshot.followingPlayerUuid}
-            rememberedName={autoLocate.rememberedIdentity?.name ?? ""}
-            nameInputRef={nameRef}
+          <DockPanel
+            title={`Players · ${String(players.length)}`}
             startsOpen={startsOpen}
-            onFollowPlayer={actions.followPlayer}
-            onStopFollowing={actions.stopFollowing}
-            onRememberPlayer={autoLocate.rememberPlayer}
-          />
-          <LayersPanel
-            layers={snapshot.markerSets}
-            startsOpen={startsOpen}
-            onToggleLayer={engine.toggleMarkerSet}
-            onGoTo={actions.flyToMarker}
-          />
-          <DisplayPanel
-            engine={engine}
-            renderSettings={snapshot.renderSettings}
-            controlsSettings={snapshot.controlsSettings}
-            canFly={views.includes("free")}
-            onReset={actions.resetAllSettings}
-          />
-          <AboutPanel engineVersion={snapshot.engineVersion} />
+          >
+            <PlayersList
+              players={players}
+              followingPlayerUuid={snapshot.followingPlayerUuid}
+              rememberedName={autoLocate.rememberedIdentity?.name ?? ""}
+              nameInputRef={nameRef}
+              onFollowPlayer={actions.followPlayer}
+              onStopFollowing={actions.stopFollowing}
+              onRememberPlayer={autoLocate.rememberPlayer}
+            />
+          </DockPanel>
+          <DockPanel title="Layers" startsOpen={startsOpen}>
+            <LayersList
+              layers={snapshot.markerSets}
+              onToggleLayer={engine.toggleMarkerSet}
+              onGoTo={actions.flyToMarker}
+            />
+          </DockPanel>
+          <DockPanel title="Display">
+            <DisplaySettings
+              engine={engine}
+              renderSettings={snapshot.renderSettings}
+              controlsSettings={snapshot.controlsSettings}
+              canFly={views.includes("free")}
+              onReset={actions.resetAllSettings}
+            />
+          </DockPanel>
+          <DockPanel title="About this map">
+            <About engineVersion={snapshot.engineVersion} />
+          </DockPanel>
         </aside>
         {activeMap === undefined ? null : (
           <Coordinates
