@@ -89,6 +89,7 @@ import { ddnsActivities } from "./infra/ddns.ts";
 import { analyticsActivities } from "./infra/analytics/index.ts";
 import { antispamActivities } from "./infra/antispam.ts";
 import { gitBackupActivities } from "./repo/git-backup.ts";
+import { irisBackupActivities } from "./repo/iris-backup.ts";
 import { monarchActivities } from "./monarch/monarch-export.ts";
 import { financeActivities } from "./finance/index.ts";
 
@@ -167,6 +168,7 @@ export const opsWorkerActivities = {
 export const repoActivities = {
   ...renovateAutomationActivities,
   ...gitBackupActivities,
+  ...irisBackupActivities,
   ...ciMaintenanceActivities,
   ...ciExtendedVerifyActivities,
   ...ciExtendedVerifyEvidenceActivities,

@@ -956,16 +956,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 191939,
-        "modules": 1209,
-        "transitivePairs": 17717,
+        "sourceLines": 194064,
+        "modules": 1220,
+        "transitivePairs": 17788,
         "edgesPerModule": 3.06,
-        "exports": 5421,
+        "exports": 5485,
         "entryPoints": 0,
         "versionedIds": 56,
         "workspaceDeps": 37
       },
-      "reason": "1. Requirement: retire legacy Temporal personal-agent, agent-task, agent-chat, and Photon chat workflows, activities, schedules, and runner wrappers replaced by Iris on jobs. 2. Existing module: net reduction across every metric (sourceLines 204276 -> 190573, modules 1290 -> 1205, transitivePairs 19420 -> 17659, exports 5851 -> 5389, versionedIds 89 -> 56). 3. Deleted in exchange: deleted all personal-agent, agent-task, agent-chat, and Photon chat workflows, activities, schedules, Claude runner, and pass-through agent-runner/run.ts wrapper."
+      "reason": "1. Requirement: Iris's chats and memory need a daily encrypted copy in S3 (AI-2712), and scheduled work belongs in Temporal. 2. Existing module: one small activity, workflow and schedule beside the other maintenance backups, using the shared S3, metrics and timeout helpers. This PR adds 221 of the lines; the rest is growth already on main since the last baseline. 3. Deleted in exchange: nothing; no other job copied this data. sourceLines 191939 -> 194064, modules 1209 -> 1220, transitivePairs 17717 -> 17788, exports 5421 -> 5485."
     },
     "packages/test-engine": {
       "mode": "growing",

@@ -144,6 +144,8 @@ export const PlatformModelSchema = z
       defaultProxyTags: z.array(tailscaleTag).min(1),
       /** Every tag the tailnet policy assigns an owner. */
       tags: z.array(tailscaleTag).min(1),
+      /** Machines outside the cluster that a cluster workload calls by name. */
+      personalHosts: z.array(dnsLabel),
     }),
     seaweedfs: z.strictObject({
       namespace: dnsLabel,
@@ -509,9 +511,8 @@ export function consumedBucket(
   );
 }
 
-/** Every host the model puts on the tailnet: services, then agent workers. */
+/** Every tailnet host the model names: services, agent workers, other machines. */
 export function declaredTailnetHosts(model: PlatformModel): Set<string> {
-  return new Set(
-    [...model.tailnetServices, ...model.agentWorkers].map(({ host }) => host),
-  );
+  const named = [...model.tailnetServices, ...model.agentWorkers];
+  return new Set([...named.map((n) => n.host), ...model.tailnet.personalHosts]);
 }

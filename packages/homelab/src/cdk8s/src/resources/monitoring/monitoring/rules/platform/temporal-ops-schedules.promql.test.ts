@@ -9,6 +9,7 @@ import {
   DDNS_UPDATE_FAILING_EXPR,
   GIT_BACKUP_REPO_FAILED_EXPR,
   GIT_BACKUP_STALE_EXPR,
+  IRIS_BACKUP_STALE_EXPR,
   MONARCH_EXPORT_AUTH_EXPIRED_EXPR,
   MONARCH_EXPORT_STALE_EXPR,
   STORM_REDDIT_OUTREACH_HOLD_EXPR,
@@ -59,6 +60,7 @@ describe("Temporal DDNS, Git-Backup, and Storm promotion alert rules", () => {
     expect(alertNames).toContain("DdnsUpdateFailing");
     expect(alertNames).toContain("GitBackupStale");
     expect(alertNames).toContain("GitBackupRepoFailed");
+    expect(alertNames).toContain("IrisBackupStale");
     expect(alertNames).toContain("MonarchExportAuthExpired");
     expect(alertNames).toContain("MonarchExportStale");
     expect(alertNames).toContain("StormRedditOutreachAccountHold");
@@ -68,6 +70,7 @@ describe("Temporal DDNS, Git-Backup, and Storm promotion alert rules", () => {
     expect(localGroups.map((group) => group.name)).toEqual([
       "temporal-ddns",
       "temporal-git-backup",
+      "temporal-iris-backup",
       "temporal-monarch-export",
       "storm-promotion",
     ]);
@@ -106,6 +109,10 @@ describe("Temporal DDNS, Git-Backup, and Storm promotion alert rules", () => {
               values: "1x7",
             },
             {
+              series: "iris_backup_last_success_timestamp_seconds",
+              values: "1800x7",
+            },
+            {
               series: "monarch_export_last_success_timestamp_seconds",
               values: "1800x7",
             },
@@ -130,6 +137,7 @@ describe("Temporal DDNS, Git-Backup, and Storm promotion alert rules", () => {
               exp_samples: [],
             },
             { expr: GIT_BACKUP_STALE_EXPR, eval_time: "30m", exp_samples: [] },
+            { expr: IRIS_BACKUP_STALE_EXPR, eval_time: "30m", exp_samples: [] },
             {
               expr: GIT_BACKUP_REPO_FAILED_EXPR,
               eval_time: "30m",
@@ -204,6 +212,11 @@ describe("Temporal DDNS, Git-Backup, and Storm promotion alert rules", () => {
             },
             {
               expr: GIT_BACKUP_STALE_EXPR,
+              eval_time: "30m",
+              exp_samples: [{ labels: "{}", value: 1 }],
+            },
+            {
+              expr: IRIS_BACKUP_STALE_EXPR,
               eval_time: "30m",
               exp_samples: [{ labels: "{}", value: 1 }],
             },

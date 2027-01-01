@@ -454,6 +454,7 @@ export class SeaweedfsStack extends HomelabStack {
       { env: "DISCORD_ARCHIVE_S3_BUCKET" },
       { env: "RWF_ARCHIVE_S3_BUCKET" },
       { env: "GIT_BACKUP_S3_BUCKET", namespace: "temporal" },
+      { env: "IRIS_BACKUP_S3_BUCKET", namespace: "temporal" },
       { env: "MONARCH_EXPORT_S3_BUCKET", namespace: "temporal" },
     ];
     for (const spec of protectedConsumed)

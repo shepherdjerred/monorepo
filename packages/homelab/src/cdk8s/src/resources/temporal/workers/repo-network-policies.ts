@@ -3,6 +3,7 @@ import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/impor
 import {
   alertmanagerPeer,
   flagsManagementEgress,
+  tailnetPeer,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { ALERTMANAGER_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
@@ -11,6 +12,8 @@ import {
   FEEDS_ENDPOINT,
   ORANGE_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+
+import { IRIS_BACKUP_PORT } from "./worker-secrets.ts";
 
 export function createTemporalRepoWorkerNetworkPolicies(
   chart: Chart,
@@ -59,6 +62,17 @@ export function createTemporalRepoWorkerNetworkPolicies(
           ports: [ORANGE_INTERNAL_ENDPOINT.tcp()],
         },
       ],
+    },
+  });
+
+  // The Iris host is a tailnet device, not a cluster service. The tailnet
+  // policy limits this to the same port on admin devices.
+  new KubeNetworkPolicy(chart, "temporal-repo-iris-backup-netpol", {
+    metadata: { name: "temporal-repo-iris-backup-netpol" },
+    spec: {
+      podSelector: { matchLabels: { component: "repo-worker" } },
+      policyTypes: ["Egress"],
+      egress: [{ to: [tailnetPeer()], ports: [tcp(IRIS_BACKUP_PORT)] }],
     },
   });
 

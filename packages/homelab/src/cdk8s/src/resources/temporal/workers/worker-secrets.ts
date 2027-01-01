@@ -1,11 +1,16 @@
 import type { Chart } from "cdk8s";
 import { EnvValue, Secret, Volume, type ISecret } from "cdk8s-plus-31";
+import { tailnetFqdn } from "homelab/src/platform-model.ts";
 import {
   DELIVERY_ENDPOINT,
   FEEDS_ENDPOINT,
   ORANGE_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { seaweedfsS3 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+
+/** The Iris host serves encrypted backups here, and nothing else. */
+export const IRIS_BACKUP_PORT = 8446;
 
 /** Read-only Delivery API access for the infra worker's agent dispatches. */
 export function deliveryReadEnv(secret: ISecret): Record<string, EnvValue> {
@@ -215,12 +220,24 @@ export function createRepoWorkerServiceSecrets(chart: Chart) {
     "temporal-orange-auth-secret",
     orangeAuthItem.name,
   );
-  return { feedsAuthSecret, orangeAuthSecret };
+  const irisBackupItem = onePasswordSecret(
+    chart,
+    "temporal-iris-backup-1p",
+    "bzirwwkixgorh4mbv6hvdeyq3q",
+    { name: "temporal-iris-backup" },
+  );
+  const irisBackupSecret = Secret.fromSecretName(
+    chart,
+    "temporal-iris-backup-secret",
+    irisBackupItem.name,
+  );
+  return { feedsAuthSecret, orangeAuthSecret, irisBackupSecret };
 }
 
 export function repoWorkerServiceEnv(props: {
   feedsAuthSecret: ISecret;
   orangeAuthSecret: ISecret;
+  irisBackupSecret: ISecret;
 }): Record<string, EnvValue> {
   return {
     FEEDS_URL: EnvValue.fromValue(FEEDS_ENDPOINT.url),
@@ -233,5 +250,13 @@ export function repoWorkerServiceEnv(props: {
       secret: props.orangeAuthSecret,
       key: "ORANGE_MACHINE_TOKEN",
     }),
+    IRIS_BACKUP_URL: EnvValue.fromValue(
+      `https://${tailnetFqdn("jobs")}:${String(IRIS_BACKUP_PORT)}/backup`,
+    ),
+    IRIS_BACKUP_TOKEN: EnvValue.fromSecretValue({
+      secret: props.irisBackupSecret,
+      key: "password",
+    }),
+    ...seaweedfsS3.bucketEnv("IRIS_BACKUP_S3_BUCKET", "temporal"),
   };
 }

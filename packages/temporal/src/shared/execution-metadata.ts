@@ -154,6 +154,7 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runMergeTick: "repo",
   // TASK_QUEUES.REPO_AUTOMATION
   runGitBackupWorkflow: "repo",
+  runIrisBackupWorkflow: "repo",
   runLlmCatalogRefresh: "repo",
   fetchSkillCappedManifest: "repo",
   runFeedsRefreshWorkflow: "repo",

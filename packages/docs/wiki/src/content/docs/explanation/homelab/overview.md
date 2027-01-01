@@ -197,6 +197,12 @@ private key is outside the homelab vault, so a compromised cluster can write
 snapshots but cannot read old ones.
 [Restoring one](/how-to/restore-etcd-from-a-snapshot/) needs that key.
 
+Iris runs on a Mac outside the cluster, so nothing here can read its files. It
+encrypts its own backup the same way and serves only that on a separate port,
+which is the one port the cluster may reach on that host. A daily Schedule
+copies it to SeaweedFS. [Restoring Iris](/how-to/restore-iris-from-a-backup/)
+needs a key that is also outside the homelab vault.
+
 Secrets come from 1Password. Backup coverage is an explicit list, not an
 inference — a volume nobody added is a volume nobody is backing up, and the
 orphan audit exists to make that visible.

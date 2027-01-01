@@ -206,6 +206,7 @@ export {
   runAntispamReconcileWorkflow,
 } from "./infra/antispam.ts";
 export { runDdnsSyncWorkflow } from "./infra/ddns-workflow.ts";
+export { runIrisBackupWorkflow } from "./repo/iris-backup.ts";
 export { runEtcdSnapshotWorkflow } from "./infra/etcd-snapshot.ts";
 export {
   reconcileStreambotPlaybackWorkflow,

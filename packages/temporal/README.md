@@ -1212,6 +1212,11 @@ a pod with that. It can encrypt snapshots but not decrypt them. The Schedule sta
 once every Workflow worker runs `runEtcdSnapshotWorkflow`. The wiki covers
 [restoring a snapshot](../docs/wiki/src/content/docs/how-to/restore-etcd-from-a-snapshot.md).
 
+The repo worker's `iris-backup-daily` fetches one encrypted archive from the Iris
+host, stores it in the `iris-backups` bucket and keeps 30. The worker cannot
+decrypt it. The wiki covers
+[restoring Iris](../docs/wiki/src/content/docs/how-to/restore-iris-from-a-backup.md).
+
 The infra worker's daily DNS audit reads the validated
 `packages/homelab/src/domain-registry.json` inventory in its `getDomains`
 Activity. Domains with `fastmailReady` are audited as mail domains; the others
