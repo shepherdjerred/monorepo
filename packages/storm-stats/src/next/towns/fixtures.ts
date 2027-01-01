@@ -80,9 +80,7 @@ export const towns: TownsResponse = {
       }),
     ),
   ],
-  plotOwners: [
-    { owner: person(1, "Sample_1"), plots: 2, names: ["Garden", "Tower"] },
-  ],
+  plotOwners: [{ owner: person(1, "Sample_1"), plots: 2 }],
   mostVisited: {
     weekStart: "2026-12-21",
     isLastWeek: true,

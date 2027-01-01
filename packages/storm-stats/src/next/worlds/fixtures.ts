@@ -108,7 +108,7 @@ export const FRONTIER: WorldResponse = {
       { from: 5000, to: null, places: 1 },
     ],
     newCamps: [{ day: "2026-12-04", camps: 2 }],
-    plots: [],
+    plots: { total: 0, builders: [] },
     plotsCapped: false,
   },
 };
@@ -123,11 +123,7 @@ export const CREATIVE: WorldResponse = {
     camps: 0,
     distances: [],
     newCamps: [],
-    plots: [
-      { label: "Glass House" },
-      { label: "SampleBuilder" },
-      { label: null },
-    ],
+    plots: { total: 3, builders: [{ name: "SampleBuilder", plots: 2 }] },
     plotsCapped: true,
   },
 };
@@ -147,7 +143,7 @@ export const SKYLANDS: WorldResponse = {
       { tower: "I2", flights: 31 },
     ],
   },
-  places: { ...CREATIVE.places, plots: [] },
+  places: { ...CREATIVE.places, plots: { total: 0, builders: [] } },
 };
 
 export const COVERAGE = {

@@ -11,6 +11,7 @@ import {
   PLOTS_SENT,
   type WorldResponse,
 } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
 import { count, daysNote } from "./names.ts";
 
 const blocks = (value: number) => `${count(value)} blocks`;
@@ -132,13 +133,13 @@ export function PlacePanels({
       <DataPanel
         title="Plots"
         note={plotsCapped ? `Top ${String(PLOTS_SENT)} by rating` : undefined}
-        hasData={plots.length > 0}
+        hasData={plots.total > 0}
       >
+        <p>{formatCount(plots.total, "plot")} built.</p>
         <ul className="statsWorldPlots">
-          {plots.map(({ label }, index) => (
-            // Two plots may share a label.
-            <li key={`${String(index)} ${label ?? ""}`}>
-              {label ?? "Unnamed plot"}
+          {plots.builders.map(({ name, plots: built }) => (
+            <li key={name}>
+              {name} · {formatCount(built, "plot")}
             </li>
           ))}
         </ul>

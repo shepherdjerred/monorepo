@@ -10,8 +10,7 @@ import {
   CREATIVE_BORDER_RADIUS,
   CREATIVE_PLOT_HALF_WIDTH,
 } from "@shepherdjerred/storm-stats/shared/next/worlds-content.ts";
-import { countedPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
-import { knownPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
+import { topPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 import { tally } from "./population.ts";
 
@@ -56,27 +55,16 @@ function newCamps(camps: readonly Home[], days: Days): Places["newCamps"] {
 }
 
 /**
- * The plots the live map marks, by the label it shows: the plot's own name,
- * else its builder's. Nothing says when a builder was last there.
+ * Plots inside the border, and how many each listed player has built. A plot's
+ * own name isn't sent: it is often another player's, listed or not.
  */
 function plots(db: Database): Pick<Places, "plots" | "plotsCapped"> {
   const rows = db
-    .query<
-      {
-        uuid: string;
-        plot: string | null;
-        builder: string | null;
-        x: number;
-        z: number;
-      },
-      []
-    >(
-      `SELECT p.owner_uuid AS uuid, p.name AS plot,
-         COALESCE(who.name, p.owner_name) AS builder,
+    .query<{ uuid: string; name: string; x: number; z: number }, []>(
+      `SELECT p.owner_uuid AS uuid, COALESCE(who.name, p.owner_name) AS name,
          p.world_x AS x, p.world_z AS z
        FROM creative_plots AS p
-       LEFT JOIN players AS who ON who.uuid = p.owner_uuid
-       ORDER BY p.plot_z, p.plot_x`,
+       LEFT JOIN players AS who ON who.uuid = p.owner_uuid`,
     )
     .all();
   const inside = rows.filter(
@@ -86,13 +74,23 @@ function plots(db: Database): Pick<Places, "plots" | "plotsCapped"> {
         Math.abs(z) + CREATIVE_PLOT_HALF_WIDTH,
       ) <= CREATIVE_BORDER_RADIUS,
   );
-  const listed = new Set(countedPlayers(inside).map(({ uuid }) => uuid));
-  const labelled = inside.map(({ uuid, plot, builder }) => {
-    const named = plot?.trim() ?? "";
-    if (named !== "") return { label: named };
-    return { label: listed.has(uuid) ? knownPlayerName(builder, uuid) : null };
-  });
-  return { plots: labelled, plotsCapped: rows.length >= PLOTS_SENT };
+  const builders = [...Map.groupBy(inside, ({ uuid }) => uuid).values()]
+    .flatMap((owned) => {
+      const [first] = owned;
+      return first === undefined
+        ? []
+        : [{ uuid: first.uuid, name: first.name, plots: owned.length }];
+    })
+    .toSorted((a, b) => b.plots - a.plots || a.name.localeCompare(b.name));
+  return {
+    plots: {
+      total: inside.length,
+      builders: topPlayers(db, builders, builders.length).map(
+        ({ name, plots: built }) => ({ name, plots: built }),
+      ),
+    },
+    plotsCapped: rows.length >= PLOTS_SENT,
+  };
 }
 
 export function places(db: Database, world: WorldId, month: Days): Places {
@@ -111,6 +109,8 @@ export function places(db: Database, world: WorldId, month: Days): Places {
     camps: camps.length,
     distances: distances([...towns, ...camps]),
     newCamps: newCamps(camps, month),
-    ...(world === "creative" ? plots(db) : { plots: [], plotsCapped: false }),
+    ...(world === "creative"
+      ? plots(db)
+      : { plots: { total: 0, builders: [] }, plotsCapped: false }),
   };
 }
