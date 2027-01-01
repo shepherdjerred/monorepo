@@ -11,7 +11,7 @@ final class Lcg48Test {
 
   @ParameterizedTest
   @ValueSource(longs = {0L, 1L, 1731L, -8_675_309L, Long.MAX_VALUE, Long.MIN_VALUE})
-  void reproducesJavaUtilRandomForTheCallsBetaNoiseMakes(long seed) {
+  void reproducesJavaUtilRandomForEveryCallTerrainMakes(long seed) {
     // The reference implementation the port must agree with, seeded identically.
     var reference = new Random(seed);
     var port = new Lcg48(seed);
@@ -23,6 +23,7 @@ final class Lcg48Test {
       assertThat(port.nextInt(1 << (i % 31))).isEqualTo(reference.nextInt(1 << (i % 31)));
       assertThat(port.nextInt(Integer.MAX_VALUE - i))
           .isEqualTo(reference.nextInt(Integer.MAX_VALUE - i));
+      assertThat(port.nextLong()).isEqualTo(reference.nextLong());
     }
   }
 
