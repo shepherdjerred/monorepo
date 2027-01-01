@@ -6,6 +6,7 @@ import {
   riotApiRequestDurationSeconds,
 } from "#src/metrics/riot-rate-limit.ts";
 import {
+  endpointTemplate,
   isExpectedUpstreamError,
   RiotBudgetRefusedError,
   RiotHttpError,
@@ -495,7 +496,7 @@ export class RateLimiter {
         const baseDelayMs = 1000 * 2 ** (attempts - 1);
         const delayMs = baseDelayMs + this.runtime.random() * 300;
         logger.warn(
-          `${status.toString()} from Riot API (expected upstream outage, attempt ${attempts.toString()}/${maxRetries.toString()}) for ${url}; retrying in ${delayMs.toFixed(0)}ms`,
+          `${status.toString()} from Riot API (expected upstream outage, attempt ${attempts.toString()}/${maxRetries.toString()}) for ${endpointTemplate(url)}; retrying in ${delayMs.toFixed(0)}ms`,
         );
         await this.runtime.sleep(delayMs);
         continue;
@@ -513,8 +514,6 @@ export class RateLimiter {
       });
     }
 
-    throw new Error(
-      `Exceeded maximum retry attempts (${maxRetries.toString()}) for ${url}`,
-    );
+    throw new Error(`Exceeded ${maxRetries.toString()} Riot API retries`);
   }
 }

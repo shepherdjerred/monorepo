@@ -29,29 +29,42 @@ export type RiotHttpErrorOptions = {
 
 /**
  * Custom error thrown when a Riot API HTTP request returns a non-2xx response.
+ *
+ * A Riot URL holds a player's ID or Riot ID, and a response body can name one.
+ * Errors reach logs and error reports, so the message names the endpoint only,
+ * and `url` and `body` are private fields behind getters, which loggers don't
+ * print. The other Riot errors here do the same.
  */
 export class RiotHttpError extends Error {
   public readonly status: number;
   public readonly statusText: string;
-  public readonly body: unknown;
-  public readonly url: string;
+  readonly #body: unknown;
+  readonly #url: string;
   public readonly headers: Headers;
   public readonly riotTraceId?: string;
 
   constructor(options: RiotHttpErrorOptions) {
     super(
-      `Riot API HTTP ${options.status.toString()} (${options.statusText}) for ${options.url}`,
+      `Riot API HTTP ${options.status.toString()} (${options.statusText}) for ${endpointTemplate(options.url)}`,
     );
     this.name = "RiotHttpError";
     this.status = options.status;
     this.statusText = options.statusText;
-    this.body = options.body;
-    this.url = options.url;
+    this.#body = options.body;
+    this.#url = options.url;
     this.headers = options.headers;
     const traceId = options.headers.get("x-riot-edge-trace-id");
     if (traceId !== null && traceId.length > 0) {
       this.riotTraceId = traceId;
     }
+  }
+
+  public get body(): unknown {
+    return this.#body;
+  }
+
+  public get url(): string {
+    return this.#url;
   }
 }
 
@@ -61,12 +74,21 @@ export class RiotHttpError extends Error {
  * and persisted-contract failures that callers must surface.
  */
 export class RiotTransportError extends Error {
-  public readonly url: string;
+  readonly #url: string;
 
   constructor(url: string, cause: unknown) {
-    super(`Riot API transport failure for ${url}`, { cause });
+    // Bun's network errors hold the full URL in `path`, which can be
+    // overwritten but not deleted.
+    if (cause instanceof Error && "path" in cause) {
+      Reflect.set(cause, "path", endpointTemplate(url));
+    }
+    super(`Riot API transport failure for ${endpointTemplate(url)}`, { cause });
     this.name = "RiotTransportError";
-    this.url = url;
+    this.#url = url;
+  }
+
+  public get url(): string {
+    return this.#url;
   }
 }
 
@@ -76,18 +98,22 @@ export class RiotTransportError extends Error {
  * probe in flight. `waitMs` is the ledger's estimate of when it may succeed.
  */
 export class RiotBudgetRefusedError extends Error {
-  public readonly url: string;
+  readonly #url: string;
   public readonly reason: AdmitReason;
   public readonly waitMs: number;
 
   constructor(url: string, refusal: { reason: AdmitReason; waitMs: number }) {
     super(
-      `Riot budget refused ${url} (${refusal.reason}; retry in ${refusal.waitMs.toString()}ms)`,
+      `Riot budget refused ${endpointTemplate(url)} (${refusal.reason}; retry in ${refusal.waitMs.toString()}ms)`,
     );
     this.name = "RiotBudgetRefusedError";
-    this.url = url;
+    this.#url = url;
     this.reason = refusal.reason;
     this.waitMs = refusal.waitMs;
+  }
+
+  public get url(): string {
+    return this.#url;
   }
 }
 
