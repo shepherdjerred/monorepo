@@ -42,9 +42,11 @@ page in that frame. The e2e proves nothing reaches the app (`hostile-frame.spec.
 the CSRF rule is the second line behind it.
 
 Every request needs a `Tailscale-User-Login` in the `operatorLogins`
-configuration. There is no bearer token: agents and Jerred present the same
-login, so a token would authenticate nothing new. This deviates from Flags,
-Feeds and Delivery on purpose.
+configuration. Agents and Jerred present the same login, so they need no
+token. Iris is the exception: its Mac is a tagged tailnet node, which has no
+login, so it sends `ARTIFACTS_ASSISTANT_TOKEN` as a bearer token. That token
+reads, publishes and answers comments, always as Iris, and can't delete,
+archive or administer anything (`src/server/assistant-access.ts`).
 
 ## How agents use it
 
@@ -129,7 +131,8 @@ calls `feedback.claim`, prints, and calls `feedback.ack`.
 Bootstrap environment: `DATABASE_URL`, `S3_ENDPOINT`, `S3_BUCKET`,
 `S3_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
 `ARTIFACTS_APP_ORIGIN`, `ARTIFACTS_CONTENT_ORIGIN` (origins, no path),
-`ARTIFACTS_OPERATOR_LOGINS` (comma-separated Tailscale logins), `HOST`, `PORT`,
+`ARTIFACTS_OPERATOR_LOGINS` (comma-separated Tailscale logins),
+`ARTIFACTS_ASSISTANT_TOKEN` (optional, at least 32 characters), `HOST`, `PORT`,
 `FEATURE_FLAGS_MODE`, `ENVIRONMENT`. Everything else is typed configuration
 resolved `flag -> default` (`src/infrastructure/config.ts`): the
 `artifacts-enabled` flag (off pauses writes with 403 and the cleanup reports

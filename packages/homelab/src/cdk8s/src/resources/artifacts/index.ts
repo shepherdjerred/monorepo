@@ -104,6 +104,15 @@ export function createArtifactsDeployment(
         onePasswordSecret(chart, "artifacts-agents-auth", "agents-service-auth")
           .name,
       );
+      const assistantAuth = Secret.fromSecretName(
+        chart,
+        "artifacts-assistant-auth-secret",
+        onePasswordSecret(
+          chart,
+          "artifacts-assistant-auth",
+          "artifacts-assistant-auth",
+        ).name,
+      );
       return {
         init: [
           prismaMigrateInitContainer({
@@ -139,10 +148,15 @@ export function createArtifactsDeployment(
             ARTIFACTS_APP_ORIGIN: EnvValue.fromValue(appHost.origin),
             ARTIFACTS_CONTENT_ORIGIN: EnvValue.fromValue(contentHost.origin),
             // The same operator login Flags, Feeds and Delivery admit. Agents
-            // and the operator present it alike, so no bearer token exists.
+            // and the operator present it alike. Iris's Mac is a tagged node
+            // without a login, so it presents a limited token instead.
             ARTIFACTS_OPERATOR_LOGINS: EnvValue.fromValue(
               "shepherdjerred@gmail.com",
             ),
+            ARTIFACTS_ASSISTANT_TOKEN: EnvValue.fromSecretValue({
+              secret: assistantAuth,
+              key: "ARTIFACTS_ASSISTANT_TOKEN",
+            }),
             S3_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
             ...seaweedfsS3.bucketEnv("S3_BUCKET", "artifacts"),
             S3_REGION: EnvValue.fromValue(seaweedfsS3.region),

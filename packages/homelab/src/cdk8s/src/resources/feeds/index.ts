@@ -91,6 +91,12 @@ export function createFeedsDeployment(
         "feeds-auth-secret",
         authItem.name,
       );
+      const assistantSecret = Secret.fromSecretName(
+        chart,
+        "feeds-assistant-auth-secret",
+        onePasswordSecret(chart, "feeds-assistant-auth", "feeds-assistant-auth")
+          .name,
+      );
       return {
         init: [buildFeedsMigrateContainer(database.env)],
         server: {
@@ -121,6 +127,10 @@ export function createFeedsDeployment(
             FEEDS_MACHINE_TOKEN: EnvValue.fromSecretValue({
               secret: authSecret,
               key: "FEEDS_MACHINE_TOKEN",
+            }),
+            FEEDS_ASSISTANT_TOKEN: EnvValue.fromSecretValue({
+              secret: assistantSecret,
+              key: "FEEDS_ASSISTANT_TOKEN",
             }),
             FEEDS_READER_PASSWORD: EnvValue.fromSecretValue({
               secret: authSecret,

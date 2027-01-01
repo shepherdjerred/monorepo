@@ -150,9 +150,10 @@ test("service and cluster tags are scoped to their required ports only", () => {
   expect(destinationsFor("tag:k8s-operator")).toEqual(["tag:k8s:*"]);
 
   // Cluster nodes + proxies reach only required control-plane, scrape, Talos apid, and ingress ports.
-  // On admin devices they reach the encrypted Iris backup port, never Iris on 443.
+  // On the Iris host, tagged or not, they reach the encrypted backup port, never Iris on 443.
   expect(destinationsFor("tag:k8s").toSorted()).toEqual([
     "autogroup:admin:8446",
+    "tag:assistant:8446",
     "tag:k8s:10250",
     "tag:k8s:443",
     "tag:k8s:50000",
@@ -165,6 +166,12 @@ test("service and cluster tags are scoped to their required ports only", () => {
 
   // CI runners reach only the SeaweedFS S3 tofu-state backend on 443.
   expect(destinationsFor("tag:ci")).toEqual(["tag:k8s:443"]);
+
+  // Iris's Mac reaches web services and the Kubernetes API, and no shell.
+  expect(destinationsFor("tag:assistant")).toEqual([
+    "tag:k8s:443",
+    "tag:k8s:6443",
+  ]);
 
   // Monitoring scrapers reach only metrics ports and ICMP on tag:server.
   expect(acls.filter((rule) => rule.src.includes("tag:monitoring"))).toEqual([
@@ -206,6 +213,7 @@ test("tagOwners match the platform model and prevent operator or member escalati
   // Operator identity and privileged non-service tags are admin-owned only.
   for (const adminOnlyTag of [
     "tag:k8s-operator",
+    "tag:assistant",
     "tag:ci",
     "tag:iot",
     "tag:monitoring",
@@ -235,19 +243,16 @@ test("tagOwners match the platform model and prevent operator or member escalati
 test("Tailscale SSH restricts root to admin->server and limits members to nonroot self", () => {
   const { ssh } = tailscale().locals.policy;
 
-  expect(ssh).toEqual([
-    {
-      action: "accept",
-      src: ["autogroup:admin"],
-      dst: ["tag:server"],
-      users: ["autogroup:nonroot", "root"],
-    },
-    {
-      action: "accept",
-      src: ["autogroup:members"],
-      dst: ["autogroup:self"],
-      users: ["autogroup:nonroot"],
-    },
+  expect(
+    ssh.map(
+      ({ action, src, dst, users }) =>
+        `${action} ${src.join(",")} -> ${dst.join(",")}: ${users.join(",")}`,
+    ),
+  ).toEqual([
+    "accept autogroup:admin -> tag:server: autogroup:nonroot,root",
+    "accept autogroup:members -> autogroup:self: autogroup:nonroot",
+    // Tagging Iris's Mac must not lock its owner out.
+    "accept autogroup:admin -> tag:assistant: autogroup:nonroot",
   ]);
 
   for (const rule of ssh) {
@@ -282,6 +287,11 @@ test("policy embeds apply-time Tailscale ACL tests for critical allow and deny p
   expect(tests).toContainEqual({
     src: "tag:delivery",
     deny: ["tag:k8s:443", "tag:server:22"],
+  });
+  expect(tests).toContainEqual({
+    src: "tag:assistant",
+    accept: ["tag:k8s:443", "tag:k8s:6443"],
+    deny: ["tag:k8s:22", "tag:k8s:50000", "tag:server:22", "tag:delivery:443"],
   });
   expect(tests).toContainEqual({
     src: "tag:agents-dispatcher",

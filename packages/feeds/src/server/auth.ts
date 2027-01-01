@@ -14,6 +14,8 @@ export const DEFAULT_FEEDS_PUBLIC_ORIGIN = "https://feeds.tailnet-1a49.ts.net";
 
 export type FeedsAuthConfig = {
   readonly machineToken: string | undefined;
+  /** Iris's token: reads and marks entries, never `/internal/*`. */
+  readonly assistantToken?: string | undefined;
   readonly operatorLogins: readonly string[];
   readonly trustedProxyAddresses:
     | readonly string[]
@@ -214,6 +216,10 @@ export async function authenticateConsole(
   return { kind: "human", login: tailscaleLogin };
 }
 
+function nonEmpty(value: string | undefined): string | undefined {
+  return value === "" ? undefined : value;
+}
+
 export function authFromEnv(env: NodeJS.ProcessEnv = Bun.env): FeedsAuthConfig {
   const configuredOrigin = env["FEEDS_PUBLIC_ORIGIN"]?.trim();
   const publicOrigin =
@@ -247,12 +253,9 @@ export function authFromEnv(env: NodeJS.ProcessEnv = Bun.env): FeedsAuthConfig {
           return configuredProxies;
         })();
 
-  const rawMachineToken = env["FEEDS_MACHINE_TOKEN"];
   return {
-    machineToken:
-      rawMachineToken !== undefined && rawMachineToken.length > 0
-        ? rawMachineToken
-        : undefined,
+    machineToken: nonEmpty(env["FEEDS_MACHINE_TOKEN"]),
+    assistantToken: nonEmpty(env["FEEDS_ASSISTANT_TOKEN"]),
     operatorLogins: parseCommaSeparatedValues(env["FEEDS_OPERATOR_LOGINS"]),
     trustedProxyAddresses,
     publicOrigin,

@@ -44,6 +44,7 @@ async function bootDualListenerServer(): Promise<FeedsServer> {
       FEEDS_TRUSTED_PROXIES: "127.0.0.1",
       FEEDS_OPERATOR_LOGINS: "shepherdjerred@gmail.com",
       FEEDS_MACHINE_TOKEN: "machine-secret-token",
+      FEEDS_ASSISTANT_TOKEN: "assistant-secret-token",
       FEEDS_READER_USER: "sjerred",
       FEEDS_READER_PASSWORD: "reader-secret-password",
       FEEDS_WRITE_TOKEN_SECRET: "write-token-secret",
@@ -322,6 +323,37 @@ async function postInternalRefresh(port: number): Promise<Response> {
     headers: { authorization: "Bearer machine-secret-token" },
   });
 }
+
+describe("Iris's limited token", () => {
+  test("lets Iris's token read and mark entries, and nothing else", async () => {
+    const server = await bootDualListenerServer();
+    const origin = `http://127.0.0.1:${String(server.port)}`;
+    const call = async (path: string, body?: unknown) => {
+      const response = await fetch(`${origin}${path}`, {
+        method: body === undefined ? "GET" : "POST",
+        headers: {
+          authorization: "Bearer assistant-secret-token",
+          "content-type": "application/json",
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return response.status;
+    };
+
+    expect(await call("/trpc/summary.get")).toBe(200);
+    expect(await call("/trpc/feeds.list")).toBe(200);
+    expect(
+      await call("/trpc/entries.updateState", { ids: [1], isRead: true }),
+    ).toBe(200);
+
+    expect(await call("/trpc/feeds.delete", { id: 1 })).toBe(401);
+    expect(await call("/trpc/retention.run", {})).toBe(401);
+    expect(await call("/trpc/internal.refresh", {})).toBe(403);
+    expect(await call("/internal/refresh", {})).toBe(401);
+    expect(await call("/internal/retention", {})).toBe(401);
+    expect(await call("/api/v1/summary")).toBe(403);
+  });
+});
 
 describe("feeds storage", () => {
   test("refuses to start without DATABASE_URL", async () => {

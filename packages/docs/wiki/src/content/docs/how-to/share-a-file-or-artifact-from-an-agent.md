@@ -18,7 +18,8 @@ in the [toolkit README](https://github.com/shepherdjerred/monorepo/blob/main/pac
   checkout: install again.
 - The host is on the tailnet (`tailscale status`). `toolkit artifacts` has no
   token; the service checks the Tailscale login of the request. HTTP 403 means
-  that login is not in the service's operator list.
+  that login is not in the service's operator list. Tagged machines have no
+  login and also get 403.
 - You have the real file: a PDF, an HTML page or built site, an image, an MP4, a
   `.cast`, or a Mermaid `.mmd`. Render it and look at it first.
 

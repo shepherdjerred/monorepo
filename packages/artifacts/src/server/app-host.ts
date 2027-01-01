@@ -1,5 +1,6 @@
 import {
   identityOf,
+  type ConsoleIdentity,
   type ConsoleServerOptions,
   type IdentityScheme,
 } from "@shepherdjerred/console-server";
@@ -25,6 +26,11 @@ import {
   guideIndex,
   renderGuide,
 } from "./agent-guide.ts";
+import {
+  assistantActor,
+  assistantIdentity,
+  assistantMayCall,
+} from "./assistant-access.ts";
 import { operatorLogin } from "./auth.ts";
 import { databaseReady, probeKind } from "./health.ts";
 import { appRouter, type AppRouter } from "./router.ts";
@@ -44,6 +50,8 @@ export type AppHostOptions = {
   metrics: Metrics;
   origins: { app: string; content: string };
   operatorLogins: () => Promise<string[]>;
+  /** Iris's limited token (`assistant-access.ts`). */
+  assistantToken?: string | undefined;
   /** The built browser client; defaults to this package's `dist/client`. */
   clientRoot?: string;
   heartbeatMs?: number;
@@ -80,19 +88,28 @@ export const tailscaleLogin: IdentityScheme = ({ request }) => {
 
 /**
  * A browser acts as the operator it is logged in as; any other caller as the
- * agent its `X-Artifacts-Actor` header names.
+ * agent its `X-Artifacts-Actor` header names. Iris's token always acts as Iris.
  */
-async function callerOf(services: Services, headers: Headers) {
-  const actor = isBrowserRequest(headers.get("Sec-Fetch-Site"))
-    ? humanActor(operatorLogin(headers) ?? "")
-    : parseActorHeader(headers.get("X-Artifacts-Actor"));
+async function callerOf(
+  services: Services,
+  identity: ConsoleIdentity,
+  headers: Headers,
+) {
+  const named = () => parseActorHeader(headers.get("X-Artifacts-Actor"));
+  const actor =
+    identity.kind === "machine"
+      ? assistantActor(named())
+      : isBrowserRequest(headers.get("Sec-Fetch-Site"))
+        ? humanActor(operatorLogin(headers) ?? "")
+        : named();
   return upsertActor(services.deps.db, actor);
 }
 
 /**
  * The app host on the console server kit: the UI, `/trpc`, `/api` and
  * `/agent`. It never streams object bytes, sends no CORS headers, and answers
- * `/_t/*` and `/_p/*` with 404. Identity is the verified Tailscale login;
+ * `/_t/*` and `/_p/*` with 404. Identity is the verified Tailscale login, or
+ * Iris's limited token (`assistant-access.ts`);
  * browsers are protected from cross-site requests by the CSRF rules in
  * `domain/csrf.ts`.
  */
@@ -134,8 +151,12 @@ export function appHostOptions(
     app.use(async (c, next) => {
       if (probeKind(c.req.method, c.req.path) !== null) return next();
       const identity = await identityOf(c);
-      const allowed = await options.operatorLogins();
-      if (identity.kind !== "viewer" || !allowed.includes(identity.login)) {
+      const logins = await options.operatorLogins();
+      const allowed =
+        identity.kind === "machine"
+          ? assistantMayCall(c.req.method, c.req.path)
+          : identity.kind === "viewer" && logins.includes(identity.login);
+      if (!allowed) {
         options.metrics.csrfRejection("login");
         return c.json({ error: "Forbidden" }, 403);
       }
@@ -229,7 +250,10 @@ export function appHostOptions(
     app.use(
       "/api/*",
       createMiddleware<AppHostEnv>(async (c, next) => {
-        c.set("caller", await callerOf(services, c.req.raw.headers));
+        c.set(
+          "caller",
+          await callerOf(services, await identityOf(c), c.req.raw.headers),
+        );
         await next();
       }),
     );
@@ -239,16 +263,16 @@ export function appHostOptions(
   }
 
   return {
-    identity: [tailscaleLogin],
+    identity: [assistantIdentity(options.assistantToken), tailscaleLogin],
     middleware,
     trpc: {
       router: appRouter,
-      createContext: async ({ request, requestId }) => {
+      createContext: async ({ identity, request, requestId }) => {
         try {
           return {
             requestId,
             hostClass,
-            caller: await callerOf(services, request.headers),
+            caller: await callerOf(services, identity, request.headers),
             services,
             live,
           };
