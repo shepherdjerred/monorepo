@@ -85,6 +85,9 @@ export type SignedTexture = {
   duplicate: boolean;
 };
 
+/** Arm width: `classic` is 4 pixels, `slim` is 3. */
+export type SkinVariant = "classic" | "slim";
+
 export type MineSkinOptions = {
   userAgent: string;
   apiKey: string | undefined;
@@ -152,10 +155,11 @@ export class MineSkin {
   async generate(
     png: Uint8Array<ArrayBuffer>,
     name: string,
+    variant: SkinVariant = "classic",
   ): Promise<SignedTexture> {
     for (let attempt = 1; attempt <= MAX_JOB_ATTEMPTS; attempt++) {
       try {
-        return await this.generateOnce(png, name);
+        return await this.generateOnce(png, name, variant);
       } catch (error) {
         if (!(error instanceof TransientJobFailure)) {
           throw error;
@@ -175,8 +179,9 @@ export class MineSkin {
   private async generateOnce(
     png: Uint8Array<ArrayBuffer>,
     name: string,
+    variant: SkinVariant,
   ): Promise<SignedTexture> {
-    const job = await this.submit(png, name);
+    const job = await this.submit(png, name, variant);
     if (job.skin !== undefined) {
       return toTexture(job.skin);
     }
@@ -189,12 +194,13 @@ export class MineSkin {
   private async submit(
     png: Uint8Array<ArrayBuffer>,
     name: string,
+    variant: SkinVariant,
   ): Promise<z.infer<typeof ResponseSchema>> {
     for (let attempt = 1; attempt <= MAX_SUBMIT_ATTEMPTS; attempt++) {
       await this.waitForSlot();
       const form = new FormData();
       form.set("file", new Blob([png], { type: "image/png" }), `${name}.png`);
-      form.set("variant", "classic");
+      form.set("variant", variant);
       form.set("name", name.slice(0, 20));
       form.set("visibility", "public");
       const response = await fetch(`${BASE_URL}/v2/queue`, {
