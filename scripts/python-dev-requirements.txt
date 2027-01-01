@@ -15,7 +15,7 @@ lxml==6.2.1
 markdownify==1.2.4
 nbtlib==2.0.4
 pandas==3.1.2
-pandas-stubs==3.1.0.261029
+pandas-stubs==3.1.2.261202
 Pillow==13.0.0
 playwright==1.65.3
 plotly==7.2.0
