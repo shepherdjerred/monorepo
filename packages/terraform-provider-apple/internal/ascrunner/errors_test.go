@@ -177,8 +177,7 @@ func TestRunStructuredErrorClassification(t *testing.T) {
 				t.Fatal("expected error, got nil")
 			}
 
-			var cmdErr *ascrunner.CommandError
-			if !errors.As(err, &cmdErr) {
+			if cmdErr, ok := errors.AsType[*ascrunner.CommandError](err); !ok {
 				t.Errorf("expected wrapped *CommandError, got %T (%v)", err, err)
 			} else if cmdErr.ExitCode != tc.exitCode {
 				t.Errorf("CommandError.ExitCode = %d, want %d", cmdErr.ExitCode, tc.exitCode)

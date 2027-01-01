@@ -53,7 +53,7 @@ func (m *mockRouter) handler(t *testing.T) http.Handler {
 		hook := r.PostForm.Get("hook")
 		result := map[string]string{}
 		m.mu.Lock()
-		for _, h := range strings.Split(hook, ";") {
+		for h := range strings.SplitSeq(hook, ";") {
 			h = strings.TrimSpace(h)
 			if strings.HasPrefix(h, "nvram_get(") && strings.HasSuffix(h, ")") {
 				key := h[len("nvram_get(") : len(h)-1]

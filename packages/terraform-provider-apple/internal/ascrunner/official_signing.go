@@ -203,8 +203,8 @@ func (c *Client) CreateCertificate(ctx context.Context, in *CertificateCreateInp
 	var resp struct {
 		Data certificateResource `json:"data"`
 	}
-	if err := c.RunJSON(ctx, args, &resp, in.CSRContent); err != nil {
-		return nil, err
+	if runErr := c.RunJSON(ctx, args, &resp, in.CSRContent); runErr != nil {
+		return nil, runErr
 	}
 
 	cert := resp.Data.toCertificateDetail()
@@ -275,11 +275,11 @@ func (c *Client) exportCertificateP12(
 	if err != nil {
 		return "", fmt.Errorf("decode certificateContent base64: %w", err)
 	}
-	if err := root.WriteFile("cert.cer", derBytes, 0o600); err != nil {
-		return "", fmt.Errorf("write ephemeral certificate DER: %w", err)
+	if writeErr := root.WriteFile("cert.cer", derBytes, 0o600); writeErr != nil {
+		return "", fmt.Errorf("write ephemeral certificate DER: %w", writeErr)
 	}
-	if err := root.WriteFile("p12.pass", []byte(password), 0o600); err != nil {
-		return "", fmt.Errorf("write ephemeral PKCS#12 password: %w", err)
+	if writeErr := root.WriteFile("p12.pass", []byte(password), 0o600); writeErr != nil {
+		return "", fmt.Errorf("write ephemeral PKCS#12 password: %w", writeErr)
 	}
 
 	if encoding == "" {
@@ -296,8 +296,8 @@ func (c *Client) exportCertificateP12(
 		"--force",
 		"--output", "json",
 	}
-	if _, err := c.Run(ctx, exportArgs, password); err != nil {
-		return "", err
+	if _, runErr := c.Run(ctx, exportArgs, password); runErr != nil {
+		return "", runErr
 	}
 
 	p12Bytes, err := root.ReadFile("out.p12")

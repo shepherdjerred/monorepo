@@ -104,8 +104,8 @@ func loadPlan(root *os.Root, planName, yamlName string) (loadedPlan, error) {
 	if len(b) > 1<<20 {
 		return loadedPlan{}, errors.New("oversized plan")
 	}
-	if err := decode(b, &p); err != nil {
-		return loadedPlan{}, err
+	if decErr := decode(b, &p); decErr != nil {
+		return loadedPlan{}, decErr
 	}
 	y, err := root.ReadFile(yamlName)
 	if err != nil {
@@ -189,8 +189,8 @@ func (l *Ledger) replay() error {
 			break
 		}
 	}
-	if err := errors.Join(err, s.Err()); err != nil {
-		return fmt.Errorf("replay ledger: %w", err)
+	if joinErr := errors.Join(err, s.Err()); joinErr != nil {
+		return fmt.Errorf("replay ledger: %w", joinErr)
 	}
 	return nil
 }

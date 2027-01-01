@@ -247,11 +247,11 @@ func generate(ctx context.Context, args []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := checkRuntime(ctx, p, opts); err != nil {
-		return "", err
+	if rtErr := checkRuntime(ctx, p, opts); rtErr != nil {
+		return "", rtErr
 	}
-	if err := checkProvenance(p); err != nil {
-		return "", err
+	if provErr := checkProvenance(p); provErr != nil {
+		return "", provErr
 	}
 	encoded, err := profileJSON(p)
 	if err != nil {

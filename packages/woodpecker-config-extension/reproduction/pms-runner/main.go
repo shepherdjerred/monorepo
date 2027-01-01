@@ -204,7 +204,7 @@ func checkCompiledSecurityContext(expected *PlannedStep, security *compiledSecur
 		}
 		return nil
 	}
-	if security == nil || !int64Is(security.RunAsUser, 0) || !int64Is(security.RunAsGroup, 0) || !boolIs(security.AllowPrivilegeEscalation, false) {
+	if security == nil || !int64Zero(security.RunAsUser) || !int64Zero(security.RunAsGroup) || !boolIs(security.AllowPrivilegeEscalation, false) {
 		return errors.New("golden cleanup security context differs")
 	}
 	return nil
@@ -266,8 +266,8 @@ func runFromArtifacts(ctx context.Context, root *os.Root, inv invocation) error 
 	if err != nil {
 		return err
 	}
-	if err := checkProvenance(&loaded); err != nil {
-		return err
+	if provErr := checkProvenance(&loaded); provErr != nil {
+		return provErr
 	}
 	config, err := compilePlan(&loaded.plan, loaded.yaml)
 	if err != nil {

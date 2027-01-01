@@ -559,8 +559,8 @@ func (c *Client) PullAppPrivacy(ctx context.Context, appID string) (*AppPrivacyS
 	})
 
 	var meta appPrivacyMetaPayload
-	if err := c.RunJSON(ctx, args, &meta); err != nil {
-		return nil, err
+	if runErr := c.RunJSON(ctx, args, &meta); runErr != nil {
+		return nil, runErr
 	}
 
 	data, err := readFileInDir(tmpDir, "pulled.json")
@@ -603,8 +603,8 @@ func (c *Client) ApplyAppPrivacy(ctx context.Context, appID, declarationJSON str
 	args = c.appendWebAppleIDFlag(args)
 
 	var meta appPrivacyMetaPayload
-	if err := c.RunJSON(ctx, args, &meta); err != nil {
-		return nil, err
+	if runErr := c.RunJSON(ctx, args, &meta); runErr != nil {
+		return nil, runErr
 	}
 	return &AppPrivacyResult{Published: meta.resolvedPublished()}, nil
 }
@@ -623,8 +623,8 @@ func (c *Client) PublishAppPrivacy(ctx context.Context, appID string) (*AppPriva
 	})
 
 	var meta appPrivacyMetaPayload
-	if err := c.RunJSON(ctx, args, &meta); err != nil {
-		return nil, err
+	if runErr := c.RunJSON(ctx, args, &meta); runErr != nil {
+		return nil, runErr
 	}
 	pub := meta.resolvedPublished()
 	if pub == nil {
@@ -765,8 +765,8 @@ func (c *Client) ApplyAppSandboxEntitlements(ctx context.Context, versionID stri
 	}
 	defer func() { _ = os.RemoveAll(tmpDir) }()
 
-	if err := writeFileInDir(tmpDir, "sandbox-entitlements.json", payload); err != nil {
-		return fmt.Errorf("stage sandbox entitlements file: %w", err)
+	if writeErr := writeFileInDir(tmpDir, "sandbox-entitlements.json", payload); writeErr != nil {
+		return fmt.Errorf("stage sandbox entitlements file: %w", writeErr)
 	}
 
 	filePath := filepath.Join(tmpDir, "sandbox-entitlements.json")

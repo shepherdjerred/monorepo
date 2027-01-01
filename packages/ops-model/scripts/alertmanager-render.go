@@ -10,19 +10,25 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	htmltemplate "html/template"
 	"os"
+	"path/filepath"
 	texttemplate "text/template"
 )
 
+// Alert represents a single Alertmanager alert entry.
 type Alert struct {
 	Status      string
 	Labels      map[string]string
 	Annotations map[string]string
 }
 
+// Alerts is a slice of Alertmanager alerts.
 type Alerts []Alert
 
+// Firing returns only the alerts currently in the firing state.
 func (a Alerts) Firing() Alerts {
 	var out Alerts
 	for _, item := range a {
@@ -33,6 +39,7 @@ func (a Alerts) Firing() Alerts {
 	return out
 }
 
+// Data is the Alertmanager notification template payload.
 type Data struct {
 	Receiver     string
 	Status       string
@@ -126,47 +133,72 @@ func multiData() Data {
 	}
 }
 
-func main() {
-	tmplBytes, err := os.ReadFile(os.Args[1])
+func renderTemplates(templatePath string, data Data) (map[string]string, error) {
+	cleanPath := filepath.Clean(templatePath)
+	root, err := os.OpenRoot(filepath.Dir(cleanPath))
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("open template dir for %q: %w", cleanPath, err)
 	}
-	data := singleData()
-	if len(os.Args) > 2 && os.Args[2] == "multi" {
-		data = multiData()
-	}
+	defer func() { _ = root.Close() }()
 
 	// Alertmanager provides stringSlice in its template functions.
 	funcs := map[string]any{
 		"stringSlice": func(s ...string) []string { return s },
 	}
-	tt, err := texttemplate.New("ops").Funcs(funcs).Parse(string(tmplBytes))
+	baseName := filepath.Base(cleanPath)
+	tt, err := texttemplate.New("ops").Funcs(funcs).ParseFS(root.FS(), baseName)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("parse text template: %w", err)
 	}
-	ht, err := htmltemplate.New("ops").Funcs(funcs).Parse(string(tmplBytes))
+	ht, err := htmltemplate.New("ops").Funcs(funcs).ParseFS(root.FS(), baseName)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("parse html template: %w", err)
 	}
 
 	var subjBuf, textBuf, htmlBuf bytes.Buffer
-	if err := tt.ExecuteTemplate(&subjBuf, "ops.email.subject", data); err != nil {
-		panic(err)
+	if execErr := tt.ExecuteTemplate(&subjBuf, "ops.email.subject", data); execErr != nil {
+		return nil, fmt.Errorf("render subject: %w", execErr)
 	}
-	if err := tt.ExecuteTemplate(&textBuf, "ops.email.text", data); err != nil {
-		panic(err)
+	if execErr := tt.ExecuteTemplate(&textBuf, "ops.email.text", data); execErr != nil {
+		return nil, fmt.Errorf("render text: %w", execErr)
 	}
-	if err := ht.ExecuteTemplate(&htmlBuf, "ops.email.html", data); err != nil {
-		panic(err)
+	if execErr := ht.ExecuteTemplate(&htmlBuf, "ops.email.html", data); execErr != nil {
+		return nil, fmt.Errorf("render html: %w", execErr)
 	}
-
-	out, err := json.Marshal(map[string]string{
+	return map[string]string{
 		"subject": subjBuf.String(),
 		"text":    textBuf.String(),
 		"html":    htmlBuf.String(),
-	})
-	if err != nil {
-		panic(err)
+	}, nil
+}
+
+func render(args []string) ([]byte, error) {
+	if len(args) < 1 {
+		return nil, errors.New("usage: alertmanager-render <template-file> [single|multi]")
 	}
-	_, _ = os.Stdout.Write(out)
+	data := singleData()
+	if len(args) > 1 && args[1] == "multi" {
+		data = multiData()
+	}
+	rendered, err := renderTemplates(args[0], data)
+	if err != nil {
+		return nil, err
+	}
+	out, err := json.Marshal(rendered)
+	if err != nil {
+		return nil, fmt.Errorf("marshal rendered output: %w", err)
+	}
+	return out, nil
+}
+
+func main() {
+	out, err := render(os.Args[1:])
+	if err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "alertmanager-render: %v\n", err)
+		os.Exit(1)
+	}
+	if _, err = os.Stdout.Write(out); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "alertmanager-render: write output: %v\n", err)
+		os.Exit(1)
+	}
 }

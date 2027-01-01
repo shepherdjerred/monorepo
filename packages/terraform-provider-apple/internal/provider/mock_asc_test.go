@@ -3,6 +3,7 @@ package provider_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -884,11 +885,11 @@ func handleMockWebXCWorkflows(st *mockASCState, args []string) (int, bool) {
 			return emitError(fmt.Sprintf("read patch-file: %v", err)), false
 		}
 		var baseObj, patchObj any
-		if err := json.Unmarshal(doc, &baseObj); err != nil {
-			return emitError(fmt.Sprintf("decode base workflow: %v", err)), false
+		if unmarshalErr := json.Unmarshal(doc, &baseObj); unmarshalErr != nil {
+			return emitError(fmt.Sprintf("decode base workflow: %v", unmarshalErr)), false
 		}
-		if err := json.Unmarshal(patchRaw, &patchObj); err != nil {
-			return emitError(fmt.Sprintf("decode patch workflow: %v", err)), false
+		if unmarshalErr := json.Unmarshal(patchRaw, &patchObj); unmarshalErr != nil {
+			return emitError(fmt.Sprintf("decode patch workflow: %v", unmarshalErr)), false
 		}
 		merged := jsonMergePatch(baseObj, patchObj)
 		encoded, err := json.Marshal(merged)
@@ -1336,9 +1337,7 @@ func handleMockCIWorkflows(st *mockASCState, args []string) (int, bool) {
 		if len(wf.Attributes) > 0 {
 			_ = json.Unmarshal(wf.Attributes, &merged)
 		}
-		for k, v := range incoming {
-			merged[k] = v
-		}
+		maps.Copy(merged, incoming)
 		encoded, err := json.Marshal(merged)
 		if err != nil {
 			return emitError(fmt.Sprintf("encode workflow attributes: %v", err)), false

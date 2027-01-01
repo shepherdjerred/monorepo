@@ -165,28 +165,26 @@ func (r *appInfoCategoriesResource) toAppCategories() AppCategories {
 	}
 }
 
-func decodeAppCategories(rawData json.RawMessage) (*AppCategories, error) {
+func decodeAppCategories(rawData json.RawMessage) (AppCategories, bool, error) {
 	trimmed := bytes.TrimSpace(rawData)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
-		return nil, nil
+		return AppCategories{}, false, nil
 	}
 	if trimmed[0] == '[' {
 		var items []appInfoCategoriesResource
 		if err := json.Unmarshal(trimmed, &items); err != nil {
-			return nil, fmt.Errorf("decode app info categories list: %w", err)
+			return AppCategories{}, false, fmt.Errorf("decode app info categories list: %w", err)
 		}
 		if len(items) == 0 {
-			return nil, nil
+			return AppCategories{}, false, nil
 		}
-		cat := items[0].toAppCategories()
-		return &cat, nil
+		return items[0].toAppCategories(), true, nil
 	}
 	var item appInfoCategoriesResource
 	if err := json.Unmarshal(trimmed, &item); err != nil {
-		return nil, fmt.Errorf("decode app info categories: %w", err)
+		return AppCategories{}, false, fmt.Errorf("decode app info categories: %w", err)
 	}
-	cat := item.toAppCategories()
-	return &cat, nil
+	return item.toAppCategories(), true, nil
 }
 
 // GetAppCategories fetches the appInfo ID and category relationships for an app.
@@ -201,14 +199,14 @@ func (c *Client) GetAppCategories(ctx context.Context, appID string) (*AppCatego
 	if err := c.RunJSON(ctx, args, &resp); err != nil {
 		return nil, err
 	}
-	cat, err := decodeAppCategories(resp.Data)
+	cat, ok, err := decodeAppCategories(resp.Data)
 	if err != nil {
 		return nil, err
 	}
-	if cat == nil || cat.AppInfoID == "" {
+	if !ok || cat.AppInfoID == "" {
 		return nil, fmt.Errorf("%w: app info categories for app %q", ErrNotFound, appID)
 	}
-	return cat, nil
+	return &cat, nil
 }
 
 // SetAppCategories updates primary and secondary categories for an app.
@@ -234,14 +232,14 @@ func (c *Client) SetAppCategories(ctx context.Context, appID string, in *AppCate
 	if err := c.RunJSON(ctx, args, &resp); err != nil {
 		return nil, err
 	}
-	cat, err := decodeAppCategories(resp.Data)
+	cat, ok, err := decodeAppCategories(resp.Data)
 	if err != nil {
 		return nil, err
 	}
-	if cat == nil {
+	if !ok {
 		return &AppCategories{}, nil
 	}
-	return cat, nil
+	return &cat, nil
 }
 
 // EULA represents an App Store Connect End User License Agreement.

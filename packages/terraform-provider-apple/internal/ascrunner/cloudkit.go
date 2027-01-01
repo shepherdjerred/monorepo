@@ -132,8 +132,8 @@ func (c *Client) ExportCloudKitSchema(ctx context.Context, containerID, environm
 		"--environment", environment,
 		"--out", outPath,
 	})
-	if _, err := c.Run(ctx, args); err != nil {
-		return "", err
+	if _, runErr := c.Run(ctx, args); runErr != nil {
+		return "", runErr
 	}
 	raw, err := readFileInDir(dir, "schema.ckdb")
 	if err != nil {

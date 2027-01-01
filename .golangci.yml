@@ -1,11 +1,12 @@
 version: "2"
 
 # The one golangci-lint configuration for every Go module in the repository
-# (the two Terraform providers lint with it; `bun run golangci-fmt` formats
+# (every first-party Go module lints with it; `bun run golangci-fmt` formats
 # every tracked Go file with its formatters). golangci-lint has no `extends`, so
 # per-module copies would drift: add rules here, never beside a module.
 run:
   timeout: 5m
+  allow-parallel-runners: true
 
 linters:
   default: none
@@ -26,6 +27,7 @@ linters:
     - noctx
     - sqlclosecheck
     - nilerr
+    - nilnil
     - forcetypeassert
     - contextcheck
     - containedctx
@@ -55,6 +57,7 @@ linters:
     - errname
     - goprintffuncname
     - unconvert
+    - unparam
     - whitespace
     - asciicheck
     - dupword
@@ -85,6 +88,7 @@ linters:
     - forbidigo
     - depguard
     - mirror
+    - modernize
     - usestdlibvars
     - wastedassign
     - sloglint
@@ -97,6 +101,9 @@ linters:
     - thelper
 
   settings:
+    govet:
+      enable:
+        - shadow
     cyclop:
       max-complexity: 10
     gocognit:

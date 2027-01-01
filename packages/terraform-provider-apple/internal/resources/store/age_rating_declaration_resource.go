@@ -228,11 +228,11 @@ func (r *ageRatingDeclarationResource) applyAgeRating(
 
 func parseAgeRatingFlagsJSON(attr types.String) (map[string]any, error) {
 	if attr.IsNull() || attr.IsUnknown() {
-		return nil, nil
+		return map[string]any{}, nil
 	}
 	trimmed := strings.TrimSpace(attr.ValueString())
 	if trimmed == "" {
-		return nil, nil
+		return map[string]any{}, nil
 	}
 	normalized, err := providerutil.CanonicalJSON(trimmed)
 	if err != nil {

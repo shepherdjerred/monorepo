@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -101,8 +102,7 @@ func baseArgs(args []string) []string {
 
 func (c *Client) classifyExecError(err error, args []string, stderr string, extraSecrets ...string) error {
 	exitCode := -1
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 		exitCode = exitErr.ExitCode()
 	}
 	redactedStderr := c.redact(stderr, extraSecrets...)
@@ -182,13 +182,13 @@ func extractJSONPayload(stderr string) string {
 	}
 
 	lines := strings.Split(trimmed, "\n")
-	for i := len(lines) - 1; i >= 0; i-- {
-		line := strings.TrimSpace(lines[i])
-		if line == "" {
+	for _, line := range slices.Backward(lines) {
+		candidate := strings.TrimSpace(line)
+		if candidate == "" {
 			continue
 		}
-		if strings.HasPrefix(line, "{") && strings.HasSuffix(line, "}") && json.Valid([]byte(line)) {
-			return line
+		if strings.HasPrefix(candidate, "{") && strings.HasSuffix(candidate, "}") && json.Valid([]byte(candidate)) {
+			return candidate
 		}
 		return ""
 	}

@@ -764,8 +764,8 @@ func (c *Client) ExportWebSessionBundle(ctx context.Context) ([]byte, error) {
 	if c.cfg.AppleID != "" {
 		args = append(args, "--apple-id", c.cfg.AppleID)
 	}
-	if _, err := c.Run(ctx, args); err != nil {
-		return nil, err
+	if _, runErr := c.Run(ctx, args); runErr != nil {
+		return nil, runErr
 	}
 	data, err := readFileInDir(dir, "session.json")
 	if err != nil {
