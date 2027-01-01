@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateFrame;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateNetwork;
 import java.nio.file.Path;
+import java.time.InstantSource;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -38,7 +39,7 @@ final class ReplacedWorldGatesTest {
     database = StormDatabase.open(directory.resolve("t.db"));
     database.migrate("core", StormDatabase.class.getClassLoader());
     database.migrate("mechanics", getClass().getClassLoader());
-    store = new JooqStargateStore(database);
+    store = new JooqStargateStore(database, InstantSource.system());
     store.createNetwork(NETWORK).join();
     store.createGate(gate(1, OTHER)).join();
   }
