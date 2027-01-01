@@ -159,6 +159,26 @@ describe("reading the LiveMap", () => {
     });
   });
 
+  // A camp's claims carry bare player names, which read like town names.
+  test("never takes a marker from the camps set", () => {
+    const camps = {
+      "thestorm-camps": {
+        markers: {
+          "camp-00000000-0000-4000-8000-000000000003-p-0-0": {
+            label: "SamplePlayer",
+            shape: square(0, 16),
+          },
+          "town-00000000-0000-4000-8000-000000000004-0": {
+            label: "SamplePlayer",
+            shape: square(64, 80),
+          },
+        },
+      },
+    };
+    const { towns } = parseMarkers("frontier", { ...markers(true), ...camps });
+    expect(towns.map(({ name }) => name)).toEqual(["Testville"]);
+  });
+
   test("a map without its border is still starting", () => {
     expect(() => parseMarkers("frontier", {})).toThrow(LiveMapUnavailable);
   });
