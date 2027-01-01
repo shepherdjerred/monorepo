@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { artifactsHeaders } from "#src/node/artifacts-client.ts";
 
 export type FirstPartyLinkPreview = {
   readonly url: string;
@@ -24,11 +25,6 @@ export type FirstPartyLinkPreview = {
 const FETCH_TIMEOUT_MS = 1800;
 const CACHE_TTL_MS = 60_000;
 const MAX_CACHE_ENTRIES = 200;
-
-const ARTIFACTS_ACTOR_HEADER = Buffer.from(
-  JSON.stringify({ key: "iris:jobs", kind: "agent", name: "Iris" }),
-  "utf8",
-).toString("base64");
 
 const TrackerIssueRespSchema = z.object({
   result: z.object({
@@ -248,8 +244,9 @@ async function resolveBoardPreview(
 async function resolveArtifactsPreview(
   cleanUrl: string,
   pathname: string,
+  token: string,
 ): Promise<FirstPartyLinkPreview | null> {
-  const headers = { "X-Artifacts-Actor": ARTIFACTS_ACTOR_HEADER };
+  const headers = artifactsHeaders(token);
   const artMatch = /^\/a\/([\w.-]+)\b/iu.exec(pathname);
   if (artMatch?.[1] !== undefined) {
     return resolveSingleArtifactPreview(cleanUrl, artMatch[1], headers);
@@ -263,6 +260,7 @@ async function resolveArtifactsPreview(
 
 async function resolveOnePreview(
   rawUrl: string,
+  artifactsToken: string,
 ): Promise<FirstPartyLinkPreview | null> {
   let parsed: URL;
   try {
@@ -285,7 +283,11 @@ async function resolveOnePreview(
     if (host === "tracker.tailnet-1a49.ts.net") {
       value = await resolveTrackerPreview(cleanUrl, parsed.pathname);
     } else if (host === "artifacts.tailnet-1a49.ts.net") {
-      value = await resolveArtifactsPreview(cleanUrl, parsed.pathname);
+      value = await resolveArtifactsPreview(
+        cleanUrl,
+        parsed.pathname,
+        artifactsToken,
+      );
     }
   } catch {
     value = null;
@@ -301,9 +303,12 @@ async function resolveOnePreview(
 
 export async function fetchFirstPartyPreviews(
   urls: readonly string[],
+  artifactsToken: string,
 ): Promise<readonly FirstPartyLinkPreview[]> {
   const unique = [...new Set(urls)].slice(0, 8);
-  const results = await Promise.all(unique.map((u) => resolveOnePreview(u)));
+  const results = await Promise.all(
+    unique.map((u) => resolveOnePreview(u, artifactsToken)),
+  );
   const out: FirstPartyLinkPreview[] = [];
   for (const item of results) {
     if (item !== null) out.push(item);

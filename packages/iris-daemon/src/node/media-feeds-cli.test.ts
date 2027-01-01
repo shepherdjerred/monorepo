@@ -66,7 +66,15 @@ describe("runFeedsCli", () => {
     expect(textRes.stdout).toContain("unread=12");
     expect(calls[0]?.url).toBe(`${DEFAULT_FEEDS_URL}/trpc/summary.get`);
 
-    const jsonRes = await runFeedsCli(["--json", "summary"], { fetchFn });
+    expect(calls[0]?.headers.get("Authorization")).toBeNull();
+
+    const jsonRes = await runFeedsCli(["--json", "summary"], {
+      fetchFn,
+      token: "synthetic-token",
+    });
+    expect(calls[1]?.headers.get("Authorization")).toBe(
+      "Bearer synthetic-token",
+    );
     expect(parseJson(jsonRes.stdout)).toEqual(SAMPLE_FEEDS_SUMMARY);
 
     const entriesRes = await runFeedsCli(

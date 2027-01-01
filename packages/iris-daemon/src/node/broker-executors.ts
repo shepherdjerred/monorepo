@@ -280,10 +280,11 @@ export async function defaultHostCliExecutor(
   const irisHome = options.irisHome ?? path.join(os.homedir(), ".iris");
   const secretsDir = options.secretsDir ?? path.join(irisHome, "secrets");
   if (req.tool === "feeds") {
-    return runFeedsCli(
-      req.args,
-      options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn },
-    );
+    const secrets = await readIrisSecretsEnv(secretsDir);
+    return runFeedsCli(req.args, {
+      token: secrets["FEEDS_ASSISTANT_TOKEN"],
+      ...(options.fetchFn === undefined ? {} : { fetchFn: options.fetchFn }),
+    });
   }
   if (req.tool === "media") {
     return runMediaCli(req.args, {

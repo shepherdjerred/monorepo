@@ -81,6 +81,24 @@ test("an expired upload says to run the command again", async () => {
   expect(failure.message).toContain("run the command again");
 });
 
+test("a tagged machine sends its token; others send none", async () => {
+  const sent: (string | null)[] = [];
+  const fetch = (_url: string | URL, init?: RequestInit) => {
+    sent.push(new Headers(init?.headers).get("Authorization"));
+    return Promise.resolve(new Response("ok"));
+  };
+  for (const token of ["synthetic-token", undefined]) {
+    const client = createArtifactsClient({
+      baseUrl: BASE,
+      actor: ACTOR,
+      token,
+      fetch,
+    });
+    await client.request("/agent/SKILL.md");
+  }
+  expect(sent).toEqual(["Bearer synthetic-token", null]);
+});
+
 test("no actor, no header", async () => {
   const service = fakeService({ trpc: { "boards.list": () => [] } });
   await service.client(null).trpc.boards.list.query();

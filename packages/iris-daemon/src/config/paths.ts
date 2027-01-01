@@ -67,6 +67,8 @@ export type IrisDaemonConfig = {
   readonly backupToken: string;
   /** An age public key, so this host cannot read its own backups. */
   readonly backupRecipient: string;
+  /** Replaces the Tailscale login, which a tagged Mac does not have. */
+  readonly artifactsToken: string;
   readonly kvmEmbedUrl: string;
   readonly vaultRequestSocketPath: string;
   readonly vaultBrokerTokenPath: string;
@@ -221,6 +223,7 @@ export async function loadDaemonConfig(
     backupPort: Number.isInteger(backupPortRaw) ? backupPortRaw : 8446,
     backupToken: getSetting("IRIS_BACKUP_TOKEN", ""),
     backupRecipient: getSetting("IRIS_BACKUP_AGE_RECIPIENT", ""),
+    artifactsToken: getSetting("ARTIFACTS_ASSISTANT_TOKEN", ""),
     kvmEmbedUrl: getSetting("IRIS_KVM_EMBED_URL", ""),
     vaultRequestSocketPath: getSetting(
       "IRIS_VAULT_REQUEST_SOCK",

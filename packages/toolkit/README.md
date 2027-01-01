@@ -775,9 +775,9 @@ exit code. CI waits and merge gates do not query the forum.
 
 `toolkit artifacts` publishes work for Jerred to review, blocks until the
 review produces comments, and answers them. It talks to the first-party
-`artifacts` service over the tailnet; there is no token, because every request
-already carries your Tailscale login and the service checks it against its
-operator list. The service URL resolves `--url`, then `ARTIFACTS_URL` /
+`artifacts` service over the tailnet. Your Tailscale login is the credential:
+the service checks it against its operator list. A tagged machine has no login,
+so there `ARTIFACTS_ASSISTANT_TOKEN` is sent as a bearer token instead (Iris). The service URL resolves `--url`, then `ARTIFACTS_URL` /
 `[artifacts].url`, then `https://artifacts.tailnet-1a49.ts.net`. Callers
 identify themselves with the same native session identity as `tracker` (see
 [Tracker](#tracker)); the actor travels base64-encoded in `X-Artifacts-Actor`

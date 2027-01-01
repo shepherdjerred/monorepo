@@ -90,6 +90,7 @@ export async function defaultConnect(
   const name = await config.value("trackerActorName");
   return createArtifactsClient({
     baseUrl,
+    token: Bun.env["ARTIFACTS_ASSISTANT_TOKEN"],
     actor: await resolveActor(options.actor, name),
   });
 }

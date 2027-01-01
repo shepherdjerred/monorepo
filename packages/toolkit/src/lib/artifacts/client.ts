@@ -19,6 +19,8 @@ export type ArtifactsClientOptions = {
   baseUrl: string;
   /** Null for read-only commands run where no actor can be detected. */
   actor: Actor | null;
+  /** A tagged machine has no Tailscale login and sends this instead. */
+  token?: string | undefined;
   /** Defaults to global `fetch`; tests and the contract test inject one. */
   fetch?: FetchLike;
   /** Per-request deadline. Defaults to 30 s; streams and uploads pass null. */
@@ -206,16 +208,20 @@ export function createArtifactsClient(
   options: ArtifactsClientOptions,
 ): ArtifactsClient {
   const baseUrl = artifactsBaseUrl(options.baseUrl);
-  const doFetch: FetchLike =
-    options.fetch ?? ((input, init) => fetch(input, init));
-  const defaultTimeout =
-    options.timeoutMs === undefined ? DEFAULT_TIMEOUT_MS : options.timeoutMs;
+  const {
+    fetch: doFetch = fetch,
+    timeoutMs: defaultTimeout = DEFAULT_TIMEOUT_MS,
+  } = options;
   // The service derives a human caller from the Tailscale login and refuses a
   // human actor in the header, so only agents and runners send one.
-  const actorHeaders: Record<string, string> =
-    options.actor === null || options.actor.kind === "human"
+  const callerHeaders: Record<string, string> = {
+    ...(options.actor === null || options.actor.kind === "human"
       ? {}
-      : { [ACTOR_HEADER]: encodeActorHeader(options.actor) };
+      : { [ACTOR_HEADER]: encodeActorHeader(options.actor) }),
+    ...(options.token === undefined
+      ? {}
+      : { Authorization: `Bearer ${options.token}` }),
+  };
 
   async function send(
     url: string,
@@ -228,7 +234,7 @@ export function createArtifactsClient(
       ...(timeout === null ? [] : [AbortSignal.timeout(timeout)]),
     ];
     const headers = new Headers(rest.headers);
-    for (const [name, value] of Object.entries(actorHeaders))
+    for (const [name, value] of Object.entries(callerHeaders))
       headers.set(name, value);
     try {
       return await doFetch(url, {

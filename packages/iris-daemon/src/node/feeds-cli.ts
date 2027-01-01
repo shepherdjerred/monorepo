@@ -25,6 +25,8 @@ export type FeedsFetchFn = (
 
 export type FeedsCliOptions = {
   readonly baseUrl?: string;
+  /** Replaces the Tailscale login, which a tagged Mac does not have. */
+  readonly token?: string | undefined;
   readonly fetchFn?: FeedsFetchFn;
 };
 
@@ -44,6 +46,7 @@ const FEEDS_HELP = [
 type FeedsCtx = {
   readonly baseUrl: string;
   readonly origin: string;
+  readonly token: string;
   readonly fetchFn: FeedsFetchFn;
   readonly jsonMode: boolean;
 };
@@ -79,6 +82,7 @@ async function callFeedsTrpc<T>(
       ? `?input=${encodeURIComponent(JSON.stringify(req.payload))}`
       : "";
   const headers: Record<string, string> = { Accept: "application/json" };
+  if (ctx.token !== "") headers["Authorization"] = `Bearer ${ctx.token}`;
   let body: string | undefined;
   if (req.method === "POST") {
     headers["Origin"] = ctx.origin;
@@ -307,6 +311,7 @@ export async function runFeedsCli(
       {
         baseUrl,
         origin: new URL(baseUrl).origin,
+        token: options.token ?? "",
         fetchFn: options.fetchFn ?? fetch,
         jsonMode,
       },

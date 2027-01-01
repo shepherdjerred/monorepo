@@ -18,6 +18,19 @@ const ARTIFACTS_ACTOR_HEADER = Buffer.from(
   "utf8",
 ).toString("base64");
 
+/** Who Iris is, and its limited token once one is configured. */
+export function artifactsHeaders(token: string): Record<string, string> {
+  return {
+    "X-Artifacts-Actor": ARTIFACTS_ACTOR_HEADER,
+    ...(token === "" ? {} : { Authorization: `Bearer ${token}` }),
+  };
+}
+
+/** The same token for `toolkit artifacts`. */
+export function artifactsTokenEnv(token: string): Record<string, string> {
+  return token === "" ? {} : { ARTIFACTS_ASSISTANT_TOKEN: token };
+}
+
 export type RemoteArtifactBoard = {
   readonly id: string;
   readonly slug: string;
@@ -64,6 +77,7 @@ export type ArtifactsFetchFn = (
 
 export type FetchRemoteArtifactsOptions = {
   readonly limit?: number | undefined;
+  readonly token?: string | undefined;
   readonly fixtureMode?: boolean | undefined;
   readonly fetchFn?: ArtifactsFetchFn | undefined;
 };
@@ -81,6 +95,7 @@ export type PublishFileToArtifactsOptions = {
   readonly title?: string | undefined;
   readonly boardSlug?: string | undefined;
   readonly irisHome?: string | undefined;
+  readonly token?: string | undefined;
   readonly fixtureMode?: boolean | undefined;
   readonly runner?: ArtifactsPublishRunner | undefined;
 };
@@ -175,7 +190,7 @@ export async function fetchRemoteArtifacts(
   const doFetch: ArtifactsFetchFn =
     options.fetchFn ?? ((url, init) => fetch(url, init));
   const init: RequestInit = {
-    headers: { "X-Artifacts-Actor": ARTIFACTS_ACTOR_HEADER },
+    headers: artifactsHeaders(options.token ?? ""),
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   };
 
@@ -347,7 +362,10 @@ export async function publishFileToArtifacts(
     "--json",
   ];
 
-  const env = buildFilteredHostEnvBase({ ARTIFACTS_URL: ARTIFACTS_BASE_URL });
+  const env = buildFilteredHostEnvBase({
+    ARTIFACTS_URL: ARTIFACTS_BASE_URL,
+    ...artifactsTokenEnv(options.token ?? ""),
+  });
 
   const result = await runner(cmd, {
     env,
