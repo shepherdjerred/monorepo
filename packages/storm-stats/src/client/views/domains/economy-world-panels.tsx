@@ -274,11 +274,15 @@ export function TownsAndCampsTabPanel({
         <div className="panel-header">
           <h2>Stargate Networks</h2>
           <span className="panel-subtitle">
-            {formatCount(data.stargateNetworks.length, "network")} registered
+            {formatCount(
+              data.stargateNetworks.length,
+              "public or town network",
+            )}
+            . Private networks aren&apos;t listed.
           </span>
         </div>
         {stargateSort.sortedRows.length === 0 ? (
-          <p className="panel-subtitle">No Stargate networks registered yet.</p>
+          <p className="panel-subtitle">No public or town networks yet.</p>
         ) : (
           <ResponsiveTable caption="Stargate networks directory" compact>
             <thead>
@@ -291,7 +295,6 @@ export function TownsAndCampsTabPanel({
                   label="Kind"
                   {...stargateSort.headerProps("kind")}
                 />
-                <th scope="col">Owner</th>
                 <th scope="col">Town</th>
                 <SortableTh
                   label="Gates"
@@ -308,13 +311,6 @@ export function TownsAndCampsTabPanel({
                     <span className="pill">
                       {formatTitleIdentifier(row.kind)}
                     </span>
-                  </td>
-                  <td data-label="Owner">
-                    {row.ownerName === null ? (
-                      "—"
-                    ) : (
-                      <PlayerIdentityLink name={row.ownerName} />
-                    )}
                   </td>
                   <td data-label="Town">{row.townName ?? "—"}</td>
                   <td data-label="Gates" className="num-col">

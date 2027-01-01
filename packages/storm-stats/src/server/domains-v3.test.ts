@@ -351,7 +351,7 @@ test("all v3 domain endpoints, enriched overview/pvp/player endpoints, and publi
     expect(econ.shopMarket.topItems).toHaveLength(6);
     expect(econ.shopMarket.topMerchants).toHaveLength(5);
     expect(econ.towns).toHaveLength(7);
-    expect(econ.stargateNetworks).toHaveLength(5);
+    expect(econ.stargateNetworks).toHaveLength(4); // not the private one
     expect(econ.creativePlots).toHaveLength(4);
     expect(
       econ.creativePlots.filter((plot) => plot.biome === null),
