@@ -6561,6 +6561,11 @@
     },
     {
       "dependent": "storm-forum/prod",
+      "prerequisite": "prometheus/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "storm-forum/prod",
       "prerequisite": "tofu-seaweedfs/prod",
       "rule": "any-accepted"
     },

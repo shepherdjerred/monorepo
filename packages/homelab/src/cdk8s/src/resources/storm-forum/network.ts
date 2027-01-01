@@ -19,6 +19,7 @@ import {
   prometheusIngressRule,
   seaweedfsEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { FORUM_METRICS_PORT } from "./metrics.ts";
 import { FORUM_MINECRAFT_LINK_PORT } from "./minecraft-endpoint.ts";
 
 export function createForumNetwork(chart: Chart, stage: "beta" | "prod"): void {
@@ -60,7 +61,7 @@ export function createForumNetwork(chart: Chart, stage: "beta" | "prod"): void {
           ports: [tcp(8080)],
         },
         tailscaleIngressRule([8081]),
-        prometheusIngressRule([8080, 8081]),
+        prometheusIngressRule([8080, 8081, FORUM_METRICS_PORT]),
         blackboxProbeIngressRule(8080),
         blackboxProbeIngressRule(8081),
         {

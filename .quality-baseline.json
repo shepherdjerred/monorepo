@@ -73,6 +73,7 @@
     "packages/homelab/src/cdk8s/src/misc/third-party/linuxserver-app.test.ts": 2,
     "packages/homelab/src/cdk8s/src/misc/workload-presets.test.ts": 2,
     "packages/homelab/src/cdk8s/src/resources/arcade.ts": 1,
+    "packages/homelab/src/cdk8s/src/resources/argo-applications/networking/mc-router.ts": 1,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/storage/seaweedfs.ts": 1,
     "packages/homelab/src/cdk8s/src/resources/ci-ram-pool.ts": 5,
     "packages/homelab/src/cdk8s/src/resources/cpu-power-cap.ts": 5,
