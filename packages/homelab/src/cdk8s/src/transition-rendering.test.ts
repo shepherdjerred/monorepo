@@ -14,11 +14,11 @@ import {
   BASELINE_CHART_APPLICATIONS,
   CLUSTER_ADMISSION_CHART,
   ROOT_CHART,
-} from "./resources/cluster-baseline/charts.ts";
+} from "./misc/argo/baseline-charts.ts";
 import { APPLICATION_SOURCE_POLICY } from "./resources/argocd-application-admission.ts";
 import { deliveryArgoPolicy } from "./resources/argo-applications/platform/delivery-rbac.ts";
 import { humanArgoCdPolicyRows } from "./resources/argo-applications/platform/argocd-human-access.ts";
-import { ARGOCD_PROJECTS } from "./resources/argo-applications/platform/projects.ts";
+import { ARGOCD_PROJECTS } from "./misc/argo/projects.ts";
 import {
   DELIVERY_API_SERVICE_ACCOUNT,
   DELIVERY_KUBERNETES_READERS,

@@ -6,7 +6,7 @@ import { createDeliveryDataChart } from "./delivery-data.ts";
 import { createTemporalChart } from "./temporal.ts";
 import { createTemporalDataChart } from "./temporal-data.ts";
 import { deliveryActivation } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/activation.ts";
-import { createSingleAppPostgreSQL } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/single-app-postgresql.ts";
+import { createSingleAppPostgreSQL } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/single-app-postgresql.ts";
 import { createTemporalPostgreSQLDatabase } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/temporal-db.ts";
 import {
   ARGOCD_SYNC_OPTIONS_ANNOTATION,
@@ -16,7 +16,7 @@ import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-c
 import { applyApplicationReleasePolicy } from "@shepherdjerred/homelab/cdk8s/src/application-release-policy.ts";
 import { createDeliveryDataApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/delivery-data.ts";
 import { createTemporalDataApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/temporal-data.ts";
-import { ROOT_CHART } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/charts.ts";
+import { ROOT_CHART } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/baseline-charts.ts";
 
 const ResourceSchema = z
   .object({

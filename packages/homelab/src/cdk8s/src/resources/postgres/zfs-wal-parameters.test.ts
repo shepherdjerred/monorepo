@@ -9,10 +9,10 @@ import { createScoutPostgreSQLDatabase } from "./scout-db.ts";
 import {
   createSingleAppPostgreSQL,
   GRANDFATHERED_ZFS_SSD_POSTGRES_APPS,
-} from "./single-app-postgresql.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/single-app-postgresql.ts";
 import { createTemporalPostgreSQLDatabase } from "./temporal-db.ts";
 import { createWoodpeckerPostgreSQLDatabase } from "./woodpecker-db.ts";
-import { ZFS_WAL_PARAMETERS } from "./zfs-wal-parameters.ts";
+import { ZFS_WAL_PARAMETERS } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/zfs-wal-parameters.ts";
 
 function clusterOf(create: (chart: Chart) => unknown) {
   const chart = new Chart(new App(), "postgres", { namespace: "test" });

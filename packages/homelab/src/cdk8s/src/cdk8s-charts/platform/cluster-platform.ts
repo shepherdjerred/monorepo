@@ -3,7 +3,7 @@ import { Chart } from "cdk8s";
 import {
   BASELINE_CHART_NAMESPACE,
   CLUSTER_PLATFORM_CHART,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/charts.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/baseline-charts.ts";
 import { createClusterPlatform } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/platform.ts";
 import { adoptRootChartAddresses } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/root-addresses.ts";
 

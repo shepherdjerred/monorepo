@@ -16,7 +16,7 @@ import type {
 import {
   applicationProject,
   IN_CLUSTER_SERVER,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/projects.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/projects.ts";
 
 /** The chart repository every first-party wrapper chart is published to. */
 export const FIRST_PARTY_CHART_REPOSITORY = tailnetService("charts").origin;

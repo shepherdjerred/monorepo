@@ -1,7 +1,7 @@
 import { ApiObject, App, Chart, JsonPatch, Names } from "cdk8s";
 import { Pod } from "cdk8s-plus-31";
 import { Construct } from "constructs";
-import { ROOT_CHART } from "./charts.ts";
+import { ROOT_CHART } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/baseline-charts.ts";
 
 function escapePointer(key: string): string {
   return key.replaceAll("~", "~0").replaceAll("/", "~1");

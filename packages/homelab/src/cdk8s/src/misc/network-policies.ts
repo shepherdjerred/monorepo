@@ -11,7 +11,7 @@ import {
   PROD_NODE_LAN_IP,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { CI_NODE_INTERNAL_IP } from "homelab/src/node-addresses.ts";
-import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
+import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/cluster-label.ts";
 
 /**
  * Peers, ports and whole rules that recur verbatim across namespace

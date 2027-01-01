@@ -3,13 +3,13 @@ import { App, Chart } from "cdk8s";
 import { z } from "zod";
 import { RENOVATE_VERIFICATION_NAMESPACE } from "homelab/src/renovate-verification-policy.ts";
 import { HOMELAB_CA_BUNDLE } from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
+import { HOMELAB_PKI_TIER_LABEL } from "@shepherdjerred/homelab/cdk8s/src/application-release-policy.ts";
 import {
   createClusterCertificateAuthority,
   HOMELAB_ACTIVE_ROOT_CA_GENERATION,
   HOMELAB_CLUSTER_ISSUER_NAME,
   HOMELAB_ISSUING_CA_SECRET,
   HOMELAB_PKI_LIFETIMES,
-  HOMELAB_PKI_TIER_LABEL,
   HOMELAB_ROOT_CA_GENERATIONS,
   homelabRootCaName,
 } from "./cluster-pki.ts";

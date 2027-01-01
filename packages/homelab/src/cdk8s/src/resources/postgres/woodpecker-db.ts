@@ -7,7 +7,7 @@ import {
 import {
   backedUpPostgresMetadata,
   singleInstancePostgresParameters,
-} from "./single-instance-defaults.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/single-instance-defaults.ts";
 import { provisionSpiloServerTls } from "./spilo-server-tls.ts";
 
 export const WOODPECKER_POSTGRES_SERVER_NAME =

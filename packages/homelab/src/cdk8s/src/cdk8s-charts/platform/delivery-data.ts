@@ -1,7 +1,7 @@
 import type { App } from "cdk8s";
 import { Chart } from "cdk8s";
 import { createDeliveryNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/namespace.ts";
-import { createSingleAppPostgreSQL } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/single-app-postgresql.ts";
+import { createSingleAppPostgreSQL } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/single-app-postgresql.ts";
 import { retainDataLayerResource } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/data-layer.ts";
 
 /**

@@ -6,7 +6,7 @@ import {
   BASELINE_CHARTS,
   CLUSTER_PLATFORM_CHART,
   ROOT_CHART,
-} from "./resources/cluster-baseline/charts.ts";
+} from "./misc/argo/baseline-charts.ts";
 
 export function dockerHubPullSecretName(namespace: string): string {
   return `dockerhub-pull-${namespace}`;

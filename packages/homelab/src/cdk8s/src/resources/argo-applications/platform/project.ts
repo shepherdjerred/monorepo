@@ -10,7 +10,7 @@ import {
   childSourceRepositories,
   renderedClusterResources,
   rootSourceRepositories,
-} from "./projects.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/projects.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
 
 const inCluster: AppProjectSpec["destinations"] = [

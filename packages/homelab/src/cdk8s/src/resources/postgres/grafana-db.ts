@@ -5,7 +5,7 @@ import {
   PostgresqlSpecUsers,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/acid.zalan.do";
 import { provisionSpiloServerTls } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/spilo-server-tls.ts";
-import { ZFS_WAL_PARAMETERS } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/zfs-wal-parameters.ts";
+import { ZFS_WAL_PARAMETERS } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/zfs-wal-parameters.ts";
 
 export const GRAFANA_POSTGRES_SERVER_NAME = "grafana-postgresql";
 

@@ -7,7 +7,7 @@ import { createMediaAppApp } from "./media-app.ts";
 import {
   ARGOCD_PROJECTS,
   applicationProject,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/projects.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/projects.ts";
 
 const MediaApplicationSchema = z.object({
   kind: z.literal("Application"),

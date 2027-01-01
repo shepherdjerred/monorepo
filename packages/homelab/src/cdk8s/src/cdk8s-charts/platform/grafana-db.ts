@@ -2,7 +2,7 @@ import type { App } from "cdk8s";
 import { Chart } from "cdk8s";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { createGrafanaPostgreSQLDatabase } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/grafana-db.ts";
-import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
+import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/cluster-label.ts";
 import {
   dnsEgressRule,
   grafanaPeer,

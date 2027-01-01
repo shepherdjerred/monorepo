@@ -4,14 +4,14 @@ import {
   SPECIALIZED_DELIVERY_ENVIRONMENTS,
   applicationReleasePolicy,
 } from "homelab/src/delivery-target-policy.ts";
-import { applicationProject } from "./projects.ts";
+import { applicationProject } from "homelab/src/cdk8s/src/misc/argo/projects.ts";
 import {
   HOMELAB_AUDIT_ARGOCD_ACCOUNT,
   WORKSTATION_ARGOCD_ACCOUNT,
 } from "./argocd-human-access.ts";
 import { transitionRendering } from "homelab/src/cdk8s/src/release-configuration.ts";
-import { BASELINE_CHART_APPLICATIONS } from "homelab/src/cdk8s/src/resources/cluster-baseline/charts.ts";
-import { COMPANION_CHARTS } from "homelab/src/cdk8s/src/resources/companions/names.ts";
+import { BASELINE_CHART_APPLICATIONS } from "homelab/src/cdk8s/src/misc/argo/baseline-charts.ts";
+import { COMPANION_CHARTS } from "homelab/src/cdk8s/src/misc/argo/companion-names.ts";
 
 /**
  * The operator tool's account for operator-run Applications (X13). Delivery's

@@ -4,7 +4,7 @@ import { TUNNEL_BINDING_IGNORE_DIFFERENCES } from "@shepherdjerred/homelab/cdk8s
 import {
   companionChartName,
   FOLLOWING_COMPANIONS,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/companions/names.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/companion-names.ts";
 import { createFirstPartyApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 /**

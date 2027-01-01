@@ -8,8 +8,8 @@ import { transitionRendering } from "./release-configuration.ts";
 import {
   BASELINE_CHART_APPLICATIONS,
   ROOT_CHART,
-} from "./resources/cluster-baseline/charts.ts";
-import { COMPANION_CHARTS } from "./resources/companions/names.ts";
+} from "./misc/argo/baseline-charts.ts";
+import { COMPANION_CHARTS } from "./misc/argo/companion-names.ts";
 
 /**
  * Helm Compatibility Tests

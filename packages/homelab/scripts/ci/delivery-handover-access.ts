@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { run } from "@shepherdjerred/root-scripts/lib/run.ts";
 import { DELIVERY_CREDENTIAL_ITEMS } from "#cdk8s/src/resources/delivery/activation.ts";
-import { applicationProject } from "#cdk8s/src/resources/argo-applications/platform/projects.ts";
+import { applicationProject } from "#cdk8s/src/misc/argo/projects.ts";
 import { BootstrapApplicationSchema } from "./bootstrap-selection.ts";
 import type { HandoverDescriptor } from "./delivery-handover-selection.ts";
 

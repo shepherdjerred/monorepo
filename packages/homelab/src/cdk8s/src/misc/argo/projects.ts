@@ -7,8 +7,8 @@ import {
 } from "homelab/src/delivery-target-policy.ts";
 import { versionCatalog } from "homelab/src/cdk8s/src/versions.ts";
 import { transitionRendering } from "homelab/src/cdk8s/src/release-configuration.ts";
-import { BASELINE_CHART_APPLICATIONS } from "homelab/src/cdk8s/src/resources/cluster-baseline/charts.ts";
-import { COMPANION_CHARTS } from "homelab/src/cdk8s/src/resources/companions/names.ts";
+import { BASELINE_CHART_APPLICATIONS } from "homelab/src/cdk8s/src/misc/argo/baseline-charts.ts";
+import { COMPANION_CHARTS } from "homelab/src/cdk8s/src/misc/argo/companion-names.ts";
 
 /**
  * The three ArgoCD AppProjects. `default` is reserved for the root

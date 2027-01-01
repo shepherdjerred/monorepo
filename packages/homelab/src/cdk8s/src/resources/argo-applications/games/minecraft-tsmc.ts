@@ -5,7 +5,7 @@ import { siteAnalyticsConfiguration } from "@shepherdjerred/homelab/cdk8s/src/mi
 import { createMinecraftProxyTrust } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/proxy-trust.ts";
 import { createMinecraftPublicStatus } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/public-status.ts";
 import { createMinecraftTsmcDataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-data-volume.ts";
-import { createMinecraftTsmcEgress } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-egress.ts";
+import { createMinecraftTsmcEgress } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/games/tsmc-egress.ts";
 import {
   createTsmcPaperSupportSecrets,
   tsmcPaperSupportEnv,

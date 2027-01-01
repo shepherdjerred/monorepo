@@ -8,7 +8,7 @@ import { createErrorsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-chart
 import { createTemporalChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal.ts";
 import { createTemporalDataChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal-data.ts";
 import { createWoodpeckerChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/woodpecker.ts";
-import { POSTGRES_CLUSTER_NAME_LABEL } from "./cluster-label.ts";
+import { POSTGRES_CLUSTER_NAME_LABEL } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/cluster-label.ts";
 
 const LabelsSchema = z.record(z.string(), z.string());
 const SelectorSchema = z.object({ matchLabels: LabelsSchema.optional() });

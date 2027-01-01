@@ -18,9 +18,9 @@ import { createSeaweedfsResources } from "@shepherdjerred/homelab/cdk8s/src/reso
 import {
   BASELINE_CHART_NAMESPACE,
   ROOT_CHART,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/charts.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/baseline-charts.ts";
 import { createProject } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/project.ts";
-import { renderedClusterResources } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/projects.ts";
+import { renderedClusterResources } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/projects.ts";
 import {
   adoptRootChartAddresses,
   adoptRootChartNames,
@@ -30,7 +30,7 @@ import {
   FOLLOWING_COMPANIONS,
   type CompanionApplication,
   companionChartName,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/companions/names.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/companion-names.ts";
 
 /**
  * The argocd service owns the AppProjects every Application names, so they

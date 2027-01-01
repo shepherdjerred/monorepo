@@ -23,7 +23,7 @@ import {
   type CompanionApplication,
   companionChartName,
   FOLLOWING_COMPANIONS,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/companions/names.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/companion-names.ts";
 import {
   CHANNEL_RECIPES,
   NODE_RECIPES,

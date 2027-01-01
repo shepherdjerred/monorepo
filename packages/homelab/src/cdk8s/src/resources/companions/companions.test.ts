@@ -7,13 +7,13 @@ import { TUNNEL_BINDING_IGNORE_DIFFERENCES } from "@shepherdjerred/homelab/cdk8s
 import {
   BASELINE_CHART_APPLICATIONS,
   ROOT_CHART,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/charts.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/baseline-charts.ts";
 import {
   COMPANION_APPLICATIONS,
   COMPANION_CHARTS,
   companionChartName,
   FOLLOWING_COMPANIONS,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/companions/names.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/companion-names.ts";
 import { dormantCharts } from "@shepherdjerred/homelab/cdk8s/src/resources/companions/dormant.ts";
 import {
   chartObjectsOf,

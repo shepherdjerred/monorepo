@@ -402,9 +402,14 @@
         "scripts/**/*.test.ts",
         "scripts/delivery-admission/forum.ts",
         "scripts/generate-caddyfile.ts",
-        "scripts/snapshot-1password-vault.ts"
+        "scripts/snapshot-1password-vault.ts",
+        "architecture-fixtures/**/*.ts"
       ],
-      "project": ["src/**/*.ts", "scripts/**/*.ts"],
+      "project": [
+        "src/**/*.ts",
+        "scripts/**/*.ts",
+        "architecture-fixtures/**/*.ts"
+      ],
       // The Grafana SDK is imported by subpath (/dashboard, /common, ...), which
       // Knip does not attribute to the package.
       "ignoreDependencies": ["cdk8s-cli", "@grafana/grafana-foundation-sdk"],
