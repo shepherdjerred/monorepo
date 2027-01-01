@@ -20,7 +20,14 @@ function cacheFor(namespace: string, name: string, run: string) {
 
 it("reuses the cache across restarts while isolating clients and daemon instances", () => {
   const first = cacheFor("first", "Alice", "run-1");
-  expect(first).toContain("harness-client");
+  expect(first).toContain(
+    path.join(
+      "/worktree",
+      "packages/the-storm/client",
+      ".gradle",
+      "harness-client",
+    ),
+  );
   expect(cacheFor("first", "Alice", "run-2")).toBe(first);
   expect(cacheFor("first", "Bob", "run-2")).not.toBe(first);
   expect(cacheFor("second", "Alice", "run-2")).not.toBe(first);

@@ -2,7 +2,6 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { gradleLaunchArgs } from "#daemon/client-launch.ts";
 import {
   createPrismMemoryMonitor,
   preparePrismInstance,
@@ -188,7 +187,7 @@ describe("authenticated Prism control", () => {
 });
 
 describe("parallel Prism session isolation", () => {
-  it("isolates per-session Prism names, Gradle cache dirs, caffeinate watchdog, and failed capture cleanup", async () => {
+  it("isolates per-session Prism names, caffeinate watchdog, and failed capture cleanup", async () => {
     const { dir, stagedMods, bootstrap } = await fixture();
     const firstName = prismControlInstanceName("Alpha", "1111aaaa");
     const secondName = prismControlInstanceName("Beta", "2222bbbb");
@@ -214,23 +213,6 @@ describe("parallel Prism session isolation", () => {
       "-w",
       "9876",
     ]);
-
-    const launchArgv = gradleLaunchArgs({
-      repoRoot: "/repo",
-      bootstrapPath: "/tmp/mc-client-xyz/bootstrap.json",
-      bootstrap: {
-        socket: "/tmp/mc-client-xyz/client.sock",
-        artifacts: "/tmp/artifacts",
-        server: "127.0.0.1:25565",
-      },
-      gameDir: "/tmp/mc-client-xyz/game",
-      username: "CameraA",
-      logPath: "/tmp/artifacts/client.log",
-    });
-    expect(launchArgv).toContain("--project-cache-dir");
-    expect(launchArgv).toContain(
-      path.join("/tmp/mc-client-xyz", "gradle-cache"),
-    );
 
     const captureName = "storm-capture-fail-case";
     await preparePrismInstance({
