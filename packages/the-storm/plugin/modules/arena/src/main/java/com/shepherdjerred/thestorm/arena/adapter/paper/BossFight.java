@@ -1,17 +1,17 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
-import com.shepherdjerred.thestorm.arena.domain.boss.AbilityClock;
 import com.shepherdjerred.thestorm.arena.domain.boss.BossTactics;
 import com.shepherdjerred.thestorm.arena.domain.boss.HeartState;
-import com.shepherdjerred.thestorm.arena.domain.boss.Push;
-import com.shepherdjerred.thestorm.arena.domain.boss.Targets;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.arena.domain.geometry.Point;
 import com.shepherdjerred.thestorm.arena.domain.wave.AbilitySpec;
 import com.shepherdjerred.thestorm.arena.domain.wave.AbilityType;
 import com.shepherdjerred.thestorm.arena.domain.wave.BarColor;
 import com.shepherdjerred.thestorm.arena.domain.wave.BossOrder;
+import com.shepherdjerred.thestorm.core.boss.AbilityClock;
+import com.shepherdjerred.thestorm.core.boss.Push;
+import com.shepherdjerred.thestorm.core.boss.Targets;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Collection;
@@ -50,7 +50,7 @@ final class BossFight {
   private final BossBar bar;
   private final BossMechanics mechanics;
   private final Set<UUID> viewers = new HashSet<>();
-  private AbilityClock clock;
+  private AbilityClock<AbilitySpec> clock;
   private Optional<HeartState> heart;
   private int heartSpot;
   private @Nullable BlockData replaced;
@@ -73,7 +73,7 @@ final class BossFight {
             color(order.boss().bar()),
             BossBar.Overlay.PROGRESS);
     var abilities = BossTactics.abilities(order.boss().abilities(), order.players(), false);
-    this.clock = AbilityClock.start(abilities, now);
+    this.clock = AbilityClock.start(abilities, AbilitySpec::cooldown, now);
     this.heart =
         abilities.stream()
             .filter(ability -> ability.type() == AbilityType.HEART)
@@ -118,7 +118,9 @@ final class BossFight {
       enraged = true;
       clock =
           AbilityClock.start(
-              BossTactics.abilities(order.boss().abilities(), order.players(), true), now);
+              BossTactics.abilities(order.boss().abilities(), order.players(), true),
+              AbilitySpec::cooldown,
+              now);
       fighters.forEach(player -> Texts.info(player, ArenaCopy.bossEnraged(name())));
     }
     var fired = clock.fire(now);
@@ -186,19 +188,20 @@ final class BossFight {
 
   private void use(AbilitySpec ability, Collection<Player> fighters, Point origin, Instant now) {
     var positions = positions(fighters);
+    var from = Places.fighter(origin);
     switch (ability.type()) {
       case LIGHTNING_AURA -> {
-        Targets.within(origin, positions, ability.radius())
+        Targets.within(from, positions, ability.radius())
             .forEach(id -> strike(player(fighters, id), ability.power()));
         mechanics.onLightningCast(fighters, now);
       }
       case CHAIN_LIGHTNING -> {
-        Targets.chain(origin, positions, ability.radius(), ability.count())
+        Targets.chain(from, positions, ability.radius(), ability.count())
             .forEach(id -> strike(player(fighters, id), ability.power()));
         mechanics.onLightningCast(fighters, now);
       }
       case DISORIENT ->
-          Targets.within(origin, positions, ability.radius())
+          Targets.within(from, positions, ability.radius())
               .forEach(id -> disorient(player(fighters, id), ability.power()));
       case SUMMON_ADDS ->
           arena.summon(
@@ -207,10 +210,10 @@ final class BossFight {
               entity.getLocation(),
               order.damage());
       case KNOCKBACK_SLAM ->
-          Targets.within(origin, positions, ability.radius())
+          Targets.within(from, positions, ability.radius())
               .forEach(id -> slam(player(fighters, id), origin, ability.power()));
       case SHIELD_BREAK ->
-          Targets.within(origin, positions, ability.radius())
+          Targets.within(from, positions, ability.radius())
               .forEach(id -> breakShield(player(fighters, id), ability.power()));
       case HEART -> moveHeart();
       case SOLAR_OBELISKS,
@@ -246,10 +249,11 @@ final class BossFight {
     return mechanics.isFallImmune(player, now);
   }
 
-  private static Map<UUID, Point> positions(Collection<Player> fighters) {
-    var positions = new HashMap<UUID, Point>();
-    fighters.forEach(
-        player -> positions.put(player.getUniqueId(), Places.point(Places.at(player))));
+  private static Map<UUID, com.shepherdjerred.thestorm.core.boss.Point> positions(
+      Collection<Player> fighters) {
+    var positions = new HashMap<UUID, com.shepherdjerred.thestorm.core.boss.Point>();
+    fighters.forEach(player ->
+        positions.put(player.getUniqueId(), Places.fighter(Places.point(Places.at(player)))));
     return positions;
   }
 
@@ -272,7 +276,9 @@ final class BossFight {
   }
 
   private void slam(Player target, Point origin, double strength) {
-    var push = Push.away(origin, Places.point(Places.at(target)), strength);
+    var push =
+        Push.away(
+            Places.fighter(origin), Places.fighter(Places.point(Places.at(target))), strength);
     target.damage(strength * 2 * order.damage() * (enraged ? 1.2 : 1), entity);
     target.setVelocity(new Vector(push.x(), push.y(), push.z()));
   }

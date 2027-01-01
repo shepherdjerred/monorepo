@@ -37,6 +37,11 @@ final class Places {
     return new Point(location.getX(), location.getY(), location.getZ());
   }
 
+  /** The same point for the boss rules in core. */
+  static com.shepherdjerred.thestorm.core.boss.Point fighter(Point point) {
+    return new com.shepherdjerred.thestorm.core.boss.Point(point.x(), point.y(), point.z());
+  }
+
   static BlockPos pos(Block block) {
     return new BlockPos(block.getX(), block.getY(), block.getZ());
   }
