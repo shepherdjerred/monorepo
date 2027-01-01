@@ -262,32 +262,7 @@ export async function assertS3ObjectsMatchSource(opts: {
   }
 }
 
-/**
- * Sync `source` to `s3://bucket/`, setting `Cache-Control` as S3 object
- * metadata (caddy-s3-proxy passes it through to the browser/CDN unchanged).
- *
- * Pass 1 uploads content-hashed/fingerprinted assets — the `immutablePrefixes`
- * (e.g. `_astro/`, `app/assets/`) — with a 1-year `immutable` Cache-Control and
- * WITHOUT `--delete`, so prior builds' hashed files survive for already-loaded
- * tabs. Pass 2 uploads everything else with `Cache-Control: no-cache` and
- * `--delete`, `--exclude`ing the hashed prefixes so retained old hashed assets
- * are left in place. When `immutablePrefixes` is empty a single `no-cache` +
- * `--delete` pass is used.
- *
- * `extraExcludes` are appended to the deleting pass's `--exclude`s: bucket
- * objects the deploy does not own and must never prune (e.g. the scout
- * `.release-version` marker, which is written separately after a successful
- * sync).
- *
- * `forceMutableUpload` repairs deployments affected by inconsistent S3 listings
- * and deployments materialized from an S3 archive.
- * An archive download preserves object timestamps, so `aws s3 sync` can
- * incorrectly retain a changed mutable entrypoint when its size and timestamp
- * compare equal to the destination. When enabled, a recursive `aws s3 cp`
- * uploads every release object after the deleting sync and before the
- * immutable metadata pass, so equal-size/timestamp-corrupted mutable assets
- * repair without an eventually consistent listing deleting them again.
- */
+/** Upload the fingerprinted assets, never deleting a prior build's. */
 function immutableAssetsSyncCommand(opts: {
   source: string;
   dest: string;
@@ -316,10 +291,10 @@ function formatSyncDryRunPlan(
   immutablePrefixes: readonly string[],
   forceMutableUpload: boolean,
 ): string {
-  const action = forceMutableUpload ? "force-copy " : "sync ";
+  const copy = forceMutableUpload ? ", then force-copy" : "";
   return immutablePrefixes.length > 0
-    ? `pass 1 [${immutablePrefixes.join(", ")}] immutable (no --delete); ${action}everything else no-cache (--delete, excluding immutable prefixes)`
-    : `${action}everything no-cache (--delete)`;
+    ? `pass 1 [${immutablePrefixes.join(", ")}] ${forceMutableUpload ? "force-copy, then " : ""}sync immutable (no --delete); pass 2 sync everything else no-cache (--delete, excluding immutable prefixes)${copy}`
+    : `sync everything no-cache (--delete)${copy}`;
 }
 
 async function runS3SyncPasses(opts: {
@@ -352,25 +327,8 @@ async function runS3SyncPasses(opts: {
     ...(dryRun ? ["--dryrun"] : []),
   ];
 
-  // A recursive force copy is needed because release archives preserve source
-  // timestamps, but SeaweedFS can return a stale listing immediately after a
-  // write. Prune first, then overwrite mutable files, so the deleting sync
-  // never sees files that this release has just uploaded.
-  if (forceMutableUpload) {
-    await run(pruneCommand, runtime);
-    await run(
-      forceMutableUploadCommand({
-        source,
-        dest,
-        endpoint,
-        excludes: deletePassExcludes,
-        dryRun,
-      }),
-      runtime,
-    );
-  }
-
-  // Pass 1: immutable, fingerprinted assets — no --delete.
+  // Pass 1: immutable, fingerprinted assets — no --delete. They go up before
+  // any page that names them; the deleting sync below also uploads pages.
   if (immutablePrefixes.length > 0) {
     if (forceMutableUpload) {
       await run(
@@ -400,13 +358,56 @@ async function runS3SyncPasses(opts: {
 
   // Pass 2 (or single pass): everything else, no-cache + --delete, excluding
   // the immutable prefixes so `--delete` never prunes retained hashed assets.
-  // Forced uploads already ran this pass before their overwrite, which avoids
-  // the eventual-consistency deletion race described above.
-  if (!forceMutableUpload) {
-    await run(pruneCommand, runtime);
+  await run(pruneCommand, runtime);
+
+  // A recursive force copy is needed because release archives preserve source
+  // timestamps, but SeaweedFS can return a stale listing immediately after a
+  // write. Prune first, then overwrite mutable files, so the deleting sync
+  // never sees mutable files that this release has just uploaded.
+  if (forceMutableUpload) {
+    await run(
+      forceMutableUploadCommand({
+        source,
+        dest,
+        endpoint,
+        excludes: deletePassExcludes,
+        dryRun,
+      }),
+      runtime,
+    );
   }
 }
 
+/**
+ * Sync `source` to `s3://bucket/`, setting `Cache-Control` as S3 object
+ * metadata (caddy-s3-proxy passes it through to the browser/CDN unchanged).
+ *
+ * Pass 1 uploads content-hashed/fingerprinted assets — the `immutablePrefixes`
+ * (e.g. `_astro/`, `app/assets/`) — with a 1-year `immutable` Cache-Control and
+ * WITHOUT `--delete`, so prior builds' hashed files survive for already-loaded
+ * tabs. It always runs first: a page that is live before the scripts it names
+ * renders blank, and the CDN can keep the scripts' 404 after they arrive. If
+ * it fails, no page has changed.
+ *
+ * Pass 2 uploads everything else with `Cache-Control: no-cache` and
+ * `--delete`, `--exclude`ing the hashed prefixes so retained old hashed assets
+ * are left in place. When `immutablePrefixes` is empty only this pass runs.
+ * Files within this pass have no guaranteed order.
+ *
+ * `extraExcludes` are appended to the deleting pass's `--exclude`s: bucket
+ * objects the deploy does not own and must never prune (e.g. the scout
+ * `.release-version` marker, which is written separately after a successful
+ * sync).
+ *
+ * `forceMutableUpload` repairs deployments affected by inconsistent S3 listings
+ * and deployments materialized from an S3 archive.
+ * An archive download preserves object timestamps, so `aws s3 sync` can
+ * incorrectly retain a changed file when its size and timestamp compare equal
+ * to the destination. When enabled, each pass also runs a recursive
+ * `aws s3 cp` that overwrites its files: before pass 1's metadata sync, and
+ * after pass 2's deleting sync, so an eventually consistent listing cannot
+ * delete files the copy has just uploaded.
+ */
 export async function s3SyncStaticSite(opts: {
   signal?: AbortSignal;
   source: string;

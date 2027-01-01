@@ -83,7 +83,6 @@ scripts/lib/preflight/desktop-preflight.test.ts: loads scripts/lib/preflight/des
 scripts/lib/preflight/docker-disk-preflight.test.ts: loads scripts/lib/preflight/docker-disk-preflight.ts, which is 76% covered
 scripts/lib/publish-release-refinement.test.ts: loads scripts/lib/publish-release-refinement.ts, which is 87% covered
 scripts/lib/release-refiner.test.ts: loads packages/llm-observability/src/codex-trace.ts, which is 3% covered
-scripts/lib/s3-static-site.test.ts: loads scripts/lib/s3-static-site.ts, which is 19% covered
 scripts/lib/scout/scout-archive.test.ts: loads packages/delivery/src/shared/model/monitor-contract.ts, which is 42% covered
 scripts/lib/static-site-archive.test.ts: loads packages/delivery/src/shared/model/monitor-contract.ts, which is 42% covered
 scripts/lib/static-site-publication.test.ts: loads packages/delivery/src/shared/model/monitor-contract.ts, which is 42% covered
