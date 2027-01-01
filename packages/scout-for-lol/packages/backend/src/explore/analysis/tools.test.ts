@@ -5,6 +5,8 @@ import {
   DiscordAccountIdSchema,
   ReportQueryTextSchema,
 } from "@scout-for-lol/data";
+import { globalLpRefusal } from "#src/reports/duckdb/plan-source.ts";
+import { executeReportQuery } from "#src/reports/query/query-engine.ts";
 import { createAnalysisTools } from "./tools.ts";
 import type * as SandboxModule from "./sandbox.ts";
 
@@ -72,6 +74,40 @@ test("oversized calculations remain selectively readable without spending anothe
     },
     options,
   );
+  vi.mocked(executeReportQuery).mockRejectedValueOnce(globalLpRefusal());
+  await expect(
+    tools.materialize_query_dataset.execute?.(
+      {
+        name: "gains",
+        queryText: ReportQueryTextSchema.parse(
+          "SELECT SUM(lp_change) AS lp FROM match_participants GROUP BY match_id LIMIT 1",
+        ),
+        servers: null,
+      },
+      options,
+    ),
+  ).rejects.toThrow("run it again with their servers");
+
+  // A dataset whose record could not be saved leaves nothing to read.
+  capture.mockRejectedValueOnce(new Error("The database is away."));
+  await expect(
+    tools.materialize_query_dataset.execute?.(
+      {
+        name: "unsaved",
+        queryText: ReportQueryTextSchema.parse(
+          "SELECT COUNT(*) AS games FROM match_participants GROUP BY match_id LIMIT 1",
+        ),
+        servers: null,
+      },
+      options,
+    ),
+  ).rejects.toThrow("The database is away.");
+  await expect(
+    tools.analyze_javascript.execute?.(
+      { datasets: ["unsaved"], code: "return {};" },
+      options,
+    ),
+  ).rejects.toThrow("No dataset named unsaved");
   const result = z
     .object({ ok: z.literal(true), dataset: z.string() })
     .parse(

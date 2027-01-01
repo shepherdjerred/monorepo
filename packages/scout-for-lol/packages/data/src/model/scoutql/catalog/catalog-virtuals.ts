@@ -121,6 +121,15 @@ export const MATCH_VIRTUALS: ScoutQlColumnInfo[] = [
     virtual: true,
     contexts: { select: true, where: true, groupBy: false },
   },
+  {
+    name: "lp_change",
+    type: "integer",
+    description:
+      "LP gained or lost with this ranked game, counted from the account's rank before it in the same queue; it adds up across promotions and demotions. Includes games Scout missed since then. NULL when unknown: not ranked, the first recorded rank, or ranks reset in between. Filter by queue, because solo and flex are separate ladders. Only for your own accounts and players in your servers; a query across every match is refused.",
+    displayKind: "count",
+    virtual: true,
+    contexts: { select: true, where: true, groupBy: false },
+  },
 ];
 
 export const PREMATCH_VIRTUALS: ScoutQlColumnInfo[] = [

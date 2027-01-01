@@ -75,11 +75,15 @@ export function displayKindFormat(kind: ReportDisplayKind): ReportValueFormat {
     .exhaustive();
 }
 
-/** Title-case a snake_case output name for a human-facing header. */
+/** Title-case a snake_case output name for a human-facing header; LP stays LP. */
 export function columnLabel(column: string): string {
   return column
     .split("_")
-    .map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`)
+    .map((word) =>
+      word === "lp"
+        ? "LP"
+        : `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`,
+    )
     .join(" ");
 }
 

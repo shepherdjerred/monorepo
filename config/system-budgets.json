@@ -704,16 +704,16 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 215241,
-        "modules": 1304,
-        "transitivePairs": 139065,
+        "sourceLines": 216513,
+        "modules": 1316,
+        "transitivePairs": 142459,
         "edgesPerModule": 3.89,
-        "exports": 5418,
+        "exports": 5467,
         "entryPoints": 3,
         "versionedIds": 16,
         "workspaceDeps": 17
       },
-      "reason": "1. Requirement: someone who shares no server with Scout must be able to use it and see only their own things (AI-2799). 2. Existing modules: consumer/access.ts answers which servers a person shares and is still what resolve-viewer.ts asks, but it has no answer for someone with none, so lib/viewer and consumer/viewer hold the one viewer scope that every consumer, challenge, coach and Explore read now takes. The Explore ledger and quota are reused with a second pool. New modules are also the typed access refusals and the dev-login people. 3. Deleted in exchange: consumer/player-access.ts and the separate assert functions behind those routers."
+      "reason": "1. Requirement: reports must be able to rank friends by LP gained, for the approved redesign's report presets (AI-2800), counting games that ended minutes ago and never reading accounts outside the reader's scope. 2. Existing modules: loadLpChanges already works out every LP change, and the report engine now calls it instead of repeating the rule; that link to the rank model is most of the raised transitivePairs. New modules are the lookup that picks the scope's accounts, the shared participant lookups, who a report's player name means, Explore's refusals, and the check that keeps LP off public share links. 3. Deleted in exchange: #8256, already queued, removes the lake's LP table and its writer, which this leaves with no reader. facts-cte.ts and compile-plan.ts get smaller here."
     },
     "packages/scout-for-lol/packages/data": {
       "mode": "growing",

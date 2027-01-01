@@ -646,6 +646,35 @@ function groupPlan(overrides: Partial<ScoutQlPlan> = {}): ScoutQlPlan {
   });
 }
 
+test("lp_change without its rank changes throws instead of reading as no LP", () => {
+  const plan = makePlan({
+    outputs: [
+      {
+        name: "lp",
+        expr: {
+          kind: "aggregate",
+          func: "sum",
+          arg: col("lp_change"),
+          distinct: false,
+        },
+        displayKind: "count",
+        additive: true,
+        evidence: { kind: "sample" },
+      },
+    ],
+  });
+  expect(() => compileScoutQlPlanQuery(makeInput({ plan }))).toThrow(
+    "lp_change compiled without its rank changes",
+  );
+  // Every match is refused here too, whatever the caller loaded.
+  const rankChanges = { sql: "SELECT 1", params: [] };
+  expect(() =>
+    compileScoutQlPlanQuery(
+      makeInput({ plan, scope: GLOBAL_SCOPE, rankChanges }),
+    ),
+  ).toThrow("LP changes are only available for your own accounts");
+});
+
 describe("group facts projection", () => {
   test("refuses a team lookup, which a group of players has no single row for", () => {
     const plan = groupPlan({

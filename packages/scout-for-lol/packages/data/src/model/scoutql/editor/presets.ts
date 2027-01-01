@@ -21,6 +21,36 @@ const RELATIVE = (days: number): string =>
 
 export const SCOUTQL_PRESETS: readonly ScoutQlPreset[] = [
   {
+    id: "who-climbed",
+    category: "Leaderboards",
+    title: "Who climbed",
+    description: "LP gained by each friend",
+    query: `SELECT SUM(lp_change) AS lp_gained, COUNT(lp_change) AS ranked_games
+FROM match_participants
+WHERE queue = 'solo'
+  AND ${RELATIVE(7)}
+GROUP BY player
+HAVING ranked_games > 0
+ORDER BY lp_gained DESC, ranked_games ASC
+LIMIT 10
+RENDER leaderboard`,
+  },
+  {
+    id: "best-duos",
+    category: "Groups",
+    title: "Best duos",
+    description: "Who wins together",
+    query: `SELECT AVG(win::INT) AS win_rate, SUM(win::INT) AS wins, COUNT(*) AS games
+FROM player_groups
+WHERE queue IN ('solo', 'flex')
+  AND ${RELATIVE(30)}
+GROUP BY group(2)
+HAVING games >= 5
+ORDER BY win_rate DESC, games DESC
+LIMIT 10
+RENDER leaderboard`,
+  },
+  {
     id: "activity-leaders",
     category: "Leaderboards",
     title: "Most games played",

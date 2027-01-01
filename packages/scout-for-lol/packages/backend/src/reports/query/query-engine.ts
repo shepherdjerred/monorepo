@@ -10,7 +10,7 @@ import {
 } from "#src/metrics/reports/report-query.ts";
 import { runPlanAggregation } from "#src/reports/duckdb/execute.ts";
 import { ReportQueryTimeoutError } from "#src/reports/duckdb/instance.ts";
-import { resolvePlayerRefPuuids } from "#src/reports/identity.ts";
+import { resolvePlayerRefPuuids } from "#src/reports/player-refs.ts";
 import type { LakePopulation } from "#src/reports/duckdb/lake/population.ts";
 import type { ReportQueryResult } from "#src/reports/query/query-types.ts";
 import {
@@ -102,6 +102,12 @@ async function resolvePlanPlayerRefs(
     // A guild report always does: its execution scope is the boundary.
     aliasScopeAvailable: guildIds.length > 0,
     abortSignal: params.abortSignal,
+    // A server's rows are its own players', so a name must be one of them.
+    trackedOnly:
+      params.scope.kind === "guild" || params.scope.kind === "servers",
+    ...(params.scope.kind === "accounts"
+      ? { scopedAccounts: params.scope.accounts }
+      : {}),
     // Names resolve over the same players the query reads.
     population: params.scope.kind === "global" ? params.population : undefined,
   });
@@ -195,6 +201,7 @@ async function runReportQueryPlan(
   const limit = effectiveRowLimit(plan, params.rowLimitCeiling);
   const current = await runPlanAggregation({
     plan,
+    prisma: params.prisma,
     scope: params.scope,
     range: { start: range.startDate, end: range.endDate },
     limit,
@@ -218,6 +225,7 @@ async function runReportQueryPlan(
       ? { rows: [], rowsScanned: 0 }
       : await runPlanAggregation({
           plan,
+          prisma: params.prisma,
           scope: params.scope,
           range: { start: baselineRange.startDate, end: baselineRange.endDate },
           limit,

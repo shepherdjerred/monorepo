@@ -2,9 +2,15 @@ import { describe, expect, test } from "vitest";
 import type { ScoutQlPlan } from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
 import { reportAssetInfo } from "@scout-for-lol/data/model/reports/report-assets.ts";
 import {
+  columnLabel,
   planResultColumns,
   planResultDimensions,
 } from "#src/reports/query/plan-columns.ts";
+
+test("column labels are title case, except LP", () => {
+  expect(columnLabel("ranked_games")).toBe("Ranked Games");
+  expect(columnLabel("lp_gained")).toBe("LP Gained");
+});
 
 describe("plan result asset metadata", () => {
   test("marks an identifier-backed asset grouping and its echoed output", () => {

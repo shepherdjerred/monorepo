@@ -7,6 +7,7 @@ import {
   ExploreLoadoutCardSchema,
   ExploreMessageSchema,
   ExploreTraceEntrySchema,
+  type ExploreTraceEntry,
   ReportAiPreviewSummarySchema,
   VisualizationSnapshotSchema,
   type ExploreConversation,
@@ -78,6 +79,11 @@ function parseJsonColumn<T>(
   return result.data;
 }
 
+/** The tool calls a turn made; empty for a question. */
+export function toTrace(row: Pick<MessageRow, "trace">): ExploreTraceEntry[] {
+  return parseJsonColumn(row.trace, TraceArraySchema, "trace") ?? [];
+}
+
 export function toMessage(
   row: MessageRow,
   versions: { siblingIds: string[]; index: number; count: number },
@@ -134,7 +140,7 @@ export function toMessage(
       [],
     guildIds:
       parseJsonColumn(row.guildIds, StringArraySchema, "guildIds") ?? [],
-    trace: parseJsonColumn(row.trace, TraceArraySchema, "trace") ?? [],
+    trace: toTrace(row),
     attachments: row.attachments ?? [],
     createdAt: row.createdAt.toISOString(),
   });

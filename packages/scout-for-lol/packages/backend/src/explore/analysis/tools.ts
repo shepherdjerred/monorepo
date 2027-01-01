@@ -1,12 +1,10 @@
-import {
-  type RiotMatchId,
-  RiotMatchIdSchema,
-} from "@scout-for-lol/domain/identity/brands.ts";
+import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { tool } from "ai";
 import { z } from "zod";
 import { prisma } from "#src/database/index.ts";
 import { createToolPayloadCapture } from "#src/explore/inspection/tool-payloads.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
+import { throwRefusal } from "#src/explore/queries/refused-query.ts";
 import type { ToolTracker } from "#src/reports/ai/scoutql-tools.ts";
 import { executeReportQuery } from "#src/reports/query/query-engine.ts";
 import {
@@ -36,7 +34,7 @@ type Json = z.infer<ReturnType<typeof z.json>>;
 type Dataset = {
   data: Json;
   bytes: number;
-  matchIds: RiotMatchId[];
+  matchIds: z.infer<typeof RiotMatchIdSchema>[];
   generation: string;
   scope: QueryServers;
 };
@@ -79,8 +77,6 @@ export function createAnalysisTools(
     stats: { rows: number; preview: Json },
     capture: { toolCallId: string; toolName: string },
   ) => {
-    const { rows, preview } = stats;
-    const { toolCallId, toolName } = capture;
     if (datasets.has(name))
       throw new Error("Dataset names are immutable; use a new name.");
     const bytes = new TextEncoder().encode(
@@ -96,17 +92,19 @@ export function createAnalysisTools(
       );
     datasets.set(name, { ...dataset, bytes });
     await capturePayload({
-      toolCallId,
-      toolName,
+      ...capture,
       direction: "dataset",
       value: dataset.data,
+    }).catch((error: unknown) => {
+      // A failed call must leave nothing to read.
+      datasets.delete(name);
+      throw error;
     });
     return {
       dataset: name,
-      rows,
+      ...stats,
       bytes,
       generation: dataset.generation,
-      preview,
       message:
         "The named dataset contains all selected rows; the preview is only a sample. Use analyze_javascript for calculations.",
     };
@@ -210,7 +208,7 @@ export function createAnalysisTools(
             population: scope.population,
             rowLimitCeiling: 50_001,
             abortSignal: params.abortSignal,
-          });
+          }).catch(throwRefusal);
           if (result.rows.length > 50_000 || result.plan.limit > 50_000)
             throw new Error(
               "Select at most 50,000 rows with an explicit LIMIT; narrow or aggregate this query.",

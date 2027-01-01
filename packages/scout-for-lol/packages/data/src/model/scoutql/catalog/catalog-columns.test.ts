@@ -143,6 +143,8 @@ describe("virtual dimensions match what the engine can compute", () => {
       // TEAM_LOOKUP_COLUMNS); joined only when a query names one.
       "team_champion_kills",
       "kill_participation",
+      // Looked up from Scout's rank records by match and account.
+      "lp_change",
     ]);
   });
 

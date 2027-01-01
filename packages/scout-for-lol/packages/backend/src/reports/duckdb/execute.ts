@@ -5,6 +5,7 @@ import type {
   ScoutQlGroupSize,
   ScoutQlPlan,
 } from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
+import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { resolveLakeDir } from "#src/report-lake/paths.ts";
 import {
   compileGroupFactsProjection,
@@ -12,6 +13,7 @@ import {
   type CompiledGroupFactsColumns,
   type PlanQueryInput,
 } from "#src/reports/duckdb/compile-plan.ts";
+import { rankChangesSource } from "#src/reports/duckdb/lookups/rank-changes-source.ts";
 import { withDuckDBConnection } from "#src/reports/duckdb/instance.ts";
 import { bindParams } from "#src/reports/duckdb/lake/statement.ts";
 import {
@@ -77,6 +79,8 @@ export type PlanExecutionInput = {
   /** Stops an Explore query when the caller stops or times out the turn. */
   abortSignal?: AbortSignal | undefined;
   lakeDir?: string | undefined;
+  /** Reads rank records when the plan names `lp_change`. */
+  prisma?: ExtendedPrismaClient | undefined;
   /** `all` adds the participant crawl to a global query; see planPopulation. */
   population?: LakePopulation | undefined;
 };
@@ -104,6 +108,7 @@ async function queryInput(
     scope: input.scope,
     files,
     serverPeople,
+    rankChanges: await rankChangesSource({ ...input, files, serverPeople }),
     range: input.range,
     limit: input.limit,
     playerPuuids: input.playerPuuids,

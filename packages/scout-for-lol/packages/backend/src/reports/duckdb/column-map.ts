@@ -171,6 +171,14 @@ export const TEAM_LOOKUP_COLUMNS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * How much LP the account gained or lost with this ranked game, looked up by
+ * `(match_id, puuid)` from Scout's own rank records and joined only when a
+ * query names it. Where those records are read depends on the query's scope
+ * (see lookups/rank-changes-source.ts).
+ */
+export const LP_CHANGE_COLUMN = "lp_change";
+
+/**
  * Where a row came from: 'tracked' or 'crawl' (lake/crawl-union.ts).
  *
  * It is not a lake column but a constant each union branch adds, and only
@@ -224,6 +232,7 @@ const MATCH_VIRTUAL_COLUMNS: [string, ColumnBinding][] = [
       identity: true,
     },
   ],
+  [LP_CHANGE_COLUMN, lookedUp(LP_CHANGE_COLUMN, "numeric")],
 ];
 
 /**

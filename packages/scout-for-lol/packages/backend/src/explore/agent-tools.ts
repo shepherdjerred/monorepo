@@ -45,9 +45,7 @@ import {
   type ToolTracker,
 } from "#src/reports/ai/scoutql-tools.ts";
 import { fetchMatchSupport } from "#src/reports/duckdb/community/match-support.ts";
-import { ScopeRefusedError } from "#src/reports/duckdb/plan-source.ts";
-import { ScanBudgetExceededError } from "#src/reports/duckdb/plan-budget.ts";
-import { ReportLakeRebuildingError } from "#src/report-lake/recovery/lake-recovery.ts";
+import { refusedQuery } from "#src/explore/queries/refused-query.ts";
 import { executeReportQuery } from "#src/reports/query/query-engine.ts";
 import {
   EXPLORE_MAX_PREVIEW_CALLS,
@@ -66,26 +64,6 @@ import { tool } from "ai";
 import { z } from "zod";
 
 const ExploreLoadoutPairKeySchema = z.tuple([z.string(), z.string()]);
-
-/** A failure the model can act on or explain; anything else is rethrown. */
-function refusedQuery(error: unknown): { refused: string } {
-  // A scope the model chose that the source cannot serve is its mistake to
-  // correct, not a failure: say how. A bare error made it retry the same call
-  // until the turn gave up.
-  if (error instanceof ScopeRefusedError) {
-    return { refused: `${error.message} Run it again with servers null.` };
-  }
-  // Too wide a global scan: the fix is a narrower window, not a retry.
-  if (error instanceof ScanBudgetExceededError) {
-    return { refused: error.message };
-  }
-  if (error instanceof ReportLakeRebuildingError) {
-    return {
-      refused: `${error.message} Tell the user this instead of retrying.`,
-    };
-  }
-  throw error;
-}
 
 function describeExploreLoadoutPairs(pairs: Set<string>): string {
   return [...pairs]
@@ -215,17 +193,19 @@ export function createExploreTools(options: ExploreToolsOptions) {
         }
         const preview = reportQueryPreviewSummary(result);
         const modelPreview = reportQueryModelPreviewSummary(result);
+        const matchIds = matchIdsInPreview(preview, source);
+        const cardSupportRows = await fetchMatchSupport({
+          matchIds: [...matchIds],
+          abortSignal: params.abortSignal,
+        });
+        // Kept only once nothing can fail: a failed call has no results.
         state.lastPreview = preview;
         state.lastVisualization = result.visualization ?? null;
-        state.lastQueryMatchIds = matchIdsInPreview(preview, source);
+        state.lastQueryMatchIds = matchIds;
         state.lastQueryLoadoutPairs = loadoutPairsInPreview(
           modelPreview,
           source,
         );
-        const cardSupportRows = await fetchMatchSupport({
-          matchIds: [...state.lastQueryMatchIds],
-          abortSignal: params.abortSignal,
-        });
         state.lastMatchIds = new Set(
           cardSupportRows
             .filter((row) =>

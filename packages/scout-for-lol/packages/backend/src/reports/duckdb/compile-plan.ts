@@ -50,6 +50,8 @@ import {
   buildLookupSources,
   enforceScopeGuards,
   requireGroupScope,
+  refuseGroupLookups,
+  requireRankChanges,
   planPopulation,
   hasTrackedAccounts,
   planSourceKind,
@@ -105,6 +107,8 @@ export type PlanQueryInput = {
   playerPuuids?: Map<number, string[]> | undefined;
   /** Guild-only pre-resolved player scoping (competition path). */
   playerIds?: number[] | undefined;
+  /** LP changes; required when the plan names `lp_change`, else unused. */
+  rankChanges?: SqlFragment | undefined;
   /** The merged people of a `servers` scope; required there, unused elsewhere. */
   serverPeople?: readonly ServerPerson[] | undefined;
   /** Effective limit, already policy-capped. */
@@ -287,6 +291,7 @@ function buildFactsPipeline(
     columnSource: kind.columnSource,
     source,
     ...lookups,
+    rankChanges: input.rankChanges,
     loadoutNames: extras.loadoutNames,
     projected: [...extras.projected],
     extraItems: extras.extraItems,
@@ -347,7 +352,6 @@ export function compileScoutQlPlanQuery(
     enforceCrawlScanBudget(input.files.crawl, kind.columnSource);
   }
   const columns = buildPlanColumnMap(kind.columnSource);
-
   const groupings: CompiledGrouping[] = plan.groupings.map((grouping) =>
     compilePlanGrouping({
       grouping,
@@ -360,6 +364,7 @@ export function compileScoutQlPlanQuery(
   );
 
   const referenced = referencedColumnNames(plan);
+  requireRankChanges(input, referenced);
   for (const grouping of groupings) {
     for (const name of grouping.columnNames) {
       referenced.add(name);
@@ -486,14 +491,7 @@ export function compileGroupFactsProjection(
   const columns = buildPlanColumnMap(kind.columnSource);
 
   const referenced = referencedColumnNames(plan);
-  const teamLookup = [...referenced].find((name) =>
-    TEAM_LOOKUP_COLUMNS.has(name),
-  );
-  if (teamLookup !== undefined) {
-    throw new Error(
-      `${teamLookup} is not available on player_groups: a group spans players, not one team row.`,
-    );
-  }
+  refuseGroupLookups(referenced);
   const fixed = new Set<string>(["puuid", ...GROUP_UNIT_COLUMNS]);
   const rawNames: string[] = [];
   const projected = new Set<string>(GROUP_UNIT_COLUMNS);
