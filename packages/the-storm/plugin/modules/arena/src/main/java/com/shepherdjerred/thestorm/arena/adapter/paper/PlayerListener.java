@@ -223,7 +223,7 @@ final class PlayerListener implements Listener {
       if (block.getWorld().equals(runner.world().world())
           && runner.world().definition().joinSigns().contains(pos)) {
         event.setUseInteractedBlock(Event.Result.DENY);
-        arenas.join(event.getPlayer(), runner);
+        arenas.admissions().join(event.getPlayer(), runner);
         return true;
       }
     }

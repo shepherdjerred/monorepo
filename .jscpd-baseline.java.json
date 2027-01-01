@@ -168,10 +168,6 @@
       "clones": 3,
       "tokens": 415
     },
-    "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/adapter/paper/ArenaCommandsAliasTest.java|packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/adapter/paper/ArenaCommandsFriendJoinTest.java": {
-      "clones": 1,
-      "tokens": 79
-    },
     "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/adapter/remote/FlagsSurvivalGateTest.java|packages/the-storm/plugin/modules/mechanics/src/test/java/com/shepherdjerred/thestorm/mechanics/adapter/remote/FlagsStargatesGateTest.java": {
       "clones": 1,
       "tokens": 193

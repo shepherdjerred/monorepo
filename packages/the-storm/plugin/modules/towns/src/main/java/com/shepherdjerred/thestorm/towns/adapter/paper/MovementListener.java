@@ -68,6 +68,11 @@ final class MovementListener implements Listener {
     if (acceptedVisit(visits, event.getPlayer().getUniqueId(), event.getCause())) {
       return;
     }
+    if (event.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL
+        && (guard.inBoundArena(event.getFrom()) || guard.inBoundArena(event.getTo()))) {
+      event.setCancelled(!guard.arenaMovement(event.getPlayer(), event.getTo()));
+      return;
+    }
     var subject =
         switch (event.getCause()) {
           case ENDER_PEARL -> Subject.ENDER_PEARL;

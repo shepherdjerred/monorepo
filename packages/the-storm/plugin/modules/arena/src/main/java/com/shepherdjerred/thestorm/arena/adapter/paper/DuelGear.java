@@ -1,6 +1,8 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.domain.duel.Duel;
+import com.shepherdjerred.thestorm.arena.domain.duel.DuelRules;
+import com.shepherdjerred.thestorm.arena.domain.duel.FairKit;
 import com.shepherdjerred.thestorm.core.snapshot.ItemData;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
 import io.papermc.paper.datacomponent.DataComponentTypes;
@@ -18,13 +20,13 @@ final class DuelGear {
     this.keys = keys;
   }
 
-  void equip(Player player, Duel.Gear gear, ItemData saved) {
+  void equip(Player player, DuelRules rules, ItemData saved) {
     PlayerStates.wipe(player, GameMode.ADVENTURE);
     player.setExhaustion(0);
     player.setNoDamageTicks(0);
     player.setFallDistance(0);
     var inventory = player.getInventory();
-    if (gear == Duel.Gear.BYO) {
+    if (rules.gear() == Duel.Gear.BYO) {
       var copies = ItemStack.deserializeItemsFromBytes(saved.bytes());
       for (var copy : copies) {
         if (copy.isEmpty()) continue;
@@ -34,26 +36,30 @@ final class DuelGear {
       }
       inventory.setContents(copies);
     } else {
-      fair(inventory);
+      fair(inventory, rules.kit());
     }
   }
 
-  private void fair(PlayerInventory inventory) {
-    inventory.setHelmet(item(Material.IRON_HELMET, 1));
-    inventory.setChestplate(item(Material.IRON_CHESTPLATE, 1));
-    inventory.setLeggings(item(Material.IRON_LEGGINGS, 1));
-    inventory.setBoots(item(Material.IRON_BOOTS, 1));
-    inventory.setItemInOffHand(item(Material.SHIELD, 1));
-    inventory.setItem(0, item(Material.IRON_SWORD, 1));
-    inventory.setItem(1, item(Material.BOW, 1));
-    inventory.setItem(2, item(Material.COOKED_BEEF, 8));
-    inventory.setItem(8, item(Material.ARROW, 24));
-    inventory.setHeldItemSlot(0);
-  }
-
-  private ItemStack item(Material type, int amount) {
-    var result = ItemStack.of(type, amount);
-    keys.tag(result);
-    return result;
+  private void fair(PlayerInventory inventory, FairKit kit) {
+    var loadout = FairEquipment.of(kit);
+    var armor = loadout.armor();
+    armor.forEach(keys::tag);
+    inventory.setHelmet(armor.get(0));
+    inventory.setChestplate(armor.get(1));
+    inventory.setLeggings(armor.get(2));
+    inventory.setBoots(armor.get(3));
+    if (loadout.shield()) {
+      var shield = ItemStack.of(Material.SHIELD);
+      keys.tag(shield);
+      inventory.setItemInOffHand(shield);
+    }
+    var supplies = loadout.inventory();
+    for (var slot = 0; slot < supplies.size(); slot++) {
+      var item = supplies.get(slot);
+      keys.tag(item);
+      inventory.setItem(slot, item);
+    }
+    // Boxer retains an empty selected slot even though the kit includes food.
+    inventory.setHeldItemSlot(kit == FairKit.BOXER ? 1 : 0);
   }
 }

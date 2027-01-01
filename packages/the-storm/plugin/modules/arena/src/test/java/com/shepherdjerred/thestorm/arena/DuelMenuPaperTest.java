@@ -17,6 +17,8 @@ import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.potion.PotionType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -113,6 +115,46 @@ final class DuelMenuPaperTest {
       assertThat(messages(guest)).anyMatch(m -> m.contains("Duel cancelled"));
       assertThat(host.getInventory().isEmpty()).isTrue();
       assertThat(guest.getInventory().isEmpty()).isTrue();
+    }
+  }
+
+  @Test
+  void previewIsReadOnlyAndAHostKitChangeClearsReadyBeforeEquippingBothTeams() {
+    try (var harness = ArenaHarness.start(directory)) {
+      var host = harness.server.addPlayer("Alice");
+      var guest = harness.server.addPlayer("Bob");
+      openLobby(harness, host);
+      guest.performCommand("duel join blue");
+      guest.performCommand("duel");
+      assertThat(label(guest, 31)).endsWith("Sword");
+      click(guest, 53, ClickType.LEFT);
+      assertThat(label(guest, 12)).isEqualTo("Alchemist");
+      click(guest, 12, ClickType.LEFT);
+      var healing = requireNonNull(guest.getOpenInventory().getTopInventory().getItem(11));
+      assertThat(healing.getType()).isEqualTo(Material.SPLASH_POTION);
+      assertThat(((PotionMeta) healing.getItemMeta()).getBasePotionType())
+          .isEqualTo(PotionType.STRONG_HEALING);
+      click(guest, 11, ClickType.LEFT);
+      assertThat(guest.getInventory().isEmpty()).isTrue();
+      click(guest, 31, ClickType.LEFT);
+      click(guest, 31, ClickType.LEFT);
+      click(guest, 13, ClickType.LEFT);
+      assertThat(label(guest, 13)).isEqualTo("Unready");
+      guest.performCommand("duel set kit archer");
+      assertThat(label(guest, 31)).endsWith("Sword");
+      host.performCommand("duel set kit archer");
+      assertThat(label(guest, 31)).endsWith("Archer");
+      assertThat(label(guest, 13)).isEqualTo("Ready");
+      guest.performCommand("duel ready");
+      host.performCommand("duel ready");
+      harness.until(() -> guest.getLocation().getBlockZ() == 182);
+      assertThat(host.getInventory().getContents())
+          .containsExactly(guest.getInventory().getContents());
+      var arrows = requireNonNull(host.getInventory().getItem(2));
+      assertThat(arrows.getType()).isEqualTo(Material.ARROW);
+      assertThat(arrows.getAmount()).isEqualTo(24);
+      assertThat(requireNonNull(host.getInventory().getChestplate()).getType())
+          .isEqualTo(Material.CHAINMAIL_CHESTPLATE);
     }
   }
 

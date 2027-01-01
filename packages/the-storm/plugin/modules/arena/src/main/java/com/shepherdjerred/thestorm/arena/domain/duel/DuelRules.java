@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.arena.domain.duel;
 import com.shepherdjerred.thestorm.arena.domain.duel.Duel.Gear;
 import com.shepherdjerred.thestorm.arena.domain.duel.Duel.Size;
 import com.shepherdjerred.thestorm.arena.domain.duel.Duel.Visibility;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,7 +15,7 @@ import java.util.stream.IntStream;
 public record DuelRules(Lobby lobby, Round round, Combat combat) {
   private static final Map<String, List<String>> OPTIONS = buildOptions();
 
-  public record Lobby(Size size, Gear gear, Visibility visibility) {}
+  public record Lobby(Size size, Gear gear, Visibility visibility, FairKit kit) {}
 
   public record Round(int wins, int lives, int minutes, int respawnSeconds) {
     public Round {
@@ -36,7 +37,7 @@ public record DuelRules(Lobby lobby, Round round, Combat combat) {
 
   public static DuelRules defaults(Size size, Gear gear) {
     return new DuelRules(
-        new Lobby(size, gear, Visibility.PUBLIC),
+        new Lobby(size, gear, Visibility.PUBLIC, FairKit.SWORD),
         new Round(1, 1, 5, 3),
         new Combat(false, true, gear == Gear.BYO, gear == Gear.BYO));
   }
@@ -50,6 +51,7 @@ public record DuelRules(Lobby lobby, Round round, Combat combat) {
     var choices = new LinkedHashMap<String, List<String>>();
     choices.put("size", List.of("1v1", "2v2"));
     choices.put("gear", List.of("fair", "byo"));
+    choices.put("kit", Arrays.stream(FairKit.values()).map(FairKit::id).toList());
     choices.put("visibility", List.of("public", "private"));
     choices.put("wins", numbers(1, 3));
     choices.put("lives", numbers(1, 5));
@@ -79,6 +81,10 @@ public record DuelRules(Lobby lobby, Round round, Combat combat) {
 
   public Gear gear() {
     return lobby.gear();
+  }
+
+  public FairKit kit() {
+    return lobby.kit();
   }
 
   public Visibility visibility() {
@@ -122,11 +128,16 @@ public record DuelRules(Lobby lobby, Round round, Combat combat) {
     check(key, value);
     return switch (key) {
       case "size" ->
-          new DuelRules(new Lobby(parseSize(value), gear(), visibility()), round, combat);
+          new DuelRules(new Lobby(parseSize(value), gear(), visibility(), kit()), round, combat);
       case "gear" -> changeGear(Gear.valueOf(value.toUpperCase(Locale.ROOT)));
+      case "kit" -> {
+        if (gear() != Gear.FAIR) throw new IllegalArgumentException("Only Fair duels use presets");
+        yield new DuelRules(
+            new Lobby(size(), gear(), visibility(), FairKit.fromId(value)), round, combat);
+      }
       case "visibility" ->
           new DuelRules(
-              new Lobby(size(), gear(), Visibility.valueOf(value.toUpperCase(Locale.ROOT))),
+              new Lobby(size(), gear(), Visibility.valueOf(value.toUpperCase(Locale.ROOT)), kit()),
               round,
               combat);
       case "wins", "lives", "minutes", "respawn" ->
@@ -142,7 +153,7 @@ public record DuelRules(Lobby lobby, Round round, Combat combat) {
       return this;
     }
     return new DuelRules(
-        new Lobby(size(), next, visibility()),
+        new Lobby(size(), next, visibility(), kit()),
         round,
         new Combat(friendlyFire(), regeneration(), next == Gear.BYO, next == Gear.BYO));
   }

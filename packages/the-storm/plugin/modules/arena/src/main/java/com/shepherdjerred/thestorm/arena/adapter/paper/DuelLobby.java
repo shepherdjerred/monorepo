@@ -52,7 +52,13 @@ final class DuelLobby implements Listener {
   }
 
   String home(Player player) {
-    return matches.forPlayer(player.getUniqueId()).map(Duels::id).orElse(DEFAULT);
+    var id = player.getUniqueId();
+    return matches
+        .spectators()
+        .watch(id)
+        .map(watch -> watch.court().id())
+        .or(() -> matches.forPlayer(id).map(Duels::id))
+        .orElse(DEFAULT);
   }
 
   Duels court(String id) {
@@ -61,6 +67,10 @@ final class DuelLobby implements Listener {
 
   List<Duels> free() {
     return matches.all().stream().filter(duels -> duels.current().isEmpty()).toList();
+  }
+
+  DuelSpectators spectators() {
+    return matches.spectators();
   }
 
   void host(Player player, DuelRules rules, String selection) {
@@ -130,7 +140,11 @@ final class DuelLobby implements Listener {
         .ifPresent(match -> {
           var before = match.rules();
           if (setting.locked(before)) {
-            Texts.error(player, ArenaCopy.duelByoOnly());
+            Texts.error(
+                player,
+                setting == DuelMenuSetting.KIT
+                    ? ArenaCopy.duelFairKitOnly()
+                    : ArenaCopy.duelByoOnly());
             return;
           }
           var next = before.with(setting.key(), value);
@@ -221,7 +235,18 @@ final class DuelLobby implements Listener {
   }
 
   void leave(Player player) {
-    court(home(player)).leave(player);
+    if (matches.spectators().leave(player.getUniqueId())) {
+      Texts.info(player, ArenaCopy.duelLeft());
+      return;
+    }
+    var id = player.getUniqueId();
+    var duel = matches.forPlayer(id);
+    if (duel.isEmpty()) {
+      Texts.error(player, ArenaCopy.commandNotInArena());
+      return;
+    }
+    duel.orElseThrow().withdraw(id);
+    Texts.info(player, ArenaCopy.duelLeft());
   }
 
   void departed(Duels duels, UUID id) {
@@ -241,7 +266,9 @@ final class DuelLobby implements Listener {
   }
 
   private static String gear(Duel match) {
-    return match.gear() == Duel.Gear.FAIR ? ArenaCopy.duelFair() : ArenaCopy.duelByo();
+    return match.gear() == Duel.Gear.FAIR
+        ? FairEquipment.label(match.rules().kit())
+        : ArenaCopy.duelByo();
   }
 
   static String teamName(Duel.Team team) {

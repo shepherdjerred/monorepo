@@ -93,7 +93,8 @@ final class ItemGuard implements Listener {
   void onOpen(InventoryOpenEvent event) {
     var id = event.getPlayer().getUniqueId();
     if (arenas.dueling(id)) {
-      event.setCancelled(true);
+      var type = event.getInventory().getType();
+      if (type != InventoryType.PLAYER && type != InventoryType.CRAFTING) event.setCancelled(true);
       return;
     }
     var runner = arenas.of(id);

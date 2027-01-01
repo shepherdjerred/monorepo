@@ -13,6 +13,7 @@ import org.bukkit.Material;
 enum DuelMenuSetting {
   SIZE(28, Material.TOTEM_OF_UNDYING, ArenaCopy.duelMenuSize()),
   GEAR(29, Material.IRON_CHESTPLATE, ArenaCopy.duelMenuGear()),
+  KIT(31, Material.IRON_SWORD, ArenaCopy.duelMenuKit()),
   VISIBILITY(30, Material.TRIPWIRE_HOOK, ArenaCopy.duelMenuVisibility()),
   WINS(32, Material.GOLD_INGOT, ArenaCopy.duelMenuWins()),
   LIVES(33, Material.GOLDEN_APPLE, ArenaCopy.duelMenuLives()),
@@ -38,7 +39,9 @@ enum DuelMenuSetting {
   }
 
   boolean locked(DuelRules rules) {
-    return (this == SKILLS || this == SPELLS) && rules.gear() == Duel.Gear.FAIR;
+    return this == KIT
+        ? rules.gear() != Duel.Gear.FAIR
+        : (this == SKILLS || this == SPELLS) && rules.gear() == Duel.Gear.FAIR;
   }
 
   List<String> choices() {
@@ -56,6 +59,7 @@ enum DuelMenuSetting {
     return switch (this) {
       case SIZE -> DuelCommands.sizeName(rules.size());
       case GEAR -> rules.gear().name().toLowerCase(Locale.ROOT);
+      case KIT -> rules.kit().id();
       case VISIBILITY -> rules.visibility().name().toLowerCase(Locale.ROOT);
       case WINS -> Integer.toString(rules.wins());
       case LIVES -> Integer.toString(rules.lives());
@@ -73,6 +77,8 @@ enum DuelMenuSetting {
   }
 
   String display(DuelRules rules) {
+    if (this == KIT)
+      return locked(rules) ? ArenaCopy.duelMenuKitLocked() : FairEquipment.label(rules.kit());
     var raw = value(rules);
     return switch (raw) {
       case "fair" -> ArenaCopy.duelMenuGearFair();

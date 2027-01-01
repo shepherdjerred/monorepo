@@ -35,11 +35,11 @@ final class ArenasSealedTest {
     when(player.getUniqueId()).thenReturn(UUID.randomUUID());
     when(player.getName()).thenReturn("Ada");
 
-    arenas.join(player, runner);
+    arenas.admissions().join(player, runner);
     verify(runner, never()).handle(any());
 
     when(world.getName()).thenReturn("world");
-    arenas.join(player, runner);
+    arenas.admissions().join(player, runner);
     verify(runner).handle(any());
   }
 }

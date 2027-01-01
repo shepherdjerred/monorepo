@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 final class ArenaCommandsAliasTest {
   private final PaperContext context = mock(PaperContext.class);
   private final Arenas arenas = mock(Arenas.class);
+  private final ArenaAdmissions admissions = mock(ArenaAdmissions.class);
   private final ClassBook classes = mock(ClassBook.class);
   private final LeaderboardStore leaderboard = mock(LeaderboardStore.class);
   private final ArenaCommands commands = new ArenaCommands(context, arenas, classes, leaderboard);
@@ -75,7 +76,7 @@ final class ArenaCommandsAliasTest {
 
     dispatch(player, "arena j");
 
-    verify(arenas).join(player, colosseum);
+    verify(admissions).join(player, colosseum);
   }
 
   @Test
@@ -86,7 +87,7 @@ final class ArenaCommandsAliasTest {
 
     dispatch(player, "arena j rustworks");
 
-    verify(arenas).join(player, rustworks);
+    verify(admissions).join(player, rustworks);
   }
 
   @Test
@@ -99,7 +100,7 @@ final class ArenaCommandsAliasTest {
 
     dispatch(player, "arena join");
 
-    verify(arenas, never()).join(any(), any());
+    verify(admissions, never()).join(any(), any());
     verify(player, atLeastOnce()).sendMessage(any(Component.class));
   }
 
@@ -111,10 +112,15 @@ final class ArenaCommandsAliasTest {
 
     dispatch(player, "arena s");
 
-    verify(arenas).spectate(player, colosseum);
+    verify(admissions).spectate(player, colosseum);
   }
 
   private void dispatch(Player player, String input) throws Exception {
+    when(arenas.admissions()).thenReturn(admissions);
+    dispatch(commands, player, input);
+  }
+
+  static void dispatch(ArenaCommands commands, Player player, String input) throws Exception {
     var dispatcher = new CommandDispatcher<CommandSourceStack>();
     dispatcher.getRoot().addChild(commands.tree());
     var source = mock(CommandSourceStack.class);

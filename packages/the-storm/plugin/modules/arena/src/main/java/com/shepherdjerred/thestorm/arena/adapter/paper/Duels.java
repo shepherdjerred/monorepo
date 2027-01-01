@@ -63,6 +63,10 @@ final class Duels {
     return running() && court.contains(location);
   }
 
+  DuelCourt site() {
+    return court;
+  }
+
   boolean entering(UUID id, Location destination) {
     return players.entering(id, destination);
   }
@@ -126,6 +130,7 @@ final class Duels {
                             finish(game, ArenaCopy.duelUnavailable());
                             return;
                           }
+                          court.clearAmbientEnemies();
                           capture(game);
                         }),
                 context.mainThread());
@@ -261,15 +266,6 @@ final class Duels {
     players.updateHud(game, deadline, respawns);
   }
 
-  void leave(Player player) {
-    if (!enrolled(player.getUniqueId())) {
-      Texts.error(player, ArenaCopy.commandNotInArena());
-      return;
-    }
-    withdraw(player.getUniqueId());
-    Texts.info(player, ArenaCopy.duelLeft());
-  }
-
   void withdraw(UUID id) {
     var game = match;
     if (game == null || !game.contains(id)) return;
@@ -303,6 +299,7 @@ final class Duels {
     if (match != game) return;
     game.cancel();
     match = null;
+    matches.spectators().end(game);
     transitioning = false;
     respawns.clear();
     shots.clear();

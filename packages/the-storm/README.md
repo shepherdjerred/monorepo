@@ -1624,15 +1624,27 @@ after five minutes.
 | `size`, `gear`, `visibility` | `1v1` or `2v2`, `fair` or `byo`, `public` or `private`   | Chosen at creation, public unless specified |
 | `wins`, `lives`              | 1–3 round wins, 1–5 lives per player per round           | 1 each                                      |
 | `minutes`, `respawn`         | 1–10 minutes per round, 0–10 seconds to respawn          | 5 minutes, 3 seconds                        |
+| `kit`                        | One of ten Fair presets shown in the lobby               | Sword                                       |
 | `friendlyfire`, `regen`      | Team damage and natural regeneration, each `on` or `off` | Off, on                                     |
 | `skills`, `spells`           | Independent `on` or `off` switches in BYO                | Both on in BYO, locked off in Fair          |
 
-**Fair** equips iron armor, an iron sword, a shield, a bow, 24 arrows and eight
-steaks. **BYO** copies inventory, armor and offhand, including enchantments,
-spell items and reagents. The combat skills are Swords, Axes, Archery and
+**Fair** starts with Sword, an iron sword, iron armor, and eight steaks.
+The host can select another preset with `/duel set kit <kit>`. Open the Fair
+Kits menu to preview the equipment and quantities for any preset. Both teams
+receive the same kit. **BYO** copies inventory, armor and offhand, including
+enchantments, spell items and reagents. Players can use potions, pearls, wind
+charges and experience bottles within their match. Experience bottles can
+repair their temporary Mending gear. Players can rearrange their equipment
+during the countdown and fight. The combat skills are Swords, Axes, Archery and
 Unarmed. Duel spells are Spark, Cripple, Force Push, Thunderclap, Chain
 Lightning, Drain Life, Shatter, Cleanse, Rally and Lifebloom. The court
 blocks summons, persistent spell effects and changes to the world.
+
+Use `/duel spectate <arena>` or the Watch button for an active match. Invite
+a player before they can watch a private match. Spectators can fly within
+that court and return to their original location when they leave or the
+match ends. Mob Arena also confines viewers to its own arena and restores
+their original location.
 
 A five-second countdown precedes each round. Each life starts with a fresh
 kit. Eliminated players watch from the stands until the next round. The last

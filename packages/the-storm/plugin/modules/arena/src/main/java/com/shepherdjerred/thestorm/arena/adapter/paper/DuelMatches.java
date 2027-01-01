@@ -16,11 +16,13 @@ final class DuelMatches {
   private final Arenas arenas;
   private final List<DuelCourt> courts;
   private final List<Duels> matches;
+  private final DuelSpectators spectators;
   private long life;
 
   DuelMatches(PaperContext context, Arenas arenas, List<DuelCourt> courts, DuelGear gear) {
     this.context = context;
     this.arenas = arenas;
+    spectators = new DuelSpectators(this);
     this.courts = List.copyOf(courts);
     matches = courts.stream().map(court -> new Duels(context, court, gear, this)).toList();
     // Validate every site before granting any PvP consent.
@@ -38,6 +40,14 @@ final class DuelMatches {
 
   Snapshots snapshots() {
     return arenas.snapshots();
+  }
+
+  DuelSpectators spectators() {
+    return spectators;
+  }
+
+  boolean watching(UUID id) {
+    return spectators.watch(id).isPresent();
   }
 
   List<Duels> all() {
@@ -65,7 +75,7 @@ final class DuelMatches {
       Texts.error(player, ArenaCopy.duelLocked());
       return false;
     }
-    var refusal = arenas.duelRefusal(player);
+    var refusal = arenas.admissions().duelRefusal(player);
     if (refusal.isPresent()) {
       Texts.error(player, refusal.orElseThrow());
       return false;
@@ -90,7 +100,7 @@ final class DuelMatches {
   }
 
   boolean active(UUID id) {
-    return forPlayer(id).filter(Duels::running).isPresent();
+    return watching(id) || forPlayer(id).filter(Duels::running).isPresent();
   }
 
   boolean fighting(UUID id) {
@@ -112,6 +122,7 @@ final class DuelMatches {
   }
 
   void withdraw(UUID player) {
+    spectators.leave(player);
     forPlayer(player).ifPresent(match -> match.withdraw(player));
   }
 

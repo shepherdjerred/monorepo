@@ -3,6 +3,8 @@ package com.shepherdjerred.thestorm.arena;
 import static com.shepherdjerred.thestorm.arena.ArenaHarness.messages;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.towns.app.ArenaRegions;
@@ -15,8 +17,14 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.persistence.PersistentDataType;
@@ -85,6 +93,53 @@ final class DuelPaperTest {
   }
 
   @Test
+  void fighterCanReorderPersonalGearDuringCountdownAndOutsidersCannotEnterFromAbove() {
+    try (var harness = ArenaHarness.start(directory)) {
+      var host = harness.server.addPlayer("Alice");
+      var rival = harness.server.addPlayer("Bob");
+      var visitor = harness.server.addPlayer("Cara");
+      host(harness, host, "1v1 fair fort-ember");
+      rival.performCommand("duel join blue fort-ember");
+      host.performCommand("duel ready");
+      rival.performCommand("duel ready");
+      harness.until(() -> host.getLocation().getBlockZ() == 246);
+
+      // MockBukkit's personal view cannot convert protocol raw slots.
+      var view = mock(InventoryView.class);
+      when(view.getPlayer()).thenReturn(host);
+      when(view.countSlots()).thenReturn(46);
+      when(view.getType()).thenReturn(InventoryType.CRAFTING);
+      when(view.getSlotType(36)).thenReturn(InventoryType.SlotType.QUICKBAR);
+      when(view.convertSlot(36)).thenReturn(0);
+      var reorder =
+          new InventoryClickEvent(
+              view,
+              InventoryType.SlotType.QUICKBAR,
+              36,
+              ClickType.LEFT,
+              InventoryAction.PICKUP_ALL);
+      harness.server.getPluginManager().callEvent(reorder);
+      assertThat(reorder.isCancelled()).isFalse();
+
+      var drop =
+          new InventoryClickEvent(
+              view,
+              InventoryType.SlotType.QUICKBAR,
+              36,
+              ClickType.DROP,
+              InventoryAction.DROP_ONE_SLOT);
+      harness.server.getPluginManager().callEvent(drop);
+      assertThat(drop.isCancelled()).isTrue();
+
+      var above = new Location(harness.world, 40.5, 94, 246.5);
+      var inside = above.clone().subtract(0, 1, 0);
+      var cross = new PlayerMoveEvent(visitor, above, inside);
+      harness.server.getPluginManager().callEvent(cross);
+      assertThat(cross.isCancelled()).isTrue();
+    }
+  }
+
+  @Test
   void fairTeamsStartTogetherAndOnlyOpponentsCanFightUntilTheLastPlayerLeaves() {
     try (var harness = ArenaHarness.start(directory)) {
       var host = harness.server.addPlayer("Alice");
@@ -124,9 +179,6 @@ final class DuelPaperTest {
                     Material.IRON_CHESTPLATE,
                     Material.IRON_LEGGINGS,
                     Material.IRON_BOOTS,
-                    Material.SHIELD,
-                    Material.BOW,
-                    Material.ARROW,
                     Material.COOKED_BEEF);
             assertThat(contents(player)).isEqualTo(contents(host));
           });
