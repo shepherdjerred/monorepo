@@ -182,7 +182,7 @@
     },
     "packages/storm-theme/src/site.css|packages/storm-theme/src/site.css": {
       "clones": 1,
-      "tokens": 86
+      "tokens": 70
     },
     "packages/tasknotes-web/src/ui/styles.css|packages/tasknotes-web/src/ui/styles.css": {
       "clones": 1,

@@ -1707,7 +1707,7 @@
     "packages/storm-stats/src/client/views/domains/progression-panels.tsx#SkillsAndTracksTabPanel": 241,
     "packages/storm-stats/src/client/views/domains/progression-shards-quests.tsx#ShardsAndSpellsTabPanel": 236,
     "packages/storm-stats/src/client/views/staff-query-view.tsx#QueryBuilderForm": 277,
-    "packages/storm-theme/src/browser.ts#startStormTheme": 252,
+    "packages/storm-theme/src/browser.ts#startStormTheme": 250,
     "packages/storm-theme/src/effects.ts#createEffectsController": 285,
     "packages/streambot/scripts/voice-harness.ts#main": 269,
     "packages/streambot/src/index.ts#main": 260,

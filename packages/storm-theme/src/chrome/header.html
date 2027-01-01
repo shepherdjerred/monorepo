@@ -2,10 +2,10 @@
   <div
     class="stormSiteHeader"
     id="storm-theme-root"
-    data-storm-surface="stats"
+    data-storm-surface="__STORM_SURFACE__"
     data-storm-base="/storm/"
     data-storm-api="https://ts-mc.net/storm-theme/"
-    data-storm-sync="forum"
+    data-storm-sync="__STORM_SYNC__"
   >
     <div class="stormSiteTop stormSiteInner">
       <a href="https://ts-mc.net" aria-label="The Storm community">
@@ -66,10 +66,7 @@
           <!-- storm:navigation -->
         </nav>
         <div class="stormSiteActions">
-          <div data-storm-account>
-            <a href="https://ts-mc.net/login/">Log in</a>
-            <a href="https://ts-mc.net/register/">Register</a>
-          </div>
+          <div data-storm-account><!-- storm:account --></div>
           <div class="stormSiteDiscovery">
             <a
               class="stormSiteQuickNew"
@@ -92,8 +89,8 @@
             </a>
             <a
               class="stormSiteSearch"
-              href="/players#players-search-q"
-              aria-label="Search players"
+              href="__STORM_SEARCH_HREF__"
+              aria-label="__STORM_SEARCH_LABEL__"
             >
               <svg
                 width="14"
@@ -116,7 +113,7 @@
                   stroke-linecap="round"
                 />
               </svg>
-              <span>Search players</span>
+              <span>__STORM_SEARCH_LABEL__</span>
             </a>
           </div>
         </div>

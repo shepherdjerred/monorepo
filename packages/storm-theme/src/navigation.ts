@@ -68,8 +68,11 @@ export type SiteSection = {
 };
 
 export type SiteNavigationOptions = {
-  /** Surface rendering the chrome; its tab links to "/" and is current. */
-  surface: "docs" | "stats";
+  /**
+   * Surface rendering the chrome; its tab links to "/" and is current.
+   * `account` has no tab, so nothing is.
+   */
+  surface: "docs" | "stats" | "account";
   /** Forum origin that forum-relative paths resolve against. */
   forum: string;
   /** Omit the forum's own menus while the forum is not live. */
@@ -151,7 +154,10 @@ export function renderSiteNavigation(
   );
   if (options.sections?.length === 0)
     throw new Error("Storm navigation sections must not be empty");
-  if (!tabs.some((tab) => tab.surface === options.surface))
+  if (options.surface === "account") {
+    if (options.sections !== undefined || options.tabs !== undefined)
+      throw new Error("The account surface has no tab to put sections under");
+  } else if (!tabs.some((tab) => tab.surface === options.surface))
     throw new Error(`Storm navigation has no ${options.surface} tab`);
   const link = (tab: StormNavigationTab) =>
     tab.surface === options.surface
