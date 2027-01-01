@@ -1,11 +1,11 @@
 import type { ResearchWorkerState } from "@shepherdjerred/iris-protocol/interactive";
 import { getModel } from "@shepherdjerred/llm-models";
-import {
-  mergeProviderOptions,
-  type LlmRuntime,
-} from "@shepherdjerred/llm-runtime";
+import type { LlmRuntime } from "@shepherdjerred/llm-runtime";
 import { generateText, stepCountIs } from "ai";
-import { buildTurnProviderConfig } from "#src/brain/provider-options.ts";
+import {
+  buildTurnCallOptions,
+  buildTurnProviderConfig,
+} from "#src/brain/provider-options.ts";
 import {
   countStepSources,
   createWorkerTracker,
@@ -200,17 +200,12 @@ async function executeLiveDelegate(options: {
         ? buildProviderWebTools({ llm, modelId, providerConfig })
         : {}),
     };
-    const baseCallOpts = llm.callOptions({
+    const callOptions = buildTurnCallOptions({
+      llm,
       workload: input.workload ?? "iris.delegate",
-      model: modelId,
-      ...(providerConfig.promptCacheKey === undefined
-        ? {}
-        : { promptCacheKey: providerConfig.promptCacheKey }),
+      modelId,
+      providerConfig,
     });
-    const mergedProviderOptions = mergeProviderOptions(
-      baseCallOpts.providerOptions,
-      providerConfig.providerOptions,
-    );
 
     const result = await generateText({
       model: llm.languageModel(modelId, ["tools"]),
@@ -225,10 +220,7 @@ async function executeLiveDelegate(options: {
         tracker.counts.outputTokens += step.usage.outputTokens ?? 0;
         await tracker.emit("running");
       },
-      ...baseCallOpts,
-      ...(mergedProviderOptions === undefined
-        ? {}
-        : { providerOptions: mergedProviderOptions }),
+      ...callOptions,
     });
 
     tracker.counts.steps = result.steps.length;

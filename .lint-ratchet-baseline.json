@@ -117,7 +117,7 @@
     "packages/incidents/src/client/api.ts": 1,
     "packages/incidents/src/client/live.ts": 1,
     "packages/incidents/src/server/agents-registry.ts": 3,
-    "packages/iris-daemon/src/brain/agent-runner.ts": 5,
+    "packages/iris-daemon/src/brain/agent-runner.ts": 4,
     "packages/iris-daemon/src/brain/auto-title.ts": 1,
     "packages/iris-daemon/src/brain/bash-tool.ts": 1,
     "packages/iris-daemon/src/brain/interactive/interactive-coordinator.ts": 4,

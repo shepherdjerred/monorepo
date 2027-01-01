@@ -49,6 +49,7 @@ async function withBridgeFixture(
     await run({ bridge, store, runner, broker });
   } finally {
     await bridge.stop();
+    await runner.stop();
     store.close();
     await rm(dir, { recursive: true, force: true });
   }

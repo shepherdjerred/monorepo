@@ -1,10 +1,7 @@
 import { resolveMessageAncestry } from "@shepherdjerred/iris-protocol/branch";
 import type { SessionMeta } from "@shepherdjerred/iris-protocol/sessions";
 import { IrisUiStreamExtractor } from "@shepherdjerred/iris-ui/stream-extractor";
-import {
-  mergeProviderOptions,
-  type LlmRuntime,
-} from "@shepherdjerred/llm-runtime";
+import type { LlmRuntime } from "@shepherdjerred/llm-runtime";
 import { stepCountIs, streamText } from "ai";
 import {
   launchTopicAutoTitle,
@@ -19,9 +16,11 @@ import {
   type DelegateAskInput,
   type DelegateAskResult,
 } from "#src/brain/delegate-runner.ts";
+import { InFlightRuns } from "#src/brain/in-flight-runs.ts";
 import { InteractiveCoordinator } from "#src/brain/interactive/interactive-coordinator.ts";
 import { buildIrisSystemPrompt } from "#src/brain/prompt-builder.ts";
 import {
+  buildTurnCallOptions,
   buildTurnProviderConfig,
   createIrisLlmRuntime,
 } from "#src/brain/provider-options.ts";
@@ -62,6 +61,7 @@ export class FreeHandGatewayRunner {
   private readonly store: FileSqliteSessionStore;
   private readonly target: ExecutionTarget;
   private readonly activeRuns = new Map<string, RunHandle>();
+  private readonly inFlight = new InFlightRuns();
   private llmRuntime: LlmRuntime | null = null;
   readonly interactive = new InteractiveCoordinator();
 
@@ -121,6 +121,11 @@ export class FreeHandGatewayRunner {
     return true;
   }
 
+  /** Ends every run and waits until none can still write to the store. */
+  async stop(): Promise<void> {
+    await this.inFlight.stop(this.activeRuns.values());
+  }
+
   abortSession(sessionId: string): void {
     void this.interactive.cancelSession(
       this.store,
@@ -172,7 +177,9 @@ export class FreeHandGatewayRunner {
       modelId: input.modelId,
     });
     this.activeRuns.set(input.session.id, run);
-    void this.executeRun(input.session, run, input.modelId);
+    void this.inFlight.track(
+      this.executeRun(input.session, run, input.modelId),
+    );
     return { streamId: run.streamId, messageId: run.messageId };
   }
 
@@ -207,7 +214,11 @@ export class FreeHandGatewayRunner {
     modelId: string,
   ): Promise<void> {
     if (this.activeRuns.get(sessionId)?.streamId !== run.streamId) return;
-    void this.interactive.cancelSession(this.store, sessionId, "run_finalized");
+    const cancelled = this.interactive.cancelSession(
+      this.store,
+      sessionId,
+      "run_finalized",
+    );
     const pendingSteers =
       !run.controller.signal.aborted && run.steeringQueue.length > 0
         ? run.steeringQueue.splice(0)
@@ -220,6 +231,7 @@ export class FreeHandGatewayRunner {
         activeStreamId: null,
       });
     }
+    await cancelled;
     if (latestSession !== null && pendingSteers.length > 0) {
       const userMsgId = await appendSteerFollowUpMessage({
         store: this.store,
@@ -307,18 +319,6 @@ export class FreeHandGatewayRunner {
       ...buildProviderWebTools({ llm, modelId, providerConfig }),
     };
 
-    const baseCallOpts = llm.callOptions({
-      workload: session.kind === "home" ? "iris.home" : "iris.topic",
-      model: modelId,
-      ...(providerConfig.promptCacheKey === undefined
-        ? {}
-        : { promptCacheKey: providerConfig.promptCacheKey }),
-    });
-    const mergedProviderOptions = mergeProviderOptions(
-      baseCallOpts.providerOptions,
-      providerConfig.providerOptions,
-    );
-
     const result = streamText({
       model: llm.languageModel(modelId, ["tools"]),
       instructions: systemPrompt,
@@ -329,10 +329,12 @@ export class FreeHandGatewayRunner {
       ),
       abortSignal: run.controller.signal,
       prepareStep: stepPreparer.prepareStep,
-      ...baseCallOpts,
-      ...(mergedProviderOptions === undefined
-        ? {}
-        : { providerOptions: mergedProviderOptions }),
+      ...buildTurnCallOptions({
+        llm,
+        workload: session.kind === "home" ? "iris.home" : "iris.topic",
+        modelId,
+        providerConfig,
+      }),
     });
 
     await consumeAssistantStream({
