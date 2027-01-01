@@ -80,5 +80,6 @@ export function toPermission(row: PermissionRow): Permission {
     createdAt: row.created_at,
     expiresAt: row.expires_at,
     lastUsedAt: row.last_used_at,
+    singleUse: row.single_use === 1,
   };
 }

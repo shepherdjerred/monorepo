@@ -46,12 +46,17 @@ export const HostCliToolSchema = z.enum([
 ]);
 export type HostCliTool = z.infer<typeof HostCliToolSchema>;
 
-/** Something a task needs: a command to run later, or a form fill on a site. */
+/** Something a task needs: a command to run later, a homelab site, or a form fill. */
 export const TaskRequestItemSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("command"),
     tool: HostCliToolSchema,
     args: z.array(z.string()).max(128),
+    reason: z.string().min(1).max(500).optional(),
+  }),
+  z.object({
+    type: z.literal("site"),
+    host: z.hostname().max(253),
     reason: z.string().min(1).max(500).optional(),
   }),
   FillItemSchema,

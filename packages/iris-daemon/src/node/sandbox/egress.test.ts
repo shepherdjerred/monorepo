@@ -70,6 +70,41 @@ describe("egress policy", () => {
   });
 });
 
+async function isApprovable(host: string, port: number, answers: string[]) {
+  const decision = await decideEgress(host, port, {
+    privateAddresses,
+    ownAddresses: ["100.64.0.1", "fd7a:115c:a1e0::1"],
+    resolve: () => Promise.resolve(answers),
+  });
+  return !decision.ok && decision.site !== undefined;
+}
+
+describe("homelab sites that can be approved", () => {
+  const site = "grafana.example.ts.net";
+
+  it("are HTTPS sites on another tailnet machine", async () => {
+    expect(await isApprovable(site, 443, ["100.64.0.9"])).toBe(true);
+    expect(
+      await isApprovable(site, 443, ["100.64.0.9", "fd7a:115c:a1e0::9"]),
+    ).toBe(true);
+  });
+
+  it.each([
+    ["SSH", site, 22, ["100.64.0.9"]],
+    ["another port", site, 8443, ["100.64.0.9"]],
+    ["this Mac", "jobs.example.ts.net", 443, ["100.64.0.1"]],
+    ["this Mac over IPv6", site, 443, ["100.64.0.9", "fd7a:115c:a1e0::1"]],
+    ["this Mac as a mapped address", site, 443, ["::ffff:100.64.0.1"]],
+    ["this Mac by an outside name", "a.example.com", 443, ["100.64.0.1"]],
+    ["the home network", "router.local", 443, ["192.168.1.1"]],
+    ["a loopback name", "a.localhost", 443, ["127.0.0.1"]],
+    ["a bare address", "100.64.0.9", 443, []],
+    ["a name that doesn't resolve", site, 443, []],
+  ])("never %s", async (_name, host, port, answers) => {
+    expect(await isApprovable(host, port, answers)).toBe(false);
+  });
+});
+
 describe("egress proxy", () => {
   const cleanups: (() => Promise<void>)[] = [];
   afterEach(async () => {

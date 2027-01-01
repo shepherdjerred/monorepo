@@ -8,7 +8,8 @@ const USAGE_TEXT = `Usage: iris-approve <<'JSON'
   "items": [
     { "run": ["mc", "cmd", "--target", "live", "ban Steve harassment"], "reason": "3 threats in chat today" },
     { "login": "shop.example.com" },
-    { "card": "shop.example.com", "address": true }
+    { "card": "shop.example.com", "address": true },
+    { "site": "grafana.example.ts.net", "reason": "It has no tool of its own" }
   ]
 }
 JSON

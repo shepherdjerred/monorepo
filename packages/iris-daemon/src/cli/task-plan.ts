@@ -22,6 +22,7 @@ const PlanSchema = z.strictObject({
           address: z.boolean().default(false),
           reason: ReasonSchema,
         }),
+        z.strictObject({ site: z.string().min(1), reason: ReasonSchema }),
         z.strictObject({ address: z.string().min(1), reason: ReasonSchema }),
       ]),
     )
@@ -58,6 +59,13 @@ export function parseTaskPlan(text: string): {
     title: plan.title,
     items: plan.items.map((item) => {
       if ("login" in item) return toFill("login", item.login, item.reason);
+      if ("site" in item) {
+        return TaskRequestItemSchema.parse({
+          type: "site",
+          host: new URL(toSite(item.site)).hostname,
+          ...(item.reason === undefined ? {} : { reason: item.reason }),
+        });
+      }
       if ("card" in item) {
         return toFill("card", item.card, item.reason, item.address);
       }

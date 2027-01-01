@@ -9,6 +9,10 @@ import {
 } from "#src/node/sandbox/egress-proxy.ts";
 import { runManagedProcess, type ExecResult } from "#src/node/exec-process.ts";
 import { ExecTokenRegistry } from "#src/node/sandbox/exec-tokens.ts";
+import {
+  createSiteAccess,
+  type DecideForCommand,
+} from "#src/node/sandbox/site-access.ts";
 import { explainSandboxDenial } from "#src/node/sandbox/sandbox-hints.ts";
 import {
   buildSeatbeltProfile,
@@ -110,7 +114,8 @@ function buildSanitizedEnv(
   const home = os.homedir();
   const resolvedSessionDir = confinement.sessionDir;
   const { tmp, cache } = sandboxDirs(config.irisHome);
-  const proxyUrl = `http://127.0.0.1:${String(confinement.proxyPort)}`;
+  // The token tells the proxy which chat's approvals this command may use.
+  const proxyUrl = `http://iris:${confinement.token}@127.0.0.1:${String(confinement.proxyPort)}`;
   const existingPath = Bun.env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin";
   const pathParts = [
     config.binDir,
@@ -183,6 +188,7 @@ export class LocalJobsSeatbeltTarget implements ExecutionTarget {
   readonly tmpDir: string;
   readonly execTokens = new ExecTokenRegistry();
   private readonly config: IrisDaemonConfig;
+  private readonly decideSite: DecideForCommand | undefined;
   private proxy: Promise<EgressProxy> | null = null;
   private lockdown: Promise<string | null> | null = null;
   private checkState: SandboxState = "unchecked";
@@ -191,13 +197,21 @@ export class LocalJobsSeatbeltTarget implements ExecutionTarget {
     readonly gnuDirs: readonly string[];
   } | null = null;
 
-  constructor(config: IrisDaemonConfig) {
+  constructor(
+    config: IrisDaemonConfig,
+    /** Without this, no homelab site can be approved. */
+    approvals?: Omit<Parameters<typeof createSiteAccess>[0], "tokens">,
+  ) {
     this.config = config;
+    this.decideSite =
+      approvals === undefined
+        ? undefined
+        : createSiteAccess({ ...approvals, tokens: this.execTokens });
     this.tmpDir = sandboxDirs(config.irisHome).tmp;
   }
 
   private ensureProxy(): Promise<EgressProxy> {
-    this.proxy ??= startEgressProxy();
+    this.proxy ??= startEgressProxy(this.decideSite);
     return this.proxy;
   }
 

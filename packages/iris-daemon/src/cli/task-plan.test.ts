@@ -10,6 +10,7 @@ describe("parseTaskPlan", () => {
         plan([
           { run: ["toolkit", "mc", "cmd", "ban Steve"], reason: "threats" },
           { login: "shop.example.com" },
+          { site: "https://grafana.example.ts.net/d/1", reason: "a chart" },
           { card: "https://shop.example.com/pay", address: true },
         ]),
       ).items,
@@ -26,6 +27,7 @@ describe("parseTaskPlan", () => {
         site: "https://shop.example.com",
         includeIdentity: false,
       },
+      { type: "site", host: "grafana.example.ts.net", reason: "a chart" },
       {
         type: "fill",
         kind: "card",

@@ -1,8 +1,10 @@
 import { FreeHandGatewayRunner } from "#src/brain/agent-runner.ts";
+import { isAutonomousHeartbeatCall } from "#src/brain/delegate-runner.ts";
 import { startBackupServer } from "#src/backup/backup-server.ts";
 import { PhotonBridge } from "#src/channels/photon/photon-bridge.ts";
 import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
 import { ApprovalBroker } from "#src/node/approval-broker.ts";
+import { createPermissionVault } from "#src/node/permissions/vault-client.ts";
 import { guardSandbox } from "#src/node/sandbox/escape-check.ts";
 import { LocalJobsSeatbeltTarget } from "#src/node/seatbelt-target.ts";
 import { createIrisApp } from "#src/server/app.ts";
@@ -21,12 +23,17 @@ async function main(): Promise<void> {
   const store = new FileSqliteSessionStore(config);
   await store.initialize();
 
-  const target = new LocalJobsSeatbeltTarget(config);
+  const permissionVault = createPermissionVault(config);
+  const target = new LocalJobsSeatbeltTarget(config, {
+    vault: permissionVault,
+    isAutonomousCall: isAutonomousHeartbeatCall,
+  });
   const runner = new FreeHandGatewayRunner({ config, store, target });
   const broker = new ApprovalBroker({
     config,
     store,
     execTokens: target.execTokens,
+    permissionVault,
     getActiveMessageId: (sessionId) =>
       runner.getActiveRunInfo(sessionId)?.messageId,
     executeDelegate: async (req) => {

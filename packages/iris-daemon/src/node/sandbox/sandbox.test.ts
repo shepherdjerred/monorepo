@@ -172,6 +172,10 @@ describe("sandbox hints", () => {
       "$IRIS_SCRATCH",
     );
     expect(explainSandboxDenial(result({ stderr }))).toBeNull();
+    const refused = "curl: (56) CONNECT tunnel failed, response 403";
+    expect(
+      explainSandboxDenial(result({ exitCode: 56, stderr: refused })),
+    ).toContain("iris-approve");
     expect(
       explainSandboxDenial(result({ exitCode: 1, stderr: "not found" })),
     ).toBeNull();
