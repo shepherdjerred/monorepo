@@ -11,7 +11,7 @@ public interface UpdateMailFeed {
   /**
    * One idempotent server update letter.
    *
-   * @param id deterministic UUID derived from the release id so {@code Letters.post} delivers once
+   * @param id deterministic UUID identifying the release announcement for every recipient
    * @param body plain-text letter body
    */
   record UpdateLetter(UUID id, String body) {}

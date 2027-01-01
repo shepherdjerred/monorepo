@@ -51,6 +51,12 @@ public interface Letters {
    */
   CompletableFuture<Result<UUID, String>> post(Letter letter, Limits limits);
 
+  /** Posts one delivery per announcement ID and recipient, including pre-existing deliveries. */
+  @FunctionalInterface
+  interface UpdatePosts {
+    CompletableFuture<Result<UUID, String>> postUpdate(Letter announcement, Limits limits);
+  }
+
   CompletableFuture<List<Letter>> inbox(UUID recipient);
 
   CompletableFuture<Optional<Letter>> find(UUID recipient, UUID letter);
