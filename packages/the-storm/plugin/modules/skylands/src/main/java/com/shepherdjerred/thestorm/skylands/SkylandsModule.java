@@ -23,7 +23,6 @@ import java.time.Duration;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
-import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.jspecify.annotations.Nullable;
 
@@ -55,10 +54,11 @@ public final class SkylandsModule implements StormModule {
     SkylandsWorlds.open(
             context.plugin(), config, () -> SkylandsTerrain.of(context.plugin(), config, assets))
         .ifPresentOrElse(
-            world -> loaded(context, config, world), () -> closed(context, config.world()));
+            opened -> loaded(context, config, opened), () -> closed(context, config.world()));
   }
 
-  private void loaded(ModuleContext context, SkylandsConfig config, World world) {
+  private void loaded(ModuleContext context, SkylandsConfig config, SkylandsWorlds.Opened opened) {
+    var world = opened.world();
     context
         .services()
         .require(GeneratedWorlds.class)
@@ -67,10 +67,12 @@ public final class SkylandsModule implements StormModule {
             new GeneratedWorlds.Generation(
                 config.generation(), config.terrain() == SkylandsFormat.LAYERED));
     context.services().provide(SkylandsWorld.class, new SkylandsWorld(world.getName()));
-    context
-        .services()
-        .find(SkylandsPlaces.class)
-        .ifPresent(places -> naming = PlaceNames.start(context, world, places));
+    opened
+        .places()
+        .ifPresent(places -> {
+          context.services().provide(SkylandsPlaces.class, places);
+          naming = PlaceNames.start(context, world, places);
+        });
     guardEntry(context, world.getName());
     context
         .logger()
