@@ -100,6 +100,21 @@ final class ShardDropsTest {
   }
 
   @Test
+  void skylandsIsTenTimesAsLikelyAndNowhereElseChanges() {
+    var unlucky = 0.0049;
+    assertThat(
+            drops.evaluate(
+                new MobKill("ZOMBIE", OVERWORLD, "NATURAL", true), ScriptedRandom.rolls(unlucky)))
+        .isEqualTo(new Nothing(Reason.UNLUCKY));
+    assertThat(
+            drops.evaluate(
+                new MobKill("ZOMBIE", Fixtures.SKYLANDS, "NATURAL", true),
+                ScriptedRandom.rolls(unlucky)))
+        .isEqualTo(new DropOutcome.Dropped(1));
+    assertThat(new DropRule(0.5, 1, 2).times(10).chance()).isEqualTo(1);
+  }
+
+  @Test
   void worldsOutsideTheListNeverDrop() {
     var arena = new BlockBreak("DIAMOND_ORE", "thestorm:arena", false, false, true);
 
@@ -177,27 +192,26 @@ final class ShardDropsTest {
   @Test
   void dropsConfigValidatesItself() {
     var rule = new DropRule(0.1, 1, 1);
-    assertThatThrownBy(
-            () -> new DropsConfig(List.of(), List.of(), Map.of("ZOMBIE", rule), Map.of()))
+    assertThatThrownBy(() -> new DropsConfig(Map.of(), List.of(), Map.of("ZOMBIE", rule), Map.of()))
         .hasMessageContaining("drops.worlds");
-    assertThatThrownBy(
-            () -> new DropsConfig(List.of("world"), List.of(), Map.of("ZOMBIE", rule), Map.of()))
+    assertThatThrownBy(() ->
+            new DropsConfig(Map.of("world", 1.0), List.of(), Map.of("ZOMBIE", rule), Map.of()))
         .hasMessageContaining("namespaced key");
     assertThatThrownBy(() ->
-            new DropsConfig(
-                List.of(OVERWORLD, OVERWORLD), List.of(), Map.of("ZOMBIE", rule), Map.of()))
-        .hasMessageContaining("repeat");
+            new DropsConfig(Map.of(OVERWORLD, 0.0), List.of(), Map.of("ZOMBIE", rule), Map.of()))
+        .hasMessageContaining("above 0");
     assertThatThrownBy(() ->
             new DropsConfig(
-                List.of(OVERWORLD), List.of("spawner"), Map.of("ZOMBIE", rule), Map.of()))
+                Map.of(OVERWORLD, 1.0), List.of("spawner"), Map.of("ZOMBIE", rule), Map.of()))
         .hasMessageContaining("excludedSpawnReasons");
-    assertThatThrownBy(
-            () -> new DropsConfig(List.of(OVERWORLD), List.of(), Map.of("zombie", rule), Map.of()))
+    assertThatThrownBy(() ->
+            new DropsConfig(Map.of(OVERWORLD, 1.0), List.of(), Map.of("zombie", rule), Map.of()))
         .hasMessageContaining("drops.mobs");
     assertThatThrownBy(() ->
-            new DropsConfig(List.of(OVERWORLD), List.of(), Map.of(), Map.of("diamond_ore", rule)))
+            new DropsConfig(
+                Map.of(OVERWORLD, 1.0), List.of(), Map.of(), Map.of("diamond_ore", rule)))
         .hasMessageContaining("drops.blocks");
-    assertThatThrownBy(() -> new DropsConfig(List.of(OVERWORLD), List.of(), Map.of(), Map.of()))
+    assertThatThrownBy(() -> new DropsConfig(Map.of(OVERWORLD, 1.0), List.of(), Map.of(), Map.of()))
         .hasMessageContaining("at least one");
   }
 }

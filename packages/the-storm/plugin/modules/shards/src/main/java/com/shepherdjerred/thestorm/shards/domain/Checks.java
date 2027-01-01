@@ -18,6 +18,12 @@ final class Checks {
     return value;
   }
 
+  static void positive(String name, double value) {
+    if (!(value > 0 && Double.isFinite(value))) {
+      throw new IllegalArgumentException(name + " must be above 0 but was " + value);
+    }
+  }
+
   static String notBlank(String name, String value) {
     if (value.isBlank()) {
       throw new IllegalArgumentException(name + " must not be blank");

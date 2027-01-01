@@ -10,12 +10,10 @@ import java.util.random.RandomGenerator;
 public final class ShardDrops {
 
   private final DropsConfig config;
-  private final Set<String> worlds;
   private final Set<String> excludedSpawnReasons;
 
   public ShardDrops(DropsConfig config) {
     this.config = config;
-    this.worlds = Set.copyOf(config.worlds());
     this.excludedSpawnReasons = Set.copyOf(config.excludedSpawnReasons());
   }
 
@@ -35,7 +33,8 @@ public final class ShardDrops {
   }
 
   public DropOutcome evaluate(MobKill kill, RandomGenerator random) {
-    if (!worlds.contains(kill.world())) {
+    var rate = config.worlds().get(kill.world());
+    if (rate == null) {
       return new Nothing(Reason.WORLD_EXCLUDED);
     }
     var rule = config.mobs().get(kill.entityType());
@@ -48,11 +47,12 @@ public final class ShardDrops {
     if (excludedSpawnReasons.contains(kill.spawnReason())) {
       return new Nothing(Reason.ARTIFICIAL_SPAWN);
     }
-    return roll(rule, random);
+    return roll(rule.times(rate), random);
   }
 
   public DropOutcome evaluate(BlockBreak broken, RandomGenerator random) {
-    if (!worlds.contains(broken.world())) {
+    var rate = config.worlds().get(broken.world());
+    if (rate == null) {
       return new Nothing(Reason.WORLD_EXCLUDED);
     }
     var rule = config.blocks().get(broken.material());
@@ -68,7 +68,7 @@ public final class ShardDrops {
     if (broken.silkTouch()) {
       return new Nothing(Reason.SILK_TOUCH);
     }
-    return roll(rule, random);
+    return roll(rule.times(rate), random);
   }
 
   private static DropOutcome roll(DropRule rule, RandomGenerator random) {

@@ -36,7 +36,11 @@ final class PaperNames {
   static List<String> problems(ShardsConfig config, Server server) {
     var problems = new ArrayList<String>();
     check(problems, "item.material", List.of(config.item().material()), PaperNames::isItem);
-    check(problems, "drops.worlds", config.drops().worlds(), name -> world(server, name) != null);
+    check(
+        problems,
+        "drops.worlds",
+        config.drops().worlds().keySet(),
+        name -> world(server, name) != null);
     check(problems, "drops.mobs", config.drops().mobs().keySet(), PaperNames::isEntityType);
     check(problems, "drops.blocks", config.drops().blocks().keySet(), PaperNames::isBlock);
     if (isItem(config.item().material())) {
