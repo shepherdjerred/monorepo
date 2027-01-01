@@ -14,6 +14,7 @@ import type {
 } from "#src/showcase/manifest.ts";
 import { readS3JsonOptional } from "#src/showcase/s3.ts";
 import {
+  encodeShowcaseWebp,
   safeFileName,
   type GenerateEntryContext,
   type GeneratedImage,
@@ -140,7 +141,7 @@ export async function generateReportGraph(
     throw new Error(`Report graph ${entry.id} had no matching rows`);
   }
 
-  const bytes = await competitionChartToImage({
+  const pngBytes = await competitionChartToImage({
     chartType: "bar",
     title: entry.title,
     ...(entry.description === undefined ? {} : { subtitle: entry.description }),
@@ -148,8 +149,8 @@ export async function generateReportGraph(
     bars,
   });
   return {
-    fileName: safeFileName(entry.id, "png"),
-    bytes,
+    fileName: safeFileName(entry.id, "webp"),
+    bytes: await encodeShowcaseWebp(pngBytes),
     sourceKeys: entry.matchKeys,
   };
 }

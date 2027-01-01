@@ -1,4 +1,5 @@
 import { inflateSync } from "node:zlib";
+import sharp from "sharp";
 
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 
@@ -115,4 +116,26 @@ export function parsePngPixels(bytes: Uint8Array): ParsedPng {
     bpp,
   );
   return { width, height, colorType, bpp, pixels };
+}
+
+export async function decodeShowcaseImagePixels(
+  bytes: Uint8Array,
+): Promise<ParsedPng> {
+  const isPng =
+    bytes.length >= PNG_SIGNATURE.length &&
+    PNG_SIGNATURE.every((byte, idx) => bytes[idx] === byte);
+  if (isPng) {
+    return parsePngPixels(bytes);
+  }
+  const { data, info } = await sharp(bytes)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return {
+    width: info.width,
+    height: info.height,
+    colorType: 6,
+    bpp: 4,
+    pixels: data,
+  };
 }

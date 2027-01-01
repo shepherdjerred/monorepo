@@ -16,6 +16,7 @@ import {
 } from "#src/showcase/manifest.ts";
 import { readS3JsonOptional, readS3ObjectBytes } from "#src/showcase/s3.ts";
 import {
+  encodeShowcaseWebp,
   safeFileName,
   type GenerateEntryContext,
   type GeneratedImage,
@@ -115,14 +116,14 @@ async function generateS3Image(
     });
   }
 
-  const bytes = await readS3ObjectBytes({
+  const sourceBytes = await readS3ObjectBytes({
     client: ctx.client,
     bucket: ctx.bucket,
     key: entry.imageKey,
   });
   return {
-    fileName: safeFileName(entry.id, "png"),
-    bytes,
+    fileName: safeFileName(entry.id, "webp"),
+    bytes: await encodeShowcaseWebp(sourceBytes),
     sourceKeys:
       entry.dataKey === undefined
         ? [entry.imageKey]
@@ -147,13 +148,13 @@ async function generateDiscordScreenshot(
     bucket: ctx.bucket,
     key: entry.imageKey,
   });
-  const bytes = await discordScreenshotToImage({
+  const pngBytes = await discordScreenshotToImage({
     embeddedImageBytes,
     ...entry,
   });
   return {
-    fileName: safeFileName(entry.id, "png"),
-    bytes,
+    fileName: safeFileName(entry.id, "webp"),
+    bytes: await encodeShowcaseWebp(pngBytes),
     sourceKeys:
       entry.dataKey === undefined
         ? [entry.imageKey]

@@ -1,10 +1,14 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { deflateSync } from "node:zlib";
+import sharp from "sharp";
 import { afterEach, describe, expect, test } from "vitest";
 import {
-  ShowcaseAssetFileSchema,
   comparePngImages,
+  compareShowcaseImages,
+} from "./scout-image-compare.ts";
+import {
+  ShowcaseAssetFileSchema,
   discardShowcaseImageNoise,
 } from "./scout-image-drift.ts";
 import { parsePngPixels } from "#lib/png-decode.ts";
@@ -272,7 +276,10 @@ afterEach(async () => {
   );
 });
 
-async function createRepository(kind = "discord-screenshot"): Promise<{
+async function createRepository(
+  kind = "discord-screenshot",
+  format: "png" | "webp" = "png",
+): Promise<{
   repoDir: string;
   pngPath: string;
   assetIndexPath: string;
@@ -288,12 +295,20 @@ async function createRepository(kind = "discord-screenshot"): Promise<{
   await runGit(["git", "config", "user.name", "Test"]);
 
   const relPngDir = "packages/scout-for-lol/public";
-  const relPngFile = "showcase.png";
+  const relPngFile = `showcase.${format}`;
   const relPngPath = `${relPngDir}/${relPngFile}`;
   const relIndexPath = "packages/scout-for-lol/assets.json";
 
-  const { bytes: baselinePngBytes, buffer: baselineBuffer } =
-    createShowcaseCanvas(256, 192, 0, 0);
+  const { bytes: rawPngBytes, buffer: baselineBuffer } = createShowcaseCanvas(
+    256,
+    192,
+    0,
+    0,
+  );
+  const baselinePngBytes =
+    format === "webp"
+      ? await sharp(rawPngBytes).webp({ quality: 85, effort: 6 }).toBuffer()
+      : rawPngBytes;
   await Bun.write(`${repoDir}/${relPngPath}`, baselinePngBytes, {
     createPath: true,
   });
@@ -462,5 +477,68 @@ describe("discardShowcaseImageNoise", () => {
       createShowcaseCanvas(256, 192, 1, 1).bytes,
     );
     await assertImageNotReverted({ repoDir, pngPath, assetIndexPath });
+  });
+});
+
+describe("discardShowcaseImageNoise (WebP)", () => {
+  test("reverts WebP showcase asset on small layout shift and keeps genuine visual changes", async () => {
+    const {
+      repoDir,
+      pngPath: relWebpPath,
+      assetIndexPath,
+      baselinePngBytes: baselineWebp,
+      baselineBuffer,
+    } = await createRepository("discord-screenshot", "webp");
+
+    // Small layout shift in WebP should be treated as noise and reverted.
+    const shiftedWebp = await sharp(createShowcaseCanvas(256, 192, 2, 2).bytes)
+      .webp({ quality: 85, effort: 6 })
+      .toBuffer();
+    const shiftComparison = await compareShowcaseImages(
+      baselineWebp,
+      shiftedWebp,
+    );
+    expect(shiftComparison.hasSignificantVisualChange).toBe(false);
+    await Bun.write(`${repoDir}/${relWebpPath}`, shiftedWebp);
+    const shiftedIndex = ShowcaseAssetFileSchema.parse(
+      JSON.parse(await Bun.file(assetIndexPath).text()),
+    );
+    if (shiftedIndex.assets?.[0] !== undefined) {
+      shiftedIndex.assets[0]["byteLength"] = shiftedWebp.length;
+    }
+    await Bun.write(
+      assetIndexPath,
+      `${JSON.stringify(shiftedIndex, null, 2)}\n`,
+    );
+
+    const reverted = await discardShowcaseImageNoise({
+      repoDir,
+      changedFiles: [relWebpPath, "packages/scout-for-lol/assets.json"],
+      assetIndexPath,
+      component: "test",
+    });
+    expect(reverted).toEqual([relWebpPath]);
+    const restoredIndex = ShowcaseAssetFileSchema.parse(
+      JSON.parse(await Bun.file(assetIndexPath).text()),
+    );
+    expect(restoredIndex.assets?.[0]?.["byteLength"]).toBe(baselineWebp.length);
+
+    // Genuine visual change in WebP must not be reverted.
+    const recolored = Buffer.from(baselineBuffer);
+    paintRect(
+      recolored,
+      256,
+      { x: 140, y: 110, w: 32, h: 24 },
+      { r: 220, g: 40, b: 40 },
+    );
+    const recoloredWebp = await sharp(createTestPng(256, 192, recolored))
+      .webp({ quality: 85, effort: 6 })
+      .toBuffer();
+    await Bun.write(`${repoDir}/${relWebpPath}`, recoloredWebp);
+    await assertImageNotReverted({
+      repoDir,
+      pngPath: relWebpPath,
+      assetIndexPath,
+    });
   });
 });
