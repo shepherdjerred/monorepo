@@ -29,6 +29,7 @@ type Driver = Pick<
   | "status"
 >;
 type Cleanup = CaptureRun["cleanup"][number];
+type PlayerCheckpoint = z.infer<typeof PlayerCheckpointSchema>;
 
 async function waitForFixtureTarget(
   driver: Driver,
@@ -182,23 +183,33 @@ async function restorePlayer(driver: Driver, run: CaptureRun): Promise<void> {
     { checkpoint, expectedInventory: current.inventory },
   );
   const deadline = performance.now() + 30_000;
-  while (performance.now() < deadline) {
+  for (;;) {
     const verified = await driver.transport.world(
       PlayerCheckpointSchema,
       "capture-player",
       { name: run.name },
     );
-    const modulesMatch = Object.entries(checkpoint.moduleState).every(
-      ([key, value]) => verified.moduleState[key] === value,
-    );
-    if (verified.inventory !== checkpoint.inventory)
-      throw new Error("Player restoration differs from checkpoint: inventory");
-    if (verified.gameMode !== checkpoint.gameMode)
-      throw new Error("Player restoration differs from checkpoint: game mode");
-    if (modulesMatch) return;
+    const mismatch = checkpointMismatch(checkpoint, verified);
+    if (mismatch === null) return;
+    if (performance.now() >= deadline) throw new Error(mismatch);
     await Bun.sleep(100);
   }
-  throw new Error("Temporary progression or plugin state was not restored");
+}
+
+function checkpointMismatch(
+  checkpoint: PlayerCheckpoint,
+  verified: PlayerCheckpoint,
+): string | null {
+  if (verified.inventory !== checkpoint.inventory)
+    return "Player restoration differs from checkpoint: inventory";
+  if (verified.gameMode !== checkpoint.gameMode)
+    return "Player restoration differs from checkpoint: game mode";
+  const modulesMatch = Object.entries(checkpoint.moduleState).every(
+    ([key, value]) => verified.moduleState[key] === value,
+  );
+  return modulesMatch
+    ? null
+    : "Temporary progression or plugin state was not restored";
 }
 
 export async function restoreScene(
