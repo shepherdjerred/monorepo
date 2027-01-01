@@ -8,6 +8,7 @@ import {
   unscopedPrisma,
   type UnscopedPrismaClient,
 } from "#src/database/tenancy/unscoped.ts";
+import { lockInitialMatchHistoryImport } from "#src/league/initial-history/enqueue.ts";
 import { PermanentImportError } from "#src/league/initial-history/errors.ts";
 import {
   claimTrackedJobOrCompleteUntracked,
@@ -22,6 +23,22 @@ const logger = createLogger("initial-history-workflow-page");
 
 function workflowCursor(job: InitialMatchHistoryImport): string {
   return `${job.requestedAt.toISOString()}:${job.phase}:${job.nextMatchIndex.toString()}`;
+}
+
+/** Workflows that were already running may hold this cursor, without a request. */
+const LAKE_FOLDED_CURSOR = "lake-folded";
+
+/**
+ * Asks for a fold and remembers which request it is for. The fold also copies
+ * the tracked accounts, so another server that asks during the fold is not in
+ * it and needs the next one.
+ */
+function foldPage(job: InitialMatchHistoryImport) {
+  return {
+    nextCursor: `${LAKE_FOLDED_CURSOR}:${job.requestedAt.toISOString()}`,
+    complete: false,
+    nextAction: "fold-lake",
+  } as const;
 }
 
 export async function processInitialHistoryWorkflowPage(
@@ -51,23 +68,36 @@ export async function processInitialHistoryWorkflowPage(
     );
   }
   if (selected.phase === "publish") {
-    if (input.cursor !== "lake-folded") {
+    const fold = foldPage(selected);
+    if (
+      input.cursor !== fold.nextCursor &&
+      input.cursor !== LAKE_FOLDED_CURSOR
+    ) {
+      return { persistedMatches: 0, ...fold };
+    }
+    // The lock a new request takes, so one that has already read this import as
+    // open commits first and is seen here.
+    const completed = await db.$transaction(async (tx) => {
+      await lockInitialMatchHistoryImport(tx, puuid);
+      return await tx.initialMatchHistoryImport.updateMany({
+        where: { puuid, phase: "publish", requestedAt: selected.requestedAt },
+        data: {
+          phase: "complete",
+          errorCode: null,
+          completedAt: now,
+          lastAttemptAt: now,
+        },
+      });
+    });
+    // A request that arrived since the read above: the next page folds for it.
+    if (completed.count === 0) {
       return {
-        nextCursor: "lake-folded",
+        nextCursor: workflowCursor(selected),
         persistedMatches: 0,
         complete: false,
-        nextAction: "fold-lake",
+        nextAction: "continue",
       };
     }
-    await db.initialMatchHistoryImport.updateMany({
-      where: { puuid, phase: "publish", requestedAt: selected.requestedAt },
-      data: {
-        phase: "complete",
-        errorCode: null,
-        completedAt: now,
-        lastAttemptAt: now,
-      },
-    });
     initialHistoryImportPhasesTotal.inc({
       phase: "publish",
       outcome: "complete",
@@ -108,14 +138,16 @@ export async function processInitialHistoryWorkflowPage(
     where: { puuid },
   });
   await refreshQueueMetrics(db);
+  const persistedMatches = Math.max(
+    0,
+    latest.nextMatchIndex - selected.nextMatchIndex,
+  );
+  if (latest.phase === "publish")
+    return { persistedMatches, ...foldPage(latest) };
   return {
-    nextCursor:
-      latest.phase === "publish" ? "lake-folded" : workflowCursor(latest),
-    persistedMatches: Math.max(
-      0,
-      latest.nextMatchIndex - selected.nextMatchIndex,
-    ),
+    nextCursor: workflowCursor(latest),
+    persistedMatches,
     complete: latest.phase === "complete",
-    nextAction: latest.phase === "publish" ? "fold-lake" : "continue",
+    nextAction: "continue",
   };
 }

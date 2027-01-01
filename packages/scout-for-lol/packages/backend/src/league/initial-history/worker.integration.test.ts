@@ -14,6 +14,7 @@ import {
   testGuildId,
   testPuuid,
 } from "#src/testing/test-ids.ts";
+import type { Db } from "#src/database/index.ts";
 import { RiotHttpError } from "#src/league/api/client/errors.ts";
 import { filterNewMatches } from "#src/league/api/match-history.ts";
 
@@ -127,6 +128,41 @@ beforeEach(async () => {
 afterAll(async () => {
   await prisma.$disconnect();
 });
+
+/** Another server starts tracking the same Riot account. */
+async function trackOnSecondServer(
+  requestedAt: Date,
+  db: Db = prisma,
+): Promise<void> {
+  const serverId = testGuildId("4200");
+  const creatorDiscordId = testAccountId("5200");
+  const times = { createdTime: requestedAt, updatedTime: requestedAt };
+  const player = await db.player.create({
+    data: {
+      alias: "Second server",
+      serverId,
+      creatorDiscordId,
+      ...times,
+    },
+  });
+  await db.account.create({
+    data: {
+      alias: "Second server",
+      puuid: importedPuuid,
+      region: "AMERICA_NORTH",
+      playerId: player.id,
+      serverId,
+      creatorDiscordId,
+      ...times,
+    },
+  });
+  await enqueueInitialMatchHistoryImport({
+    puuid: importedPuuid,
+    region: "AMERICA_NORTH",
+    db,
+    requestedAt,
+  });
+}
 
 async function createTrackedJob(puuid = importedPuuid): Promise<void> {
   const now = new Date("2026-08-23T12:00:00.000Z");
@@ -520,13 +556,102 @@ describe("initial history lake publish", () => {
     expect(await runPage()).toMatchObject({
       complete: false,
       nextAction: "fold-lake",
-      nextCursor: "lake-folded",
+      nextCursor: `lake-folded:${NOW.toISOString()}`,
     });
     expect(
       await prisma.initialMatchHistoryImport.findUniqueOrThrow({
         where: { puuid: importedPuuid },
       }),
     ).toMatchObject({ phase: "publish", completedAt: null });
+  });
+
+  test("a second server that adds the account during the fold gets a fold of its own", async () => {
+    await createTrackedJob();
+    await prisma.initialMatchHistoryImport.update({
+      where: { puuid: importedPuuid },
+      data: { phase: "publish", lastImportedAt: NOW },
+    });
+    const first = await runPage();
+
+    // The fold has already copied the tracked accounts when this one commits.
+    await trackOnSecondServer(new Date("2026-08-23T12:01:00.000Z"));
+
+    const afterFirstFold = await runPage(NOW, first.nextCursor);
+    expect(afterFirstFold).toMatchObject({
+      complete: false,
+      nextAction: "fold-lake",
+    });
+    expect(
+      await prisma.initialMatchHistoryImport.findUniqueOrThrow({
+        where: { puuid: importedPuuid },
+      }),
+    ).toMatchObject({ phase: "publish", completedAt: null });
+
+    expect(await runPage(NOW, afterFirstFold.nextCursor)).toMatchObject({
+      complete: true,
+    });
+  });
+
+  test("a request that has read the phase as the import completes keeps it open", async () => {
+    await createTrackedJob();
+    await prisma.initialMatchHistoryImport.update({
+      where: { puuid: importedPuuid },
+      data: { phase: "publish", lastImportedAt: NOW },
+    });
+    const fold = await runPage();
+
+    // Hold the request between reading the open import and updating it.
+    const requestHasRead = Promise.withResolvers<undefined>();
+    const releaseRequest = Promise.withResolvers<undefined>();
+    const pausing = prisma.$extends({
+      query: {
+        initialMatchHistoryImport: {
+          async findUnique({ args, query }) {
+            const found = await query(args);
+            requestHasRead.resolve(undefined);
+            await releaseRequest.promise;
+            return found;
+          },
+        },
+      },
+    });
+    const requestedAt = new Date("2026-08-23T12:01:00.000Z");
+    const request = pausing.$transaction(async (tx) => {
+      await trackOnSecondServer(requestedAt, tx);
+    });
+    await requestHasRead.promise;
+
+    // Completion either waits for the request's lock or, without it, finishes.
+    const completion = runPage(NOW, fold.nextCursor);
+    await Promise.race([
+      completion,
+      vi.waitFor(async () => {
+        expect(
+          await initialMatchHistoryImportLockWaiters(prisma, importedPuuid),
+        ).toBeGreaterThan(0);
+      }, 10_000),
+    ]);
+    releaseRequest.resolve(undefined);
+    const [page] = await Promise.all([completion, request]);
+
+    expect(
+      await prisma.initialMatchHistoryImport.findUniqueOrThrow({
+        where: { puuid: importedPuuid },
+      }),
+    ).toMatchObject({ phase: "publish", requestedAt, completedAt: null });
+    expect(page).toMatchObject({ complete: false });
+    expect(await runPage(NOW, page.nextCursor)).toMatchObject({
+      nextAction: "fold-lake",
+    });
+  });
+
+  test("a workflow that was running before the release can still finish", async () => {
+    await createTrackedJob();
+    await prisma.initialMatchHistoryImport.update({
+      where: { puuid: importedPuuid },
+      data: { phase: "publish", lastImportedAt: NOW },
+    });
+    expect(await runPage(NOW, "lake-folded")).toMatchObject({ complete: true });
   });
 });
 
