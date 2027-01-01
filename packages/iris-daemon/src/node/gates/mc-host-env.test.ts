@@ -30,7 +30,7 @@ async function irisHomeWithFakeToolkit(): Promise<string> {
   await chmod(toolkit, 0o755);
   await writeFile(
     path.join(home, "secrets", "env"),
-    "MC_BRIDGE_TOKEN=fake-bridge-token\nHA_TOKEN=fake-ha-token\n",
+    "MC_BRIDGE_TOKEN=fake-bridge-token\nHA_TOKEN=fake-ha-token\nDISCORD_STORM_BOT_TOKEN=fake-bot-token\n",
   );
   return home;
 }
@@ -64,7 +64,11 @@ describe("mc host environment", () => {
       const env = await envOf(tool);
       expect(env.join("\n")).not.toContain("fake-bridge-token");
       expect(env.join("\n")).not.toContain("mc-harness.kubeconfig");
+      expect(env.includes("DISCORD_STORM_BOT_TOKEN=fake-bot-token")).toBe(
+        tool === "discord",
+      );
     }
+    expect(mc.join("\n")).not.toContain("fake-bot-token");
   });
 
   it("keeps mc output files inside the workspace", async () => {
