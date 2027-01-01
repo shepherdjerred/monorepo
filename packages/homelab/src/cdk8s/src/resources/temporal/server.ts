@@ -11,12 +11,12 @@ import {
   EnvValue,
   DeploymentStrategy,
   Probe,
-  SeccompProfileType,
   Secret,
   Service,
   Volume,
 } from "cdk8s-plus-31";
 import {
+  restrictedContainer,
   withCommonProps,
   setRevisionHistoryLimit,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -149,13 +149,7 @@ export function createTemporalServerDeployment(
         // matching for the current long-poll load without taking the node.
         GOMAXPROCS: EnvValue.fromValue("2"),
       },
-      securityContext: {
-        user: UID,
-        group: GID,
-        ensureNonRoot: true,
-        readOnlyRootFilesystem: true,
-        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-      },
+      securityContext: restrictedContainer(UID, GID),
       volumeMounts: [
         {
           path: TEMPORAL_SERVER_POSTGRES_TLS_DIRECTORY,

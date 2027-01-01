@@ -1,11 +1,6 @@
 import { Size, type Chart } from "cdk8s";
-import {
-  type Container,
-  Cpu,
-  type Deployment,
-  SeccompProfileType,
-  Volume,
-} from "cdk8s-plus-31";
+import { type Container, Cpu, type Deployment, Volume } from "cdk8s-plus-31";
+import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import promotionPolicy from "homelab/src/talos/seccomp/promotion-policy.json" with { type: "json" };
 import { ZfsSataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-sata-volume.ts";
 
@@ -71,14 +66,7 @@ export function mountCloneScratch(
     name: "empty-tmp",
     image,
     command: ["sh", "-c", EMPTY_TMP],
-    securityContext: {
-      user: 1000,
-      group: 1000,
-      ensureNonRoot: true,
-      readOnlyRootFilesystem: true,
-      allowPrivilegeEscalation: false,
-      seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-    },
+    securityContext: restrictedContainer(1000),
     resources: {
       cpu: { request: Cpu.millis(50), limit: Cpu.millis(1000) },
       memory: { request: Size.mebibytes(32), limit: Size.mebibytes(256) },

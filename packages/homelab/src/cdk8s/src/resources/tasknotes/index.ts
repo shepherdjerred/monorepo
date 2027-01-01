@@ -1,14 +1,9 @@
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
-import {
-  Cpu,
-  DeploymentStrategy,
-  EnvValue,
-  SeccompProfileType,
-  Secret,
-} from "cdk8s-plus-31";
+import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
+import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   errorsEnv,
@@ -51,19 +46,8 @@ export function createTasknotesDeployment(chart: Chart) {
       strategy: DeploymentStrategy.recreate(),
       securityContext: {
         fsGroup: 1000,
-        ensureNonRoot: false,
-      },
-      metadata: {
-        annotations: {
-          "ignore-check.kube-linter.io/run-as-non-root":
-            "TaskNotes requires flexible user permissions for file operations",
-          "ignore-check.kube-linter.io/no-read-only-root-fs":
-            "TaskNotes requires writable filesystem for server operations",
-        },
       },
     },
-    // The root filesystem is writable
-    tmp: false,
     containers: () => {
       const onePasswordItem = onePasswordSecret(
         chart,
@@ -97,11 +81,7 @@ export function createTasknotesDeployment(chart: Chart) {
             name: "prisma-migrate",
             image: firstPartyImageRecipe("tasknotes-server"),
             command: ["/usr/local/bin/tasknotes-server", "--migrate"],
-            securityContext: {
-              readOnlyRootFilesystem: false,
-              ensureNonRoot: false,
-              seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-            },
+            securityContext: restrictedContainer(1000),
             resources: {
               cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
               memory: {
@@ -119,11 +99,7 @@ export function createTasknotesDeployment(chart: Chart) {
         server: {
           name: "tasknotes-server",
           image: firstPartyImageRecipe("tasknotes-server"),
-          securityContext: {
-            readOnlyRootFilesystem: false,
-            ensureNonRoot: false,
-            seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-          },
+          securityContext: restrictedContainer(1000),
           resources: {
             cpu: {
               request: Cpu.millis(100),

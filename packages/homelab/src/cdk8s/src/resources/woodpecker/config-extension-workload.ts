@@ -7,10 +7,10 @@ import {
   EnvValue,
   PercentOrAbsolute,
   Probe,
-  SeccompProfileType,
   Secret,
   Service,
 } from "cdk8s-plus-31";
+import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
 import { WOODPECKER_PUBLIC_HOST } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import {
@@ -98,9 +98,7 @@ export function createWoodpeckerConfigExtension(chart: Chart): void {
           readiness: Probe.fromHttpGet("/healthz", {
             port: CONFIG_EXTENSION_PORT,
           }),
-          securityContext: {
-            seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-          },
+          securityContext: restrictedContainer(1000),
           resources: {
             cpu: { request: Cpu.millis(50), limit: Cpu.millis(1000) },
             memory: {

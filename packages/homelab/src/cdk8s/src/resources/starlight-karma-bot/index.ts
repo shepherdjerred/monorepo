@@ -1,7 +1,8 @@
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
-import { Cpu, EnvValue, SeccompProfileType, Secret } from "cdk8s-plus-31";
+import { Cpu, EnvValue, Secret, Volume } from "cdk8s-plus-31";
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
+import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { match } from "ts-pattern";
 import {
@@ -46,15 +47,6 @@ export function createStarlightKarmaBotDeployment(chart: Chart, stage: Stage) {
     deployment: {
       securityContext: {
         fsGroup: 1000,
-        ensureNonRoot: false,
-      },
-      metadata: {
-        annotations: {
-          "ignore-check.kube-linter.io/run-as-non-root":
-            "Starlight Karma Bot requires flexible user permissions",
-          "ignore-check.kube-linter.io/no-read-only-root-fs":
-            "Bot requires writable filesystem for SQLite database",
-        },
       },
     },
     // The Deployment has never set a revision history limit.
@@ -73,11 +65,17 @@ export function createStarlightKarmaBotDeployment(chart: Chart, stage: Stage) {
             memory: { request: Size.mebibytes(128) },
           },
           image: image,
-          securityContext: {
-            readOnlyRootFilesystem: false,
-            ensureNonRoot: false,
-            seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-          },
+          securityContext: restrictedContainer(1000),
+          volumeMounts: [
+            {
+              path: "/tmp",
+              volume: Volume.fromEmptyDir(
+                chart,
+                "starlight-karma-bot-tmp",
+                "tmp",
+              ),
+            },
+          ],
           ports: [{ number: 8000, name: "health" }],
           // The bot has always served a health endpoint, but nothing ever called
           // it: the Dockerfile HEALTHCHECK is inert under Kubernetes, so a process
@@ -114,6 +112,7 @@ export function createStarlightKarmaBotDeployment(chart: Chart, stage: Stage) {
             // Bootstrap for the flag client itself — it cannot come from a flag.
             ...flagsEnv({ deployment: `starlight-karma-bot/${stage}` }),
             ...otelEnv(`starlight-karma-bot-${stage}`),
+            HOME: EnvValue.fromValue("/tmp"),
             DATA_DIR: EnvValue.fromValue("/data"),
             // Prisma-native database, backfilled once from the legacy TypeORM
             // `glitter.sqlite`, which stays on the volume untouched.

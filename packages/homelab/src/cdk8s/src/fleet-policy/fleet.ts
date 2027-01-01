@@ -1,4 +1,4 @@
-import { z } from "zod";
+import type { z } from "zod";
 import {
   getRegisteredBackendProbes,
   type BackendProbeDescriptor,
@@ -8,6 +8,20 @@ import {
   synthesizedCharts,
   type SynthesizedObject,
 } from "@shepherdjerred/homelab/cdk8s/src/testing/synthesized-charts.ts";
+import {
+  ApplicationSpecSchema,
+  type ContainerSchema,
+  type LabelSelectorSchema,
+  type NetworkPolicyPeerSchema,
+  NetworkPolicySpecSchema,
+  ServiceSpecSchema,
+  WorkloadSpecSchema,
+  type NetworkPolicyPortsSchema,
+} from "./fleet-schemas.ts";
+
+export type FleetContainerSpec = z.infer<typeof ContainerSchema>;
+export type LabelSelector = z.infer<typeof LabelSelectorSchema>;
+export type NetworkPolicyPeer = z.infer<typeof NetworkPolicyPeerSchema>;
 
 /**
  * The synthesized fleet as the policy tests see it: every rendered object
@@ -18,144 +32,6 @@ import {
  * a workload that newly breaks a rule fails, and so does an entry that no
  * longer breaks it.
  */
-
-const ProbeSchema = z.looseObject({});
-
-/** The settings a container can override from its pod. */
-const SecurityContextSchema = z.looseObject({
-  runAsUser: z.number().optional(),
-  seccompProfile: z.looseObject({ type: z.string() }).optional(),
-});
-
-const ContainerSchema = z.looseObject({
-  name: z.string(),
-  image: z.string().optional(),
-  command: z.array(z.string()).optional(),
-  args: z.array(z.string()).optional(),
-  ports: z
-    .array(
-      z.looseObject({
-        containerPort: z.number(),
-        name: z.string().optional(),
-      }),
-    )
-    .optional(),
-  env: z
-    .array(
-      z.looseObject({
-        name: z.string(),
-        value: z.string().optional(),
-        valueFrom: z.record(z.string(), z.unknown()).optional(),
-      }),
-    )
-    .optional(),
-  envFrom: z.array(z.unknown()).optional(),
-  readinessProbe: ProbeSchema.optional(),
-  startupProbe: ProbeSchema.optional(),
-  restartPolicy: z.string().optional(),
-  securityContext: SecurityContextSchema.extend({
-    allowPrivilegeEscalation: z.boolean().optional(),
-  }).optional(),
-});
-export type FleetContainerSpec = z.infer<typeof ContainerSchema>;
-
-const PodSpecSchema = z.looseObject({
-  hostNetwork: z.boolean().optional(),
-  terminationGracePeriodSeconds: z.number().optional(),
-  containers: z.array(ContainerSchema),
-  initContainers: z.array(ContainerSchema).optional(),
-  securityContext: SecurityContextSchema.optional(),
-});
-
-const WorkloadSpecSchema = z.object({
-  spec: z.looseObject({
-    template: z.looseObject({
-      metadata: z
-        .looseObject({ labels: z.record(z.string(), z.string()).optional() })
-        .optional(),
-      spec: PodSpecSchema,
-    }),
-  }),
-});
-
-const LabelSelectorSchema = z.looseObject({
-  matchLabels: z.record(z.string(), z.string()).optional(),
-  matchExpressions: z
-    .array(
-      z.object({
-        key: z.string(),
-        operator: z.enum(["In", "NotIn", "Exists", "DoesNotExist"]),
-        values: z.array(z.string()).optional(),
-      }),
-    )
-    .optional(),
-});
-export type LabelSelector = z.infer<typeof LabelSelectorSchema>;
-
-const NetworkPolicyPeerSchema = z.looseObject({
-  podSelector: LabelSelectorSchema.optional(),
-  namespaceSelector: LabelSelectorSchema.optional(),
-  ipBlock: z
-    .looseObject({ cidr: z.string(), except: z.array(z.string()).optional() })
-    .optional(),
-});
-export type NetworkPolicyPeer = z.infer<typeof NetworkPolicyPeerSchema>;
-
-const NetworkPolicyPortSchema = z.looseObject({
-  port: z.union([z.number(), z.string()]).optional(),
-  endPort: z.number().optional(),
-  protocol: z.string().optional(),
-});
-
-const NetworkPolicyPortsSchema = z.array(NetworkPolicyPortSchema).optional();
-
-const NetworkPolicySpecSchema = z.object({
-  spec: z.looseObject({
-    podSelector: LabelSelectorSchema,
-    policyTypes: z.array(z.enum(["Ingress", "Egress"])),
-    ingress: z
-      .array(
-        z.looseObject({
-          from: z.array(NetworkPolicyPeerSchema).optional(),
-          ports: NetworkPolicyPortsSchema,
-        }),
-      )
-      .optional(),
-    egress: z
-      .array(
-        z.looseObject({
-          to: z.array(NetworkPolicyPeerSchema).optional(),
-          ports: NetworkPolicyPortsSchema,
-        }),
-      )
-      .optional(),
-  }),
-});
-
-const ServiceSpecSchema = z.object({
-  spec: z.looseObject({
-    selector: z.record(z.string(), z.string()).optional(),
-    ports: z
-      .array(
-        z.looseObject({
-          port: z.number(),
-          targetPort: z.union([z.number(), z.string()]).optional(),
-          protocol: z.string().optional(),
-        }),
-      )
-      .optional(),
-  }),
-});
-
-const ApplicationSpecSchema = z.object({
-  spec: z.looseObject({
-    destination: z.looseObject({ namespace: z.string() }),
-    source: z.looseObject({ repoURL: z.string().optional() }).optional(),
-    sources: z
-      .array(z.looseObject({ repoURL: z.string().optional() }))
-      .optional(),
-  }),
-});
 
 /** Repository chart registries owned by this monorepo (not upstream charts). */
 const INTERNAL_APPLICATION_REPOS = [
@@ -193,6 +69,7 @@ export type FleetWorkload = {
   /** Kubernetes gives a pod that names no grace 30 seconds. */
   terminationGraceSeconds: number;
   podLabels: Readonly<Record<string, string>>;
+  podRunAsNonRoot: boolean | undefined;
   podSeccomp: string | undefined;
   podUser: number | undefined;
   containers: readonly FleetContainer[];
@@ -296,6 +173,7 @@ function toWorkload(object: SynthesizedObject): FleetWorkload {
     hostNetwork: template.spec.hostNetwork === true,
     terminationGraceSeconds: template.spec.terminationGracePeriodSeconds ?? 30,
     podLabels: template.metadata?.labels ?? {},
+    podRunAsNonRoot: template.spec.securityContext?.runAsNonRoot,
     podSeccomp: template.spec.securityContext?.seccompProfile?.type,
     podUser: template.spec.securityContext?.runAsUser,
     containers: [

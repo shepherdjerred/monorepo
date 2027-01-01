@@ -1,8 +1,11 @@
 import type { Chart } from "cdk8s";
 import { Duration, Size } from "cdk8s";
-import { Cpu, EnvValue, Job, SeccompProfileType, Secret } from "cdk8s-plus-31";
+import { Cpu, EnvValue, Job, Secret } from "cdk8s-plus-31";
 import { TEMPORAL_SCHEMA_MIGRATION_ACTIVE_DEADLINE_SECONDS } from "@shepherdjerred/homelab/cdk8s/src/temporal-release-budgets.ts";
-import { withCommonProps } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import {
+  restrictedContainer,
+  withCommonProps,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { TEMPORAL_POSTGRES_TLS_SERVER_NAME } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/temporal-db-tls.ts";
 import { homelabCaBundleVolume } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import { HOMELAB_CA_BUNDLE_FILE } from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
@@ -130,13 +133,7 @@ export function createTemporalSchemaMigrationJob(chart: Chart) {
           TEMPORAL_POSTGRES_TLS_SERVER_NAME,
         ),
       },
-      securityContext: {
-        user: 1000,
-        group: 1000,
-        ensureNonRoot: true,
-        readOnlyRootFilesystem: true,
-        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-      },
+      securityContext: restrictedContainer(1000),
       volumeMounts: [
         {
           path: POSTGRES_TLS_DIRECTORY,

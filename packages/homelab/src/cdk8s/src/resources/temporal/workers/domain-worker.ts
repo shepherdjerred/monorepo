@@ -1,6 +1,5 @@
 import { ApiObject, Duration, JsonPatch, type Size, type Chart } from "cdk8s";
 import {
-  Capability,
   type Container,
   type Cpu,
   Deployment,
@@ -15,6 +14,7 @@ import {
 } from "cdk8s-plus-31";
 import {
   DEFAULT_POD_DNS,
+  restrictedContainer,
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -227,13 +227,11 @@ export function createTemporalDomainWorker(
         ...(props.ports ?? []),
       ],
       securityContext: {
-        user: 1000,
-        group: 1000,
+        ...restrictedContainer(1000),
         readOnlyRootFilesystem: false,
         ...(props.sandboxSeccompProfile === undefined
-          ? { seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT } }
+          ? {}
           : {
-              capabilities: { drop: [Capability.ALL] },
               seccompProfile: {
                 type: SeccompProfileType.LOCALHOST,
                 localhostProfile: props.sandboxSeccompProfile,

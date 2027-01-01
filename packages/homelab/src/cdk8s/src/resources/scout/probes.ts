@@ -1,5 +1,11 @@
 import { Duration, Size } from "cdk8s";
-import { Cpu, Probe, Protocol, SeccompProfileType } from "cdk8s-plus-31";
+import {
+  Capability,
+  Cpu,
+  Probe,
+  Protocol,
+  SeccompProfileType,
+} from "cdk8s-plus-31";
 import {
   SCOUT_STARTUP_PROBE_PERIOD_SECONDS,
   SCOUT_STARTUP_PROBE_FAILURE_THRESHOLD,
@@ -37,21 +43,27 @@ export function scoutRuntimeProbes() {
   };
 }
 
+/**
+ * Explicit uid 0 until the /data ZFS PVC ownership is migrated to 1000:1000 —
+ * the image itself defaults to USER 1000:1000, so omitting `user: 0` here
+ * would crash-loop prod/beta on root-owned /data.
+ */
+export const SCOUT_ROOT_DATA_SECURITY_CONTEXT = {
+  user: 0,
+  ensureNonRoot: false,
+  readOnlyRootFilesystem: false,
+  allowPrivilegeEscalation: false,
+  capabilities: { drop: [Capability.ALL] },
+  seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
+};
+
 /** Shared admin surface and baseline reservation for Scout's split roles. */
 export function scoutAdminRoleContainerBase(memoryRequest: Size) {
   return {
     image:
       '{{ required `Delivery requires image:scout-for-lol` (get (get (.Values.delivery | default dict) "images" | default dict) "scout-for-lol") }}',
     ports: [{ name: "port-3000", number: 3000, protocol: Protocol.TCP }],
-    securityContext: {
-      // Explicit uid 0 until the /data ZFS PVC ownership is migrated to
-      // 1000:1000 — the image itself defaults to USER 1000:1000, so omitting
-      // `user: 0` here would crash-loop prod/beta on root-owned /data.
-      user: 0,
-      ensureNonRoot: false,
-      readOnlyRootFilesystem: false,
-      seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-    },
+    securityContext: SCOUT_ROOT_DATA_SECURITY_CONTEXT,
     resources: {
       cpu: { request: Cpu.millis(50) },
       memory: {

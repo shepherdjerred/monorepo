@@ -1,14 +1,12 @@
 import { Size } from "cdk8s";
-import { Cpu, SeccompProfileType } from "cdk8s-plus-31";
+import { Cpu } from "cdk8s-plus-31";
+import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 
 export function temporalUtilityContainerDefaults() {
   return {
     securityContext: {
-      user: 1000,
-      group: 1000,
-      ensureNonRoot: true,
+      ...restrictedContainer(1000),
       readOnlyRootFilesystem: false,
-      seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
     },
     resources: {
       cpu: {

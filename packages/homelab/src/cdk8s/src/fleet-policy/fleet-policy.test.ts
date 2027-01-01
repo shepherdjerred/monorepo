@@ -10,6 +10,9 @@ import {
 } from "./fleet.ts";
 import {
   containersAllowingPrivilegeEscalation,
+  containersNotDroppingAllCapabilities,
+  containersNotRunningAsNonRoot,
+  containersWithoutReadOnlyRootFilesystem,
   containersWithoutSeccomp,
   maintenanceWorkersWithSecretEnv,
   portContainersWithoutProbe,
@@ -44,6 +47,9 @@ import {
 } from "./trace-export.ts";
 import {
   CONTAINERS_ALLOWING_PRIVILEGE_ESCALATION,
+  CONTAINERS_NOT_DROPPING_ALL_CAPABILITIES,
+  CONTAINERS_NOT_RUNNING_AS_NON_ROOT,
+  CONTAINERS_WITHOUT_READ_ONLY_ROOT_FILESYSTEM,
   CONTAINERS_WITHOUT_SECCOMP,
   CONTAINERS_WITHOUT_TRACE_EXPORT,
   PORT_CONTAINERS_WITHOUT_PROBE,
@@ -202,6 +208,21 @@ const RULES: readonly {
     name: "every container runs under a seccomp profile",
     violations: containersWithoutSeccomp,
     allowlist: CONTAINERS_WITHOUT_SECCOMP,
+  },
+  {
+    name: "every container drops ALL Linux capabilities",
+    violations: containersNotDroppingAllCapabilities,
+    allowlist: CONTAINERS_NOT_DROPPING_ALL_CAPABILITIES,
+  },
+  {
+    name: "every container runs as non-root",
+    violations: containersNotRunningAsNonRoot,
+    allowlist: CONTAINERS_NOT_RUNNING_AS_NON_ROOT,
+  },
+  {
+    name: "every container uses a read-only root filesystem",
+    violations: containersWithoutReadOnlyRootFilesystem,
+    allowlist: CONTAINERS_WITHOUT_READ_ONLY_ROOT_FILESYSTEM,
   },
 ];
 
@@ -464,4 +485,113 @@ describe("upstreamNamespacesWithoutPolicy", () => {
     expect(upstreamNamespacesWithoutPolicy(covered, "Ingress")).toEqual([]);
     expect(upstreamNamespacesWithoutPolicy(covered, "Egress")).toEqual([]);
   });
+});
+
+function workloadWithSecurityContext(
+  containerSecurityContext: FleetContainerSpec["securityContext"],
+  podRunAsNonRoot?: boolean,
+) {
+  const base = workload("app", "service", 8080);
+  const [first] = base.containers;
+  if (first === undefined) throw new Error("expected container");
+  return {
+    ...base,
+    podRunAsNonRoot,
+    containers: [
+      {
+        ...first,
+        spec: { ...first.spec, securityContext: containerSecurityContext },
+      },
+    ],
+  };
+}
+
+describe("container security hardening rules", () => {
+  test.each([
+    ["no securityContext", undefined, ["app/service/main"]],
+    [
+      "empty capabilities.drop",
+      { capabilities: { drop: [] } },
+      ["app/service/main"],
+    ],
+    [
+      "partial capabilities.drop without ALL",
+      { capabilities: { drop: ["NET_RAW"] } },
+      ["app/service/main"],
+    ],
+    ["capabilities.drop: [ALL]", { capabilities: { drop: ["ALL"] } }, []],
+  ])(
+    "capabilities.drop rule catches %s",
+    (_name, securityContext, expected) => {
+      const violations = containersNotDroppingAllCapabilities(
+        fixtureFleet({
+          workloads: [workloadWithSecurityContext(securityContext)],
+        }),
+      );
+      expect(violations).toEqual(expected);
+      expect(againstDebt(violations, NO_DEBT).unexpected).toEqual(expected);
+    },
+  );
+
+  test.each([
+    [
+      "neither pod nor container sets runAsNonRoot",
+      undefined,
+      undefined,
+      ["app/service/main"],
+    ],
+    [
+      "container sets runAsNonRoot: false",
+      { runAsNonRoot: false },
+      undefined,
+      ["app/service/main"],
+    ],
+    [
+      "container overrides pod runAsNonRoot: true with false",
+      { runAsNonRoot: false },
+      true,
+      ["app/service/main"],
+    ],
+    [
+      "container sets runAsNonRoot: true",
+      { runAsNonRoot: true },
+      undefined,
+      [],
+    ],
+    ["pod sets runAsNonRoot: true", undefined, true, []],
+  ])(
+    "runAsNonRoot rule catches %s",
+    (_name, securityContext, podRunAsNonRoot, expected) => {
+      const violations = containersNotRunningAsNonRoot(
+        fixtureFleet({
+          workloads: [
+            workloadWithSecurityContext(securityContext, podRunAsNonRoot),
+          ],
+        }),
+      );
+      expect(violations).toEqual(expected);
+      expect(againstDebt(violations, NO_DEBT).unexpected).toEqual(expected);
+    },
+  );
+
+  test.each([
+    ["no securityContext", undefined, ["app/service/main"]],
+    [
+      "readOnlyRootFilesystem: false",
+      { readOnlyRootFilesystem: false },
+      ["app/service/main"],
+    ],
+    ["readOnlyRootFilesystem: true", { readOnlyRootFilesystem: true }, []],
+  ])(
+    "readOnlyRootFilesystem rule catches %s",
+    (_name, securityContext, expected) => {
+      const violations = containersWithoutReadOnlyRootFilesystem(
+        fixtureFleet({
+          workloads: [workloadWithSecurityContext(securityContext)],
+        }),
+      );
+      expect(violations).toEqual(expected);
+      expect(againstDebt(violations, NO_DEBT).unexpected).toEqual(expected);
+    },
+  );
 });

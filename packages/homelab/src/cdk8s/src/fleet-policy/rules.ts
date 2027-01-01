@@ -279,3 +279,38 @@ export function containersWithoutSeccomp(fleet: Fleet): string[] {
     )
     .map(({ container }) => container.key);
 }
+
+/** Containers that do not drop `ALL` Linux capabilities. */
+export function containersNotDroppingAllCapabilities(fleet: Fleet): string[] {
+  return allContainers(fleet)
+    .filter(
+      ({ container }) =>
+        !(container.spec.securityContext?.capabilities?.drop ?? []).includes(
+          "ALL",
+        ),
+    )
+    .map(({ container }) => container.key);
+}
+
+/** Containers that do not enforce `runAsNonRoot: true` on themselves or their pod. */
+export function containersNotRunningAsNonRoot(fleet: Fleet): string[] {
+  return allContainers(fleet)
+    .filter(
+      ({ workload, container }) =>
+        (container.spec.securityContext?.runAsNonRoot ??
+          workload.podRunAsNonRoot) !== true,
+    )
+    .map(({ container }) => container.key);
+}
+
+/** Containers that do not set `readOnlyRootFilesystem: true`. */
+export function containersWithoutReadOnlyRootFilesystem(
+  fleet: Fleet,
+): string[] {
+  return allContainers(fleet)
+    .filter(
+      ({ container }) =>
+        container.spec.securityContext?.readOnlyRootFilesystem !== true,
+    )
+    .map(({ container }) => container.key);
+}
