@@ -12,16 +12,22 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.bukkit.Axis;
+import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.PortalType;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
+import org.bukkit.block.data.Orientable;
+import org.bukkit.entity.Cow;
 import org.bukkit.entity.EnderPearl;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
+import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -99,6 +105,70 @@ final class NetherReturnsTest {
   private void play(Player traveller, World world, int minutes) {
     traveller.teleport(world.getSpawnLocation());
     for (var minute = 0; minute < minutes; minute++) time.sample();
+  }
+
+  private Location portal(int x) {
+    nether.loadChunk(0, 0);
+    var data = (Orientable) Material.NETHER_PORTAL.createBlockData();
+    data.setAxis(Axis.X);
+    for (int height = 64; height <= 66; height++) {
+      nether.getBlockAt(x, height, 2).setBlockData(data);
+      nether.getBlockAt(x + 1, height, 2).setBlockData(data);
+    }
+    return new Location(nether, x + 1.5, 64, 2.5);
+  }
+
+  @Test
+  void theFrontierPortalKeepsItsLinkAfterThePlayerReturnsToTheNetherByCommand() {
+    var portal = portal(2);
+    nether.setSpawnLocation(portal);
+    play(player, overworld, 30);
+    changeWorld(player, frontier, TeleportCause.COMMAND);
+    changeWorld(player, nether);
+    assertThat(NetherPortalLinks.worlds(player)).containsExactly(frontier.getName());
+    changeWorld(player, overworld, TeleportCause.COMMAND);
+    changeWorld(player, nether, TeleportCause.COMMAND);
+
+    assertThat(exitWorld(player)).isEqualTo(frontier);
+    var pearl = nether.spawn(portal, EnderPearl.class);
+    pearl.setShooter(player);
+    assertThat(exitWorld(pearl)).isEqualTo(frontier);
+  }
+
+  @Test
+  void itemsAndMobsUseTheLinkOfTheSpecificPortalWithoutAPlayerNearby() {
+    var frontierPortal = portal(2);
+    var originalPortal = portal(8);
+    nether.setSpawnLocation(frontierPortal);
+    changeWorld(player, frontier);
+    changeWorld(player, nether);
+    nether.setSpawnLocation(originalPortal);
+    changeWorld(player, overworld);
+    changeWorld(player, nether);
+    changeWorld(player, frontier, TeleportCause.COMMAND);
+
+    // Use a different interior block than the arrival, and recreate the listener at exit.
+    frontierPortal.subtract(1, 0, 0);
+    var item = ItemStack.of(Material.IRON_INGOT);
+    assertThat(exitWorld(nether.dropItem(frontierPortal, item))).isEqualTo(frontier);
+    assertThat(exitWorld(nether.spawn(frontierPortal, Cow.class))).isEqualTo(frontier);
+    assertThat(exitWorld(nether.dropItem(originalPortal, item))).isEqualTo(overworld);
+    assertThat(exitWorld(nether.spawn(originalPortal, Cow.class))).isEqualTo(overworld);
+  }
+
+  @Test
+  void aSharedPortalUsesPersonalRoutesForPlayersAndTheOriginalLinkForOtherTravellers() {
+    var portal = portal(2);
+    nether.setSpawnLocation(portal);
+    var other = server.addPlayer();
+    changeWorld(player, frontier);
+    changeWorld(player, nether);
+    changeWorld(other, overworld);
+    changeWorld(other, nether);
+
+    assertThat(exitWorld(player)).isEqualTo(frontier);
+    assertThat(exitWorld(other)).isEqualTo(overworld);
+    assertThat(exitWorld(nether.spawn(portal, Cow.class))).isEqualTo(overworld);
   }
 
   @Test
