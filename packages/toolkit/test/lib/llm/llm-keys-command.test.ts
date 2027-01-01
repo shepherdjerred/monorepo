@@ -364,6 +364,29 @@ test("prune shows the exact list, then deletes only that list", async () => {
   expect(same.writes()).toEqual(["DELETE /keys/old"]);
 });
 
+test("prune --only deletes the named key and leaves the other undeclared keys", async () => {
+  const keys = [oldKey, { ...oldKey, id: "b", name: "b" }];
+  const shown = setup({ keys });
+  await handleKeys(["reconcile", "--prune", "--only", "old"], shown.deps);
+  expect(shown.lines.join("\n")).not.toContain("key b");
+  expect(shown.lines.at(-1)).toContain("--prune --only old --confirm ");
+  const code = shown.lines.at(-1)?.split(" ").at(-1) ?? "";
+
+  // The code covers this list only, not every undeclared key.
+  const all = setup({ keys });
+  await failure(all, ["reconcile", "--prune", "--confirm", code]);
+  expect(all.writes()).toEqual([]);
+
+  const confirm = ["reconcile", "--prune", "--confirm", code, "--only"];
+  const run = setup({ keys });
+  await handleKeys([...confirm, "old"], run.deps);
+  expect(run.writes()).toEqual(["DELETE /keys/old"]);
+
+  const missing = setup({ keys });
+  expect(await failure(missing, [...confirm, "gone"])).toContain("gone");
+  expect(missing.writes()).toEqual([]);
+});
+
 test("a legacy key is named by plan and prune, and prune never deletes it", async () => {
   const shared = { ...oldKey, id: "s", name: "shared" };
   const line = "shared (s), ENABLED: still in use";
@@ -406,6 +429,7 @@ test.each([
   ["plan", "--prune"],
   ["reconcile", "--confirm", "x"],
   ["reconcile", "--prune", "--only", "worker"],
+  ["reconcile", "--prune", "--only", "shared"],
   ["reconcile", "--only", "missing"],
   ["rotate"],
 ])("refuses %s %s", async (...args) => {

@@ -28,14 +28,15 @@ toolkit llm keys — compare the declared gateway virtual keys with the live one
 Usage:
   toolkit llm keys [plan] [--only <name>]... [--json]
   toolkit llm keys reconcile [--only <name>]...
-  toolkit llm keys reconcile --prune [--confirm <code>]
+  toolkit llm keys reconcile --prune [--only <name>]... [--confirm <code>]
 
 plan only reads. reconcile creates and updates the declared keys and budgets.
 Keys and budgets that are not declared are listed and left alone, and so are
 declared keys that are blocked until a decision is made.
 
   --only <name>     Limit the command to one declared key. Shared budgets and
-                    undeclared keys are then ignored.
+                    undeclared keys are then ignored. With --prune, limit it
+                    to one undeclared key and leave the others alone.
   --prune           Delete what is not declared, and nothing else. Keys that
                     the declaration lists as legacy are kept. Without
                     --confirm it only prints the exact list and a code.
@@ -69,6 +70,12 @@ async function readLive(admin: GatewayAdmin): Promise<LiveVirtualKeysState> {
   }
 }
 
+const NOTHING_UNDECLARED = {
+  undeclaredKeys: [],
+  undeclaredKeyBudgets: [],
+  undeclaredSharedBudgets: [],
+};
+
 function limitTo(
   desired: VirtualKeysDesiredState,
   names: readonly string[],
@@ -84,6 +91,41 @@ function limitTo(
     legacyKeys: [],
     keys: desired.keys.filter((key) => names.includes(key.name)),
   };
+}
+
+/** Pruning only some keys. A declared or legacy key is never a prune target. */
+function refuseKept(
+  declared: VirtualKeysDesiredState,
+  names: readonly string[],
+): void {
+  const kept = [...declared.keys, ...declared.legacyKeys]
+    .map((key) => key.name)
+    .filter((name) => names.includes(name));
+  if (kept.length > 0) {
+    throw new Error(
+      `Nothing was deleted: the declaration keeps ${kept.join(", ")}.`,
+    );
+  }
+}
+
+/** No names means every undeclared key and budget. */
+function limitPruneTo(
+  plan: VirtualKeysPlan,
+  names: readonly string[],
+): VirtualKeysPlan {
+  if (names.length === 0) return plan;
+  const undeclaredKeys = plan.undeclaredKeys.filter((key) =>
+    names.includes(key.name),
+  );
+  const missing = names.filter(
+    (name) => !undeclaredKeys.some((key) => key.name === name),
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `Nothing was deleted: the gateway has no undeclared key ${missing.join(", ")}.`,
+    );
+  }
+  return { ...plan, ...NOTHING_UNDECLARED, undeclaredKeys };
 }
 
 /** A full run skips blocked keys. Naming one is a request that must be refused. */
@@ -125,9 +167,6 @@ function parseKeysArgs(args: readonly string[]) {
   if (values.confirm !== undefined && !values.prune) {
     throw new Error("--confirm needs --prune.");
   }
-  if (values.prune && values.only.length > 0) {
-    throw new Error("--prune and --only cannot be combined.");
-  }
   return { action, ...values };
 }
 
@@ -135,7 +174,7 @@ function parseKeysArgs(args: readonly string[]) {
 async function pruneUndeclared(
   admin: GatewayAdmin,
   plan: VirtualKeysPlan,
-  confirmation: string | undefined,
+  parsed: { readonly confirm?: string | undefined; readonly only: string[] },
   report: (line: string) => void,
 ): Promise<void> {
   if (plan.legacyKeys.length > 0) {
@@ -148,13 +187,15 @@ async function pruneUndeclared(
     report("Nothing to prune.");
     return;
   }
+  const confirmation = parsed.confirm;
+  const only = parsed.only.map((name) => `--only ${name} `).join("");
   const code = pruneCode(targets);
   report(
     `Not declared (${String(targets.length)}):\n${targets.map((target) => `  ${target.label}`).join("\n")}`,
   );
   if (confirmation === undefined) {
     report(
-      `Nothing was deleted. Deleting is final. To delete exactly these: toolkit llm keys reconcile --prune --confirm ${code}`,
+      `Nothing was deleted. Deleting is final. To delete exactly these: toolkit llm keys reconcile --prune ${only}--confirm ${code}`,
     );
     return;
   }
@@ -165,12 +206,6 @@ async function pruneUndeclared(
   }
   await prune(admin, targets, report);
 }
-
-const NOTHING_UNDECLARED = {
-  undeclaredKeys: [],
-  undeclaredKeyBudgets: [],
-  undeclaredSharedBudgets: [],
-};
 
 export async function runKeysCommand(
   args: readonly string[],
@@ -183,7 +218,8 @@ export async function runKeysCommand(
     return;
   }
   const declared = options.desired ?? VIRTUAL_KEYS_DESIRED_STATE;
-  const limited = parsed.only.length > 0;
+  const limited = parsed.only.length > 0 && !parsed.prune;
+  if (parsed.prune) refuseKept(declared, parsed.only);
   const desired = limited ? limitTo(declared, parsed.only) : declared;
   if (limited && parsed.action === "reconcile") refuseBlocked(desired);
   const admin = await openGatewayAdmin({
@@ -197,7 +233,12 @@ export async function runKeysCommand(
   const plan = limited ? { ...full, ...NOTHING_UNDECLARED } : full;
 
   if (parsed.prune) {
-    await pruneUndeclared(admin, plan, parsed.confirm, report);
+    await pruneUndeclared(
+      admin,
+      limitPruneTo(plan, parsed.only),
+      parsed,
+      report,
+    );
     return;
   }
   if (parsed.json) {

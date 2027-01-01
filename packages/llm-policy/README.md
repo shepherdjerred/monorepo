@@ -52,7 +52,8 @@ run that was killed halfway leaves one. It does not repair that.
 It does not re-enable a declared key that someone disabled, and it does not
 delete anything. `reconcile --prune` prints the keys and budgets that are not
 declared, with a code. `reconcile --prune --confirm <code>` deletes exactly that
-list, and refuses if the list has changed.
+list, and refuses if the list has changed. Add `--only <name>` to both commands to
+delete one undeclared key and leave the others alone.
 
 `legacyKeys` names live keys that declared keys replace but that something may
 still use. A plan lists them with the reason, and `--prune` never deletes them.

@@ -3048,7 +3048,7 @@ When the proxy is disabled and `LLM_GATEWAY_PROXY_URL` is unset, `proxy env` emi
 ```bash
 toolkit llm keys [plan] [--only <name>]... [--json]
 toolkit llm keys reconcile [--only <name>]...
-toolkit llm keys reconcile --prune [--confirm <code>]
+toolkit llm keys reconcile --prune [--only <name>]... [--confirm <code>]
 ```
 
 When the gateway is busy, reading the live keys and budgets is tried again a few
