@@ -79,8 +79,18 @@ export function useDrafts(
           .map(({ id }) => id),
       ),
   );
+  /** The change to this setting in a save that is still on its way. */
+  const sending = (key: string) =>
+    save.isPending
+      ? save.variables.changes.find((change) => change.key === key)
+      : undefined;
   const unsaved = [...drafts]
-    .filter(([key, value]) => savedValue(settings, key) !== value)
+    .filter(
+      ([key, value]) =>
+        savedValue(settings, key) !== value ||
+        // Changed back since: the save would undo that.
+        (sending(key)?.value ?? value) !== value,
+    )
     .map(([key, value]) => ({ key, value }));
 
   const stateOf = (key: string): RowState => {
@@ -110,10 +120,8 @@ export function useDrafts(
       const next = new Map(drafts).set(key, value);
       // Changed back, so it follows the game again. While its save is on its way,
       // the saved value is about to differ, so the draft is still needed.
-      const saving =
-        save.isPending &&
-        save.variables.changes.some((change) => change.key === key);
-      if (!saving && value === savedValue(settings, key)) next.delete(key);
+      if (sending(key) === undefined && value === savedValue(settings, key))
+        next.delete(key);
       setDrafts(next);
       setResults(results.filter((result) => result.key !== key));
     },

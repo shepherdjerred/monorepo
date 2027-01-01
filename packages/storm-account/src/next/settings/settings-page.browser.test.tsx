@@ -20,6 +20,8 @@ failOnConsoleErrors();
 beforeEach(async () => {
   await page.viewport(...DESKTOP);
 });
+const category = (name: string) =>
+  page.getByRole("link", { name, exact: true });
 
 describe("the settings page", () => {
   test.each([
@@ -76,6 +78,24 @@ describe("the settings page", () => {
     expect(
       page.getByRole("checkbox", { name: "PvP", exact: true }).elements(),
     ).toHaveLength(0);
+  });
+
+  test("the sidebar follows the page, and back to its top", async () => {
+    await openPage("/settings");
+    await expect
+      .element(category("Chat"))
+      .toHaveAttribute("aria-current", "true");
+    await category("Skills").click();
+    await expect
+      .element(category("Skills"))
+      .toHaveAttribute("aria-current", "true");
+    scrollTo({ top: 0, behavior: "instant" });
+    await expect
+      .element(category("Chat"))
+      .toHaveAttribute("aria-current", "true");
+    await expect
+      .element(category("Skills"))
+      .not.toHaveAttribute("aria-current");
   });
 
   test("search shows only what matches, here and in the sidebar", async () => {
