@@ -80,13 +80,13 @@ export const TRADES = {
   },
   toolsmith: {
     station: "smithing_table",
-    beside: ["crafting_table", "raw_iron_block"],
+    beside: ["crafting_table", "chiseled_stone_bricks"],
     over: [SHELF, SHELF, NONE],
     trace: "flower_pot",
   },
   weaponsmith: {
     station: "grindstone",
-    beside: ["coal_block", "iron_block"],
+    beside: ["blackstone", "chiseled_stone_bricks"],
     over: [NONE, SHELF, NONE],
     trace: "potted_dead_bush",
   },
