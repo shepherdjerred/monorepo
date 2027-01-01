@@ -8,7 +8,7 @@ import type {
 import { UNKNOWN_PLAYER_NAME } from "#src/engine/player-name.ts";
 import { getStormWorldMeta } from "#src/worlds/storm-worlds.ts";
 
-export type PlayersPanelProps = {
+type PlayersPanelProps = {
   readonly players: readonly OnlinePlayer[];
   readonly activeMapId: string | null;
   readonly followingPlayerUuid: string | null;

@@ -1,4 +1,4 @@
-export type ToastRegionProps = {
+type ToastRegionProps = {
   readonly message: string | null;
 };
 

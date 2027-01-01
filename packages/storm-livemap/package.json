@@ -16,7 +16,12 @@
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture"
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && stylelint --max-warnings 0 \"src/**/*.css\""
+  },
+  "stylelint": {
+    "extends": [
+      "stylelint-config-recommended"
+    ]
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
@@ -41,6 +46,8 @@
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-istanbul": "catalog:",
     "playwright": "1.65.2",
+    "stylelint": "catalog:",
+    "stylelint-config-recommended": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

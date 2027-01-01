@@ -1,3 +1,9 @@
+@layer ui.app {
+  html {
+    font-family: var(--hud-font-sans);
+  }
+}
+
 :root {
   /* Immediate Storm Classic Light defaults before storm-theme hydrates */
   --storm-chrome-bg: #087b68;

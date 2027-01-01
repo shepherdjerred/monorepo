@@ -70,7 +70,7 @@ function countPlayersInWorld(
   return count;
 }
 
-export type StormSiteMenuProps = {
+type StormSiteMenuProps = {
   readonly open: boolean;
   readonly forumViewer: ForumViewerState;
   readonly onOpenChange: (open: boolean) => void;
@@ -219,7 +219,7 @@ export function StormSiteMenu({
   );
 }
 
-export type StormWorldMenuProps = {
+type StormWorldMenuProps = {
   readonly open: boolean;
   readonly maps: readonly MapSummary[];
   readonly activeMapId: string | null;

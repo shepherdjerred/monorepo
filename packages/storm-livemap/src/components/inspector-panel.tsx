@@ -7,7 +7,7 @@ import type {
 import { LayersPanel } from "#src/components/layers-panel.tsx";
 import { PlayersPanel } from "#src/components/players-panel.tsx";
 
-export type InspectorPanelProps = SharedInspectorProps & {
+type InspectorPanelProps = SharedInspectorProps & {
   readonly onClose: () => void;
 };
 

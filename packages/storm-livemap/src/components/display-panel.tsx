@@ -10,7 +10,7 @@ import {
   type StormThemeState,
 } from "#src/theme/storm-theme-bridge.ts";
 
-export type DisplayPanelProps = {
+type DisplayPanelProps = {
   readonly themeState: StormThemeState;
   readonly renderSettings: RenderSettings;
   readonly controlsSettings: ControlsSettings;

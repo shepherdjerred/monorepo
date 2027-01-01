@@ -7,7 +7,7 @@ import type {
 } from "#src/engine/livemap-contract.ts";
 import { cleanMarkerLabel } from "#src/worlds/search.ts";
 
-export type LayersPanelProps = {
+type LayersPanelProps = {
   readonly markerSets: readonly MarkerSetSummary[];
   readonly onToggleMarkerSet: (setId: string, visible: boolean) => void;
   readonly onFlyToMarker: (marker: MarkerItem) => void;

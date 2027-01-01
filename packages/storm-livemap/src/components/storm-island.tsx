@@ -21,7 +21,7 @@ import type { StormThemeState } from "#src/theme/storm-theme-bridge.ts";
 import { searchLiveMap, type SearchResult } from "#src/worlds/search.ts";
 import { getStormWorldMeta } from "#src/worlds/storm-worlds.ts";
 
-export type StormIslandProps = {
+type StormIslandProps = {
   readonly maps: readonly MapSummary[];
   readonly activeMapId: string | null;
   readonly players: readonly OnlinePlayer[];

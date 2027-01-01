@@ -38,7 +38,7 @@
   {
     "rule": "font-family",
     "file": "src/styles/concept-c.css",
-    "count": 4,
+    "count": 3,
     "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
   },
   {
@@ -51,6 +51,12 @@
     "rule": "colour-literal",
     "file": "src/styles/tokens.css",
     "count": 34,
+    "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
+  },
+  {
+    "rule": "font-family",
+    "file": "src/styles/tokens.css",
+    "count": 1,
     "reason": "Storm keeps its own theme until the livemap restyle onto console-ui tokens."
   }
 ]

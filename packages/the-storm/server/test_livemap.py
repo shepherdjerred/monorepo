@@ -82,6 +82,9 @@ class LiveMapTests(unittest.TestCase):
             '</head><body><div id="map-container"></div><div id="app"></div></body></html>'
         )
         (self.ui_dist / "assets" / "storm-livemap-abcd1234.js").write_text("console.log('storm-livemap');")
+        # Each design is its own chunk, loaded by the entry script.
+        (self.ui_dist / "assets" / "storm-livemap-main-efgh5678.js").write_text("console.log('next');")
+        (self.ui_dist / "assets" / "storm-livemap-efgh5678.css").write_text(".lmStage{z-index:1}")
         (self.ui_dist / "assets" / "storm-livemap-abcd1234.js.map").write_text('{"version":3}')
         (self.ui_dist / "assets" / "storm-livemap-abcd1234.css").write_text(".lm-stage{height:100%}")
         (self.ui_dist / "storm" / "brand" / "mark.svg").write_text("<svg>TS</svg>")
@@ -163,6 +166,9 @@ class LiveMapTests(unittest.TestCase):
 
         self.assertTrue((self.output / "assets" / "storm-livemap-abcd1234.js").exists())
         self.assertTrue((self.output / "assets" / "storm-livemap-abcd1234.css").exists())
+        self.assertTrue((self.output / "assets" / "storm-livemap-main-efgh5678.js").exists())
+        self.assertTrue((self.output / "assets" / "storm-livemap-efgh5678.css").exists())
+        self.assertNotIn("efgh5678", html)
         self.assertFalse((self.output / "assets" / "storm-livemap-abcd1234.js.map").exists())
         self.assertEqual((self.output / "storm" / "brand" / "mark.svg").read_text(), "<svg>TS</svg>")
         self.assertTrue((self.output / "assets" / "poi.svg").exists())

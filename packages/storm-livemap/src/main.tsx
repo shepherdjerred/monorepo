@@ -1,19 +1,9 @@
 import "./report-errors.ts";
 import "@shepherdjerred/storm-theme/browser";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { App } from "#src/app.tsx";
-import "#src/styles/tokens.css";
-import "#src/styles/livemap-markers.css";
-import "#src/styles/concept-c.css";
+import "#src/styles/map-container.css";
 
-const container = document.querySelector("#app");
-if (container === null) {
-  throw new Error("storm-livemap page is missing #app mount container");
-}
-
-createRoot(container).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// `?design=next` previews the redesign. Each design brings its own styles, so
+// only the one being shown may load.
+await (new URLSearchParams(globalThis.location.search).get("design") === "next"
+  ? import("#src/next/main.tsx")
+  : import("#src/current.tsx"));
