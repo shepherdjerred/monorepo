@@ -1,5 +1,6 @@
 /** Roofs as height fields, so that any two that meet form a clean valley. */
 import type { Kit } from "@shepherdjerred/mc-build/components/solids/index.ts";
+import type { Dir } from "@shepherdjerred/mc-build/dsl/types.ts";
 
 /** x0, z0, x1, z1: both corners are inside. */
 export type Plot = readonly [x0: number, z0: number, x1: number, z1: number];
@@ -87,5 +88,77 @@ export function cone(plot: Plot, spec: Pitch & { square?: boolean }): Roof {
       const rib = Math.min(dx, dz) < 0.6;
       return rib || radius(px, pz) > a.half + over - 1;
     },
+  };
+}
+
+/** One slope, climbing towards `high`; `round` cuts it to a circle. */
+export function wedge(
+  plot: Plot,
+  spec: {
+    high: Dir;
+    from: number;
+    to: number;
+    over?: number;
+    round?: boolean;
+    thick?: number;
+  },
+): Roof {
+  const { high, from, to, over = 1, round = false } = spec;
+  const [x0, z0, x1, z1] = plot;
+  const a = span(x0, x1);
+  const b = span(z0, z1);
+  const slopesOnX = high === "left" || high === "right";
+  const sign = high === "right" || high === "front" ? 1 : -1;
+  const length = slopesOnX ? a : b;
+  /** How far inside the rim a point is. */
+  const inside = (px: number, pz: number): number => {
+    const dx = Math.abs(px - a.middle);
+    const dz = Math.abs(pz - b.middle);
+    return round
+      ? a.half + over - Math.hypot(dx, dz)
+      : Math.min(a.half + over - dx, b.half + over - dz);
+  };
+  return {
+    thick: spec.thick ?? 1.3,
+    height: (px, pz) => {
+      if (inside(px, pz) < 0) return NONE;
+      const p = slopesOnX ? px : pz;
+      const t = (sign * (p - length.middle)) / length.half;
+      return from + ((to - from) * (t + 1)) / 2;
+    },
+    trim: (px, pz) => inside(px, pz) < 1,
+  };
+}
+
+/** A level roof inside its own walls. */
+export function flat(plot: Plot, top: number): Roof {
+  const [x0, z0, x1, z1] = plot;
+  const inside = (px: number, pz: number): boolean =>
+    px > x0 && px < x1 + 1 && pz > z0 && pz < z1 + 1;
+  return {
+    thick: 1,
+    height: (px, pz) => (inside(px, pz) ? top : NONE),
+    trim: () => false,
+  };
+}
+
+/** A dome standing at `base`, `tall` times as high as it is wide. */
+export function dome(spec: {
+  x: number;
+  z: number;
+  r: number;
+  base: number;
+  tall?: number;
+  kit: Kit;
+}): Roof {
+  const { x, z, r, base, tall = 1 } = spec;
+  return {
+    thick: 2.5,
+    kit: spec.kit,
+    height: (px, pz) => {
+      const d = Math.hypot(px - x - 0.5, pz - z - 0.5);
+      return d > r ? NONE : base + tall * Math.sqrt(r * r - d * d);
+    },
+    trim: () => false,
   };
 }
