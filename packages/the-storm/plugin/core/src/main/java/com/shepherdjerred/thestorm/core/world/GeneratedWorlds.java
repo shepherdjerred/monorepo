@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.module.Services;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -22,8 +23,9 @@ public final class GeneratedWorlds {
    * @param id changes whenever the world is replaced
    * @param original whether the world is the one that stood before replacements were recorded, so
    *     that everything saved about it is still true
+   * @param world the id Paper gave the loaded world; a replacement gets another
    */
-  public record Generation(String id, boolean original) {}
+  public record Generation(String id, boolean original, UUID world) {}
 
   private final Map<String, Generation> loaded = new ConcurrentHashMap<>();
   private final Set<String> missing = ConcurrentHashMap.newKeySet();

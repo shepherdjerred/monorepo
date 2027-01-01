@@ -50,6 +50,8 @@ destination stops startup.
 The retired folders stay until an operator removes them. To make the world again,
 raise `reset` by one and deploy. The plugin then clears homes, warps, `/back`
 positions, Marks and player Stargates of the old world once for the new identity.
+Gates are stored by world id, so they are cleared only when the plugin recorded the
+old world's id at an earlier start. Rows of other worlds never match, loaded or not.
 
 ### Skylands transfer
 

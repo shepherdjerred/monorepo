@@ -44,7 +44,8 @@ final class SkytravelModuleTest {
   @Test
   void aReplacedSkylandsHasNoBeacons() throws Exception {
     server.addSimpleWorld("skylands");
-    generated.loaded("skylands", new GeneratedWorlds.Generation("isles-v1-1", false));
+    generated.loaded(
+        "skylands", new GeneratedWorlds.Generation("isles-v1-1", false, new java.util.UUID(0, 2)));
     assertInert();
   }
 
