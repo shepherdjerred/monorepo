@@ -23,6 +23,16 @@ export const STATIC_SITE_DESTINATIONS: Readonly<Record<string, string>> = {
   "wiki-sjer-red": "wiki-sjer-red/prod",
 };
 
+export const SCOUT_SUPPORT_INBOX_EPOCH_KEY = "scout.supportInboxSchemaEpoch";
+export const SCOUT_SUPPORT_INBOX_EPOCH = "1";
+export const SCOUT_SUPPORT_INBOX_EPOCH_POINTER = `/helm/parameters/${SCOUT_SUPPORT_INBOX_EPOCH_KEY}`;
+
+/** An archive produced by a Scout build that supports the retired inbox schema. */
+export const SCOUT_SUPPORT_INBOX_ARCHIVES: Readonly<Record<string, string>> = {
+  "scout-frontend": "archive:scout-frontend-support-inbox-v1",
+  "scout-frontend-beta": "archive:scout-frontend-beta-support-inbox-v1",
+};
+
 /**
  * Historical v1 environment ids carried onto per-site catalog services;
  * retained solely for `delivery-catalog/migration.ts` rename tables.

@@ -161,7 +161,7 @@ export async function createDeployment(
         "INVALID",
         "Version set belongs to another service",
       );
-    validateScoutSiteSelection(pipeline.definition, selected);
+    validateScoutSiteSelection(pipeline.definition, selected, configuration);
     const reviewedPrunes = reviewedPrunesForRequest(
       input,
       pipeline.definition,
