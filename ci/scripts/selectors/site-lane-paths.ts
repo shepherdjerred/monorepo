@@ -159,8 +159,12 @@ export const sitePaths = {
     "packages/glitter-context",
     // Registry corrections must rebuild Scout with the corrected site ID.
     "config/analytics-sites.json",
+    // An inbox epoch change publishes new archive identities with the qualified backend.
+    "packages/delivery/registrations/specialized/scout-beta/environment.json",
+    "packages/delivery/registrations/specialized/scout-prod/environment.json",
     "scripts/package.json",
     "scripts/ci/verify/page-dates.ts",
+    "scripts/release/publish-scout-site-archives.ts",
     "scripts/release/scout-site-release.ts",
     "scripts/lib/run.ts",
     "scripts/lib/scout/scout-release-entrypoints.ts",
@@ -168,6 +172,7 @@ export const sitePaths = {
     "scripts/lib/scout/scout-release-state.ts",
     "scripts/lib/scout/scout-archive.ts",
     "scripts/lib/scout/scout-analytics-config.ts",
+    "scripts/lib/scout/scout-inbox-archive.ts",
     "docker-bake.json",
     "ci/scripts/images/bake/config.ts",
     "ci/scripts/images/image-targets.ts",

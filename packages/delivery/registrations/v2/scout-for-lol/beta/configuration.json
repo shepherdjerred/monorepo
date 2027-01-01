@@ -1,5 +1,11 @@
 {
-  "id": "scout-beta/3",
-  "content": { "scout.reportLakeSchemaEpoch": "3" },
-  "forwardOnly": ["/helm/parameters/scout.reportLakeSchemaEpoch"]
+  "id": "scout-beta/4",
+  "content": {
+    "scout.reportLakeSchemaEpoch": "3",
+    "scout.supportInboxSchemaEpoch": "1"
+  },
+  "forwardOnly": [
+    "/helm/parameters/scout.reportLakeSchemaEpoch",
+    "/helm/parameters/scout.supportInboxSchemaEpoch"
+  ]
 }
