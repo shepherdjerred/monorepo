@@ -1,12 +1,14 @@
-/** Loose things aboard, and the ground around her. */
+/** Loose things aboard: cargo, lights, beds, and what the captain left. */
 import type { BuildContext } from "@shepherdjerred/mc-build/dsl/context.ts";
 import type { Material } from "@shepherdjerred/mc-build/dsl/types.ts";
-import { cellsIn } from "@shepherdjerred/mc-build/components/solids/index.ts";
-import { bare, stow } from "./ship.ts";
+import {
+  lantern,
+  porthole,
+  type Cell,
+} from "@shepherdjerred/mc-build/components/skyworks/index.ts";
+import { bare, bulkhead, stow, type Piece } from "./rooms.ts";
 
-export const VAULT = "vault[facing=south,ominous=false,vault_state=inactive]";
-export const CHEST = "chest[facing=south,type=single]";
-export const LOG = "dark_oak_log";
+export const LOG = "dark_oak_log[axis=y]";
 
 const GOODS: readonly Material[] = [
   "barrel[facing=up]",
@@ -18,14 +20,14 @@ const GOODS: readonly Material[] = [
   "barrel[facing=south]",
 ];
 
-/** Cargo thrown into a heap: columns on solid floor, higher in the middle. */
+/** Cargo thrown into a heap: columns on solid floor, by how high they stand. */
 export function heap(
   ctx: BuildContext,
-  [x, y, z]: readonly [x: number, y: number, z: number],
+  [x, y, z]: Cell,
   columns: readonly (readonly [dx: number, dz: number, high: number])[],
 ): void {
   for (const [i, [dx, dz, high]] of columns.entries()) {
-    if (bare(ctx, x + dx, y - 1, z + dz)) continue;
+    if (bare(ctx, [x + dx, y - 1, z + dz])) continue;
     for (let k = 0; k < high; k += 1)
       stow(
         ctx,
@@ -35,47 +37,104 @@ export function heap(
   }
 }
 
-/** Earth thrown out by the crash: a pit with walkable sides. */
-export function crater(
-  ctx: BuildContext,
-  at: readonly [x: number, z: number],
-  size: readonly [rx: number, rz: number, deep: number],
-): void {
-  const [cx, cz] = at;
-  const [rx, rz, deep] = size;
-  for (const [dx, , dz] of cellsIn([-rx, 0, -rz, rx, 0, rz])) {
-    const rough = ctx.noise(cx + dx, cz + dz, { scale: 3, salt: 11 }) * 0.16;
-    const r = Math.hypot(dx / (rx + 0.5), dz / (rz + 0.5)) + rough;
-    if (r >= 1) continue;
-    const floor = -1 - Math.min(deep, Math.round((1 - r) * deep * 2.2));
-    const [x, z] = [cx + dx, cz + dz];
-    // The middle goes right down, so the whole pit stands on something.
-    const bottom = dx === 0 && dz === 0 ? -6 : Math.max(-6, floor - 1);
-    dig(ctx, [x, z], floor, bottom);
-  }
+/** A lantern on a chain from whatever is overhead. */
+export function hang(ctx: BuildContext, [x, y, z]: Cell): void {
+  let top = y + 1;
+  while (top < y + 12 && bare(ctx, [x, top, z])) top += 1;
+  if (top === y + 12) throw new Error("nothing to hang a lantern from");
+  ctx.set(x, top, z, "dark_oak_log[axis=x]");
+  for (let v = y + 1; v < top; v += 1) ctx.set(x, v, z, "iron_chain[axis=y]");
+  lantern(ctx, [x, y, z], true);
 }
 
-/** One column of a pit: open down to `floor`, and churned earth below. */
-function dig(
+/** Things set down one by one, each only where there is room and a floor. */
+export function set(
   ctx: BuildContext,
-  [x, z]: readonly [x: number, z: number],
-  floor: number,
-  bottom: number,
+  things: readonly (readonly [...Cell, Material])[],
 ): void {
-  for (let y = floor + 1; y < 0; y += 1)
-    if (bare(ctx, x, y, z)) ctx.set(x, y, z, ctx.AIR);
-  const earth = (x * 3 + z * 5) % 4 === 0 ? "rooted_dirt" : "coarse_dirt";
-  for (let y = floor; y >= bottom; y -= 1)
-    if (ctx.get(x, y, z) === ctx.KEEP) ctx.set(x, y, z, earth);
+  for (const [x, y, z, block] of things) stow(ctx, [x, y, z], block);
 }
 
-/** Broken timbers and plates on the grass round about. */
-export function litter(
+/** A bunk along z, its head towards the stern. */
+export function bunk(ctx: BuildContext, [x, y, z]: Cell, colour: string): void {
+  ctx.set(x, y, z, `${colour}_bed[part=head,facing=north]`);
+  ctx.set(x, y, z + 1, `${colour}_bed[part=foot,facing=north]`);
+}
+
+/** The captain's strongroom: the vault between two candle stands. */
+export function strongroom(
   ctx: BuildContext,
-  things: readonly (readonly [x: number, z: number, block: string])[],
+  [x, y, z]: Cell,
+  facing: "south" | "north" = "south",
 ): void {
-  for (const [x, z, block] of things) {
-    if (ctx.get(x, 0, z) !== ctx.KEEP) continue;
-    ctx.set(x, 0, z, block);
+  const vault = { facing, ominous: "false", vault_state: "inactive" };
+  const out = facing === "south" ? 1 : -1;
+  ctx.set(x, y, z, ctx.mat.block("vault", vault));
+  for (const dx of [-1, 1]) {
+    ctx.set(x + dx, y, z, "dark_oak_planks");
+    ctx.set(x + dx, y + 1, z, "candle[candles=3,lit=true]");
   }
+  for (const dz of [1, 2, 3]) ctx.set(x, y, z + dz * out, "orange_carpet");
+}
+
+/** The strongroom at the after end of a cabin, under her porthole. */
+export function sternWall(
+  ctx: BuildContext,
+  piece: Piece,
+  [x, y, z]: Cell,
+): void {
+  bulkhead(ctx, piece, { z, y, high: 7 }, "smooth_quartz");
+  porthole(ctx, [x, y + 4, z], "front", "yellow_stained_glass");
+  strongroom(ctx, [x, y, z + 1]);
+}
+
+/** A chart table two long, with a light and a seat. */
+export function charts(ctx: BuildContext, [x, y, z]: Cell): void {
+  ctx.set(x, y, z, "cartography_table");
+  ctx.set(x, y, z + 1, "dark_oak_planks");
+  ctx.set(x, y + 1, z + 1, "candle[candles=2,lit=true]");
+}
+
+/** The cook's corner: a stove under a copper hood, and the long table. */
+export function galley(
+  ctx: BuildContext,
+  [x, y, z]: Cell,
+  table: readonly [x: number, z: number],
+): void {
+  for (const [dx, block] of [
+    [-1, "smoker[facing=north,lit=false]"],
+    [0, "smoker[facing=north,lit=false]"],
+    [1, "water_cauldron[level=3]"],
+  ] as const) {
+    ctx.set(x + dx, y, z, block);
+    if (dx < 1) ctx.set(x + dx, y + 2, z, "waxed_cut_copper");
+  }
+  for (let v = 3; v < 6; v += 1)
+    stow(ctx, [x, y + v, z], "waxed_exposed_cut_copper");
+  const [tx, tz] = table;
+  for (let dz = 0; dz < 4; dz += 1) {
+    ctx.set(tx, y, tz + dz, "spruce_planks");
+    ctx.set(tx + 1, y, tz + dz, "spruce_stairs[facing=east]");
+  }
+  ctx.set(tx, y + 1, tz + 1, "cake[bites=2]");
+  ctx.set(tx, y + 1, tz + 3, "white_candle[candles=2,lit=true]");
+}
+
+/** The lift boiler: a copper drum on its bed, with a stack and a fire door. */
+export function boiler(ctx: BuildContext, [x, y, z]: Cell): void {
+  for (const dx of [-1, 0, 1])
+    for (const dz of [-1, 0, 1]) {
+      const corner = dx !== 0 && dz !== 0;
+      ctx.set(x + dx, y, z + dz, "waxed_cut_copper");
+      for (const v of [1, 2])
+        ctx.set(
+          x + dx,
+          y + v,
+          z + dz,
+          corner ? "waxed_exposed_cut_copper" : "waxed_chiseled_copper",
+        );
+    }
+  ctx.set(x, y, z + 1, "blast_furnace[facing=south,lit=false]");
+  for (let v = 3; v < 9 && bare(ctx, [x, y + v, z]); v += 1)
+    ctx.set(x, y + v, z, "waxed_exposed_cut_copper");
 }
