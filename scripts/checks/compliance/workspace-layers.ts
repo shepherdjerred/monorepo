@@ -59,6 +59,7 @@ export const WORKSPACE_TIERS: Readonly<Record<string, WorkspaceTier>> = {
   "packages/better-skill-capped": "service-or-console",
   "packages/better-skill-capped-manifest": "domain-lib",
   "packages/browser": "domain-lib",
+  "packages/browser-feedback": "service-or-console",
   "packages/errors-config": "foundation-lib",
   "packages/charts": "service-or-console",
   "packages/ci-cache": "service-or-console",
@@ -285,10 +286,8 @@ function collectRuntimeEdges(
 
 function canonicalCycleKey(cycleNodes: readonly string[]): string {
   let minIndex = 0;
-  for (let index = 1; index < cycleNodes.length; index += 1) {
-    if ((cycleNodes[index] ?? "") < (cycleNodes[minIndex] ?? "")) {
-      minIndex = index;
-    }
+  for (let i = 1; i < cycleNodes.length; i += 1) {
+    if ((cycleNodes[i] ?? "") < (cycleNodes[minIndex] ?? "")) minIndex = i;
   }
   const rotated = [
     ...cycleNodes.slice(minIndex),

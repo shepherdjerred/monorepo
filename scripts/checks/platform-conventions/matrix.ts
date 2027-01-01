@@ -308,6 +308,7 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/webring", workloadClass: "static-site" },
 
   // Native Apps, Local Agents & CLIs
+  { workspace: "packages/browser-feedback", workloadClass: "native-app" },
   { workspace: "packages/cooklang-for-obsidian", workloadClass: "native-app" },
   { workspace: "packages/cooklang-rich-preview", workloadClass: "native-app" },
   { workspace: "packages/dotfiles", workloadClass: "native-app" },

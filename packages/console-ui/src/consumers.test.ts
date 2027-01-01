@@ -8,6 +8,8 @@ import { z } from "zod";
  * listed here with the reason it has no console client.
  */
 const EXEMPT: Readonly<Record<string, string>> = {
+  "@shepherdjerred/browser-feedback":
+    "Imports console-ui's browserTestConfig helper in vitest.browser.config.ts only; it is a Chrome MV3 extension with Shadow DOM styles, not an ops console.",
   "@shepherdjerred/console-audit":
     "The browser audit (check 5) imports console-ui's test helpers; it has no console client of its own to scan.",
   "@shepherdjerred/console-client":

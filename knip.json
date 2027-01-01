@@ -243,6 +243,21 @@
         "test/shutdown-owner.ts"
       ]
     },
+    "packages/browser-feedback": {
+      // check-architecture loads architecture.config.ts by filename;
+      // scripts/build-extension.ts bundles the MV3 entrypoints programmatically;
+      // architecture-fixtures are deliberately unimported boundary tests.
+      "entry": [
+        "architecture.config.ts",
+        "architecture-fixtures/**/*.ts",
+        "src/background/index.ts",
+        "src/capture/page-hook.ts",
+        "src/capture/content-bootstrap.ts",
+        "src/overlay/index.tsx",
+        "src/popup/main.tsx",
+        "src/options/main.tsx"
+      ]
+    },
     "packages/mc-harness": {
       "entry": [
         "architecture-fixtures/**/*.ts",
