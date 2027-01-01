@@ -74,7 +74,8 @@ test("every trusted toolchain container mounts the tool cache; full scopes mount
         command.includes("MISE_TOOLCHAIN_SCOPE="),
     );
     for (const cache of [CARGO_CACHE, GO_CACHE, UV_CACHE]) {
-      if (narrow) expect(claims(step), step.key).not.toContain(cache.claim);
+      if (narrow && !(cache === GO_CACHE && step.key === "tofu-validate"))
+        expect(claims(step), step.key).not.toContain(cache.claim);
       else expect(claims(step), step.key).toContain(cache.claim);
     }
   }
@@ -91,6 +92,25 @@ test("every trusted toolchain container mounts the tool cache; full scopes mount
     UV_PYTHON_INSTALL_DIR: "/woodpecker/uv-cache/python",
     BUN_INSTALL: "/woodpecker/tool-cache/bun",
   });
+});
+
+test("OpenTofu validation reuses Go modules and builds without sharing provider scratch", () => {
+  const tofu = testPipelineSteps().find((step) => step.key === "tofu-validate");
+  expect(tofu).toBeDefined();
+  expect(sharedCacheEnvironment(tofu?.volumes)).toMatchObject({
+    GOMODCACHE: `${GO_CACHE.path}/mod`,
+    GOCACHE: `${GO_CACHE.path}/build`,
+  });
+  expect(tofu?.volumes?.map(({ claim }) => claim)).not.toContain(
+    "woodpecker-tofu-plugin-cache",
+  );
+  const scoped = installStep({
+    commands: ["MISE_TOOLCHAIN_SCOPE=tofu . ci/scripts/toolchain.sh"],
+  });
+  expect(claims(withSharedToolCaches(scoped))).toEqual([
+    TOOL_CACHE.claim,
+    GO_CACHE.claim,
+  ]);
 });
 
 test("shared cache derivation keeps existing mounts and skips non-installs", () => {

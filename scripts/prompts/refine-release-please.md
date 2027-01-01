@@ -11,7 +11,7 @@ mark a draft ready. Once the PR is ready, preserve its head and body and return
 - You are running through a native coding-agent SDK in a Debian-based container with `git`, `gh`, `bun`, and `release-please` installed.
 - `GH_TOKEN` is set in the environment with write access to the repo (minted from a GitHub App installation token).
 - `GIT_ASKPASS` is configured so `git push` to `https://github.com/shepherdjerred/monorepo.git` authenticates automatically.
-- Record the initial working directory as `ci_root` before cloning. Its `scripts/release/publish-refinement.ts` is the trusted publisher; never edit it. Clone a separate workspace for the release branch.
+- Record the initial working directory as `ci_root` before changing directories. Its `scripts/release/publish-refinement.ts` is the trusted publisher. Never edit it. The runner supplies a separate, sparse checkout in `RELEASE_REFINER_CHECKOUT`.
 - Set `git config user.name` and `git config user.email` in your fresh clone before committing — use `"release-please-refiner[bot]"` and `"release-please-refiner@users.noreply.github.com"`. The bot is the commit author; do not add a model-specific co-author trailer.
 
 ## Procedure
@@ -28,16 +28,18 @@ If `isDraft` is false, return `{"result":{"status":"deferred"}}` without
 writing. Capture `number`, `headRefName`, `headRefOid` (the expected remote
 head for the later lease), and `body`.
 
-### 2. Clone the repo at the release branch
+### 2. Verify the prepared checkout
 
-Clone separately so the pipeline source and release branch remain independent:
+The runner fetched the release head, origin/main and published package tags with
+their history. Only the manifest and changelogs are checked out. Git fetches
+historical files on demand for package diffs. Do not clone again, fetch all
+tags, expand the checkout or switch branches. Stop with an error if the current
+draft head differs from this checkout.
 
 ```bash
 ci_root="$PWD"
-git clone --depth=500 https://github.com/shepherdjerred/monorepo.git /tmp/monorepo
-cd /tmp/monorepo
-git fetch --tags origin
-git checkout <headRefName>
+cd "$RELEASE_REFINER_CHECKOUT"
+test "$(git rev-parse HEAD)" = "<captured-headRefOid>" || exit 1
 git config user.name  "release-please-refiner[bot]"
 git config user.email "release-please-refiner@users.noreply.github.com"
 ```
@@ -49,7 +51,7 @@ until a human merges it. A repeated candidate can already be refined.
 
 ```bash
 git log -1 --format='%an%n%s' HEAD
-git show --stat --format='' HEAD
+git show --name-only --format='' HEAD
 ```
 
 If `HEAD`'s author is `release-please-refiner[bot]` **and** its subject matches
@@ -74,7 +76,7 @@ that refiner commit), continue with the normal procedure below.
 
 ### 3. Identify what was bumped
 
-Read `/tmp/monorepo/.release-please-manifest.json` to see the new versions. The published packages are:
+Read `.release-please-manifest.json` from the prepared checkout to see the new versions. The published packages are:
 
 | Package                          | Path                              | Tag prefix                          |
 | -------------------------------- | --------------------------------- | ----------------------------------- |
@@ -197,7 +199,7 @@ view of what actually shipped in each package."
 
 ```bash
 # Build a body that wraps each refined CHANGELOG section in <details>, same shape as release-please's default.
-cat > /tmp/pr-body.md <<'EOF'
+cat > "$RELEASE_REFINER_CHECKOUT/pr-body.md" <<'EOF'
 :robot: Release notes hand-refined to show only what library consumers actually get when they upgrade.
 
 ---
@@ -231,7 +233,7 @@ Originally generated with [Release Please](https://github.com/googleapis/release
 EOF
 
 bun "$ci_root/scripts/release/publish-refinement.ts" \
-  --clone /tmp/monorepo --body /tmp/pr-body.md \
+  --clone "$RELEASE_REFINER_CHECKOUT" --body "$RELEASE_REFINER_CHECKOUT/pr-body.md" \
   --expected-head <captured-headRefOid>
 ```
 

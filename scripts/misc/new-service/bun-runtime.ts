@@ -346,9 +346,9 @@ export function bunDockerfile(
   const hasPrisma = database === "postgres";
   const buildReleaseEnv =
     kind === "console" ? "ARG VERSION=dev\nENV VITE_RELEASE=${VERSION}\n" : "";
-  const buildRun = hasPrisma
-    ? `RUN cd packages/${name} && bun run generate && bun run build`
-    : `RUN cd packages/${name} && bun run build`;
+  const generate = hasPrisma
+    ? `RUN cd packages/${name} && bun run generate\n`
+    : "";
   const runtimePrisma = hasPrisma
     ? `# Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/${name} && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \\
@@ -369,8 +369,7 @@ WORKDIR /app
 FROM base AS manifests
 COPY --parents \\
   package.json bun.lock patches/ scripts/package.json \\
-  packages/*/package.json packages/*/packages/*/package.json \\
-  packages/docs/wiki/package.json \\
+  packages/*/package.json packages/*/packages/*/package.json packages/docs/wiki/package.json \\
   packages/homelab/images/caddy-s3proxy/plugin/package.json packages/homelab/src/cdk8s/package.json \\
   packages/homelab/src/helm-types/package.json packages/homelab/src/talos/seccomp/package.json \\
   /workspace/
@@ -380,24 +379,25 @@ COPY --parents \\
   ci/scripts/selectors/select-image-targets-workspaces.ts \\
   packages/ops-model/src/images/image-selection-lockfile.ts \\
   /tools/
-RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \\
-  '${workspace}'
+RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure '${workspace}'
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '${workspace}'
+COPY --from=manifests /closure/workspaces/ ./
 
 FROM deps AS build
-${buildReleaseEnv}COPY --parents tsconfig.base.json ${buildDirs.join(" ")} ./
-${buildRun}
+COPY --parents tsconfig.base.json ${buildDirs.join(" ")} ./
+${generate}${buildReleaseEnv}RUN cd packages/${name} && bun run build
 
 FROM base AS prod-deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --production --filter '${workspace}'
 COPY ci/scripts/images/complete-bin-links.ts /tools/
 RUN bun /tools/complete-bin-links.ts node_modules/.bun
+COPY --from=manifests /closure/workspaces/ ./
 
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/

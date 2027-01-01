@@ -28,8 +28,9 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-livemap'
+COPY --from=manifests /closure/workspaces/ ./
 
 FROM deps AS build
 COPY --parents tsconfig.base.json packages/storm-livemap packages/storm-theme packages/loaded packages/errors-config packages/text ./

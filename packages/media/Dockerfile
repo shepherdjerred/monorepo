@@ -23,14 +23,11 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/media'
+COPY --from=manifests /closure/workspaces/ ./
 
-FROM deps AS build
-ARG VERSION=dev
-ARG VITE_ERRORS_DSN=""
-ENV VITE_RELEASE=${VERSION}
-ENV VITE_ERRORS_DSN=${VITE_ERRORS_DSN}
+FROM deps AS sources
 # Notifications send through the mail client (`@shepherdjerred/mail/sender`) and
 # variant matching calls `@shepherdjerred/llm-runtime` through `llm-gateway`.
 # The Support client needs the router and its direct type imports during AOT.
@@ -58,13 +55,22 @@ COPY --parents \
   packages/prisma-migrator \
   packages/s3-signed-request \
   ./
-RUN cd packages/media && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN cd packages/media && CHECKPOINT_DISABLE=1 bun run generate
+
+FROM sources AS build
 RUN bun build --compile --aot --outfile=/out/media packages/media/src/server/index.ts
+
+FROM sources AS client-build
+ARG VERSION=dev
+ARG VITE_ERRORS_DSN=""
+ENV VITE_RELEASE=${VERSION}
+ENV VITE_ERRORS_DSN=${VITE_ERRORS_DSN}
+RUN cd packages/media && bun run build
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 COPY --from=build /out/media /usr/local/bin/media
 COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
-COPY --from=build /app/packages/media/dist/ /usr/share/media/client/
+COPY --from=client-build /app/packages/media/dist/ /usr/share/media/client/
 COPY --from=build /app/packages/media/prisma/migrations/ /usr/share/media/prisma/migrations/
 ARG VERSION=dev
 ENV VERSION=${VERSION} \

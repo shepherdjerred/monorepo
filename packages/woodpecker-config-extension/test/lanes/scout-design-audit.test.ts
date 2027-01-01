@@ -59,6 +59,12 @@ describe("pull-request design audit", () => {
       );
       const surface = match?.[1];
       const shard = match?.[2];
+      const prepare = step.commands.find((command) =>
+        command.includes("/scripts/prepare-ci.ts"),
+      );
+      expect(prepare).toContain(
+        `SCOUT_DESIGN_AUDIT_SURFACES=${surface ?? ""} `,
+      );
       const audit = step.commands.find((command) =>
         command.includes("test:e2e:ci"),
       );
@@ -268,9 +274,13 @@ describe("combined Scout site checks", () => {
       ["public", "1-1"],
       ["docs", "2-2"],
     ] as const) {
-      const command = paired
-        .find((step) => step.key === `scout-design-audit-${site}`)
-        ?.commands.find((line) => line.includes("test:e2e:ci"));
+      const commands = paired.find(
+        (step) => step.key === `scout-design-audit-${site}`,
+      )?.commands;
+      expect(
+        commands?.find((line) => line.includes("/scripts/prepare-ci.ts")),
+      ).toContain("SCOUT_DESIGN_AUDIT_SURFACES=public,docs ");
+      const command = commands?.find((line) => line.includes("test:e2e:ci"));
       expect(command).toContain("SCOUT_DESIGN_AUDIT_SURFACES=public,docs ");
       expect(command).toContain("SCOUT_DESIGN_AUDIT_GOLDEN_ONLY=true ");
       const projects = "chromium-desktop,chromium-mobile";
@@ -297,6 +307,7 @@ describe("nightly design audit", () => {
     expect(step.commands[0]).toBe(
       "MISE_TOOLCHAIN_SCOPE=postgres . ci/scripts/toolchain.sh",
     );
+    expect(step.commands[1]).not.toContain("SCOUT_DESIGN_AUDIT_SURFACES=");
     expect(step.commands[1]?.split("\n")).toContain(
       "bun --no-install run --cwd packages/scout-for-lol/packages/design-audit test:e2e:ci || audit_status=$?",
     );

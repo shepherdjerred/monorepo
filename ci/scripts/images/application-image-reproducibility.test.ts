@@ -124,7 +124,9 @@ describe("application image reproducibility", () => {
       const byName = new Map(stages.map((stage) => [stage.name, stage]));
       const copiesClosure = (stage: Stage | undefined): boolean =>
         stage !== undefined &&
-        (stage.instructions.includes("COPY --from=manifests /closure/ ./") ||
+        (stage.instructions.includes(
+          "COPY --from=manifests /closure/install/ ./",
+        ) ||
           copiesClosure(byName.get(stage.parent)));
       const installing = stages.filter((stage) => installs(stage).length > 0);
       const leaks = stages
@@ -170,6 +172,18 @@ describe("application image reproducibility", () => {
         unprojected.map((stage) => stage.name),
         file,
       ).toEqual([]);
+      for (const { instructions, name } of installing) {
+        const restore = "COPY --from=manifests /closure/workspaces/ ./";
+        const install = instructions.findIndex((line) =>
+          BUN_INSTALL.test(line),
+        );
+        const links = instructions.indexOf(
+          "RUN bun /tools/complete-bin-links.ts node_modules/.bun",
+        );
+        expect(instructions.indexOf(restore), `${file} ${name}`).toBe(
+          Math.max(install, links) + 1,
+        );
+      }
       const installed = installing.flatMap((stage) =>
         installs(stage).flatMap((install) => quotedArguments(install)),
       );
@@ -244,6 +258,63 @@ describe("application image reproducibility", () => {
       }
     }
   });
+});
+
+test("release changes rebuild the browser client independently of server compilation", async () => {
+  const split: string[] = [];
+  for (const file of applicationDockerfiles()) {
+    const stages = dockerStages(await read(file));
+    const byName = new Map(stages.map((stage) => [stage.name, stage]));
+    const client = stages.find((stage) =>
+      stage.instructions.includes("ENV VITE_RELEASE=${VERSION}"),
+    );
+    if (client === undefined) continue;
+    const release = client.instructions.indexOf("ARG VERSION=dev");
+    expect(release, file).toBeGreaterThanOrEqual(0);
+    expect(
+      client.instructions
+        .slice(release)
+        .filter((line) => line.startsWith("RUN ")),
+      file,
+    ).toEqual([expect.stringMatching(/bun run build(?::client)?$/u)]);
+    const server = stages.find((stage) =>
+      stage.instructions.some((line) =>
+        line.includes("bun build --compile --aot"),
+      ),
+    );
+    if (server === undefined) continue;
+    split.push(file);
+    expect(client.parent, file).toBe(server.parent);
+    expect(
+      stages.flatMap((stage) => installs(stage)),
+      file,
+    ).toHaveLength(1);
+    for (
+      let stage: Stage | undefined = server;
+      stage !== undefined;
+      stage = byName.get(stage.parent)
+    ) {
+      expect(stage.instructions, file).not.toContain("ARG VERSION=dev");
+      expect(stage.instructions, file).not.toContain(
+        "ENV VITE_RELEASE=${VERSION}",
+      );
+    }
+    const runtime = byName.get("runtime")?.instructions;
+    expect(runtime, file).toContain("ARG VERSION=dev");
+    expect(runtime, file).toContainEqual(
+      expect.stringContaining("ENV VERSION=${VERSION}"),
+    );
+    expect(
+      runtime?.some(
+        (line) =>
+          line.startsWith(`COPY --from=${client.name} `) &&
+          line.includes("/dist/"),
+      ),
+      file,
+    ).toBe(true);
+  }
+  expect(split).toContain("packages/tracker/Dockerfile");
+  expect(split).toContain("packages/delivery/Dockerfile");
 });
 
 const APT_PIN = "bash /tmp/apt-snapshot.sh";

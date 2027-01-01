@@ -79,6 +79,14 @@ function synth() {
   return chart.toJson();
 }
 
+it("dates the pool status before reading the tmpfs, so a later trim cannot claim earlier bytes", () => {
+  const script = ciRamPoolScript();
+  expect(script).toContain('status_at="$(date +%s)"');
+  expect(script.indexOf("status_at=")).toBeLessThan(
+    script.indexOf("resident_kib="),
+  );
+});
+
 describe("liskov RAM workspace pool", () => {
   it("runs once on liskov, may preempt only CI step pods, and requests the budget's RAM pool memory", () => {
     const daemonSet = DaemonSetSchema.parse(
@@ -250,7 +258,7 @@ describe("liskov RAM workspace pool", () => {
   it("publishes its status atomically every 15 seconds, including on the way to a failure", () => {
     const script = ciRamPoolScript();
     expect(script).toContain(
-      `printf '%s %s %s %s %s %s\\n' "\${state:-MISSING}" "$guid" "$free" "$(date +%s)" "$resident" "$alloc" > "/run/ci-ram-pool/status.tmp"`,
+      `printf '%s %s %s %s %s %s\\n' "\${state:-MISSING}" "$guid" "$free" "$status_at" "$resident" "$alloc" > "/run/ci-ram-pool/status.tmp"`,
     );
     expect(script).toContain(
       'mv "/run/ci-ram-pool/status.tmp" "/run/ci-ram-pool/status"',

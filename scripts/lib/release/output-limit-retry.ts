@@ -3,14 +3,11 @@ const OUTPUT_LIMIT_MESSAGE =
   "Incomplete response returned, reason: max_output_tokens";
 
 /**
- * Run an agent, resetting its workspace and starting over once when it hit its
- * output limit. A second one, and every other failure, propagates.
- *
- * Only for agents that are safe to start over.
+ * Retry only a self-contained attempt that checks for prior publication and
+ * creates a fresh workspace. A second stop and every other failure propagate.
  */
 export async function retryOnceAfterOutputLimit<T>(
   runAgent: () => Promise<T>,
-  reset: () => Promise<unknown>,
 ): Promise<T> {
   try {
     return await runAgent();
@@ -19,7 +16,6 @@ export async function retryOnceAfterOutputLimit<T>(
       throw error;
     }
     console.warn("The agent hit its output limit; starting over once.");
-    await reset();
     return await runAgent();
   }
 }

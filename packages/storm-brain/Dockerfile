@@ -28,8 +28,9 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS build
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-brain' --filter '@shepherdjerred/llm-models'
+COPY --from=manifests /closure/workspaces/ ./
 COPY --parents \
   tsconfig.base.json \
   packages/llm-models \

@@ -24,8 +24,9 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/finance'
+COPY --from=manifests /closure/workspaces/ ./
 
 FROM deps AS build
 COPY --parents tsconfig.base.json packages/finance packages/agent-identity packages/config packages/oxlint-config packages/feature-flags packages/errors-config packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/loaded packages/console-server packages/otel-ts packages/prisma-migrator packages/s3-signed-request ./

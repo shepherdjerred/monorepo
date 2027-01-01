@@ -156,9 +156,14 @@ describe("writeClosureManifests", () => {
   }
 
   test("writes the closure manifests and its projected root install inputs", async () => {
-    const { workspaceRoot, outputRoot, manifests } = await fixtureWorkspace();
+    const {
+      workspaceRoot,
+      outputRoot: destination,
+      manifests,
+    } = await fixtureWorkspace();
+    const outputRoot = path.join(destination, "install");
     expect(
-      await writeClosureManifests(workspaceRoot, outputRoot, ["@demo/app"]),
+      await writeClosureManifests(workspaceRoot, destination, ["@demo/app"]),
     ).toEqual([
       "package.json",
       "bun.lock",
@@ -169,6 +174,10 @@ describe("writeClosureManifests", () => {
     expect(outputs.sort()).toEqual(["bun.lock", "package.json", "packages"]);
     const written = await readdir(path.join(outputRoot, "packages"));
     expect(written.sort()).toEqual(["app", "lib"]);
+    const originals = path.join(destination, "workspaces");
+    expect(await readdir(originals)).toEqual(["packages"]);
+    const restored = await readdir(path.join(originals, "packages"));
+    expect(restored.sort()).toEqual(["app", "lib"]);
     expect(
       await Bun.file(path.join(outputRoot, "packages/app/package.json")).text(),
     ).toBe(JSON.stringify(manifests["packages/app/package.json"]));
@@ -184,6 +193,62 @@ describe("writeClosureManifests", () => {
     });
   });
 
+  test("build scripts change only the overlay, and install metadata still changes the install", async () => {
+    const { workspaceRoot, outputRoot, manifests } = await fixtureWorkspace();
+    const file = "packages/app/package.json";
+    const project = async (build: string, bin: string) => {
+      const original =
+        JSON.stringify(
+          { ...manifests[file], scripts: { build, test: "bun test" }, bin },
+          null,
+          2,
+        ) + "\n";
+      await Bun.write(path.join(workspaceRoot, file), original);
+      await writeClosureManifests(workspaceRoot, outputRoot, ["@demo/app"]);
+      expect(
+        await Bun.file(path.join(outputRoot, "workspaces", file)).text(),
+      ).toBe(original);
+      return Bun.file(path.join(outputRoot, "install", file)).text();
+    };
+    const initial = await project("bun build a.ts", "cli.ts");
+    expect(JSON.parse(initial)).toEqual({ ...manifests[file], bin: "cli.ts" });
+    expect(await project("bun build b.ts", "cli.ts")).toBe(initial);
+    expect(await project("bun build b.ts", "cli2.ts")).not.toBe(initial);
+  });
+
+  test.each(["package.json", "packages/lib/package.json"])(
+    "an install hook in %s keeps helpers across the closure",
+    async (hookOwner) => {
+      const { workspaceRoot, outputRoot, manifests } = await fixtureWorkspace();
+      const files = [
+        "package.json",
+        "packages/app/package.json",
+        "packages/lib/package.json",
+      ];
+      for (const file of files) {
+        const scripts =
+          file === hookOwner
+            ? {
+                prepare: "bun run helper",
+                helper: "bun run --filter @demo/app compile",
+              }
+            : { compile: "bun build app.ts" };
+        await Bun.write(
+          path.join(workspaceRoot, file),
+          JSON.stringify({ ...manifests[file], scripts }),
+        );
+      }
+      await writeClosureManifests(workspaceRoot, outputRoot, ["@demo/app"]);
+      for (const file of files) {
+        const original = await Bun.file(path.join(workspaceRoot, file)).json();
+        const install = await Bun.file(
+          path.join(outputRoot, "install", file),
+        ).json();
+        expect(install.scripts).toEqual(original.scripts);
+      }
+    },
+  );
+
   test("copies only the patches the closure installs", async () => {
     const { workspaceRoot, outputRoot } = await fixtureWorkspace();
     expect(
@@ -196,7 +261,7 @@ describe("writeClosureManifests", () => {
     ]);
     expect(
       await Bun.file(
-        path.join(outputRoot, "patches/left-pad@1.3.0.patch"),
+        path.join(outputRoot, "install", "patches/left-pad@1.3.0.patch"),
       ).text(),
     ).toBe("diff\n");
   });

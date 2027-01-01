@@ -10,10 +10,8 @@ FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a904
 WORKDIR /app
 
 # ── manifests: the install closure's manifests and projected lockfile ───────
-# Every manifest, bun.lock and patch reaches this cheap stage; installs copy only
-# its output (the closure's manifests plus root package.json, bun.lock and
-# patches projected onto the closure), so a change outside the closure keeps
-# their cache keys and layers.
+# Cache installs on the projected closure. Restore full workspace manifests
+# afterward so build scripts can change without invalidating the install.
 FROM base AS manifests
 COPY --parents \
   package.json bun.lock patches/ scripts/package.json \
@@ -34,11 +32,12 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 # ── deps: full install (dev deps) — feeds the artifact builds below ─────────
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN XDG_CACHE_HOME=/out/renovate-cache bun install --frozen-lockfile \
   --filter '@shepherdjerred/temporal' \
   --filter '@homelab/cdk8s' \
   --filter '@shepherdjerred/toolkit'
+COPY --from=manifests /closure/workspaces/ ./
 
 # Seed Temporal's time-skipping server on renovate-node (has libatomic1 for Node 26) with deps CA certs.
 FROM renovate-node AS renovate-test-server
@@ -151,12 +150,13 @@ RUN bun run --cwd packages/discord-user-gateway build && cd packages/toolkit && 
 # ── prod-deps: production-only node_modules, cached on manifests ────────────
 FROM base AS prod-deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/temporal'
 # Bun can skip the .bin links between dependency-cycle members on a cold
 # install; complete them so the production tree reproduces.
 COPY ci/scripts/images/complete-bin-links.ts /tools/
 RUN bun /tools/complete-bin-links.ts node_modules/.bun
+COPY --from=manifests /closure/workspaces/ ./
 COPY ci/scripts/images/harden-codex-launcher.ts /tools/
 RUN bun /tools/harden-codex-launcher.ts /app/packages/temporal /app/node_modules/.bun
 

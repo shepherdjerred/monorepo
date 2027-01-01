@@ -72,7 +72,7 @@ export type RamTrimRecord = {
   poolGuid: string;
   /** Workflow time when the trim was requested. */
   requestedAt: string;
-  /** The activity's clock when a tick first saw the trim no longer running. */
+  /** The activity's clock when the trim was first observed idle. */
   finishedAt?: string;
   /**
    * The drift left once the trim finished: sub-32 KiB extents no trim can
@@ -91,13 +91,41 @@ export type RamTrimEvaluation = {
   observation: string;
 };
 
-function wholeBytes(value: string | undefined): number | undefined {
+function wholeNumber(value: string | undefined): number | undefined {
   if (value === undefined || !/^\d+$/u.test(value)) return undefined;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) ? parsed : undefined;
 }
 
 const gib = (bytes: number) => `${(bytes / GIB).toFixed(2)} GiB`;
+
+/** An older publisher has no statusAt. Leave its requests for ordinary ticks. */
+export function postTrimDrift(
+  route: Readonly<Record<string, string>>,
+  poolGuid: string,
+  idleAt: Date,
+  now: Date,
+): number | "waiting" | null {
+  const guid = livePoolGuid({
+    state: route["state"],
+    poolGuid: route["poolGuid"],
+  });
+  const statusAt = wholeNumber(route["statusAt"]);
+  const publishedAt = wholeNumber(route["publishedAt"]);
+  if (
+    guid !== poolGuid ||
+    statusAt === undefined ||
+    publishedAt === undefined ||
+    statusAt > publishedAt ||
+    publishedAt * 1000 > now.getTime()
+  )
+    return null;
+  if (statusAt * 1000 <= idleAt.getTime()) return "waiting";
+  const resident = wholeNumber(route["residentBytes"]);
+  const alloc = wholeNumber(route["allocBytes"]);
+  if (resident === undefined || alloc === undefined) return null;
+  return Math.max(0, resident - alloc);
+}
 
 /** Drops a record from an earlier pool generation, as after every reboot. */
 function forPool(
@@ -108,7 +136,7 @@ function forPool(
 }
 
 /**
- * Settles a requested trim that is no longer running: the first tick that sees
+ * When the bounded post-trim sample was unavailable, the first tick that sees
  * it stopped dates the finish, and the residual is read from the first route
  * published after that, so it never captures drift from before the trim
  * ended. Returns the record and whether it is still settling.
@@ -176,7 +204,7 @@ export function evaluateRamPoolTrim(
       record: keep,
       observation: `RAM pool is not ONLINE (route state ${observed.route.state ?? "missing"}); no trim`,
     };
-  const publishedAt = wholeBytes(observed.route.publishedAt);
+  const publishedAt = wholeNumber(observed.route.publishedAt);
   const ageMs =
     publishedAt === undefined
       ? undefined
@@ -191,8 +219,8 @@ export function evaluateRamPoolTrim(
       record: keep,
       observation: `RAM pool route is missing publishedAt or older than ${String(RAM_TRIM_ROUTE_MAX_AGE_MS / 60_000)} minutes; no trim`,
     };
-  const resident = wholeBytes(observed.route.residentBytes);
-  const alloc = wholeBytes(observed.route.allocBytes);
+  const resident = wholeNumber(observed.route.residentBytes);
+  const alloc = wholeNumber(observed.route.allocBytes);
   const current = forPool(previous, poolGuid);
   if (resident === undefined || alloc === undefined)
     return {

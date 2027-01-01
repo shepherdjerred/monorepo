@@ -1,10 +1,13 @@
 import * as k8s from "@kubernetes/client-node";
+import { Context } from "@temporalio/activity";
 import { log } from "#observability/log.ts";
 import {
   CI_RAM_POOL,
   CI_RAM_POOL_NODE,
   type RamPoolTrimObservation,
   type RamPoolTrimStatus,
+  type RamTrimRecord,
+  postTrimDrift,
 } from "#shared/ci-ram/ci-ram-pool-trim.ts";
 import { CI_WORKSPACE_ROUTE_CONFIG_MAP } from "#shared/ci-ram/ci-workspace-route.ts";
 import {
@@ -165,18 +168,58 @@ export async function requestRamPoolTrim(
   return "started";
 }
 
+type TrimSample = Required<
+  Pick<RamTrimRecord, "finishedAt" | "residualDriftBytes">
+>;
+
+/**
+ * Observe the first measurement *taken* after idle. The status writer and
+ * publisher each run every 15s, so a new publishedAt alone can carry pre-trim
+ * bytes. Keep this read separate from the write so losing it cannot retry trim.
+ */
+export async function sampleRamPoolTrim(
+  dependencies: CiRamPoolTrimDependencies,
+  poolGuid: string,
+  wait: (ms: number) => Promise<void>,
+): Promise<TrimSample | null> {
+  const pod = await liskovCollector(dependencies);
+  let idleAt: Date | undefined;
+  for (let attempt = 0; attempt < 21; attempt++) {
+    if (attempt > 0) await wait(2000);
+    if (idleAt === undefined) {
+      const status = await trimStatus(dependencies, pod);
+      if (status === "suspended") return null;
+      if (status === "running") continue;
+      idleAt = dependencies.now();
+    }
+    const residualDriftBytes = postTrimDrift(
+      await dependencies.readRoute(),
+      poolGuid,
+      idleAt,
+      dependencies.now(),
+    );
+    if (residualDriftBytes === "waiting") continue;
+    if (
+      residualDriftBytes === null ||
+      (await trimStatus(dependencies, pod)) !== "idle"
+    )
+      return null;
+    return { finishedAt: idleAt.toISOString(), residualDriftBytes };
+  }
+  return null;
+}
+
 function clusterDependencies(): CiRamPoolTrimDependencies {
+  const kc = new k8s.KubeConfig();
+  kc.loadFromCluster();
+  const core = kc.makeApiClient(k8s.CoreV1Api);
   return {
     async readRoute() {
-      const kc = new k8s.KubeConfig();
-      kc.loadFromCluster();
       try {
-        const map = await kc
-          .makeApiClient(k8s.CoreV1Api)
-          .readNamespacedConfigMap({
-            name: CI_WORKSPACE_ROUTE_CONFIG_MAP,
-            namespace: CI_NAMESPACE,
-          });
+        const map = await core.readNamespacedConfigMap({
+          name: CI_WORKSPACE_ROUTE_CONFIG_MAP,
+          namespace: CI_NAMESPACE,
+        });
         return map.data ?? {};
       } catch (error: unknown) {
         if (apiCode(error) === 404) return {};
@@ -192,6 +235,12 @@ function clusterDependencies(): CiRamPoolTrimDependencies {
 export type CiRamPoolTrimActivities = typeof ciRamPoolTrimActivities;
 
 export const ciRamPoolTrimActivities = {
+  async sampleCiRamPoolTrim(poolGuid: string): Promise<TrimSample | null> {
+    const context = Context.current();
+    return sampleRamPoolTrim(clusterDependencies(), poolGuid, (ms) =>
+      context.sleep(ms),
+    );
+  },
   async observeCiRamPoolTrim(): Promise<RamPoolTrimObservation> {
     return await observeRamPoolTrim(clusterDependencies());
   },

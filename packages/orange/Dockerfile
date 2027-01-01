@@ -24,20 +24,26 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/orange' --filter '@shepherdjerred/llm-models'
+COPY --from=manifests /closure/workspaces/ ./
 
-FROM deps AS build
+FROM deps AS sources
+COPY --parents tsconfig.base.json packages/orange packages/agent-identity packages/analytics-client packages/config packages/oxlint-config packages/feature-flags packages/errors-config packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/loaded packages/prisma-migrator packages/s3-signed-request ./
+RUN (cd packages/llm-models && bun run build) && (cd packages/orange && CHECKPOINT_DISABLE=1 bun run generate)
+
+FROM sources AS build
+RUN bun build --compile --aot --outfile=/out/orange packages/orange/src/index.ts
+
+FROM sources AS client-build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/orange packages/agent-identity packages/analytics-client packages/config packages/oxlint-config packages/feature-flags packages/errors-config packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/loaded packages/prisma-migrator packages/s3-signed-request ./
-RUN (cd packages/llm-models && bun run build) && (cd packages/orange && CHECKPOINT_DISABLE=1 bun run generate && bun run build)
-RUN bun build --compile --aot --outfile=/out/orange packages/orange/src/index.ts
+RUN cd packages/orange && bun run build:client
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 COPY --from=build /out/orange /usr/local/bin/orange
 COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
-COPY --from=build /app/packages/orange/dist/client/ /usr/share/orange/client/
+COPY --from=client-build /app/packages/orange/dist/client/ /usr/share/orange/client/
 COPY --from=build /app/packages/orange/prisma/migrations/ /usr/share/orange/prisma/migrations/
 # The Errors release; declared after the build steps so it never busts caches.
 ARG VERSION=dev

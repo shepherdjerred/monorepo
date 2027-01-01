@@ -54,21 +54,27 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/delivery'
+COPY --from=manifests /closure/workspaces/ ./
 
-FROM deps AS build
+FROM deps AS sources
+COPY --parents tsconfig.base.json packages/delivery packages/console-ui packages/console-client packages/console-server packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog packages/oxlint-config packages/loaded packages/errors-config packages/prisma-migrator ./
+RUN cd packages/delivery && CHECKPOINT_DISABLE=1 bun run generate
+
+FROM sources AS build
+RUN bun build --compile --aot --outfile=/out/delivery packages/delivery/src/server/index.ts
+
+FROM sources AS client-build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/delivery packages/console-ui packages/console-client packages/console-server packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog packages/oxlint-config packages/loaded packages/errors-config packages/prisma-migrator ./
-RUN cd packages/delivery && CHECKPOINT_DISABLE=1 bun run generate && bun run build
-RUN bun build --compile --aot --outfile=/out/delivery packages/delivery/src/server/index.ts
+RUN cd packages/delivery && bun run build
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 COPY --from=native-tools /usr/local/bin/kubectl /usr/local/bin/kubectl
 COPY --from=build /out/delivery /usr/local/bin/delivery
 COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
-COPY --from=build /app/packages/delivery/dist/client/ /usr/share/delivery/client/
+COPY --from=client-build /app/packages/delivery/dist/client/ /usr/share/delivery/client/
 COPY --from=build /app/packages/delivery/prisma/migrations/ /usr/share/delivery/prisma/migrations/
 ARG VERSION=dev
 ARG GIT_SHA=unknown

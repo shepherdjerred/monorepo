@@ -39,8 +39,9 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 # ── deps: full install (dev deps) — feeds the artifact builds below ─────────
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@scout-for-lol/backend'
+COPY --from=manifests /closure/workspaces/ ./
 
 # ── build: gitignored artifacts (llm-models dist + Prisma client) ───────────
 FROM deps AS build
@@ -78,12 +79,13 @@ RUN cd packages/scout-for-lol/packages/backend && bun run build:workflow-bundles
 # ── prod-deps: production-only node_modules, cached on manifests ────────────
 FROM base AS prod-deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --production --filter '@scout-for-lol/backend'
 # Bun can skip the .bin links between dependency-cycle members on a cold
 # install; complete them so the production tree reproduces.
 COPY ci/scripts/images/complete-bin-links.ts /tools/
 RUN bun /tools/complete-bin-links.ts node_modules/.bun
+COPY --from=manifests /closure/workspaces/ ./
 
 # ── voice-models: pinned, checksum-verified local wake + VAD assets ─────────
 # Fetched only while building the immutable image; runtime startup validates

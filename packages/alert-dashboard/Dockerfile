@@ -28,12 +28,11 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/alert-dashboard'
+COPY --from=manifests /closure/workspaces/ ./
 
-FROM deps AS build
-ARG VERSION=dev
-ENV VITE_RELEASE=${VERSION}
+FROM deps AS sources
 # The workspace packages below export TypeScript source. Vite follows their
 # export maps and bundles console-client and console-ui into the browser app.
 # The bundle includes Incidents and Security pages, so generate their Prisma
@@ -68,13 +67,20 @@ COPY --parents \
   ./
 RUN cd packages/incidents && CHECKPOINT_DISABLE=1 bun run generate
 RUN cd packages/security && CHECKPOINT_DISABLE=1 bun run generate
-RUN cd packages/alert-dashboard && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN cd packages/alert-dashboard && CHECKPOINT_DISABLE=1 bun run generate
+
+FROM sources AS build
 RUN bun build --compile --aot --outfile=/out/alert-dashboard packages/alert-dashboard/src/server/index.ts
+
+FROM sources AS client-build
+ARG VERSION=dev
+ENV VITE_RELEASE=${VERSION}
+RUN cd packages/alert-dashboard && bun run build
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 COPY --from=build /out/alert-dashboard /usr/local/bin/alert-dashboard
 COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
-COPY --from=build /app/packages/alert-dashboard/dist/client/ /usr/share/alert-dashboard/client/
+COPY --from=client-build /app/packages/alert-dashboard/dist/client/ /usr/share/alert-dashboard/client/
 COPY --from=build /app/packages/alert-dashboard/prisma/migrations/ /usr/share/alert-dashboard/prisma/migrations/
 COPY --from=build /app/packages/incidents/prisma/migrations/ /usr/share/alert-dashboard/incidents/prisma/migrations/
 COPY --from=build /app/packages/security/prisma/migrations/ /usr/share/alert-dashboard/security/prisma/migrations/

@@ -28,8 +28,9 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/test-engine'
+COPY --from=manifests /closure/workspaces/ ./
 
 FROM deps AS build
 COPY --parents tsconfig.base.json packages/test-engine packages/errors-config packages/config packages/feature-flags packages/console-client packages/console-server packages/console-ui packages/loaded packages/ops-model packages/prisma-migrator ./

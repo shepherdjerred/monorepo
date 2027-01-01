@@ -64,6 +64,7 @@ const RouteSchema = z.object({
     freeBytes: z.string(),
     residentBytes: z.string(),
     allocBytes: z.string(),
+    statusAt: z.string(),
     bootId: z.string(),
     publishedAt: z.string(),
   }),
@@ -400,7 +401,11 @@ describe("workspace route publisher", () => {
 
   test("a degraded claim starts empty, as ordinary workspaces do, when no NVMe golden is selected", async () => {
     const { route } = await publish({ status: undefined, ram: RAM });
-    expect(route?.data).toMatchObject({ state: "absent", snapshot: "" });
+    expect(route?.data).toMatchObject({
+      state: "absent",
+      snapshot: "",
+      statusAt: "",
+    });
     // A RAM golden is never offered to an NVMe claim.
     const crossed = await publish({
       status: undefined,
@@ -439,6 +444,9 @@ describe("workspace route publisher", () => {
     const publishedAt = Number(route?.data.publishedAt);
     expect(publishedAt).toBeGreaterThanOrEqual(before);
     expect(publishedAt).toBeLessThanOrEqual(after);
+    const statusAt = Number(route?.data.statusAt);
+    expect(statusAt).toBeGreaterThanOrEqual(before - ONLINE_ROOMY.ageSeconds);
+    expect(statusAt).toBeLessThanOrEqual(publishedAt - ONLINE_ROOMY.ageSeconds);
     expect(heartbeat).toBe(`${String(publishedAt)}\n`);
     // Two golden reads and the apply.
     expect(kubectlCalls).toHaveLength(3);
@@ -586,6 +594,7 @@ describe("workspace route boot gate", () => {
       freeBytes: "",
       residentBytes: "",
       allocBytes: "",
+      statusAt: "",
       bootId: "boot-1",
       publishedAt: expect.any(String),
     });
@@ -769,6 +778,7 @@ describe("workspace route policy", () => {
     const cel = JSON.stringify(kind("MutatingAdmissionPolicy").spec);
     for (const informational of [
       "publishedAt",
+      "statusAt",
       "bootId",
       "poolGuid",
       "freeBytes",

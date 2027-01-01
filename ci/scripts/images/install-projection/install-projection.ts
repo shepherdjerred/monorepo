@@ -37,6 +37,8 @@ import {
 export type InstallProjection = {
   /** The projected root `package.json`. */
   readonly manifest: string;
+  /** Install-time package.json contents keyed by workspace directory. */
+  readonly workspaceManifests: ReadonlyMap<string, string>;
   /**
    * The optional-peer anchor workspace's `package.json`, written to
    * OPTIONAL_PEER_ANCHOR_DIR, or undefined when the closure has no optional
@@ -70,8 +72,7 @@ const DEPENDENCY_FIELDS = [
   "peerDependencies",
 ] as const;
 
-// Root scripts Bun runs during an install. Every other root script is
-// repository tooling the install never reads.
+// An install hook can invoke arbitrary helpers, even in another workspace.
 const INSTALL_LIFECYCLE_SCRIPTS = new Set([
   "preinstall",
   "install",
@@ -88,6 +89,26 @@ const PLATFORM_KEYS = new Set(["os", "cpu", "libc"]);
 function record(value: unknown, label: string): Record<string, unknown> {
   if (!isRecord(value)) throw new TypeError(`${label} must be an object`);
   return value;
+}
+
+/** Validate every manifest before a hook in any one of them can short-circuit selection. */
+function parseManifest(text: string, label: string): Record<string, unknown> {
+  const manifest = record(JSON.parse(text), label);
+  if (manifest["scripts"] === undefined) return manifest;
+  const scripts = record(manifest["scripts"], `${label} scripts`);
+  for (const [name, command] of Object.entries(scripts)) {
+    if (typeof command !== "string")
+      throw new TypeError(`${label} script ${name} must be a string`);
+  }
+  return manifest;
+}
+
+function hasInstallHook(manifest: Record<string, unknown>): boolean {
+  const scripts = manifest["scripts"];
+  return (
+    isRecord(scripts) &&
+    Object.keys(scripts).some((name) => INSTALL_LIFECYCLE_SCRIPTS.has(name))
+  );
 }
 
 function packageId(value: unknown, key: string): string {
@@ -339,7 +360,7 @@ function keptPackageKeys(
 export function projectInstallInputs(input: {
   readonly rootManifest: string;
   readonly lockfile: string;
-  readonly workspaceDirs: readonly string[];
+  readonly workspaceManifests: ReadonlyMap<string, string>;
 }): InstallProjection {
   const raw = record(parseJsonc(input.lockfile), "bun.lock");
   for (const key of Object.keys(raw)) {
@@ -349,7 +370,7 @@ export function projectInstallInputs(input: {
   }
   const workspaces = record(raw["workspaces"], "lockfile workspaces");
   const packages = record(raw["packages"], "lockfile packages");
-  const dirs = new Set(input.workspaceDirs);
+  const dirs = new Set(input.workspaceManifests.keys());
   for (const dir of dirs) {
     if (dir === "" || !(dir in workspaces)) {
       throw new Error(`not an installable lockfile workspace: ${dir}`);
@@ -398,7 +419,24 @@ export function projectInstallInputs(input: {
     }),
   );
 
-  const root = record(JSON.parse(input.rootManifest), "root package.json");
+  const root = parseManifest(input.rootManifest, "root package.json");
+  const manifests = new Map(
+    [...input.workspaceManifests].map(([dir, text]) => [
+      dir,
+      parseManifest(text, `${dir}/package.json`),
+    ]),
+  );
+  const keepScripts =
+    hasInstallHook(root) ||
+    [...manifests.values()].some((manifest) => hasInstallHook(manifest));
+  const workspaceManifests = keepScripts
+    ? input.workspaceManifests
+    : new Map(
+        [...manifests].map(([dir, manifest]) => [
+          dir,
+          JSON.stringify(pick(manifest, (key) => key !== "scripts")),
+        ]),
+      );
   const declared = root["workspaces"];
   if (!Array.isArray(declared)) {
     throw new TypeError("root package.json workspaces must be an array");
@@ -410,9 +448,7 @@ export function projectInstallInputs(input: {
   );
   const manifest = withKeys(root, {
     ...withoutDependencies,
-    scripts: prunedMap(root["scripts"], "root scripts", (name) =>
-      INSTALL_LIFECYCLE_SCRIPTS.has(name),
-    ),
+    scripts: keepScripts ? root["scripts"] : undefined,
     workspaces: [
       ...declared.flatMap((dir: unknown) =>
         typeof dir === "string" && dirs.has(dir) ? [dir] : [],
@@ -430,6 +466,7 @@ export function projectInstallInputs(input: {
   });
   return {
     manifest: `${JSON.stringify(manifest, null, 2)}\n`,
+    workspaceManifests,
     anchorManifest: anchored
       ? `${JSON.stringify({ name: OPTIONAL_PEER_ANCHOR_DIR, private: true, dependencies: anchor }, null, 2)}\n`
       : undefined,

@@ -122,9 +122,9 @@ const PRODUCTION_PATHS: PublisherPaths = {
  * Every publish also writes `publishedAt`, so the ConfigMap's resourceVersion
  * changes every 15 seconds even on an idle pool and `CIRamRouteStale` can tell
  * a stopped publisher from a quiet one, and records a heartbeat for the
- * container's liveness probe. `residentBytes` and `allocBytes` are
- * informational: Temporal's CI maintenance coordinator trims the pool when
- * resident memory runs ahead of ZFS's allocated bytes.
+ * container's liveness probe. `statusAt` dates the pool's own reading of
+ * `residentBytes` and `allocBytes` so Temporal can distinguish a post-trim
+ * reading from a republication of the same bytes.
  */
 export function workspaceRoutePublisherScript(
   residentBudgetBytes: number,
@@ -151,11 +151,13 @@ configmap() {
 publish() {
   local now boot health="" guid="" free="" stamp="" resident="" alloc="" state reason class size snapshot route
   local nvme nvme_snapshot="" nvme_size="" ram ram_snapshot="" ram_size="" ram_guid=""
-  now="$(date +%s)"
   boot="$(cat "${paths.bootIdPath}")"
   if [[ -r "${paths.statusPath}" ]]; then
     read -r health guid free stamp resident alloc < "${paths.statusPath}"
   fi
+  # Read the publisher's clock after opening the atomic status file. A new
+  # sample can land across a second boundary between those two operations.
+  now="$(date +%s)"
   # Separate assignments, so an API error stops the publisher instead of
   # reading as an absent golden workspace.
   nvme="$(configmap ${CI_WORKSPACE_GOLDEN_CONFIG_MAP} '{.data.snapshot} {.data.restoreSize}')"
@@ -223,6 +225,7 @@ data:
   freeBytes: "$free"
   residentBytes: "$resident"
   allocBytes: "$alloc"
+  statusAt: "$stamp"
   bootId: "$boot"
   publishedAt: "$now"
 EOF

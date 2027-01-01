@@ -340,8 +340,7 @@ WORKDIR /app
 FROM base AS manifests
 COPY --parents \\
   package.json bun.lock patches/ scripts/package.json \\
-  packages/*/package.json packages/*/packages/*/package.json \\
-  packages/docs/wiki/package.json \\
+  packages/*/package.json packages/*/packages/*/package.json packages/docs/wiki/package.json \\
   packages/homelab/images/caddy-s3proxy/plugin/package.json packages/homelab/src/cdk8s/package.json \\
   packages/homelab/src/helm-types/package.json packages/homelab/src/talos/seccomp/package.json \\
   /workspace/
@@ -356,8 +355,9 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \\
 
 FROM base AS deps
 COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/${name}'
+COPY --from=manifests /closure/workspaces/ ./
 
 FROM deps AS client-build
 ARG VERSION=dev

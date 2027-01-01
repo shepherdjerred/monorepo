@@ -1,7 +1,7 @@
 import { lstat, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { createZstdDecompress } from "node:zlib";
+import { constants, createZstdCompress, createZstdDecompress } from "node:zlib";
 import { createTarDecoder, createTarPacker } from "modern-tar";
 
 const MAX_ARCHIVE_BYTES = 2 * 1024 ** 3;
@@ -22,16 +22,44 @@ export function staticArchivePath(value: string): string {
   return value;
 }
 
-export async function staticArchiveDigest(file: string): Promise<string> {
+function archiveHasher(limit = MAX_ARCHIVE_BYTES) {
   const hasher = new Bun.CryptoHasher("sha256");
   let size = 0;
+  return {
+    update(chunk: Uint8Array) {
+      size += chunk.length;
+      if (size > limit)
+        throw new Error("Static archive exceeds the 2 GiB release limit");
+      hasher.update(chunk);
+    },
+    digest: () => `sha256:${hasher.digest("hex")}`,
+  };
+}
+
+/** Stream into a file, a bounded digest, or both during restore. */
+function archiveSink(output?: string, hash?: ReturnType<typeof archiveHasher>) {
+  return async (chunks: AsyncIterable<Uint8Array>) => {
+    const writer = output === undefined ? undefined : Bun.file(output).writer();
+    try {
+      for await (const chunk of chunks) {
+        hash?.update(chunk);
+        if (writer !== undefined) {
+          await writer.write(chunk);
+          await writer.flush();
+        }
+      }
+    } finally {
+      await writer?.end();
+    }
+  };
+}
+
+export async function staticArchiveDigest(file: string): Promise<string> {
+  const hash = archiveHasher();
   for await (const chunk of Bun.file(file).stream()) {
-    size += chunk.length;
-    if (size > MAX_ARCHIVE_BYTES)
-      throw new Error("Static archive exceeds the 2 GiB release limit");
-    hasher.update(chunk);
+    hash.update(chunk);
   }
-  return `sha256:${hasher.digest("hex")}`;
+  return hash.digest();
 }
 
 export async function staticArchiveFiles(directory: string): Promise<string[]> {
@@ -65,7 +93,8 @@ function explicitArchiveFiles(names: readonly string[]): string[] {
 }
 
 /**
- * Standard tar, deterministic names/modes/timestamps, streamed to bounded disk.
+ * Standard tar with deterministic names/modes/timestamps. For site.tar.zst
+ * hash the same tar stream before compression, without staging a second tar.
  *
  * Without `files`, every regular file under `source` is archived by its
  * source-relative name. With `files`, exactly those source-relative names are
@@ -83,7 +112,24 @@ export async function createStaticArchive(
       : explicitArchiveFiles(members);
   const { readable, controller } = createTarPacker();
   await mkdir(path.dirname(output), { recursive: true });
-  const writing = Bun.write(output, new Response(readable));
+  const hash = archiveHasher();
+  const tar = readable.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, stream) {
+        hash.update(chunk);
+        stream.enqueue(chunk);
+      },
+    }),
+  );
+  const writing: Promise<unknown> = output.endsWith(".tar.zst")
+    ? pipeline(
+        tar,
+        createZstdCompress({
+          params: { [constants.ZSTD_c_compressionLevel]: 3 },
+        }),
+        archiveSink(output),
+      )
+    : Bun.write(output, new Response(tar));
   try {
     for (const name of files) {
       const file = Bun.file(path.join(source, name));
@@ -107,7 +153,7 @@ export async function createStaticArchive(
     });
     throw error;
   }
-  return { digest: await staticArchiveDigest(output), files };
+  return { digest: hash.digest(), files };
 }
 
 const DAMAGED_ARCHIVE =
@@ -129,40 +175,25 @@ function isDecoderError(error: unknown): boolean {
  */
 export async function decompressStaticArchive(input: {
   archive: string;
-  output: string;
+  /** Omit for bounded readback verification without a second copy on disk. */
+  output?: string;
   expectedDigest: string;
   signal?: AbortSignal;
   maxBytes?: number;
 }): Promise<void> {
   const { archive, output, expectedDigest, signal } = input;
   const maxBytes = input.maxBytes ?? MAX_ARCHIVE_BYTES;
-  const hasher = new Bun.CryptoHasher("sha256");
-  let size = 0;
+  const hash = archiveHasher(maxBytes);
   try {
     await pipeline(
       Bun.file(archive).stream(),
       createZstdDecompress(),
-      async (chunks: AsyncIterable<Uint8Array>) => {
-        const tar = Bun.file(output).writer();
-        try {
-          for await (const chunk of chunks) {
-            size += chunk.length;
-            if (size > maxBytes)
-              throw new Error("Static archive exceeds the 2 GiB release limit");
-            hasher.update(chunk);
-            await tar.write(chunk);
-            await tar.flush();
-          }
-        } finally {
-          await tar.end();
-        }
-      },
+      archiveSink(output, hash),
       { signal },
     );
-    if (`sha256:${hasher.digest("hex")}` !== expectedDigest)
-      throw new Error(DAMAGED_ARCHIVE);
+    if (hash.digest() !== expectedDigest) throw new Error(DAMAGED_ARCHIVE);
   } catch (error) {
-    await rm(output, { force: true });
+    if (output !== undefined) await rm(output, { force: true });
     if (isDecoderError(error))
       throw new Error(DAMAGED_ARCHIVE, { cause: error });
     throw error;

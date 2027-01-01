@@ -49,6 +49,7 @@ import {
 } from "./install-projection.ts";
 import {
   closureManifestPaths,
+  readWorkspaceManifests,
   writeClosureManifests,
 } from "../workspace-manifests.ts";
 
@@ -132,7 +133,7 @@ async function copyRelative(from: string, to: string, file: string) {
 /** Stage today's full root install inputs and the projection side by side. */
 async function stage(image: ImageInstall, base: string) {
   const full = path.join(base, "full");
-  const projected = path.join(base, "projected");
+  const projected = path.join(base, "install");
   const manifests = closureManifestPaths(
     image.filters,
     await loadWorkspaces(repoRoot),
@@ -140,7 +141,7 @@ async function stage(image: ImageInstall, base: string) {
   for (const file of [...manifests, "bun.lock", "bunfig.toml", "patches"]) {
     await copyRelative(repoRoot, full, file);
   }
-  await writeClosureManifests(repoRoot, projected, image.filters);
+  await writeClosureManifests(repoRoot, base, image.filters);
   await copyRelative(repoRoot, projected, "bunfig.toml");
   const dirs = manifests
     .filter((file) => file !== "package.json")
@@ -250,7 +251,7 @@ async function checkFrozen(images: readonly ImageInstall[]): Promise<string[]> {
       const again = projectInstallInputs({
         rootManifest,
         lockfile,
-        workspaceDirs: dirs,
+        workspaceManifests: await readWorkspaceManifests(repoRoot, dirs),
       });
       const written = await Bun.file(path.join(projected, "bun.lock")).text();
       const manifest = await Bun.file(
@@ -262,7 +263,11 @@ async function checkFrozen(images: readonly ImageInstall[]): Promise<string[]> {
       const anchor = (await anchorFile.exists())
         ? await anchorFile.text()
         : undefined;
+      const installed = await readWorkspaceManifests(projected, dirs);
       if (
+        dirs.some(
+          (dir) => installed.get(dir) !== again.workspaceManifests.get(dir),
+        ) ||
         again.lockfile !== written ||
         again.manifest !== manifest ||
         again.anchorManifest !== anchor

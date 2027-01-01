@@ -36,6 +36,72 @@ export type ReleaseHistory = {
 };
 
 /**
+ * Give each attempt private refs and an index. The eligibility repository
+ * already has the tag and main history, so borrow its objects until cleanup.
+ * Only materialize the files that can be edited. Package diffs can still
+ * request individual historical blobs through the promisor remote.
+ */
+export async function openRefinerCheckout(input: {
+  history: string;
+  repository: string;
+  expectedHead: string;
+  env: Record<string, string>;
+}): Promise<ReleaseHistory> {
+  const directory = await mkdtemp(path.join(tmpBase(), "release-refiner-"));
+  const cleanup = () => rm(directory, { recursive: true, force: true });
+  const git = (...args: string[]) =>
+    run(["git", ...args], {
+      cwd: directory,
+      env: input.env,
+      capture: true,
+      echoCapturedStdout: false,
+    });
+  try {
+    await git(
+      "clone",
+      "--no-checkout",
+      "--filter=blob:none",
+      "--no-tags",
+      "--single-branch",
+      "--branch",
+      "release-please--branches--main",
+      "--reference",
+      input.history,
+      input.repository,
+      ".",
+    );
+    const head = await git("rev-parse", "HEAD");
+    if (head.stdout.trim() !== input.expectedHead)
+      throw new Error("Release PR head moved before refinement");
+    await git(
+      "fetch",
+      "--filter=blob:none",
+      "--no-tags",
+      "origin",
+      "refs/heads/main:refs/remotes/origin/main",
+      ...NPM_PACKAGE_POLICIES.map(({ tagPrefix }) => {
+        const tags = `refs/tags/${tagPrefix}*`;
+        return `${tags}:${tags}`;
+      }),
+    );
+    await git(
+      "sparse-checkout",
+      "set",
+      "--no-cone",
+      "/.release-please-manifest.json",
+      ...NPM_PACKAGE_POLICIES.map(
+        ({ path: packagePath }) => `/${packagePath}/CHANGELOG.md`,
+      ),
+    );
+    await git("checkout", "--detach", input.expectedHead);
+    return { path: directory, cleanup };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+}
+
+/**
  * A throwaway bare, blobless repository holding the release tags and the
  * release target.
  *

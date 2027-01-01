@@ -2,6 +2,8 @@ import { Context } from "@temporalio/activity";
 import { log } from "#observability/log.ts";
 import { ciWorkspaceGoldenRamEnabled } from "#config/ci-maintenance.ts";
 import type {
+  GoldenRamSeedPreflight,
+  GoldenRamSeedPreparation,
   MaintenanceCandidate,
   MaintenanceRequest,
 } from "#shared/ci-maintenance.ts";
@@ -31,6 +33,12 @@ import {
 } from "./ci-workspace-golden-ram-space.ts";
 import { retireGoldenSnapshots } from "./ci-workspace-golden-ram-retirement.ts";
 
+function nvmeGoldenSnapshot(snapshot: string | undefined): string | undefined {
+  return snapshot !== undefined && ownsGoldenSnapshot(NVME_GOLDEN, snapshot)
+    ? snapshot
+    : undefined;
+}
+
 /**
  * The RAM golden seed, when there is an NVMe golden to copy and an ONLINE pool
  * to copy it into. Its fingerprint names both, so the RAM golden is seeded
@@ -40,16 +48,12 @@ import { retireGoldenSnapshots } from "./ci-workspace-golden-ram-retirement.ts";
  */
 export function planGoldenRamCandidate(
   source: string,
-  nvmeSnapshot: string | undefined,
+  selected: string | undefined,
   route: WorkspaceRoute,
 ): MaintenanceCandidate | null {
   const poolGuid = livePoolGuid(route);
-  if (
-    poolGuid === undefined ||
-    nvmeSnapshot === undefined ||
-    !ownsGoldenSnapshot(NVME_GOLDEN, nvmeSnapshot)
-  )
-    return null;
+  const nvmeSnapshot = nvmeGoldenSnapshot(selected);
+  if (poolGuid === undefined || nvmeSnapshot === undefined) return null;
   return {
     kind: "workspace-golden-ram",
     source,
@@ -75,10 +79,6 @@ export async function inspectGoldenRam(
   ]);
   return planGoldenRamCandidate(source, nvmeSnapshot, route);
 }
-
-export type GoldenRamSeedPreparation =
-  | { status: "ready"; deleted: string[] }
-  | { status: "deferred"; reason: string };
 
 function requireLivePoolGuid(route: WorkspaceRoute): string {
   const poolGuid = livePoolGuid(route);
@@ -148,16 +148,15 @@ async function awaitFallbackRoute(
 
 async function verifyAdmissionFallback(
   client: CiRamGoldenClient,
+  expectedSnapshot: string | undefined,
 ): Promise<string | undefined> {
   // Admission parameter caches may lag a ConfigMap read. Prove the API server
   // actually mutates a production-shaped RAM claim to the NVMe golden before
   // retiring the snapshot a stale admission decision could still name.
-  const nvmeSnapshot = await client.nvmeSnapshot();
-  if (
-    nvmeSnapshot === undefined ||
-    !ownsGoldenSnapshot(NVME_GOLDEN, nvmeSnapshot)
-  )
-    return "NVMe golden snapshot is unavailable";
+  const nvmeSnapshot = nvmeGoldenSnapshot(await client.nvmeSnapshot());
+  if (nvmeSnapshot === undefined) return "NVMe golden snapshot is unavailable";
+  if (expectedSnapshot !== undefined && nvmeSnapshot !== expectedSnapshot)
+    return "NVMe golden snapshot changed during seed preparation";
   const probe = await client.probeFallback();
   if (
     probe.storageClass !== CI_WORKSPACE_STORAGE_CLASS ||
@@ -171,6 +170,28 @@ async function verifyAdmissionFallback(
   return undefined;
 }
 
+// Advisory only. A new clone can arrive before withdrawal, so retirement
+// must always read the references again after proving fallback.
+async function keepServingReason(
+  client: CiRamGoldenClient,
+  preflight: GoldenRamSeedPreflight,
+  selected: string | undefined,
+  route: WorkspaceRoute,
+): Promise<string | undefined> {
+  if (
+    selected === undefined ||
+    selected === "" ||
+    !preflight.allowDeferral ||
+    route.state === "seeding"
+  )
+    return undefined;
+  if (preflight.refreshDue) return "NVMe golden refresh is due";
+  const references = await client.referencedSnapshots();
+  return [...references].some((name) => ownsGoldenSnapshot(RAM_GOLDEN, name))
+    ? "RAM golden clones still active"
+    : undefined;
+}
+
 /**
  * Makes room for an in-place RAM golden refresh. A large golden plus its old
  * snapshot can exceed the 12Gi claim quota. Withdraw selection, prove new
@@ -181,6 +202,7 @@ export async function prepareGoldenRamSeed(
   client: CiRamGoldenClient,
   wait: (ms: number) => Promise<void>,
   heartbeat: (progress: Record<string, unknown>) => void,
+  preflight?: GoldenRamSeedPreflight,
 ): Promise<GoldenRamSeedPreparation> {
   const initialRoute = await client.route();
   const poolGuid = requireLivePoolGuid(initialRoute);
@@ -192,6 +214,26 @@ export async function prepareGoldenRamSeed(
     return { status: "deferred", reason: "RAM golden claim changed pools" };
 
   const selected = await client.selectedSnapshot();
+  let expectedSnapshot: string | undefined;
+  if (preflight !== undefined) {
+    expectedSnapshot = nvmeGoldenSnapshot(await client.nvmeSnapshot());
+    if (
+      expectedSnapshot === undefined ||
+      preflight.fingerprint !== `${expectedSnapshot}@${poolGuid}`
+    )
+      return {
+        status: "deferred",
+        reason: "NVMe golden snapshot or RAM pool changed before seed",
+      };
+    const reason = await keepServingReason(
+      client,
+      preflight,
+      selected,
+      initialRoute,
+    );
+    if (reason !== undefined)
+      return { status: "deferred", retainedSelection: true, reason };
+  }
   if (selected !== undefined && selected !== "")
     await client.clearSelectedSnapshot(selected);
   const routeReason = await awaitFallbackRoute(client, {
@@ -203,7 +245,10 @@ export async function prepareGoldenRamSeed(
   });
   if (routeReason !== undefined)
     return { status: "deferred", reason: routeReason };
-  const admissionReason = await verifyAdmissionFallback(client);
+  const admissionReason = await verifyAdmissionFallback(
+    client,
+    expectedSnapshot,
+  );
   if (admissionReason !== undefined)
     return { status: "deferred", reason: admissionReason };
   const retired = await retireGoldenSnapshots(client, wait, heartbeat);
@@ -275,7 +320,9 @@ export const ciWorkspaceGoldenRamActivities = {
       log("info", "CI RAM golden workspace claim provisioned", result);
     return result;
   },
-  async prepareCiWorkspaceGoldenRamSeed(): Promise<GoldenRamSeedPreparation> {
+  async prepareCiWorkspaceGoldenRamSeed(
+    preflight?: GoldenRamSeedPreflight,
+  ): Promise<GoldenRamSeedPreparation> {
     const context = Context.current();
     const result = await prepareGoldenRamSeed(
       clusterClient(),
@@ -283,6 +330,7 @@ export const ciWorkspaceGoldenRamActivities = {
       (progress) => {
         context.heartbeat(progress);
       },
+      preflight,
     );
     log("info", "CI RAM golden seed prepared", result);
     return result;

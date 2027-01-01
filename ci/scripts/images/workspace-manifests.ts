@@ -5,11 +5,10 @@
  *
  * Application Dockerfiles run this in a cheap `manifests` stage that sees every
  * workspace manifest, the root `bun.lock` and `patches/`, then their install
- * stages copy only its output: the closure's workspace manifests plus a root
- * `package.json`, `bun.lock` and patch set projected onto that closure
- * (install-projection.ts). BuildKit keys the copy on content, so a manifest,
- * lockfile or patch change for a package outside the closure no longer reruns
- * the install or changes the files shipped in the runtime image.
+ * stages copy only `install/`. BuildKit keys that copy on content, so unrelated
+ * lockfile edits and changes to build or test scripts can reuse the install.
+ * After installing, overlay `workspaces/` to restore the exact original
+ * manifests for builds and runtime, without reintroducing root tooling.
  *
  * The closure is the same `workspace:` walk image selection attributes (every
  * dependency field, transitively), so the install sees a superset of what each
@@ -68,15 +67,27 @@ async function copyInto(
   await copyFile(path.join(workspaceRoot, file), destination);
 }
 
-/**
- * Write the closure's workspace manifests and its projected root
- * `package.json`, `bun.lock` and patches; returns the written paths.
- */
+export async function readWorkspaceManifests(
+  workspaceRoot: string,
+  dirs: readonly string[],
+): Promise<Map<string, string>> {
+  const manifests = new Map<string, string>();
+  for (const dir of dirs) {
+    const text = await Bun.file(
+      path.join(workspaceRoot, dir, "package.json"),
+    ).text();
+    manifests.set(dir, text);
+  }
+  return manifests;
+}
+
+/** Write the install inputs and original manifests. Return the install paths. */
 export async function writeClosureManifests(
   workspaceRoot: string,
-  outputRoot: string,
+  destination: string,
   filters: readonly string[],
 ): Promise<string[]> {
+  const outputRoot = path.join(destination, "install");
   const rootManifest = await Bun.file(
     path.join(workspaceRoot, "package.json"),
   ).text();
@@ -94,13 +105,23 @@ export async function writeClosureManifests(
     filters,
     await loadWorkspaces(workspaceRoot),
   ).filter((manifest) => manifest !== "package.json");
+  const workspaceManifests = await readWorkspaceManifests(
+    workspaceRoot,
+    manifests.map((manifest) => path.dirname(manifest)),
+  );
   const projection = projectInstallInputs({
     rootManifest,
     lockfile: await Bun.file(path.join(workspaceRoot, "bun.lock")).text(),
-    workspaceDirs: manifests.map((manifest) => path.dirname(manifest)),
+    workspaceManifests,
   });
-  for (const manifest of manifests) {
-    await copyInto(workspaceRoot, outputRoot, manifest);
+  for (const [dir, manifest] of projection.workspaceManifests) {
+    await Bun.write(path.join(outputRoot, dir, "package.json"), manifest);
+  }
+  for (const [dir, manifest] of workspaceManifests) {
+    await Bun.write(
+      path.join(destination, "workspaces", dir, "package.json"),
+      manifest,
+    );
   }
   for (const patch of projection.patches) {
     await copyInto(workspaceRoot, outputRoot, patch);

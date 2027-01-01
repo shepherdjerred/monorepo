@@ -633,7 +633,9 @@ that sources `ci/scripts/toolchain.sh`: the tool cache (`XDG_CACHE_HOME`,
 `NUGET_PACKAGES`, and `BUN_INSTALL` for `bunx` inside tasks) on every scope,
 plus Cargo's registry and Git caches, Go's module and build caches,
 and uv's Python installs on the full scope (`sccache` uses WebDAV on
-`ci-cache`). Gradle's writable user home stays
+`ci-cache`). OpenTofu validation also mounts the Go module and build caches.
+Its provider plugin cache remains private to each validation.
+Gradle's writable user home stays
 on each workflow's volume at `/woodpecker/gradle`: its cache locks require
 communication between processes, which separate pods cannot provide. The
 toolchain preamble overrides shared Gradle paths from older pipeline definitions

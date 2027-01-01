@@ -14,7 +14,8 @@
   "scripts": {
     "generate": "prisma generate",
     "migrate:deploy": "prisma migrate deploy",
-    "build": "vite build && bun build ./src/index.ts --target bun --outdir dist/server",
+    "build": "bun run build:client && bun build ./src/index.ts --target bun --outdir dist/server",
+    "build:client": "vite build",
     "dev": "vite",
     "dev:server": "bun --watch src/index.ts",
     "dev:fixture": "ORANGE_FIXTURE_MODE=1 bun src/fixture-server.ts",

@@ -1,5 +1,21 @@
 /** Checks a release refiner result against GitHub instead of trusting the agent. */
+import path from "node:path";
 import { z } from "zod";
+
+const changelogs = {
+  "astro-opengraph-images": "packages/astro-opengraph-images/CHANGELOG.md",
+  webring: "packages/webring/CHANGELOG.md",
+  "helm-types": "packages/homelab/src/helm-types/CHANGELOG.md",
+  "home-assistant": "packages/home-assistant/CHANGELOG.md",
+};
+const packageNames = z.enum([
+  "astro-opengraph-images",
+  "webring",
+  "helm-types",
+  "home-assistant",
+]);
+const refinerSubject =
+  /^chore\(root\): refine release notes for \d{4}-\d{2}-\d{2}(?:\n|$)/u;
 
 export const ReleaseRefinerResultSchema = z.discriminatedUnion("status", [
   z
@@ -7,14 +23,7 @@ export const ReleaseRefinerResultSchema = z.discriminatedUnion("status", [
       status: z.literal("refined"),
       prNumber: z.number().int().positive(),
       packagesRefined: z
-        .array(
-          z.enum([
-            "astro-opengraph-images",
-            "webring",
-            "helm-types",
-            "home-assistant",
-          ]),
-        )
+        .array(packageNames)
         .min(1)
         .refine(
           (packages) => new Set(packages).size === packages.length,
@@ -31,6 +40,8 @@ export type ReleaseRefinerResult = z.infer<typeof ReleaseRefinerResultSchema>;
 const ReleasePrSchema = z
   .object({
     number: z.number().int().positive(),
+    isDraft: z.boolean(),
+    isCrossRepository: z.literal(false),
     state: z.literal("OPEN"),
     baseRefName: z.literal("main"),
     headRefName: z.literal("release-please--branches--main"),
@@ -39,19 +50,25 @@ const ReleasePrSchema = z
     body: z.string(),
   })
   .loose();
-const OpenReleasePrSchema = z.array(
-  z
-    .object({ number: z.number().int().positive(), isDraft: z.boolean() })
-    .loose(),
-);
-const RefinerCommitSchema = z
+const OpenReleasePrSchema = z
+  .array(
+    ReleasePrSchema.pick({
+      number: true,
+      isDraft: true,
+      headRefName: true,
+      headRefOid: true,
+      isCrossRepository: true,
+    }),
+  )
+  .max(1);
+const CommitSchema = z
   .object({
     sha: z.string().regex(/^[0-9a-f]{40}$/),
     commit: z
       .object({
         author: z.object({
-          name: z.literal("release-please-refiner[bot]"),
-          email: z.literal("release-please-refiner@users.noreply.github.com"),
+          name: z.string(),
+          email: z.string(),
         }),
         message: z.string(),
       })
@@ -62,25 +79,6 @@ const RefinerCommitSchema = z
 
 /** Runs a read-only command without agent credentials and returns its stdout. */
 export type ReadCommand = (command: string[]) => Promise<string>;
-
-function packageChangelog(
-  packageName:
-    | "astro-opengraph-images"
-    | "webring"
-    | "helm-types"
-    | "home-assistant",
-): string {
-  switch (packageName) {
-    case "astro-opengraph-images":
-      return "packages/astro-opengraph-images/CHANGELOG.md";
-    case "webring":
-      return "packages/webring/CHANGELOG.md";
-    case "helm-types":
-      return "packages/homelab/src/helm-types/CHANGELOG.md";
-    case "home-assistant":
-      return "packages/home-assistant/CHANGELOG.md";
-  }
-}
 
 export async function listOpenReleasePrs(
   read: ReadCommand,
@@ -98,9 +96,9 @@ export async function listOpenReleasePrs(
     "--state",
     "open",
     "--json",
-    "number,isDraft",
+    "number,isDraft,headRefName,headRefOid,isCrossRepository",
     "--limit",
-    "1",
+    "2",
   ]);
   const raw: unknown = JSON.parse(stdout);
   return OpenReleasePrSchema.parse(raw);
@@ -110,6 +108,81 @@ export async function listOpenReleasePrs(
 export async function hasReadyReleasePr(read: ReadCommand): Promise<boolean> {
   const prs = await listOpenReleasePrs(read);
   return prs.some((pr) => !pr.isDraft);
+}
+
+type Commit = z.infer<typeof CommitSchema>;
+
+async function readCommit(read: ReadCommand, sha: string): Promise<Commit> {
+  const commit = CommitSchema.parse(
+    JSON.parse(
+      await read(["gh", "api", `repos/shepherdjerred/monorepo/commits/${sha}`]),
+    ),
+  );
+  if (commit.sha !== sha) throw new Error("Unexpected release commit SHA");
+  return commit;
+}
+
+function isRefinerCommit({ commit }: Commit): boolean {
+  return (
+    commit.author.name === "release-please-refiner[bot]" &&
+    commit.author.email === "release-please-refiner@users.noreply.github.com" &&
+    refinerSubject.test(commit.message)
+  );
+}
+
+/** Check the same release version as the prompt, pinned to the listed draft.
+ * The final remote verification re-reads the PR after the immutable file reads.
+ */
+export async function inspectDraft(
+  read: ReadCommand,
+  pr: z.infer<typeof OpenReleasePrSchema>[number],
+): Promise<"refine" | "verified" | "deferred"> {
+  const commit = await readCommit(read, pr.headRefOid);
+  if (!isRefinerCommit(commit)) return "refine";
+  const files = new Set(commit.files.map((file) => file.filename));
+  const packagesRefined = packageNames.options.filter((name) =>
+    files.has(changelogs[name]),
+  );
+  if (packagesRefined.length === 0 || packagesRefined.length !== files.size)
+    throw new Error("Release refinement changed unexpected files");
+  const contents = (file: string) =>
+    read([
+      "gh",
+      "api",
+      `repos/shepherdjerred/monorepo/contents/${file}?ref=${pr.headRefOid}`,
+      "-H",
+      "Accept: application/vnd.github.raw+json",
+    ]);
+  const manifest = z
+    .record(z.string(), z.string().min(1))
+    .parse(JSON.parse(await contents(".release-please-manifest.json")));
+  const summaries: string[] = [];
+  for (const name of packagesRefined) {
+    const file = changelogs[name];
+    const heading = /^##[ \t]+([^\r\n]+)/mu.exec(await contents(file))?.[1];
+    const version = manifest[path.posix.dirname(file)];
+    if (version === undefined)
+      throw new Error(`Missing release manifest entry for ${name}`);
+    if (heading?.startsWith(`[${version}]`) !== true) return "refine";
+    summaries.push(`<details><summary>${name}: ${version}</summary>`);
+  }
+  const current = await verifyRefinement(
+    read,
+    {
+      status: "refined",
+      prNumber: pr.number,
+      commitSha: pr.headRefOid,
+      packagesRefined,
+    },
+    commit,
+  );
+  if (!current.isDraft) return "deferred";
+  if (
+    !current.body.includes("Release notes hand-refined") ||
+    summaries.some((summary) => !current.body.includes(summary))
+  )
+    throw new Error("Release PR body does not match the refined version");
+  return "verified";
 }
 
 export async function verifyReleaseRefinerResult(
@@ -130,7 +203,14 @@ export async function verifyReleaseRefinerResult(
     }
     return;
   }
+  await verifyRefinement(read, result);
+}
 
+async function verifyRefinement(
+  read: ReadCommand,
+  result: Extract<ReleaseRefinerResult, { status: "refined" }>,
+  inspected?: Commit,
+): Promise<z.infer<typeof ReleasePrSchema>> {
   const prStdout = await read([
     "gh",
     "pr",
@@ -139,7 +219,7 @@ export async function verifyReleaseRefinerResult(
     "--repo",
     "shepherdjerred/monorepo",
     "--json",
-    "number,state,baseRefName,headRefName,headRefOid,labels,body",
+    "number,state,baseRefName,headRefName,headRefOid,labels,body,isDraft,isCrossRepository",
   ]);
   const releasePr = ReleasePrSchema.parse(JSON.parse(prStdout));
   if (
@@ -152,21 +232,14 @@ export async function verifyReleaseRefinerResult(
     );
   }
 
-  const commitStdout = await read([
-    "gh",
-    "api",
-    `repos/shepherdjerred/monorepo/commits/${result.commitSha}`,
-  ]);
-  const commit = RefinerCommitSchema.parse(JSON.parse(commitStdout));
+  const commit = inspected ?? (await readCommit(read, result.commitSha));
   const expectedFiles = new Set(
-    result.packagesRefined.map((packageName) => packageChangelog(packageName)),
+    result.packagesRefined.map((packageName) => changelogs[packageName]),
   );
   const actualFiles = new Set(commit.files.map((file) => file.filename));
   if (
     commit.sha !== result.commitSha ||
-    !/^chore\(root\): refine release notes for \d{4}-\d{2}-\d{2}(?:\n|$)/.test(
-      commit.commit.message,
-    ) ||
+    !isRefinerCommit(commit) ||
     actualFiles.size !== expectedFiles.size ||
     [...actualFiles].some((file) => !expectedFiles.has(file)) ||
     result.packagesRefined.some(
@@ -178,4 +251,5 @@ export async function verifyReleaseRefinerResult(
       "Release refiner result does not match the remote refiner commit and PR body",
     );
   }
+  return releasePr;
 }

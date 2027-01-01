@@ -101,8 +101,9 @@ RUN bun /tools/ci/scripts/images/workspace-manifests.ts /workspace /closure \
 # ── deps: full install (dev deps) — feeds the artifact builds below ─────────
 FROM base AS deps
 COPY bunfig.toml ./
-COPY --from=manifests /closure/ ./
+COPY --from=manifests /closure/install/ ./
 RUN bun install --frozen-lockfile --filter '@discord-plays-pokemon/*'
+COPY --from=manifests /closure/workspaces/ ./
 
 # ── build: gitignored workspace dists needed by wasm-abi-test ───────────────
 FROM deps AS build

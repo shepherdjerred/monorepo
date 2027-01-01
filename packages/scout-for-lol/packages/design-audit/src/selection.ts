@@ -19,6 +19,30 @@ export type AuditSelection = {
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
+const SURFACE_WORKSPACES = {
+  public: "@scout-for-lol/frontend",
+  docs: "@scout-for-lol/docs-site",
+  app: "@scout-for-lol/app",
+} satisfies Record<AuditSurface, string>;
+
+/** Every surface needs the session backend, including both Astro proxies. */
+export function auditPreparation(surfaces: readonly AuditSurface[]) {
+  const servers = [
+    ...surfaces.map((surface) => SURFACE_WORKSPACES[surface]),
+    "@scout-for-lol/backend",
+  ];
+  return {
+    install: [
+      "@shepherdjerred/monorepo",
+      "@shepherdjerred/root-scripts",
+      "@scout-for-lol/design-audit",
+      ...servers,
+      "scout-for-lol",
+    ],
+    prerequisites: servers.map((name) => `${name}^...`),
+  };
+}
+
 function list(value: string | undefined): string[] {
   return (value ?? "")
     .split(",")
