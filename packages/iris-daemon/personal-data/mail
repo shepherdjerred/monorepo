@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import email
 import email.policy
+import functools
 import html
 import os
 import re
@@ -36,25 +37,22 @@ INBOX_SQL = (
     "WHERE l.message_id=m.ROWID AND lower(ib.url) LIKE '%/inbox'))"
 )
 
-_accts: dict[str, str | None] | None = None
 
-
+@functools.lru_cache(maxsize=1)
 def account_names() -> dict[str, str | None]:
-    global _accts
-    if _accts is None:
-        _accts = {}
-        try:
-            con = m.ro(ACCTDB)
-            rows = con.execute(
-                "SELECT a.ZIDENTIFIER id, a.ZACCOUNTDESCRIPTION d, a.ZUSERNAME u, "
-                "p.ZACCOUNTDESCRIPTION pd, p.ZUSERNAME pu "
-                "FROM ZACCOUNT a LEFT JOIN ZACCOUNT p ON p.Z_PK=a.ZPARENTACCOUNT"
-            ).fetchall()
-            for r in rows:
-                _accts[r["id"]] = r["u"] or r["pu"] or r["d"] or r["pd"]
-        except SystemExit:
-            pass
-    return _accts
+    accts: dict[str, str | None] = {}
+    try:
+        con = m.ro(ACCTDB)
+        rows = con.execute(
+            "SELECT a.ZIDENTIFIER id, a.ZACCOUNTDESCRIPTION d, a.ZUSERNAME u, "
+            "p.ZACCOUNTDESCRIPTION pd, p.ZUSERNAME pu "
+            "FROM ZACCOUNT a LEFT JOIN ZACCOUNT p ON p.Z_PK=a.ZPARENTACCOUNT"
+        ).fetchall()
+        for r in rows:
+            accts[r["id"]] = r["u"] or r["pu"] or r["d"] or r["pd"]
+    except SystemExit:
+        pass
+    return accts
 
 
 def acct_of(url: str) -> str:

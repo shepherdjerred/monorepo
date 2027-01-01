@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import _mac as m
 
 DB = os.path.join(m.HOME, "Library/Messages/chat.db")
-_raw = False
+_CONFIG = {"raw": False}
 
 
 def decode_attributed(blob: bytes | None) -> str | None:
@@ -53,7 +53,7 @@ def decode_attributed(blob: bytes | None) -> str | None:
 def show_handle(h: str | None) -> str:
     if not h:
         return "?"
-    return m.handle_to_name(h) or (h if _raw else m.mask_handle(h))
+    return m.handle_to_name(h) or (h if _CONFIG["raw"] else m.mask_handle(h))
 
 
 BASE = """
@@ -122,7 +122,6 @@ def resolve_chats(con: m.ReadOnly, who: str) -> list[int]:
 
 
 def main() -> None:
-    global _raw
     ap = argparse.ArgumentParser(prog="msgs", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--raw", action="store_true", help="show full phone numbers/emails")
@@ -146,7 +145,7 @@ def main() -> None:
     se.add_argument("text")
     se.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
-    _raw = a.raw
+    _CONFIG["raw"] = a.raw
     con = m.ro(DB)
 
     if a.cmd == "chats":

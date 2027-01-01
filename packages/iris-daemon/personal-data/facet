@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
+import functools
 import json
 import os
 import re
@@ -54,7 +55,7 @@ def token() -> str:
                     return line.split("=", 1)[1].strip().strip('"').strip("'")
     except OSError:
         pass
-    m.die("MCP_FACET_API_KEY not found in env or ~/.iris/secrets/env")
+    return m.die("MCP_FACET_API_KEY not found in env or ~/.iris/secrets/env")
 
 
 def api(method: str, path: str, params: dict[str, Any] | None = None, body: dict[str, Any] | None = None) -> Any:
@@ -80,14 +81,9 @@ def api(method: str, path: str, params: dict[str, Any] | None = None, body: dict
         m.die(f"can't reach Facet at {BASE} ({e.reason}) - is Tailscale up?")
 
 
-_ws: Any = None
-
-
+@functools.lru_cache(maxsize=1)
 def ws() -> Any:
-    global _ws
-    if _ws is None:
-        _ws = api("GET", "/workspace", {"tz": TZ})
-    return _ws
+    return api("GET", "/workspace", {"tz": TZ})
 
 
 def proj_name(pid: str | None) -> str:
@@ -112,7 +108,7 @@ def label_id(name: str) -> str:
     for label in ws()["labels"]:
         if label["name"].lower() == name.lower():
             return label["id"]
-    m.die(f"label {name!r} not found (have: {', '.join(label['name'] for label in ws()['labels'])})")
+    return m.die(f"label {name!r} not found (have: {', '.join(label['name'] for label in ws()['labels'])})")
 
 
 def items(res: Any) -> list[Any]:
@@ -145,7 +141,7 @@ def full_id(prefix: str) -> str:
     ):
         if t["id"].startswith(prefix):
             return t["id"]
-    m.die(f"no task id starting with {prefix}")
+    return m.die(f"no task id starting with {prefix}")
 
 
 _DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -236,7 +232,7 @@ def parse_due(s: str, today: dt.date | None = None) -> tuple[dt.date, dt.time | 
     """'2026-12-01', '2026-12-01 17:00', 'today', 'tomorrow 5pm', 'fri', 'next monday 9:30am', 'in 3 days'
     -> (date, time|None). The server does NOT parse due_string, so we must send concrete fields."""
     t, tm = _extract_time(s.strip().lower(), s)
-    base_today = today or dt.date.today()
+    base_today = today or dt.datetime.now().astimezone().date()
     if t in ("", "today"):
         d = base_today
     elif t == "tomorrow":
@@ -398,7 +394,7 @@ def parse_repeat(s: str, basis: str | None = None) -> tuple[str | None, str | No
                     codes.append(code)
             return f"FREQ=WEEKLY;BYDAY={','.join(codes)}", resolved_basis
 
-    m.die(
+    return m.die(
         f"can't parse repeat {s!r} "
         "(use daily/weekly/monthly/yearly, 'every[!] N days/weeks/months/years', "
         "'every[!] weekday', 'every[!] mon, wed, fri', RRULE 'FREQ=...', or 'none')"
@@ -407,7 +403,7 @@ def parse_repeat(s: str, basis: str | None = None) -> tuple[str | None, str | No
 
 def anchor_date_for_rule(rule: str, today: dt.date | None = None) -> dt.date:
     """Return today, or the nearest matching weekday (on or after today) for FREQ=WEEKLY;BYDAY=... rules."""
-    base = today or dt.date.today()
+    base = today or dt.datetime.now().astimezone().date()
     parts = dict(p.split("=", 1) for p in rule.upper().split(";") if "=" in p)
     if parts.get("FREQ") == "WEEKLY" and "BYDAY" in parts:
         target_days = {
@@ -461,7 +457,7 @@ def schedule_fields(
     today: dt.date | None = None,
 ) -> dict[str, str | None]:
     """Build Facet /tasks schedule + recurrence fields from --due, --repeat, --repeat-basis."""
-    base_today = today or dt.date.today()
+    base_today = today or dt.datetime.now().astimezone().date()
     out: dict[str, str | None] = {}
     has_due = due is not None
     due_cleared = has_due and due.strip().lower() in ("none", "clear", "")
@@ -585,7 +581,7 @@ def main() -> None:
         m.emit(ps, a.json, lambda p: f"{p['name']!s:<24} {p['id']}{' (inbox)' if p.get('is_inbox') else ''}")
     elif a.cmd == "summary":
         w = ws()
-        today = w.get("today") or dt.date.today().isoformat()
+        today = w.get("today") or dt.datetime.now().astimezone().date().isoformat()
         week = (dt.date.fromisoformat(today) + dt.timedelta(days=7)).isoformat()
         inbox = next((p["id"] for p in w["projects"] if p.get("is_inbox")), None)
         live_proj = {p["id"] for p in w["projects"] if not p["is_archived"]}
@@ -634,7 +630,7 @@ def main() -> None:
         if a.project:
             p["project_id"] = proj_id(a.project)
         if a.days is not None:
-            t0 = ws().get("today") or dt.date.today().isoformat()
+            t0 = ws().get("today") or dt.datetime.now().astimezone().date().isoformat()
             p["due_on_or_after"] = t0
             p["due_on_or_before"] = (dt.date.fromisoformat(t0) + dt.timedelta(days=a.days)).isoformat()
         rows = items(api("GET", "/tasks", p))

@@ -220,10 +220,7 @@ def main() -> None:
     cache_dir.mkdir(parents=True, exist_ok=True)
     patcher_dir = download_font_patcher(cache_dir)
 
-    patched_files: list[Path] = []
-
-    for ttf_file in ttf_files:
-        patched_files.append(patch_font(ttf_file, patcher_dir, output_dir))
+    patched_files = [patch_font(ttf_file, patcher_dir, output_dir) for ttf_file in ttf_files]
 
     print()
     print(f"Patched {len(patched_files)} fonts to {output_dir}")

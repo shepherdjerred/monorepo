@@ -23,6 +23,39 @@ select = [
   "RUF", # ruff-specific (RUF100 fails an unused or stale `# noqa`)
   "PGH003", # blanket `# type: ignore`
   "PGH004", # blanket `# noqa`
+  # Correctness, async, datetime, and bug prevention
+  "A", # flake8-builtins
+  "ASYNC", # flake8-async
+  "DTZ", # flake8-datetimez
+  "PLE", # pylint errors
+  "PLW", # pylint warnings
+  "RSE", # flake8-raise
+  "T10", # flake8-debugger
+  "YTT", # flake8-2020
+  # Idiomatic style and performance
+  "C4", # flake8-comprehensions
+  "FLY", # flynt
+  "PERF", # perflint
+  "PIE", # flake8-pie
+  "RET", # flake8-return
+  # High-signal Bandit security rules (zero false positives)
+  "S102", # exec-builtin
+  "S103", # bad-file-permissions
+  "S104", # hardcoded-bind-all-interfaces
+  "S105", # hardcoded-password-string
+  "S106", # hardcoded-password-func-arg
+  "S107", # hardcoded-password-default
+  "S108", # hardcoded-temp-file
+  "S110", # try-except-pass
+  "S112", # try-except-continue
+  "S301", # suspicious-pickle-usage
+  "S307", # suspicious-eval-usage
+  "S324", # hashlib-insecure-hash-function
+  "S501", # request-with-no-cert-validation
+  "S506", # unsafe-yaml-load
+  "S602", # subprocess-popen-with-shell-equals-true
+  "S605", # start-process-with-a-shell
+  "S701", # jinja2-autoescape-false
 ]
 
 [format]

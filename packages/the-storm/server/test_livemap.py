@@ -101,6 +101,7 @@ class LiveMapTests(unittest.TestCase):
             capture_output=True,
             text=True,
             timeout=10,
+            check=False,
         )
 
     def install(
@@ -126,6 +127,7 @@ class LiveMapTests(unittest.TestCase):
             capture_output=True,
             text=True,
             timeout=10,
+            check=False,
             **identity,
         )
 
