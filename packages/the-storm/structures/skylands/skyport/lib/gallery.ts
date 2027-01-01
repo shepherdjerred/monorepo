@@ -50,7 +50,7 @@ function deck(ctx: BuildContext, s: Style): void {
         mat.stairs("spruce_stairs", { ascend: inward(dx, dz), half: "top" }),
       );
   for (const [dx, dz] of octagonCells(6)) {
-    const stairhead = dx === -2 && dz >= -1 && dz <= 2;
+    const stairhead = [-2, -1].includes(dx) && dz >= -1 && dz <= 2;
     if (isRim(dx, dz)) {
       const axis = Math.abs(dx) > Math.abs(dz) ? "z" : "x";
       put(ctx, [dx, GALLERY, dz], mat.axis(s.beam, axis));
@@ -103,8 +103,7 @@ function beacon(ctx: BuildContext, s: Style): void {
   put(ctx, [0, GALLERY + 4, 0], "waxed_chiseled_copper");
   for (let y = GALLERY + 5; y <= GALLERY + 9; y += 1)
     put(ctx, [0, y, 0], ctx.mat.axis(s.copper.chain, "y"));
-  for (const dz of [-1, 0, 1, 2])
-    put(ctx, [-1, GALLERY + 1, dz], "spruce_fence");
+  for (const dz of [-1, 1, 2]) put(ctx, [0, GALLERY + 1, dz], "spruce_fence");
 }
 
 /** One course of the helm: hollow while it is wide, stairs where it steps in. */

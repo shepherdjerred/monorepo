@@ -114,7 +114,8 @@ function rooms(ctx: BuildContext): void {
   ctx.set(2, mid, -3, "potted_allium");
   lantern(ctx, [0, mid + 4, -3], true);
   lantern(ctx, [0, mid + 4, 1], true);
-  mastLadder(ctx, { x: 4, z: 3, top: top - 1, bottom: mid }, POST);
+  // In the corner, on the side wall: the last frame hangs right behind it.
+  ctx.fill({ x: 4, y: mid, z: 3, w: 1, h: 6, d: 1 }, "ladder[facing=west]");
   // The honey box: full vats, and the keeper's stool.
   vat(ctx, [-3, top, 0]);
   vat(ctx, [1, top, -2]);

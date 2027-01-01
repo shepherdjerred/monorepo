@@ -54,31 +54,53 @@ function basin(out: number, y: number): string {
   return out === 4 ? TRIM : PALE;
 }
 
+/**
+ * Where an upper flight is let into the wall of the pit, `u` along the flight
+ * and `w` out from the middle, so that the ledge below it stays clear.
+ */
+function recess(ctx: BuildContext, side: number): void {
+  const wall = brick(ctx);
+  for (const [u, y, w] of cellsIn([-9, UPPER - 1, 9, -2, 0, 10])) {
+    const open = w === 9 && u > -9;
+    const face = { [0]: "sandstone_wall", [-1]: TRIM }[y] ?? wall;
+    const cell = open ? ctx.AIR : face;
+    ctx.set(u * side, y, w * side, y < UPPER ? PALE : cell);
+  }
+}
+
+/** The two stairheads, where the rim is open. */
+function head(x: number, z: number): boolean {
+  const out = -z * Math.sign(x);
+  return Math.abs(x) < 9 ? out >= 9 && Math.abs(x) > 1 : out >= 8;
+}
+
+/** Two ways down, each two blocks wide, from opposite corners of the pit. */
 function ways(ctx: BuildContext): void {
   for (const side of [1, -1]) {
     const into = side > 0 ? "east" : "west";
-    const back = side > 0 ? "west" : "east";
+    recess(ctx, side);
     steps(
       ctx,
       { at: [-8 * side, -1, 8 * side], into },
-      { count: 5, half: [0, 0], base: UPPER },
+      { count: 5, half: [0, 1], base: UPPER },
     );
     steps(
       ctx,
-      { at: [5 * side, UPPER - 1, 5 * side], into: back },
-      { count: 5, half: [0, 0], base: LOWER },
+      { at: [-5 * side, UPPER - 1, 5 * side], into },
+      { count: 5, half: [-1, 0], base: LOWER },
     );
   }
-  parapet(
-    ctx,
-    [-9, 0, -9, 9, 0, 9],
-    (x, z) => far(x, z) < 9 || (Math.abs(x) === 9 && z === -8 * Math.sign(x)),
-  );
+  parapet(ctx, [-9, 0, -9, 9, 0, 9], (x, z) => far(x, z) < 9 || head(x, z));
+  for (const side of [1, -1]) ctx.set(-9 * side, 0, 9 * side, ctx.AIR);
   parapet(
     ctx,
     [-6, UPPER, -6, 6, UPPER, 6],
-    (x, z) => far(x, z) < 6 || (Math.abs(x) === 6 && z === 5 * Math.sign(x)),
+    (x, z) =>
+      far(x, z) < 6 ||
+      (Math.abs(x) === 6 && [4, 5].includes(-z * Math.sign(x))),
   );
+  // A causeway over the pool joins the two halves of the floor.
+  ctx.fill({ x: -3, y: LOWER - 1, z: 0, w: 7, h: 1, d: 1 }, TRIM);
 }
 
 /** A store's floor, walls, and the ledge above that is its ceiling. */
@@ -191,15 +213,17 @@ export function stepwell(ctx: BuildContext): void {
   shelter(ctx, 11);
   porthole(ctx, [0, 7, -11], "front");
   // One corner has slid in.
-  drift(ctx, [8, UPPER, 7], { r: 4.6, h: 4.5 });
-  lantern(ctx, [4, LOWER, 4], false);
-  lantern(ctx, [-4, LOWER, -4], false);
+  drift(ctx, [8, UPPER, 8], { r: 3.9, h: 4.5 });
+  lantern(ctx, [5, LOWER, 2], false);
+  lantern(ctx, [-5, LOWER, -2], false);
   const skin = rock(ctx);
   for (const [x, , z] of cellsIn([-12, 0, -12, 12, 0, 12])) {
     const high =
       (x + 2) / 7 +
       ctx.noise(x, z, { scale: 5, salt: 5 }) * 2 -
       (far(x, z) - 9) * 0.5;
-    bank(ctx, [x, z], far(x, z) > 9 ? Math.min(3, high) : 0, skin);
+    // No sand lies on the way to either stairhead.
+    const way = Math.abs(x) > 8 && Math.abs(z + 8.5 * Math.sign(x)) < 2;
+    bank(ctx, [x, z], !way && far(x, z) > 9 ? Math.min(3, high) : 0, skin);
   }
 }

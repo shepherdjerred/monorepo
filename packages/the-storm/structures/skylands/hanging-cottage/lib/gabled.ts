@@ -73,8 +73,8 @@ function weaver(ctx: BuildContext): void {
   ctx.set(0, y, 5, "brown_carpet");
   ctx.set(0, y, 4, "brown_carpet");
   ctx.set(1, y, 4, "brown_carpet");
-  beam(ctx, [-3, FLOOR + 5, 4], [3, FLOOR + 5, 4], POST);
-  lantern(ctx, [1, FLOOR + 4, 4], true);
+  beam(ctx, [-3, FLOOR + 5, 5], [3, FLOOR + 5, 5], POST);
+  lantern(ctx, [1, FLOOR + 4, 5], true);
 }
 
 export function gabledCottage(ctx: BuildContext): void {
@@ -83,4 +83,6 @@ export function gabledCottage(ctx: BuildContext): void {
   shell(ctx);
   weaver(ctx);
   landing(ctx, { x: 0, z: 3, bottom: FLOOR + 1 });
+  // The ridge is open in front of the ladder. The deck above keeps it dry.
+  ctx.fill({ x: 0, y: FLOOR + 8, z: 4, w: 1, h: 2, d: 1 }, ctx.AIR);
 }

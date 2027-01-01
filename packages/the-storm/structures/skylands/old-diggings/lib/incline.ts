@@ -10,7 +10,7 @@ import {
   lantern,
   porthole,
 } from "@shepherdjerred/mc-build/components/skyworks/index.ts";
-import { dig, faceRock, POST, roofLamp, timberSet } from "./rock.ts";
+import { dig, faceRock, POST, roofLamp } from "./rock.ts";
 
 /** The incline goes down along -z from here, one block for each block on. */
 const MOUTH = 3;
@@ -29,7 +29,8 @@ function cuttings(ctx: BuildContext): void {
       y >= FLOOR && ((x - 5) / 4.4) ** 2 + ((z + 3) / 5.8) ** 2 + up ** 2 < 1
     );
   });
-  dig(ctx, [1, FLOOR, END + 1, 3, FLOOR + 2, END + 3]);
+  // Level ground at the foot, as wide as the way on into the cavern.
+  dig(ctx, [-1, FLOOR, END - 1, 3, FLOOR + 2, END + 3]);
 }
 
 function foundation(ctx: BuildContext): void {
@@ -86,21 +87,25 @@ function winding(ctx: BuildContext): void {
 function incline(ctx: BuildContext): void {
   for (let z = MOUTH; z > END; z -= 1) {
     const y = z - MOUTH - 1;
-    for (const x of [-1, 1]) {
-      ctx.set(x, y, z, "cobblestone_stairs[facing=south]");
-      ctx.set(x, y - 1, z, "cobblestone");
-    }
-    ctx.set(0, y - 1, z, "cobblestone");
-    ctx.set(0, y, z, "rail[shape=ascending_south]");
+    ctx.fill({ x: -1, y: y - 1, z, w: 3, h: 1, d: 1 }, "cobblestone");
+    // Steps two wide for the miners, and the track beside them.
+    ctx.fill(
+      { x: -1, y, z, w: 2, h: 1, d: 1 },
+      "cobblestone_stairs[facing=south]",
+    );
+    ctx.set(1, y, z, "rail[shape=ascending_south]");
   }
-  for (const z of [-3, -6]) roofLamp(ctx, 0, z - MOUTH + 2, z);
-  ctx.set(0, FLOOR, END, "rail[shape=north_south]");
+  for (const z of [-3, -6]) roofLamp(ctx, 1, z - MOUTH + 2, z);
+  ctx.set(1, FLOOR, END, "rail[shape=north_south]");
 }
 
 function cavern(ctx: BuildContext): void {
   roofLamp(ctx, 5, FLOOR + 4, -2);
   roofLamp(ctx, 6, FLOOR + 3, -6);
-  timberSet(ctx, [0, FLOOR, END], "x");
+  // The last timber set stands in the walls, clear of the landing.
+  for (const x of [-2, 4])
+    ctx.fill({ x, y: FLOOR, z: END, w: 1, h: 3, d: 1 }, POST);
+  beam(ctx, [-2, FLOOR + 3, END], [4, FLOOR + 3, END], "stripped_dark_oak_log");
   ctx.fill({ x: 4, y: FLOOR, z: -4, w: 2, h: 1, d: 2 }, "cobblestone");
   ctx.set(4, FLOOR + 1, -4, "cobblestone");
   ctx.set(5, FLOOR, -2, "andesite");

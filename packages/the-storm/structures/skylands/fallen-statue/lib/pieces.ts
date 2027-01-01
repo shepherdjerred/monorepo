@@ -68,7 +68,10 @@ function bust(ctx: BuildContext): void {
   // A sash from the shoulder, and the break across the neck.
   overlay(ctx, body, {
     inside: (u, v, w) =>
-      Math.abs(u - v * 0.9 + 1.8) < 0.75 && v < 4.5 && w > 0.5 && w < 1.9,
+      Math.abs(u - v * 0.9 + 1.8) < 0.75 &&
+      Math.abs(v - 2) < 2.5 &&
+      w > 0.5 &&
+      w < 1.9,
     kit: PATINA,
   });
   ctx.set(4, 6, -6, PALE.slab ?? PALE.full);

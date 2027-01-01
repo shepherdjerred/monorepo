@@ -30,27 +30,28 @@ function doorway(ctx: BuildContext, s: Style): void {
   }
 }
 
-/** Stair to the loft along the back wall, with stores under it. */
+/** Stair to the loft along the back wall, two wide, with stores under it. */
 function loftStair(ctx: BuildContext): void {
   const { mat } = ctx;
   for (let i = 0; i < 6; i += 1) {
-    const x = -17 + i;
-    ctx.set(x, 2 + i, -23, mat.stairs("spruce_stairs", { ascend: "right" }));
-    for (let y = 2; y < 2 + i; y += 1)
-      ctx.set(
-        x,
-        y,
-        -23,
-        y === 1 + i ? "spruce_planks" : "barrel[facing=south]",
-      );
-    if (i < 5) ctx.clear({ x, y: 7, z: -23, w: 1, h: 1, d: 1 });
+    const x = -16 + i;
+    ctx.fill(
+      { x, y: 2 + i, z: -23, w: 1, h: 1, d: 2 },
+      mat.stairs("spruce_stairs", { ascend: "right" }),
+    );
+    for (let y = 2; y < 2 + i; y += 1) {
+      const store = y === 1 + i ? "spruce_planks" : "barrel[facing=south]";
+      ctx.set(x, y, -23, "spruce_planks");
+      ctx.set(x, y, -22, store);
+    }
+    if (i < 5) ctx.clear({ x, y: 7, z: -23, w: 1, h: 1, d: 2 });
   }
-  for (let x = -17; x <= -13; x += 1) ctx.set(x, 8, -22, "spruce_fence");
-  for (let x = -17; x <= -14; x += 1) ctx.set(x, 8, -24, "spruce_fence");
-  // Full posts at the stairhead leave no ledge to edge along outside the rail.
-  for (const z of [-24, -22]) ctx.set(-13, 8, z, mat.axis("spruce_log", "y"));
-  ctx.set(-18, 8, -23, "spruce_fence");
-  ctx.set(-18, 8, -22, "spruce_fence");
+  for (let z = -24; z <= -21; z += 1) ctx.set(-17, 8, z, "spruce_fence");
+  for (const z of [-24, -21]) {
+    for (let x = -16; x <= -13; x += 1) ctx.set(x, 8, z, "spruce_fence");
+    // Full posts at the stairhead leave no ledge to edge along outside the rail.
+    ctx.set(-12, 8, z, mat.axis("spruce_log", "y"));
+  }
 }
 
 /** Harbour master's counter, ledgers and charts. */
@@ -104,7 +105,7 @@ function hallCeiling(ctx: BuildContext, s: Style): void {
   for (let z = -24; z <= -16; z += 1)
     for (const x of [-16, -10]) ctx.set(x, 7, z, mat.axis(s.beam, "z"));
   // The beams stop short of the stairwell.
-  ctx.clear({ x: -17, y: 7, z: -23, w: 5, h: 1, d: 1 });
+  ctx.clear({ x: -16, y: 7, z: -23, w: 5, h: 1, d: 2 });
 }
 
 /** Loft: bunks, chart table and a reading bay behind the oriel. */

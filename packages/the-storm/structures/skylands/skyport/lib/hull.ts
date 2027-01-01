@@ -309,6 +309,9 @@ export function rigging(ctx: BuildContext, s: Style): void {
     ctx.set(0, y, -2, mat.axis(s.dark, "y"));
   for (let y = 0; y <= ENV.y - 6; y += 1)
     ctx.set(0, y, -1, mat.block("ladder", { facing: "south" }));
+  // The hatch in the belly is two long, so a climber's back clears the cloth.
+  for (let y = ENV.y - 9; y <= ENV.y - 6; y += 1)
+    if (!empty(ctx, 0, y, 0)) ctx.set(0, y, 0, ctx.AIR);
   for (let x = -5; x <= 5; x += 1)
     if (x !== 0) ctx.set(x, 6, -2, mat.axis(s.beam, "x"));
   for (const x of [-4, 4]) {

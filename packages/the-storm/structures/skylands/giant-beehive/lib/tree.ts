@@ -131,6 +131,8 @@ function wayUp(ctx: BuildContext): void {
   mastLadder(ctx, { x: 0, z: -3, top: LOW, bottom: 0 }, TIMBER);
   ctx.set(0, LOW + 1, -4, "spruce_fence");
   ctx.fill({ x: 0, y: LOW + 1, z: -3, w: 1, h: 2, d: 3 }, ctx.AIR);
+  // The comb is cut back below the lip, so the climb is never pinched.
+  ctx.fill({ x: -1, y: LOW - 1, z: -2, w: 3, h: 1, d: 1 }, ctx.AIR);
   lantern(ctx, [1, LOW + 2, -4], false);
 }
 

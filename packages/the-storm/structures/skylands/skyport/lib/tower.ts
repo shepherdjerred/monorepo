@@ -20,7 +20,7 @@ const FLOOR = 1;
 export function tower(ctx: BuildContext, s: Style): void {
   base(ctx, s);
   shaft(ctx, s);
-  spiralStair(ctx);
+  spiralStair(ctx, s);
   newel(ctx, s);
   slits(ctx, s);
   gallery(ctx, s);
@@ -45,79 +45,112 @@ function base(ctx: BuildContext, s: Style): void {
       );
 }
 
-/** Shaft: plaster panels set back between eight posts, belted in copper. */
+/** Shaft: plaster panels behind eight posts that stand proud, belted in copper. */
 function shaft(ctx: BuildContext, s: Style): void {
-  for (const [dx, dz] of octagonCells(4)) {
+  for (const [dx, dz] of octagonCells(5)) {
     if (inWell(dx, dz)) {
       const light = (dx + dz) % 2 === 0;
       put(ctx, [dx, FLOOR, dz], light ? "polished_andesite" : "polished_tuff");
-      continue;
-    }
-    for (let y = 8; y < GALLERY; y += 1) {
-      const block = shaftBlock(ctx, s, [Math.abs(dx), y, Math.abs(dz)]);
-      if (block !== null) put(ctx, [dx, y, dz], block);
-    }
+    } else if (octagon(dx, dz, 4))
+      for (let y = 8; y < GALLERY; y += 1) put(ctx, [dx, y, dz], s.plaster);
+    else frame(ctx, s, [dx, dz]);
   }
 }
 
-function shaftBlock(
+/** One column of the timber frame, on a stone foot where it is a post. */
+function frame(
+  ctx: BuildContext,
+  s: Style,
+  [dx, dz]: readonly [number, number],
+): void {
+  const [ax, az] = [Math.abs(dx), Math.abs(dz)];
+  if (isPost(ax, az)) for (const y of [6, 7]) put(ctx, [dx, y, dz], s.stone);
+  for (let y = 8; y < GALLERY; y += 1) {
+    const block = frameBlock(ctx, s, [ax, y, az]);
+    if (block !== null) put(ctx, [dx, y, dz], block);
+  }
+}
+
+const isPost = (ax: number, az: number): boolean =>
+  Math.max(ax, az) === 5 && Math.min(ax, az) === 2;
+
+/** The timber frame a block outside the plaster: posts, belts and lintels. */
+function frameBlock(
   ctx: BuildContext,
   s: Style,
   [ax, y, az]: readonly [number, number, number],
 ): Material | null {
+  if (Math.min(ax, az) > 2) return null;
   if (y === 8 || y === 16) return "waxed_oxidized_cut_copper";
-  const post = (ax === 4 && az === 2) || (ax === 2 && az === 4);
-  if (post) return ctx.mat.axis(s.frame, "y");
-  if (ax !== 4 && az !== 4) return s.plaster;
-  const lintel = y === GALLERY - 1 || y === 15;
-  return lintel ? ctx.mat.axis(s.beam, ax === 4 ? "z" : "x") : null;
+  if (isPost(ax, az)) return ctx.mat.axis(s.frame, "y");
+  return y === 15 ? ctx.mat.axis(s.beam, ax === 5 ? "z" : "x") : null;
 }
 
-/** Once round the well, four cells a side, each side starting at a corner. */
-const ROUND = [
-  ...[-2, -1, 0, 1].map((i) => [i, -2] as const),
-  ...[-2, -1, 0, 1].map((i) => [2, i] as const),
-  ...[2, 1, 0, -1].map((i) => [i, 2] as const),
-  ...[2, 1, 0, -1].map((i) => [-2, i] as const),
-];
-const CLIMB = ["right", "front", "left", "back"] as const;
+/**
+ * The climb, side by side round the well. On each side the treads follow one
+ * another along `along`, two blocks wide over `lanes`; every corner between two
+ * sides is a landing two blocks deep.
+ */
+const SIDES = [
+  { ascend: "right", along: [-1, 0, 1], lanes: [-3, -2], on: "x" },
+  { ascend: "front", along: [-1, 0, 1], lanes: [2, 3], on: "z" },
+  { ascend: "left", along: [1, 0, -1], lanes: [2, 3], on: "x" },
+  { ascend: "back", along: [1, 0, -1], lanes: [-3, -2], on: "z" },
+] as const;
+type Side = (typeof SIDES)[number];
 
-/** Spiral stair round a caged well: each side climbs three, corners rest. */
-function spiralStair(ctx: BuildContext): void {
+/** The two last sides: a short one, then one that comes up inside the lamp room. */
+const LAST = [
+  { ...SIDES[2], along: [1, 0] },
+  { ...SIDES[3], lanes: [-2, -1] },
+] as const;
+
+function spiralStair(ctx: BuildContext, s: Style): void {
   let y = FLOOR;
-  for (let step = 1; step <= 32; step += 1) {
-    const i = step % ROUND.length;
-    const [dx, dz] = ROUND[i] ?? [0, 0];
-    if (i % 4 === 0) put(ctx, [dx, y, dz], "spruce_planks");
-    else {
-      y += 1;
-      const ascend = CLIMB[Math.floor(i / 4)] ?? "right";
-      put(ctx, [dx, y, dz], ctx.mat.stairs("spruce_stairs", { ascend }));
-      put(
-        ctx,
-        [dx, y - 1, dz],
-        ctx.mat.stairs("spruce_stairs", {
-          ascend: OPPOSITE[ascend],
-          half: "top",
-        }),
-      );
-    }
-    if (step > 3 && step <= 3 + ROUND.length)
-      cage(ctx, [dx, FLOOR + 1 + 3 * Math.floor(step / 4), dz]);
+  for (const side of [...SIDES, SIDES[0], SIDES[1], ...LAST]) {
+    flight(ctx, side, y);
+    y += side.along.length;
+    if (y < GALLERY) corner(ctx, side, y);
   }
+  // The last landing runs on to the foot of the last flight.
+  for (const dz of [2, 3]) put(ctx, [-1, GALLERY - 3, dz], "spruce_planks");
+  // Beside it the well is walled up, so there is no gap to fall into.
+  for (let level = GALLERY - 3; level < GALLERY; level += 1)
+    for (const dz of [-1, 0, 1]) put(ctx, [-3, level, dz], s.plaster);
 }
 
-/** Bars from the foot of a flight and all the way up, so nobody falls down the well. */
-function cage(
-  ctx: BuildContext,
-  [dx, from, dz]: readonly [dx: number, y: number, dz: number],
-): void {
-  const rx = Math.max(-1, Math.min(1, dx));
-  const rz = Math.max(-1, Math.min(1, dz));
-  for (let y = from; y < GALLERY; y += 1) put(ctx, [rx, y, rz], "iron_bars");
+type Flight = Omit<Side, "along" | "lanes"> & {
+  along: readonly number[];
+  lanes: readonly number[];
+};
+
+/** One flight up from a floor whose blocks are at `from`. */
+function flight(ctx: BuildContext, side: Flight, from: number): void {
+  const { ascend } = side;
+  const under = { ascend: OPPOSITE[ascend], half: "top" } as const;
+  for (const [i, step] of side.along.entries())
+    for (const lane of side.lanes) {
+      const [dx, dz] = side.on === "x" ? [step, lane] : [lane, step];
+      const y = from + 1 + i;
+      put(ctx, [dx, y, dz], ctx.mat.stairs("spruce_stairs", { ascend }));
+      if (y > FLOOR + 1)
+        put(ctx, [dx, y - 1, dz], ctx.mat.stairs("spruce_stairs", under));
+    }
 }
 
-/** The newel: one mast up the middle of the cage, lit by copper bulbs. */
+/** The landing at the head of a flight, in the corner it climbs towards. */
+function corner(ctx: BuildContext, side: Flight, y: number): void {
+  const turn = { right: [1, -1], front: [1, 1], left: [-1, 1], back: [-1, -1] };
+  const [cx = 0, cz = 0] = turn[side.ascend];
+  for (const a of [2, 3])
+    for (const b of [2, 3])
+      if (a + b < 6) put(ctx, [cx * a, y, cz * b], "spruce_planks");
+}
+
+/**
+ * The newel: one mast up the middle, lit by copper bulbs, in a cage of bars.
+ * The bars start at the foot of the flight they guard.
+ */
 function newel(ctx: BuildContext, s: Style): void {
   for (let y = FLOOR + 1; y < GALLERY; y += 1)
     put(
@@ -127,6 +160,20 @@ function newel(ctx: BuildContext, s: Style): void {
         ? ctx.mat.block("waxed_copper_bulb", { lit: "true" })
         : ctx.mat.axis(s.dark, "y"),
     );
+  for (const [dx, from, dz] of [
+    [-1, 2, -1],
+    [0, 2, -1],
+    [1, 2, -1],
+    [1, 5, 0],
+    [1, 5, 1],
+    [0, 8, 1],
+    [-1, 8, 1],
+    [-1, 11, 0],
+  ] as const) {
+    // The last flight climbs over the western bars.
+    const to = dx < 0 ? GALLERY - 3 - dz : GALLERY;
+    for (let y = from; y < to; y += 1) put(ctx, [dx, y, dz], "iron_bars");
+  }
 }
 
 /** The side away from the quay: two buttresses, a barred slit, a wood store. */
@@ -142,7 +189,6 @@ function rear(ctx: BuildContext, s: Style): void {
   for (const y of [4, 5]) {
     put(ctx, [0, y, -5], ctx.AIR);
     put(ctx, [0, y, -4], "iron_bars");
-    put(ctx, [0, y, -3], "iron_bars");
   }
   put(ctx, [0, 3, -5], "waxed_cut_copper");
   put(ctx, [0, 6, -5], "waxed_cut_copper");
@@ -172,13 +218,13 @@ function rear(ctx: BuildContext, s: Style): void {
 /** Slit windows follow the climb. */
 function slits(ctx: BuildContext, s: Style): void {
   for (const [dx, dz, y] of [
-    [0, 3, 10],
-    [3, 0, 12],
-    [0, 3, 20],
-    [3, 0, 19],
-    [-3, 0, 21],
-    [0, -3, 11],
-    [0, -3, 20],
+    [0, 4, 10],
+    [4, 0, 11],
+    [0, 4, 20],
+    [4, 0, 19],
+    [-4, 0, 12],
+    [0, -4, 11],
+    [0, -4, 18],
   ] as const) {
     for (let k = 0; k < 3; k += 1) put(ctx, [dx, y + k, dz], s.glass);
     put(

@@ -226,6 +226,20 @@ function sealDomes(house: House): void {
   }
 }
 
+/** How far a deck on posts reaches out from the door of a house on stilts. */
+const DECK = 2;
+
+/** A landing before the door, so that nobody opens it over the steps. */
+function landing(house: House): void {
+  const { ctx, palette, floor } = house;
+  const { x, z } = house.door;
+  const at = { x: x - 1, y: floor - 1, z: z + 1 };
+  ctx.fill({ ...at, w: 3, h: 1, d: DECK }, palette.planks);
+  for (const side of [-1, 1])
+    for (let y = 0; y < floor - 1; y += 1)
+      ctx.set(x + side, y, z + DECK, palette.fence);
+}
+
 /** A wooden door a villager can open, and steps down to the ground. */
 export function door(house: House): void {
   const { ctx, palette, floor, style } = house;
@@ -242,11 +256,14 @@ export function door(house: House): void {
     );
   for (const [cx, cy, cz] of cellsIn([x, floor, z + 1, x, floor + 2, z + 1]))
     if (style.relief === 1) ctx.set(cx, cy, cz, ctx.AIR);
+  const [deck, side] = style.stilts === true ? [DECK, 1] : [0, 0];
+  if (deck > 0) landing(house);
   for (let i = 1; i <= floor; i += 1) {
     const step = ctx.mat.stairs(palette.stairs, { ascend: BEHIND.front });
-    ctx.set(x, floor - i, z + i, step);
+    const at = { x: x - side, z: z + deck + i, w: 1 + 2 * side, d: 1 };
+    ctx.fill({ ...at, y: floor - i, h: 1 }, step);
     for (let y = floor - i - 1; y >= -1; y -= 1)
-      ctx.set(x, y, z + i, palette.base);
+      ctx.fill({ ...at, y, h: 1 }, palette.base);
   }
   const run = house.runs().find((r) => doorIn(house, r) !== null);
   if (run === undefined) throw new Error("The door is in no wall");

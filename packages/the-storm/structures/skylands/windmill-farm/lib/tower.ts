@@ -116,7 +116,7 @@ function furnish(ctx: BuildContext): void {
   lantern(ctx, [2, 9, Z + 1], true);
   ctx.set(3, 6, Z + 1, "hay_block");
   ctx.set(-3, 6, Z + 1, "composter[level=6]");
-  ctx.set(-2, 6, Z + 2, "grindstone[face=floor,facing=south]");
+  ctx.set(0, 6, Z + 3, "grindstone[face=floor,facing=north]");
   // The loft is where the miller sleeps, next to the turning shaft.
   lantern(ctx, [-2, 13, Z + 1], true);
   ctx.set(1, 11, Z + 2, "spruce_slab[type=bottom]");

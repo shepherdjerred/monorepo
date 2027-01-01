@@ -64,7 +64,7 @@ function grotto(ctx: BuildContext): void {
   const wall = crust(ctx);
   cut(
     ctx,
-    [-8, -5, -9, 8, -1, -3],
+    [-8, -4, -9, 8, -1, -3],
     (x, y, z) =>
       ((x - 1) / 6.4) ** 2 + ((z + 5) / 3.4) ** 2 + ((y + 4) / 2.9) ** 2 < 1,
   );
@@ -75,16 +75,17 @@ function grotto(ctx: BuildContext): void {
     { top: -5, lip: wall },
   );
   // Steps down from the hall, past the back door.
-  ctx.fill({ x: -4, y: 0, z: -2, w: 3, h: 3, d: 3 }, "stone_bricks");
+  ctx.fill({ x: -5, y: 0, z: -3, w: 4, h: 3, d: 4 }, "stone_bricks");
   ctx.fill(
-    { x: -4, y: 3, z: -2, w: 3, h: 1, d: 3 },
+    { x: -5, y: 3, z: -3, w: 4, h: 1, d: 4 },
     "waxed_oxidized_cut_copper_slab[type=bottom]",
   );
   for (let i = 0; i < 4; i += 1) {
     const [y, z] = [-1 - i, -i];
-    ctx.fill({ x: -3, y, z, w: 1, h: i === 0 ? 3 : 4, d: 1 }, ctx.AIR);
-    ctx.set(-3, y - 1, z, "stone_bricks");
-    ctx.set(-3, y, z, "stone_brick_stairs[facing=south]");
+    const tread = { x: -4, y, z, w: 2, h: 1, d: 1 };
+    ctx.fill({ ...tread, h: i === 0 ? 3 : 4 }, ctx.AIR);
+    ctx.fill({ ...tread, y: y - 1 }, "stone_bricks");
+    ctx.fill(tread, "stone_brick_stairs[facing=south]");
   }
   // Daylight falls on the pool through a hole with a kerb round it.
   for (const [x, , z] of cellsIn([-1, 0, -9, 5, 0, -2])) {
@@ -98,7 +99,7 @@ function grotto(ctx: BuildContext): void {
 export function bathHouse(ctx: BuildContext): void {
   grotto(ctx);
   hall(ctx);
-  ctx.fill({ x: -3, y: 0, z: 1, w: 1, h: 2, d: 1 }, ctx.AIR);
+  ctx.fill({ x: -4, y: 0, z: 1, w: 2, h: 2, d: 1 }, ctx.AIR);
   bubbles(ctx, [0, -1, 4], 2);
   vent(ctx, [7, 0, -1], 5);
   lantern(ctx, [-3, -4, -8], false);

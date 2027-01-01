@@ -44,7 +44,7 @@ function ways(ctx: BuildContext): void {
     { x: 0, z: 9, top: 0, dx: 0, dz: -1, ascend: "front" },
     { x: -7, z: 0, top: -2, dx: 1, dz: 0, ascend: "left" },
     { x: 0, z: -6, top: -4, dx: 0, dz: 1, ascend: "back" },
-    { x: 4, z: -1, top: -6, dx: -1, dz: 0, ascend: "right" },
+    { x: 0, z: 4, top: -6, dx: 0, dz: -1, ascend: "front" },
   ] as const;
   for (const { x, z, top, dx, dz, ascend } of flights) {
     const stair = ctx.mat.stairs("cobblestone_stairs", { ascend });
@@ -116,7 +116,7 @@ function adit(ctx: BuildContext): void {
   ] as const)
     if (ctx.get(x, y, z) === ctx.AIR && ctx.get(x, y - 1, z) !== ctx.AIR)
       lantern(ctx, [x, y, z], false);
-  ctx.set(1, FLOOR, 2, "cauldron");
+  ctx.set(-3, FLOOR, 0, "cauldron");
   ctx.set(-3, FLOOR, -2, "barrel[facing=up]");
 }
 

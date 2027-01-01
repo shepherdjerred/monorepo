@@ -153,29 +153,28 @@ function doorway(ctx: BuildContext): void {
 }
 
 /**
- * A short stack on the shoulder of the mound. The hearth below it is cold: a
- * ladder runs up the flue to a ledge where the beekeeper hides the good honey.
+ * A broad stack on the shoulder of the mound. The hearth below it is cold: one
+ * can step in beside the ashes, where rungs run up the side of the flue to a
+ * ledge. The beekeeper hides the good honey there.
  */
 function chimney(ctx: BuildContext, rubble: Material): void {
   const { mat } = ctx;
-  for (const [x, y, z] of cellsIn([0, 3, -6, 3, 6, -4]))
-    if (y <= 4 || x < 3) ctx.set(x, y, z, rubble);
-  for (let y = 0; y <= 6; y += 1) {
-    ctx.set(1, y, -6, rubble);
-    ctx.set(1, y, -5, mat.block("ladder", { facing: "south" }));
-  }
-  ctx.set(2, 4, -5, mat.block("chest", { facing: "west" }));
-  ctx.set(2, 5, -5, mat.block("cobblestone_slab", { type: "top" }));
-  ctx.set(3, 5, -5, mat.stairs("cobblestone_stairs", { ascend: "left" }));
+  for (const [x, y, z] of cellsIn([-1, 3, -6, 2, 6, -4]))
+    ctx.set(x, y, z, rubble);
+  for (const x of [0, 1])
+    ctx.fill({ x, y: 0, z: -6, w: 1, h: 3, d: 1 }, rubble);
+  // The flue is two wide: rungs on one side, room for the climber on the other.
+  ctx.fill({ x: 0, y: 0, z: -5, w: 2, h: 7, d: 1 }, ctx.AIR);
+  ctx.fill(
+    { x: 0, y: 0, z: -5, w: 1, h: 5, d: 1 },
+    mat.block("ladder", { facing: "east" }),
+  );
+  ctx.fill({ x: 0, y: 4, z: -4, w: 1, h: 2, d: 1 }, ctx.AIR);
+  ctx.set(1, 4, -4, mat.block("chest", { facing: "west" }));
+  ctx.set(1, 5, -4, mat.block("cobblestone_slab", { type: "top" }));
   // A cap on four posts keeps the rain out of it.
-  ctx.set(1, 8, -5, "cobblestone_slab[type=bottom]");
-  for (const [x, z] of [
-    [0, -5],
-    [2, -5],
-    [1, -6],
-    [1, -4],
-  ] as const) {
-    ctx.set(x, 7, z, "cobblestone_wall");
+  for (const [x, , z] of cellsIn([-1, 8, -6, 2, 8, -4])) {
+    if (x !== 0 && x !== 1 && z !== -5) ctx.set(x, 7, z, "cobblestone_wall");
     ctx.set(x, 8, z, "cobblestone_slab[type=bottom]");
   }
 }
