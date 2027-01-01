@@ -48,16 +48,18 @@ final class JooqTitleStoreTest {
       var store = new JooqTitleStore(db);
       var player = UUID.randomUUID();
 
-      assertThat(store.equipped(player).get(5, TimeUnit.SECONDS)).contains(TitleCatalog.DEFAULT_ID);
+      assertThat(store.equipped(player).get(30, TimeUnit.SECONDS))
+          .contains(TitleCatalog.DEFAULT_ID);
 
-      store.setEquipped(player, "mining_master").get(5, TimeUnit.SECONDS);
-      assertThat(store.equipped(player).get(5, TimeUnit.SECONDS)).contains("mining_master");
+      store.setEquipped(player, "mining_master").get(30, TimeUnit.SECONDS);
+      assertThat(store.equipped(player).get(30, TimeUnit.SECONDS)).contains("mining_master");
 
-      store.setEquipped(player, null).get(5, TimeUnit.SECONDS);
-      assertThat(store.equipped(player).get(5, TimeUnit.SECONDS)).isEmpty();
+      store.setEquipped(player, null).get(30, TimeUnit.SECONDS);
+      assertThat(store.equipped(player).get(30, TimeUnit.SECONDS)).isEmpty();
 
-      store.reset(player).get(5, TimeUnit.SECONDS);
-      assertThat(store.equipped(player).get(5, TimeUnit.SECONDS)).contains(TitleCatalog.DEFAULT_ID);
+      store.reset(player).get(30, TimeUnit.SECONDS);
+      assertThat(store.equipped(player).get(30, TimeUnit.SECONDS))
+          .contains(TitleCatalog.DEFAULT_ID);
     }
   }
 

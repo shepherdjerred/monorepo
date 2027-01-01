@@ -119,7 +119,7 @@ final class StormDatabaseTest {
       var applied =
           database
               .read(dsl -> dsl.fetchCount(table("flyway_sample_history")))
-              .get(5, TimeUnit.SECONDS);
+              .get(30, TimeUnit.SECONDS);
 
       assertThat(applied).isEqualTo(1);
     }

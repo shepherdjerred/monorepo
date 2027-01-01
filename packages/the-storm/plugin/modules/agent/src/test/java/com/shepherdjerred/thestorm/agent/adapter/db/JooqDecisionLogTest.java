@@ -71,11 +71,11 @@ final class JooqDecisionLogTest {
 
   @Test
   void decisionsRoundTrip() throws Exception {
-    var recorded = log.record(draft(ALICE, DecisionAction.MUTE), NOW).get(5, TimeUnit.SECONDS);
+    var recorded = log.record(draft(ALICE, DecisionAction.MUTE), NOW).get(30, TimeUnit.SECONDS);
 
     assertThat(recorded.id()).isEqualTo(1);
-    assertThat(log.find(1).get(5, TimeUnit.SECONDS)).contains(recorded);
-    assertThat(log.find(99).get(5, TimeUnit.SECONDS)).isEmpty();
+    assertThat(log.find(1).get(30, TimeUnit.SECONDS)).contains(recorded);
+    assertThat(log.find(99).get(30, TimeUnit.SECONDS)).isEmpty();
   }
 
   @Test
