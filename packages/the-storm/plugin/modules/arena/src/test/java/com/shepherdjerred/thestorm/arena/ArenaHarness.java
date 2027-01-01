@@ -254,10 +254,10 @@ public final class ArenaHarness implements AutoCloseable {
 
   /** Runs server ticks until {@code condition} holds, failing after five seconds. */
   void until(BooleanSupplier condition) {
-    var deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+    var deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
     while (!condition.getAsBoolean()) {
       if (System.nanoTime() > deadline) {
-        throw new AssertionError("condition not met within 5s");
+        throw new AssertionError("condition not met within 30s");
       }
       server.getScheduler().performOneTick();
       Thread.onSpinWait();

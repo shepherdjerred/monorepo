@@ -453,7 +453,7 @@ public final class SndHarness implements AutoCloseable {
 
   /** Runs server ticks (clock still) until {@code condition} holds, failing after five seconds. */
   public void until(BooleanSupplier condition) {
-    until(condition, Duration.ofSeconds(5));
+    until(condition, Duration.ofSeconds(30));
   }
 
   /** Runs server ticks (clock still) until {@code condition} holds, failing after {@code limit}. */

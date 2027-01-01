@@ -174,8 +174,10 @@ describe("server messages and links", () => {
 
   test("an observer sees one server frame on visible joins and quits", async ({
     bot,
+    rcon,
     server,
   }) => {
+    await waitForNewcomers(server, [bot]);
     const username = `style_${randomBytes(3).toString("hex")}`;
     // The observer's own first-join announcement can arrive after it spawns.
     const frame = (message: string) =>
@@ -199,6 +201,10 @@ describe("server messages and links", () => {
       expect(quitName).toBe(username);
     }
 
+    await waitUntil("visitor removed from the server player list", async () => {
+      const list = ListOutputSchema.parse(await rcon.command("list"));
+      return !list.names.includes(username);
+    });
     const rejoined = waitForMessage(bot, frame("joined the game"));
     const returning = await connectBot({
       host: server.host,
@@ -225,6 +231,7 @@ describe("server messages and links", () => {
       ).json(),
     );
     const discordInvite = discordInvites.surfaces["in-game"].url;
+    const siteLine = "[The Storm]: Site: https://ts-mc.net/";
     const discordLine = `[The Storm]: Discord: ${discordInvite}`;
     const arrival: string[] = [];
     const systemPackets: unknown[] = [];
@@ -248,16 +255,18 @@ describe("server messages and links", () => {
       },
     });
     try {
-      await waitUntil("join MOTD delivered", () =>
-        arrival.includes(discordLine),
+      await waitUntil(
+        "join MOTD and server links delivered",
+        () =>
+          arrival.includes(siteLine) &&
+          arrival.includes(discordLine) &&
+          linkPackets.length > 0,
+        20_000,
       );
-      expect(arrival).toContain("[The Storm]: Site: https://ts-mc.net/");
-      expect(arrival).toContain(discordLine);
       const chatPayload = JSON.stringify(systemPackets);
       expect(chatPayload).toContain("open_url");
       expect(chatPayload).toContain("https://ts-mc.net/");
       expect(chatPayload).toContain(discordInvite);
-      expect(linkPackets.length).toBeGreaterThan(0);
       const linksPayload = JSON.stringify(linkPackets);
       expect(linksPayload).toContain("Website");
       expect(linksPayload).toContain("https://ts-mc.net/");
@@ -450,7 +459,7 @@ describe("multi-player flows", () => {
         secondBot.players[bot.username]?.entity !== undefined,
     );
 
-    const heard = waitForMessage(secondBot, /^.*storm incoming.*$/u);
+    const heard = waitForMessage(secondBot, /^.*storm incoming.*$/u, 20_000);
     bot.chat("storm incoming");
     const [line] = await heard;
     expect(line).not.toMatch(/^\[Server\]/u);

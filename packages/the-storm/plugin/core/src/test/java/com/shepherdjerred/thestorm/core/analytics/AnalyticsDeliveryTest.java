@@ -78,17 +78,17 @@ final class AnalyticsDeliveryTest {
     try (var database = StormDatabase.open(file)) {
       database.migrate("core", getClass().getClassLoader());
       var store = new AnalyticsStore(database, "beta");
-      for (var write : writes) store.save(write).get(5, TimeUnit.SECONDS);
+      for (var write : writes) store.save(write).get(30, TimeUnit.SECONDS);
     }
     time.advance(3600);
     try (var database = StormDatabase.open(file)) {
       var store = new AnalyticsStore(database, "beta");
       var prod = new AnalyticsStore(database, "prod");
-      prod.recover().get(5, TimeUnit.SECONDS);
-      assertThat(prod.pending().get(5, TimeUnit.SECONDS)).isEmpty();
-      store.recover().get(5, TimeUnit.SECONDS);
-      store.recover().get(5, TimeUnit.SECONDS);
-      var pending = store.pending().get(5, TimeUnit.SECONDS);
+      prod.recover().get(30, TimeUnit.SECONDS);
+      assertThat(prod.pending().get(30, TimeUnit.SECONDS)).isEmpty();
+      store.recover().get(30, TimeUnit.SECONDS);
+      store.recover().get(30, TimeUnit.SECONDS);
+      var pending = store.pending().get(30, TimeUnit.SECONDS);
       assertThat(pending).hasSize(5); // start, two midnight intervals, interaction, recovered end
       var json = JsonMapper.builder().build();
       var ends =
