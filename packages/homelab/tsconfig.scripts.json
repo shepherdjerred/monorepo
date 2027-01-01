@@ -106,6 +106,7 @@
     "scripts/zfs-pg-recordsize.test.ts",
     "scripts/zfs-pv-selinux-mount-options.ts",
     "scripts/zfs-pv-selinux-mount-options.test.ts",
+    "scripts/seaweedfs-backup-policy.ts",
     "scripts/seaweedfs/*.ts",
     "scripts/platform-desired-state.ts",
     "scripts/tofu/tofu-stack-manifest.ts",
@@ -127,6 +128,7 @@
     "scripts/tofu/credential-handoff.ts",
     "scripts/tofu/credential-handoff.test.ts",
     "scripts/tofu/application-secrets.integration.test.ts",
-    "scripts/network-policy/*.ts"
+    "scripts/network-policy/*.ts",
+    "scripts/velero/*.ts"
   ]
 }

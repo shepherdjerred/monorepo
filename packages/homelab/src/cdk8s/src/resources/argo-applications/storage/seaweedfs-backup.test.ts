@@ -3,6 +3,7 @@ import path from "node:path";
 import { parseAllDocuments } from "yaml";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
+import { parseBackupPolicy } from "homelab/scripts/seaweedfs-backup-policy.ts";
 import {
   literalAttribute,
   parseSynthesizedConfiguration,
@@ -208,7 +209,7 @@ describe("SeaweedFS backup to Backblaze", () => {
     );
   });
 
-  test("filer.backup copies /buckets except the excluded ones, with the Backblaze key", () => {
+  test("filer.backup excludes whole buckets and only the Delivery sites directory", () => {
     const resources = synthesize();
     const deployment = resources.find(
       (resource) => resource.kind === "Deployment",
@@ -226,10 +227,29 @@ describe("SeaweedFS backup to Backblaze", () => {
       ?.replace("-filerExcludePaths=", "")
       .split(",");
     expect(excluded?.toSorted()).toEqual(
-      Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS)
-        .map((bucket) => `/buckets/${bucket}`)
-        .toSorted(),
+      [
+        ...Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS).map(
+          (bucket) => `/buckets/${bucket}`,
+        ),
+        "/buckets/delivery-artifacts/sites",
+      ].toSorted(),
     );
+    const policy = parseBackupPolicy(container?.args ?? []);
+    for (const key of [
+      "sites/scout-frontend/a.tar",
+      "sites/sjer-red/b.tar.zst",
+    ]) {
+      expect(policy.excludes("delivery-artifacts", key)).toBe(true);
+      expect(policy.excludes("scout-prod", key)).toBe(false);
+    }
+    for (const key of [
+      "sites-other/archive.tar",
+      "platform/sites/archive.tar",
+      "charts/a.tgz",
+      "configuration/a.json",
+    ]) {
+      expect(policy.excludes("delivery-artifacts", key)).toBe(false);
+    }
 
     // filer.backup holds no Backblaze or crypt secret at all.
     expect(container?.env.every((env) => env.valueFrom === undefined)).toBe(

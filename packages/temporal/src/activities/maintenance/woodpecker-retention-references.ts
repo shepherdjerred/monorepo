@@ -1,4 +1,9 @@
 import { z } from "zod/v4";
+import {
+  artifactPipelineNumber,
+  type ResolveImage,
+  type VerifyMirror,
+} from "./woodpecker-retention/provenance.ts";
 import type { RetentionRepo } from "#shared/woodpecker-retention.ts";
 import type { RetentionRequest } from "./woodpecker-retention-client.ts";
 import { RetentionPipelineSchema } from "#shared/woodpecker-retention.ts";
@@ -34,15 +39,11 @@ const ListSchema = z.object({
   items: z.array(z.unknown()),
 });
 
-/** CI publisher offsets Woodpecker numbers by 1,000,000 (pipeline/emit.ts). */
-export function artifactPipelineNumber(version: string): number | undefined {
-  const match = /^2\.0\.0-(\d+)(?:@sha256:[a-f0-9]{64})?$/.exec(version);
-  if (match === null) return undefined;
-  const number = Number(match[1]) - 1_000_000;
-  return Number.isSafeInteger(number) && number > 0 ? number : undefined;
-}
-
-type ArtifactInventory = { numbers: Set<number>; reasons: Set<string> };
+type ArtifactInventory = {
+  numbers: Set<number>;
+  reasons: Set<string>;
+  images: Set<string>;
+};
 
 function applicationRepositoryHost(identifier: string): string | undefined {
   if (
@@ -79,7 +80,20 @@ function addArtifact(
   } else inventory.numbers.add(number);
 }
 
-function observeApplication(raw: unknown, inventory: ArtifactInventory) {
+function firstPartyChartHost(host: string, chart: string | undefined) {
+  return (
+    host === "charts.tailnet-1a49.ts.net" ||
+    host === "charts.charts.svc.cluster.local" ||
+    host === "chartmuseum.tailnet-1a49.ts.net" ||
+    (host === "registry-1.docker.io" && chart === "charts-bootstrap")
+  );
+}
+
+async function observeApplication(
+  raw: unknown,
+  inventory: ArtifactInventory,
+  mirror?: VerifyMirror,
+) {
   const app = ApplicationSchema.parse(raw);
   if (app.metadata.name === "apps") return;
   if (app.spec.source === undefined) {
@@ -95,14 +109,15 @@ function observeApplication(raw: unknown, inventory: ArtifactInventory) {
     );
     return;
   }
-  const firstPartyChartHost =
-    repositoryHost === "charts.tailnet-1a49.ts.net" ||
-    repositoryHost === "charts.charts.svc.cluster.local" ||
-    repositoryHost === "chartmuseum.tailnet-1a49.ts.net" ||
-    (repositoryHost === "registry-1.docker.io" &&
-      app.spec.source.chart === "charts-bootstrap");
-  if (!firstPartyChartHost) return;
+  if (!firstPartyChartHost(repositoryHost, app.spec.source.chart)) return;
   const actual = app.status?.sync?.revision;
+  const { chart, repoURL, targetRevision } = app.spec.source;
+  if (
+    chart !== undefined &&
+    actual === targetRevision &&
+    (await mirror?.(app.metadata.name, chart, repoURL, actual)) === true
+  )
+    return;
   if (actual === undefined)
     inventory.reasons.add(
       `Application ${app.metadata.name} has no deployed revision`,
@@ -131,6 +146,14 @@ function observeContainers(
   ]) {
     if (!/^(?:docker\.io|ghcr\.io)\/shepherdjerred\//u.test(container.image))
       continue;
+    if (
+      /^(?:docker\.io|ghcr\.io)\/shepherdjerred\/[^:@]+(?::selected)?@/u.test(
+        container.image,
+      )
+    ) {
+      inventory.images.add(container.image);
+      continue;
+    }
     addArtifact(
       container.image.split(":").slice(1).join(":"),
       inventory,
@@ -156,10 +179,18 @@ async function readInventory(path: string, read: RetentionRequest) {
   );
 }
 
-export async function deployedArtifactReferences(read: RetentionRequest) {
+export async function deployedArtifactReferences(
+  read: RetentionRequest,
+  lookup?: {
+    resolve: ResolveImage;
+    repositoryId: number;
+    mirror?: VerifyMirror | undefined;
+  },
+) {
   const inventory: ArtifactInventory = {
     numbers: new Set(),
     reasons: new Set(),
+    images: new Set(),
   };
   for (const path of [
     "/api/v1/pods",
@@ -167,9 +198,16 @@ export async function deployedArtifactReferences(read: RetentionRequest) {
     "/apis/argoproj.io/v1alpha1/namespaces/argocd/applications",
   ]) {
     for (const raw of await readInventory(path, read)) {
-      if (path.includes("argoproj.io")) observeApplication(raw, inventory);
+      if (path.includes("argoproj.io"))
+        await observeApplication(raw, inventory, lookup?.mirror);
       else observeContainers(raw, path, inventory);
     }
+  }
+  for (const image of inventory.images) {
+    const pipeline = await lookup?.resolve(image, lookup.repositoryId);
+    if (pipeline === undefined)
+      inventory.reasons.add(`Unresolved image: ${image}`);
+    else for (const number of pipeline) inventory.numbers.add(number);
   }
   if (inventory.numbers.size === 0)
     inventory.reasons.add(
@@ -186,7 +224,11 @@ export async function retentionReferences(
   repo: RetentionRepo,
   woodpecker: RetentionRequest,
   github: RetentionRequest,
-  kubernetes: RetentionRequest,
+  deployment: {
+    kubernetes: RetentionRequest;
+    resolve?: ResolveImage;
+    mirror?: VerifyMirror;
+  },
 ) {
   const heads = new Set<string>();
   for (let page = 1; page <= 100; page++) {
@@ -219,7 +261,16 @@ export async function retentionReferences(
         `No deployed artifact ownership resolver for ${repo.full_name}`,
       ],
     };
-  const deployed = await deployedArtifactReferences(kubernetes);
+  const deployed = await deployedArtifactReferences(
+    deployment.kubernetes,
+    deployment.resolve === undefined
+      ? undefined
+      : {
+          resolve: deployment.resolve,
+          mirror: deployment.mirror,
+          repositoryId: repo.id,
+        },
+  );
   return {
     heads,
     numbers: deployed.numbers,

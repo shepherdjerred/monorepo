@@ -14,6 +14,8 @@ import {
   getPvcBackupLabels,
   getPvcBackupPolicy,
   PVC_BACKUP_POLICY,
+  PvcBackupPolicyEntrySchema,
+  RECOVERY_PROFILES,
   pvcBackupPolicyKey,
 } from "./pvc-backup-policy.ts";
 import {
@@ -62,6 +64,60 @@ const ValidatingAdmissionPolicySchema = z.object({
 });
 
 const tempDirectories: string[] = [];
+
+it("requires a recovery boundary for each protected volume", () => {
+  const db = getPvcBackupPolicy("scout-prod", "pgdata-scout-prod-postgresql-0");
+  expect(db.recoveryProfile).toBe("postgresql");
+  for (const recoveryProfile of [undefined, "mixed", "scout-lake"]) {
+    expect(
+      PvcBackupPolicyEntrySchema.safeParse({ ...db, recoveryProfile }).success,
+    ).toBe(false);
+  }
+  for (const entry of PVC_BACKUP_POLICY) {
+    if (entry.backup !== "enabled") continue;
+    if (!entry.recoveryProfile) throw new Error(entry.name);
+    const recovery = RECOVERY_PROFILES[entry.recoveryProfile];
+    expect(recovery.objective).not.toBe("");
+    expect(recovery.source).not.toBe("");
+  }
+});
+
+it.each(["scout-prod", "scout-beta"])(
+  "keeps %s covered pending independent recovery",
+  (stage) => {
+    expect(getPvcBackupPolicy(stage, "scout-storage-claim")).toMatchObject({
+      backup: "enabled",
+      recoveryProfile: "scout-lake",
+    });
+    const exclusion = {
+      ...getPvcBackupPolicy(stage, "scout-storage-claim"),
+      backup: "disabled",
+    };
+    expect(PvcBackupPolicyEntrySchema.safeParse(exclusion).success).toBe(false);
+    const sha256 = "a".repeat(64);
+    const other = stage === "scout-prod" ? "scout-beta" : "scout-prod";
+    expect(
+      PvcBackupPolicyEntrySchema.safeParse({
+        ...exclusion,
+        recoveryReceipt: { namespace: other, sha256 },
+      }).success,
+    ).toBe(false);
+    expect(
+      getPvcBackupLabels(
+        PvcBackupPolicyEntrySchema.parse({
+          ...exclusion,
+          recoveryReceipt: { namespace: stage, sha256 },
+        }),
+      )["velero.io/exclude-from-backup"],
+    ).toBe("true");
+    expect(
+      getPvcBackupPolicy(stage, `pgdata-${stage}-postgresql-0`),
+    ).toMatchObject({
+      backup: "enabled",
+      recoveryProfile: "postgresql",
+    });
+  },
+);
 
 afterEach(async () => {
   await Promise.all(

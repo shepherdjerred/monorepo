@@ -1251,6 +1251,12 @@ activity processes at most 64 pages and yields after a 12-second scan
 budget plus the in-flight request. The workflow carries the cursor and
 totals between batches so other jobs can use the queue. Activities publish
 bytes, version counts, and a success timestamp after the last page.
+The inventory checkpoints a fixed UTC cutoff and totals for each backup
+source. The External Accounts and Storage dashboard separates current
+and historical bytes and shows uploads still retained from the 24 hours
+before the cutoff. A rewritten object contributes each retained version.
+These metrics omit individual keys and cannot authorize deletion.
+The budget alerts cover 3.4 TB across B2 and $30 per month combined.
 Prometheus combines the B2 storage run rate with the R2 estimate only while
 both providers have complete, recent data. The B2 estimate excludes unfinished
 uploads, overage on downloads, and other bill adjustments.

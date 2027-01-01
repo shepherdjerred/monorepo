@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseBackupPolicy } from "#scripts/seaweedfs-backup-policy.ts";
 
 export const PHYSICAL_PREFIX = "crypt-v2";
 export const LOGICAL_BUCKET = "archive";
@@ -100,7 +101,7 @@ async function command(args: [string, ...string[]]): Promise<unknown> {
   return result;
 }
 
-async function backupPolicy(): Promise<Set<string>> {
+async function backupPolicy() {
   const args = ArgsSchema.parse(
     await command([
       "kubectl",
@@ -113,15 +114,7 @@ async function backupPolicy(): Promise<Set<string>> {
       'jsonpath={.spec.template.spec.containers[?(@.name=="filer-backup")].args}',
     ]),
   );
-  const filter = args.find((arg) => arg.startsWith("-filerExcludePaths="));
-  if (filter === undefined || !args.includes("-filerPath=/buckets")) {
-    throw new Error("Could not determine the live filer backup scope");
-  }
-  const exclusions = filter.slice("-filerExcludePaths=".length).split(",");
-  if (exclusions.some((item) => !/^\/buckets\/[a-z0-9.-]+$/u.test(item))) {
-    throw new Error("Filer backup has exclusions beyond whole buckets");
-  }
-  return new Set(exclusions.map((item) => item.slice("/buckets/".length)));
+  return parseBackupPolicy(args);
 }
 
 const aws = [
@@ -166,7 +159,9 @@ function addObject(
   result: Inventory,
   key: string,
   size: number | undefined,
+  policy: ReturnType<typeof parseBackupPolicy>,
 ): void {
+  if (policy.excludes(result.bucket, key)) return;
   if (size === undefined || !Number.isSafeInteger(size) || size < 0) {
     throw new Error("Unexpected source object size");
   }
@@ -192,6 +187,7 @@ function addObject(
 async function scanBucket(
   bucket: string,
   options: S3Credentials,
+  policy: ReturnType<typeof parseBackupPolicy>,
 ): Promise<Inventory> {
   const result = await createInventory(bucket);
   const client = new Bun.S3Client({ ...options, bucket });
@@ -205,7 +201,7 @@ async function scanBucket(
       throw new Error(`Unrecognized listing response for bucket ${bucket}`);
     }
     for (const item of page.contents ?? []) {
-      addObject(result, decodeURIComponent(item.key), item.size);
+      addObject(result, decodeURIComponent(item.key), item.size, policy);
     }
     if (pages % 250 === 0) {
       console.error(`Scanned ${String(pages)} pages in ${bucket}`);
@@ -237,7 +233,7 @@ async function main(): Promise<void> {
   if (accessKeyId === "" || secretAccessKey === "") {
     throw new Error("Use the SeaweedFS credential wrapper");
   }
-  const exclusions = await backupPolicy();
+  const policy = await backupPolicy();
   const bucketList = BucketsSchema.parse(
     await command([...aws, "list-buckets", "--query", "Buckets[].Name"]),
   );
@@ -247,9 +243,9 @@ async function main(): Promise<void> {
     accessKeyId,
     secretAccessKey,
   };
-  const included = bucketList.filter((bucket) => !exclusions.has(bucket));
+  const included = bucketList.filter((bucket) => !policy.excludes(bucket));
   for (const bucket of included) {
-    const result = await scanBucket(bucket, options);
+    const result = await scanBucket(bucket, options, policy);
     console.log(JSON.stringify(result));
     if (
       result.versions !== "unversioned" ||

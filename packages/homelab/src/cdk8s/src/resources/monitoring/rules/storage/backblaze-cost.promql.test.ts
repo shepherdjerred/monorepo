@@ -11,6 +11,64 @@ const rules = getBackblazeCostRuleGroups().flatMap(
   (group) => group.rules ?? [],
 );
 
+test("includes hidden bytes in the B2 ceiling and escalates at exactly $30", async () => {
+  await expectPromqlAt5m(
+    [
+      {
+        series: 'b2:storage_bytes{version="current"}',
+        values: "3200000000000+0x5",
+      },
+      {
+        series: 'b2:storage_bytes{version="historical"}',
+        values: "300000000000+0x5",
+      },
+      { series: "object_storage:estimated_monthly_cost_usd", values: "30+0x5" },
+    ],
+    {
+      [alertExpression(rules, "BackblazeStorageOverBudget")]: [
+        { labels: "{}", value: 3.5e12 },
+      ],
+      [alertExpression(rules, "ObjectStorageOverTarget")]: [],
+      [alertExpression(rules, "ObjectStorageOverBudget")]: [
+        {
+          labels: '{__name__="object_storage:estimated_monthly_cost_usd"}',
+          value: 30,
+        },
+      ],
+    },
+  );
+});
+
+test("keeps source labels and removes previous workers from upload volume", async () => {
+  const old = 'instance="old",job="infra",bucket="seaweedfs-backups"';
+  const latest = 'instance="new",job="infra",bucket="seaweedfs-backups"';
+  await expectPromqlAtHour(
+    recordingExpression("b2:source_new_bytes"),
+    14,
+    [
+      podGauge(
+        `backblaze_inventory_last_success_timestamp_seconds{${old}}`,
+        0,
+        0,
+        2,
+      ),
+      podGauge(`backblaze_source_new_bytes{${old},source="sites"}`, 400, 0, 2),
+      podGauge(
+        `backblaze_inventory_last_success_timestamp_seconds{${latest}}`,
+        21_600,
+        6,
+        2,
+      ),
+      podGauge(`backblaze_source_new_bytes{${latest},source="sites"}`, 0, 6, 2),
+      podGauge(`backblaze_source_new_bytes{${latest},source="git"}`, 15, 6, 2),
+    ],
+    [
+      { labels: '{bucket="seaweedfs-backups",source="sites"}', value: 0 },
+      { labels: '{bucket="seaweedfs-backups",source="git"}', value: 15 },
+    ],
+  );
+});
+
 function recordingExpression(record: string): string {
   const expression = rules.find((rule) => rule.record === record)?.expr.value;
   if (typeof expression !== "string") {

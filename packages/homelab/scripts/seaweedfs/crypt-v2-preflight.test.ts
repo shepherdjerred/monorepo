@@ -1,7 +1,29 @@
 import { describe, expect, test } from "vitest";
 import { inspectKey } from "./crypt-v2-preflight.ts";
+import { parseBackupPolicy } from "#scripts/seaweedfs-backup-policy.ts";
+
+function parse(paths: string) {
+  return parseBackupPolicy([
+    "-filerPath=/buckets",
+    `-filerExcludePaths=${paths}`,
+  ]);
+}
 
 describe("SeaweedFS rclone crypt v2 preflight", () => {
+  test("reads both whole-bucket and scoped exclusions and rejects unknown scope", () => {
+    const old = parse("/buckets/ci-handoff");
+    expect(old.excludes("ci-handoff")).toBe(true);
+    expect(old.excludes("delivery-artifacts", "sites/site/file")).toBe(false);
+    for (const path of [
+      "/buckets/delivery-artifacts",
+      "/buckets/delivery-artifacts/sites-other",
+      "/buckets/another/sites",
+      "/buckets/delivery-artifacts/sites/..",
+    ]) {
+      expect(() => parse(path)).toThrow("Unexpected filer backup exclusion");
+    }
+  });
+
   test("measures the complete persisted path including temporary upload names", () => {
     // Three 26-character encrypted directories and the encrypted staging
     // UUID leaf, which is larger than the final filename for short keys.

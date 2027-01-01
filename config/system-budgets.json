@@ -438,16 +438,16 @@
     "packages/homelab": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 25869,
-        "modules": 111,
-        "transitivePairs": 402,
+        "sourceLines": 29919,
+        "modules": 131,
+        "transitivePairs": 508,
         "edgesPerModule": 1.62,
-        "exports": 679,
+        "exports": 742,
         "entryPoints": 0,
         "versionedIds": 1,
         "workspaceDeps": 7
       },
-      "reason": "First measured when packages/homelab opted into check-architecture; the code is not new."
+      "reason": "Reviewing exact B2 versions and proving recovery before excluding data requires private operator checks for ZFS ancestry, Delivery rollback sources and isolated Scout rebuilds. The scheduled B2 inventory has list-only access and exposes aggregates. The existing Velero report covers job status, and the SeaweedFS preflight covers name encoding. Neither can verify those dependencies. The new checks reuse the PVC policy and Delivery ownership catalog and replace the whole-bucket-only exclusion parser. No restore readers are removed because retained backups still depend on them."
     },
     "packages/homelab-cdktn": {
       "mode": "growing",

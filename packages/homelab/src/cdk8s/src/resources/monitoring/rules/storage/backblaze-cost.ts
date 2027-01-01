@@ -16,8 +16,8 @@ function freshObservation(selector: string, window: string, seconds: number) {
   return `(${observed} == on (bucket) group_left max by (bucket) (${observed})) and (time() - ${observed} <= ${String(seconds)})`;
 }
 
-function fromLatestInventory(metric: string) {
-  return `max by (bucket, version) (
+function fromLatestInventory(metric: string, labels = "bucket, version") {
+  return `max by (${labels}) (
     (last_over_time(${metric}{${large}}[36h]) and on (bucket, job, instance) (${freshObservation(large, "36h", 129_600)}))
     or
     (last_over_time(${metric}{${small}}[12h]) and on (bucket, job, instance) (${freshObservation(small, "12h", 43_200)}))
@@ -34,6 +34,21 @@ export function getBackblazeCostRuleGroups(): PrometheusRuleSpecGroups[] {
         {
           record: "b2:storage_bytes",
           expr: expr(fromLatestInventory("backblaze_storage_bytes")),
+        },
+        {
+          record: "b2:source_bytes",
+          expr: expr(
+            fromLatestInventory(
+              "backblaze_source_bytes",
+              "bucket, source, version",
+            ),
+          ),
+        },
+        {
+          record: "b2:source_new_bytes",
+          expr: expr(
+            fromLatestInventory("backblaze_source_new_bytes", "bucket, source"),
+          ),
         },
         {
           record: "b2:file_versions",
@@ -69,8 +84,19 @@ export function getBackblazeCostRuleGroups(): PrometheusRuleSpecGroups[] {
           },
         },
         {
+          alert: "BackblazeStorageOverBudget",
+          expr: expr("sum(b2:storage_bytes) > 3.4e12"),
+          for: "30m",
+          labels: { severity: "warning", category: "billing" },
+          annotations: {
+            summary: "B2 exceeds the 3.4 TB backup budget",
+            description:
+              "Check historical versions, new uploads by source and ZFS rotation in External Accounts and Storage. Verify recovery before reclaiming anything.",
+          },
+        },
+        {
           alert: "ObjectStorageOverTarget",
-          expr: expr(`${combined} > 20 and ${combined} <= 30`),
+          expr: expr(`${combined} > 20 and ${combined} < 30`),
           for: "30m",
           labels: { severity: "warning", category: "billing" },
           annotations: {
@@ -81,11 +107,11 @@ export function getBackblazeCostRuleGroups(): PrometheusRuleSpecGroups[] {
         },
         {
           alert: "ObjectStorageOverBudget",
-          expr: expr(`${combined} > 30`),
+          expr: expr(`${combined} >= 30`),
           for: "30m",
           labels: { severity: "critical", category: "billing" },
           annotations: {
-            summary: "Estimated object storage cost is above $30 per month",
+            summary: "Estimated object storage cost reached $30 per month",
             description:
               "Review cost and retained versions by bucket in Grafana.",
           },

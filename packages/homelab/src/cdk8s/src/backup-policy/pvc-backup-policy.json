@@ -3,12 +3,14 @@
     "namespace": "delivery",
     "name": "pgdata-delivery-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Authoritative Delivery release catalog, audit history and native recovery ownership"
   },
   {
     "namespace": "delivery-tsmc-controller",
     "name": "delivery-tsmc-journal",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Durable maintenance ownership and native resource identity receipts for Storm delivery and recovery"
   },
   {
@@ -39,6 +41,7 @@
     "namespace": "arcade",
     "name": "arcade-edge-data",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Arcade public TLS certificates and ACME account state"
   },
   {
@@ -51,12 +54,14 @@
     "namespace": "arcade",
     "name": "arcade-saves",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Guild save progress and pre-session history"
   },
   {
     "namespace": "arcade",
     "name": "arcade-database",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Discord player attribution and durable per-game statistics"
   },
   {
@@ -75,12 +80,14 @@
     "namespace": "storm-forum",
     "name": "storm-forum-database",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Forum database volume"
   },
   {
     "namespace": "storm-forum",
     "name": "storm-forum-files",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Forum attachments and internal data"
   },
   {
@@ -111,18 +118,21 @@
     "namespace": "alert-dashboard",
     "name": "pgdata-alert-dashboard-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Hub PostgreSQL database (alert ledger, ops snapshots, facets, reports, digests, and LLM trace archive index)"
   },
   {
     "namespace": "agents",
     "name": "pgdata-agents-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Agents PostgreSQL database: agent registry, worktrees, links, plans, and shared Herdr priorities"
   },
   {
     "namespace": "woodpecker",
     "name": "pgdata-woodpecker-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Woodpecker CI database - pipeline history and the last-green-main record the release lanes read back"
   },
   {
@@ -237,30 +247,35 @@
     "namespace": "golink",
     "name": "pgdata-golink-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Golink PostgreSQL manual links and click statistics"
   },
   {
     "namespace": "home",
     "name": "eufy-security-ws-pvc",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Eufy bridge persistent state"
   },
   {
     "namespace": "home",
     "name": "homeassistant-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Home Assistant configuration and history"
   },
   {
     "namespace": "home",
     "name": "scrypted-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Scrypted configuration and device state"
   },
   {
     "namespace": "home",
     "name": "zwave-js-ui-pvc",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Z-Wave network configuration and keys"
   },
   {
@@ -273,12 +288,14 @@
     "namespace": "media",
     "name": "bazarr-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Bazarr configuration and database"
   },
   {
     "namespace": "media",
     "name": "maintainerr-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Maintainerr configuration and database"
   },
   {
@@ -291,6 +308,7 @@
     "namespace": "media",
     "name": "pgdata-media-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Media requests, library ownership, runtime authority and durable recovery receipts"
   },
   {
@@ -303,6 +321,7 @@
     "namespace": "media",
     "name": "plex-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Plex configuration and metadata"
   },
   {
@@ -315,6 +334,7 @@
     "namespace": "media",
     "name": "prowlarr-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Prowlarr configuration and database"
   },
   {
@@ -327,30 +347,35 @@
     "namespace": "media",
     "name": "qbittorrent-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "qBittorrent configuration and session state"
   },
   {
     "namespace": "media",
     "name": "radarr-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Radarr configuration and database"
   },
   {
     "namespace": "media",
     "name": "recyclarr-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Recyclarr configuration"
   },
   {
     "namespace": "media",
     "name": "seerr-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Seerr configuration and database"
   },
   {
     "namespace": "media",
     "name": "sonarr-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Sonarr configuration and database"
   },
   {
@@ -363,6 +388,7 @@
     "namespace": "media",
     "name": "streambot-state-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Streambot durable state"
   },
   {
@@ -375,6 +401,7 @@
     "namespace": "media",
     "name": "tautulli-pvc",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Tautulli configuration and history"
   },
   {
@@ -453,6 +480,7 @@
     "namespace": "minecraft-tsmc",
     "name": "datadir-minecraft-tsmc-0",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Selected Minecraft world"
   },
   {
@@ -465,12 +493,14 @@
     "namespace": "prometheus",
     "name": "alertmanager-prometheus-kube-prometheus-alertmanager-db-alertmanager-prometheus-kube-prometheus-alertmanager-0",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Alertmanager configuration and silences"
   },
   {
     "namespace": "prometheus",
     "name": "pgdata-grafana-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Grafana PostgreSQL database"
   },
   {
@@ -483,6 +513,7 @@
     "namespace": "prometheus",
     "name": "storage-prometheus-grafana-0",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Grafana configuration and local state"
   },
   {
@@ -495,24 +526,28 @@
     "namespace": "scout-beta",
     "name": "scout-storage-claim",
     "backup": "enabled",
-    "reason": "Scout beta report lake, plus the retired legacy SQLite file until it is removed by hand"
+    "recoveryProfile": "scout-lake",
+    "reason": "Regenerated Scout report lake. Keep snapshots until a verified independent restore from B2 and PostgreSQL passes."
   },
   {
     "namespace": "scout-prod",
     "name": "scout-storage-claim",
     "backup": "enabled",
-    "reason": "Scout production report lake, plus the retired legacy SQLite file until it is removed by hand"
+    "recoveryProfile": "scout-lake",
+    "reason": "Regenerated Scout report lake. Keep snapshots until a verified independent restore from B2 and PostgreSQL passes."
   },
   {
     "namespace": "scout-beta",
     "name": "pgdata-scout-beta-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Scout beta PostgreSQL application database"
   },
   {
     "namespace": "scout-prod",
     "name": "pgdata-scout-prod-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Scout prod PostgreSQL application database"
   },
   {
@@ -555,24 +590,28 @@
     "namespace": "stash",
     "name": "stash-state",
     "backup": "enabled",
+    "recoveryProfile": "mixed",
     "reason": "Stash configuration, database, and metadata"
   },
   {
     "namespace": "starlight-karma-bot-beta",
     "name": "starlight-karma-bot-storage-claim",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Karma bot beta database"
   },
   {
     "namespace": "starlight-karma-bot-prod",
     "name": "starlight-karma-bot-storage-claim",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Karma bot production database"
   },
   {
     "namespace": "syncthing",
     "name": "syncthing-config",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Syncthing configuration and device identity"
   },
   {
@@ -585,6 +624,7 @@
     "namespace": "tasknotes",
     "name": "pgdata-tasknotes-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Tasknotes PostgreSQL database"
   },
   {
@@ -603,6 +643,7 @@
     "namespace": "temporal",
     "name": "pgdata-temporal-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Temporal PostgreSQL database retains six-hourly, daily and weekly snapshots",
     "monthlySnapshotExclusionLabels": {
       "application": "spilo",
@@ -632,18 +673,21 @@
     "namespace": "tracker",
     "name": "pgdata-tracker-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Tracker PostgreSQL database"
   },
   {
     "namespace": "llm-gateway",
     "name": "pgdata-llm-gateway-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "LLM Gateway PostgreSQL database (virtual keys, budgets, aliases, kill switches, traces)"
   },
   {
     "namespace": "experiments",
     "name": "pgdata-experiments-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Experiments PostgreSQL plans, evidence, and decisions"
   },
   {
@@ -656,24 +700,28 @@
     "namespace": "flags",
     "name": "pgdata-flags-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Flags PostgreSQL database (deployment documents, flag values, and audit history)"
   },
   {
     "namespace": "storm-account",
     "name": "storm-account-data",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Storm Account settings snapshots, pending game changes, and session state"
   },
   {
     "namespace": "storm-stats",
     "name": "storm-stats-data",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Storm player and gameplay analytics SQLite ledger"
   },
   {
     "namespace": "charts",
     "name": "charts-data",
     "backup": "enabled",
+    "recoveryProfile": "authoritative",
     "reason": "Published Helm chart archives and SQLite metadata index; Delivery set revisions and accepted selections reference them by digest (PC1)"
   },
   {
@@ -686,84 +734,98 @@
     "namespace": "errors",
     "name": "pgdata-errors-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Errors PostgreSQL database"
   },
   {
     "namespace": "alert-dashboard",
     "name": "pgdata-incidents-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Hub Incidents PostgreSQL database"
   },
   {
     "namespace": "alert-dashboard",
     "name": "pgdata-security-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Hub Security PostgreSQL database"
   },
   {
     "namespace": "alert-dashboard",
     "name": "pgdata-merge-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Hub Merge queue PostgreSQL database"
   },
   {
     "namespace": "artifacts",
     "name": "pgdata-artifacts-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Artifacts PostgreSQL database: boards, versions, threads and comments. The blobs live in the artifacts-blobs bucket, which SeaweedFS replicates to Backblaze."
   },
   {
     "namespace": "feeds",
     "name": "pgdata-feeds-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Feeds PostgreSQL database (subscriptions and read/starred entry state)"
   },
   {
     "namespace": "analytics",
     "name": "pgdata-analytics-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Analytics PostgreSQL database"
   },
   {
     "namespace": "test-engine",
     "name": "pgdata-test-engine-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Test Engine PostgreSQL database: historical test runs, per-testcase flake metrics, and nightly coverage summaries. Raw JUnit XML and lcov blobs live in the test-engine SeaweedFS bucket."
   },
   {
     "namespace": "mail",
     "name": "pgdata-mail-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Mail PostgreSQL database (outbound message outbox, raw MIME payloads, and delivery attempt ledger)"
   },
   {
     "namespace": "orange",
     "name": "pgdata-orange-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Orange PostgreSQL database (accounts, encrypted HN sessions, author notes, mute filters, saved items, and chronological front-page rank snapshots)"
   },
   {
     "namespace": "finance",
     "name": "pgdata-finance-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Finance PostgreSQL database (accounts, transactions, net worth history, budgets, and financial planning state)"
   },
   {
     "namespace": "antispam",
     "name": "pgdata-antispam-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Antispam PostgreSQL database (verdicts, rules, account policies, feedback events, and alias stats)"
   },
   {
     "namespace": "mailbox",
     "name": "pgdata-mailbox-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Mailbox PostgreSQL database (synced IMAP message index, consumer tokens, and folder cursors)"
   },
   {
     "namespace": "support",
     "name": "pgdata-support-postgresql-0",
     "backup": "enabled",
+    "recoveryProfile": "postgresql",
     "reason": "Support PostgreSQL database (cases, private notes, drafts, and reply delivery history)"
   }
 ]

@@ -32,10 +32,13 @@ import {
 import {
   assertNoDeleteObjectsErrors,
   createS3GitBackupStore,
-  GitBackupLatestManifestSchema,
-  type GitBackupLatestManifest,
   type GitBackupObjectStore,
 } from "./git-backup-store.ts";
+import {
+  createInMemoryBackupStore,
+  createUpstreamBareRepoWithCommit,
+  execGit,
+} from "./git-backup-fixtures.ts";
 import { runGitBackupWithDependencies } from "./git-backup.ts";
 
 const tempDirs: string[] = [];
@@ -93,105 +96,6 @@ async function makeTempDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(path.join(tmpdir(), prefix));
   tempDirs.push(dir);
   return dir;
-}
-
-function execGit(args: readonly string[], cwd?: string): void {
-  const proc = Bun.spawnSync(["git", ...args], {
-    ...(cwd === undefined ? {} : { cwd }),
-    env: {
-      ...Bun.env,
-      GIT_AUTHOR_NAME: "Test User",
-      GIT_AUTHOR_EMAIL: "test@example.com",
-      GIT_COMMITTER_NAME: "Test User",
-      GIT_COMMITTER_EMAIL: "test@example.com",
-    },
-    stdout: "pipe",
-    stderr: "pipe",
-    windowsHide: true,
-  });
-  if (proc.exitCode !== 0) {
-    throw new Error(
-      `git ${args.join(" ")} failed (${String(proc.exitCode)}): ${proc.stderr.toString()}`,
-    );
-  }
-}
-
-async function createUpstreamBareRepoWithCommit(
-  rootDir: string,
-  name: string,
-  files: Record<string, string>,
-): Promise<{ bareDir: string; workDir: string }> {
-  const bareDir = path.join(rootDir, "upstreams", `${name}.git`);
-  const workDir = path.join(rootDir, "worktrees", name);
-  await Bun.$`mkdir -p ${bareDir} ${workDir}`.quiet();
-  execGit(["init", "--bare", "--initial-branch=main", bareDir]);
-  execGit(["clone", bareDir, workDir]);
-  execGit(["checkout", "-b", "main"], workDir);
-  for (const [relPath, content] of Object.entries(files)) {
-    const target = path.join(workDir, relPath);
-    await Bun.$`mkdir -p ${path.dirname(target)}`.quiet();
-    await writeFile(target, content, "utf8");
-  }
-  execGit(["add", "."], workDir);
-  execGit(["commit", "-m", "Initial commit"], workDir);
-  execGit(["push", "-u", "origin", "main"], workDir);
-  return { bareDir, workDir };
-}
-
-function createInMemoryBackupStore() {
-  const objects = new Map<string, Uint8Array>();
-  let putCalls = 0;
-  const deletedKeys: string[] = [];
-
-  const store: GitBackupObjectStore = {
-    readLatest(owner, repo) {
-      const raw = objects.get(`${owner}/${repo}/latest.json`);
-      return raw === undefined
-        ? Promise.resolve(undefined)
-        : Promise.resolve(
-            GitBackupLatestManifestSchema.parse(
-              JSON.parse(Buffer.from(raw).toString("utf8")),
-            ),
-          );
-    },
-    writeLatest(manifest: GitBackupLatestManifest) {
-      objects.set(
-        `${manifest.owner}/${manifest.repo}/latest.json`,
-        new Uint8Array(Buffer.from(JSON.stringify(manifest), "utf8")),
-      );
-      return Promise.resolve();
-    },
-    async putFile(key, filePath) {
-      putCalls += 1;
-      const bytes = await readFile(filePath);
-      objects.set(key, new Uint8Array(bytes));
-    },
-    putBytes(key, body) {
-      putCalls += 1;
-      objects.set(key, new Uint8Array(body));
-      return Promise.resolve();
-    },
-    listKeys(prefix) {
-      const matching = [...objects.keys()]
-        .filter((key) => key.startsWith(prefix))
-        .toSorted();
-      return Promise.resolve(matching);
-    },
-    deleteKeys(keys) {
-      for (const key of keys) {
-        objects.delete(key);
-        deletedKeys.push(key);
-      }
-      return Promise.resolve();
-    },
-  };
-
-  return {
-    store,
-    objects,
-    deletedKeys,
-    getPutCalls: () => putCalls,
-  };
 }
 
 function resetGitBackupMetrics(): void {
@@ -736,7 +640,7 @@ describe("git-backup LFS enforcement and offline restoration", () => {
     expect(restoredLfsPayload).toBe("BINARY_LFS_BYTES");
   });
 
-  test("streams S3 putFile with exact Content-Length and emits heartbeats during upload", async () => {
+  test("streams an S3 round trip with exact Content-Length and emits heartbeats during upload", async () => {
     const root = await makeTempDir("git-backup-s3-stream-");
     const samplePath = path.join(root, "sample.bundle.zst");
     const payload = Buffer.alloc(131_072, 0x61);
@@ -748,6 +652,7 @@ describe("git-backup LFS enforcement and offline restoration", () => {
       port: 0,
       hostname: "127.0.0.1",
       async fetch(req) {
+        if (req.method === "GET") return new Response(payload);
         receivedContentLength = req.headers.get("content-length");
         const buf = await req.arrayBuffer();
         receivedBytes = buf.byteLength;
@@ -785,6 +690,9 @@ describe("git-backup LFS enforcement and offline restoration", () => {
 
       expect(receivedContentLength).toBe(String(payload.byteLength));
       expect(receivedBytes).toBe(payload.byteLength);
+      const destination = path.join(root, "recovered.bundle");
+      await s3Store.download("example/project/v2/download", destination);
+      expect(await readFile(destination)).toEqual(payload);
       expect(
         heartbeats.some(
           (entry) =>
