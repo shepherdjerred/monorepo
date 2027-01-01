@@ -190,6 +190,27 @@ describe("findProblems", () => {
     ]);
   });
 
+  test("does not report a missing Cargo.toml when a clippy subdir only holds opted-in workspace members", () => {
+    expect(
+      findProblems(
+        inputs({
+          manifests: new Map<string, Manifest>([
+            ["packages/app/Cargo.toml", { workspace: { lints: GOOD_TABLES } }],
+            DESK,
+            [
+              "packages/app/sub/crates/a/Cargo.toml",
+              { package: {}, lints: { workspace: true } },
+            ],
+          ]),
+          lintScripts: new Map([
+            ["packages/app", "cargo clippy --locked -- -D warnings"],
+            ["packages/app/sub", "cargo clippy --locked -- -D warnings"],
+          ]),
+        }),
+      ),
+    ).toEqual([]);
+  });
+
   test("fails when a workspace member does not opt in", () => {
     const problems = findProblems(
       inputs({

@@ -183,17 +183,17 @@ function lintRoots(
       roots.add(dir);
       continue;
     }
-    const nested = [...manifests]
-      .filter(
-        ([file, manifest]) =>
-          isInside(dirOf(file), dir) &&
-          declaredLints(manifest)?.kind !== "member",
-      )
-      .map(([file]) => dirOf(file));
-    if (nested.length > 0) {
-      for (const nestedDir of nested) roots.add(nestedDir);
-    } else {
+    const nested = [...manifests].filter(([file]) =>
+      isInside(dirOf(file), dir),
+    );
+    if (nested.length === 0) {
       roots.add(dir);
+      continue;
+    }
+    for (const [file, manifest] of nested) {
+      if (declaredLints(manifest)?.kind !== "member") {
+        roots.add(dirOf(file));
+      }
     }
   }
   return roots;
