@@ -209,9 +209,9 @@ edit the source first. Decide the direction before you sync:
 An `old mode`/`new mode` diff is a permissions difference: `100600` needs the
 `private_` prefix. Never force an apply over a live edit you have not inspected.
 
-In the personal dotfiles, pinned tool manifests generate the Brewfile, the
-configuration script applies `.chezmoidata/spotlight.yaml`, and
-`install_macos.sh` installs Berkeley Mono.
+In the personal dotfiles, pinned tool manifests generate the Brewfile,
+`run_after_configure-spotlight.sh.tmpl` disables Spotlight indexing on macOS,
+and `install_macos.sh` installs Berkeley Mono.
 
 ## Special Files and Directories
 
