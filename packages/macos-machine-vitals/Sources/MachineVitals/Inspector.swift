@@ -117,3 +117,146 @@ struct Inspector: View {
         }
     }
 }
+
+struct WorkloadsView: View {
+    let host: Host
+    let fleet: Fleet
+    let ranking: ActivityRanking
+    @State private var search = ""
+    @State private var sorting: [KeyPathComparator<Row>]
+
+    init(host: Host, fleet: Fleet, ranking: ActivityRanking = .cpu) {
+        self.host = host
+        self.fleet = fleet
+        self.ranking = ranking
+        _sorting = State(initialValue: Self.order(for: ranking))
+    }
+
+    private struct Row: Identifiable {
+        let workload: Workload
+
+        var id: String { workload.id }
+        var namespace: String { workload.namespace }
+        var name: String { workload.name }
+        var cpu: Double { workload.cpu ?? -1 }
+        var memory: Double { workload.memory ?? -1 }
+    }
+
+    var body: some View {
+        let sampledAt = fleet.activitySampledAt[host]
+        let error = fleet.inspectorErrors[host]
+        let visibleRows = rows
+        VStack(alignment: .leading, spacing: 12) {
+            ActivityHeader(title: "Kubernetes workloads", sampledAt: sampledAt, error: error)
+            HStack {
+                ActivitySearch(placeholder: "Search by pod or namespace", text: $search)
+                Menu("Rank by", systemImage: "arrow.up.arrow.down") {
+                    Button("CPU cores") { applyRanking(.cpu) }
+                    Button("Memory working set") { applyRanking(.memory) }
+                }
+                .fixedSize()
+            }
+            Table(visibleRows, sortOrder: $sorting) {
+                TableColumn("Pod", value: \.name) { Text($0.name).help($0.name) }
+                    .width(min: 155, ideal: 295)
+                TableColumn("Namespace", value: \.namespace) {
+                    Text($0.namespace).help($0.namespace)
+                }
+                .width(min: 80, ideal: 120)
+                TableColumn("CPU cores", value: \.cpu) {
+                    ActivityValue(Display.number($0.workload.cpu))
+                }
+                .width(min: 70, ideal: 90)
+                TableColumn("Working set", value: \.memory) {
+                    ActivityValue(Display.bytes($0.workload.memory))
+                }
+                .width(min: 90, ideal: 140)
+            }
+            .frame(minHeight: 220)
+            .overlay {
+                if visibleRows.isEmpty {
+                    ActivityEmpty(
+                        entity: "workloads", received: sampledAt != nil, hasError: error != nil,
+                        search: search)
+                }
+            }
+        }
+        .onChange(of: ranking) { _, next in
+            search = ""
+            applyRanking(next)
+        }
+    }
+
+    private func applyRanking(_ ranking: ActivityRanking) {
+        sorting = Self.order(for: ranking)
+    }
+
+    private static func order(for ranking: ActivityRanking) -> [KeyPathComparator<Row>] {
+        [
+            KeyPathComparator(ranking == .memory ? \Row.memory : \Row.cpu, order: .reverse)
+        ]
+    }
+
+    private var rows: [Row] {
+        (fleet.workloads[host] ?? []).filter {
+            search.isEmpty || $0.name.localizedStandardContains(search)
+                || $0.namespace.localizedStandardContains(search)
+        }.map(Row.init).sorted(using: sorting + [KeyPathComparator(\Row.id)])
+    }
+}
+
+struct ActivityHeader: View {
+    let title: String
+    let sampledAt: Date?
+    let error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.title2.weight(.semibold))
+                Spacer()
+                if let sampledAt {
+                    TimelineView(.periodic(from: .now, by: 5)) { context in
+                        let time = sampledAt.formatted(.dateTime.hour().minute().second())
+                        let label = error == nil ? "Sampled" : "Last good sample"
+                        Text("\(label) \(time) · \(Display.age(sampledAt, now: context.date))")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if let error {
+                Label(error, systemImage: "exclamationmark.circle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct ActivitySearch: View {
+    let placeholder: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(
+                true)
+            TextField(placeholder, text: $text).textFieldStyle(.plain)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.quaternary))
+    }
+}

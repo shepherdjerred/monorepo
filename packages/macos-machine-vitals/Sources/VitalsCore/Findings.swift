@@ -54,7 +54,7 @@ package struct Finding: Identifiable, Equatable, Sendable {
         case .storage(let volume?, _): "\(kind.rawValue):volume:\(volume)"
         case .storage(_, let disk?): "\(kind.rawValue):disk:\(disk)"
         case .network(let interface?): "\(kind.rawValue):interface:\(interface)"
-        default: kind.rawValue
+        case .overview, .cpu, .memory, .storage(nil, nil), .network(nil), .activity: kind.rawValue
         }
     }
 }

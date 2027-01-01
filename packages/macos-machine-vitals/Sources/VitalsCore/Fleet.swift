@@ -11,8 +11,7 @@ package enum FleetSources {
         }
     }
 
-    package static func processes(_ host: Host, pids: [Int]? = nil) async throws -> [ProcessSample]
-    {
+    package static func processes(_ host: Host, pids: [Int] = []) async throws -> [ProcessSample] {
         switch host {
         case .windows: try await WindowsCollector().processes(pids: pids)
         case .macbook, .karpathy, .jobs: try await MacCollector().processes(host, pids: pids)
@@ -132,7 +131,13 @@ package final class Fleet {
                 Task { await refresh() }
             }
         }
-        let toolkitOverview = (try? await ToolkitVitalsCollector().sampleAll()) ?? [:]
+        let toolkitOverview: [Host: HostSample]
+        do {
+            toolkitOverview = try await ToolkitVitalsCollector().sampleAll()
+        } catch let error as NSError {
+            _ = error
+            toolkitOverview = [:]
+        }
         await withTaskGroup(of: Void.self) { group in
             for host in Host.allCases {
                 let preloaded = inspected == host ? nil : toolkitOverview[host]
@@ -172,63 +177,69 @@ package final class Fleet {
     package func fileDescriptors(_ process: ProcessSample, on host: Host) async throws -> Int? {
         try await MacCollector().fileDescriptors(host, process: process)
     }
+}
 
+extension Fleet {
     private func refreshHost(_ host: Host, preloaded: HostSample? = nil) async {
         guard refreshingHosts.insert(host).inserted else { return }
         defer { refreshingHosts.remove(host) }
         do {
-            let sample: HostSample
-            if let preloaded {
-                sample = preloaded
-            } else {
-                sample = try await FleetSources.sample(host)
-            }
-            var status = statuses[host, default: HostStatus()]
-            let receivedAt = Date.now
-            let previous = status.error == nil ? status.sample : nil
-            let accepted = try status.accept(sample, receivedAt: receivedAt)
-            statuses[host] = status
-            guard accepted else { return }
-            findingTrackers[host, default: FindingTracker()].accept(sample, now: receivedAt)
-            let point = sample.historyPoint
-            let diagnostic = DiagnosticPoint(sample: sample, previous: previous)
-            appendRecent(point, for: host)
-            if inspected == host {
-                append(point, to: &histories[host, default: []], at: \.sampledAt, duration: 86_400)
-                append(
-                    diagnostic, to: &diagnosticHistories[host, default: []], at: \.sampledAt,
-                    duration: 86_400
-                )
-            }
-            guard let store else { return }
-            withStorage {
-                try store.record(point, diagnostics: diagnostic, for: host)
-            }
+            let sample = try await resolveSample(for: host, preloaded: preloaded)
+            try acceptHostSample(sample, for: host)
         } catch is CancellationError {
             return
         } catch {
-            statuses[host, default: HostStatus()].fail(collectionError(error, on: host))
-            findingTrackers[host, default: FindingTracker()].fail()
-            let now = Date.now
-            let diagnostic = DiagnosticPoint(gapAt: now)
-            if inspected == host {
-                append(
-                    diagnostic, to: &diagnosticHistories[host, default: []], at: \.sampledAt,
-                    duration: 86_400
-                )
-            }
-            if let store { withStorage { try store.record(diagnostic, for: host) } }
-            let gap = HistoryPoint(
-                sampledAt: now, cpu: nil, memory: nil, disk: nil, receive: nil, send: nil)
-            appendRecent(gap, for: host)
-            if !host.usesPrometheus, let store {
-                withStorage {
-                    try store.record(gap, for: host)
-                    if inspected == host {
-                        append(
-                            gap, to: &histories[host, default: []], at: \.sampledAt,
-                            duration: 86_400)
-                    }
+            recordHostFailure(error, for: host)
+        }
+    }
+
+    private func resolveSample(for host: Host, preloaded: HostSample?) async throws -> HostSample {
+        if let preloaded { return preloaded }
+        return try await FleetSources.sample(host)
+    }
+
+    private func acceptHostSample(_ sample: HostSample, for host: Host) throws {
+        var status = statuses[host, default: HostStatus()]
+        let receivedAt = Date.now
+        let previous = status.error == nil ? status.sample : nil
+        let accepted = try status.accept(sample, receivedAt: receivedAt)
+        statuses[host] = status
+        guard accepted else { return }
+        findingTrackers[host, default: FindingTracker()].accept(sample, now: receivedAt)
+        let point = sample.historyPoint
+        let diagnostic = DiagnosticPoint(sample: sample, previous: previous)
+        appendRecent(point, for: host)
+        if inspected == host {
+            append(point, to: &histories[host, default: []], at: \.sampledAt, duration: 86_400)
+            append(
+                diagnostic, to: &diagnosticHistories[host, default: []], at: \.sampledAt,
+                duration: 86_400)
+        }
+        guard let store else { return }
+        withStorage { try store.record(point, diagnostics: diagnostic, for: host) }
+    }
+
+    private func recordHostFailure(_ error: any Error, for host: Host) {
+        statuses[host, default: HostStatus()].fail(collectionError(error, on: host))
+        findingTrackers[host, default: FindingTracker()].fail()
+        let now = Date.now
+        let diagnostic = DiagnosticPoint(gapAt: now)
+        if inspected == host {
+            append(
+                diagnostic, to: &diagnosticHistories[host, default: []], at: \.sampledAt,
+                duration: 86_400)
+        }
+        if let store { withStorage { try store.record(diagnostic, for: host) } }
+        let gap = HistoryPoint(
+            sampledAt: now, cpu: nil, memory: nil, disk: nil, receive: nil, send: nil)
+        appendRecent(gap, for: host)
+        if !host.usesPrometheus, let store {
+            withStorage {
+                try store.record(gap, for: host)
+                if inspected == host {
+                    append(
+                        gap, to: &histories[host, default: []], at: \.sampledAt,
+                        duration: 86_400)
                 }
             }
         }
@@ -324,7 +335,7 @@ package final class Fleet {
                 let active = tracked.filter { $0.host == host && !ended.contains($0) }
                 guard full || !active.isEmpty else { return }
                 let samples = try await FleetSources.processes(
-                    host, pids: full ? nil : active.map(\.pid))
+                    host, pids: full ? [] : active.map(\.pid))
                 if full {
                     processes[host] = samples
                     activitySampledAt[host] = .now

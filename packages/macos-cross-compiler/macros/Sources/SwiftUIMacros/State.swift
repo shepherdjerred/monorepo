@@ -125,14 +125,24 @@ public enum StateMacro: AccessorMacro, PeerMacro {
             ]
         }
 
+        return storedOncePeers(plan: plan, type: type, initialValue: initialValue, in: context)
+    }
+
+    private static func storedOncePeers(
+        plan: Plan,
+        type: TypeSyntax,
+        initialValue: ExprSyntax,
+        in context: some MacroExpansionContext
+    ) -> [DeclSyntax] {
+        let name = plan.property.name
+        let access = plan.property.accessPrefix
         let lazyStorage =
             "SwiftUICore.State._makeStorage(({ let value: \(type) = \(initialValue)\nreturn value }))"
         // What `init(initialValue: nil)` restores. Xcode re-evaluates a written
         // initial value lazily and an implicit `nil` eagerly.
-        let restoredStorage: String =
-            plan.initialValueIsWritten
-            ? lazyStorage
-            : "SwiftUICore.State._makeStorage(initialValue: { let x: \(type) = \(initialValue)\nreturn x }())"
+        let eagerExpr =
+            "SwiftUICore.State._makeStorage(initialValue: { let x: \(type) = \(initialValue)\nreturn x }())"
+        let restoredStorage = plan.initialValueIsWritten ? lazyStorage : eagerExpr
         let initialStoredValue = context.makeUniqueName("_initialStoredValue_")
         return [
             "private var __\(raw: name) = \(raw: lazyStorage)",
@@ -148,8 +158,7 @@ public enum StateMacro: AccessorMacro, PeerMacro {
             """,
             """
             @SwiftUICore._StateInitialStoredValue(\(literal: payload(restoredStorage)))
-            private static var \(initialStoredValue) = (SwiftUICore.State._makeStorage(initialValue: { let x: \(type) = \(initialValue)
-            return x }()))
+            private static var \(initialStoredValue) = (\(raw: eagerExpr))
             """,
         ]
     }

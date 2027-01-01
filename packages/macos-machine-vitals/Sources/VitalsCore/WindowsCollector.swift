@@ -7,8 +7,10 @@ package struct WindowsCollector: Sendable {
         try Self.decodeHost(await fetch(mode: "host"))
     }
 
-    package func processes(pids: [Int]? = nil) async throws -> [ProcessSample] {
-        guard let pids else { return try Self.decodeProcesses(await fetch(mode: "processes")) }
+    package func processes(pids: [Int] = []) async throws -> [ProcessSample] {
+        guard !pids.isEmpty else {
+            return try Self.decodeProcesses(await fetch(mode: "processes"))
+        }
         let ids = Set(pids).sorted()
         guard ids.allSatisfy({ $0 > 0 && $0 <= UInt32.max }) else {
             throw Failure.invalidProcessID
@@ -54,10 +56,12 @@ package struct WindowsCollector: Sendable {
             "/usr/bin/ssh \(CommandRunner.sshArguments.joined(separator: " ")) desktop \(command)"
         let data = try await CommandRunner.run(
             "/usr/bin/ssh", arguments: CommandRunner.sshArguments + ["karpathy", relay])
-        if let error = try? JSONDecoder().decode(RemoteFailure.self, from: data) {
-            throw error
+        do {
+            let remoteError = try JSONDecoder().decode(RemoteFailure.self, from: data)
+            throw remoteError
+        } catch is DecodingError {
+            return data
         }
-        return data
     }
 
     private static let compressedScript = Result<String, any Error> {
@@ -106,19 +110,20 @@ package struct WindowsCollector: Sendable {
         let interfaceErrors = network.filter { isPhysicalInterface($0.name) }.compactMap(
             \.packetErrors)
         let cumulativeErrors = interfaceErrors.isEmpty ? nil : interfaceErrors.reduce(0, +)
-        let measurements: [(String, Double?, Fact.Unit)] = [
-            ("CPU run queue", raw.runQueue, .count),
-            ("Processes", raw.processes, .count),
-            ("Threads", raw.threads, .count),
-            ("Handles", raw.handles, .count),
-            ("Committed memory", raw.committed, .bytes),
-            ("Memory commit limit", raw.commitLimit, .bytes),
-            ("Page file used", raw.pageUsed, .bytes),
-            ("Page file allocated", raw.pageTotal, .bytes),
-            ("Network packet errors since reset", cumulativeErrors, .count),
+        let measurements: [WindowsMeasurement] = [
+            WindowsMeasurement(name: "CPU run queue", value: raw.runQueue, unit: .count),
+            WindowsMeasurement(name: "Processes", value: raw.processes, unit: .count),
+            WindowsMeasurement(name: "Threads", value: raw.threads, unit: .count),
+            WindowsMeasurement(name: "Handles", value: raw.handles, unit: .count),
+            WindowsMeasurement(name: "Committed memory", value: raw.committed, unit: .bytes),
+            WindowsMeasurement(name: "Memory commit limit", value: raw.commitLimit, unit: .bytes),
+            WindowsMeasurement(name: "Page file used", value: raw.pageUsed, unit: .bytes),
+            WindowsMeasurement(name: "Page file allocated", value: raw.pageTotal, unit: .bytes),
+            WindowsMeasurement(
+                name: "Network packet errors since reset", value: cumulativeErrors, unit: .count),
         ]
-        let facts = measurements.compactMap { name, value, unit in
-            value.map { Fact(name: name, value: $0, unit: unit) }
+        let facts = measurements.compactMap { item in
+            item.value.map { Fact(name: item.name, value: $0, unit: item.unit) }
         }
         return HostSample(
             host: .windows, sampledAt: raw.sampledAt, bootedAt: raw.bootedAt, cpu: raw.cpu,
@@ -144,27 +149,6 @@ package struct WindowsCollector: Sendable {
     }
 
     private struct HostReading: Decodable {
-        struct Drive: Decodable {
-            let name: String
-            let size: Double
-            let free: Double
-        }
-
-        struct DiskReading: Decodable {
-            let name: String
-            let read: Double?
-            let write: Double?
-            let idle: Double?
-            let queue: Double?
-        }
-
-        struct InterfaceReading: Decodable {
-            let name: String
-            let receive: Double?
-            let send: Double?
-            let packetErrors: Double?
-        }
-
         let sampledAt: Date
         let bootedAt: Date
         let cpu: Double?
@@ -172,9 +156,9 @@ package struct WindowsCollector: Sendable {
         let memoryAvailable: Double
         let committed: Double?
         let commitLimit: Double?
-        let volumes: [Drive]
-        let disks: [DiskReading]
-        let network: [InterfaceReading]
+        let volumes: [WindowsDrive]
+        let disks: [WindowsDiskReading]
+        let network: [WindowsInterfaceReading]
         let handles: Double?
         let processes: Double?
         let threads: Double?
@@ -242,13 +226,7 @@ package struct ToolkitVitalsCollector: Sendable {
     }
 
     private struct TrpcEnvelope: Decodable {
-        struct ResultBody: Decodable {
-            struct DataBody: Decodable {
-                let workers: [WorkerPayload]
-            }
-            let data: DataBody
-        }
-        let result: ResultBody
+        let result: TrpcResultBody
     }
 
     private let endpoint: String
@@ -307,7 +285,7 @@ package struct ToolkitVitalsCollector: Sendable {
             case "karpathy", "mac-mini", "karpathy-linux": return .karpathy
             case "jobs", "jerreds-mac-mini": return .jobs
             case "desktop", "jerred-desktop", "windows": return .windows
-            default: continue
+            case _: continue
             }
         }
         return nil
@@ -317,37 +295,51 @@ package struct ToolkitVitalsCollector: Sendable {
         host: Host, worker: WorkerPayload, sampledAt: Date
     ) -> HostSample? {
         guard let cpu = worker.cpuUtilPct else { return nil }
-        let memory: Capacity?
-        if let usedPct = worker.memoryUsedPct, let freeMb = worker.freeMemoryMb, usedPct < 100 {
+        var sample = HostSample(
+            host: host,
+            sampledAt: sampledAt,
+            cpu: cpu,
+            memory: makeMemoryCapacity(worker),
+            volumes: makeVolumes(host: host, worker: worker),
+            disks: [],
+            interfaces: [],
+            facts: makeFacts(worker)
+        )
+        sample.elevatedMemoryPressure =
+            worker.memoryPressure == "warn" || worker.memoryPressure == "critical"
+        return sample
+    }
+
+    private static func makeMemoryCapacity(_ worker: WorkerPayload) -> Capacity? {
+        guard let usedPct = worker.memoryUsedPct else { return nil }
+        if let freeMb = worker.freeMemoryMb, usedPct < 100 {
             let freeBytes = Double(freeMb) * 1024 * 1024
             let totalBytes = freeBytes / max(0.01, (100 - usedPct) / 100)
-            memory = Capacity(used: max(0, totalBytes - freeBytes), total: totalBytes)
-        } else if let usedPct = worker.memoryUsedPct {
-            memory = Capacity(used: usedPct, total: 100)
+            return Capacity(used: max(0, totalBytes - freeBytes), total: totalBytes)
+        }
+        return Capacity(used: usedPct, total: 100)
+    }
+
+    private static func makeVolumes(host: Host, worker: WorkerPayload) -> [Volume] {
+        guard let diskPct = worker.diskUsedPct else { return [] }
+        let totalBytes: Double
+        let usedBytes: Double
+        if let freeGb = worker.diskFreeGb, diskPct < 100 {
+            let freeBytes = freeGb * 1024 * 1024 * 1024
+            totalBytes = freeBytes / max(0.01, (100 - diskPct) / 100)
+            usedBytes = max(0, totalBytes - freeBytes)
         } else {
-            memory = nil
+            totalBytes = 100
+            usedBytes = diskPct
         }
+        return [
+            Volume(
+                name: host == .windows ? "C:" : "/",
+                capacity: Capacity(used: usedBytes, total: totalBytes))
+        ]
+    }
 
-        var volumes: [Volume] = []
-        if let diskPct = worker.diskUsedPct {
-            let totalBytes: Double
-            let usedBytes: Double
-            if let freeGb = worker.diskFreeGb, diskPct < 100 {
-                let freeBytes = freeGb * 1024 * 1024 * 1024
-                totalBytes = freeBytes / max(0.01, (100 - diskPct) / 100)
-                usedBytes = max(0, totalBytes - freeBytes)
-            } else {
-                totalBytes = 100
-                usedBytes = diskPct
-            }
-            volumes.append(
-                Volume(
-                    name: host == .windows ? "C:" : "/",
-                    capacity: Capacity(used: usedBytes, total: totalBytes)
-                )
-            )
-        }
-
+    private static func makeFacts(_ worker: WorkerPayload) -> [Fact] {
         var facts: [Fact] = []
         if let load1m = worker.loadAvg1m {
             facts.append(Fact(name: "Load (1m)", value: load1m, unit: .scalar))
@@ -364,19 +356,41 @@ package struct ToolkitVitalsCollector: Sendable {
         if let agents = worker.activeAgents {
             facts.append(Fact(name: "Active agents", value: Double(agents), unit: .count))
         }
-
-        var sample = HostSample(
-            host: host,
-            sampledAt: sampledAt,
-            cpu: cpu,
-            memory: memory,
-            volumes: volumes,
-            disks: [],
-            interfaces: [],
-            facts: facts
-        )
-        sample.elevatedMemoryPressure =
-            worker.memoryPressure == "warn" || worker.memoryPressure == "critical"
-        return sample
+        return facts
     }
+}
+
+private struct WindowsMeasurement {
+    let name: String
+    let value: Double?
+    let unit: Fact.Unit
+}
+
+private struct WindowsDrive: Decodable {
+    let name: String
+    let size: Double
+    let free: Double
+}
+
+private struct WindowsDiskReading: Decodable {
+    let name: String
+    let read: Double?
+    let write: Double?
+    let idle: Double?
+    let queue: Double?
+}
+
+private struct WindowsInterfaceReading: Decodable {
+    let name: String
+    let receive: Double?
+    let send: Double?
+    let packetErrors: Double?
+}
+
+private struct TrpcDataBody: Decodable {
+    let workers: [ToolkitVitalsCollector.WorkerPayload]
+}
+
+private struct TrpcResultBody: Decodable {
+    let data: TrpcDataBody
 }

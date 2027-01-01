@@ -308,7 +308,7 @@ struct FacetCompletionFeedbackTests {
 
     @Test("Haptics acknowledge the second quick tap even when its sound is suppressed")
     func hapticWithBusyAudio() async {
-        var calls = [String]()
+        var calls: [String] = []
         await FacetSensoryDelivery.deliver(
             soundEnabled: true,
             audio: {

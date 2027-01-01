@@ -27,47 +27,8 @@ public enum SwiftUIView: DeclarationMacro {
             arguments.isEmpty
             ? "DeveloperToolsSupport.Preview" : "DeveloperToolsSupport.Preview(\(arguments))"
 
-        var previewables: [String] = []
-        var statements: [String] = []
-        for item in body.statements {
-            if let variable = item.item.as(VariableDeclSyntax.self),
-                variable.attributes.contains(where: {
-                    $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Previewable"
-                })
-            {
-                let stripped = variable.with(
-                    \.attributes,
-                    variable.attributes.filter {
-                        $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription
-                            != "Previewable"
-                    })
-                previewables.append(stripped.trimmedDescription)
-            } else {
-                statements.append(item.trimmedDescription)
-            }
-        }
-
-        let content: String
-        if previewables.isEmpty {
-            content = """
-                func __b_buildView(@SwiftUI.ViewBuilder body: () -> any SwiftUI.View) -> any SwiftUI.View {
-                    body()
-                }
-                return __b_buildView {
-                    \(statements.joined(separator: "\n"))
-                }
-                """
-        } else {
-            content = """
-                struct __P_Previewable_Transform_Wrapper: SwiftUI.View {
-                    \(previewables.joined(separator: "\n"))
-                    var body: some SwiftUI.View {
-                    \(statements.joined(separator: "\n"))
-                    }
-                }
-                return __P_Previewable_Transform_Wrapper()
-                """
-        }
+        let (previewables, statements) = partitionStatements(body.statements)
+        let content = renderContent(previewables: previewables, statements: statements)
 
         let registry = context.makeUniqueName("PreviewRegistry")
         return [
@@ -92,5 +53,52 @@ public enum SwiftUIView: DeclarationMacro {
             }
             """
         ]
+    }
+
+    private static func partitionStatements(
+        _ items: CodeBlockItemListSyntax
+    ) -> (previewables: [String], statements: [String]) {
+        var previewables: [String] = []
+        var statements: [String] = []
+        for item in items {
+            if let variable = item.item.as(VariableDeclSyntax.self),
+                variable.attributes.contains(where: {
+                    $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Previewable"
+                })
+            {
+                let stripped = variable.with(
+                    \.attributes,
+                    variable.attributes.filter {
+                        $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription
+                            != "Previewable"
+                    })
+                previewables.append(stripped.trimmedDescription)
+            } else {
+                statements.append(item.trimmedDescription)
+            }
+        }
+        return (previewables, statements)
+    }
+
+    private static func renderContent(previewables: [String], statements: [String]) -> String {
+        if previewables.isEmpty {
+            return """
+                func __b_buildView(@SwiftUI.ViewBuilder body: () -> any SwiftUI.View) -> any SwiftUI.View {
+                    body()
+                }
+                return __b_buildView {
+                    \(statements.joined(separator: "\n"))
+                }
+                """
+        }
+        return """
+            struct __P_Previewable_Transform_Wrapper: SwiftUI.View {
+                \(previewables.joined(separator: "\n"))
+                var body: some SwiftUI.View {
+                \(statements.joined(separator: "\n"))
+                }
+            }
+            return __P_Previewable_Transform_Wrapper()
+            """
     }
 }

@@ -48,8 +48,8 @@ struct TrendChart: View {
     let series: [TrendSeries]
     let scale: Scale
     let maxGap: TimeInterval
-    var domain: ClosedRange<Date>? = nil
-    var selection: Binding<Date?>? = nil
+    var domain: ClosedRange<Date>?
+    var selection: Binding<Date?>?
     var height: CGFloat = 148
     @State private var localSelection: Date?
     @FocusState private var focused: Bool
@@ -107,18 +107,55 @@ struct TrendChart: View {
         let start = earliest == latest ? earliest.addingTimeInterval(-30) : earliest
         let end = earliest == latest ? latest.addingTimeInterval(30) : latest
         let xDomain = domain ?? (start...end)
-        return Chart {
-            ForEach(Array(series.enumerated()), id: \.offset) { lineIndex, line in
+        return chartPlot(selectedDate: selectedDate)
+            .chartLegend(series.count > 1 ? .visible : .hidden)
+            .chartXScale(domain: xDomain)
+            .chartYScale(domain: 0...yMax)
+            .chartXSelection(value: cursor)
+            .chartYAxis {
+                AxisMarks(values: .automatic(desiredCount: 3)) { value in
+                    AxisGridLine()
+                    AxisValueLabel {
+                        if let number = value.as(Double.self) { Text(scale.label(number)) }
+                    }
+                }
+            }
+            .frame(height: height)
+            .focusable()
+            .focused($focused)
+            .onKeyPress(.leftArrow) {
+                step(-1, timestamps: timestamps)
+                return .handled
+            }
+            .onKeyPress(.rightArrow) {
+                step(1, timestamps: timestamps)
+                return .handled
+            }
+            .accessibilityLabel("\(title) history")
+            .accessibilityValue(selectedDate.map { readout(at: $0) } ?? "No sample selected")
+            .accessibilityHint("Use left and right arrow keys to inspect samples")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: step(1, timestamps: timestamps)
+                case .decrement: step(-1, timestamps: timestamps)
+                @unknown default: break
+                }
+            }
+    }
+
+    private func chartPlot(selectedDate: Date?) -> some View {
+        Chart {
+            ForEach(Array(series.enumerated()), id: \.offset) { idx, line in
                 ForEach(Array(line.segments(maxGap: maxGap).enumerated()), id: \.offset) {
-                    segmentIndex, segment in
-                    ForEach(segment) { point in
+                    segIdx, seg in
+                    ForEach(seg) { pt in
                         LineMark(
-                            x: .value("Time", point.date), y: .value(title, point.value),
-                            series: .value("Segment", "\(lineIndex)-\(segmentIndex)")
+                            x: .value("Time", pt.date), y: .value(title, pt.value),
+                            series: .value("Segment", "\(idx)-\(segIdx)")
                         )
                         .foregroundStyle(by: .value("Metric", line.name))
-                        if segment.count == 1 || point.date == selectedDate {
-                            PointMark(x: .value("Time", point.date), y: .value(title, point.value))
+                        if seg.count == 1 || pt.date == selectedDate {
+                            PointMark(x: .value("Time", pt.date), y: .value(title, pt.value))
                                 .foregroundStyle(by: .value("Metric", line.name))
                                 .symbolSize(19)
                         }
@@ -128,39 +165,6 @@ struct TrendChart: View {
             if let selectedDate {
                 RuleMark(x: .value("Selected time", selectedDate))
                     .foregroundStyle(.secondary.opacity(0.65))
-            }
-        }
-        .chartLegend(series.count > 1 ? .visible : .hidden)
-        .chartXScale(domain: xDomain)
-        .chartYScale(domain: 0...yMax)
-        .chartXSelection(value: cursor)
-        .chartYAxis {
-            AxisMarks(values: .automatic(desiredCount: 3)) { value in
-                AxisGridLine()
-                AxisValueLabel {
-                    if let number = value.as(Double.self) { Text(scale.label(number)) }
-                }
-            }
-        }
-        .frame(height: height)
-        .focusable()
-        .focused($focused)
-        .onKeyPress(.leftArrow) {
-            step(-1, timestamps: timestamps)
-            return .handled
-        }
-        .onKeyPress(.rightArrow) {
-            step(1, timestamps: timestamps)
-            return .handled
-        }
-        .accessibilityLabel("\(title) history")
-        .accessibilityValue(selectedDate.map { readout(at: $0) } ?? "No sample selected")
-        .accessibilityHint("Use left and right arrow keys to inspect samples")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: step(1, timestamps: timestamps)
-            case .decrement: step(-1, timestamps: timestamps)
-            @unknown default: break
             }
         }
     }
@@ -188,8 +192,8 @@ struct TrendChart: View {
 struct Sparkline: View {
     let series: [TrendSeries]
     var maxGap: TimeInterval = 65
-    var domain: ClosedRange<Date>? = nil
-    var tint: Color? = nil
+    var domain: ClosedRange<Date>?
+    var tint: Color?
     var yMaximum: Double = 100
 
     @ViewBuilder var body: some View {

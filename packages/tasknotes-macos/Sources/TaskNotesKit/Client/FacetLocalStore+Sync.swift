@@ -148,7 +148,7 @@ extension FacetLocalStore {
             guard let status = syncStatus[queued.uuid], status != "ok" else { continue }
             let summary = describeCommand(queued.command)
             let dependency = queued.command.referencedTempIDs
-                .intersection(blockedTempIDs).sorted().first
+                .intersection(blockedTempIDs).min()
             let entry = ParkedMutation(
                 command: queued,
                 rejectionReason: status,
@@ -172,9 +172,7 @@ extension FacetLocalStore {
         let now = Self.nowTimestamp()
         var remaining: [QueuedCommand] = []
         for queued in outbox {
-            if let dep = queued.command.referencedTempIDs.intersection(blockedTempIDs).sorted()
-                .first
-            {
+            if let dep = queued.command.referencedTempIDs.intersection(blockedTempIDs).min() {
                 let summary = describeCommand(queued.command)
                 let entry = ParkedMutation(
                     command: queued,

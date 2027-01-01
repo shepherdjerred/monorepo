@@ -284,9 +284,20 @@ export const UNDECLARED_READERS: readonly {
     readers: ["tasknotes-windows"],
   },
   {
-    // Native apps inherit these SwiftLint rules through parent_config.
+    // Native apps and root-scripts inherit or test these SwiftLint rules.
     input: "packages/swift-config/.swiftlint.base.yml",
-    readers: ["@shepherdjerred/errors-swift", "@shepherdjerred/iris-ios"],
+    readers: [
+      "@shepherdjerred/errors-swift",
+      "@shepherdjerred/iris-ios",
+      "@shepherdjerred/macos-cross-compiler",
+      "@shepherdjerred/macos-machine-vitals",
+      "@shepherdjerred/root-scripts",
+    ],
+  },
+  {
+    // Real swift-format fixture tests validate root `.swift-format`.
+    input: ".swift-format",
+    readers: ["@shepherdjerred/root-scripts"],
   },
   {
     // Iris runs the repository's native project checker in typecheck.

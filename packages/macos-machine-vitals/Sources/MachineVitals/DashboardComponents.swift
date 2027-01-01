@@ -193,33 +193,18 @@ struct FleetDashboard: View {
         let point = sample?.historyPoint
         let free = sample?.fullestVolume.map { $0.capacity.total - $0.capacity.used }
         return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 9) {
-                Image(systemName: host.machineSymbol)
-                    .font(.title3.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(host.name).font(.headline)
-                    Text(
-                        status?.sample.map { Display.age($0.sampledAt, now: now) }
-                            ?? "No sample yet"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary).accessibilityHidden(true)
-            }
+            cardHeader(host: host, sampledAt: sample?.sampledAt)
             Divider()
             fleetTrend(
-                "CPU", value: status?.sample?.cpu, history: history, measurement: \.cpu,
-                maxGap: host.historyMaxGap, tint: DashboardSection.cpu.tint)
+                FleetTrendSpec(
+                    label: "CPU", value: sample?.cpu, history: history,
+                    measurement: \.cpu, maxGap: host.historyMaxGap,
+                    tint: DashboardSection.cpu.tint))
             fleetTrend(
-                "Memory", value: status?.sample?.memory?.percent, history: history,
-                measurement: \.memory,
-                maxGap: host.historyMaxGap, tint: DashboardSection.memory.tint)
+                FleetTrendSpec(
+                    label: "Memory", value: sample?.memory?.percent, history: history,
+                    measurement: \.memory, maxGap: host.historyMaxGap,
+                    tint: DashboardSection.memory.tint))
             HStack(spacing: 12) {
                 Label("\(Display.compactBytes(free)) free", systemImage: "internaldrive")
                 Spacer(minLength: 0)
@@ -239,23 +224,50 @@ struct FleetDashboard: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func fleetTrend(
-        _ label: String, value: Double?, history: [HistoryPoint],
-        measurement: KeyPath<HistoryPoint, Double?>, maxGap: TimeInterval, tint: Color
-    ) -> some View {
+    private func cardHeader(host: Host, sampledAt: Date?) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: host.machineSymbol)
+                .font(.title3.weight(.medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(host.name).font(.headline)
+                Text(sampledAt.map { Display.age($0, now: now) } ?? "No sample yet")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary).accessibilityHidden(true)
+        }
+    }
+
+    private struct FleetTrendSpec {
+        let label: String
+        let value: Double?
+        let history: [HistoryPoint]
+        let measurement: KeyPath<HistoryPoint, Double?>
+        let maxGap: TimeInterval
+        let tint: Color
+    }
+
+    private func fleetTrend(_ spec: FleetTrendSpec) -> some View {
         HStack {
-            Text(label).foregroundStyle(.secondary)
+            Text(spec.label).foregroundStyle(.secondary)
             Sparkline(
                 series: [
                     TrendSeries(
-                        name: label,
-                        readings: history.map { ($0.sampledAt, $0[keyPath: measurement]) })
+                        name: spec.label,
+                        readings: spec.history.map { ($0.sampledAt, $0[keyPath: spec.measurement]) }
+                    )
                 ],
-                maxGap: maxGap, domain: HistorySpan.quarterHour.domain(ending: now), tint: tint
+                maxGap: spec.maxGap, domain: HistorySpan.quarterHour.domain(ending: now),
+                tint: spec.tint
             )
             .frame(height: 25)
             .padding(.horizontal, 4)
-            Text(Display.percent(value)).fontWeight(.medium).monospacedDigit()
+            Text(Display.percent(spec.value)).fontWeight(.medium).monospacedDigit()
                 .frame(minWidth: 54, alignment: .trailing)
         }
         .font(.caption)

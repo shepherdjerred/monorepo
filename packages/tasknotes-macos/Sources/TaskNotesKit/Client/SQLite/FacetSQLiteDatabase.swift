@@ -162,7 +162,7 @@ public struct FacetPersistenceDelta: Sendable, Equatable {
 public actor FacetSQLiteDatabase {
     internal static let syncTokenMetaKey = "sync_token"
 
-    public nonisolated let databasePath: String
+    nonisolated public let databasePath: String
     private var dbAddress: Int
     private var newestRevision: UInt64 = 0
 

@@ -13,25 +13,31 @@ private func usage() -> Never {
     )
 }
 
-private func parseArguments() -> (service: String, ref: String, paste: Bool) {
+private struct Arguments {
+    let service: String
+    let ref: String
+    let paste: Bool
+}
+
+private func parseArguments() -> Arguments {
     let args = CommandLine.arguments
     var service: String?
     var ref: String?
     var paste = false
     var index = 1
     while index < args.count {
-        switch args[index] {
-        case "--service":
+        let arg = args[index]
+        if arg == "--service" {
             index += 1
             guard index < args.count else { usage() }
             service = args[index]
-        case "--ref":
+        } else if arg == "--ref" {
             index += 1
             guard index < args.count else { usage() }
             ref = args[index]
-        case "--paste":
+        } else if arg == "--paste" {
             paste = true
-        default:
+        } else {
             usage()
         }
         index += 1
@@ -42,7 +48,7 @@ private func parseArguments() -> (service: String, ref: String, paste: Bool) {
     else {
         usage()
     }
-    return (service, ref, paste)
+    return Arguments(service: service, ref: ref, paste: paste)
 }
 
 private func readWithOnePassword(_ ref: String) -> String {
@@ -114,15 +120,19 @@ private func storeInKeychain(service: String, token: String) {
     guard addStatus == errSecSuccess else {
         if addStatus == errSecWrPerm {
             fail(
-                "Keychain add failed (OSStatus \(addStatus)): this process cannot write the login Keychain. \(outsideLoginSessionHint)"
+                "Keychain add failed (OSStatus \(addStatus)): "
+                    + "this process cannot write the login Keychain. \(outsideLoginSessionHint)"
             )
         }
         fail("Keychain add failed (OSStatus \(addStatus)).")
     }
 }
 
-private let outsideLoginSessionHint =
-    "Run this from a terminal in the GUI login session. Direct SSH sessions (such as Tailscale SSH) and processes started by an SSH login see only the System keychain."
+private let outsideLoginSessionHint = """
+    Run this from a terminal in the GUI login session. Direct SSH sessions \
+    (such as Tailscale SSH) and processes started by an SSH login see only \
+    the System keychain.
+    """
 
 /// A process outside the login session resolves only the System keychain,
 /// so the secret could never be saved; stop before reading it.
@@ -138,9 +148,9 @@ private func requireLoginKeychain() {
     } catch {
         return
     }
-    let listing = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    let listing = String(bytes: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)
     process.waitUntilExit()
-    guard process.terminationStatus == 0, !listing.contains("login.keychain") else {
+    guard process.terminationStatus == 0, listing?.contains("login.keychain") != true else {
         return
     }
     fail(
@@ -154,14 +164,14 @@ private func main() {
     }
     requireLoginKeychain()
 
-    let (service, ref, paste) = parseArguments()
-    let value = paste ? readPastedValue() : readWithOnePassword(ref)
+    let parsed = parseArguments()
+    let value = parsed.paste ? readPastedValue() : readWithOnePassword(parsed.ref)
     guard !value.isEmpty, value.count > 16 else {
         fail("The value is missing or looks truncated. Keychain was not changed.")
     }
 
-    storeInKeychain(service: service, token: value)
-    fputs("Stored \(service) in Keychain.\n", stderr)
+    storeInKeychain(service: parsed.service, token: value)
+    fputs("Stored \(parsed.service) in Keychain.\n", stderr)
 }
 
 main()

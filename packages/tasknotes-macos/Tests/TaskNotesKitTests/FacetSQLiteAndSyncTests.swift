@@ -101,11 +101,11 @@ struct FacetSQLiteAndSyncTests {
 
         let queued = try #require(store.outbox.last)
         if case .taskUpdate(let wireArgs) = queued.command {
-            #expect(wireArgs.section_id == "")
-            #expect(wireArgs.parent_id == "")
-            #expect(wireArgs.due_date == "")
-            #expect(wireArgs.due_datetime == "")
-            #expect(wireArgs.recurrence_rule == "")
+            #expect(wireArgs.section_id?.isEmpty == true)
+            #expect(wireArgs.parent_id?.isEmpty == true)
+            #expect(wireArgs.due_date?.isEmpty == true)
+            #expect(wireArgs.due_datetime?.isEmpty == true)
+            #expect(wireArgs.recurrence_rule?.isEmpty == true)
         } else {
             Issue.record("Expected task_update command in outbox")
         }

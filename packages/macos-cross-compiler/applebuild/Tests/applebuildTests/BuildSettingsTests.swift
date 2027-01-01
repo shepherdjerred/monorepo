@@ -23,7 +23,7 @@ import Testing
         ])
         #expect(settings["EXECUTABLE_NAME"] == "Hello World-App")
         #expect(settings["PRODUCT_MODULE_NAME"] == "Hello_World_App")
-        #expect(settings.expand("$(MISSING)") == "")
+        #expect(settings.expand("$(MISSING)").isEmpty)
         #expect(settings.expand("$(MISSING:default=-)") == "-")
         #expect(settings.expand("${PRODUCT_NAME:lower}") == "hello world-app")
     }

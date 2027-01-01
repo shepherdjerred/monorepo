@@ -1,8 +1,8 @@
 import SwiftUI
 
-struct Q: View {
-    @State var o: Int?
-    @State var c: [Int]
-    @State fileprivate var f: Int = 0
+struct StateAccessFixture: View {
+    @State var optionalValue: Int?
+    @State var counts: [Int]
+    @State fileprivate var flag: Int = 0
     var body: some View { Text("") }
 }

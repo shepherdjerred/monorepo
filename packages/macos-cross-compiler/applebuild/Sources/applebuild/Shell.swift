@@ -36,7 +36,7 @@ func capture(_ executable: String, _ arguments: [String], in directory: URL? = n
             "\(executable) \(arguments.joined(separator: " ")) exited with status \(process.terminationStatus)"
         )
     }
-    return String(decoding: data, as: UTF8.self)
+    return String(bytes: data, encoding: .utf8) ?? ""
 }
 
 func log(_ message: String) {

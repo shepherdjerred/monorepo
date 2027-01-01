@@ -17,7 +17,7 @@ struct MixedApp: App {
     init() {
         // `MixedApp --check` prints the summary and exits, for scripted runs.
         if CommandLine.arguments.contains("--check") {
-            print(summary())
+            FileHandle.standardOutput.write(Data("\(summary())\n".utf8))
             exit(0)
         }
     }

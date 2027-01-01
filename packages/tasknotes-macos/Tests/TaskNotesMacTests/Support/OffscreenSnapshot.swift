@@ -6,7 +6,7 @@ import SwiftUI
 enum OffscreenSnapshot {
     static let scale: CGFloat = 2
 
-    static let directory: URL = URL(filePath: #filePath)
+    static let directory = URL(filePath: #filePath)
         .deletingLastPathComponent()
         .deletingLastPathComponent()
         .deletingLastPathComponent()

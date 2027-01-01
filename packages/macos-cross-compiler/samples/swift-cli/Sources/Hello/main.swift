@@ -1,3 +1,4 @@
 import Foundation
 
-print("Hello from Swift on \(ProcessInfo.processInfo.operatingSystemVersionString)")
+let message = "Hello from Swift on \(ProcessInfo.processInfo.operatingSystemVersionString)\n"
+FileHandle.standardOutput.write(Data(message.utf8))

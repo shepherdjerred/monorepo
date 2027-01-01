@@ -56,7 +56,11 @@ final class HistoryStore {
             try record(diagnostics, for: host)
             try execute("COMMIT")
         } catch {
-            try? execute("ROLLBACK")
+            do {
+                try execute("ROLLBACK")
+            } catch let rollbackError as Failure {
+                _ = rollbackError
+            }
             throw error
         }
     }
@@ -175,21 +179,144 @@ final class HistoryStore {
     }
 
     private func bind(_ value: String, to stmt: OpaquePointer, at index: Int32) {
-        sqlite3_bind_text(
-            stmt, index, value, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+        sqlite3_bind_text(stmt, index, value, -1, vitals_sqlite_transient())
     }
 
     private func bind(_ value: Data, to stmt: OpaquePointer, at index: Int32) throws {
         let status = value.withUnsafeBytes { bytes in
             sqlite3_bind_blob(
-                stmt, index, bytes.baseAddress, Int32(bytes.count),
-                unsafeBitCast(-1, to: sqlite3_destructor_type.self)
-            )
+                stmt, index, bytes.baseAddress, Int32(bytes.count), vitals_sqlite_transient())
         }
         guard status == SQLITE_OK else { throw failure }
     }
 
     private func step(_ stmt: OpaquePointer) throws {
         guard sqlite3_step(stmt) == SQLITE_DONE else { throw failure }
+    }
+}
+
+struct PrometheusQueryRange {
+    let start: Int
+    let end: Int
+    let step: Int
+}
+
+func successfulTimestamp(_ up: String) -> String {
+    "timestamp(\(up)) and (\(up) == 1)"
+}
+
+func batch(_ expressions: [(Signal, String)]) -> String {
+    expressions.map { signal, expression in
+        #"label_replace((\#(expression)), "vital", "\#(signal.rawValue)", "__name__", ".*")"#
+    }.joined(separator: " or ")
+}
+
+func resource(_ expression: String, from label: String) -> String {
+    #"label_replace((\#(expression)), "resource", "$1", "\#(label)", "(.+)")"#
+}
+
+struct WorkloadQueries {
+    private let node: String
+    private let podIdentity = "node,namespace,pod,uid"
+    private let stateJob = #"job="kube-state-metrics""#
+    private let cadvisorJob = #"job="kubelet",metrics_path="/metrics/cadvisor""#
+
+    init(_ host: Host) throws {
+        guard host.usesPrometheus else { throw PrometheusError.unsupportedHost }
+        node = #"node="\#(host.rawValue)""#
+    }
+
+    var current: String {
+        let stateUp = successfulTimestamp("up{\(stateJob)}")
+        let inventory = """
+            max by (\(podIdentity)) (
+              timestamp(kube_pod_info{\(stateJob),\(node)})
+              and on (job,instance) ((\(stateUp)) >= time() - 90)
+            )
+            """
+        let cadvisorUp = successfulTimestamp("up{\(cadvisorJob),\(node)}")
+        let selectors = [
+            cadvisorJob, node, #"pod!="""#, #"container!="""#, #"container!="POD""#, #"image!="""#,
+        ].joined(separator: ",")
+        let cpu = #"rate(container_cpu_usage_seconds_total{\#(selectors),cpu="total"}[2m])"#
+        let memory = "container_memory_working_set_bytes{\(selectors)}"
+        return batch([
+            (.podExporter, "max(\(stateUp))"),
+            (.pod, inventory),
+            (.podCPU, podResource(cpu, cadvisorUp: cadvisorUp, inventory: inventory)),
+            (.podMemory, podResource(memory, cadvisorUp: cadvisorUp, inventory: inventory)),
+        ])
+    }
+
+    private func podResource(_ expression: String, cadvisorUp: String, inventory: String) -> String
+    {
+        let uid = #"label_replace((\#(expression)), "uid", "$1", "id", ".*/pod([^/]+)/.*")"#
+        return """
+            sum by (\(podIdentity)) (
+              (\(uid)) and on (job,instance,node) ((\(cadvisorUp)) >= time() - 45)
+            ) and on (\(podIdentity)) (\(inventory))
+            """
+    }
+}
+
+struct PodKey: Hashable {
+    let namespace: String
+    let name: String
+    let uid: String
+
+    init?(_ labels: [String: String]) {
+        guard let parsedNamespace = labels["namespace"], let parsedName = labels["pod"],
+            let parsedUID = labels["uid"]
+        else { return nil }
+        namespace = parsedNamespace
+        name = parsedName
+        uid = parsedUID
+    }
+}
+
+struct PrometheusResponse<Result: Decodable>: Decodable {
+    struct ResponseData: Decodable {
+        let resultType: String
+        let result: Result
+    }
+
+    let status: String
+    let data: ResponseData
+}
+
+struct PrometheusPoint: Decodable {
+    let time: Double
+    let value: Double?
+
+    init(from decoder: any Decoder) throws {
+        var sample = try decoder.unkeyedContainer()
+        time = try sample.decode(Double.self)
+        let raw = try sample.decode(String.self)
+        guard time.isFinite, let parsed = Double(raw), sample.isAtEnd else {
+            throw PrometheusError.invalidResponse
+        }
+        value = parsed.isFinite ? parsed : nil
+    }
+}
+
+struct VectorSample: Decodable {
+    let labels: [String: String]
+    let point: PrometheusPoint
+    var signal: Signal? { labels["vital"].flatMap(Signal.init(rawValue:)) }
+
+    private enum CodingKeys: String, CodingKey {
+        case labels = "metric"
+        case point = "value"
+    }
+}
+
+struct MatrixSeries: Decodable {
+    let labels: [String: String]
+    let points: [PrometheusPoint]
+    var signal: Signal? { labels["vital"].flatMap(Signal.init(rawValue:)) }
+
+    private enum CodingKeys: String, CodingKey {
+        case labels = "metric"
+        case points = "values"
     }
 }

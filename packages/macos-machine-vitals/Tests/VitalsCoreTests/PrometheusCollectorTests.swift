@@ -7,7 +7,7 @@ import Testing
     let collector = PrometheusCollector { request in
         #expect(request.url?.path == "/api/v1/query")
         #expect(request.httpMethod == "POST")
-        let form = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+        let form = String(bytes: request.httpBody ?? Data(), encoding: .utf8)?
             .removingPercentEncoding
         #expect(form?.contains(#"job="node-exporter",node="torvalds""#) == true)
         #expect(
@@ -79,7 +79,7 @@ import Testing
     let collector = PrometheusCollector(
         transport: { request in
             #expect(request.url?.path == "/api/v1/query_range")
-            let form = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
+            let form = String(bytes: request.httpBody ?? Data(), encoding: .utf8) ?? ""
             #expect(form.contains("&start=300&end=86700&step=300"))
             return Data(
                 #"""

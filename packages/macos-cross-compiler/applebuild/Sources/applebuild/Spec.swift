@@ -12,12 +12,12 @@ struct ProjectSpec {
     init(path: URL) throws {
         root = path.deletingLastPathComponent()
         guard
-            let raw = try Yams.load(yaml: String(contentsOf: path, encoding: .utf8))
+            let loaded = try Yams.load(yaml: String(contentsOf: path, encoding: .utf8))
                 as? [String: Any]
         else {
             throw BuildError("\(path.path) is not a YAML mapping")
         }
-        self.raw = raw
+        self.raw = loaded
     }
 
     var options: [String: Any] { raw["options"] as? [String: Any] ?? [:] }
@@ -53,7 +53,7 @@ func settingString(_ value: Any) throws -> String {
     case let int as Int: return String(int)
     case let double as Double: return String(double)
     case let list as [Any]: return try list.map(settingString).joined(separator: " ")
-    default: throw BuildError("unsupported build setting value \(value)")
+    case _: throw BuildError("unsupported build setting value \(value)")
     }
 }
 
@@ -151,13 +151,13 @@ struct BuildSettings {
 /// Build-setting layers from a spec `settings:` block: `base` plus the
 /// matching entry of `configs` (XcodeGen matches config names case-insensitively).
 func settingLayers(_ block: Any?, configuration: String) throws -> [[String: String]] {
-    guard let block = block as? [String: Any] else { return [] }
+    guard let dict = block as? [String: Any] else { return [] }
     // A `settings:` block without `base`/`configs` is itself the base layer.
-    let hasStructure = block["base"] != nil || block["configs"] != nil || block["groups"] != nil
-    if block["groups"] != nil { throw BuildError("settings `groups` are not supported") }
-    let base = hasStructure ? block["base"] as? [String: Any] ?? [:] : block
+    let hasStructure = dict["base"] != nil || dict["configs"] != nil || dict["groups"] != nil
+    if dict["groups"] != nil { throw BuildError("settings `groups` are not supported") }
+    let base = hasStructure ? dict["base"] as? [String: Any] ?? [:] : dict
     var layers = [try base.mapValues(settingString)]
-    if let configs = block["configs"] as? [String: Any],
+    if let configs = dict["configs"] as? [String: Any],
         let config = configs.first(where: { $0.key.lowercased() == configuration.lowercased() })?
             .value
             as? [String: Any]

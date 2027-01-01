@@ -12,10 +12,6 @@
       "clones": 1,
       "tokens": 73
     },
-    "packages/macos-machine-vitals/Sources/MachineVitals/TrendChart.swift|packages/macos-machine-vitals/Sources/MachineVitals/TrendChart.swift": {
-      "clones": 1,
-      "tokens": 79
-    },
     "packages/macos-machine-vitals/Sources/VitalsCore/MachineVitalsErrorReporting.swift|packages/tasknotes-macos/Sources/TaskNotesKit/TaskNotesErrorReporting.swift": {
       "clones": 2,
       "tokens": 192
@@ -93,8 +89,8 @@
       "tokens": 288
     },
     "scripts/onepassword/enroll-service-account.swift|scripts/onepassword/enroll-workstation-secret.swift": {
-      "clones": 3,
-      "tokens": 334
+      "clones": 2,
+      "tokens": 227
     }
   }
 }

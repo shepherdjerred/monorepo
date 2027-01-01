@@ -116,8 +116,7 @@
             ]
             let styled = NSMutableAttributedString(string: text, attributes: base)
             let accent = UIColor(FacetNativeStyle.brand)
-            for token in tokens {
-                guard NSMaxRange(token.range) <= styled.length else { continue }
+            for token in tokens where NSMaxRange(token.range) <= styled.length {
                 styled.addAttributes(
                     [
                         .foregroundColor: accent,

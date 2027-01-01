@@ -77,6 +77,7 @@
         "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_ROOT$/tsconfig.json",
         "$TURBO_ROOT$/ci/**",
+        "$TURBO_ROOT$/packages/swift-config/.swiftlint.base.yml",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
       ]
     },
@@ -91,6 +92,8 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/release-please-config.json",
         "$TURBO_ROOT$/ci/scripts/**",
+        "$TURBO_ROOT$/packages/swift-config/.swiftlint.base.yml",
+        "$TURBO_ROOT$/.swift-format",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         // The repository-wide manifest tests read every workspace's entry.
         "$TURBO_ROOT$/packages/**/ci-tests.json",
@@ -165,6 +168,8 @@
         "$TURBO_ROOT$/packages/**/ci-tests.json",
         "$TURBO_ROOT$/renovate.json",
         "$TURBO_ROOT$/packages/homelab/src/tofu/provider-versions.json",
+        "$TURBO_ROOT$/packages/swift-config/.swiftlint.base.yml",
+        "$TURBO_ROOT$/.swift-format",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         "$TURBO_ROOT$/packages/tasks-for-obsidian/ios/ci_scripts/**",
         "$TURBO_ROOT$/packages/dotfiles/dot_local/bin/executable_cf",
@@ -232,6 +237,8 @@
         "$TURBO_ROOT$/packages/**/ci-tests.json",
         "$TURBO_ROOT$/renovate.json",
         "$TURBO_ROOT$/packages/homelab/src/tofu/provider-versions.json",
+        "$TURBO_ROOT$/packages/swift-config/.swiftlint.base.yml",
+        "$TURBO_ROOT$/.swift-format",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         "$TURBO_ROOT$/packages/tasks-for-obsidian/ios/ci_scripts/**",
         "$TURBO_ROOT$/packages/dotfiles/dot_local/bin/executable_cf",

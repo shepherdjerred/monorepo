@@ -6,7 +6,7 @@ import WatchConnectivity
 
 /// Nonisolated `WCSessionDelegate` adapter forwarding Sendable payloads to `WatchVoiceNoteSession`
 /// and `WatchTaskSyncTransport`.
-private nonisolated final class WatchSessionDelegateProxy: NSObject, WCSessionDelegate, Sendable {
+nonisolated private final class WatchSessionDelegateProxy: NSObject, WCSessionDelegate, Sendable {
     private let taskTransport: WatchTaskSyncTransport
     private let onActivation: @Sendable (WCSessionActivationState, String?) -> Void
     private let onReachability: @Sendable (Bool) -> Void
@@ -302,8 +302,7 @@ final class WatchVoiceNoteSession {
             inFlightIDs.insert(existingID)
         }
 
-        for item in pendingNotes.reversed() {
-            guard !inFlightIDs.contains(item.id) else { continue }
+        for item in pendingNotes.reversed() where !inFlightIDs.contains(item.id) {
             let audioURL = store.audioFileURL(for: item.id)
             guard FileManager.default.fileExists(atPath: audioURL.path) else {
                 do {
