@@ -1,5 +1,12 @@
 import { DeliveryError } from "#domain/error.ts";
+import {
+  SCOUT_SUPPORT_INBOX_ARCHIVES,
+  SCOUT_SUPPORT_INBOX_EPOCH,
+  SCOUT_SUPPORT_INBOX_EPOCH_KEY,
+  SCOUT_SUPPORT_INBOX_EPOCH_POINTER,
+} from "@shepherdjerred/ops-model/static-release-targets.ts";
 import type {
+  ConfigurationRevision,
   PipelineDefinition,
   RegisterEnvironment,
   StoredRecipeDefinition,
@@ -42,9 +49,34 @@ export function validateScoutSiteEnvironment(
     );
 }
 
+function requireScoutSupportInboxRecipe(
+  site: ReturnType<typeof siteReleaseOf>,
+  serviceId: string,
+  configuration: Pick<ConfigurationRevision, "content" | "forwardOnly">,
+) {
+  const epoch = configuration.content[SCOUT_SUPPORT_INBOX_EPOCH_KEY];
+  const usesEpochArchive = Object.values(SCOUT_SUPPORT_INBOX_ARCHIVES).some(
+    (component) => component === site?.archiveComponent,
+  );
+  if (
+    (epoch !== undefined || usesEpochArchive) &&
+    (site === undefined ||
+      !usesEpochArchive ||
+      epoch !== SCOUT_SUPPORT_INBOX_EPOCH ||
+      serviceId !== "scout-for-lol" ||
+      site.archiveComponent !== SCOUT_SUPPORT_INBOX_ARCHIVES[site.bucket] ||
+      !configuration.forwardOnly.includes(SCOUT_SUPPORT_INBOX_EPOCH_POINTER))
+  )
+    throw new DeliveryError(
+      "INVALID",
+      "Scout Support inbox retirement requires its forward-only schema epoch and matching frontend archive recipe",
+    );
+}
+
 export function validateScoutSiteSelection(
   pipeline: StoredRecipeDefinition,
   version: VersionSetRevision,
+  configuration: Pick<ConfigurationRevision, "content" | "forwardOnly">,
 ) {
   if (pipeline.kind === "static-site" && version.serviceId === "scout-for-lol")
     throw new DeliveryError(
@@ -52,6 +84,7 @@ export function validateScoutSiteSelection(
       "Scout frontend activation requires the combined backend release lock",
     );
   const site = siteReleaseOf(pipeline);
+  requireScoutSupportInboxRecipe(site, version.serviceId, configuration);
   if (site === undefined) return;
   const archive = version.components[site.archiveComponent];
   const image = version.components["image:scout-for-lol"];
