@@ -238,6 +238,10 @@ sandbox stops its clients, and so does stopping the daemon. Each session writes
 out. Verify world effects with `toolkit mc region read` rather than trusting a
 screenshot alone.
 
+Sandbox client starts accept `--ready-timeout <seconds>` from 1 to 1800
+(default 300). Gradle reuses its project cache across launches of the same
+client name in the same worktree and daemon instance.
+
 Ordinary `toolkit mc client start --target live --reason "Inspect spawn"`
 uses the dedicated StormControl Prism instance and its restricted control surface.
 Adding `--account XiguaJerred` explicitly selects the documentation capture

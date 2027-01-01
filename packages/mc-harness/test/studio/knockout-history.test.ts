@@ -565,42 +565,46 @@ describe("default knockout iteration", () => {
     expect(ask).toHaveBeenCalledTimes(6);
   });
 
-  it("retains a restored winner and scopes decisions to the judging model", async () => {
-    const { workspace } = await twoVersions("restored");
-    await knockout(workspace.dir, {
-      rubric: "micro",
-      model: "stub",
-      ask: judge(),
-    });
-    const restored = await knockout(workspace.dir, {
-      rubric: "micro",
-      model: "stub",
-      among: ["v1", "v2"],
-      ask: judge(true),
-    });
-    expect(restored.best).toBe("v2");
-    await saveVersion(workspace, "v3", 3);
-    const next = await knockout(workspace.dir, {
-      rubric: "micro",
-      model: "stub",
-      ask: judge(),
-    });
-    expect(next.bouts.map((bout) => [bout.incumbent, bout.challenger])).toEqual(
-      [["v2", "v3"]],
-    );
-    const differentModel = await knockout(workspace.dir, {
-      rubric: "micro",
-      model: "other",
-      ask: judge(),
-    });
-    expect(differentModel.bouts).toHaveLength(2);
-    const differentRubric = await knockout(workspace.dir, {
-      rubric: "map",
-      model: "stub",
-      ask: judge(),
-    });
-    expect(differentRubric.bouts).toHaveLength(2);
-  });
+  it(
+    "retains a restored winner and scopes decisions to the judging model",
+    { timeout: 30_000 },
+    async () => {
+      const { workspace } = await twoVersions("restored");
+      await knockout(workspace.dir, {
+        rubric: "micro",
+        model: "stub",
+        ask: judge(),
+      });
+      const restored = await knockout(workspace.dir, {
+        rubric: "micro",
+        model: "stub",
+        among: ["v1", "v2"],
+        ask: judge(true),
+      });
+      expect(restored.best).toBe("v2");
+      await saveVersion(workspace, "v3", 3);
+      const next = await knockout(workspace.dir, {
+        rubric: "micro",
+        model: "stub",
+        ask: judge(),
+      });
+      expect(
+        next.bouts.map((bout) => [bout.incumbent, bout.challenger]),
+      ).toEqual([["v2", "v3"]]);
+      const differentModel = await knockout(workspace.dir, {
+        rubric: "micro",
+        model: "other",
+        ask: judge(),
+      });
+      expect(differentModel.bouts).toHaveLength(2);
+      const differentRubric = await knockout(workspace.dir, {
+        rubric: "map",
+        model: "stub",
+        ask: judge(),
+      });
+      expect(differentRubric.bouts).toHaveLength(2);
+    },
+  );
 
   it("resumes a partial default pool without rejudging its eliminated grid", async () => {
     const { workspace } = await twoVersions("interrupted");

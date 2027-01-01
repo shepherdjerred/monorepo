@@ -173,7 +173,7 @@ export class KubernetesSandboxProvider implements SandboxProvider {
     let forward: PortForward | null = null;
     try {
       const deadline =
-        started + (this.options.bootTimeoutMs ?? CLUSTER_BOOT_TIMEOUT_MS);
+        Date.now() + (this.options.bootTimeoutMs ?? CLUSTER_BOOT_TIMEOUT_MS);
       if (pluginsDir !== null || seedFiles.length > 0) {
         progress("waiting for the stage container");
         await waitForStage(this.kubectl, pod, deadline, this.pollMs);

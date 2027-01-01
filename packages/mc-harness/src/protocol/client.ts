@@ -54,12 +54,14 @@ export const ClientStartRequestSchema = z.union([
     name: ClientNameSchema,
     op: z.literal(false).default(false),
     gameMode: z.undefined().optional(),
+    readyTimeoutSeconds: z.undefined().optional(),
   }),
   z.strictObject({
     target: SandboxIdSchema,
     name: ClientNameSchema,
     op: z.boolean().default(false),
     gameMode: GameModeSchema.optional(),
+    readyTimeoutSeconds: z.number().int().min(1).max(1800).optional(),
   }),
 ]);
 export type ClientStartRequest = z.infer<typeof ClientStartRequestSchema>;
