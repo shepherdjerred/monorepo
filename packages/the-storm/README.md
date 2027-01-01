@@ -895,8 +895,9 @@ with links to their Stats profiles and The Storm forums.
 Places from before the current world are in marker sets of their own, whose ids
 start with `thestorm-old-`: historical towns that staff hold, the other heritage
 sites and older Spawn holdings, Stargates with no known owner, and Creative
-plots that staff or their 2016 owner still hold. A place is in the old set or
-the current one, never both. Giving a town a mayor or claiming a plot moves it.
+plots that staff or a 2016 plot owner hold without claiming them, wherever staff
+moved the build. A place is in the old set or the current one, never both.
+Giving a town a mayor or claiming a plot moves it.
 `OldPlaces.hiddenByDefault` decides whether a new visitor sees them.
 
 `core.ui.dialog.Dialogs` asks for numbers, text and confirmations with at most

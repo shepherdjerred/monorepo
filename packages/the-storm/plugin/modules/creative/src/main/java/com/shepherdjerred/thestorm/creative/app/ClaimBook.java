@@ -69,7 +69,7 @@ public final class ClaimBook implements PlotMembership {
 
   /** Whether the plot at {@code id} is kept from an older map, not claimed in this world. */
   public boolean fromOlderMap(PlotId id) {
-    return PlotViews.fromOlderMap(view(id), catalog.get(id));
+    return PlotViews.fromOlderMap(view(id), catalog);
   }
 
   /** The stored row, when one has been saved. Absent for a catalog-only plot. */

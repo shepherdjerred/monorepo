@@ -12,16 +12,16 @@ public final class PlotViews {
   private PlotViews() {}
 
   /**
-   * Whether {@code view} is a plot kept from an older map: one staff hold because nobody is
-   * identified as its owner, or one its owner in the catalog still holds from back then. Claiming
-   * it again, or assigning it to someone else, makes it current.
+   * Whether {@code view} is a plot kept from an older map. A plot its player claimed is current,
+   * whoever they are. Of the rest, staff-held plots are old, and so are those of any owner in the
+   * catalog. The cell does not matter: staff moved many old builds, and a move keeps the owner. An
+   * assignment is stored the same way as a move, so one to a catalog owner also counts as old.
    */
-  public static boolean fromOlderMap(PlotView view, Optional<RecoveredPlot> catalog) {
-    if (view.staffHeld()) {
-      return true;
+  public static boolean fromOlderMap(PlotView view, PlotCatalog catalog) {
+    if (view.countsTowardCap()) {
+      return false;
     }
-    var catalogOwner = catalog.flatMap(RecoveredPlot::ownerId);
-    return catalogOwner.isPresent() && catalogOwner.equals(view.owner()) && !view.countsTowardCap();
+    return view.staffHeld() || view.owner().filter(catalog::hasOwner).isPresent();
   }
 
   public static PlotView resolve(
