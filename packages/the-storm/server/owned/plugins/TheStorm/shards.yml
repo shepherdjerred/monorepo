@@ -13,12 +13,14 @@ item:
   glint: true
 
 drops:
-  # World keys, not folder names. Arena and event worlds stay out.
+  # World keys, not folder names, each with how many times the chances below it
+  # has. Arena and event worlds stay out. Skylands is the best place for shards.
   worlds:
-    - "minecraft:overworld"
-    - "minecraft:frontier"
-    - "minecraft:the_nether"
-    - "minecraft:the_end"
+    "minecraft:overworld": 1
+    "minecraft:frontier": 1
+    "minecraft:the_nether": 1
+    "minecraft:the_end": 1
+    "minecraft:skylands": 10
   # Mobs from these never drop shards: spawner and egg farms yield nothing,
   # and raids never drop (raid farms repeat them endlessly). Trial spawners
   # stay allowed: the Breeze only comes from them.

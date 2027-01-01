@@ -42,7 +42,7 @@ final class DropListenerTest {
       new DropListener(
           new ShardDrops(
               new DropsConfig(
-                  List.of(harness.world.getKey().asString(), "minecraft:arena"),
+                  Map.of(harness.world.getKey().asString(), 1.0, "minecraft:arena", 1.0),
                   List.of("SPAWNER"),
                   Map.of("ZOMBIE", new DropRule(1, 1, 1)),
                   Map.of("DIAMOND_ORE", new DropRule(1, 2, 2)))),

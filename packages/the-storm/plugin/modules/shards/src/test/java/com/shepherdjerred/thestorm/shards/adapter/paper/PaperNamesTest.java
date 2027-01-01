@@ -29,7 +29,7 @@ final class PaperNamesTest {
     return new ShardsConfig(
         config.item(),
         new DropsConfig(
-            List.of(harness.world.getKey().asString()),
+            Map.of(harness.world.getKey().asString(), 1.0),
             drops.excludedSpawnReasons(),
             drops.mobs(),
             drops.blocks()),
@@ -95,7 +95,7 @@ final class PaperNamesTest {
         new ShardsConfig(
             shipped.item(),
             new DropsConfig(
-                List.of(harness.world.getKey().asString(), "minecraft:missing"),
+                Map.of(harness.world.getKey().asString(), 1.0, "minecraft:missing", 1.0),
                 shipped.drops().excludedSpawnReasons(),
                 Map.of("ZOMBIE", oversized),
                 Map.of("DIAMOND_ORE", oversized)),

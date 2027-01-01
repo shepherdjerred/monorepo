@@ -24,6 +24,11 @@ public record DropRule(double chance, int min, int max) {
     }
   }
 
+  /** The same drop, so many times as likely, up to certain. */
+  public DropRule times(double rate) {
+    return new DropRule(Math.min(1, chance * rate), min, max);
+  }
+
   /** Rolls this rule once: the number of shards dropped, or empty when nothing drops. */
   public OptionalInt roll(RandomGenerator random) {
     if (random.nextDouble() >= chance) {
