@@ -4,6 +4,7 @@ import type {
   ArtifactParameter,
   ArtifactParameterFormat,
 } from "@shepherdjerred/delivery/model-contract";
+import { forumBundlePolicy } from "@shepherdjerred/ops-model/forum-bundle-policy.ts";
 import {
   ACQUIRED_IMAGE_PARAMETERS,
   IMAGE_PARAMETER_COMPONENTS,
@@ -23,6 +24,41 @@ import {
 
 const CHART_IMAGE_REFERENCE =
   /\(get \(get \(\.Values\.delivery \| default dict\) "(images|dependencies)" \| default dict\) "([a-z0-9.-]+)"\)/gu;
+
+/** Freeze the chart values and forward-only configuration keys (F3). */
+export function catalogConfigurationContent(
+  environmentId: string,
+  parameters: Readonly<Record<string, string>> | undefined,
+  values: Record<string, unknown>,
+): { content: Record<string, string>; forwardOnly: string[] } {
+  const content = { ...parameters };
+  const forwardOnly: string[] = [];
+  const xenforo = content["forum.xenforoVersion"];
+  if (xenforo !== undefined) {
+    if (xenforo !== forumBundlePolicy.xenforoVersion)
+      throw new Error(
+        "The forum configuration and the forum bundle policy name different XenForo versions",
+      );
+    // A JSON pointer into the configuration's structured view (F3), where
+    // every content key but `helm.valuesObject` is a Helm parameter.
+    forwardOnly.push("/helm/parameters/forum.xenforoVersion");
+  }
+  const reportLakeEpoch = content["scout.reportLakeSchemaEpoch"];
+  if (reportLakeEpoch !== undefined) {
+    if (!/^[1-9]\d*$/u.test(reportLakeEpoch))
+      throw new Error(
+        "The Scout configuration must set scout.reportLakeSchemaEpoch to a positive integer epoch",
+      );
+    forwardOnly.push("/helm/parameters/scout.reportLakeSchemaEpoch");
+  }
+  if (environmentId === "media/prod") {
+    content["mediaSchemaGeneration"] = "2";
+    forwardOnly.push("/helm/parameters/mediaSchemaGeneration");
+  }
+  if (Object.keys(values).length > 0)
+    content["helm.valuesObject"] = JSON.stringify(values);
+  return { content, forwardOnly };
+}
 const CHART_OWN_IMAGE =
   /\.Values\.delivery\.image\b|\(\.Values\.delivery \| default dict\) "image"\)/u;
 const ROOT_TEMPLATE_DEPENDENCY =
