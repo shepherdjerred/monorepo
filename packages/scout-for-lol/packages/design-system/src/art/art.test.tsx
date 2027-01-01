@@ -198,6 +198,26 @@ describe("people", () => {
     },
   );
 
+  test("a crest rises past the highlighted line, and places draw as before without it", () => {
+    const plain = [
+      { id: "scout", value: 3, found: true },
+      { id: "east", value: 3 },
+    ];
+    const flat = plain.map((place) => ({ ...place, crest: false }));
+    const [, ordinary] = placePeaks(plain, "side");
+    expect(ordinary?.height).toBeCloseTo(0.68);
+    expect(renderToStaticMarkup(<ContourMap places={flat} />)).toBe(
+      renderToStaticMarkup(<ContourMap places={plain} />),
+    );
+    const crested = [
+      { id: "scout", value: 3, found: true },
+      { id: "east", value: 3, crest: true },
+    ];
+    const [, east] = placePeaks(crested, "side");
+    expect(east?.height).toBe(0.95);
+    expect(east?.found).toBe(false);
+  });
+
   test("only a found place rises past the highlighted line", () => {
     const peaks = placePeaks(places, "side");
     expect(peaks[0]?.id).toBe("ahri");
