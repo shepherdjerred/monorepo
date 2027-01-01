@@ -431,6 +431,43 @@ describe("sweepProcesses", () => {
 });
 
 describe("sweepArtifacts, run.lock, and runTend dry-run default", () => {
+  it("reports aged capture suites and their sizes under instance and custom roots", async () => {
+    const homeDir = await makeTempDir();
+    const mc = path.join(homeDir, ".toolkit", "mc");
+    const instance = path.join(mc, "instances", "preview", "suites");
+    const custom = path.join(mc, "export", "captures-v2", "suites");
+    const old = new Date("2026-11-10T00:00:00Z");
+    const run = "2b40b924-2b67-4524-9ef6-2b44346f67d3";
+    const targets = [path.join(instance, run), path.join(custom, run)];
+    for (const target of targets) {
+      await mkdir(target, { recursive: true });
+      await Bun.write(path.join(target, "request.json"), "{}");
+      await utimes(target, old, old);
+    }
+    const unknown = path.join(custom, "985beddd-7a99-4615-bbc1-59a5a74769e7");
+    await mkdir(unknown);
+    await utimes(unknown, old, old);
+
+    const result = await sweepArtifacts({
+      liveness: makeLiveness({ platform: process.platform }),
+      homeDir,
+      tempDirs: [],
+      apply: false,
+      nowMs: Date.parse("2026-11-15T00:00:00Z"),
+    });
+    expect(
+      result.candidates.map(({ target, metadata }) => ({ target, metadata })),
+    ).toEqual(
+      expect.arrayContaining(
+        targets.map((target) => ({ target, metadata: { bytes: 2 } })),
+      ),
+    );
+    expect(result.actions.map(({ status }) => status)).toEqual([
+      "planned",
+      "planned",
+    ]);
+  });
+
   it("keeps newest brim-install <24h, deletes Shutdown Facet E2E simulator >2h, breaks stale lock, and defaults CLI run to dry-run", async () => {
     const homeDir = await makeTempDir();
     const toolkitRoot = path.join(homeDir, ".toolkit");

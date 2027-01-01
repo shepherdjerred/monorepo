@@ -344,14 +344,13 @@ async function evaluateTarget(
       ? null
       : await deliveryEvidence(
           deliveryOverview,
-          variant.argoApp,
+          { application: variant.argoApp, expectedEnvironments },
           ctx.commit.sha,
           isAncestor,
         );
-  const ownershipMatches = expectedEnvironments.every(
-    (environment) => releaseEvidence?.environmentId === environment,
-  );
-  if (deliveryRequested && (deliveryOverview === null || !ownershipMatches)) {
+  // An explicit Delivery lookup must surface missing ownership or selection
+  // evidence even for an Application that has no catalog delegation.
+  if (deliveryRequested && releaseEvidence === null) {
     verdict = "UNKNOWN";
     detail = ["Delivery release ownership or selection could not be verified."];
   } else if (releaseEvidence !== null) {

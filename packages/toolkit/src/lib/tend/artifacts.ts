@@ -15,6 +15,7 @@ import {
   readSortedNames,
   statDirectoryMtime,
 } from "./paths.ts";
+import { sweepMinecraftArtifacts } from "./artifacts/minecraft.ts";
 import {
   isOwnerDeadOnThisHost,
   parseClusterOwnerPidFile,
@@ -35,10 +36,8 @@ const PRISM_MIN_AGE_MS = 2 * 60 * 60 * 1000;
 const SIMULATOR_MIN_AGE_MS = 2 * 60 * 60 * 1000;
 const BRIM_INSTALL_MIN_AGE_MS = 60 * 60 * 1000;
 const BRIM_INSTALL_KEEP_NEWEST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const MC_ARTIFACT_MIN_AGE_MS = 72 * 60 * 60 * 1000;
 const TEMP_ARTIFACT_MIN_AGE_MS = 6 * 60 * 60 * 1000;
 const PRISM_INSTANCE_PATTERN = /^storm-(?:capture|control)-/u;
-const MC_SUBDIRS = ["runs", "clients", "suites", "reviews", "evals"] as const;
 const TEMP_DIR_PATTERN =
   /^(?:mc-client-|storm-client-|e2e-goal-|tasknotes-e2e-|scout-temporal-|toolkit-argocd-help-|toolkit-screenshot)/u;
 
@@ -301,28 +300,17 @@ async function sweepBrimInstallArtifacts(
 }
 
 async function sweepMcArtifacts(ctx: ArtifactSweepContext): Promise<void> {
-  const mcRoot = path.join(ctx.homeDir, ".toolkit", "mc");
-  for (const sub of MC_SUBDIRS) {
-    const dir = path.join(mcRoot, sub);
-    for (const name of await readSortedNames(dir)) {
-      const target = path.join(dir, name);
-      const mtimeMs = await statDirectoryMtime(target);
-      if (mtimeMs === null) continue;
+  await sweepMinecraftArtifacts({
+    homeDir: ctx.homeDir,
+    nowMs: ctx.nowMs,
+    isHeld: (target) =>
+      isArtifactPathHeld(target, ctx) ||
+      isUnderProtectedPrefix(target, ctx.protectedPaths, ctx.liveness.platform),
+    onInspected: () => {
       ctx.collector.inspected += 1;
-      const ageMs = Math.max(0, ctx.nowMs - mtimeMs);
-      if (ageMs < MC_ARTIFACT_MIN_AGE_MS || isArtifactPathHeld(target, ctx)) {
-        continue;
-      }
-      await recordFsCandidate(ctx.collector, {
-        id: `mc-${sub}:${target}`,
-        surface: "artifacts",
-        kind: `mc-${sub}`,
-        target,
-        reason: `aged ~/.toolkit/mc/${sub} directory (${formatDurationCompact(ageMs)} old)`,
-        ageSeconds: Math.floor(ageMs / 1000),
-      });
-    }
-  }
+    },
+    onCandidate: (candidate) => recordFsCandidate(ctx.collector, candidate),
+  });
 }
 
 async function hasLiveOwnerPidInDir(

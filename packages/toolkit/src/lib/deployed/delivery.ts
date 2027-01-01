@@ -26,12 +26,22 @@ export function deliveryOwnershipDetail(
 
 export async function deliveryEvidence(
   overview: Overview,
-  application: string,
+  target: { application: string; expectedEnvironments?: readonly string[] },
   commit: string,
   contains: (ancestor: string, descendant: string) => Promise<boolean>,
 ): Promise<DeliveryEvidence | null> {
+  const { application, expectedEnvironments = [] } = target;
+  // A compound recipe can name its companion Application in PostgreSQL.
+  // The catalog delegation and live Application must agree on its owner.
+  const delegatedEnvironment = expectedDeliveryEnvironments(
+    application,
+    undefined,
+  )[0];
   const environment = overview.environments.find(
-    (candidate) => candidate.application === application,
+    (candidate) =>
+      expectedEnvironments.every((id) => candidate.id === id) &&
+      (candidate.application === application ||
+        candidate.id === delegatedEnvironment),
   );
   if (environment === undefined) return null;
   const targetVersionSetId =
