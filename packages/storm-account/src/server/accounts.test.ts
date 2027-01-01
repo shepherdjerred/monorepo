@@ -148,12 +148,12 @@ test("ending everyone's Discord sessions leaves the others", () => {
 });
 
 /** Runs the real entry point, as someone would in the pod. */
-async function endDiscordSessions(database: string) {
+async function endSessions(kind: "discord" | "forum", database: string) {
   const command = Bun.spawn(
     [
       process.execPath,
       path.join(import.meta.dirname, "index.ts"),
-      "--end-discord-sessions",
+      `--end-${kind}-sessions`,
     ],
     {
       env: { STORM_ACCOUNT_DATABASE_PATH: database },
@@ -165,14 +165,22 @@ async function endDiscordSessions(database: string) {
   return { code: await command.exited, output };
 }
 
-test("the command that ends Discord sessions needs an existing database", async () => {
+test("the commands that end sessions need an existing database", async () => {
   signIn(DISCORD);
-  expect(await endDiscordSessions(file)).toEqual({
-    code: 0,
-    output: "Ended 1 Discord sessions\n",
-  });
+  signIn(FORUM);
+  for (const [kind, name] of [
+    ["discord", "Discord"],
+    ["forum", "forum"],
+  ] as const)
+    expect(await endSessions(kind, file)).toEqual({
+      code: 0,
+      output: `Ended 1 ${name} sessions\n`,
+    });
   const missing = path.join(dir, "missing.sqlite");
-  expect(await endDiscordSessions(missing)).toEqual({ code: 1, output: "" });
+  expect(await endSessions("discord", missing)).toEqual({
+    code: 1,
+    output: "",
+  });
   expect(await Bun.file(missing).exists()).toBe(false);
 });
 
@@ -180,12 +188,15 @@ describe("sign-in", () => {
   test("keeps the latest username, and only for Discord", () => {
     for (const username of ["made_up", "made_up_2"])
       store.consume({ ...proofOf(DISCORD), username }, sessionToken(), TIME);
+    const member = { ...proofOf(FORUM), username: "made_up_member" };
+    store.consume(member, sessionToken(), TIME);
     signIn(DISCORD);
     signIn(PLAYER);
     expect(
       raw.query("SELECT kind, username FROM identities ORDER BY kind").all(),
     ).toEqual([
       { kind: "discord", username: "made_up_2" },
+      { kind: "forum", username: null },
       { kind: "minecraft", username: null },
     ]);
   });
@@ -558,7 +569,7 @@ describe("merge", () => {
     const token = accountWith(PLAYER, DISCORD);
     accountWith(OTHER_PLAYER, OTHER_DISCORD, FORUM);
     const before = everything();
-    const proofs = { own: proofOf(PLAYER), other: proofOf(FORUM) };
+    const proofs = { own: proofOf(PLAYER), other: proofOf(OTHER_DISCORD) };
     expect(store.accounts.merge(token, proofs, TIME)).toEqual({
       status: "kind-conflict",
       kinds: ["discord", "minecraft"],
@@ -585,7 +596,7 @@ const names = (set: readonly Identity[]) =>
   set.map(({ kind }) => kind).join("+");
 
 const news = () =>
-  (store.notices(undefined) ?? []).map(
+  (store.notices.waiting(undefined) ?? []).map(
     ({ playerId, action, kind }) => `${playerId.slice(0, 1)} ${action} ${kind}`,
   );
 
@@ -737,7 +748,8 @@ describe("ending an identity's sessions", () => {
       // The cutoff outlives every proof it refused, whichever way it is off.
       const last = TIME + skew + 598;
       expect(store.consume(before, sessionToken(), last)).toBe(false);
-      expect(rows("identity_cutoffs")).toHaveLength(1);
+      // One for its proofs, and one for taking it off an account.
+      expect(rows("identity_cutoffs")).toHaveLength(2);
       signIn(PLAYER, TIME + skew + 600);
       expect(rows("identity_cutoffs")).toEqual([]);
     },

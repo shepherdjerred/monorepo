@@ -16,10 +16,12 @@ export function SignOutEverywhere({
 }) {
   const words =
     SIGN_OUT[
-      signedInWith === "minecraft" ||
-      methods.every(({ kind }) => kind !== "minecraft")
-        ? "everywhere"
-        : "all-but-minecraft"
+      signedInWith === "forum" && methods.length > 1
+        ? "only-forum"
+        : signedInWith === "minecraft" ||
+            methods.every(({ kind }) => kind !== "minecraft")
+          ? "everywhere"
+          : "all-but-minecraft"
     ];
   const trpc = useTRPC();
   const client = useQueryClient();

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { Identity } from "./identity.ts";
+import { Identity } from "#account/server/identity.ts";
 
 export const DISCORD_ISSUER = "https://discord.com";
 export const DISCORD_CALLBACK_PATH = "/login/discord/callback";

@@ -2113,6 +2113,20 @@
         "count": 1
       }
     ],
+    "storm-account-forum-sign-in-enabled": [
+      {
+        "package": "@shepherdjerred/storm-account",
+        "file": "packages/storm-account/src/server/index.ts",
+        "kind": "call-argument",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/storm-account",
+        "file": "packages/storm-account/src/server/index.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "storm-account-redesign-enabled": [
       {
         "package": "@shepherdjerred/storm-account",

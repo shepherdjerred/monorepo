@@ -1,5 +1,5 @@
 import type { Message } from "#account/next/frame/notice.tsx";
-import type { PendingChange } from "#account/web/trpc.ts";
+import type { ForumRemoval, PendingChange } from "#account/web/trpc.ts";
 
 type Preview = NonNullable<PendingChange["preview"]>;
 type Method = Preview["yours"][number];
@@ -13,7 +13,10 @@ export const KIND_NAMES: Readonly<Record<Kind, string>> = {
 
 /** "Discord made_up", or only "Discord" where the name isn't shown. */
 export function nameOf({ kind, name }: Method): string {
-  return name === null ? KIND_NAMES[kind] : `${KIND_NAMES[kind]} ${name}`;
+  // A forum username is stranger's text, so it is shown apart. See `ForumUser`.
+  return name === null || kind === "forum"
+    ? KIND_NAMES[kind]
+    : `${KIND_NAMES[kind]} ${name}`;
 }
 
 function listOf(methods: readonly Method[]): string {
@@ -40,6 +43,14 @@ export const CONNECT_RESULTS: ReadonlyMap<string, Message> = new Map(
     different: {
       title: "That is a different account",
       text: "This change already has another account's proof. Start again to use this one. Nothing has changed.",
+    },
+    forum: {
+      title: "The forum isn't enough for this",
+      text: "That Storm account also has Minecraft or Discord. If those are yours, use one of them here. If they aren't, sign in with the forum again to remove your forum account from it first. Nothing has changed.",
+    },
+    "forum-name": {
+      title: "Your forum name can't be used here",
+      text: "It has no letters we can show, or it is too long. Ask staff to change it on the forum, then try again. Nothing has changed.",
     },
   }),
 );
@@ -70,6 +81,9 @@ export const START_PROBLEMS: ReadonlyMap<string, Message> = new Map(
 const MINECRAFT_STAYS =
   "Browsers signed in from Minecraft stay signed in. To sign those out too, sign in from Minecraft first.";
 
+const OTHERS_STAY =
+  "Other browsers stay signed in. To sign those out too, sign in from Minecraft or with Discord first.";
+
 /**
  * What signing out does from here. Only Minecraft signs out everything, so that
  * nobody else can keep a player from getting their account back.
@@ -85,6 +99,11 @@ export const SIGN_OUT = {
     text: `Signs out every browser that signed in with Discord, this one too. ${MINECRAFT_STAYS}`,
     ask: `You will have to sign in again on each of them, this one too. ${MINECRAFT_STAYS}`,
   },
+  "only-forum": {
+    name: "Sign out browsers that used the forum",
+    text: `Signs out every browser that signed in with the forum, this one too. ${OTHERS_STAY}`,
+    ask: `You will have to sign in again on each of them, this one too. ${OTHERS_STAY}`,
+  },
 } as const;
 
 export const SIGNED_OUT = {
@@ -96,6 +115,11 @@ export const SIGNED_OUT = {
   "all-but-minecraft": {
     title: "Browsers that used Discord are signed out",
     text: MINECRAFT_STAYS,
+    good: true,
+  },
+  "only-forum": {
+    title: "Browsers that used the forum are signed out",
+    text: OTHERS_STAY,
     good: true,
   },
   "not-signed-in": {
@@ -194,14 +218,53 @@ export function explain(
         confirm: null,
       };
     }
-    case "forum-unsupported":
+  }
+}
+
+/** What taking a forum user off its Storm account does. */
+export function explainRemoval({ outcome }: ForumRemoval): {
+  title: string;
+  lines: string[];
+} {
+  switch (outcome) {
+    case "remove":
       return {
-        title: "These accounts can't be merged yet",
+        title: "Remove this forum account?",
         lines: [
-          "One of them has a forum account, which can't be moved yet.",
-          "Nothing has changed.",
+          "It is taken off the Storm account it is connected to. Everything else on that account stays.",
+          "Browsers that signed in to Storm with the forum are signed out. The next time you sign in with the forum, you get a new, empty Storm account.",
+          "If someone else may know your forum password, change it on the forum first. They could do this again.",
         ],
-        confirm: null,
       };
+    case "not-connected":
+      return {
+        title: "This forum account isn't connected",
+        lines: ["It is on no Storm account, so there is nothing to remove."],
+      };
+    case "only-sign-in":
+      return {
+        title: "This forum account can't be removed",
+        lines: [
+          "It is the only way to sign in to its Storm account. Nothing has changed.",
+        ],
+      };
+  }
+}
+
+export function removalOutcome(status: string): Message {
+  switch (status) {
+    case "removed":
+      return {
+        title: "Your forum account is removed",
+        text: "It is no longer on that Storm account.",
+        good: true,
+      };
+    case "changed":
+      return {
+        title: "Something changed meanwhile",
+        text: "Nothing was done. Look again before you confirm.",
+      };
+    default:
+      return LAPSED;
   }
 }

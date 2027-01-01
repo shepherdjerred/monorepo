@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
+import { generateCookie } from "hono/cookie";
 import { constantTimeEqual } from "@shepherdjerred/console-server";
 import type { z } from "zod";
 import { ConnectClaims, LoginClaims } from "#account/contract.ts";
@@ -21,6 +22,23 @@ export const SESSION_OPTIONS = {
   httpOnly: true,
   sameSite: "Lax",
 } as const;
+
+export function privateCookie(
+  name: string,
+  value: string,
+  maxAge: number,
+): string {
+  return generateCookie(name, value, { ...SESSION_OPTIONS, maxAge });
+}
+
+export function setPrivate(
+  headers: Headers,
+  name: string,
+  value: string,
+  maxAge: number,
+): void {
+  headers.append("Set-Cookie", privateCookie(name, value, maxAge));
+}
 
 export function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
@@ -72,7 +90,22 @@ function readLink<Claims extends { issuedAt: number; expiresAt: number }>(
   key: Uint8Array,
   now: number,
 ): Claims | null {
-  const match = /^([\w-]{1,800})\.([\w-]{43})$/u.exec(token ?? "");
+  const claims = readSigned(schema, token, key);
+  return claims !== null &&
+    claims.issuedAt <= now &&
+    claims.expiresAt > now &&
+    claims.expiresAt - claims.issuedAt <= LOGIN_TTL_SECONDS
+    ? claims
+    : null;
+}
+
+/** What a signed message says, if the key signed it. The caller checks its times. */
+export function readSigned<Claims>(
+  schema: z.ZodType<Claims>,
+  token: string | undefined,
+  key: Uint8Array,
+): Claims | null {
+  const match = /^([\w-]{1,1200})\.([\w-]{43})$/u.exec(token ?? "");
   const payload = match?.[1];
   const signature = match?.[2];
   if (payload === undefined || signature === undefined) return null;
@@ -87,13 +120,7 @@ function readLink<Claims extends { issuedAt: number; expiresAt: number }>(
     const parsed = schema.safeParse(
       JSON.parse(Buffer.from(payload, "base64url").toString("utf8")),
     );
-    if (!parsed.success) return null;
-    const claims = parsed.data;
-    return claims.issuedAt <= now &&
-      claims.expiresAt > now &&
-      claims.expiresAt - claims.issuedAt <= LOGIN_TTL_SECONDS
-      ? claims
-      : null;
+    return parsed.success ? parsed.data : null;
   } catch {
     return null;
   }

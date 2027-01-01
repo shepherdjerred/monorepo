@@ -39,7 +39,7 @@ export const Proof = z.strictObject({
   issuedAt: z.int(),
   /** On the issuer's clock. */
   expiresAt: z.int(),
-  /** The Discord username, kept so the account's owner can recognize it. */
+  /** The Discord or forum username, so the person can recognize it. Untrusted. */
   username: z.string().optional(),
 });
 export type Proof = z.infer<typeof Proof>;

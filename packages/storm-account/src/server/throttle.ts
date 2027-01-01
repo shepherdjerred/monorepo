@@ -60,7 +60,7 @@ export class Throttle {
  * network may do more, so one person cannot use up a neighbour's share. It
  * remembers at most 10,000 networks.
  */
-class NetworkThrottle {
+export class NetworkThrottle {
   readonly #widths = [
     new Throttle({ burst: 10, seconds: 10, maxCallers: 6000 }),
     new Throttle({ burst: 15, seconds: 8, maxCallers: 2000 }),
@@ -78,6 +78,13 @@ class NetworkThrottle {
   record(networks: readonly string[], now: number): void {
     for (const [width, network] of this.#pairs(networks))
       width.record(network, now);
+  }
+
+  /** Counts an act and returns true, or refuses it. */
+  take(networks: readonly string[], now: number): boolean {
+    if (!this.allows(networks, now)) return false;
+    this.record(networks, now);
+    return true;
   }
 
   #pairs(networks: readonly string[]): [Throttle, string][] {

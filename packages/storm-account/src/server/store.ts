@@ -3,7 +3,6 @@ import { z } from "zod";
 import {
   Acknowledgement,
   Change,
-  Notice,
   PlayerId,
   SettingValue,
   Snapshot,
@@ -15,6 +14,8 @@ import { accepts, webSettings } from "./catalog.ts";
 import { Identity, type IdentityKind, type Proof } from "./identity.ts";
 import { openDatabase } from "./migrations.ts";
 import { PendingChanges } from "./pending.ts";
+import { ForumRemoval } from "./trips/forum-removal.ts";
+import { PlayerNotices } from "./player-notices.ts";
 import { prune } from "./retention.ts";
 import { Sessions, type EndReason, type Session } from "./sessions.ts";
 
@@ -30,11 +31,19 @@ export class AccountStore {
   readonly #sessions: Sessions;
   readonly accounts: Accounts;
   readonly pendingChanges: PendingChanges;
+  readonly notices: PlayerNotices;
+  readonly forumRemoval: ForumRemoval;
 
   constructor(path: string, now = nowSeconds()) {
     this.#db = openDatabase(path, now);
     this.#sessions = new Sessions(this.#db);
+    this.notices = new PlayerNotices(this.#db);
     this.accounts = new Accounts(this.#db, this.#sessions);
+    this.forumRemoval = new ForumRemoval(
+      this.#db,
+      this.#sessions,
+      this.accounts,
+    );
     this.pendingChanges = new PendingChanges(
       this.#db,
       this.#sessions,
@@ -154,30 +163,6 @@ export class AccountStore {
   /** Why this token's session was ended by a change to the account, if it was. */
   endReason(token: string | undefined, now: number): EndReason | null {
     return this.#sessions.endReason(token, now);
-  }
-
-  /** Notices waiting for players, oldest first, after the one named. */
-  notices(after: string | undefined): Notice[] | null {
-    const from =
-      after === undefined
-        ? { seq: 0 }
-        : this.#db
-            .query("SELECT seq FROM player_notices WHERE id = ?")
-            .get(after);
-    if (from === null) return null;
-    return z.array(Notice).parse(
-      this.#db
-        .query(
-          `SELECT id, player_id AS playerId, action, kind, at FROM player_notices
-           WHERE seq > ? ORDER BY seq LIMIT 50`,
-        )
-        .all(z.object({ seq: z.int() }).parse(from).seq),
-    );
-  }
-
-  /** Forgets a notice its player has seen. Repeating it is harmless. */
-  noticeSeen(id: string): void {
-    this.#db.run("DELETE FROM player_notices WHERE id = ?", [id]);
   }
 
   /** The Minecraft player on the session's account, whichever way it signed in. */

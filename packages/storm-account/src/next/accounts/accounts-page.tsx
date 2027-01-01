@@ -22,6 +22,7 @@ import { useTRPC } from "#account/web/trpc.ts";
 import { ChangePanel, type Account } from "./change-panel.tsx";
 import { SignOutEverywhere } from "./sign-out-everywhere.tsx";
 import { useChanges, type Action } from "./use-changes.ts";
+import { ForumRemovalPage, StartForumRemoval } from "./forum-removal.tsx";
 import { KIND_NAMES } from "./words.ts";
 
 const TITLE = "Connected accounts";
@@ -172,6 +173,14 @@ function Who({ account }: { readonly account: Account }) {
 }
 
 export function AccountsPage({ result }: { readonly result: URLSearchParams }) {
+  return result.get("connect") === "forum-removal" ? (
+    <ForumRemovalPage />
+  ) : (
+    <ConnectedAccounts result={result} />
+  );
+}
+
+function ConnectedAccounts({ result }: { readonly result: URLSearchParams }) {
   const trpc = useTRPC();
   const query = useQuery(
     trpc.connections.list.queryOptions(undefined, { refetchInterval: 15_000 }),
@@ -218,7 +227,9 @@ export function AccountsPage({ result }: { readonly result: URLSearchParams }) {
               <Notice
                 message={news}
                 action={
-                  startOver === null ? null : (
+                  changes.forumNotEnough ? (
+                    <StartForumRemoval />
+                  ) : startOver === null ? null : (
                     <button
                       type="button"
                       className="accountButton accountPrimary"

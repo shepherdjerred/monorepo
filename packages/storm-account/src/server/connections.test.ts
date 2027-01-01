@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { ATTEMPT_COOKIE } from "./attempts.ts";
+import { ATTEMPT_COOKIE } from "./trips/attempts.ts";
 import { LOGIN_TTL_SECONDS, SESSION_COOKIE, sessionToken } from "./auth.ts";
 import { CHANGE_COOKIE } from "./connections.ts";
 import type { Identity } from "./identity.ts";
@@ -24,23 +24,6 @@ beforeEach(() => {
 });
 afterEach(() => store.close());
 
-/** Someone signed in with a link from the game. */
-async function player(id = PLAYER): Promise<Browser> {
-  const browser = new Browser(world);
-  await browser.go(world.link("/login", id));
-  world.clock += 1;
-  return browser;
-}
-
-/** Someone signed in with Discord. */
-async function discordUser(id = DISCORD_ID, username = "made_up") {
-  world.user = { id, username };
-  const browser = new Browser(world);
-  await browser.go(await browser.startSignIn());
-  world.clock += 1;
-  return browser;
-}
-
 const api = (browser: Browser) => browser.rpc().connections;
 
 async function previewOf(browser: Browser) {
@@ -64,7 +47,7 @@ async function readyToLink(browser: Browser, id = PLAYER) {
 }
 
 async function linked(): Promise<Browser> {
-  const browser = await player();
+  const browser = await world.player();
   await readyToLink(browser);
   expect(await confirm(browser)).toEqual({ status: "linked", signedIn: true });
   return browser;
@@ -76,7 +59,7 @@ function kindsOf(browser: Browser): string[] {
   return store.accounts.identities(session.accountId).map(({ kind }) => kind);
 }
 
-/** Puts a forum user on an account, which no route can do. */
+/** Puts a forum user on an account without going through the routes. */
 function addForum(browser: Browser, subject: string): void {
   const session = browser.session();
   const token = browser.cookies.get(SESSION_COOKIE);
@@ -102,7 +85,7 @@ function addForum(browser: Browser, subject: string): void {
 
 describe("linking", () => {
   test("needs both proofs and a confirmation, then either method signs in", async () => {
-    const browser = await player();
+    const browser = await world.player();
     const account = browser.session()?.accountId;
     expect(await api(browser).startLink.mutate({ kind: "discord" })).toEqual({
       status: "started",
@@ -128,12 +111,12 @@ describe("linking", () => {
     await confirm(browser);
     expect(kindsOf(browser)).toEqual(["discord", "minecraft"]);
     expect(browser.cookies.has(CHANGE_COOKIE)).toBe(false);
-    const later = await discordUser();
+    const later = await world.discordUser();
     expect(later.session()?.accountId).toBe(account);
   });
 
   test("works from Discord to a new player", async () => {
-    const browser = await discordUser();
+    const browser = await world.discordUser();
     await api(browser).startLink.mutate({ kind: "minecraft" });
     await browser.go(world.link("/connect"));
     await browser.go(await browser.startProof());
@@ -144,15 +127,15 @@ describe("linking", () => {
   });
 
   test("shows Discord's account picker", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await api(browser).startLink.mutate({ kind: "discord" });
     const { url } = await api(browser).proveWithDiscord.mutate();
     expect(new URL(url).searchParams.get("prompt")).toBe("consent");
   });
 
   test("ends every session, says why, and keeps this browser signed in", async () => {
-    const phone = await player();
-    const browser = await player();
+    const phone = await world.player();
+    const browser = await world.player();
     const end = browser.session()?.expiresAt;
     await readyToLink(browser);
     await confirm(browser);
@@ -172,8 +155,8 @@ describe("linking", () => {
   });
 
   test("two accounts racing for one Discord user leave it on one", async () => {
-    const first = await player();
-    const second = await player(OTHER_PLAYER);
+    const first = await world.player();
+    const second = await world.player(OTHER_PLAYER);
     await readyToLink(first);
     await readyToLink(second, OTHER_PLAYER);
     const previews = [await previewOf(first), await previewOf(second)];
@@ -198,7 +181,7 @@ describe("linking", () => {
 
 describe("the two kinds of link from the game", () => {
   test("a sign-in link never proves a player for a change", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await api(browser).startLink.mutate({ kind: "discord" });
     const link = world.link("/login").replace("/login", "/connect");
     expect(await browser.go(link)).toBe(REFUSED);
@@ -218,7 +201,7 @@ describe("the two kinds of link from the game", () => {
   });
 
   test("a sign-in link during a change signs in, and drops the change", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await readyToLink(browser);
     await browser.go(world.link("/login"));
     expect(await api(browser).pending.query()).toBeNull();
@@ -230,7 +213,7 @@ describe("the two kinds of link from the game", () => {
     ["a long life", { expiresAt: TIME + 9999 }],
     ["a past end", { expiresAt: TIME }],
   ])("refuses a connect link with %s", async (_, changes) => {
-    const browser = await player();
+    const browser = await world.player();
     await api(browser).startLink.mutate({ kind: "discord" });
     expect(await browser.go(world.link("/connect", PLAYER, changes))).toBe(
       REFUSED,
@@ -238,7 +221,7 @@ describe("the two kinds of link from the game", () => {
   });
 
   test("a connect link works for one change", async () => {
-    const browser = await player();
+    const browser = await world.player();
     const link = world.link("/connect");
     await api(browser).startLink.mutate({ kind: "discord" });
     await browser.go(link);
@@ -249,7 +232,7 @@ describe("the two kinds of link from the game", () => {
   });
 
   test("another player's link does not prove this account", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await api(browser).startLink.mutate({ kind: "discord" });
     expect(await browser.go(world.link("/connect", OTHER_PLAYER))).toBe(WRONG);
   });
@@ -257,7 +240,7 @@ describe("the two kinds of link from the game", () => {
 
 describe("intents", () => {
   test("a sign-in never links, even with a change open", async () => {
-    const browser = await player();
+    const browser = await world.player();
     const account = browser.session()?.accountId ?? "";
     await api(browser).startLink.mutate({ kind: "discord" });
     await browser.go(world.link("/connect"));
@@ -269,8 +252,8 @@ describe("intents", () => {
   });
 
   test("a proof never changes who is signed in", async () => {
-    await discordUser();
-    const browser = await player();
+    await world.discordUser();
+    const browser = await world.player();
     const before = browser.session();
     const token = browser.cookies.get(SESSION_COOKIE);
     await api(browser).startLink.mutate({ kind: "discord" });
@@ -280,7 +263,7 @@ describe("intents", () => {
   });
 
   test("a proof for one change does not reach the next", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await api(browser).startLink.mutate({ kind: "discord" });
     const back = await browser.startProof();
     await api(browser).startLink.mutate({ kind: "discord" });
@@ -291,7 +274,7 @@ describe("intents", () => {
   });
 
   test("a proof is refused once the session has ended", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await api(browser).startLink.mutate({ kind: "discord" });
     const back = await browser.startProof();
     const normal = world.answer;
@@ -303,7 +286,7 @@ describe("intents", () => {
   });
 
   test("a proof callback is refused in another browser, and once used", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await api(browser).startLink.mutate({ kind: "discord" });
     const back = await browser.startProof();
     const twin = browser.copy();
@@ -315,7 +298,7 @@ describe("intents", () => {
 
 describe("a stolen session", () => {
   test("cannot join a change its owner began", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await api(browser).startLink.mutate({ kind: "discord" });
     await browser.go(world.link("/connect"));
     const thief = new Browser(world);
@@ -344,11 +327,11 @@ describe("a stolen session", () => {
 
 describe("the preview", () => {
   test("confirms only what was shown", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await readyToLink(browser);
     const { id } = await previewOf(browser);
     // Meanwhile this Discord user gets an account, so it is now a merge.
-    await discordUser();
+    await world.discordUser();
     expect(await api(browser).confirm.mutate({ previewId: id })).toEqual({
       status: "changed",
       signedIn: true,
@@ -358,7 +341,7 @@ describe("the preview", () => {
   });
 
   test("keeps the person it showed when someone else is proven", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await readyToLink(browser);
     const { id } = await previewOf(browser);
     world.user = { id: OTHER_DISCORD, username: "someone_else" };
@@ -373,7 +356,7 @@ describe("the preview", () => {
   test("takes another proof once the first ran out", async () => {
     const old = world.link("/connect", OTHER_PLAYER);
     world.clock += LOGIN_TTL_SECONDS - 10;
-    const discord = await discordUser();
+    const discord = await world.discordUser();
     await api(discord).startLink.mutate({ kind: "minecraft" });
     await discord.go(old);
     world.clock += 10;
@@ -381,7 +364,7 @@ describe("the preview", () => {
   });
 
   test("asks again for a proof that ran out, and ends after ten minutes", async () => {
-    const browser = await player();
+    const browser = await world.player();
     const link = world.link("/connect");
     world.clock += LOGIN_TTL_SECONDS - 10;
     await api(browser).startLink.mutate({ kind: "discord" });
@@ -401,7 +384,7 @@ describe("the preview", () => {
   });
 
   test("cancelling forgets the change", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await readyToLink(browser);
     const { id } = await previewOf(browser);
     const twin = browser.copy();
@@ -414,8 +397,8 @@ describe("the preview", () => {
 
 describe("merging", () => {
   test("joins two proven accounts and ends the other device's session", async () => {
-    const phone = await discordUser();
-    const browser = await player();
+    const phone = await world.discordUser();
+    const browser = await world.player();
     const survivor = browser.session()?.accountId;
     await readyToLink(browser);
     expect(await previewOf(browser)).toMatchObject({
@@ -431,14 +414,14 @@ describe("merging", () => {
       ended: "merged",
     });
     // Signing in again on that device opens the combined account.
-    const again = await discordUser();
+    const again = await world.discordUser();
     expect(again.session()?.accountId).toBe(survivor);
     expect(kindsOf(again)).toEqual(["discord", "minecraft"]);
   });
 
   test("refuses accounts that both hold a player, and changes nothing", async () => {
     await linked();
-    const browser = await player(OTHER_PLAYER);
+    const browser = await world.player(OTHER_PLAYER);
     await readyToLink(browser, OTHER_PLAYER);
     const preview = await previewOf(browser);
     expect(preview).toMatchObject({
@@ -452,23 +435,25 @@ describe("merging", () => {
   });
 
   test.each(["yours", "theirs"])(
-    "refuses a merge when %s holds a forum user",
+    "merges when %s holds a forum user, and shows it first",
     async (side) => {
-      const other = await discordUser();
-      const browser = await player();
+      const other = await world.discordUser();
+      const browser = await world.player();
       addForum(side === "yours" ? browser : other, "7654321");
       await readyToLink(browser);
       const preview = await previewOf(browser);
-      expect(preview.outcome).toBe("forum-unsupported");
-      expect(
-        await api(browser).confirm.mutate({ previewId: preview.id }),
-      ).toMatchObject({ status: "changed" });
-      expect(kindsOf(browser)).not.toContain("discord");
+      expect(preview.outcome).toBe("merge");
+      expect(preview[side === "yours" ? "yours" : "theirs"]).toContainEqual({
+        kind: "forum",
+        name: null,
+      });
+      expect(await confirm(browser)).toMatchObject({ status: "merged" });
+      expect(kindsOf(browser)).toEqual(["discord", "forum", "minecraft"]);
     },
   );
 
-  test("no route accepts a forum account", async () => {
-    const browser = await player();
+  test("the routes for Minecraft and Discord refuse the forum", async () => {
+    const browser = await world.player();
     for (const path of ["startLink", "startUnlink"]) {
       const response = await browser.send(`/api/trpc/connections.${path}`, {
         method: "POST",
@@ -486,7 +471,7 @@ describe("merging", () => {
 describe("unlinking", () => {
   test("ends every other session and keeps this browser signed in", async () => {
     const browser = await linked();
-    const phone = await discordUser();
+    const phone = await world.discordUser();
     await api(browser).startUnlink.mutate({ kind: "discord" });
     await browser.go(world.link("/connect"));
     expect(await confirm(browser)).toEqual({
@@ -498,13 +483,13 @@ describe("unlinking", () => {
       ended: "unlinked",
     });
     // That Discord user now opens a new account.
-    const after = await discordUser();
+    const after = await world.discordUser();
     expect(kindsOf(after)).toEqual(["discord"]);
   });
 
   test("signs this browser out if its own method went", async () => {
     await linked();
-    const browser = await discordUser();
+    const browser = await world.discordUser();
     await api(browser).startUnlink.mutate({ kind: "discord" });
     await browser.go(await browser.startProof());
     expect(await confirm(browser)).toEqual({
@@ -518,7 +503,7 @@ describe("unlinking", () => {
   });
 
   test("refuses the last method, and a method that is not there", async () => {
-    const browser = await player();
+    const browser = await world.player();
     const { startUnlink } = api(browser);
     expect(await startUnlink.mutate({ kind: "minecraft" })).toEqual({
       status: "last-sign-in",
@@ -526,7 +511,8 @@ describe("unlinking", () => {
     expect(await startUnlink.mutate({ kind: "discord" })).toEqual({
       status: "not-linked",
     });
-    // A forum user cannot sign in, so it does not count.
+    // The forum is switched off, so it does not count.
+    world.forumFlag = false;
     addForum(browser, "7654321");
     expect(await startUnlink.mutate({ kind: "minecraft" })).toEqual({
       status: "last-sign-in",
@@ -535,7 +521,7 @@ describe("unlinking", () => {
 
   test("two removals at once cannot both succeed", async () => {
     const first = await linked();
-    const second = await discordUser();
+    const second = await world.discordUser();
     await api(first).startUnlink.mutate({ kind: "discord" });
     await first.go(world.link("/connect"));
     await api(second).startUnlink.mutate({ kind: "minecraft" });
@@ -554,7 +540,7 @@ describe("unlinking", () => {
 
 /** The owner's own Minecraft links, handed to someone else. */
 async function intruder() {
-  const attacker = await player();
+  const attacker = await world.player();
   await api(attacker).startLink.mutate({ kind: "discord" });
   await attacker.go(world.link("/connect"));
   world.user = { id: OTHER_DISCORD, username: "intruder" };
@@ -565,7 +551,7 @@ async function intruder() {
 
 /** What a player does after a notice: sign in from the game and unlink. */
 async function removeDiscordFromMinecraft() {
-  const owner = await player();
+  const owner = await world.player();
   await api(owner).startUnlink.mutate({ kind: "discord" });
   await owner.go(world.link("/connect"));
   expect(await confirm(owner)).toEqual({ status: "unlinked", signedIn: true });
@@ -591,18 +577,18 @@ describe("undoing it from Minecraft", () => {
   });
 
   test("works after a shared connect link pulled the player into another account", async () => {
-    const attacker = await discordUser(OTHER_DISCORD, "intruder");
+    const attacker = await world.discordUser(OTHER_DISCORD, "intruder");
     await api(attacker).startLink.mutate({ kind: "minecraft" });
     await attacker.go(await attacker.startProof());
     await attacker.go(world.link("/connect"));
     expect(await confirm(attacker)).toMatchObject({ status: "linked" });
-    expect(store.notices(undefined)).toMatchObject([
+    expect(store.notices.waiting(undefined)).toMatchObject([
       { playerId: PLAYER, action: "added", kind: "discord" },
     ]);
 
     const owner = await removeDiscordFromMinecraft();
     expect(attacker.session()).toBeNull();
-    const back = await discordUser(OTHER_DISCORD, "intruder");
+    const back = await world.discordUser(OTHER_DISCORD, "intruder");
     expect(back.session()?.accountId).not.toBe(owner.session()?.accountId);
     expect(kindsOf(back)).toEqual(["discord"]);
     expect(await back.rpc().session.query()).toBeNull();
@@ -614,7 +600,7 @@ describe("a link that a page loads on its own", () => {
   test.each(["image", "iframe", "empty"])(
     "proves nothing as %s, and still works after",
     async (destination) => {
-      const browser = await discordUser();
+      const browser = await world.discordUser();
       await api(browser).startLink.mutate({ kind: "minecraft" });
       const link = world.link("/connect");
       const response = await browser.send(link, {
@@ -632,7 +618,7 @@ describe("a link that a page loads on its own", () => {
   );
 
   test("cannot swap the player a change already has", async () => {
-    const browser = await discordUser();
+    const browser = await world.discordUser();
     await api(browser).startLink.mutate({ kind: "minecraft" });
     await browser.go(world.link("/connect"));
     await browser.go(await browser.startProof());
@@ -650,7 +636,7 @@ describe("a link that a page loads on its own", () => {
 describe("what a shared link reveals", () => {
   test("a connect link shows the methods beside the player by kind only", async () => {
     await linked();
-    const attacker = await discordUser(OTHER_DISCORD, "intruder");
+    const attacker = await world.discordUser(OTHER_DISCORD, "intruder");
     await api(attacker).startLink.mutate({ kind: "minecraft" });
     await attacker.go(await attacker.startProof());
     await attacker.go(world.link("/connect"));
@@ -668,7 +654,7 @@ describe("what a shared link reveals", () => {
 
   test("a sign-in link shows no Discord username until Discord is proven", async () => {
     await linked();
-    const browser = await player();
+    const browser = await world.player();
     const discord = async () => {
       const list = await api(browser).list.query();
       return list.signedIn
@@ -714,7 +700,7 @@ test("Discord stops counting as a way back in the moment it is switched off", as
 describe("the list", () => {
   test("shows the Discord username to a Discord session, and never the ID", async () => {
     await linked();
-    const browser = await discordUser();
+    const browser = await world.discordUser();
     const list = await api(browser).list.query();
     expect(JSON.stringify(list)).not.toContain(DISCORD_ID);
     expect(list).toEqual({
@@ -726,7 +712,7 @@ describe("the list", () => {
         { kind: "minecraft", name: PLAYER, canUnlink: true },
       ],
     });
-    const stranger = await player(OTHER_PLAYER);
+    const stranger = await world.player(OTHER_PLAYER);
     expect(JSON.stringify(await api(stranger).list.query())).not.toContain(
       "made_up",
     );
@@ -737,8 +723,8 @@ describe("the list", () => {
   });
 
   test("no answer during a change holds the Discord ID", async () => {
-    await discordUser();
-    const browser = await player();
+    await world.discordUser();
+    const browser = await world.player();
     await readyToLink(browser);
     const seen = [
       await api(browser).pending.query(),
@@ -750,12 +736,12 @@ describe("the list", () => {
   });
 
   test("names the Discord user when a sign-in made a new account", async () => {
-    const first = await discordUser(OTHER_DISCORD, "second_account");
+    const first = await world.discordUser(OTHER_DISCORD, "second_account");
     expect(await api(first).list.query()).toMatchObject({
       startedWithDiscord: true,
       methods: [{ kind: "discord", name: "second_account", canUnlink: false }],
     });
-    const again = await discordUser(OTHER_DISCORD, "second_account");
+    const again = await world.discordUser(OTHER_DISCORD, "second_account");
     expect(await api(again).list.query()).toMatchObject({
       startedWithDiscord: false,
     });
@@ -764,7 +750,7 @@ describe("the list", () => {
 
 describe("requests from elsewhere", () => {
   test("are refused for every change", async () => {
-    const browser = await player();
+    const browser = await world.player();
     await readyToLink(browser);
     const { id } = await previewOf(browser);
     const cookies = new Map(browser.cookies);
@@ -917,7 +903,7 @@ describe("too many trips to Discord", () => {
 });
 
 test("with the flag off, nothing here exists and an open change does nothing", async () => {
-  const browser = await player();
+  const browser = await world.player();
   await readyToLink(browser);
   world.flag = false;
   const missing = await browser.send("/made-up");

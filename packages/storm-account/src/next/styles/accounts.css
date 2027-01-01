@@ -94,3 +94,16 @@
   overscroll-behavior: contain;
   background: #0009;
 }
+
+.accountForumUser {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.accountForumUser bdi {
+  font-weight: 700;
+}
+
+.accountForumUser span {
+  display: inline-block;
+}

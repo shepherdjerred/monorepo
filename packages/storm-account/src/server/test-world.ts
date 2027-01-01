@@ -6,10 +6,11 @@ import { z } from "zod";
 import { LOGIN_TTL_SECONDS, SESSION_COOKIE } from "./auth.ts";
 import { ChangeQueue } from "./change-queue.ts";
 import { Codes } from "./codes/codes.ts";
-import { Discord } from "./discord.ts";
+import { Discord } from "./trips/discord.ts";
+import { Forum } from "./trips/forum.ts";
 import { internalApp } from "./internal.ts";
 import { publicApp } from "./public.ts";
-import type { ConnectedAccountRouter } from "./rpc.ts";
+import type { ForumAccountRouter } from "./rpc.ts";
 import { AccountStore } from "./store.ts";
 
 export const TIME = 1_800_000_000;
@@ -19,6 +20,8 @@ export const ACCESS_TOKEN = "made-up-access-token";
 export const DISCORD_ID = "100000000000000001";
 export const PLAYER = "11111111-1111-4111-8111-111111111111";
 export const INTERNAL_TOKEN = "made-up-internal-token";
+export const FORUM_ORIGIN = "https://forum.example.com";
+export const PASS_KEY = "made-up-forum-pass-key-of-enough-length";
 const HMAC_KEY = Buffer.alloc(32, 3);
 
 const off = () => Promise.resolve(false);
@@ -42,6 +45,16 @@ export function signedLink(
   return `${path}?t=${payload}.${signature.digest("base64url")}`;
 }
 
+/** What the forum signs, in the way it signs it. */
+export function signedByForum(
+  claims: Record<string, unknown>,
+  key = PASS_KEY,
+): string {
+  const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  const signature = createHmac("sha256", key).update(payload);
+  return `${payload}.${signature.digest("base64url")}`;
+}
+
 /** Writes a made-up build for the tests in this file, and returns its folder. */
 export function builtClient(files: Record<string, string>): string {
   const root = `${tmpdir()}/storm-account-${crypto.randomUUID()}/client`;
@@ -60,6 +73,7 @@ export function builtClient(files: Record<string, string>): string {
 export class World {
   clock = TIME;
   flag = true;
+  forumFlag = true;
   redesigned = false;
   readonly store = new AccountStore(":memory:", TIME);
   readonly reported = vi.fn<(error: unknown) => void>();
@@ -101,7 +115,27 @@ export class World {
 
   readFlag = () => Promise.resolve(this.flag);
 
-  build(secret: string | null = CLIENT_SECRET) {
+  /** Someone signed in with a link from the game. */
+  async player(id = PLAYER): Promise<Browser> {
+    const browser = new Browser(this);
+    await browser.go(this.link("/login", id));
+    this.clock += 1;
+    return browser;
+  }
+
+  /** Someone signed in with Discord. */
+  async discordUser(id = DISCORD_ID, username = "made_up"): Promise<Browser> {
+    this.user = { id, username };
+    const browser = new Browser(this);
+    await browser.go(await browser.startSignIn());
+    this.clock += 1;
+    return browser;
+  }
+
+  build(
+    secret: string | null = CLIENT_SECRET,
+    passKey: string | null = PASS_KEY,
+  ) {
     return publicApp({
       queue: new ChangeQueue(this.store),
       origin: ORIGIN,
@@ -114,6 +148,18 @@ export class World {
       connections: {
         enabled: () => this.readFlag(),
         report: this.reported,
+        ...(passKey === null
+          ? {}
+          : {
+              forum: {
+                enabled: () => Promise.resolve(this.forumFlag),
+                site: new Forum({
+                  passKey,
+                  origin: FORUM_ORIGIN,
+                  accountOrigin: ORIGIN,
+                }),
+              },
+            }),
         discord:
           secret === null
             ? null
@@ -181,7 +227,7 @@ export class Browser {
 
   rpc(origin = ORIGIN) {
     return createTRPCClient({
-      router: routerType<ConnectedAccountRouter>(),
+      router: routerType<ForumAccountRouter>(),
       links: [
         httpLink({
           url: `${ORIGIN}/api/trpc`,
@@ -218,6 +264,37 @@ export class Browser {
   async startProof(changes: Record<string, string | null> = {}) {
     const { url } = await this.rpc().connections.proveWithDiscord.mutate();
     return this.back(url, changes);
+  }
+
+  /** Where the forum sends this browser back after `url`, as this forum user. */
+  passFrom(
+    url: string,
+    user: number,
+    changes: Record<string, unknown> = {},
+  ): string {
+    const pass = signedByForum({
+      iss: FORUM_ORIGIN,
+      aud: ORIGIN,
+      purpose: "storm-account-login",
+      state: new URL(url).searchParams.get("state"),
+      nonce: crypto.randomUUID().replaceAll("-", ""),
+      sub: user,
+      username: "made_up_member",
+      iat: this.world.clock,
+      exp: this.world.clock + 60,
+      ...changes,
+    });
+    return `/login/forum/callback?pass=${pass}`;
+  }
+
+  async startForum(user: number, changes: Record<string, unknown> = {}) {
+    const { url } = await this.rpc().forum.startSignIn.mutate();
+    return this.passFrom(url, user, changes);
+  }
+
+  async proveForum(user: number) {
+    const { url } = await this.rpc().forum.prove.mutate();
+    return this.passFrom(url, user);
   }
 
   copy(): Browser {

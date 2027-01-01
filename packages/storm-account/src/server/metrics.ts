@@ -14,6 +14,7 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/metrics",
   "/login",
   "/login/discord/callback",
+  "/login/forum/callback",
   "/connect",
   "/connect/code",
   "/code",
@@ -40,6 +41,14 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/api/trpc/connections.cancel",
   "/api/trpc/connections.recent",
   "/api/trpc/connections.signOutEverywhere",
+  "/api/trpc/forum.startSignIn",
+  "/api/trpc/forum.startLink",
+  "/api/trpc/forum.startUnlink",
+  "/api/trpc/forum.prove",
+  "/api/trpc/forum.startRemoval",
+  "/api/trpc/forum.removal",
+  "/api/trpc/forum.confirmRemoval",
+  "/api/trpc/forum.cancelRemoval",
 ]);
 
 export function classifyMetricRoute(pathname: string): string {

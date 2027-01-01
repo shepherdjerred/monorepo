@@ -16,7 +16,8 @@ import { Bootstrap, databasePath } from "./bootstrap.ts";
 import { nowSeconds } from "./auth.ts";
 import { ChangeQueue } from "./change-queue.ts";
 import { Codes } from "./codes/codes.ts";
-import { Discord } from "./discord.ts";
+import { Discord } from "./trips/discord.ts";
+import { Forum } from "./trips/forum.ts";
 import { internalApp } from "./internal.ts";
 import { createStormAccountMetrics, metricsApp } from "./metrics.ts";
 import { publicApp } from "./public.ts";
@@ -74,6 +75,15 @@ async function start(
         ),
         names: { flag: "storm-account-connected-accounts-enabled" },
       },
+      forum: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        default: managedBooleanDefault(
+          "storm-account-forum-sign-in-enabled",
+          "prod",
+        ),
+        names: { flag: "storm-account-forum-sign-in-enabled" },
+      },
     },
     sources: flags
       ? {
@@ -83,6 +93,7 @@ async function start(
               enabled: "boolean",
               redesigned: "boolean",
               connections: "boolean",
+              forum: "boolean",
             },
           }),
         }
@@ -128,6 +139,18 @@ async function start(
               secret: env.STORM_ACCOUNT_DISCORD_CLIENT_SECRET,
               origin: env.STORM_ACCOUNT_PUBLIC_ORIGIN,
             }),
+      ...(env.STORM_ACCOUNT_FORUM_PASS_KEY === undefined
+        ? {}
+        : {
+            forum: {
+              enabled: () => behavior.value("forum"),
+              site: new Forum({
+                passKey: env.STORM_ACCOUNT_FORUM_PASS_KEY,
+                origin: env.STORM_ACCOUNT_FORUM_ORIGIN,
+                accountOrigin: env.STORM_ACCOUNT_PUBLIC_ORIGIN,
+              }),
+            },
+          }),
     },
     metrics,
   });
@@ -177,6 +200,9 @@ async function start(
   }
 }
 
+const ended = (["discord", "forum"] as const).find((kind) =>
+  process.argv.includes(`--end-${kind}-sessions`),
+);
 if (process.argv.includes("--smoke")) {
   const stop = await start({
     ...SMOKE_ENVIRONMENT,
@@ -188,18 +214,20 @@ if (process.argv.includes("--smoke")) {
     await stop();
   }
   process.stdout.write("Storm Account smoke passed\n");
-} else if (process.argv.includes("--end-discord-sessions")) {
+} else if (ended === undefined) {
+  const stop = await start(Bun.env);
+  process.once("SIGTERM", () => void stop());
+  process.once("SIGINT", () => void stop());
+} else {
   // Runs beside the live server, on the same database. The README says when.
   const file = databasePath();
   // Opening it would create it, and then say that no sessions had to end.
   if (!(await Bun.file(file).exists()))
     throw new Error(`There is no Storm Account database at ${file}`);
   const store = new AccountStore(file);
-  const ended = store.endSessionsFrom("discord");
+  const count = store.endSessionsFrom(ended);
   store.close();
-  process.stdout.write(`Ended ${String(ended)} Discord sessions\n`);
-} else {
-  const stop = await start(Bun.env);
-  process.once("SIGTERM", () => void stop());
-  process.once("SIGINT", () => void stop());
+  process.stdout.write(
+    `Ended ${String(count)} ${ended === "forum" ? "forum" : "Discord"} sessions\n`,
+  );
 }

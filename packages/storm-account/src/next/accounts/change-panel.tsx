@@ -3,6 +3,7 @@ import { Panel } from "@shepherdjerred/storm-theme/react";
 import { browser } from "#account/next/frame/browser.ts";
 import { DiscordButton } from "#account/next/frame/discord-button.tsx";
 import type { Overview, PendingChange } from "#account/web/trpc.ts";
+import { ForumUser } from "./forum-user.tsx";
 import { KIND_NAMES, explain, type Kind } from "./words.ts";
 
 export type Account = Extract<Overview, { signedIn: true }>;
@@ -94,6 +95,19 @@ function Steps({
   );
 }
 
+/** The forum user a change is about, once they were proven. */
+function ProvenForumUser({
+  preview,
+}: {
+  readonly preview: PendingChange["preview"];
+}) {
+  const methods = preview === null ? [] : [...preview.yours, ...preview.theirs];
+  const forum = methods.find(({ kind }) => kind === "forum");
+  return forum?.name == null || forum.userNumber === undefined ? null : (
+    <ForumUser name={forum.name} number={forum.userNumber} />
+  );
+}
+
 /** Starting a change, and coming back from a link, both lead to its panel. */
 function focusOnArrival(panel: HTMLDivElement | null) {
   panel?.focus();
@@ -127,6 +141,7 @@ export function ChangePanel({
     >
       <Panel title={plan?.title ?? `${verb} ${KIND_NAMES[kind]}`}>
         <div className="accountStack">
+          <ProvenForumUser preview={preview} />
           {plan === null ? (
             <>
               <Steps change={change} account={account} />
