@@ -2,7 +2,6 @@ import { beforeEach, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
 import { createLlmGatewayChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/llm-gateway.ts";
-import { LLM_GATEWAY_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/llm-gateway/index.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 
 const Manifest = z.looseObject({
@@ -21,17 +20,7 @@ function nsSelector(name: string) {
 
 beforeEach(resetProbeRegistry);
 
-test("a dormant chart renders only its activation marker", () => {
-  const resources = createLlmGatewayChart(new App(), false).toJson();
-  expect(resources).toHaveLength(1);
-  expect(resources[0]).toMatchObject({
-    kind: "ConfigMap",
-    data: { active: "false" },
-  });
-});
-
 test("an activated service renders HA workload, Postgres, 1Password secrets, CA mount, PDB, and network policy", () => {
-  expect(LLM_GATEWAY_ACTIVE).toBe(true);
   const manifests = z
     .array(Manifest)
     .parse(createLlmGatewayChart(new App()).toJson());

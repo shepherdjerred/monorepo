@@ -10,17 +10,8 @@ const Manifest = z.looseObject({ kind: z.string() });
 
 beforeEach(resetProbeRegistry);
 
-test("a prepared service renders only its activation marker", () => {
-  const resources = createAgentsChart(new App(), false).toJson();
-  expect(resources).toHaveLength(1);
-  expect(resources[0]).toMatchObject({
-    kind: "ConfigMap",
-    data: { active: "false" },
-  });
-});
-
 test("an activated service renders its PostgreSQL cluster, migration init, and workload", () => {
-  const resources = createAgentsChart(new App(), true).toJson();
+  const resources = createAgentsChart(new App()).toJson();
   const kinds = z
     .array(Manifest)
     .parse(resources)
@@ -176,7 +167,7 @@ test("an activated service renders its PostgreSQL cluster, migration init, and w
 });
 
 test("admits only the Agents tailnet proxy, Prometheus, Hub, first-party services, and Temporal infra/repo workers", () => {
-  const resources = createAgentsChart(new App(), true).toJson();
+  const resources = createAgentsChart(new App()).toJson();
   const metadata = z.object({
     kind: z.string(),
     metadata: z.object({ name: z.string() }),
@@ -328,7 +319,7 @@ test("only the dispatcher container receives the worker SSH key", () => {
       }),
     })
     .parse(
-      createAgentsChart(new App(), true)
+      createAgentsChart(new App())
         .toJson()
         .find(
           (resource: unknown) => Manifest.parse(resource).kind === "Deployment",
@@ -371,7 +362,7 @@ test("only the dispatcher container receives the worker SSH key", () => {
 });
 
 test("the gateway CA's signing key never reaches the namespace", () => {
-  const manifests = JSON.stringify(createAgentsChart(new App(), true).toJson());
+  const manifests = JSON.stringify(createAgentsChart(new App()).toJson());
   expect(manifests).toContain("/items/llm-gateway-admin-token");
   expect(manifests).not.toContain("7kw3hhk64c5dwsmzgb2yf6usbi");
 });

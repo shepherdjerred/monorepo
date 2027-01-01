@@ -8,17 +8,8 @@ const Manifest = z.looseObject({ kind: z.string() });
 
 beforeEach(resetProbeRegistry);
 
-test("a prepared browser service renders only its activation marker", () => {
-  const resources = createBrowserChart(new App(), false).toJson();
-  expect(resources).toHaveLength(1);
-  expect(resources[0]).toMatchObject({
-    kind: "ConfigMap",
-    data: { active: "false" },
-  });
-});
-
 test("an activated browser service renders firewall init, extensions init, Xvfb server, storage, and scoped tokens", () => {
-  const resources = createBrowserChart(new App(), true).toJson();
+  const resources = createBrowserChart(new App()).toJson();
   const kinds = z
     .array(Manifest)
     .parse(resources)
@@ -110,7 +101,7 @@ test("the server runs the image's own command and can index extensions", () => {
     }),
   });
   const [server] = Pod.parse(
-    createBrowserChart(new App(), true)
+    createBrowserChart(new App())
       .toJson()
       .find((entry) => Manifest.safeParse(entry).data?.kind === "Deployment"),
   ).spec.template.spec.containers;
@@ -124,7 +115,7 @@ test("the server runs the image's own command and can index extensions", () => {
 });
 
 test("every browser container runs an image the browser service releases", () => {
-  const resources = createBrowserChart(new App(), true).toJson();
+  const resources = createBrowserChart(new App()).toJson();
   const PodSpec = z.object({
     spec: z.object({
       template: z.object({
@@ -149,7 +140,7 @@ test("every browser container runs an image the browser service releases", () =>
 });
 
 test("browser NetworkPolicy admits Hub, Temporal, Media, Tailscale, and Prometheus and limits egress to DNS, Flags, and HTTPS 443", () => {
-  const resources = createBrowserChart(new App(), true).toJson();
+  const resources = createBrowserChart(new App()).toJson();
   const netpol = resources.find(
     (entry) => Manifest.safeParse(entry).data?.kind === "NetworkPolicy",
   );

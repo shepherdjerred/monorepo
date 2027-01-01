@@ -45,14 +45,6 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
 import { AGENTS_TAILSCALE_STATE_SECRET, createAgentsRbac } from "./rbac.ts";
 import { HERDR_RUNTIME_WORKERS, mountWorkerSsh } from "./workers.ts";
 
-/**
- * Activation gate. While it is false the chart publishes an inactive marker
- * and the root renders no Argo Application, so nothing deploys. Activating the
- * service is a reviewed change of its own: see the wiki how-to "Add a hosted
- * service".
- */
-export const AGENTS_ACTIVE = true;
-
 const AGENTS_UID = 1000;
 const INGRESS_ID = "agents-ingress";
 const TAILSCALE_SOCKS5_ADDR = "127.0.0.1:1055";

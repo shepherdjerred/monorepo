@@ -9,17 +9,8 @@ const Manifest = z.looseObject({ kind: z.string() });
 
 beforeEach(resetProbeRegistry);
 
-test("a prepared ci-cache service renders only its activation marker", () => {
-  const resources = createCiCacheChart(new App(), false).toJson();
-  expect(resources).toHaveLength(1);
-  expect(resources[0]).toMatchObject({
-    kind: "ConfigMap",
-    data: { active: "false" },
-  });
-});
-
 test("an activated ci-cache service renders its liskov-scheduled workload", () => {
-  const manifests = createCiCacheChart(new App(), true).toJson();
+  const manifests = createCiCacheChart(new App()).toJson();
   const kinds = z
     .array(Manifest)
     .parse(manifests)

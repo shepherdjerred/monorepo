@@ -3,10 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
 import { createArtifactsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/artifacts.ts";
-import {
-  expectActivationMarkerOnly,
-  renderedKinds,
-} from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/prepared-chart-assertions.ts";
+import { renderedKinds } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/prepared-chart-assertions.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 import {
   ARTIFACTS_APP_INGRESS,
@@ -35,18 +32,12 @@ const PolicySpec = z.object({
 
 beforeEach(resetProbeRegistry);
 
-function render(active: boolean) {
-  return z
-    .array(Manifest)
-    .parse(createArtifactsChart(new App(), active).toJson());
+function render() {
+  return z.array(Manifest).parse(createArtifactsChart(new App()).toJson());
 }
 
-test("a prepared service renders only its activation marker", () => {
-  expectActivationMarkerOnly(createArtifactsChart(new App(), false).toJson());
-});
-
 test("an activated service renders its workload", () => {
-  expect(renderedKinds(createArtifactsChart(new App(), true).toJson())).toEqual(
+  expect(renderedKinds(createArtifactsChart(new App()).toJson())).toEqual(
     expect.arrayContaining([
       "Namespace",
       "postgresql",
@@ -60,7 +51,7 @@ test("an activated service renders its workload", () => {
 });
 
 test("the service routes error reports to the Errors ingest listener", () => {
-  const manifests = render(true);
+  const manifests = render();
   const deployment = manifests.find(({ kind }) => kind === "Deployment");
   expect(deployment?.spec).toMatchObject({
     template: {
@@ -87,7 +78,7 @@ test("the service routes error reports to the Errors ingest listener", () => {
 });
 
 test("both tailnet hosts are Ingresses onto the one Service", () => {
-  const ingresses = render(true).filter(({ kind }) => kind === "Ingress");
+  const ingresses = render().filter(({ kind }) => kind === "Ingress");
   const names = ingresses.map(({ metadata }) => metadata?.name ?? "");
   expect(names).toHaveLength(2);
   expect(names).toEqual(
@@ -105,7 +96,7 @@ test("both tailnet hosts are Ingresses onto the one Service", () => {
 });
 
 test("the app port admits only the two ingress proxies, by the Ingress they serve", () => {
-  const policy = render(true).find(
+  const policy = render().find(
     ({ kind, metadata }) =>
       kind === "NetworkPolicy" && metadata?.name === "artifacts-app-netpol",
   );

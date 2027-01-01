@@ -43,8 +43,6 @@ import {
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
-export const ERRORS_ACTIVE = true;
-
 const ERRORS_UID = 1000;
 const ERRORS_ITEM_ID = "mwo5qddujbhavrelnkkymoe3ke";
 

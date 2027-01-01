@@ -26,37 +26,33 @@ test("only the Temporal infra and repo workers get Agents access when enabled, a
     "fixture-secret",
   );
   const volume = (name: string) => Volume.fromEmptyDir(chart, name, name);
-  createTemporalOperationsWorkers(
-    chart,
-    {
-      serverServiceName: "temporal-fixture",
-      secret,
-      flagsAuthSecret: secret,
-      feedsAuthSecret: secret,
-      orangeAuthSecret: secret,
-      analyticsAuthSecret: secret,
-      googleWebInsightsSecret: secret,
-      bingWebmasterSecret: secret,
-      cloudflareWebInsightsSecret: secret,
-      backblazeInventorySecret: secret,
-      appleAscSecret: secret,
-      stormDiscordSecret: secret,
-      ciGithubSecret: secret,
-      testEngineIngestSecret: secret,
-      irisBackupSecret: secret,
-      infraServiceAccount: new ServiceAccount(chart, "fixture-service-account"),
-      homelabAuditEnvironment: {},
-      talosConfigVolume: volume("fixture-talos"),
-      ddnsApiTokenVolume: volume("fixture-ddns"),
-      gitBackupTokenVolume: volume("fixture-git-backup"),
-      gitMirrorCacheVolume: volume("fixture-mirror"),
-      billingSecret: secret,
-      billingAntiCaptchaSecret: secret,
-      billingAirVpnSecret: secret,
-    },
-    true,
-  );
-  createTemporalWorkerNetworkPolicies(chart, true);
+  createTemporalOperationsWorkers(chart, {
+    serverServiceName: "temporal-fixture",
+    secret,
+    flagsAuthSecret: secret,
+    feedsAuthSecret: secret,
+    orangeAuthSecret: secret,
+    analyticsAuthSecret: secret,
+    googleWebInsightsSecret: secret,
+    bingWebmasterSecret: secret,
+    cloudflareWebInsightsSecret: secret,
+    backblazeInventorySecret: secret,
+    appleAscSecret: secret,
+    stormDiscordSecret: secret,
+    ciGithubSecret: secret,
+    testEngineIngestSecret: secret,
+    irisBackupSecret: secret,
+    infraServiceAccount: new ServiceAccount(chart, "fixture-service-account"),
+    homelabAuditEnvironment: {},
+    talosConfigVolume: volume("fixture-talos"),
+    ddnsApiTokenVolume: volume("fixture-ddns"),
+    gitBackupTokenVolume: volume("fixture-git-backup"),
+    gitMirrorCacheVolume: volume("fixture-mirror"),
+    billingSecret: secret,
+    billingAntiCaptchaSecret: secret,
+    billingAirVpnSecret: secret,
+  });
+  createTemporalWorkerNetworkPolicies(chart);
   const manifests = chart.toJson();
   const deployments = z
     .array(

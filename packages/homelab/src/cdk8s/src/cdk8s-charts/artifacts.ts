@@ -3,24 +3,19 @@ import { Chart } from "cdk8s";
 import { Namespace } from "cdk8s-plus-31";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { PostgresqlSpecUsers } from "@shepherdjerred/homelab/cdk8s/generated/imports/acid.zalan.do";
-import { closeActivationGate } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/activation.ts";
 import { singleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
   nsPeer,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/cluster-label.ts";
-import {
-  ARTIFACTS_ACTIVE,
-  createArtifactsDeployment,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/artifacts/index.ts";
+import { createArtifactsDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/artifacts/index.ts";
 
-export function createArtifactsChart(app: App, active = ARTIFACTS_ACTIVE) {
+export function createArtifactsChart(app: App) {
   const chart = new Chart(app, "artifacts", {
     namespace: "artifacts",
     disableResourceNameHashes: true,
   });
-  if (!active) return closeActivationGate(chart);
   new Namespace(chart, "artifacts-namespace", {
     metadata: { name: "artifacts" },
   });

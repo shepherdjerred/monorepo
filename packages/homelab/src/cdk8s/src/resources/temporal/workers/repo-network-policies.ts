@@ -15,10 +15,7 @@ import {
 
 import { IRIS_BACKUP_PORT } from "./worker-secrets.ts";
 
-export function createTemporalRepoWorkerNetworkPolicies(
-  chart: Chart,
-  agentsEnabled: boolean,
-): void {
+export function createTemporalRepoWorkerNetworkPolicies(chart: Chart): void {
   new KubeNetworkPolicy(chart, "temporal-repo-alertmanager-netpol", {
     metadata: { name: "temporal-repo-alertmanager-netpol" },
     spec: {
@@ -76,16 +73,14 @@ export function createTemporalRepoWorkerNetworkPolicies(
     },
   });
 
-  if (agentsEnabled) {
-    new KubeNetworkPolicy(chart, "temporal-repo-agents-netpol", {
-      metadata: { name: "temporal-repo-agents-netpol" },
-      spec: {
-        podSelector: { matchLabels: { component: "repo-worker" } },
-        policyTypes: ["Egress"],
-        egress: [
-          { to: [AGENTS_ENDPOINT.peer()], ports: [AGENTS_ENDPOINT.tcp()] },
-        ],
-      },
-    });
-  }
+  new KubeNetworkPolicy(chart, "temporal-repo-agents-netpol", {
+    metadata: { name: "temporal-repo-agents-netpol" },
+    spec: {
+      podSelector: { matchLabels: { component: "repo-worker" } },
+      policyTypes: ["Egress"],
+      egress: [
+        { to: [AGENTS_ENDPOINT.peer()], ports: [AGENTS_ENDPOINT.tcp()] },
+      ],
+    },
+  });
 }

@@ -31,11 +31,7 @@ import {
   tailscaleIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
-import {
-  SUPPORT_ACTIVE,
-  SUPPORT_ENDPOINT,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
+import { SUPPORT_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
 import { mergeCiIngress } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/producers.ts";
 import type { hubMergeResources } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/hub.ts";
 import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
@@ -46,23 +42,12 @@ export type AlertDashboardDatabases = {
   readonly security: SingleAppDatabase;
 };
 
-function supportEgress(active: boolean = SUPPORT_ACTIVE) {
-  return active
-    ? [{ to: [SUPPORT_ENDPOINT.peer()], ports: [SUPPORT_ENDPOINT.tcp()] }]
-    : [];
-}
-
 /** Builds the app-tier NetworkPolicy spec for Hub's Deployment pods. */
 export function buildAlertDashboardNetworkPolicy(
   databases: AlertDashboardDatabases,
-  features: {
-    readonly agentsEnabled: boolean;
-    readonly browserEnabled: boolean;
-  },
   merge: ReturnType<typeof hubMergeResources>,
   mergeRelease: MergeRelease,
 ) {
-  const { agentsEnabled, browserEnabled } = features;
   return {
     name: "alert-dashboard-app-netpol",
     selects: "app" as const,
@@ -139,34 +124,20 @@ export function buildAlertDashboardNetworkPolicy(
         ports: [tcp(3200)],
       },
       otlpEgress(),
-      ...(agentsEnabled || experimentsHubConfig.active
-        ? [kubernetesApiEgressRule()]
-        : []),
-      ...(experimentsHubConfig.active
-        ? [
-            {
-              to: [EXPERIMENTS_INTERNAL_ENDPOINT.peer()],
-              ports: [EXPERIMENTS_INTERNAL_ENDPOINT.tcp()],
-            },
-          ]
-        : []),
-      ...supportEgress(),
-      ...(agentsEnabled
-        ? [
-            {
-              to: [AGENTS_ENDPOINT.peer()],
-              ports: [AGENTS_ENDPOINT.tcp()],
-            },
-          ]
-        : []),
-      ...(browserEnabled
-        ? [
-            {
-              to: [BROWSER_ENDPOINT.peer()],
-              ports: [BROWSER_ENDPOINT.tcp()],
-            },
-          ]
-        : []),
+      kubernetesApiEgressRule(),
+      {
+        to: [EXPERIMENTS_INTERNAL_ENDPOINT.peer()],
+        ports: [EXPERIMENTS_INTERNAL_ENDPOINT.tcp()],
+      },
+      { to: [SUPPORT_ENDPOINT.peer()], ports: [SUPPORT_ENDPOINT.tcp()] },
+      {
+        to: [AGENTS_ENDPOINT.peer()],
+        ports: [AGENTS_ENDPOINT.tcp()],
+      },
+      {
+        to: [BROWSER_ENDPOINT.peer()],
+        ports: [BROWSER_ENDPOINT.tcp()],
+      },
       {
         to: [LLM_GATEWAY_ENDPOINT.peer()],
         ports: [LLM_GATEWAY_ENDPOINT.tcp()],

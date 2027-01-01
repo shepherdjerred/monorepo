@@ -22,13 +22,6 @@ import {
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 
-/**
- * Activation gate. While it is false the chart publishes an inactive marker
- * and the root renders no Argo Application, so nothing deploys. Activating the
- * service is a reviewed change of its own: run `toolkit service activate mailbox`.
- */
-export const MAILBOX_ACTIVE = true;
-
 export const MAILBOX_ENDPOINT = defineEndpoint({
   namespace: "mailbox",
   app: "mailbox",

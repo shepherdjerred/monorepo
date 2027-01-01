@@ -4,7 +4,6 @@ import { z } from "zod";
 import { createFeedsChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/feeds.ts";
 import { buildPostgresUrlExpr } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
-import { FEEDS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/feeds/index.ts";
 
 const K8sManifestHeaderSchema = z.looseObject({
   kind: z.string(),
@@ -52,7 +51,6 @@ beforeEach(resetProbeRegistry);
 
 describe("feeds cdk8s chart", () => {
   test("is active by default and renders console + public reader services, tunnel binding, and network policy", () => {
-    expect(FEEDS_ACTIVE).toBe(true);
     const summaries = z
       .array(K8sManifestHeaderSchema)
       .parse(createFeedsChart(new App()).toJson())
@@ -135,16 +133,5 @@ describe("feeds cdk8s chart", () => {
         (entry) => entry.name === "FEEDS_DATABASE_PATH",
       ),
     ).toBe(false);
-  });
-
-  test("emits only the inactive ConfigMap marker when explicitly gated off", () => {
-    const rendered = createFeedsChart(new App(), false).toJson();
-    expect(rendered).toEqual([
-      expect.objectContaining({
-        kind: "ConfigMap",
-        metadata: expect.objectContaining({ namespace: "feeds" }),
-        data: { active: "false" },
-      }),
-    ]);
   });
 });

@@ -41,9 +41,7 @@ import {
   EXPERIMENTS_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/cluster-label.ts";
-import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 import { ANTISPAM_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/antispam/index.ts";
-import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
 import {
   REPORTING_WORKER_COMPONENTS,
   errorsIngestEgressRule,
@@ -186,10 +184,7 @@ function createSharedComponentEgressPolicies(chart: Chart): void {
   );
 }
 
-export function createTemporalWorkerNetworkPolicies(
-  chart: Chart,
-  agentsEnabled = AGENTS_ACTIVE,
-): void {
+export function createTemporalWorkerNetworkPolicies(chart: Chart): void {
   createSharedComponentEgressPolicies(chart);
 
   new KubeNetworkPolicy(chart, "temporal-errors-egress", {
@@ -271,7 +266,7 @@ export function createTemporalWorkerNetworkPolicies(
     },
   });
 
-  createTemporalRepoWorkerNetworkPolicies(chart, agentsEnabled);
+  createTemporalRepoWorkerNetworkPolicies(chart);
 
   // Kubernetes API, Prometheus, and the alert/ops dashboard for the audit
   // collectors; Alertmanager, Tracker and Loki for the ops-snapshot collector;
@@ -293,24 +288,16 @@ export function createTemporalWorkerNetworkPolicies(
           to: [ANALYTICS_ADMIN_ENDPOINT.peer()],
           ports: [ANALYTICS_ADMIN_ENDPOINT.tcp()],
         },
-        ...(experimentsHubConfig.active
-          ? [
-              {
-                to: [EXPERIMENTS_INTERNAL_ENDPOINT.peer()],
-                ports: [EXPERIMENTS_INTERNAL_ENDPOINT.tcp()],
-              },
-            ]
-          : []),
+        {
+          to: [EXPERIMENTS_INTERNAL_ENDPOINT.peer()],
+          ports: [EXPERIMENTS_INTERNAL_ENDPOINT.tcp()],
+        },
         { to: [GOLINK_ENDPOINT.peer()], ports: [GOLINK_ENDPOINT.tcp()] },
-        ...(agentsEnabled
-          ? [
-              { to: [AGENTS_ENDPOINT.peer()], ports: [AGENTS_ENDPOINT.tcp()] },
-              {
-                to: [DELIVERY_ENDPOINT.peer()],
-                ports: [DELIVERY_ENDPOINT.tcp()],
-              },
-            ]
-          : []),
+        { to: [AGENTS_ENDPOINT.peer()], ports: [AGENTS_ENDPOINT.tcp()] },
+        {
+          to: [DELIVERY_ENDPOINT.peer()],
+          ports: [DELIVERY_ENDPOINT.tcp()],
+        },
         {
           to: [ERRORS_ADMIN_ENDPOINT.peer()],
           ports: [ERRORS_ADMIN_ENDPOINT.tcp()],

@@ -3,7 +3,6 @@ import { Cpu, EnvValue } from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { singleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import type { FirstPartyInitContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
-import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { mergeWorkerAuth } from "./release.ts";
 import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
@@ -11,8 +10,6 @@ import { producerTokens } from "./producers.ts";
 
 export function hubMergeResources(chart: Chart, release: MergeRelease) {
   if (release.stage === "prepared") return { env: {}, init: [], egress: [] };
-  if (!experimentsHubConfig.active)
-    throw new Error("Merge requires Hub's operator identity observer");
   const database = singleAppDatabase(chart, {
     app: "merge",
     envPrefix: "MERGE_",

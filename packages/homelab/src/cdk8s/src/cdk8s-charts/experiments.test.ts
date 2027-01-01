@@ -8,16 +8,6 @@ const Manifest = z.looseObject({ kind: z.string() });
 
 beforeEach(resetProbeRegistry);
 
-test("the prepared Experiments chart publishes only its namespaced activation marker", () => {
-  expect(createExperimentsChart(new App(), false).toJson()).toEqual([
-    expect.objectContaining({
-      kind: "ConfigMap",
-      metadata: { name: "experiments-activation", namespace: "experiments" },
-      data: { active: "false" },
-    }),
-  ]);
-});
-
 test("Experiments prod renders its database and private browser ingress", () => {
   const manifests = z
     .array(Manifest)

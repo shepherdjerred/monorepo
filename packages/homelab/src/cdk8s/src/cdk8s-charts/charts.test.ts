@@ -32,7 +32,6 @@ test("an activated charts service renders its persistent workload via charts-boo
   resetProbeRegistry();
   const bootstrapManifests: unknown[] = createChartsBootstrapChart(
     new App(),
-    true,
   ).toJson();
 
   expect(bootstrapManifests).toEqual(legacyManifests);

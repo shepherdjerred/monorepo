@@ -44,18 +44,11 @@ import {
 import { PROMETHEUS_VAULT_ITEM_ID } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus-resources.ts";
 import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
 import {
-  experimentsHubConfig,
+  EXPERIMENTS_HUB_AUTH_ITEM,
   EXPERIMENTS_OPERATOR_LOGIN,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
-import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
-import {
-  SUPPORT_ACTIVE,
-  supportHubToken,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
-import {
-  BROWSER_ACTIVE,
-  BROWSER_VAULT_ITEM,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
+import { supportHubToken } from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
+import { BROWSER_VAULT_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/browser/index.ts";
 import { llmGatewayToken } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/gateway-tokens.ts";
 
 const IMAGE = firstPartyImageRecipe("alert-dashboard");
@@ -84,19 +77,15 @@ function prismaMigrateContainer(options: {
   };
 }
 
-function supportEnv(
-  chart: Chart,
-  active: boolean = SUPPORT_ACTIVE,
-): Record<string, EnvValue> {
-  return active ? { SUPPORT_HUB_TOKEN: supportHubToken(chart) } : {};
+function supportEnv(chart: Chart): Record<string, EnvValue> {
+  return { SUPPORT_HUB_TOKEN: supportHubToken(chart) };
 }
 
 function experimentsEnv(chart: Chart): Record<string, EnvValue> {
-  if (!experimentsHubConfig.active) return {};
   const item = onePasswordSecret(
     chart,
     "hub-experiments-auth",
-    experimentsHubConfig.authItem,
+    EXPERIMENTS_HUB_AUTH_ITEM,
   );
   const secret = Secret.fromSecretName(
     chart,
@@ -135,11 +124,7 @@ function llmGatewayEnv(chart: Chart): Record<string, EnvValue> {
   };
 }
 
-function browserHubEnv(
-  chart: Chart,
-  browserEnabled: boolean,
-): Record<string, EnvValue> {
-  if (!browserEnabled) return {};
+function browserHubEnv(chart: Chart): Record<string, EnvValue> {
   const secret = Secret.fromSecretName(
     chart,
     "hub-browser-auth-secret",
@@ -159,13 +144,8 @@ function browserHubEnv(
 function buildHubContainers(
   chart: Chart,
   databases: AlertDashboardDatabases,
-  features: {
-    readonly agentsEnabled: boolean;
-    readonly browserEnabled: boolean;
-  },
   merge: ReturnType<typeof hubMergeResources>,
 ) {
-  const { agentsEnabled, browserEnabled } = features;
   const {
     hub: hubDatabase,
     incidents: incidentsDatabase,
@@ -302,27 +282,21 @@ function buildHubContainers(
         ...experimentsEnv(chart),
         ...supportEnv(chart),
         ...llmGatewayEnv(chart),
-        ...browserHubEnv(chart, browserEnabled),
-        ...(agentsEnabled
-          ? {
-              AGENTS_INTERNAL_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
-              AGENTS_API_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
-              AGENTS_HUB_TOKEN: EnvValue.fromSecretValue({
-                secret,
-                key: "AGENTS_HUB_TOKEN",
-              }),
-              AGENTS_SERVICE_TOKEN: EnvValue.fromSecretValue({
-                secret,
-                key: "AGENTS_SERVICE_TOKEN",
-              }),
-              AGENTS_INGRESS_IDENTITY_DIR: EnvValue.fromValue(
-                HUB_INGRESS_IDENTITY_DIR,
-              ),
-              AGENTS_OPERATOR_LOGINS: EnvValue.fromValue(
-                "shepherdjerred@gmail.com",
-              ),
-            }
-          : {}),
+        ...browserHubEnv(chart),
+        AGENTS_INTERNAL_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
+        AGENTS_API_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
+        AGENTS_HUB_TOKEN: EnvValue.fromSecretValue({
+          secret,
+          key: "AGENTS_HUB_TOKEN",
+        }),
+        AGENTS_SERVICE_TOKEN: EnvValue.fromSecretValue({
+          secret,
+          key: "AGENTS_SERVICE_TOKEN",
+        }),
+        AGENTS_INGRESS_IDENTITY_DIR: EnvValue.fromValue(
+          HUB_INGRESS_IDENTITY_DIR,
+        ),
+        AGENTS_OPERATOR_LOGINS: EnvValue.fromValue("shepherdjerred@gmail.com"),
       },
     },
   };
@@ -332,13 +306,9 @@ export function createAlertDashboardDeployment(
   chart: Chart,
   databases: AlertDashboardDatabases,
   options: {
-    agentsEnabled?: boolean;
-    browserEnabled?: boolean;
     merge?: MergeRelease;
   } = {},
 ) {
-  const agentsEnabled = options.agentsEnabled ?? AGENTS_ACTIVE;
-  const browserEnabled = options.browserEnabled ?? BROWSER_ACTIVE;
   const mergeRelease = options.merge ?? MERGE_RELEASE;
   const merge = hubMergeResources(chart, mergeRelease);
   const web = new FirstPartyWebService(chart, "alert-dashboard-web-service", {
@@ -362,15 +332,9 @@ export function createAlertDashboardDeployment(
         maxUnavailable: PercentOrAbsolute.absolute(0),
       }),
       securityContext: { fsGroup: 1000 },
-      ...(agentsEnabled ? { automountServiceAccountToken: false } : {}),
+      automountServiceAccountToken: false,
     },
-    containers: () =>
-      buildHubContainers(
-        chart,
-        databases,
-        { agentsEnabled, browserEnabled },
-        merge,
-      ),
+    containers: () => buildHubContainers(chart, databases, merge),
     tailscale: {
       probePath: "/healthz",
       // The product is Hub and `hub` is its only tailnet host.
@@ -379,25 +343,18 @@ export function createAlertDashboardDeployment(
       ],
     },
     policies: [
-      buildAlertDashboardNetworkPolicy(
-        databases,
-        { agentsEnabled, browserEnabled },
-        merge,
-        mergeRelease,
-      ),
+      buildAlertDashboardNetworkPolicy(databases, merge, mergeRelease),
     ],
   });
-  if (agentsEnabled || experimentsHubConfig.active) {
-    createTailscaleIngressObserver(web.deployment, {
-      accountConstructId: "hub-experiments-ingress-observer-account",
-      accountName: "hub-experiments-ingress-observer",
-      roleName: "hub-experiments-ingress-observer",
-      constructSuffix: "hub-experiments-ingress-observer",
-      ingressNamespace: "alert-dashboard",
-      ingressName: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
-      proxyNamespace: "tailscale",
-      mountPath: HUB_INGRESS_IDENTITY_DIR,
-    });
-  }
+  createTailscaleIngressObserver(web.deployment, {
+    accountConstructId: "hub-experiments-ingress-observer-account",
+    accountName: "hub-experiments-ingress-observer",
+    roleName: "hub-experiments-ingress-observer",
+    constructSuffix: "hub-experiments-ingress-observer",
+    ingressNamespace: "alert-dashboard",
+    ingressName: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
+    proxyNamespace: "tailscale",
+    mountPath: HUB_INGRESS_IDENTITY_DIR,
+  });
   return web;
 }
