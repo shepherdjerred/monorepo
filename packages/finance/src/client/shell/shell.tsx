@@ -126,7 +126,11 @@ function OpenSheet() {
 /** The frame around every page. Its counts are extras: a page works without. */
 export function Shell() {
   const trpc = useTRPC();
-  const { data: waiting = 0 } = useQuery(trpc.review.count.queryOptions());
+  const { data: waiting = 0 } = useQuery(
+    trpc.review.list.queryOptions(undefined, {
+      select: (items) => items.length,
+    }),
+  );
   return (
     <>
       <a className="skip-link" href="#content">

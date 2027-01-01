@@ -6,6 +6,7 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
+import { Corrections } from "./corrections.tsx";
 import { Queue } from "./queue.tsx";
 import { RecentList } from "./recent.tsx";
 
@@ -34,7 +35,7 @@ function Views({
         activeProps={{}}
         aria-current={view === "new" ? "true" : undefined}
       >
-        Everything new, {recent}
+        New activity, {recent}
       </Link>
     </nav>
   );
@@ -85,9 +86,17 @@ export function ReviewPage() {
               <>
                 <Queue items={items}>
                   {views}
+                  <p className="soft">
+                    Exceptions from the last 30 days and anything you flagged.
+                  </p>
                   <FiledButOdd recent={recent} />
                 </Queue>
+                <Corrections />
                 <p className="page-link">
+                  <Link to="/transactions" search={{ show: "review" }}>
+                    Review history
+                  </Link>
+                  {" · "}
                   <Link to="/rules">Rules for sorting transactions</Link>
                 </p>
               </>

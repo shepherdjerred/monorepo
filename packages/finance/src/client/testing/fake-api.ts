@@ -224,6 +224,7 @@ export function createFakeApi(): FakeApi {
         },
       ],
     }),
+    "review.corrections": () => null,
     "review.list": () => queue,
     "review.count": () => queue.length,
     "review.acceptUsual": ({ ids }: Inputs["review"]["acceptUsual"]) =>
@@ -252,6 +253,7 @@ export function createFakeApi(): FakeApi {
       return null;
     },
     "bills.get": () => BILLS,
+    "bills.save": () => null,
     "accounts.overview": () => overview,
     "accounts.get": () => account,
     "accounts.setStatus": ({

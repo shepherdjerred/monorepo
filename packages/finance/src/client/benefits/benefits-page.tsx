@@ -1,24 +1,17 @@
 import type {
   AccountBenefits,
-  BenefitPeriod,
   Overview,
   PerkSummary,
 } from "@shepherdjerred/finance/engine/benefits/types.ts";
 import { shortDay } from "@shepherdjerred/finance/client/format.ts";
 import type { BenefitsSearch } from "@shepherdjerred/finance/client/search.ts";
-import { DetailLink } from "@shepherdjerred/finance/client/shell/detail.tsx";
 import { Row } from "@shepherdjerred/finance/client/shell/rows.tsx";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useState } from "react";
 import { BenefitsData } from "./overview.tsx";
 import { BenefitSheet } from "./sheet.tsx";
-import {
-  cadenceNames,
-  money,
-  priceText,
-  range,
-  reminders,
-  target,
-} from "./summary.ts";
+import { money, range, reminders } from "./summary.ts";
+import { Group, matches } from "./benefit-group.tsx";
 
 const statuses = [
   "Available",
@@ -224,102 +217,26 @@ function Attention({
   );
 }
 
-function periodValue(active: BenefitPeriod, today: string) {
-  if (active.remaining === null)
-    return active.received === 0
-      ? "See details"
-      : money(active.received) + " received";
-  return active.end < today
-    ? money(active.used) + " used"
-    : money(active.remaining) + " left";
-}
-
-function Group({
-  item,
-  status,
-  today,
-}: {
-  readonly item: AccountBenefits;
-  readonly status: string | undefined;
-  readonly today: string;
-}) {
-  const perks = item.perks.filter((perk) => matches(perk, status));
-  if (status !== undefined && perks.length === 0) return null;
-  return (
-    <section>
-      <h3 className="group-head">
-        <DetailLink detail={{ account: item.account.id }}>
-          {item.account.name}
-        </DetailLink>
-        <span>{priceText(item)}</span>
-      </h3>
-      <p className="benefit-meta">
-        {item.account.closed ? "Closed · " : null}
-        {item.incomplete ? "Partial history · " : null}
-        {item.account.stale ? "Out of date · " : null}
-        {range(item.start, item.end)} · {money(item.credits)} credited ·{" "}
-        {money(item.fees)} paid
-      </p>
-      {perks.length === 0 ? (
-        <DetailLink detail={{ account: item.account.id }}>
-          Choose a product or add a benefit
-        </DetailLink>
-      ) : null}
-      <ul className="rows">
-        {perks.map((perk) => {
-          const period =
-            status === undefined
-              ? undefined
-              : perk.periods.findLast((p) => p.status === status);
-          const date = perk.evidence.find((e) => e.status === status)?.date;
-          const active =
-            period ??
-            (status !== undefined && date !== undefined
-              ? perk.periods.find((p) => p.start <= date && date <= p.end)
-              : undefined) ??
-            perk;
-          return (
-            <li key={perk.id}>
-              <Row
-                title={perk.name}
-                note={`${cadenceNames[perk.cadence]} · ${status ?? active.status}${active.pending > 0 ? ` · ${money(active.pending)} pending` : ""}`}
-                value={
-                  <span className="status digits">
-                    {periodValue(active, today)}
-                    <small>
-                      {active.end === "9999-12-31"
-                        ? "No reset"
-                        : `${active.end < today ? "Ended" : "Through"} ${shortDay(active.end, today)}`}
-                    </small>
-                  </span>
-                }
-                opens={target(
-                  item,
-                  perk,
-                  period?.start ?? (status === undefined ? undefined : date),
-                )}
-              />
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-function matches(perk: PerkSummary, status: string | undefined) {
-  return (
-    status === undefined ||
-    perk.status === status ||
-    perk.evidence.some((e) => e.status === status) ||
-    perk.periods.some((p) => p.status === status)
-  );
-}
-
 function Dashboard({ data }: { readonly data: Overview }) {
+  const [showAll, setShowAll] = useState(false);
   const search = useSearch({ from: "/benefits" });
+  const visible = showAll
+    ? data.accounts
+    : data.accounts
+        .map((item) => ({
+          ...item,
+          perks: item.perks.filter(
+            (p) => item.settings.dismissed?.includes(p.id) !== true,
+          ),
+        }))
+        .filter(
+          (item) => item.perks.length > 0 || item.account.id === search.in,
+        );
   const items = data.accounts.filter(
     ({ account }) => search.in === undefined || account.id === search.in,
+  );
+  const shown = visible.filter(
+    (item) => search.in === undefined || item.account.id === search.in,
   );
   const selected = items.find((item) => item.account.id === search.owner);
   const current = data.year === Number(data.today.slice(0, 4));
@@ -335,7 +252,18 @@ function Dashboard({ data }: { readonly data: Overview }) {
           : `Jan 1 – Dec 31, ${String(data.year)}`}{" "}
         · Credits and fees by posting date
       </p>
-      <Filters data={data} search={search} />
+      <Filters data={{ ...data, accounts: visible }} search={search} />
+      <label className="choice">
+        <input
+          type="checkbox"
+          name="showAll"
+          checked={showAll}
+          onChange={(e) => {
+            setShowAll(e.target.checked);
+          }}
+        />
+        Show hidden benefits and accounts without perks
+      </label>
       {items.length === 0 ? (
         <p>No accounts match this selection.</p>
       ) : (
@@ -345,13 +273,12 @@ function Dashboard({ data }: { readonly data: Overview }) {
             <Attention tasks={tasks} today={data.today} />
             <section>
               <h2 className="group-head">By account</h2>
-              {search.status !== undefined &&
-              !items.some((item) =>
+              {shown.some((item) =>
                 item.perks.some((perk) => matches(perk, search.status)),
-              ) ? (
-                <p className="soft">No benefits match this status.</p>
-              ) : null}
-              {items.map((item) => (
+              ) ? null : (
+                <p className="soft">No visible benefits match these filters.</p>
+              )}
+              {shown.map((item) => (
                 <Group
                   key={item.account.id}
                   item={item}

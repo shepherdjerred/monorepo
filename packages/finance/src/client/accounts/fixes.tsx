@@ -18,17 +18,17 @@ import { ExternalLink } from "lucide-react";
 
 type Fix = {
   readonly text: string;
-  readonly link?: { readonly href: string; readonly label: string };
+  readonly link?: { readonly href: string };
 };
 
 const FIXES: Readonly<Record<string, Fix>> = {
   simplefin: {
     text: "Open SimpleFIN and sign in to the bank again. Finance picks up the change the next time it checks.",
-    link: { href: "https://bridge.simplefin.org/", label: "Open SimpleFIN" },
+    link: { href: "https://bridge.simplefin.org/" },
   },
   snaptrade: {
     text: "Open SnapTrade and reconnect the brokerage. Finance picks up the change the next time it checks.",
-    link: { href: "https://dashboard.snaptrade.com/", label: "Open SnapTrade" },
+    link: { href: "https://dashboard.snaptrade.com/" },
   },
   walletfeed: {
     text: "Open WalletFeed on your iPhone and check that it is still sending to Finance.",
@@ -42,8 +42,8 @@ function SourceFix({ source }: { readonly source: SourceHealth }) {
   }
   const last =
     source.lastSuccessAt === null
-      ? "It has never worked."
-      : `It last worked ${shortDay(dayOf(source.lastSuccessAt), localToday())}.`;
+      ? "Never synced."
+      : `Last synced ${shortDay(dayOf(source.lastSuccessAt), localToday())}.`;
   return (
     <li className="notice">
       <div>
@@ -51,9 +51,15 @@ function SourceFix({ source }: { readonly source: SourceHealth }) {
           {source.name}: {STATUS_LABELS[source.status].toLowerCase()}
         </h3>
         <p>
-          {last} {source.detail === null ? null : `${source.detail}. `}
-          {fix.text}
+          {last} {fix.link === undefined ? fix.text : null}
         </p>
+        {source.detail === null ? null : (
+          <details>
+            <summary>Details</summary>
+            <p>{source.detail}</p>
+            {fix.link === undefined ? null : <p>{fix.text}</p>}
+          </details>
+        )}
       </div>
       {fix.link === undefined ? null : (
         <a
@@ -62,7 +68,11 @@ function SourceFix({ source }: { readonly source: SourceHealth }) {
           target="_blank"
           rel="noreferrer"
         >
-          {fix.link.label}
+          Reconnect
+          <span className="visually-hidden">
+            {" "}
+            {source.name} via {source.provider}
+          </span>
           <ExternalLink size={16} aria-hidden />
           <span className="visually-hidden">, opens in a new tab</span>
         </a>

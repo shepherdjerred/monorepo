@@ -31,6 +31,8 @@ export const SettingSchema = z.strictObject({
   waived: z.boolean().optional(),
   airline: z.string().trim().min(1).max(80).optional(),
   enrollments: z.record(KeySchema, z.iso.date()).optional(),
+  confirmed: z.array(KeySchema).max(200).optional(),
+  dismissed: z.array(KeySchema).max(200).optional(),
   custom: z
     .array(Custom)
     .max(100)
@@ -131,6 +133,12 @@ export async function mergeProfiles(
     ...left,
     ...right,
     enrollments: { ...left.enrollments, ...right.enrollments },
+    confirmed: [
+      ...new Set([...(left.confirmed ?? []), ...(right.confirmed ?? [])]),
+    ],
+    dismissed: [
+      ...new Set([...(left.dismissed ?? []), ...(right.dismissed ?? [])]),
+    ],
     custom: [...(left.custom ?? []), ...(right.custom ?? [])],
   });
   await writeProfile(tx, intoId, {

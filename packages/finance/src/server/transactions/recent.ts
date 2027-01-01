@@ -90,8 +90,9 @@ export function createRecentActivity(
             parentTransactionId: null,
             account: { status: { not: "excluded" } },
             // An import can add years of history at once.
+            date: { gte: start },
             ...(since === null
-              ? { date: { gte: start } }
+              ? {}
               : {
                   createdAt: {
                     gt: new Date(since.getTime() - ARRIVAL_MS),

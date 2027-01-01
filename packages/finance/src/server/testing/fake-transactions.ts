@@ -82,6 +82,9 @@ function hydrateTx(
         ? null
         : (state.categories.get(tx.categoryId) ?? null),
     splitChildren,
+    emailRefs: [...state.emails.values()]
+      .filter((e) => e.transactionId === tx.id)
+      .map(({ subject }) => ({ subject })),
     enrichments: [],
   };
 }

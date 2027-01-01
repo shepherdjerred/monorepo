@@ -72,7 +72,10 @@ export function AccountPrices() {
   return (
     <BenefitsData>
       {({ accounts, today }) => {
-        const active = accounts.filter(({ account }) => !account.closed);
+        const active = accounts.filter(
+          ({ account, price, lastFee }) =>
+            !account.closed && (price !== null || lastFee !== undefined),
+        );
         if (active.length === 0) return null;
         return (
           <section>

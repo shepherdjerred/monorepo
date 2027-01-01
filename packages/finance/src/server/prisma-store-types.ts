@@ -16,12 +16,22 @@ import type {
   CreditLimitSource,
   FlowType as PrismaFlowType,
   Prisma,
+  RecurringSeries,
   SyncConnection as PrismaSyncConnection,
   Transaction as PrismaTransaction,
   TransactionEnrichment as PrismaTransactionEnrichment,
 } from "#generated/prisma/client.ts";
 
 type BenefitProfileKey = { accountId: string };
+type ScheduleFields = Pick<
+  RecurringSeries,
+  | "name"
+  | "expectedAmountCents"
+  | "isActive"
+  | "isAutoDetected"
+  | "cadence"
+  | "nextDueDate"
+>;
 type BenefitProfileData = {
   settings: Prisma.InputJsonValue;
   decisions: Prisma.InputJsonValue;
@@ -44,6 +54,7 @@ export type PrismaAccountWithConnection = PrismaAccount & {
 };
 
 type PrismaTransactionInclude = {
+  readonly emailRefs?: { select: { subject: true } };
   readonly account?: boolean;
   readonly category?: boolean;
   readonly splitChildren?:
@@ -53,6 +64,7 @@ type PrismaTransactionInclude = {
 };
 
 export type PrismaTransactionWithRelations = PrismaTransaction & {
+  readonly emailRefs?: readonly { subject: string }[];
   readonly account?: PrismaAccount | null;
   readonly category?: PrismaCategory | null;
   readonly splitChildren?: readonly (PrismaTransaction & {
@@ -318,6 +330,14 @@ export type FinancePrismaTx = DocumentDelegates & {
   readonly financeEmailRef: EmailRefDelegate;
   readonly creditScore: CreditScoreDelegate;
   readonly benefitProfile: ProfileDelegate;
+  readonly recurringSeries: {
+    findMany: () => Promise<RecurringSeries[]>;
+    upsert: (args: {
+      where: { id: string };
+      create: ScheduleFields & { id: string };
+      update: ScheduleFields;
+    }) => Promise<RecurringSeries>;
+  };
   readonly auditEvent: {
     readonly create: (args: {
       readonly data: {

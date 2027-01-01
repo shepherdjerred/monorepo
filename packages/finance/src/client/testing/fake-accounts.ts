@@ -44,6 +44,29 @@ export const BILLS: Outputs["bills"]["get"] = {
   later: [],
   dueTotal: 40,
   paidTotal: 15,
+  annualTotal: 660,
+  plans: [
+    {
+      id: "bill:example gym",
+      name: "Example Gym",
+      amount: 40,
+      cadence: "monthly",
+      nextDueDate: "2030-04-25",
+      active: true,
+      possible: false,
+      variable: false,
+    },
+    {
+      id: "bill:example stream",
+      name: "Example Stream",
+      amount: 15,
+      cadence: "monthly",
+      nextDueDate: "2030-05-12",
+      active: true,
+      possible: false,
+      variable: false,
+    },
+  ],
 };
 
 export const ACCOUNT: Outputs["accounts"]["get"] = {

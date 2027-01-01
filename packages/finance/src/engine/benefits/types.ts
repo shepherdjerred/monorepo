@@ -59,6 +59,9 @@ export type Setting = {
   waived?: boolean | undefined;
   airline?: string | undefined;
   enrollments?: Record<string, string> | undefined;
+  /** Current setup, even when the original enrollment date is unknown. */
+  confirmed?: string[] | undefined;
+  dismissed?: string[] | undefined;
   custom?:
     | Pick<Perk, "name" | "terms" | "cap" | "cadence" | "id">[]
     | undefined;

@@ -2,6 +2,7 @@ import { parseDollarsToCents } from "@shepherdjerred/finance/engine/money.ts";
 import { t } from "@shepherdjerred/finance/server/trpc.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { BillInput } from "./bill-types.ts";
 
 export const MonthSchema = z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/u);
 
@@ -49,6 +50,9 @@ export const trendsRouter = t.router({
 
 export const billsRouter = t.router({
   get: t.procedure.query(({ ctx }) => ctx.store.bills.get()),
+  save: t.procedure
+    .input(BillInput)
+    .mutation(({ ctx, input }) => ctx.store.bills.save(input)),
 });
 
 export const accountsRouter = t.router({

@@ -1,6 +1,7 @@
 import type {
   AuditEvent as PrismaAuditEvent,
   BenefitProfile,
+  RecurringSeries,
   CategorizationRule as PrismaCategorizationRule,
   Category as PrismaCategory,
   CategoryGroup as PrismaCategoryGroup,
@@ -92,6 +93,32 @@ function createCategoryDelegates(
   };
 }
 
+function createRecurringDelegate(): FinancePrismaTx["recurringSeries"] {
+  const schedules = new Map<string, RecurringSeries>();
+  return {
+    findMany: () => Promise.resolve([...schedules.values()]),
+    upsert: ({ where, create, update }) => {
+      const original = schedules.get(where.id);
+      const now = new Date();
+      const row =
+        original === undefined
+          ? {
+              ...create,
+              accountId: null,
+              categoryId: null,
+              merchantId: null,
+              lastAmountCents: null,
+              lastSeenDate: null,
+              createdAt: now,
+              updatedAt: now,
+            }
+          : { ...original, ...update, updatedAt: now };
+      schedules.set(row.id, row);
+      return Promise.resolve(row);
+    },
+  };
+}
+
 /** In-memory twin of the Prisma client for store tests. */
 export function createFakeFinancePrisma(): {
   readonly prisma: FinancePrismaClient;
@@ -117,6 +144,7 @@ export function createFakeFinancePrisma(): {
 
   const profiles = new Map<string, BenefitProfile>();
   const tx: FinancePrismaTx = {
+    recurringSeries: createRecurringDelegate(),
     benefitProfile: {
       findMany: () => Promise.resolve([...profiles.values()]),
       findUnique: ({ where }) =>

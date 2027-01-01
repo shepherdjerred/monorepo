@@ -1,3 +1,4 @@
+import { useIncomeChoice } from "@shepherdjerred/finance/client/income.tsx";
 import {
   categoryLabel,
   dollars,
@@ -48,41 +49,31 @@ function AmountBar({
 
 function Rates({
   month,
-  today,
+  withSales,
 }: {
   readonly month: MonthDetail;
-  readonly today: string;
+  readonly withSales: boolean;
 }) {
-  const { keptRateBps, keptRateWithEquityBps, equitySale } = month;
-  if (keptRateBps === null && keptRateWithEquityBps === null) {
-    return (
-      <p className="soft">
-        No pay came in during {longMonth(month.month, today)}, so there is no
-        share to work out.
-      </p>
-    );
-  }
+  const rate = withSales ? month.keptRateWithEquityBps : month.keptRateBps;
   return (
     <div className="rates">
-      {keptRateBps === null ? null : (
+      {rate === null ? (
+        <p className="soft">No income recorded.</p>
+      ) : (
         <p>
-          <b>{percentOfBps(keptRateBps)}</b>
+          <b>{percentOfBps(rate)}</b>
           <span>
-            of your pay{equitySale === 0 ? "" : ", leaving the RSU sale out"}
+            of {dollars(month.income + (withSales ? month.equitySale : 0))}{" "}
+            income
           </span>
         </p>
       )}
-      {equitySale === 0 || keptRateWithEquityBps === null ? (
-        <p className="rate-note soft">
-          You sold no RSUs in {longMonth(month.month, today)}, so there is only
-          one rate.
+      {month.equitySale > 0 ? (
+        <p className="soft">
+          {dollars(month.income)} pay · {dollars(month.equitySale)} net RSU
+          sales{withSales ? "" : " (excluded)"}
         </p>
-      ) : (
-        <p className="rate-second">
-          <b>{percentOfBps(keptRateWithEquityBps)}</b>
-          <span>of everything that came in, counting the RSU sale</span>
-        </p>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -176,13 +167,23 @@ export function MonthFigures(props: {
   readonly month: MonthDetail;
   readonly today: string;
 }) {
+  const { withSales, control } = useIncomeChoice();
+  const { month } = props;
+  const kept = withSales ? month.kept : month.kept - month.equitySale;
   return (
     <div className="three">
       <section>
         <h2>How much you kept</h2>
-        <Rates {...props} />
+        <Rates month={month} withSales={withSales} />
+        {control}
       </section>
-      <WhereKeptWent month={props.month} />
+      <WhereKeptWent
+        month={{
+          ...month,
+          kept,
+          addedToCash: kept - month.debtPaid - month.invested,
+        }}
+      />
       <WhereSpendingWent {...props} />
     </div>
   );

@@ -119,10 +119,20 @@ export function registerGroomingRoutes(
         issues: body.error.issues,
       });
     }
+    // Temporal carries forward the model call count between batches. Scan
+    // historical spending once, before asking the model about any leftovers.
+    if ((body.data.spent?.calls ?? 0) === 0) await store.corrections.apply();
     const result = await runGroomingBatch(
       store.grooming,
       await deps.startModelRun?.(body.data.spent),
     );
+    if (
+      !result.alreadyRunning &&
+      (result.remaining === 0 || result.model.stopped)
+    ) {
+      const routine = await store.transactions.routine();
+      if (routine.length > 0) await store.edits.acceptUsual(routine, true);
+    }
     return respond(c, path, 200, {
       enrichedAt: new Date().toISOString(),
       ...result,

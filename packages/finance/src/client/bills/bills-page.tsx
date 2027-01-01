@@ -1,3 +1,4 @@
+import { Schedules } from "./schedules.tsx";
 import {
   cents,
   dollars,
@@ -11,7 +12,7 @@ import { useTRPC } from "@shepherdjerred/finance/client/trpc.ts";
 import type {
   Bill,
   BillsMonth,
-} from "@shepherdjerred/finance/server/ledger/bills.ts";
+} from "@shepherdjerred/finance/server/ledger/bill-types.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
@@ -55,7 +56,8 @@ function BillRow({
 }) {
   const note = (
     <>
-      {whenOf(bill, today)}, from {bill.account}.{" "}
+      {whenOf(bill, today)}
+      {bill.account === "" ? null : ", from " + bill.account}.{" "}
       <PriceChange bill={bill} today={today} />
     </>
   );
@@ -124,6 +126,7 @@ function Bills({ bills }: { readonly bills: BillsMonth }) {
             times.
           </p>
         </div>
+        <Schedules plans={bills.plans} today={today} />
       </div>
     );
   }
@@ -138,6 +141,10 @@ function Bills({ bills }: { readonly bills: BillsMonth }) {
         {plural(due.length, "bill")} still to come and {paid.length} already
         paid, {dollars(dueTotal + paidTotal)} in all. Finance works these out
         from payments that repeat.
+      </p>
+      <p className="soft">
+        Estimated commitments · {dollars(bills.annualTotal / 12)} per month ·{" "}
+        {dollars(bills.annualTotal)} per year
       </p>
       <div className="two">
         <div>
@@ -163,6 +170,7 @@ function Bills({ bills }: { readonly bills: BillsMonth }) {
           empty="No regular bill has been paid yet this month."
         />
       </div>
+      <Schedules plans={bills.plans} today={today} />
     </div>
   );
 }

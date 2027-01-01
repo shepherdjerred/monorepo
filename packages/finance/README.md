@@ -44,9 +44,18 @@ in the address (`?tx=`, `?account=`, `?figure=`, `?score=`), so back closes it.
 
 ## How figures are counted
 
-Every net worth figure comes from `netWorthSeries` (`src/engine/net-worth.ts`),
-and every cash flow figure from `classifyFlow` (`src/engine/flows.ts`), so two
-pages cannot disagree.
+Net worth uses `netWorthSeries`. Cash flow uses `classifyFlow` with brokerage
+sales checked against the employee stock plan. Month and Trends default to
+including net employee share sales in spendable income. Their shared switch
+remembers your choice on this device. A transfer of the proceeds is counted
+only as a move. The net worth bridge continues to use actual balance changes.
+
+Trends and Bills assign Venmo or Zelle rent paid on or after the 25th to the
+following month. The ledger and monthly cash reconciliation keep posting dates.
+A payment is recognized automatically only when a single previous rent payment
+matches its account, payee and amount. Food Delivery and AI appear separately
+from restaurants and software. AI charges use bank descriptions and linked
+receipt subjects to distinguish subscriptions and usage.
 
 | Account status | Net worth now | Net worth history           | Cash flow |
 | -------------- | ------------- | --------------------------- | --------- |
@@ -123,13 +132,12 @@ before it, the worst first:
 
 Moves between accounts are only checked for repeats.
 
-- Review lists surprises first. The rest say "Nothing unusual", and the ones with
-  a suggested category can be accepted together. The server judges each one again
-  when the button is pressed. That never moves money between spending, income,
-  debt payments, investments and transfers, and never drops what a person said it
-  counts as. Long lists are sent in parts, and one undo takes them all back.
-- Accepting a guess in bulk does not teach later suggestions; choosing or
-  accepting it by itself does.
+- Review and its badge show exceptions posted over the last 30 Pacific days
+  plus manual flags. Review history searches all unfinished entries.
+- Daily grooming files routine exact matches after rechecking them under lock.
+  The spending pass also corrects historical merchant matches and records the
+  latest batch in the audit log. Use **Undo corrections** in Review to revert
+  that batch. Rows with newer decisions are preserved.
 - "This looks wrong" sets `flagged_at`. The transaction stays in Review, out of
   bulk accepting and grooming, until a person settles it.
 - "I have seen these" stores the moment in `audit_events` as `review_seen`, with
@@ -142,6 +150,10 @@ Open an account to check its published price, latest charge and estimated renewa
 Use **Product settings** to correct the product, start date, anniversary or waiver.
 A waived fee changes the projection. An actual charge stays in the report until
 you exclude it or the issuer posts a refund.
+
+Hide irrelevant benefits or confirm setup without supplying a date. The
+visibility control restores hidden benefits and accounts with no known perks.
+Setup alone never creates a usage or reimbursement record.
 
 **Benefits** groups allowances by account. Choose a year, or select one account
 and its membership year when the anniversary is known. The cash comparison uses
@@ -183,10 +195,12 @@ bureau's newest score is more than 35 days old.
 
 ## How bills are found
 
-`detectRecurringSeries` (`src/engine/recurring.ts`) looks for payments that
-repeat at a regular pace over 13 months. A bill still expected has the amount of
-the last one; when the amount varies, the page says "About". A price change is
-shown only when the amount was steady before and after it.
+Bills looks back 13 months for regular payments and 25 for annual renewals.
+It separates simultaneous subscriptions by price or billing day and excludes
+metered API usage. Membership and card fees come from Benefits. Split rent
+payments are grouped by month. Possible recurring expenses need confirmation
+before they enter expected totals. Add, edit or stop a schedule in Bills.
+The `recurring_series` table keeps these choices across syncs.
 
 ## How rows are matched
 
@@ -301,7 +315,7 @@ do not depend on that and always work.
 
 ## Unused tables
 
-Finance has no budgets. `budget_allocations`, `recurring_series` and the
+Finance has no budgets. `budget_allocations` and the
 `flex_bucket`, `is_rollover` and `rollover_start_month` columns of `categories`
 are left in the database but nothing reads or writes them.
 

@@ -50,8 +50,23 @@ export function trendsOf(today: string, range: number | null): Trends {
     months,
     usual: { months: 12, figures: figures(400, 240) },
     categories: [
-      { name: "Groceries", average: 180, byMonth: spent(0.75) },
+      { name: "Groceries", average: 156, byMonth: spent(0.65) },
       { name: "Pets", average: 60, byMonth: spent(0.25) },
+      {
+        name: "AI",
+        average: 24,
+        byMonth: spent(0.1),
+        breakdown: [
+          {
+            label: "Subscriptions",
+            amount: spent(0.08).reduce<number>((s, x) => s + (x ?? 0), 0),
+          },
+          {
+            label: "API & usage",
+            amount: spent(0.02).reduce<number>((s, x) => s + (x ?? 0), 0),
+          },
+        ],
+      },
     ],
     years: [
       {

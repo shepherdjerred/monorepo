@@ -1,4 +1,4 @@
-import { Switch } from "@base-ui/react/switch";
+import { useIncomeChoice } from "@shepherdjerred/finance/client/income.tsx";
 import { dollars, longMonth } from "@shepherdjerred/finance/client/format.ts";
 import { type Range, RANGES } from "@shepherdjerred/finance/client/search.ts";
 import { StaleNotice } from "@shepherdjerred/finance/client/shell/load-failed.tsx";
@@ -8,7 +8,7 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
-import { useId, useState } from "react";
+
 import { CategoryTrends } from "./categories.tsx";
 import { MoneyFlow } from "./money-flow.tsx";
 import { NetWorthTrend } from "./net-worth.tsx";
@@ -65,34 +65,11 @@ function RangeLinks({ selected }: { readonly selected: Range }) {
   );
 }
 
-function SalesSwitch({
-  checked,
-  onChange,
-}: {
-  readonly checked: boolean;
-  readonly onChange: (checked: boolean) => void;
-}) {
-  const id = useId();
-  return (
-    <span className="switch-line">
-      <Switch.Root
-        className="switch"
-        aria-labelledby={id}
-        checked={checked}
-        onCheckedChange={onChange}
-      >
-        <Switch.Thumb className="switch-thumb" />
-      </Switch.Root>
-      <span id={id}>Count RSU sales as income</span>
-    </span>
-  );
-}
-
 /** Months and years side by side, over the range a person picks. */
 export function TrendsPage() {
   const trpc = useTRPC();
   const { range = "1Y", category } = useSearch({ from: "/trends" });
-  const [withSales, setWithSales] = useState(false);
+  const { withSales, control } = useIncomeChoice();
   const trendsQuery = useQuery(
     trpc.trends.get.queryOptions(
       { range: MONTHS[range] },
@@ -113,7 +90,7 @@ export function TrendsPage() {
           <h1>{titleOf(trends)}</h1>
           <div className="trend-controls">
             <RangeLinks selected={range} />
-            <SalesSwitch checked={withSales} onChange={setWithSales} />
+            {control}
           </div>
           <div
             className={trendsQuery.isPlaceholderData ? "changing" : ""}

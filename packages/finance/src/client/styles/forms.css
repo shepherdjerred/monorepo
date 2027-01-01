@@ -1,3 +1,60 @@
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+    color: var(--ink);
+    font: inherit;
+  }
+  select {
+    cursor: pointer;
+    align-items: center;
+    gap: 10px;
+    justify-content: space-between;
+  }
+  select:disabled {
+    cursor: default;
+  }
+  select::picker(select) {
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    background: var(--card);
+    padding: 5px;
+    margin-block: 4px;
+    max-inline-size: calc(100vw - 20px);
+    max-block-size: min(60dvh, 400px);
+    overflow: auto;
+    box-shadow: 0 8px 26px #18092426;
+  }
+  select::picker-icon,
+  option::checkmark {
+    color: var(--accent);
+  }
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+  select option {
+    min-block-size: 40px;
+    border-radius: 6px;
+    padding: 8px 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  select option:checked {
+    background: var(--wash);
+    font-weight: 600;
+  }
+  select option:disabled {
+    color: var(--soft);
+  }
+  select option:enabled:is(:hover, :focus-visible) {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  select option:is(:hover, :focus-visible)::checkmark {
+    color: currentColor;
+  }
+}
+
 .field {
   display: grid;
   gap: 5px;

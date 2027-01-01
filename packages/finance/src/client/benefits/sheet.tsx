@@ -11,53 +11,9 @@ import type {
 import { parseDollarsToCents } from "@shepherdjerred/finance/engine/money.ts";
 import { useNavigate } from "@tanstack/react-router";
 import { Decisions, type BenefitEdits, useBenefitEdits } from "./edits.tsx";
+import { Enrollment, Preferences } from "./preferences.tsx";
 import { LinkTransaction } from "./link.tsx";
 import { cadenceNames, money, range } from "./summary.ts";
-
-type Props = {
-  readonly item: AccountBenefits;
-  readonly perk: PerkSummary;
-  readonly today: string;
-  readonly edits: BenefitEdits;
-};
-
-function Enrollment({ item, perk, today, edits }: Props) {
-  if (perk.enrollment !== true) return null;
-  const enrolled = item.settings.enrollments?.[perk.id];
-  return (
-    <form
-      className="benefit-stack"
-      method="post"
-      aria-label="Enrollment"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const value = new FormData(e.currentTarget).get("enrolled");
-        const enrollments = Object.fromEntries(
-          Object.entries(item.settings.enrollments ?? {}).filter(
-            ([key]) => key !== perk.id,
-          ),
-        );
-        if (typeof value === "string" && value !== "")
-          enrollments[perk.id] = value;
-        edits.save({ ...item.settings, enrollments });
-      }}
-    >
-      <p>Enrollment required. This only updates your records in Finance.</p>
-      <label className="field">
-        <span>Enrolled on (blank if unknown)</span>
-        <input
-          type="date"
-          name="enrolled"
-          max={today}
-          defaultValue={enrolled}
-        />
-      </label>
-      <button className="button" type="submit" disabled={edits.pending}>
-        Save enrollment date
-      </button>
-    </form>
-  );
-}
 
 function ManualUse({
   edits,
@@ -303,6 +259,7 @@ function Content({
           Issuer terms for {perk.name}
         </a>
       )}
+      <Preferences item={item} perk={perk} edits={edits} />
       <Enrollment item={item} perk={perk} today={today} edits={edits} />
       <ManualUse
         key={period.start}

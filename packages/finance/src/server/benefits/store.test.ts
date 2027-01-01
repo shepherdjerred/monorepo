@@ -2,6 +2,23 @@ import { expect, test } from "vitest";
 import { createTestLedger } from "@shepherdjerred/finance/server/testing/ledger.ts";
 import { appRouter } from "@shepherdjerred/finance/server/router.ts";
 
+test("saving current enrollment and hidden perks adds no historical usage or credits", async () => {
+  const l = createTestLedger();
+  const accountId = await l.account("Amex Platinum", "credit_card", 0n);
+  const api = appRouter.createCaller({ store: l.store }).benefits;
+  const settings = { confirmed: ["uber-cash"], dismissed: ["oura"] };
+  await api.save({ accountId, settings });
+  const {
+    accounts: [item],
+  } = await api.overview({});
+  expect(item?.settings).toEqual(settings);
+  expect(item?.perks.find((p) => p.id === "uber-cash")).toMatchObject({
+    received: 0,
+    used: 0,
+  });
+  expect(item?.credits).toBe(0);
+});
+
 test("posted credits use the issuer description even when filed as payments", async () => {
   const l = createTestLedger();
   const id = await l.account("Amex Platinum", "credit_card", 0n);
