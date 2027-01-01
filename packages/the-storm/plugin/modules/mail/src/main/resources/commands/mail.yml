@@ -21,3 +21,10 @@ commands:
         does: "Delete a letter you have finished with."
       - syntax: "/mail claim <id> <option>"
         does: "Collect a reward. /mail shows the exact command for each one."
+  - name: mailrestore
+    category: staff
+    audience: staff
+    summary: "Queue one exact replacement item in a player's mailbox."
+    usage:
+      - syntax: "/mailrestore <player-or-uuid> <key> <reason>"
+        does: "Hold one replacement item. Use the same key, target, item, and reason to retry."

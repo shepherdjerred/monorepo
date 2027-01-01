@@ -4,8 +4,10 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.updates.UpdateMailFeed;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.mail.adapter.db.JooqItemRestorations;
 import com.shepherdjerred.thestorm.mail.adapter.db.JooqMail;
 import com.shepherdjerred.thestorm.mail.adapter.paper.MailCommands;
+import com.shepherdjerred.thestorm.mail.adapter.paper.RestoreCommands;
 import com.shepherdjerred.thestorm.mail.adapter.paper.UpdateMailListener;
 import com.shepherdjerred.thestorm.mail.app.Mail;
 import com.shepherdjerred.thestorm.mail.app.MailNotices;
@@ -41,6 +43,9 @@ public final class MailModule implements StormModule {
             mail,
             new com.shepherdjerred.thestorm.mail.adapter.paper.LetterCommands(context, letters),
             context.services().require(SealedWorlds.class));
+    var restorations =
+        new RestoreCommands(context, new JooqItemRestorations(context.database(), notices));
+    restorations.registerPermission();
     context.plugin().getServer().getPluginManager().registerEvents(commands, context.plugin());
     context
         .services()
@@ -57,7 +62,11 @@ public final class MailModule implements StormModule {
         .lifecycle()
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
-            event -> commands.register(context.commands(event.registrar())));
+            event -> {
+              var registrar = context.commands(event.registrar());
+              commands.register(registrar);
+              restorations.register(registrar);
+            });
   }
 
   private static com.shepherdjerred.thestorm.mail.adapter.paper.MailCapture.Fixture
