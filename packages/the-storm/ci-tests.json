@@ -121,7 +121,7 @@
     },
     {
       "path": "tests/quest-restart",
-      "reason": "The committer runs placed-block quest acceptance with an owned disposable Paper server using STORM_E2E_FULL=1 bun --no-install --bun vitest run --config tests/quest-restart/vitest.config.ts. This extended Minecraft restart suite does not run in CI."
+      "reason": "The committer runs placed-block quest acceptance with an owned disposable Paper server using test:quest-restart. This extended Minecraft restart suite does not run in CI."
     },
     {
       "path": "tests/load",
