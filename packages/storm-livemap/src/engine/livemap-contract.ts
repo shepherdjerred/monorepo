@@ -222,6 +222,15 @@ export type BlueMapMarkerSetObject = {
   readonly markerSets?: Map<string, BlueMapMarkerSetObject>;
 };
 
+/** Holds the shown world's layers. It is one of three.js's objects. */
+export type BlueMapRootMarkerSet = {
+  readonly markerSets?: Map<string, BlueMapMarkerSetObject>;
+  readonly addEventListener?: (
+    type: "childadded",
+    listener: (event: { readonly child: BlueMapMarkerSetObject }) => void,
+  ) => void;
+};
+
 export type BlueMapMapObject = {
   readonly data?: {
     readonly id?: string;
@@ -314,9 +323,7 @@ export type BlueMapApp = {
       loadedHiresViewDistance?: number;
       loadedLowresViewDistance?: number;
     };
-    readonly markers?: {
-      readonly markerSets?: Map<string, BlueMapMarkerSetObject>;
-    };
+    readonly markers?: BlueMapRootMarkerSet;
     readonly camera?: {
       readonly position?: BlueMapVector3;
     };

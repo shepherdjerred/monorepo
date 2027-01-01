@@ -99,6 +99,29 @@ export async function readMockPlayersIn(
   );
 }
 
+/** A layer from the older maps, which the new design starts with off. */
+function oldLayer(
+  kind: string,
+  label: string,
+  places: readonly (readonly [name: string, x: number, z: number])[],
+): MarkerSetSummary {
+  const id = `thestorm-old-${kind}`;
+  return {
+    id,
+    label,
+    visible: false,
+    toggleable: true,
+    count: places.length,
+    markers: places.map(([name, x, z]) => ({
+      id: `${kind}-${name}`,
+      setId: id,
+      label: name,
+      position: { x, y: 65, z },
+      listed: true,
+    })),
+  };
+}
+
 export function createDefaultMarkerSets(mapId: string): MarkerSetSummary[] {
   if (mapId === "creative") {
     return [
@@ -221,5 +244,11 @@ export function createDefaultMarkerSets(mapId: string): MarkerSetSummary[] {
         },
       ],
     },
+    oldLayer("towns", "Old towns", [["Oldharbour", 310, -95]]),
+    oldLayer("heritage", "Old heritage sites", [
+      ["Old Lighthouse", 402, 77],
+      ["Colossal Arch", -260, 148],
+    ]),
+    oldLayer("stargates", "Old Stargates", [["Ruins", -45, 330]]),
   ];
 }

@@ -114,6 +114,8 @@ export function cleanMarkerLabel(label: string): string {
     .trim();
 }
 
+const LONGEST_BADGE = 14;
+
 function markerSetBadge(setLabel: string, setId: string): string {
   const lower = `${setLabel} ${setId}`.toLowerCase();
   if (lower.includes("town")) {
@@ -131,7 +133,12 @@ function markerSetBadge(setLabel: string, setId: string): string {
   if (lower.includes("border")) {
     return "Border";
   }
-  return setLabel.slice(0, 14) || "Marker";
+  // A longer label ends at a whole word.
+  const short =
+    setLabel.length > LONGEST_BADGE
+      ? setLabel.slice(0, LONGEST_BADGE + 1).replace(/\s+\S*$/u, "")
+      : setLabel;
+  return short.slice(0, LONGEST_BADGE) || "Marker";
 }
 
 function collectPlayerMatches(

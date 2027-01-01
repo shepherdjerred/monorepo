@@ -5,6 +5,7 @@ import type {
   MarkerSetSummary,
   OnlinePlayer,
 } from "#src/engine/livemap-contract.ts";
+import { isFromOlderMaps } from "#src/engine/older-maps.ts";
 import { PLAYER_SET_ID } from "#src/next/layers-panel.tsx";
 import { searchLiveMap, type SearchResult } from "#src/worlds/search.ts";
 import { getStormWorldName } from "#src/worlds/storm-worlds.ts";
@@ -63,8 +64,15 @@ export type Findable = {
 /** More than this is quicker to narrow down than to scroll through. */
 const MOST_PLACES = 30;
 
-export function isTownLayer({ id }: MarkerSetSummary): boolean {
-  return /(?:^|-)towns$/u.test(id);
+export function isTownLayer(layer: MarkerSetSummary): boolean {
+  return /(?:^|-)towns$/u.test(layer.id) && !isFromOlderMaps(layer);
+}
+
+/** Places from older maps are found only while the map shows them. */
+export function isSearchable(layer: MarkerSetSummary): boolean {
+  return (
+    layer.id !== PLAYER_SET_ID && (layer.visible || !isFromOlderMaps(layer))
+  );
 }
 
 function onTheMap(result: SearchResult, from: Findable): Found[] {
@@ -96,7 +104,7 @@ export function find(query: string, scope: Scope, from: Findable): Found[] {
 
   const layers = from.layers.filter(
     (layer) =>
-      layer.id !== PLAYER_SET_ID &&
+      isSearchable(layer) &&
       (scope === "all" || (scope === "towns" && isTownLayer(layer))),
   );
   const found = searchLiveMap({
