@@ -1,0 +1,14 @@
+{
+  "name": "skyrooms",
+  "description": "Rooms for the Skylands structures: square and round rooms, hollow domes and cones, dug rooms faced with rock, doors, windmill arms and a pass that drops floating blocks.",
+  "tags": ["skylands", "interior", "dome", "tower", "foundation"],
+  "exports": [
+    "room(ctx, box, { wall, floor, post?, base? }) — a hollow square room with its floor just below the box",
+    "roundRoom(ctx, { x, y, z, h }, radius(level), { wall, floor }) — a round tower whose wall stays closed where it narrows",
+    "dome(ctx, [x, y, z], { r, rise, power? }, kit) — a hollow dome of stairs and slabs; power 1 gives a cone",
+    "lineRock(ctx, bounds, rock) — faces everything dug below y = 0, so no loose sand or water gets in; call after digging",
+    "prune(ctx, bounds) — clears what no longer connects to the blocks at y = 0",
+    "door(ctx, [x, y, z], facing, id) — both halves of a door",
+    "arms(ctx, [x, y, z], { angles, from, to }, { spar, width, cloth }) — windmill sails in the plane of z"
+  ]
+}

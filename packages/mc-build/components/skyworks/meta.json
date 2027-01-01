@@ -1,0 +1,19 @@
+{
+  "name": "skyworks",
+  "description": "Fittings shared by the Skylands structures: round copper porthole, copper lanterns, unbroken beams and chains, railed decks, mast ladders, gable roofs, tilted solids, footings, hidden roof lights and seed variants.",
+  "tags": ["skylands", "copper", "beam", "light", "foundation"],
+  "exports": [
+    "variant(ctx, options) → one of 2 to 5 options for this seed; seed 1 gives the first, seed 2 the second, and so on",
+    "planks(wood), cutCopper(stage) → full, stairs and slab as a `solids` kit",
+    "lantern(ctx, [x, y, z], hanging) — waxed copper lantern",
+    "porthole(ctx, [x, y, z], facing, glass?) — 3x3 copper window; facing x or z stands free with round corners, front/back/left/right sits gap-free in a wall",
+    "lineCells(from, to) → cells of a line, each sharing a face with the next",
+    "beam(ctx, from, to, block) — logs, chains or rods along that line, turned the right way",
+    "platform(ctx, { x, y, z, w, d }, { deck, rail, open }) — a deck with a rail round it, but for the open cells",
+    "mastLadder(ctx, { x, z, top, bottom }, mast) — a ladder facing front on a timber mast",
+    "gable(ctx, { x, z, w, d, y }, { ridge, kit, infill }) — a steep gable roof one block thick over walls",
+    "fitPosed(ctx, { at, yaw?, pitch?, roll? }, { bounds, inside, kit }) — fitSolid for something lying at an angle; toLocal gives its own coordinates",
+    "footings(ctx, bounds, material, depth?) — columns under everything standing at y = 0",
+    "hideLights(ctx, bounds, isRock?) — dim light blocks where mobs could stand in the dark; call last"
+  ]
+}
