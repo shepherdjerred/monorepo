@@ -3,7 +3,7 @@ import type {
   UpstreamComment,
   UpstreamStory,
 } from "@shepherdjerred/orange/server/hn-upstream/types.ts";
-import type { SafeFetchFn } from "./ssrf-fetch.ts";
+import type { SsrfSafeFetchFn as SafeFetchFn } from "@shepherdjerred/errors-config/ssrf";
 
 export type FakePage = {
   readonly body: string;

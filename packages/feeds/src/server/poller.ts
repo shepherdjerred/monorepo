@@ -2,9 +2,9 @@ import type { PollRunSummary } from "@shepherdjerred/feeds/shared/contract.ts";
 import { discoverFeedUrlFromHtml, parseFeedXml } from "./parser.ts";
 import {
   safeFetch,
-  sanitizeErrorMessage,
   type SafeFetchResult,
-} from "./ssrf.ts";
+} from "@shepherdjerred/errors-config/ssrf";
+import { sanitizeErrorMessage } from "./ssrf.ts";
 import type {
   FeedsPoller,
   FeedsRepository,

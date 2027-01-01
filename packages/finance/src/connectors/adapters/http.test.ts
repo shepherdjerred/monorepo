@@ -1,5 +1,6 @@
+import { isPrivateOrReservedIp } from "@shepherdjerred/errors-config/ssrf";
 import { describe, expect, it } from "vitest";
-import { assertSafeHttpsUrl, isPrivateOrReservedIp } from "./http.ts";
+import { assertSafeHttpsUrl } from "./http.ts";
 import { ConnectorAuthError } from "@shepherdjerred/finance/connectors/ports/types.ts";
 
 describe("isPrivateOrReservedIp", () => {

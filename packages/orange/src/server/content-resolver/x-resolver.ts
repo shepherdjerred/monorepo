@@ -5,7 +5,7 @@ import {
   type StoryMirrorLink,
   type TweetPreview,
 } from "@shepherdjerred/orange/shared/categories.ts";
-import type { SafeFetchFn } from "./ssrf-fetch.ts";
+import type { SsrfSafeFetchFn as SafeFetchFn } from "@shepherdjerred/errors-config/ssrf";
 import { truncateText } from "./truncate.ts";
 import {
   FxTwitterResponseSchema,

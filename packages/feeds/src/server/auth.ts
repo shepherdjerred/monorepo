@@ -8,7 +8,7 @@ import {
   createFeedsTrustedProxyAddresses,
   createProjectedFeedsKubernetesReader,
 } from "./ingress-proxy.ts";
-import { resolveNormalizedIp } from "./ssrf.ts";
+import { resolveNormalizedIp } from "@shepherdjerred/errors-config/ssrf";
 
 export const DEFAULT_FEEDS_PUBLIC_ORIGIN = "https://feeds.tailnet-1a49.ts.net";
 

@@ -2,7 +2,7 @@ import type { StoryMirrorLink } from "@shepherdjerred/orange/shared/categories.t
 import { extractArticleFromHtml } from "./article-extractor.ts";
 import { parseJsonSafe } from "./domain-resolvers.ts";
 import { WaybackAvailableSchema } from "./domain-schemas.ts";
-import type { SafeFetchFn } from "./ssrf-fetch.ts";
+import type { SsrfSafeFetchFn as SafeFetchFn } from "@shepherdjerred/errors-config/ssrf";
 
 export type WaybackResolution = {
   readonly mirror: StoryMirrorLink;
