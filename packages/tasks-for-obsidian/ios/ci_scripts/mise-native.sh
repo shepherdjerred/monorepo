@@ -14,7 +14,7 @@ export MISE_TRUSTED_CONFIG_PATHS="$facet_repo_root"
 export MISE_IGNORED_CONFIG_PATHS="$HOME/.config/mise"
 facet_mise_binary="$localized_dir/mise-$mise_version"
 if [ ! -x "$facet_mise_binary" ]; then
-  [ "$(uname -s)" = Darwin ] || {
+  [ "$(uname -s)" == Darwin ] || {
     echo "Native Apple bootstrap requires macOS." >&2
     exit 1
   }

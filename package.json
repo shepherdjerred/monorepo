@@ -38,6 +38,7 @@
     "format:check": "oxfmt --check .",
     "format:fix": "oxfmt --write .",
     "shellcheck": "bun scripts/tools/shellcheck.ts",
+    "check-xml-wellformed": "bun scripts/checks/xml/check-xml-wellformed.ts",
     "shfmt": "bun scripts/tools/shfmt.ts",
     "check-shell-strict-mode": "bun scripts/checks/shell/check-shell-strict-mode.ts",
     "psscriptanalyzer": "bun scripts/tools/psscriptanalyzer.ts",

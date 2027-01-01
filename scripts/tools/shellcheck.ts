@@ -5,6 +5,7 @@ import {
   isShellcheckShebang,
   isShellcheckShebangCandidate,
 } from "./shell-files.ts";
+import { checkTrackedInlineShell } from "./shellcheck-inline.ts";
 
 /**
  * Every tracked shell script, selected by name (`*.sh`, the agent wrappers)
@@ -31,7 +32,8 @@ export async function trackedShellScripts(
 }
 
 export async function checkShellScripts(): Promise<void> {
-  const files = await trackedShellScripts();
+  const tracked = await trackedExistingFiles();
+  const files = await trackedShellScripts(tracked);
   // Non-vacuity guard: this repository ships shell, so an empty list means the
   // discovery rules broke, not that there is nothing to check.
   if (files.length === 0) {
@@ -42,6 +44,15 @@ export async function checkShellScripts(): Promise<void> {
   // Every severity gates; `.shellcheckrc` at the repository root holds the
   // checks and directives.
   await run(["shellcheck", ...files]);
+  const inline = await checkTrackedInlineShell(tracked);
+  if (inline.failures.length > 0) {
+    for (const failure of inline.failures) {
+      console.error(`FAIL ${failure}`);
+    }
+    throw new Error(
+      `shellcheck: inline shell check failed (${inline.failures.length.toString()} finding(s) across ${inline.checkedBlocks.toString()} block(s))`,
+    );
+  }
 }
 
 if (import.meta.main) {

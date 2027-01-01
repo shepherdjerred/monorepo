@@ -95,7 +95,7 @@ jobs:
             exit 1
           fi
 
-          if [ "${EVENT_NAME}" = "push" ]; then
+          if [ "${EVENT_NAME}" == "push" ]; then
             TAG_NAME="${GITHUB_REF_NAME}"
             echo "Triggered by release tag: ${TAG_NAME}"
             case "${TAG_NAME}" in
@@ -133,7 +133,7 @@ jobs:
             exit 1
           fi
 
-          if [ "${PKG_DIR}" = "packages/webring" ] && { [ "${NPM_TAG}" != "dev" ] || [ -z "${DEV_SUFFIX}" ]; }; then
+          if [ "${PKG_DIR}" == "packages/webring" ] && { [ "${NPM_TAG}" != "dev" ] || [ -z "${DEV_SUFFIX}" ]; }; then
             echo "ERROR: packages/webring production releases are owned by the Delivery webring/latest channel; npm-publish.yml only accepts ephemeral dev releases (tag=dev with dev_suffix)." >&2
             exit 1
           fi

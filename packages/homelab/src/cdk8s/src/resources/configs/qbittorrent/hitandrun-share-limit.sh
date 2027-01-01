@@ -161,7 +161,7 @@ main() {
   trap 'rm -f "$cookie_jar"' EXIT
 
   login
-  if [ "${1:-}" = "--all" ]; then
+  if [ "${1:-}" == "--all" ]; then
     local hashes failures=0
     hashes=$(curl -s -b "$cookie_jar" "${QBT_URL}/api/v2/torrents/info" | jq -r '.[].hash')
     while IFS= read -r hash; do
@@ -181,6 +181,6 @@ main() {
 # Only run main when executed directly — sourcing the file (as the test suite
 # does, to exercise required_hours() in isolation) must not require
 # QBT_USERNAME/QBT_PASSWORD or make any network calls.
-if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
+if [ "${BASH_SOURCE[0]}" == "${0}" ]; then
   main "$@"
 fi

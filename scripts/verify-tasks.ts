@@ -30,6 +30,7 @@ export const VERIFY_TASKS = [
   "script-coverage",
   "markdownlint",
   "format:check",
+  "check-xml-wellformed",
   "shellcheck",
   "shfmt",
   "check-shell-strict-mode",

@@ -114,5 +114,7 @@ for arg in "$@"; do
   [ "$arg" = --no-daemon ] && no_daemon=""
 done
 # Keep --no-daemon after `--` so it survives AGENT_SAFE=1.
-# shellcheck disable=SC2086
-exec "${0%/*}/agent-exec" "$codex_target" -- $no_daemon "$@"
+if [ -n "$no_daemon" ]; then
+  exec "${0%/*}/agent-exec" "$codex_target" -- "$no_daemon" "$@"
+fi
+exec "${0%/*}/agent-exec" "$codex_target" -- "$@"

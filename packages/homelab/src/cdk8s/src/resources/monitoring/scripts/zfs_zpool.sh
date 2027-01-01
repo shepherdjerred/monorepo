@@ -121,14 +121,14 @@ rm -f "$POOL_LIST_FILE"
 
 echo "# HELP ${DATASET} Constant metric with metadata about the zfs dataset"
 echo "# TYPE ${DATASET} gauge"
-zfs list -Hp -t $DATASET_TYPES -o name,type,creation,mounted,mountpoint,checksum,compression,readonly,version,dedup,volblocksize \
+zfs list -Hp -t "$DATASET_TYPES" -o name,type,creation,mounted,mountpoint,checksum,compression,readonly,version,dedup,volblocksize \
   | while read -r name type creation mounted mountpoint checksum compression readonly version dedup volblocksize; do
     echo "${DATASET}{$DATASET_NAME=\"$name\",$DATASET_TYPE=\"$type\",creation=\"$creation\",mounted=\"$mounted\",mountpoint=\"$mountpoint\",checksum=\"$checksum\",compression=\"$compression\",readonly=\"$readonly\",version=\"$version\",dedup=\"$dedup\",volblocksize=\"$volblocksize\"} 1"
   done
 
 ### dataset metrics ###
 
-dataset_info="$(zfs list -Hp -t $DATASET_TYPES -o name,used,available,referenced,compressratio,reservation,refreservation,volsize)" \
+dataset_info="$(zfs list -Hp -t "$DATASET_TYPES" -o name,used,available,referenced,compressratio,reservation,refreservation,volsize)" \
   && [ -n "$dataset_info" ] \
   && while read -r col metric help; do
     echo "# HELP ${DATASET}_${metric} ${help}"

@@ -459,13 +459,6 @@
         "packages/windows-cross-compiler": 4
       }
     },
-    "msbuild|lint": {
-      "closes": "D-N: build every .NET project in CI",
-      "files": {
-        "packages/media": 1,
-        "packages/windows-cross-compiler": 4
-      }
-    },
     "rust|lint": {
       "closes": "A4, D-R: clippy for every crate",
       "files": {
@@ -630,30 +623,8 @@
         "packages/windows-cross-compiler": 3
       }
     },
-    "xaml|lint": {
-      "closes": "D-N: build every XAML project in CI",
-      "files": {
-        "packages/windows-cross-compiler": 3
-      }
-    },
     "xml|format": {
       "closes": "D-W4: XML formatting",
-      "files": {
-        "packages/dotfiles": 7,
-        "packages/iris-daemon": 1,
-        "packages/macos-machine-vitals": 1,
-        "packages/scout-for-lol/packages/desktop": 1,
-        "packages/sjer.red": 1,
-        "packages/storm-forum": 7,
-        "packages/tasknotes-macos": 3,
-        "packages/tasknotes-windows": 1,
-        "packages/tasks-for-obsidian": 14,
-        "packages/the-storm": 4,
-        "packages/webring": 19
-      }
-    },
-    "xml|lint": {
-      "closes": "D-W4: XML and property-list well-formedness check",
       "files": {
         "packages/dotfiles": 7,
         "packages/iris-daemon": 1,

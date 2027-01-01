@@ -234,7 +234,7 @@ main() {
     smartctl -n standby -d "${type}" "${disk}" >/dev/null || active=0
     echo "device_active{disk=\"${disk}\",type=\"${type}\"}" "${active}"
     # Skip further metrics to prevent the disk from spinning up
-    test ${active} -eq 0 && continue
+    test "${active}" -eq 0 && continue
     # Get the SMART information and health
     smartctl -i -H -d "${type}" "${disk}" | parse_smartctl_info "${disk}" "${type}"
     # Get the SMART attributes

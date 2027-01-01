@@ -601,6 +601,17 @@
         "!**/.venv/**"
       ]
     },
+    "//#check-xml-wellformed": {
+      "inputs": [
+        "scripts/checks/xml/**",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "**/*.{xml,plist,entitlements,mobileconfig,xcprivacy,xsl,csproj,props,targets,slnx,xaml,nuspec,resx,svg}",
+        "!sandbox/**",
+        "!**/node_modules/**"
+      ]
+    },
     // Selects shell by name and shebang over `git ls-files`, so like the other
     // tree scanners it never caches and hashes only its own files (see
     // //#check-language-coverage).
@@ -609,6 +620,7 @@
       "inputs": [
         ".shellcheckrc",
         "scripts/tools/shellcheck.ts",
+        "scripts/tools/shellcheck-inline.ts",
         "scripts/tools/quality-ratchet-files.ts",
         "scripts/misc/migration-core.ts",
         "scripts/lib/run.ts",
