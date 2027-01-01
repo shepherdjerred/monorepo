@@ -1,7 +1,24 @@
 import { expect, test } from "vitest";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { newWorkbook } from "./workbook.ts";
 import { applyWorkbookOps } from "./workbook-ops.ts";
 import { exportWorkbook, importWorkbook } from "./workbook-io.ts";
+
+test("imports prefixed spreadsheet tags from Open XML SDK exports", async () => {
+  const sample = newWorkbook("Grants");
+  sample.sheets[0]!.cells.push({ row: 1, column: 1, input: 10 });
+  const archive = unzipSync(await exportWorkbook(sample, "xlsx"));
+  for (const name of ["xl/workbook.xml", "xl/worksheets/sheet1.xml"]) {
+    const xml = strFromU8(archive[name]!);
+    archive[name] = strToU8(
+      xml
+        .replace('xmlns="', 'xmlns:x="')
+        .replaceAll(/<(\/?)(?=[a-zA-Z])/gu, "<$1x:"),
+    );
+  }
+  const { workbook } = await importWorkbook(zipSync(archive), "xlsx");
+  expect(workbook.sheets[0]?.cells[0]?.value).toBe(10);
+});
 
 test("recalculates cross-sheet expressions and preserves references through renames", () => {
   const workbook = newWorkbook("Inputs");

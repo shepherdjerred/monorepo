@@ -15,6 +15,7 @@ const PAGES = [
   { to: "/review", label: "Review" },
   { to: "/trends", label: "Trends" },
   { to: "/accounts", label: "Accounts" },
+  { to: "/investments", label: "Stocks" },
   { to: "/benefits", label: "Benefits" },
   { to: "/bills", label: "Bills" },
 ] as const;

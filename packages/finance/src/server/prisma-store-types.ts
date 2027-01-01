@@ -1,3 +1,4 @@
+import type { InvestmentDelegates } from "./investments/delegates.ts";
 import type { EmailRefDelegate } from "./grooming/types.ts";
 import type { CreditScoreDelegate } from "./credit/delegate.ts";
 import type { DocumentDelegates } from "./documents/delegates.ts";
@@ -126,240 +127,243 @@ export type PrismaTransactionWhereInput = {
   readonly OR?: PrismaTransactionWhereInput[];
 };
 
-export type FinancePrismaTx = DocumentDelegates & {
-  /** Missing from the in-memory database. */
-  readonly $queryRaw?: (
-    query: TemplateStringsArray,
-    ...values: readonly unknown[]
-  ) => Promise<unknown>;
-  readonly account: {
-    readonly findMany: (args?: {
-      readonly where?: { readonly status?: PrismaAccountStatus };
-      readonly include?: { readonly connection?: boolean };
-      readonly orderBy?: { readonly name?: "asc" | "desc" };
-    }) => Promise<PrismaAccountWithConnection[]>;
-    readonly findFirst: (args: {
-      readonly where: {
-        readonly name?: string;
-        readonly id?: string;
-        readonly externalId?: string;
-      };
-    }) => Promise<PrismaAccount | null>;
-    readonly create: (args: {
-      readonly data: PrismaAccountMutableFields & {
-        readonly name: string;
-        readonly type: PrismaAccountType;
-        readonly isAsset: boolean;
-      };
-    }) => Promise<PrismaAccount>;
-    readonly update: (args: {
-      readonly where: { readonly id: string };
-      readonly data: PrismaAccountMutableFields & {
-        readonly type?: PrismaAccountType;
-        readonly isAsset?: boolean;
-      };
-    }) => Promise<PrismaAccount>;
-  };
-  readonly balanceSnapshot: {
-    readonly findMany: (args?: {
-      readonly where?: {
-        readonly accountId?: string;
-        readonly asOfDate?: { readonly gte: Date; readonly lte: Date };
-      };
-      readonly orderBy?: { readonly asOfDate: "asc" | "desc" };
-    }) => Promise<PrismaBalanceSnapshot[]>;
-    readonly upsert: (args: {
-      readonly where: {
-        readonly accountId_asOfDate: {
+export type FinancePrismaTx = InvestmentDelegates &
+  DocumentDelegates & {
+    /** Missing from the in-memory database. */
+    readonly $queryRaw?: (
+      query: TemplateStringsArray,
+      ...values: readonly unknown[]
+    ) => Promise<unknown>;
+    readonly account: {
+      readonly findMany: (args?: {
+        readonly where?: { readonly status?: PrismaAccountStatus };
+        readonly include?: { readonly connection?: boolean };
+        readonly orderBy?: { readonly name?: "asc" | "desc" };
+      }) => Promise<PrismaAccountWithConnection[]>;
+      readonly findFirst: (args: {
+        readonly where: {
+          readonly name?: string;
+          readonly id?: string;
+          readonly externalId?: string;
+        };
+      }) => Promise<PrismaAccount | null>;
+      readonly create: (args: {
+        readonly data: PrismaAccountMutableFields & {
+          readonly name: string;
+          readonly type: PrismaAccountType;
+          readonly isAsset: boolean;
+        };
+      }) => Promise<PrismaAccount>;
+      readonly update: (args: {
+        readonly where: { readonly id: string };
+        readonly data: PrismaAccountMutableFields & {
+          readonly type?: PrismaAccountType;
+          readonly isAsset?: boolean;
+        };
+      }) => Promise<PrismaAccount>;
+    };
+    readonly balanceSnapshot: {
+      readonly findMany: (args?: {
+        readonly where?: {
+          readonly accountId?: string;
+          readonly asOfDate?: { readonly gte: Date; readonly lte: Date };
+        };
+        readonly orderBy?: { readonly asOfDate: "asc" | "desc" };
+      }) => Promise<PrismaBalanceSnapshot[]>;
+      readonly upsert: (args: {
+        readonly where: {
+          readonly accountId_asOfDate: {
+            readonly accountId: string;
+            readonly asOfDate: Date;
+          };
+        };
+        readonly update: {
+          readonly balanceCents: bigint;
+          readonly availableCents?: bigint | null;
+          readonly source: string;
+          readonly createdAt?: Date;
+        };
+        readonly create: {
           readonly accountId: string;
           readonly asOfDate: Date;
+          readonly balanceCents: bigint;
+          readonly availableCents?: bigint | null;
+          readonly source: string;
+          readonly createdAt?: Date;
         };
-      };
-      readonly update: {
-        readonly balanceCents: bigint;
-        readonly availableCents?: bigint | null;
-        readonly source: string;
-        readonly createdAt?: Date;
-      };
-      readonly create: {
-        readonly accountId: string;
-        readonly asOfDate: Date;
-        readonly balanceCents: bigint;
-        readonly availableCents?: bigint | null;
-        readonly source: string;
-        readonly createdAt?: Date;
-      };
-    }) => Promise<PrismaBalanceSnapshot>;
+      }) => Promise<PrismaBalanceSnapshot>;
+    };
+    readonly categoryGroup: {
+      readonly upsert: (args: {
+        readonly where: { readonly name: string };
+        readonly update: Record<string, never>;
+        readonly create: {
+          readonly name: string;
+          readonly type: PrismaCategoryType;
+        };
+      }) => Promise<PrismaCategoryGroup>;
+    };
+    readonly category: {
+      readonly findMany: (args?: {
+        readonly where?: {
+          readonly type?: PrismaCategoryType;
+          readonly isHidden?: boolean;
+        };
+        readonly orderBy?: { readonly sortOrder?: "asc" | "desc" };
+      }) => Promise<PrismaCategory[]>;
+      readonly findUnique: (args: {
+        readonly where: { readonly id: string } | { readonly name: string };
+      }) => Promise<PrismaCategory | null>;
+      readonly upsert: (args: {
+        readonly where: { readonly name: string };
+        readonly update: Record<string, never>;
+        readonly create: {
+          readonly name: string;
+          readonly groupId: string;
+          readonly type: PrismaCategoryType;
+        };
+      }) => Promise<PrismaCategory>;
+    };
+    readonly transaction: {
+      readonly findMany: (args?: {
+        readonly where?: PrismaTransactionWhereInput;
+        readonly include?: PrismaTransactionInclude;
+        readonly orderBy?:
+          | { readonly date: "asc" | "desc" }
+          | {
+              readonly date?: "asc" | "desc";
+              readonly createdAt?: "asc" | "desc";
+              readonly id?: "asc" | "desc";
+            }[];
+        readonly take?: number;
+        readonly skip?: number;
+      }) => Promise<PrismaTransactionWithRelations[]>;
+      readonly count: (args?: {
+        readonly where?: PrismaTransactionWhereInput;
+      }) => Promise<number>;
+      readonly findUnique: (args: {
+        readonly where:
+          | { readonly id: string }
+          | { readonly dedupHash: string };
+        readonly include?: {
+          readonly account?: boolean;
+          readonly category?: boolean;
+          readonly splitChildren?:
+            | boolean
+            | { readonly include?: { readonly category?: boolean } };
+          readonly enrichments?: boolean;
+        };
+      }) => Promise<PrismaTransactionWithRelations | null>;
+      readonly findFirst: (args: {
+        readonly where: PrismaTransactionWhereInput;
+        readonly orderBy?: { readonly date: "asc" | "desc" };
+      }) => Promise<PrismaTransaction | null>;
+      readonly create: (args: {
+        readonly data: {
+          readonly accountId: string;
+          readonly categoryId?: string | null;
+          readonly parentTransactionId?: string | null;
+          readonly date: Date;
+          readonly amountCents: bigint;
+          readonly merchantName: string;
+          readonly originalStatement?: string | null;
+          readonly notes?: string | null;
+          readonly owner?: string | null;
+          readonly pending?: boolean;
+          readonly isTransfer?: boolean;
+          readonly flowOverride?: PrismaFlowType | null;
+          readonly isSplitParent?: boolean;
+          readonly needsReview?: boolean;
+          readonly reviewedAt?: Date | null;
+          readonly reviewedBy?: string | null;
+          readonly dedupHash: string;
+          readonly externalRefs?: Prisma.InputJsonValue;
+        };
+        readonly include?: PrismaTransactionInclude;
+      }) => Promise<PrismaTransactionWithRelations>;
+      readonly update: (args: {
+        readonly where: { readonly id: string };
+        readonly data: {
+          readonly needsReview?: boolean;
+          readonly pending?: boolean;
+          readonly isTransfer?: boolean;
+          readonly reviewedAt?: Date | null;
+          readonly reviewedBy?: string | null;
+          readonly isSplitParent?: boolean;
+          readonly merchantName?: string;
+          readonly amountCents?: bigint;
+          readonly date?: Date;
+          readonly categoryId?: string | null;
+          readonly notes?: string | null;
+          readonly externalRefs?: Prisma.InputJsonValue;
+          readonly isHidden?: boolean;
+          readonly flowOverride?: PrismaFlowType | null;
+          readonly flaggedAt?: Date | null;
+        };
+        readonly include?: PrismaTransactionInclude;
+      }) => Promise<PrismaTransactionWithRelations>;
+      readonly updateMany: (args: {
+        readonly where:
+          | { readonly accountId: string }
+          | { readonly parentTransactionId: string };
+        readonly data:
+          | { readonly accountId: string }
+          | { readonly isHidden: boolean }
+          | { readonly date: Date };
+      }) => Promise<{ readonly count: number }>;
+      readonly deleteMany: (args: {
+        readonly where: { readonly parentTransactionId: string };
+      }) => Promise<{ readonly count: number }>;
+    };
+    readonly categorizationRule: {
+      readonly findMany: (args?: {
+        readonly include?: { readonly targetCategory?: boolean };
+        readonly orderBy?: { readonly priority: "asc" | "desc" };
+      }) => Promise<PrismaRuleWithCategory[]>;
+      readonly findUnique: (args: {
+        readonly where: { readonly id: string };
+        readonly include?: { readonly targetCategory?: boolean };
+      }) => Promise<PrismaRuleWithCategory | null>;
+      readonly update: (args: {
+        readonly where: { readonly id: string };
+        readonly data: { readonly isEnabled: boolean };
+        readonly include?: { readonly targetCategory?: boolean };
+      }) => Promise<PrismaRuleWithCategory>;
+    };
+    readonly syncConnection: SyncConnectionDelegate;
+    readonly financeEmailRef: EmailRefDelegate;
+    readonly creditScore: CreditScoreDelegate;
+    readonly benefitProfile: ProfileDelegate;
+    readonly recurringSeries: {
+      findMany: () => Promise<RecurringSeries[]>;
+      upsert: (args: {
+        where: { id: string };
+        create: ScheduleFields & { id: string };
+        update: ScheduleFields;
+      }) => Promise<RecurringSeries>;
+    };
+    readonly auditEvent: {
+      readonly create: (args: {
+        readonly data: {
+          readonly actor: string;
+          readonly action: string;
+          readonly entityType: string;
+          readonly entityId: string;
+          readonly before?: Prisma.InputJsonValue;
+          readonly after?: Prisma.InputJsonValue;
+          readonly metadata?: Prisma.InputJsonValue;
+        };
+      }) => Promise<PrismaAuditEvent>;
+      readonly findFirst: (args: {
+        readonly where: {
+          readonly entityType: string;
+          readonly entityId: string;
+          readonly action?: { readonly in: string[] };
+        };
+        readonly orderBy: { readonly createdAt: "desc" };
+      }) => Promise<PrismaAuditEvent | null>;
+    };
   };
-  readonly categoryGroup: {
-    readonly upsert: (args: {
-      readonly where: { readonly name: string };
-      readonly update: Record<string, never>;
-      readonly create: {
-        readonly name: string;
-        readonly type: PrismaCategoryType;
-      };
-    }) => Promise<PrismaCategoryGroup>;
-  };
-  readonly category: {
-    readonly findMany: (args?: {
-      readonly where?: {
-        readonly type?: PrismaCategoryType;
-        readonly isHidden?: boolean;
-      };
-      readonly orderBy?: { readonly sortOrder?: "asc" | "desc" };
-    }) => Promise<PrismaCategory[]>;
-    readonly findUnique: (args: {
-      readonly where: { readonly id: string } | { readonly name: string };
-    }) => Promise<PrismaCategory | null>;
-    readonly upsert: (args: {
-      readonly where: { readonly name: string };
-      readonly update: Record<string, never>;
-      readonly create: {
-        readonly name: string;
-        readonly groupId: string;
-        readonly type: PrismaCategoryType;
-      };
-    }) => Promise<PrismaCategory>;
-  };
-  readonly transaction: {
-    readonly findMany: (args?: {
-      readonly where?: PrismaTransactionWhereInput;
-      readonly include?: PrismaTransactionInclude;
-      readonly orderBy?:
-        | { readonly date: "asc" | "desc" }
-        | {
-            readonly date?: "asc" | "desc";
-            readonly createdAt?: "asc" | "desc";
-            readonly id?: "asc" | "desc";
-          }[];
-      readonly take?: number;
-      readonly skip?: number;
-    }) => Promise<PrismaTransactionWithRelations[]>;
-    readonly count: (args?: {
-      readonly where?: PrismaTransactionWhereInput;
-    }) => Promise<number>;
-    readonly findUnique: (args: {
-      readonly where: { readonly id: string } | { readonly dedupHash: string };
-      readonly include?: {
-        readonly account?: boolean;
-        readonly category?: boolean;
-        readonly splitChildren?:
-          | boolean
-          | { readonly include?: { readonly category?: boolean } };
-        readonly enrichments?: boolean;
-      };
-    }) => Promise<PrismaTransactionWithRelations | null>;
-    readonly findFirst: (args: {
-      readonly where: PrismaTransactionWhereInput;
-      readonly orderBy?: { readonly date: "asc" | "desc" };
-    }) => Promise<PrismaTransaction | null>;
-    readonly create: (args: {
-      readonly data: {
-        readonly accountId: string;
-        readonly categoryId?: string | null;
-        readonly parentTransactionId?: string | null;
-        readonly date: Date;
-        readonly amountCents: bigint;
-        readonly merchantName: string;
-        readonly originalStatement?: string | null;
-        readonly notes?: string | null;
-        readonly owner?: string | null;
-        readonly pending?: boolean;
-        readonly isTransfer?: boolean;
-        readonly flowOverride?: PrismaFlowType | null;
-        readonly isSplitParent?: boolean;
-        readonly needsReview?: boolean;
-        readonly reviewedAt?: Date | null;
-        readonly reviewedBy?: string | null;
-        readonly dedupHash: string;
-        readonly externalRefs?: Prisma.InputJsonValue;
-      };
-      readonly include?: PrismaTransactionInclude;
-    }) => Promise<PrismaTransactionWithRelations>;
-    readonly update: (args: {
-      readonly where: { readonly id: string };
-      readonly data: {
-        readonly needsReview?: boolean;
-        readonly pending?: boolean;
-        readonly isTransfer?: boolean;
-        readonly reviewedAt?: Date | null;
-        readonly reviewedBy?: string | null;
-        readonly isSplitParent?: boolean;
-        readonly merchantName?: string;
-        readonly amountCents?: bigint;
-        readonly date?: Date;
-        readonly categoryId?: string | null;
-        readonly notes?: string | null;
-        readonly externalRefs?: Prisma.InputJsonValue;
-        readonly isHidden?: boolean;
-        readonly flowOverride?: PrismaFlowType | null;
-        readonly flaggedAt?: Date | null;
-      };
-      readonly include?: PrismaTransactionInclude;
-    }) => Promise<PrismaTransactionWithRelations>;
-    readonly updateMany: (args: {
-      readonly where:
-        | { readonly accountId: string }
-        | { readonly parentTransactionId: string };
-      readonly data:
-        | { readonly accountId: string }
-        | { readonly isHidden: boolean }
-        | { readonly date: Date };
-    }) => Promise<{ readonly count: number }>;
-    readonly deleteMany: (args: {
-      readonly where: { readonly parentTransactionId: string };
-    }) => Promise<{ readonly count: number }>;
-  };
-  readonly categorizationRule: {
-    readonly findMany: (args?: {
-      readonly include?: { readonly targetCategory?: boolean };
-      readonly orderBy?: { readonly priority: "asc" | "desc" };
-    }) => Promise<PrismaRuleWithCategory[]>;
-    readonly findUnique: (args: {
-      readonly where: { readonly id: string };
-      readonly include?: { readonly targetCategory?: boolean };
-    }) => Promise<PrismaRuleWithCategory | null>;
-    readonly update: (args: {
-      readonly where: { readonly id: string };
-      readonly data: { readonly isEnabled: boolean };
-      readonly include?: { readonly targetCategory?: boolean };
-    }) => Promise<PrismaRuleWithCategory>;
-  };
-  readonly syncConnection: SyncConnectionDelegate;
-  readonly financeEmailRef: EmailRefDelegate;
-  readonly creditScore: CreditScoreDelegate;
-  readonly benefitProfile: ProfileDelegate;
-  readonly recurringSeries: {
-    findMany: () => Promise<RecurringSeries[]>;
-    upsert: (args: {
-      where: { id: string };
-      create: ScheduleFields & { id: string };
-      update: ScheduleFields;
-    }) => Promise<RecurringSeries>;
-  };
-  readonly auditEvent: {
-    readonly create: (args: {
-      readonly data: {
-        readonly actor: string;
-        readonly action: string;
-        readonly entityType: string;
-        readonly entityId: string;
-        readonly before?: Prisma.InputJsonValue;
-        readonly after?: Prisma.InputJsonValue;
-        readonly metadata?: Prisma.InputJsonValue;
-      };
-    }) => Promise<PrismaAuditEvent>;
-    readonly findFirst: (args: {
-      readonly where: {
-        readonly entityType: string;
-        readonly entityId: string;
-        readonly action?: { readonly in: string[] };
-      };
-      readonly orderBy: { readonly createdAt: "desc" };
-    }) => Promise<PrismaAuditEvent | null>;
-  };
-};
 
 export type FinancePrismaClient = FinancePrismaTx & {
   readonly $transaction: <T>(

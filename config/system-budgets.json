@@ -382,16 +382,16 @@
     "packages/finance": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 34246,
-        "modules": 222,
-        "transitivePairs": 7255,
-        "edgesPerModule": 3.82,
-        "exports": 855,
+        "sourceLines": 37596,
+        "modules": 249,
+        "transitivePairs": 9461,
+        "edgesPerModule": 3.79,
+        "exports": 904,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 11
+        "workspaceDeps": 12
       },
-      "reason": "The Benefits dashboard needs a single account and period calculation shared by Accounts, the current month, and both transaction and benefit sheets. Finance's recurring-series engine already estimates billing dates and is reused for renewals. It cannot assign a credit posted in a later period to an earlier purchase allowance or store enrollment and matching decisions. The new catalog, reconciliation logic and typed views supply that behavior. Nothing is removed because no existing screen tracks reimbursements, and the existing bills and transaction review workflows still serve separate purposes. The new views reuse Finance's ledger queries, sheet navigation and row components without adding a workspace dependency."
+      "reason": "Finance needs to report holdings and cash-flow-adjusted returns, import Schwab vest schedules, and track recurring bills alongside the ledger. The reports reuse the ledger flow queries and recurring-series detector, and the vesting report extends the existing document import. Account balances alone do not carry securities, cost basis, or grant schedules. Existing ledger and document views remain in use, so the new report, import, and rendering modules add to the measured package size and dependency graph."
     },
     "packages/flags": {
       "mode": "growing",

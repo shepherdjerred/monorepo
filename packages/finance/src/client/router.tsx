@@ -52,6 +52,15 @@ const trendsRoute = createRoute({
     (code) => <code.TrendsPage />,
   ),
 });
+const investmentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/investments",
+  component: pageOf(
+    "investments",
+    () => import("./portfolio.tsx"),
+    (code) => <code.Portfolio />,
+  ),
+});
 const billsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/bills",
@@ -106,6 +115,7 @@ const routeTree = rootRoute.addChildren([
   reviewRoute,
   trendsRoute,
   billsRoute,
+  investmentsRoute,
   accountsRoute,
   benefitsRoute,
   transactionsRoute,

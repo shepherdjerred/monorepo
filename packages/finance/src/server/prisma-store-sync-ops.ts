@@ -12,6 +12,7 @@ import {
   mapNormalizedAccountType,
 } from "./enrichment-apply-helpers.ts";
 import { followMerge } from "./ledger/account-links.ts";
+import { saveHoldings } from "./investments/holdings.ts";
 import { syncedLimit } from "./ledger/card-limits.ts";
 import { markCardPayments } from "./ledger/card-payments.ts";
 import { recordSync } from "./ledger/connections.ts";
@@ -201,7 +202,11 @@ function toIncoming(
       category: item.category,
       pending: item.pending,
       dedupHash: item.dedupHash,
-      refs: { source, adapterKey: item.adapterKey },
+      refs: {
+        source,
+        adapterKey: item.adapterKey,
+        ...(item.rawHint === undefined ? {} : { activityType: item.rawHint }),
+      },
     },
   ];
 }
@@ -230,6 +235,19 @@ export async function ingestConnectorSyncResultOp(
         acc.externalId,
         await syncAccount(tx, acc, { source, connectionId, syncedAt }),
       );
+    }
+    if (result.holdings !== undefined) {
+      const holdings = Map.groupBy(result.holdings, (h) => h.accountExternalId);
+      for (const account of result.accounts) {
+        const id = accountIds.get(account.externalId);
+        if (id != null)
+          await saveHoldings(
+            tx,
+            id,
+            account,
+            holdings.get(account.externalId) ?? [],
+          );
+      }
     }
     const outcomes = await ingestTransactions(
       tx,

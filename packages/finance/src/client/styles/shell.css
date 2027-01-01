@@ -310,3 +310,100 @@
     min-height: 44px;
   }
 }
+
+/* Portfolio balances and holdings */
+.portfolio-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block: 16px;
+}
+.portfolio-head > strong {
+  font-size: clamp(2rem, 4vw, 3rem);
+  letter-spacing: -0.045em;
+}
+.portfolio-head .field {
+  max-width: 100%;
+  min-width: 0;
+}
+.portfolio-head select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  text-overflow: ellipsis;
+}
+.portfolio-balances button span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.portfolio-balances {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+.portfolio-balances button {
+  display: flex;
+  gap: 10px;
+  text-align: start;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: var(--radius);
+  background: var(--wash);
+  border: 1px solid transparent;
+  padding: 14px;
+  width: 100%;
+  height: 100%;
+}
+.portfolio-balances button:hover {
+  border-color: var(--edge);
+}
+.portfolio-balances strong {
+  white-space: nowrap;
+}
+.portfolio-balances small,
+.portfolio-table small {
+  display: block;
+  color: var(--soft);
+  margin-top: 3px;
+}
+.portfolio-table {
+  max-inline-size: 100%;
+  max-block-size: min(70vh, 32rem);
+  overflow: auto;
+  margin-block: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.portfolio-table table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.portfolio-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+.portfolio-table th {
+  background: var(--bg);
+}
+.portfolio-table th[scope="row"] {
+  position: sticky;
+  inset-inline-start: 0;
+  min-inline-size: 8rem;
+  max-inline-size: 15rem;
+  overflow-wrap: anywhere;
+}
+.portfolio-table td,
+.portfolio-table thead th {
+  white-space: nowrap;
+}
+.portfolio-hint {
+  display: none;
+}
+@media (max-width: 760px) {
+  .portfolio-hint {
+    display: block;
+    margin-top: 6px;
+    font-size: 0.9rem;
+  }
+}

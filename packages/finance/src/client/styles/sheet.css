@@ -112,3 +112,87 @@
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
+
+/* Equity vesting and sale scenarios */
+.vesting {
+  display: grid;
+  gap: 14px;
+  margin-block: 28px;
+  min-width: 0;
+}
+.vesting .soft,
+.vest small,
+.vest-controls label {
+  font-size: 0.875rem;
+}
+.vest-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 12px;
+}
+.vest-controls .field {
+  align-content: end;
+}
+.vest-controls input:user-invalid {
+  border-color: var(--bad);
+}
+.vesting > button {
+  justify-self: start;
+}
+.vest-summary {
+  display: flex;
+  gap: 16px 32px;
+  flex-wrap: wrap;
+  background: var(--wash);
+  border-radius: var(--radius);
+  padding: 16px;
+  align-items: baseline;
+}
+.vest-summary b {
+  display: block;
+  font-size: 1.25rem;
+}
+.vest-summary > div:first-child b {
+  font-size: 1.75rem;
+  color: var(--accent);
+}
+.vest,
+.vest-history > div {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.vest-history > div {
+  padding-top: 10px;
+}
+.vest summary,
+.vest-history summary {
+  font-weight: 600;
+  min-height: 44px;
+}
+.vest summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.vest summary::before {
+  content: "+";
+  color: var(--accent);
+  font-size: 1.25rem;
+}
+.vest[open] summary::before {
+  content: "−";
+}
+.vest summary > span:last-child {
+  text-align: right;
+  margin-left: auto;
+}
+.vest small {
+  display: block;
+  font-weight: 400;
+  color: var(--soft);
+}
+.vest p,
+.vest ul {
+  margin-top: 8px;
+  font-size: 0.9rem;
+}

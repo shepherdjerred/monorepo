@@ -35,6 +35,7 @@ const USAGE = `toolkit finance import-docs [dir] [--kind K] [--dry-run] [--json]
   Exits 2 when any file could not be read.`;
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   ".pdf": "application/pdf",
   ".csv": "text/csv",
   ".json": "application/json",
@@ -118,6 +119,10 @@ function failed(document: DocumentFile, code: string, message: string) {
 }
 
 async function readContent(file: string, data: Uint8Array) {
+  if (path.extname(file).toLowerCase() === ".xlsx") {
+    const { readAwards } = await import("./read-awards.ts");
+    return readAwards(data);
+  }
   return path.extname(file).toLowerCase() === ".pdf"
     ? { format: "pdf", pages: await readPdfLines(data) }
     : { format: "text", text: new TextDecoder().decode(data) };
@@ -149,7 +154,17 @@ async function importOne(
 ): Promise<Outcome> {
   const mimeType = MIME_TYPES[path.extname(document.file).toLowerCase()];
   if (mimeType === undefined) {
-    return failed(document, "wrong_format", "Expected a PDF, CSV or JSON file");
+    return failed(
+      document,
+      "wrong_format",
+      "Expected a PDF, CSV, XLSX or JSON file",
+    );
+  }
+  if (
+    document.file.toLowerCase().endsWith(".xlsx") &&
+    document.kind !== "schwab-equity"
+  ) {
+    return failed(document, "wrong_format", "Only Equity accepts XLSX files");
   }
   const data = await Bun.file(document.file).bytes();
   let content: Awaited<ReturnType<typeof readContent>>;

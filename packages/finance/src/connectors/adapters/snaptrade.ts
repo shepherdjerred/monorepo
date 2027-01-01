@@ -126,7 +126,11 @@ export class SnapTradeAdapter implements SyncProvider, HoldingsProvider {
     { raw, connection, label }: AccountContext,
     accountPath: string,
     accountCurrency: string,
-  ): Promise<{ holdings: NormalizedHolding[]; warnings: string[] }> {
+  ): Promise<{
+    holdings: NormalizedHolding[];
+    warnings: string[];
+    positionsAsOf: string;
+  }> {
     const endpoint = `${accountPath}/positions/all`;
     const payload = await this.client.get(endpoint, PositionsSchema);
     const refreshedAt = payload.data_freshness.as_of;
@@ -146,6 +150,7 @@ export class SnapTradeAdapter implements SyncProvider, HoldingsProvider {
     }
     return {
       holdings,
+      positionsAsOf: asOf,
       warnings:
         skipped.size === 0
           ? []
@@ -214,10 +219,18 @@ export class SnapTradeAdapter implements SyncProvider, HoldingsProvider {
       };
     }
     const { balance, source } = resolved;
-    const { holdings, warnings } =
+    const {
+      holdings,
+      warnings,
+      positionsAsOf,
+    }: {
+      holdings: NormalizedHolding[];
+      warnings: string[];
+      positionsAsOf: string | undefined;
+    } =
       raw.kind === "investment"
         ? await this.fetchHoldings(context, accountPath, balance.currency)
-        : { holdings: [], warnings: [] };
+        : { holdings: [], warnings: [], positionsAsOf: undefined };
 
     let transactions: NormalizedTransaction[] = [];
     if (includeActivities) {
@@ -250,6 +263,7 @@ export class SnapTradeAdapter implements SyncProvider, HoldingsProvider {
         metadata: {
           connectionStatus: connection.disabled ? "disabled" : "active",
           balanceAsOfSource: source,
+          ...(positionsAsOf === undefined ? {} : { positionsAsOf }),
         },
       },
       holdings,
