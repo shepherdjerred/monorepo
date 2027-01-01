@@ -3,7 +3,9 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.bukkit.ExplosionResult;
 import org.bukkit.Material;
 import org.bukkit.TreeType;
@@ -19,12 +21,16 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.LightningStrike;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Sheep;
 import org.bukkit.entity.Skeleton;
 import org.bukkit.entity.Snowman;
+import org.bukkit.entity.SplashPotion;
 import org.bukkit.entity.Villager;
+import org.bukkit.entity.WanderingTrader;
 import org.bukkit.entity.WindCharge;
 import org.bukkit.entity.Wither;
+import org.bukkit.entity.Zombie;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
@@ -40,7 +46,12 @@ import org.bukkit.event.block.EntityBlockFormEvent;
 import org.bukkit.event.block.LeavesDecayEvent;
 import org.bukkit.event.block.TNTPrimeEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityCombustByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityTargetEvent;
+import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
+import org.bukkit.event.entity.EntityTransformEvent;
+import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
@@ -50,6 +61,7 @@ import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockbukkit.mockbukkit.entity.LivingEntityMock;
 
 /** What the world itself may and may not do to a Skylands landmark. */
 final class PlaceWorldTest extends PlaceServer {
@@ -290,5 +302,91 @@ final class PlaceWorldTest extends PlaceServer {
     var frame = world.spawn(spot(SPIRE_X), ItemFrame.class);
     var source = DamageSource.builder(DamageType.ARROW).build();
     assertThat(call(new HangingBreakByEntityEvent(frame, arrow, source)).isCancelled()).isTrue();
+  }
+
+  private static boolean hurts(LivingEntity victim, DamageSource source) {
+    victim.setNoDamageTicks(0);
+    return !((LivingEntityMock) victim).simulateDamage(1.0, source).isCancelled();
+  }
+
+  private static boolean hurts(LivingEntity victim, Entity damager, DamageType type) {
+    return hurts(victim, DamageSource.builder(type).withDirectEntity(damager).build());
+  }
+
+  /** Whether mobs, their arrows, lightning and fire from either may hurt {@code victim}. */
+  private List<Boolean> harms(LivingEntity victim, int x) {
+    var zombie = world.spawn(spot(x), Zombie.class);
+    var arrow = arrow(x);
+    arrow.setShooter(world.spawn(spot(x), Skeleton.class));
+    var bolt = (LightningStrike) world.spawnEntity(spot(x), EntityType.LIGHTNING_BOLT);
+    return List.of(
+        hurts(victim, zombie, DamageType.MOB_ATTACK),
+        hurts(victim, arrow, DamageType.ARROW),
+        hurts(victim, bolt, DamageType.LIGHTNING_BOLT),
+        !call(new EntityCombustByEntityEvent(bolt, victim, 8f)).isCancelled(),
+        !call(new EntityCombustByEntityEvent(zombie, victim, 8f)).isCancelled());
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {SPIRE_EDGE, SPIRE_X})
+  void mobsAndLightningCannotHurtItsVillagers(int x) {
+    for (var type : List.of(Villager.class, WanderingTrader.class)) {
+      assertThat(harms(world.spawn(spot(x), type), x)).as(type.getSimpleName()).containsOnly(false);
+    }
+  }
+
+  @Test
+  void mobsStillHurtWildVillagersAndOtherMobsInside() {
+    assertThat(harms(world.spawn(spot(OUTSIDE), Villager.class), OUTSIDE)).containsOnly(true);
+    assertThat(harms(world.spawn(spot(SPIRE_X), Zombie.class), SPIRE_X)).containsOnly(true);
+  }
+
+  @Test
+  void theVoidStillTakesItsVillagers() {
+    var villager = world.spawn(spot(SPIRE_X), Villager.class);
+    assertThat(hurts(villager, DamageSource.builder(DamageType.OUT_OF_WORLD).build())).isTrue();
+  }
+
+  @Test
+  void aMobsPotionMissesItsVillagers() {
+    var villager = world.spawn(spot(SPIRE_X), Villager.class);
+    var zombie = world.spawn(spot(SPIRE_X), Zombie.class);
+    var potion = world.spawn(spot(SPIRE_X), SplashPotion.class);
+    potion.setShooter(world.spawn(spot(SPIRE_X), Skeleton.class));
+    var splash =
+        call(
+            new PotionSplashEvent(
+                potion, null, null, null, new HashMap<>(Map.of(villager, 1.0, zombie, 1.0))));
+    assertThat(splash.getIntensity(villager)).isZero();
+    assertThat(splash.getIntensity(zombie)).isEqualTo(1.0);
+  }
+
+  @Test
+  void itsVillagersAreNeitherTurnedNorHunted() {
+    for (var x : List.of(OUTSIDE, SPIRE_X)) {
+      var wild = x == OUTSIDE;
+      var villager = world.spawn(spot(x), Villager.class);
+      var zombie = world.spawn(spot(x), Zombie.class);
+      for (var reason :
+          List.of(
+              EntityTransformEvent.TransformReason.INFECTION,
+              EntityTransformEvent.TransformReason.LIGHTNING)) {
+        assertThat(call(new EntityTransformEvent(villager, List.of(zombie), reason)).isCancelled())
+            .as("%s at %s", reason, x)
+            .isNotEqualTo(wild);
+      }
+      assertThat(
+              call(new EntityTargetLivingEntityEvent(
+                      zombie, villager, EntityTargetEvent.TargetReason.CLOSEST_ENTITY))
+                  .isCancelled())
+          .as("hunted at %s", x)
+          .isNotEqualTo(wild);
+    }
+    var zombie = world.spawn(spot(SPIRE_X), Zombie.class);
+    assertThat(
+            call(new EntityTargetLivingEntityEvent(
+                    zombie, bob, EntityTargetEvent.TargetReason.CLOSEST_PLAYER))
+                .isCancelled())
+        .isFalse();
   }
 }
