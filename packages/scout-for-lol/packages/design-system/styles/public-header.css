@@ -1,0 +1,13 @@
+/* The public site's header, on top of the shared navbar rules. */
+
+/* An inline link sits the mark on the text baseline, above the buttons. */
+.scout-marketing-header .scout-navbar__inner > a {
+  display: inline-flex;
+}
+
+/* This header has room for the wordmark down to 360px. */
+@media (max-width: 22.4375rem) {
+  .scout-marketing-header .scout-wordmark {
+    display: none;
+  }
+}

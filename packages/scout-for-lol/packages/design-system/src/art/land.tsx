@@ -15,7 +15,16 @@ export type ArtPlace = {
   value: number;
   /** Scout found it: a star at the top and a highlighted line around it. */
   found?: boolean;
+  /**
+   * Rises high enough for the highlighted line, with no star. That colour
+   * otherwise means "you" and Scout's own star, so this is only for the public
+   * page header's approved art. Do not use it for data.
+   */
+  crest?: boolean;
 };
+
+/** Past the highlighted line, without reaching a found place's height. */
+const CREST_HEIGHT = 0.95;
 
 const LAND: Record<
   SceneLayout,
@@ -68,7 +77,12 @@ export function placePeaks(
         y: spot[1],
         spread: spot[2],
         // A found place always rises past the line that circles it.
-        height: place.found === true ? 1.2 : 0.36 + 0.32 * size,
+        height:
+          place.found === true
+            ? 1.2
+            : place.crest === true
+              ? CREST_HEIGHT
+              : 0.36 + 0.32 * size,
       },
     ];
   });

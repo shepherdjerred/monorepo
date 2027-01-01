@@ -22,6 +22,10 @@ describe("Login", () => {
     expect(html).not.toContain("Riot");
   });
 
+  test("names the tab apart from its slogan", () => {
+    expect(render("/login")).toContain('data-page-title="Sign in"');
+  });
+
   test("returns to the app home by default", () => {
     expect(render("/login")).toContain("returnTo=%2Fapp%2F");
   });

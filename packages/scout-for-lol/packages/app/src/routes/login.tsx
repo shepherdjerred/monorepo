@@ -26,7 +26,11 @@ export function Login() {
         className="scout-login__stage"
         art={<SkyOverLand people={SKY} />}
       >
-        <h1 id="login-title" className="scout-login__title">
+        <h1
+          id="login-title"
+          className="scout-login__title"
+          data-page-title="Sign in"
+        >
           Your League games, and your friends&apos;
         </h1>
         {error !== null && (

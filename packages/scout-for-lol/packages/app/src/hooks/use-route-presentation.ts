@@ -33,7 +33,9 @@ export function useRoutePresentation() {
     let frame = 0;
     function update() {
       const heading = document.querySelector<HTMLElement>("main h1");
-      if (heading !== null) document.title = `${heading.textContent} · Scout`;
+      // A heading that is a slogan names its page with `data-page-title`.
+      if (heading !== null)
+        document.title = `${heading.dataset["pageTitle"] ?? heading.textContent} · Scout`;
       if (restored) return;
       if (
         !allowClamp &&

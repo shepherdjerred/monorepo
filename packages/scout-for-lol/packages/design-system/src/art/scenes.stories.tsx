@@ -65,6 +65,19 @@ export const Sky: Story = { render: () => <SkyOverLand people={visitors} /> };
 
 export const Contours: Story = { render: () => <ContourMap places={places} /> };
 
+/** The public page header only: a second highlighted rise, with no star. */
+export const ContoursWithCrest: Story = {
+  render: () => (
+    <ContourMap
+      places={[
+        { id: "scout", value: 3, found: true },
+        { id: "east", value: 3, crest: true },
+        { id: "south", value: 2 },
+      ]}
+    />
+  ),
+};
+
 export const ContoursAroundWords: Story = {
   render: () => <ContourMap places={places} layout="centre" />,
 };

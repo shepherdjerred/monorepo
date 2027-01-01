@@ -132,7 +132,7 @@
 
 .start-friends {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
   margin-top: 16px;
