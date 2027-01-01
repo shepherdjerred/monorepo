@@ -97,12 +97,14 @@ function conductors(p: Pen): void {
     for (const at of [
       [s * 9, 4],
       [s * 8, -6],
-    ] as const)
+    ] as const) {
       p.turned(at, [ARENA, ARENA + 3], (r, y) => {
         if (y === ARENA) return r <= 1.5 ? "polished_blackstone" : null;
         if (y === ARENA + 3) return r < 0.5 ? SPARK : null;
         return r <= (y === ARENA + 2 ? 1.1 : 0.5) ? "smooth_quartz" : null;
       });
+      p.spot("cover", at[0], ARENA, at[1]);
+    }
   }
 }
 
@@ -157,6 +159,19 @@ function ascent(p: Pen): void {
   p.fill([-2, 2], [ARENA, ARENA + 1], [-10, -10], GRATE);
 }
 
+/** Where the last fight happens. The conductors name themselves. */
+function fight(p: Pen): void {
+  p.spot("rest", 0, 0, 3);
+  p.spot("summit", 0, ARENA, 0);
+  for (const s of [-1, 1])
+    for (const [x, z] of [
+      [10, 0],
+      [5, 7],
+      [5, -8],
+    ] as const)
+      p.spot("spark", s * x, ARENA, z);
+}
+
 /** The globe at the top: a last rest below, the arena inside. */
 export const summit: Part = (ctx, dy = 0) => {
   const p = new Pen(ctx, dy);
@@ -177,6 +192,7 @@ export const summit: Part = (ctx, dy = 0) => {
   heart(p);
   antechamber(p);
   ascent(p);
+  fight(p);
   claws(p);
   porch(p);
   p.halo(23, 6);

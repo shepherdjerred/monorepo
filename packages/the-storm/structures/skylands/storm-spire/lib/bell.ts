@@ -10,6 +10,7 @@ import {
   skirt,
   type Part,
 } from "./pen.ts";
+import { rods, strikes } from "./storm.ts";
 
 /** Boards, worn pale on the round that the ringers walked. */
 function floor(x: number, _z: number, r: number): string {
@@ -88,6 +89,11 @@ export const bell: Part = (ctx, dy = 0) => {
     for (const b of [-5, 5]) p.put(a, 13, b, "lantern[hanging=true]");
   ringer(p);
   porch(p);
+  rods(p, [
+    [5, 3, 0],
+    [-6, -1, 0],
+  ]);
+  strikes(p, 4);
   helix(p, { side: 1, from: 0, rise: 16 });
   p.halo(14, 13);
   p.glow(0, 14, 17);

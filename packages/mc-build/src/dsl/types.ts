@@ -7,6 +7,9 @@
 export type Dir = "front" | "back" | "left" | "right";
 export type Face = Dir | "up" | "down";
 export type Vec3 = { x: number; y: number; z: number };
+/** A named place in a build, for whoever uses the build later. Nothing is placed there. */
+export type NamedSpot = { name: string; x: number; y: number; z: number };
+
 export type Box = {
   x: number;
   y: number;

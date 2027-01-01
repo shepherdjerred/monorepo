@@ -16,16 +16,13 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { compileProgram } from "@shepherdjerred/mc-build/compile/runner.ts";
-import { BlockGrid, type Vec3 } from "@shepherdjerred/mc-build/core/grid.ts";
 import { lintGrid } from "@shepherdjerred/mc-build/lint/lint.ts";
 import { loadRegistry } from "@shepherdjerred/mc-build/registry/registry.ts";
 import { ensureAssets } from "@shepherdjerred/mc-build/render/assets.ts";
 import { cutGrid } from "@shepherdjerred/mc-build/render/cut.ts";
 import { encodePng, Renderer } from "@shepherdjerred/mc-build/render/index.ts";
 import * as zod from "zod";
-
-type Box = { x: number; y: number; z: number; w: number; h: number; d: number };
-type Piece = { min: Vec3; grid: BlockGrid; clears: Box[] };
+import { decode, encode, type Piece } from "./sky-file.ts";
 
 const View = zod.enum([
   "iso-front-right",
@@ -38,72 +35,6 @@ const View = zod.enum([
   "left",
   "top",
 ]);
-
-/** Text format read by the generator: header, clears, palette, then `index*count` runs in YZX order. */
-function encode(piece: Piece): string {
-  const grid = piece.grid.compacted();
-  const runs: string[] = [];
-  let last = -1;
-  let count = 0;
-  for (const value of grid.data) {
-    if (value === last) {
-      count += 1;
-      continue;
-    }
-    if (count > 0) runs.push(`${last.toString()}*${count.toString()}`);
-    last = value;
-    count = 1;
-  }
-  runs.push(`${last.toString()}*${count.toString()}`);
-  const { min } = piece;
-  const { size } = grid;
-  return [
-    "sky1",
-    `min ${[min.x, min.y, min.z].join(" ")}`,
-    `size ${[size.x, size.y, size.z].join(" ")}`,
-    `clears ${piece.clears.length.toString()}`,
-    ...piece.clears.map((b) => [b.x, b.y, b.z, b.w, b.h, b.d].join(" ")),
-    `palette ${grid.palette.length.toString()}`,
-    ...grid.palette,
-    runs.join(" "),
-    "",
-  ].join("\n");
-}
-
-function numbers(line: string | undefined): number[] {
-  return (line ?? "")
-    .split(" ")
-    .filter((v) => /^-?\d+$/.test(v))
-    .map(Number);
-}
-
-function decode(text: string): Piece {
-  const lines = text.split("\n");
-  const vec = (line: string | undefined): Vec3 => {
-    const [x = 0, y = 0, z = 0] = numbers(line);
-    return { x, y, z };
-  };
-  if (lines[0] !== "sky1") throw new Error("Not a sky1 file");
-  const min = vec(lines[1]);
-  const size = vec(lines[2]);
-  const clearCount = numbers(lines[3])[0] ?? 0;
-  const clears = lines.slice(4, 4 + clearCount).map((line): Box => {
-    const [x = 0, y = 0, z = 0, w = 0, h = 0, d = 0] = numbers(line);
-    return { x, y, z, w, h, d };
-  });
-  const at = 4 + clearCount;
-  const paletteCount = numbers(lines[at])[0] ?? 0;
-  const palette = lines.slice(at + 1, at + 1 + paletteCount);
-  const data = new Uint32Array(size.x * size.y * size.z);
-  let cursor = 0;
-  for (const run of (lines[at + 1 + paletteCount] ?? "").split(" ")) {
-    const [value = 0, count = 0] = run.split("*").map(Number);
-    data.fill(value, cursor, cursor + count);
-    cursor += count;
-  }
-  if (cursor !== data.length) throw new Error("Truncated sky1 file");
-  return { min, grid: BlockGrid.fromIndices(size, palette, data), clears };
-}
 
 const { positionals, values } = parseArgs({
   args: Bun.argv.slice(2),

@@ -86,6 +86,22 @@ export class Pen {
         for (let z = zs[0]; z <= zs[1]; z += 1) this.put(x, y, z, material);
   }
 
+  /** Names a cell for the events of the spire. */
+  spot(name: string, x: number, y: number, z: number): void {
+    this.ctx.spot(name, x, y + this.dy, z);
+  }
+
+  /** Whether a player can stand with their feet here. */
+  stands(x: number, y: number, z: number): boolean {
+    const at = (v: number) => this.ctx.get(x, v + this.dy, z);
+    return (
+      at(y) === this.air &&
+      at(y + 1) === this.air &&
+      at(y - 1) !== this.air &&
+      at(y - 1) !== this.ctx.KEEP
+    );
+  }
+
   /** Visits every column within `reach`, with its distance from the axis. */
   columns(reach: number, visit: (x: number, z: number, r: number) => void) {
     const far = Math.ceil(reach);

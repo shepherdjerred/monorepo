@@ -57,7 +57,7 @@ if (job.site !== null) {
   site = siteView(info, schematic.grid, job.anchor);
 }
 const logs: string[] = [];
-const { ctx, canvas } = createBuildContext({
+const { ctx, canvas, spots } = createBuildContext({
   registry,
   seed: job.seed,
   site,
@@ -89,6 +89,7 @@ await Bun.write(
       palette: grid.palette,
       data: data.toString("base64"),
       clears: compiled.clears,
+      spots,
       logs,
       blocks: canvas.size,
     }),

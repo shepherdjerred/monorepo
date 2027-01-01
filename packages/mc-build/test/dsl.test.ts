@@ -15,6 +15,27 @@ afterAll(async () => {
 });
 
 describe("materials", () => {
+  test("named spots are kept in order and checked", async () => {
+    const { ctx, canvas, spots } = createBuildContext({
+      registry: await loadRegistry(),
+      seed: 1,
+      site: null,
+    });
+    ctx.spot("burrow-1", 3, 0, -2);
+    ctx.spot("rod", 0, 4, 0);
+    expect(spots).toEqual([
+      { name: "burrow-1", x: 3, y: 0, z: -2 },
+      { name: "rod", x: 0, y: 4, z: 0 },
+    ]);
+    expect(canvas.size).toBe(0);
+    expect(() => {
+      ctx.spot("two words", 0, 0, 0);
+    }).toThrow(/plain name/u);
+    expect(() => {
+      ctx.spot("rod", 0.5, 0, 0);
+    }).toThrow(/whole cell/u);
+  });
+
   test("validates blocks against the registry with suggestions", async () => {
     const { ctx } = createBuildContext({
       registry: await loadRegistry(),

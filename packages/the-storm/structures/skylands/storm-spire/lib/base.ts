@@ -10,6 +10,7 @@ import {
   SPARK,
   type Part,
 } from "./pen.ts";
+import { rods, strikes } from "./storm.ts";
 
 /** Outer radius of the plinth: a flared foot that draws in to the drum. */
 function footRadius(y: number): number {
@@ -182,6 +183,12 @@ function groundHall(p: Pen): void {
   });
   fulgurite(p);
   offerings(p);
+  p.spot("start", 0, 0, 6);
+  rods(p, [
+    [-4, 4, 0],
+    [4, -4, 0],
+  ]);
+  strikes(p, 4);
 }
 
 /** A great ball of copper that takes the charge, and its cable to ground. */
@@ -235,6 +242,11 @@ function groundingRoom(p: Pen): void {
   p.fill([9, 10], [7, 11], [0, 0], GLASS);
   p.fill([-10, -9], [7, 11], [0, 0], GLASS);
   porch(p);
+  rods(p, [
+    [5, 2, 0],
+    [-5, -2, 0],
+  ]);
+  strikes(p, 4);
 }
 
 /** The foot of the spire: two rooms, and the first half turn inside the wall. */

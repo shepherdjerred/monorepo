@@ -43,6 +43,18 @@ how the piece is mounted:
 - Nothing that falls, burns or flows out on its own. Leaves are `persistent=true`.
 - Blocks must survive in a vanilla world: connected, supported, correct states.
 
+## Named spots
+
+Events need to know where their burrows, rods and arenas are. Name such a cell
+with `ctx.spot("burrow-1", x, y, z)`. The export keeps the names, and the
+generator turns them with the piece. A file without names has no `spots` list.
+Vaults, chests and barrels need no name.
+
+- Name the cell of the feet, with two open cells above a floor.
+- Storm Spire: `start`, `strike`, `rod`, `rest`, `summit`, `cover`, `spark`.
+- Root Hollow: `floor`, `burrow-1` to `burrow-6`, `pool`, `web`.
+- The settings that use them are in `server/owned/plugins/TheStorm/landmarks/`.
+
 ## Design rules
 
 These come from reviews of the first three structures.
