@@ -19,6 +19,14 @@ export const INWARD: Record<Dir, Dir> = {
   right: "left",
 };
 
+/** World facing of each side, for block states. */
+export const FACING = {
+  front: "south",
+  back: "north",
+  right: "east",
+  left: "west",
+} as const;
+
 /** World x/z of a point `depth` out from the axis and `u` along a face. */
 export function onFace(face: Dir, u: number, depth: number): [number, number] {
   switch (face) {
@@ -54,7 +62,8 @@ export function sideOf(x: number, z: number, cx = 0, cz = 0): Dir {
 type Bounds = readonly [number, number, number, number, number, number];
 type SolidOptions = {
   material: Material;
-  stairs: string;
+  /** Stair id for the edges, or one per height. */
+  stairs: string | ((y: number) => string);
   /** The axis the solid tapers toward; the keep's own axis by default. */
   centre?: readonly [number, number];
 };
@@ -115,9 +124,32 @@ export function kit(ctx: BuildContext, dy = 0) {
     });
   };
   const air = ctx.AIR;
+  const stones = (...entries: [string, number][]) => {
+    const pick = mat.noise(entries, { scale: 3 });
+    return (x: number, y: number, z: number) =>
+      typeof pick === "string" ? pick : pick(x, y, z);
+  };
+  const crownTop = stones(
+    ["smooth_stone", 4],
+    ["andesite", 2],
+    ["polished_andesite", 3],
+  );
+  const crownBody = stones(
+    ["stone_bricks", 7],
+    ["cracked_stone_bricks", 1],
+    ["polished_andesite", 2],
+  );
+  const crownFoot = stones(["tuff_bricks", 6], ["stone_bricks", 2]);
 
   const m = {
-    /** Crown and gate: mid grey. */
+    /** Crown: pale under the rock, darker the further down it hangs. */
+    crown: (x: number, y: number, z: number) => {
+      const blur = ctx.noise(x * 2 + y, z * 2 - y, { scale: 4, salt: 12 });
+      const height = y - dy + blur * 6 - 3;
+      if (height > -13) return crownTop(x, y, z);
+      return (height > -24 ? crownBody : crownFoot)(x, y, z);
+    },
+    /** Gate, and the lower parts of the crown: mid grey. */
     tuff: mat.noise(
       [
         ["tuff_bricks", 7],
@@ -166,6 +198,8 @@ export function kit(ctx: BuildContext, dy = 0) {
     dark: mat.block("polished_blackstone_bricks"),
     floor: mat.block("polished_deepslate"),
     glass: mat.block("light_blue_stained_glass_pane"),
+    /** Whole glass, for round windows and corners where panes would gape. */
+    glassFull: mat.block("light_blue_stained_glass"),
     bars: mat.block("iron_bars"),
     chain: mat.block("iron_chain"),
     lamp: mat.block("soul_lantern"),
@@ -190,10 +224,11 @@ export function kit(ctx: BuildContext, dy = 0) {
       const side = sideOf(x, z, centre[0], centre[1]);
       const [ox, oz] = onFace(side, 0, 1);
       const edge = !has(x + ox, y, z + oz) && has(x - ox, y, z - oz);
+      const id = typeof stairs === "string" ? stairs : stairs(y);
       if (edge && !has(x, y - 1, z)) {
-        set(x, y, z, stair(stairs, INWARD[side], "top"));
+        set(x, y, z, stair(id, INWARD[side], "top"));
       } else if (edge && !has(x, y + 1, z)) {
-        set(x, y, z, stair(stairs, INWARD[side], "bottom"));
+        set(x, y, z, stair(id, INWARD[side], "bottom"));
       } else {
         set(x, y, z, material);
       }
@@ -214,7 +249,7 @@ export function kit(ctx: BuildContext, dy = 0) {
     const { u, y0, y1, hw } = shape;
     const { outer, inner, proud = false } = options;
     const glass = options.glass ?? m.glass;
-    const frame = options.frame ?? m.pale;
+    const frame = options.frame ?? m.frame;
     const glaze = (du: number, y: number) => {
       for (let d = inner + 1; d <= outer; d += 1) {
         const [x, z] = onFace(face, u + du, d);
@@ -254,101 +289,3 @@ export function kit(ctx: BuildContext, dy = 0) {
   };
 }
 export type Kit = ReturnType<typeof kit>;
-
-/** Outer wall of a middle floor: splayed head, body, flared foot. */
-function middleRadius(y: number): number {
-  if (y >= -3) return 13;
-  if (y >= -14) return 12;
-  return y === -15 ? 13 : 14;
-}
-
-/**
- * The common body of a middle floor: octagonal walls (outer 12, inner room 10),
- * floor at -17, splayed head under the join ring and hanging battlements.
- */
-export function middleShell(k: Kit): void {
-  const { m } = k;
-  k.solid(
-    [-14, 14, -17, -2, -14, 14],
-    (x, y, z) => oct(x, z) <= middleRadius(y) && (oct(x, z) > 10 || y === -17),
-    { material: m.deep, stairs: "deepslate_brick_stairs" },
-  );
-  k.each([-10, 10, -16, -3, -10, 10], (x, y, z) => {
-    if (oct(x, z) <= 10) k.set(x, y, z, k.air);
-  });
-  // The room brings its own ceiling, so lamps and piers hang from this part.
-  k.each([-10, 10, -2, -2, -10, 10], (x, y, z) => {
-    if (oct(x, z) > 10) return;
-    const beam = Math.abs(x) === 3 || Math.abs(z) === 3 || oct(x, z) === 7;
-    k.set(x, y, z, beam ? m.dark : m.floor);
-  });
-  // String course, then parapet and merlons hanging from the floor edge.
-  k.each([-14, 14, -21, -16, -14, 14], (x, y, z) => {
-    if (oct(x, z) !== 14) return;
-    if (y === -17) k.set(x, y, z, m.pale);
-    else if (y === -16) k.set(x, y, z, m.frame);
-    else if (y === -18) k.set(x, y, z, m.deep);
-    else if (k.merlon(x, z, 14, true))
-      k.set(x, y, z, y === -19 ? m.frame : m.pale);
-  });
-  // Pilasters at the octagon corners run the whole height.
-  for (const face of FACES) {
-    for (const u of [-7, 7]) {
-      const [x, z] = onFace(face, u, 13);
-      k.box([x, x, -15, -2, z, z], m.frame);
-      k.set(x, -8, z, m.pale);
-    }
-  }
-}
-
-/** Recessed slits on the four cut corners of a middle floor. */
-export function cornerSlits(
-  k: Kit,
-  [y0, y1]: readonly [number, number],
-  blocks: { filling: string; jamb: string },
-): void {
-  const { filling, jamb } = blocks;
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const column = (a: number, b: number, from: number, to: number) =>
-        [a * sx, a * sx, from, to, b * sz, b * sz] as const;
-      for (const [a, b] of [
-        [10, 9],
-        [9, 10],
-      ] as const) {
-        k.box(column(a, b, y0, y1), k.air);
-        k.box(column(a, b, y0 - 1, y0 - 1), jamb);
-      }
-      k.box(column(9, 9, y0, y1), filling);
-      for (const [a, b] of [
-        [11, 8],
-        [8, 11],
-      ] as const)
-        k.box(column(a, b, y0, y1 + 1), jamb);
-    }
-  }
-}
-
-/** Room floor: dark field, tuff ring and pale compass lines. */
-export function middleFloor(k: Kit, y = -17): void {
-  const { m } = k;
-  k.each([-10, 10, y, y, -10, 10], (x, cy, z) => {
-    const d = oct(x, z);
-    if (d > 10 || square(x, z) < 3) return;
-    const a = Math.abs(x);
-    const b = Math.abs(z);
-    k.set(
-      x,
-      cy,
-      z,
-      d === 10 || square(x, z) === 3
-        ? m.frame
-        : a === b || (d === 7 && (a + b) % 2 === 0)
-          ? m.pale
-          : (x + z) % 2 === 0
-            ? m.floor
-            : "deepslate_tiles",
-    );
-  });
-  k.box([-2, 2, y, y, -2, 2], k.air);
-}

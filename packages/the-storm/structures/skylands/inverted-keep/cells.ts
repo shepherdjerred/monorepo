@@ -1,5 +1,5 @@
 /**
- * Inverted Keep, panopticon of sixteen cells. Middle floor: 29 wide, 16 per
+ * Inverted Keep, panopticon of fourteen cells round a guard stair. Middle floor: 29 wide, 16 per
  * storey; booms and cages reach 20 out and hang to y -26.
  *
  * Origin and joins as in hall.ts. The next part goes at y -16.

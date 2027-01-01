@@ -1,5 +1,13 @@
-import { FACES, kit, onFace, square, type Kit, type Part } from "./kit.ts";
-import { spiral } from "./stair.ts";
+import type { Dir, Material } from "@shepherdjerred/mc-build/dsl/types.ts";
+import { FACES, kit, onFace, type Kit, type Part } from "./kit.ts";
+import { arrival, type StairStyle } from "./stair.ts";
+
+const STYLE: StairStyle = {
+  tread: "polished_blackstone_slab",
+  string: "polished_blackstone_bricks",
+  rail: "light_blue_stained_glass_pane",
+  post: "polished_blackstone_wall",
+};
 
 const rd = (x: number, z: number) => Math.hypot(x, z);
 
@@ -21,12 +29,7 @@ function spire(k: Kit): void {
     const offDiagonal = Math.abs(a - b) / Math.SQRT2;
     const ring = y === -24 || y === -31;
     if (ring || offCardinal <= 1 || offDiagonal <= 0.8) {
-      set(
-        x,
-        y,
-        z,
-        offCardinal === 0 ? m.pale : ring || a === b ? m.frame : m.black,
-      );
+      set(x, y, z, ring || a === b || offCardinal === 0 ? m.frame : m.black);
     }
   });
   k.solid(
@@ -78,109 +81,89 @@ function roomShell(k: Kit): void {
     const a = Math.round((Math.atan2(z, x) / Math.PI) * 12 + 24);
     if (y === -17) set(x, y, z, m.pale);
     else if (y >= -18) set(x, y, z, m.black);
-    else if (a % 2 === 0) set(x, y, z, y === -19 ? m.frame : m.pale);
+    else if (a % 2 === 0) set(x, y, z, m.frame);
   });
 }
 
-/** Floor: a glass eye over the void, pale spokes, dark field. */
+/** Floor: a glass eye over the void in a field dark enough not to compete. */
 function glassFloor(k: Kit): void {
   const { m, set } = k;
   k.each([-9, 9, -17, -17, -9, 9], (x, y, z) => {
     const d = rd(x, z);
     if (d > 9.6) return;
-    const spoke =
-      Math.min(Math.abs(x), Math.abs(z)) === 0 || Math.abs(x) === Math.abs(z);
-    set(
-      x,
-      y,
-      z,
-      d <= 4.4
-        ? Math.abs(x) === Math.abs(z) && d > 1
-          ? m.frame
-          : "light_blue_stained_glass"
-        : d <= 5.4
-          ? m.pale
-          : d <= 7.5
-            ? spoke
-              ? m.pale
-              : "waxed_oxidized_copper_grate"
-            : "deepslate_tiles",
-    );
+    const rib = Math.abs(x) === Math.abs(z) && d > 1;
+    if (d <= 4.4) set(x, y, z, rib ? m.frame : m.glassFull);
+    else if (d <= 5.4) set(x, y, z, "chiseled_polished_blackstone");
+    else set(x, y, z, (x + z) % 2 === 0 ? "deepslate_tiles" : m.black);
   });
 }
 
-/** A pointed opening over the void, with its pale surround. */
-function faceOpening(k: Kit, face: (typeof FACES)[number]): void {
+/** What closes one cell of a pointed opening, in the plane of the wall. */
+function infill(k: Kit, face: Dir, u: number, y: number): Material {
+  const { m } = k;
+  const a = Math.abs(u);
+  if (face === "back" && y <= -13) {
+    // The barred exit: three wide, three high, in a stone frame.
+    return a === 2 || y === -13 ? m.frame : m.bars;
+  }
+  return u === 0 || y === -12 ? m.frame : m.glass;
+}
+
+/**
+ * A pointed opening over the void, glazed so that nothing can fly in. The back
+ * one holds the barred exit to the balcony instead.
+ */
+function faceOpening(k: Kit, face: Dir): void {
   // The bridge meets the front wall, so that opening stays below it.
   const spring = face === "front" ? -13 : -9;
   const halfWidth = (y: number) => (y <= spring ? 2 : spring + 2 - y);
+  const surround = face === "back" ? k.m.pale : k.m.frame;
+  // Glass sits in the inner half of the wall, so the flight passes no gap.
+  const plane = face === "back" ? 11 : 10;
   k.each([-3, 3, -16, spring + 3, 9, 12], (u, y, d) => {
     const [x, z] = onFace(face, u, d);
     if (rd(x, z) <= 9.6) return;
-    if (Math.abs(u) <= halfWidth(y)) k.set(x, y, z, k.air);
-    else if (d === 11) k.set(x, y, z, k.m.pale);
+    if (Math.abs(u) > halfWidth(y)) {
+      if (d === 11) k.set(x, y, z, surround);
+    } else k.set(x, y, z, d === plane ? infill(k, face, u, y) : k.air);
   });
 }
 
 /** Ribs between the openings, and the openings themselves. */
 function faceWalls(k: Kit): void {
-  const { m, set } = k;
+  const { m } = k;
   for (const face of FACES) {
     faceOpening(k, face);
     for (const u of [-5, 5]) {
       const [x, z] = onFace(face, u, 11);
       k.box([x, x, -15, -2, z, z], m.frame);
-      set(x, -7, z, m.pale);
     }
     if (face === "front")
       k.lancet(face, { u: 0, y0: -8, y1: -4, hw: 1 }, { outer: 11, inner: 10 });
-    // Bars guard the flight where it crosses the right-hand opening.
-    if (face === "right") {
-      for (let u = -2; u <= 2; u += 1) {
-        const [x, z] = onFace(face, u, 10);
-        k.box([x, x, -14, -10, z, z], m.bars);
-      }
-    }
   }
 }
 
-function cornerOpenings(k: Kit): void {
-  const { set } = k;
-  for (const sx of [-1, 1])
+/** Corner windows in whole glass, with a lamp in each recess. */
+function cornerLights(k: Kit): void {
+  const { m, set } = k;
+  for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       k.each([6, 9, -16, -11, 6, 9], (a, y, b) => {
-        if (rd(a, b) > 9.6 && Math.abs(a - b) <= (y === -11 ? 0 : 1))
-          set(a * sx, y, b * sz, k.air);
+        const r = rd(a, b);
+        if (r <= 9.6 || r > 11.4 || Math.abs(a - b) > (y === -11 ? 0 : 1))
+          return;
+        set(a * sx, y, b * sz, r > 10.2 ? m.glassFull : k.air);
       });
-    }
-}
-
-/** Low walls on the big openings; the back one leads to the balcony. */
-function lowWalls(k: Kit): void {
-  const { mat, set } = k;
-  for (const face of FACES) {
-    if (face === "back") continue;
-    for (let u = -2; u <= 2; u += 1) {
-      const [x, z] = onFace(face, u, 11);
-      set(x, -16, z, mat.block("polished_blackstone_brick_wall"));
+      set(7 * sx, -16, 7 * sz, m.frame);
+      set(7 * sx, -15, 7 * sz, m.lamp);
     }
   }
 }
 
 /** Bridge from the landing to the wall, then a broad flight round the room. */
 function descent(k: Kit): void {
-  const { m, mat, set } = k;
-  spiral(k, -8, true);
-  k.each([-3, 3, -9, -9, -3, 3], (x, y, z) => {
-    set(x, y, z, square(x, z) === 3 ? m.frame : m.floor);
-    if (square(x, z) === 3 && !(z === 3 && Math.abs(x) <= 1))
-      set(x, -8, z, m.bars);
-  });
-  k.solid([-2, 2, -11, -10, -2, 2], (x, y, z) => square(x, z) <= 12 + y, {
-    material: m.dark,
-    stairs: "polished_blackstone_brick_stairs",
-  });
-  k.pendant(0, -12, 0, 1);
+  const { m, set } = k;
+  arrival(k, STYLE);
   k.each([-2, 2, -9, -9, 4, 9], (x, y, z) => {
     if (rd(x, z) > 9.6) return;
     set(
@@ -193,28 +176,43 @@ function descent(k: Kit): void {
           ? m.frame
           : m.floor,
     );
-    if (Math.abs(x) === 2 && z <= 7) set(x, -8, z, m.bars);
+    // The flight leaves the bridge on the right, beside the wall.
+    if (x === -2 || (x === 2 && z <= 7)) set(x, -8, z, STYLE.rail);
   });
-  // Flight: starts beside the bridge on the right and sinks clockwise.
-  const sweep = 150;
-  k.each([-10, 10, 0, 0, -10, 10], (x, _y, z) => {
+  flight(k);
+}
+
+/** Degrees swept by the flight, and where it starts beside the bridge. */
+const SWEEP = { start: 12, turn: 128 };
+
+/** Top surface of the flight at a cell, or null where it does not pass. */
+function flightTop(x: number, z: number): number | null {
+  const angle = (Math.atan2(x, z) * 180) / Math.PI - SWEEP.start;
+  if (angle < 0 || angle > SWEEP.turn || x < 2) return null;
+  return -8 - Math.min(15, Math.floor((angle / SWEEP.turn) * 16)) * 0.5;
+}
+
+/** A broad flight that sinks clockwise round the wall, railed to the room. */
+function flight(k: Kit): void {
+  const { m, mat, set } = k;
+  k.each([2, 10, 0, 0, -10, 10], (x, _y, z) => {
     const d = rd(x, z);
-    if (d > 9.6 || d <= 7.4) return;
-    const angle = (Math.atan2(x, z) * 180) / Math.PI;
-    const start = 12;
-    if (angle < start || angle > start + sweep || Math.abs(x) < 2) return;
-    const step = Math.min(15, Math.floor(((angle - start) / sweep) * 16));
-    const top = -8 - (step + 1) * 0.5 + 0.5;
+    const top = flightTop(x, z);
+    if (top === null || d > 9.6 || d <= 6.3) return;
     const cell = Math.ceil(top) - 1;
     const half = Number.isInteger(top) ? "top" : "bottom";
-    set(x, cell, z, mat.block("polished_tuff_slab", { type: half }));
     if (cell - 1 >= -16) set(x, cell - 1, z, m.black);
-    for (let y = cell + 1; y <= cell + 3; y += 1)
-      if (d <= 9.6) set(x, y, z, k.air);
+    if (d <= 7.4) {
+      set(x, cell, z, STYLE.string);
+      if (cell > -16) k.box([x, x, cell + 1, cell + 2, z, z], STYLE.rail);
+      return;
+    }
+    set(x, cell, z, mat.block(STYLE.tread, { type: half }));
+    for (let y = cell + 1; y <= cell + 3; y += 1) set(x, y, z, k.air);
   });
 }
 
-/** Balcony behind the treasure: the way out after the fight. */
+/** Balcony behind the treasure, shut off by the bars until they are removed. */
 function balcony(k: Kit): void {
   const { m, mat, set } = k;
   k.solid(
@@ -235,6 +233,25 @@ function balcony(k: Kit): void {
     else set(x, y, z, k.air);
   });
   for (const x of [-4, 4]) set(x, -15, -12, m.lamp);
+}
+
+/** A canopy over the vault: two lit posts and a pale arch. */
+function canopy(k: Kit): void {
+  const { m, set } = k;
+  for (const x of [-2, 2]) {
+    k.box([x, x, -16, -13, -9, -9], m.dark);
+    set(x, -12, -9, "sea_lantern");
+    set(x, -11, -9, m.pale);
+  }
+  k.box([-1, 1, -10, -10, -9, -9], m.pale);
+  set(0, -11, -9, "sea_lantern");
+  for (const x of [-2, 2])
+    set(
+      x,
+      -10,
+      -9,
+      k.stair("polished_tuff_stairs", x < 0 ? "right" : "left", "bottom"),
+    );
 }
 
 /** Treasure on a dais before the balcony. */
@@ -278,6 +295,7 @@ function roomLamps(k: Kit): void {
     set(x, -15, z, m.lamp);
   }
   for (const x of [-5, 5]) for (const z of [-5, 5]) k.pendant(x, -3, z, 7);
+  k.pendant(8, -3, 0, 4);
 }
 
 export const tip: Part = (ctx, dy = 0) => {
@@ -286,10 +304,10 @@ export const tip: Part = (ctx, dy = 0) => {
   roomShell(k);
   glassFloor(k);
   faceWalls(k);
-  cornerOpenings(k);
-  lowWalls(k);
+  cornerLights(k);
   descent(k);
   balcony(k);
   treasure(k);
+  canopy(k);
   roomLamps(k);
 };

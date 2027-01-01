@@ -3,7 +3,11 @@
  *
  * Origin: the axis, at the join plane (the walking level of the floor above).
  * Fills y -17 .. -2, plus the stair in the central 5x5 at y -1. Battlements
- * hang to y -21, a balcony reaches z 16. The next part goes at y -16.
+ * hang to y -21, a glazed bay reaches z 16. The next part goes at y -16.
+ *
+ * In every middle floor the stair from above ends at a landing (feet y -8) and
+ * the stair down starts at the front of the floor (feet y -16), so any order of
+ * floors joins and no stair passes a room by.
  */
 import type { BuildProgram } from "@shepherdjerred/mc-build/dsl/context.ts";
 import { hall } from "./lib/hall.ts";

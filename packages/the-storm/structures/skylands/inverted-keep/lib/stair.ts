@@ -1,5 +1,16 @@
-/** The stair every floor shares, its rails and the shaft around it. */
+/** The stair every floor shares, its parapets and the shaft around it. */
+import type { Material } from "@shepherdjerred/mc-build/dsl/types.ts";
 import { onFace, square, type Kit } from "./kit.ts";
+
+/** What one storey builds its stair from, so no two rooms share a stair. */
+export type StairStyle = {
+  /** Slab id of the treads. */
+  tread: string;
+  /** Solid stepped string beside the treads; rails stand on it. */
+  string: Material;
+  rail: Material;
+  post: Material;
+};
 
 /** Outer treads in climbing order; surface rises half a block per tread. */
 const TREADS: readonly (readonly [number, number])[] = [
@@ -32,71 +43,115 @@ const INNER: readonly (readonly [number, number, number])[] = [
   [0, 1, 7],
 ];
 
-/** Bars on the outer sides of one tread, leaving the front landing open. */
-function treadRail(
-  k: Kit,
-  [x, z]: readonly [number, number],
-  cell: number,
-  turn: number,
-): void {
-  const sides: (readonly [number, number])[] = [];
-  if (Math.abs(x) === 2) sides.push([Math.sign(x) * 3, z]);
-  // The ribbon has a one-block gap behind the newel, at x 0.
-  if (x !== 0 && Math.abs(z) === 2) sides.push([x, Math.sign(z) * 3]);
-  for (const [rx, rz] of sides) {
-    const door = rz === 3 && Math.abs(rx) <= 1;
-    for (const h of [cell, cell + 1]) {
-      // The top cell of a turn belongs to the floor above.
-      if ((door && h <= turn + 2) || h >= turn + 7) continue;
-      k.set(rx, h, rz, k.m.bars);
-    }
-  }
-}
-
-/**
- * One turn of the shared stair in cells y .. y + 7 of the central 5x5. You
- * step on and off at the front (x -1..1, z 3) at the feet levels y and y + 8.
- * `rail` adds a ribbon of bars for turns that stand free in a room.
- */
-export function spiral(k: Kit, y: number, rail = false): void {
+/** One turn of treads round the newel, in cells y .. y + 7. */
+function treads(k: Kit, y: number, tread: string, light: Material): void {
   const { mat, m } = k;
   k.box([-2, 2, y, y + 7, -2, 2], k.air);
   const slab = (id: string, top: boolean) =>
     mat.block(id, { type: top ? "top" : "bottom" });
   TREADS.forEach(([x, z], s) => {
-    const cell = y + Math.floor(s / 2);
-    k.set(x, cell, z, slab("polished_tuff_slab", s % 2 === 1));
-    if (rail) treadRail(k, [x, z], cell, y);
+    k.set(x, y + Math.floor(s / 2), z, slab(tread, s % 2 === 1));
   });
-  for (const [x, z, c] of INNER) {
+  for (const [x, z, c] of INNER)
     k.set(x, y + c, z, slab("polished_deepslate_slab", true));
-  }
-  for (let i = 0; i < 8; i += 1) {
-    k.set(
-      0,
-      y + i,
-      0,
-      i === 3
-        ? mat.block(rail ? "sea_lantern" : "chiseled_tuff_bricks")
-        : m.dark,
-    );
-  }
+  for (let i = 0; i < 8; i += 1) k.set(0, y + i, 0, i === 3 ? light : m.dark);
 }
 
-/** Bars around the stair hole in a floor, open at the front landing. */
-export function stairRail(k: Kit, feet: number): void {
-  k.each([-3, 3, feet, feet, -3, 3], (x, y, z) => {
-    if (square(x, z) !== 3 || (z === 3 && Math.abs(x) <= 1)) return;
-    k.set(
-      x,
-      y,
-      z,
-      Math.abs(x) === 3 && Math.abs(z) === 3
-        ? k.mat.block("polished_deepslate_wall")
-        : k.m.bars,
-    );
-    if (Math.abs(x) === 3 && Math.abs(z) === 3) k.set(x, y + 1, z, k.m.lamp);
+/** One turn of the stair inside the lined shaft; the next turn joins on top. */
+export function shaftTurn(k: Kit, y: number): void {
+  treads(k, y, "polished_tuff_slab", "chiseled_tuff_bricks");
+}
+
+/** The cells outside a tread, round the corner where the stair turns. */
+function outside([x, z]: readonly [number, number]): [number, number][] {
+  const cells: [number, number][] = [];
+  const ox = Math.sign(x) * 3;
+  const oz = Math.sign(z) * 3;
+  if (Math.abs(x) === 2) cells.push([ox, z]);
+  if (Math.abs(z) === 2) cells.push([x, oz]);
+  if (cells.length === 2) cells.push([ox, oz]);
+  return cells;
+}
+
+/**
+ * A stepped string round a free-standing turn with a rail on it. Each rail
+ * block ends against the next step of the string, so the line is unbroken.
+ */
+function parapet(k: Kit, y: number, style: StairStyle): void {
+  TREADS.forEach((tread, s) => {
+    const c = Math.floor(s / 2);
+    for (const [x, z] of outside(tread)) {
+      if (z === 3 && Math.abs(x) <= 1) continue;
+      // At the foot the rail starts on the floor: a string there is a step
+      // from which one could walk round the outside.
+      k.set(x, y + c, z, c === 0 ? style.rail : style.string);
+      // Two high: one block could be stepped onto from the next tread up.
+      const top = Math.min(c + 2, 5);
+      if (top > c) k.box([x, x, y + c + 1, y + top, z, z], style.rail);
+    }
   });
+}
+
+/**
+ * Closes the side of the stair head where no further turn begins. Without it,
+ * one step to the right of the top tread is a 7 block fall.
+ */
+function capHead(k: Kit, y: number): void {
+  k.box([1, 1, y + 7, y + 7, 0, 2], k.m.frame);
+}
+
+/** The last turn in the rock, where the stair comes up into the open. */
+export function shaftHead(k: Kit, y: number): void {
+  shaftTurn(k, y);
+  capHead(k, y);
+}
+
+/** A free-standing turn in a room, in cells y .. y + 7. */
+export function openTurn(
+  k: Kit,
+  y: number,
+  style: StairStyle,
+  capped = true,
+): void {
+  treads(k, y, style.tread, "sea_lantern");
+  parapet(k, y, style);
+  if (capped) capHead(k, y);
+}
+
+/**
+ * The end of the stair from above: one turn down to a landing half way up the
+ * room (feet -8), on a stepped corbel. You leave it at the front; the way on
+ * lies across the room.
+ */
+export function arrival(k: Kit, style: StairStyle, capped = true): void {
+  k.each([-3, 3, -9, -8, -3, 3], (x, y, z) => {
+    const rim = square(x, z) === 3;
+    if (y === -9) k.set(x, y, z, rim ? k.m.frame : k.m.floor);
+    else if (rim && !(z === 3 && Math.abs(x) <= 1)) k.set(x, y, z, style.rail);
+  });
+  openTurn(k, -8, style, capped);
+  k.solid([-2, 2, -12, -10, -2, 2], (x, y, z) => square(x, z) <= 12 + y, {
+    material: k.m.dark,
+    stairs: "polished_blackstone_brick_stairs",
+  });
+  k.pendant(0, -13, 0, 1);
+}
+
+/**
+ * The head of the stair down: rails round the hole in a floor and round the
+ * open side of its top step. The way in is at the front, at x -1 and 0.
+ */
+export function stairHead(k: Kit, feet: number, style: StairStyle): void {
+  k.each([-3, 3, feet, feet, -3, 3], (x, y, z) => {
+    if (square(x, z) !== 3 || (z === 3 && (x === -1 || x === 0))) return;
+    const corner = Math.abs(x) === 3 && Math.abs(z) === 3;
+    k.set(x, y, z, corner ? style.post : style.rail);
+    if (corner) k.set(x, y + 1, z, k.m.lamp);
+  });
+  k.box([1, 1, feet, feet, 0, 2], style.rail);
+  // A whole block on the newel: past a thin post one could edge round it.
+  k.set(0, feet, 0, k.m.dark);
+  k.set(0, feet + 1, 0, k.m.lamp);
 }
 
 /** Lined shaft walls around one turn, with lantern niches. */
@@ -113,7 +168,7 @@ export function shaftLining(k: Kit, y: number): void {
     )
       return;
     const rib = Math.abs(x) >= 3 && Math.abs(z) >= 3;
-    k.set(x, cy, z, rib ? m.frame : cy === y + 7 ? m.pale : m.deep);
+    k.set(x, cy, z, rib || cy === y + 7 ? m.frame : m.deep);
   });
   for (const [face, h] of [
     ["right", 4],

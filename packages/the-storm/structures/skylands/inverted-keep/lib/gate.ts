@@ -1,5 +1,12 @@
 import { INWARD, kit, sideOf, square, type Kit, type Part } from "./kit.ts";
-import { shaftLining, spiral, stairRail } from "./stair.ts";
+import { shaftHead, shaftLining, stairHead, type StairStyle } from "./stair.ts";
+
+const STYLE: StairStyle = {
+  tread: "polished_tuff_slab",
+  string: "polished_tuff",
+  rail: "polished_tuff_wall",
+  post: "polished_tuff_wall",
+};
 
 /** Ruin line: how high masonry still stands at a column, from 2 to 10. */
 function standing(k: Kit, x: number, z: number): number {
@@ -45,10 +52,16 @@ function roundTower(
       y === ring ? k.stair("tuff_brick_stairs", side, "top") : m.frame,
     );
   });
-  // Front slits, pale below as on the keep.
-  k.box([cx, cx, 2, 4, cz + 3, cz + 3], m.bars);
-  set(cx, 1, cz + 3, m.pale);
-  if (height > 12) k.box([cx, cx, 8, 10, cz + 3, cz + 3], k.air);
+  // Slits to the front, the road side and the yard, in two storeys.
+  const out = Math.sign(cx);
+  const storeys = height > 12 ? [2, 10] : [2];
+  for (const y of storeys) {
+    k.box([cx, cx, y, y + 2, cz + 3, cz + 3], m.bars);
+    set(cx, y - 1, cz + 3, m.frame);
+    k.box([cx + out * 3, cx + out * 3, y, y + 2, cz - 1, cz - 1], m.bars);
+    set(cx + out * 3, y - 1, cz - 1, m.frame);
+  }
+  if (height > 12) k.box([cx, cx, 11, 12, cz - 3, cz - 3], m.bars);
 }
 
 /** Foundation and paved floor. */
@@ -86,13 +99,69 @@ function yardWalls(k: Kit): void {
     const side = Math.abs(x) >= 7;
     const back = z <= -7;
     if (!side && !back) return;
+    if (back && Math.abs(x) <= 4) return;
     const fall = (x + 8) / 16 + (6 - z) / 28;
     const top = standing(k, x, z) - Math.round(fall * 4);
-    if (y > top) return;
+    if (y > Math.max(top, 2)) return;
     const pier = onPier(x, z);
     if (!pier && y > 0 && y < 6 && (z === -8 || Math.abs(x) === 8)) return;
-    set(x, y, z, pier ? m.frame : y === 4 ? m.pale : m.tuff);
+    set(x, y, z, pier || y === 4 ? m.frame : m.tuff);
   });
+}
+
+/** The back left corner still stands: a square turret with a stepped head. */
+function rearCorner(k: Kit): void {
+  const { m, set } = k;
+  k.each([-9, -5, -2, 13, -9, -5], (x, y, z) => {
+    const rim = x === -9 || x === -5 || z === -9 || z === -5;
+    if (rim && y < 9) return;
+    const wear = k.ctx.noise(x * 2, z * 2, { scale: 4, salt: 14 }) * 5;
+    if (y > 13 - Math.round(wear) + (x + z < -15 ? 2 : 0)) return;
+    if (y === 9 && rim) {
+      set(
+        x,
+        y,
+        z,
+        k.stair("tuff_brick_stairs", INWARD[sideOf(x, z, -7, -7)], "top"),
+      );
+      return;
+    }
+    if (!rim && y > 10) return;
+    set(x, y, z, rim && y === 10 ? m.pale : m.tuff);
+  });
+  for (const [x, z] of [
+    [-8, -7],
+    [-7, -8],
+  ] as const) {
+    k.box([x, x, 3, 6, z, z], k.air);
+    set(x, 2, z, m.frame);
+  }
+  k.box([-7, -7, 3, 6, -7, -7], m.deep);
+}
+
+/** How high a stone of the rear arch sits, and whether it survived. */
+function onRearArch(x: number, y: number): boolean {
+  const a = Math.abs(x);
+  if (a >= 3) return y <= (x < 0 ? 8 : 6);
+  // The crown of the arch fell; the left half still springs toward it.
+  return x < 1 && y >= 7 - a && y <= 8 - Math.max(0, x + 1);
+}
+
+/** The broken arch that led out of the back of the yard. */
+function rearArch(k: Kit): void {
+  const { m, set } = k;
+  k.each([-4, 4, 0, 8, -8, -7], (x, y, z) => {
+    if (!onRearArch(x, y)) return;
+    const a = Math.abs(x);
+    set(x, y, z, a === 3 || (a < 3 && y === 7 - a) ? m.frame : m.tuff);
+  });
+  for (const [x, z, id] of [
+    [1, -6, "tuff_bricks"],
+    [2, -5, "tuff_brick_slab"],
+    [2, -6, "polished_tuff_slab"],
+    [-2, -6, "polished_tuff_slab"],
+  ] as const)
+    set(x, 0, z, k.mat.block(id));
 }
 
 /** The gate arch narrows to a point at y 5. */
@@ -137,7 +206,7 @@ function towerContents(k: Kit): void {
   const { m, mat, set } = k;
   for (const sx of [-1, 1]) {
     k.box([6 * sx, 6 * sx, 0, 1, 2, 4], k.air);
-    set(6 * sx, 2, 3, m.pale);
+    set(6 * sx, 2, 3, m.frame);
   }
   for (let y = 0; y <= 9; y += 1)
     set(-8, y, 6, mat.block("ladder", { facing: "east" }));
@@ -152,23 +221,41 @@ function towerContents(k: Kit): void {
   set(-5, 0, 7, m.lamp);
 }
 
+/** The sign of the house: a small spire that hangs point down over the stair. */
+function hangingSpire(k: Kit): void {
+  const { m, set } = k;
+  k.box([-4, 4, 7, 7, -4, -4], m.dark);
+  set(4, 6, -4, m.frame);
+  k.solid(
+    [-1, 1, 4, 6, -5, -3],
+    (x, y, z) => Math.abs(x) + Math.abs(z + 4) <= Math.max(0, y - 4),
+    {
+      material: m.roof,
+      stairs: "deepslate_tile_stairs",
+      centre: [0, -4],
+    },
+  );
+  set(0, 3, -4, m.pale);
+  set(0, 2, -4, m.lampHung);
+}
+
 /** The opening: two posts still carry a broken lintel. */
 function shaftOpening(k: Kit): void {
   const { m, set } = k;
   shaftLining(k, -8);
-  spiral(k, -8);
-  stairRail(k, 0);
+  shaftHead(k, -8);
+  stairHead(k, 0, STYLE);
   for (const [x, z, h] of [
     [-4, -4, 6],
     [4, -4, 5],
   ] as const) {
     k.box([x, x, 0, h, z, z], m.frame);
-    set(x, h, z, m.pale);
+    set(x, h, z, m.frame);
   }
   // The towers are cut back beside the steps, so the yard can be reached.
   for (const x of [-4, 4]) {
     k.box([x, x, 0, 2, 4, 4], k.air);
-    set(x, 3, 4, m.pale);
+    set(x, 3, 4, m.frame);
   }
   k.box([-4, -4, 7, 7, -4, 4], m.dark);
   for (const z of [-3, 3])
@@ -183,7 +270,7 @@ function shaftOpening(k: Kit): void {
       ),
     );
   k.pendant(-4, 6, 0, 1);
-  k.box([-3, 0, 7, 7, -4, -4], m.dark);
+  hangingSpire(k);
 }
 
 /** Rubble in the yard, and the step and beacons by the road. */
@@ -196,7 +283,7 @@ function yardDetails(k: Kit): void {
     [5, -3, "tuff_bricks"],
     [6, -5, "calcite"],
     [3, -6, "tuff_brick_stairs"],
-    [6, 0, "calcite"],
+    [6, 0, "polished_tuff"],
     [-5, -5, "tuff_brick_slab"],
   ] as const)
     set(x, 0, z, mat.block(b));
@@ -214,6 +301,8 @@ export const gate: Part = (ctx, dy = 0) => {
   const k = kit(ctx, dy);
   paving(k);
   yardWalls(k);
+  rearCorner(k);
+  rearArch(k);
   roundTower(k, [-6, 6], 15);
   roundTower(k, [6, 6], 9);
   gateArch(k);

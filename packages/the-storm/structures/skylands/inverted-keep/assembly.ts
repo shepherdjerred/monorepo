@@ -7,15 +7,15 @@ import { cells } from "./lib/cells.ts";
 import { crown } from "./lib/crown.ts";
 import { gate } from "./lib/gate.ts";
 import { hall } from "./lib/hall.ts";
-import { shaft } from "./lib/shaft.ts";
+import { shaftPart } from "./lib/shaft.ts";
 import { tip } from "./lib/tip.ts";
 
 /** A stand-in for the land, so the join with the uneven rock can be judged. */
 function land(ctx: BuildContext): void {
   const rock = ctx.mat.noise(
     [
-      ["stone", 5],
-      ["andesite", 2],
+      ["deepslate", 6],
+      ["cobbled_deepslate", 2],
       ["tuff", 1],
     ],
     { scale: 5 },
@@ -40,8 +40,8 @@ function land(ctx: BuildContext): void {
 
 const build = ((ctx) => {
   gate(ctx, 32);
-  shaft(ctx, 16);
-  shaft(ctx, 8);
+  shaftPart(0)(ctx, 16);
+  shaftPart(1)(ctx, 8);
   crown(ctx, 0);
   hall(ctx, -16);
   cells(ctx, -32);
