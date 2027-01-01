@@ -73,6 +73,7 @@ const APPS_TRAIN_INCLUDE = [
   "packages/experiments/**",
   "packages/test-engine/**",
   "packages/analytics/**",
+  "packages/text/**",
   ...HUB_FRONTEND_DEP_PATHS,
   ...SHARED_FRONTEND_PATHS,
 ] as const;
