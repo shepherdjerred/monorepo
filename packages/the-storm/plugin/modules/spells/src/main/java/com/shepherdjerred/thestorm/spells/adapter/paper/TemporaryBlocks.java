@@ -587,8 +587,8 @@ public final class TemporaryBlocks {
 
   /**
    * {@link #place(List, BlockData, Duration, GuardedPlacement)} for a {@link PassableBlocks} block,
-   * which may go where a creature stands. Recording, crash recovery, reverting and the {@link
-   * TemporaryBlockGuard} protections are exactly those of solid temporary blocks.
+   * which may go where a creature stands. Recording, crash recovery, reverting and the guard
+   * against other changes are exactly those of solid temporary blocks.
    *
    * @throws IllegalArgumentException when {@code placed} is not on the passable allowlist
    */

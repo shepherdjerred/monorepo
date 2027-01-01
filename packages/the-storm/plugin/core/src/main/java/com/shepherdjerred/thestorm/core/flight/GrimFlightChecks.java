@@ -1,9 +1,8 @@
-package com.shepherdjerred.thestorm.skytravel.adapter.grim;
+package com.shepherdjerred.thestorm.core.flight;
 
 import ac.grim.grimac.api.AbstractCheck;
 import ac.grim.grimac.api.GrimAPIProvider;
 import ac.grim.grimac.api.GrimUser;
-import com.shepherdjerred.thestorm.skytravel.app.FlightChecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.world.HeldBlockGuard;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +40,7 @@ final class TemporaryBlockGuardTest {
                   harness.changes))
           .withLoader((world, key) ->
               CompletableFuture.completedFuture(world.getBlockAt(key.x(), key.y(), key.z())));
-  private final TemporaryBlockGuard guard = new TemporaryBlockGuard(blocks);
+  private final HeldBlockGuard guard = new HeldBlockGuard(blocks::holds);
 
   private Block wall;
   private Block plain;

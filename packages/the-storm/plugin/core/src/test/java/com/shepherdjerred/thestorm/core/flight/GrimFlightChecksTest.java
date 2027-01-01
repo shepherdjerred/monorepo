@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.skytravel.adapter.grim;
+package com.shepherdjerred.thestorm.core.flight;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
