@@ -1649,7 +1649,7 @@
     "packages/scout-for-lol/packages/backend/src/customs/anonymize.ts#anonymizeCustomParticipant": 225,
     "packages/scout-for-lol/packages/backend/src/database/design-audit-seed.ts#seedDesignAuditDatabase": 387,
     "packages/scout-for-lol/packages/backend/src/explore/analysis/tools.ts#createAnalysisTools": 385,
-    "packages/scout-for-lol/packages/backend/src/explore/tools/dare-tools.ts#createDareToolExecutors": 221,
+    "packages/scout-for-lol/packages/backend/src/explore/tools/dare-tools.ts#createDareToolExecutors": 210,
     "packages/scout-for-lol/packages/backend/src/league/tasks/cleanup/prune-players.ts#pruneOrphanedPlayers": 202,
     "packages/scout-for-lol/packages/backend/src/report-lake/compactor.ts#<anonymous>": 261,
     "packages/scout-for-lol/packages/backend/src/report-lake/compactor.ts#<anonymous>~2": 236,

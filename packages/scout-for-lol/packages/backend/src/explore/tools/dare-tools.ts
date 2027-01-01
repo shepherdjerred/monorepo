@@ -4,15 +4,17 @@ import {
   deleteDareDraft,
   prepareDareDraft,
   reviseDareDraft,
+  type PreparedDareDraft,
 } from "#src/dares/lifecycle/dare-draft.ts";
 import { createDareConfirmationIntent } from "#src/dares/lifecycle/dare-intent.ts";
 import {
   inspectVisibleDare,
   listVisibleDares,
 } from "#src/dares/presentation/dare-view.ts";
+import type { DareInspection } from "#src/dares/presentation/dare-view-model.ts";
 import { renderDareSqlSemanticProofPlan } from "#src/dares/sql/dare-sql-description.ts";
 import { compileDareSql } from "#src/dares/sql/dare-sql.ts";
-import { prisma } from "#src/database/index.ts";
+import { defaultDareDependencies } from "#src/dares/dare-common.ts";
 import { dareLanguagePayload } from "#src/explore/tools/dare-language.ts";
 import {
   dareDraftChannel,
@@ -20,6 +22,7 @@ import {
 } from "#src/explore/tools/dare-tool-context.ts";
 import { definitionFromTool } from "#src/explore/tools/dare-tool-definition-resolution.ts";
 import {
+  dareCardResult,
   dareDomainResult,
   dareToolResult,
 } from "#src/explore/tools/dare-tool-result.ts";
@@ -33,10 +36,46 @@ import {
   DareScoutQlToolInputSchema,
   ReviseDareToolInputSchema,
 } from "#src/explore/tools/dare-tool-schemas.ts";
+import type { DareDraftResult } from "@scout-for-lol/data/model/dares/dare-tool-card.ts";
 
 const result = dareToolResult;
 const safeDomainResult = dareDomainResult;
+
+/** The card for a saved draft, whether it is new or a revision. */
+function savedDraft(saved: {
+  dareId: number;
+  revision: number;
+  draft: PreparedDareDraft;
+}): DareDraftResult {
+  const { draft } = saved;
+  return {
+    dareId: saved.dareId,
+    revision: saved.revision,
+    canonicalScoutQl: draft.compilation.canonicalSql,
+    queryHash: draft.compilation.queryHash,
+    originalText: draft.originalText,
+    plainLanguage: draft.plainLanguage,
+    semanticProofPlan: renderDareSqlSemanticProofPlan(draft.compilation),
+    preview: draft.preview,
+    sqlIsBinding: true,
+    targetAliases: draft.targets.map((target) => target.alias),
+  };
+}
+
+/** What a person is agreeing to when they confirm an action on a Dare. */
+function dareTerms(dare: DareInspection) {
+  return {
+    originalText: dare.originalText,
+    plainLanguage: dare.plainLanguage,
+    canonicalScoutQl: dare.canonicalScoutQl,
+    semanticProofPlan: dare.semanticProofPlan,
+    sqlIsBinding: true as const,
+    targetAliases: dare.targets.map((target) => target.alias),
+  };
+}
+
 function createDareReadExecutors(input: DareExploreToolsInput) {
+  const { prismaClient } = input.dependencies ?? defaultDareDependencies;
   return {
     list: (raw: unknown) =>
       input.track("list_dares", async () => {
@@ -48,7 +87,7 @@ function createDareReadExecutors(input: DareExploreToolsInput) {
             scope: parsed.scope,
             ...(parsed.search === undefined ? {} : { search: parsed.search }),
           },
-          prisma,
+          prismaClient,
         );
         return result(
           "listed",
@@ -65,7 +104,7 @@ function createDareReadExecutors(input: DareExploreToolsInput) {
             serverId: input.capability.serverId,
             viewerDiscordId: input.requesterId,
           },
-          prisma,
+          prismaClient,
         );
         return dare === null
           ? result("not_found", "That dare is not visible to this user.", null)
@@ -74,12 +113,13 @@ function createDareReadExecutors(input: DareExploreToolsInput) {
   };
 }
 export function createDareToolExecutors(input: DareExploreToolsInput) {
+  const dependencies = input.dependencies ?? defaultDareDependencies;
   let shortlistPromise: ReturnType<typeof buildDareShortlist> | undefined;
   const shortlist = () => {
     shortlistPromise ??= buildDareShortlist(
       input.capability.serverId,
       input.requesterId,
-      prisma,
+      dependencies.prismaClient,
     );
     return shortlistPromise;
   };
@@ -179,70 +219,62 @@ export function createDareToolExecutors(input: DareExploreToolsInput) {
       }),
     create: (raw: unknown) =>
       input.track("create_dare_draft", async () => {
-        const created = await createDareDraft({
-          ...(await definition(raw)),
-          serverId: input.capability.serverId,
-          channelId: dareDraftChannel(input),
-          challengerDiscordId: input.requesterId,
-          originConversationId: input.conversationId,
-        });
+        const created = await createDareDraft(
+          {
+            ...(await definition(raw)),
+            serverId: input.capability.serverId,
+            channelId: dareDraftChannel(input),
+            challengerDiscordId: input.requesterId,
+            originConversationId: input.conversationId,
+          },
+          dependencies,
+        );
         if (created.kind !== "created") {
           return safeDomainResult(created, "The dare draft was not created.");
         }
-        return result("created", "The private SQL dare draft was saved.", {
-          dareId: created.dareId,
-          revision: created.revision,
-          canonicalScoutQl: created.draft.compilation.canonicalSql,
-          queryHash: created.draft.compilation.queryHash,
-          originalText: created.draft.originalText,
-          plainLanguage: created.draft.plainLanguage,
-          semanticProofPlan: renderDareSqlSemanticProofPlan(
-            created.draft.compilation,
-          ),
-          preview: created.draft.preview,
-          sqlIsBinding: true,
-          targetAliases: created.draft.targets.map((target) => target.alias),
+        return dareCardResult({
+          kind: "created",
+          message: "The private SQL dare draft was saved.",
+          data: savedDraft(created),
         });
       }),
     revise: (raw: unknown) =>
       input.track("revise_dare_draft", async () => {
         const parsed = ReviseDareToolInputSchema.parse(raw);
-        const revised = await reviseDareDraft({
-          dareId: parsed.dareId,
-          serverId: input.capability.serverId,
-          challengerDiscordId: input.requesterId,
-          expectedRevision: parsed.expectedRevision,
-          definition: definitionFromTool(parsed, await shortlist()),
-        });
+        const revised = await reviseDareDraft(
+          {
+            dareId: parsed.dareId,
+            serverId: input.capability.serverId,
+            challengerDiscordId: input.requesterId,
+            expectedRevision: parsed.expectedRevision,
+            definition: definitionFromTool(parsed, await shortlist()),
+          },
+          dependencies,
+        );
         if (revised.kind !== "revised") {
           return safeDomainResult(revised, "The dare draft was not revised.");
         }
-        return result("revised", "A new private SQL revision was saved.", {
-          dareId: revised.dareId,
-          revision: revised.revision,
-          canonicalScoutQl: revised.draft.compilation.canonicalSql,
-          queryHash: revised.draft.compilation.queryHash,
-          originalText: revised.draft.originalText,
-          plainLanguage: revised.draft.plainLanguage,
-          semanticProofPlan: renderDareSqlSemanticProofPlan(
-            revised.draft.compilation,
-          ),
-          preview: revised.draft.preview,
-          sqlIsBinding: true,
+        return dareCardResult({
+          kind: "revised",
+          message: "A new private SQL revision was saved.",
+          data: savedDraft(revised),
         });
       }),
     ...createDareReadExecutors(input),
     prepareAction: (raw: unknown) =>
       input.track("prepare_dare_action", async () => {
         const parsed = DareActionToolInputSchema.parse(raw);
-        const intent = await createDareConfirmationIntent({
-          dareId: parsed.dareId,
-          serverId: input.capability.serverId,
-          actorDiscordId: input.requesterId,
-          expectedRevision: parsed.expectedRevision,
-          payload: parsed.payload,
-          idempotencyKey: globalThis.crypto.randomUUID(),
-        });
+        const intent = await createDareConfirmationIntent(
+          {
+            dareId: parsed.dareId,
+            serverId: input.capability.serverId,
+            actorDiscordId: input.requesterId,
+            expectedRevision: parsed.expectedRevision,
+            payload: parsed.payload,
+            idempotencyKey: globalThis.crypto.randomUUID(),
+          },
+          dependencies,
+        );
         const dare =
           intent.kind === "intent_created"
             ? await inspectVisibleDare(
@@ -251,41 +283,37 @@ export function createDareToolExecutors(input: DareExploreToolsInput) {
                   serverId: input.capability.serverId,
                   viewerDiscordId: input.requesterId,
                 },
-                prisma,
+                dependencies.prismaClient,
               )
             : null;
         return intent.kind === "intent_created"
-          ? result(
-              "confirmation_required",
-              "The action is ready for explicit confirmation and expires in ten minutes.",
-              {
+          ? dareCardResult({
+              kind: "confirmation_required",
+              message:
+                "The action is ready for explicit confirmation and expires in ten minutes.",
+              data: {
                 intentId: intent.intentId,
                 action: intent.action,
                 expiresAt: intent.expiresAt.toISOString(),
                 dareId: parsed.dareId,
                 revision: parsed.expectedRevision,
-                ...(dare === null
-                  ? {}
-                  : {
-                      originalText: dare.originalText,
-                      plainLanguage: dare.plainLanguage,
-                      canonicalScoutQl: dare.canonicalScoutQl,
-                      semanticProofPlan: dare.semanticProofPlan,
-                      sqlIsBinding: true,
-                    }),
+                ...(dare === null ? {} : dareTerms(dare)),
               },
-            )
+            })
           : safeDomainResult(intent, "The action could not be prepared.");
       }),
     deleteDraft: (raw: unknown) =>
       input.track("delete_dare_draft", async () => {
         const parsed = DareDeleteToolInputSchema.parse(raw);
-        const deleted = await deleteDareDraft({
-          dareId: parsed.dareId,
-          serverId: input.capability.serverId,
-          challengerDiscordId: input.requesterId,
-          expectedRevision: parsed.expectedRevision,
-        });
+        const deleted = await deleteDareDraft(
+          {
+            dareId: parsed.dareId,
+            serverId: input.capability.serverId,
+            challengerDiscordId: input.requesterId,
+            expectedRevision: parsed.expectedRevision,
+          },
+          dependencies,
+        );
         return safeDomainResult(
           deleted,
           deleted.kind === "deleted"

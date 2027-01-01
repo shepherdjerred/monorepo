@@ -5,6 +5,7 @@ import {
   type CreationIntentKind,
   type DiscordGuildId,
 } from "@scout-for-lol/data";
+import type { DareAction } from "@scout-for-lol/data/model/dares/dare-tool-card.ts";
 
 /**
  * How a confirmation's server answer is presented, for every intent family.
@@ -22,13 +23,6 @@ import {
  * from two places, only one of which is typed.
  */
 
-export type DareIntentAction =
-  | "fund"
-  | "accept"
-  | "decline"
-  | "contribute"
-  | "cancel";
-
 /** The presentation-facing verdict shared by every confirmation card. */
 export type IntentConfirmationOutcome = {
   status: "confirmed" | "failed";
@@ -45,20 +39,13 @@ function kindOf(value: unknown): string | null {
   return KindResultSchema.safeParse(value).data?.kind ?? null;
 }
 
-function expectedKind(action: DareIntentAction): string {
-  switch (action) {
-    case "fund":
-      return "funded";
-    case "accept":
-      return "accepted";
-    case "decline":
-      return "declined";
-    case "contribute":
-      return "contributed";
-    case "cancel":
-      return "cancelled";
-  }
-}
+/** What the server calls each action once it has happened. */
+const DONE_KIND: Record<DareAction, string> = {
+  publish: "published",
+  accept: "accepted",
+  decline: "declined",
+  cancel: "cancelled",
+};
 
 function nestedResult(value: unknown): unknown {
   return NestedResultSchema.safeParse(value).data?.result ?? null;
@@ -71,11 +58,11 @@ function deliveryWarning(value: unknown): string | null {
 }
 
 export function classifyDareIntentConfirmation(
-  action: DareIntentAction,
+  action: DareAction,
   result: unknown,
 ): IntentConfirmationOutcome {
   const kind = kindOf(result);
-  const expected = expectedKind(action);
+  const expected = DONE_KIND[action];
   if (kind === expected) {
     return {
       status: "confirmed",
@@ -99,7 +86,7 @@ export function classifyDareIntentConfirmation(
   return {
     status: "failed",
     message: failureKind.replaceAll("_", " "),
-    retryable: kind === "insufficient" || kind === "feature_disabled",
+    retryable: kind === "feature_disabled",
     deliveryWarning: null,
   };
 }

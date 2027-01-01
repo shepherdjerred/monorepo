@@ -12,7 +12,7 @@ import type { FactRow } from "#src/lib/explore/explore-intent-facts.ts";
  * `confirmationCardState`, where it is tested without a renderer.
  */
 export function IntentPanel(props: {
-  readonly state: ConfirmationCardState | "draft";
+  readonly state: ConfirmationCardState | "draft" | "past";
   readonly title: string;
   /** Where it stands: "Not started", "Created", "Draft". */
   readonly status: string;

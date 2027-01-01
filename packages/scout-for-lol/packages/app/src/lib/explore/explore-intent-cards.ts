@@ -7,6 +7,10 @@ import {
   type DiscordChannelId,
   type ExploreTraceEntry,
 } from "@scout-for-lol/data";
+import {
+  DareConfirmationResultSchema,
+  DareDraftResultSchema,
+} from "@scout-for-lol/data/model/dares/dare-tool-card.ts";
 import type { ScoutAnalyticsEvent } from "#src/lib/analytics-events.ts";
 import type { CreatedEntity } from "#src/lib/intent-confirmation.ts";
 
@@ -24,38 +28,37 @@ import type { CreatedEntity } from "#src/lib/intent-confirmation.ts";
  * needs a renderer.
  */
 
-const DareDraftDataSchema = z.strictObject({
-  dareId: z.number().int().positive(),
-  revision: z.number().int().positive(),
-  canonicalScoutQl: z.string().min(1),
-  plainLanguage: z.string().min(1),
-  semanticProofPlan: z.string().min(1),
-  openingStake: z.number().int().positive(),
-  targetAliases: z.array(z.string()),
-  originalText: z.string().min(1).optional(),
-  sqlIsBinding: z.boolean().optional(),
-});
+/**
+ * A draft as a saved chat may hold it. Revisions did not always say who the
+ * Dare is for. The query hash and the trial run stay behind: they are the
+ * agent's, and a card has no use for them.
+ */
+const DareDraftDataSchema = DareDraftResultSchema.omit({
+  queryHash: true,
+  preview: true,
+}).partial({ originalText: true, sqlIsBinding: true, targetAliases: true });
 export type DareDraftCardData = z.infer<typeof DareDraftDataSchema>;
-
-const DareIntentDataSchema = z.strictObject({
-  intentId: z.uuid(),
-  action: z.enum(["fund", "accept", "decline", "contribute", "cancel"]),
-  expiresAt: z.iso.datetime(),
-  dareId: z.number().int().positive(),
-  revision: z.number().int().positive(),
-  originalText: z.string().min(1).optional(),
-  plainLanguage: z.string().min(1).optional(),
-  semanticProofPlan: z.string().min(1).optional(),
-  canonicalScoutQl: z.string().min(1).optional(),
-  sqlIsBinding: z.boolean().optional(),
-});
-export type DareIntentCardData = z.infer<typeof DareIntentDataSchema>;
+export type DareIntentCardData = z.infer<typeof DareConfirmationResultSchema>;
 
 const DareToolOutputSchema = z.strictObject({
   kind: z.string(),
   message: z.string(),
   data: z.json().nullable(),
 });
+
+/**
+ * Dares once carried a stake. Those cards are only in saved chats, and are
+ * shown as what they were: nothing in them can be started any more.
+ */
+const StakedDraftSchema = DareDraftDataSchema.extend({
+  openingStake: z.number().int().positive(),
+});
+const StakeActionSchema = DareConfirmationResultSchema.extend({
+  action: z.enum(["fund", "contribute"]),
+});
+export type PastDareCardData =
+  | { was: "draft"; dare: z.infer<typeof StakedDraftSchema> }
+  | { was: "action"; dare: z.infer<typeof StakeActionSchema> };
 
 /**
  * A prepare tool's proposal. Strict, and `intent` is non-nullable here on
@@ -80,20 +83,38 @@ export type CreationIntentCardData = z.infer<
 export type IntentCard =
   | { kind: "dare_draft"; data: DareDraftCardData }
   | { kind: "dare_intent"; data: DareIntentCardData }
+  | { kind: "dare_past"; data: PastDareCardData }
   | { kind: "creation_intent"; data: CreationIntentCardData };
+
+function draftCard(data: unknown): IntentCard | null {
+  const staked = StakedDraftSchema.safeParse(data);
+  if (staked.success)
+    return { kind: "dare_past", data: { was: "draft", dare: staked.data } };
+  const draft = DareDraftDataSchema.safeParse(data);
+  return draft.success ? { kind: "dare_draft", data: draft.data } : null;
+}
+
+function actionCard(data: unknown): IntentCard | null {
+  const intent = DareConfirmationResultSchema.safeParse(data);
+  if (intent.success) return { kind: "dare_intent", data: intent.data };
+  const stake = StakeActionSchema.safeParse(data);
+  return stake.success
+    ? { kind: "dare_past", data: { was: "action", dare: stake.data } }
+    : null;
+}
 
 function dareCard(
   output: z.infer<typeof DareToolOutputSchema>,
 ): IntentCard | null {
-  if (output.kind === "created" || output.kind === "revised") {
-    const draft = DareDraftDataSchema.safeParse(output.data);
-    return draft.success ? { kind: "dare_draft", data: draft.data } : null;
+  switch (output.kind) {
+    case "created":
+    case "revised":
+      return draftCard(output.data);
+    case "confirmation_required":
+      return actionCard(output.data);
+    default:
+      return null;
   }
-  if (output.kind === "confirmation_required") {
-    const intent = DareIntentDataSchema.safeParse(output.data);
-    return intent.success ? { kind: "dare_intent", data: intent.data } : null;
-  }
-  return null;
 }
 
 function cardFromToolOutput(value: unknown): IntentCard | null {
@@ -117,9 +138,21 @@ export function intentCardsFromTrace(trace: ExploreTraceEntry[]): IntentCard[] {
 
 /** Stable identity for a card in the rendered list. */
 export function intentCardKey(card: IntentCard): string {
-  return card.kind === "dare_draft"
-    ? `dare-draft-${card.data.dareId.toString()}-${card.data.revision.toString()}`
-    : card.data.intentId;
+  switch (card.kind) {
+    case "dare_draft":
+      return draftKey(card.data);
+    case "dare_past":
+      return card.data.was === "draft"
+        ? draftKey(card.data.dare)
+        : card.data.dare.intentId;
+    case "dare_intent":
+    case "creation_intent":
+      return card.data.intentId;
+  }
+}
+
+function draftKey(draft: { dareId: number; revision: number }): string {
+  return `dare-draft-${draft.dareId.toString()}-${draft.revision.toString()}`;
 }
 
 /** The five states one confirmation card can be read in. */

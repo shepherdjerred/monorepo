@@ -107,7 +107,7 @@ describe("ExploreTranscript", () => {
               ],
               rows: [
                 {
-                  label: "Faker",
+                  label: "RiverQuartz",
                   values: [{ column: "win_rate", value: 0.5833 }],
                 },
               ],
@@ -119,7 +119,7 @@ describe("ExploreTranscript", () => {
       />,
     );
     expect(markup).toContain("Player");
-    expect(markup).toContain("Faker");
+    expect(markup).toContain("RiverQuartz");
     expect(markup).toContain("58.3%");
     expect(markup).not.toContain(">Row<");
   });
@@ -394,10 +394,10 @@ describe("Explore Dare transcript cards", () => {
               dareId: 42,
               revision: 1,
               canonicalScoutQl: "WITH eligible_games AS (...) SELECT achieved",
-              plainLanguage: "One game: Virmel gets 8 CS/min on Twisted Fate.",
+              plainLanguage:
+                "One game: Oakheart gets 8 CS/min on Twisted Fate.",
               semanticProofPlan: "Evaluate the same eligible match.",
-              openingStake: 20,
-              targetAliases: ["Virmel"],
+              targetAliases: ["Oakheart"],
             },
           },
           byteLength: 400,
@@ -425,7 +425,7 @@ describe("Explore Dare transcript cards", () => {
 
     expect(ownerPersisted).toContain("Dare #42 draft");
     expect(ownerStreaming).toContain("Dare #42 draft");
-    expect(ownerPersisted).toContain("One game: Virmel gets 8 CS/min");
+    expect(ownerPersisted).toContain("One game: Oakheart gets 8 CS/min");
     expect(shared).not.toContain("Dare #42 draft");
   });
 

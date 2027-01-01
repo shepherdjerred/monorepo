@@ -4,6 +4,7 @@ import { ExploreCreationIntentCard } from "#src/components/explore/intent/explor
 import {
   ExploreDareDraftCard,
   ExploreDareIntentCard,
+  ExplorePastDareCard,
 } from "#src/components/explore/intent/explore-dare-intent-card.tsx";
 import {
   intentCardKey,
@@ -25,6 +26,8 @@ function IntentCardBody(props: { card: IntentCard }) {
       return <ExploreDareDraftCard draft={props.card.data} />;
     case "dare_intent":
       return <ExploreDareIntentCard intent={props.card.data} />;
+    case "dare_past":
+      return <ExplorePastDareCard past={props.card.data} />;
     case "creation_intent":
       return <ExploreCreationIntentCard intent={props.card.data} />;
   }

@@ -75,7 +75,7 @@ export function createDareExploreTools(input: DareExploreToolsInput) {
     }),
     prepare_dare_action: tool({
       description:
-        "Prepare a revision-bound confirmation intent for fund, accept, decline, contribute, or cancel. This does not perform the action; the user must confirm the returned single-use intent within ten minutes.",
+        "Prepare a revision-bound confirmation intent for publish, accept, decline, or cancel. This does not perform the action; the user must confirm the returned single-use intent within ten minutes.",
       inputSchema: DareActionToolInputSchema,
       outputSchema: DareToolResultSchema,
       execute: (raw) => executors.prepareAction(raw),
