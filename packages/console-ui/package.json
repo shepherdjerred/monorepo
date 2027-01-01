@@ -30,6 +30,8 @@
     "@tanstack/react-virtual": "catalog:",
     "clsx": "catalog:",
     "lucide-react": "catalog:",
+    "react-markdown": "catalog:",
+    "remark-gfm": "catalog:",
     "uplot": "catalog:",
     "zod": "catalog:"
   },

@@ -1,13 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { formatAge, formatBytes, formatClock } from "./format.ts";
+import { formatAge, formatClock } from "./format.ts";
 
 describe("format", () => {
-  test("bytes", () => {
-    expect(formatBytes(0)).toBe("0 B");
-    expect(formatBytes(1536)).toBe("1.5 KB");
-    expect(formatBytes(300 * 1024 * 1024)).toBe("300 MB");
-  });
-
   test("age", () => {
     const now = Date.parse("2026-11-26T12:00:00Z");
     expect(formatAge("2026-11-26T11:59:40Z", now)).toBe("just now");

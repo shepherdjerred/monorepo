@@ -17,7 +17,6 @@ import { reportsKeys } from "./reports-api.ts";
 import {
   automationModeMeta,
   dayCellLabel,
-  formatDuration,
   parseReportsFeedParams,
 } from "./reports-format.ts";
 import { buildReportsKpis, ReportsPage } from "./reports-page.tsx";
@@ -117,9 +116,6 @@ describe("Reports URL parsing and formatting helpers", () => {
         runCount: 1,
       }),
     ).toBe("Nov 21: Quiet in Hub, clear (1 run)");
-    expect(formatDuration("2026-11-22T18:00:00Z", "2026-11-22T18:02:15Z")).toBe(
-      "2m 15s",
-    );
   });
 });
 

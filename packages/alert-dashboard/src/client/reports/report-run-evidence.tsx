@@ -1,4 +1,9 @@
-import { CopyButton, Section, Chip } from "@shepherdjerred/console-ui";
+import {
+  CopyButton,
+  Section,
+  Chip,
+  formatDurationBetween,
+} from "@shepherdjerred/console-ui";
 import { toneProps } from "#client/visuals/pill.ts";
 import type { ReportEvidenceReceiptV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { ExternalLinkIcon } from "lucide-react";
@@ -8,7 +13,6 @@ import type { ReportRunDetail } from "#shared/reports-schema";
 
 import {
   deliveryStatusMeta,
-  formatDuration,
   formatPacificFull,
   formatPacificShort,
   verdictLabel,
@@ -201,7 +205,7 @@ export function ProvenanceAndHistoryPanel({
           <div>
             <dt>Duration</dt>
             <dd className="mono">
-              {formatDuration(report.startedAt, report.completedAt)}
+              {formatDurationBetween(report.startedAt, report.completedAt)}
             </dd>
           </div>
           <div>

@@ -4,6 +4,7 @@ import {
   formatBytes,
   formatCount,
   formatDuration,
+  formatDurationBetween,
   formatExact,
   formatPercent,
   formatRelative,
@@ -104,6 +105,21 @@ describe("formatDuration", () => {
 
   test("has an ISO form for <time dateTime>", () => {
     expect(durationIso(2 * HOUR + 14 * MINUTE)).toBe("PT2H14M");
+  });
+
+  test("formats the span between two moments and clamps reversed bounds", () => {
+    expect(
+      formatDurationBetween("2026-11-22T18:00:00Z", "2026-11-22T18:02:15Z"),
+    ).toBe("2m 15s");
+    expect(
+      formatDurationBetween("2026-11-22T18:00:00Z", "2026-11-22T18:00:00Z"),
+    ).toBe("0ms");
+    expect(
+      formatDurationBetween("2026-11-22T18:02:15Z", "2026-11-22T18:00:00Z"),
+    ).toBe("0ms");
+    expect(
+      formatDurationBetween(new Date(at(2 * HOUR + 14 * MINUTE)), NOW),
+    ).toBe("2h 14m");
   });
 });
 
