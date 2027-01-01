@@ -10,28 +10,37 @@ import {
   caseId,
   caseNumber,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import {
+  needsTrackerReview,
+  type TrackerLifecycleReader,
+} from "@shepherdjerred/ops-model/support/tracker-lifecycle.ts";
 import { z } from "zod";
 
 export const TrackerFollowupsSchema = z.strictObject({
   trackerId: TrackerIdSchema,
   cursor: CaseIdSchema.optional(),
 });
+type FollowupCursor = Pick<z.output<typeof TrackerFollowupsSchema>, "cursor">;
 
 const pageSize = 20;
 
 export async function trackerFollowups(
   db: PrismaClient,
-  { trackerId, cursor }: z.output<typeof TrackerFollowupsSchema>,
+  input: z.output<typeof TrackerFollowupsSchema> | FollowupCursor,
 ) {
+  const { cursor } = input;
   const rows = await db.supportCase.findMany({
     where: {
-      trackerId,
+      ...("trackerId" in input
+        ? { trackerId: input.trackerId }
+        : { trackerId: { not: null }, state: { not: "resolved" } }),
       ...(cursor === undefined ? {} : { number: { lt: caseNumber(cursor) } }),
     },
     orderBy: { number: "desc" },
     take: pageSize + 1,
     select: {
       number: true,
+      trackerId: true,
       product: true,
       environment: true,
       channel: true,
@@ -50,6 +59,7 @@ export async function trackerFollowups(
     const reply = messages[0];
     return {
       id: caseId(row.number),
+      trackerId: TrackerIdSchema.parse(row.trackerId),
       product: ProductSchema.parse(row.product),
       environment: EnvironmentSchema.parse(row.environment),
       channel: ChannelSchema.parse(row.channel),
@@ -72,4 +82,41 @@ export async function trackerFollowups(
     items,
     nextCursor: rows.length > pageSize ? (items.at(-1)?.id ?? null) : null,
   };
+}
+
+export async function trackerFollowupQueue(
+  db: PrismaClient,
+  input: FollowupCursor,
+  reader: TrackerLifecycleReader | undefined,
+) {
+  const page = await trackerFollowups(db, input);
+  if (reader === undefined) {
+    return {
+      items: [],
+      nextCursor: page.nextCursor,
+      unavailable: page.items.length,
+    };
+  }
+  const trackerIds = [...new Set(page.items.map(({ trackerId }) => trackerId))];
+  const statuses = await Promise.allSettled(
+    trackerIds.map(async (id) => [id, await reader(id)] as const),
+  );
+  const statusById = new Map(
+    statuses.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : [],
+    ),
+  );
+  let unavailable = 0;
+  const items = page.items.flatMap((item) => {
+    const terminal = statusById.get(item.trackerId);
+    if (terminal === undefined || terminal === null) {
+      unavailable++;
+      return [];
+    }
+    return terminal.kind !== "other" &&
+      needsTrackerReview(terminal, item.lastReply)
+      ? [{ ...item, terminal }]
+      : [];
+  });
+  return { items, nextCursor: page.nextCursor, unavailable };
 }

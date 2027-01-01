@@ -40,6 +40,7 @@ import type {
 import { CaseDetail } from "./case-detail.tsx";
 import { NewCase } from "./case-form.tsx";
 import { CaseQueue, useQueue } from "./case-queue.tsx";
+import { TrackerFollowupQueue } from "./tracker-followup-queue.tsx";
 import { loadFailed, protectedResult, viewCount } from "./inbox-data.ts";
 import {
   inboxHref,
@@ -312,10 +313,12 @@ function SupportHome(): React.JSX.Element {
   });
   const principal = Loaded.fromQueryOutcome(identity);
   const scope = operatorScope(identity.data);
+  const isTrackerFollowups = search.view === "tracker-followups";
+  const title = isTrackerFollowups ? "Tracker follow-ups" : "Support inbox";
   const placeholder = (
     <InboxShell search={search} counts={undefined}>
       <main id="main" tabIndex={-1}>
-        <HeaderBar title="Support inbox" titleId="main-heading" />
+        <HeaderBar title={title} titleId="main-heading" />
         <LoadingBlock
           values={{ principal }}
           fallback={<State kind="loading">Checking access…</State>}
@@ -345,9 +348,17 @@ function SupportHome(): React.JSX.Element {
   );
   return (
     <>
-      <title>Support inbox</title>
+      <title>{title}</title>
       {scope === undefined ? (
         placeholder
+      ) : isTrackerFollowups ? (
+        <InboxShell search={search} counts={undefined}>
+          <TrackerFollowupQueue
+            key={scope}
+            scope={scope}
+            queryQueue={client.trackerFollowupQueue.query}
+          />
+        </InboxShell>
       ) : (
         <OperatorInbox key={scope} scope={scope} search={search} />
       )}
@@ -378,7 +389,11 @@ export function createAppRouter(history?: RouterHistory) {
         ? ["#main-heading"]
         : ["#support-case-start", "#main-heading"];
     }
-    return event.pathChanged ? ["#main-heading"] : [];
+    return event.pathChanged ||
+      (next.view === "tracker-followups") !==
+        (previous.view === "tracker-followups")
+      ? ["#main-heading"]
+      : [];
   });
   return router;
 }

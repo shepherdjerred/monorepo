@@ -14,6 +14,12 @@ reply delivery. Verify the release and open each case to review its reply.
 Tracker completion and cancellation add a review cue to cases without a later
 recorded reply. Failed and unknown deliveries keep the cue visible.
 
+Open **Tracker follow-ups** from the sidebar to find unresolved cases across
+Tracker issues. The queue checks one group of linked cases at a time. Use
+**Check more cases** whenever another group is available, including after an
+empty page. An unavailable status identifies cases the queue could not check.
+Open the case to verify the release and decide whether to approve a reply.
+
 When code drafting is configured, an operator can choose **Draft from code**
 in the reply composer and write a general product question in their own words.
 Leave customer names, messages, links, and attachments out of the question.

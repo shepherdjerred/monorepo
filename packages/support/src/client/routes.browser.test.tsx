@@ -87,6 +87,29 @@ const linkedCase = {
   hasDraft: false,
 } satisfies CaseDetail;
 
+function trackerQueueFixture(input: unknown) {
+  if (typeof input !== "object" || input === null || !("cursor" in input)) {
+    throw new Error("Invalid review queue input");
+  }
+  if (input.cursor === undefined)
+    return { items: [], unavailable: 1, nextCursor: linkedCase.id };
+  return {
+    items: [
+      {
+        id: linkedCase.id,
+        product: linkedCase.product,
+        channel: linkedCase.channel,
+        environment: linkedCase.environment,
+        state: linkedCase.state,
+        trackerId: "AI-301",
+        terminal: { kind: "canceled", closedAt: linkedCase.updatedAt },
+      },
+    ],
+    unavailable: 0,
+    nextCursor: null,
+  };
+}
+
 let cleanup: (() => void) | undefined;
 afterEach(() => {
   cleanup?.();
@@ -193,6 +216,8 @@ async function mount(
                         ? null
                         : (terminal ?? { kind: "other" }),
                   };
+                case "trackerFollowupQueue":
+                  return trackerQueueFixture(op.input);
                 case "trackerFollowups":
                   return {
                     items: [record, linkedCase].map((item) => {
@@ -409,6 +434,34 @@ test("keeps linked cases visible when Tracker has no lifecycle record", async ()
   await expect
     .element(dialog.getByRole("link", { name: "Review SUP-51" }))
     .toBeVisible();
+});
+
+test("reviews Tracker follow-ups across pages without approving a reply", async () => {
+  await setViewport(VIEWPORTS.mobile);
+  const { approvals } = await mount();
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("link", { name: "Tracker follow-ups" }).click();
+  await expect
+    .element(page.getByRole("heading", { name: "Tracker follow-ups" }))
+    .toBeVisible();
+  await expect
+    .element(
+      page.getByText(
+        "Tracker status could not be checked for 1 linked case on this page.",
+      ),
+    )
+    .toBeVisible();
+  await page.getByRole("button", { name: "Check more cases" }).click();
+  await expect
+    .element(page.getByText("AI-301 canceled", { exact: false }))
+    .toBeVisible();
+  await expectNoHorizontalOverflow();
+  await expectNoAxeViolations();
+  await page.getByRole("link", { name: "Review SUP-51" }).click();
+  await expect
+    .element(page.getByRole("heading", { name: linkedCase.title }))
+    .toBeVisible();
+  expect(approvals).toEqual([]);
 });
 
 test("generates a draft from a separate product question and opens it for editing", async () => {

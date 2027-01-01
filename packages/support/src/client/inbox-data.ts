@@ -21,6 +21,7 @@ export function viewCount(
     case "investigating":
     case "waiting-on-customer":
     case "resolved":
+    case "tracker-followups":
       return undefined;
   }
 }

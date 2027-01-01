@@ -103,6 +103,13 @@
     flex-direction: column;
   }
 
+  .support-followup-queue {
+    display: grid;
+    gap: var(--ui-space-4);
+    inline-size: min(100%, 56rem);
+    padding: var(--ui-space-4) var(--ui-gutter);
+  }
+
   .support-detail-back {
     padding: var(--ui-space-2) var(--ui-gutter);
     border-block-end: 1px solid var(--ui-line);

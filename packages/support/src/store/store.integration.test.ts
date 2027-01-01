@@ -1297,3 +1297,58 @@ test("isolates exact Tracker links and exposes only per-case reply metadata", as
   }
   expect(JSON.stringify(result)).not.toMatch(/private follow-up/iu);
 });
+
+test("pages linked Tracker cases and reviews each reply independently", async () => {
+  async function link(trackerId: string) {
+    const ticket = created(await store.ingest(reception()));
+    return store.link(operator, { ...write(ticket), trackerId });
+  }
+
+  const closedAt = "2026-12-30T18:00:00.000Z";
+  const completed = await link("AI-701");
+  const answered = await link("AI-701");
+  await store.approve(operator, {
+    ...write(answered),
+    body: "Synthetic reply",
+  });
+  const canceled = await link("AI-702");
+  const resolved = await link("AI-702");
+  await store.triage(operator, { ...write(resolved), state: "resolved" });
+  await link("AI-703");
+  await link("AI-704");
+  await store.ingest(reception());
+  await Promise.all(Array.from({ length: 20 }, () => link("AI-705")));
+
+  const trackerLifecycle = vi.fn(async (id: string) => {
+    switch (id) {
+      case "AI-701":
+        return { kind: "completed", closedAt } as const;
+      case "AI-702":
+        return { kind: "canceled", closedAt } as const;
+      case "AI-703":
+        return null;
+      case "AI-704":
+        throw new Error("Synthetic Tracker failure");
+      default:
+        return { kind: "other" } as const;
+    }
+  });
+  const first = await store.trackerFollowupQueue({}, trackerLifecycle);
+  expect(first).toMatchObject({ unavailable: 0, items: [] });
+  expect(trackerLifecycle).toHaveBeenCalledExactlyOnceWith("AI-705");
+  if (first.nextCursor === null)
+    throw new Error("Expected another candidate page");
+  const next = await store.trackerFollowupQueue(
+    { cursor: first.nextCursor },
+    trackerLifecycle,
+  );
+  expect(next.items.map(({ id }) => id)).toEqual([canceled.id, completed.id]);
+  expect(next.items.map(({ terminal }) => terminal.kind)).toEqual([
+    "canceled",
+    "completed",
+  ]);
+  expect(next.unavailable).toBe(2);
+  expect(JSON.stringify(next)).not.toMatch(
+    /Private title|Personal conversation|Synthetic reply/iu,
+  );
+});
