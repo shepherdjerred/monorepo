@@ -1,4 +1,4 @@
-import type { Dir } from "@shepherdjerred/mc-build/dsl/types.ts";
+import type { Dir, Material } from "@shepherdjerred/mc-build/dsl/types.ts";
 import { cellBlock } from "./cell-rooms.ts";
 import {
   FACES,
@@ -11,7 +11,13 @@ import {
   type Part,
 } from "./kit.ts";
 import { cornerWindows, middleShell, slits } from "./middle.ts";
-import { arrival, stairHead, type StairStyle } from "./stair.ts";
+import {
+  apron,
+  arrival,
+  stairHead,
+  warderStair,
+  type StairStyle,
+} from "./stair.ts";
 
 const STYLE: StairStyle = {
   tread: "cobbled_deepslate_slab",
@@ -80,7 +86,7 @@ type Spot = { u: number; d: number };
 /** A pen in the back bay: u along the wall, d out from the axis. */
 function backPen(k: Kit) {
   return {
-    column: ({ u, d }: Spot, y0: number, y1: number, id: string) => {
+    column: ({ u, d }: Spot, y0: number, y1: number, id: Material) => {
       const [x, z] = onFace("back", u, d);
       if (y1 >= y0) k.box([x, x, y0, y1, z, z], id);
     },
@@ -91,81 +97,93 @@ function backPen(k: Kit) {
   };
 }
 
-/** The upper lane: along the outer wall, down to the half landing. */
+const BRICK = "deepslate_bricks";
+const FLAG = "polished_deepslate";
+
+/** Four treads down along the outer wall, to the half landing. */
 function upperLane(k: Kit): void {
   const { column, step } = backPen(k);
   const { air } = k;
   for (const [u, y] of [
-    [2, -9],
-    [1, -10],
-    [0, -11],
-    [-1, -12],
+    [1, -9],
+    [0, -10],
+    [-1, -11],
+    [-2, -12],
   ] as const) {
     for (const d of [9, 10]) {
-      column({ u, d }, -16, y - 1, "deepslate_bricks");
+      column({ u, d }, -16, y - 1, BRICK);
       column({ u, d }, y, -3, air);
       step({ u, d }, y, "left");
     }
-    if (u === 2) continue;
     // The wall between the lanes is the parapet of this one.
-    column({ u, d: 8 }, -16, y + 1, "deepslate_bricks");
+    column({ u, d: 8 }, -16, y + 1, BRICK);
     column({ u, d: 8 }, y + 2, y + 3, "iron_bars");
     column({ u, d: 8 }, y + 4, -3, air);
   }
-  for (const d of [8, 9, 10]) {
-    column({ u: -2, d }, -12, -3, air);
-    column({ u: -2, d }, -16, -14, "deepslate_bricks");
-    column({ u: -2, d }, -13, -13, "polished_deepslate");
-  }
-  column({ u: 1, d: 7 }, -8, -8, "iron_bars");
   k.pendant(2, -3, -9, 3);
 }
 
 /** The lower lane: two wide, back along the walk to the floor. */
 function lowerLane(k: Kit): void {
   const { column, step } = backPen(k);
-  for (const d of [6, 7]) {
-    column({ u: -2, d }, -16, -14, "deepslate_bricks");
-    column({ u: -2, d }, -13, -13, "polished_deepslate");
-    column({ u: -2, d }, -12, -10, k.air);
-    column({ u: 2, d }, -16, -10, k.air);
-  }
+  for (const d of [6, 7]) column({ u: 2, d }, -16, -10, k.air);
   for (const [u, y] of [
-    [-1, -13],
-    [0, -14],
-    [1, -15],
-    [2, -16],
+    [-2, -13],
+    [-1, -14],
+    [0, -15],
+    [1, -16],
   ] as const) {
     for (const d of [6, 7]) {
-      column({ u, d }, -16, y - 1, "deepslate_bricks");
+      column({ u, d }, -16, y - 1, BRICK);
       column({ u, d }, y, -10, k.air);
       step({ u, d }, y, "right");
     }
-    if (u === 2) continue;
-    column({ u, d: 5 }, -16, y, "deepslate_bricks");
+    column({ u, d: 5 }, -16, y, BRICK);
     column({ u, d: 5 }, y + 1, y + 2, "iron_bars");
   }
+}
+
+/** Landings two deep at the head and half way down, and the walls that had to
+ * move for them: each takes a strip of the cell next door. */
+function landings(k: Kit): void {
+  const { column } = backPen(k);
+  const { air, m } = k;
+  for (const d of [7, 8, 9, 10]) {
+    const wall = d === 7 ? m.frame : m.deep;
+    column({ u: 2, d }, -8, d === 7 ? -6 : -3, air);
+    column({ u: 3, d }, -8, d === 7 ? -5 : -3, air);
+    for (const u of [2, 3]) column({ u, d }, -9, -9, FLAG);
+    if (d > 7) column({ u: 2, d }, -16, -10, BRICK);
+    column({ u: 4, d }, -8, -3, wall);
+    column({ u: -5, d }, -16, -10, wall);
+  }
+  for (const u of [-4, -3])
+    for (const d of [6, 7, 8, 9, 10]) {
+      column({ u, d }, -16, -14, BRICK);
+      column({ u, d }, -13, -13, FLAG);
+      column({ u, d }, -12, -10, air);
+    }
   // The half landing looks over the walk, so it is railed on two sides.
   for (const spot of [
-    { u: -2, d: 5 },
     { u: -3, d: 5 },
-    { u: -3, d: 6 },
+    { u: -4, d: 5 },
+    { u: -5, d: 5 },
+    { u: -5, d: 6 },
   ]) {
-    column(spot, -16, -13, "deepslate_bricks");
+    column(spot, -16, -13, BRICK);
     column(spot, -12, -11, "iron_bars");
   }
 }
 
 /**
- * The guard stair fills the back bay of both rings. It is the only way between
- * them, so everyone who comes down the keep walks round the well.
+ * The guard stair fills the back bay of both rings. It is the only way down
+ * between them, so everyone who comes down the keep walks round the well.
  */
 function guardStair(k: Kit): void {
   const { column } = backPen(k);
   for (const d of [8, 9, 10])
     for (const u of [-2, -1, 0, 1]) column({ u, d }, -9, -9, k.air);
-  column({ u: 2, d: 7 }, -8, -6, k.air);
-  column({ u: 2, d: 8 }, -16, -10, k.air);
+  landings(k);
   upperLane(k);
   lowerLane(k);
 }
@@ -229,8 +247,10 @@ export const cells: Part = (ctx, dy = 0) => {
   cellBlock(k, -16);
   cellBlock(k, -8);
   guardStair(k);
-  arrival(k, STYLE);
+  arrival(k, STYLE, { open: true });
+  apron(k, STYLE, false);
   watchLight(k);
-  stairHead(k, -16, STYLE);
+  stairHead(k, -16, STYLE, false);
+  warderStair(k, -16, STYLE);
   cageBooms(k);
 };

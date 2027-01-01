@@ -1,6 +1,6 @@
 import { Forge, type Limb, type Part, type Point } from "./form.ts";
 import { boots, kneeWay, standWay } from "./marrow.ts";
-import { inKnee } from "./poses.ts";
+import { inHatch, inKnee } from "./poses.ts";
 import { inTorso } from "./torso.ts";
 import { weather } from "./weather.ts";
 import { armour, DEEP_ICE, ICE, lames, steel, TRIM } from "./plate.ts";
@@ -110,6 +110,7 @@ function leg(f: Forge, ankle: Point, top: Point): void {
 function beyond(hip: number): (at: Point) => boolean {
   return ([x, y, z]) => {
     const up: Point = [x, y - hip, z];
+    if (inHatch(up)) return false;
     const near = up[1] >= 0 && !inKnee(up);
     return y < -4 || near || inTorso(up);
   };
@@ -125,7 +126,7 @@ export const standing: Part = (ctx) => {
   knee(f, [-9.5, 18, 4], 1);
   knee(f, [9.5, 18, -3], 1);
   hips(f, STANDING);
-  boots(f, 8);
+  boots(f, 8, 3);
   standWay(f);
   glacier(f, [
     [[15, -4, -10], 8, [13, 24, -6]],
@@ -165,7 +166,7 @@ export const kneeling: Part = (ctx) => {
   );
   knee(f, [10, 4, 5], 1);
   hips(f, KNEELING);
-  boots(f, 13);
+  boots(f, 13, 11);
   // Two pockets between the thighs and the plates, closed on all sides.
   f.set([-14, 6, -3], "sea_lantern");
   f.set([16, 7, -3], "sea_lantern");

@@ -118,18 +118,31 @@ export function openTurn(
   if (capped) capHead(k, y);
 }
 
+type Landing = {
+  /** False where the stair goes on up, through the ceiling. */
+  capped?: boolean;
+  /** True where the warders' stair comes up through the floor. */
+  open?: boolean;
+};
+
 /**
  * The end of the stair from above: one turn down to a landing half way up the
- * room (feet -8), on a stepped corbel. You leave it at the front; the way on
- * lies across the room.
+ * room (feet -8). You leave it at the front; the way on lies across the room.
  */
-export function arrival(k: Kit, style: StairStyle, capped = true): void {
+export function arrival(
+  k: Kit,
+  style: StairStyle,
+  landing: Landing = {},
+): void {
+  const { capped = true, open = false } = landing;
   k.each([-3, 3, -9, -8, -3, 3], (x, y, z) => {
     const rim = square(x, z) === 3;
     if (y === -9) k.set(x, y, z, rim ? k.m.frame : k.m.floor);
     else if (rim && !(z === 3 && Math.abs(x) <= 1)) k.set(x, y, z, style.rail);
   });
   openTurn(k, -8, style, capped);
+  if (open) return;
+  // It hangs on a stepped corbel.
   k.solid([-2, 2, -12, -10, -2, 2], (x, y, z) => square(x, z) <= 12 + y, {
     material: k.m.dark,
     stairs: "polished_blackstone_brick_stairs",
@@ -138,20 +151,122 @@ export function arrival(k: Kit, style: StairStyle, capped = true): void {
 }
 
 /**
- * The head of the stair down: rails round the hole in a floor and round the
- * open side of its top step. The way in is at the front, at x -1 and 0.
+ * Widens the front of a landing to five, so that the two doors of the warders'
+ * stair open onto it. `corner` closes the turn where a narrower bridge begins.
  */
-export function stairHead(k: Kit, feet: number, style: StairStyle): void {
+export function apron(k: Kit, style: StairStyle, corner: boolean): void {
+  k.each([-3, 3, -9, -6, 4, 5], (x, y, z) => {
+    const edge = Math.abs(x) === 3;
+    if (y === -9) k.set(x, y, z, edge ? k.m.frame : k.m.floor);
+    else if (!edge) k.set(x, y, z, k.air);
+    else if (y === -8) k.set(x, y, z, style.rail);
+  });
+  if (!corner) return;
+  for (const x of [-3, 3]) {
+    k.set(x, -9, 6, k.m.frame);
+    k.set(x, -8, 6, style.rail);
+    k.set(x, -8, 5, k.m.frame);
+    k.set(x, -7, 5, k.m.lamp);
+  }
+}
+
+/**
+ * The head of the stair down: rails round the hole in a floor. The way in is
+ * at the front, at x -1 and 0. Where no warders' stair goes on up from here,
+ * the open side of the top step is railed too.
+ */
+export function stairHead(
+  k: Kit,
+  feet: number,
+  style: StairStyle,
+  ends = true,
+): void {
   k.each([-3, 3, feet, feet, -3, 3], (x, y, z) => {
     if (square(x, z) !== 3 || (z === 3 && (x === -1 || x === 0))) return;
     const corner = Math.abs(x) === 3 && Math.abs(z) === 3;
     k.set(x, y, z, corner ? style.post : style.rail);
     if (corner) k.set(x, y + 1, z, k.m.lamp);
   });
+  if (!ends) return;
   k.box([1, 1, feet, feet, 0, 2], style.rail);
   // A whole block on the newel: past a thin post one could edge round it.
   k.set(0, feet, 0, k.m.dark);
   k.set(0, feet + 1, 0, k.m.lamp);
+}
+
+/** Tops of the warders' treads over the floor, in half blocks. Two whole steps
+ * bring the stair level with the landing a little before the turn is full. */
+const WARDER_TOPS = [2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] as const;
+
+function warderTreads(k: Kit, y: number, style: StairStyle): void {
+  const { m, mat } = k;
+  k.box([-2, 2, y, y + 7, -2, 2], k.air);
+  WARDER_TOPS.forEach((top, s) => {
+    const [x, z] = TREADS[s] ?? [0, 0];
+    const cell = Math.ceil(top / 2) - 1;
+    const slab = mat.block(style.tread, {
+      type: top % 2 === 0 ? "top" : "bottom",
+    });
+    const step = style.tread.replace("_slab", "_stairs");
+    const whole = top - (WARDER_TOPS[s - 1] ?? 0) === 2;
+    const way = s === 0 ? "right" : "back";
+    k.set(x, y + cell, z, whole ? k.stair(step, way, "bottom") : slab);
+    for (const [ox, oz] of outside([x, z])) {
+      if (cell > 0 || (ox === 1 && oz === 3))
+        k.set(ox, y + cell, oz, style.string);
+      const rails = Math.min(cell + 2, 6);
+      if (rails > cell)
+        k.box([ox, ox, y + cell + 1, y + rails, oz, oz], style.rail);
+    }
+  });
+  for (const [x, z, c] of INNER.slice(0, 6))
+    k.set(
+      x,
+      y + c + 1,
+      z,
+      mat.block("polished_deepslate_slab", { type: "top" }),
+    );
+  for (let i = 0; i < 8; i += 1)
+    k.set(0, y + i, 0, i === 3 ? "sea_lantern" : m.dark);
+  // The top: a small floor behind the doors, and the wall beside it.
+  k.box([-2, -1, y + 7, y + 7, 2, 2], m.floor);
+  k.set(-1, y + 7, 1, m.floor);
+  k.box([0, 0, y + 7, y + 7, 1, 2], m.dark);
+}
+
+/** Two iron doors, and the plates that open them from the stair side only. */
+function warderDoors(k: Kit, feet: number): void {
+  const { m, mat } = k;
+  for (const [x, hinge] of [
+    [-1, "left"],
+    [-2, "right"],
+  ] as const) {
+    for (const [dy, half] of ["lower", "upper"].entries())
+      k.set(
+        x,
+        feet + dy,
+        3,
+        mat.block("iron_door", { facing: "south", half, hinge, open: "false" }),
+      );
+    k.set(x, feet + 2, 3, m.frame);
+    k.box([x, x, feet + 3, feet + 5, 3, 3], m.bars);
+    k.set(x, feet, 2, mat.block("polished_blackstone_pressure_plate"));
+  }
+  k.box([-3, -3, feet, feet + 2, 3, 3], m.frame);
+  // Between the two stairs: a wall, with a light over the doors.
+  k.box([0, 0, feet, feet + 6, 1, 1], m.bars);
+  k.box([0, 0, feet, feet + 6, 2, 2], m.dark);
+  k.set(0, feet + 2, 2, "sea_lantern");
+}
+
+/**
+ * The warders' stair: the turn that is missing between the head of the stair
+ * down and the landing above it. Its doors open only for someone who comes up,
+ * so the way down leads through the room and the way back does not.
+ */
+export function warderStair(k: Kit, feet: number, style: StairStyle): void {
+  warderTreads(k, feet, style);
+  warderDoors(k, feet + 8);
 }
 
 /** Lined shaft walls around one turn, with lantern niches. */

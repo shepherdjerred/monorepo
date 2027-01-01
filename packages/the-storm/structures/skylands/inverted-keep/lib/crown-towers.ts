@@ -1,4 +1,5 @@
 /** The four hanging towers of the crown, their bridges and their rooms. */
+import type { Material } from "@shepherdjerred/mc-build/dsl/types.ts";
 import type { Kit } from "./kit.ts";
 
 type Job = "library" | "quarters" | "stores" | "shrine";
@@ -124,6 +125,62 @@ function bridge(k: Kit, t: Tower): void {
   k.set(16 * sx, -13, 16 * sz, m.lampHung);
 }
 
+/** Writes upright runs in a tower, `a` and `b` pointing outward. */
+function towerPen(k: Kit, t: Tower) {
+  const { sx, sz } = towerFrame(t);
+  return (
+    [a, b]: readonly [number, number],
+    [y0, y1]: readonly [number, number],
+    id: Material,
+  ) => {
+    const [x, z] = [t.x + a * sx, t.z + b * sz];
+    k.box([x, x, y0, y1, z, z], id);
+  };
+}
+
+const POST = "polished_tuff_wall";
+
+/** The loft half way down: a floor over the outer half, railed to the room. */
+function loft(k: Kit, t: Tower): void {
+  const { m } = k;
+  const column = towerPen(k, t);
+  for (let b = -3; b <= 3; b += 1) {
+    column([0, b], [-23, -23], m.frame);
+    column([0, b], [-22, -22], POST);
+    for (let a = 1; a <= 3; a += 1)
+      if (Math.hypot(a, b) <= 3.5) column([a, b], [-23, -23], m.floor);
+  }
+  column([1, 0], [-22, -22], POST);
+  column([1, 3], [-22, -22], "barrel[facing=up]");
+  column([1, 3], [-21, -21], m.lamp);
+}
+
+/**
+ * The way down to the lookout: a ladder to the loft, and a second one from
+ * there. Both hatches are two cells long.
+ */
+function climb(k: Kit, t: Tower): void {
+  const { m } = k;
+  const { sx, sz } = towerFrame(t);
+  const column = towerPen(k, t);
+  const ladder = (facing: string) => k.mat.block("ladder", { facing });
+  loft(k, t);
+  column([4, 0], [-29, -23], m.frame);
+  column([2, 0], [-23, -23], k.air);
+  column([3, 0], [-29, -23], ladder(sx > 0 ? "west" : "east"));
+  column([1, -4], [-22, -17], m.frame);
+  column([1, -2], [-17, -17], k.air);
+  column([1, -3], [-22, -17], ladder(sz > 0 ? "south" : "north"));
+  // Nobody steps off the upper ladder onto the rail: it is a grille there.
+  for (const b of [-3, -2]) column([0, b], [-22, -18], m.bars);
+  for (const [a, b] of [
+    [1, -1],
+    [0, -2],
+    [2, -2],
+  ] as const)
+    column([a, b], [-16, -16], POST);
+}
+
 /** Two rooms: one level with the court, a lookout in the head below it. */
 function chambers(k: Kit, t: Tower): void {
   const { m } = k;
@@ -136,10 +193,7 @@ function chambers(k: Kit, t: Tower): void {
   k.each([17, 20, -16, -13, 17, 20], (a, y, b) => {
     if (Math.abs(a - b) <= (y === -13 ? 0 : 1)) k.set(a * sx, y, b * sz, k.air);
   });
-  const lx = t.x + sx * 3;
-  const ladder = k.mat.block("ladder", { facing: sx > 0 ? "west" : "east" });
-  k.box([t.x + sx * 4, t.x + sx * 4, -29, -17, t.z, t.z], m.frame);
-  k.box([lx, lx, -29, -17, t.z, t.z], ladder);
+  climb(k, t);
   k.set(t.x, -9, t.z, "sea_lantern");
 }
 

@@ -1,7 +1,13 @@
 import type { Material } from "@shepherdjerred/mc-build/dsl/types.ts";
 import { FACES, kit, oct, onFace, square, type Kit, type Part } from "./kit.ts";
 import { cornerWindows, middleShell } from "./middle.ts";
-import { arrival, stairHead, type StairStyle } from "./stair.ts";
+import {
+  apron,
+  arrival,
+  stairHead,
+  warderStair,
+  type StairStyle,
+} from "./stair.ts";
 
 const STYLE: StairStyle = {
   tread: "polished_deepslate_slab",
@@ -267,7 +273,8 @@ export const hall: Part = (ctx, dy = 0) => {
   windows(k);
   gallery(k);
   bridgeRails(k);
-  arrival(k, STYLE);
+  arrival(k, STYLE, { open: true });
+  apron(k, STYLE, true);
   sideFlights(k);
   throne(k);
   for (const s of [-1, 1]) {
@@ -276,5 +283,6 @@ export const hall: Part = (ctx, dy = 0) => {
   }
   fallenChairs(k);
   glazedBay(k);
-  stairHead(k, -16, STYLE);
+  stairHead(k, -16, STYLE, false);
+  warderStair(k, -16, STYLE);
 };

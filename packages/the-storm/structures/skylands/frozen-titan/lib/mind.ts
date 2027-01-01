@@ -36,9 +36,12 @@ export function mind(f: Forge): void {
     f.set([side * 3, 33, 3], "waxed_copper_bulb[lit=true]");
   }
   // What it remembered, on shelves at the back of the skull.
-  f.box([0, 4], [31, 34], [-7, -7], "chiseled_bookshelf[facing=south]");
+  f.box([-4, -2], [31, 34], [-7, -7], "chiseled_bookshelf[facing=south]");
   f.set([-4, 31, -3], "skeleton_skull[rotation=4]");
   f.set([-4, 31, -4], "barrel[facing=up]");
   f.set([-4, 32, -4], "lantern");
+  // The stair down the throat starts beside them.
+  f.hollow([2, 5], [31, 33], [-7, -6]);
+  f.box([3, 5], [31, 31], [-5, -5], "diorite_wall");
   f.set([0, 41, -1], "sea_lantern");
 }

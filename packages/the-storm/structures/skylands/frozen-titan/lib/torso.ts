@@ -8,7 +8,7 @@ import {
   type Reach,
 } from "./form.ts";
 import { rooms } from "./organs.ts";
-import { inArms, inKnee } from "./poses.ts";
+import { inArms, inHatch, inKnee } from "./poses.ts";
 import { weather } from "./weather.ts";
 import { armour, CLEAR, DEEP_ICE, ICE, lames, steel, TRIM } from "./plate.ts";
 
@@ -54,7 +54,18 @@ function slope(side: number): Limb {
     power: 3,
   };
 }
+/** A plate that stands out from the back: the stair in the spine is in it. */
+const BACK: Limb = {
+  from: [-0.5, 0, -11],
+  to: [-0.5, 27, -11],
+  size: (s) => {
+    const shrink = Math.max(0, s - 24) * 0.8;
+    return [8.6 - shrink, 3.7 - shrink];
+  },
+  power: 6,
+};
 const BODY = [
+  BACK,
   WAIST,
   CHEST,
   COLLAR,
@@ -87,8 +98,8 @@ function spine(f: Forge): void {
   for (let y = 1; y <= 27; y += 5)
     f.cast(
       {
-        from: [0, y, -11],
-        to: [0, y + 3, -13],
+        from: [0, y, -12],
+        to: [0, y + 3, -14],
         size: () => [3.4, 2.6],
         power: 3,
       },
@@ -128,6 +139,7 @@ function buckle(f: Forge): void {
 }
 
 function plates(f: Forge): void {
+  f.cast(BACK, armour(f, { cold: 0.25, pitch: 5 }));
   f.cast(WAIST, armour(f, { cold: 0.2, pitch: 4 }));
   f.cast(CHEST, ({ at, edge }) => {
     if (edge < 0.8) return ICE;
@@ -164,7 +176,7 @@ export const torso: Part = (ctx, lift) => {
   const f = new Forge(
     ctx,
     lift,
-    (at) => at[1] < 0 || inMind(at) || outside(at),
+    (at) => at[1] < 0 || inHatch(at) || inMind(at) || outside(at),
   );
   spine(f);
   plates(f);

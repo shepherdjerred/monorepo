@@ -52,7 +52,7 @@ function empty(f: Frame, z: number): void {
 function tiles(x: number, z: number): string {
   if (Math.abs(x - 13) <= 1) return PALE;
   const odd = (Math.floor(x / 2) + Math.floor((z + 40) / 2)) % 2 === 0;
-  return odd ? "lapis_block" : "quartz_bricks";
+  return odd ? "blue_concrete" : "quartz_bricks";
 }
 
 /** A pointed vault in stone ribs: it springs from the walls at y 9. */
@@ -76,7 +76,7 @@ function tablet(f: Frame): void {
     [5, 14],
     [3, 16],
   ] as const)
-    f.fill([10, end], [y, y], [-15, -15], "lapis_block");
+    f.fill([10, end], [y, y], [-15, -15], "blue_concrete");
   f.fill([9, 17], [0, 0], [-15, -14], STONE);
   for (const x of [9, 17]) f.put(x, 1, -14, "waxed_copper_lantern");
 }

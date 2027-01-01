@@ -20,6 +20,10 @@ function turret(k: Kit, face: Dir, roof: number): void {
     (x, y, z) => dist(x, z) <= turretRadius(y) && oct(x, z) > 13,
     { material: m.tuff, stairs: "tuff_brick_stairs", centre: [cx, cz] },
   );
+  // One plain course, or the dome would look like a flight of steps.
+  k.each(b(-8, -8), (x, y, z) => {
+    if (dist(x, z) <= turretRadius(y) && oct(x, z) > 13) k.set(x, y, z, m.tuff);
+  });
   // The neck joins it to the room, on a corbel that dies into the wall.
   for (let d = 11; d <= 14; d += 1) {
     for (let u = -2; u <= 2; u += 1) {

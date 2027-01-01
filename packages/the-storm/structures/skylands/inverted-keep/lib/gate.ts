@@ -210,10 +210,13 @@ function towerContents(k: Kit): void {
   }
   for (let y = 0; y <= 9; y += 1)
     set(-8, y, 6, mat.block("ladder", { facing: "east" }));
+  // The hatch is two cells long, so that nobody bumps a head on its edge.
   k.each([-8, -4, 9, 9, 4, 8], (x, y, z) => {
-    if (x !== -8 && Math.hypot(x + 6, z - 6) < 2.3)
+    if ((z !== 6 || x > -7) && Math.hypot(x + 6, z - 6) < 2.3)
       set(x, y, z, "dark_oak_planks");
   });
+  set(-7, 10, 7, "polished_tuff_wall");
+  set(-6, 10, 6, "polished_tuff_wall");
   set(-5, 10, 7, mat.block("barrel", { facing: "up" }));
   set(-6, 10, 5, m.lamp);
   set(6, 0, 7, mat.block("chest", { facing: "north" }));

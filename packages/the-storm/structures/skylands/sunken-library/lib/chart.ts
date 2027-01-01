@@ -112,7 +112,7 @@ function compass(f: Frame): void {
     if (r > 5.3) return;
     const needle = near <= Math.max(0, (5 - far) / 4);
     const ring = r > 4.3 ? "waxed_cut_copper" : "smooth_quartz";
-    f.put(13 + u, 6 + v, -16, needle ? "lapis_block" : ring);
+    f.put(13 + u, 6 + v, -16, needle ? "blue_concrete" : ring);
   });
 }
 

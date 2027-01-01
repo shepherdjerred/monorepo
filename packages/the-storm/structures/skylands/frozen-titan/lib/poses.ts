@@ -1,5 +1,5 @@
 /** Where every arm runs. The trunk needs to know, to leave room for them. */
-import { holds, type Limb, type Point } from "./form.ts";
+import { holds, type Limb, type Point, type Reach } from "./form.ts";
 import { lames } from "./plate.ts";
 
 export type Pose = readonly [shoulder: Point, elbow: Point, hand: Point];
@@ -47,4 +47,28 @@ export const inArms = holds(Object.values(POSES).flatMap((p) => armPieces(p)));
 /** The raised knee of the kneeling pose comes up past the hips here. */
 export function inKnee([x, y, z]: Point): boolean {
   return y < 7 && Math.hypot(x + 10, z - 15) <= 7.9;
+}
+
+/** The room in the belly. */
+export const BELLY: Limb = {
+  from: [0, 0, 0],
+  to: [0, 7, 0],
+  size: () => [8.6, 6.7],
+  power: 4,
+};
+
+/** Where the way up comes through the floor of the belly: the lowest cells of
+ * the room here belong to the legs, as the hole differs with the pose. */
+export const HATCH: readonly [Reach, Reach, Reach] = [
+  [-8, -4],
+  [0, 0],
+  [-1, 6],
+];
+const inBelly = holds([BELLY]);
+export function inHatch(at: Point): boolean {
+  const inside = HATCH.every(([low, high], i) => {
+    const v = at[i] ?? 0;
+    return v >= low && v <= high;
+  });
+  return inside && inBelly(at);
 }

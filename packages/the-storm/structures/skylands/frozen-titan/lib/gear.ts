@@ -3,6 +3,8 @@ import { cells, type Forge } from "./form.ts";
 import { DEEP_ICE, ICE, steel, TRIM } from "./plate.ts";
 
 const RIM = "waxed_oxidized_cut_copper";
+/** Ground steel: pale, but nothing that a player would want to mine. */
+const EDGE = "polished_diorite";
 
 /** Half width of the shield at a height: straight sides, then a point. */
 function shieldHalf(y: number): number {
@@ -31,11 +33,8 @@ export function axeHead(f: Forge, x: number, z: number): void {
     const s = Math.abs(y - 40);
     const blade = Math.round(7 - s * s * 0.1);
     if (d > 0 && d <= blade)
-      f.set(
-        [x + d, y, z],
-        d >= blade - 1 ? "iron_block" : steel(f, [x + d, y, z]),
-      );
-    if (d < 0 && -d <= 4 - s * 1.5) f.set([x + d, y, z], "iron_block");
+      f.set([x + d, y, z], d >= blade - 1 ? EDGE : steel(f, [x + d, y, z]));
+    if (d < 0 && -d <= 4 - s * 1.5) f.set([x + d, y, z], EDGE);
   });
 }
 
@@ -46,6 +45,6 @@ export function greatBlade(f: Forge, x: number, z: number): void {
     const notch = d === 2 && y > 31 && y < 35;
     if (notch || Math.abs(d) > half) return;
     const core = f.grain([d, y, 0], 5, 2) > 0.6 ? DEEP_ICE : ICE;
-    f.set([x + d, y, z], Math.abs(d) === 2 ? "iron_block" : core);
+    f.set([x + d, y, z], Math.abs(d) === 2 ? EDGE : core);
   });
 }

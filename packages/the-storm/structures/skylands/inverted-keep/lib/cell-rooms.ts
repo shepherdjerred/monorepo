@@ -115,8 +115,8 @@ const weaver: Kind = ({ put, inward }) => {
   put(8, 0, 4, "light_gray_wool");
   put(10, 0, 5, "barrel[facing=up]");
   put(10, 1, 5, "light_blue_wool");
-  put(4, 0, 10, "light_gray_carpet");
-  put(5, 0, 10, "light_gray_carpet");
+  put(6, 0, 10, "light_gray_carpet");
+  put(7, 0, 10, "light_gray_carpet");
   put(8, 1, 4, "white_candle[candles=2,lit=true]");
 };
 
@@ -209,9 +209,11 @@ function cornerCell(
   top: number,
 ): void {
   const out = sz > 0 ? "south" : "north";
-  door(k, [5 * sx, feet, 7 * sz], out, open);
+  // The half landing of the guard stair takes a strip of the lower back cell.
+  const near = feet === -16 && sx > 0 && sz < 0 ? 6 : 5;
+  door(k, [near * sx, feet, 7 * sz], out, open);
   for (const [a, b] of [
-    [5, 9],
+    [near, 9],
     [9, 5],
   ] as const)
     k.pendant(sx * a, top, sz * b, feet === -16 ? 1 : 2);

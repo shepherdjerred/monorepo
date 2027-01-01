@@ -1,6 +1,6 @@
 /** The crown's court: a ruined fighting floor under a grand flight. */
 import { INWARD, sideOf, square, type Kit } from "./kit.ts";
-import { arrival, stairHead, type StairStyle } from "./stair.ts";
+import { arrival, stairHead, warderStair, type StairStyle } from "./stair.ts";
 
 const STYLE: StairStyle = {
   tread: "polished_andesite_slab",
@@ -230,11 +230,12 @@ export function court(k: Kit): void {
   courtFloor(k);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) courtPier(k, sx, sz);
   courtCeiling(k);
-  arrival(k, STYLE, false);
+  arrival(k, STYLE, { capped: false, open: true });
   gallery(k);
   grandFlight(k);
   drum(k, [4, 7], 12);
   drum(k, [-3, 1], 12);
   cover(k);
-  stairHead(k, -16, STYLE);
+  stairHead(k, -16, STYLE, false);
+  warderStair(k, -16, STYLE);
 }

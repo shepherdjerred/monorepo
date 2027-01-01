@@ -1,7 +1,13 @@
 import { armsAndForge } from "./arms.ts";
 import { FACES, kit, oct, onFace, square, type Kit, type Part } from "./kit.ts";
 import { cornerWindows, middleShell, slits } from "./middle.ts";
-import { arrival, stairHead, type StairStyle } from "./stair.ts";
+import {
+  apron,
+  arrival,
+  stairHead,
+  warderStair,
+  type StairStyle,
+} from "./stair.ts";
 import { turrets } from "./turret.ts";
 
 const STYLE: StairStyle = {
@@ -107,8 +113,10 @@ export const armoury: Part = (ctx, dy = 0) => {
   outerWalls(k);
   archersWalk(k);
   for (let i = 0; i < 8; i += 1) timberStep(k, i);
-  arrival(k, STYLE);
-  stairHead(k, -16, STYLE);
+  arrival(k, STYLE, { open: true });
+  apron(k, STYLE, true);
+  stairHead(k, -16, STYLE, false);
+  warderStair(k, -16, STYLE);
   turrets(k);
   armsAndForge(k);
 };

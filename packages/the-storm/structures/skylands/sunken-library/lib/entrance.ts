@@ -20,7 +20,7 @@ function coverBlock(f: Frame): Material {
   return f.mat.noise(
     [
       ["blue_concrete", 6],
-      ["lapis_block", 3],
+      ["blue_terracotta", 3],
     ],
     { scale: 4 },
   );
@@ -72,7 +72,7 @@ function footing(f: Frame): void {
     f.put(x, -1, z, tile ? COPPER : "smooth_sandstone");
   });
   // A blue runner leads from the door to the window; the stair is off it.
-  f.fill([-1, 1], [-1, -1], [-7, LONG], "lapis_block");
+  f.fill([-1, 1], [-1, -1], [-7, LONG], "blue_concrete");
   f.fill([0, 0], [-1, -1], [-7, LONG], "smooth_quartz");
   f.fill([-3, 3], [-3, -1], [12, 16], "cut_sandstone");
   f.fill([-2, 2], [-1, -1], [12, 16], "smooth_sandstone");

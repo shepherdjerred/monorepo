@@ -1,19 +1,22 @@
 /** The rooms in the trunk: belly, spine, shoulder and the chest of the heart. */
 import { cells, each, type Forge, type Limb } from "./form.ts";
-import { chamber, dig, rungs } from "./cut.ts";
+import { chamber, dig } from "./cut.ts";
 import { CLEAR, DEEP_ICE, ICE, steel, TRIM } from "./plate.ts";
+import { BELLY } from "./poses.ts";
+import { flight, landing, type Make } from "./stairs.ts";
 
 const DARK = "polished_blackstone_bricks";
+const DECK = "polished_deepslate";
+const VERTEBRA: Make = {
+  tread: `${TRIM}_stairs`,
+  stone: "bone_block",
+  tall: 4,
+};
+const GULLET: Make = { tread: `${TRIM}_stairs`, stone: DECK, tall: 3 };
 
 /** The boiler room: cold now, but it once drove everything above. */
 function belly(f: Forge): void {
-  const shape: Limb = {
-    from: [0, 0, 0],
-    to: [0, 7, 0],
-    size: () => [8.6, 6.7],
-    power: 4,
-  };
-  chamber(f, shape, {
+  chamber(f, BELLY, {
     wall: ([, y]) => (y % 3 === 0 ? TRIM : DARK),
     floor: () => "polished_blackstone",
     ceiling: (x) => (x % 3 === 0 ? TRIM : "deepslate_tiles"),
@@ -47,26 +50,29 @@ function belly(f: Forge): void {
   f.set([-4, 7, -3], "soul_lantern[hanging=true]");
 }
 
-/** Three ladders behind the heart, with a landing at every few vertebrae. */
+/** Three flights behind the heart, back and forth between two landings. */
 function spine(f: Forge): void {
-  dig(f, [-1, 1], [0, 2], [-8, -7]);
-  f.box([-1, 1], [-1, -1], [-10, -7], TRIM);
-  for (const [low, high] of [
-    [0, 6],
-    [8, 13],
-    [15, 20],
-    [22, 24],
-  ] as const) {
-    dig(f, [-2, 2], [low, high], [-10, -9]);
-    f.box([-2, 2], [low - 1, low - 1], [-10, -9], "bone_block");
-    f.box([0, 0], [low, high], [-11, -11], "bone_block");
-  }
-  for (const y of [5, 12, 19]) f.set([0, y, -11], "sea_lantern");
-  rungs(f, [2, 0, -10], 8, "south");
-  rungs(f, [-2, 8, -10], 15, "south");
-  rungs(f, [2, 15, -10], 22, "south");
-  // A window on the third landing: you see the heart before you can reach it.
-  f.box([-1, 1], [16, 17], [-8, -8], CLEAR);
+  const well = [-12, -9] as const;
+  const [inner, outer] = [-10, -12];
+  dig(f, [-6, -4], [0, 2], [-8, -7]);
+  landing(f, VERTEBRA, { xs: [-6, -5], zs: well, y: 0 });
+  flight(f, VERTEBRA, { at: [-4, 0, inner], face: "east", rise: 8 });
+  landing(f, VERTEBRA, { xs: [4, 5], zs: well, y: 8 });
+  flight(f, VERTEBRA, { at: [3, 8, outer], face: "west", rise: 7 });
+  landing(f, VERTEBRA, { xs: [-6, -4], zs: well, y: 15 });
+  flight(f, VERTEBRA, { at: [-3, 15, inner], face: "east", rise: 7 });
+  landing(f, VERTEBRA, { xs: [4, 5], zs: well, y: 22 });
+  for (const [x, y] of [
+    [-5, 4],
+    [0, 8],
+    [4, 12],
+    [0, 15],
+    [-5, 19],
+    [3, 26],
+  ] as const)
+    f.set([x, y, y > 25 ? -11 : -13], "sea_lantern");
+  // A window on the last flight: you see the heart before you can reach it.
+  f.box([-1, 1], [19, 20], [-8, -8], CLEAR);
 }
 
 /** The armourer's store in the shoulder, and the passage that leads there. */
@@ -82,9 +88,9 @@ function shoulder(f: Forge): void {
     floor: (x, z) => ((x + z) % 2 === 0 ? "polished_andesite" : "smooth_stone"),
     ceiling: () => "stripped_dark_oak_wood",
   });
-  dig(f, [3, 12], [22, 24], [-10, -9]);
+  dig(f, [6, 12], [22, 24], [-10, -9]);
   dig(f, [12, 14], [22, 24], [-10, -6]);
-  f.box([3, 12], [21, 21], [-10, -9], "bone_block");
+  f.box([6, 12], [21, 21], [-10, -9], "bone_block");
   f.box([12, 14], [21, 21], [-10, -6], "bone_block");
   f.set([8, 25, -9], "sea_lantern");
   // The head of the shoulder joint, half sunk in the far wall.
@@ -105,8 +111,7 @@ function shoulder(f: Forge): void {
   f.set([20, 22, -6], "barrel[facing=up]");
   f.set([20, 23, -6], "lantern");
   f.set([15, 22, 3], "chest[facing=east]");
-  f.set([17, 22, 4], "iron_block");
-  f.set([18, 22, 4], "iron_block");
+  f.box([17, 18], [22, 22], [4, 4], "polished_diorite");
   f.set([17, 23, 4], "lantern");
 }
 
@@ -139,27 +144,25 @@ function ribs(f: Forge): void {
 
 /** The balcony under the throat, and the stair down along the back ribs. */
 function balcony(f: Forge): void {
-  const deck = "polished_deepslate";
-  f.box([-2, 5], [18, 18], [-7, -5], deck);
-  f.box([-3, 5], [18, 18], [-4, -4], TRIM);
-  f.box([6, 6], [18, 18], [-7, -4], TRIM);
-  f.box([-3, 6], [19, 19], [-4, -4], "polished_deepslate_wall");
-  f.box([6, 6], [19, 19], [-7, -4], "polished_deepslate_wall");
-  for (const x of [-2, 5])
-    f.box([x, x], [11, 17], [-4, -4], "waxed_copper_block");
+  const rail = "polished_deepslate_wall";
+  f.box([-1, 1], [18, 18], [-7, -4], DECK);
+  f.box([-2, 1], [18, 18], [-3, -3], TRIM);
+  f.box([-2, 1], [19, 19], [-3, -3], rail);
+  for (const x of [-2, 2, 7])
+    f.box([x, x], [11, 17], [-3, -3], "waxed_copper_block");
   for (let i = 0; i < 8; i += 1) {
-    const x = -3 - i;
+    const x = -2 - i;
     const y = 18 - i;
     dig(f, [x, x], [y + 1, y + 4], [-7, -5]);
-    f.box([x, x], [11, y - 1], [-7, -5], deck);
+    f.box([x, x], [11, y - 1], [-7, -5], DECK);
     f.box([x, x], [y, y], [-7, -5], `${TRIM}_stairs[facing=east,half=bottom]`);
-    if (i < 5) f.box([x, x], [11, Math.min(y + 2, 19)], [-4, -4], deck);
+    if (i < 6) f.box([x, x], [11, Math.min(y + 2, 19)], [-4, -4], DECK);
   }
   // The foot of the stair turns into the room.
-  dig(f, [-11, -9], [11, 14], [-4, -3]);
-  dig(f, [-11, -11], [11, 14], [-7, -5]);
-  f.box([-11, -9], [10, 10], [-4, -3], deck);
-  f.box([-11, -11], [10, 10], [-7, -5], deck);
+  dig(f, [-11, -8], [11, 14], [-4, -3]);
+  dig(f, [-11, -10], [11, 14], [-7, -5]);
+  f.box([-11, -8], [10, 10], [-4, -3], DECK);
+  f.box([-11, -10], [10, 10], [-7, -5], DECK);
   f.set([-12, 13, -3], "sea_lantern");
   f.set([-7, 17, -8], "sea_lantern");
 }
@@ -225,10 +228,17 @@ function chest(f: Forge): void {
     f.set([x, 11, z], "soul_lantern");
 }
 
-/** The throat: a shaft from the head to the balcony. */
+/** The throat: two flights from the head down to the balcony. */
 function throat(f: Forge): void {
-  dig(f, [-3, -3], [19, 30], [-7, -7]);
-  rungs(f, [-3, 19, -7], 31, "south");
+  // The lower flight stands in the chest, on a wall of its own.
+  f.box([2, 7], [18, 24], [-7, -6], ICE);
+  for (let x = 2; x <= 7; x += 1)
+    f.box([x, x], [18, x + 19], [-3, -3], x % 2 === 0 ? TRIM : DECK);
+  landing(f, GULLET, { xs: [8, 9], zs: [-7, -4], y: 25 });
+  flight(f, GULLET, { at: [2, 19, -5], face: "east", rise: 6, base: 18 });
+  flight(f, GULLET, { at: [7, 25, -7], face: "west", rise: 6 });
+  f.set([10, 27, -5], "sea_lantern");
+  f.set([4, 28, -8], "sea_lantern");
 }
 
 export function rooms(f: Forge): void {

@@ -1,4 +1,4 @@
-/** Tools for the rooms: cutting, climbing and closing. */
+/** Tools for the rooms: cutting and closing. */
 import {
   cells,
   each,
@@ -7,7 +7,7 @@ import {
   type Point,
   type Reach,
 } from "./form.ts";
-import { ICE, steel, TRIM } from "./plate.ts";
+import { steel } from "./plate.ts";
 
 const SIDES: readonly Point[] = [
   [1, 0, 0],
@@ -61,22 +61,4 @@ export function chamber(f: Forge, shape: Limb, skin: Skin): void {
     if (y === low) f.set([x, y - 1, z], skin.floor(x, z));
     if (y === high) f.set([x, y + 1, z], skin.ceiling(x, z));
   });
-}
-
-/** Rungs from a floor up through the hole in the next one. */
-export function rungs(
-  f: Forge,
-  [x, y, z]: Point,
-  top: number,
-  facing: "north" | "south",
-): void {
-  const back = facing === "north" ? z + 1 : z - 1;
-  f.box([x, x], [y, top - 1], [back, back], ICE);
-  f.box([x, x], [y, top - 1], [z, z], `ladder[facing=${facing}]`);
-}
-
-/** A copper-edged floor plate with a hole for the rungs. */
-export function plateFloor(f: Forge, xs: Reach, y: number, zs: Reach): void {
-  f.box(xs, [y, y], zs, "polished_deepslate");
-  f.box([xs[0], xs[1]], [y, y], [zs[0], zs[0]], TRIM);
 }
