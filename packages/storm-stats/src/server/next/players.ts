@@ -21,6 +21,7 @@ import {
   queryPageSurvival,
   queryPageTrade,
 } from "@shepherdjerred/storm-stats/server/queries/players/profile.ts";
+import { queryPageRivals } from "@shepherdjerred/storm-stats/server/queries/players/rivals.ts";
 import { queryPlayerHistory } from "@shepherdjerred/storm-stats/server/queries/player-history.ts";
 import { withoutPlace } from "@shepherdjerred/storm-stats/server/queries/players/visits.ts";
 import { PlayerHistoryFiltersSchema } from "@shepherdjerred/storm-stats/shared/player-history.ts";
@@ -41,7 +42,7 @@ type ProfileQuery = (
 
 /** A read about the player an address names, or "Player not found". */
 function profileRead(
-  suffix: "" | `/${PlayerPageSection}`,
+  suffix: "" | "/rivals" | `/${PlayerPageSection}`,
   query: ProfileQuery,
 ): NextRead {
   return {
@@ -103,6 +104,8 @@ export const playersReads: readonly NextRead[] = [
   ...PLAYER_PAGE_SECTIONS.map((section) =>
     profileRead(`/${section}`, PROFILE_QUERIES[section]),
   ),
+  // Never cached: turning the setting off counts on the next read.
+  { ...profileRead("/rivals", queryPageRivals), live: true },
   {
     path: PLAYER_DIRECTORY_API_PATH,
     read: ({ db, query, viewer, now }) => ({
