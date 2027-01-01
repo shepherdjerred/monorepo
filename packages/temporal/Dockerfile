@@ -567,7 +567,7 @@ ENV GIT_SHA=${GIT_SHA}
 ENV NODE_ENV=production
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 LABEL red.sjer.delivery.control-plane="delivery-control-plane/v2"
-LABEL red.sjer.delivery.feature-flags-modes="flags,static,disabled"
+LABEL red.sjer.delivery.feature-flags-modes="flags,static,disabled" red.sjer.delivery.media-schema-generations="2"
 
 ENV BUN_INSTALL_CACHE_DIR=/tmp/bun-install-cache TEMPORAL_WORKFLOW_BUNDLE_DIR=/app/packages/temporal/dist
 WORKDIR /app/packages/temporal

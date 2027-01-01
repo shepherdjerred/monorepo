@@ -1,4 +1,5 @@
 import { gzipSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
 import {
   DeploymentDetailSchema,
@@ -113,6 +114,47 @@ export function artifact(input: {
     buildId: "build/1",
     sourceRevision: "a".repeat(40),
     createdAt: timestamp,
+  };
+}
+
+export function mediaSchemaImageFixture(
+  registryBodies: Map<string, string>,
+  name: string,
+  compatible: boolean,
+) {
+  // A late build of the legacy source can have a high pipeline number.
+  const id = `ci/1/40000/image/${name}`;
+  const config = JSON.stringify({
+    config: {
+      Labels: compatible
+        ? { "red.sjer.delivery.media-schema-generations": "2" }
+        : {},
+    },
+  });
+  const configDigest = `sha256:${createHash("sha256").update(config).digest("hex")}`;
+  const manifest = JSON.stringify({ config: { digest: configDigest } });
+  const manifestDigest = `sha256:${createHash("sha256").update(manifest).digest("hex")}`;
+  registryBodies.set(
+    `/v2/shepherdjerred/${name}/blobs/${configDigest}`,
+    config,
+  );
+  registryBodies.set(
+    `/v2/shepherdjerred/${name}/manifests/${manifestDigest}`,
+    manifest,
+  );
+  return {
+    ...artifact({
+      id,
+      component: `image:${name}`,
+      kind: "image",
+      uri: `docker.io/shepherdjerred/${name}`,
+      version: "2.0.0-1040000",
+      character: "a",
+    }),
+    digest: manifestDigest,
+    sourceRevision: compatible
+      ? "1207ccc11111a235d6d2be1c0b0e3d7e1644adcb"
+      : "1a74db2cef85444e93fe10cfdf2c202bceb45ef2",
   };
 }
 

@@ -2,11 +2,9 @@ import { gunzipSync } from "node:zlib";
 import { z } from "zod";
 import type { DeploymentDetail } from "@shepherdjerred/delivery/contract";
 import {
-  boundedBody,
-  registryLocation,
-  resolveManifest,
-  type RegistryTransport,
-} from "@shepherdjerred/delivery/oci-registry";
+  readOciImageLabels,
+  type ImageLabelReader,
+} from "./oci-image-labels.ts";
 import type { KubernetesApplicationRecipe } from "./recipe.ts";
 
 /** OCI capability label advertising supported `@shepherdjerred/feature-flags` modes. */
@@ -22,16 +20,12 @@ export const FLAGS_CUTOVER_CI_BUILD_NUMBER = 1_018_413;
 
 const CI_BUILD_VERSION = /^2\.0\.0-(\d+)$/u;
 const MAX_UNTAR_BYTES = 64 * 1024 * 1024;
-const MAX_CONFIG_BYTES = 4 * 1024 * 1024;
 
-export class TrackedWorkerCompatibilityError extends Error {
-  override readonly name = "TrackedWorkerCompatibilityError";
+export class ApplicationArtifactCompatibilityError extends Error {
+  override readonly name = "ApplicationArtifactCompatibilityError";
 }
 
 type WorkerArtifact = DeploymentDetail["versionSet"]["components"][string];
-export type ImageLabelReader = (
-  artifact: WorkerArtifact,
-) => Promise<Record<string, string>>;
 
 function nullTrimmed(bytes: Uint8Array): string {
   const zero = bytes.indexOf(0);
@@ -222,133 +216,6 @@ function workloadsRequiringFlagsMode(
   return matches;
 }
 
-const ManifestConfigSchema = z.looseObject({
-  config: z.object({ digest: z.string().regex(/^sha256:[a-f0-9]{64}$/u) }),
-});
-const ManifestIndexSchema = z.looseObject({
-  manifests: z.array(
-    z.looseObject({
-      digest: z.string().regex(/^sha256:[a-f0-9]{64}$/u),
-      platform: z
-        .looseObject({
-          os: z.string().optional(),
-          architecture: z.string().optional(),
-        })
-        .optional(),
-    }),
-  ),
-});
-const OciConfigBlobSchema = z.looseObject({
-  config: z
-    .looseObject({
-      Labels: z.record(z.string(), z.string()).nullable().optional(),
-    })
-    .optional(),
-});
-
-function parseWwwAuthenticateParams(header: string): Map<string, string> {
-  const params = new Map<string, string>();
-  for (const match of header.matchAll(/(\w+)="([^"]*)"/gu)) {
-    const key = match[1];
-    const value = match[2];
-    if (key !== undefined && value !== undefined) params.set(key, value);
-  }
-  return params;
-}
-
-async function fetchAnonymousRegistryBlob(
-  origin: string,
-  repository: string,
-  digest: string,
-  transport: RegistryTransport,
-): Promise<Uint8Array> {
-  const url = `${origin}/v2/${repository}/blobs/${encodeURIComponent(digest)}`;
-  let response = await transport(url, {
-    redirect: "follow",
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (response.status === 401) {
-    const header = response.headers.get("www-authenticate") ?? "";
-    await response.body?.cancel();
-    const values = parseWwwAuthenticateParams(header);
-    const realm = z.url().parse(values.get("realm"));
-    const tokenUrl = new URL(realm);
-    const service = values.get("service");
-    if (service !== undefined) tokenUrl.searchParams.set("service", service);
-    tokenUrl.searchParams.set(
-      "scope",
-      values.get("scope") ?? `repository:${repository}:pull`,
-    );
-    const tokenRes = await transport(tokenUrl, {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(30_000),
-    });
-    const tokenBytes = await boundedBody(tokenRes, 65_536, "Registry token");
-    const tokenJson = z
-      .object({
-        token: z.string().optional(),
-        access_token: z.string().optional(),
-      })
-      .parse(JSON.parse(new TextDecoder().decode(tokenBytes)));
-    const token = z
-      .string()
-      .min(1)
-      .parse(tokenJson.token ?? tokenJson.access_token);
-    response = await transport(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      redirect: "follow",
-      signal: AbortSignal.timeout(30_000),
-    });
-  }
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(
-      `OCI config blob read returned HTTP ${String(response.status)}`,
-    );
-  }
-  return await boundedBody(response, MAX_CONFIG_BYTES, "OCI config blob");
-}
-
-export async function readOciImageLabels(
-  artifact: WorkerArtifact,
-  transport: RegistryTransport = fetch,
-): Promise<Record<string, string>> {
-  const slash = artifact.uri.indexOf("/");
-  if (slash <= 0) throw new Error(`Invalid image artifact URI ${artifact.uri}`);
-  const location = registryLocation(
-    `https://${artifact.uri.slice(0, slash)}`,
-    artifact.uri.slice(slash + 1),
-  );
-  let { bytes } = await resolveManifest(location, artifact.digest, transport);
-  let parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
-  const index = ManifestIndexSchema.safeParse(parsed);
-  if (index.success) {
-    const amd64 =
-      index.data.manifests.find(
-        (entry) =>
-          entry.platform?.os === "linux" &&
-          entry.platform.architecture === "amd64",
-      ) ?? index.data.manifests[0];
-    if (amd64 === undefined)
-      throw new Error(
-        `Image index ${artifact.uri}@${artifact.digest} is empty`,
-      );
-    ({ bytes } = await resolveManifest(location, amd64.digest, transport));
-    parsed = JSON.parse(new TextDecoder().decode(bytes));
-  }
-  const configDigest = ManifestConfigSchema.parse(parsed).config.digest;
-  const configBytes = await fetchAnonymousRegistryBlob(
-    location.origin,
-    location.repository,
-    configDigest,
-    transport,
-  );
-  const blob = OciConfigBlobSchema.parse(
-    JSON.parse(new TextDecoder().decode(configBytes)),
-  );
-  return blob.config?.Labels ?? {};
-}
-
 async function workerSupportsFlagsMode(
   worker: WorkerArtifact,
   readLabels: ImageLabelReader,
@@ -399,13 +266,13 @@ export async function assertTrackedWorkerCompatibility(
   if (workloads.length === 0) return;
   const worker = current.versionSet.components["image:temporal-worker"];
   if (worker === undefined)
-    throw new TrackedWorkerCompatibilityError(
+    throw new ApplicationArtifactCompatibilityError(
       `Chart ${recipe.chartComponent} workloads (${workloads.join(", ")}) require image:temporal-worker with FEATURE_FLAGS_MODE=flags, but selection omits image:temporal-worker`,
     );
   if (await workerSupportsFlagsMode(worker, readLabels)) return;
   const chartVersion =
     current.versionSet.components[recipe.chartComponent]?.version ?? "unknown";
-  throw new TrackedWorkerCompatibilityError(
+  throw new ApplicationArtifactCompatibilityError(
     `Incompatible ${recipe.chartComponent}@${chartVersion} and tracked image:temporal-worker@${worker.version} (${worker.sourceRevision.slice(0, 12)}): ${workloads.join(", ")} set FEATURE_FLAGS_MODE=flags, which requires image:temporal-worker at or after Flags cutover 2.0.0-${String(FLAGS_CUTOVER_CI_BUILD_NUMBER)} (${FLAGS_CUTOVER_SOURCE_REVISION.slice(0, 12)}) or ${FEATURE_FLAGS_MODES_LABEL}=flags`,
   );
 }

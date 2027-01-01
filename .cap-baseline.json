@@ -1412,7 +1412,6 @@
     "packages/temporal/src/activities/scout/scout-season-refresh-git.ts": 474,
     "packages/temporal/src/lib/delivery/content-recovery/forum-jobs.ts": 424,
     "packages/temporal/src/lib/delivery/job-manifest.ts": 413,
-    "packages/temporal/src/lib/delivery/model/tracked-worker-compatibility.ts": 402,
     "packages/temporal/src/lib/delivery/previous-job-bootstraps.ts": 426,
     "packages/temporal/src/lib/delivery/workers/worker-hosts.ts": 426,
     "packages/temporal/src/lib/delivery/workers/worker-recovery.ts": 498,

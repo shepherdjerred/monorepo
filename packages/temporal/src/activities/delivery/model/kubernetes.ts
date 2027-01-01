@@ -30,11 +30,9 @@ import {
   type RenderedApplication,
 } from "#lib/delivery/model/application.ts";
 import { applicationProgress } from "#lib/delivery/model/application-proof.ts";
+import { assertApplicationArtifactCompatibility } from "#lib/delivery/model/application-artifact-compatibility.ts";
 import type { KubernetesApplicationRecipe } from "#lib/delivery/model/recipe.ts";
-import {
-  TrackedWorkerCompatibilityError,
-  assertTrackedWorkerCompatibility,
-} from "#lib/delivery/model/tracked-worker-compatibility.ts";
+import { ApplicationArtifactCompatibilityError } from "#lib/delivery/model/tracked-worker-compatibility.ts";
 import { deliveryOperationId } from "#lib/delivery/selection.ts";
 import {
   argoRequest,
@@ -230,9 +228,9 @@ export async function applySafety(
   await recordStage(current, key, "running", { operationId });
   const step = { current, rendered, key, operationId };
   try {
-    await assertTrackedWorkerCompatibility(current, recipe, archiveBytes);
+    await assertApplicationArtifactCompatibility(current, recipe, archiveBytes);
   } catch (error) {
-    if (error instanceof TrackedWorkerCompatibilityError)
+    if (error instanceof ApplicationArtifactCompatibilityError)
       return await settleRefusedApplySafety(
         step,
         "nothing was written to ArgoCD",
