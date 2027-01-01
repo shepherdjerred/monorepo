@@ -8,6 +8,8 @@ export type StormWorldMeta = {
   readonly id: string;
   readonly group: StormWorldGroup;
   readonly label: string;
+  /** Plain name, where the label says more or less than that. */
+  readonly name?: string;
   readonly description: string;
   readonly order: number;
 };
@@ -31,6 +33,7 @@ const KNOWN_WORLDS: Readonly<Record<string, StormWorldMeta>> = {
     id: "world",
     group: "Survival",
     label: "Hearthland (/spawn)",
+    name: "Hearthland",
     description: "Spawn & restored 2015 world",
     order: 20,
   },
@@ -52,6 +55,7 @@ const KNOWN_WORLDS: Readonly<Record<string, StormWorldMeta>> = {
     id: "world_nether",
     group: "Dimensions",
     label: "Nether",
+    name: "The Nether",
     description: "Survival Nether",
     order: 50,
   },
@@ -102,6 +106,11 @@ export function getStormWorldMeta(
     description: "World map",
     order: 1000,
   };
+}
+
+export function getStormWorldName(id: string, fallbackName?: string): string {
+  const meta = getStormWorldMeta(id, fallbackName);
+  return meta.name ?? meta.label;
 }
 
 export function groupStormWorlds<T extends WorldSummaryInput>(

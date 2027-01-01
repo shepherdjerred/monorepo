@@ -89,6 +89,16 @@ export const DEFAULT_MOCK_PLAYERS: readonly OnlinePlayer[] = [
   },
 ];
 
+/** Stands in for the other worlds' players files. */
+export async function readMockPlayersIn(
+  mapId: string,
+): Promise<readonly string[]> {
+  await Promise.resolve();
+  return DEFAULT_MOCK_PLAYERS.filter((player) => player.mapId === mapId).map(
+    ({ uuid }) => uuid,
+  );
+}
+
 export function createDefaultMarkerSets(mapId: string): MarkerSetSummary[] {
   if (mapId === "creative") {
     return [

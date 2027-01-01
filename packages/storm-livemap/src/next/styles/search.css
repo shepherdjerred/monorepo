@@ -1,0 +1,88 @@
+/* Search */
+.stormSiteDiscovery:has(.lmSearch) {
+  flex: 0 1 250px;
+  min-width: 0;
+}
+.lmSearch {
+  position: relative;
+  width: 100%;
+}
+.lmSearch .lmInput {
+  padding-right: 30px;
+}
+html[data-storm-surface] .stormSiteHeader .lmSearch .lmInput:focus-visible {
+  outline-color: var(--storm-chrome-text-color);
+}
+.lmKey {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  padding: 1px 5px;
+  color: var(--storm-text-color-muted);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 3px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.lmResults {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 320px;
+  max-width: calc(100vw - 20px);
+  max-height: min(330px, 60dvh);
+  overflow: auto;
+  box-shadow: 0 5px 14px
+    color-mix(in srgb, var(--storm-masthead-shadow-color) 60%, transparent);
+}
+/* The shared menu styles every button in it, so these name the list too. */
+.lmResults .lmResult {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  align-items: baseline;
+  gap: 9px;
+  padding: 8px 12px;
+  cursor: pointer;
+  border-radius: 0;
+  white-space: normal;
+}
+.lmResults .lmResult + .lmResult {
+  border-top: 1px solid var(--storm-border-color-light);
+}
+.lmResults .lmResult:is(:hover, [aria-selected="true"]) {
+  background: var(--storm-content-highlight-bg);
+}
+.lmResultKind,
+.lmResultPlace {
+  flex: none;
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+}
+.lmResultKind {
+  width: 46px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lmResultName {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (width <= 960px) {
+  .lmKey {
+    display: none;
+  }
+  .lmSearch .lmInput {
+    padding-right: 9px;
+  }
+}

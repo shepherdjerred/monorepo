@@ -88,11 +88,6 @@ export default defineConfig(({ mode }) => {
   return {
     base: "./",
     plugins: [react(), stormAssetsPlugin()],
-    resolve: {
-      alias: {
-        "#src": path.resolve(import.meta.dirname, "src"),
-      },
-    },
     build: {
       outDir: "dist",
       emptyOutDir: true,

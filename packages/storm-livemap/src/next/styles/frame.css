@@ -1,19 +1,19 @@
-/* The map and the interface share one grid, so the map's height is whatever
-   the header leaves. BlueMap needs a page that never scrolls. */
+/* The shared menu, the world bar and the map share one grid, so the map's
+   height is whatever the other two leave. BlueMap needs a page that never
+   scrolls. */
 @layer ui.app {
   html,
   body {
     height: 100%;
-    margin: 0;
     overflow: hidden;
   }
   body {
     display: grid;
-    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
     height: 100dvh;
-    font-size: 13px;
-    line-height: 1.4;
-    color: var(--storm-text-color);
+    /* The map covers the scenery, so don't load it. */
+    --storm-scenery: none;
+    --storm-scenery-mobile: none;
   }
 }
 #storm-theme-root,
@@ -22,42 +22,85 @@
 }
 #map-container {
   position: relative;
-  grid-area: 2 / 1;
+  grid-area: 3 / 1;
   width: auto;
   height: auto;
   min-width: 0;
 }
-:focus-visible {
-  outline: 2px solid var(--lm-focus-color, var(--storm-focus-color));
-  outline-offset: 2px;
+.stormSitePageHeader {
+  grid-area: 1 / 1;
 }
 
-.lmHeader {
-  grid-area: 1 / 1;
+/* World bar */
+.lmBar {
+  grid-area: 2 / 1;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
+  height: auto;
+  min-height: 34px;
+  padding-inline: 4px;
+}
+.lmWorlds {
+  display: flex;
+}
+.lmWorldSelect {
+  display: none;
+  padding: 4px 10px;
+}
+.lmBarButton {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lmCount {
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+.lmBarButton:hover {
+  background: color-mix(in srgb, var(--storm-chrome-bg) 30%, transparent);
+}
+/* These pairs stay readable in the one theme whose bar has dark text. */
+.lmBarButton[aria-current="true"],
+.lmCount {
   color: var(--storm-chrome-text-color);
   background: var(--storm-chrome-bg);
-  --lm-focus-color: currentColor;
 }
-.lmTitle {
-  margin: 0;
-  font-size: 15px;
+.lmBarButton[aria-current="true"] .lmCount {
+  color: var(--storm-sub-nav-text-color);
+  background: var(--storm-sub-nav-bg);
 }
-.lmHeaderLink {
+.lmBar .lmBarButton:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -3px;
+}
+.lmCopyIp {
   margin-left: auto;
-  color: inherit;
 }
 
-/* Presses between the panels belong to the map underneath. */
+/* Everything over the map. Presses in between belong to the map. */
 .lmStage {
   position: relative;
   z-index: 1;
-  grid-area: 2 / 1;
+  grid-area: 3 / 1;
   min-width: 0;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
+  --lm-shadow: 0 3px 12px
+    color-mix(in srgb, var(--storm-masthead-shadow-color) 47%, transparent);
+}
+.lmStage > :not(.lmMessages),
+.lmBanner {
+  pointer-events: auto;
 }
 .lmStage[data-mock-preview="true"] {
   background: radial-gradient(
@@ -66,30 +109,313 @@
     var(--storm-chrome-bg)
   );
 }
+.lmToolGroup,
+.lmCoordinates,
+.lmBanner,
+.lmToast,
+.lmResults {
+  color: var(--storm-text-color);
+  background: var(--storm-content-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 6px;
+  box-shadow: var(--lm-shadow);
+}
+
+/* Tools */
+.lmTools {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  gap: 10px;
+}
+.lmToolGroup {
+  display: grid;
+}
+.lmTool {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.lmTool + .lmTool {
+  border-top: 1px solid var(--storm-border-color-light);
+}
+.lmTool:first-child {
+  border-radius: 5px 5px 0 0;
+}
+.lmTool:last-child {
+  border-radius: 0 0 5px 5px;
+}
+.lmTool:hover {
+  background: var(--storm-content-highlight-bg);
+}
+.lmTool[aria-pressed="true"] {
+  color: var(--storm-button-primary-color);
+  background: var(--storm-button-primary-bg);
+}
+.lmStage .lmTool:focus-visible {
+  outline-offset: -2px;
+}
+.lmStage .lmTool[aria-pressed="true"]:focus-visible {
+  outline-color: currentColor;
+}
+
+/* Messages */
+.lmMessages {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  translate: -50%;
+}
+.lmBanner,
+.lmResults {
+  border-top: 3px solid var(--storm-accent);
+  border-radius: 0 0 6px 6px;
+}
+.lmBanner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 8px 8px 8px 14px;
+}
+.lmToast {
+  padding: 7px 12px;
+}
+:is(.lmBanner, .lmToast):empty {
+  display: none;
+}
+.lmButton,
+.lmInput {
+  border-radius: 4px;
+  font: inherit;
+}
+.lmButton {
+  padding: 5px 11px;
+  color: var(--storm-text-color);
+  background: var(--storm-content-alt-bg);
+  border: 1px solid var(--storm-border-color);
+  font-size: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+.lmButton:hover {
+  background: var(--storm-content-highlight-bg);
+}
+.lmButtonPrimary {
+  color: var(--storm-button-primary-color);
+  background: var(--storm-button-primary-bg);
+  border-color: var(--storm-button-primary-bg);
+}
+.lmButtonPrimary:hover {
+  background: var(--storm-button-primary-hover-bg);
+}
+
+/* Coordinates */
+.lmCoordinates {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  gap: 10px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.lmCoordinates:hover {
+  background: var(--storm-content-highlight-bg);
+}
+.lmPose {
+  white-space: pre;
+}
+
+/* Panels */
 .lmPanels {
   position: absolute;
-  inset: 12px 12px auto auto;
+  top: 12px;
+  right: 12px;
   width: 286px;
   max-height: calc(100% - 24px);
   overflow: auto;
-  pointer-events: auto;
+}
+.lmPanel {
+  box-shadow: var(--lm-shadow);
+}
+.lmPanel:last-child {
+  margin-bottom: 0;
+}
+.lmSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 9px;
+  font-size: 13px;
+  cursor: pointer;
+  list-style: none;
+}
+.lmSummary::-webkit-details-marker {
+  display: none;
+}
+.lmSummary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-right: 2px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: -45deg;
+}
+.lmSummary:focus-visible {
+  outline-offset: -2px;
+}
+.lmPanel[open] > .lmSummary::after {
+  rotate: 45deg;
+}
+.lmPanel:not([open]) > .lmSummary {
+  border-bottom: 0;
+}
+.lmPanelTitle {
+  margin: 0;
+  font: inherit;
+}
+.lmPanelBody,
+.lmNote {
+  margin: 0;
+  padding: 10px 12px;
+}
+.lmNote:empty {
+  display: none;
 }
 .lmText {
-  margin: 0 0 8px;
+  margin: 0;
+}
+.lmText + .lmText {
+  margin-top: 8px;
+}
+.lmMuted {
+  color: var(--storm-text-color-muted);
 }
 .lmLink {
   color: var(--storm-link-color);
 }
+.lmPlayers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lmPlayer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+}
+.lmPlayer + .lmPlayer,
+.lmIdentity {
+  border-top: 1px solid var(--storm-border-color-light);
+}
+.lmHead {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+  background: var(--storm-content-highlight-bg);
+  border-radius: 3px;
+  image-rendering: pixelated;
+}
+.lmPlayerName {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lmTextButton {
+  padding: 0;
+  color: var(--storm-link-color);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.lmTextButton:hover {
+  color: var(--storm-link-hover-color);
+  text-decoration: underline;
+}
+.lmTextButton[aria-pressed="true"] {
+  font-weight: bold;
+}
+.lmPlayer .lmLink {
+  font-size: 12px;
+  text-decoration: none;
+}
+.lmPlayer .lmLink:hover {
+  text-decoration: underline;
+}
+.lmIdentity {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+.lmIdentityName {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+}
+.lmInput {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  color: var(--storm-input-text-color);
+  background: var(--storm-input-bg-color);
+  border: 1px solid var(--storm-input-border-color);
+  font-size: 13px;
+}
+.lmInput::placeholder {
+  color: var(--storm-text-color-muted);
+  opacity: 1;
+}
+
+/* Under the tools, at the bottom, where they start closed. */
 @media (width <= 800px) {
   .lmPanels {
-    inset: auto 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    top: auto;
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    left: 60px;
     width: auto;
-    max-height: 40%;
+    max-height: 50%;
+  }
+}
+@media (width <= 1180px) {
+  .lmWorlds {
+    display: none;
+  }
+  .lmWorldSelect {
+    display: block;
   }
 }
 
 .lmNoWebGl {
-  grid-area: 1 / 1 / -1 / -1;
+  grid-area: 2 / 1 / -1 / -1;
   z-index: 1;
   place-self: center;
   max-width: 420px;

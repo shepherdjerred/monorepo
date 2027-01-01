@@ -844,16 +844,16 @@
     "packages/storm-livemap": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 5616,
-        "modules": 26,
-        "transitivePairs": 107,
-        "edgesPerModule": 2.23,
-        "exports": 122,
+        "sourceLines": 7099,
+        "modules": 42,
+        "transitivePairs": 226,
+        "edgesPerModule": 2.29,
+        "exports": 138,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 5
+        "workspaceDeps": 6
       },
-      "reason": null
+      "reason": "The redesigned LiveMap (AI-2809) raises the row. 1. Requirement: Jerred approved one design for every Storm site, and players keep the current interface until the new one is finished, so the build holds two for a while. This adds the ?design=next switch, a check that keeps BlueMap's canvas the size of its container, and the desktop frame: the world bar, the tools, the search, the status messages, the Players panel and the reading of the other worlds' players files. 2. Existing module: src/components is not extended, because its parts float over a full-window map, carry their own styles and use browser title tooltips, and visitors must see no change to them. Everything that is not layout is reused and not written again: the engine bridge, use-livemap-actions.ts, search.ts and storm-worlds.ts serve both designs, and the header, panels, selects and tooltips come from packages/storm-theme. Nothing read the players of a world that is not open. 3. Deleted in exchange, when the new design becomes the default: storm-island.tsx, storm-island-menus.tsx, bottom-spatial-dock.tsx, inspector-panel.tsx, concept-c.css and the old app.tsx, with the design switch."
     },
     "packages/storm-stats": {
       "mode": "growing",
