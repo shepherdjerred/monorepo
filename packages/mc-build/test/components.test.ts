@@ -3,9 +3,17 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import { house } from "@shepherdjerred/mc-build/components/house/index.ts";
+import { limbs } from "@shepherdjerred/mc-build/components/limbs/index.ts";
+import limbsDemo from "@shepherdjerred/mc-build/components/limbs/demo.ts";
 import rampartsDemo from "@shepherdjerred/mc-build/components/ramparts/demo.ts";
 import { ramparts } from "@shepherdjerred/mc-build/components/ramparts/index.ts";
 import { boulder } from "@shepherdjerred/mc-build/components/rocks/index.ts";
+import skyroomsDemo from "@shepherdjerred/mc-build/components/skyrooms/demo.ts";
+import {
+  lineRock,
+  prune,
+  roundRoom,
+} from "@shepherdjerred/mc-build/components/skyrooms/index.ts";
 import skyworksDemo from "@shepherdjerred/mc-build/components/skyworks/demo.ts";
 import {
   fitPosed,
@@ -379,6 +387,50 @@ describe("components lint clean", () => {
   });
 });
 
+const radius = (level: number): number => (level < 2 ? 5.5 : 3.5);
+
+describe("skyrooms", () => {
+  test("rock faces everything that was dug, corners too", () => {
+    const { ctx, read } = fresh();
+    ctx.set(0, -3, 0, "air");
+    lineRock(ctx, [-2, -5, -2, 2, -1, 2], "sandstone");
+    const { at } = read();
+    expect(at(0, -3, 0)).toBe("minecraft:air");
+    expect(at(1, -2, 1)).toBe("minecraft:sandstone");
+    expect(at(0, -4, 0)).toBe("minecraft:sandstone");
+  });
+
+  test("pruning drops what the ground no longer holds", () => {
+    const { ctx, read } = fresh();
+    ctx.fill({ x: 0, y: 0, z: 0, w: 1, h: 3, d: 1 }, "stone");
+    ctx.set(2, 2, 0, "stone");
+    prune(ctx, [0, 0, 0, 2, 2, 0]);
+    const { at } = read();
+    expect(at(0, 2, 0)).toBe("minecraft:stone");
+    expect(at(2, 2, 0)).toBe("minecraft:air");
+  });
+
+  test("a round room stays closed where its wall steps in", () => {
+    const { ctx, read } = fresh();
+    const look = { wall: "calcite", floor: "stone" };
+    roundRoom(ctx, { x: 0, y: 0, z: 0, h: 4 }, radius, look);
+    const { at } = read();
+    expect(at(0, 0, 0)).toBe("minecraft:air");
+    for (let x = 3; x <= 5; x += 1)
+      expect(at(x, 1, 0)).toBe("minecraft:calcite");
+  });
+
+  test("the demo lints without errors", () => {
+    const { ctx, read } = fresh();
+    skyroomsDemo(ctx);
+    expect(
+      lintGrid(read().grid, { registry }).findings.filter(
+        (finding) => finding.severity === "error",
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("skyworks", () => {
   test("the first seeds deal the variants in order", () => {
     for (const options of [
@@ -469,5 +521,36 @@ describe("skyworks", () => {
         (finding) => finding.severity === "error",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("limbs", () => {
+  test("even the thinnest limb is joined face to face", () => {
+    const { ctx, read } = fresh();
+    const { limb } = limbs(ctx, { x: "stone", y: "stone", z: "stone" });
+    limb({
+      from: [0, 0, 0],
+      to: [9, 7, 5],
+      thick: [0.1, 0.1],
+      bend: [0, 2, 0],
+    });
+    const { findings } = lintGrid(read().grid, { registry });
+    expect(findings.filter((f) => f.code === "E_FLOATING")).toEqual([]);
+  });
+
+  test("carve hollows blocks the build has set", () => {
+    const { ctx } = fresh();
+    const { fill, carve } = limbs(ctx, { x: "stone", y: "stone", z: "stone" });
+    fill([0, 0, 0, 2, 2, 2], "stone");
+    carve([1, 1, 1, 1, 1, 1]);
+    expect(ctx.get(1, 1, 1)).toBe(ctx.AIR);
+    expect(ctx.get(0, 1, 1)).toContain("stone");
+  });
+
+  test("the demo lints without errors", () => {
+    const { ctx, read } = fresh();
+    limbsDemo(ctx);
+    const { findings } = lintGrid(read().grid, { registry });
+    expect(findings.filter((f) => f.severity === "error")).toEqual([]);
   });
 });

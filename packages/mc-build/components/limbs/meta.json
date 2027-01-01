@@ -1,0 +1,10 @@
+{
+  "name": "limbs",
+  "description": "Round limbs that taper and bend, for roots, trunks, bones, horns and tentacles. Each block's grain follows the limb, and even the thinnest tip stays joined face to face.",
+  "tags": ["root", "bone", "tree", "curve", "organic"],
+  "exports": [
+    "limbs(ctx, { x, y, z }) → { limb, ball, fill, carve }; the three materials are used for limbs running mostly along each axis",
+    "limb({ from, to, thick: [from, to], bend?, material? }) — radius at each end; bend pushes the middle away from the straight line",
+    "ball([x, y, z], r, material), fill(bounds, material, where?), carve(bounds) — also alone from brush(ctx); carve also hollows blocks this build has set"
+  ]
+}
