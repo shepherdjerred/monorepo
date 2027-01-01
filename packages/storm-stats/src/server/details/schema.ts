@@ -52,6 +52,16 @@ export function initializeDetailSchema(db: Database): void {
       PRIMARY KEY (town_id, day)
     );
     CREATE INDEX IF NOT EXISTS idx_town_days_day ON town_days(day);
+    CREATE TABLE IF NOT EXISTS town_visits (
+      town_id TEXT NOT NULL,
+      week_start TEXT NOT NULL,
+      visits INTEGER NOT NULL,
+      PRIMARY KEY (town_id, week_start)
+    );
+    CREATE INDEX IF NOT EXISTS idx_town_visits_week ON town_visits(week_start);
+    CREATE TABLE IF NOT EXISTS shared_play_optins (
+      player_uuid TEXT PRIMARY KEY
+    );
 
     CREATE TABLE IF NOT EXISTS daily_skill_levels (
       player_uuid TEXT NOT NULL,

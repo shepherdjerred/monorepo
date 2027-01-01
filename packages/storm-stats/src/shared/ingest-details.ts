@@ -15,11 +15,11 @@ import {
 
 /**
  * Detail events: town rosters and land, skill choices, track promotions, mining
- * by type, shop prices, and seasonal events. The game sends them only after the
+ * by type, shop prices, seasonal events, town visits, and a privacy setting. The game sends them only after the
  * capability endpoint answers `details: true`, and only when they change.
  *
- * `town_details`, `shop_listings` and `seasonal_calendar` each hold a complete
- * set that replaces the last one. The rest hold only new or changed rows.
+ * `town_details`, `shop_listings`, `seasonal_calendar` and `shared_play_optins`
+ * each hold a complete set that replaces the last one. The rest hold only new or changed rows.
  */
 const IdentifierSchema = z.string().regex(/^[a-z0-9][a-z0-9_:.-]{0,79}$/u);
 const PriceSchema = z.number().int().positive();
@@ -93,6 +93,57 @@ export const TownDaySchema = z.strictObject({
 export const TownDaysEventSchema = z.strictObject({
   ...envelope("town_days"),
   days: z.array(TownDaySchema).min(1).max(INGEST_CONTRACT.maxTownDays),
+});
+
+const pacificDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Los_Angeles",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** Whether `weekStart` is a Monday whose Pacific week was over at `at`. */
+function isFinishedWeek(weekStart: string, at: string): boolean {
+  const next = new Date(`${weekStart}T00:00:00Z`);
+  if (next.getUTCDay() !== 1) {
+    return false;
+  }
+  next.setUTCDate(next.getUTCDate() + 7);
+  return pacificDay.format(new Date(at)) >= next.toISOString().slice(0, 10);
+}
+
+export const TownVisitSchema = z.strictObject({
+  townId: UuidSchema,
+  visits: z.number().int().positive(),
+});
+
+/**
+ * Visits by non-members in one finished Pacific week. It never says who visited
+ * or when, and a running week is refused so nobody can watch the count rise.
+ * Camps are never sent, since most are one person's home. Towns without visits
+ * are left out. `trackedSince` is when counting began.
+ */
+export const TownVisitsEventSchema = z
+  .strictObject({
+    ...envelope("town_visits"),
+    weekStart: DayStringSchema,
+    trackedSince: IsoTimestampSchema,
+    towns: z.array(TownVisitSchema).max(INGEST_CONTRACT.maxDetailTowns),
+  })
+  .refine((event) => isFinishedWeek(event.weekStart, event.occurredAt), {
+    path: ["weekStart"],
+    message: "Expected the Monday of a week that is over",
+  });
+
+/**
+ * Everyone who turned on "Rivals and plays most with". It is off by default, so
+ * a player who isn't listed has it off.
+ */
+export const SharedPlayOptInsEventSchema = z.strictObject({
+  ...envelope("shared_play_optins"),
+  playerUuids: z
+    .array(PlayerUuidSchema)
+    .max(INGEST_CONTRACT.maxSharedPlayOptIns),
 });
 
 export const SkillSpecializationSchema = z.strictObject({
@@ -219,6 +270,8 @@ export const DETAIL_EVENT_SCHEMAS = [
   ShopListingsEventSchema,
   SeasonalCalendarEventsSchema,
   SeasonalResultEventSchema,
+  TownVisitsEventSchema,
+  SharedPlayOptInsEventSchema,
 ] as const;
 
 const DetailEventSchema = z.discriminatedUnion("type", DETAIL_EVENT_SCHEMAS);

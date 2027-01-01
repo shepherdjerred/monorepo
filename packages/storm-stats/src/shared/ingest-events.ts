@@ -36,12 +36,12 @@ import {
 } from "./ingest-domain-schemas.ts";
 import {
   AdvancementUnlockedEventSchema,
-  ArenaRunCompletedEventSchema,
   RwfMatchCompletedEventSchema,
   ShardUpgradeEventSchema,
   FeatureActionEventSchema,
   InsightsSnapshotEventSchema,
 } from "./ingest-gameplay.ts";
+import { ArenaRunCompletedEventSchema } from "./ingest/arena-runs.ts";
 import { DETAIL_EVENT_SCHEMAS } from "./ingest-details.ts";
 import { GameCountersEventSchema } from "./ingest-game-counters.ts";
 import {

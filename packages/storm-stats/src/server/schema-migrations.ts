@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { SURVIVAL_RUN_COLUMNS } from "./ingest/arena-runs.ts";
 
 // Column migrations for databases created before a column existed or changed. Each one is guarded,
 // so running them on a current database is a no-op.
@@ -13,6 +14,19 @@ function columnNamesFor(db: Database, table: string): Set<string> {
 export function migrateLegacyColumns(db: Database): void {
   migratePlayerGameplayColumns(db);
   migrateV3Columns(db);
+  migrateSurvivalRunColumns(db);
+}
+
+function migrateSurvivalRunColumns(db: Database): void {
+  for (const [table, columns] of Object.entries(SURVIVAL_RUN_COLUMNS)) {
+    const names = columnNamesFor(db, table);
+    for (const column of columns) {
+      const [name = ""] = column.split(" ");
+      if (!names.has(name)) {
+        db.run(`ALTER TABLE ${table} ADD COLUMN ${column};`);
+      }
+    }
+  }
 }
 
 function migratePlayerGameplayColumns(db: Database): void {

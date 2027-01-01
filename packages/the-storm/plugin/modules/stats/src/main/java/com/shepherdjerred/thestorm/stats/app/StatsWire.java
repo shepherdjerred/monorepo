@@ -1,6 +1,9 @@
 package com.shepherdjerred.thestorm.stats.app;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.shepherdjerred.thestorm.stats.app.SeasonalWire.Snapshot;
+import com.shepherdjerred.thestorm.stats.app.SurvivalWire.Player;
+import com.shepherdjerred.thestorm.stats.app.SurvivalWire.Run;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -305,7 +308,9 @@ public final class StatsWire {
       int deaths,
       long crystalsEarned,
       int vaultsClaimed,
-      long survivalXp) {}
+      long survivalXp,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Long emeraldsEarned,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Player survival) {}
 
   public record ArenaRunCompletedEvent(
       String type,
@@ -319,7 +324,8 @@ public final class StatsWire {
       int wavesCleared,
       boolean victory,
       int ominousTier,
-      List<ArenaRunPlayer> players)
+      List<ArenaRunPlayer> players,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Run survival)
       implements IngestEvent {
     public ArenaRunCompletedEvent {
       players = List.copyOf(players);
@@ -532,12 +538,6 @@ public final class StatsWire {
       long diamonds,
       long bedSleeps,
       long interactions) {}
-
-  /**
-   * Spawn Town departure. Present only for players this server has observed since it began tracking
-   * departures; {@code leftSpawnAt} stays null until they are first seen outside Spawn Town.
-   */
-  public record PlayerJourney(@Nullable String leftSpawnAt) {}
 
   /**
    * One player's gameplay snapshot. {@code skinTextureHash} is the last path segment of the

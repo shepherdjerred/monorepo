@@ -17,7 +17,6 @@ import {
 } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import {
   applyAdvancementUnlocked,
-  applyArenaRunCompleted,
   applyDomainSnapshots,
   applyRwfMatchCompleted,
   applyServerEconomySummary,
@@ -26,6 +25,7 @@ import {
 } from "./domains.ts";
 import { recordSkillLevels } from "@shepherdjerred/storm-stats/server/details/daily.ts";
 import { applyDetailEvent } from "@shepherdjerred/storm-stats/server/details/ingest.ts";
+import { applyArenaRunCompleted } from "./arena-runs.ts";
 import { applyGameCounters } from "./game-counters.ts";
 import { applyServerHealthSample } from "./health-samples.ts";
 import {

@@ -1,14 +1,18 @@
 package com.shepherdjerred.thestorm.stats;
 
+import static com.shepherdjerred.thestorm.stats.IngestSampleBatches.ALICE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.stats.app.DetailsWire;
 import com.shepherdjerred.thestorm.stats.app.GameCounterWire;
 import com.shepherdjerred.thestorm.stats.app.SeasonalWire;
+import com.shepherdjerred.thestorm.stats.app.StatsWire;
+import com.shepherdjerred.thestorm.stats.app.SurvivalWire;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -18,16 +22,18 @@ final class DetailContractTest {
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private static final Map<String, Class<? extends Record>> BODIES =
-      Map.of(
-          DetailsWire.PLAYER_RESET, DetailsWire.PlayerReset.class,
-          DetailsWire.TOWN_DETAILS, DetailsWire.TownDetails.class,
-          DetailsWire.TOWN_DAYS, DetailsWire.TownDays.class,
-          DetailsWire.PLAYER_SPECIALIZATIONS, DetailsWire.PlayerSpecializations.class,
-          DetailsWire.TRACK_PROMOTIONS, DetailsWire.TrackPromotions.class,
-          DetailsWire.PLAYER_MINING, DetailsWire.PlayerMining.class,
-          DetailsWire.SHOP_LISTINGS, DetailsWire.ShopListings.class,
-          DetailsWire.SEASONAL_CALENDAR, DetailsWire.SeasonalCalendar.class,
-          DetailsWire.SEASONAL_RESULT, DetailsWire.SeasonalResult.class);
+      Map.ofEntries(
+          Map.entry(DetailsWire.PLAYER_RESET, DetailsWire.PlayerReset.class),
+          Map.entry(DetailsWire.TOWN_DETAILS, DetailsWire.TownDetails.class),
+          Map.entry(DetailsWire.TOWN_DAYS, DetailsWire.TownDays.class),
+          Map.entry(DetailsWire.PLAYER_SPECIALIZATIONS, DetailsWire.PlayerSpecializations.class),
+          Map.entry(DetailsWire.TRACK_PROMOTIONS, DetailsWire.TrackPromotions.class),
+          Map.entry(DetailsWire.PLAYER_MINING, DetailsWire.PlayerMining.class),
+          Map.entry(DetailsWire.SHOP_LISTINGS, DetailsWire.ShopListings.class),
+          Map.entry(DetailsWire.SEASONAL_CALENDAR, DetailsWire.SeasonalCalendar.class),
+          Map.entry(DetailsWire.SEASONAL_RESULT, DetailsWire.SeasonalResult.class),
+          Map.entry(DetailsWire.TOWN_VISITS, DetailsWire.TownVisits.class),
+          Map.entry(DetailsWire.SHARED_PLAY_OPTINS, DetailsWire.SharedPlayOptIns.class));
 
   private static final Map<String, Class<? extends Record>> ROWS =
       Map.ofEntries(
@@ -37,6 +43,10 @@ final class DetailContractTest {
           Map.entry("townChunkFields", DetailsWire.TownChunk.class),
           Map.entry("nationFields", DetailsWire.Nation.class),
           Map.entry("townDayFields", DetailsWire.TownDay.class),
+          Map.entry("townVisitFields", DetailsWire.TownVisit.class),
+          Map.entry("survivalRunFields", SurvivalWire.Run.class),
+          Map.entry("survivalRunPlayerFields", SurvivalWire.Player.class),
+          Map.entry("survivalUpgradeFields", SurvivalWire.Upgrades.class),
           Map.entry("playerSpecializationsFields", DetailsWire.Specializations.class),
           Map.entry("skillSpecializationFields", DetailsWire.SkillSpecialization.class),
           Map.entry("trackPromotionFields", DetailsWire.TrackPromotion.class),
@@ -65,10 +75,28 @@ final class DetailContractTest {
         assertThat(IngestFixtures.wireFields(row))
             .as(name)
             .containsExactlyElementsOf(strings(contract.required(name))));
+    assertThat(SurvivalWire.EMERALD_USES)
+        .containsExactlyElementsOf(strings(contract.required("survivalEmeraldUses")));
+    assertThat(SurvivalWire.ENDINGS)
+        .containsExactlyElementsOf(strings(contract.required("survivalEndings")));
     assertThat(DetailsWire.MAX_TOWN_DAYS).isEqualTo(contract.required("maxTownDays").asInt());
     assertThat(DetailsWire.MAX_PLAYERS).isEqualTo(contract.required("maxDetailPlayers").asInt());
     assertThat(DetailsWire.MAX_TRACK_PROMOTIONS)
         .isEqualTo(contract.required("maxTrackPromotions").asInt());
+  }
+
+  /** An older storm-stats refuses an unknown key, even a null one. */
+  @Test
+  void aRunWithoutSurvivalDetailsLeavesThemOut() {
+    var run =
+        Objects.requireNonNull(IngestSampleBatches.all().get("populated")).events().getFirst();
+    var player = new StatsWire.ArenaRunPlayer(ALICE, "Alice", null, 0, 0, 0L, 0, 0L, null, null);
+    assertThat(JSON.valueToTree(run).propertyNames())
+        .contains("players")
+        .doesNotContain("survival");
+    assertThat(JSON.valueToTree(player).propertyNames())
+        .contains("survivalXp")
+        .doesNotContain("emeraldsEarned", "survival");
   }
 
   private static List<String> strings(JsonNode node) {

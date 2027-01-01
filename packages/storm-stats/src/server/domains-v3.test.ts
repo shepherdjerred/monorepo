@@ -29,7 +29,6 @@ import {
   ADVANCEMENT_NAMESPACES,
   ADVANCEMENT_TABS,
   ARENA_RUN_MODES,
-  ArenaRunPlayerSchema,
   CreativePlotSnapshotSchema,
   DomainSnapshotsSchema,
   EconomyFlowSnapshotSchema,
@@ -84,6 +83,10 @@ import {
   SessionStartedEventSchema,
   type IngestBatch,
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import {
+  ArenaRunCompletedEventSchema,
+  ArenaRunPlayerSchema,
+} from "@shepherdjerred/storm-stats/shared/ingest/arena-runs.ts";
 import { PlayerProfileResponseSchema } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import {
   PROTECTION_ACTIONS,
@@ -159,7 +162,7 @@ test("schemaVersion 3 Zod schemas match contracts/ingest-v1.json 1-to-1", () => 
   expect(Object.keys(gameplay.RwfMatchCompletedEventSchema.shape)).toEqual(
     INGEST_CONTRACT.eventFields.rwf_match_completed,
   );
-  expect(Object.keys(gameplay.ArenaRunCompletedEventSchema.shape)).toEqual(
+  expect(Object.keys(ArenaRunCompletedEventSchema.shape)).toEqual(
     INGEST_CONTRACT.eventFields.arena_run_completed,
   );
   expect(Object.keys(gameplay.ShardUpgradeEventSchema.shape)).toEqual(

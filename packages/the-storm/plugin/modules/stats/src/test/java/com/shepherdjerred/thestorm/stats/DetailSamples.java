@@ -6,6 +6,8 @@ import static com.shepherdjerred.thestorm.stats.IngestSampleBatches.BOB;
 
 import com.shepherdjerred.thestorm.stats.app.DetailsWire;
 import com.shepherdjerred.thestorm.stats.app.SeasonalWire;
+import com.shepherdjerred.thestorm.stats.app.StatsWire;
+import com.shepherdjerred.thestorm.stats.app.SurvivalWire;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -125,6 +127,68 @@ final class DetailSamples {
                     List.of(
                         new SeasonalWire.Standing(ALICE, "Alice", 9L),
                         new SeasonalWire.Standing(BOB, "Bob", 5L))))));
+  }
+
+  /** The week of Monday, November 30, which was over when the sample was sent. */
+  static DetailsWire.Event townVisits() {
+    return event(
+        new DetailsWire.TownVisits(
+            "2026-11-30", "2026-12-02T18:00:00Z", List.of(new DetailsWire.TownVisit(TOWN, 17L))));
+  }
+
+  static DetailsWire.Event sharedPlayOptIns() {
+    return event(new DetailsWire.SharedPlayOptIns(List.of(ALICE)));
+  }
+
+  /** A run two people fell in. Alice spent more than she earned, from the shared bank. */
+  static StatsWire.ArenaRunCompletedEvent survivalRun() {
+    return new StatsWire.ArenaRunCompletedEvent(
+        "arena_run_completed",
+        "44444444-5555-4666-8777-888888888888",
+        AT,
+        "44444444-5555-4666-8777-999999999999",
+        "settlement",
+        "survival",
+        "2026-12-09T11:20:00Z",
+        AT,
+        11,
+        false,
+        0,
+        List.of(
+            new StatsWire.ArenaRunPlayer(
+                ALICE,
+                "Alice",
+                "MEDIC",
+                92,
+                2,
+                0L,
+                0,
+                640L,
+                48L,
+                new SurvivalWire.Player(
+                    11,
+                    new SurvivalWire.Purchases(
+                        Map.of("districts", 40L, "boxes", 16L),
+                        1,
+                        1,
+                        new SurvivalWire.Upgrades(0, 0, 0, 2)),
+                    Map.of("zombie", 1, "unknown", 1))),
+            new StatsWire.ArenaRunPlayer(
+                BOB,
+                "Bob",
+                null,
+                0,
+                0,
+                0L,
+                0,
+                0L,
+                0L,
+                new SurvivalWire.Player(
+                    3,
+                    new SurvivalWire.Purchases(
+                        Map.of(), 0, 0, new SurvivalWire.Upgrades(0, 0, 0, 0)),
+                    Map.of()))),
+        new SurvivalWire.Run("fallen", List.of("market")));
   }
 
   private static DetailsWire.SeasonalEvent winterVigil() {

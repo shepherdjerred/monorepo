@@ -316,6 +316,98 @@
             ]
           }
         ]
+      },
+      {
+        "type": "town_visits",
+        "eventId": "02899eaf-75cd-3838-a809-902bf5fd92de",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "weekStart": "2026-11-30",
+        "trackedSince": "2026-12-02T18:00:00Z",
+        "towns": [
+          {
+            "townId": "77777777-0000-4000-8000-000000000001",
+            "visits": 17
+          }
+        ]
+      },
+      {
+        "type": "shared_play_optins",
+        "eventId": "17153d59-9570-3bfa-a66d-4d5a8434e56b",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "playerUuids": ["6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01"]
+      },
+      {
+        "type": "arena_run_completed",
+        "eventId": "44444444-5555-4666-8777-888888888888",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "runId": "44444444-5555-4666-8777-999999999999",
+        "arenaId": "settlement",
+        "mode": "survival",
+        "startedAt": "2026-12-09T11:20:00Z",
+        "endedAt": "2026-12-09T12:00:00Z",
+        "wavesCleared": 11,
+        "victory": false,
+        "ominousTier": 0,
+        "players": [
+          {
+            "uuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+            "name": "Alice",
+            "arenaClass": "MEDIC",
+            "kills": 92,
+            "deaths": 2,
+            "crystalsEarned": 0,
+            "vaultsClaimed": 0,
+            "survivalXp": 640,
+            "emeraldsEarned": 48,
+            "survival": {
+              "roundReached": 11,
+              "emeraldsSpent": {
+                "boxes": 16,
+                "districts": 40
+              },
+              "districtsOpened": 1,
+              "boxPulls": 1,
+              "upgrades": {
+                "augments": 0,
+                "nodes": 0,
+                "boons": 0,
+                "talents": 2
+              },
+              "deathCauses": {
+                "unknown": 1,
+                "zombie": 1
+              }
+            }
+          },
+          {
+            "uuid": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
+            "name": "Bob",
+            "arenaClass": null,
+            "kills": 0,
+            "deaths": 0,
+            "crystalsEarned": 0,
+            "vaultsClaimed": 0,
+            "survivalXp": 0,
+            "emeraldsEarned": 0,
+            "survival": {
+              "roundReached": 3,
+              "emeraldsSpent": {},
+              "districtsOpened": 0,
+              "boxPulls": 0,
+              "upgrades": {
+                "augments": 0,
+                "nodes": 0,
+                "boons": 0,
+                "talents": 0
+              },
+              "deathCauses": {}
+            }
+          }
+        ],
+        "survival": {
+          "ending": "fallen",
+          "districtsOpened": ["market"]
+        }
       }
     ],
     "playerSnapshots": [
@@ -335,8 +427,8 @@
         "topSkill": "mining",
         "topSkillLevel": 12,
         "skills": {
-          "farming": 4,
-          "mining": 12
+          "mining": 12,
+          "farming": 4
         },
         "tracks": {
           "warrior": 3
@@ -370,14 +462,14 @@
           "spellsUnlocked": 4,
           "spellFociCount": 2,
           "spellCastBreakdown": {
-            "fireball": 20,
-            "heal": 5
+            "heal": 5,
+            "fireball": 20
           },
           "advancementsStormCount": 6,
           "advancementsVanillaCount": 30,
           "advancementsByTab": {
-            "story": 4,
-            "adventure": 2
+            "adventure": 2,
+            "story": 4
           },
           "highestMobLevelSlain": 17
         },
@@ -767,8 +859,8 @@
         "topSkill": "mining",
         "topSkillLevel": 12,
         "skills": {
-          "farming": 4,
-          "mining": 12
+          "mining": 12,
+          "farming": 4
         },
         "tracks": {
           "warrior": 3
@@ -802,14 +894,14 @@
           "spellsUnlocked": 4,
           "spellFociCount": 2,
           "spellCastBreakdown": {
-            "fireball": 20,
-            "heal": 5
+            "heal": 5,
+            "fireball": 20
           },
           "advancementsStormCount": 6,
           "advancementsVanillaCount": 30,
           "advancementsByTab": {
-            "story": 4,
-            "adventure": 2
+            "adventure": 2,
+            "story": 4
           },
           "highestMobLevelSlain": 17
         },

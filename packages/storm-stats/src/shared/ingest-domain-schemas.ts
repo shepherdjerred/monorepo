@@ -66,18 +66,6 @@ export const RwfMatchPlayerSchema = z.strictObject({
 });
 export type RwfMatchPlayer = z.infer<typeof RwfMatchPlayerSchema>;
 
-export const ArenaRunPlayerSchema = z.strictObject({
-  uuid: PlayerUuidSchema,
-  name: BoundedNameSchema,
-  arenaClass: z.string().min(1).max(64).nullable(),
-  kills: NonNegIntSchema,
-  deaths: NonNegIntSchema,
-  crystalsEarned: NonNegIntSchema,
-  vaultsClaimed: NonNegIntSchema,
-  survivalXp: NonNegIntSchema,
-});
-export type ArenaRunPlayer = z.infer<typeof ArenaRunPlayerSchema>;
-
 export const PlayerProgressionSnapshotSchema = z.strictObject({
   skillXp: z.record(z.string().min(1).max(40), NonNegIntSchema),
   primaryTrack: z.string().min(1).max(40).nullable(),

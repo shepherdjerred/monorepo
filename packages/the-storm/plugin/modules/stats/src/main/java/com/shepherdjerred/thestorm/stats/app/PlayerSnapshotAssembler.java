@@ -210,7 +210,7 @@ public final class PlayerSnapshotAssembler {
         });
   }
 
-  private CompletableFuture<Optional<StatsWire.PlayerJourney>> readJourney(UUID playerUuid) {
+  private CompletableFuture<Optional<PlayerJourney>> readJourney(UUID playerUuid) {
     return safe(
         statsStore.readJourney(playerUuid).thenApply(stored -> stored.map(this::toWireJourney)),
         Optional.empty(),
@@ -218,9 +218,9 @@ public final class PlayerSnapshotAssembler {
         playerUuid);
   }
 
-  private StatsWire.PlayerJourney toWireJourney(StatsStore.Journey journey) {
+  private PlayerJourney toWireJourney(StatsStore.Journey journey) {
     var leftSpawnAt = journey.leftSpawnAt();
-    return new StatsWire.PlayerJourney(leftSpawnAt == null ? null : leftSpawnAt.toString());
+    return new PlayerJourney(leftSpawnAt == null ? null : leftSpawnAt.toString());
   }
 
   private CompletableFuture<WalletBalances> readBalances(UUID playerUuid) {
@@ -788,7 +788,7 @@ public final class PlayerSnapshotAssembler {
 
   private record OnlineProgress(CoreProgress core, DetailSlices detail) {}
 
-  private record JourneyAndSkin(Optional<StatsWire.PlayerJourney> journey, StatsStore.Skin skin) {}
+  private record JourneyAndSkin(Optional<PlayerJourney> journey, StatsStore.Skin skin) {}
 
   private record WorldVanillaJourney(WorldAndVanilla wv, JourneyAndSkin journeyAndSkin) {}
 
@@ -799,7 +799,7 @@ public final class PlayerSnapshotAssembler {
       RwfBundle rwf,
       WorldExtrasBundle worldExtras,
       VanillaPlayerData.SavedPlayerData vanilla,
-      Optional<StatsWire.PlayerJourney> journey,
+      Optional<PlayerJourney> journey,
       Optional<Instant> firstPlayed,
       StatsStore.Skin skin) {}
 

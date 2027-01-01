@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.stats.app.PlayerJourney;
 import com.shepherdjerred.thestorm.stats.app.PlayerSnapshotAssembler;
 import com.shepherdjerred.thestorm.stats.app.StatsAnalyticsPorts;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
@@ -348,8 +349,7 @@ final class JooqStatsStoreTest {
     var context =
         new PlayerSnapshotAssembler.OfflineContext(departed.plusSeconds(60), Set.of(), Map.of());
     var aliceSnapshot = assembler.assembleOffline(ALICE, "Alice", context).get();
-    assertThat(aliceSnapshot.journey())
-        .isEqualTo(new StatsWire.PlayerJourney("2026-12-01T10:01:30Z"));
+    assertThat(aliceSnapshot.journey()).isEqualTo(new PlayerJourney("2026-12-01T10:01:30Z"));
     assertThat(aliceSnapshot.resources()).isNull();
     assertThat(aliceSnapshot.firstPlayedAt()).isEqualTo("2025-10-01T08:00:00Z");
     var untracked = assembler.assembleOffline(BOB, "Bob", context).get();

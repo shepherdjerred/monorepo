@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.stats;
 
 import com.shepherdjerred.thestorm.stats.app.GameCounterWire;
+import com.shepherdjerred.thestorm.stats.app.PlayerJourney;
 import com.shepherdjerred.thestorm.stats.app.SeasonalWire;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import java.util.List;
@@ -40,7 +41,8 @@ final class IngestSampleBatches {
             15,
             true,
             0,
-            List.of()),
+            List.of(),
+            null),
         new StatsWire.WorldChangeEvent(
             "world_change",
             BOB,
@@ -64,7 +66,10 @@ final class IngestSampleBatches {
         DetailSamples.mining(),
         DetailSamples.shops(),
         DetailSamples.calendar(),
-        DetailSamples.result());
+        DetailSamples.result(),
+        DetailSamples.townVisits(),
+        DetailSamples.sharedPlayOptIns(),
+        DetailSamples.survivalRun());
   }
 
   private static StatsWire.IngestBatch populated() {
@@ -290,7 +295,7 @@ final class IngestSampleBatches {
             1_440_000L),
         new StatsWire.PlayerWorldExtrasSnapshot(2, 3, 2, 1, 1, 2, 1, 1),
         new StatsWire.PlayerResources(40L, 120L, 3L, 800L, 2L, 90L, 60L, 45L, 1L, 5L, 12L, 2_400L),
-        new StatsWire.PlayerJourney(populated ? AT : null),
+        new PlayerJourney(populated ? AT : null),
         populated ? "2025-10-01T08:00:00Z" : null,
         populated ? SKIN_TEXTURE_HASH : null);
   }

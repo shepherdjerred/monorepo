@@ -12,8 +12,6 @@ import {
 import {
   AdvancementNamespaceSchema,
   AdvancementTabSchema,
-  ArenaRunModeSchema,
-  ArenaRunPlayerSchema,
   RwfMatchPlayerSchema,
   ShardOutcomeSchema,
 } from "./ingest-domain-schemas.ts";
@@ -32,21 +30,6 @@ export const RwfMatchCompletedEventSchema = z.strictObject({
   humansCount: NonNegIntSchema,
   botsCount: NonNegIntSchema,
   players: z.array(RwfMatchPlayerSchema).max(64),
-});
-
-export const ArenaRunCompletedEventSchema = z.strictObject({
-  type: z.literal("arena_run_completed"),
-  eventId: UuidSchema,
-  occurredAt: IsoTimestampSchema,
-  runId: z.string().min(1).max(128),
-  arenaId: z.string().min(1).max(80),
-  mode: ArenaRunModeSchema,
-  startedAt: IsoTimestampSchema,
-  endedAt: IsoTimestampSchema,
-  wavesCleared: NonNegIntSchema,
-  victory: z.boolean(),
-  ominousTier: NonNegIntSchema,
-  players: z.array(ArenaRunPlayerSchema).max(64),
 });
 
 export const ShardUpgradeEventSchema = z.strictObject({

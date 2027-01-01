@@ -160,8 +160,11 @@ test("announces the capabilities the game waits for", async () => {
       headers: { authorization: `Bearer ${ingestToken}` },
     });
     expect(await response.json()).toMatchObject({
+      arenaRunDetails: true,
       details: true,
       gameCounters: true,
+      sharedPlay: true,
+      townVisits: true,
     });
   } finally {
     store.close();

@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.world.TravelRoute;
 import com.shepherdjerred.thestorm.stats.app.ConnectionWire;
 import com.shepherdjerred.thestorm.stats.app.GameCounterWire;
 import com.shepherdjerred.thestorm.stats.app.InsightsWire;
+import com.shepherdjerred.thestorm.stats.app.PlayerJourney;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementNamespace;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementTab;
@@ -115,7 +116,7 @@ final class IngestContractTest {
     assertRecordMatches(
         contract.required("playerWorldExtrasFields"), StatsWire.PlayerWorldExtrasSnapshot.class);
     assertRecordMatches(contract.required("playerResourceFields"), StatsWire.PlayerResources.class);
-    assertRecordMatches(contract.required("playerJourneyFields"), StatsWire.PlayerJourney.class);
+    assertRecordMatches(contract.required("playerJourneyFields"), PlayerJourney.class);
     assertRecordMatches(contract.required("serverSnapshotFields"), StatsWire.ServerSnapshot.class);
     assertRecordMatches(
         contract.required("onlinePlayerFields"), StatsWire.OnlinePlayerSummary.class);
@@ -312,21 +313,7 @@ final class IngestContractTest {
             2,
             4,
             List.of(rwfPlayer));
-    var arenaPlayer = new StatsWire.ArenaRunPlayer(id, "Alice", "knight", 25, 0, 100L, 1, 500L);
-    var arenaRun =
-        new StatsWire.ArenaRunCompletedEvent(
-            "arena_run_completed",
-            id,
-            ts,
-            id,
-            "colosseum",
-            "classic",
-            ts,
-            ts,
-            20,
-            true,
-            0,
-            List.of(arenaPlayer));
+    var arenaRun = DetailSamples.survivalRun();
     var shardUpgrade =
         new StatsWire.ShardUpgradeEvent(
             "shard_upgrade", id, ts, id, "Alice", "NETHERITE_SWORD", 2, 3, "upgraded", 4, "world");
@@ -474,7 +461,7 @@ final class IngestContractTest {
     assertJsonKeysMatch(eventFields.required("insights_snapshot"), insights);
     assertJsonKeysMatch(contract.required("protectionDenialFields"), denials.denials().getFirst());
     assertJsonKeysMatch(contract.required("rwfMatchPlayerFields"), rwfPlayer);
-    assertJsonKeysMatch(contract.required("arenaRunPlayerFields"), arenaPlayer);
+    assertJsonKeysMatch(contract.required("arenaRunPlayerFields"), arenaRun.players().getFirst());
 
     var progression =
         new StatsWire.PlayerProgressionSnapshot(
@@ -545,7 +532,7 @@ final class IngestContractTest {
     var worldExtras = new StatsWire.PlayerWorldExtrasSnapshot(3, 4, 3, 1, 1, 2, 1, 2);
     var resources =
         new StatsWire.PlayerResources(40L, 64L, 1L, 128L, 2L, 30L, 24L, 12L, 1L, 3L, 5L, 90L);
-    var journey = new StatsWire.PlayerJourney(null);
+    var journey = new PlayerJourney(null);
     Function<@Nullable String, StatsWire.PlayerGameplaySnapshot> snapshotWithSkin =
         skin ->
             new StatsWire.PlayerGameplaySnapshot(
