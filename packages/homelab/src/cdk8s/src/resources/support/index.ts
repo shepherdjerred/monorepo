@@ -11,6 +11,7 @@ import {
   ERRORS_INGEST_ENDPOINT,
   LLM_GATEWAY_ENDPOINT,
   SUPPORT_ENDPOINT as SUPPORT_SERVICE_ENDPOINT,
+  TRACKER_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   prismaMigrateInitContainer,
@@ -145,6 +146,7 @@ export function createSupportDeployment(
           ),
           SUPPORT_BSK_PORT: EnvValue.fromValue(String(feedbackPort)),
           SUPPORT_CODE_CHECKOUT_DIR: EnvValue.fromValue("/opt/support-code"),
+          SUPPORT_TRACKER_URL: EnvValue.fromValue(TRACKER_ENDPOINT.url),
           ...llmDedicatedKeyEnvVars(chart, "support-drafting"),
           SUPPORT_AGENT_TOKEN: supportPassword(
             chart,
@@ -252,6 +254,7 @@ export function createSupportDeployment(
           kubernetesApiEgressRule(),
           flagsEgress(),
           otlpEgress(),
+          { to: [TRACKER_ENDPOINT.peer()], ports: [TRACKER_ENDPOINT.tcp()] },
           {
             to: [LLM_GATEWAY_ENDPOINT.peer()],
             ports: [LLM_GATEWAY_ENDPOINT.tcp()],

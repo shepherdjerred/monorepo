@@ -11,6 +11,8 @@ Open the queue by product or by the next action. An agent can claim, classify an
 Choose **Review linked cases** on a case with a confirmed Tracker link to see
 the other cases that share the issue, their follow-up times and the latest
 reply delivery. Verify the release and open each case to review its reply.
+Tracker completion and cancellation add a review cue to cases without a later
+recorded reply. Failed and unknown deliveries keep the cue visible.
 
 When code drafting is configured, an operator can choose **Draft from code**
 in the reply composer and write a general product question in their own words.

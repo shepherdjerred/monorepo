@@ -47,7 +47,11 @@ import {
   scoutSourceChannel,
 } from "@shepherdjerred/ops-model/support/scout.ts";
 import { TsmcHistoryScopeSchema } from "@shepherdjerred/ops-model/support/tsmc.ts";
-import { perform, type Context } from "./router/context.ts";
+import {
+  perform,
+  readTrackerIssueLifecycle,
+  type Context,
+} from "./router/context.ts";
 import { scoutAttachmentRouter } from "./router/scout-attachments.ts";
 import { scoutNotificationRouter } from "./router/scout-notifications.ts";
 import { isTsmcSystemReporter } from "./store/tsmc-cases.ts";
@@ -298,6 +302,9 @@ export const appRouter = router({
     .query(({ ctx, input }) =>
       perform(() => ctx.store.trackerFollowups(input)),
     ),
+  trackerIssueLifecycle: operatorProcedure
+    .input(CaseRefSchema)
+    .query(({ ctx, input }) => readTrackerIssueLifecycle(ctx, input.id)),
   counts: caseProcedure.query(({ ctx }) =>
     perform(() => ctx.store.counts(ctx.actor)),
   ),

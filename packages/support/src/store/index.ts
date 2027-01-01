@@ -219,6 +219,15 @@ export class SupportStore extends CaseWrites {
     return trackerFollowups(this.db, input);
   }
 
+  async confirmedTrackerLink(id: string) {
+    const row = await this.db.supportCase.findUnique({
+      where: { number: caseNumber(id) },
+      select: { trackerId: true },
+    });
+    if (row === null) throw new SupportStoreError("NOT_FOUND", "No such case");
+    return row.trackerId;
+  }
+
   async counts(actor: Principal): Promise<CaseCounts> {
     const scope = caseScope(actor);
     const now = new Date();

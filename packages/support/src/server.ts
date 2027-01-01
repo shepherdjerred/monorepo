@@ -8,6 +8,7 @@ import {
   type MachineCredential,
   type TrustedProxies,
 } from "@shepherdjerred/console-server";
+import type { TrackerLifecycleReader } from "@shepherdjerred/ops-model/support/tracker-lifecycle.ts";
 import { missingScoutCredentials } from "./access.ts";
 import type { CodeDraftGenerator } from "./code-drafts/generate.ts";
 import { appRouter } from "./router.ts";
@@ -23,6 +24,7 @@ export type AppOptions = {
   readonly repliesEnabled?: () => Promise<boolean>;
   readonly codeDrafts?: CodeDraftGenerator | undefined;
   readonly codeDraftsEnabled?: () => Promise<boolean>;
+  readonly trackerLifecycle?: TrackerLifecycleReader | undefined;
   readonly credentials?: readonly MachineCredential[];
   readonly ready?: Readonly<Record<string, () => Promise<boolean>>>;
   readonly onShutdown?: () => Promise<void>;
@@ -54,6 +56,7 @@ export function createApp(options: AppOptions): ConsoleServer {
         store: options.store,
         repliesEnabled: options.repliesEnabled ?? (() => Promise.resolve(true)),
         codeDrafts: options.codeDrafts,
+        trackerLifecycle: options.trackerLifecycle,
         missingScoutCredentials: (environment) =>
           missingScoutCredentials(credentials, environment),
         codeDraftsEnabled:

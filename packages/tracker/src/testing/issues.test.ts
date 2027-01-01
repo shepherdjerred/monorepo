@@ -51,6 +51,44 @@ afterAll(async () => {
   await suite.close();
 });
 
+it("reports only the durable lifecycle of a completed or canceled issue", async () => {
+  const caller = appRouter.createCaller({
+    issues,
+    attachments: new Attachments(suite.database, unit, memoryObjectStore()),
+    collaboration: new Collaboration(suite.database, unit),
+    catalog: new Catalog(unit),
+    requestId: "issue-lifecycle",
+    forum: new Forum(suite.database, unit),
+    forumEnabled: async () => true,
+    liveUpdatesEnabled: async () => false,
+  });
+  const open = await create("Open Tracker lifecycle");
+  const complete = await create("Completed Tracker lifecycle", {
+    stateType: "completed",
+  });
+  const canceled = await create("Canceled Tracker lifecycle", {
+    stateType: "canceled",
+  });
+  expect(
+    await caller.issues.lifecycle({ identifier: open.identifier }),
+  ).toEqual({ kind: "other" });
+  expect(
+    await caller.issues.lifecycle({ identifier: complete.identifier }),
+  ).toEqual({
+    kind: "completed",
+    closedAt: complete.completedAt?.toISOString(),
+  });
+  expect(
+    await caller.issues.lifecycle({ identifier: canceled.identifier }),
+  ).toEqual({
+    kind: "canceled",
+    closedAt: canceled.canceledAt?.toISOString(),
+  });
+  expect(
+    await caller.issues.lifecycle({ identifier: "AI-999999999" }),
+  ).toBeNull();
+});
+
 it("validates raster uploads and removes only staged objects", async () => {
   const store = memoryObjectStore();
   const attachments = new Attachments(suite.database, unit, store);

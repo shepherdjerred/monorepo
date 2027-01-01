@@ -34,6 +34,17 @@ export const PRODUCTS = {
 
 export const STATES = StateSchema.options;
 
+export const CHANNEL_LABELS = {
+  manual: "Manual intake",
+  "scout-discord": "Discord DM",
+  "scout-web": "Scout web",
+  "github-issue": "GitHub issue",
+  media: "Title report",
+  "streambot-web": "Web remote",
+  minecraft: "Minecraft /ticket",
+  "bsk-web": "Lesson support",
+} as const;
+
 export const DELIVERY_LABELS: Readonly<Record<DeliveryState, string>> = {
   pending: "Queued",
   sending: "Sending",

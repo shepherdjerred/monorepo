@@ -22,6 +22,7 @@ import {
 import {
   AGENTS_ENDPOINT,
   ERRORS_INGEST_ENDPOINT,
+  SUPPORT_ENDPOINT,
   TRACKER_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
@@ -128,6 +129,7 @@ export function createTrackerDeployment(
               blackboxExporterPeer(),
               nsPeer("errors"),
               nsPeer("alert-dashboard"),
+              SUPPORT_ENDPOINT.peer(),
             ],
             ports: [TRACKER_ENDPOINT.tcp()],
           },

@@ -188,6 +188,13 @@ test("restricts Tracker follow-ups to operators", async () => {
   const adapter = await rpc(route, { bearer: mediaToken });
   expect(agent.status).toBe(403);
   expect(adapter.status).toBe(401);
+  const lifecycle = new URLSearchParams({
+    input: JSON.stringify({ id: "SUP-420" }),
+  });
+  const agentLifecycle = await rpc(`trackerIssueLifecycle?${lifecycle}`, {
+    bearer: agentToken,
+  });
+  expect(agentLifecycle.status).toBe(403);
 });
 
 test("requires a same-origin operator mutation", async () => {

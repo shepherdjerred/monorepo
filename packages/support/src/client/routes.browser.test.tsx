@@ -26,6 +26,7 @@ import {
   type Principal,
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import { createAppRouter } from "./routes.tsx";
+import type { TrackerTerminal } from "@shepherdjerred/ops-model/support/tracker-lifecycle.ts";
 import { TRPCProvider } from "./trpc.ts";
 
 const publicCase: CaseDetail = {
@@ -92,7 +93,11 @@ afterEach(() => {
   cleanup = undefined;
 });
 
-async function mount(route = "/?case=SUP-23", initial = publicCase) {
+async function mount(
+  route = "/?case=SUP-23",
+  initial = publicCase,
+  terminal: TrackerTerminal | "missing" | null = null,
+) {
   let record = initial;
   let principal: Principal = { id: "test-operator", role: "operator" };
   const approvals: unknown[] = [];
@@ -122,18 +127,37 @@ async function mount(route = "/?case=SUP-23", initial = publicCase) {
                   return CaseRefSchema.parse(op.input).id === linkedCase.id
                     ? linkedCase
                     : record;
+                case "trackerIssueLifecycle":
+                  return {
+                    trackerId: record.trackerId,
+                    lifecycle:
+                      terminal === "missing"
+                        ? null
+                        : (terminal ?? { kind: "other" }),
+                  };
                 case "trackerFollowups":
                   return {
-                    items: [record, linkedCase].map((item) => ({
-                      id: item.id,
-                      product: item.product,
-                      environment: item.environment,
-                      channel: item.channel,
-                      state: item.state,
-                      dueAt: item.dueAt,
-                      deliveryProblem: item.deliveryProblem,
-                      lastReply: null,
-                    })),
+                    items: [record, linkedCase].map((item) => {
+                      const lastReply = item.messages.findLast(
+                        ({ kind }) => kind === "reply",
+                      );
+                      return {
+                        id: item.id,
+                        product: item.product,
+                        environment: item.environment,
+                        channel: item.channel,
+                        state: item.state,
+                        dueAt: item.dueAt,
+                        deliveryProblem: item.deliveryProblem,
+                        lastReply:
+                          lastReply === undefined
+                            ? null
+                            : {
+                                createdAt: lastReply.createdAt,
+                                delivery: lastReply.delivery,
+                              },
+                      };
+                    }),
                     nextCursor: null,
                   };
                 case "codeDraftsAvailable":
@@ -279,6 +303,54 @@ test("reviews Tracker-linked cases on mobile and opens only the chosen reply", a
     .element(page.getByRole("heading", { name: linkedCase.title }))
     .toBeVisible();
   expect(approvals).toEqual([]);
+});
+
+test("cues only the linked case still waiting after Tracker completion", async () => {
+  await setViewport(VIEWPORTS.desktop);
+  const completed = {
+    kind: "completed",
+    closedAt: "2026-12-28T12:00:00.000Z",
+  } as const;
+  const { approvals } = await mount(
+    "/?case=SUP-23",
+    {
+      ...publicCase,
+      messages: [
+        ...publicCase.messages,
+        {
+          id: "reply-after-completion",
+          kind: "reply",
+          body: "Synthetic reply for one case.",
+          author: "Demo operator",
+          createdAt: "2026-12-28T12:00:01.000Z",
+          delivery: "delivered",
+        },
+      ],
+    },
+    completed,
+  );
+  await page.getByRole("button", { name: "Review linked cases" }).click();
+  const dialog = page.getByRole("dialog", { name: "Follow-ups for AI-301" });
+  await expect
+    .element(dialog.getByText("Tracker completed", { exact: false }))
+    .toBeVisible();
+  await expect.element(dialog.getByText("Needs follow-up")).toBeVisible();
+  expect(dialog.getByText("Needs follow-up").elements()).toHaveLength(1);
+  expect(approvals).toEqual([]);
+  await expectNoAxeViolations();
+});
+
+test("keeps linked cases visible when Tracker has no lifecycle record", async () => {
+  await setViewport(VIEWPORTS.mobile);
+  await mount("/?case=SUP-23", publicCase, "missing");
+  await page.getByRole("button", { name: "Review linked cases" }).click();
+  const dialog = page.getByRole("dialog", { name: "Follow-ups for AI-301" });
+  await expect
+    .element(dialog.getByText("Tracker status is unavailable."))
+    .toBeVisible();
+  await expect
+    .element(dialog.getByRole("link", { name: "Review SUP-51" }))
+    .toBeVisible();
 });
 
 test("generates a draft from a separate product question and opens it for editing", async () => {
