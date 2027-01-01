@@ -149,18 +149,8 @@
       "namespace": "support",
       "source": "code",
       "purpose": "Hold unreviewed content in the operator inbox and enable supported text and image moderation.",
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "rollout_gated",
-          "reason": "Customer content must wait for the intake notice, private credential and payload-free Gateway behavior to be verified.",
-          "issue": "AI-2638",
-          "enableWhen": "The notices are deployed and the exact private Gateway, Scout image reader and Temporal schedule pass synthetic acceptance.",
-          "reviewBy": "2027-01-05"
-        }
-      ],
       "type": "boolean",
-      "default": false,
+      "default": true,
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
