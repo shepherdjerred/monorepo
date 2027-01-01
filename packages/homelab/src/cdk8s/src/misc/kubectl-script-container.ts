@@ -1,6 +1,9 @@
 import { Size } from "cdk8s";
 import { type ContainerProps, Cpu } from "cdk8s-plus-31";
-import { withCommonProps } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import {
+  restrictedContainer,
+  withCommonProps,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -22,12 +25,7 @@ export function kubectlScriptContainer(
     image: `bitnamilegacy/kubectl:${versions["bitnamilegacy/kubectl"]}`,
     command: ["/bin/bash", "-c"],
     args: [script],
-    securityContext: {
-      user: 1001,
-      group: 1001,
-      ensureNonRoot: true,
-      readOnlyRootFilesystem: true,
-    },
+    securityContext: restrictedContainer(1001),
     resources: {
       // Each loop starts several kubectl processes at once. A 100m limit
       // throttled that burst in 90% of the route publisher's periods.

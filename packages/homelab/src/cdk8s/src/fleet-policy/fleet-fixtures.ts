@@ -33,6 +33,7 @@ export function workload(
     hostNetwork: false,
     terminationGraceSeconds: 30,
     podLabels: { app: name },
+    podRunAsNonRoot: undefined,
     podSeccomp: undefined,
     podUser: undefined,
     containers: [

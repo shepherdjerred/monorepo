@@ -5,7 +5,6 @@ import {
   DeploymentStrategy,
   EnvValue,
   Protocol,
-  SeccompProfileType,
   Secret,
   Service,
   ServiceAccount,
@@ -44,7 +43,10 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/gateway.ts";
 import { createScoutActivityWorkerDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/activity-worker.ts";
 import { scoutDatabaseConnection } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/database.ts";
-import { scoutRuntimeProbes } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/probes.ts";
+import {
+  SCOUT_ROOT_DATA_SECURITY_CONTEXT,
+  scoutRuntimeProbes,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/scout/probes.ts";
 import {
   riotRsoEnv,
   SCOUT_RSO_PROVISIONED,
@@ -369,13 +371,7 @@ export function createScoutDeployment(
         { name: "port-3000", number: 3000, protocol: Protocol.TCP },
         scoutTemporalMetricsContainerPort,
       ],
-      securityContext: {
-        // Keep uid 0 until live /data ZFS PVC ownership is migrated to 1000:1000.
-        user: 0,
-        ensureNonRoot: false,
-        readOnlyRootFilesystem: false,
-        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-      },
+      securityContext: SCOUT_ROOT_DATA_SECURITY_CONTEXT,
       // Keep stage-specific baselines; contain outliers instead of allowing
       // one process to consume the node's shared burst memory.
       resources: {

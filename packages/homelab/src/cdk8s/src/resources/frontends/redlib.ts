@@ -5,11 +5,11 @@ import {
   Deployment,
   DeploymentStrategy,
   EnvValue,
-  SeccompProfileType,
   Service,
 } from "cdk8s-plus-31";
 import { Size, type Chart } from "cdk8s";
 import {
+  restrictedContainer,
   withCommonProps,
   setRevisionHistoryLimit,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -35,12 +35,7 @@ export function createRedlibDeployment(chart: Chart) {
         REDLIB_DEFAULT_USE_HLS: EnvValue.fromValue("on"),
         REDLIB_DEFAULT_AUTOPLAY_VIDEOS: EnvValue.fromValue("off"),
       },
-      securityContext: {
-        readOnlyRootFilesystem: true,
-        user: 1000,
-        group: 1000,
-        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-      },
+      securityContext: restrictedContainer(1000),
       portNumber: 8080,
     }),
   );

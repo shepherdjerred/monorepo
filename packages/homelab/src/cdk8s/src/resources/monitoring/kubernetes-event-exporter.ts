@@ -166,6 +166,9 @@ export function createKubernetesEventExporter(chart: Chart) {
                 runAsNonRoot: true,
                 readOnlyRootFilesystem: true,
                 allowPrivilegeEscalation: false,
+                capabilities: {
+                  drop: ["ALL"],
+                },
                 runAsUser: 65_534,
                 runAsGroup: 65_534,
                 seccompProfile: {

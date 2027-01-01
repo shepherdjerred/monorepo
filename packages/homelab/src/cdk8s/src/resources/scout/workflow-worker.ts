@@ -12,12 +12,12 @@ import {
   EnvValue,
   Probe,
   Protocol,
-  SeccompProfileType,
   Service,
   Volume,
 } from "cdk8s-plus-31";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import {
+  restrictedContainer,
   setRevisionHistoryLimit,
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -104,13 +104,7 @@ export function createScoutWorkflowWorker(
           failureThreshold: 3,
         },
       ),
-      securityContext: {
-        user: 1000,
-        group: 1000,
-        ensureNonRoot: true,
-        readOnlyRootFilesystem: true,
-        seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
-      },
+      securityContext: restrictedContainer(1000),
       resources: {
         cpu: { request: Cpu.millis(100), limit: Cpu.millis(500) },
         // Measured working set (7d, 2026-12-25): p95 361Mi.
