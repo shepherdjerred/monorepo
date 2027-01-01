@@ -76,12 +76,12 @@ export function colosseum(db: Database): Entry[] {
        GROUP BY p.uuid`,
     )
     .all()
-    .map(({ uuid, name, wave, runs, clears, vaults }) => ({
-      uuid,
-      name,
-      value: wave,
-      tiebreak: [clears, vaults],
-      details: { runs, clears, vaults },
+    .map((row) => ({
+      uuid: row.uuid,
+      name: row.name,
+      value: row.wave,
+      tiebreak: [row.clears, row.vaults],
+      details: { runs: row.runs, clears: row.clears, vaults: row.vaults },
     }));
 }
 
