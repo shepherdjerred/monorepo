@@ -12,7 +12,7 @@ import {
   runScan,
 } from "./languages.ts";
 import { type Clone, evaluateBaseline } from "./ratchet.ts";
-import { scanName } from "./scan.ts";
+import { readScan, scanName, writeScan } from "./scan.ts";
 
 /**
  * Names for generated statements. `seed` keeps two files different; the same
@@ -426,6 +426,34 @@ async function scannedFiles(): Promise<string[]> {
 }
 
 describe("repository wiring", () => {
+  test("restores a scan report and rejects a different language", async () => {
+    const scan = scans.find((candidate) => scanName(candidate) === "java");
+    if (scan === undefined) throw new Error("The Java scan is missing");
+    const root = await mkdtemp(path.join(tmpdir(), "jscpd-cached-"));
+    try {
+      for (const directory of scan.paths) {
+        await mkdir(path.join(root, directory), { recursive: true });
+      }
+      const file = path.join(root, ".cache", "jscpd", "java.json");
+      await Bun.write(
+        path.join(root, "packages", "Fixture.java"),
+        `class Fixture {
+${Array.from({ length: 30 }, (_, index) => `int field${String(index)} = ${String(index)};`).join("\n")}
+}\n`,
+      );
+      await writeScan("java", root);
+      expect(await readScan(scan, root)).toEqual(new Map([["java", []]]));
+      await expect(writeScan("unknown", root)).rejects.toThrow(
+        "Unknown jscpd scan",
+      );
+      await Bun.write(file, '{"typescript":[]}');
+      await expect(readScan(scan, root)).rejects.toThrow(
+        "Unexpected languages",
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
   const TurboSchema = z.object({
     tasks: z.record(
       z.string(),

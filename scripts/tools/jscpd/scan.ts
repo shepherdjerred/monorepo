@@ -10,8 +10,8 @@ export function scanName(scan: Scan): string {
   return Object.keys(scan.languages).join("-");
 }
 
-function reportPath(scan: Scan): string {
-  return path.join(REPO_ROOT, ".cache", "jscpd", scanName(scan) + ".json");
+function reportPath(scan: Scan, root: string): string {
+  return path.join(root, ".cache", "jscpd", scanName(scan) + ".json");
 }
 
 const Report = z.record(
@@ -28,19 +28,27 @@ const Report = z.record(
   ),
 );
 
-export async function readScan(scan: Scan): Promise<Map<string, Clone[]>> {
-  const report = Report.parse(await Bun.file(reportPath(scan)).json());
+export async function readScan(
+  scan: Scan,
+  root = REPO_ROOT,
+): Promise<Map<string, Clone[]>> {
+  const file = reportPath(scan, root);
+  const report = Report.parse(await Bun.file(file).json());
   if (Object.keys(report).join("-") !== scanName(scan)) {
-    throw new Error(`Unexpected languages in ${reportPath(scan)}`);
+    throw new Error(`Unexpected languages in ${file}`);
   }
   return new Map(Object.entries(report));
 }
 
-if (import.meta.main) {
-  const name = process.argv[2];
+export async function writeScan(name: string | undefined, root = REPO_ROOT) {
   const scans = await loadScans();
   const scan = scans.find((candidate) => scanName(candidate) === name);
   if (!scan) throw new Error(`Unknown jscpd scan: ${String(name)}`);
-  const result = await runScan(scan);
-  await Bun.write(reportPath(scan), JSON.stringify(Object.fromEntries(result)));
+  const result = await runScan(scan, root);
+  await Bun.write(
+    reportPath(scan, root),
+    JSON.stringify(Object.fromEntries(result)),
+  );
 }
+
+if (import.meta.main) await writeScan(process.argv[2]);
