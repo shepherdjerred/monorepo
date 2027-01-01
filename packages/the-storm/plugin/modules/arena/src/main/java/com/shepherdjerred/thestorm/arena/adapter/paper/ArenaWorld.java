@@ -412,6 +412,10 @@ final class ArenaWorld {
     }
   }
 
+  void huntWithWolves() {
+    wolves.hunt(mobs.stream().filter(mob -> mob.isValid() && !mob.isDead()).toList());
+  }
+
   private void think(LivingEntity mob, Collection<Player> fighters) {
     var archetype = brains.get(mob.getUniqueId());
     var nearest = nearest(mob, fighters);
@@ -504,16 +508,12 @@ final class ArenaWorld {
     }
   }
 
-  void spawnWolves(Player owner, int count) {
-    wolves.spawnPack(owner, count);
+  ArenaWolves wolves() {
+    return wolves;
   }
 
   Wolf spawnTemporaryWolf(Player owner, Location at) {
     return wolves.spawnTemporary(owner, contains(at) ? at : Places.at(owner));
-  }
-
-  void removeTemporaryWolf(Wolf wolf) {
-    wolves.removeOne(wolf);
   }
 
   void removeWolves(UUID owner) {

@@ -60,6 +60,56 @@ function diamonds(bot: Bot): number {
 }
 
 describe("Colosseum belongings on real Paper", () => {
+  test("an Oddjob can prime their Arena TNT by placing it", async ({
+    bot,
+    rcon,
+  }) => {
+    const joined = waitForMessage(bot, /entered The Colosseum/u);
+    bot.chat("/arena join colosseum");
+    await joined;
+    const selected = waitForMessage(bot, /You are an? Oddjob/u);
+    bot.chat("/arena class oddjob");
+    await selected;
+    await rcon.command("difficulty normal");
+    try {
+      const started = waitForMessage(bot, /Wave 1!/u);
+      await start(rcon);
+      await started;
+      await waitUntil("Oddjob TNT", () =>
+        bot.inventory.items().some((item) => item.name === "tnt"),
+      );
+      const tnt = bot.inventory.items().find((item) => item.name === "tnt");
+      if (tnt === undefined) throw new Error("Missing Oddjob TNT");
+      await bot.equip(tnt, "hand");
+      const feet = bot.entity.position.floored();
+      const support = [
+        new Vec3(1, -1, 0),
+        new Vec3(-1, -1, 0),
+        new Vec3(0, -1, 1),
+      ]
+        .map((offset) => bot.blockAt(feet.plus(offset)))
+        .find(
+          (block) =>
+            block?.boundingBox === "block" &&
+            bot.blockAt(block.position.offset(0, 1, 0))?.name === "air",
+        );
+      if (support == null)
+        throw new Error("Missing arena floor beside fighter");
+      // The place event rolls the block back, so use the item without awaiting a block update.
+      await bot.activateBlock(support, new Vec3(0, 1, 0));
+      await waitUntil("lit Arena TNT", async () => {
+        const response = await rcon.command(
+          `execute if entity ${enemies.replace("@e[", "@e[type=minecraft:tnt,")}`,
+        );
+        return response.includes("Test passed");
+      });
+      expect(await itemCount(rcon, bot.username, "tnt")).toBe(15);
+    } finally {
+      await rcon.command("arena stop colosseum");
+      await rcon.command("difficulty peaceful");
+    }
+  });
+
   test("a player who leaves joins again at once, without reconnecting", async ({
     bot,
     rcon,

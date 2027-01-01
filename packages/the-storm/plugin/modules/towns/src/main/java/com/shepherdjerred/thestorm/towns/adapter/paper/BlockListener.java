@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.towns.app.ArenaTntPlacement;
 import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
@@ -43,11 +45,13 @@ final class BlockListener implements Listener {
   private final Guard guard;
   private final BlockKinds kinds;
   private final GuestBuilds guestBuilds;
+  private final Services services;
 
-  BlockListener(Guard guard, BlockKinds kinds, GuestBuilds guestBuilds) {
+  BlockListener(Guard guard, BlockKinds kinds, GuestBuilds guestBuilds, Services services) {
     this.guard = guard;
     this.kinds = kinds;
     this.guestBuilds = guestBuilds;
+    this.services = services;
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -151,6 +155,7 @@ final class BlockListener implements Listener {
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onPlace(BlockPlaceEvent event) {
+    if (arenaTnt(event)) return;
     var player = event.getPlayer();
     var guests = new java.util.ArrayList<Block>();
     for (var state : replaced(event)) {
@@ -176,6 +181,21 @@ final class BlockListener implements Listener {
       player.sendMessage(Notices.error(TownsCopy.accessMarkLimit()));
       event.setCancelled(true);
     }
+  }
+
+  private boolean arenaTnt(BlockPlaceEvent event) {
+    if (event.getBlock().getType() != Material.TNT
+        || !(guard.land(event.getBlock()) instanceof Land.HeritageLand(var site, _, var underlying))
+        || site.profile() != com.shepherdjerred.thestorm.towns.domain.region.RegionProfile.ARENA
+        || !(underlying instanceof Land.RegionLand(var region))
+        || region.profile() != site.profile()) {
+      return false;
+    }
+    return services
+        .find(ArenaTntPlacement.class)
+        .flatMap(placement -> placement.arena(event))
+        .filter(site.id()::equals)
+        .isPresent();
   }
 
   private static List<BlockState> replaced(BlockPlaceEvent event) {

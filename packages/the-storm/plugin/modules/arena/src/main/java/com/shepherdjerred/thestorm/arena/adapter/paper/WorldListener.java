@@ -101,11 +101,8 @@ final class WorldListener implements Listener {
       return;
     }
     event.setCancelled(true);
-    var runner = arenas.arrived(player.getUniqueId());
-    if (event.getBlock().getType() == Material.TNT
-        && runner.isPresent()
-        && runner.orElseThrow().isFighter(player.getUniqueId())
-        && runner.orElseThrow().world().contains(location)) {
+    var runner = tntArena(event);
+    if (runner.isPresent()) {
       var at = location.toCenterLocation();
       at.getWorld()
           .spawn(
@@ -119,6 +116,19 @@ final class WorldListener implements Listener {
               SpawnReason.CUSTOM);
       event.getItemInHand().subtract();
     }
+  }
+
+  Optional<ArenaRunner> tntArena(BlockPlaceEvent event) {
+    if (!event.canBuild()
+        || event.getBlock().getType() != Material.TNT
+        || !keys.isArenaItem(event.getItemInHand())) {
+      return Optional.empty();
+    }
+    var player = event.getPlayer().getUniqueId();
+    return arenas
+        .arrived(player)
+        .filter(runner -> runner.isFighter(player))
+        .filter(runner -> runner.world().contains(event.getBlock().getLocation()));
   }
 
   /** Fighters hit a boss's Creaking Heart or interactive structure block (Obelisk/Resonator). */

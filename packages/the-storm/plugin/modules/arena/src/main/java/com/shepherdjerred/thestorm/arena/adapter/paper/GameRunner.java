@@ -193,6 +193,9 @@ final class GameRunner implements ArenaRunner {
             applying = true;
             try {
               step.effects().forEach(this::apply);
+              world
+                  .wolves()
+                  .waveStarted(previous, game, services.classes(), services.context().server());
               recordActivity(previous);
             } finally {
               applying = false;
@@ -260,6 +263,7 @@ final class GameRunner implements ArenaRunner {
       world.contain();
       var fighters = online(game.fighters().stream().map(Member::id).toList());
       world.think(fighters);
+      world.huntWithWolves();
       pursuit.tick(world, fighters, services.context().time().instant());
       world.tickBoss(services.context().time().instant(), fighters, online(audience()));
       carePackages.tick(fighters, game.phase(), services.context().time().instant());
@@ -519,10 +523,6 @@ final class GameRunner implements ArenaRunner {
   private void send(Player player, GameEffect.SendToArena send) {
     player.teleport(
         Places.location(world.world(), world.definition().playerSpawns().get(send.spawn())));
-    var wolves = services.classes().require(send.kit()).wolves();
-    if (wolves > 0) {
-      world.spawnWolves(player, wolves);
-    }
   }
 
   private void restore(UUID id) {

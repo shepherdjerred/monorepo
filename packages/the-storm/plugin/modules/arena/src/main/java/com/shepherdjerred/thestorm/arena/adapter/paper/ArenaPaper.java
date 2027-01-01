@@ -267,12 +267,18 @@ public final class ArenaPaper {
     var permissions = new ArenaPermissions(context.server().getPluginManager());
     permissions.register(content.classes());
     var guard = new ItemGuard(arenas, keys);
+    var worldListener = new WorldListener(arenas, keys);
+    module
+        .services()
+        .provide(
+            com.shepherdjerred.thestorm.towns.app.ArenaTntPlacement.class,
+            event -> worldListener.tntArena(event).map(ArenaRunner::id));
     List<Listener> listeners =
         new ArrayList<>(
             List.of(
                 new PlayerListener(context, arenas, commands, guard),
                 guard,
-                new WorldListener(arenas, keys),
+                worldListener,
                 new CarePackageListener(arenas, keys),
                 new ArenaTotems(arenas),
                 new CompassNavigation(arenas, module.plugin()),
