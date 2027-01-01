@@ -202,8 +202,8 @@ function registerSseEventsRoute(app: Hono, ctx: RouteContext): void {
           unsubscribe = undefined;
           try {
             controller.close();
-          } catch {
-            // Stream already closed.
+          } catch (error) {
+            logger.debug("mailbox_sse_stream_close_ignored", { error });
           }
         });
       },

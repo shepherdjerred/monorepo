@@ -115,10 +115,17 @@ export function useEdits() {
         priority: "high",
       });
     },
-    onSettled: () => {
+    onSettled: async () => {
       // A refresh in the middle of several edits would bring rows back.
       if (queryClient.isMutating({ mutationKey: EDIT_KEY }) === 1) {
-        void queryClient.invalidateQueries();
+        try {
+          await queryClient.invalidateQueries();
+        } catch (error) {
+          toasts.add({
+            title: `Could not refresh. ${problemOf(error)}`,
+            priority: "high",
+          });
+        }
       }
     },
   });

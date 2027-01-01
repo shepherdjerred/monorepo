@@ -1226,8 +1226,8 @@
     "mailbox-sync-enabled": [
       {
         "package": "@shepherdjerred/mailbox",
-        "file": "packages/mailbox/src/sync/live-poller.ts",
-        "kind": "call-argument",
+        "file": "packages/mailbox/src/config.ts",
+        "kind": "config-flag-name",
         "count": 1
       }
     ],

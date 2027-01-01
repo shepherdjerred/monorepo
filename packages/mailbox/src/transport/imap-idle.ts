@@ -1,3 +1,4 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { sleepAbortable } from "./poll-loop.ts";
 import type {
   AccountConnectionConfig,
@@ -11,6 +12,8 @@ import type {
   MoveMessageResult,
   RawTransportMessage,
 } from "./types.ts";
+
+const logger = createLogger({ service: "mailbox", module: "imap-idle" });
 
 export class GmailFolderGuardError extends Error {
   constructor(folderPath: string) {
@@ -234,6 +237,9 @@ export class ImapIdleTransport implements MailboxTransport {
     let mode: "idle" | "short_poll" = "idle";
     let pollingActive = false;
     let activeSession: ImapSessionDriver | undefined;
+    let pollTask: Promise<void> | undefined;
+    let idleTask: Promise<void> | undefined;
+    let pendingEvent: Promise<void> | undefined;
 
     const startShortPollFallback = () => {
       if (pollingActive || abortController.signal.aborted) {
@@ -241,11 +247,15 @@ export class ImapIdleTransport implements MailboxTransport {
       }
       pollingActive = true;
       mode = "short_poll";
-      void (async () => {
-        while (
-          await this.sleep(this.shortPollIntervalMs, abortController.signal)
-        ) {
-          await onEvent({ folderPath, reason: "poll" });
+      pollTask = (async () => {
+        try {
+          while (
+            await this.sleep(this.shortPollIntervalMs, abortController.signal)
+          ) {
+            await onEvent({ folderPath, reason: "poll" });
+          }
+        } catch (error) {
+          logger.warn("imap_short_poll_loop_failed", { folderPath, error });
         }
       })();
     };
@@ -255,13 +265,23 @@ export class ImapIdleTransport implements MailboxTransport {
       await activeSession.selectMailbox(folderPath);
 
       const session = activeSession;
-      void (async () => {
+      idleTask = (async () => {
         try {
           await session.idle(
             folderPath,
             (reason) => {
               if (!abortController.signal.aborted) {
-                void onEvent({ folderPath, reason });
+                pendingEvent = (async () => {
+                  try {
+                    await onEvent({ folderPath, reason });
+                  } catch (error) {
+                    logger.warn("imap_idle_event_handler_failed", {
+                      folderPath,
+                      reason,
+                      error,
+                    });
+                  }
+                })();
               }
             },
             abortController.signal,
@@ -288,6 +308,7 @@ export class ImapIdleTransport implements MailboxTransport {
           await activeSession.disconnect();
           activeSession = undefined;
         }
+        await Promise.all([idleTask, pollTask, pendingEvent]);
       },
     };
   }

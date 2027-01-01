@@ -3,11 +3,11 @@ import type { LlmCategorizerRun } from "@shepherdjerred/finance/enrichment/llm/c
 import type { ModelSpend } from "@shepherdjerred/finance/enrichment/llm/run-limits.ts";
 import type { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports/registry.ts";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { reportServerError } from "@shepherdjerred/errors-config/server";
 import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { Counter, Gauge, Registry } from "prom-client";
-import { reportError } from "./observability.ts";
 import { registerInternalRoutes } from "./server/internal-routes.ts";
 import { DOCUMENT_IMPORT_MAX_BYTES } from "./server/documents/router.ts";
 import { appRouter } from "./server/router.ts";
@@ -51,10 +51,8 @@ export function createHandler(options: CreateHandlerOptions): ServerHandle {
   const isReady = options.isReady ?? (() => true);
   const { store } = options;
   const clientRoot = options.clientRoot ?? path.resolve("dist/client");
-  const walletFeedSecret =
-    options.walletFeedSecret ?? Bun.env["WALLETFEED_HMAC_SECRET"];
-  const internalToken =
-    options.internalToken ?? Bun.env["FINANCE_INTERNAL_TOKEN"];
+  const walletFeedSecret = options.walletFeedSecret;
+  const internalToken = options.internalToken;
 
   const register = new Registry();
   register.setDefaultLabels({ service: "finance" });
@@ -77,7 +75,7 @@ export function createHandler(options: CreateHandlerOptions): ServerHandle {
         sources = await store.listSources();
       } catch (error) {
         // The other metrics still answer; an alert covers this one missing.
-        reportError(error);
+        reportServerError(error);
         return;
       }
       for (const source of sources) {

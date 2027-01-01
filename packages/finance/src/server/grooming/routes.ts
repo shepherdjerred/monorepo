@@ -63,9 +63,16 @@ export function registerGroomingRoutes(
 
   async function ingestMailbox(c: Context) {
     const path = "/internal/mailbox/ingest";
-    const body = MailboxIngestRequestSchema.safeParse(
-      await c.req.json().catch(() => null),
-    );
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return respond(c, path, 400, {
+        error: "Validation failed",
+        issues: [{ message: "Invalid JSON payload" }],
+      });
+    }
+    const body = MailboxIngestRequestSchema.safeParse(rawBody);
     if (!body.success) {
       return respond(c, path, 400, {
         error: "Validation failed",

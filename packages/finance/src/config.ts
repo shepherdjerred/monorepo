@@ -1,5 +1,6 @@
 import { defineConfig } from "@shepherdjerred/config";
 import { FeatureFlagModeSchema } from "@shepherdjerred/feature-flags/config/schema.ts";
+import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import { z } from "zod";
 
 const optionalUrl = () =>
@@ -19,6 +20,8 @@ export const BootstrapSchema = z.object({
   SNAPTRADE_CLIENT_ID: optionalNonEmpty(),
   SNAPTRADE_CONSUMER_KEY: optionalNonEmpty(),
   WALLETFEED_HMAC_SECRET: optionalNonEmpty(),
+  FINANCE_INTERNAL_TOKEN: optionalNonEmpty(),
+  FINANCE_CLIENT_ROOT: optionalNonEmpty(),
   OTEL_EXPORTER_OTLP_ENDPOINT: optionalUrl(),
   VERSION: optionalNonEmpty(),
   FEATURE_FLAGS_MODE: z.preprocess(
@@ -38,6 +41,21 @@ export function loadBootstrap(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): Bootstrap {
   return BootstrapSchema.parse(env);
+}
+
+export function resolveClientRoot(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): string | undefined {
+  const clientRoot = env["FINANCE_CLIENT_ROOT"]?.trim();
+  return clientRoot !== undefined && clientRoot.length > 0
+    ? clientRoot
+    : undefined;
+}
+
+export function loadGatewayCredentials(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+) {
+  return providerCredentialsFromEnv(env, { caller: "finance" });
 }
 
 /** Limits for one model categorization run (`src/enrichment/llm`). */
