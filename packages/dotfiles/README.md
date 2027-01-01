@@ -303,6 +303,27 @@ request in `HERDR_WORKTREE_REQUEST`. A failure there posts a Windows toast and
 writes no unified log. [`../dotfiles-windows`](../dotfiles-windows/README.md)
 links the script into `~/bin`.
 
+## MacBook sleep in Herdr
+
+The MacBook row in My Spaces has a sleep menu. **Awake** keeps background
+work running with the lid closed, including on battery and without external
+peripherals. Select **Off** to restore normal sleep. **Display** keeps the
+screen on while the lid is open.
+
+Awake uses a system-wide macOS setting. Install the helper once on the
+MacBook as the account that runs Herdr. From the repository root:
+
+```sh
+/bin/bash packages/dotfiles/herdr-awake/install.sh --validate
+sudo /bin/bash packages/dotfiles/herdr-awake/install.sh
+```
+
+The helper accepts requests from that account and restores normal sleep if
+launchd restarts it while Awake was active. The installer can also remove it
+and restore sleep with `sudo /bin/bash packages/dotfiles/herdr-awake/install.sh --uninstall`.
+If an earlier version of Awake was active during the upgrade, select a mode
+once in the sleep menu to retire the earlier `caffeinate` process.
+
 ## Agent menus and alerts
 
 Right-click an agent in the Agents sidebar to rename its tab or space, rename

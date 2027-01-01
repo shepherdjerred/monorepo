@@ -316,6 +316,7 @@ test("my-spaces syncs space visibility with shared agents.initiatorTab", async (
       "export const exec = async () => ({ code: 0, stdout: '', stderr: '' });",
       "export const hc = async () => ({ code: 0, stdout: '{}', stderr: '' });",
       "export const home = () => '/Users/jerred', readTextFile = async () => null;",
+      "export const notify = () => '';",
       "export const shared = (k) => store.get(k), setShared = (k, v) => { store.set(k, v); return null; };",
       "export const window = () => ({ platform: 'macos' }), checking = () => true;",
     ].join("\n");
@@ -354,12 +355,16 @@ test("my-spaces syncs space visibility with shared agents.initiatorTab", async (
       "setShared('agents.initiatorTab', 'machine');",
       "export const machineOrder = view.ordered().map((r) => r.w.id);",
     ].join("\n");
+    const awake = await Bun.file(
+      path.join(modsDir, "my-spaces/awake.js"),
+    ).text();
     await writeFixtures({
       "gpui-kit.js":
         "export class View {} export const div = () => ({}); export const svg = () => ({});\n",
       "gpui-base.js":
         "export const v_flex = () => ({}); export const h_flex = () => ({});\n",
       "herdr.js": herdrStub,
+      "awake.js": awake.replace('from "herdr"', 'from "./herdr.js"'),
       "git.js": await Bun.file(path.join(modsDir, "my-spaces/git.js")).text(),
       "initiator.js": await Bun.file(
         path.join(modsDir, "my-spaces/initiator.js"),

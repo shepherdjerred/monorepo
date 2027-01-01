@@ -13,6 +13,7 @@ export default recommended({
     "!private_dot_config/herdr-app/mods/my-graph/main.js",
     "!private_dot_config/herdr-app/mods/my-menu/graph-actions.js",
     "!private_dot_config/herdr-app/mods/my-menu/initiator.js",
+    "!private_dot_config/herdr-app/mods/my-spaces/awake.js",
     "!private_dot_config/herdr-app/mods/my-spaces/git.js",
     "!private_dot_config/herdr-app/mods/my-spaces/initiator.js",
     "!private_dot_config/herdr-app/mods/my-status/quota-card.js",
