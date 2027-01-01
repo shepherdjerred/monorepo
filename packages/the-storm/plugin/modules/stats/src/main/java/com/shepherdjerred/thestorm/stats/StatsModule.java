@@ -344,9 +344,7 @@ public final class StatsModule implements StormModule {
     var scheduler = context.scheduler();
     var snapshotPeriod = Duration.ofSeconds(config.snapshotIntervalSeconds());
     var samplerTask = scheduler.repeatOnMainThread(snapshotPeriod, snapshotPeriod, sampler::sample);
-    var exports =
-        new StatsExports(
-            context, service, () -> randomUuid(context), ports.analytics().shopStats().isPresent());
+    var exports = new StatsExports(context, service, () -> randomUuid(context), ports.analytics());
     exports.sample();
     var healthTask =
         scheduler.repeatOnMainThread(

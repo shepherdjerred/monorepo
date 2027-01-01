@@ -45,7 +45,7 @@ final class JooqTownAnalyticsReadTest {
   void open() {
     database = StormDatabase.open(directory.resolve("towns-analytics.db"));
     database.migrate("towns", JooqTownAnalyticsReadTest.class.getClassLoader());
-    townsStore = new JooqTownsStore(database);
+    townsStore = new JooqTownsStore(database, InstantSource.system());
     pvpStore = new JooqPvpStore(database);
     stats = new JooqTownAnalyticsRead(database, InstantSource.fixed(NOW));
   }

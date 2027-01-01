@@ -12,6 +12,8 @@ import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
 import com.shepherdjerred.thestorm.stats.adapter.paper.WorldActivityCounts;
 import com.shepherdjerred.thestorm.stats.app.InsightsWire;
+import com.shepherdjerred.thestorm.stats.app.NameFallbacks;
+import com.shepherdjerred.thestorm.stats.app.StatsAnalyticsPorts;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
 import com.shepherdjerred.thestorm.stats.app.details.DetailStream;
@@ -40,7 +42,8 @@ final class StatsExports implements AutoCloseable {
   private volatile boolean stopped;
   private volatile boolean insightsSupported;
 
-  StatsExports(ModuleContext context, StatsService service, Supplier<UUID> ids, boolean shops) {
+  StatsExports(
+      ModuleContext context, StatsService service, Supplier<UUID> ids, StatsAnalyticsPorts ports) {
     this.context = context;
     this.service = service;
     this.ids = ids;
@@ -53,17 +56,29 @@ final class StatsExports implements AutoCloseable {
                     .services()
                     .find(com.shepherdjerred.thestorm.chat.app.ChatService.class)
                     .isPresent(),
-                shops));
+                ports.shopStats().isPresent()));
     staffTask = scheduleStaffExport();
     unsubscribe = context.analytics().observeInteractions(this::recordFeatureAction);
     counters = new GameCounterExport(context, service, ids);
     worldActivity = WorldActivityCounts.start(context);
-    details = new DetailsExport(context, service, detailStreams(context));
+    details = new DetailsExport(context, service, detailStreams(context, service, ports));
   }
 
-  private static List<DetailStream<?>> detailStreams(ModuleContext context) {
+  private static List<DetailStream<?>> detailStreams(
+      ModuleContext context, StatsService service, StatsAnalyticsPorts ports) {
+    var towns =
+        ports
+            .townAnalytics()
+            .map(read ->
+                new TownDetails(
+                        read,
+                        () ->
+                            NameFallbacks.read(
+                                service.store(), ports.nameSources(), context.logger()))
+                    .streams())
+            .orElseGet(List::of);
     return Stream.of(
-            new TownDetails().streams(),
+            towns,
             new SkillDetails(
                     context.services().find(SkillStatsRead.class),
                     context.services().find(EconomyStatsRead.class))

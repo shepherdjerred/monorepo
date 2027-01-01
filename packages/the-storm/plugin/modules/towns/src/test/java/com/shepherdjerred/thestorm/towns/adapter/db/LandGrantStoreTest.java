@@ -37,7 +37,7 @@ final class LandGrantStoreTest {
       @TempDir Path directory) {
     try (var db = StormDatabase.open(directory.resolve("access.db"))) {
       db.migrate("towns", getClass().getClassLoader());
-      var store = new JooqTownsStore(db);
+      var store = new JooqTownsStore(db, InstantSource.system());
       store.createTown(townA()).join();
       var claim = claim(TOWN_A, 10, 20).withFlag(ClaimFlag.FRIENDS, false);
       store.addClaim(claim, FOUNDED).join();

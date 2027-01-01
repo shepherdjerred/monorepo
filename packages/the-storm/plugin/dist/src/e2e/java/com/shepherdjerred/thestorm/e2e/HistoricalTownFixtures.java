@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.towns.domain.region.RegionProfile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -36,7 +37,7 @@ final class HistoricalTownFixtures {
     attachSite(content, owner);
     try (var database = StormDatabase.open(content.resolve("the-storm.db"))) {
       database.migrate("towns", JooqTownsStore.class.getClassLoader());
-      new JooqTownsStore(database)
+      new JooqTownsStore(database, InstantSource.system())
           .importHeritage(List.of(site), Instant.EPOCH)
           .get(30, TimeUnit.SECONDS);
     } catch (Exception failure) {
