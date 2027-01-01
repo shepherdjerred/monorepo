@@ -52,7 +52,13 @@ final class DuelLobby implements Listener {
   }
 
   String home(Player player) {
-    return matches.forPlayer(player.getUniqueId()).map(Duels::id).orElse(DEFAULT);
+    var id = player.getUniqueId();
+    return matches
+        .spectators()
+        .watch(id)
+        .map(watch -> watch.court().id())
+        .or(() -> matches.forPlayer(id).map(Duels::id))
+        .orElse(DEFAULT);
   }
 
   Duels court(String id) {
@@ -61,6 +67,36 @@ final class DuelLobby implements Listener {
 
   List<Duels> free() {
     return matches.all().stream().filter(duels -> duels.current().isEmpty()).toList();
+  }
+
+  List<Duels> watchable(Player player) {
+    return matches.all().stream().filter(court -> watchable(player, court)).toList();
+  }
+
+  boolean watchable(Player player, Duels court) {
+    return player.hasPermission(ArenaPermissions.SPECTATE)
+        && court
+            .current()
+            .filter(game ->
+                (game.phase() == Duel.Phase.FIGHTING || game.phase() == Duel.Phase.COUNTDOWN)
+                    && (game.rules().visibility() == Duel.Visibility.PUBLIC
+                        || game.invited(player.getUniqueId())))
+            .isPresent();
+  }
+
+  void spectate(Player player, String id) {
+    var court = court(id);
+    if (!watchable(player, court)) {
+      Texts.error(player, ArenaCopy.duelSpectatorUnavailable());
+      return;
+    }
+    if (matches.forPlayer(player.getUniqueId()).isPresent()) {
+      Texts.error(player, ArenaCopy.duelLocked());
+      return;
+    }
+    if (court.admit(player)) {
+      matches.spectators().start(player, court, court.current().orElseThrow());
+    }
   }
 
   void host(Player player, DuelRules rules, String selection) {
@@ -130,7 +166,11 @@ final class DuelLobby implements Listener {
         .ifPresent(match -> {
           var before = match.rules();
           if (setting.locked(before)) {
-            Texts.error(player, ArenaCopy.duelByoOnly());
+            Texts.error(
+                player,
+                setting == DuelMenuSetting.KIT
+                    ? ArenaCopy.duelFairKitOnly()
+                    : ArenaCopy.duelByoOnly());
             return;
           }
           var next = before.with(setting.key(), value);
@@ -221,6 +261,10 @@ final class DuelLobby implements Listener {
   }
 
   void leave(Player player) {
+    if (matches.spectators().leave(player.getUniqueId())) {
+      Texts.info(player, ArenaCopy.duelLeft());
+      return;
+    }
     court(home(player)).leave(player);
   }
 
@@ -241,7 +285,9 @@ final class DuelLobby implements Listener {
   }
 
   private static String gear(Duel match) {
-    return match.gear() == Duel.Gear.FAIR ? ArenaCopy.duelFair() : ArenaCopy.duelByo();
+    return match.gear() == Duel.Gear.FAIR
+        ? FairEquipment.label(match.rules().kit())
+        : ArenaCopy.duelByo();
   }
 
   static String teamName(Duel.Team team) {

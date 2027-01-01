@@ -9,6 +9,7 @@ import static net.kyori.adventure.text.format.NamedTextColor.RED;
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.duel.Duel;
 import com.shepherdjerred.thestorm.arena.domain.duel.DuelRules;
+import com.shepherdjerred.thestorm.arena.domain.duel.FairKit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -33,13 +34,15 @@ final class DuelMenu implements InventoryHolder {
   private enum Page {
     BROWSE,
     ROSTER,
-    INVITE
+    INVITE,
+    KITS
   }
 
   private static final int PAGE_SIZE = 36;
   private final DuelLobby lobby;
   private final Player owner;
   private final String arena;
+  private final Page page;
   private final Optional<Duel> match;
   private final Optional<DuelRules> rules;
   private final Map<UUID, Duel.Team> players;
@@ -47,10 +50,18 @@ final class DuelMenu implements InventoryHolder {
   private final Map<Integer, Consumer<Boolean>> actions = new HashMap<>();
 
   private DuelMenu(DuelLobby lobby, Player owner, String arena, Page page) {
+    this(lobby, owner, arena, page, "");
+  }
+
+  private DuelMenu(DuelLobby lobby, Player owner, String arena, Page page, String kitTitle) {
     this.lobby = lobby;
     this.owner = owner;
     this.arena = arena;
-    match = page == Page.BROWSE ? Optional.empty() : lobby.court(arena).current();
+    this.page = page;
+    match =
+        (page == Page.BROWSE || page == Page.KITS)
+            ? Optional.empty()
+            : lobby.court(arena).current();
     rules = match.map(Duel::rules);
     players = match.map(Duel::players).orElseGet(Map::of);
     var title =
@@ -58,6 +69,7 @@ final class DuelMenu implements InventoryHolder {
           case BROWSE -> ArenaCopy.duelMenuBrowse();
           case ROSTER -> ArenaCopy.duelMenuTitle(DuelLobby.title(arena));
           case INVITE -> ArenaCopy.duelMenuInvite();
+          case KITS -> kitTitle;
         };
     inventory =
         owner.getServer().createInventory(this, match.isEmpty() ? 36 : 54, Component.text(title));
@@ -79,6 +91,7 @@ final class DuelMenu implements InventoryHolder {
   }
 
   private void refresh(Duels changed) {
+    if (page == Page.KITS && !changed.running()) return;
     if (changed.enrolled(owner.getUniqueId())) {
       if (changed.running()) owner.closeInventory();
       else lobby.menu(owner, changed.id());
@@ -130,6 +143,7 @@ final class DuelMenu implements InventoryHolder {
               ArenaCopy.duelMenuVenue(DuelLobby.title(selected)),
               ArenaCopy.duelMenuHostHint()));
     }
+    view.previewButton(35);
     player.openInventory(view.inventory);
   }
 
@@ -145,14 +159,22 @@ final class DuelMenu implements InventoryHolder {
 
   private void site(int slot, DuelCourt.Site site) {
     var id = site.id();
-    var current = lobby.court(id).current();
+    var court = lobby.court(id);
+    var current = court.current();
     var dimensions = ArenaCopy.duelMenuDimensions(site.width(), site.depth());
     if (current.isEmpty()) {
-      selection(slot, id, dimensions);
+      selection(slot, id, dimensions, ArenaCopy.duelMenuSizes());
       return;
     }
     var game = current.orElseThrow();
     var title = DuelLobby.title(id);
+    if (lobby.watchable(owner, court)) {
+      button(
+          slot,
+          icon(Material.SPYGLASS, AQUA, title, dimensions, ArenaCopy.duelMenuWatch()),
+          _ -> lobby.spectate(owner, id));
+      return;
+    }
     if (game.phase() != Duel.Phase.LOBBY || !DuelLobby.visible(game, owner)) {
       inventory.setItem(
           slot, icon(Material.GRAY_DYE, GRAY, title, dimensions, ArenaCopy.duelMenuOccupied()));
@@ -162,7 +184,9 @@ final class DuelMenu implements InventoryHolder {
         ArenaCopy.duelMenuRosterHint(
             lobby.name(game.host()),
             DuelCommands.sizeName(game.size()),
-            DuelMenuSetting.GEAR.display(game.rules()));
+            game.gear() == Duel.Gear.FAIR
+                ? FairEquipment.label(game.rules().kit())
+                : DuelMenuSetting.GEAR.display(game.rules()));
     var count = ArenaCopy.duelMenuCount(game.players().size(), game.size().playersPerTeam() * 2);
     var flag =
         game.rules().visibility() == Duel.Visibility.PUBLIC
@@ -174,16 +198,18 @@ final class DuelMenu implements InventoryHolder {
         _ -> lobby.menu(owner, id));
   }
 
-  private void selection(int slot, String id, String hint) {
+  private void selection(int slot, String id, String... hints) {
     var title = DuelLobby.title(id);
     if (arena.equals(id)) {
-      var selected = icon(mapIcon(id), GREEN, ArenaCopy.duelMenuChosen(title), hint);
+      var selected = icon(mapIcon(id), GREEN, ArenaCopy.duelMenuChosen(title), hints);
       selected.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
       inventory.setItem(slot, selected);
     } else {
+      var details = new ArrayList<>(Arrays.asList(hints));
+      details.add(ArenaCopy.duelMenuChoose());
       button(
           slot,
-          icon(mapIcon(id), GOLD, title, hint, ArenaCopy.duelMenuChoose()),
+          icon(mapIcon(id), GOLD, title, details.toArray(String[]::new)),
           _ -> create(lobby, owner, id));
     }
   }
@@ -242,6 +268,7 @@ final class DuelMenu implements InventoryHolder {
       view.button(
           45, icon(Material.ARROW, GOLD, ArenaCopy.duelMenuBrowseBack()), _ -> lobby.menu(player));
     for (var setting : DuelMenuSetting.values()) view.rule(setting, duel.rules(), host);
+    view.previewButton(53);
     view.button(
         49,
         icon(Material.COMPASS, AQUA, ArenaCopy.duelMenuRefresh()),
@@ -325,7 +352,9 @@ final class DuelMenu implements InventoryHolder {
     var locked = setting.locked(current);
     var hint =
         locked
-            ? ArenaCopy.duelMenuDisabled()
+            ? setting == DuelMenuSetting.KIT
+                ? ArenaCopy.duelMenuKitLocked()
+                : ArenaCopy.duelMenuDisabled()
             : host ? ArenaCopy.duelMenuSwitch() : ArenaCopy.duelMenuHost();
     inventory.setItem(
         setting.slot,
@@ -338,6 +367,46 @@ final class DuelMenu implements InventoryHolder {
       actions.put(
           setting.slot, backwards -> lobby.set(owner, setting, setting.next(current, backwards)));
     }
+  }
+
+  private void previewButton(int slot) {
+    button(slot, icon(Material.BOOK, AQUA, ArenaCopy.duelMenuKits()), _ -> kitList());
+  }
+
+  private void kitList() {
+    var view = new DuelMenu(lobby, owner, arena, Page.KITS, ArenaCopy.duelMenuKits());
+    var slots = new int[] {2, 3, 4, 5, 6, 11, 12, 13, 14, 15};
+    var index = 0;
+    for (var kit : FairKit.values()) {
+      var supplies = FairEquipment.of(kit).supplies();
+      var type = supplies.isEmpty() ? Material.LEATHER_CHESTPLATE : supplies.getFirst().getType();
+      view.button(
+          slots[index++],
+          icon(type, AQUA, FairEquipment.label(kit), ArenaCopy.duelMenuOpenKit()),
+          _ -> kitPreview(kit));
+    }
+    view.button(
+        31,
+        icon(Material.ARROW, GOLD, ArenaCopy.duelMenuBack()),
+        _ -> {
+          if (match.isPresent()) lobby.menu(owner, arena);
+          else create(lobby, owner, arena);
+        });
+    owner.openInventory(view.inventory);
+  }
+
+  private void kitPreview(FairKit kit) {
+    var view =
+        new DuelMenu(
+            lobby, owner, arena, Page.KITS, ArenaCopy.duelMenuKitTitle(FairEquipment.label(kit)));
+    var kitItems = FairEquipment.of(kit);
+    var slot = 2;
+    for (var armor : kitItems.armor()) view.inventory.setItem(slot++, armor);
+    if (kitItems.shield()) view.inventory.setItem(6, ItemStack.of(Material.SHIELD));
+    slot = 10;
+    for (var item : kitItems.inventory()) view.inventory.setItem(slot++, item);
+    view.button(31, icon(Material.ARROW, GOLD, ArenaCopy.duelMenuKits()), _ -> kitList());
+    owner.openInventory(view.inventory);
   }
 
   private void invitePage(int offset) {

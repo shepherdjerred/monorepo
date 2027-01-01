@@ -285,6 +285,19 @@ final class Guard {
         && arenas.opponents(region, attacker.id(), victim.getUniqueId());
   }
 
+  boolean inBoundArena(org.bukkit.Location location) {
+    return land(location).underlyingLand() instanceof Land.RegionLand(var region)
+        && arenas.bound(region);
+  }
+
+  boolean arenaMovement(Player player, org.bukkit.Location destination) {
+    var from = land(player);
+    return from.underlyingLand() instanceof Land.RegionLand(var region)
+        && arenaSurface(from)
+        && from.equals(land(destination))
+        && arenas.fighting(region, player.getUniqueId());
+  }
+
   /** Only the server's editor-free Spawn overlay may cover the same registered arena. */
   private static boolean arenaSurface(Land land) {
     return land instanceof Land.RegionLand

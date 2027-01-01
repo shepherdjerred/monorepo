@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 
 /** Protected arenas where a match can grant its opponents consent to fight. Main thread only. */
 public final class ArenaRegions {
@@ -22,7 +23,10 @@ public final class ArenaRegions {
   public record Bounds(String world, Corner min, Corner max) {}
 
   private final RegionIndex regions;
-  private final Map<AdminRegion, BiPredicate<UUID, UUID>> matches = new HashMap<>();
+
+  private record Match(BiPredicate<UUID, UUID> opponents, Predicate<UUID> fighting) {}
+
+  private final Map<AdminRegion, Match> matches = new HashMap<>();
 
   public ArenaRegions(RegionIndex regions) {
     this.regions = regions;
@@ -34,7 +38,11 @@ public final class ArenaRegions {
   }
 
   public void bind(String id, BiPredicate<UUID, UUID> opponents) {
-    if (matches.putIfAbsent(arena(id), opponents) != null) {
+    bind(id, opponents, player -> false);
+  }
+
+  public void bind(String id, BiPredicate<UUID, UUID> opponents, Predicate<UUID> fighting) {
+    if (matches.putIfAbsent(arena(id), new Match(opponents, fighting)) != null) {
       throw new IllegalStateException("Arena already bound: " + id);
     }
   }
@@ -45,7 +53,16 @@ public final class ArenaRegions {
 
   public boolean opponents(AdminRegion region, UUID attacker, UUID victim) {
     var match = matches.get(region);
-    return match != null && !attacker.equals(victim) && match.test(attacker, victim);
+    return match != null && !attacker.equals(victim) && match.opponents().test(attacker, victim);
+  }
+
+  public boolean bound(AdminRegion region) {
+    return matches.containsKey(region);
+  }
+
+  public boolean fighting(AdminRegion region, UUID player) {
+    var match = matches.get(region);
+    return match != null && match.fighting().test(player);
   }
 
   private AdminRegion arena(String id) {

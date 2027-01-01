@@ -63,8 +63,30 @@ final class Duels {
     return running() && court.contains(location);
   }
 
+  boolean floorAt(Location location) {
+    return court.contains(location);
+  }
+
+  boolean equipped(UUID id) {
+    var game = match;
+    return fighting(id)
+        || (game != null
+            && game.phase() == Phase.COUNTDOWN
+            && game.contains(id)
+            && players.life(id) > 0
+            && players.inside(id));
+  }
+
   boolean entering(UUID id, Location destination) {
     return players.entering(id, destination);
+  }
+
+  boolean viewingArea(Location location) {
+    return court.viewingArea(location);
+  }
+
+  Location spectatorSeat() {
+    return court.spectatorSeat();
   }
 
   boolean canHit(UUID attacker, UUID victim) {
@@ -126,6 +148,7 @@ final class Duels {
                             finish(game, ArenaCopy.duelUnavailable());
                             return;
                           }
+                          court.clearAmbientEnemies();
                           capture(game);
                         }),
                 context.mainThread());
@@ -303,6 +326,7 @@ final class Duels {
     if (match != game) return;
     game.cancel();
     match = null;
+    matches.spectators().end(game);
     transitioning = false;
     respawns.clear();
     shots.clear();

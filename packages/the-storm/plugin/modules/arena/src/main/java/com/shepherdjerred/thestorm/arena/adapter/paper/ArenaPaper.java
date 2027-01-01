@@ -277,6 +277,7 @@ public final class ArenaPaper {
         new ArrayList<>(
             List.of(
                 new PlayerListener(context, arenas, commands, guard),
+                new SpectatorListener(arenas),
                 guard,
                 worldListener,
                 new CarePackageListener(arenas, keys),

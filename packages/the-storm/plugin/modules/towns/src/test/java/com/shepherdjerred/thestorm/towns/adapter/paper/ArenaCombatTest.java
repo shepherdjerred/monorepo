@@ -12,6 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.bukkit.Location;
 import org.bukkit.entity.Arrow;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
 
@@ -75,6 +77,29 @@ final class ArenaCombatTest extends AegisServer {
   private EntityPushedByEntityAttackEvent push(org.bukkit.entity.Player player) {
     return new EntityPushedByEntityAttackEvent(
         bob, EntityKnockbackEvent.Cause.ENTITY_ATTACK, player, new Vector(1, 0, 0));
+  }
+
+  @Test
+  void arenaPearlsRequireAnActiveFighterAndSameProtectedRegion() {
+    var arenas = plugin.services.require(ArenaRegions.class);
+    var from = new Location(world, 530, Y, 530);
+    var inside = from.clone().add(2, 0, 0);
+    var outside = new Location(world, 550, Y, 550);
+    assertThat(alice.teleport(from)).isTrue();
+    assertThat(bob.teleport(from)).isTrue();
+    arenas.bind("arena", (_, _) -> false, alice.getUniqueId()::equals);
+    assertThat(
+            call(new PlayerTeleportEvent(alice, from, inside, TeleportCause.ENDER_PEARL))
+                .isCancelled())
+        .isFalse();
+    assertThat(
+            call(new PlayerTeleportEvent(bob, from, inside, TeleportCause.ENDER_PEARL))
+                .isCancelled())
+        .isTrue();
+    assertThat(
+            call(new PlayerTeleportEvent(alice, from, outside, TeleportCause.ENDER_PEARL))
+                .isCancelled())
+        .isTrue();
   }
 
   @Test

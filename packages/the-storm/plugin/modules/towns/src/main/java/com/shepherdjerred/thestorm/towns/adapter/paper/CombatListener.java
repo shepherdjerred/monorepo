@@ -67,9 +67,7 @@ final class CombatListener implements Listener {
     }
     var culprit = attacker(event);
     if (victim instanceof Player player && guard.land(victim).preventsPlayerDamage()) {
-      if (culprit.filter(found -> guard.arenaFight(found, player)).isEmpty()) {
-        event.setCancelled(true);
-      }
+      event.setCancelled(!allowedArenaDamage(event, player, culprit));
       return;
     }
     if (unownedHeritageDamage(event)) {
@@ -95,6 +93,22 @@ final class CombatListener implements Listener {
     if (!allowed) {
       event.setCancelled(true);
     }
+  }
+
+  private boolean allowedArenaDamage(
+      EntityDamageEvent event, Player player, Optional<Culprit> culprit) {
+    return culprit
+        .filter(found -> guard.arenaFight(found, player) || permitsSelfEffect(event, player, found))
+        .isPresent();
+  }
+
+  private boolean permitsSelfEffect(EntityDamageEvent event, Player player, Culprit culprit) {
+    var source = event.getDamageSource().getDirectEntity();
+    return (source instanceof org.bukkit.entity.WindCharge
+            || source instanceof org.bukkit.entity.ThrownPotion
+            || source instanceof AreaEffectCloud)
+        && culprit.id().equals(player.getUniqueId())
+        && guard.arenaMovement(player, culprit.from());
   }
 
   /** Temporary game mobs remain governed by the arena's fighter and combat listeners. */
@@ -239,8 +253,13 @@ final class CombatListener implements Listener {
 
   /** A potion from a player follows their harm rules; one from a dispenser, the border rules. */
   private boolean mayHarm(Optional<Culprit> thrower, Land origin, Entity victim) {
-    if (victim instanceof Player && guard.land(victim).preventsPlayerDamage()) {
-      return false;
+    if (victim instanceof Player player && guard.land(victim).preventsPlayerDamage()) {
+      return thrower
+          .filter(found ->
+              guard.arenaFight(found, player)
+                  || (found.id().equals(player.getUniqueId())
+                      && guard.arenaMovement(player, found.from())))
+          .isPresent();
     }
     if (thrower.isPresent()) {
       return guard.permitsHarm(thrower.get(), victim, true);
@@ -262,6 +281,11 @@ final class CombatListener implements Listener {
   void onKnockback(EntityKnockbackEvent event) {
     var victim = event.getEntity();
     if (victim instanceof Player player && guard.land(victim).preventsPlayerDamage()) {
+      if (event instanceof EntityPushedByEntityAttackEvent wind
+          && wind.getPushedBy() instanceof org.bukkit.entity.WindCharge charge
+          && charge.getShooter() instanceof Player shooter
+          && shooter.equals(player)
+          && guard.arenaMovement(player, charge.getLocation())) return;
       if (!(event instanceof EntityPushedByEntityAttackEvent pushed)
           || guard
               .culprit(pushed.getPushedBy())

@@ -17,6 +17,7 @@ final class DuelRulesTest {
   @Test
   void defaultsArePublicSingleLifeWithSurvivalAbilitiesOnlyForByo() {
     assertThat(FAIR.visibility()).isEqualTo(Visibility.PUBLIC);
+    assertThat(FAIR.kit()).isEqualTo(FairKit.SWORD);
     assertThat(FAIR.wins()).isOne();
     assertThat(FAIR.lives()).isOne();
     assertThat(FAIR.minutes()).isEqualTo(5);
@@ -62,12 +63,32 @@ final class DuelRulesTest {
   @Test
   void allAdvertisedOptionsAreAcceptedAndFairCannotEnableAbilities() {
     DuelRules.options()
-        .forEach(
-            (key, values) -> values.forEach(value -> assertThat(BYO.with(key, value)).isNotNull()));
+        .forEach((key, values) -> {
+          var rules = key.equals("kit") ? FAIR : BYO;
+          values.forEach(value -> assertThat(rules.with(key, value)).isNotNull());
+        });
     assertThatIllegalArgumentException().isThrownBy(() -> FAIR.with("skills", "on"));
     assertThatIllegalArgumentException().isThrownBy(() -> FAIR.with("spells", "off"));
     assertThatIllegalArgumentException()
         .isThrownBy(() -> new DuelRules(FAIR.lobby(), FAIR.round(), BYO.combat()));
+  }
+
+  @Test
+  void fairKitIdsAreStableAndTheSelectionIsPartOfTheRules() {
+    assertThat(DuelRules.options().get("kit"))
+        .containsExactly(
+            "sword",
+            "axe-and-shield",
+            "spear",
+            "archer",
+            "crossbow",
+            "skirmisher",
+            "alchemist",
+            "scout",
+            "heavy",
+            "boxer");
+    assertThat(FAIR.with("kit", "archer").with("size", "2v2").kit()).isEqualTo(FairKit.ARCHER);
+    assertThatIllegalArgumentException().isThrownBy(() -> BYO.with("kit", "archer"));
   }
 
   @ParameterizedTest

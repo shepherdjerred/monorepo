@@ -49,10 +49,14 @@ public final class Arenas implements ArenaPresence {
 
   @Override
   public Optional<String> arenaOf(UUID player) {
-    return duelFor(player)
-        .filter(Duels::running)
-        .map(Duels::id)
+    return watcher(player)
+        .map(watch -> watch.court().id())
+        .or(() -> duelFor(player).filter(Duels::running).map(Duels::id))
         .or(() -> of(player).map(ArenaRunner::id));
+  }
+
+  Optional<DuelSpectators.Watch> watcher(UUID player) {
+    return duels.flatMap(matches -> matches.spectators().watch(player));
   }
 
   void attach(DuelMatches matches) {
@@ -80,6 +84,7 @@ public final class Arenas implements ArenaPresence {
 
   Optional<String> duelRefusal(Player player) {
     var id = player.getUniqueId();
+    if (watcher(id).isPresent()) return Optional.of(ArenaCopy.duelSpectatorLocked());
     if (!isReady()) {
       return Optional.of(
           startupFailed ? ArenaCopy.admitStartupFailed() : ArenaCopy.admitStartingUp());
@@ -107,6 +112,10 @@ public final class Arenas implements ArenaPresence {
   }
 
   boolean leaveDuel(Player player) {
+    if (duels.filter(matches -> matches.spectators().leave(player.getUniqueId())).isPresent()) {
+      Texts.info(player, ArenaCopy.duelLeft());
+      return true;
+    }
     return duelFor(player.getUniqueId())
         .map(d -> {
           d.leave(player);
@@ -213,6 +222,10 @@ public final class Arenas implements ArenaPresence {
 
   void depart(Player player, java.util.function.Consumer<Boolean> done) {
     var id = player.getUniqueId();
+    if (watcher(id).isPresent() || watchingMobArena(id).isPresent()) {
+      done.accept(false);
+      return;
+    }
     var active = of(id);
     if (active.isPresent()
         && (player.isDead() || active.orElseThrow().handle(new GameEvent.Leave(id)).isPresent())) {
@@ -268,6 +281,11 @@ public final class Arenas implements ArenaPresence {
           .handle(new GameEvent.Spectate(player.getUniqueId(), player.getName()))
           .ifPresent(error -> Texts.error(player, error));
     }
+  }
+
+  Optional<ArenaRunner> watchingMobArena(UUID id) {
+    return of(id)
+        .filter(runner -> runner.member(id).filter(Member.Watcher.class::isInstance).isPresent());
   }
 
   /**

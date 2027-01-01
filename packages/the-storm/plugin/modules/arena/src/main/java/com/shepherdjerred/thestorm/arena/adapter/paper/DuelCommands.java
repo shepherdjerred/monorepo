@@ -32,11 +32,16 @@ final class DuelCommands {
             .then(Commands.literal("unready").executes(player(p -> lobby.ready(p, false))))
             .then(Commands.literal("leave").executes(player(lobby::leave)));
     var status = Commands.literal("status").executes(player(p -> lobby.status(p, lobby.home(p))));
+    var spectate =
+        Commands.literal("spectate")
+            .requires(source -> source.getSender().hasPermission(ArenaPermissions.SPECTATE));
     for (var site : DuelCourt.sites()) {
       root.then(Commands.literal(site.id()).executes(player(p -> lobby.menu(p, site.id()))));
       status.then(Commands.literal(site.id()).executes(player(p -> lobby.status(p, site.id()))));
+      spectate.then(
+          Commands.literal(site.id()).executes(player(p -> lobby.spectate(p, site.id()))));
     }
-    commands.register(root.then(status).build());
+    commands.register(root.then(status).then(spectate).build());
   }
 
   private static LiteralArgumentBuilder<CommandSourceStack> join(DuelLobby lobby) {

@@ -128,7 +128,7 @@ final class DuelPlayers {
     lives.put(id, matches.nextLife());
     reset(player);
     move(player, entry.spawn());
-    gear.equip(player, duel.gear(), requireNonNull(kits.get(id)));
+    gear.equip(player, duel.rules(), requireNonNull(kits.get(id)));
     if (duel.gear() == Duel.Gear.BYO) player.getInventory().setHeldItemSlot(entry.slot());
   }
 

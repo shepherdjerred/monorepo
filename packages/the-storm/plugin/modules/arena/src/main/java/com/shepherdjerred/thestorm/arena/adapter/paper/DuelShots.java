@@ -6,23 +6,31 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.Projectile;
 
-/** Arrows belong to a single life. Never leave a recoverable projectile in a saved world. */
+/**
+ * Projectiles and lingering effects belong to a single life. Never leave a recoverable projectile
+ * in a saved world.
+ */
 final class DuelShots {
-  private final Map<Projectile, UUID> owners = new HashMap<>();
+  private final Map<Entity, UUID> owners = new HashMap<>();
 
-  void launch(AbstractArrow arrow, UUID player) {
-    arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
-    arrow.setPersistent(false);
-    owners.put(arrow, player);
+  void launch(Entity shot, UUID player) {
+    if (shot instanceof AbstractArrow arrow) {
+      arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+    }
+    shot.setPersistent(false);
+    owners.put(shot, player);
   }
 
-  boolean owns(Projectile projectile) {
+  boolean owns(Entity projectile) {
     return owners.containsKey(projectile);
   }
 
-  boolean firedBy(Projectile projectile, UUID shooter) {
+  @org.jspecify.annotations.Nullable UUID owner(Entity effect) {
+    return owners.get(effect);
+  }
+
+  boolean firedBy(Entity projectile, UUID shooter) {
     return shooter.equals(owners.get(projectile));
   }
 
@@ -34,7 +42,7 @@ final class DuelShots {
     discard(shot -> id.equals(owners.get(shot)));
   }
 
-  private void discard(Predicate<Projectile> expired) {
+  private void discard(Predicate<Entity> expired) {
     owners
         .keySet()
         .removeIf(shot -> {

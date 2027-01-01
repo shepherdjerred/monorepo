@@ -27,6 +27,7 @@ final class DuelCourt {
   private final World world;
   private final BlockPos center;
   private final Cuboid floor;
+  private final Cuboid viewingArea;
   private final ArenaPreloader preloader;
   private final int spawnX;
   private final int standZ;
@@ -53,7 +54,11 @@ final class DuelCourt {
     center = new BlockPos(min.x() + x + MARGIN, min.y() + 6, min.z() + z + MARGIN);
     spawnX = x - 3;
     standZ = z + 2;
-    floor = new Cuboid(at(-x, 1, -z), at(x, 9, z));
+    floor = new Cuboid(at(-x, 1, -z), at(x, 22, z));
+    var max = bounds.max();
+    viewingArea =
+        new Cuboid(
+            new BlockPos(min.x(), min.y(), min.z()), new BlockPos(max.x(), max.y(), max.z()));
     var area = new Cuboid(at(-x - 1, 0, -standZ - 1), at(x + 1, 9, standZ + 1));
     preloader = new ArenaPreloader(new ArenaPreloader.Site(id, area), world, context, chunks);
   }
@@ -63,7 +68,7 @@ final class DuelCourt {
   }
 
   void bind(Duels duels) {
-    regions.bind(id, duels::canHit);
+    regions.bind(id, duels::canHit, duels::fighting);
   }
 
   void unbind() {
@@ -78,6 +83,27 @@ final class DuelCourt {
     return world.equals(location.getWorld()) && floor.contains(Places.point(location));
   }
 
+  boolean viewingArea(Location location) {
+    return world.equals(location.getWorld()) && viewingArea.contains(Places.point(location));
+  }
+
+  Location spectatorSeat() {
+    return stand(Places.location(world, center.center()));
+  }
+
+  void clearAmbientEnemies() {
+    var middle = Places.location(world, at(0, 11, 0).center());
+    for (var entity : world.getNearbyEntities(middle, spawnX + MARGIN, 12, standZ + 1)) {
+      if (ambientEnemy(entity) && viewingArea(entity.getLocation())) entity.remove();
+    }
+  }
+
+  static boolean ambientEnemy(org.bukkit.entity.Entity entity) {
+    return entity instanceof org.bukkit.entity.Enemy
+        && entity.customName() == null
+        && (!(entity instanceof org.bukkit.entity.Mob mob) || !mob.isPersistenceRequired());
+  }
+
   CompletableFuture<Void> load() {
     return preloader.startupPreload(false);
   }
@@ -89,7 +115,10 @@ final class DuelCourt {
   /** Deployment of the plugin alone must never send fighters onto unbuilt or occupied terrain. */
   boolean available() {
     if (Places.block(world, center).getType() != Material.GOLD_BLOCK
-        || world.getPlayers().stream().anyMatch(player -> contains(Places.at(player)))) {
+        || world.getPlayers().stream()
+            .anyMatch(player ->
+                player.getGameMode() != org.bukkit.GameMode.SPECTATOR
+                    && contains(Places.at(player)))) {
       return false;
     }
     for (var z : List.of(-3, 0, 3)) {
