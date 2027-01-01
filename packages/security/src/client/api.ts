@@ -185,11 +185,11 @@ const MUTATIONS = {
 } as const;
 
 type Mutations = typeof MUTATIONS;
-export type SecurityMutation = keyof Mutations;
-export type SecurityMutationInput<K extends SecurityMutation> = z.input<
+type SecurityMutation = keyof Mutations;
+type SecurityMutationInput<K extends SecurityMutation> = z.input<
   Mutations[K]["input"]
 >;
-export type SecurityMutationOutput<K extends SecurityMutation> = z.output<
+type SecurityMutationOutput<K extends SecurityMutation> = z.output<
   Mutations[K]["output"]
 >;
 
@@ -230,7 +230,7 @@ const COMMANDS: {
   deleteLearning: mut("deleteLearning", MUTATIONS.deleteLearning),
 };
 
-export async function mutateSecurity<K extends SecurityMutation>(
+async function mutateSecurity<K extends SecurityMutation>(
   name: K,
   input: SecurityMutationInput<K>,
 ): Promise<SecurityMutationOutput<K>> {

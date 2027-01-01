@@ -146,7 +146,7 @@ export async function syncMainVulnFindingsToHubSecurity(
   const { result } = input;
   let client = deps.client;
   if (client === undefined) {
-    const config = resolveHubSecurityConfig(deps.env ?? Bun.env);
+    const config = resolveHubSecurityConfig(deps.env);
     if (config === undefined) {
       return {
         activeCriticalCount: countCriticalVulnerabilities(result),

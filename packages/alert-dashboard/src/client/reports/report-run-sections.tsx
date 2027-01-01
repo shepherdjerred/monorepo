@@ -2,6 +2,7 @@ import {
   Button,
   DataTable,
   type DataTableColumn,
+  SearchField,
   Section,
   StatusGlyph,
   Chip,
@@ -238,10 +239,9 @@ export function FindingsExplorer(p: {
     >
       {findings.length === 0 ? null : (
         <div className="ui-toolbar">
-          <input
-            className="ui-input"
-            type="search"
-            aria-label="Search report findings"
+          <SearchField
+            label="Search report findings"
+            autoComplete="off"
             placeholder="Search report findings"
             value={search}
             onChange={(event) => {

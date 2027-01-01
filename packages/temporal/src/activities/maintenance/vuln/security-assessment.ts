@@ -1,5 +1,5 @@
 import { Context } from "@temporalio/activity";
-import { gatewayWorkloadKey } from "@shepherdjerred/llm-runtime/credentials";
+import { hasDedicatedGatewayKey } from "#shared/agent/openai-workload-credentials.ts";
 import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 import {
   createHubSecurityClient,
@@ -275,8 +275,7 @@ async function assessMainVulnScan(input: Input): Promise<void> {
     kevAvailable: feeds.kev !== undefined,
     epssAvailable: feeds.epss !== undefined,
   };
-  const hasKey =
-    gatewayWorkloadKey("temporal-security-assessment", Bun.env) !== undefined;
+  const hasKey = hasDedicatedGatewayKey("security-assessment");
   const cachePath = (key: string) =>
     store.prefix + "/security-assessments/" + key + ".json";
   const batch: Batch = {

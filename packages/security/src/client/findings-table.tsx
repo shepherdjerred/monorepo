@@ -47,7 +47,7 @@ export type FindingsFilterState = {
   readonly focusParam: "0" | "1" | undefined;
 };
 
-export function isFocusModeEnabled(filter: FindingsFilterState): boolean {
+function isFocusModeEnabled(filter: FindingsFilterState): boolean {
   if (filter.focusParam === "0") return false;
   if (filter.focusParam === "1") return true;
   // Explicit status or severity filter widens beyond focus mode automatically.

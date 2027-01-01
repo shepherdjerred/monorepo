@@ -30,7 +30,7 @@ import { formText } from "#client/ui.tsx";
 
 const MAX_LINKED_POINTS = 200;
 
-export type FindingFormDefaults = {
+type FindingFormDefaults = {
   readonly submoduleSlug?: string | null;
   readonly pointIds?: readonly string[];
 };

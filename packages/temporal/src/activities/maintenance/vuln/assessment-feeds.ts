@@ -15,16 +15,20 @@ const EpssSchema = z.object({
   ),
 });
 
-async function request(url: URL, signal: AbortSignal): Promise<unknown> {
+async function request<T>(
+  url: URL,
+  signal: AbortSignal,
+  schema: z.ZodType<T>,
+): Promise<T> {
   const response = await fetch(url, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
   });
   if (!response.ok) throw new Error("Feed status " + String(response.status));
-  return response.json();
+  return schema.parse(await response.json());
 }
 
 async function knownExploited(signal: AbortSignal) {
-  const feed = KevSchema.parse(await request(new URL(KEV_URL), signal));
+  const feed = await request(new URL(KEV_URL), signal, KevSchema);
   return new Set(feed.vulnerabilities.map((entry) => entry.cveID));
 }
 
@@ -39,7 +43,7 @@ async function probability(
     heartbeat();
     const url = new URL(EPSS_URL);
     url.searchParams.set("cve", cves.slice(i, i + 50).join(","));
-    const response = EpssSchema.parse(await request(url, signal));
+    const response = await request(url, signal, EpssSchema);
     for (const row of response.data) scores.set(row.cve, row.epss);
   }
   return scores;
