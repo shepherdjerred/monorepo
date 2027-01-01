@@ -42,6 +42,15 @@ final class SafeLocationsTest {
   }
 
   @Test
+  void returnSearchSkipsDeniedFloorAndKeepsFacing() {
+    world.getBlockAt(0, 63, 0).setType(Material.STONE);
+    world.getBlockAt(1, 63, 0).setType(Material.STONE);
+    var original = new Location(world, 0.5, 64, 0.5, 131, -24);
+    var result = SafeLocations.nearestSafe(original, spot -> spot.getBlockX() == 1);
+    assertThat(result).contains(new Location(world, 1.5, 64, 0.5, 131, -24));
+  }
+
+  @Test
   void netherBelowRoofNeverTeleportsOntoBedrockRoof() {
     var nether = netherWorld();
     fillSolidUnderRoof(nether, 8);

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.shops.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint;
 import java.util.Arrays;
 import java.util.Base64;
@@ -85,6 +86,30 @@ public final class ItemTemplates {
   /** Whether {@code item} is the fingerprinted item, in any amount. */
   public boolean matches(ItemFingerprint fingerprint, ItemStack item) {
     return !item.getType().isAir() && template(fingerprint).isSimilar(item);
+  }
+
+  /** Existing shop templates and filled containers must obey the same personal-item rule. */
+  static boolean containsPersonalItem(ItemStack item) {
+    if (CustomItems.isPersonal(item)) {
+      return true;
+    }
+    if (!item.hasItemMeta()) {
+      return false;
+    }
+    var meta = item.getItemMeta();
+    if (meta instanceof BundleMeta bundle) {
+      return bundle.getItems().stream().anyMatch(ItemTemplates::containsPersonalItem);
+    }
+    if (meta instanceof BlockStateMeta states
+        && states.hasBlockState()
+        && states.getBlockState() instanceof Container container) {
+      for (var stack : java.util.Objects.requireNonNull(container.getInventory().getContents())) {
+        if (stack != null && containsPersonalItem(stack)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /** Whether {@code item} carries other items: a filled shulker box, bundle or other container. */

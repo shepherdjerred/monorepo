@@ -33,7 +33,10 @@ final class ItemGuard implements Listener {
   private final MatchRunner runner;
   private final Keys keys;
 
-  ItemGuard(MatchRunner runner, Keys keys) {
+  private final Watchers watchers;
+
+  ItemGuard(MatchRunner runner, Keys keys, Watchers watchers) {
+    this.watchers = watchers;
     this.runner = runner;
     this.keys = keys;
   }
@@ -49,7 +52,7 @@ final class ItemGuard implements Listener {
   }
 
   private boolean member(UUID player) {
-    return runner.memberOf(player).isPresent();
+    return runner.memberOf(player).isPresent() || watchers.watching(player);
   }
 
   @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
@@ -66,7 +69,7 @@ final class ItemGuard implements Listener {
     }
     var kitItem = keys.isKitItem(event.getItem().getItemStack());
     if (member(player.getUniqueId())) {
-      event.setCancelled(!kitItem);
+      event.setCancelled(!kitItem || watchers.watching(player.getUniqueId()));
     } else if (kitItem) {
       event.setCancelled(true);
       event.getItem().remove();
@@ -78,8 +81,8 @@ final class ItemGuard implements Listener {
     var player = event.getPlayer();
     if (member(player.getUniqueId())) {
       var type = event.getInventory().getType();
-      if (type != InventoryType.PLAYER
-          && type != InventoryType.CRAFTING
+      if (((type != InventoryType.PLAYER && type != InventoryType.CRAFTING)
+              || !player.equals(event.getInventory().getHolder()))
           && !(event.getInventory().getHolder() instanceof KitMenu)
           && !(event.getInventory().getHolder() instanceof KitPurchaseMenu)
           && !(event.getInventory().getHolder() instanceof KitLayoutMenu)

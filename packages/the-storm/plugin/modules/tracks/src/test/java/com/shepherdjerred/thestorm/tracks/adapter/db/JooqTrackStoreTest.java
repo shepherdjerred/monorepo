@@ -13,6 +13,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.economy.app.Receipt;
+import com.shepherdjerred.thestorm.tracks.app.Quote;
 import com.shepherdjerred.thestorm.tracks.domain.AdminChanges;
 import com.shepherdjerred.thestorm.tracks.domain.AdminProblem;
 import com.shepherdjerred.thestorm.tracks.domain.TrackProgress;
@@ -171,6 +173,32 @@ final class JooqTrackStoreTest {
     replace(ALICE, AdminChanges.reset());
 
     assertThat(await(store.load(BOB))).isEqualTo(owning(SPELLCASTER, 1));
+  }
+
+  @Test
+  void aFailedSettlementRollsBackTheDebitAndAStaleQuoteCannotDebitAgain() throws Exception {
+    var before = TrackProgress.empty();
+    var after = before.purchased(MECHANIC, 1, NOW);
+    var quote = new Quote(MECHANIC, 1, 50);
+    // Use a separate row as a debit marker. Its unique key also catches any second debit.
+    var broken =
+        store.settlement((dsl, charge) -> {
+          dsl.insertInto(TRACKS_PLAYER).set(TRACKS_PLAYER.PLAYER_ID, BOB.toString()).execute();
+          throw new IllegalStateException("interrupted after debit");
+        });
+    assertThatThrownBy(() -> await(broken.commit(ALICE, quote, before, after)))
+        .isInstanceOf(ExecutionException.class)
+        .hasRootCauseMessage("interrupted after debit");
+    assertThat(await(store.load(ALICE))).isEqualTo(before);
+    var settlement =
+        store.settlement((dsl, charge) -> {
+          dsl.insertInto(TRACKS_PLAYER).set(TRACKS_PLAYER.PLAYER_ID, BOB.toString()).execute();
+          return Result.ok(
+              new Receipt(1, charge.from(), charge.to(), charge.amount(), charge.reason(), NOW));
+        });
+    assertThat(await(settlement.commit(ALICE, quote, before, after)).isOk()).isTrue();
+    assertThat(await(settlement.commit(ALICE, quote, before, after)).isOk()).isFalse();
+    assertThat(await(store.load(ALICE))).isEqualTo(after);
   }
 
   @Test

@@ -38,6 +38,14 @@ public interface QuestStore {
   CompletableFuture<Void> acknowledge(UUID effect);
 
   record PendingWorld(UUID id, UUID player, String quest, Action action, Status status) {
+    boolean ledgerBacked() {
+      return action instanceof Action.Crystals || action instanceof Action.Currency;
+    }
+
+    boolean inventoryAction() {
+      return action instanceof Action.Give || action instanceof Action.Take;
+    }
+
     public PendingWorld(UUID id, UUID player, String quest, Action action) {
       this(id, player, quest, action, Status.PENDING);
     }

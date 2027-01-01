@@ -54,13 +54,16 @@ final class PaperWorld implements QuestWorld {
       SidebarDisplay sidebars,
       ActionBarChannel actionBars,
       QuestPresence presence,
+      com.shepherdjerred.thestorm.core.snapshot.DeliveryProof proof,
       Duration spawnedMobLife,
       ActiveSeasons seasons) {}
 
   private final Parts parts;
+  private final java.util.Set<UUID> traveling = new java.util.HashSet<>();
 
   PaperWorld(Parts parts) {
     this.parts = parts;
+    parts.presence().sessions().registerOperation(traveling::contains);
   }
 
   @Override
@@ -81,6 +84,50 @@ final class PaperWorld implements QuestWorld {
   @Override
   public boolean ordinarySurvival(UUID player) {
     return player(player).filter(found -> found.getGameMode() == GameMode.SURVIVAL).isPresent();
+  }
+
+  private static final org.bukkit.NamespacedKey RECEIPT =
+      new org.bukkit.NamespacedKey("thestorm", "quest_item_receipt");
+
+  @Override
+  public boolean hasReceipt(UUID player, UUID operation) {
+    return player(player)
+        .map(found ->
+            operation
+                .toString()
+                .equals(
+                    found
+                        .getPersistentDataContainer()
+                        .get(RECEIPT, org.bukkit.persistence.PersistentDataType.STRING)))
+        .orElse(false);
+  }
+
+  @Override
+  public CompletableFuture<Boolean> items(UUID player, UUID operation, Action action) {
+    var recipient = player(player);
+    if (recipient.isEmpty() || !parts.proof().available())
+      return CompletableFuture.completedFuture(false);
+    var found = recipient.orElseThrow();
+    if (!hasReceipt(player, operation)) {
+      if (action instanceof Action.Give(var item, var amount)) {
+        var inventory = found.getInventory();
+        var original =
+            java.util.Arrays.stream(inventory.getStorageContents())
+                .map(stack -> stack == null ? null : stack.clone())
+                .toArray(ItemStack[]::new);
+        if (!inventory.addItem(ItemStacks.make(item, amount).toArray(ItemStack[]::new)).isEmpty()) {
+          inventory.setStorageContents(original);
+          return CompletableFuture.completedFuture(false);
+        }
+      } else if (!(action instanceof Action.Take(var item, var amount))
+          || !take(player, item, amount)) {
+        return CompletableFuture.completedFuture(false);
+      }
+      found
+          .getPersistentDataContainer()
+          .set(RECEIPT, org.bukkit.persistence.PersistentDataType.STRING, operation.toString());
+    }
+    return parts.proof().save(found, RECEIPT, operation.toString()).thenApply(ignored -> true);
   }
 
   @Override
@@ -114,17 +161,37 @@ final class PaperWorld implements QuestWorld {
   public CompletableFuture<Boolean> teleport(UUID player, Region region) {
     var found = player(player);
     var destination = location(region);
-    if (found.isEmpty() || destination.isEmpty()) {
+    var sessions = parts.presence().sessions();
+    if (found.isEmpty()
+        || destination.isEmpty()
+        || sessions.pending(player)
+        || !parts.presence().allowsTravel(destination.orElseThrow())) {
       return CompletableFuture.completedFuture(false);
     }
-    return switch (parts
-        .protection()
-        .check(player, ProtectedAction.TELEPORT_INTO, destination.get())) {
+    var target = destination.orElseThrow();
+    var traveler = found.orElseThrow();
+    traveling.add(player);
+    return CompletableFuture.completedFuture(target)
+        .thenCompose(at -> at.getWorld().getChunkAtAsync(at))
+        .thenApplyAsync(ignored -> arrive(traveler, target), parts.scheduler().mainThread())
+        .whenCompleteAsync(
+            (ignored, failure) -> traveling.remove(player), parts.scheduler().mainThread());
+  }
+
+  private boolean arrive(Player traveler, Location target) {
+    var id = traveler.getUniqueId();
+    if (!traveler.isOnline()
+        || !parts.presence().takesPart(traveler)
+        || traveler.isDead()
+        || !parts.presence().allowsTravel(target)) return false;
+    return switch (parts.protection().check(id, ProtectedAction.TELEPORT_INTO, target)) {
       case Decision.Allowed() ->
-          found.get().teleportAsync(destination.get(), PlayerTeleportEvent.TeleportCause.PLUGIN);
+          traveler.teleport(target.clone(), PlayerTeleportEvent.TeleportCause.PLUGIN)
+              && traveler.getWorld().equals(target.getWorld())
+              && Locations.of(traveler).distanceSquared(target) < 0.000001;
       case Decision.Denied(var reason) -> {
-        found.get().sendMessage(reason);
-        yield CompletableFuture.completedFuture(false);
+        traveler.sendMessage(reason);
+        yield false;
       }
     };
   }

@@ -54,7 +54,7 @@ final class TeleportListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onMove(PlayerMoveEvent event) {
-    if (event.hasChangedBlock()) {
+    if (event.hasChangedBlock() && !back.temporary(event.getPlayer().getUniqueId())) {
       flow.moved(event.getPlayer(), event.getTo());
       safe.moved(event.getPlayer(), event.getTo());
     }
@@ -91,6 +91,7 @@ final class TeleportListener implements Listener {
   @EventHandler(priority = EventPriority.NORMAL)
   void onRespawn(PlayerRespawnEvent event) {
     if (event.getRespawnReason() != PlayerRespawnEvent.RespawnReason.DEATH) return;
+    if (back.temporary(event.getPlayer().getUniqueId())) return;
     var bed = beds.get(event.getPlayer().getUniqueId());
     if (bed.isPresent()) {
       placeBed(event, bed.orElseThrow());
@@ -125,7 +126,7 @@ final class TeleportListener implements Listener {
   }
 
   private void adjustBed(Player player, Location spot, boolean retried) {
-    if (!player.isOnline()) return;
+    if (!player.isOnline() || back.temporary(player.getUniqueId())) return;
     if (!stillAtBed(player, spot)) {
       if (!retried) {
         runtime

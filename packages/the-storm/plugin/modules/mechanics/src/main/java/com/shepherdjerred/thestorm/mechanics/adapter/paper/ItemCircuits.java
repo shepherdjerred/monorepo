@@ -3,6 +3,7 @@
  */
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.ReservedContainers;
 import java.util.ArrayList;
@@ -43,6 +44,7 @@ final class ItemCircuits {
         return false;
       drops.addAll(looseContents(container));
     }
+    if (drops.stream().anyMatch(CustomItems::containsPersonal)) return false;
     access.set(visit, target, Material.AIR.createBlockData());
     access.collect(visit, drops);
     return true;
@@ -70,6 +72,7 @@ final class ItemCircuits {
     var inventory = found.orElseThrow();
     collectIngredients(visit, inventory);
     var contents = java.util.Objects.requireNonNull(inventory.getStorageContents());
+    if (Arrays.stream(contents).anyMatch(CustomItems::containsCustom)) return false;
     if (Arrays.stream(contents)
         .filter(item -> item != null && !item.getType().isAir())
         .anyMatch(item -> item.getAmount() < 2)) return false;
@@ -99,6 +102,7 @@ final class ItemCircuits {
           || !access.may(visit, dropped.getLocation().getBlock(), ProtectedAction.REMOVE_ITEM))
         continue;
       var stack = dropped.getItemStack();
+      if (dropped.getOwner() != null || CustomItems.containsCustom(stack)) continue;
       var remaining = fillSamples(inventory, stack);
       if (remaining == 0) dropped.remove();
       else if (remaining != stack.getAmount()) dropped.setItemStack(stack.asQuantity(remaining));
@@ -151,6 +155,7 @@ final class ItemCircuits {
   private boolean sort(
       CircuitAccess.Visit visit, Item dropped, java.util.Optional<Inventory> samples) {
     var stack = dropped.getItemStack();
+    if (dropped.getOwner() != null || CustomItems.containsPersonal(stack)) return false;
     var matches = samples.isPresent() && samples.orElseThrow().containsAtLeast(stack.asOne(), 1);
     var right = matches ^ visit.line(2).equalsIgnoreCase("invert");
     var destination =
@@ -158,10 +163,13 @@ final class ItemCircuits {
     if (!access.may(visit, destination, ProtectedAction.INSERT_ITEM)) return false;
     var inventory = access.inventory(visit, destination);
     if (inventory.isPresent()) {
-      var left = inventory.orElseThrow().addItem(stack.clone());
-      if (left.isEmpty()) dropped.remove();
-      else dropped.setItemStack(left.values().iterator().next());
-    } else dropped.teleport(destination.getLocation().toCenterLocation());
-    return true;
+      int remaining = CustomItems.insert(inventory.orElseThrow(), stack);
+      if (remaining == stack.getAmount()) return false;
+      if (remaining == 0) dropped.remove();
+      else dropped.setItemStack(stack.asQuantity(remaining));
+      return true;
+    }
+    if (destination.getState(false) instanceof Container) return false;
+    return dropped.teleport(destination.getLocation().toCenterLocation());
   }
 }

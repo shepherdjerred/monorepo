@@ -195,6 +195,28 @@ final class SpellFlightTest {
   }
 
   @Test
+  void anOldCreativeMarkerCannotGrantCreativeOrFlightInSurvival() {
+    SpellFlight.leaveMarker(
+        caster, new Grounding("CREATIVE", true, true, Optional.empty(), 0, false));
+    caster.setAllowFlight(true);
+    caster.setFlying(true);
+
+    call(new PlayerJoinEvent(caster, Component.empty()));
+
+    assertGrounded();
+  }
+
+  @Test
+  void changingModeEndsFlightWithoutRestoringTheOldMode() {
+    flight.fly(caster, SpellKind.SKYFALL, TEN, 20);
+    caster.setGameMode(GameMode.CREATIVE);
+    flight.endAll();
+
+    assertThat(caster.getGameMode()).isEqualTo(GameMode.CREATIVE);
+    assertThat(SpellFlight.marker(caster)).isEmpty();
+  }
+
+  @Test
   void aCrashMidFlightIsUndoneAtTheNextJoin() {
     SpellFlight.leaveMarker(
         caster,

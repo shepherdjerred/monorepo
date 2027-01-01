@@ -3,7 +3,9 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 import com.shepherdjerred.thestorm.arena.app.store.RewardStore;
 import com.shepherdjerred.thestorm.arena.domain.game.Notice;
 import com.shepherdjerred.thestorm.arena.domain.game.NoticeKind;
+import com.shepherdjerred.thestorm.core.snapshot.DeliveryProof;
 import com.shepherdjerred.thestorm.core.snapshot.ItemData;
+import com.shepherdjerred.thestorm.core.snapshot.PlayerSessions;
 import com.shepherdjerred.thestorm.core.snapshot.RestoreMarker;
 import com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData;
 import com.shepherdjerred.thestorm.core.snapshot.SnapshotBook;
@@ -35,6 +37,7 @@ final class Snapshots {
   private final RewardStore rewards;
   private final Texts texts;
   private final VaultReceipt vaultReceipt;
+  private final DeliveryProof proof;
   private final SealedWorlds sealed;
   private final Set<UUID> delivering = new HashSet<>();
   private final Set<UUID> settlingRewards = new HashSet<>();
@@ -52,7 +55,8 @@ final class Snapshots {
       RewardStore rewards,
       Texts texts,
       SavedPlayerData saved,
-      SealedWorlds sealed) {}
+      SealedWorlds sealed,
+      DeliveryProof proof) {}
 
   Snapshots(PaperContext runtime, Parts parts) {
     this.runtime = runtime;
@@ -64,11 +68,21 @@ final class Snapshots {
                 runtime.time(),
                 parts.store(),
                 new RestoreMarker(runtime.plugin(), "arena_restored_snapshot"),
-                parts.saved()));
+                parts.saved()),
+            parts.sealed().sessions(),
+            PlayerSessions.Mode.ARENA,
+            runtime::spellPending);
     this.rewards = parts.rewards();
     this.texts = parts.texts();
     this.vaultReceipt = new VaultReceipt(runtime.plugin());
     this.sealed = parts.sealed();
+    this.proof = parts.proof();
+    sealed.sessions().onReturn(this::returned);
+  }
+
+  private void returned(UUID id) {
+    var player = runtime.server().getPlayer(id);
+    if (player != null && player.isOnline()) deliver(player);
   }
 
   /**
@@ -85,7 +99,9 @@ final class Snapshots {
     var dead = online && player.isDead();
     var inArena = online && !dead && runtime.inArena(player.getUniqueId());
     var worldSealed = online && !dead && !inArena && sealed.isSealed(player.getWorld());
-    return withholdsReward(online, dead, inArena, worldSealed);
+    return withholdsReward(online, dead, inArena, worldSealed)
+        || sealed.sessions().occupied(player.getUniqueId())
+        || player.getGameMode() != org.bukkit.GameMode.SURVIVAL;
   }
 
   /**
@@ -115,11 +131,7 @@ final class Snapshots {
     keeper.whenClean(player, then);
   }
 
-  /**
-   * Takes a snapshot and empties the player in this same tick, then stores the snapshot. {@code
-   * done} runs on the main thread with whether it was stored; if not, the player has already been
-   * put back from memory.
-   */
+  /** Saves the survival snapshot before emptying the inventory for the arena. */
   void capture(Player player, String arena, Consumer<Boolean> done) {
     keeper.capture(player, arena, done);
   }
@@ -181,7 +193,7 @@ final class Snapshots {
     }
   }
 
-  /** A fresh login proves both the inventory and receipt survived the player-data save. */
+  /** A fresh login or verified save proves both the inventory and receipt reached disk. */
   private void settleRewards(Player player) {
     var ids = vaultReceipt.ids(player);
     if (ids.isEmpty() || !settlingRewards.add(player.getUniqueId())) {
@@ -218,14 +230,27 @@ final class Snapshots {
   }
 
   /**
-   * Hands {@code player} whole reward rows that fit. The rows stay durable until the player logs in
-   * again with matching receipts saved alongside their inventory.
+   * Hands {@code player} whole reward rows that fit. The rows stay durable until player data proves
+   * the matching inventory receipt.
    */
   void deliver(Player player) {
     var id = player.getUniqueId();
+    if (!proof.available()) return;
+    if (keeper.refusal(id).equals(Optional.of(SnapshotBook.Refusal.CLEANUP_PENDING))) {
+      // Do not replace a queued admission callback while the restore proof is pending.
+      runtime
+          .scheduler()
+          .runOnMainThreadLater(
+              java.time.Duration.ofMillis(250),
+              () -> {
+                if (player.isOnline()) deliver(player);
+              });
+      return;
+    }
     if (settlingRewards.contains(id) || !delivering.add(id)) {
       return;
     }
+    var revision = sealed.sessions().revision(id);
     var _ =
         rewards
             .pending(id)
@@ -234,6 +259,8 @@ final class Snapshots {
                   delivering.remove(id);
                   if (failure != null) {
                     runtime.logger().error("Could not read waiting vault loot", failure);
+                  } else if (sealed.sessions().revision(id) != revision || !player.isOnline()) {
+                    returned(id);
                   } else {
                     runtime.guarded(
                         "handing out vault loot to " + player.getName(),
@@ -277,9 +304,32 @@ final class Snapshots {
       }
       delivered = true;
     }
-    if (delivered) {
-      texts.notice(player, Notice.of(NoticeKind.VAULT_DELIVERED));
-    }
+    if (delivered || !recorded.isEmpty()) verifyVault(player);
+  }
+
+  private void verifyVault(Player player) {
+    var id = player.getUniqueId();
+    var key = new org.bukkit.NamespacedKey(runtime.plugin(), "arena_vault_delivery");
+    var value = vaultReceipt.ids(player).toString();
+    player
+        .getPersistentDataContainer()
+        .set(key, org.bukkit.persistence.PersistentDataType.STRING, value);
+    settlingRewards.add(id);
+    var _ =
+        proof
+            .save(player, key, value)
+            .whenCompleteAsync(
+                (ignored, failure) -> {
+                  settlingRewards.remove(id);
+                  if (failure != null) {
+                    runtime.logger().error("Could not verify saved vault loot for {}", id, failure);
+                  } else if (player.isOnline()) {
+                    settleRewards(player);
+                    texts.notice(player, Notice.of(NoticeKind.VAULT_DELIVERED));
+                  }
+                  if (!player.isOnline()) returned(id);
+                },
+                runtime.mainThread());
   }
 
   /** Whether {@code player} has a snapshot waiting to be restored. */

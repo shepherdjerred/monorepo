@@ -162,6 +162,8 @@ public final class ShopsPaper {
           }
         });
     var locks = new ShopLocks();
+    var sealed = services.require(com.shepherdjerred.thestorm.core.world.SealedWorlds.class);
+    sealed.sessions().registerOperation(locks::trading);
     var journal = new RefundJournal(state.store(), context.time(), logger);
     var engine = new TradeEngine(services.require(Wallets.class), mainThread, journal);
     var wiring =
@@ -271,10 +273,7 @@ public final class ShopsPaper {
         plugin);
     events.registerEvents(
         new ShopClickListener(
-            settings,
-            chestShops,
-            new PaperTools(blocks, templates, replies, context.analytics()),
-            access),
+            settings, chestShops, new PaperTools(blocks, templates, replies, context), access),
         plugin);
     events.registerEvents(new ShopGuardListener(locks, blocks, chestShops), plugin);
     events.registerEvents(notices, plugin);
@@ -301,6 +300,7 @@ public final class ShopsPaper {
             new DialogServerShops.Controls(
                 context.scheduler(),
                 context.analytics(),
+                sealed,
                 services.require(com.shepherdjerred.thestorm.shops.app.ShopSpecialOffers.class)),
             config.catalogs().maxDistance());
     var serverShops = new ReadyServerShops(dialogs, state.registry());

@@ -26,6 +26,15 @@ public final class Upgrades {
    */
   public Result<UpgradeOutcome, UpgradeRefusal> attempt(
       UpgradeRequest request, RandomGenerator random) {
+    return switch (quote(request)) {
+      case Result.Err<TierRule, UpgradeRefusal>(var refusal) -> Result.err(refusal);
+      case Result.Ok<TierRule, UpgradeRefusal>(var rule) ->
+          roll(StormTier.after(request.current()).orElseThrow(), rule, random);
+    };
+  }
+
+  /** Preview the exact accepted terms without rolling or spending anything. */
+  public Result<TierRule, UpgradeRefusal> quote(UpgradeRequest request) {
     if (request.category().isEmpty()) {
       return Result.err(new NotUpgradeable());
     }
@@ -41,6 +50,11 @@ public final class Upgrades {
     if (request.shardsHeld() < rule.cost()) {
       return Result.err(new NotEnoughShards(tier, rule.cost(), request.shardsHeld()));
     }
+    return Result.ok(rule);
+  }
+
+  private static Result<UpgradeOutcome, UpgradeRefusal> roll(
+      StormTier tier, TierRule rule, RandomGenerator random) {
     var roll = random.nextDouble();
     if (roll < rule.breakChance()) {
       return Result.ok(new Shattered(tier, rule.cost()));

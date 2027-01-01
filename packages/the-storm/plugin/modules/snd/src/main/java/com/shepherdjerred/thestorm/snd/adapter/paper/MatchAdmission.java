@@ -1,8 +1,10 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.players.Friends;
+import com.shepherdjerred.thestorm.core.snapshot.SnapshotBook;
 import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId;
+import com.shepherdjerred.thestorm.snd.domain.match.MatchEffect;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchError;
 import com.shepherdjerred.thestorm.snd.domain.match.MatchEvent;
 import java.util.Optional;
@@ -31,13 +33,38 @@ final class MatchAdmission {
         admission(player)
             .or(() -> runner.streakPicker().admission(player, retry))
             .or(() -> snapshotRefusal(player, retry));
-    return refusal.isPresent() ? refusal : join(player);
+    if (refusal.isPresent()) return refusal;
+    var match = runner.match().matchId();
+    snapshots.capture(player, saved -> enterSaved(player, match, saved));
+    return Optional.empty();
+  }
+
+  private void enterSaved(Player player, UUID match, boolean saved) {
+    if (!saved) {
+      if (player.isOnline()) Texts.error(player, SndCopy.lobbyAdmissionSnapshotFailed());
+      return;
+    }
+    if (!player.isOnline()) return;
+    if (!runner.match().matchId().equals(match)) {
+      snapshots.restore(player);
+      Texts.error(player, SndCopy.lobbyAdmissionPreparing());
+      return;
+    }
+    var refusal = admission(player).or(() -> enterHolding(player));
+    if (refusal.isPresent()) {
+      snapshots.restore(player);
+      Texts.error(player, refusal.orElseThrow());
+    }
   }
 
   /** A watcher keeps the belongings already captured when they started watching. */
   Optional<String> admitWatcher(Player player, Runnable retry) {
     var refusal = admission(player).or(() -> runner.streakPicker().admission(player, retry));
     if (refusal.isPresent()) return refusal;
+    return enterHolding(player);
+  }
+
+  private Optional<String> enterHolding(Player player) {
     keepingSnapshot = player.getUniqueId();
     try {
       return join(player);
@@ -57,7 +84,7 @@ final class MatchAdmission {
             ? new MatchEvent.Rejoin(id)
             : new MatchEvent.Join(id, player.getName(), runner.now(), friendsOf(player));
     var refused = runner.handle(event).map(Texts::describe);
-    if (refused.isEmpty()) {
+    if (refused.isEmpty() && runner.memberOf(player.getUniqueId()).isPresent()) {
       runner.streakPicker().restore(player);
       runner.picker().load(player.getUniqueId());
     }
@@ -94,41 +121,60 @@ final class MatchAdmission {
 
   /** Retries after cleanup confirmation; recovery must precede any replacement snapshot. */
   Optional<String> snapshotRefusal(Player player, Runnable retry) {
-    return snapshots
-        .refusal(player.getUniqueId())
-        .map(refusal ->
-            switch (refusal) {
-              case NOT_LOADED -> SndCopy.lobbyAdmissionNotLoaded();
-              case CLEANUP_PENDING -> {
-                snapshots.whenClean(
-                    player.getUniqueId(),
-                    () -> {
-                      if (player.isOnline()) retry.run();
-                    });
-                yield SndCopy.lobbyAdmissionCleanupPending();
-              }
-              case CLEANUP_STALLED -> SndCopy.lobbyAdmissionCleanupStalled();
-              case RESTORE_PENDING -> {
-                snapshots.recoverWhileOnline(player);
-                yield SndCopy.lobbyAdmissionRestorePending();
-              }
-            });
+    var pending = snapshots.refusal(player.getUniqueId());
+    // A previous restore can queue admission. Never replay an in-flight capture as a restore.
+    if (context.sealed().sessions().frozen(player.getUniqueId())
+        && (pending.isEmpty() || pending.orElseThrow() == SnapshotBook.Refusal.RESTORE_PENDING)) {
+      return Optional.of(SndCopy.spectateWatchSaving());
+    }
+    if (context
+        .sealed()
+        .sessions()
+        .blocked(
+            com.shepherdjerred.thestorm.core.snapshot.PlayerSessions.Mode.RWF,
+            player.getUniqueId())) {
+      return Optional.of(SndCopy.commandJoinArenaRestore());
+    }
+    return pending.map(refusal ->
+        switch (refusal) {
+          case NOT_LOADED -> SndCopy.lobbyAdmissionNotLoaded();
+          case CLEANUP_PENDING -> {
+            snapshots.whenClean(
+                player.getUniqueId(),
+                () -> {
+                  if (player.isOnline()) retry.run();
+                });
+            yield SndCopy.lobbyAdmissionCleanupPending();
+          }
+          case CLEANUP_STALLED -> SndCopy.lobbyAdmissionCleanupStalled();
+          case RESTORE_PENDING -> {
+            snapshots.recoverWhileOnline(player);
+            yield SndCopy.lobbyAdmissionRestorePending();
+          }
+        });
+  }
+
+  void applyUntilRefused(
+      java.util.List<MatchEffect> effects, java.util.function.Predicate<MatchEffect> apply) {
+    for (var effect : effects) {
+      if (!apply.test(effect)) return;
+    }
+  }
+
+  boolean afterFailure(MatchEffect effect) {
+    if (!(effect instanceof MatchEffect.CaptureSnapshot capture)) return true;
+    runner.handle(new MatchEvent.Leave(capture.id(), runner.now()));
+    return false;
+  }
+
+  boolean mayContinue(MatchEffect effect) {
+    return !(effect instanceof MatchEffect.CaptureSnapshot capture)
+        || capture.id().isBot()
+        || snapshots.holds(capture.id().uuid());
   }
 
   void capture(CombatantId id) {
     if (!(id instanceof CombatantId.Human human) || human.uuid().equals(keepingSnapshot)) return;
-    var player = context.server().getPlayer(human.uuid());
-    if (player == null) {
-      runner.handle(new MatchEvent.Leave(id, runner.now()));
-      return;
-    }
-    snapshots.capture(
-        player,
-        stored -> {
-          if (!stored) {
-            Texts.error(player, SndCopy.lobbyAdmissionSnapshotFailed());
-            runner.handle(new MatchEvent.Leave(id, runner.now()));
-          }
-        });
+    throw new IllegalStateException("Human admission requires a persisted snapshot");
   }
 }

@@ -32,6 +32,21 @@ public final class MailModule implements StormModule {
     context.services().provide(MailNotices.class, notices);
     var mail = new JooqMail(context.database(), notices);
     context.services().provide(Mail.class, mail);
+    context
+        .services()
+        .provide(
+            com.shepherdjerred.thestorm.core.item.ItemReturns.class,
+            (operation, player, title, items) ->
+                mail.postOnce(
+                    new Mail.Message(
+                        operation,
+                        player,
+                        title,
+                        java.util.Map.of(
+                            "return",
+                            items.stream()
+                                .map(com.shepherdjerred.thestorm.mail.app.MailItem::new)
+                                .toList()))));
     com.shepherdjerred.thestorm.mail.adapter.paper.MailCapture.install(
         context, mail, captureFixture());
     var letters =

@@ -209,6 +209,9 @@ public class TownsTestPlugin extends JavaPlugin {
         new com.shepherdjerred.thestorm.core.players.VisitPasses());
     services.provide(SealedWorlds.class, sealed);
     services.provide(
+        com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData.class,
+        com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData.UNAVAILABLE);
+    services.provide(
         com.shepherdjerred.thestorm.core.world.ChunkTickets.class,
         new com.shepherdjerred.thestorm.core.world.ChunkTickets(this));
     services.provide(com.shepherdjerred.thestorm.core.metrics.GameMetrics.class, metrics);

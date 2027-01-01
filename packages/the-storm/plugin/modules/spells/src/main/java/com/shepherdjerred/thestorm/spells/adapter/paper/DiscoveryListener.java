@@ -30,8 +30,11 @@ final class DiscoveryListener implements Listener {
 
   @EventHandler(ignoreCancelled = true)
   void onDeath(EntityDeathEvent event) {
+    var killer = event.getEntity().getKiller();
     if (!(event.getEntity() instanceof Monster)
-        || event.getEntity().getKiller() == null
+        || killer == null
+        || !duels.discovery(killer)
+        || !killer.getWorld().equals(event.getEntity().getWorld())
         || random.nextInt(200) != 0) {
       return;
     }
@@ -51,7 +54,7 @@ final class DiscoveryListener implements Listener {
     }
     event.setCancelled(true);
     var player = event.getPlayer();
-    if (duels.participating(player.getUniqueId()) || DuelMagic.copied(event.getItem())) return;
+    if (!duels.discovery(player) || DuelMagic.copied(event.getItem())) return;
     if (!items.discoverableSpellIds().contains(book.spell().id())
         || Access.learned(player, book.spell())) {
       say.info(player, "You already know this spell or cannot learn it right now.");

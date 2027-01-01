@@ -93,6 +93,8 @@ public final class AdvancementsModule implements StormModule {
                 services.require(com.shepherdjerred.thestorm.shops.app.ShopSignals.class),
                 services.require(com.shepherdjerred.thestorm.mechanics.app.MechanicActions.class),
                 services.require(com.shepherdjerred.thestorm.qol.app.QolActions.class)))
+        .withSessions(
+            services.require(com.shepherdjerred.thestorm.core.world.SealedWorlds.class).sessions())
         .start();
   }
 }

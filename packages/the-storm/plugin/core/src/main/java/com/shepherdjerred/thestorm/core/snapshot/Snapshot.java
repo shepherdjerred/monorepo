@@ -15,6 +15,7 @@ import java.util.UUID;
  * @param experience their experience
  * @param inventory their whole inventory (armor and off hand included), serialized by Paper
  * @param effects their active potion effects
+ * @param state versioned additional fields or an empty string for legacy captures
  * @param takenAt when the snapshot was taken
  */
 public record Snapshot(
@@ -25,7 +26,8 @@ public record Snapshot(
     Experience experience,
     ItemData inventory,
     List<EffectRecord> effects,
-    Instant takenAt) {
+    Instant takenAt,
+    String state) {
 
   public Snapshot {
     effects = List.copyOf(effects);

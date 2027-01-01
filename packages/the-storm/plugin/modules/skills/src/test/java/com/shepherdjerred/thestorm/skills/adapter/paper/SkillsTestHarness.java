@@ -1,13 +1,11 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper;
 
-import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
-import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
-import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
-import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
+import com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.skills.adapter.SkillsTestContext;
 import com.shepherdjerred.thestorm.skills.app.BlockMove;
 import com.shepherdjerred.thestorm.skills.app.BlockPosition;
 import com.shepherdjerred.thestorm.skills.app.RankedSkillPlayer;
@@ -36,8 +34,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.GameMode;
-import org.bukkit.Location;
 import org.bukkit.World;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
@@ -49,7 +45,6 @@ final class SkillsTestHarness implements AutoCloseable {
 
   final ServerMock server;
   final WorldMock world;
-  final StormDatabase database;
   final MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
   final SealedWorlds sealed = new SealedWorlds();
   final RecordingLevels levels = new RecordingLevels();
@@ -70,23 +65,11 @@ final class SkillsTestHarness implements AutoCloseable {
   SkillsTestHarness(Path directory, RandomGenerator random) {
     this.server = MockBukkit.mock();
     this.world = this.server.addSimpleWorld("world");
-    var plugin = MockBukkit.createMockPlugin("TheStorm");
-    this.database = StormDatabase.open(directory.resolve("t.db"));
     var services = new Services();
+    services.provide(SealedWorlds.class, sealed);
     services.provide(GameCounters.class, counters);
-    this.context =
-        new ModuleContext(
-            plugin,
-            plugin.getLifecycleManager(),
-            new PaperScheduler(plugin),
-            new DirectComputePool(),
-            database,
-            services,
-            directory,
-            clock,
-            random,
-            plugin.getComponentLogger(),
-            ProductAnalytics.disabled());
+    this.context = SkillsTestContext.create(directory, services, clock, random);
+    services.provide(SavedPlayerData.class, new SkillSavedData(context.plugin()));
     var stores = new SkillRuntime.Stores(levels, loadouts, preferences);
     var hooks =
         new SkillRuntime.Hooks(
@@ -99,10 +82,7 @@ final class SkillsTestHarness implements AutoCloseable {
   }
 
   PlayerMock playerIn(World world, String name) {
-    var player = server.addPlayer(name);
-    player.setGameMode(GameMode.SURVIVAL);
-    player.teleport(new Location(world, 0.5, 5, 0.5));
-    return player;
+    return SkillsTestContext.playerIn(server, world, name);
   }
 
   void setLevel(PlayerMock player, Skill skill, int level) {
@@ -135,7 +115,7 @@ final class SkillsTestHarness implements AutoCloseable {
   @Override
   public void close() {
     MockBukkit.unmock();
-    database.close();
+    context.database().close();
   }
 
   static final class MutableClock implements InstantSource {

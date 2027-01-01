@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog.Entry;
+import com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog.SignFormat;
 import com.shepherdjerred.thestorm.shops.adapter.db.JooqShopStore;
 import com.shepherdjerred.thestorm.shops.app.ShopRegistry;
 import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
@@ -265,7 +266,10 @@ final class HistoricalShops implements Listener {
       return Optional.empty();
     return Optional.ofNullable(
             container.getSnapshotInventory().getItem(entry.details().sourceSlot()))
-        .filter(item -> item.getType() == material && !ItemTemplates.holdsItems(item));
+        .filter(item ->
+            item.getType() == material
+                && !ItemTemplates.holdsItems(item)
+                && !ItemTemplates.containsPersonalItem(item));
   }
 
   private CompletableFuture<Void> finishImport(
@@ -353,17 +357,14 @@ final class HistoricalShops implements Listener {
       bowEnchantments.forEach(bow::addUnsafeEnchantment);
       return templates.fingerprint(bow);
     }
-    if (entry.signFormat()
-        == com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog.SignFormat
-            .BOW_WITH_ARROWS) return historicalBundle(entry, ItemStack.of(material));
+    if (entry.signFormat() == SignFormat.BOW_WITH_ARROWS)
+      return historicalBundle(entry, ItemStack.of(material));
     return historicalOtherItem(entry, material);
   }
 
   private com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint historicalBundle(
       Entry entry, ItemStack original) {
-    if (entry.signFormat()
-        != com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog.SignFormat
-            .BOW_WITH_ARROWS) return templates.fingerprint(original);
+    if (entry.signFormat() != SignFormat.BOW_WITH_ARROWS) return templates.fingerprint(original);
     if (original.getType() != org.bukkit.Material.BOW || entry.quantity() != 1)
       throw new IllegalArgumentException("bow-and-arrows listing must sell one complete deal");
     return templates.bundle(List.of(original.asOne(), ItemStack.of(org.bukkit.Material.ARROW, 32)));
@@ -380,9 +381,7 @@ final class HistoricalShops implements Listener {
         };
     if (level == 0) return Optional.empty();
     var enchantment =
-        entry.signFormat()
-                == com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog
-                    .SignFormat.SILK_TOUCH
+        entry.signFormat() == SignFormat.SILK_TOUCH
             ? org.bukkit.enchantments.Enchantment.SILK_TOUCH
             : org.bukkit.enchantments.Enchantment.EFFICIENCY;
     var stack = ItemStack.of(material);
@@ -430,9 +429,7 @@ final class HistoricalShops implements Listener {
 
   private com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint historicalOtherItem(
       Entry entry, org.bukkit.Material material) {
-    if (entry.signFormat()
-        == com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog.SignFormat
-            .BOW_USED_POWER_III) {
+    if (entry.signFormat() == SignFormat.BOW_USED_POWER_III) {
       if (material != org.bukkit.Material.BOW || material.getMaxDurability() <= 73)
         throw new IllegalArgumentException("used bow listing requires a durable bow");
       var bow = ItemStack.of(material);
@@ -442,9 +439,7 @@ final class HistoricalShops implements Listener {
           meta -> meta.setDamage(material.getMaxDurability() - 73));
       return templates.fingerprint(bow);
     }
-    if (entry.signFormat()
-        == com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog.SignFormat
-            .UNBREAKING_PICK) {
+    if (entry.signFormat() == SignFormat.UNBREAKING_PICK) {
       if (material != org.bukkit.Material.DIAMOND_PICKAXE)
         throw new IllegalArgumentException("unbreaking pick listing must use a diamond pickaxe");
       var pick = ItemStack.of(material);
@@ -458,12 +453,8 @@ final class HistoricalShops implements Listener {
     var stack = ItemStack.of(material);
     var meta = (PotionMeta) stack.getItemMeta();
     meta.setBasePotionType(potion);
-    if (entry.signFormat()
-            == com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog.SignFormat
-                .HASTE_POTION
-        || entry.signFormat()
-            == com.shepherdjerred.thestorm.shops.adapter.content.HistoricalShopCatalog.SignFormat
-                .HASTE_POTION_EXT)
+    if (entry.signFormat() == SignFormat.HASTE_POTION
+        || entry.signFormat() == SignFormat.HASTE_POTION_EXT)
       meta.addCustomEffect(
           new PotionEffect(PotionEffectType.HASTE, 9600, 0, true, true, true), true);
     stack.setItemMeta(meta);

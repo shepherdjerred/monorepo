@@ -71,6 +71,11 @@ final class CompetitiveBridgeTest {
           }
 
           @Override
+          public boolean activeFighter(UUID player) {
+            return arenaOf(player).isPresent();
+          }
+
+          @Override
           public boolean isGameRunningAt(Location location) {
             return inArena[0];
           }
@@ -106,6 +111,13 @@ final class CompetitiveBridgeTest {
     assertThat(harness.levels.awards).isEmpty();
 
     // 2. Inside Mob Arena: arena_entity mob awards 25% combat XP (hostile base 16 * 0.25 = 4)
+    harness
+        .sealed
+        .sessions()
+        .register(
+            com.shepherdjerred.thestorm.core.snapshot.PlayerSessions.Mode.ARENA,
+            id -> id.equals(alice.getUniqueId()));
+    assertThat(harness.runtime.survival(alice)).isFalse();
     inArena[0] = true;
     var insideArenaMob = spawnArenaZombie(world);
     killMob(alice, insideArenaMob);

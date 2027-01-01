@@ -28,6 +28,7 @@ public final class JooqTeleportAttemptStore implements TeleportAttemptStore {
                 .set(ESSENTIALS_TELEPORT_ATTEMPTS.PAYER, attempt.payer().toString())
                 .set(ESSENTIALS_TELEPORT_ATTEMPTS.KIND, attempt.kind().id())
                 .set(ESSENTIALS_TELEPORT_ATTEMPTS.COST, attempt.cost())
+                .set(ESSENTIALS_TELEPORT_ATTEMPTS.MOVER, attempt.mover().toString())
                 .execute())
         .thenAccept(ignored -> {});
   }
@@ -39,7 +40,9 @@ public final class JooqTeleportAttemptStore implements TeleportAttemptStore {
             .fetch(row ->
                 new TeleportAttempt(
                     UUID.fromString(row.getId()),
-                    UUID.fromString(row.getPayer()),
+                    new TeleportAttempt.Travelers(
+                        UUID.fromString(row.getPayer()),
+                        UUID.fromString(row.getMover() == null ? row.getPayer() : row.getMover())),
                     TeleportKind.fromId(row.getKind()),
                     row.getCost())));
   }

@@ -4,8 +4,9 @@ import com.shepherdjerred.thestorm.skills.domain.OffHandUse.OffHandItem;
 import java.util.Set;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
-/** Maps Paper materials onto the right-click traits {@code OffHandUse} decides with. */
+/** Classifies off-hand items for right-clicks and consumes off-hand supplies for repairs. */
 final class OffHandItems {
 
   private static final int FULL_FOOD_LEVEL = 20;
@@ -61,6 +62,15 @@ final class OffHandItems {
           Material.PAINTING);
 
   private OffHandItems() {}
+
+  static void consumeOne(Player player, ItemStack supplies) {
+    if (supplies.getAmount() <= 1) {
+      player.getInventory().setItemInOffHand(null);
+    } else {
+      supplies.setAmount(supplies.getAmount() - 1);
+      player.getInventory().setItemInOffHand(supplies);
+    }
+  }
 
   static boolean mainHandHasUse(Material material) {
     return MAIN_HAND_USES.contains(material);

@@ -26,7 +26,6 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -42,6 +41,7 @@ final class GraveOpening {
       @Nullable ItemDisplay entity,
       boolean all) {}
 
+  private final com.shepherdjerred.thestorm.core.world.SealedWorlds sealed;
   private final QolRuntime runtime;
   private final GraveStore store;
   private final GraveRegistry registry;
@@ -57,6 +57,7 @@ final class GraveOpening {
 
   GraveOpening(QolRuntime runtime, GraveParts parts, GraveUpkeep upkeep, RandomGenerator random) {
     this.runtime = runtime;
+    this.sealed = parts.sealed();
     this.store = parts.store();
     this.registry = parts.registry();
     this.policy = parts.policy();
@@ -69,6 +70,7 @@ final class GraveOpening {
   }
 
   void open(Player player, Block block, UUID id) {
+    if (!eligible(player)) return;
     if (!registry.isLoaded()) {
       Say.error(player, Say.GRAVES, QolCopy.gravesErrorLoading());
       return;
@@ -100,8 +102,10 @@ final class GraveOpening {
               player,
               Say.GRAVES,
               QolCopy.gravesErrorLocked(grave.ownerName(), DurationText.of(remaining)));
-      case Access.Everything() -> take(player, contents, fitting(player, contents), true);
-      case Access.WhatFits() -> take(player, contents, fitting(player, contents), false);
+      case Access.Everything() ->
+          take(player, contents, GraveInventory.fitting(player, contents), true);
+      case Access.WhatFits() ->
+          take(player, contents, GraveInventory.fitting(player, contents), false);
     }
   }
 
@@ -166,12 +170,14 @@ final class GraveOpening {
       return;
     }
     var taker = player.getUniqueId();
+    var revision = sealed.sessions().revision(taker);
     var token = new UUID(random.nextLong(), random.nextLong());
     runtime.onMain(
         store.reserveTake(
             new GraveStore.TakeRequest(id, taker, token, indexes, runtime.time().instant())),
         "taking from " + contents.grave().ownerName() + "'s grave",
-        claim -> received(new Transfer(claim, contents.grave(), overflow, null, all)),
+        claim ->
+            received(player, revision, new Transfer(claim, contents.grave(), overflow, null, all)),
         failure -> {
           registry.unlock(id);
           receiving.remove(taker);
@@ -203,6 +209,8 @@ final class GraveOpening {
   /** Claims a projected grave stack through the same saved-receipt path as opening. */
   void pickup(Player player, ItemDisplay entity, GraveDropEntity.Key key) {
     var taker = player.getUniqueId();
+    if (!eligible(player)) return;
+    var revision = sealed.sessions().revision(taker);
     if (recovering.contains(taker)
         || GraveHandoff.receipt(player).isPresent()
         || !receiving.add(taker)) {
@@ -255,7 +263,7 @@ final class GraveOpening {
                         .get(key.grave())
                         .orElseThrow(() -> new IllegalStateException("drop grave missing"))
                         .grave();
-                received(new Transfer(claim, grave, Set.of(), entity, false));
+                received(player, revision, new Transfer(claim, grave, Set.of(), entity, false));
               },
               failure -> {
                 registry.unlock(key.grave());
@@ -268,27 +276,32 @@ final class GraveOpening {
         });
   }
 
-  private void received(Transfer transfer) {
+  private boolean eligible(Player player) {
+    return hooks.proof().available()
+        && player.isOnline()
+        && !player.isDead()
+        && player.getGameMode() == org.bukkit.GameMode.SURVIVAL
+        && !sealed.isSealed(player.getWorld())
+        && !sealed.sessions().occupied(player.getUniqueId());
+  }
+
+  private void received(Player player, long revision, Transfer transfer) {
     var claim = transfer.claim();
-    var player = runtime.server().getPlayer(claim.taker());
-    if (player == null || !player.isOnline()) {
+    if (!eligible(player) || sealed.sessions().revision(claim.taker()) != revision) {
       release(claim);
       return;
     }
-    if (claim.items().isEmpty() || !give(player, claim.items(), transfer.all())) {
+    if (claim.items().isEmpty() || !GraveInventory.give(player, claim.items(), transfer.all())) {
       release(claim);
       Say.error(player, Say.GRAVES, QolCopy.gravesErrorInventoryChanged());
       return;
     }
     GraveHandoff.receipt(player, claim.token());
-    try {
-      hooks.saveData().accept(player);
-    } catch (RuntimeException failure) {
-      runtime.report("saving grave claim to player data", failure);
-      Say.error(player, Say.GRAVES, QolCopy.gravesErrorWaitingForSave());
-      return;
-    }
-    finish(transfer, player);
+    runtime.onMain(
+        hooks.proof().save(player, GraveHandoff.RECEIPT, claim.token().toString()),
+        "saving grave claim to player data",
+        ignored -> finish(transfer, player),
+        failure -> Say.error(player, Say.GRAVES, QolCopy.gravesErrorWaitingForSave()));
   }
 
   /** Reconciles a pending claim against the player's saved receipt after a restart or rejoin. */
@@ -436,57 +449,6 @@ final class GraveOpening {
         player,
         Say.GRAVES,
         QolCopy.gravesTakenSummary(taken.items().size(), whose, left, droppedText));
-  }
-
-  /**
-   * Gives {@code items} to {@code player}: with {@code all}, back into their old slots where those
-   * are free. What does not fit falls at their feet. Returns whether anything fell.
-   */
-  private static boolean give(Player player, List<GraveItem> items, boolean all) {
-    var inventory = player.getInventory();
-    var before = copy(Blocks.contents(player));
-    for (var item : items) {
-      var stack = ItemCodec.decode(item.item());
-      var slot = item.slot();
-      if (all && slot.isPresent() && slot.getAsInt() < inventory.getSize()) {
-        var current = inventory.getItem(slot.getAsInt());
-        if (current == null || current.isEmpty()) {
-          inventory.setItem(slot.getAsInt(), stack);
-          continue;
-        }
-      }
-      if (!inventory.addItem(stack).isEmpty()) {
-        inventory.setContents(before);
-        return false;
-      }
-    }
-    return true;
-  }
-
-  /** The stacks, in order, that fit whole into what is free in {@code player}'s inventory. */
-  private Set<Integer> fitting(Player player, GraveContents contents) {
-    var storage = Blocks.storage(player.getInventory());
-    var trial = runtime.server().createInventory(null, storage.length);
-    trial.setStorageContents(copy(storage));
-    var fits = new HashSet<Integer>();
-    for (var item : contents.items()) {
-      var before = copy(Blocks.storage(trial));
-      if (trial.addItem(ItemCodec.decode(item.item())).isEmpty()) {
-        fits.add(item.index());
-      } else {
-        trial.setStorageContents(before);
-      }
-    }
-    return fits;
-  }
-
-  private static @Nullable ItemStack[] copy(@Nullable ItemStack[] stacks) {
-    @Nullable ItemStack[] copy = new ItemStack[stacks.length];
-    for (var i = 0; i < stacks.length; i++) {
-      var stack = stacks[i];
-      copy[i] = stack == null ? null : stack.clone();
-    }
-    return copy;
   }
 
   private static Set<Integer> indexes(List<GraveItem> items) {

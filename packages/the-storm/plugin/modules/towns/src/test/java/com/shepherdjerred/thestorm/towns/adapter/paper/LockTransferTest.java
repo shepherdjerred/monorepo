@@ -113,6 +113,24 @@ final class LockTransferTest extends AegisServer {
         .isTrue();
   }
 
+  @Test
+  void dropTransferLeavesOnlyTheRemainderAndRemovesAnEmptiedDrop() {
+    var inventory = server.createInventory(null, 9);
+    for (var slot = 0; slot < inventory.getSize(); slot++) {
+      inventory.setItem(slot, new ItemStack(Material.STONE, 64));
+    }
+    inventory.setItem(0, new ItemStack(Material.DIAMOND, 62));
+    var drop = world.dropItem(alice.getLocation(), new ItemStack(Material.DIAMOND, 5));
+    assertThat(LockHeld.transfer(drop, inventory)).isFalse();
+    assertThat(drop.getItemStack().getAmount()).isEqualTo(3);
+    assertThat(inventory.getItem(0)).isEqualTo(new ItemStack(Material.DIAMOND, 64));
+
+    inventory.clear(1);
+    assertThat(LockHeld.transfer(drop, inventory)).isTrue();
+    assertThat(drop.isDead()).isTrue();
+    assertThat(inventory.getItem(1)).isEqualTo(new ItemStack(Material.DIAMOND, 3));
+  }
+
   @ParameterizedTest
   @EnumSource(NonLockable.class)
   void breakingNonLockableTransferContainerForgetsItsPlacer(NonLockable kind) {

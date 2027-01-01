@@ -11,9 +11,12 @@ import org.jspecify.annotations.Nullable;
 public final class MenuHolder implements InventoryHolder {
 
   private final Map<Integer, MenuButton> buttons;
+  private final java.util.UUID viewer;
+  private boolean queued;
   private @Nullable Inventory inventory;
 
-  MenuHolder(Map<Integer, MenuButton> buttons) {
+  MenuHolder(java.util.UUID viewer, Map<Integer, MenuButton> buttons) {
+    this.viewer = viewer;
     this.buttons = Map.copyOf(buttons);
   }
 
@@ -24,10 +27,22 @@ public final class MenuHolder implements InventoryHolder {
     inventory = bound;
   }
 
+  /** One outstanding action per open view, including repeated packets in the same tick. */
+  boolean reserve(Player player, int slot) {
+    var button = buttons.get(slot);
+    if (queued
+        || !viewer.equals(player.getUniqueId())
+        || button == null
+        || button.action().isEmpty()) return false;
+    queued = true;
+    return true;
+  }
+
   /** Runs the button at {@code slot}, if it has an action. */
   void click(Player player, int slot, ClickType click) {
     var button = buttons.get(slot);
-    if (button != null) {
+    queued = false;
+    if (button != null && viewer.equals(player.getUniqueId())) {
       button.action().ifPresent(action -> action.click(player, click));
     }
   }

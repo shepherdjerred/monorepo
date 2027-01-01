@@ -197,7 +197,7 @@ final class DoorVisitsTest {
         new RewardGiver(
             new RewardGiver.Ports(
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
-    return new DoorVisits(runtime, new Deliveries(runtime, giver));
+    return new DoorVisits(runtime, TestDeliveries.create(runtime, giver));
   }
 
   private static Block door(org.bukkit.World world, int east, Material material) {

@@ -88,23 +88,28 @@ final class CarePackageAttributes {
   /** Removes every care package modifier and clamps health safely back to vanilla max. */
   void clear(Player player) {
     sweep(player);
+    player.setAbsorptionAmount(0);
   }
 
   /** Defense-in-depth join sweep: strips any lingering {@code care_package_*} modifiers. */
-  static void sweep(Player player) {
+  void sweep(Player player) {
     for (var attribute : MANAGED) {
       var instance = player.getAttribute(attribute);
       if (instance == null) {
         continue;
       }
       for (var modifier : List.copyOf(instance.getModifiers())) {
-        if (modifier.getKey().getKey().startsWith(PREFIX)) {
+        if (owns(modifier.getKey())) {
           instance.removeModifier(modifier);
         }
       }
     }
-    player.setAbsorptionAmount(0);
     clampHealth(player);
+  }
+
+  private boolean owns(NamespacedKey key) {
+    return key.getNamespace().equals(new NamespacedKey(plugin, PREFIX).getNamespace())
+        && key.getKey().startsWith(PREFIX);
   }
 
   private void clearStatic(Player player) {
@@ -117,7 +122,7 @@ final class CarePackageAttributes {
         continue;
       }
       for (var modifier : List.copyOf(instance.getModifiers())) {
-        if (modifier.getKey().getKey().startsWith(PREFIX)) {
+        if (owns(modifier.getKey())) {
           instance.removeModifier(modifier);
         }
       }
@@ -162,7 +167,7 @@ final class CarePackageAttributes {
     }
     var expected = PREFIX + suffix;
     for (var modifier : List.copyOf(instance.getModifiers())) {
-      if (modifier.getKey().getKey().equals(expected)) {
+      if (modifier.getKey().equals(new NamespacedKey(plugin, expected))) {
         instance.removeModifier(modifier);
       }
     }

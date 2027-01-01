@@ -183,6 +183,10 @@ final class SkillGiftsView {
     if (storeOpt.isEmpty()) {
       return;
     }
+    if (!reward.items().isEmpty() && !receipts.available()) {
+      player.sendMessage(SkillSay.error(SkillsCopy.menuGiftsDeliverFailed()));
+      return;
+    }
     if (!reward.items().isEmpty() && !canReceiveItems(player)) {
       player.sendMessage(SkillSay.error(SkillsCopy.menuGiftsSurvivalOnly()));
       return;
@@ -194,6 +198,7 @@ final class SkillGiftsView {
     }
     var playerId = player.getUniqueId();
     if (!claiming.add(playerId)) return;
+    var revision = runtime.revision(playerId);
     var store = storeOpt.orElseThrow();
     var visible = unclaimed(player);
     var _ =
@@ -203,7 +208,7 @@ final class SkillGiftsView {
             .whenCompleteAsync(
                 (claimed, failure) -> {
                   claiming.remove(playerId);
-                  if (!connected(player)) {
+                  if (!connected(player) || revision != runtime.revision(playerId)) {
                     return;
                   }
                   if (failure != null) {
@@ -271,7 +276,7 @@ final class SkillGiftsView {
   }
 
   private boolean canReceiveItems(Player player) {
-    return !player.isDead() && !runtime.inArena(player) && !runtime.isSealed(player.getWorld());
+    return !player.isDead() && !runtime.inArena(player) && runtime.survival(player);
   }
 
   private static void needsSpace(

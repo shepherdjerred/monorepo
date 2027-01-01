@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.arena.domain.game.NoticeKind;
 import com.shepherdjerred.thestorm.arena.domain.game.Phase;
 import com.shepherdjerred.thestorm.arena.domain.kit.ClassBook;
 import com.shepherdjerred.thestorm.arena.domain.kit.ItemSpec;
+import com.shepherdjerred.thestorm.core.paper.Teleports;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
 import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
@@ -57,20 +58,7 @@ final class GameRunner implements ArenaRunner {
     }
   }
 
-  /**
-   * What a runner uses besides its world.
-   *
-   * @param context the shared server services
-   * @param snapshots every arena's snapshots
-   * @param items the arena's item stacks
-   * @param classes the classes
-   * @param texts messages
-   * @param payer pays wave rewards
-   * @param formatter formats crystal amounts
-   * @param leaderboard best waves
-   * @param events where accepted transitions are published
-   * @param runs where finished runs are reported
-   */
+  /** Shared services for running an arena and reporting its results. */
   record Services(
       PaperContext context,
       Snapshots snapshots,
@@ -379,19 +367,15 @@ final class GameRunner implements ArenaRunner {
       case GameEffect.CaptureSnapshot capture -> capture(capture.player());
       case GameEffect.ForgetSnapshot forget -> services.snapshots().forget(forget.player());
       case GameEffect.EnterLobby enter ->
-          withPlayer(
+          enter(
               enter.player(),
-              player -> {
-                PlayerStates.wipe(player, GameMode.SURVIVAL);
-                player.teleport(Places.location(world.world(), world.definition().lobby()));
-              });
+              GameMode.SURVIVAL,
+              Places.location(world.world(), world.definition().lobby()));
       case GameEffect.EnterSpectator enter ->
-          withPlayer(
+          enter(
               enter.player(),
-              player -> {
-                PlayerStates.wipe(player, GameMode.SPECTATOR);
-                player.teleport(Places.location(world.world(), world.definition().spectator()));
-              });
+              GameMode.SPECTATOR,
+              Places.location(world.world(), world.definition().spectator()));
       case GameEffect.Equip equip ->
           withPlayer(equip.player(), player -> outfitter.equip(player, equip.kit()));
       case GameEffect.Upgrade upgrade ->
@@ -476,6 +460,17 @@ final class GameRunner implements ArenaRunner {
     }
   }
 
+  private void enter(UUID id, GameMode mode, Location destination) {
+    withPlayer(
+        id,
+        player -> {
+          PlayerStates.wipe(player, mode);
+          if (player.getGameMode() != mode || !Teleports.toBlock(player, destination)) {
+            handle(new GameEvent.Leave(id));
+          }
+        });
+  }
+
   private void withPlayer(UUID id, Consumer<Player> action) {
     var player = services.context().server().getPlayer(id);
     if (player != null) {
@@ -521,8 +516,10 @@ final class GameRunner implements ArenaRunner {
   }
 
   private void send(Player player, GameEffect.SendToArena send) {
-    player.teleport(
-        Places.location(world.world(), world.definition().playerSpawns().get(send.spawn())));
+    var spawn = world.definition().playerSpawns().get(send.spawn());
+    if (!Teleports.toBlock(player, Places.location(world.world(), spawn))) {
+      handle(new GameEvent.Leave(player.getUniqueId()));
+    }
   }
 
   private void restore(UUID id) {

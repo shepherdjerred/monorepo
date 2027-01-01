@@ -1,6 +1,12 @@
 # Human-visible copy for the skills module.
 label: "Skills"
 
+salvage_detail: "{name} • Durability {left}/{maximum} • Enchantments {enchants}"
+salvage_title: "Confirm salvage"
+salvage_body: "Destroy {item}? Guaranteed return is {count} {material}. Enchantments are lost unless recovered on a book ({chance}% chance)."
+salvage_confirm: "Destroy and salvage"
+salvage_space: "Free an inventory slot for the possible enchanted book before salvaging."
+
 category:
   gathering: "Gathering"
   combat: "Combat"

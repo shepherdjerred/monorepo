@@ -11,6 +11,21 @@ final class Positions {
 
   private Positions() {}
 
+  /** Stable coordinates, orientation and world identity used in staff confirmations. */
+  static String exact(Location location) {
+    return location.getWorld().getUID()
+        + ":"
+        + location.getX()
+        + ","
+        + location.getY()
+        + ","
+        + location.getZ()
+        + ","
+        + location.getYaw()
+        + ","
+        + location.getPitch();
+  }
+
   /** The position of {@code location}, which must be in a loaded world. */
   static Position of(Location location) {
     return new Position(

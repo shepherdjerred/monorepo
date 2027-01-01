@@ -24,6 +24,8 @@ final class SpellMenuListener implements Listener {
     }
     event.setCancelled(true);
     var slot = event.getRawSlot();
+    if (event.getClick() != org.bukkit.event.inventory.ClickType.LEFT
+        && event.getClick() != org.bukkit.event.inventory.ClickType.RIGHT) return;
     if (slot < 0 || slot >= top.getSize()) {
       return;
     }

@@ -48,6 +48,18 @@ final class ArchitectureTest {
   static final String BASE = "com.shepherdjerred.thestorm";
 
   @ArchTest
+  static final ArchRule ONLY_REGISTERED_MODES_SWAP_PLAYER_INVENTORIES =
+      noClasses()
+          .that()
+          .resideOutsideOfPackages(
+              BASE + ".core.snapshot..", BASE + ".creative..", BASE + ".arena..", BASE + ".snd..")
+          .should()
+          .dependOnClassesThat()
+          .haveFullyQualifiedName(BASE + ".core.snapshot.PlayerStates")
+          .because(
+              "a new inventory owner must register its admission, recovery and transfer policy");
+
+  @ArchTest
   static final ArchRule DOMAIN_IS_PURE =
       noClasses()
           .that()

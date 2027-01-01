@@ -80,6 +80,10 @@ final class Watchers {
 
   /** {@code /snd spectate}: start watching, or return why not. */
   Optional<String> watch(Player player) {
+    return watch(player, false);
+  }
+
+  private Optional<String> watch(Player player, boolean joinNext) {
     if (outside(player)) {
       return Optional.of(SndCopy.spectateWatchSealedWorld());
     }
@@ -92,6 +96,7 @@ final class Watchers {
               ? Texts.OUT_OF_MATCH
               : SndCopy.spectateWatchInMatch());
     }
+    if (saving.contains(id)) return Optional.of(SndCopy.spectateWatchSaving());
     if (watching.contains(id)) {
       unfollow(player);
       runner.move(player, runner.watchPoint());
@@ -101,36 +106,43 @@ final class Watchers {
     }
     var refusal =
         runner.snapshotRefusal(
-            player, () -> watch(player).ifPresent(error -> Texts.error(player, error)));
+            player, () -> watch(player, joinNext).ifPresent(error -> Texts.error(player, error)));
     if (refusal.isPresent()) {
       return refusal;
     }
-    watching.add(id);
     runner.streakPicker().suspendAdmission(id);
     saving.add(id);
-    snapshots.capture(player, Snapshots.WATCH_SCOPE, stored -> stored(player, stored));
-    if (!watching.contains(id)) {
-      // The snapshot could not even be taken; the player was told and left as they were.
-      return Optional.empty();
-    }
-    PlayerStates.wipe(player, GameMode.SPECTATOR);
-    runner.move(player, runner.watchPoint());
-    holdSpectator(player);
-    boards.show(player);
-    Texts.info(player, SndCopy.spectateWatchStarted());
+    snapshots.capture(player, Snapshots.WATCH_SCOPE, stored -> stored(player, stored, joinNext));
     return Optional.empty();
   }
 
-  private void stored(Player player, boolean stored) {
+  private void stored(Player player, boolean stored, boolean joinNext) {
     var id = player.getUniqueId();
     saving.remove(id);
-    if (stored && watching.contains(id)) context.activity().joined(id);
-    if (stored || !watching.remove(id)) {
+    if (!player.isOnline()) return;
+    if (!stored) {
+      Texts.error(player, SndCopy.spectateWatchSnapshotFailed());
       return;
     }
-    // The keeper has already put the player back from memory.
-    boards.hide(player);
-    Texts.error(player, SndCopy.spectateWatchSnapshotFailed());
+    watching.add(id);
+    context.activity().joined(id);
+    boolean entered = false;
+    try {
+      PlayerStates.wipe(player, GameMode.SPECTATOR);
+      runner.move(player, runner.watchPoint());
+      holdSpectator(player);
+      if (player.getGameMode() != GameMode.SPECTATOR) return;
+      boards.show(player);
+      entered = true;
+    } finally {
+      if (!entered && watching.contains(id)) restore(player);
+    }
+    Texts.info(player, SndCopy.spectateWatchStarted());
+    if (joinNext) {
+      joining.add(id);
+      // The next lobby may have opened while the watcher's snapshot was being saved.
+      if (!runner.underWay()) join(player).ifPresent(message -> Texts.error(player, message));
+    }
   }
 
   /** {@code /snd join} from a watcher: they become a member under the snapshot they hold. */
@@ -148,6 +160,7 @@ final class Watchers {
       watching.remove(id);
       joining.remove(id);
       admissions.remove(id);
+      releaseSpectator(id, player);
     } else if (target != null) {
       follow(player, target);
     }
@@ -264,12 +277,9 @@ final class Watchers {
    * as its lobby opens.
    */
   Optional<String> watchThenJoin(Player player) {
-    var refusal =
-        watching.contains(player.getUniqueId()) ? Optional.<String>empty() : watch(player);
-    if (refusal.isEmpty() && watching.contains(player.getUniqueId())) {
-      joining.add(player.getUniqueId());
-    }
-    return refusal;
+    if (!watching.contains(player.getUniqueId())) return watch(player, true);
+    joining.add(player.getUniqueId());
+    return Optional.empty();
   }
 
   /**

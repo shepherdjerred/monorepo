@@ -12,6 +12,7 @@ import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_SN
 import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_STREAK_PREFS;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.snapshot.SnapshotOwnership;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -26,8 +27,11 @@ public final class JooqPlayerReset {
 
   public CompletableFuture<Void> reset(UUID player) {
     var id = player.toString();
-    return database
-        .write(dsl -> {
+    return SnapshotOwnership.reset(
+        database,
+        player,
+        "snd",
+        dsl -> {
           dsl.deleteFrom(SND_SNAPSHOTS).where(SND_SNAPSHOTS.PLAYER.eq(id)).execute();
           dsl.deleteFrom(SND_MATCH_PLAYER).where(SND_MATCH_PLAYER.PLAYER.eq(id)).execute();
           dsl.deleteFrom(SND_MATCH_EVENT)
@@ -40,8 +44,6 @@ public final class JooqPlayerReset {
           dsl.deleteFrom(SND_DAILY_EARNINGS).where(SND_DAILY_EARNINGS.PLAYER.eq(id)).execute();
           dsl.deleteFrom(SND_KIT_OWNED).where(SND_KIT_OWNED.PLAYER.eq(id)).execute();
           dsl.deleteFrom(SND_KIT_PURCHASE).where(SND_KIT_PURCHASE.PLAYER.eq(id)).execute();
-          return true;
-        })
-        .thenAccept(ignored -> {});
+        });
   }
 }

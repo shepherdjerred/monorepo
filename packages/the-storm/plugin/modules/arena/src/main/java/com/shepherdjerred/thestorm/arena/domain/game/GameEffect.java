@@ -11,18 +11,17 @@ import java.util.UUID;
 public sealed interface GameEffect {
 
   /**
-   * Take a snapshot of the player and empty them in the same tick, keeping the snapshot in memory,
-   * then store it; answer with {@link GameEvent.SnapshotStored}, or restore them from memory and
-   * answer {@link GameEvent.SnapshotFailed}. Until then the player is frozen: nothing they do can
-   * add to or take from what the snapshot will give back.
+   * Freeze the player and save a snapshot before clearing their inventory. Report {@link
+   * GameEvent.SnapshotStored} on success or release the player with their inventory intact and
+   * report {@link GameEvent.SnapshotFailed}.
    *
    * @param player the player
    */
   record CaptureSnapshot(UUID player) implements GameEffect {}
 
   /**
-   * Delete a stored snapshot without restoring it: the player left while it was being written and
-   * was already restored from memory.
+   * Acknowledge a snapshot that finished storing after the player left. The adapter retains the
+   * snapshot until saved player data proves restoration.
    *
    * @param player the player
    */

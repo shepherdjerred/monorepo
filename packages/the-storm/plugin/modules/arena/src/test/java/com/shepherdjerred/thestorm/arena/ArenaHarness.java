@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena;
 
 import com.shepherdjerred.thestorm.arena.adapter.paper.ChunkKeeper;
 import com.shepherdjerred.thestorm.arena.adapter.paper.ServerHooks;
+import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.arena.domain.geometry.ChunkPos;
 import com.shepherdjerred.thestorm.arena.testing.FakeClock;
 import com.shepherdjerred.thestorm.arena.testing.FakeSavedPlayerData;
@@ -40,10 +41,12 @@ import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Chunk;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.mockbukkit.mockbukkit.MockBukkit;
@@ -224,6 +227,43 @@ public final class ArenaHarness implements AutoCloseable {
 
   static ArenaHarness start(Path directory) {
     return prepare(directory).enable(directory);
+  }
+
+  PlayerMock survivalPlayer(String name) {
+    var player = server.addPlayer(name);
+    player.teleport(new Location(world, 50.5, 70, -20.5));
+    player.getInventory().addItem(ItemStack.of(Material.DIAMOND, 5));
+    return player;
+  }
+
+  static int diamonds(PlayerMock player) {
+    return player.getInventory().all(Material.DIAMOND).values().stream()
+        .mapToInt(ItemStack::getAmount)
+        .sum();
+  }
+
+  ArenaPresence presence() {
+    return services.require(ArenaPresence.class);
+  }
+
+  /** Runs the join command until the arena accepts the player and begins storing their snapshot. */
+  void startJoining(PlayerMock player) {
+    until(() -> {
+      player.performCommand("arena join colosseum");
+      return presence().arenaOf(player.getUniqueId()).isPresent();
+    });
+  }
+
+  boolean inLobby(PlayerMock player) {
+    var at = player.getLocation();
+    return presence().arenaOf(player.getUniqueId()).isPresent()
+        && at.getX() == 1010.5
+        && at.getZ() == 1010.5;
+  }
+
+  void enterLobby(PlayerMock player) {
+    startJoining(player);
+    until(() -> inLobby(player));
   }
 
   /** Simulates a new login after Paper saved player data; MockBukkit does not persist NBT. */

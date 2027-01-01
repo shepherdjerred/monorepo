@@ -16,7 +16,7 @@ final class SalvageMaterials {
     if (count <= 0) {
       return Optional.empty();
     }
-    return ingredient(name).map(mat -> new Spec(mat, count));
+    return ingredient(name).map(mat -> new Spec(mat, mat == Material.NETHERITE_INGOT ? 1 : count));
   }
 
   private static int baseCount(String name) {

@@ -34,7 +34,6 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -82,18 +81,6 @@ final class SndPaperTest {
 
   void enter(PlayerMock player) {
     harness().enter(player);
-  }
-
-  private void assertRestored(PlayerMock player) {
-    assertThat(player.getInventory().contains(Material.DIAMOND, 5)).isTrue();
-    assertThat(player.getInventory().getHelmet()).isEqualTo(ItemStack.of(Material.IRON_HELMET));
-    assertThat(player.getLevel()).isEqualTo(7);
-    assertThat(player.getHealth()).isEqualTo(13);
-    assertThat(player.getFoodLevel()).isEqualTo(15);
-    assertThat(player.getPotionEffect(PotionEffectType.SPEED)).isNotNull();
-    assertThat(player.getWorld()).isEqualTo(harness().overworld);
-    assertThat(player.getLocation().getX()).isEqualTo(50.5);
-    assertThat(player.getGameMode()).isEqualTo(GameMode.SURVIVAL);
   }
 
   private static boolean hasAttackSpeed(PlayerMock player) {
@@ -149,7 +136,7 @@ final class SndPaperTest {
 
     alice.performCommand("snd leave");
 
-    assertRestored(alice);
+    SndSnapshotAssertions.assertBelongingsRestored(alice, harness.overworld);
     assertThat(hasAttackSpeed(alice)).isFalse();
     assertThat(inMatch(alice)).isFalse();
     assertThat(alice.getScoreboard())
@@ -162,13 +149,13 @@ final class SndPaperTest {
 
   @Test
   void disconnectingRestoresThePlayerBeforeTheServerSavesThem() {
-    track(SndHarness.start(directory));
+    var harness = track(SndHarness.start(directory));
     var alice = loadedPlayer("Alice");
     enter(alice);
 
     alice.disconnect();
 
-    assertRestored(alice);
+    SndSnapshotAssertions.assertBelongingsRestored(alice, harness.overworld);
     assertThat(inMatch(alice)).isFalse();
   }
 
@@ -187,7 +174,8 @@ final class SndPaperTest {
             new Experience(3, 0.25f, 40),
             ItemData.of(ItemStack.serializeItemsAsBytes(belongings)),
             List.of(new EffectRecord("minecraft:haste", 0, 400, false, true, true)),
-            Samples.T0);
+            Samples.T0,
+            "");
     new JooqSnapshotStore(harness.database).save(snapshot).join();
     alice.getInventory().addItem(ItemStack.of(Material.DIAMOND_SWORD));
 

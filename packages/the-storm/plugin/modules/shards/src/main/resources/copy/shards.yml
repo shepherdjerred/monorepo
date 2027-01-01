@@ -2,5 +2,10 @@
 label: "Shards"
 broadcast_label: "Storm"
 
+upgrade_detail: "{name} • Durability {left}/{maximum} • Enchantments {enchants}"
+upgrade_title: "Confirm Storm upgrade"
+upgrade_body: "{gear} • Cost {cost} shards. Success {success}%, failure {fail}%, destroyed {shatter}%. Shards are spent even on failure."
+upgrade_accept: "Spend shards"
+
 command:
   players_only: "Only players hold items."

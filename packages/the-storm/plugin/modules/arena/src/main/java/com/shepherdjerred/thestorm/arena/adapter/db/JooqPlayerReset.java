@@ -11,6 +11,7 @@ import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.AREN
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_VAULT_CLAIMS;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.snapshot.SnapshotOwnership;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -25,8 +26,11 @@ public final class JooqPlayerReset {
 
   public CompletableFuture<Void> reset(UUID player) {
     var id = player.toString();
-    return database
-        .write(dsl -> {
+    return SnapshotOwnership.reset(
+        database,
+        player,
+        "arena",
+        dsl -> {
           dsl.deleteFrom(ARENA_SNAPSHOTS).where(ARENA_SNAPSHOTS.PLAYER.eq(id)).execute();
           dsl.deleteFrom(ARENA_BEST_WAVES).where(ARENA_BEST_WAVES.PLAYER.eq(id)).execute();
           dsl.deleteFrom(ARENA_CLASS_RUNS).where(ARENA_CLASS_RUNS.PLAYER.eq(id)).execute();
@@ -44,8 +48,6 @@ public final class JooqPlayerReset {
           dsl.deleteFrom(ARENA_SURVIVAL_TIP_PREFERENCES)
               .where(ARENA_SURVIVAL_TIP_PREFERENCES.PLAYER.eq(id))
               .execute();
-          return true;
-        })
-        .thenAccept(ignored -> {});
+        });
   }
 }

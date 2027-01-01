@@ -28,6 +28,20 @@ public interface QuestWorld {
   /** Whether the player is currently in survival outside a sealed world. */
   boolean ordinarySurvival(UUID player);
 
+  default boolean hasReceipt(UUID player, UUID operation) {
+    return false;
+  }
+
+  default CompletableFuture<Boolean> items(UUID player, UUID operation, Action action) {
+    if (action instanceof Action.Take(var item, var amount))
+      return CompletableFuture.completedFuture(take(player, item, amount));
+    if (action instanceof Action.Give(var item, var amount)) {
+      give(player, item, amount);
+      return CompletableFuture.completedFuture(true);
+    }
+    throw new IllegalArgumentException("Expected an inventory action");
+  }
+
   /** Gives items, dropping what does not fit at the player's feet. */
   void give(UUID player, ItemMatch item, int amount);
 

@@ -47,13 +47,22 @@ final class SharedTeleportMigrationTest {
           })
           .join();
       var attempts = new JooqTeleportAttemptStore(database);
-      attempts.insert(pending).join();
+      database
+          .write(dsl ->
+              dsl.execute(
+                  "INSERT INTO essentials_teleport_attempts VALUES (?, ?, ?, ?)",
+                  pending.id().toString(),
+                  player.toString(),
+                  pending.kind().id(),
+                  pending.cost()))
+          .join();
 
       apply(database, "V4__shared_teleport_usage.sql");
       apply(database, "V5__staff.sql");
       apply(database, "V6__flat_teleport_cooldowns.sql");
       apply(database, "V10__paid_teleport_arrivals.sql");
       apply(database, "V13__free_spawn_day.sql");
+      apply(database, "V14__teleport_mover.sql");
 
       var day = LocalDate.of(2026, 9, 25);
       var usage = new JooqTeleportUsageStore(database).find(player, 5, day).join().orElseThrow();
@@ -63,7 +72,12 @@ final class SharedTeleportMigrationTest {
       assertThat(usage.paidArrivals()).isEmpty();
       assertThat(usage.freeSpawnsOn(day)).isZero();
       assertThat(attempts.pending().join()).containsExactly(pending);
-      var rtp = new TeleportAttempt(UUID.randomUUID(), player, TeleportKind.RTP, 25);
+      var rtp =
+          new TeleportAttempt(
+              UUID.randomUUID(),
+              new TeleportAttempt.Travelers(player, UUID.randomUUID()),
+              TeleportKind.RTP,
+              25);
       attempts.insert(rtp).join();
       assertThat(attempts.pending().join()).containsExactlyInAnyOrder(pending, rtp);
     }

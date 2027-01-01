@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.hud.TabFrameOwner;
+import com.shepherdjerred.thestorm.core.paper.Teleports;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
 import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
@@ -65,14 +66,9 @@ import org.bukkit.entity.Player;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Runs the one match: feeds events to the {@link SndMatch} and carries out its effects in order,
- * ticks it twenty times a second, offers each lobby a map vote and prepares the map it chooses,
- * fills the match with bots when the countdown starts, keeps the humans rule, settles payouts and
- * recordings when it ends, carries its humans into the next match, and publishes the read model and
- * transitions. The lobby stands in its own world and the maps in theirs; members move between them
- * only when the runner moves them. Events raised while effects are being applied wait their turn. A
- * showcase is a match an operator fills with bots alone: the humans rule is off for it and no human
- * may join it. Main thread only.
+ * Ticks {@link SndMatch} on the main thread and queues events raised while applying effects. Moves
+ * players between the lobby and the voted map, fills teams with bots, then settles payouts and
+ * recordings. Operator showcases admit only bots and waive the usual human requirement.
  */
 final class MatchRunner implements MatchView, MatchEvents {
 
@@ -581,9 +577,7 @@ final class MatchRunner implements MatchView, MatchEvents {
       if (!RunnerRules.reachedLive(before.phase()) && RunnerRules.reachedLive(match.phase())) {
         wentLive();
       }
-      for (var effect : step.effects()) {
-        applyGuarded(effect);
-      }
+      admission.applyUntilRefused(step.effects(), this::applyGuarded);
       afterStep(before, event);
       lobbySettings.hostChanged(oldHost);
       // Who hears team and dead chat follows every death, team and phase at once, so a member
@@ -606,16 +600,15 @@ final class MatchRunner implements MatchView, MatchEvents {
     showcases.after(event);
   }
 
-  /**
-   * Carries out one effect; one that fails is logged and the rest still run, so a broken block or
-   * entity can never strand the match in a phase it cannot leave.
-   */
-  private void applyGuarded(MatchEffect effect) {
+  /** A refused capture queues Leave. Stop before EnterLobby or Spectate wipes the originals. */
+  private boolean applyGuarded(MatchEffect effect) {
     try {
       effects.apply(effect);
     } catch (RuntimeException failure) {
-      parts.context().logger().error("rwf effect {} failed; carrying on", effect, failure);
+      parts.context().logger().error("rwf effect {} failed", effect, failure);
+      return admission.afterFailure(effect);
     }
+    return admission.mayContinue(effect);
   }
 
   private void notifyListeners(MatchEvent event, List<MatchEffect> applied) {
@@ -1324,10 +1317,7 @@ final class MatchRunner implements MatchView, MatchEvents {
     return ready && !match.phase().admits();
   }
 
-  /**
-   * A watcher asks to join: the snapshot taken when they started watching already holds their
-   * belongings, so it is kept and no new one is taken.
-   */
+  /** Watchers reuse the snapshot taken on entry. */
   Optional<String> admitWatcher(Player player, Runnable retry) {
     return admission.admitWatcher(player, retry);
   }
@@ -1572,9 +1562,7 @@ final class MatchRunner implements MatchView, MatchEvents {
     return handle(new MatchEvent.Vote(member.orElseThrow().id(), mapId)).map(Texts::describe);
   }
 
-  /**
-   * {@code player} leaves the match, as {@code /snd leave} and the leave item do; why not, if not.
-   */
+  /** Leaves the match and reports a refusal when the player cannot leave. */
   Optional<String> leave(Player player) {
     streakPicker.forget(player.getUniqueId());
     var member = memberOf(player.getUniqueId());
@@ -1596,7 +1584,11 @@ final class MatchRunner implements MatchView, MatchEvents {
         }
         return parts.bots().move(bot, to);
       }
-      player.teleport(to);
+      if (!Teleports.toBlock(player, to)) {
+        memberOf(player.getUniqueId())
+            .ifPresent(member -> handle(new MatchEvent.Leave(member.id(), now())));
+        throw new IllegalStateException("RWF teleport refused or redirected");
+      }
       return player;
     } finally {
       moving = was;
@@ -1819,6 +1811,10 @@ final class MatchRunner implements MatchView, MatchEvents {
             player.setFlying(false);
             player.setAllowFlight(false);
             var moved = move(player, lobby());
+            if (!id.isBot() && moved.getGameMode() != GameMode.SURVIVAL) {
+              handle(new MatchEvent.Leave(id, now()));
+              return;
+            }
             PlayerAttributes.addAttackSpeed(moved);
             PlayerAttributes.useMatchHitWindow(moved);
             parts.boards().show(moved);
@@ -1966,12 +1962,12 @@ final class MatchRunner implements MatchView, MatchEvents {
     private Notice pseudonymous(Notice notice) {
       var values = new HashMap<String, String>();
       for (var entry : notice.values().entrySet()) {
-        values.put(entry.getKey(), pseudonymous(entry.getValue()));
+        values.put(entry.getKey(), pseudonymousValue(entry.getValue()));
       }
       return Notice.of(notice.kind(), values);
     }
 
-    private String pseudonymous(String value) {
+    private String pseudonymousValue(String value) {
       for (var list : List.of(match.members(), match.departed())) {
         for (var combatant : list) {
           if (combatant.name().equals(value)) {

@@ -3,6 +3,7 @@
  */
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.mechanics.domain.ic.CircuitArea;
 import java.util.List;
@@ -45,6 +46,7 @@ final class CropCircuits {
       Optional<Material> selected) {
     for (var item : java.util.Objects.requireNonNull(inventory.getStorageContents())) {
       if (item == null
+          || CustomItems.containsCustom(item)
           || (selected.isPresent() && item.getType() != selected.orElseThrow())
           || !inventory.containsAtLeast(ItemStack.of(item.getType()), 1)) continue;
       var target = access.sample(visit, area);
@@ -65,6 +67,8 @@ final class CropCircuits {
       CircuitAccess.Visit visit, CircuitArea area, Optional<Material> selected) {
     for (var entity : access.entities(visit, area)) {
       if (!(entity instanceof org.bukkit.entity.Item item)
+          || item.getOwner() != null
+          || CustomItems.containsCustom(item.getItemStack())
           || (selected.isPresent() && item.getItemStack().getType() != selected.orElseThrow())
           || !access.may(visit, item.getLocation().getBlock(), ProtectedAction.REMOVE_ITEM))
         continue;
@@ -117,7 +121,9 @@ final class CropCircuits {
     var source = inventory.orElseThrow();
     for (var slot = 0; slot < source.getSize(); slot++) {
       var tool = source.getItem(slot);
-      if (tool == null || !Tag.ITEMS_HOES.isTagged(tool.getType())) continue;
+      if (tool == null
+          || CustomItems.containsCustom(tool)
+          || !Tag.ITEMS_HOES.isTagged(tool.getType())) continue;
       var changed = tool.clone();
       if (!(changed.getItemMeta() instanceof Damageable damage))
         throw new IllegalStateException("hoe has no durability component");

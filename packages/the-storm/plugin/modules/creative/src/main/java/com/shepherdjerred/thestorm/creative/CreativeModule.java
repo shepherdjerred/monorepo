@@ -133,8 +133,8 @@ public final class CreativeModule implements StormModule {
             CreativeEntry.class,
             new CreativeEntry() {
               @Override
-              public void enter(org.bukkit.entity.Player player) {
-                visits.enter(player);
+              public void enter(org.bukkit.entity.Player player, Runnable arrived) {
+                visits.enter(player, arrived);
               }
 
               @Override

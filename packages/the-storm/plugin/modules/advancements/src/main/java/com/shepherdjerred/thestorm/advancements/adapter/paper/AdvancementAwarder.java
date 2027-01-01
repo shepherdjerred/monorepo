@@ -33,6 +33,29 @@ public final class AdvancementAwarder implements Listener {
     this.server = server;
   }
 
+  private java.util.function.Predicate<java.util.UUID> visiting = ignored -> true;
+
+  void sessions(com.shepherdjerred.thestorm.core.snapshot.PlayerSessions sessions) {
+    visiting = id -> !sessions.occupied(id);
+    sessions.onReturn(id -> {
+      var player = server.getPlayer(id);
+      if (player != null && player.isOnline() && Humans.isHuman(player)) visitWorld(player);
+    });
+  }
+
+  void visitWorld(Player player) {
+    if (!visiting.test(player.getUniqueId())) return;
+    var here = player.getWorld().getName();
+    if (Catalog.WORLDS.contains(here)) grant(player, List.of("a_survival/worlds/" + here));
+    for (var name : Catalog.OPEN_WORLDS) {
+      var advancement =
+          server.getAdvancement(new NamespacedKey("thestorm", "a_survival/worlds/" + name));
+      if (advancement == null) throw new IllegalStateException("missing world milestone " + name);
+      if (!player.getAdvancementProgress(advancement).isDone()) return;
+    }
+    grant(player, List.of("a_survival/worlds/all"));
+  }
+
   /** Fails startup when the datapack did not register an advancement from the catalog. */
   public void requireInstalled() {
     var missing = new ArrayList<String>();

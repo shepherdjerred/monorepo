@@ -5,6 +5,7 @@ package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
 import static java.util.Objects.requireNonNull;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.core.protection.HarmTarget;
 import com.shepherdjerred.thestorm.mechanics.domain.ic.CircuitArea;
 import java.util.HashMap;
@@ -39,6 +40,8 @@ final class AnimalCircuits {
   }
 
   private boolean harvest(Animals animal, Inventory inventory) {
+    if (!CustomItems.canInsert(inventory.getType(), ItemStack.of(Material.MILK_BUCKET)))
+      return false;
     var server = access.context().plugin().getServer();
     var planned =
         inventory.getSize() % 9 == 0
@@ -52,7 +55,11 @@ final class AnimalCircuits {
     }
     if (animal instanceof Sheep sheep
         && !sheep.isSheared()
-        && inventory.contains(Material.SHEARS)) {
+        && java.util.Arrays.stream(requireNonNull(inventory.getStorageContents()))
+            .anyMatch(stack ->
+                stack != null
+                    && stack.getType() == Material.SHEARS
+                    && !CustomItems.containsCustom(stack))) {
       var wool = Material.valueOf(requireNonNull(sheep.getColor()).name() + "_WOOL");
       if (!planned.addItem(ItemStack.of(wool, 3)).isEmpty()) return false;
       inventory.setStorageContents(requireNonNull(planned.getStorageContents()));

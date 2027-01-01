@@ -2,7 +2,6 @@ package com.shepherdjerred.thestorm.advancements.adapter.paper;
 
 import com.shepherdjerred.thestorm.advancements.adapter.db.JourneyStore;
 import com.shepherdjerred.thestorm.advancements.domain.BreadthMilestones;
-import com.shepherdjerred.thestorm.advancements.domain.Catalog;
 import com.shepherdjerred.thestorm.advancements.domain.Grants;
 import com.shepherdjerred.thestorm.advancements.domain.QuestMilestones;
 import com.shepherdjerred.thestorm.arena.app.ArenaCatalog;
@@ -199,6 +198,12 @@ public final class AdvancementFeeds implements Listener {
         });
   }
 
+  public AdvancementFeeds withSessions(
+      com.shepherdjerred.thestorm.core.snapshot.PlayerSessions sessions) {
+    awarder.sessions(sessions);
+    return this;
+  }
+
   public void start() {
     server.getPluginManager().registerEvents(this, plugin);
     for (var player : server.getOnlinePlayers()) {
@@ -212,25 +217,13 @@ public final class AdvancementFeeds implements Listener {
   void onJoin(PlayerJoinEvent event) {
     if (Humans.isHuman(event.getPlayer())) {
       backfill(event.getPlayer());
-      visitWorld(event.getPlayer());
+      awarder.visitWorld(event.getPlayer());
     }
   }
 
   @EventHandler
   void onWorldChange(PlayerChangedWorldEvent event) {
-    if (Humans.isHuman(event.getPlayer())) visitWorld(event.getPlayer());
-  }
-
-  private void visitWorld(Player player) {
-    var here = player.getWorld().getName();
-    if (Catalog.WORLDS.contains(here)) awarder.grant(player, List.of("a_survival/worlds/" + here));
-    for (var name : Catalog.OPEN_WORLDS) {
-      var advancement =
-          server.getAdvancement(new NamespacedKey("thestorm", "a_survival/worlds/" + name));
-      if (advancement == null) throw new IllegalStateException("missing world milestone " + name);
-      if (!player.getAdvancementProgress(advancement).isDone()) return;
-    }
-    awarder.grant(player, List.of("a_survival/worlds/all"));
+    if (Humans.isHuman(event.getPlayer())) awarder.visitWorld(event.getPlayer());
   }
 
   private void backfill(Player player) {

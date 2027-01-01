@@ -1,6 +1,6 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
-import com.shepherdjerred.thestorm.core.item.FieldGuideItems;
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockModes;
@@ -25,6 +25,7 @@ import org.bukkit.event.hanging.HangingPlaceEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 
 /**
@@ -39,9 +40,9 @@ final class LockHeld implements Listener {
     this.host = host;
   }
 
-  @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+  @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   void onDrop(PlayerDropItemEvent event) {
-    if (FieldGuideItems.isGuide(event.getItemDrop().getItemStack())) return;
+    if (CustomItems.isCustom(event.getItemDrop().getItemStack())) return;
     var player = event.getPlayer();
     if (!host.service().modes().get(player.getUniqueId()).dropTransfer()) {
       return;
@@ -53,17 +54,14 @@ final class LockHeld implements Listener {
         || !(block.getState() instanceof InventoryHolder holder)) {
       return;
     }
-    if (!holder.getInventory().addItem(event.getItemDrop().getItemStack()).isEmpty()) {
-      return;
-    }
-    event.getItemDrop().remove();
-    event.setCancelled(true);
+    // Cancelling a player drop refunds the original stack, even after a successful deposit.
+    transfer(event.getItemDrop(), holder.getInventory());
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onMagnet(ItemSpawnEvent event) {
     var item = event.getEntity();
-    if (FieldGuideItems.isGuide(item.getItemStack())) return;
+    if (CustomItems.isCustom(item.getItemStack())) return;
     var radius = host.service().policy().magnetRadius();
     for (var lock : host.service().book().all()) {
       if (!lock.options().flags().magnet()) {
@@ -92,7 +90,11 @@ final class LockHeld implements Listener {
         instanceof InventoryHolder holder)) {
       return false;
     }
-    var leftovers = holder.getInventory().addItem(item.getItemStack());
+    return transfer(item, holder.getInventory());
+  }
+
+  static boolean transfer(Item item, Inventory inventory) {
+    var leftovers = inventory.addItem(item.getItemStack().clone());
     if (!leftovers.isEmpty()) {
       item.setItemStack(leftovers.values().iterator().next());
       return false;

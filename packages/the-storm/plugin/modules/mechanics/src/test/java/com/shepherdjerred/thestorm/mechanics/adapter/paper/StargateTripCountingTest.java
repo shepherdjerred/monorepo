@@ -217,9 +217,16 @@ final class StargateTripCountingTest {
     gate.enter().run();
     assertThat(counters.drain().counts()).isEmpty();
 
-    doAnswer(call -> player.teleport(landing)).when(creative).enter(player);
+    var arrival = new java.util.concurrent.CompletableFuture<Runnable>();
+    doAnswer(call -> arrival.complete(call.getArgument(1, Runnable.class)))
+        .when(creative)
+        .enter(org.mockito.ArgumentMatchers.eq(player), any(Runnable.class));
     gate.hub().teleported(new PlayerTeleportEvent(player, player.getLocation(), landing));
     gate.enter().run();
+    assertThat(counters.drain().counts()).isEmpty();
+    assertThat(player.teleport(landing)).isTrue();
+    assertThat(arrival).isCompleted();
+    arrival.join().run();
     assertThat(counters.drain().counts())
         .containsExactly(
             Map.entry(

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 import java.util.Map;
@@ -130,7 +131,8 @@ final class SkillActivities {
       return trident.getShooter() instanceof org.bukkit.entity.Player;
     }
     return event.getDamager() instanceof org.bukkit.entity.Player
-        && weapon.getType() == Material.TRIDENT;
+        && weapon.getType() == Material.TRIDENT
+        && !CustomItems.isRestricted(weapon);
   }
 
   static boolean isCookedFood(Material material) {
@@ -216,7 +218,7 @@ final class SkillActivities {
           ? Optional.of(Skill.ARCHERY)
           : Optional.empty();
     }
-    if (!(attacker instanceof org.bukkit.entity.Player)) {
+    if (!(attacker instanceof org.bukkit.entity.Player) || CustomItems.isRestricted(weapon)) {
       return Optional.empty();
     }
     return melee(weapon.getType());
@@ -224,6 +226,17 @@ final class SkillActivities {
 
   static boolean isArcheryProjectile(Entity entity) {
     return entity instanceof Arrow || entity instanceof SpectralArrow;
+  }
+
+  static Optional<Skill> specialToolSkill(Material material) {
+    return switch (material) {
+      case FISHING_ROD -> Optional.of(Skill.FISHING);
+      case BOW, CROSSBOW -> Optional.of(Skill.ARCHERY);
+      case MACE -> Optional.of(Skill.AXES);
+      case BONE, LEAD -> Optional.of(Skill.TAMING);
+      case TRIDENT -> Optional.of(Skill.SEAFARING);
+      default -> Optional.empty();
+    };
   }
 
   static Optional<Skill> melee(Material material) {

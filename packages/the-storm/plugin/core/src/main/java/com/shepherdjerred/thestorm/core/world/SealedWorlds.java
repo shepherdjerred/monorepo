@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.core.world;
 
+import com.shepherdjerred.thestorm.core.snapshot.PlayerSessions;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Location;
@@ -16,6 +17,12 @@ import org.bukkit.World;
  * setting in the plugin. Safe to call from any thread.
  */
 public final class SealedWorlds {
+  private final PlayerSessions sessions = new PlayerSessions();
+
+  /** Session ownership spans the ticks before and after a world change. Main thread only. */
+  public PlayerSessions sessions() {
+    return sessions;
+  }
 
   private final Set<String> sealed = ConcurrentHashMap.newKeySet();
 

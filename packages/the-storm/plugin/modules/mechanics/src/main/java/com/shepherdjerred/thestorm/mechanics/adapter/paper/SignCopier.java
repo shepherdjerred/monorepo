@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
@@ -37,6 +38,7 @@ final class SignCopier implements Listener {
     var unlock = kit.config().signCopier().unlock();
     return unlock.enabled()
         && !item.isEmpty()
+        && !CustomItems.isCustom(item)
         && PaperGrid.key(item.getType()).equals(kit.config().signCopier().tool());
   }
 

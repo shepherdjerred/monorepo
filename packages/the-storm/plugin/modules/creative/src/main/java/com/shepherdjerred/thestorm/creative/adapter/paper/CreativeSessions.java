@@ -1,14 +1,20 @@
 package com.shepherdjerred.thestorm.creative.adapter.paper;
 
+import static com.shepherdjerred.thestorm.creative.adapter.paper.CreativeVisitMessages.error;
+import static com.shepherdjerred.thestorm.creative.adapter.paper.CreativeVisitMessages.refusal;
+import static com.shepherdjerred.thestorm.creative.adapter.paper.CreativeVisitMessages.success;
+import static com.shepherdjerred.thestorm.creative.adapter.paper.CreativeVisitMessages.welcome;
+
 import com.mojang.brigadier.Command;
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.core.counters.GameCounter;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.snapshot.PlayerSessions;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
 import com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData;
-import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.world.DuelReadiness;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.creative.app.BodyStore;
 import com.shepherdjerred.thestorm.creative.app.BodySwap;
@@ -17,32 +23,29 @@ import com.shepherdjerred.thestorm.creative.app.VisitBook;
 import com.shepherdjerred.thestorm.creative.domain.BodyRole;
 import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.title.Title;
+import java.util.function.BooleanSupplier;
 import org.bukkit.GameMode;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The sealed creative visit. Main thread only. Entering stores the survival body before the player
  * is emptied; leaving puts that body back and discards creative experience, effects and items. A
- * crash while inside resumes the creative body and leaves the survival row in place.
+ * disconnect ends the visit. The survival row is recovered on the next login.
  */
 public final class CreativeSessions {
 
   private static final String ENTERED = "entered";
-  private static final String LABEL = CreativeCopy.label();
-  static final String WELCOME = CreativeCopy.sessionEntered();
 
   private final ModuleContext context;
+  private final CreativeCallbacks callbacks;
   private final BodyStore store;
   private final World world;
   private final SavedPlayerData saved;
@@ -50,7 +53,9 @@ public final class CreativeSessions {
   private final CreativeMarker marker;
   private final GameCounters counters;
   private final Set<UUID> opening = new HashSet<>();
+  private final Map<UUID, Object> loading = new HashMap<>();
   private final Set<UUID> closing = new HashSet<>();
+  private final Set<UUID> verifying = new HashSet<>();
   private final Set<UUID> crossing = new HashSet<>();
   private final Set<UUID> restoreOnRespawn = new HashSet<>();
   private final Set<UUID> creativeDeaths = new HashSet<>();
@@ -68,23 +73,28 @@ public final class CreativeSessions {
 
   public CreativeSessions(Parts parts) {
     this.context = parts.context();
+    this.callbacks = new CreativeCallbacks(context);
     this.store = parts.store();
     this.world = parts.world();
     this.saved = parts.saved();
     this.sealed = context.services().require(SealedWorlds.class);
+    sealed
+        .sessions()
+        .register(
+            PlayerSessions.Mode.CREATIVE,
+            id -> loading.containsKey(id) || transitioning(id) || book.inside(id));
+    sealed.sessions().registerFreeze(this::frozen);
     this.marker = new CreativeMarker(context.plugin());
     this.counters = context.services().require(GameCounters.class);
     counters.declare(GameCounter.CREATIVE_VISITS, List.of(ENTERED));
   }
 
-  /** Recovers players who were already online when the module enabled. */
   public void recoverOnline() {
     for (var player : context.plugin().getServer().getOnlinePlayers()) {
-      joined(player);
+      load(player, false);
     }
   }
 
-  /** Saves in-session creative bodies. The survival rows stay until a later login proves them. */
   public void shutdown() {
     for (var player : context.plugin().getServer().getOnlinePlayers()) {
       quit(player);
@@ -92,16 +102,16 @@ public final class CreativeSessions {
   }
 
   public int enter(Player player) {
+    return enter(player, () -> {});
+  }
+
+  public int enter(Player player, Runnable arrived) {
     if (!Humans.isHuman(player)) {
       return Command.SINGLE_SUCCESS;
     }
     var verdict = BodySwap.enter(attempt(player));
-    if (verdict != BodySwap.Verdict.OPEN_AT_SPAWN && verdict != BodySwap.Verdict.OPEN_HERE) {
+    if (verdict != BodySwap.Verdict.OPEN_AT_SPAWN) {
       error(player, refusal(verdict));
-      return Command.SINGLE_SUCCESS;
-    }
-    if (!PlayerStates.settle(player)) {
-      error(player, CreativeCopy.sessionCursorItem());
       return Command.SINGLE_SUCCESS;
     }
     var id = player.getUniqueId();
@@ -109,13 +119,20 @@ public final class CreativeSessions {
       error(player, refusal(BodySwap.Verdict.BUSY));
       return Command.SINGLE_SUCCESS;
     }
+    if (!PlayerStates.settle(player)) {
+      opening.remove(id);
+      error(player, CreativeCopy.sessionCursorItem());
+      return Command.SINGLE_SUCCESS;
+    }
+    if (blocked(id) || spellPending(id) || !PlayerStates.eligible(player)) {
+      opening.remove(id);
+      error(player, refusal(BodySwap.Verdict.BUSY));
+      return Command.SINGLE_SUCCESS;
+    }
+    sealed.sessions().advance(id);
     var survival = CreativeBodies.capture(player, BodyRole.SURVIVAL, context.time().instant());
     book = book.hold(survival);
-    CreativeBodies.openFresh(player);
-    if (verdict == BodySwap.Verdict.OPEN_AT_SPAWN) {
-      cross(id, () -> player.teleport(CreativeBodies.spawn(world)));
-    }
-    onSaved(player, survival);
+    onSaved(player, survival, arrived);
     return Command.SINGLE_SUCCESS;
   }
 
@@ -125,7 +142,7 @@ public final class CreativeSessions {
     }
     var id = player.getUniqueId();
     var survival = book.survival(id);
-    if (busy(id)) {
+    if (transitioning(id) || blocked(id)) {
       error(player, refusal(BodySwap.Verdict.BUSY));
       return Command.SINGLE_SUCCESS;
     }
@@ -137,110 +154,128 @@ public final class CreativeSessions {
       error(player, CreativeCopy.sessionRespawnFirst());
       return Command.SINGLE_SUCCESS;
     }
-    var destination = returningWorld(survival.orElseThrow());
-    if (destination == null) {
-      error(player, CreativeCopy.sessionReturnWorldUnloaded());
-      return Command.SINGLE_SUCCESS;
-    }
+    sealed.sessions().advance(id);
     closing.add(id);
     PlayerStates.discardHeld(player);
     var creative = CreativeBodies.capture(player, BodyRole.CREATIVE, context.time().instant());
     var returning = BodySwap.restored(survival.orElseThrow(), creative);
-    cross(id, () -> CreativeBodies.apply(player, returning, context.plugin().getServer()));
+    if (!CreativeBodies.survivalMode(player, returning)) {
+      closing.remove(id);
+      return Command.SINGLE_SUCCESS;
+    }
+    if (!apply(player, returning)) {
+      var landing =
+          player
+              .getServer()
+              .getServicesManager()
+              .load(com.shepherdjerred.thestorm.core.snapshot.ReturnLanding.class);
+      if (landing != null && landing.preparing(id)) {
+        retryReturn(player, returning);
+        return Command.SINGLE_SUCCESS;
+      }
+      if (inCreative(player)) {
+        CreativeBodies.apply(player, creative, context.plugin().getServer());
+        closing.remove(id);
+      } else {
+        retryReturn(player, returning);
+      }
+      error(player, CreativeCopy.sessionRefusalRestoreFirst());
+      return Command.SINGLE_SUCCESS;
+    }
     marker.record(player, returning);
     success(player, CreativeCopy.sessionBelongingsBack());
-    onDiscarded(player, returning);
+    prove(player, returning);
     return Command.SINGLE_SUCCESS;
   }
 
   public void joined(Player player) {
+    load(player, true);
+  }
+
+  private void load(Player player, boolean freshLogin) {
     if (!Humans.isHuman(player)) {
       return;
     }
     var id = player.getUniqueId();
-    listen(
+    var login = new Object();
+    if (loading.putIfAbsent(id, login) != null) return;
+    callbacks.listen(
         store.load(id),
         "read the creative visit of " + player.getName(),
-        bodies -> arrived(player, bodies));
+        bodies -> arrived(player, bodies, login, freshLogin),
+        () -> {
+          if (player.isOnline() && loading.remove(id, login)) load(player, freshLogin);
+        });
   }
 
   public void quit(Player player) {
     var id = player.getUniqueId();
-    if (book.inside(id) && inCreative(player) && !player.isDead()) {
-      logFailure(
-          store.save(CreativeBodies.capture(player, BodyRole.CREATIVE, context.time().instant())),
-          "save the creative body of " + player.getName());
-    }
     book = book.drop(id);
+    loading.remove(id);
     opening.remove(id);
     closing.remove(id);
     crossing.remove(id);
+    verifying.remove(id);
     creativeDeaths.remove(id);
     restoreOnRespawn.remove(id);
   }
 
-  /** Saves the creative body when a player dies inside an open visit. */
   public void died(Player player) {
-    if (!inCreative(player)) {
-      return;
-    }
-    var id = player.getUniqueId();
-    creativeDeaths.add(id);
-    if (!book.inside(id)) {
-      return;
-    }
-    logFailure(
-        store.save(CreativeBodies.capture(player, BodyRole.CREATIVE, context.time().instant())),
-        "save the creative body of " + player.getName());
+    if (inCreative(player)) creativeDeaths.add(player.getUniqueId());
   }
 
   public boolean diedInCreative(UUID player) {
     return creativeDeaths.remove(player);
   }
 
-  /** Applies a survival restore that waited for the player to respawn. */
   public void respawned(Player player) {
-    if (!restoreOnRespawn.remove(player.getUniqueId())) {
+    if (blocked(player.getUniqueId()) || !restoreOnRespawn.remove(player.getUniqueId())) {
       return;
     }
-    book.survival(player.getUniqueId()).ifPresent(body -> putBack(player, body));
+    book.survival(player.getUniqueId())
+        .ifPresent(body -> context.scheduler().runOnMainThread(() -> putBack(player, body)));
   }
 
   public boolean allowsCross(UUID player) {
     return crossing.contains(player);
   }
 
-  private void arrived(Player player, List<VisitBody> bodies) {
-    if (!player.isOnline() || book.inside(player.getUniqueId())) {
+  boolean frozen(UUID id) {
+    return opening.contains(id)
+        || verifying.contains(id)
+        || (loading.containsKey(id) && !blocked(id));
+  }
+
+  private void arrived(Player player, List<VisitBody> bodies, Object login, boolean freshLogin) {
+    var id = player.getUniqueId();
+    if (!player.isOnline() || !login.equals(loading.get(id)) || book.inside(id)) {
       return;
     }
     var survival = role(bodies, BodyRole.SURVIVAL);
-    var creative = role(bodies, BodyRole.CREATIVE);
-    switch (BodySwap.onJoin(inCreative(player), survival.isPresent())) {
-      case NONE -> {}
-      case RESUME -> resume(player, survival.orElseThrow(), creative);
-      case RESTORE -> restore(player, survival.orElseThrow());
+    if (survival.isPresent() && (blocked(id) || sealed.sessions().pending(id))) {
+      // Other modules load their snapshot books asynchronously on startup. Never apply two
+      // bodies at once. Quit clears loading and invalidates the scheduled continuation.
+      context
+          .scheduler()
+          .runOnMainThreadLater(
+              Duration.ofSeconds(1), () -> arrived(player, bodies, login, freshLogin));
+      return;
     }
-  }
-
-  private void resume(Player player, VisitBody survival, Optional<VisitBody> creative) {
-    book = book.hold(survival);
-    if (creative.isPresent()) {
-      cross(
-          player.getUniqueId(),
-          () -> CreativeBodies.apply(player, creative.orElseThrow(), context.plugin().getServer()));
+    loading.remove(id);
+    if (BodySwap.onJoin(survival.isPresent()) == BodySwap.Arrival.RESTORE) {
+      restore(player, survival.orElseThrow(), freshLogin);
     } else {
-      player.setGameMode(GameMode.CREATIVE);
-      player.setAllowFlight(true);
-      player.setFlySpeed(0.1f);
+      sealed.sessions().returned(id);
     }
-    welcome(player);
   }
 
-  private void restore(Player player, VisitBody survival) {
+  private void restore(Player player, VisitBody survival, boolean freshLogin) {
+    sealed.sessions().advance(player.getUniqueId());
     book = book.hold(survival);
     if (marker.matches(player, survival)) {
-      retire(player);
+      // An enable while already online can see a marker that has never reached disk.
+      if (freshLogin) retire(player);
+      else prove(player, survival);
       return;
     }
     if (player.isDead()) {
@@ -251,14 +286,33 @@ public final class CreativeSessions {
   }
 
   private void putBack(Player player, VisitBody survival) {
-    cross(
-        player.getUniqueId(),
-        () -> CreativeBodies.apply(player, survival, context.plugin().getServer()));
+    if (!current(player, survival)) return;
+    closing.add(player.getUniqueId());
+    verifying.remove(player.getUniqueId());
+    if (!CreativeBodies.survivalMode(player, survival) || !apply(player, survival)) {
+      retryReturn(player, survival);
+      return;
+    }
     marker.record(player, survival);
     prove(player, survival);
   }
 
-  private void onSaved(Player player, VisitBody survival) {
+  private void retryReturn(Player player, VisitBody survival) {
+    verifying.add(player.getUniqueId());
+    context
+        .scheduler()
+        .runOnMainThreadLater(Duration.ofSeconds(1), () -> putBack(player, survival));
+  }
+
+  private boolean apply(Player player, VisitBody survival) {
+    PlayerStates.wipe(player, GameMode.SURVIVAL);
+    player.getEnderChest().clear();
+    return cross(
+        player.getUniqueId(),
+        () -> CreativeBodies.apply(player, survival, context.plugin().getServer()));
+  }
+
+  private void onSaved(Player player, VisitBody survival, Runnable arrived) {
     var _ =
         store
             .save(survival)
@@ -269,53 +323,70 @@ public final class CreativeSessions {
                         .logger()
                         .error(
                             "Could not store the survival body of {}", player.getName(), failure);
-                    guarded("returning " + player.getName(), () -> openedFailed(player, survival));
+                    if (current(player, survival)) {
+                      opening.remove(player.getUniqueId());
+                      book = book.drop(player.getUniqueId());
+                      error(player, CreativeCopy.sessionSaveFailedReturned());
+                    }
                     return;
                   }
-                  guarded("welcoming " + player.getName(), () -> opened(player));
+                  callbacks.guarded(
+                      "welcoming " + player.getName(), () -> opened(player, survival, arrived));
                 },
                 context.scheduler().mainThread());
   }
 
-  private void opened(Player player) {
-    opening.remove(player.getUniqueId());
-    if (!player.isOnline() || !book.inside(player.getUniqueId())) {
+  private boolean current(Player player, VisitBody survival) {
+    return player.isOnline()
+        && book.survival(player.getUniqueId()).filter(survival::equals).isPresent();
+  }
+
+  private void opened(Player player, VisitBody survival, Runnable arrived) {
+    var id = player.getUniqueId();
+    if (!current(player, survival) || !opening.contains(id)) return;
+    if (!canOpen(player, survival)) {
+      opening.remove(id);
+      retire(player);
+      error(player, CreativeCopy.sessionRefusalBusy());
       return;
     }
+    opening.remove(id);
+    enterSaved(player, survival, arrived);
+  }
+
+  private boolean canOpen(Player player, VisitBody survival) {
+    var id = player.getUniqueId();
+    return !blocked(id)
+        && !spellPending(id)
+        && PlayerStates.eligible(player)
+        && CreativeBodies.unchanged(player, survival);
+  }
+
+  private void enterSaved(Player player, VisitBody survival, Runnable arrived) {
+    var id = player.getUniqueId();
+    var destination = CreativeBodies.spawn(world);
+    boolean moved = cross(id, () -> player.teleport(destination.clone()));
+    if (!moved && CreativeBodies.unchanged(player, survival)) {
+      retire(player);
+      error(player, CreativeCopy.sessionSaveFailedReturned());
+      return;
+    }
+    boolean reached =
+        moved
+            && inCreative(player)
+            && destination.distanceSquared(((org.bukkit.entity.Entity) player).getLocation())
+                < 0.000001;
+    if (reached) CreativeBodies.openFresh(player);
+    if (!reached || player.getGameMode() != GameMode.CREATIVE || !inCreative(player)) {
+      putBack(player, survival);
+      error(player, CreativeCopy.sessionSaveFailedReturned());
+      return;
+    }
+    arrived.run();
     welcome(player);
     if (GameCounters.countable(player)) {
       counters.add(GameCounter.CREATIVE_VISITS, ENTERED, world);
     }
-  }
-
-  /** Says how to get back out, and hands out the exit item if the player has none. */
-  private static void welcome(Player player) {
-    success(player, WELCOME);
-    player.showTitle(
-        Title.title(
-            Component.text(LABEL, HouseStyle.BRAND),
-            Component.text(CreativeCopy.sessionTitleSubtitle(), NamedTextColor.GRAY),
-            Title.Times.times(
-                Duration.ofMillis(250), Duration.ofSeconds(3), Duration.ofMillis(500))));
-    CreativeExitItem.give(player);
-  }
-
-  private void onDiscarded(Player player, VisitBody returning) {
-    var _ =
-        store
-            .delete(player.getUniqueId(), BodyRole.CREATIVE)
-            .whenCompleteAsync(
-                (deleted, failure) -> {
-                  if (failure != null) {
-                    context
-                        .logger()
-                        .error(
-                            "Could not discard the creative body of {}", player.getName(), failure);
-                  }
-                  guarded(
-                      "proving the restore of " + player.getName(), () -> prove(player, returning));
-                },
-                context.scheduler().mainThread());
   }
 
   private void prove(Player player, VisitBody survival) {
@@ -323,80 +394,76 @@ public final class CreativeSessions {
       closing.remove(player.getUniqueId());
       return;
     }
-    var _ =
+    var id = player.getUniqueId();
+    verifying.add(id);
+    callbacks.listen(
         saved
             .save(player)
-            .whenCompleteAsync(
-                (written, failure) -> {
-                  if (failure != null) {
-                    context
-                        .logger()
-                        .error("Could not save the restored body of {}", player.getName(), failure);
-                    closing.remove(player.getUniqueId());
-                    return;
-                  }
-                  guarded(
-                      "reading the restore proof of " + player.getName(),
-                      () -> readProof(player, survival));
-                },
-                context.scheduler().mainThread());
-  }
-
-  private void readProof(Player player, VisitBody survival) {
-    var id = player.getUniqueId();
-    var _ =
-        saved
-            .marker(id, marker.key())
-            .whenCompleteAsync(
-                (found, failure) ->
-                    guarded(
-                        "checking the restore proof of " + player.getName(),
-                        () ->
-                            checked(
-                                player,
-                                survival,
-                                failure == null && found != null ? found : Optional.empty())),
-                context.scheduler().mainThread());
-  }
-
-  private void checked(Player player, VisitBody survival, Optional<String> found) {
-    if (found.equals(Optional.of(CreativeMarker.fingerprint(survival)))) {
-      retire(player);
-      return;
-    }
-    closing.remove(player.getUniqueId());
+            .thenCompose(ignored -> saved.marker(id, marker.key()))
+            .thenApply(
+                found -> found.filter(CreativeMarker.fingerprint(survival)::equals).orElseThrow()),
+        "verifying the creative return of " + player.getName(),
+        ignored -> {
+          if (current(player, survival)) retire(player);
+        },
+        () -> {
+          if (current(player, survival)) prove(player, survival);
+        });
   }
 
   private void retire(Player player) {
     var id = player.getUniqueId();
-    book = book.drop(id);
-    closing.remove(id);
-    logFailure(store.delete(id), "retire the creative visit of " + player.getName());
-  }
-
-  private @Nullable World returningWorld(VisitBody survival) {
-    return context.plugin().getServer().getWorld(survival.snapshot().position().world());
-  }
-
-  private void openedFailed(Player player, VisitBody survival) {
-    opening.remove(player.getUniqueId());
-    book = book.drop(player.getUniqueId());
-    if (!player.isOnline()) {
-      return;
-    }
-    cross(
-        player.getUniqueId(),
-        () -> CreativeBodies.apply(player, survival, context.plugin().getServer()));
-    error(player, CreativeCopy.sessionSaveFailedReturned());
+    var original = book.survival(id).orElseThrow();
+    closing.add(id);
+    verifying.add(id);
+    var _ =
+        store
+            .delete(id)
+            .whenCompleteAsync(
+                (ignored, failure) -> {
+                  if (failure != null) {
+                    context
+                        .logger()
+                        .error("Could not retire restored creative visit for {}", id, failure);
+                    if (current(player, original)) {
+                      context
+                          .scheduler()
+                          .runOnMainThreadLater(
+                              Duration.ofSeconds(1),
+                              () -> {
+                                if (current(player, original)) retire(player);
+                              });
+                    }
+                  } else if (current(player, original)) {
+                    verifying.remove(id);
+                    book = book.drop(id);
+                    closing.remove(id);
+                    sealed.sessions().returned(id);
+                  }
+                },
+                context.scheduler().mainThread());
   }
 
   private BodySwap.Attempt attempt(Player player) {
     var id = player.getUniqueId();
     return new BodySwap.Attempt(
-        inCreative(player), book.inside(id), busy(id), inArena(id), otherSealed(player));
+        inCreative(player),
+        book.inside(id),
+        loading.containsKey(id) || transitioning(id) || blocked(id) || spellPending(id),
+        inArena(id),
+        otherSealed(player));
   }
 
-  private boolean busy(UUID player) {
+  private boolean blocked(UUID player) {
+    return sealed.sessions().blocked(PlayerSessions.Mode.CREATIVE, player);
+  }
+
+  private boolean spellPending(UUID player) {
+    return sealed.sessions().pending(player)
+        || context.services().find(DuelReadiness.class).stream().anyMatch(s -> s.pending(player));
+  }
+
+  boolean transitioning(UUID player) {
     return opening.contains(player) || closing.contains(player);
   }
 
@@ -416,70 +483,16 @@ public final class CreativeSessions {
     return !inCreative(player) && sealed.isSealed(player.getWorld());
   }
 
-  private void cross(UUID player, Runnable teleport) {
+  private boolean cross(UUID player, BooleanSupplier teleport) {
     crossing.add(player);
     try {
-      teleport.run();
+      return teleport.getAsBoolean();
     } finally {
       crossing.remove(player);
     }
   }
 
-  private <T> void listen(
-      CompletableFuture<T> future, String what, java.util.function.Consumer<T> then) {
-    var _ =
-        future.whenCompleteAsync(
-            (value, failure) -> {
-              if (failure != null) {
-                context.logger().error("Could not {}", what, failure);
-                return;
-              }
-              if (value == null) {
-                context.logger().error("Could not {}", what);
-                return;
-              }
-              guarded(what, () -> then.accept(value));
-            },
-            context.scheduler().mainThread());
-  }
-
-  private void logFailure(CompletableFuture<?> future, String what) {
-    var _ =
-        future.whenComplete((value, failure) -> {
-          if (failure != null) {
-            context.logger().error("Could not {}", what, failure);
-          }
-        });
-  }
-
-  private void guarded(String what, Runnable work) {
-    try {
-      work.run();
-    } catch (RuntimeException failure) {
-      context.logger().error("Unexpected failure while {}", what, failure);
-    }
-  }
-
   private static Optional<VisitBody> role(List<VisitBody> bodies, BodyRole role) {
     return bodies.stream().filter(body -> body.role() == role).findFirst();
-  }
-
-  private static String refusal(BodySwap.Verdict verdict) {
-    return switch (verdict) {
-      case ALREADY -> CreativeCopy.sessionRefusalAlready();
-      case RESTORE_FIRST -> CreativeCopy.sessionRefusalRestoreFirst();
-      case BUSY -> CreativeCopy.sessionRefusalBusy();
-      case IN_ARENA -> CreativeCopy.sessionRefusalInArena();
-      case SEALED -> CreativeCopy.sessionRefusalSealed();
-      case OPEN_AT_SPAWN, OPEN_HERE -> throw new IllegalStateException("not a refusal: " + verdict);
-    };
-  }
-
-  private static void error(Player player, String text) {
-    player.sendMessage(HouseStyle.error(LABEL, Component.text(text)));
-  }
-
-  private static void success(Player player, String text) {
-    player.sendMessage(HouseStyle.success(LABEL, Component.text(text)));
   }
 }

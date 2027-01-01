@@ -55,7 +55,6 @@ final class Pillar implements Spell {
     var column =
         Aim.blocks(
             caster.getWorld(), Shapes.wall(Aim.pos(base), Facing.NORTH, 1, settings.height()));
-    var riders = riders(caster, base);
     return Aim.buildable(tools, caster, column, Replaceability.Mode.OPEN_SPACE)
         .map(blocks -> {
           var raise =
@@ -71,14 +70,13 @@ final class Pillar implements Spell {
           return new Effect() {
             @Override
             public void beforeCommit(Runnable commit, Runnable failed) {
-              // Throw the riders first: the column's blocks go in a tick later, once the record is
-              // stored, and skip any block a creature is still in.
-              riders.forEach(rider -> tools.harm().strike(caster, rider, launch(rider)));
               raise.beforeCommit(commit, failed);
             }
 
             @Override
             public void apply() {
+              riders(caster, base)
+                  .forEach(rider -> tools.harm().strike(caster, rider, launch(rider)));
               raise.apply();
             }
           };

@@ -62,7 +62,10 @@ final class SnapshotKeeperTest {
 
   private SnapshotKeeper keeper(ManualScheduler scheduler, SavedPlayerData data) {
     return new SnapshotKeeper(
-        new SnapshotKeeper.Parts(plugin, scheduler, InstantSource.fixed(T0), store, marker, data));
+        new SnapshotKeeper.Parts(plugin, scheduler, InstantSource.fixed(T0), store, marker, data),
+        new PlayerSessions(),
+        PlayerSessions.Mode.ARENA,
+        ignored -> false);
   }
 
   private PlayerMock alice() {
@@ -96,12 +99,13 @@ final class SnapshotKeeperTest {
 
     keeper.capture(alice, "match-1", stored::set);
 
-    assertThat(alice.getInventory().isEmpty()).isTrue();
-    assertThat(alice.getLevel()).isZero();
+    assertThat(swords(alice)).isOne();
     assertThat(keeper.holds(alice.getUniqueId())).isTrue();
     assertThat(keeper.refusal(alice.getUniqueId())).contains(SnapshotBook.Refusal.RESTORE_PENDING);
     main.settle();
     assertThat(stored.get()).isTrue();
+    assertThat(alice.getInventory().isEmpty()).isTrue();
+    assertThat(alice.getLevel()).isZero();
     var row = Objects.requireNonNull(store.rows.get(alice.getUniqueId()));
     assertThat(row.scope()).isEqualTo("match-1");
 
@@ -287,7 +291,7 @@ final class SnapshotKeeperTest {
   }
 
   @Test
-  void aFailedStorePutsThePlayerBackFromMemory() {
+  void aFailedStoreNeverClearsThePlayer() {
     var alice = alice();
     alice.setAllowFlight(true);
     alice.setFlying(true);
@@ -297,7 +301,7 @@ final class SnapshotKeeperTest {
     var stored = new AtomicReference<@Nullable Boolean>();
 
     keeper.capture(alice, "match-1", stored::set);
-    assertThat(alice.getInventory().isEmpty()).isTrue();
+    assertThat(swords(alice)).isOne();
     main.settle();
 
     assertThat(stored.get()).isFalse();
@@ -340,7 +344,8 @@ final class SnapshotKeeperTest {
             new Experience(12, 0.25f, 300),
             ItemData.of(ItemStack.serializeItemsAsBytes(List.of(new ItemStack(Material.BREAD, 3)))),
             List.of(),
-            T0);
+            T0,
+            "");
     store.rows.put(bob.getUniqueId(), left);
     var restartedMain = new ManualScheduler();
     var restarted = keeper(restartedMain, saved);
@@ -364,11 +369,17 @@ final class SnapshotKeeperTest {
   }
 
   @Test
-  void nobodyHasAnythingToRestoreUntilTheStoreIsRead() {
+  void recoveryIsPendingUntilTheStoreIsRead() {
     var unloaded = keeper(new ManualScheduler(), saved);
 
     assertThat(unloaded.refusal(UUID.randomUUID())).contains(SnapshotBook.Refusal.NOT_LOADED);
-    assertThat(unloaded.recover(alice(), true)).isEqualTo(SnapshotKeeper.Outcome.NOTHING);
+    var player = alice();
+    var original = PlayerStates.capture(player, "before", T0);
+    assertThat(unloaded.recover(player, true)).isEqualTo(SnapshotKeeper.Outcome.PROOF_PENDING);
+    assertThat(unloaded.joinedFromDisk(player.getUniqueId())).isTrue();
+    assertThat(PlayerStates.capture(player, "after", T0).inventory())
+        .isEqualTo(original.inventory());
+    assertThat(unloaded.refusal(player.getUniqueId())).contains(SnapshotBook.Refusal.NOT_LOADED);
   }
 
   @Test
@@ -384,7 +395,8 @@ final class SnapshotKeeperTest {
             capture.experience(),
             capture.inventory(),
             capture.effects(),
-            capture.takenAt());
+            capture.takenAt(),
+            "");
     store.rows.put(alice.getUniqueId(), legacy);
     marker.record(alice, legacy);
     // Inventory legitimately changed after the historical restore reached disk.

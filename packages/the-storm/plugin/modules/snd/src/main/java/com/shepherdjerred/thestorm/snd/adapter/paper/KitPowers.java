@@ -624,7 +624,7 @@ final class KitPowers {
     attribute.removeModifier(Keys.KIT_HEALTH);
     var change = max.max() - attribute.getBaseValue();
     if (change != 0) {
-      attribute.addModifier(
+      attribute.addTransientModifier(
           new AttributeModifier(
               Keys.KIT_HEALTH,
               change,

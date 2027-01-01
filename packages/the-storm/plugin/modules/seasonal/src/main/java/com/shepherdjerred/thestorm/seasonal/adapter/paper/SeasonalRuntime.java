@@ -33,7 +33,9 @@ record SeasonalRuntime(
 
   /** Only the player's ordinary survival body may contribute or receive inventory rewards. */
   boolean eligible(Player player) {
-    return player.getGameMode() == GameMode.SURVIVAL && !sealed.isSealed(player.getWorld());
+    return player.getGameMode() == GameMode.SURVIVAL
+        && !sealed.isSealed(player.getWorld())
+        && !sealed.sessions().occupied(player.getUniqueId());
   }
 
   LocalDate today() {

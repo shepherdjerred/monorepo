@@ -12,11 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.UUID;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -62,18 +60,9 @@ final class GravesPaperTest {
     return harness.world.getBlockAt(0, 5, 0);
   }
 
-  /** Alice, carrying a sword, a stack of dirt and a helmet, at 0, 5, 0. */
-  PlayerMock aliceWithKit() {
-    var alice = harness.playerAt("Alice", 0, 0);
-    alice.getInventory().setItem(0, new ItemStack(Material.DIAMOND_SWORD));
-    alice.getInventory().setItem(5, new ItemStack(Material.DIRT, 64));
-    alice.getInventory().setHelmet(new ItemStack(Material.IRON_HELMET));
-    return alice;
-  }
-
   /** Alice dies with her kit and her grave is saved. */
   PlayerMock aliceDies() {
-    var alice = aliceWithKit();
+    var alice = GraveFixtures.aliceWithKit(harness);
     alice.setHealth(0);
     harness.until(() -> harness.graves.ownedBy(alice.getUniqueId()).size() == 1);
     return alice;
@@ -88,25 +77,12 @@ final class GravesPaperTest {
                 player, Action.RIGHT_CLICK_BLOCK, null, block, BlockFace.UP, EquipmentSlot.HAND));
   }
 
-  static ItemStack arenaItem(Material type) {
-    var stack = new ItemStack(type);
-    var meta = stack.getItemMeta();
-    meta.getPersistentDataContainer()
-        .set(new NamespacedKey("thestorm", "arena_item"), PersistentDataType.BOOLEAN, true);
-    stack.setItemMeta(meta);
-    return stack;
-  }
-
   /** The grave labels standing in the world. */
   List<TextDisplay> labels() {
     return harness.world.getEntitiesByClass(TextDisplay.class).stream()
         .filter(TextDisplay::isValid)
         .filter(display -> GraveLabels.graveOf(display).isPresent())
         .toList();
-  }
-
-  static String plain(TextDisplay display) {
-    return PlainTextComponentSerializer.plainText().serialize(display.text());
   }
 
   /** {@code player} steps to the next block east, as walking past a grave does. */
@@ -135,7 +111,7 @@ final class GravesPaperTest {
 
     assertThat(GraveBlocks.idAt(graveBlock())).isPresent();
     var saved = harness.store.loadAll().join();
-    assertThat(saved).singleElement().satisfies(this::holdsAlicesKit);
+    assertThat(saved).singleElement().satisfies(GraveFixtures::holdsAlicesKit);
     assertThat(harness.awaitMessage(alice, "Your items are in a grave at 0, 5, 0 in world"))
         .isNotEmpty();
     assertThat(alice.getInventory().isEmpty()).isTrue();
@@ -144,7 +120,7 @@ final class GravesPaperTest {
 
   @Test
   void lavaDeathUsesSafeGroundVisitedAfterJoining() {
-    var alice = aliceWithKit();
+    var alice = GraveFixtures.aliceWithKit(harness);
     var joined = alice.getLocation();
     var safe = new Location(harness.world, 30.5, 5, 0.5);
     harness.world.getBlockAt(30, 4, 0).setType(Material.STONE);
@@ -171,15 +147,6 @@ final class GravesPaperTest {
         .satisfies(contents ->
             assertThat(contents.grave().pos()).isEqualTo(new GravePos("world", 30, 5, 0)));
     assertThat(GraveBlocks.idAt(harness.world.getBlockAt(30, 5, 0))).isPresent();
-  }
-
-  void holdsAlicesKit(GraveContents contents) {
-    assertThat(contents.grave().ownerName()).isEqualTo("Alice");
-    assertThat(contents.grave().pos()).isEqualTo(new GravePos("world", 0, 5, 0));
-    assertThat(contents.grave().replaced()).isEqualTo("minecraft:air");
-    assertThat(contents.items())
-        .extracting(GraveItem::slot)
-        .containsExactlyInAnyOrder(OptionalInt.of(0), OptionalInt.of(5), OptionalInt.of(39));
   }
 
   /** Records what drops a death ends with, after every listener. */
@@ -212,7 +179,7 @@ final class GravesPaperTest {
   void protectedLandNeverUsesTheUncheckedDeathSpotAndRetainsBelongings() {
     harness.land.noBuilding = location -> true;
     var drops = spyOnDrops();
-    var alice = aliceWithKit();
+    var alice = GraveFixtures.aliceWithKit(harness);
     alice.setLevel(12);
     var event =
         new PlayerDeathEvent(
@@ -245,7 +212,7 @@ final class GravesPaperTest {
   void protectedBoundaryDeathRetainsBelongingsDespiteAdjacentWildernessRoom() {
     harness.land.noBuilding = location -> location.getBlockX() <= 0;
     harness.land.preserved = location -> location.getBlockX() <= 0;
-    var alice = aliceWithKit();
+    var alice = GraveFixtures.aliceWithKit(harness);
     alice.setLevel(12);
     assertThat(harness.world.getBlockAt(1, 5, 0).getType()).isEqualTo(Material.AIR);
     var event =
@@ -324,7 +291,7 @@ final class GravesPaperTest {
   void arenaItemsNeverGoIntoAGrave() {
     var spy = spyOnDrops();
     var bob = harness.playerAt("Bob", 3, 3);
-    bob.getInventory().setItem(0, arenaItem(Material.IRON_SWORD));
+    bob.getInventory().setItem(0, GraveFixtures.arenaItem(Material.IRON_SWORD));
     bob.getInventory().setItem(1, new ItemStack(Material.DIRT, 5));
 
     bob.setHealth(0);
@@ -342,7 +309,7 @@ final class GravesPaperTest {
   void aDeathCarryingOnlyArenaItemsLeavesNoGrave() {
     var spy = spyOnDrops();
     var bob = harness.playerAt("Bob", 3, 3);
-    bob.getInventory().setItem(0, arenaItem(Material.IRON_SWORD));
+    bob.getInventory().setItem(0, GraveFixtures.arenaItem(Material.IRON_SWORD));
 
     bob.setHealth(0);
     harness.server.getScheduler().performTicks(5);
@@ -350,6 +317,22 @@ final class GravesPaperTest {
     assertThat(harness.graves.all()).isEmpty();
     assertThat(harness.world.getBlockAt(3, 5, 3).getType()).isEqualTo(Material.AIR);
     assertThat(spy.drops).hasSize(1);
+  }
+
+  @Test
+  void borrowedSurvivalInventoryCannotTakeAGrave() {
+    var alice = aliceDies();
+    alice.respawn();
+    harness
+        .sealed
+        .sessions()
+        .register(
+            com.shepherdjerred.thestorm.core.snapshot.PlayerSessions.Mode.ARENA,
+            alice.getUniqueId()::equals);
+    rightClick(alice, graveBlock());
+    harness.server.getScheduler().performTicks(5);
+    assertThat(harness.store.loadAll().join()).hasSize(1);
+    assertThat(alice.getInventory().contains(Material.DIAMOND_SWORD)).isFalse();
   }
 
   @Test
@@ -386,10 +369,7 @@ final class GravesPaperTest {
         .satisfies(contents -> assertThat(contents.items()).isEmpty());
 
     harness.land.preserved = location -> false;
-    harness
-        .server
-        .getPluginManager()
-        .callEvent(new ChunkLoadEvent(harness.world.getChunkAt(0, 0), false));
+    loadGraveChunk();
     harness.until(() -> harness.graves.all().isEmpty());
     assertThat(graveBlock().getType()).isEqualTo(Material.AIR);
     assertThat(harness.store.loadAll().join()).isEmpty();
@@ -401,24 +381,18 @@ final class GravesPaperTest {
     harness.until(() -> labels().size() == 1);
     harness.land.preserved = location -> true;
     harness.clock.advance(Duration.ofDays(7));
-    harness
-        .server
-        .getPluginManager()
-        .callEvent(new ChunkLoadEvent(harness.world.getChunkAt(0, 0), false));
+    loadGraveChunk();
     harness.server.getScheduler().performTicks(20);
 
     assertThat(GraveBlocks.idAt(graveBlock())).isPresent();
-    assertThat(plain(labels().getFirst())).endsWith("Breaking open");
+    assertThat(GraveFixtures.plain(labels().getFirst())).endsWith("Breaking open");
     assertThat(harness.store.pendingDrops().join()).isEmpty();
     assertThat(harness.store.loadAll().join())
         .singleElement()
         .satisfies(contents -> assertThat(contents.items()).hasSize(3));
 
     harness.land.preserved = location -> false;
-    harness
-        .server
-        .getPluginManager()
-        .callEvent(new ChunkLoadEvent(harness.world.getChunkAt(0, 0), false));
+    loadGraveChunk();
     harness.until(() -> harness.store.pendingDrops().join().size() == 3);
     harness.until(() -> graveBlock().getType() == Material.AIR);
     harness.until(() -> harness.world.getEntitiesByClass(ItemDisplay.class).size() == 3);
@@ -480,7 +454,7 @@ final class GravesPaperTest {
 
   @Test
   void clickingAGraveBeingSavedLeavesItsHead() {
-    var alice = aliceWithKit();
+    var alice = GraveFixtures.aliceWithKit(harness);
     var bob = harness.playerAt("Bob", 2, 0);
     alice.setHealth(0);
 
@@ -495,7 +469,7 @@ final class GravesPaperTest {
 
   @Test
   void dyingAgainWhileTheFirstGraveIsSavingNeverDoublesItems() {
-    var alice = aliceWithKit();
+    var alice = GraveFixtures.aliceWithKit(harness);
     alice.setHealth(0);
     alice.respawn();
     var drops = spyOnDrops();
@@ -513,7 +487,7 @@ final class GravesPaperTest {
   @Test
   void aFailedSaveKeepsTheDeathHandoffForRetry() {
     harness.store.failCreate = true;
-    var alice = aliceWithKit();
+    var alice = GraveFixtures.aliceWithKit(harness);
 
     alice.setHealth(0);
     harness.awaitMessage(alice, "waiting for storage");
@@ -534,7 +508,7 @@ final class GravesPaperTest {
 
   @Test
   void stoppingAfterTheHandoffCommitKeepsOneStoredCopy() {
-    aliceWithKit().setHealth(0);
+    GraveFixtures.aliceWithKit(harness).setHealth(0);
     harness.until(() -> harness.store.loadAll().join().size() == 1);
 
     harness.close();
@@ -566,7 +540,7 @@ final class GravesPaperTest {
   @Test
   void gravesGoOnlyWhereTheOwnerMayBuild() {
     harness.land.noBuilding = location -> location.getBlockX() <= 0;
-    var alice = aliceWithKit();
+    var alice = GraveFixtures.aliceWithKit(harness);
 
     alice.setHealth(0);
     harness.until(() -> harness.graves.ownedBy(alice.getUniqueId()).size() == 1);
@@ -579,7 +553,7 @@ final class GravesPaperTest {
   @Test
   void withNowhereToBuildNoGraveReplacesProtectedLand() {
     harness.land.noBuilding = location -> true;
-    var alice = aliceWithKit();
+    var alice = GraveFixtures.aliceWithKit(harness);
 
     alice.setHealth(0);
     harness.server.getScheduler().performTicks(5);
@@ -592,7 +566,7 @@ final class GravesPaperTest {
   void gravesNeverReplaceWaterOrLight() {
     graveBlock().setType(Material.WATER);
     harness.world.getBlockAt(-1, 5, 0).setType(Material.LIGHT);
-    var alice = aliceWithKit();
+    var alice = GraveFixtures.aliceWithKit(harness);
 
     alice.setHealth(0);
     harness.until(() -> harness.graves.ownedBy(alice.getUniqueId()).size() == 1);
@@ -626,10 +600,7 @@ final class GravesPaperTest {
     // Startup reconciles loaded chunks; a later chunk-load event is idempotent.
     assertThat(GraveBlocks.idAt(harness.world.getBlockAt(4, 5, 4))).contains(id);
     harness.world.loadChunk(0, 0);
-    harness
-        .server
-        .getPluginManager()
-        .callEvent(new ChunkLoadEvent(harness.world.getChunkAt(0, 0), false));
+    loadGraveChunk();
 
     assertThat(GraveBlocks.idAt(harness.world.getBlockAt(4, 5, 4))).contains(id);
     assertThat(harness.graves.get(id)).contains(grave);
@@ -643,10 +614,7 @@ final class GravesPaperTest {
     graveBlock().setType(Material.AIR);
     harness.land.noBuilding = location -> true;
 
-    harness
-        .server
-        .getPluginManager()
-        .callEvent(new ChunkLoadEvent(harness.world.getChunkAt(0, 0), false));
+    loadGraveChunk();
 
     assertThat(graveBlock().getType()).isEqualTo(Material.AIR);
     assertThat(harness.graves.get(stored.grave().id())).contains(stored);
@@ -656,6 +624,7 @@ final class GravesPaperTest {
   @Test
   void graveMarkerPlacementAndRemovalHaveExplicitAuditActors() {
     var alice = aliceDies();
+    alice.respawn();
     assertThat(harness.recordedChanges)
         .anySatisfy(change -> {
           assertThat(change.actor()).isEqualTo("#storm-graves");
@@ -677,10 +646,7 @@ final class GravesPaperTest {
     var alice = aliceDies();
     harness.clock.advance(Duration.ofDays(7));
 
-    harness
-        .server
-        .getPluginManager()
-        .callEvent(new ChunkLoadEvent(harness.world.getChunkAt(0, 0), false));
+    loadGraveChunk();
     harness.until(() -> harness.store.pendingDrops().join().size() == 3);
     harness.until(() -> graveBlock().getType() == Material.AIR);
     harness.until(() -> harness.world.getEntitiesByClass(ItemDisplay.class).size() == 3);
@@ -700,10 +666,7 @@ final class GravesPaperTest {
     alice.disconnect();
     harness.clock.advance(Duration.ofDays(7));
 
-    harness
-        .server
-        .getPluginManager()
-        .callEvent(new ChunkLoadEvent(harness.world.getChunkAt(0, 0), false));
+    loadGraveChunk();
     harness.until(() -> harness.store.pendingDrops().join().size() == 3);
 
     var back = new PlayerMock(harness.server, "Alice", id);
@@ -756,7 +719,7 @@ final class GravesPaperTest {
     harness.until(() -> labels().size() == 1);
     var label = labels().getFirst();
     assertThat(GraveLabels.graveOf(label)).contains(id);
-    assertThat(plain(label)).isEqualTo("☠ Alice's grave\nOwner only · unlocks in 2h");
+    assertThat(GraveFixtures.plain(label)).isEqualTo("☠ Alice's grave\nOwner only · unlocks in 2h");
     assertThat(label.getLocation().getY()).isEqualTo(5.9);
     assertThat(label.getBillboard()).isEqualTo(Display.Billboard.CENTER);
     assertThat(label.isPersistent()).isFalse();
@@ -770,14 +733,15 @@ final class GravesPaperTest {
 
     harness.clock.advance(Duration.ofMinutes(20));
     step(bob);
-    assertThat(plain(labels().getFirst())).endsWith("Owner only · unlocks in 1h 40m");
+    assertThat(GraveFixtures.plain(labels().getFirst())).endsWith("Owner only · unlocks in 1h 40m");
 
     harness.clock.advance(Duration.ofMinutes(100));
     step(bob);
     assertThat(labels())
         .singleElement()
-        .satisfies(
-            label -> assertThat(plain(label)).endsWith("Open to everyone · expires in 6d 22h"));
+        .satisfies(label ->
+            assertThat(GraveFixtures.plain(label))
+                .endsWith("Open to everyone · expires in 6d 22h"));
   }
 
   @Test
@@ -850,6 +814,7 @@ final class GravesPaperTest {
   @Test
   void openingALeftoverHeadRemovesItsTrackedLabel() {
     var alice = aliceDies();
+    alice.respawn();
     harness.until(() -> labels().size() == 1);
     harness.graves.reset(alice.getUniqueId());
 

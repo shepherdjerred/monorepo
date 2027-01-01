@@ -21,8 +21,12 @@ final class BackRecorder {
     this.sealed = sealed;
   }
 
+  boolean temporary(UUID id) {
+    return sealed.sessions().occupied(id);
+  }
+
   void record(UUID player, Position left, BackEntry.Cause cause) {
-    if (sealed.isSealed(left.world())) {
+    if (temporary(player) || sealed.isSealed(left.world())) {
       return;
     }
     var entry = new BackEntry(left, cause, runtime.time().instant());

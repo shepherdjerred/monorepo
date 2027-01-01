@@ -7,6 +7,7 @@ import com.mojang.brigadier.Command;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.core.snapshot.DeliveryProof;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mail.app.Mail;
 import com.shepherdjerred.thestorm.mail.domain.MailCopy;
@@ -29,6 +30,7 @@ import org.bukkit.persistence.PersistentDataType;
 public final class MailCommands implements Listener {
   private static final NamespacedKey RECEIPT =
       new NamespacedKey("thestorm", "mail_delivery_receipt");
+  private final DeliveryProof proof;
   private final ModuleContext context;
   private final Mail mail;
   private final LetterCommands letters;
@@ -38,6 +40,7 @@ public final class MailCommands implements Listener {
   public MailCommands(
       ModuleContext context, Mail mail, LetterCommands letters, SealedWorlds sealed) {
     this.context = context;
+    this.proof = DeliveryProof.paced(context);
     this.mail = mail;
     this.letters = letters;
     this.sealed = sealed;
@@ -112,8 +115,19 @@ public final class MailCommands implements Listener {
     return Command.SINGLE_SUCCESS;
   }
 
+  private boolean unavailable(Player player) {
+    return player.isDead()
+        || withholds(sealed.isSealed(player.getWorld()))
+        || sealed.sessions().occupied(player.getUniqueId())
+        || player.getGameMode() != org.bukkit.GameMode.SURVIVAL;
+  }
+
   private int claim(Player player, String id, String option) {
-    if (withholds(sealed.isSealed(player.getWorld()))) {
+    if (!proof.available()) {
+      player.sendMessage(Component.text(MailCopy.claimReconnectRequired()));
+      return Command.SINGLE_SUCCESS;
+    }
+    if (unavailable(player)) {
       player.sendMessage(Component.text(MailCopy.claimSealedWorld()));
       return Command.SINGLE_SUCCESS;
     }
@@ -146,6 +160,7 @@ public final class MailCommands implements Listener {
                   context.scheduler().mainThread());
       return Command.SINGLE_SUCCESS;
     }
+    var revision = sealed.sessions().revision(player.getUniqueId());
     if (!busy.add(player.getUniqueId())) {
       player.sendMessage(Component.text(MailCopy.claimBusy()));
       return Command.SINGLE_SUCCESS;
@@ -171,7 +186,8 @@ public final class MailCommands implements Listener {
                       player.sendMessage(Component.text(reason));
                       yield CompletableFuture.completedFuture(null);
                     }
-                    case Result.Ok<Mail.Batch, String>(var batch) -> deliver(player, batch);
+                    case Result.Ok<Mail.Batch, String>(var batch) ->
+                        deliver(player, batch, revision);
                   };
                 },
                 context.scheduler().mainThread())
@@ -186,7 +202,13 @@ public final class MailCommands implements Listener {
     return Command.SINGLE_SUCCESS;
   }
 
-  private CompletableFuture<Void> deliver(Player player, Mail.Batch batch) {
+  private CompletableFuture<Void> deliver(Player player, Mail.Batch batch, long revision) {
+    // A mode may have taken ownership while the reservation was being written.
+    if (player.isOnline()
+        && (unavailable(player) || sealed.sessions().revision(player.getUniqueId()) != revision)) {
+      player.sendMessage(Component.text(MailCopy.claimSealedWorld()));
+      return CompletableFuture.completedFuture(null);
+    }
     if (!player.isOnline() || capacity(player) < batch.items().size()) {
       player.sendMessage(Component.text(MailCopy.claimInventoryFullRetry()));
       return CompletableFuture.completedFuture(null);
@@ -210,12 +232,14 @@ public final class MailCommands implements Listener {
     // Persist the receipt with the delivered inventory before players can move the items out of
     // player data. If a crash interrupts the later mailbox acknowledgement, the receipt makes it
     // idempotent on reconnect.
-    player.saveData();
-    player.sendMessage(Component.text(MailCopy.claimCollected(batch.items().size())));
-    return mail.acknowledge(player.getUniqueId(), batch.token())
+    return proof
+        .save(player, RECEIPT, batch.token().toString())
+        .thenCompose(ignored -> mail.acknowledge(player.getUniqueId(), batch.token()))
         .thenRunAsync(
             () -> {
-              if (player.isOnline()) {
+              if (player.isOnline()
+                  && receipt(player).filter(batch.token().toString()::equals).isPresent()) {
+                player.sendMessage(Component.text(MailCopy.claimCollected(batch.items().size())));
                 player.getPersistentDataContainer().remove(RECEIPT);
               }
             },

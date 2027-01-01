@@ -59,6 +59,15 @@ public final class Arenas implements ArenaPresence {
     return duels.flatMap(matches -> matches.spectators().watch(player));
   }
 
+  @Override
+  public boolean activeFighter(UUID player) {
+    return arrived(player)
+        .filter(GameRunner.class::isInstance)
+        .filter(ArenaRunner::running)
+        .filter(runner -> runner.isFighter(player))
+        .isPresent();
+  }
+
   void attach(DuelMatches matches) {
     duels = Optional.of(matches);
   }

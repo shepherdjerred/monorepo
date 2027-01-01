@@ -25,11 +25,9 @@ final class TradeEngineTest {
 
   private final FakeWallets wallets = new FakeWallets();
   private final FakeStore store = new FakeStore();
-  private final TradeEngine engine =
-      new TradeEngine(
-          wallets,
-          Runnable::run,
-          new RefundJournal(store, InstantSource.fixed(Instant.EPOCH), NOPLogger.NOP_LOGGER));
+  private final RefundJournal journal =
+      new RefundJournal(store, InstantSource.fixed(Instant.EPOCH), NOPLogger.NOP_LOGGER);
+  private final TradeEngine engine = new TradeEngine(wallets, Runnable::run, journal);
 
   private final FakeHoldings customer = new FakeHoldings(0, 64);
   private final FakeHoldings shop = new FakeHoldings(0, 64);
@@ -199,15 +197,18 @@ final class TradeEngineTest {
     assertThat(customer.count).isZero();
   }
 
-  @Test
-  void sellingMovesItemsToTheShopAndCrystalsToTheCustomer() throws Exception {
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+  void sellingMovesItemsToTheShopAndCrystalsToTheCustomer(boolean loseAnswer) throws Exception {
     wallets.set(OWNER, 100);
     customer.count = 20;
+    if (loseAnswer) wallets.loseNextAnswer();
 
     var outcome = run(deal(Direction.SELL, OWNER, shop));
 
     assertThat(outcome).isInstanceOf(TradeOutcome.Completed.class);
     assertThat(customer.count).isEqualTo(4);
+    assertThat(wallets.receipts()).hasSize(1);
     assertThat(shop.count).isEqualTo(16);
     assertThat(wallets.balanceOf(ALICE)).isEqualTo(50);
     assertThat(wallets.balanceOf(OWNER)).isEqualTo(50);
@@ -288,8 +289,6 @@ final class TradeEngineTest {
     customer.count = 16;
     wallets.afterNextTransfer(() -> shop.count = 60);
     var queued = new ArrayDeque<Runnable>();
-    var journal =
-        new RefundJournal(store, InstantSource.fixed(Instant.EPOCH), NOPLogger.NOP_LOGGER);
     var delayedEngine = new TradeEngine(wallets, queued::add, journal);
     var deal = deal(Direction.SELL, OWNER, shop);
     var trail = new LedgerTrail();

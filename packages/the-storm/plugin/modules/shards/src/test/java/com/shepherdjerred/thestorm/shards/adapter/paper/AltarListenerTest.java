@@ -36,6 +36,8 @@ final class AltarListenerTest {
 
   AltarListenerTest() {
     altar.setType(Material.EMERALD_BLOCK);
+    player.setGameMode(org.bukkit.GameMode.SURVIVAL);
+    player.teleport(new org.bukkit.Location(harness.world, 10.5, 65, 10.5));
     player.getInventory().setItemInMainHand(ItemStack.of(Material.DIAMOND_SWORD));
     player.getInventory().setItem(8, harness.shards.create(10));
   }
@@ -52,7 +54,8 @@ final class AltarListenerTest {
     var setup =
         new AltarSetup(
             altars, new Upgrades(harness.config.upgrades()), harness.scheduler, block -> sky);
-    return new AltarListener(setup, harness.kit(roll));
+    return new AltarListener(
+        setup, harness.kit(roll), new ShardUpgrades(), (_, _, confirm) -> confirm.run());
   }
 
   private PlayerInteractEvent click(Action action, Block block, EquipmentSlot hand) {
@@ -74,6 +77,47 @@ final class AltarListenerTest {
         .tierOf(player.getInventory().getItemInMainHand())
         .map(StormTier::level)
         .orElse(0);
+  }
+
+  @Test
+  void deniedOrTemporaryInteractionsCannotSpendShards() {
+    var listener = listener(RAIN, 0.99);
+    var denied = clickAltar();
+    denied.setCancelled(true);
+    listener.onInteract(denied);
+    harness
+        .sealed
+        .sessions()
+        .register(com.shepherdjerred.thestorm.core.snapshot.PlayerSessions.Mode.ARENA, _ -> true);
+    listener.onInteract(clickAltar());
+    assertThat(tier()).isZero();
+    assertThat(shards()).isEqualTo(10);
+  }
+
+  @Test
+  void riskyUpgradeWaitsForConsentAndRechecksTheStack() {
+    var sword = player.getInventory().getItemInMainHand();
+    harness.gear.apply(sword, StormTier.first());
+    player.getInventory().setItemInMainHand(sword);
+    var location =
+        new AltarLocation(harness.world.getKey().asString(), 10, 64, 10, "EMERALD_BLOCK");
+    var setup =
+        new AltarSetup(
+            new Altars(List.of(location), Duration.ofSeconds(1)),
+            new Upgrades(harness.config.upgrades()),
+            harness.scheduler,
+            _ -> RAIN);
+    var confirms = new ArrayList<Runnable>();
+    var listener =
+        new AltarListener(
+            setup, harness.kit(0.99), new ShardUpgrades(), (_, _, action) -> confirms.add(action));
+    listener.onInteract(clickAltar());
+    assertThat(confirms).hasSize(1);
+    assertThat(shards()).isEqualTo(10);
+    player.getInventory().setItemInMainHand(ItemStack.of(Material.DIAMOND_AXE));
+    confirms.getFirst().run();
+    assertThat(tier()).isZero();
+    assertThat(shards()).isEqualTo(10);
   }
 
   @Test
@@ -235,13 +279,16 @@ final class AltarListenerTest {
             block -> RAIN);
 
     // 0 -> 1 succeeds.
-    new AltarListener(setup, harness.kit(0.99), bus).onInteract(clickAltar());
+    new AltarListener(setup, harness.kit(0.99), bus, (_, _, confirm) -> confirm.run())
+        .onInteract(clickAltar());
     harness.clock.advance(Duration.ofSeconds(1));
     // 1 -> 2 fails (roll 0.5 in [0.25, 0.75)).
-    new AltarListener(setup, harness.kit(0.5), bus).onInteract(clickAltar());
+    new AltarListener(setup, harness.kit(0.5), bus, (_, _, confirm) -> confirm.run())
+        .onInteract(clickAltar());
     harness.clock.advance(Duration.ofSeconds(1));
     // 1 -> 2 shatters (roll 0.1 < 0.25).
-    new AltarListener(setup, harness.kit(0.1), bus).onInteract(clickAltar());
+    new AltarListener(setup, harness.kit(0.1), bus, (_, _, confirm) -> confirm.run())
+        .onInteract(clickAltar());
 
     assertThat(upgrades).containsExactly(new ShardUpgrades.Upgrade(player.getUniqueId(), 1));
     assertThat(attempts)

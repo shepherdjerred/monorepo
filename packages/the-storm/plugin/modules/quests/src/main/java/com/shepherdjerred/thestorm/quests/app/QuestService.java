@@ -3,7 +3,6 @@ package com.shepherdjerred.thestorm.quests.app;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.quests.app.QuestStore.PendingWorld;
-import com.shepherdjerred.thestorm.quests.app.QuestStore.Status;
 import com.shepherdjerred.thestorm.quests.domain.QuestsCopy;
 import com.shepherdjerred.thestorm.quests.domain.board.BoardQuests;
 import com.shepherdjerred.thestorm.quests.domain.config.QuestsConfig;
@@ -102,11 +101,10 @@ public final class QuestService
   private final Map<UUID, ArrayDeque<Runnable>> queued = new HashMap<>();
   private final Map<UUID, Long> generations = new HashMap<>();
   private final Set<UUID> departing = new HashSet<>();
-  private final Set<UUID> delivering = new HashSet<>();
-  private final Set<UUID> deliveryRequested = new HashSet<>();
+  private final QuestDeliveries deliveries;
   private final Map<UUID, Set<UUID>> pendingHandins = new HashMap<>();
   private final Set<UUID> handinNoticeSent = new HashSet<>();
-  private final Map<UUID, DeferredNotices> deferredNotices = new HashMap<>();
+  private final Map<UUID, PendingCommit> deferredNotices = new HashMap<>();
   private final Map<String, CustomAction> customActions = new HashMap<>();
   private @Nullable TitleAwards titleAwards;
 
@@ -124,6 +122,7 @@ public final class QuestService
             wiring.npcNames(),
             region -> wiring.content().region(region).map(found -> found.name()).orElse(region));
     this.notices = new Notices(wiring.content(), lookup);
+    deliveries = new QuestDeliveries(wiring, notices, this);
   }
 
   // ---- sessions ------------------------------------------------------------------------------
@@ -161,9 +160,11 @@ public final class QuestService
                   pendingHandins.put(player, handins(loaded.pending()));
                   handinNoticeSent.remove(player);
                   sessions.put(player, loaded.state());
-                  publishStanding(player, Standing.Origin.LOADED);
-                  publishAchievements(player, loaded.state(), true);
-                  deliverPending(player);
+                  if (!handoverPending(player)) {
+                    publishStanding(player, Standing.Origin.LOADED);
+                    publishAchievements(player, loaded.state(), true);
+                  }
+                  deliveries.deliverPending(player);
                   flushDiscoveries(player);
                   refresh(player);
                 },
@@ -190,7 +191,7 @@ public final class QuestService
     if (!sessions.containsKey(player) || wiring.world().facts(player).isEmpty()) {
       return;
     }
-    deliverPending(player);
+    deliveries.deliverPending(player);
     flushDiscoveries(player);
     refresh(player);
   }
@@ -212,9 +213,9 @@ public final class QuestService
     deferredDiscoveries.remove(player);
     queued.remove(player);
     departing.remove(player);
-    delivering.remove(player);
-    deliveryRequested.remove(player);
+    // A pending claim survives logout. The next login queues a new pass behind it.
     pendingHandins.remove(player);
+    deferredNotices.remove(player);
   }
 
   /** The loaded state of an online player. */
@@ -230,8 +231,6 @@ public final class QuestService
   }
 
   private record Loaded(PlayerQuests state, List<PendingWorld> pending) {}
-
-  private record DeferredNotices(Outcome outcome, Catalog catalog) {}
 
   private record PendingCommit(
       Outcome outcome,
@@ -774,7 +773,7 @@ public final class QuestService
 
   /** Replays only after an operator confirms the prior attempt had no side effect. */
   public CompletableFuture<Boolean> retryWorld(UUID player, UUID effect) {
-    if (delivering.contains(player)) {
+    if (deliveries.busy(player)) {
       return CompletableFuture.failedFuture(
           new IllegalStateException("quest delivery is in progress"));
     }
@@ -784,7 +783,7 @@ public final class QuestService
         .thenApplyAsync(
             changed -> {
               if (changed) {
-                deliverPending(player);
+                deliveries.deliverPending(player);
               }
               return changed;
             },
@@ -793,7 +792,7 @@ public final class QuestService
 
   /** Advances past an action an operator confirms was already delivered. */
   public CompletableFuture<Boolean> completeWorld(UUID player, UUID effect) {
-    if (delivering.contains(player)) {
+    if (deliveries.busy(player)) {
       return CompletableFuture.failedFuture(
           new IllegalStateException("quest delivery is in progress"));
     }
@@ -804,7 +803,7 @@ public final class QuestService
             changed -> {
               if (changed) {
                 handinResolved(player, effect);
-                deliverPending(player);
+                deliveries.deliverPending(player);
               }
               return changed;
             },
@@ -817,14 +816,17 @@ public final class QuestService
     void run(PlayerQuests state, Context context);
   }
 
-  private void handinResolved(UUID player, UUID effect) {
+  void handinResolved(UUID player, UUID effect) {
     var pending = pendingHandins.get(player);
     if (pending != null && pending.remove(effect) && pending.isEmpty()) {
       pendingHandins.remove(player);
       handinNoticeSent.remove(player);
       var notices = deferredNotices.remove(player);
       if (notices != null) {
-        effects(player, notices.outcome(), notices.catalog());
+        publishCommitted(player, notices);
+      } else if (sessions.containsKey(player)) {
+        publishStanding(player, Standing.Origin.LOADED);
+        publishAchievements(player, java.util.Objects.requireNonNull(sessions.get(player)), true);
       }
       var state = sessions.get(player);
       if (state != null && wiring.world().facts(player).isPresent()) {
@@ -988,6 +990,13 @@ public final class QuestService
             });
   }
 
+  private void publishCommitted(UUID player, PendingCommit committed) {
+    publishAchievements(player, committed.outcome().state(), false);
+    if (committed.measured())
+      measure(player, committed.outcome(), committed.catalog(), committed.ordinarySurvival());
+    effects(player, committed.outcome(), committed.catalog());
+  }
+
   private void saved(UUID player, PendingCommit committed, Throwable failure) {
     if (failure != null) {
       handins(committed.pending()).forEach(id -> handinResolved(player, id));
@@ -998,16 +1007,12 @@ public final class QuestService
     if (sessions.containsKey(player)) {
       sessions.put(player, committed.outcome().state());
     }
-    publishAchievements(player, committed.outcome().state(), false);
-    if (committed.measured()) {
-      measure(player, committed.outcome(), committed.catalog(), committed.ordinarySurvival());
-    }
     if (handoverPending(player)) {
-      deferredNotices.put(player, new DeferredNotices(committed.outcome(), committed.catalog()));
+      deferredNotices.put(player, committed);
     } else {
-      effects(player, committed.outcome(), committed.catalog());
+      publishCommitted(player, committed);
     }
-    deliverPending(player);
+    deliveries.deliverPending(player);
     if (!handoverPending(player)) {
       present(player, committed.outcome().state());
     }
@@ -1046,8 +1051,7 @@ public final class QuestService
 
   @Override
   public Optional<QuestAchievements.Progress> achievementProgress(UUID player) {
-    return Optional.ofNullable(sessions.get(player))
-        .map(state -> achievementProgress(player, state, true));
+    return state(player).map(state -> achievementProgress(player, state, true));
   }
 
   private QuestAchievements.Progress achievementProgress(
@@ -1070,6 +1074,7 @@ public final class QuestService
 
   @Override
   public OptionalInt counted(UUID player) {
+    if (handoverPending(player)) return OptionalInt.empty();
     var state = sessions.get(player);
     return state == null
         ? OptionalInt.empty()
@@ -1109,133 +1114,6 @@ public final class QuestService
           }
         }
       }
-    }
-  }
-
-  /** Replays committed world actions in order, stopping at the first action that cannot run. */
-  private void deliverPending(UUID player) {
-    if (wiring.world().facts(player).isEmpty()) {
-      return;
-    }
-    if (!delivering.add(player)) {
-      deliveryRequested.add(player);
-      return;
-    }
-    var _ =
-        wiring
-            .store()
-            .pending(player)
-            .whenCompleteAsync(
-                (pending, failure) -> {
-                  if (failure != null) {
-                    wiring
-                        .logger()
-                        .error("Could not load pending quest actions for {}", player, failure);
-                    finishDelivery(player);
-                  } else {
-                    deliverNext(player, pending, 0);
-                  }
-                },
-                wiring.mainThread());
-  }
-
-  private void deliverNext(UUID player, List<PendingWorld> pending, int index) {
-    if (index >= pending.size() || wiring.world().facts(player).isEmpty()) {
-      finishDelivery(player);
-      return;
-    }
-    var effect = pending.get(index);
-    if (effect.status() == Status.IN_DOUBT) {
-      if (effect.action() instanceof Action.Crystals
-          || effect.action() instanceof Action.Currency) {
-        deliverClaimed(player, pending, index);
-      } else {
-        wiring
-            .logger()
-            .error(
-                "Quest action {} for {} is IN_DOUBT; reconcile before replay", effect.id(), player);
-        wiring.world().send(player, Notices.error(QuestsCopy.noticeRewardReviewBlocked()));
-        finishDelivery(player);
-      }
-      return;
-    }
-    var _ =
-        wiring
-            .store()
-            .claim(effect.id())
-            .whenCompleteAsync(
-                (claimed, failure) -> {
-                  if (failure != null || !Boolean.TRUE.equals(claimed)) {
-                    wiring.logger().error("Could not claim quest action {}", effect.id(), failure);
-                    finishDelivery(player);
-                    return;
-                  }
-                  deliverClaimed(player, pending, index);
-                },
-                wiring.mainThread());
-  }
-
-  private void deliverClaimed(UUID player, List<PendingWorld> pending, int index) {
-    var effect = pending.get(index);
-    if (wiring.world().facts(player).isEmpty()) {
-      finishDelivery(player);
-      return;
-    }
-    var runner = new EffectRunner(player, wiring, notices, this);
-    CompletableFuture<Boolean> applied;
-    try {
-      applied = runner.world(effect.id(), effect.quest(), effect.action());
-    } catch (RuntimeException failure) {
-      wiring.logger().error("Could not deliver quest action {}", effect.id(), failure);
-      wiring.world().send(player, Notices.error(QuestsCopy.noticeRewardReview()));
-      finishDelivery(player);
-      return;
-    }
-    var _ =
-        applied.whenCompleteAsync(
-            (success, failure) -> {
-              if (failure != null || !Boolean.TRUE.equals(success)) {
-                if (failure != null) {
-                  wiring.logger().error("Quest action {} failed", effect.id(), failure);
-                }
-                wiring.world().send(player, Notices.error(QuestsCopy.noticeRewardReview()));
-                finishDelivery(player);
-                return;
-              }
-              var _ =
-                  wiring
-                      .store()
-                      .acknowledge(effect.id())
-                      .whenCompleteAsync(
-                          (ignored, ackFailure) -> {
-                            if (ackFailure != null) {
-                              wiring
-                                  .logger()
-                                  .error(
-                                      "Could not acknowledge quest action {}",
-                                      effect.id(),
-                                      ackFailure);
-                              wiring
-                                  .world()
-                                  .send(player, Notices.error(QuestsCopy.noticeRewardReview()));
-                              finishDelivery(player);
-                              return;
-                            }
-                            runner.run(
-                                new Effect.World(effect.quest(), effect.action()),
-                                wiring.content().catalog());
-                            handinResolved(player, effect.id());
-                            deliverNext(player, pending, index + 1);
-                          },
-                          wiring.mainThread());
-            },
-            wiring.mainThread());
-  }
-
-  private void finishDelivery(UUID player) {
-    delivering.remove(player);
-    if (deliveryRequested.remove(player)) {
-      deliverPending(player);
     }
   }
 

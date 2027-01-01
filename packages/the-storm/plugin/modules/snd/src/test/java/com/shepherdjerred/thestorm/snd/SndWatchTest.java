@@ -28,7 +28,6 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Entity;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.potion.PotionEffectType;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -93,15 +92,7 @@ final class SndWatchTest {
   }
 
   private void assertRestored(PlayerMock player) {
-    assertThat(player.getInventory().contains(Material.DIAMOND, 5)).isTrue();
-    assertThat(player.getInventory().getHelmet()).isEqualTo(ItemStack.of(Material.IRON_HELMET));
-    assertThat(player.getLevel()).isEqualTo(7);
-    assertThat(player.getHealth()).isEqualTo(13);
-    assertThat(player.getFoodLevel()).isEqualTo(15);
-    assertThat(player.getPotionEffect(PotionEffectType.SPEED)).isNotNull();
-    assertThat(player.getWorld()).isEqualTo(harness().overworld);
-    assertThat(player.getLocation().getX()).isEqualTo(50.5);
-    assertThat(player.getGameMode()).isEqualTo(GameMode.SURVIVAL);
+    SndSnapshotAssertions.assertBelongingsRestored(player, harness().overworld);
     assertThat(player.getScoreboard())
         .isEqualTo(harness().server.getScoreboardManager().getMainScoreboard());
   }
@@ -215,7 +206,8 @@ final class SndWatchTest {
                 new Experience(3, 0.25f, 40),
                 ItemData.of(ItemStack.serializeItemsAsBytes(belongings)),
                 List.of(new EffectRecord("minecraft:haste", 0, 400, false, true, true)),
-                Samples.T0))
+                Samples.T0,
+                ""))
         .join();
 
     harness.enable(directory);
@@ -357,8 +349,11 @@ final class SndWatchTest {
     var bob = harness.loadedPlayer("Bob");
     bob.getInventory().setItem(EquipmentSlot.HEAD, ItemStack.of(Material.IRON_HELMET));
     watch(bob);
+    assertThat(bob.hasPermission("mv.bypass.gamemode.rwf")).isTrue();
 
     harness.enter(bob);
+
+    assertThat(bob.hasPermission("mv.bypass.gamemode.rwf")).isFalse();
 
     assertThat(bob.getGameMode()).isEqualTo(GameMode.SURVIVAL);
     assertThat(bob.getLocation().getY()).as("the lobby").isEqualTo(65);

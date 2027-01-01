@@ -117,7 +117,12 @@ public final class EssentialsPaper {
             app.stores().kitClaims(),
             new KitDeliveries(
                 new KitDeliveries.Parts(
-                    runtime, app.stores().kitClaims(), kitItems, context.plugin(), app.sealed())));
+                    runtime,
+                    app.stores().kitClaims(),
+                    kitItems,
+                    context.plugin(),
+                    app.sealed(),
+                    com.shepherdjerred.thestorm.core.snapshot.DeliveryProof.paced(context))));
     var permissions = new EssentialsPermissions(server.getPluginManager());
     permissions.register();
 
@@ -159,6 +164,15 @@ public final class EssentialsPaper {
     context
         .services()
         .provide(com.shepherdjerred.thestorm.essentials.app.TeleportTravel.class, flow);
+    flow.arrivalProof(com.shepherdjerred.thestorm.core.snapshot.DeliveryProof.paced(context));
+    app.sealed().sessions().registerOperation(flow::isBusy);
+    server
+        .getServicesManager()
+        .register(
+            com.shepherdjerred.thestorm.core.snapshot.ReturnLanding.class,
+            new SurvivalReturns(app.protection(), app.sealed(), destinations),
+            context.plugin(),
+            org.bukkit.plugin.ServicePriority.Normal);
     var tpa =
         new TpaDesk(
             context.time(),

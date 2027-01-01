@@ -1586,13 +1586,62 @@ same-day limit, natural despawn, and next-day rotation. Roll back by setting
 `merchant.enabled` to `false`; a trader already spawned can remain until its
 native despawn.
 
+### Player inventory ownership
+
+`SealedWorlds.sessions()` coordinates creative visits, arena (including duels)
+and RWF (including spectators). Check ownership on the main thread at capture
+time, even after an earlier admission check. A player may still be in the
+survival world while another mode is saving their inventory. Each mode exposes
+its own pending, active and restoring states to `PlayerSessions`. Arena and
+RWF keep ownership through confirmation of the restored inventory.
+
+The SQLite table `storm_snapshot_owner` reserves one survival body per player
+across all three modules. Reserve it in the same transaction as the original
+inventory and release it with the verified restore. The player stays frozen
+with their belongings intact until capture commits. New captures have a
+unique session ID that survives timestamp rounding. Historic records still
+use their original proof format. A conflict between old rows blocks automatic
+replay for that account. Preserve both rows for investigation.
+
+Disconnecting ends a creative visit. The next login restores the player's
+survival body, including their ender chest. Game exits restore the original
+world, coordinates and facing. If the original location is unsafe or access
+changed, Essentials searches for a safe permitted position nearby, then
+checks survival spawn. A displaced player's original position remains in
+`thestorm:displaced_origin`. Temporary travel and deaths do not create a
+survival `/back` entry. Staff game mode commands retain their separate
+administrative behavior outside games and recovery.
+
+Register in-flight transfers with `PlayerSessions.registerOperation` and
+revalidate the session revision before applying delayed actions. Register
+deferred survival deliveries with `onReturn`. Use `DeliveryProof` to verify
+an inventory receipt before acknowledging the matching database obligation.
+
+Register new synthetic item identities in `core.item.CustomItems` and test both
+the permitted action and a refused vanilla use. Material checks for costs,
+objectives and recipes must exclude custom stacks. Equipment retains its
+intended combat behavior. Tokens such as spell foci cannot attack, mine or
+place blocks. Bound foci stay in the player's inventory through manual drops,
+container transfers, and ordinary deaths. Players can retrieve foci already
+stored in containers. Shared chest menus bind actions to the viewer and accept
+one queued action at a time.
+
 Arena and rwf restores keep the database snapshot until saved player data
 proves the restore. Core's `SnapshotKeeper` applies the snapshot and its
 persistent-data marker, then saves the player in the same tick. Paper writes
 `<level>/players/data/<uuid>.dat` (or the pre-26 `playerdata/`) to a temporary
 file and swaps it in, so the marker and the belongings land together. The file
 is read back on the compute pool. The row is marked restored only when the
-fully read file holds that snapshot's fingerprint.
+fully read file holds that snapshot's restore marker.
+
+For a private integrity report, run the following on a consistent offline
+backup from the package directory. Keep the output private because it
+contains account identifiers. Review the evidence against staff actions and
+ledger history before proposing repairs. The tool never changes accounts.
+
+```bash
+uv run --locked --script tools/integrity/audit.py /path/to/backup.db --players /path/to/players/data
+```
 
 A join asked for meanwhile is told the belongings are still being saved and
 goes ahead by itself once they are. Failed read-backs retry after 1, 2, 4 and
@@ -2319,9 +2368,10 @@ repeat costly scans immediately. It is separate from successful-travel usage.
 Paid Essentials teleports use the same keyed ledger contract. Essentials writes
 an attempt before charging and clears it after arrival and usage persistence or
 after a keyed refund. On module startup, it checks each unfinished attempt
-against the ledger and refunds any committed charge. If the process stops after
-the player arrives but before confirmation is saved, recovery may refund that
-delivered teleport. A failed recovery keeps Essentials teleports unavailable
+against the ledger and the mover's saved arrival receipt. A matching receipt
+completes usage accounting with the original arrival time. A charged attempt
+without a matching receipt receives a keyed refund.
+A failed recovery keeps Essentials teleports unavailable
 until the ledger or database can be reconciled.
 
 - NullAway (JSpecify mode) runs as an error on every `@NullMarked` package.

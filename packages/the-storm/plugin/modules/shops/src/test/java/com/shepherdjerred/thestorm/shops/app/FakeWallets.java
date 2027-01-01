@@ -37,6 +37,11 @@ public final class FakeWallets implements Wallets {
   private final Deque<Runnable> held = new ArrayDeque<>();
   private final Deque<RuntimeException> toThrow = new ArrayDeque<>();
   private int holds;
+  private boolean loseAnswer;
+
+  void loseNextAnswer() {
+    loseAnswer = true;
+  }
 
   public void set(AccountId account, long crystals) {
     balances.put(account, crystals);
@@ -107,6 +112,10 @@ public final class FakeWallets implements Wallets {
           if (result instanceof Result.Ok<Receipt, EconomyError>(var receipt)) {
             keyed.put(request.key(), request);
             keyedReceipts.put(request.key(), receipt);
+            if (loseAnswer) {
+              loseAnswer = false;
+              throw new IllegalStateException("ledger reply lost after commit");
+            }
           }
           return result;
         });

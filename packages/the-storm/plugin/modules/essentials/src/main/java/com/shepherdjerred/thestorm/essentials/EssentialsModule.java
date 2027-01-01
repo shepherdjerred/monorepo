@@ -138,7 +138,9 @@ public final class EssentialsModule implements StormModule {
         new TeleportPayments(
             new TeleportPricer(config.teleports().pricing()),
             new TeleportPayments.Stores(
-                new JooqTeleportUsageStore(database), new JooqTeleportAttemptStore(database)),
+                new JooqTeleportUsageStore(database),
+                new JooqTeleportAttemptStore(database),
+                com.shepherdjerred.thestorm.essentials.adapter.paper.TeleportProof.reader(context)),
             wallets,
             context.time());
     logLoad(context, payments.loaded(), "pending teleport charges");

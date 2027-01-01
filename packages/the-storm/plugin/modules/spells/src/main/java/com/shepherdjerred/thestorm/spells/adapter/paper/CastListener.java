@@ -3,9 +3,8 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 import com.shepherdjerred.thestorm.spells.domain.FocusKey;
 import com.shepherdjerred.thestorm.spells.domain.Refusal;
 import com.shepherdjerred.thestorm.spells.domain.cast.CastMode;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import java.util.IdentityHashMap;
+import org.bukkit.GameMode;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -26,7 +25,8 @@ final class CastListener implements Listener {
   private final SpellState state;
   private final CastFlow flow;
   private final Say say;
-  private final Map<UUID, CastFlow.Prepared> pending = new HashMap<>();
+  private final IdentityHashMap<PlayerItemConsumeEvent, CastFlow.Prepared> pending =
+      new IdentityHashMap<>();
 
   CastListener(SpellItems items, SpellState state, CastFlow flow, Say say) {
     this.items = items;
@@ -42,19 +42,27 @@ final class CastListener implements Listener {
       return;
     }
     var item = event.getItem();
-    if (item == null || event.useItemInHand() == Event.Result.DENY) {
+    if (item == null) {
       return;
     }
-    if (!(items.identify(item).orElse(null) instanceof SpellIdentity.Focus focus)) {
+    var identity = items.identify(item);
+    if (identity.isEmpty()) {
+      return;
+    }
+    event.setUseInteractedBlock(Event.Result.DENY);
+    // Books and scrolls still need Paper's native reading animation and consume event.
+    if (event.useItemInHand() == Event.Result.DENY
+        || !(identity.get() instanceof SpellIdentity.Focus focus)) {
       return;
     }
     event.setUseItemInHand(Event.Result.DENY);
-    event.setUseInteractedBlock(Event.Result.DENY);
     if (event.getHand() != EquipmentSlot.HAND) {
       return;
     }
     var caster = event.getPlayer();
-    if (!flow.usable(caster, item)) return;
+    if (item.getAmount() != 1
+        || !item.equals(caster.getInventory().getItemInMainHand())
+        || !flow.usable(caster, item)) return;
     if (!state.ready()) {
       say.refusal(caster, new Refusal.Loading());
       return;
@@ -84,8 +92,7 @@ final class CastListener implements Listener {
       return;
     }
     var player = event.getPlayer();
-    pending.remove(player.getUniqueId());
-    if (!flow.usable(player, event.getItem())) {
+    if (!canRead(event)) {
       event.setCancelled(true);
       return;
     }
@@ -96,9 +103,18 @@ final class CastListener implements Listener {
       return;
     }
     flow.prepare(player, scroll.spell(), CastMode.SCROLL)
-        .ifPresentOrElse(
-            prepared -> pending.put(player.getUniqueId(), prepared),
-            () -> event.setCancelled(true));
+        .ifPresentOrElse(prepared -> pending.put(event, prepared), () -> event.setCancelled(true));
+  }
+
+  // A failed asynchronous cast refunds one scroll. Require a real payment, including after
+  // other listeners have run. Creative consumption would leave the original in the inventory.
+  private boolean canRead(PlayerItemConsumeEvent event) {
+    var player = event.getPlayer();
+    var item = event.getItem();
+    return player.getGameMode() != GameMode.CREATIVE
+        && player.getGameMode() != GameMode.SPECTATOR
+        && item.equals(player.getInventory().getItem(event.getHand()))
+        && flow.usable(player, item);
   }
 
   /**
@@ -107,9 +123,12 @@ final class CastListener implements Listener {
    */
   @EventHandler(priority = EventPriority.MONITOR)
   void onReadDone(PlayerItemConsumeEvent event) {
-    var prepared = pending.remove(event.getPlayer().getUniqueId());
+    var prepared = pending.remove(event);
     if (prepared != null && !event.isCancelled()) {
-      if (!flow.current(prepared)) {
+      if (!flow.current(prepared)
+          || !canRead(event)
+          || !(items.identify(event.getItem()).orElse(null) instanceof SpellIdentity.Scroll scroll)
+          || scroll.spell() != prepared.kind()) {
         event.setCancelled(true);
         return;
       }
@@ -118,7 +137,6 @@ final class CastListener implements Listener {
         event.setCancelled(true);
         var inventory = event.getPlayer().getInventory();
         var held = inventory.getItem(event.getHand());
-        if (held.isEmpty() || !held.isSimilar(event.getItem())) return;
         inventory.setItem(
             event.getHand(), held.getAmount() == 1 ? null : held.asQuantity(held.getAmount() - 1));
       }

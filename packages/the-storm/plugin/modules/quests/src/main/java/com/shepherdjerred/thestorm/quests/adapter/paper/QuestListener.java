@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.quests.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.shepherdjerred.thestorm.quests.app.QuestService;
 import com.shepherdjerred.thestorm.quests.domain.config.QuestsConfig;
@@ -140,10 +141,11 @@ final class QuestListener implements Listener {
     if (!(event.getEntity() instanceof Player player) || !presence.takesPart(player)) {
       return;
     }
-    count("pickup", player, "credited");
-    activity.acted(player.getUniqueId(), time.instant());
     var item = event.getItem();
     var stack = item.getItemStack();
+    if (CustomItems.isCustom(stack)) {
+      return;
+    }
     var amount =
         PickupCredit.amount(
             stack.getAmount(),
@@ -152,6 +154,8 @@ final class QuestListener implements Listener {
     if (amount == 0) {
       return;
     }
+    count("pickup", player, "credited");
+    activity.acted(player.getUniqueId(), time.instant());
     service.event(
         player.getUniqueId(),
         new QuestEvent.Collected(ItemStacks.facts(stack), amount),
@@ -177,10 +181,17 @@ final class QuestListener implements Listener {
     if (!(event.getWhoClicked() instanceof Player player) || !presence.takesPart(player)) {
       return;
     }
-    activity.acted(player.getUniqueId(), time.instant());
+    if (event.getAction() == org.bukkit.event.inventory.InventoryAction.NOTHING
+        || event.getAction() == org.bukkit.event.inventory.InventoryAction.UNKNOWN) return;
     var result = event.getRecipe().getResult();
+    if (CustomItems.isCustom(result) || CustomItems.isCustom(event.getCurrentItem())) {
+      return;
+    }
     var ingredients = new ArrayList<Integer>();
     for (var stack : Locations.slots(event.getInventory().getMatrix())) {
+      if (CustomItems.isCustom(stack)) {
+        return;
+      }
       if (stack != null && !stack.getType().isAir()) {
         ingredients.add(stack.getAmount());
       }
@@ -188,6 +199,7 @@ final class QuestListener implements Listener {
     var made =
         CraftCount.of(event.isShiftClick(), result.getAmount(), ingredients, room(player, result));
     if (made > 0) {
+      activity.acted(player.getUniqueId(), time.instant());
       count("craft", player, "credited");
       service.event(
           player.getUniqueId(), new QuestEvent.Crafted(ItemStacks.facts(result), made), List.of());
@@ -198,7 +210,8 @@ final class QuestListener implements Listener {
   void onFish(PlayerFishEvent event) {
     if (presence.takesPart(event.getPlayer())
         && event.getState() == PlayerFishEvent.State.CAUGHT_FISH
-        && event.getCaught() instanceof Item caught) {
+        && event.getCaught() instanceof Item caught
+        && !CustomItems.isCustom(caught.getItemStack())) {
       count("fish", event.getPlayer(), "credited");
       activity.acted(event.getPlayer().getUniqueId(), time.instant());
       service.event(
@@ -232,7 +245,8 @@ final class QuestListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onPlace(BlockPlaceEvent event) {
-    var eligible = presence.takesPart(event.getPlayer());
+    var eligible =
+        presence.takesPart(event.getPlayer()) && !CustomItems.isCustom(event.getItemInHand());
     placed.placed(event, eligible);
     if (!eligible) {
       return;
@@ -271,6 +285,7 @@ final class QuestListener implements Listener {
     var now = time.instant();
     return Locations.of(player).getNearbyPlayers(config.party().radius()).stream()
         .filter(other -> !other.equals(player))
+        .filter(presence::takesPart)
         .filter(other -> activity.active(other.getUniqueId(), now, config.party().active()))
         .map(Player::getUniqueId)
         .toList();

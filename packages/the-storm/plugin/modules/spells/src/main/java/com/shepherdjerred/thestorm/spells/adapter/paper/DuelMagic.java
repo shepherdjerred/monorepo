@@ -23,6 +23,15 @@ final class DuelMagic {
         item.getPersistentDataContainer().get(ARENA_ITEM, PersistentDataType.BOOLEAN));
   }
 
+  boolean discovery(org.bukkit.entity.Player player) {
+    return player.getGameMode() == org.bukkit.GameMode.SURVIVAL
+        && !participating(player.getUniqueId())
+        && services.find(com.shepherdjerred.thestorm.core.world.SealedWorlds.class).stream()
+            .noneMatch(sealed ->
+                sealed.isSealed(player.getWorld())
+                    || sealed.sessions().occupied(player.getUniqueId()));
+  }
+
   private record Cast(UUID player, Duel life) {}
 
   private final ScopedValue<Cast> casting = ScopedValue.newInstance();

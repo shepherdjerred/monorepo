@@ -20,9 +20,18 @@ final class QuestPresence {
     this.services = services;
   }
 
+  boolean allowsTravel(org.bukkit.Location destination) {
+    return !sealed.isSealed(destination);
+  }
+
+  com.shepherdjerred.thestorm.core.snapshot.PlayerSessions sessions() {
+    return sealed.sessions();
+  }
+
   boolean takesPart(Player player) {
     // The arena module may be off, or enable after quests, so it is looked up each time.
-    return !sealed.isSealed(player.getWorld())
+    return !sealed.sessions().occupied(player.getUniqueId())
+        && !sealed.isSealed(player.getWorld())
         && services
             .find(ArenaPresence.class)
             .flatMap(arenas -> arenas.arenaOf(player.getUniqueId()))

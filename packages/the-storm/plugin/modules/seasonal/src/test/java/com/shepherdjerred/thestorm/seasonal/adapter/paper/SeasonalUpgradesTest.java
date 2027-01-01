@@ -150,7 +150,7 @@ final class SeasonalUpgradesTest {
                 runtime,
                 new GoalBars(
                     runtime, new com.shepherdjerred.thestorm.core.hud.BossBarTracker(_ -> true)),
-                new Deliveries(
+                TestDeliveries.create(
                     runtime,
                     new RewardGiver(
                         new RewardGiver.Ports(

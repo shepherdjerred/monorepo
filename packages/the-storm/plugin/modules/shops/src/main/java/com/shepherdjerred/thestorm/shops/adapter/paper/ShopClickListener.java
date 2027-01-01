@@ -43,6 +43,7 @@ final class ShopClickListener implements Listener {
   private final Replies replies;
   private final ProductAnalytics analytics;
   private final ShopAccess access;
+  private final com.shepherdjerred.thestorm.core.world.SealedWorlds sealed;
 
   ShopClickListener(
       ChestShopSettings settings, ChestShops shops, PaperTools tools, ShopAccess access) {
@@ -51,8 +52,13 @@ final class ShopClickListener implements Listener {
     this.blocks = tools.blocks();
     this.templates = tools.templates();
     this.replies = tools.replies();
-    this.analytics = tools.analytics();
+    this.analytics = tools.context().analytics();
     this.access = access;
+    this.sealed =
+        tools
+            .context()
+            .services()
+            .require(com.shepherdjerred.thestorm.core.world.SealedWorlds.class);
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -83,6 +89,10 @@ final class ShopClickListener implements Listener {
       return;
     }
     var player = event.getPlayer();
+    if (!ordinaryPlayer(player)) {
+      event.setCancelled(true);
+      return;
+    }
     var found = shop.orElseThrow();
     var tradingOwn =
         access.enabled(player.getUniqueId()) && found.owner().isOwnedBy(player.getUniqueId());
@@ -144,6 +154,10 @@ final class ShopClickListener implements Listener {
         player.sendMessage(Replies.error(ShopsCopy.clickFieldGuide()));
         return;
       }
+      if (ItemTemplates.containsPersonalItem(hand)) {
+        player.sendMessage(Replies.error(ShopsCopy.clickCannotSellItem()));
+        return;
+      }
       if (shop.isAdmin() && ItemTemplates.holdsItems(hand)) {
         player.sendMessage(Replies.error(new CreationProblem.HoldsItems().describe()));
         return;
@@ -165,6 +179,17 @@ final class ShopClickListener implements Listener {
         Replies.info(ShopsCopy.clickStockStatus(stock.count(), name(item), stock.space())));
   }
 
+  private boolean ordinaryPlayer(Player player) {
+    return player.getGameMode() == org.bukkit.GameMode.SURVIVAL
+        && !sealed.isSealed(player.getWorld())
+        && !sealed.sessions().occupied(player.getUniqueId());
+  }
+
+  private boolean tradable(Player player, String action, ItemFingerprint item) {
+    return ShopMaterialAccess.may(player, action, item.material())
+        && (item.bundleDeal() || !ItemTemplates.containsPersonalItem(templates.template(item)));
+  }
+
   private void trade(Player player, SignShop shop, Direction direction, boolean tradingOwnStock) {
     if (shop.item().isEmpty()) {
       player.sendMessage(
@@ -173,7 +198,7 @@ final class ShopClickListener implements Listener {
     }
     var item = shop.item().orElseThrow();
     var action = direction == Direction.BUY ? "buy" : "sell";
-    if (!ShopMaterialAccess.may(player, action, item.material())) {
+    if (!tradable(player, action, item)) {
       player.sendMessage(
           Replies.error(
               direction == Direction.BUY
@@ -184,7 +209,9 @@ final class ShopClickListener implements Listener {
     if (item.bundleDeal()
         && templates.bundleItems(item).stream()
             .anyMatch(part ->
-                !ShopMaterialAccess.may(player, action, ItemTemplates.key(part.getType())))) {
+                ItemTemplates.containsPersonalItem(part)
+                    || !ShopMaterialAccess.may(
+                        player, action, ItemTemplates.key(part.getType())))) {
       player.sendMessage(Replies.error(ShopsCopy.clickCannotTradeBundleItem()));
       return;
     }
@@ -193,7 +220,8 @@ final class ShopClickListener implements Listener {
             shop,
             direction,
             new Customer(player.getUniqueId(), player.getName()),
-            playerHoldings(player, item),
+            new CustomerHoldings(
+                new CustomerHoldings.Visit(player, sealed), playerHoldings(player, item)),
             shop.unlimitedStock() ? Holdings.UNLIMITED : containerHoldings(shop, item),
             shop.container()
                 .flatMap(blocks::block)

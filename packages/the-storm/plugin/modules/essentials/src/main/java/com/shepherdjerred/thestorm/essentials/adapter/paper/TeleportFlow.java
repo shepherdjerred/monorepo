@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.core.snapshot.DeliveryProof;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.core.world.SpawnArrivals;
@@ -45,15 +46,17 @@ import org.bukkit.entity.Player;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Runs a paid teleport on the main thread: guards, quote, warmup, guards again, a safe landing
- * spot, charge, teleport, then the usage and {@code /back} records.
- *
- * <p>Each player is locked from the quote until the teleport finishes or fails, whichever way it
- * fails; leaving the server releases the lock. Crystals are taken only after the landing spot is
- * known to be safe, and returned if the teleport still does not happen. The cooldown is recorded
- * only once the player has arrived.
+ * Locks participants from quote to completion or disconnect. Rechecks guards after warmup and
+ * charges only for a safe landing. A failed move refunds the fare. Only arrival updates cooldown
+ * and {@code /back}. Runs on the main thread.
  */
 final class TeleportFlow implements TeleportTravel {
+
+  private @Nullable DeliveryProof proof;
+
+  void arrivalProof(DeliveryProof hook) {
+    proof = hook;
+  }
 
   private static final String FAILED = EssentialsCopy.teleportFailed();
 
@@ -292,20 +295,9 @@ final class TeleportFlow implements TeleportTravel {
       Supplier<CompletableFuture<Result<Landing, Component>>> preparation) {
     var ticket =
         Ticket.self(player, kind, Destination.fixed(Positions.current(player), description));
-    if (isBusy(player.getUniqueId())) {
-      Say.error(player, Say.TELEPORT, EssentialsCopy.teleportAlreadyUnderWay());
+    if (!reserve(ticket)) {
       return;
     }
-    if (services.sealed().isSealed(player.getWorld())) {
-      refuseOutOfSealed(player);
-      return;
-    }
-    var guard = services.guards().check(player.getUniqueId(), Positions.current(player));
-    if (guard.isPresent()) {
-      player.sendMessage(HouseStyle.error(Say.TELEPORT, guard.orElseThrow()));
-      return;
-    }
-    lock(ticket);
     next(
         check(player, player, kind),
         ticket,
@@ -394,7 +386,6 @@ final class TeleportFlow implements TeleportTravel {
         quoted -> afterQuote(ticket, quoted));
   }
 
-  /** Whether {@code player} is moving or paying in a teleport that has not finished. */
   boolean isBusy(UUID player) {
     return busy.containsKey(player) || bookkeepingFailed.contains(player);
   }
@@ -581,7 +572,10 @@ final class TeleportFlow implements TeleportTravel {
                 Say.error(ticket.payer(), Say.TELEPORT, EssentialsCopy.teleportPriceChanged());
               } else {
                 next(
-                    services.payments().charge(ticket.payer().getUniqueId(), finalQuote),
+                    services
+                        .payments()
+                        .charge(
+                            ticket.payer().getUniqueId(), ticket.mover().getUniqueId(), finalQuote),
                     ticket,
                     "charging a teleport",
                     charged -> afterCharge(ticket, charged, target));
@@ -696,8 +690,11 @@ final class TeleportFlow implements TeleportTravel {
         Say.success(mover, Say.TELEPORT, EssentialsCopy.teleportArrivedSimple());
       return;
     }
+    var arrived = runtime.time().instant();
+    var payer = ticket.payer().getUniqueId();
+    var saved = TeleportProof.save(mover, payment, arrived, proof);
     runtime.onMain(
-        services.payments().confirm(ticket.payer().getUniqueId(), payment),
+        saved.thenCompose(_ -> services.payments().confirm(payer, payment, arrived)),
         "recording teleport usage",
         done -> {
           release(ticket, true);
@@ -710,6 +707,7 @@ final class TeleportFlow implements TeleportTravel {
         },
         failure -> {
           bookkeepingFailed.add(ticket.payer().getUniqueId());
+          bookkeepingFailed.add(mover.getUniqueId());
           release(ticket, true);
           if (ticket.payer().isOnline()) {
             Say.error(ticket.payer(), Say.TELEPORT, EssentialsCopy.teleportBookkeepingFailed());
@@ -825,7 +823,9 @@ final class TeleportFlow implements TeleportTravel {
   }
 
   private Optional<Component> refusal(Ticket ticket, Location destination) {
-    if (services.sealed().isSealed(ticket.mover().getWorld())) {
+    if (services.sealed().sessions().occupied(ticket.mover().getUniqueId())
+        || services.sealed().sessions().occupied(ticket.payer().getUniqueId())
+        || services.sealed().isSealed(ticket.mover().getWorld())) {
       return Optional.of(Component.text(EssentialsCopy.teleportRefusedSealedOrigin()));
     }
     if (services.sealed().isSealed(destination)) {

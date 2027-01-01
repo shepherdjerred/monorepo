@@ -45,12 +45,23 @@ public final class TeleportPayments {
   private final TeleportPricer pricer;
   private final TeleportUsageStore usage;
   private final TeleportAttemptStore attempts;
+  private final ArrivalReader arrivals;
   private final Wallets wallets;
   private final InstantSource time;
   private final CompletableFuture<Void> loaded;
 
   /** Persistence ports used by a paid teleport. */
-  public record Stores(TeleportUsageStore usage, TeleportAttemptStore attempts) {}
+  public record Stores(
+      TeleportUsageStore usage, TeleportAttemptStore attempts, ArrivalReader arrivals) {
+    public Stores(TeleportUsageStore usage, TeleportAttemptStore attempts) {
+      this(usage, attempts, _ -> completedFuture(Optional.empty()));
+    }
+  }
+
+  @FunctionalInterface
+  public interface ArrivalReader {
+    CompletableFuture<Optional<String>> read(UUID mover);
+  }
 
   /** The quote and its durable attempt, if payment was needed. */
   public record Charge(UUID id, Quote quote, Optional<TeleportAttempt> attempt) {}
@@ -60,6 +71,7 @@ public final class TeleportPayments {
     this.pricer = pricer;
     this.usage = stores.usage();
     this.attempts = stores.attempts();
+    this.arrivals = stores.arrivals();
     this.wallets = wallets;
     this.time = time;
     this.loaded = recoverPending();
@@ -81,13 +93,21 @@ public final class TeleportPayments {
 
   /** Records the final quoted price, then takes crystals. Records no usage. */
   public CompletableFuture<Result<Charge, TeleportRefusal>> charge(UUID payer, Quote quote) {
-    return loaded.thenCompose(ready -> take(payer, quote));
+    return charge(payer, payer, quote);
+  }
+
+  public CompletableFuture<Result<Charge, TeleportRefusal>> charge(
+      UUID payer, UUID mover, Quote quote) {
+    return loaded.thenCompose(ready -> take(payer, mover, quote));
   }
 
   /** The player arrived: records the cooldown and any paid or daily-free arrival. */
   public CompletableFuture<Void> confirm(UUID payer, Charge charged) {
+    return confirm(payer, charged, time.instant());
+  }
+
+  public CompletableFuture<Void> confirm(UUID payer, Charge charged, Instant now) {
     var quote = charged.quote();
-    var now = time.instant();
     var freeSpawnDay =
         quote.dailyFreeSpawn()
             ? Optional.of(pricer.freeSpawnDay(now))
@@ -129,11 +149,17 @@ public final class TeleportPayments {
         : completedFuture(null);
   }
 
-  private CompletableFuture<Result<Charge, TeleportRefusal>> take(UUID payer, Quote quote) {
+  private CompletableFuture<Result<Charge, TeleportRefusal>> take(
+      UUID payer, UUID mover, Quote quote) {
     if (quote.cost() == 0) {
       return completedFuture(Result.ok(new Charge(UUID.randomUUID(), quote, Optional.empty())));
     }
-    var attempt = new TeleportAttempt(UUID.randomUUID(), payer, quote.kind(), quote.cost());
+    var attempt =
+        new TeleportAttempt(
+            UUID.randomUUID(),
+            new TeleportAttempt.Travelers(payer, mover),
+            quote.kind(),
+            quote.cost());
     return attempts
         .insert(attempt)
         .thenCompose(saved ->
@@ -168,8 +194,38 @@ public final class TeleportPayments {
   private CompletableFuture<Void> reconcile(TeleportAttempt attempt) {
     return wallets
         .receiptFor(attempt.id())
-        .thenCompose(
-            receipt -> receipt.isPresent() ? refund(attempt) : attempts.delete(attempt.id()));
+        .thenCompose(receipt ->
+            receipt.isPresent() ? reconcilePaid(attempt) : attempts.delete(attempt.id()));
+  }
+
+  public static String marker(Charge charge, Instant arrived) {
+    return charge.id()
+        + ":"
+        + arrived.toEpochMilli()
+        + ":"
+        + arrived.plus(charge.quote().cooldown()).toEpochMilli();
+  }
+
+  private CompletableFuture<Void> reconcilePaid(TeleportAttempt attempt) {
+    return arrivals
+        .read(attempt.mover())
+        .thenCompose(marker -> {
+          var matching = marker.filter(value -> value.startsWith(attempt.id() + ":"));
+          if (matching.isEmpty()) return refund(attempt);
+          var fields = matching.orElseThrow().split(":", -1);
+          if (fields.length != 3)
+            throw new IllegalStateException("Invalid teleport arrival marker");
+          var arrival = Instant.ofEpochMilli(Long.parseLong(fields[1]));
+          var until = Instant.ofEpochMilli(Long.parseLong(fields[2]));
+          return usage.confirm(
+              new Confirmation(
+                  attempt.payer(),
+                  attempt.id(),
+                  attempt.kind(),
+                  until,
+                  Optional.of(arrival),
+                  Optional.empty()));
+        });
   }
 
   private CompletableFuture<Void> refund(TeleportAttempt attempt) {

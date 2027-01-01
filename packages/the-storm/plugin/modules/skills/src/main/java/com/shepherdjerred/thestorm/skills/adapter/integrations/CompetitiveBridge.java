@@ -49,7 +49,7 @@ public final class CompetitiveBridge {
   }
 
   private void wireArenaPresence(ArenaPresence presence) {
-    runtime.setArenaParticipant(playerId -> presence.arenaOf(playerId).isPresent());
+    runtime.setArenaParticipant(presence::activeFighter);
     runtime.addActivityGuard((player, xpContext) ->
         presence.arenaOf(player.getUniqueId()).isEmpty() || isArenaAllowedSkill(xpContext.skill()));
   }
@@ -74,12 +74,8 @@ public final class CompetitiveBridge {
         continue;
       }
       var combatSkill = activeCombatSkill(player);
-      runtime.award(player, combatSkill, combatXp, SkillRuntime.XpContext.of(combatSkill, source));
-      runtime.award(
-          player,
-          Skill.ACROBATICS,
-          acrobaticsXp,
-          SkillRuntime.XpContext.of(Skill.ACROBATICS, source));
+      runtime.awardArenaMilestone(player, combatSkill, combatXp, source);
+      runtime.awardArenaMilestone(player, Skill.ACROBATICS, acrobaticsXp, source);
     }
   }
 

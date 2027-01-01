@@ -3,24 +3,21 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
+import com.shepherdjerred.thestorm.core.snapshot.PlayerSessions;
 import com.shepherdjerred.thestorm.spells.app.SpellScrolls;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.WorldCreator;
 import org.bukkit.block.BlockFace;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -54,10 +51,12 @@ final class SpellsModuleTest {
 
   private ServerMock server;
   private SpellsTestPlugin plugin;
+  private SpellBindMessages messages;
 
   @BeforeEach
   void start() throws InterruptedException {
     server = MockBukkit.mock();
+    messages = new SpellBindMessages(this::tick);
     server.addSimpleWorld("world");
     SpellsTestPlugin.directory = directory;
     plugin =
@@ -75,58 +74,13 @@ final class SpellsModuleTest {
 
   private void settle() throws InterruptedException {
     for (var tick = 0; tick < 40; tick++) {
-      server.getScheduler().performOneTick();
-      Thread.sleep(5);
+      tick();
     }
   }
 
-  /** Lines a bind heard while it waited for its outcome; {@link #said} returns them first. */
-  private final Map<UUID, List<String>> heard = new HashMap<>();
-
-  /**
-   * Binds a focus and ticks until the player hears the outcome, not just the "Binding your
-   * focus..." progress line: the bind saves asynchronously, so a fixed wait is too short on a busy
-   * machine.
-   */
-  private void bind(PlayerMock player, String spell) {
-    player.performCommand("spells bind " + spell);
-    var lines = heard.computeIfAbsent(player.getUniqueId(), id -> new ArrayList<>());
-    var start = lines.size();
-    try {
-      for (var tick = 0; tick < 2_000; tick++) {
-        server.getScheduler().performOneTick();
-        lines.addAll(drain(player));
-        if (lines.subList(start, lines.size()).stream()
-            .anyMatch(line -> !line.contains("Binding your focus"))) {
-          return;
-        }
-        Thread.sleep(5);
-      }
-    } catch (InterruptedException failure) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException("interrupted while waiting for a focus bind", failure);
-    }
-  }
-
-  private static String plain(Component component) {
-    return PlainTextComponentSerializer.plainText().serialize(component);
-  }
-
-  private List<String> said(PlayerMock player) {
-    var lines = new ArrayList<>(heard.getOrDefault(player.getUniqueId(), List.of()));
-    heard.remove(player.getUniqueId());
-    lines.addAll(drain(player));
-    return lines;
-  }
-
-  private static List<String> drain(PlayerMock player) {
-    var lines = new ArrayList<String>();
-    for (var message = player.nextComponentMessage();
-        message != null;
-        message = player.nextComponentMessage()) {
-      lines.add(plain(message));
-    }
-    return lines;
+  private void tick() throws InterruptedException {
+    server.getScheduler().performOneTick();
+    Thread.sleep(5);
   }
 
   private PlayerMock spellcaster(int level) {
@@ -158,9 +112,9 @@ final class SpellsModuleTest {
   void aSpellcasterBindsAFocusForASpellTheyKnow() {
     var player = spellcaster(1);
 
-    bind(player, "haste");
+    messages.bind(player, "haste");
 
-    assertThat(said(player)).anyMatch(line -> line.contains("haste focus is ready"));
+    assertThat(messages.said(player)).anyMatch(line -> line.contains("haste focus is ready"));
     var focus = focusIn(player);
     assertThat(plugin.services.require(SpellScrolls.class).spellOf(focus)).contains("haste");
   }
@@ -169,9 +123,9 @@ final class SpellsModuleTest {
   void aSpellAboveTheCastersTierCannotBeBound() {
     var player = spellcaster(1);
 
-    bind(player, "wall");
+    messages.bind(player, "wall");
 
-    assertThat(said(player)).anyMatch(line -> line.contains("You need Spellcaster II"));
+    assertThat(messages.said(player)).anyMatch(line -> line.contains("You need Spellcaster II"));
     assertThat(player.getInventory().contains(Material.PAPER)).isFalse();
   }
 
@@ -179,21 +133,21 @@ final class SpellsModuleTest {
   void aQuestSpellNeedsLearning() {
     var player = spellcaster(3);
 
-    bind(player, "blink");
-    assertThat(said(player)).anyMatch(line -> line.contains("not learned"));
+    messages.bind(player, "blink");
+    assertThat(messages.said(player)).anyMatch(line -> line.contains("not learned"));
 
     player.addAttachment(plugin, SpellScrolls.learnedPermission("blink"), true);
-    bind(player, "blink");
-    assertThat(said(player)).anyMatch(line -> line.contains("blink focus is ready"));
+    messages.bind(player, "blink");
+    assertThat(messages.said(player)).anyMatch(line -> line.contains("blink focus is ready"));
   }
 
   @Test
   void rebindingLeavesOneFocusAndKillsTheOldOne() {
     var player = spellcaster(1);
-    bind(player, "haste");
+    messages.bind(player, "haste");
     var first = focusIn(player).clone();
-    bind(player, "haste");
-    said(player);
+    messages.bind(player, "haste");
+    messages.said(player);
 
     var foci =
         Arrays.stream(player.getInventory().getStorageContents())
@@ -205,7 +159,7 @@ final class SpellsModuleTest {
     // A copy of the first focus (say, from a duplication glitch) crumbles when used.
     player.getInventory().addItem(ItemStack.of(Material.REDSTONE, 64));
     rightClick(player, first);
-    assertThat(said(player)).anyMatch(line -> line.contains("faded"));
+    assertThat(messages.said(player)).anyMatch(line -> line.contains("faded"));
     assertThat(player.getInventory().getItemInMainHand().isEmpty()).isTrue();
     assertThat(player.hasPotionEffect(PotionEffectType.SPEED)).isFalse();
   }
@@ -213,10 +167,10 @@ final class SpellsModuleTest {
   @Test
   void castingPaysReagentsAndStartsTheCooldown() {
     var player = spellcaster(1);
-    bind(player, "haste");
+    messages.bind(player, "haste");
     var focus = focusIn(player);
     player.getInventory().setItem(20, ItemStack.of(Material.REDSTONE, 20));
-    said(player);
+    messages.said(player);
 
     rightClick(player, focus);
 
@@ -230,22 +184,35 @@ final class SpellsModuleTest {
   }
 
   @Test
+  void aPendingBodySwapBlocksBindingAndScrollReadsEvenBeforeTeleport() {
+    var player = spellcaster(1);
+    plugin.sealed.sessions().register(PlayerSessions.Mode.CREATIVE, player.getUniqueId()::equals);
+
+    player.performCommand("spells bind haste");
+    assertThat(messages.said(player))
+        .anyMatch(line -> line.contains("Magic does not work in this world."));
+    assertThat(read(player, scroll("haste")).isCancelled()).isTrue();
+    assertThat(player.hasPotionEffect(PotionEffectType.SPEED)).isFalse();
+  }
+
+  @Test
   void nothingIsCastInASealedWorld() {
     var player = spellcaster(1);
-    bind(player, "haste");
+    messages.bind(player, "haste");
     var focus = focusIn(player);
     player.getInventory().setItem(20, ItemStack.of(Material.REDSTONE, 20));
     plugin.sealed.seal("arena");
     var arena = server.addSimpleWorld("arena");
     player.teleport(new Location(arena, 0.5, 5, 0.5));
-    said(player);
+    messages.said(player);
 
     rightClick(player, focus);
 
     assertThat(player.hasPotionEffect(PotionEffectType.SPEED)).isFalse();
     assertThat(player.getInventory().getItem(20)).isEqualTo(ItemStack.of(Material.REDSTONE, 20));
     assertThat(player.getCooldown(focus)).isZero();
-    assertThat(said(player)).anyMatch(line -> line.contains("Magic does not work in this world."));
+    assertThat(messages.said(player))
+        .anyMatch(line -> line.contains("Magic does not work in this world."));
   }
 
   @Test
@@ -255,38 +222,38 @@ final class SpellsModuleTest {
     var arena = new WorldMock(WorldCreator.ofKey(NamespacedKey.minecraft("arena")));
     server.addWorld(arena);
     player.teleport(new Location(arena, 0.5, 5, 0.5));
-    bind(player, "mark");
+    messages.bind(player, "mark");
     player.getInventory().setItem(20, ItemStack.of(Material.REDSTONE, 40));
     player.getInventory().setItem(21, ItemStack.of(Material.LAPIS_LAZULI, 20));
     var markFocus = focusIn(player);
     rightClick(player, markFocus);
     settle();
-    assertThat(said(player)).anyMatch(line -> line.contains("Marked"));
+    assertThat(messages.said(player)).anyMatch(line -> line.contains("Marked"));
 
     plugin.sealed.seal("arena");
     player.teleport(new Location(server.getWorld("world"), 100.5, 5, 100.5));
     player.getInventory().remove(markFocus);
-    bind(player, "recall");
+    messages.bind(player, "recall");
     var recall = focusIn(player);
-    said(player);
+    messages.said(player);
 
     rightClick(player, recall);
 
     assertThat(player.getWorld().getName()).isEqualTo("world");
     // Mark took 15 redstone; a refused Recall takes nothing more (foci share one item cooldown).
     assertThat(player.getInventory().getItem(20)).isEqualTo(ItemStack.of(Material.REDSTONE, 25));
-    assertThat(said(player))
+    assertThat(messages.said(player))
         .anyMatch(line -> line.contains("Your Mark lies in a world closed to magic."));
   }
 
   @Test
   void aPersistedMarkKeepsItsReservedPaymentWhenInventoryChanges() throws InterruptedException {
     var player = spellcaster(1);
-    bind(player, "mark");
+    messages.bind(player, "mark");
     var focus = focusIn(player);
     player.getInventory().setItem(20, ItemStack.of(Material.REDSTONE, 20));
     player.getInventory().setItem(21, ItemStack.of(Material.LAPIS_LAZULI, 20));
-    said(player);
+    messages.said(player);
 
     rightClick(player, focus);
     assertThat(player.getInventory().getItem(20)).isEqualTo(ItemStack.of(Material.REDSTONE, 5));
@@ -295,35 +262,35 @@ final class SpellsModuleTest {
     player.getInventory().setItem(21, null);
     settle();
 
-    assertThat(said(player)).anyMatch(line -> line.contains("Marked"));
+    assertThat(messages.said(player)).anyMatch(line -> line.contains("Marked"));
     assertThat(player.getCooldown(focus)).isPositive();
   }
 
   @Test
   void withoutReagentsNothingHappens() {
     var player = spellcaster(1);
-    bind(player, "haste");
-    said(player);
+    messages.bind(player, "haste");
+    messages.said(player);
 
     rightClick(player, focusIn(player));
 
     assertThat(player.hasPotionEffect(PotionEffectType.SPEED)).isFalse();
-    assertThat(said(player)).anyMatch(line -> line.contains("You need 15 redstone more"));
+    assertThat(messages.said(player)).anyMatch(line -> line.contains("You need 15 redstone more"));
   }
 
   @Test
   void someoneElsesFocusDoesNotCast() {
     var owner = spellcaster(1);
-    bind(owner, "haste");
+    messages.bind(owner, "haste");
     var focus = focusIn(owner);
     var thief = spellcaster(5);
     thief.getInventory().addItem(ItemStack.of(Material.REDSTONE, 64));
-    said(thief);
+    messages.said(thief);
 
     rightClick(thief, focus);
 
     assertThat(thief.hasPotionEffect(PotionEffectType.SPEED)).isFalse();
-    assertThat(said(thief)).anyMatch(line -> line.contains("bound to someone else"));
+    assertThat(messages.said(thief)).anyMatch(line -> line.contains("bound to someone else"));
   }
 
   @Test
@@ -333,7 +300,7 @@ final class SpellsModuleTest {
 
     for (var page = 1; ; page++) {
       player.performCommand("spells list " + page);
-      var lines = said(player);
+      var lines = messages.said(player);
       lines.stream()
           .filter(line -> line.startsWith(" "))
           .map(line -> line.strip().substring(0, line.strip().indexOf(' ')))
@@ -349,7 +316,7 @@ final class SpellsModuleTest {
     assertThat(listed)
         .containsExactlyElementsOf(Arrays.stream(SpellKind.values()).map(SpellKind::id).toList());
     player.performCommand("spells list 99");
-    assertThat(said(player)).anyMatch(line -> line.contains("There is no page 99"));
+    assertThat(messages.said(player)).anyMatch(line -> line.contains("There is no page 99"));
   }
 
   @Test
@@ -358,7 +325,7 @@ final class SpellsModuleTest {
 
     player.performCommand("magic ?");
 
-    assertThat(said(player))
+    assertThat(messages.said(player))
         .anyMatch(line -> line.contains("Open the spell menu on your Spellcaster tier."))
         .anyMatch(line -> line.contains("/spells list [page]"));
   }
@@ -381,7 +348,7 @@ final class SpellsModuleTest {
     var haste = SpellMenu.FIRST_SPELL + 2;
     assertThat(tierOne.spellAt(haste)).contains(SpellKind.HASTE);
     click(player, haste);
-    settleUntilHeard(player, "haste focus is ready");
+    messages.settleUntilHeard(player, "haste focus is ready");
 
     assertThat(plugin.services.require(SpellScrolls.class).spellOf(focusIn(player)))
         .contains("haste");
@@ -406,24 +373,6 @@ final class SpellsModuleTest {
                 InventoryAction.PICKUP_ALL));
   }
 
-  private void settleUntilHeard(PlayerMock player, String text) {
-    var lines = heard.computeIfAbsent(player.getUniqueId(), id -> new ArrayList<>());
-    try {
-      for (var tick = 0; tick < 2_000; tick++) {
-        server.getScheduler().performOneTick();
-        lines.addAll(drain(player));
-        if (lines.stream().anyMatch(line -> line.contains(text))) {
-          return;
-        }
-        Thread.sleep(5);
-      }
-    } catch (InterruptedException failure) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException("interrupted while waiting for " + text, failure);
-    }
-    fail("%s never heard %s", player.getName(), text);
-  }
-
   /** Another plugin that cancels every read after the spells module has prepared it. */
   static final class Veto implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -433,6 +382,7 @@ final class SpellsModuleTest {
   }
 
   private PlayerItemConsumeEvent read(PlayerMock player, ItemStack scroll) {
+    player.getInventory().setItemInMainHand(scroll);
     var event = new PlayerItemConsumeEvent(player, scroll, EquipmentSlot.HAND);
     server.getPluginManager().callEvent(event);
     return event;
@@ -440,6 +390,37 @@ final class SpellsModuleTest {
 
   private ItemStack scroll(String spell) {
     return plugin.services.require(SpellScrolls.class).scroll(spell, 1).orElseThrow();
+  }
+
+  @Test
+  void readingDoesNotActivateTheTargetBlockOrBypassAUseVeto() {
+    var reader = server.addPlayer();
+    var scroll = scroll("haste");
+    var block = reader.getLocation().getBlock();
+    var click =
+        new PlayerInteractEvent(
+            reader, Action.RIGHT_CLICK_BLOCK, scroll, block, BlockFace.UP, EquipmentSlot.HAND);
+    server.getPluginManager().callEvent(click);
+    assertThat(click.useInteractedBlock()).isEqualTo(Event.Result.DENY);
+    assertThat(click.useItemInHand()).isNotEqualTo(Event.Result.DENY);
+    click.setUseItemInHand(Event.Result.DENY);
+    server.getPluginManager().callEvent(click);
+    assertThat(click.useItemInHand()).isEqualTo(Event.Result.DENY);
+  }
+
+  @Test
+  void aScrollMustBeHeldAndConsumableToCast() {
+    var reader = server.addPlayer();
+    var scroll = scroll("haste");
+    reader.getInventory().setItemInMainHand(ItemStack.of(Material.PAPER));
+    var event = new PlayerItemConsumeEvent(reader, scroll, EquipmentSlot.HAND);
+    server.getPluginManager().callEvent(event);
+    assertThat(event.isCancelled()).isTrue();
+    assertThat(reader.hasPotionEffect(PotionEffectType.SPEED)).isFalse();
+
+    reader.setGameMode(GameMode.CREATIVE);
+    assertThat(read(reader, scroll).isCancelled()).isTrue();
+    assertThat(reader.hasPotionEffect(PotionEffectType.SPEED)).isFalse();
   }
 
   @Test
@@ -468,7 +449,7 @@ final class SpellsModuleTest {
   @Test
   void aFocusIsNotAScroll() {
     var player = spellcaster(1);
-    bind(player, "haste");
+    messages.bind(player, "haste");
 
     assertThat(read(player, focusIn(player)).isCancelled()).isTrue();
   }
@@ -476,7 +457,7 @@ final class SpellsModuleTest {
   @Test
   void bindingIntoAFullInventoryIsRefusedBeforeAnythingIsRemoved() {
     var player = spellcaster(1);
-    bind(player, "haste");
+    messages.bind(player, "haste");
     var focus = focusIn(player);
     // Move the focus to the ender chest and fill the backpack.
     player.getInventory().remove(focus);
@@ -484,18 +465,18 @@ final class SpellsModuleTest {
     for (var slot = 0; slot < 36; slot++) {
       player.getInventory().setItem(slot, ItemStack.of(Material.DIRT, 64));
     }
-    said(player);
+    messages.said(player);
 
-    bind(player, "haste");
+    messages.bind(player, "haste");
 
-    assertThat(said(player)).anyMatch(line -> line.contains("Make room"));
+    assertThat(messages.said(player)).anyMatch(line -> line.contains("Make room"));
     assertThat(player.getEnderChest().contains(focus)).isTrue();
   }
 
   @Test
   void rebindingIntoAFullInventoryReusesTheOldFocusSlot() {
     var player = spellcaster(1);
-    bind(player, "haste");
+    messages.bind(player, "haste");
     var old = focusIn(player);
     for (var slot = 0; slot < 36; slot++) {
       var item = player.getInventory().getItem(slot);
@@ -503,11 +484,11 @@ final class SpellsModuleTest {
         player.getInventory().setItem(slot, ItemStack.of(Material.DIRT, 64));
       }
     }
-    said(player);
+    messages.said(player);
 
-    bind(player, "haste");
+    messages.bind(player, "haste");
 
-    assertThat(said(player)).anyMatch(line -> line.contains("haste focus is ready"));
+    assertThat(messages.said(player)).anyMatch(line -> line.contains("haste focus is ready"));
     assertThat(focusIn(player)).isNotEqualTo(old);
   }
 

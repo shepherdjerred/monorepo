@@ -19,7 +19,8 @@ final class RestoreMarkerTest {
         new Experience(12, 0.25f, 300),
         ItemData.of(new byte[] {1, 2, 3}),
         List.of(),
-        Instant.parse("2026-09-25T12:00:00Z"));
+        Instant.parse("2026-09-25T12:00:00Z"),
+        "");
   }
 
   @Test

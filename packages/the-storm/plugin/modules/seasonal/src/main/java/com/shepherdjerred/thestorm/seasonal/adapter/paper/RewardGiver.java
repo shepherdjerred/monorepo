@@ -209,8 +209,38 @@ final class RewardGiver {
   }
 
   /** Gives the prepared items after all keyed crystal transfers have completed. Main thread. */
-  void give(Player player, List<ItemStack> items) {
-    items.forEach(item -> hand(player, item));
+  boolean give(Player player, List<ItemStack> items) {
+    var inventory = player.getInventory();
+    var contents =
+        java.util.Arrays.stream(inventory.getStorageContents())
+            .map(stack -> stack == null ? ItemStack.empty() : stack.clone())
+            .toArray(ItemStack[]::new);
+    for (var item : items) {
+      if (!insert(contents, item)) return false;
+    }
+    inventory.setStorageContents(contents);
+    return true;
+  }
+
+  private static boolean insert(ItemStack[] contents, ItemStack item) {
+    var left = item.getAmount();
+    for (int i = 0; i < contents.length && left > 0; i++) {
+      var current = contents[i];
+      if (current.isSimilar(item)) {
+        int added =
+            Math.clamp(left, 0, Math.max(0, current.getMaxStackSize() - current.getAmount()));
+        contents[i] = current.asQuantity(current.getAmount() + added);
+        left -= added;
+      }
+    }
+    for (int i = 0; i < contents.length && left > 0; i++) {
+      if (contents[i].isEmpty()) {
+        int added = Math.min(left, item.getMaxStackSize());
+        contents[i] = item.asQuantity(added);
+        left -= added;
+      }
+    }
+    return left == 0;
   }
 
   private CompletableFuture<Optional<EconomyError>> pay(
@@ -243,12 +273,6 @@ final class RewardGiver {
               case Result.Ok<Receipt, EconomyError> _ -> Optional.<EconomyError>empty();
               case Result.Err<Receipt, EconomyError>(var error) -> Optional.of(error);
             });
-  }
-
-  private static void hand(Player player, ItemStack stack) {
-    for (var overflow : player.getInventory().addItem(stack).values()) {
-      player.getWorld().dropItemNaturally(player.getEyeLocation(), overflow);
-    }
   }
 
   /** Bukkit lookups for content names, failing loudly on a name the server does not know. */

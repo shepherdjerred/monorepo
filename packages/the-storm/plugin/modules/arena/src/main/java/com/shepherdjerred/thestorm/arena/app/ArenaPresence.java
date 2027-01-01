@@ -22,6 +22,11 @@ public interface ArenaPresence extends com.shepherdjerred.thestorm.core.world.Ar
    */
   Optional<String> arenaOf(UUID player);
 
+  /** Whether this player is actively fighting a Mob Arena wave and may earn combat skill XP. */
+  default boolean activeFighter(UUID player) {
+    return false;
+  }
+
   /**
    * Whether {@code location} lies in an arena where a game is under way. Players who are not in
    * that game may not teleport there (the arena refuses it); other modules can check first to

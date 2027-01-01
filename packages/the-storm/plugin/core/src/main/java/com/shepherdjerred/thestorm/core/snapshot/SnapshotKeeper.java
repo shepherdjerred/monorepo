@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -19,25 +20,14 @@ import org.jspecify.annotations.Nullable;
 /**
  * The crash-safe lifecycle of one game's snapshots. Main thread only.
  *
- * <p>Joining takes the snapshot and empties the player in the same tick, keeping the snapshot in
- * the book, then stores it; if storing fails the player is put back from memory. Restoring puts the
- * snapshot back with a matching player-data {@link RestoreMarker} and saves the player's data
- * through the shared {@link SavedPlayerData} (at most one player file a tick, server-wide), then
- * reads the saved file back off the main thread. Only once a fully read file on disk holds the
- * snapshot's marker is the database row marked restored and deleted; the marker and the belongings
- * reach disk in the same atomic file replace, so the row is never retired while the belongings
- * could still be lost. If the file cannot be confirmed after a few retries the player is {@link
- * SnapshotBook.Refusal#CLEANUP_STALLED stalled} and a later login proves the restore instead, as it
- * does when the server's player data cannot be read back at all. A game module owns one keeper over
- * its own {@link SnapshotStore} and marker key, and layers whatever else it hands out on top of the
- * {@link Outcome} each call reports.
+ * <p>Persist before wiping. Recovery writes the body and {@link RestoreMarker} together through
+ * {@link SavedPlayerData}. Retire the database row only when a read from disk or a fresh login
+ * proves that both survived. Unconfirmed restores remain frozen until retry or login.
  */
 public final class SnapshotKeeper {
 
-  /** How many times marking a restored snapshot is tried. */
   private static final int MARK_ATTEMPTS = 6;
 
-  /** The waits before reading back again, after the first check failed. */
   static final List<Duration> CONFIRM_RETRIES =
       List.of(
           Duration.ofSeconds(1),
@@ -64,16 +54,7 @@ public final class SnapshotKeeper {
     NOTHING
   }
 
-  /**
-   * What the keeper works with.
-   *
-   * @param plugin the owning plugin, for its logger and server
-   * @param scheduler main-thread scheduling, for retries and completing futures
-   * @param time the clock snapshots are stamped with
-   * @param store the module's stored snapshots
-   * @param marker the module's player-data marker
-   * @param saved the server's saved player data, to confirm a restore without a new login
-   */
+  /** Dependencies for persistence and main-thread recovery. */
   public record Parts(
       Plugin plugin,
       Scheduler scheduler,
@@ -97,7 +78,16 @@ public final class SnapshotKeeper {
   private final Map<UUID, Runnable> waiting = new HashMap<>();
   private SnapshotBook book = SnapshotBook.UNLOADED;
 
-  public SnapshotKeeper(Parts parts) {
+  private final PlayerSessions sessions;
+  private final Predicate<Player> admit;
+
+  public SnapshotKeeper(
+      Parts parts, PlayerSessions sessions, PlayerSessions.Mode mode, Predicate<UUID> pending) {
+    this.sessions = sessions;
+    sessions.registerBook(() -> book.loaded());
+    this.admit =
+        sessions.admission(
+            mode, id -> restoring.contains(id) || book.refusal(id).isPresent(), pending);
     this.plugin = parts.plugin();
     this.scheduler = parts.scheduler();
     this.time = parts.time();
@@ -121,12 +111,19 @@ public final class SnapshotKeeper {
                   if (!stored.isEmpty()) {
                     logger().warn("{} snapshots were left by the last run", stored.size());
                   }
-                  loaded.run();
+                  sessions.whenReady(() -> guarded("recovering online players", loaded));
                 },
                 scheduler.mainThread())
-            .whenComplete((ignored, failure) -> {
-              if (failure != null) logger().error("Could not read snapshots", failure);
-            });
+            .whenCompleteAsync(
+                (ignored, failure) -> {
+                  if (failure == null) return;
+                  logger().error("Could not read snapshots or recover players", failure);
+                  if (!book.loaded()) {
+                    var _ =
+                        scheduler.runOnMainThreadLater(Duration.ofSeconds(5), () -> load(loaded));
+                  }
+                },
+                scheduler.mainThread());
   }
 
   /** Whether {@code player} logged in since the plugin started, so their data came from disk. */
@@ -153,11 +150,7 @@ public final class SnapshotKeeper {
     scheduler.runOnMainThread(() -> guarded("rechecking the restore of " + player, then));
   }
 
-  /**
-   * Takes a snapshot for {@code scope} and empties the player in this same tick, then stores the
-   * snapshot. {@code done} runs on the main thread with whether it was stored; if not, the player
-   * has already been put back from memory.
-   */
+  /** Persist before wiping. Failed writes leave the original inventory in place. */
   public void capture(Player player, String scope, Consumer<Boolean> done) {
     capture(player, scope, false, result -> done.accept(result.isPresent()));
   }
@@ -172,16 +165,14 @@ public final class SnapshotKeeper {
 
   private void capture(
       Player player, String scope, boolean frozen, Consumer<Optional<ItemData>> done) {
-    if (!PlayerStates.settle(player)) {
+    if (!admit.test(player)) {
       done.accept(Optional.empty());
       return;
     }
     var snapshot = PlayerStates.capture(player, scope, time.instant());
     loadedFromStore.remove(player.getUniqueId());
     book = book.withHeld(snapshot);
-    if (!frozen) {
-      PlayerStates.wipe(player, player.getGameMode());
-    }
+    sessions.freeze(snapshot.player());
     var _ =
         store
             .save(snapshot)
@@ -189,7 +180,14 @@ public final class SnapshotKeeper {
                 (stored, failure) ->
                     guarded(
                         "finishing the join of " + player.getName(),
-                        () -> stored(player, snapshot, failure, done)),
+                        () -> {
+                          if (snapshot.equals(book.held().get(snapshot.player()))) {
+                            sessions.thaw(snapshot.player());
+                            if (failure == null && !frozen && player.isOnline() && !player.isDead())
+                              PlayerStates.wipe(player, player.getGameMode());
+                          }
+                          stored(player, snapshot, failure, done);
+                        }),
                 scheduler.mainThread());
   }
 
@@ -199,13 +197,19 @@ public final class SnapshotKeeper {
       @Nullable Throwable failure,
       Consumer<Optional<ItemData>> done) {
     if (failure == null) {
-      done.accept(Optional.of(snapshot.inventory()));
+      // An exit or disconnect may have restored this snapshot before the write completed.
+      done.accept(
+          player.isOnline()
+                  && !player.isDead()
+                  && snapshot.equals(book.held().get(snapshot.player()))
+              ? Optional.of(snapshot.inventory())
+              : Optional.empty());
       return;
     }
     logger()
         .error("Could not store the snapshot of {}; putting them back", player.getName(), failure);
-    if (player.isOnline() && snapshot.equals(book.held().get(player.getUniqueId()))) {
-      restoreFailedCapture(player);
+    if (snapshot.equals(book.held().get(snapshot.player()))) {
+      book = book.take(snapshot.player()).book().cleaned(snapshot.player());
     }
     done.accept(Optional.empty());
   }
@@ -225,6 +229,7 @@ public final class SnapshotKeeper {
 
   private Outcome restore(Player player, boolean loadedFromDisk) {
     var id = player.getUniqueId();
+    if (sessions.unavailable(id)) return Outcome.PROOF_PENDING;
     if (!book.holds(id)) {
       return Outcome.NOTHING;
     }
@@ -247,42 +252,45 @@ public final class SnapshotKeeper {
     }
     awaitProof(snapshot);
     PlayerStates.discardHeld(player);
-    applyMarked(player, snapshot);
-    return Outcome.RESTORED;
+    return applyMarked(player, snapshot) ? Outcome.RESTORED : Outcome.PROOF_PENDING;
   }
 
   private void awaitProof(Snapshot snapshot) {
+    sessions.freeze(snapshot.player());
     book = book.take(snapshot.player()).book();
     loadedFromStore.remove(snapshot.player());
     awaitingProof.put(snapshot.player(), snapshot);
-  }
-
-  private void restoreFailedCapture(Player player) {
-    var id = player.getUniqueId();
-    var taken = book.take(id);
-    book = taken.book().cleaned(id);
-    restoring.add(id);
-    try {
-      taken.snapshot().ifPresent(snapshot -> apply(player, snapshot));
-    } finally {
-      restoring.remove(id);
-    }
   }
 
   /**
    * Applies {@code snapshot} and records its marker, flagging the player as restoring meanwhile,
    * then saves and confirms the player's data.
    */
-  private void applyMarked(Player player, Snapshot snapshot) {
+  private boolean applyMarked(Player player, Snapshot snapshot) {
     var id = player.getUniqueId();
     restoring.add(id);
     try {
-      apply(player, snapshot);
+      sessions.thaw(id);
+      if (!PlayerStates.apply(player, snapshot, plugin.getServer())) {
+        logger().error("Restore vetoed for {}, retaining snapshot", id);
+        var _ =
+            scheduler.runOnMainThreadLater(
+                Duration.ofSeconds(2),
+                () -> {
+                  if (player.isOnline()
+                      && !player.isDead()
+                      && snapshot.equals(awaitingProof.get(id))
+                      && !marker.matches(player, snapshot)) applyMarked(player, snapshot);
+                });
+        return false;
+      }
       marker.record(player, snapshot);
     } finally {
+      sessions.freeze(id);
       restoring.remove(id);
     }
     confirm(player, snapshot, 0);
+    return true;
   }
 
   /**
@@ -433,6 +441,7 @@ public final class SnapshotKeeper {
     if (failure == null) {
       marking.remove(id);
       awaitingProof.remove(id);
+      sessions.thaw(id);
       book = book.cleaned(id);
       var name = player.getName();
       var _ =
@@ -443,6 +452,7 @@ public final class SnapshotKeeper {
                   logger().error("Could not delete the restored snapshot of {}", name, error);
               });
       settled(id);
+      sessions.returned(id);
       return;
     }
     if (attempt >= MARK_ATTEMPTS) {
@@ -479,6 +489,7 @@ public final class SnapshotKeeper {
     if (loadedFromDisk) {
       joinedFromDisk.add(id);
     }
+    if (sessions.unavailable(id)) return Outcome.PROOF_PENDING;
     var pending = awaitingProof.get(id);
     if (pending != null) {
       if (loadedFromDisk && marker.matches(player, pending)) {
@@ -491,10 +502,7 @@ public final class SnapshotKeeper {
     return restore(player, loadedFromDisk);
   }
 
-  /**
-   * The player respawned: true if their restore waited for it, in which case the game recovers them
-   * now.
-   */
+  /** Whether the game should resume a deferred restore on this respawn. */
   public boolean respawned(UUID player) {
     return restoreOnRespawn.remove(player);
   }
@@ -507,16 +515,6 @@ public final class SnapshotKeeper {
   /** Whether {@code player} has a snapshot waiting to be restored. */
   public boolean holds(UUID player) {
     return book.holds(player);
-  }
-
-  private void apply(Player player, Snapshot snapshot) {
-    if (!PlayerStates.apply(player, snapshot, plugin.getServer())) {
-      logger()
-          .error(
-              "{}'s snapshot names world {}, which is gone; they stay where they are",
-              player.getName(),
-              snapshot.position().world());
-    }
   }
 
   private ComponentLogger logger() {

@@ -50,19 +50,19 @@ final class JooqStoresTest {
   }
 
   private static Snapshot snapshot(UUID player, List<EffectRecord> effects) {
+    var origin = new Position("world", 12.5, 64, -3.25, 90.5f, -10f);
+    var condition = new Vitals.Condition(13.5, 17, 3.5f, 1.25f);
+    var survivalState = "1|" + new UUID(4, 5) + "|" + new UUID(6, 7) + "|2|4.0|280|0|8|2.0|1|9|0.2";
     return new Snapshot(
         player,
         "rwf",
-        new Position("world", 12.5, 64, -3.25, 90.5f, -10f),
-        new Vitals(
-            new Vitals.Condition(13.5, 17, 3.5f, 1.25f),
-            "ADVENTURE",
-            new Vitals.Flight(true, true, 0.35f),
-            13),
+        origin,
+        new Vitals(condition, "ADVENTURE", new Vitals.Flight(true, true, 0.35f), 13),
         new Experience(30, 0.5f, 1395),
         ItemData.of(new byte[] {10, 20, 30, 40}),
         effects,
-        T0);
+        T0,
+        survivalState);
   }
 
   private static MatchStore.MatchRow match(UUID id) {

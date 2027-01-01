@@ -151,7 +151,18 @@ public final class SeasonalPaper implements Listener {
             sealed,
             context.analytics());
     var analytics = context.analytics();
-    var deliveries = new Deliveries(runtime, giver, services.find(TitleGrants.class));
+    var deliveries =
+        new Deliveries(
+            runtime,
+            giver,
+            services.find(TitleGrants.class),
+            com.shepherdjerred.thestorm.core.snapshot.DeliveryProof.paced(context));
+    sealed
+        .sessions()
+        .onReturn(id -> {
+          var online = server.getPlayer(id);
+          if (online != null && runtime.live().live()) deliveries.deliver(online);
+        });
     var bars = new GoalBars(runtime, context.hud().bossBars());
     var contributions =
         new Contributions(runtime, bars, deliveries, services.find(DiscordRelay.class));
@@ -296,6 +307,7 @@ public final class SeasonalPaper implements Listener {
 
   @EventHandler
   public void onQuit(PlayerQuitEvent event) {
+    deliveries.quit(event.getPlayer().getUniqueId());
     doors.forget(event.getPlayer());
     hunts.forget(event.getPlayer());
     bars.forget(event.getPlayer());

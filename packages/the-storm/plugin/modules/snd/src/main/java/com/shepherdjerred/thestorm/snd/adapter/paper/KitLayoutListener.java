@@ -5,7 +5,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -28,23 +27,20 @@ final class KitLayoutListener implements Listener {
 
   @EventHandler(priority = EventPriority.LOWEST)
   void onClick(InventoryClickEvent event) {
-    if (!(event.getView().getTopInventory().getHolder() instanceof KitLayoutMenu)) {
-      return;
-    }
-    var raw = event.getRawSlot();
-    var inside = raw >= 0 && raw < KitLayoutMenu.SIZE;
-    if (!inside || !plain(event.getAction()) || raw == KitLayoutMenu.FUSE) {
-      event.setCancelled(true);
+    if (!(event.getView().getTopInventory().getHolder() instanceof KitLayoutMenu menu)) return;
+    event.setCancelled(true);
+    if (event.getWhoClicked() instanceof Player player
+        && menu.owns(player)
+        && event.getClick() == org.bukkit.event.inventory.ClickType.LEFT
+        && player.getItemOnCursor().isEmpty()) {
+      menu.select(event.getRawSlot());
     }
   }
 
   @EventHandler(priority = EventPriority.LOWEST)
   void onDrag(InventoryDragEvent event) {
-    if (event.getView().getTopInventory().getHolder() instanceof KitLayoutMenu
-        && event.getRawSlots().stream()
-            .anyMatch(raw -> raw >= KitLayoutMenu.SIZE || raw == KitLayoutMenu.FUSE)) {
+    if (event.getView().getTopInventory().getHolder() instanceof KitLayoutMenu)
       event.setCancelled(true);
-    }
   }
 
   @EventHandler
@@ -53,12 +49,7 @@ final class KitLayoutListener implements Listener {
         || !(event.getPlayer() instanceof Player player)) {
       return;
     }
-    // Whatever the cursor still holds goes back into the editor before it is read.
-    var cursor = player.getItemOnCursor();
-    if (!cursor.isEmpty()) {
-      var _ = menu.getInventory().addItem(cursor);
-      player.setItemOnCursor(null);
-    }
+    if (!menu.owns(player)) return;
     var layout = menu.read(keys);
     if (layout.isEmpty()) {
       Texts.error(player, SndCopy.kitMenuLayoutMissingItem(menu.kit().name()));
@@ -75,22 +66,5 @@ final class KitLayoutListener implements Listener {
             Texts.error(player, SndCopy.kitMenuLayoutSaveFailed(menu.kit().name()));
           }
         });
-  }
-
-  /** Whether {@code action} only moves items within one inventory, one click at a time. */
-  static boolean plain(InventoryAction action) {
-    return switch (action) {
-      case PICKUP_ALL,
-          PICKUP_HALF,
-          PICKUP_ONE,
-          PICKUP_SOME,
-          PLACE_ALL,
-          PLACE_ONE,
-          PLACE_SOME,
-          SWAP_WITH_CURSOR,
-          NOTHING ->
-          true;
-      default -> false;
-    };
   }
 }

@@ -369,6 +369,38 @@ final class TeleportPaymentsTest {
   }
 
   @Test
+  void arrivalSavedBeforeConfirmationRetainsTheChargeAndOriginalCooldown() {
+    wallets.deposit(WALLET, 100);
+    var mover = UUID.randomUUID();
+    var quote = ok(payments.quote(PLAYER, TeleportKind.HOME, Exemptions.NONE).join());
+    var charge = okCharge(payments.charge(PLAYER, mover, quote).join());
+    var arrived = clock.instant();
+    var marker = TeleportPayments.marker(charge, arrived);
+    clock.advance(Duration.ofMinutes(1));
+    var recovered =
+        new TeleportPayments(
+            new TeleportPricer(pricing()),
+            new TeleportPayments.Stores(
+                usage,
+                attempts,
+                id -> {
+                  assertThat(id).isEqualTo(mover);
+                  return completedFuture(Optional.of(marker));
+                }),
+            wallets,
+            clock);
+    recovered.loaded().join();
+
+    assertThat(wallets.balanceOf(WALLET)).isEqualTo(75);
+    assertThat(wallets.receipts()).hasSize(1);
+    assertThat(attempts.attempts).isEmpty();
+    var saved = java.util.Objects.requireNonNull(usage.usage.get(PLAYER));
+    assertThat(saved.paidArrivals()).containsExactly(arrived);
+    assertThat(saved.cooldownUntil())
+        .containsEntry(TeleportKind.HOME, arrived.plus(quote.cooldown()));
+  }
+
+  @Test
   void startupDiscardsAnObligationWithNoLedgerCharge() {
     var attempt = new TeleportAttempt(UUID.randomUUID(), PLAYER, TeleportKind.HOME, 25);
     attempts.attempts.put(attempt.id(), attempt);

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.skills.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.counters.GameCounter;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.ArenaSessions.Duel;
 import com.shepherdjerred.thestorm.skills.domain.AbilityRules;
@@ -126,7 +127,7 @@ public final class AbilityManager implements Listener {
       return;
     }
     var item = player.getInventory().getItemInMainHand();
-    if (item.getType().name().endsWith("_AXE")) {
+    if (!CustomItems.isRestricted(item) && item.getType().name().endsWith("_AXE")) {
       arm(player, Skill.AXES);
     }
   }
@@ -305,6 +306,9 @@ public final class AbilityManager implements Listener {
   }
 
   Optional<Skill> skillForTool(Player player, ItemStack item, @Nullable Block clickedBlock) {
+    if (CustomItems.isRestricted(item)) {
+      return Optional.empty();
+    }
     var material = item.getType();
     if (material.isAir()) {
       return Optional.of(Skill.UNARMED);
@@ -325,7 +329,7 @@ public final class AbilityManager implements Listener {
     if (name.endsWith("_SWORD")) {
       return Optional.of(Skill.SWORDS);
     }
-    return specialToolSkill(material);
+    return SkillActivities.specialToolSkill(material);
   }
 
   private Optional<Skill> resolveAxeSkill(Player player, @Nullable Block clickedBlock) {
@@ -341,17 +345,6 @@ public final class AbilityManager implements Listener {
       return Optional.of(Skill.AXES);
     }
     return Optional.of(Skill.WOODCUTTING);
-  }
-
-  private static Optional<Skill> specialToolSkill(Material material) {
-    return switch (material) {
-      case FISHING_ROD -> Optional.of(Skill.FISHING);
-      case BOW, CROSSBOW -> Optional.of(Skill.ARCHERY);
-      case MACE -> Optional.of(Skill.AXES);
-      case BONE, LEAD -> Optional.of(Skill.TAMING);
-      case TRIDENT -> Optional.of(Skill.SEAFARING);
-      default -> Optional.empty();
-    };
   }
 
   private Optional<ActiveAbility> resolveAbility(UUID playerId, Skill skill) {
@@ -473,11 +466,15 @@ public final class AbilityManager implements Listener {
   }
 
   private boolean canReady(Player player) {
-    return runtime.survival(player) || runtime.arenas.duelSkills(player.getUniqueId());
+    return runtime.combatEligible(player) || runtime.arenas.duelSkills(player.getUniqueId());
   }
 
   private boolean canActivate(Player player, Skill skill) {
-    if (runtime.survival(player)) return runtime.preferences(player.getUniqueId()).skillsEnabled();
+    if (runtime.combatEligible(player)
+        && (!runtime.inArena(player)
+            || skill.category() == SkillCategory.COMBAT
+            || skill == Skill.ACROBATICS))
+      return runtime.preferences(player.getUniqueId()).skillsEnabled();
     return switch (skill) {
       case SWORDS, AXES, ARCHERY, UNARMED -> runtime.arenas.duelSkills(player.getUniqueId());
       default -> false;

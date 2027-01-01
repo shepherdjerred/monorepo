@@ -33,7 +33,8 @@ final class MenuListener implements Listener {
     }
     var click = event.getClick();
     if (event.getWhoClicked() instanceof Player player
-        && (click.isLeftClick() || click.isRightClick())) {
+        && (click.isLeftClick() || click.isRightClick())
+        && holder.reserve(player, slot)) {
       // Paper forbids opening or closing inventories during InventoryClickEvent.
       scheduler.runOnMainThread(() -> {
         if (player.isOnline() && top.equals(player.getOpenInventory().getTopInventory())) {

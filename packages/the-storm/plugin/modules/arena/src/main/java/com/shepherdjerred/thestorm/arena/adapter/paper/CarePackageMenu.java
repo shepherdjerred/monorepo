@@ -51,7 +51,7 @@ final class CarePackageMenu {
     this.server = server;
   }
 
-  boolean isMenu(@Nullable Inventory inventory) {
+  static boolean isMenu(@Nullable Inventory inventory) {
     return inventory != null && inventory.getHolder() instanceof Holder;
   }
 
