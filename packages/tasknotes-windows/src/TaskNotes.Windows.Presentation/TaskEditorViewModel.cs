@@ -29,6 +29,7 @@ namespace TaskNotes.Windows.Presentation
         /// <summary>Native token suggestions come from the current core projection, never a second taxonomy store.</summary>
         public IReadOnlyList<string> TokenSuggestions(string field, string text)
         {
+            ArgumentNullException.ThrowIfNull(text);
             var options = field switch
             {
                 "projects" => _store.State.Projects,
@@ -70,7 +71,7 @@ namespace TaskNotes.Windows.Presentation
         private bool _loading;
         private bool _disposed;
         private long _draftGeneration;
-        private readonly SemaphoreSlim _commits = new(1, 1);
+        private readonly AsyncSerialGate _commits = new();
         private long _ownerGeneration;
         private bool _isCommitting;
         private string? _commitError;
@@ -662,10 +663,8 @@ namespace TaskNotes.Windows.Presentation
             OnPropertyChanged(nameof(PriorityColorWarning));
         }
 
-        private static string? BlankAsNull(string? value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        }
+        private static string? BlankAsNull(string? value) =>
+            string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
         private static IReadOnlyList<string> SplitValues(string value)
         {

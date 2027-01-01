@@ -55,6 +55,7 @@ public sealed class FacetNoticeAuthority
     /// <summary>Check current request, profile and engine ownership at the point of presentation.</summary>
     public bool Owns(FacetNoticeOwner owner, string? selectedProfileId)
     {
+        ArgumentNullException.ThrowIfNull(owner);
         lock (_gate)
             return !_closed
                 && owner == _owner

@@ -23,6 +23,7 @@ public sealed class PresentationTokens
     /// <summary>Read a numeric role from the validated contract.</summary>
     public double Number(params string[] path)
     {
+        ArgumentNullException.ThrowIfNull(path);
         JsonElement value = _tokens;
         foreach (string key in path)
             value = value.GetProperty(key);

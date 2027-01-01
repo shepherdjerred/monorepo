@@ -64,6 +64,7 @@ public sealed class FeedbackPolicy
         bool sounds
     )
     {
+        ArgumentNullException.ThrowIfNull(feedback);
         lock (_gate)
         {
             if (

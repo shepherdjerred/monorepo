@@ -20,6 +20,7 @@ public sealed class DependencyEditorRow : ObservableObject
     /// <summary>Loads a record or creates a draft requiring an explicit relationship choice.</summary>
     public DependencyEditorRow(JsonElement? original, IReadOnlyList<WorkflowChoice> choices)
     {
+        ArgumentNullException.ThrowIfNull(choices);
         _choices = choices;
         _metadataReady = choices.Count > 0;
         _original = original?.Clone();
