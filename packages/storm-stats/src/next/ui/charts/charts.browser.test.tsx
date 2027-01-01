@@ -288,6 +288,25 @@ test("columns that go down give their parts and both totals", async () => {
   await expectAccessible();
 });
 
+test("a lone series that goes down is read with its value and side", async () => {
+  await open(
+    <Panel title="One way down">
+      <ColumnChart
+        label="Sample spent only"
+        series={[{ name: "Shops", direction: "down", points: points(25) }]}
+      />
+    </Panel>,
+    "light",
+    1440,
+  );
+  const column = page.getByRole("img", { name: "Nov 1, 2026: Spent 25" });
+  await expect.element(column).toBeInTheDocument();
+  await column.hover();
+  await expect
+    .element(page.getByRole("tooltip"))
+    .toHaveTextContent("Nov 1, 2026: Spent 25");
+});
+
 test("a sparkline is named by its first and last values", async () => {
   await open(
     <Panel title="Price">

@@ -1,1 +1,216 @@
 /* The economy pages only. Shared styles are in next/styles/. */
+.economyFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.stormStatTiles + .economyFilters {
+  margin-top: 16px;
+}
+
+.economyFilters p {
+  margin: 0;
+}
+
+.economyFilters b {
+  color: var(--storm-text-color);
+}
+
+.economyNote {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+.economyPrices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.economyPrices li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Who holds the crystals: one bar, darkest for the richest. */
+.economyShare {
+  display: flex;
+  gap: 2px;
+  height: 20px;
+}
+
+.economyShare span {
+  flex-basis: 0;
+  min-width: 4px;
+  border-radius: 2px;
+}
+
+/* The chart palette's values (next/ui/charts/charts.css), which are only set
+   inside a chart. */
+.economyShare,
+.economyShareKey {
+  --economy-gold: #a87900;
+  --economy-green: #2e7d32;
+  --economy-blue: #2f62c4;
+  --economy-grey: #8a8a8a;
+}
+
+:root[data-storm-mode="dark"] :is(.economyShare, .economyShareKey) {
+  --economy-gold: #c28f00;
+  --economy-green: #3f9e5a;
+  --economy-blue: #4a7fd9;
+}
+
+:is(.economyShare, .economyShareKey) [data-part="richest"] {
+  background: var(--economy-gold);
+}
+
+:is(.economyShare, .economyShareKey) [data-part="secondToTenth"] {
+  background: var(--economy-green);
+}
+
+:is(.economyShare, .economyShareKey) [data-part="eleventhToThirtieth"] {
+  background: var(--economy-blue);
+}
+
+:is(.economyShare, .economyShareKey) [data-part="everyoneElse"] {
+  background: var(--economy-grey);
+}
+
+/* Striped and outlined, so it differs from grey by more than colour. */
+:is(.economyShare, .economyShareKey) [data-part="away"] {
+  box-sizing: border-box;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--economy-grey) 0 2px,
+    transparent 2px 5px
+  );
+  border: 1px solid var(--economy-grey);
+}
+
+@media (forced-colors: active) {
+  .economyShare,
+  .economyShareKey {
+    forced-color-adjust: none;
+  }
+}
+
+.economyShareKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.economyShareKey li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.economyShareKey span {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.economyColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 20px;
+}
+
+.economyHeading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 4px;
+  padding-bottom: 7px;
+  color: var(--storm-minor-heading-text-color);
+  font:
+    15px / 1.4 Georgia,
+    serif;
+  border-bottom: 1px solid var(--storm-border-color);
+}
+
+.economyColumns > div > * + .economyHeading {
+  margin-top: 18px;
+}
+
+.economyHeading a {
+  font:
+    12px "Trebuchet MS",
+    sans-serif;
+}
+
+.economyList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.economyList li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.economyList li + li {
+  border-top: 1px solid var(--storm-border-color-light);
+}
+
+.economyList li > :nth-child(2),
+.economyList li > :nth-child(3):not(:last-child) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.economyList b {
+  margin-left: auto;
+}
+
+.economyMarket {
+  container-type: inline-size;
+}
+
+.economyItemMore {
+  display: none;
+}
+
+/* On a phone, Bought / sold and Items move under the item's name. */
+@container (max-width: 520px) {
+  .economyMarket :is(th, td):is(:nth-child(3), :nth-child(4)) {
+    display: none;
+  }
+
+  .economyMarket :is(th, td) {
+    padding-inline: 4px;
+  }
+
+  .economyItemMore {
+    display: block;
+    font-size: 12px;
+    font-weight: normal;
+  }
+}
+
+.economyShare span:focus-visible {
+  outline: 2px solid var(--storm-focus-color);
+  outline-offset: 2px;
+}
