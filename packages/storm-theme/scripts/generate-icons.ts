@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { z } from "zod";
 import art from "./icon-art.json";
@@ -78,7 +79,7 @@ const check = Bun.argv.includes("--check");
 
 const expected = new Set(Object.keys(icons).map((name) => `${name}.png`));
 if (check) {
-  for await (const file of new Bun.Glob("*.png").scan(root.pathname)) {
+  for await (const file of new Bun.Glob("*.png").scan(fileURLToPath(root))) {
     if (!expected.has(file)) {
       throw new Error(`assets/icons/${file} has no drawing in icon-art.json`);
     }
