@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.stats.app;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -24,7 +25,15 @@ public final class InsightsWire {
   public record TradeContext(
       String customerUuid, @Nullable String ownerUuid, String source, String direction) {}
 
-  public record TradeLine(String material, int quantity, long price) {}
+  /**
+   * {@code shopId} is left out of the JSON for a catalog trade, which has no shop, and until
+   * storm-stats takes it.
+   */
+  public record TradeLine(
+      String material,
+      int quantity,
+      long price,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Long shopId) {}
 
   public record ShopTrade(
       long tradeId,

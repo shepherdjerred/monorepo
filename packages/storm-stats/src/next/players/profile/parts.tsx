@@ -72,15 +72,17 @@ export type TableRow = {
 export function ProfileTable({
   title,
   note,
-  headers,
-  numbers = [],
+  columns,
   rows,
   empty,
 }: {
   readonly title: string;
   readonly note?: string;
-  readonly headers: readonly string[];
-  readonly numbers?: readonly string[];
+  readonly columns: {
+    readonly headers: readonly string[];
+    /** The headers whose columns align to the end. */
+    readonly numbers?: readonly string[];
+  };
   readonly rows: readonly TableRow[];
   readonly empty: string;
 }) {
@@ -91,11 +93,11 @@ export function ProfileTable({
         empty={empty}
         rows={rows}
         rowKey={(row) => row.key}
-        columns={headers.map((header, index) => ({
+        columns={columns.headers.map((header, index) => ({
           key: header,
           header,
           rowHeader: index === 0,
-          align: numbers.includes(header) ? "end" : "start",
+          align: columns.numbers?.includes(header) === true ? "end" : "start",
           cell: (row: TableRow) => row.cells[index],
         }))}
       />

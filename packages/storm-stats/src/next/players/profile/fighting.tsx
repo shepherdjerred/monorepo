@@ -67,7 +67,7 @@ function Fighting({
       )}
       <ProfileTable
         title="Recent fights"
-        headers={["What happened", "When"]}
+        columns={{ headers: ["What happened", "When"] }}
         empty="No fights recorded yet."
         rows={combat.recentCombat.map((row) => fight(row, nowIso))}
       />

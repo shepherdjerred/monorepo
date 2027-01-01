@@ -135,13 +135,25 @@ final class StatsExports implements AutoCloseable {
             .thenCompose(supported -> {
               if (!supported || stopped) return CompletableFuture.completedFuture(null);
               insightsSupported = true;
-              return exporter.copyPage(
-                  id, now, PlayerVisibility.restored(), PlayerVisibility::hidden);
+              return negotiateShopIds()
+                  .thenCompose(ignored ->
+                      exporter.copyPage(
+                          id, now, PlayerVisibility.restored(), PlayerVisibility::hidden));
             })
             .exceptionally(failure -> {
               context.logger().error("Could not export Stats insights", failure);
               return null;
             });
+  }
+
+  /** An older storm-stats refuses a trade that names its shop. */
+  private CompletableFuture<Void> negotiateShopIds() {
+    if (exporter.sendsShopIds()) return CompletableFuture.completedFuture(null);
+    return service
+        .supports(StatsTransport::supportsTradeShops)
+        .thenAccept(supported -> {
+          if (supported) exporter.sendShopIds();
+        });
   }
 
   private void recordFeatureAction(UUID player, ProductAnalytics.Action action) {

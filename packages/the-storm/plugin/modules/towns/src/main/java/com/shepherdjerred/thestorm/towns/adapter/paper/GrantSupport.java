@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.towns.app.AccessService;
 import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.LandReceipt;
 import com.shepherdjerred.thestorm.towns.app.LockService;
+import com.shepherdjerred.thestorm.towns.app.TownClaimLimits;
 import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
@@ -43,6 +44,9 @@ record GrantSupport(ModuleContext context, TownService towns, LockService locks)
       Pattern.compile("([a-zA-Z0-9_.-]+)\\.(-?[0-9]+)\\.(-?[0-9]+)");
 
   void install() {
+    context
+        .services()
+        .provide(TownClaimLimits.class, towns.claimLimits(context.scheduler().mainThread()));
     context.services().provide(AccessSupport.Claim.class, this::claim);
     context.services().provide(AccessSupport.Lock.class, this::lock);
   }

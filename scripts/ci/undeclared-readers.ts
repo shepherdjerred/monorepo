@@ -51,14 +51,31 @@ export const UNDECLARED_READERS: readonly {
   {
     // Stats commits the game's kit and map names and tests the copy against
     // these files. A workspace edge would put the game server in its image.
+    input: "packages/the-storm/server/owned/plugins/TheStorm/snd/kits.yml",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
     input:
-      "packages/the-storm/server/owned/plugins/TheStorm/snd/{kits.yml,maps/*/map.yml}",
+      "packages/the-storm/server/owned/plugins/TheStorm/snd/maps/*/map.yml",
     readers: ["@shepherdjerred/storm-stats"],
   },
   {
     // The same for the arenas' floor plans, bosses, vaults and classes.
+    input: "packages/the-storm/server/owned/plugins/TheStorm/arena.yml",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
+    input: "packages/the-storm/server/owned/plugins/TheStorm/arena/*.yml",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
     input:
-      "packages/the-storm/{server/owned/plugins/TheStorm/{arena.yml,arena/*.yml,arena/arenas/colosseum.yml},plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/domain/survival/SurvivalClass.java}",
+      "packages/the-storm/server/owned/plugins/TheStorm/arena/arenas/colosseum.yml",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
+    input:
+      "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/domain/survival/SurvivalClass.java",
     readers: ["@shepherdjerred/storm-stats"],
   },
   {

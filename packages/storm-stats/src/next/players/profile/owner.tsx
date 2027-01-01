@@ -99,8 +99,10 @@ function FriendList({ social }: { readonly social: OwnerSocialResponse }) {
       </p>
       <ProfileTable
         title="My friends"
-        headers={["Friend", "Friends since", "Shared time", "Last together"]}
-        numbers={["Shared time"]}
+        columns={{
+          headers: ["Friend", "Friends since", "Shared time", "Last together"],
+          numbers: ["Shared time"],
+        }}
         empty="No mutual friendships to show yet."
         rows={social.friends.map((friend) => ({
           key: friend.uuid,

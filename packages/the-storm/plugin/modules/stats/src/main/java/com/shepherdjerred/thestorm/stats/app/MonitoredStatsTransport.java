@@ -81,6 +81,11 @@ public final class MonitoredStatsTransport implements StatsTransport {
   }
 
   @Override
+  public CompletableFuture<Boolean> supportsTradeShops() {
+    return delegate.supportsTradeShops();
+  }
+
+  @Override
   public void close() {
     closed = true;
     delegate.close();

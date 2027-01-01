@@ -38,7 +38,7 @@ function Perks({ gameplay, progression }: PlayerPagePerks) {
     <>
       <ProfileTable
         title="Tracks"
-        headers={["Track", "Level"]}
+        columns={{ headers: ["Track", "Level"] }}
         empty="No tracks yet."
         rows={inGameOrder(STORM_TRACKS, gameplay.tracks).map((track) => ({
           key: track,
@@ -56,8 +56,10 @@ function Perks({ gameplay, progression }: PlayerPagePerks) {
       <ProfileTable
         title="Skills"
         note={`Power ${formatInt(gameplay.powerLevel)}`}
-        headers={["Skill", "Level", "XP"]}
-        numbers={["Level", "XP"]}
+        columns={{
+          headers: ["Skill", "Level", "XP"],
+          numbers: ["Level", "XP"],
+        }}
         empty="No skills yet."
         rows={inGameOrder(STORM_SKILLS, gameplay.skills, xp).map((skill) => ({
           key: skill,

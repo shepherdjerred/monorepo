@@ -15,9 +15,16 @@ import org.jooq.DSLContext;
  * shop location or arbitrary item metadata crosses the boundary.
  */
 public final class InsightsExporter {
-  private static final String TRADE_CURSOR = "shop-trades";
+  private static final TradeStream WITHOUT_SHOPS = new TradeStream("shop-trades", false);
+
+  /** Its cursor starts at the first trade, so trades sent without their shop are sent again. */
+  private static final TradeStream WITH_SHOPS = new TradeStream("shop-trades-with-shop", true);
+
   private final StormDatabase database;
   private final Sources sources;
+  private volatile TradeStream tradeStream = WITHOUT_SHOPS;
+
+  private record TradeStream(String cursor, boolean shopIds) {}
 
   public record Sources(boolean friends, boolean chat, boolean shops) {}
 
@@ -26,8 +33,18 @@ public final class InsightsExporter {
     this.sources = sources;
   }
 
+  /** From now on trades name their shop. Called once storm-stats says it takes that. */
+  public void sendShopIds() {
+    tradeStream = WITH_SHOPS;
+  }
+
+  public boolean sendsShopIds() {
+    return tradeStream.shopIds();
+  }
+
   public CompletableFuture<Void> copyPage(
       UUID id, Instant now, boolean visibilityReady, Predicate<UUID> hidden) {
+    var stream = tradeStream;
     return database
         .write(dsl -> {
           // A queued snapshot already owns the cursor. Do not accumulate historical
@@ -36,7 +53,7 @@ public final class InsightsExporter {
                   "SELECT 1 FROM stats_outbox WHERE json_extract(event_json, '$.type') = 'insights_snapshot' LIMIT 1")
               != null) return false;
           var pairs = sources.friends() && visibilityReady ? friendships(dsl, hidden) : null;
-          var trades = sources.shops() ? trades(dsl) : null;
+          var trades = sources.shops() ? trades(dsl, stream) : null;
           boolean more = trades != null && trades.size() > InsightsWire.MAX_SHOP_TRADES;
           var page =
               more && trades != null ? trades.subList(0, InsightsWire.MAX_SHOP_TRADES) : trades;
@@ -48,7 +65,7 @@ public final class InsightsExporter {
                   new InsightsWire.Snapshot(pairs, page, more));
           StaffEvidenceExporter.enqueue(dsl, id.toString(), now, snapshot);
           if (page != null && !page.isEmpty()) {
-            StaffEvidenceExporter.checkpoint(dsl, TRADE_CURSOR, page.getLast().tradeId());
+            StaffEvidenceExporter.checkpoint(dsl, stream.cursor(), page.getLast().tradeId());
           }
           return true;
         })
@@ -86,13 +103,13 @@ public final class InsightsExporter {
         .toList();
   }
 
-  private static List<InsightsWire.ShopTrade> trades(DSLContext dsl) {
+  private static List<InsightsWire.ShopTrade> trades(DSLContext dsl, TradeStream stream) {
     return dsl.fetch(
             """
-            SELECT id, at, customer_id, owner_id, source, direction, item_material, quantity, price
+            SELECT id, shop_id, at, customer_id, owner_id, source, direction, item_material, quantity, price
             FROM shops_trade WHERE id > ? AND currency = 'crystals' ORDER BY id LIMIT ?
             """,
-            StaffEvidenceExporter.cursor(dsl, TRADE_CURSOR),
+            StaffEvidenceExporter.cursor(dsl, stream.cursor()),
             InsightsWire.MAX_SHOP_TRADES + 1)
         .map(row ->
             new InsightsWire.ShopTrade(
@@ -106,6 +123,7 @@ public final class InsightsExporter {
                 new InsightsWire.TradeLine(
                     row.get("item_material", String.class),
                     row.get("quantity", Integer.class),
-                    row.get("price", Long.class))));
+                    row.get("price", Long.class),
+                    stream.shopIds() ? row.get("shop_id", Long.class) : null)));
   }
 }

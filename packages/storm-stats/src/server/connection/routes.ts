@@ -64,6 +64,7 @@ export function registerIngestCapabilities(
         sharedPlay: true,
         townClaimLimits: true,
         rwfKills: true,
+        tradeShops: true,
       },
       200,
       {

@@ -20,7 +20,6 @@ import com.shepherdjerred.thestorm.towns.app.PvpService;
 import com.shepherdjerred.thestorm.towns.app.RecoveryStore;
 import com.shepherdjerred.thestorm.towns.app.Settling;
 import com.shepherdjerred.thestorm.towns.app.StaffGrantService;
-import com.shepherdjerred.thestorm.towns.app.TownClaimLimits;
 import com.shepherdjerred.thestorm.towns.app.TownMilestones;
 import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
@@ -105,7 +104,6 @@ public final class TownsPaper {
             config.claims(),
             ClaimLimits.holding(config.claims().limits(), config.camps().chunks()));
     var towns = new TownService(loaded.settling(), claiming, levels);
-    services.provide(TownClaimLimits.class, towns.claimLimits(context.scheduler().mainThread()));
     new GrantSupport(context, towns, loaded.locks()).install();
     towns.onShared((actor, other) ->
         services

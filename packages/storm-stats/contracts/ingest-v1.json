@@ -571,7 +571,8 @@
     "direction",
     "material",
     "quantity",
-    "price"
+    "price",
+    "shopId"
   ],
   "connectionBounceContextFields": [
     "platform",

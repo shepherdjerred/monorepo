@@ -71,7 +71,7 @@ function Progress({ progression, questsCompleted }: PlayerPageProgress) {
       />
       <ProfileTable
         title="Latest unlocks"
-        headers={["Advancement", "Group", "When"]}
+        columns={{ headers: ["Advancement", "Group", "When"] }}
         empty="No advancements unlocked yet."
         rows={progression.recentAdvancements.map((item) => ({
           key: item.eventId,
@@ -84,8 +84,10 @@ function Progress({ progression, questsCompleted }: PlayerPageProgress) {
       />
       <ProfileTable
         title="Shard forge"
-        headers={["Item", "Tier", "Result", "Shards", "When"]}
-        numbers={["Shards"]}
+        columns={{
+          headers: ["Item", "Tier", "Result", "Shards", "When"],
+          numbers: ["Shards"],
+        }}
         empty="No shards forged yet."
         rows={progression.recentShardUpgrades.map((item) => ({
           key: item.eventId,
@@ -101,8 +103,7 @@ function Progress({ progression, questsCompleted }: PlayerPageProgress) {
       {spells.length === 0 ? null : (
         <ProfileTable
           title="Spells cast"
-          headers={["Spell", "Casts"]}
-          numbers={["Casts"]}
+          columns={{ headers: ["Spell", "Casts"], numbers: ["Casts"] }}
           empty="No spells cast yet."
           rows={spells.map(([spell, casts]) => ({
             key: spell,
