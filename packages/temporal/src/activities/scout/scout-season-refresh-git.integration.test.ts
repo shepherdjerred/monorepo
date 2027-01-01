@@ -1,5 +1,14 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,6 +20,25 @@ import {
   pushGeneratedBranch,
   pushOwnedGeneratedCommit,
 } from "./scout-season-refresh-git.ts";
+
+let gitConfigDir: string | undefined;
+
+beforeAll(async () => {
+  gitConfigDir = await mkdtemp(path.join(tmpdir(), "scout-git-config-"));
+  const config = path.join(gitConfigDir, "gitconfig");
+  await writeFile(config, "[core]\n\tfsmonitor = false\n");
+  // The activities and fixture commands both inherit this process-local config.
+  // Host fsmonitor, hooks, and signing settings must not affect disposable repos.
+  vi.stubEnv("GIT_CONFIG_GLOBAL", config);
+  vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+});
+
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  if (gitConfigDir !== undefined) {
+    await rm(gitConfigDir, { recursive: true, force: true });
+  }
+});
 
 async function observedRemote(repoDir: string, branch: string) {
   return {
