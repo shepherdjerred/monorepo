@@ -48,6 +48,16 @@ time, and global match-notification preference. New links default to enabled;
 re-verification preserves the preference. Deleting a Discord user clears the
 owner but preserves the PUUID preference. A future verified owner inherits it.
 
+`RiotAccountTracking` is for "Save your games", which nothing uses yet: whether
+the owner asked Scout to keep this account's games, and which ones it kept
+(`PersonalMatch`). A future owner never inherits these. A database trigger
+deletes them when the link loses its owner, so it also covers SQL run by hand
+and an older release. A second trigger refuses to track a link with no owner.
+Moving a link straight from one owner to another keeps the games. Only combining
+two accounts, its clean-up and its undo, and linking Discord may do that, never
+someone proving an account that has another owner. Files for these games live
+under `personal/v1/`, never `games/`, which the main store's rebuild reads.
+
 Disabled accounts cannot trigger automatic prematch or postmatch notifications
 in any server, including future subscriptions. Channel resolution, readiness,
 attempt creation, and final pre-send checks read current preferences. A shared
