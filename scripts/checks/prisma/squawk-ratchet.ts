@@ -7,10 +7,17 @@
  * recorded in `config/prisma-squawk-baseline.json` by `(file, rule_name) -> count`
  * so historical applied migrations never need to be edited while every new
  * PostgreSQL migration is linted strictly.
+ *
+ * Prisma does not wrap a migration in a transaction. One that opens and commits
+ * its own is linted without `--assume-in-transaction`, which would report its
+ * `BEGIN` as nested. Squawk then sees the transaction itself and applies the
+ * same rules inside it.
  */
 
 import path from "node:path";
 import { z } from "zod";
+
+import { hasOwnTransaction } from "./own-transaction.ts";
 
 export const SQUAWK_BASELINE_PATH = "config/prisma-squawk-baseline.json";
 export const SQUAWK_PG_VERSION = "18.0";
@@ -92,47 +99,82 @@ export function selectPostgresMigrations(
     .toSorted();
 }
 
-/** Runs `squawk` in JSON mode on the given migration paths relative to `repoRoot`. */
-export async function runSquawk(
-  repoRoot: string,
-  migrationPaths: readonly string[],
-): Promise<SquawkFinding[]> {
-  if (migrationPaths.length === 0) return [];
-  const binary = await squawkBinary(repoRoot);
-  const proc = Bun.spawn(
-    [
-      binary,
-      "--assume-in-transaction",
-      `--pg-version=${SQUAWK_PG_VERSION}`,
-      "--reporter=json",
-      ...migrationPaths,
-    ],
-    {
-      cwd: repoRoot,
-      windowsHide: true,
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
+/** Runs `squawk` at the repository root and collects its output. */
+async function squawk(repoRoot: string, args: readonly string[]) {
+  const proc = Bun.spawn([await squawkBinary(repoRoot), ...args], {
+    cwd: repoRoot,
+    windowsHide: true,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   const [stdout, stderr, exitCode] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
     proc.exited,
   ]);
-  const trimmed = stdout.trim();
-  if (trimmed === "") {
+  return { stdout: stdout.trim(), stderr: stderr.trim(), exitCode };
+}
+
+/** The migrations that open and commit one transaction of their own. */
+async function selfWrapped(
+  repoRoot: string,
+  migrationPaths: readonly string[],
+): Promise<Set<string>> {
+  const wrapped = new Set<string>();
+  for (const migration of migrationPaths) {
+    const sql = await Bun.file(path.join(repoRoot, migration)).text();
+    // Most files never say COMMIT, so only the rest need parsing.
+    if (!/\bcommit\b/iu.test(sql)) continue;
+    const tree = await squawk(repoRoot, ["--debug=parse", migration]);
+    if (!tree.stdout.startsWith("SOURCE_FILE@"))
+      throw new Error(`squawk printed no parse tree for ${migration}`);
+    if (hasOwnTransaction(tree.stdout)) wrapped.add(migration);
+  }
+  return wrapped;
+}
+
+async function lint(
+  repoRoot: string,
+  flags: readonly string[],
+  migrationPaths: readonly string[],
+): Promise<SquawkFinding[]> {
+  if (migrationPaths.length === 0) return [];
+  const { stdout, stderr, exitCode } = await squawk(repoRoot, [
+    ...flags,
+    `--pg-version=${SQUAWK_PG_VERSION}`,
+    "--reporter=json",
+    ...migrationPaths,
+  ]);
+  if (stdout === "") {
     if (exitCode !== 0) {
       throw new Error(
-        `squawk exited with code ${String(exitCode)} without JSON output: ${stderr.trim()}`,
+        `squawk exited with code ${String(exitCode)} without JSON output: ${stderr}`,
       );
     }
     return [];
   }
-  const findings = SquawkOutputSchema.parse(JSON.parse(trimmed));
+  const findings = SquawkOutputSchema.parse(JSON.parse(stdout));
   return findings.map((finding) => ({
     ...finding,
     file: finding.file.replaceAll("\\", "/"),
   }));
+}
+
+/** Runs `squawk` in JSON mode on the given migration paths relative to `repoRoot`. */
+export async function runSquawk(
+  repoRoot: string,
+  migrationPaths: readonly string[],
+): Promise<SquawkFinding[]> {
+  const wrapped = await selfWrapped(repoRoot, migrationPaths);
+  const [assumed, own] = await Promise.all([
+    lint(
+      repoRoot,
+      ["--assume-in-transaction"],
+      migrationPaths.filter((migration) => !wrapped.has(migration)),
+    ),
+    lint(repoRoot, ["--no-assume-in-transaction"], [...wrapped]),
+  ]);
+  return [...assumed, ...own];
 }
 
 /** Summarizes findings into a canonically sorted `{ file: { rule: count } }` map. */

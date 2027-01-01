@@ -90,6 +90,29 @@ owning package's Prisma CLI. It runs `prisma format --check` and
 Run `prisma format` in that package to fix formatting. CI still checks all
 schemas with `bun run check-prisma-schemas`.
 
+Prisma does not run a PostgreSQL migration in a transaction. Without one,
+`SET LOCAL lock_timeout` does nothing and a failure leaves the earlier
+statements applied. Open a transaction in each new migration:
+
+```sql
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+-- the changes
+COMMIT;
+```
+
+`check-prisma-schemas` accepts exactly this form: a plain `BEGIN;` before every
+other statement, a plain `COMMIT;` after them, and no other transaction command.
+The other rules still apply inside it. `CREATE INDEX CONCURRENTLY` cannot run in
+a transaction, so give it a migration of its own without one. Never edit a
+migration that has been applied; its checksum would change.
+
+If such a migration fails, nothing of it stays applied, but Prisma only reports
+"current transaction is aborted". The real error is in the PostgreSQL log. Later
+deploys still stop with P3009 until you run
+`prisma migrate resolve --rolled-back <migration>`.
+
 On Linux and macOS, changes to shell or fish files also run `bun run shfmt`.
 This includes extensionless scripts identified by their shebang. Windows
 leaves this check to the train because Mise has no pinned fish for Windows.
