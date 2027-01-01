@@ -11,6 +11,7 @@ Here's a few things I've learned over the last couple of days:
 - Go has an implementation of [ECDSA](https://pkg.go.dev/crypto/ecdsa) (Elliptic Curve Digital Signature Algorithm), but it doesn't have any elliptic curve asymmetric encryption algorithms.
   - The best asymmetric algorithm that Go has is [RSA](https://pkg.go.dev/crypto/rsa)
 - Go has an implementation of [PEM](https://pkg.go.dev/encoding/pem) (Privacy Enhanced Mail) data encoding which can be used to encode public/private in a familiar format. You've probably seen this format with SSH keys:
+
   ```
   -----BEGIN PUBLIC KEY-----
   MIIEpAIBAAKCAQEAuOuUOwNRMbqc0jMEVTOyKuVUu0bk0zD5iwIggBHpDhV58DSJ
@@ -18,6 +19,7 @@ Here's a few things I've learned over the last couple of days:
   <and so on>
   -----END PUBLIC KEY-----
   ```
+
 - The [legacy PEM format](https://www.rfc-editor.org/rfc/rfc1421) has support for plaintext headers like so:
 
   ```

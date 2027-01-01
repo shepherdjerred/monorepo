@@ -4,9 +4,7 @@
   },
   "ts-suppressions": {},
   "prettier-ignore": {},
-  "linter-disable": {
-    "packages/sjer.red/src/components/About.mdx": 1
-  },
+  "linter-disable": {},
   "coverage-ignore": {},
   "rust-allow": {},
   "rust-expect": {
@@ -1090,7 +1088,6 @@
       "ignore **/playwright-report/**": "dependencies, generated or build output",
       "ignore **/target/**": "dependencies, generated or build output",
       "ignore **/test-results/**": "dependencies, generated or build output",
-      "ignore **/wasm-src/**": "legacy: unreviewed",
       "ignore .claude/**": "gitignored Claude Code state; worktrees are other branches and lint in their own runs",
       "ignore packages/discord-video-stream/**": "vendored fork of @dank074/discord-video-stream; upstream source preserved",
       "ignore packages/dotfiles-windows/dot_agents/skills/**": "vendored agent skills, kept verbatim",

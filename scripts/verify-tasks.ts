@@ -31,6 +31,7 @@ export const VERIFY_TASKS = [
   "markdownlint",
   "format:check",
   "check-xml-wellformed",
+  "check-yaml-lint",
   "shellcheck",
   "shfmt",
   "check-shell-strict-mode",

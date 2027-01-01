@@ -578,7 +578,7 @@
       ]
     },
     "//#markdownlint": {
-      "inputs": ["**/*.md", ".markdownlint*", "!**/node_modules/**"]
+      "inputs": ["**/*.{md,mdx}", ".markdownlint*", "!**/node_modules/**"]
     },
     "//#format:check": {
       "inputs": [
@@ -604,10 +604,23 @@
     "//#check-xml-wellformed": {
       "inputs": [
         "scripts/checks/xml/**",
+        "scripts/checks/lib/file-content-check.ts",
         "scripts/tools/quality-ratchet-files.ts",
         "scripts/lib/run.ts",
         "scripts/lib/tracked-files.ts",
         "**/*.{xml,plist,entitlements,mobileconfig,xcprivacy,xsl,csproj,props,targets,slnx,xaml,nuspec,resx,svg}",
+        "!sandbox/**",
+        "!**/node_modules/**"
+      ]
+    },
+    "//#check-yaml-lint": {
+      "inputs": [
+        "scripts/checks/yaml/**",
+        "scripts/checks/lib/file-content-check.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "**/*.{yaml,yml}",
         "!sandbox/**",
         "!**/node_modules/**"
       ]

@@ -23,9 +23,9 @@ GCCFLAGS += -Wall -Wextra -Wpedantic \
           -Wformat=2 -Wno-unused-parameter -Wshadow \
           -Wwrite-strings -Wstrict-prototypes -Wold-style-definition \
           -Wredundant-decls -Wnested-externs -Wmissing-include-dirs \
-		  -Wjump-misses-init -Wlogical-op -std=c11 \
-		  -Wstrict-overflow -fno-strict-aliasing \
-		  -Wconversion
+          -Wjump-misses-init -Wlogical-op -std=c11 \
+          -Wstrict-overflow -fno-strict-aliasing \
+          -Wconversion
 
 compile:
     gcc -g vcpu_scheduler.c -o vcpu_scheduler -lvirt -lm $(GCCFLAGS)

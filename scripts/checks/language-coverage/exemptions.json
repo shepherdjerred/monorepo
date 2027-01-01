@@ -433,23 +433,6 @@
         "packages/scout-for-lol/packages/backend": 22
       }
     },
-    "markdown|lint": {
-      "closes": "D-H4: markdownlint ignore list review (**/wasm-src/**)",
-      "files": {
-        "packages/discord-plays-pokemon": 1
-      }
-    },
-    "mdx|lint": {
-      "closes": "D-H4: markdownlint for .mdx",
-      "files": {
-        "packages/glitter-boys": 8,
-        "packages/scout-for-lol/packages/docs-site": 10,
-        "packages/scout-for-lol/packages/frontend": 2,
-        "packages/sjer.red": 39,
-        "packages/ts-mc-docs": 17,
-        "packages/webring": 1
-      }
-    },
     "msbuild|format": {
       "closes": "D-N, D-W4: XML formatting for MSBuild files",
       "files": {
@@ -637,33 +620,6 @@
         "packages/tasks-for-obsidian": 14,
         "packages/the-storm": 4,
         "packages/webring": 19
-      }
-    },
-    "yaml|lint": {
-      "closes": "D-H5: yamllint",
-      "files": {
-        ".": 5,
-        ".agents": 2,
-        ".github": 1,
-        ".semgrep": 1,
-        "packages/discord-plays-pokemon": 6,
-        "packages/dotfiles": 21,
-        "packages/dotfiles-windows": 2,
-        "packages/errors-swift": 1,
-        "packages/hkctl": 2,
-        "packages/homelab": 28,
-        "packages/homelab/src/cdk8s": 39,
-        "packages/homelab/src/helm-types": 2,
-        "packages/macos-cross-compiler": 3,
-        "packages/scout-for-lol/packages/backend": 1,
-        "packages/streambot": 1,
-        "packages/swift-config": 1,
-        "packages/tasknotes-macos": 4,
-        "packages/tasknotes-windows": 2,
-        "packages/tasks-for-obsidian": 2,
-        "packages/the-storm": 797,
-        "packages/toolkit": 1,
-        "scripts": 4
       }
     }
   }

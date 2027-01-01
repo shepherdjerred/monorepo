@@ -15,7 +15,7 @@ export const summarize = (fn) =>
   // The catalog's docs are Markdown — the editor renders them in a hover
   // card. A table cell is plain text, so the emphasis marks come off rather
   // than showing up as literal backticks.
-  (fn.docMarkdown.split("\n\n")[0] ?? "").replaceAll("`", "");
+  (fn.docMarkdown.split("\n\n").at(0) ?? "").replaceAll("`", "");
 
 export const rowsFor = (kind) =>
   // One row per signature, because an overload is a different call — but the

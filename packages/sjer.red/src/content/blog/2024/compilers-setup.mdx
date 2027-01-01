@@ -68,7 +68,7 @@ build:
     COPY +zip/submission.zip .
     RUN unzip submission.zip
     RUN make all
-	SAVE ARTIFACT cs8803_bin/tigerc.jar AS LOCAL cs8803_bin/tigerc.jar
+    SAVE ARTIFACT cs8803_bin/tigerc.jar AS LOCAL cs8803_bin/tigerc.jar
 
 # I specify my Tiger Lexer and Parser in separate files, within a directory that is idomatic for ANTLR
 # The project PDF says that a single Tiger.g4 file must exist at the root of the project, which is what this target creates.
