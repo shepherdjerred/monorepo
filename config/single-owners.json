@@ -171,12 +171,6 @@
     },
     {
       "rule": "html-escape",
-      "path": "packages/tasknotes-windows/scripts/prepare-notices.ts",
-      "count": 1,
-      "reason": "Standalone Windows build script emitting MSBuild XML attributes without @shepherdjerred/text."
-    },
-    {
-      "rule": "html-escape",
       "path": "packages/temporal/src/activities/data-dragon/data-dragon-diff.ts",
       "count": 1,
       "reason": "packages/temporal is in flight (#8314); migrate to @shepherdjerred/text in a follow-up PR."

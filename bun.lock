@@ -3640,6 +3640,7 @@
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
+        "@shepherdjerred/text": "workspace:*",
         "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
