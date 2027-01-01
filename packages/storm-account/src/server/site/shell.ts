@@ -9,9 +9,13 @@ import type { Shell } from "#account/server/pages.ts";
 const PLACES = /__PAGE_TITLE__|<!-- account:(?:body|links) -->/u;
 
 /**
- * The redesigned site's frame, from the built page.html. The browser runs no
- * script here, so this does what the theme's script does elsewhere: it applies
- * the visitor's saved appearance.
+ * The redesigned site's frame, from the built page.html. The frame has no script,
+ * so this does what the theme's script does elsewhere: it applies the visitor's
+ * saved appearance.
+ *
+ * Never add a script to a page whose address can hold a sign-in link. Only the
+ * page "Continue to The Storm Forum?" has one: its address never holds such a
+ * link, and the script reads no address and sends nothing. See `addSubmitOnce`.
  */
 export function themedShell(
   built: string,

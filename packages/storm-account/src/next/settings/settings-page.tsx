@@ -18,6 +18,7 @@ import {
   LoadingState,
   PageTitle,
 } from "#account/next/frame/states.tsx";
+import { signedInText } from "#account/next/accounts/words.ts";
 import { useTRPC, type Session, type Settings } from "#account/web/trpc.ts";
 import { CategoryList } from "./category-list.tsx";
 import { matchingCategories } from "./filter.ts";
@@ -232,7 +233,7 @@ function NoPlayer() {
             <Sidebar>
               <SignedInBlock
                 name="No player yet"
-                detail="Signed in with Discord"
+                detail={signedInText(account.signedInWith)}
               />
               <PagesBlock />
             </Sidebar>

@@ -1,9 +1,11 @@
-import { beforeEach, expect, test } from "vitest";
+import { Hono } from "hono";
+import { beforeEach, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 import { failOnConsoleErrors } from "@shepherdjerred/storm-theme/testing/console-errors";
 import { mountPageShell } from "@shepherdjerred/storm-theme/testing/page-shell";
 import pageHtml from "#page/page.html?raw";
+import { addSubmitOnce } from "#account/server/oauth/pages.ts";
 import { codePage, codeQuestion } from "#account/server/pages.ts";
 import { themedShell } from "#account/server/site/shell.ts";
 import { fillPalette, renderAccountChrome } from "./frame/account-chrome.ts";
@@ -64,4 +66,28 @@ test("a code that didn't work is explained at its field", async () => {
     .toHaveAccessibleDescription(
       "That code did not work. Check it, or get a new one in Minecraft.",
     );
+});
+
+/** Whether a form sent now would leave the page. */
+const press = () =>
+  document.body.dispatchEvent(
+    new Event("submit", { bubbles: true, cancelable: true }),
+  );
+
+// Last, because its script stays on the page.
+test("the forum's question is sent once, until someone comes back to it", async () => {
+  const app = new Hono();
+  addSubmitOnce(app);
+  const served = await app.request("/oauth/submit-once.js");
+  const script = document.createElement("script");
+  script.src = URL.createObjectURL(await served.blob());
+  const loaded = vi.fn();
+  script.addEventListener("load", loaded);
+  document.head.append(script);
+  await vi.waitFor(() => {
+    expect(loaded).toHaveBeenCalledOnce();
+  });
+  expect([press(), press(), press()]).toEqual([true, false, false]);
+  dispatchEvent(new Event("pageshow"));
+  expect([press(), press()]).toEqual([true, false]);
 });

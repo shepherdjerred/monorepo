@@ -13,6 +13,7 @@ import {
 } from "#account/next/frame/chrome-parts.tsx";
 import { Notice, type Message } from "#account/next/frame/notice.tsx";
 import { SignIn } from "#account/next/frame/sign-in.tsx";
+import { ForumButton } from "#account/next/frame/trip-button.tsx";
 import {
   ErrorState,
   LoadingState,
@@ -22,8 +23,8 @@ import { useTRPC } from "#account/web/trpc.ts";
 import { ChangePanel, type Account } from "./change-panel.tsx";
 import { SignOutEverywhere } from "./sign-out-everywhere.tsx";
 import { useChanges, type Action } from "./use-changes.ts";
-import { ForumRemovalPage, StartForumRemoval } from "./forum-removal.tsx";
-import { KIND_NAMES } from "./words.ts";
+import { ContinueOnForum, ForumRemovalPage } from "./forum-removal.tsx";
+import { KIND_NAMES, accountText, signedInText } from "./words.ts";
 
 const TITLE = "Connected accounts";
 const WHEN = new Intl.DateTimeFormat(undefined, {
@@ -58,7 +59,7 @@ function Methods({
   readonly busy: boolean;
   readonly onStart: (action: Action) => void;
 }) {
-  const ways: Way[] = ["minecraft", "discord"];
+  const ways: Way[] = ["minecraft", "discord", "forum"];
   const missing = ways.filter(
     (kind) =>
       browser.ways()?.has(kind) === true &&
@@ -79,11 +80,13 @@ function Methods({
                 {canUnlink ? "" : ". This is your only way to sign in."}
               </p>
             </div>
-            {!changing && canUnlink && kind !== "forum" ? (
+            {!changing &&
+            canUnlink &&
+            (kind !== "forum" || browser.ways()?.has("forum") === true) ? (
               <button
                 type="button"
                 className="accountButton"
-                aria-label={`Remove ${KIND_NAMES[kind]}`}
+                aria-label={`Remove ${accountText(kind)}`}
                 aria-disabled={busy}
                 onClick={start({ action: "unlink", kind })}
               >
@@ -102,7 +105,7 @@ function Methods({
               <button
                 type="button"
                 className="accountButton accountPrimary"
-                aria-label={`Connect ${KIND_NAMES[kind]}`}
+                aria-label={`Connect ${accountText(kind)}`}
                 aria-disabled={busy}
                 onClick={start({ action: "link", kind })}
               >
@@ -160,7 +163,7 @@ function Who({ account }: { readonly account: Account }) {
         {session == null ? (
           <SignedInBlock
             name={discord?.name ?? "No player yet"}
-            detail={`Signed in with ${KIND_NAMES[account.signedInWith]}`}
+            detail={signedInText(account.signedInWith)}
           />
         ) : (
           <PlayerBlock session={session} />
@@ -173,7 +176,9 @@ function Who({ account }: { readonly account: Account }) {
 }
 
 export function AccountsPage({ result }: { readonly result: URLSearchParams }) {
-  return result.get("connect") === "forum-removal" ? (
+  // While the forum can't be used, the other page says so.
+  return result.get("connect") === "forum-removal" &&
+    browser.ways()?.has("forum") === true ? (
     <ForumRemovalPage />
   ) : (
     <ConnectedAccounts result={result} />
@@ -208,7 +213,13 @@ function ConnectedAccounts({ result }: { readonly result: URLSearchParams }) {
       {({ account }) => {
         if (!account.signedIn)
           return (
-            <SignIn title={TITLE} ended={account.ended} message={message} />
+            <SignIn
+              title={TITLE}
+              ended={account.ended}
+              message={message}
+              // Removing the forum user they signed in with signs them out here.
+              action={<ContinueOnForum address={changes.forumNext} />}
+            />
           );
         const news =
           message ??
@@ -228,7 +239,11 @@ function ConnectedAccounts({ result }: { readonly result: URLSearchParams }) {
                 message={news}
                 action={
                   changes.forumNotEnough ? (
-                    <StartForumRemoval />
+                    <ForumButton purpose="remove">
+                      Remove my forum account
+                    </ForumButton>
+                  ) : changes.forumRemoved ? (
+                    <ContinueOnForum address={changes.forumNext} />
                   ) : startOver === null ? null : (
                     <button
                       type="button"

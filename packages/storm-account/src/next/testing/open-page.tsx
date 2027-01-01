@@ -91,11 +91,15 @@ export async function openPage(
     readonly mode?: "light" | "dark";
     readonly answers?: Answers;
     /** The ways to sign in the server offers, while connected accounts are on. */
-    readonly connections?: "minecraft" | "minecraft discord";
+    readonly connections?:
+      | "minecraft"
+      | "minecraft discord"
+      | "minecraft discord forum";
   } = {},
 ) {
   const { mode = "light", answers = {}, connections } = options;
   delete document.documentElement.dataset["connections"];
+  delete document.documentElement.dataset["forumSignOut"];
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
     Promise.resolve(
       answer(
@@ -113,6 +117,9 @@ export async function openPage(
   });
   if (connections !== undefined)
     document.documentElement.dataset["connections"] = connections;
+  if (connections?.endsWith("forum") === true)
+    document.documentElement.dataset["forumSignOut"] =
+      "https://forum.example/sign-out-others/";
   startAccountPage();
   await render(<AccountSite result={takeResult()} />, {
     container: requireElement("#root"),

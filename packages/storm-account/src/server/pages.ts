@@ -3,7 +3,10 @@ import { html } from "hono/html";
 
 type Html = ReturnType<typeof html>;
 
-/** The frame around a small page. No frame loads a script. */
+/**
+ * The frame around a small page. No frame loads a script. Only the page that asks
+ * about the forum adds one: see `addSubmitOnce` in oauth/pages.ts.
+ */
 export type Shell = (page: { title: string; body: Html }) => Html;
 
 /** The current site's frame, which takes its styles from the built page. */

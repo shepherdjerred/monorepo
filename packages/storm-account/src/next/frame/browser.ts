@@ -1,4 +1,5 @@
-export type Way = "minecraft" | "discord";
+const WAYS = ["minecraft", "discord", "forum"] as const;
+export type Way = (typeof WAYS)[number];
 
 /** What this page load can do and where it can go. Tests replace the parts. */
 export const browser = {
@@ -9,9 +10,12 @@ export const browser = {
   ways(): ReadonlySet<Way> | null {
     const listed = document.documentElement.dataset["connections"];
     if (listed === undefined) return null;
-    return new Set(
-      listed === "minecraft discord" ? ["minecraft", "discord"] : ["minecraft"],
-    );
+    const names = new Set(listed.split(" "));
+    return new Set(WAYS.filter((way) => names.has(way)));
+  },
+  /** Where the forum signs out a member's other browsers, while it can be used. */
+  forumSignOut(): string | null {
+    return document.documentElement.dataset["forumSignOut"] ?? null;
   },
   goTo(url: string): void {
     location.assign(url);

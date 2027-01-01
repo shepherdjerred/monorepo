@@ -10,6 +10,7 @@ import {
   Sidebar,
 } from "#account/next/frame/chrome-parts.tsx";
 import { Notice, type Message } from "#account/next/frame/notice.tsx";
+import { ForumButton } from "#account/next/frame/trip-button.tsx";
 import {
   ErrorState,
   LoadingState,
@@ -19,32 +20,16 @@ import { useTRPC, type ForumRemoval } from "#account/web/trpc.ts";
 import { ForumUser } from "./forum-user.tsx";
 import { explainRemoval, removalOutcome } from "./words.ts";
 
-/** Sends the browser to the forum for a new pass, which only removes. */
-export function StartForumRemoval() {
-  const trpc = useTRPC();
-  const { mutate, isPending, error } = useMutation(
-    trpc.forum.startRemoval.mutationOptions({
-      onSuccess: ({ url }) => {
-        browser.goTo(url);
-      },
-    }),
-  );
-  return (
-    <>
-      <button
-        type="button"
-        className="accountButton"
-        aria-disabled={isPending}
-        onClick={() => {
-          if (!isPending) mutate();
-        }}
-      >
-        Remove my forum account
-      </button>
-      {error === null ? null : (
-        <p role="alert">Couldn&apos;t reach the forum. {error.message}</p>
-      )}
-    </>
+/** To the forum's page for signing out a member's other browsers there. */
+export function ContinueOnForum({
+  address,
+}: {
+  readonly address: string | null;
+}) {
+  return address === null ? null : (
+    <a className="accountButton accountPrimary" href={address}>
+      Continue on the forum
+    </a>
   );
 }
 
@@ -143,16 +128,7 @@ export function ForumRemovalPage() {
         </p>
       </PageTitle>
       {message === null ? null : (
-        <Notice
-          message={message}
-          action={
-            next === null ? undefined : (
-              <a className="accountButton accountPrimary" href={next}>
-                Continue on the forum
-              </a>
-            )
-          }
-        />
+        <Notice message={message} action={<ContinueOnForum address={next} />} />
       )}
       <LoadingBlock
         values={{ removal: Loaded.fromQuery(query) }}
@@ -172,7 +148,11 @@ export function ForumRemovalPage() {
                   text: "The forum asks for your forum password, then sends you back here to confirm. If you never set one, reset it by email on the forum first. If you started this before, it ran out of time, and nothing has changed.",
                   good: true,
                 }}
-                action={<StartForumRemoval />}
+                action={
+                  <ForumButton purpose="remove">
+                    Remove my forum account
+                  </ForumButton>
+                }
               />
             ) : null
           ) : (

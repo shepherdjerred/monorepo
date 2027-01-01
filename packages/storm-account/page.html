@@ -1,6 +1,9 @@
 <!doctype html>
 <!-- The frame of the pages the server writes. It runs no script, because an
-     address here can hold a sign-in link that still works. -->
+     address here can hold a sign-in link that still works. Never add one to a
+     page with such an address. Only "Continue to The Storm Forum?" adds a script:
+     its address holds no sign-in link, and the script reads no address and sends
+     nothing. See addSubmitOnce in src/server/oauth/pages.ts. -->
 <html lang="en" data-storm-surface="account" data-storm-theme="__STORM_THEME__">
   <head>
     <!-- storm:head -->

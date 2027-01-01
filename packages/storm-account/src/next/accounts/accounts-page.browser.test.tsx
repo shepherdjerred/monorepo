@@ -79,6 +79,25 @@ class Server {
     ...this.#recorded("startDiscordSignIn", () => ({
       url: "https://discord.example/sign-in",
     })),
+    ...this.#recorded("forum.startSignIn", () => ({
+      url: "https://forum.example/sign-in",
+    })),
+    ...this.#recorded("forum.prove", () => ({
+      url: "https://forum.example/prove",
+    })),
+    ...this.#recorded("forum.startLink", () => {
+      this.pending = { ...LINK, kind: "forum" };
+      return { status: "started" };
+    }),
+    ...this.#recorded("forum.startUnlink", () => {
+      this.pending = {
+        ...LINK,
+        kind: "forum",
+        action: "unlink",
+        needs: ["own"],
+      };
+      return { status: "started" };
+    }),
     ...this.#recorded("connections.confirm", () => {
       if (this.confirmed.status !== "changed") this.pending = null;
       return this.confirmed;
@@ -116,6 +135,13 @@ const show = async (server: Server, address = "/accounts") =>
   openPage(address, {
     answers: server.answers,
     connections: "minecraft discord",
+  });
+
+const openWithForum = async (mode: "light" | "dark" = "light") =>
+  openPage("/accounts", {
+    mode,
+    answers: server.answers,
+    connections: "minecraft discord forum",
   });
 
 let server: Server;
@@ -216,7 +242,7 @@ describe("a forum account", () => {
       },
     };
     await show(server, "/accounts?connect=confirm");
-    await expect.element(heading("Connect Forum?")).toBeVisible();
+    await expect.element(heading("Connect your forum account?")).toBeVisible();
     const name = text("<b>Alex</b> and Minecraft");
     await expect.element(name).toBeVisible();
     expect(name.element().tagName).toBe("BDI");
@@ -226,7 +252,7 @@ describe("a forum account", () => {
   test("that isn't enough can be taken out instead", async () => {
     await openPage("/accounts?connect=forum", {
       answers: { ...server.answers, "forum.startRemoval": startRemoval },
-      connections: "minecraft discord",
+      connections: "minecraft discord forum",
     });
     await expect
       .element(text(/sign in with the forum again to remove/u))
@@ -255,7 +281,7 @@ describe("a forum account", () => {
           "forum.removal": () => waiting,
           "forum.confirmRemoval": confirmed,
         },
-        connections: "minecraft discord",
+        connections: "minecraft discord forum",
       });
       await expect.element(heading("Remove this forum account?")).toBeVisible();
       await expect
@@ -289,12 +315,180 @@ describe("a forum account", () => {
   test("says how to start when nothing is waiting", async () => {
     await openPage("/accounts?connect=forum-removal", {
       answers: { "forum.removal": () => null },
-      connections: "minecraft discord",
+      connections: "minecraft discord forum",
     });
     await expect
       .element(heading("Show which forum account is yours"))
       .toBeVisible();
     await expect.element(button("Remove my forum account")).toBeVisible();
+  });
+});
+
+test.each(["forum", "forum-removal"])(
+  "offers no removal at ?connect=%s while the forum can't be used",
+  async (result) => {
+    await show(server, `/accounts?connect=${result}`);
+    await expect
+      .element(heading("The forum can't be used right now"))
+      .toBeVisible();
+    await expect.element(heading("Ways to sign in")).toBeVisible();
+    expect(button("Remove my forum account").elements()).toEqual([]);
+  },
+);
+
+describe("while the forum can be used", () => {
+  const FORUM = { kind: "forum", name: null, canUnlink: true } as const;
+
+  test.each([
+    ["light", 1440],
+    ["light", 390],
+    ["dark", 1440],
+    ["dark", 390],
+  ] as const)(
+    "both pages fit and pass axe in %s at %s wide",
+    async (mode, width) => {
+      await page.viewport(width, 844);
+      await openWithForum(mode);
+      await button("Connect your forum account").click();
+      await expect.element(button("Check with the forum")).toBeVisible();
+      await expectAccessible();
+      expect(document.documentElement.scrollWidth).toBe(width);
+
+      server.account = { signedIn: false, ended: null };
+      await openWithForum(mode);
+      await expect.element(button("Sign in with the forum")).toBeVisible();
+      await expectAccessible();
+      expect(document.documentElement.scrollWidth).toBe(width);
+    },
+  );
+
+  test("signs in there, or removes a link someone else made", async () => {
+    server.account = { signedIn: false, ended: null };
+    await openWithForum();
+    await expect
+      .element(page.getByRole("link", { name: "Remove it" }))
+      .toHaveAttribute("href", "/accounts?connect=forum-removal");
+    await button("Sign in with the forum").click();
+    await vi.waitFor(() => {
+      expect(goTo).toHaveBeenCalledWith("https://forum.example/sign-in");
+    });
+  });
+
+  test("connects a forum user with the forum's own procedures", async () => {
+    await openWithForum();
+    await button("Connect your forum account").click();
+    const change = page.getByRole("group", {
+      name: "Connect your forum account",
+    });
+    await expect
+      .element(heading(/^Show that the forum account is yours/u, 3))
+      .toBeVisible();
+    await expect.element(change).toHaveFocus();
+    await expect
+      .element(text(/signing in to the forum\? Go back to that page/u))
+      .toBeVisible();
+    await button("Check with the forum").click();
+    await vi.waitFor(() => {
+      expect(goTo).toHaveBeenCalledWith("https://forum.example/prove");
+    });
+    expect(server.asked.map(([name]) => name)).toEqual([
+      "forum.startLink",
+      "forum.prove",
+    ]);
+  });
+
+  test("removes it, then leads on to the forum's other sessions", async () => {
+    server.account = onlyMinecraft({
+      methods: [{ ...PLAYER, canUnlink: true }, FORUM],
+    });
+    await openWithForum();
+    await button("Remove your forum account").click();
+    await expect.element(button("Check with the forum")).toBeVisible();
+    server.pending = {
+      ...LINK,
+      kind: "forum",
+      action: "unlink",
+      needs: [],
+      preview: {
+        ...PREVIEW,
+        outcome: "unlink",
+        yours: [PLAYER, { kind: "forum", name: null }],
+        theirs: [],
+      },
+    };
+    server.confirmed = { status: "unlinked", signedIn: true };
+    await openWithForum();
+    await button("Remove your forum account").click();
+    await expect
+      .element(heading("Your forum account is removed"))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Continue on the forum" }))
+      .toHaveAttribute("href", "https://forum.example/sign-out-others/");
+    await expect
+      .element(page.getByRole("link", { name: "Continue on the forum" }))
+      .toHaveStyle({ textDecorationLine: "none" });
+    expect(server.asked.map(([name]) => name)).toEqual([
+      "forum.startUnlink",
+      "connections.confirm",
+    ]);
+  });
+
+  test("still leads there when the removal signs this browser out", async () => {
+    server.account = onlyMinecraft({
+      signedInWith: "forum",
+      methods: [{ ...PLAYER, canUnlink: true }, FORUM],
+    });
+    server.pending = {
+      ...LINK,
+      kind: "forum",
+      action: "unlink",
+      needs: [],
+      preview: {
+        ...PREVIEW,
+        outcome: "unlink",
+        yours: [PLAYER, { kind: "forum", name: null }],
+        theirs: [],
+      },
+    };
+    await openWithForum();
+    await expect.element(button("Remove your forum account")).toBeVisible();
+    server.account = { signedIn: false, ended: "unlinked" };
+    server.confirmed = { status: "unlinked", signedIn: false };
+    await button("Remove your forum account").click();
+    await expect.element(heading("Sign in from Minecraft")).toBeVisible();
+    await expect
+      .element(heading("Your forum account is removed"))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Continue on the forum" }))
+      .toHaveAttribute("href", "https://forum.example/sign-out-others/");
+  });
+
+  test("doesn't count as proof for an account that has more", async () => {
+    server.account = onlyMinecraft({
+      methods: [{ ...PLAYER, canUnlink: true }, FORUM],
+    });
+    server.pending = LINK;
+    await openWithForum();
+    await expect.element(button("Check with Discord")).toBeVisible();
+    expect(button("Check with the forum").elements()).toEqual([]);
+  });
+
+  test("is proof for an account with nothing else", async () => {
+    server.account = onlyMinecraft({
+      signedInWith: "forum",
+      methods: [{ ...FORUM, canUnlink: false }],
+    });
+    server.pending = LINK;
+    await openPage("/accounts", {
+      answers: { ...server.answers, session: () => null },
+      connections: "minecraft discord forum",
+    });
+    await expect.element(button("Check with the forum")).toBeVisible();
+    await expect
+      .element(text("Signed in with the forum").first())
+      .toBeInTheDocument();
   });
 });
 

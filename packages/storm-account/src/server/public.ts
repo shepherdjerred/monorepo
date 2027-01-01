@@ -12,8 +12,10 @@ import { themedShell } from "./site/shell.ts";
 import { currentShell, type Shell } from "./pages.ts";
 import { addCodeRoutes } from "./codes/routes.ts";
 import type { Codes } from "./codes/codes.ts";
+import { addSubmitOnce } from "./oauth/pages.ts";
 import { addOAuthRoutes } from "./oauth/routes.ts";
 import { addLoginRoutes } from "./login.ts";
+import type { Forum } from "./trips/forum.ts";
 import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
 import {
   Connections,
@@ -70,6 +72,18 @@ function accountsAddress(c: Context, connections: Connections): string | null {
     connections.isChanging(c)
     ? `/accounts?login=${login}`
     : null;
+}
+
+/** The page's HTML, with the ways to sign in that it may offer. */
+function withWays(page: string, discord: boolean, forum?: Forum): string {
+  const ways = [
+    "minecraft",
+    ...(discord ? ["discord"] : []),
+    ...(forum === undefined ? [] : ["forum"]),
+  ].join(" ");
+  const signOut =
+    forum === undefined ? "" : ` data-forum-sign-out="${forum.endSessionsUrl}"`;
+  return page.replace("<html ", `<html data-connections="${ways}"${signOut} `);
 }
 
 export function publicApp(options: PublicOptions) {
@@ -186,7 +200,7 @@ export function publicApp(options: PublicOptions) {
     const switches = await connections.switches();
     return switches.forum;
   };
-  if (forum !== undefined && options.forumClientSecret !== undefined)
+  if (forum !== undefined && options.forumClientSecret !== undefined) {
     addOAuthRoutes(app, {
       ...shared,
       forum: forum.site,
@@ -201,6 +215,8 @@ export function publicApp(options: PublicOptions) {
             },
           }),
     });
+    addSubmitOnce(app);
+  }
 
   app.post("/logout", (c) => {
     if (c.req.header("Origin") !== origin) return c.text("Forbidden", 403);
@@ -249,12 +265,9 @@ export function publicApp(options: PublicOptions) {
   const redesignedPage = async (c: Context, connected: boolean) => {
     const page = await clientPage(clientRoot, "next.html");
     if (page === null) return c.text("Settings build unavailable", 503);
-    const offers = connections.hasDiscord ? "minecraft discord" : "minecraft";
-    return c.html(
-      connected
-        ? page.replace("<html ", `<html data-connections="${offers}" `)
-        : page,
-    );
+    if (!connected) return c.html(page);
+    const site = (await forumOn()) ? forum?.site : undefined;
+    return c.html(withWays(page, connections.hasDiscord, site));
   };
   app.get("/", (c) => c.redirect("/settings"));
   app.get("/settings", async (c) => {
