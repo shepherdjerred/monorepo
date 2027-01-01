@@ -35,7 +35,6 @@ export const GATEWAY_WORKLOADS = [
   "ci-release-refiner",
   "hermes",
   "herdr-naming",
-  "monarch",
   "finance",
   "mc-harness",
   "pr-fleet",

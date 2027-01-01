@@ -311,8 +311,8 @@ describe("patterns", () => {
   });
 
   test("gitignore patterns resolve against their config's directory", () => {
-    const ignored = gitignoreMatcher(["scripts/**"], "packages/monarch");
-    expect(ignored("packages/monarch/scripts/run.ts")).toBe(true);
+    const ignored = gitignoreMatcher(["scripts/**"], "packages/a");
+    expect(ignored("packages/a/scripts/run.ts")).toBe(true);
     expect(ignored("scripts/run.ts")).toBe(false);
   });
 

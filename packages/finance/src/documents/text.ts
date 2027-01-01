@@ -5,7 +5,7 @@ import {
   parseUsDate,
   tryParseDollarsToCents,
 } from "@shepherdjerred/finance/enrichment/vendors/utils.ts";
-import { parseCsvRows } from "@shepherdjerred/finance/import/csv-parser.ts";
+import { parseCsvRows } from "./csv.ts";
 import { type DocumentContent, DocumentParseError } from "./types.ts";
 
 export type PdfCell = {

@@ -124,7 +124,7 @@ At the console (or KVM) once:
    website logins and credit cards sync into `iris-vault` via `iris-vault-sync`
    and require Passkey approval per lease.
 6. Populate `~/.iris/secrets/env` (`chmod 600`) with the LLM gateway, Facet,
-   Monarch S3 read-only export, and Photon iMessage credentials, then deploy
+   and Photon iMessage credentials, then deploy
    from a workstation with `bun run --cwd packages/iris-daemon deploy:jobs` and
    run the one-time root `iris-vault` install command it prints.
 7. Grant **Full Disk Access** in **System Settings > Privacy & Security** to

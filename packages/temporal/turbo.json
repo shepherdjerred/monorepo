@@ -127,7 +127,7 @@
         // both input sets until explicitly excluded here.
         "!src/activities/*.test.ts",
         "!src/activities/{agent,ci,data-dragon,delivery,discord-archive,glitter,ha,homelab,infra}/**/*.test.ts",
-        "!src/activities/{maintenance,media,monarch,promotion,remediation,renovate,repo,reports,scout}/**/*.test.ts",
+        "!src/activities/{maintenance,media,promotion,remediation,renovate,repo,reports,scout}/**/*.test.ts",
         "!src/workflows/**/*.test.ts",
         "!src/workflows/*.test.ts",
         "!src/integration.test.ts",

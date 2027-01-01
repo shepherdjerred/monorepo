@@ -603,20 +603,6 @@
       },
       "reason": "The Hub map, timeline and PR history require an activity projection across batches, trains and recorded runs. The existing list and timing readers cover current state and per-batch timings, respectively. The activity reader reuses the list readers and the UI reuses the inspector, but the existing views cannot reconstruct the shared run history. Nothing is deleted in exchange because the rollback flag must restore the existing Board and List without removing their live behavior."
     },
-    "packages/monarch": {
-      "mode": "growing",
-      "baseline": {
-        "sourceLines": 12315,
-        "modules": 97,
-        "transitivePairs": 612,
-        "edgesPerModule": 2.85,
-        "exports": 348,
-        "entryPoints": 0,
-        "versionedIds": 0,
-        "workspaceDeps": 4
-      },
-      "reason": null
-    },
     "packages/ops-clients": {
       "mode": "growing",
       "baseline": {
@@ -956,11 +942,11 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 194064,
-        "modules": 1220,
-        "transitivePairs": 17788,
+        "sourceLines": 192593,
+        "modules": 1213,
+        "transitivePairs": 17700,
         "edgesPerModule": 3.06,
-        "exports": 5485,
+        "exports": 5425,
         "entryPoints": 0,
         "versionedIds": 56,
         "workspaceDeps": 37
@@ -1012,16 +998,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 111865,
-        "modules": 543,
-        "transitivePairs": 8143,
-        "edgesPerModule": 2.94,
-        "exports": 2905,
+        "sourceLines": 110905,
+        "modules": 539,
+        "transitivePairs": 8071,
+        "edgesPerModule": 2.95,
+        "exports": 2875,
         "entryPoints": 1,
-        "versionedIds": 2,
+        "versionedIds": 1,
         "workspaceDeps": 27
       },
-      "reason": "1. Requirement: Iris must read and post to The Storm's forum, so toolkit gains a storm-forum command. 2. Existing module: only the dispatch entry and credential lookup live here; the client and commands are in packages/ops-clients. 3. Deleted in exchange: nothing. sourceLines 111846 -> 111865."
+      "reason": "1. Requirement: remove Monarch now that Finance replaces it. 2. Existing module: nothing is added. 3. Deleted: toolkit monarch and toolkit finance import-monarch, so every size goes down."
     },
     "packages/tracker": {
       "mode": "growing",

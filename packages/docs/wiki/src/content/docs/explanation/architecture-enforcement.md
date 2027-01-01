@@ -124,7 +124,7 @@ the same import, and the exemption then does nothing while reading as permission
 ## Not every boundary is a layer
 
 "Layer" implies an ordering — this is below that, so the arrows point one way.
-Plenty of real boundaries have no ordering at all. Monarch's deep paths are the
+Plenty of real boundaries have no ordering at all. Vendor adapters are the
 clearest case: seven directories, one per merchant, each owning that merchant's
 fetch, parse, match and classify pipeline. None of them is beneath another.
 What matters is only that none reaches sideways into another, because a matcher

@@ -550,18 +550,6 @@
       // astro-icon loads this icon set by name.
       "ignoreDependencies": ["@iconify-json/heroicons"]
     },
-    "packages/monarch": {
-      "entry": [
-        "src/**/*.test.ts",
-        "scripts/**/*.ts",
-        "architecture-fixtures/**/*.ts"
-      ],
-      "project": [
-        "src/**/*.ts",
-        "scripts/**/*.ts",
-        "architecture-fixtures/**/*.ts"
-      ]
-    },
     "packages/landing-pages": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts", "src/**/*.astro"],

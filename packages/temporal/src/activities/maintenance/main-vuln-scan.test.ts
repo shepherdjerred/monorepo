@@ -51,7 +51,7 @@ const TRIVY_FIXTURE = JSON.stringify({
         },
       ],
     },
-    { Target: "packages/monarch/requirements.txt", Class: "lang-pkgs" },
+    { Target: "packages/example/requirements.txt", Class: "lang-pkgs" },
   ],
 });
 

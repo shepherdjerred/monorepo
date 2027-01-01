@@ -83,10 +83,6 @@ export const SUBCOMMAND_HANDLERS = new Map(
     discord: () =>
       import("./handlers/discord.ts").then((m) => m.handleDiscordCommand),
     mc: () => import("./handlers/mc.ts").then((m) => m.handleMcCommand),
-    monarch: () =>
-      import("./commands/monarch/handler.ts").then(
-        (m) => m.handleMonarchCommand,
-      ),
     finance: () =>
       import("./commands/finance/index.ts").then((m) => m.handleFinanceCommand),
     ha: () => import("./commands/ha/handler.ts").then((m) => m.handleHaCommand),

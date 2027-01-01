@@ -116,9 +116,16 @@ export async function validateHostCliRequest(
   }
   if (
     req.tool === "finance" &&
-    !FINANCE_READ_SUBCOMMANDS.has(req.args[0]?.toLowerCase() ?? "")
+    !FINANCE_READ_SUBCOMMANDS.has(req.args[0] ?? "")
   ) {
     return "Blocked: Iris can only read Finance (summary, accounts, transactions, cashflow).";
+  }
+  // The host runs this outside the sandbox, so Iris may not choose the server.
+  if (
+    req.tool === "finance" &&
+    req.args.some((arg) => arg === "--url" || arg.startsWith("--url="))
+  ) {
+    return "Blocked: finance always reads Jerred's Finance; --url is not permitted.";
   }
   const outside = await findOutputOutsideRoots(
     req.args,
@@ -155,16 +162,6 @@ const TOOLKIT_SECRET_KEYS: ReadonlyMap<string, readonly string[]> = new Map<
   ["discord", ["DISCORD_STORM_BOT_TOKEN"]],
   ["ha", ["HA_URL", "HA_TOKEN"]],
   ["storm-forum", ["STORM_FORUM_API_KEY"]],
-  [
-    "monarch",
-    [
-      "MONARCH_EXPORT_S3_ACCESS_KEY_ID",
-      "MONARCH_EXPORT_S3_SECRET_ACCESS_KEY",
-      "MONARCH_EXPORT_S3_BUCKET",
-      "MONARCH_EXPORT_S3_ENDPOINT",
-      "MONARCH_EXPORT_S3_REGION",
-    ],
-  ],
 ]);
 
 export function irisAppleDataBinaryPath(irisHome: string): string {

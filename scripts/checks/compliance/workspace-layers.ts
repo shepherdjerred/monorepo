@@ -130,7 +130,6 @@ export const WORKSPACE_TIERS: Readonly<Record<string, WorkspaceTier>> = {
   "packages/mc-harness": "orchestrator-or-cli",
   "packages/media": "service-or-console",
   "packages/merge": "service-or-console",
-  "packages/monarch": "service-or-console",
   "packages/native-release": "foundation-lib",
   "packages/ops-clients": "domain-lib",
   "packages/ops-model": "foundation-lib",

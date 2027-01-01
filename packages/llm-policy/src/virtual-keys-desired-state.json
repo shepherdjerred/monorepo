@@ -772,30 +772,6 @@
       }
     },
     {
-      "name": "monarch",
-      "workload": "monarch",
-      "owner": "jerred",
-      "description": "Monarch transaction categorizer, run locally",
-      "providers": ["openai"],
-      "models": ["gpt-*"],
-      "rpmLimit": 30,
-      "tpmLimit": 100000,
-      "budgets": {
-        "daily": {
-          "softUsd": 0.5,
-          "hardUsd": 2
-        },
-        "monthly": {
-          "softUsd": 3,
-          "hardUsd": 8
-        }
-      },
-      "onePassword": {
-        "item": "monarch-llm-gateway",
-        "field": "LLM_GATEWAY_API_KEY"
-      }
-    },
-    {
       "name": "finance",
       "workload": "finance",
       "owner": "homelab",

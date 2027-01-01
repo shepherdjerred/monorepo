@@ -86,16 +86,13 @@
     {
       "rule": "pagerduty",
       "category": "historical",
-      "reason": "External vendor/app catalog entries (Apple App Store metadata, personal finance merchant classifier, and MailMate eval corpus) referencing third-party PagerDuty rather than internal alerting.",
-      "removalCondition": "Remove when Monarch is decommissioned or vendor fixtures are refreshed.",
+      "reason": "External vendor/app catalog entries (Apple App Store metadata and MailMate eval corpus) referencing third-party PagerDuty rather than internal alerting.",
+      "removalCondition": "Remove when the vendor fixtures are refreshed.",
       "paths": [
         "packages/antispam/src/eval/mailmate-discovery.ts",
         "packages/homelab-cdktn/src/apple.test.ts",
         "packages/homelab/src/apple-apps.json",
-        "packages/homelab/src/tofu/apple-portal/main.tf.json",
-        "packages/monarch/src/lib/classifier/tier2.test.ts",
-        "packages/monarch/src/lib/knowledge/definitions.ts",
-        "packages/monarch/src/lib/mail/index.ts"
+        "packages/homelab/src/tofu/apple-portal/main.tf.json"
       ]
     },
     {
@@ -351,6 +348,39 @@
         "packages/alert-dashboard/src/test-fixtures/ops-snapshot-volume.ts",
         "packages/charts/README.md",
         "packages/ops-model/src/facets/facets.test.ts"
+      ]
+    },
+    {
+      "rule": "monarch",
+      "category": "g41-live-contract",
+      "reason": "The monarch-exports bucket keeps the original history that Finance imported. OpenTofu protects it from deletion.",
+      "removalCondition": "Remove if the archive is deliberately deleted.",
+      "paths": [
+        "packages/homelab-cdktn/src/seaweedfs.test.ts",
+        "packages/homelab-cdktn/src/stacks/seaweedfs.ts",
+        "packages/homelab/src/platform-model.json",
+        "packages/homelab/src/tofu/seaweedfs/main.tf.json"
+      ]
+    },
+    {
+      "rule": "monarch",
+      "category": "g41-live-contract",
+      "reason": "Startup reconciliation deletes the live monarch-export-daily schedule and ends any run of its workflow.",
+      "removalCondition": "Remove when register-schedules.ts drops the retired schedule and workflow type.",
+      "paths": [
+        "packages/temporal/src/schedules/register-schedules.test.ts",
+        "packages/temporal/src/schedules/register-schedules.ts"
+      ]
+    },
+    {
+      "rule": "monarch",
+      "category": "historical",
+      "reason": "A published blog post links to the deleted package at a fixed commit, budget reasons record why Finance grew, and .gitignore keeps private files that old checkouts still hold out of Git.",
+      "removalCondition": "Retained for published history and to protect old checkouts.",
+      "paths": [
+        ".gitignore",
+        "config/system-budgets.json",
+        "packages/sjer.red/src/content/blog/2026/built-with-ai.mdx"
       ]
     }
   ]

@@ -243,7 +243,6 @@ describe("Temporal internal service boundary", () => {
       "discord-archive-worker",
       "glitter-context-worker",
       "infra-worker",
-      "finance-worker",
     ];
     // The infra worker mounts its service-account token, so it is read
     // directly rather than through the token-less worker helper.
@@ -332,8 +331,7 @@ describe("Temporal internal service boundary", () => {
           {
             key: "component",
             operator: "In",
-            // The finance worker is also admitted under its previous name.
-            values: [...components, "monarch-worker"],
+            values: components,
           },
         ],
       },

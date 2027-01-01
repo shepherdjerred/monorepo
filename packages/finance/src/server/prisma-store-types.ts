@@ -19,7 +19,6 @@ import type {
   Transaction as PrismaTransaction,
   TransactionEnrichment as PrismaTransactionEnrichment,
 } from "#generated/prisma/client.ts";
-import type { MonarchImportError } from "@shepherdjerred/finance/import/monarch-csv-types.ts";
 
 export type PrismaAccountWithConnection = PrismaAccount & {
   readonly connection?: PrismaSyncConnection | null;
@@ -328,15 +327,6 @@ export type FinancePrismaClient = FinancePrismaTx & {
     options?: { readonly timeout?: number },
   ) => Promise<T>;
   readonly $disconnect: () => Promise<void>;
-};
-
-export type MonarchImportSummary = {
-  readonly accountsUpserted: number;
-  readonly categoriesUpserted: number;
-  readonly transactionsInserted: number;
-  readonly transactionsSkipped: number;
-  readonly balanceSnapshotsUpserted: number;
-  readonly errors: readonly MonarchImportError[];
 };
 
 /** Prisma's five-second default is too short for a full account sync. */

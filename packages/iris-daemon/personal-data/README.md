@@ -10,11 +10,11 @@ Small Python 3.9 stdlib scripts (`/usr/bin/python3`) deployed to `~/.iris/app/pe
 | `contacts` | search, birthdays, who         | —                                        |
 | `facet`    | summary, list, projects, show  | add, done, reopen, edit, comment, delete |
 
-Finance exports (`monarch`) route through `~/.iris/app/toolkit monarch` with `MONARCH_EXPORT_S3_*` credentials injected from `~/.iris/secrets/env`.
+Balances and spending (`finance`) route through `~/.iris/app/toolkit finance` to Finance on the tailnet and need no credential. The broker allows `summary`, `accounts`, `transactions` and `cashflow` only, all of which read; it blocks every other subcommand and `--url`.
 
 The Storm's forum (`storm-forum`) routes through `~/.iris/app/toolkit storm-forum` with `STORM_FORUM_API_KEY` injected from `~/.iris/secrets/env`. No other tool receives that key. [Toolkit's README](../../toolkit/README.md#the-storm-forum) says how to create it.
 
-Each Python CLI has `--help`; pass `--json` before the subcommand (`cal --json list`). For `monarch` (`toolkit monarch`), pass `--json` after the subcommand (`monarch status --json`).
+Each Python CLI has `--help`; pass `--json` before the subcommand (`cal --json list`). For `finance` (`toolkit finance`), pass `--json` after the subcommand (`finance accounts --json`).
 
 ## Data sources
 
@@ -23,6 +23,6 @@ Each Python CLI has `--help`; pass `--json` before the subcommand (`cal --json l
 - Mail: `~/Library/Mail/V10/MailData/Envelope Index` + `.emlx` files
 - Contacts: `~/Library/Application Support/AddressBook/Sources/*/AddressBook-v22.abcddb`
 - Facet: `https://tasknotes.tailnet-1a49.ts.net/api/v1`, token `MCP_FACET_API_KEY` in `~/.iris/secrets/env`
-- Monarch exports: `https://seaweedfs-s3.tailnet-1a49.ts.net/monarch-exports`, scoped read-only keys `MONARCH_EXPORT_S3_ACCESS_KEY_ID` and `MONARCH_EXPORT_S3_SECRET_ACCESS_KEY` in `~/.iris/secrets/env`
+- Finance: `https://finance.tailnet-1a49.ts.net`
 
 Needs Full Disk Access on `~/.iris/app/AppleData.app` (`com.jerred.iris.apple-data`, signed with Jerred's Developer ID during deploy). Grant it once on `jobs`'s display; subsequent deploys signed with the same identity keep the grant. Do not grant FDA to `/usr/bin/python3`.

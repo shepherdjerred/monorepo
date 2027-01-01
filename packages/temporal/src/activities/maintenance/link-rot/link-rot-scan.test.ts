@@ -56,7 +56,7 @@ const LYCHEE_FIXTURE = JSON.stringify({
     ],
   },
   timeout_map: {
-    "packages/monarch/README.md": [
+    "packages/example/README.md": [
       {
         url: "https://slow.example-vendor.dev/docs",
         status: { text: "Timeout" },
@@ -97,7 +97,7 @@ describe("parseLycheeReport", () => {
     expect(parsed.timedOutLinks).toEqual([
       {
         url: "https://slow.example-vendor.dev/docs",
-        source: "packages/monarch/README.md",
+        source: "packages/example/README.md",
         status: "Timeout",
         line: 40,
       },

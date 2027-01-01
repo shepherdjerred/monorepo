@@ -79,8 +79,9 @@ coverage/
 # execution, never source.
 /packages/homelab/homelab-release-result.json
 
-# Monarch hardcoded order data (contains personal purchase history)
-packages/monarch/src/lib/costco/costco-orders.json
+# The deleted Monarch package. Old checkouts still hold its session cookies and
+# personal purchase history here, which must never be committed.
+/packages/monarch/
 
 # Cooklang plugin build output
 packages/cooklang-for-obsidian/main.js

@@ -29,8 +29,8 @@ function unique<T>(records: readonly T[], key: (record: T) => unknown[]): T[] {
 }
 
 /**
- * One of each receipt. A printed receipt has its own number. The order file
- * Monarch's importer kept names the same receipts after their files, so its
+ * One of each receipt. A printed receipt has its own number. The order
+ * file an older importer kept names the same receipts after their files, so its
  * entries count only beyond the printed receipts that look alike.
  */
 function uniqueReceipts(

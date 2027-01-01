@@ -20,12 +20,6 @@ export const REPORTING_WORKER_COMPONENTS: readonly string[] = [
   "merge-worker",
 ];
 
-/** Who may report errors: also the old finance worker, until it is removed. */
-export const ERROR_REPORTERS: readonly string[] = [
-  ...REPORTING_WORKER_COMPONENTS,
-  "monarch-worker",
-];
-
 /**
  * Errors ingest egress. Delivery's retained workers carry
  * `component: central-workflows-retained-<build>`, which the component list

@@ -1,105 +1,21 @@
 #!/usr/bin/env bun
 /**
  * Permanent CI guard blocking new references to retired services (Linear,
- * PostHog, PagerDuty, Sentry SaaS, Bugsink, ChartMuseum) with a shrink-only
- * G41 allowlist in `config/retired-services.json`.
+ * PostHog, PagerDuty, Sentry SaaS, Bugsink, ChartMuseum, Monarch Money) with a
+ * shrink-only G41 allowlist in `config/retired-services.json`.
  */
 
 import path from "node:path";
 import { minimatch } from "minimatch";
 import { z } from "zod";
+import {
+  RETIRED_SERVICE_RULES,
+  type RetiredServiceId,
+  type RetiredServiceRule,
+  RULE_IDS,
+} from "./rules.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
-const RULE_IDS = [
-  "linear",
-  "posthog",
-  "pagerduty",
-  "sentry",
-  "bugsink",
-  "chartmuseum",
-] as const;
-
-type RetiredServiceId = (typeof RULE_IDS)[number];
-type RetiredServiceRule = Readonly<{
-  id: RetiredServiceId;
-  service: string;
-  replacement: string;
-  pattern: RegExp;
-  gitGrepPatterns: readonly string[];
-}>;
-
-const RETIRED_SERVICE_RULES: readonly RetiredServiceRule[] = [
-  {
-    id: "linear",
-    service: "Linear",
-    replacement:
-      "Use first-party Tracker (packages/tracker, `toolkit tracker`) instead of retired Linear.",
-    pattern: /\b(?:linear\.app|LINEAR_API_KEY|LINEAR_TEAM_ID)\b|@linear\/sdk/gi,
-    gitGrepPatterns: [
-      String.raw`linear\.app`,
-      "LINEAR_API_KEY",
-      "LINEAR_TEAM_ID",
-      "@linear/sdk",
-    ],
-  },
-  {
-    id: "posthog",
-    service: "PostHog",
-    replacement:
-      "Use first-party Analytics (packages/analytics, `@shepherdjerred/analytics-client`, t.sjer.red) instead of retired PostHog.",
-    pattern: /\bposthog\b|j\.sjer\.red|\/static\/array\.js/gi,
-    gitGrepPatterns: [
-      "posthog",
-      String.raw`j\.sjer\.red`,
-      String.raw`/static/array\.js`,
-    ],
-  },
-  {
-    id: "pagerduty",
-    service: "PagerDuty",
-    replacement:
-      "Use first-party Incidents (packages/incidents, `toolkit incident`) instead of retired PagerDuty.",
-    pattern: /\bpagerduty\b|PAGERDUTY_/gi,
-    gitGrepPatterns: ["pagerduty"],
-  },
-  {
-    id: "sentry",
-    service: "Sentry SaaS",
-    replacement:
-      "Use first-party Errors (packages/errors, logging.sjer.red, ERRORS_DSN) instead of retired Sentry SaaS.",
-    pattern:
-      /\b(?:sentry\.io|SENTRY_DSN|SENTRY_AUTH_TOKEN|SENTRY_ORG|SENTRY_PROJECT)\b/gi,
-    gitGrepPatterns: [
-      String.raw`sentry\.io`,
-      "SENTRY_DSN",
-      "SENTRY_AUTH_TOKEN",
-      "SENTRY_ORG",
-      "SENTRY_PROJECT",
-    ],
-  },
-  {
-    id: "bugsink",
-    service: "Bugsink",
-    replacement:
-      "Use first-party Errors (packages/errors, logging.sjer.red, ERRORS_DSN) instead of retired Bugsink.",
-    pattern:
-      /bugsink\.sjer\.red|\bBUGSINK_(?:DSN|API_KEY|TOKEN|URL|HOST)\b|\bcollectOpsBugsink\b/gi,
-    gitGrepPatterns: [
-      String.raw`bugsink\.sjer\.red`,
-      "BUGSINK_(DSN|API_KEY|TOKEN|URL|HOST)",
-      "collectOpsBugsink",
-    ],
-  },
-  {
-    id: "chartmuseum",
-    service: "ChartMuseum",
-    replacement:
-      "Use first-party Charts (packages/charts) or OCI registries instead of retired ChartMuseum.",
-    pattern: /\bchartmuseum\b|CHARTMUSEUM_/gi,
-    gitGrepPatterns: ["chartmuseum"],
-  },
-];
-
 const AllowlistGroupSchema = z
   .strictObject({
     rule: z.enum(RULE_IDS),

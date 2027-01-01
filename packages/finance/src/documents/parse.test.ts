@@ -184,7 +184,7 @@ describe("Costco receipts", () => {
     );
   });
 
-  test("reads fuel, online orders and Monarch's order file", () => {
+  test("reads fuel, online orders and the older order file", () => {
     expect(
       records(
         "costco",

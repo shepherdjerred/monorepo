@@ -10,7 +10,6 @@ import {
   type FinanceProviderId,
   type FinanceProviderSpec,
   financeAuthCommand,
-  financeImportMonarchCommand,
   financeHintsCommand,
   financeStatusCommand,
   getFinanceProvider,
@@ -37,17 +36,6 @@ const AuthJsonSchema = z.object({
   vault: z.string(),
   action: z.string(),
   secretRedacted: z.boolean(),
-});
-
-const ImportJsonSchema = z.object({
-  dryRun: z.boolean(),
-  transactionCount: z.number(),
-  balanceRowCount: z.number(),
-  accountCount: z.number(),
-  dateRange: z.object({
-    earliest: z.string().nullable(),
-    latest: z.string().nullable(),
-  }),
 });
 
 describe("finance provider registry & vault isolation", () => {
@@ -132,7 +120,7 @@ describe("finance provider registry & vault isolation", () => {
 });
 
 describe("finance CLI argument parsing", () => {
-  test("parses auth, status, and import-monarch flags", () => {
+  test("parses auth and status flags", () => {
     const authParsed = parseFinanceFlags(["usaa", "--dry-run", "--json"]);
     expect(authParsed?.positionals).toEqual(["usaa"]);
     expect(authParsed?.values["dry-run"]).toBe(true);
@@ -145,17 +133,6 @@ describe("finance CLI argument parsing", () => {
     ]);
     expect(statusParsed?.values.url).toBe("https://finance.example.test");
     expect(statusParsed?.values.json).toBe(true);
-
-    const importParsed = parseFinanceFlags([
-      "--transactions",
-      "/tmp/tx.csv",
-      "--balances",
-      "/tmp/bal.csv",
-      "--dry-run",
-    ]);
-    expect(importParsed?.values.transactions).toBe("/tmp/tx.csv");
-    expect(importParsed?.values.balances).toBe("/tmp/bal.csv");
-    expect(importParsed?.values["dry-run"]).toBe(true);
   });
 
   test("rejects unknown CLI flags cleanly", () => {
@@ -343,64 +320,7 @@ describe("finance status and hints", () => {
   });
 });
 
-describe("finance import-monarch command", () => {
-  const sampleTransactionsCsv = [
-    "Date,Merchant,Category,Account,Original Statement,Notes,Amount",
-    '2026-12-01,Secret Coffee Shop,Dining,Chase Sapphire,"POS SECRET STATEMENT 1234","Private note about SSN 999-00-1234",-12.50',
-    '2026-12-15,Costco Wholesale,Groceries,Costco Citi,"COSTCO #102","",-245.10',
-  ].join("\n");
-
-  const sampleBalancesCsv = [
-    "Date,Balance,Account",
-    "2026-12-15,5420.11,Chase Sapphire",
-    "2026-12-15,12000.00,Fidelity Brokerage",
-  ].join("\n");
-
-  test("--dry-run validates CSVs and summarizes counts without leaking sensitive fields", async () => {
-    const out: string[] = [];
-    const err: string[] = [];
-    let fetchCalled = false;
-
-    const code = await financeImportMonarchCommand(
-      {
-        transactions: "/tmp/monarch-transactions.csv",
-        balances: "/tmp/monarch-balances.csv",
-        dryRun: true,
-        json: true,
-      },
-      {
-        out: (l) => out.push(l),
-        err: (l) => err.push(l),
-        readFile: async (p) =>
-          p.includes("balances") ? sampleBalancesCsv : sampleTransactionsCsv,
-        fetchFn: async () => {
-          fetchCalled = true;
-          return Response.json({});
-        },
-      },
-    );
-
-    expect(code).toBe(FINANCE_EXIT_CODES.ok);
-    expect(err).toHaveLength(0);
-    expect(fetchCalled).toBe(false);
-
-    const outputText = out.join("\n");
-    expect(outputText).not.toContain("Secret Coffee Shop");
-    expect(outputText).not.toContain("POS SECRET STATEMENT");
-    expect(outputText).not.toContain("999-00-1234");
-    expect(outputText).not.toContain("5420.11");
-
-    const parsed = ImportJsonSchema.parse(JSON.parse(outputText));
-    expect(parsed.dryRun).toBe(true);
-    expect(parsed.transactionCount).toBe(2);
-    expect(parsed.balanceRowCount).toBe(2);
-    expect(parsed.accountCount).toBe(3);
-    expect(parsed.dateRange).toEqual({
-      earliest: "2026-12-01",
-      latest: "2026-12-15",
-    });
-  });
-
+describe("finance output redaction", () => {
   test("redactSecrets strips explicit secrets and bearer/token patterns", () => {
     const sanitized = redactSecrets(
       "Authorization: Bearer abc.def.ghi refresh_token=tok_12345 custom=my_secret_xyz",

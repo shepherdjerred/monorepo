@@ -43,7 +43,10 @@ import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/reso
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 import { ANTISPAM_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/antispam/index.ts";
 import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
-import { ERROR_REPORTERS, errorsIngestEgressRule } from "./error-reporting.ts";
+import {
+  REPORTING_WORKER_COMPONENTS,
+  errorsIngestEgressRule,
+} from "./error-reporting.ts";
 import { createTemporalRepoWorkerNetworkPolicies } from "./repo-network-policies.ts";
 
 /**
@@ -130,9 +133,6 @@ const SEAWEEDFS_CONSUMER_COMPONENTS = [
   "discord-archive-worker",
   "glitter-context-worker",
   "infra-worker",
-  "finance-worker",
-  // Its previous name, until that deployment is removed.
-  "monarch-worker",
 ] as const;
 
 const LLM_GATEWAY_CONSUMER_COMPONENTS = [
@@ -192,7 +192,7 @@ export function createTemporalWorkerNetworkPolicies(
           {
             key: "component",
             operator: "In",
-            values: [...ERROR_REPORTERS],
+            values: [...REPORTING_WORKER_COMPONENTS],
           },
         ],
       },

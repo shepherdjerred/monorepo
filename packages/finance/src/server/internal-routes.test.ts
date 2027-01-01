@@ -5,18 +5,6 @@ import { describe, expect, test } from "vitest";
 import { PrismaFinanceStore } from "./prisma-store.ts";
 import { createFakeFinancePrisma } from "./testing/fake-prisma.ts";
 
-const SAMPLE_TRANSACTIONS_CSV = [
-  "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags,Owner,Reviewed,Reviewed At,Reviewed By,Pending,Id",
-  "2026-12-20,Example Grocer,Groceries,Example Card,EXAMPLE GROCER #123,🧾 Weekly groceries,-84.50,food,Owner,true,2026-12-21T00:00:00Z,Owner,false,mon-1",
-  "2026-12-21,Example Coffee,Dining & Coffee,Other Card,EXAMPLE COFFEE,,-7.25,,Owner,false,,,false,mon-2",
-].join("\n");
-
-const SAMPLE_BALANCES_CSV = [
-  "Date,Balance,Account",
-  "2026-12-20,-1420.50,Example Card",
-  "2026-12-21,-312.75,Other Card",
-].join("\n");
-
 describe("finance internal Temporal endpoints", () => {
   test("enforces 401 bearer auth on all /internal/* endpoints when internalToken is configured", async () => {
     const { handle } = createHandler({
@@ -397,60 +385,6 @@ describe("finance internal mailbox, enrichment, and health endpoints", () => {
       "ORGANIC BANANAS",
       "PAPER TOWELS",
     ]);
-  });
-});
-
-describe("Monarch CSV import endpoint", () => {
-  test("POST /api/import/monarch parses CSVs idempotently and rejects invalid headers", async () => {
-    const { handle } = createHandler({
-      store: new PrismaFinanceStore(createFakeFinancePrisma().prisma),
-    });
-
-    const firstRes = await handle(
-      new Request("http://localhost/api/import/monarch", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          transactionsCsv: SAMPLE_TRANSACTIONS_CSV,
-          balancesCsv: SAMPLE_BALANCES_CSV,
-        }),
-      }),
-    );
-
-    expect(firstRes.status).toBe(200);
-    expect(await firstRes.json()).toMatchObject({
-      importedTransactions: 2,
-      importedBalances: 2,
-      skippedDuplicates: 0,
-      status: "ok",
-    });
-
-    const secondRes = await handle(
-      new Request("http://localhost/api/import/monarch", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          transactionsCsv: SAMPLE_TRANSACTIONS_CSV,
-          balancesCsv: SAMPLE_BALANCES_CSV,
-        }),
-      }),
-    );
-    expect(secondRes.status).toBe(200);
-    expect(await secondRes.json()).toMatchObject({
-      importedTransactions: 0,
-      skippedDuplicates: 2,
-    });
-
-    const badRes = await handle(
-      new Request("http://localhost/api/import/monarch", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          transactionsCsv: "Wrong,Header\n1,2\n",
-        }),
-      }),
-    );
-    expect(badRes.status).toBe(400);
   });
 });
 

@@ -39,7 +39,7 @@ const MIME_TYPES: Readonly<Record<string, string>> = {
   ".csv": "text/csv",
   ".json": "application/json",
 };
-/** Monarch's importer kept its parsed copy of the payslip PDFs here. */
+/** An older importer kept its parsed copy of the payslip PDFs here. */
 const DERIVED_FILES = new Set(["payslips.json"]);
 
 const ImportResultSchema = z.discriminatedUnion("status", [

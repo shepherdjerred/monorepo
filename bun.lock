@@ -2342,31 +2342,6 @@
         "vitest": "catalog:",
       },
     },
-    "packages/monarch": {
-      "name": "@shepherdjerred/monarch",
-      "version": "0.1.0",
-      "bin": {
-        "monarch-classify": "./src/index.ts",
-      },
-      "dependencies": {
-        "@duckdb/node-api": "1.5.4-r.1",
-        "@shepherdjerred/llm-models": "workspace:*",
-        "@shepherdjerred/llm-runtime": "workspace:*",
-        "ai": "7.0.186",
-        "pdfjs-dist": "^6.5.438",
-        "playwright": "1.65.2",
-        "zod": "^4.4.3",
-      },
-      "devDependencies": {
-        "@shepherdjerred/architecture": "workspace:*",
-        "@shepherdjerred/oxlint-config": "workspace:*",
-        "@vitest/coverage-istanbul": "5.1.2",
-        "bun-types": "1.5.0",
-        "tsrs": "catalog:",
-        "typescript": "^6.0.3",
-        "vitest": "5.1.2",
-      },
-    },
     "packages/native-release": {
       "name": "@shepherdjerred/native-release",
       "version": "1.0.0",
@@ -5875,8 +5850,6 @@
     "@shepherdjerred/media": ["@shepherdjerred/media@workspace:packages/media"],
 
     "@shepherdjerred/merge": ["@shepherdjerred/merge@workspace:packages/merge"],
-
-    "@shepherdjerred/monarch": ["@shepherdjerred/monarch@workspace:packages/monarch"],
 
     "@shepherdjerred/native-release": ["@shepherdjerred/native-release@workspace:packages/native-release"],
 

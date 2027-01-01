@@ -980,7 +980,7 @@ test("runs the schedule timeouts and Hub conformance contracts once per affected
   const hub = "packages/alert-dashboard";
   const conformance = `${hub}/src/client/conformance.test.ts`;
   const inputs = [
-    `${schedules}/monarch-export-schedule.ts`,
+    `${schedules}/finance-schedules.ts`,
     `${schedules}/schedule-definitions-early.ts`,
     `${schedules}/maintenance/index.ts`,
     timeout,

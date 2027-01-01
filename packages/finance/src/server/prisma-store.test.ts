@@ -1,20 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { createFakeFinancePrisma } from "./testing/fake-prisma.ts";
+import { createTestLedger } from "./testing/ledger.ts";
 import { PrismaFinanceStore } from "./prisma-store.ts";
 import { centsToDollars, dollarsToCents } from "./prisma-store-mappers.ts";
 import type { FinancePrismaClient } from "./prisma-store-types.ts";
 
-const SAMPLE_TX_CSV = [
-  "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags,Owner,Reviewed,Reviewed At,Reviewed By,Pending,Id",
-  "2026-12-20,Example Wholesale,Groceries,Example Card,EXAMPLE WHSE #001,Weekly run,-184.50,bulk,Owner,false,,,false,m-1",
-  "2026-12-15,Example Payroll,Salary,Example Checking,EXAMPLE PAYROLL,,6500.00,,Owner,true,2026-12-15T12:00:00Z,Owner,false,m-2",
-].join("\n");
-
-const SAMPLE_BAL_CSV = [
-  "Date,Balance,Account",
-  "2026-12-20,-184.50,Example Card",
-  "2026-12-20,12400.00,Example Checking",
-].join("\n");
+/** A card with one purchase to review, and a checking account with pay. */
+async function createSampleLedger() {
+  const ledger = createTestLedger(new Date("2026-12-26T12:00:00.000Z"));
+  const card = await ledger.account("Example Card", "credit_card", -18_450n);
+  const bank = await ledger.account("Example Checking", "checking", 1_240_000n);
+  await ledger.balance(card, "2026-12-20", -18_450n);
+  await ledger.balance(bank, "2026-12-20", 1_240_000n);
+  await ledger.tx({
+    accountId: card,
+    date: "2026-12-20",
+    amountCents: -18_450n,
+    category: "Groceries",
+    merchant: "Example Wholesale",
+    needsReview: true,
+  });
+  await ledger.tx({
+    accountId: bank,
+    date: "2026-12-15",
+    amountCents: 650_000n,
+    category: "Salary",
+    merchant: "Example Payroll",
+    reviewed: true,
+  });
+  return ledger;
+}
 
 describe("PrismaFinanceStore", () => {
   it("converts between signed bigint cents and dollar numbers cleanly", () => {
@@ -24,22 +39,8 @@ describe("PrismaFinanceStore", () => {
     expect(centsToDollars(650_000n)).toBe(6500);
   });
 
-  it("idempotently imports Monarch CSV data and computes accounts and the month", async () => {
-    const fake = createFakeFinancePrisma();
-    const store = new PrismaFinanceStore(fake.prisma, {
-      clock: () => new Date("2026-12-26T12:00:00.000Z"),
-    });
-
-    const first = await store.importMonarchData(SAMPLE_TX_CSV, SAMPLE_BAL_CSV);
-    expect(first.accountsUpserted).toBe(2);
-    expect(first.transactionsInserted).toBe(2);
-    expect(first.transactionsSkipped).toBe(0);
-    expect(first.balanceSnapshotsUpserted).toBe(2);
-    expect(first.errors).toHaveLength(0);
-
-    const second = await store.importMonarchData(SAMPLE_TX_CSV, SAMPLE_BAL_CSV);
-    expect(second.transactionsInserted).toBe(0);
-    expect(second.transactionsSkipped).toBe(2);
+  it("computes accounts and the month from stored history", async () => {
+    const { store } = await createSampleLedger();
 
     expect(await store.accounts.overview()).toMatchObject({
       count: 2,
@@ -57,12 +58,7 @@ describe("PrismaFinanceStore", () => {
   });
 
   it("supports transaction review, undo, splits validation, and WalletFeed idempotency", async () => {
-    const fake = createFakeFinancePrisma();
-    const store = new PrismaFinanceStore(fake.prisma, {
-      clock: () => new Date("2026-12-26T12:00:00.000Z"),
-    });
-
-    await store.importMonarchData(SAMPLE_TX_CSV, SAMPLE_BAL_CSV);
+    const { store } = await createSampleLedger();
     const [waiting] = await store.transactions.queue();
     if (waiting === undefined) throw new Error("Expected a waiting row");
     const waitingTx = waiting.transaction;

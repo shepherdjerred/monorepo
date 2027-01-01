@@ -23,7 +23,7 @@ const ToolTitleSchema = z
   .string()
   .max(120)
   .describe(
-    "Brief 2-6 word human-readable title describing what this step does (e.g. 'Start browser session', 'Search Monarch transactions', 'Check recent emails'). Shown in the chat timeline instead of raw code.",
+    "Brief 2-6 word human-readable title describing what this step does (e.g. 'Start browser session', 'Search Finance transactions', 'Check recent emails'). Shown in the chat timeline instead of raw code.",
   );
 
 export const BashToolInputSchema = z.object({
