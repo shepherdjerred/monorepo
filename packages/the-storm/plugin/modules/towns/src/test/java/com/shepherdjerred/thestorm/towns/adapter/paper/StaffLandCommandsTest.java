@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownsStore;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
+import java.time.InstantSource;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -79,6 +80,6 @@ final class StaffLandCommandsTest extends AegisServer {
   }
 
   private List<Claim> storedClaims() throws Exception {
-    return new JooqTownsStore(plugin.database()).loadAll().get(10, TimeUnit.SECONDS).claims();
+    return new JooqTownsStore(plugin.database(), InstantSource.system()).loadAll().get(10, TimeUnit.SECONDS).claims();
   }
 }

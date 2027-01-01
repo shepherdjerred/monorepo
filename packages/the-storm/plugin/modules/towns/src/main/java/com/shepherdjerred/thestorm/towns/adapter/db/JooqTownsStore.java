@@ -52,11 +52,6 @@ public final class JooqTownsStore extends JooqLand implements TownRoles {
 
   private final InstantSource time;
 
-  /** For callers from before member join times. Goes away in the next batch. */
-  public JooqTownsStore(StormDatabase database) {
-    this(database, InstantSource.system());
-  }
-
   public JooqTownsStore(StormDatabase database, InstantSource time) {
     this.database = database;
     this.time = time;
