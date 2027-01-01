@@ -179,3 +179,36 @@ test("a phone shows the sorted column and still fits", async () => {
   expect(document.documentElement.scrollWidth).toBe(390);
   await expectAccessible();
 });
+
+test.each([1200, 1440])(
+  "staff see all eight columns without scrolling at %i",
+  async (width) => {
+    await page.viewport(width, 900);
+    const staffRow: DirectoryEntry = {
+      ...entry(1, "Sixteen_Letters1"),
+      nickname: "Sixteen letters more",
+      home: { kind: "town", name: "Sample Settlement" },
+      activeMs: 188 * 3_600_000,
+      powerLevel: 14_915,
+      unlocks: 1163,
+      crystals: 12_287,
+      lastSeenAt: NOW,
+      staff: {
+        countryCode: "GB",
+        countryName: "United Kingdom",
+        lastJoinAddress: "play.example.com",
+        bouncesCount: 56,
+      },
+    };
+    await openSite("/players", {
+      answers: {
+        ...answers,
+        "/api/v1/player-directory": directory([staffRow], 60),
+      },
+    });
+    await expect.element(table()).toBeVisible();
+    expect(headers()).toHaveLength(8);
+    const region = document.querySelector(".playersMain .stormTableScroll");
+    expect(region?.scrollWidth).toBeLessThanOrEqual(region?.clientWidth ?? 0);
+  },
+);

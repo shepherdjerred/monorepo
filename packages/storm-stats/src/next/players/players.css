@@ -192,3 +192,17 @@
   inline-size: 24px;
   block-size: 24px;
 }
+
+/* Staff see eight columns: tight cells and headers that wrap keep them all in
+   the panel. */
+.playersMain .stormTable :is(th, td) + :is(th, td) {
+  padding-inline-start: 5px;
+}
+
+.playersMain .stormTable :is(th, td):not(:last-child) {
+  padding-inline-end: 5px;
+}
+
+.playersMain .stormTable thead button {
+  white-space: normal;
+}
