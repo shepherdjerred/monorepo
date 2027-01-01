@@ -48,6 +48,8 @@ final class ClaimFlagItems {
           new Text(TownsCopy.settingsFlagBuild(), TownsCopy.settingsFlagBuildDetail());
       case PUBLIC_SWITCHES ->
           new Text(TownsCopy.settingsFlagSwitches(), TownsCopy.settingsFlagSwitchesDetail());
+      case PUBLIC_ARRIVALS ->
+          new Text(TownsCopy.settingsFlagArrivals(), TownsCopy.settingsFlagArrivalsDetail());
       case PUBLIC_ENTITIES ->
           new Text(TownsCopy.settingsFlagEntities(), TownsCopy.settingsFlagEntitiesDetail());
       case FRIENDS ->

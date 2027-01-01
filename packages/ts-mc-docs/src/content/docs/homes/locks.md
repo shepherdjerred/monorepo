@@ -7,6 +7,8 @@ Place a chest and it locks for you. Look at it and run **`/lock menu`** to see w
 
 ## Who can open my chest?
 
+On town claims, a lock invitation lets your guest open the container. Unlocked containers follow land access, and breaking a locked container needs permission from the claim and the lock.
+
 - **Only me** clears the invitations on that lock. Switching back to sharing keeps old invitations cleared.
 - **Shared here** starts with your [friends](/commands/friends/), including friends you add later. If you belong to a town or camp, its members normally have access too. A personal home keeps that town access off.
 - **Everyone** lets anyone open the chest and take items. Opening it gives no permission to break it.

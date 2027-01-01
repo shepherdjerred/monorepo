@@ -27,7 +27,7 @@ final class SmallRulesTest {
         .isEqualTo(flag(ClaimFlag.PUBLIC_ENTITIES));
     assertThat(OutsiderAccess.opening(Action.ATTACK_PLAYER)).isEqualTo(flag(ClaimFlag.PVP));
     assertThat(OutsiderAccess.opening(Action.TELEPORT_INTO))
-        .isEqualTo(new OutsiderAccess.Opening.Never());
+        .isEqualTo(flag(ClaimFlag.PUBLIC_ARRIVALS));
     assertThat(OutsiderAccess.opening(Action.SET_HOME))
         .isEqualTo(new OutsiderAccess.Opening.Never());
   }
@@ -39,8 +39,10 @@ final class SmallRulesTest {
     assertThat(OutsiderAccess.opens(Action.OPEN_CONTAINER, ClaimFlags.none())).isFalse();
     assertThat(OutsiderAccess.opens(Action.OPEN_CONTAINER, ClaimFlags.of(ClaimFlag.PUBLIC_BUILD)))
         .isTrue();
-    assertThat(OutsiderAccess.opens(Action.TELEPORT_INTO, ClaimFlags.of(ClaimFlag.values())))
-        .isFalse();
+    assertThat(OutsiderAccess.opens(Action.TELEPORT_INTO, ClaimFlags.none())).isFalse();
+    assertThat(OutsiderAccess.opens(Action.TELEPORT_INTO, ClaimFlags.of(ClaimFlag.PUBLIC_ARRIVALS)))
+        .isTrue();
+    assertThat(OutsiderAccess.opens(Action.SET_HOME, ClaimFlags.of(ClaimFlag.values()))).isFalse();
     assertThat(OutsiderAccess.opens(Action.BUILD, ClaimFlags.of(ClaimFlag.PUBLIC_BUILD))).isTrue();
     assertThat(OutsiderAccess.opens(Action.BUILD, ClaimFlags.none())).isFalse();
   }

@@ -10,10 +10,11 @@ import org.bukkit.entity.Player;
 /** The live track and town checks shared by Stargate creation and travel. Main thread only. */
 public record StargateAccess(TrackLevels tracks, TownMembership towns, StargateLimits limits) {
 
+  public static final String USE_RESTRICTED = "thestorm.stargates.use-restricted";
+
   /** A player may use the network only while its current access rules permit them. */
   public boolean mayUse(Player player, NetworkAccess network) {
-    var playerId = player.getUniqueId();
-    return network.permits(playerId, townId -> towns.isMember(playerId, townId));
+    return player.hasPermission(USE_RESTRICTED) || belongsTo(player, network);
   }
 
   /** The player's Mechanic level; 0 until their track data has loaded. */
@@ -25,6 +26,11 @@ public record StargateAccess(TrackLevels tracks, TownMembership towns, StargateL
   public boolean mayCreate(Player player, NetworkAccess network) {
     return tracks.isLoaded(player.getUniqueId())
         && limits.at(level(player)) > 0
-        && mayUse(player, network);
+        && belongsTo(player, network);
+  }
+
+  private boolean belongsTo(Player player, NetworkAccess network) {
+    var playerId = player.getUniqueId();
+    return network.permits(playerId, townId -> towns.isMember(playerId, townId));
   }
 }

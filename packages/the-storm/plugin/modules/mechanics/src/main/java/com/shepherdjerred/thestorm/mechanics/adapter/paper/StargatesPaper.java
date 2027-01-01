@@ -97,6 +97,11 @@ public final class StargatesPaper {
         .registerEarly("stargates", portals::resetPlayer);
     var serverHub = new StargateServerHub(context, book, settings, config.serverGates());
     var events = context.plugin().getServer().getPluginManager();
+    events.addPermission(
+        new org.bukkit.permissions.Permission(
+            StargateAccess.USE_RESTRICTED,
+            "Dial and travel on restricted Stargate networks.",
+            org.bukkit.permissions.PermissionDefault.OP));
     events.registerEvents(storage, context.plugin());
     events.registerEvents(new StargateProtection(context, book, portals), context.plugin());
     events.registerEvents(
@@ -148,7 +153,15 @@ public final class StargatesPaper {
             LiveMapPoints.Layer.current("thestorm-stargates", MechanicsCopy.stargateMapLabel()),
             LiveMapPoints.Layer.old("stargates", MechanicsCopy.stargateMapLabelOld()),
             () -> publicPoints(context, book, enabled.get()));
-    return new StargatesPaper(portals, serverHub, rollout, enabled, liveMap);
+    return new StargatesPaper(
+        portals,
+        serverHub,
+        rollout,
+        enabled,
+        () -> {
+          liveMap.cancel();
+          events.removePermission(StargateAccess.USE_RESTRICTED);
+        });
   }
 
   private static LiveMapPoints.Places publicPoints(

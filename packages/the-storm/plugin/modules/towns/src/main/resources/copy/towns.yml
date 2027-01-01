@@ -436,6 +436,8 @@ settings:
   flag_build_detail: "Allow outsiders to build, break and open unlocked containers."
   flag_switches: "Public switches"
   flag_switches_detail: "Allow outsiders to use doors, levers and other switches."
+  flag_arrivals: "Public arrivals"
+  flag_arrivals_detail: "Allow visitors to teleport into this shared chunk."
   flag_entities: "Public entities"
   flag_entities_detail: "Allow outsiders to interact with or hurt protected entities."
   flag_friends: "Friend access"

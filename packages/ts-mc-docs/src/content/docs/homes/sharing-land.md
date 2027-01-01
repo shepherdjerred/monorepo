@@ -25,4 +25,8 @@ A mayor with Governor III can found a nation with `/nation create <name>`. The l
 
 Nation members can place and recover their own blocks on each other's shared claims. Personal chunks, existing builds, and storage stay protected. Leaving a nation ends its access. A direct invitation can still apply.
 
-Land access does not override a container's lock. See [Managing locks](/homes/managing-locks/) to share an individual container.
+On town claims, a container's lock decides who can open it. An unlocked container follows land access. Moving or breaking a locked container requires both land and lock permission. See [Managing locks](/homes/managing-locks/) to share an individual container.
+
+## Let visitors arrive by teleport
+
+Stand in a shared chunk and run `/claim flag public-arrivals true` to allow visitor teleports and portal arrivals there. The flag starts off and applies only to that chunk. Personal homes keep their entry restrictions, and setting a home follows separate rules. A player who accepts a teleport request can still invite someone to their location.

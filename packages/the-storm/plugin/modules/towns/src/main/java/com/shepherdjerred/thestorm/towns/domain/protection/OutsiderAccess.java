@@ -19,7 +19,7 @@ public final class OutsiderAccess {
     /** Open while the claim has {@code flag} on. */
     record ByFlag(ClaimFlag flag) implements Opening {}
 
-    /** Never open: outsiders may not teleport into a town or set a home in it. */
+    /** No public flag grants this action. */
     record Never() implements Opening {}
   }
 
@@ -34,7 +34,8 @@ public final class OutsiderAccess {
       case INTERACT_ENTITY -> new Opening.ByFlag(ClaimFlag.PUBLIC_ENTITIES);
       case DAMAGE_ENTITY -> new Opening.Never();
       case ATTACK_PLAYER -> new Opening.ByFlag(ClaimFlag.PVP);
-      case TELEPORT_INTO, SET_HOME -> new Opening.Never();
+      case TELEPORT_INTO -> new Opening.ByFlag(ClaimFlag.PUBLIC_ARRIVALS);
+      case SET_HOME -> new Opening.Never();
     };
   }
 
