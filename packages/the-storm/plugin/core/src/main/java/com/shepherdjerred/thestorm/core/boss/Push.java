@@ -1,6 +1,4 @@
-package com.shepherdjerred.thestorm.arena.domain.boss;
-
-import com.shepherdjerred.thestorm.arena.domain.geometry.Point;
+package com.shepherdjerred.thestorm.core.boss;
 
 /**
  * A velocity to apply to a knocked-back fighter, in blocks per tick.
