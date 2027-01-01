@@ -63,7 +63,7 @@ impl Admin {
         token: &str,
         body: Value,
     ) -> TestResult<(u16, http::HeaderMap, Value)> {
-        let request = axum::http::Request::builder()
+        let request = http::Request::builder()
             .method(method)
             .uri(uri)
             .header("authorization", format!("Bearer {token}"))

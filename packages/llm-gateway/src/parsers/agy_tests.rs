@@ -49,7 +49,7 @@ fn parses_agy_stream_generate_content_sse() -> Result<(), Box<dyn std::error::Er
     assert_eq!(turn.usage.total_tokens, 1220);
 
     // Thinking-level model names price as their base catalog model.
-    let catalog = crate::catalog::ModelCatalog::from_file(
+    let catalog = ModelCatalog::from_file(
         &std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../llm-models/src/catalog.json"),
     )?;

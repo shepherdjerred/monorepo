@@ -689,7 +689,7 @@ mod tests {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .clone(),
-            [(staged.path.clone(), false)]
+            [(staged.path, false)]
         );
         assert_eq!(fixture.host.requested("/releases/0.2.0/installer.exe"), 0);
         Ok(())

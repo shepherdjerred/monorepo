@@ -412,10 +412,10 @@ impl<W: Write + 'static> Render for ScoutWindow<W> {
             });
             Rc::new(move |window, cx| select(&(), window, cx))
         };
-        let submit = {
+        let submit: Handler = {
             let submit =
                 cx.listener(|this: &mut Self, (): &(), window, cx| this.submit(window, cx));
-            Rc::new(move |window: &mut Window, cx: &mut App| submit(&(), window, cx)) as Handler
+            Rc::new(move |window: &mut Window, cx: &mut App| submit(&(), window, cx))
         };
         let send = self.sender();
         let perform = Rc::new(cx.listener(

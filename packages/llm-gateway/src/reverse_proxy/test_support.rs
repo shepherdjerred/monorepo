@@ -183,7 +183,8 @@ impl Gateway {
         tokio::time::timeout(Duration::from_secs(2), async {
             loop {
                 let notified = self.telemetry.turn_notify.notified();
-                if let Some(turn) = self.telemetry.turns.lock().await.pop() {
+                let popped = self.telemetry.turns.lock().await.pop();
+                if let Some(turn) = popped {
                     return turn;
                 }
                 notified.await;
@@ -198,7 +199,8 @@ impl Gateway {
         tokio::time::timeout(Duration::from_secs(2), async {
             loop {
                 let notified = self.store.spend_notify.notified();
-                if let Some(event) = self.store.state.read().await.spend_events.last().cloned() {
+                let last_event = self.store.state.read().await.spend_events.last().cloned();
+                if let Some(event) = last_event {
                     return event;
                 }
                 notified.await;

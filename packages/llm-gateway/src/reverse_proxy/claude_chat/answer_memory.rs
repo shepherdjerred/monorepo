@@ -198,6 +198,7 @@ mod tests {
         }
         let small = try_join_all((0..100).map(|_| memory.translate(answer(1024), Ok)));
         tokio::time::timeout(SOON, small).await??;
+        drop(held);
         Ok(())
     }
     #[tokio::test(start_paused = true)]

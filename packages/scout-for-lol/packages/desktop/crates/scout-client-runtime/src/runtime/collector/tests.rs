@@ -229,7 +229,7 @@ impl LocalCollector for EnqueueingCollector {
     fn collect(
         &mut self,
         context: &mut ObservationTickContext<'_>,
-    ) -> impl std::future::Future<Output = Result<(), String>> {
+    ) -> impl Future<Output = Result<(), String>> {
         self.calls += 1;
         let result = (|| {
             let observation = ObservationEnvelope::new(

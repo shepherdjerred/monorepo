@@ -107,7 +107,7 @@ async fn without_a_heartbeat_token_only_heartbeats_are_refused() -> TestResult {
             StatusCode::UNAUTHORIZED,
         ),
     ];
-    super::tests::assert_bearer_statuses(&app, &cases).await
+    tests::assert_bearer_statuses(&app, &cases).await
 }
 
 #[tokio::test]

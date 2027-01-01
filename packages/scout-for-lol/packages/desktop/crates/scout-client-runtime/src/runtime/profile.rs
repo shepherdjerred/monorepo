@@ -128,7 +128,7 @@ pub(super) async fn collect_profile_snapshots(
                 )?;
             }
             Err(error) => {
-                first_failure.get_or_insert(error.to_string());
+                first_failure.get_or_insert_with(|| error.to_string());
             }
         }
     }

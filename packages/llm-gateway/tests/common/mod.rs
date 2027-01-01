@@ -72,7 +72,7 @@ pub async fn spawn_gateway(
                     match m.scrape_metrics().await {
                         Ok(body) => axum::response::IntoResponse::into_response((
                             [(
-                                axum::http::header::CONTENT_TYPE,
+                                http::header::CONTENT_TYPE,
                                 "text/plain; version=0.0.4; charset=utf-8",
                             )],
                             body,

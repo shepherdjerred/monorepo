@@ -263,11 +263,10 @@ impl Launcher {
                 let path = library.settings.library.display().to_string();
                 ui.add(egui::Label::new(&path).truncate())
                     .on_hover_text(&path);
-                let space = install::available_bytes(&library.settings.library)
-                    .map(|bytes| format!("{:.0} GB available", bytes as f64 / 1e9))
-                    .unwrap_or_else(|_| {
-                        "Couldn't check free space. Make sure this drive is connected.".into()
-                    });
+                let space = install::available_bytes(&library.settings.library).map_or_else(
+                    |_| "Couldn't check free space. Make sure this drive is connected.".into(),
+                    |bytes| format!("{:.0} GB available", bytes as f64 / 1e9),
+                );
                 ui.label(space);
             }
             if button(ui, Icon::Folder, "Open game folder", false).clicked()
@@ -308,7 +307,7 @@ impl Launcher {
             ui.separator();
             let mut draft = *self
                 .download_limit_draft
-                .get_or_insert(snapshot.download_limit_mbps.unwrap_or(50));
+                .get_or_insert_with(|| snapshot.download_limit_mbps.unwrap_or(50));
             let mut limited = snapshot.download_limit_mbps.is_some();
             ui.horizontal(|ui| {
                 if ui.checkbox(&mut limited, "Limit download speed to").changed() {
@@ -434,7 +433,7 @@ impl Launcher {
         let update = self.updater.as_ref().ok().and_then(|u| u.snapshot().ok());
         let (data, library) = match &self.library {
             Ok(library) => (library.data.clone(), Some(library.settings.library.clone())),
-            Err(_) => match glitter_boys_core::state::data_directory() {
+            Err(_) => match state::data_directory() {
                 Ok(data) => (data, None),
                 Err(e) => return self.report(&e),
             },

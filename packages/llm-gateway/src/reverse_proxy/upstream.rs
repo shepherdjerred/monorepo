@@ -153,8 +153,7 @@ pub(super) fn build_upstream_headers(
         if lower == "accept-encoding" {
             if value
                 .to_str()
-                .ok()
-                .is_some_and(|v| v.to_ascii_lowercase().contains("gzip"))
+                .is_ok_and(|v| v.to_ascii_lowercase().contains("gzip"))
             {
                 client_accepts_gzip = true;
             }

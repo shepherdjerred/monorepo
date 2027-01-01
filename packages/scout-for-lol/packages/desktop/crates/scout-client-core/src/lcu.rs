@@ -604,7 +604,7 @@ mod tests {
     async fn a_failed_request_never_names_the_resource_it_addressed()
     -> Result<(), Box<dyn std::error::Error>> {
         // Nothing listens on port 1, so the request fails before any response.
-        let lockfile = super::LeagueLockfile::parse("LeagueClient:1:1:secret:https")?;
+        let lockfile = LeagueLockfile::parse("LeagueClient:1:1:secret:https")?;
         let client = super::LcuClient::new(&lockfile)?;
         let roster = super::ClashRosterId::parse("f1c2a7d0-4b9e-4a17-9c3e-2d8f6a5b1c0e")
             .ok_or("valid roster id")?;

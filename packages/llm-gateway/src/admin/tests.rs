@@ -353,11 +353,11 @@ async fn service_credentials_grant_only_their_own_route() -> Result<(), Box<dyn 
 }
 
 pub(super) async fn assert_bearer_statuses(
-    app: &axum::Router,
+    app: &Router,
     cases: &[(&str, &str, &str, StatusCode)],
 ) -> Result<(), Box<dyn std::error::Error>> {
     for &(verb, url, token, expected) in cases {
-        let request = axum::http::Request::builder()
+        let request = http::Request::builder()
             .method(verb)
             .uri(url)
             .header("authorization", format!("Bearer {token}"))

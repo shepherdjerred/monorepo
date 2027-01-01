@@ -100,7 +100,7 @@ mod tests {
         drop(present);
         assert!(caller.has_left());
         assert!((&mut end).now_or_never().is_none());
-        tokio::time::advance(ABANDONED_LIFETIME - Duration::from_secs(1)).await;
+        tokio::time::advance(ABANDONED_LIFETIME.saturating_sub(Duration::from_secs(1))).await;
         assert!((&mut end).now_or_never().is_none());
         tokio::time::advance(Duration::from_secs(1)).await;
         assert!((&mut end).now_or_never().is_some());

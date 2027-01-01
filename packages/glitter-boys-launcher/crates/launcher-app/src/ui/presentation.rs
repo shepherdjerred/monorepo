@@ -174,8 +174,7 @@ pub(super) fn closing_text(snapshot: &Snapshot) -> String {
             step_label(g),
             g.timing
                 .stage_elapsed
-                .map(duration_text)
-                .unwrap_or_else(|| "0s".into())
+                .map_or_else(|| "0s".into(), duration_text)
         )
     } else if snapshot.storage.busy {
         "Finishing file cleanup before closing…".into()

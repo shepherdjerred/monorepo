@@ -436,13 +436,6 @@
         "packages/windows-cross-compiler": 4
       }
     },
-    "rust|lint": {
-      "closes": "A4, D-R: clippy for every crate",
-      "files": {
-        "packages/macos-cross-compiler": 1,
-        "packages/windows-cross-compiler": 2
-      }
-    },
     "shell|lint": {
       "closes": "A5: select shell by shebang and name",
       "files": {

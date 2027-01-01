@@ -354,6 +354,7 @@ async fn silent() -> Result<(std::net::SocketAddr, tokio::sync::mpsc::Receiver<(
             open.push(socket);
             let _ = events.send(()).await;
         }
+        drop(open);
     });
     Ok((address, seen))
 }
@@ -369,12 +370,12 @@ async fn a_provider_that_never_answers_is_skipped_once_callers_have_waited() -> 
                 _ = chat(&gw, "/openai/v1/chat/completions", "fast") => return Err("answered".into()),
                 _ = events.recv() => {
                     tokio::time::pause();
-                    tokio::time::advance(std::time::Duration::from_secs(waited)).await;
+                    tokio::time::advance(Duration::from_secs(waited)).await;
                     tokio::time::resume();
                 }
             }
             // The request goes on without its caller. Let the gateway notice that they left.
-            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
         tokio::select! {
             resp = chat(&gw, "/openai/v1/chat/completions", "fast") => {

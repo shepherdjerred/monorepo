@@ -73,9 +73,8 @@ impl GatewayConfig {
             &fleet_heartbeat_token,
         ])?;
 
-        let catalog_path = env::var("CATALOG_PATH")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| default_catalog_path());
+        let catalog_path =
+            env::var("CATALOG_PATH").map_or_else(|_| default_catalog_path(), PathBuf::from);
 
         let defaults = UpstreamUrls::default();
         let upstream_urls = UpstreamUrls {

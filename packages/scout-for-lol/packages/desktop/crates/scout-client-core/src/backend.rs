@@ -565,7 +565,7 @@ pub const RATE_LIMITED_STATUS: u16 = 429;
 
 /// A `Retry-After` given in whole seconds. The HTTP-date form is not used by
 /// the Scout backend, so it reads as absent.
-fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<std::time::Duration> {
+fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
     headers
         .get(reqwest::header::RETRY_AFTER)?
         .to_str()
@@ -573,7 +573,7 @@ fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<std::time::Durati
         .trim()
         .parse::<u64>()
         .ok()
-        .map(std::time::Duration::from_secs)
+        .map(Duration::from_secs)
 }
 
 /// The status of a `live_game_recording_refused` answer.
@@ -640,7 +640,7 @@ pub enum BackendError {
     #[error("Scout backend rate-limited this device")]
     RateLimited {
         /// The server's `Retry-After`, in whole seconds, when it sent one.
-        retry_after: Option<std::time::Duration>,
+        retry_after: Option<Duration>,
     },
     /// Server refused this build as older than the minimum it supports.
     #[error(

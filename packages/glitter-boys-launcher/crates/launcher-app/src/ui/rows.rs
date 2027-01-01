@@ -168,8 +168,7 @@ impl Launcher {
                 copy.status,
                 game.timing
                     .stage_elapsed
-                    .map(duration_text)
-                    .unwrap_or_else(|| "0s".into())
+                    .map_or_else(|| "0s".into(), duration_text)
             )
         } else {
             copy.status.to_string()

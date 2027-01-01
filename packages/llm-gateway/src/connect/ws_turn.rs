@@ -22,7 +22,7 @@ pub(super) enum ServerSignal {
 fn probe(text: &str) -> Option<Value> {
     let mut found = None;
     BodyScanner::new("application/json").feed(text.as_bytes(), &mut |document, _| {
-        found.get_or_insert(document.into_value());
+        found.get_or_insert_with(|| document.into_value());
     });
     found
 }

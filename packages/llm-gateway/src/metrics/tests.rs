@@ -134,7 +134,7 @@ fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn s
         status_code: 404,
         model: "invented-model".to_owned(),
         usage: NormalizedUsage::default(),
-        ..turn.clone()
+        ..turn
     });
 
     let output = metrics.render_metrics()?;

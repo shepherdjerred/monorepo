@@ -236,9 +236,9 @@ async fn fetch_async(
         tokio::pin!(response);
         let mut response = loop {
             cancel.check()?;
-            match tokio::time::timeout(Duration::from_millis(50), &mut response).await {
-                Ok(result) => break result?.error_for_status()?,
-                Err(_) => continue,
+            if let Ok(result) = tokio::time::timeout(Duration::from_millis(50), &mut response).await
+            {
+                break result?.error_for_status()?;
             }
         };
         let append = if response.status() == StatusCode::PARTIAL_CONTENT {
@@ -279,9 +279,10 @@ async fn fetch_async(
             tokio::pin!(chunk);
             let buffer = loop {
                 cancel.check()?;
-                match tokio::time::timeout(Duration::from_millis(50), &mut chunk).await {
-                    Ok(result) => break result?,
-                    Err(_) => continue,
+                if let Ok(result) =
+                    tokio::time::timeout(Duration::from_millis(50), &mut chunk).await
+                {
+                    break result?;
                 }
             };
             let Some(buffer) = buffer else {

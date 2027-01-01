@@ -32,9 +32,9 @@ async fn stuck_archive() -> TestResult<(ArchiveConfig, watch::Sender<bool>)> {
         async move {
             let gone = opened.wait_for(|open| *open).await.is_err();
             if gone || first.swap(false, Ordering::Relaxed) {
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR
+                StatusCode::INTERNAL_SERVER_ERROR
             } else {
-                axum::http::StatusCode::OK
+                StatusCode::OK
             }
         }
     };

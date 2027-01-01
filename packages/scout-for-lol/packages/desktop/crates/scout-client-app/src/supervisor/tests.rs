@@ -1230,7 +1230,7 @@ async fn a_select_turn_waits_for_the_players_turn_and_goes_when_it_ends() -> Tes
         ..
     } = ChatRelay::detached_coach();
     let running = scout_desktop_ipc::ChatParts {
-        turn: Some(scout_desktop_ipc::ChatTurn::default()),
+        turn: Some(ChatTurn::default()),
         ..scout_desktop_ipc::ChatParts::default()
     };
     parts.send_replace(running);

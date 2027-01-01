@@ -793,7 +793,7 @@ impl Relay {
         &self,
         conversation_id: Uuid,
         switch: bool,
-        change: impl std::future::Future<Output = Result<(), ExploreClientError>> + Send + 'static,
+        change: impl Future<Output = Result<(), ExploreClientError>> + Send + 'static,
     ) {
         let answers = self.answers.clone();
         tokio::spawn(async move {

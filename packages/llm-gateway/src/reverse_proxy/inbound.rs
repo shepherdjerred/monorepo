@@ -285,7 +285,7 @@ mod tests {
         let mut headers = HeaderMap::new();
         headers.insert(
             "content-type",
-            axum::http::HeaderValue::from_static("application/json"),
+            http::HeaderValue::from_static("application/json"),
         );
         let mut body =
             InboundBody::parse(&headers, request("fast").into(), &RequestMemory::default()).await?;

@@ -221,7 +221,8 @@ async fn relay(
     );
 
     for _ in 0..100 {
-        if let Some(turn) = mock.turns.lock().await.pop() {
+        let popped = mock.turns.lock().await.pop();
+        if let Some(turn) = popped {
             let _ = stop.send(true);
             return Ok((turn, waited, took));
         }

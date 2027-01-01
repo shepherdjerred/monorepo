@@ -99,13 +99,16 @@ pub(crate) fn period_start_utc(period: BudgetPeriod, now: DateTime<Utc>) -> Date
         BudgetPeriod::Daily => today_midnight.unwrap_or_else(|| now - ChronoDuration::days(1)),
         BudgetPeriod::Weekly => {
             let days_from_monday = i64::from(now.weekday().num_days_from_monday());
-            today_midnight
-                .map(|dt| dt - ChronoDuration::days(days_from_monday))
-                .unwrap_or_else(|| now - ChronoDuration::weeks(1))
+            today_midnight.map_or_else(
+                || now - ChronoDuration::weeks(1),
+                |dt| dt - ChronoDuration::days(days_from_monday),
+            )
         }
         BudgetPeriod::Monthly => chrono::NaiveDate::from_ymd_opt(now.year(), now.month(), 1)
             .and_then(|d| d.and_hms_opt(0, 0, 0))
-            .map(|dt| DateTime::<Utc>::from_naive_utc_and_offset(dt, Utc))
-            .unwrap_or_else(|| now - ChronoDuration::days(30)),
+            .map_or_else(
+                || now - ChronoDuration::days(30),
+                |dt| DateTime::<Utc>::from_naive_utc_and_offset(dt, Utc),
+            ),
     }
 }

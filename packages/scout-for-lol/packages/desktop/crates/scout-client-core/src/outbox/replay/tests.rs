@@ -279,7 +279,7 @@ fn the_inventory_reports_one_state_per_replay() -> Result<(), Box<dyn std::error
     assert_eq!(state("digest-wait"), Some("deferred".to_owned()));
     assert_eq!(inventory.len(), 3);
 
-    let _ = std::fs::remove_file(&path);
+    let _ = fs::remove_file(&path);
     Ok(())
 }
 
@@ -297,7 +297,7 @@ fn a_settled_replay_is_not_also_reported_as_waiting() -> Result<(), Box<dyn std:
     assert_eq!(inventory.len(), 1);
     assert_eq!(inventory[0].state, "uploaded");
 
-    let _ = std::fs::remove_file(&path);
+    let _ = fs::remove_file(&path);
     Ok(())
 }
 
@@ -316,7 +316,7 @@ fn deferrals_accumulate_per_replay() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(outbox.record_replay_deferral("digest-b", "game-2", NOW)?, 1);
     assert_eq!(outbox.replay_deferrals("digest-a")?, 3);
 
-    let _ = std::fs::remove_file(&path);
+    let _ = fs::remove_file(&path);
     Ok(())
 }
 
@@ -328,6 +328,6 @@ fn a_deferred_replay_is_not_recorded_as_handled() -> Result<(), Box<dyn std::err
     let outbox = ObservationOutbox::open(&path)?;
     outbox.record_replay_deferral("digest-a", "game-1", NOW)?;
     assert!(!outbox.replay_handled("digest-a", NOW)?);
-    let _ = std::fs::remove_file(&path);
+    let _ = fs::remove_file(&path);
     Ok(())
 }

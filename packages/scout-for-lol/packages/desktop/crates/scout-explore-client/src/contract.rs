@@ -35,7 +35,10 @@ mod tests {
         assert_eq!(CONTRACT_HEADER, contract.header);
         assert_eq!(Route::ALL.len(), contract.routes.len());
         for route in Route::ALL {
-            let declared = contract.routes.get(route.name()).ok_or(route.name())?;
+            let declared = contract
+                .routes
+                .get(route.name())
+                .ok_or_else(|| route.name())?;
             assert_eq!(route.path(), declared.path);
             assert_eq!(route.scope(), declared.scope);
             assert_eq!(

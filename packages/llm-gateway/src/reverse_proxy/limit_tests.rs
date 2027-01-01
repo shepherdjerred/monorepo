@@ -72,7 +72,7 @@ async fn a_hard_limit_counts_what_turns_of_unknown_cost_may_have_cost() -> TestR
             output_tokens: tokens,
             ..Default::default()
         };
-        super::tests::load_test_catalog().map(|c| c.compute_cost_usd(MODEL, &usage, Utc::now()))
+        tests::load_test_catalog().map(|c| c.compute_cost_usd(MODEL, &usage, Utc::now()))
     };
     assert!(Some(estimate) > of_output(200)?);
     assert!(Some(estimate) < of_output(300)?);

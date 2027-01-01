@@ -51,10 +51,7 @@ fn second_open_waits_for_an_in_flight_upload_and_keeps_its_staging_file()
     let in_flight = data_dir.join("staging/demo-1.0.0.tgz-7.part");
     std::fs::write(&in_flight, b"upload in progress")?;
 
-    let opener = {
-        let data_dir = data_dir.clone();
-        thread::spawn(move || open(&data_dir))
-    };
+    let opener = thread::spawn(move || open(&data_dir));
     thread::sleep(Duration::from_millis(300));
     assert!(
         !opener.is_finished(),
@@ -189,15 +186,12 @@ fn readiness_probe_survives_another_servers_startup_cleanup() -> Result<(), Box<
     let stale_probe = data_dir.join("staging/.readyz-crashed.probe");
     std::fs::write(&stale_probe, b"ok")?;
 
-    let prober = {
-        let serving = serving.clone();
-        thread::spawn(move || -> Result<(), AppError> {
-            for _ in 0..500 {
-                serving.check_ready()?;
-            }
-            Ok(())
-        })
-    };
+    let prober = thread::spawn(move || -> Result<(), AppError> {
+        for _ in 0..500 {
+            serving.check_ready()?;
+        }
+        Ok(())
+    });
     for _ in 0..50 {
         let _starting = open(&data_dir)?;
     }

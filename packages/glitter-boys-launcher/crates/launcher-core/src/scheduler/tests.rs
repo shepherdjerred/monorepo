@@ -283,7 +283,7 @@ fn parallel_parts_combine_bytes_and_speed_without_counting_hashing_as_download()
                 completed,
                 total: a.bytes,
             },
-            now - Duration::from_secs(2),
+            now.checked_sub(Duration::from_secs(2)).unwrap_or(now),
         );
         meter.update(
             Progress {
@@ -370,7 +370,7 @@ fn stage_transition_clears_progress_and_waiting_does_not_keep_an_eta() -> Result
             completed: 0,
             total: 1_000,
         },
-        now - Duration::from_secs(2),
+        now.checked_sub(Duration::from_secs(2)).unwrap_or(now),
     );
     meter.update(
         Progress {
@@ -523,7 +523,7 @@ fn one_failure_cancels_its_siblings_but_not_another_game() -> Result<()> {
         Running {
             key: Key::Extract(Game::T5),
             cancel: Cancellation::default(),
-            started: std::time::Instant::now(),
+            started: Instant::now(),
             bytes: 0,
             meter: Arc::new(Mutex::new(Meter::default())),
         },
@@ -534,7 +534,7 @@ fn one_failure_cancels_its_siblings_but_not_another_game() -> Result<()> {
         Running {
             key: Key::Extract(Game::T6),
             cancel: other.clone(),
-            started: std::time::Instant::now(),
+            started: Instant::now(),
             bytes: 0,
             meter: Arc::new(Mutex::new(Meter::default())),
         },
@@ -659,7 +659,7 @@ fn pause_keeps_shared_download_needed_by_another_game() -> Result<()> {
         Running {
             key: Key::Download(engine.catalog.plutonium.sha256.clone()),
             cancel: cancel.clone(),
-            started: std::time::Instant::now(),
+            started: Instant::now(),
             bytes: 0,
             meter: Arc::new(Mutex::new(Meter::default())),
         },
@@ -715,7 +715,7 @@ fn resume_waits_for_cancelled_writers_to_stop() -> Result<()> {
         Running {
             key: Key::Extract(Game::T5),
             cancel,
-            started: std::time::Instant::now(),
+            started: Instant::now(),
             bytes: 0,
             meter: Arc::new(Mutex::new(Meter::default())),
         },
@@ -741,7 +741,7 @@ fn cached_pipeline_extracts_then_promotes_and_saves_queue() -> Result<()> {
     game.expanded_bytes = 3;
     game.required_files = vec!["game.dat".into()];
     let archive = engine.settings.library.join("fixture.zip");
-    let mut zip = zip::ZipWriter::new(std::fs::File::create(&archive)?);
+    let mut zip = zip::ZipWriter::new(File::create(&archive)?);
     zip.start_file("t5/game.dat", zip::write::SimpleFileOptions::default())?;
     zip.write_all(b"abc")?;
     zip.finish()?;
@@ -753,8 +753,8 @@ fn cached_pipeline_extracts_then_promotes_and_saves_queue() -> Result<()> {
     engine
         .verified
         .insert(engine.catalog.plutonium.sha256.clone(), client);
-    let deadline = std::time::Instant::now() + Duration::from_secs(5);
-    while !engine.settings.queue.is_empty() && std::time::Instant::now() < deadline {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !engine.settings.queue.is_empty() && Instant::now() < deadline {
         engine.drive()?;
         engine.receive();
         std::thread::sleep(Duration::from_millis(10));
@@ -788,7 +788,7 @@ fn download_capacity_counts_shared_artifact_once() -> Result<()> {
             Running {
                 key: Key::Download(hash),
                 cancel: Cancellation::default(),
-                started: std::time::Instant::now(),
+                started: Instant::now(),
                 bytes: 0,
                 meter: Arc::new(Mutex::new(Meter::default())),
             },

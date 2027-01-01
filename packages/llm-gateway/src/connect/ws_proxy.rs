@@ -46,8 +46,7 @@ pub(super) async fn handle_websocket_upgrade(
     let path = req
         .uri()
         .path_and_query()
-        .map(|pq| pq.as_str().to_owned())
-        .unwrap_or_else(|| "/".to_owned());
+        .map_or_else(|| "/".to_owned(), |pq| pq.as_str().to_owned());
     let handshake_headers = header_map_to_hashmap(req.headers());
 
     let upstream_tls = match connect_upstream_tls(
