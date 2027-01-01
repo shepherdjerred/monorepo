@@ -22,4 +22,11 @@ public final class MovingPlayer extends PlayerMock {
       Location location, PlayerTeleportEvent.TeleportCause cause, TeleportFlag... flags) {
     return CompletableFuture.completedFuture(teleport(location, cause));
   }
+
+  /** MockBukkit answers null here whatever was set. */
+  @Override
+  public @org.jspecify.annotations.Nullable Location getRespawnLocation(
+      boolean loadLocationAndValidate) {
+    return getRespawnLocation();
+  }
 }

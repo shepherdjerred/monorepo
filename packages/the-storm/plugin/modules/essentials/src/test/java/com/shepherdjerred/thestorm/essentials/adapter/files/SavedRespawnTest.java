@@ -84,6 +84,20 @@ final class SavedRespawnTest {
   }
 
   @Test
+  void theWorldAPlayerWasLastSavedInIsKept(@TempDir Path directory) throws IOException {
+    var world = new UUID(7, 9);
+    write(
+        directory.resolve(ALICE + ".dat"),
+        Map.of(
+            "WorldUUIDMost",
+            world.getMostSignificantBits(),
+            "WorldUUIDLeast",
+            world.getLeastSignificantBits()));
+
+    assertThat(SavedRespawn.readAll(directory).worlds()).containsExactly(Map.entry(ALICE, world));
+  }
+
+  @Test
   void folderDiscoveryAndFileReadingWaitForTheComputePool(@TempDir Path directory)
       throws IOException {
     var tasks = new ArrayDeque<Runnable>();
@@ -107,7 +121,9 @@ final class SavedRespawnTest {
     assertThat(result)
         .isCompletedWithValue(
             new SavedRespawn.Scan(
-                java.util.List.of(new SavedRespawn.Found(ALICE, spot)), java.util.List.of()));
+                java.util.List.of(new SavedRespawn.Found(ALICE, spot)),
+                Map.of(),
+                java.util.List.of()));
   }
 
   @Test
@@ -174,6 +190,11 @@ final class SavedRespawnTest {
         out.writeByte(5);
         out.writeUTF(name);
         out.writeFloat(number);
+      }
+      case Long number -> {
+        out.writeByte(4);
+        out.writeUTF(name);
+        out.writeLong(number);
       }
       case Byte number -> {
         out.writeByte(1);

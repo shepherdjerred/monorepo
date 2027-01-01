@@ -37,8 +37,9 @@ serverGates:
       - {
           label: Skylands,
           world: skylands,
-          kind: WORLD,
-          landing: { x: -14, y: 114, z: -24 },
+          # The generator chooses the spawn; the landing counts from there.
+          kind: SPAWN,
+          landing: { x: 0, y: 0, z: 0 },
         }
       - {
           label: Creative,

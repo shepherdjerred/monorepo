@@ -261,8 +261,7 @@ final class SharedHomes {
   private void go(Player visitor, KnownPlayer owner, Home home) {
     var location = Positions.toLocation(runtime.server(), home.position());
     if (location.isEmpty()) {
-      Say.error(
-          visitor, Say.TELEPORT, EssentialsCopy.teleportWorldNotLoaded(home.position().world()));
+      ClosedWorlds.tell(services, visitor, home.position().world());
       return;
     }
     var visit =

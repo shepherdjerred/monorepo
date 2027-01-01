@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.essentials.app.HomeSignals;
 import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
 import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
@@ -9,6 +10,7 @@ import com.shepherdjerred.thestorm.essentials.domain.home.Home;
 import com.shepherdjerred.thestorm.essentials.domain.home.HomeError;
 import com.shepherdjerred.thestorm.essentials.domain.home.HomeRules;
 import org.bukkit.Tag;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -24,9 +26,16 @@ final class BedListener implements Listener {
   private final BedHomes beds;
   private final int limit;
   private final HomeSignals homesSaved;
+  private final GeneratedWorlds generated;
 
-  /** How many homes a player may keep, and who hears when a bed home is saved. */
-  record Policy(int limit, HomeSignals saved) {}
+  /**
+   * The rules for beds.
+   *
+   * @param limit how many homes a player may keep
+   * @param saved told when a bed home is saved
+   * @param generated worlds that may have been replaced since a player was last here
+   */
+  record Policy(int limit, HomeSignals saved, GeneratedWorlds generated) {}
 
   BedListener(PaperRuntime runtime, HomeStore homes, BedHomes beds, Policy policy) {
     this.runtime = runtime;
@@ -34,6 +43,7 @@ final class BedListener implements Listener {
     this.beds = beds;
     this.limit = policy.limit();
     this.homesSaved = policy.saved();
+    this.generated = policy.generated();
   }
 
   @EventHandler
@@ -47,9 +57,22 @@ final class BedListener implements Listener {
             found.stream()
                 .filter(home -> home.name().equals(HomeRules.BED))
                 .findFirst()
-                .ifPresent(home -> {
-                  if (player.isOnline()) beds.keep(player, home.position());
-                }));
+                .ifPresentOrElse(
+                    home -> {
+                      if (player.isOnline()) beds.keep(player, home.position());
+                    },
+                    () -> forgetReplaced(player)));
+  }
+
+  /**
+   * Every bed is also a bed home, and the homes of a replaced world were cleared. A respawn left
+   * there without one is the old world's, kept in the saved data of a player who was away.
+   */
+  private void forgetReplaced(Player player) {
+    var respawn = player.getRespawnLocation(false);
+    if (respawn != null && generated.isReplacement(respawn.getWorld().getName())) {
+      player.setRespawnLocation(null);
+    }
   }
 
   @EventHandler(priority = EventPriority.HIGH)
