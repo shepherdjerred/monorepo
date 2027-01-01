@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { requiredCredentialsFor } from "#lib/credential-commands.ts";
 import { discordDaemonEnvironment } from "#lib/discord/auth.ts";
 import { type DaemonContext, routeRequest } from "#lib/discord/handlers.ts";
@@ -294,13 +294,20 @@ describe("Discord lookups", () => {
 
 describe("own-account request limits", () => {
   test("spaces requests and refuses a long Retry-After", async () => {
-    const starts: number[] = [];
+    // Check the waits asked for, not the time between requests: on a busy
+    // machine the first request can go out late and shorten the measured gap.
+    vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const sleep = vi.spyOn(Bun, "sleep").mockResolvedValue();
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+    });
+    let requests = 0;
     const client = new ToolkitDiscordUserClient(
       {
         fetchImpl: () => {
-          starts.push(Date.now());
+          requests += 1;
           return Promise.resolve(
-            starts.length < 3
+            requests < 3
               ? Response.json({})
               : Response.json({ retry_after: 600 }, { status: 429 }),
           );
@@ -312,9 +319,11 @@ describe("own-account request limits", () => {
       client.restGet("/a", false),
       client.restGet("/b", false),
     ]);
-    expect((starts[1] ?? 0) - (starts[0] ?? 0)).toBeGreaterThanOrEqual(55);
+    expect(sleep.mock.calls).toEqual([[60]]);
     await expect(client.restGet("/c", false)).rejects.toThrow("rate limited");
-    expect(starts).toHaveLength(3);
+    // The third request waits for its slot, and is not retried.
+    expect(sleep.mock.calls).toEqual([[60], [120]]);
+    expect(requests).toBe(3);
     client.destroy();
   });
 });
