@@ -10,7 +10,6 @@ import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatDurationMs,
   formatInt,
-  formatWorldLabel,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { formatShortDay } from "./format.ts";
 
@@ -79,10 +78,9 @@ export function SummaryPanels({
               <li key={player.uuid}>
                 <div>
                   <PlayerLink {...player} />
-                  <div className="stormMuted playersWhere">
-                    {formatWorldLabel(player.world)}
-                    {player.afk ? " · away" : ""}
-                  </div>
+                  {player.afk ? (
+                    <div className="stormMuted playersWhere">Away</div>
+                  ) : null}
                 </div>
                 <span>
                   {formatDurationMs(

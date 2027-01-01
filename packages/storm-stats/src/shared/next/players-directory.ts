@@ -10,7 +10,6 @@ import {
   SessionSummarySchema,
   SkinHashFieldSchema,
   StaffPlayerRowSummarySchema,
-  WorldBucketSchema,
   type ActivityGroup,
   type Platform,
   type PlayerSortField,
@@ -176,7 +175,6 @@ export const PlayerDirectorySummarySchema = z.strictObject({
   online: z.array(
     z.strictObject({
       ...PlayerIdentitySchema.shape,
-      world: WorldBucketSchema,
       afk: z.boolean(),
       sessionStartedAt: IsoTimestampSchema,
     }),
@@ -192,10 +190,19 @@ export type PlayerDirectorySummary = z.infer<
   typeof PlayerDirectorySummarySchema
 >;
 
-/** The newest visits, with what the current site shows the public of each. */
+/**
+ * One visit, without where it was spent: of one player, only totals say that.
+ */
+export const PlayerVisitSchema = SessionSummarySchema.omit({
+  primaryWorld: true,
+  primaryMode: true,
+});
+export type PlayerVisit = z.infer<typeof PlayerVisitSchema>;
+
+/** The newest visits of anyone. */
 export const RecentSessionsResponseSchema = z.strictObject({
   generatedAt: IsoTimestampSchema,
-  sessions: z.array(SessionSummarySchema),
+  sessions: z.array(PlayerVisitSchema),
 });
 export type RecentSessionsResponse = z.infer<
   typeof RecentSessionsResponseSchema

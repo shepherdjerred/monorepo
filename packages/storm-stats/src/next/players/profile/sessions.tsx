@@ -1,18 +1,18 @@
 import { useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Panel, Select } from "@shepherdjerred/storm-theme/react";
-import {
-  GAME_MODES,
-  PLATFORMS,
-  WORLD_BUCKETS,
-} from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { PLATFORMS } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   HISTORY_PAGE_SIZE,
   PlayerHistoryFiltersSchema,
-  PlayerHistoryResponseSchema,
   type PlayerHistoryFilters,
-  type PlayerHistoryResponse,
 } from "@shepherdjerred/storm-stats/shared/player-history.ts";
+import {
+  PlayerPageSessionsSchema,
+  playerVisitsPath,
+  VISIT_FILTERS,
+  type PlayerPageSessions,
+} from "@shepherdjerred/storm-stats/shared/next/players-profile.ts";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
@@ -20,15 +20,11 @@ import {
   formatCount,
   formatDurationMs,
   formatInt,
-  formatModeLabel,
   formatPlatform,
-  formatWorldLabel,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { Pagination } from "@shepherdjerred/storm-stats/next/players/pagination.tsx";
 import { SessionList } from "@shepherdjerred/storm-stats/next/players/recent-sessions.tsx";
 import { FactsPanel } from "./parts.tsx";
-
-const FILTERS = ["from", "to", "world", "mode", "platform", "sort", "page"];
 
 const SORTS: Readonly<Record<PlayerHistoryFilters["sort"], string>> = {
   newest: "Newest first",
@@ -42,7 +38,7 @@ const SORTS: Readonly<Record<PlayerHistoryFilters["sort"], string>> = {
 function historyParams(search: string): URLSearchParams {
   const all = new URLSearchParams(search);
   const params = new URLSearchParams();
-  for (const name of FILTERS) {
+  for (const name of VISIT_FILTERS) {
     const value = all.get(name);
     if (value !== null && value !== "") params.set(name, value);
   }
@@ -102,20 +98,6 @@ function Filters({
       {day("from", "From")}
       {day("to", "Through")}
       {choice({
-        name: "world",
-        label: "World",
-        every: "Any world",
-        values: WORLD_BUCKETS,
-        format: formatWorldLabel,
-      })}
-      {choice({
-        name: "mode",
-        label: "Mode",
-        every: "Any mode",
-        values: GAME_MODES,
-        format: formatModeLabel,
-      })}
-      {choice({
         name: "platform",
         label: "Platform",
         every: "Any platform",
@@ -142,7 +124,7 @@ function Results({
   data,
   href,
 }: {
-  readonly data: PlayerHistoryResponse;
+  readonly data: PlayerPageSessions;
   readonly href: (changes: Readonly<Record<string, string>>) => string;
 }) {
   const { bestActiveMs, bestMobKills, bestPvpKills, total, page } = data;
@@ -208,10 +190,8 @@ export function SessionsSection({
     return `${path}?tab=history${rest === "" ? "" : `&${rest}`}`;
   };
   const query = useApiQuery(
-    parsed.success
-      ? `/api/v1/players/${uuid}/history?${params.toString()}`
-      : null,
-    PlayerHistoryResponseSchema,
+    parsed.success ? playerVisitsPath(uuid, params.toString()) : null,
+    PlayerPageSessionsSchema,
     "public",
     { keepPreviousData: true },
   );
@@ -238,9 +218,7 @@ export function SessionsSection({
         {params.size > 0 && parsed.success ? (
           <SiteLink href={`${path}?tab=history`}>Show all sessions</SiteLink>
         ) : null}
-        <p className="stormMuted">
-          Dates are Pacific. World and mode match any part of a session.
-        </p>
+        <p className="stormMuted">Dates are Pacific.</p>
       </Panel>
       {parsed.success ? (
         <QueryRegion query={query} label="Loading sessions">

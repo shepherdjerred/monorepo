@@ -25,6 +25,7 @@ import {
 } from "@shepherdjerred/storm-stats/server/player-activity.ts";
 import { DAY_MS } from "@shepherdjerred/storm-stats/server/time.ts";
 import { recentSessionSummaries } from "./session-summaries.ts";
+import { withoutPlace } from "./visits.ts";
 
 const NEWEST_COUNT = 5;
 const SESSION_COUNT = 20;
@@ -273,7 +274,6 @@ export function queryPlayerDirectorySummary(
       uuid: player.uuid,
       name: player.name,
       skinHash: skins.get(player.uuid) ?? null,
-      world: player.world,
       afk: player.afk,
       sessionStartedAt: player.sessionStartedAt,
     })),
@@ -291,7 +291,7 @@ export function queryPlayerDirectorySummary(
   };
 }
 
-/** The same visits and fields as the current Overview, without the unnamed. */
+/** The current Overview's visits, without the unnamed or where they were. */
 export function queryRecentSessions(
   db: Database,
   now: Date,
@@ -314,6 +314,6 @@ export function queryRecentSessions(
     generatedAt: nowIso,
     sessions: namedPlayers(rows)
       .slice(0, SESSION_COUNT)
-      .map(({ session }) => session),
+      .map(({ session }) => withoutPlace(session)),
   };
 }

@@ -9,7 +9,6 @@ import {
   formatDecimal,
   formatInt,
   formatTitleIdentifier,
-  formatWorldLabel,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { formatShortDay } from "@shepherdjerred/storm-stats/next/players/format.ts";
 import { FactsPanel, ProfileRead, ProfileTable } from "./parts.tsx";
@@ -32,7 +31,6 @@ function fight(row: Fight, nowIso: string) {
     key: row.eventId,
     cells: [
       `${killer} killed ${victim}`,
-      row.world === null ? "—" : formatWorldLabel(row.world),
       formatShortDay(row.occurredAt, nowIso).replaceAll(" ", "\u{A0}"),
     ],
   };
@@ -69,7 +67,7 @@ function Fighting({
       )}
       <ProfileTable
         title="Recent fights"
-        headers={["What happened", "World", "When"]}
+        headers={["What happened", "When"]}
         empty="No fights recorded yet."
         rows={combat.recentCombat.map((row) => fight(row, nowIso))}
       />

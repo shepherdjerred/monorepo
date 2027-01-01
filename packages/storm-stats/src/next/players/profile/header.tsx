@@ -12,17 +12,11 @@ import {
   formatPlatform,
   formatRelativeTime,
   formatTitleIdentifier,
-  formatWorldMode,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { PlayerAvatar } from "@shepherdjerred/storm-stats/web/player-head.tsx";
 
 function presence(player: PlayerPageHeader): string {
-  if (player.online) {
-    const state = player.afk ? "Online, away" : "Online";
-    return player.world === null || player.mode === null
-      ? state
-      : `${state} in ${formatWorldMode(player.world, player.mode)}`;
-  }
+  if (player.online) return player.afk ? "Online, away" : "Online";
   return player.lastSeenAt === null
     ? "No sessions recorded"
     : `Last seen ${formatRelativeTime(player.lastSeenAt, Date.parse(player.generatedAt))}`;

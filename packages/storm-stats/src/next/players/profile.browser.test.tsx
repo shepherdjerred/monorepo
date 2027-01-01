@@ -28,8 +28,6 @@ const header: PlayerPageHeader = {
   nickname: null,
   online: false,
   afk: false,
-  world: null,
-  mode: null,
   firstSeenAt: "2026-12-01T20:00:00.000Z",
   lastSeenAt: "2026-12-20T18:00:00.000Z",
   group: "regular",
@@ -51,8 +49,6 @@ const overview: PlayerPageOverview = {
     { day: "2026-12-19", hours: 0 },
     { day: "2026-12-20", hours: 6 },
   ],
-  worlds: [{ key: "frontier", label: "Frontier", hours: 9 }],
-  modes: [{ key: "survival", label: "Survival", hours: 10 }],
   sessions: 12,
   meanSessionMs: 3_000_000,
   awayMs: 600_000,
@@ -95,7 +91,6 @@ const fighting: PlayerPageFighting = {
         victimSkinHash: null,
         mobType: "blaze",
         weapon: "fire",
-        world: null,
         mobLevel: null,
       },
     ],
@@ -133,7 +128,7 @@ const answers: SiteAnswers = {
   [playerPagePath("Birch_Sample", "compare")]: {
     body: compared(OTHER, "Birch_Sample"),
   },
-  [`/api/v1/players/${ID}/history?`]: {
+  [`/api/v1/player-page/${ID}/sessions?`]: {
     body: {
       page: 1,
       total: 0,
@@ -161,7 +156,6 @@ test.each(["light", "dark"] as const)(
     await openSite(`/player/${ID}`, { mode, answers });
     await expect.element(heading()).toHaveTextContent("Aspen_Sample");
     await expect.element(page.getByText("1st on the server")).toBeVisible();
-    await expect.element(page.getByText("Where they play")).toBeVisible();
     await expect.element(page.getByText("Personal records")).toBeVisible();
     await expectAccessible();
   },
@@ -216,6 +210,17 @@ test("a section that fails leaves the rest of the page", async () => {
   await expect.element(page.getByRole("alert")).toBeVisible();
   await expect.element(heading()).toHaveTextContent("Aspen_Sample");
   await expect.element(tab("Overview")).toBeVisible();
+});
+
+test("an old session filter by world or mode is ignored", async () => {
+  await openSite(`/player/${ID}?tab=history&world=skylands&mode=creative`, {
+    answers,
+  });
+  await expect
+    .element(page.getByText("No sessions match these filters."))
+    .toBeVisible();
+  expect(page.getByLabelText("World").elements()).toHaveLength(0);
+  expect(page.getByLabelText("Mode").elements()).toHaveLength(0);
 });
 
 test("an old comparison address still compares", async () => {
@@ -312,7 +317,7 @@ test("an unknown name offers a search", async () => {
 test("a phone fits", async () => {
   await page.viewport(390, 800);
   await openSite(`/player/${ID}`, { answers });
-  await expect.element(page.getByText("Where they play")).toBeVisible();
+  await expect.element(page.getByText("Time on the server")).toBeVisible();
   expect(document.documentElement.scrollWidth).toBe(390);
   await expectAccessible();
 });

@@ -41,18 +41,6 @@
   overflow-wrap: anywhere;
 }
 
-.profilePair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-  gap: 12px;
-  align-items: start;
-}
-
-/* Nothing recorded for either list: the row takes no space. */
-.profilePair:empty {
-  display: none;
-}
-
 .profileForm {
   display: flex;
   flex-wrap: wrap;
