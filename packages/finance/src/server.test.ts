@@ -68,6 +68,8 @@ test("serves the app at every page address, and nowhere else", async () => {
       "/trends",
       "/bills",
       "/accounts",
+      "/benefits",
+      "/benefits?year=2030&owner=card&benefit=books",
       "/transactions?search=shop",
       "/rules",
     ]) {
