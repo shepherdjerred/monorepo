@@ -17,7 +17,7 @@ import { copyStormDatabase, querySqlite } from "#e2e/harness/storm-data.ts";
 
 const ore = "deepslate_iron_ore";
 const placed = new Vec3(718, 80, 0);
-const pushed = [new Vec3(721, 80, 0), new Vec3(722, 80, 0)];
+const pushed = [new Vec3(721, 80, 0), new Vec3(722, 80, 0)] as const;
 const pulled = new Vec3(732, 80, 0);
 const ProgressSchema = z.array(z.strictObject({ progress: z.number().int() }));
 
