@@ -36,6 +36,7 @@ final class DistanceCountsTest {
     // Movement from before the server was counting.
     player.setStatistic(Statistic.WALK_ONE_CM, 5_000);
     distance = new DistanceCounts(counters, server);
+    server.getPluginManager().registerEvents(distance, MockBukkit.createMockPlugin());
     counters.drain();
   }
 
@@ -114,5 +115,20 @@ final class DistanceCountsTest {
     distance.sample();
 
     assertThat(counters.drain().counts()).isEmpty();
+  }
+
+  @Test
+  void togglingVanishBetweenSamplesKeepsOnlyVisibleMovement() {
+    move(Statistic.WALK_ONE_CM, 250);
+    PlayerVisibility.set(player, true);
+    assertThat(counters.drain().counts()).containsOnly(metres("foot", "world", 2));
+
+    move(Statistic.WALK_ONE_CM, 10_075);
+    PlayerVisibility.set(player, false);
+    assertThat(counters.drain().counts()).isEmpty();
+
+    move(Statistic.WALK_ONE_CM, 60);
+    distance.sample();
+    assertThat(counters.drain().counts()).containsOnly(metres("foot", "world", 1));
   }
 }
