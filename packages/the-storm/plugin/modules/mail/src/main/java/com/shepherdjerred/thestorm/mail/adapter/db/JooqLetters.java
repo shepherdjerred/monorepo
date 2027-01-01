@@ -74,33 +74,35 @@ public final class JooqLetters implements Letters, Letters.UpdatePosts {
     if (letter.sender().equals(letter.recipient()))
       return CompletableFuture.completedFuture(Result.err(MailCopy.letterSelfDenied()));
     return database
-        .write(dsl -> {
-          if (receiptIds.isEmpty()) {
-            var tooSoon = intervalError(dsl, letter, limits);
-            if (tooSoon.isPresent()) {
-              return new WriteOutcome(Result.err(tooSoon.orElseThrow()), false);
-            }
-          } else {
-            var receipt =
-                dsl.select(MAIL_LETTERS.ID)
-                    .from(MAIL_LETTERS)
-                    .where(MAIL_LETTERS.ID.in(receiptIds))
-                    .and(MAIL_LETTERS.SENDER.eq(SERVER.toString()))
-                    .and(MAIL_LETTERS.RECIPIENT.eq(letter.recipient().toString()))
-                    .fetchOne(MAIL_LETTERS.ID);
-            if (receipt != null)
-              return new WriteOutcome(Result.ok(UUID.fromString(receipt)), false);
-          }
-          if (full(dsl, letter.recipient(), limits)) {
-            return new WriteOutcome(Result.err(MailCopy.letterInboxFull()), false);
-          }
-          insert(dsl, letter);
-          return new WriteOutcome(Result.ok(letter.id()), true);
-        })
+        .write(dsl -> writeLetter(dsl, letter, limits, receiptIds))
         .thenApply(outcome -> {
           if (outcome.inserted()) notices.delivered(letter.recipient());
           return outcome.result();
         });
+  }
+
+  private static WriteOutcome writeLetter(
+      DSLContext dsl, Letter letter, Limits limits, List<String> receiptIds) {
+    if (receiptIds.isEmpty()) {
+      var tooSoon = intervalError(dsl, letter, limits);
+      if (tooSoon.isPresent()) {
+        return new WriteOutcome(Result.err(tooSoon.orElseThrow()), false);
+      }
+    } else {
+      var receipt =
+          dsl.select(MAIL_LETTERS.ID)
+              .from(MAIL_LETTERS)
+              .where(MAIL_LETTERS.ID.in(receiptIds))
+              .and(MAIL_LETTERS.SENDER.eq(SERVER.toString()))
+              .and(MAIL_LETTERS.RECIPIENT.eq(letter.recipient().toString()))
+              .fetchOne(MAIL_LETTERS.ID);
+      if (receipt != null) return new WriteOutcome(Result.ok(UUID.fromString(receipt)), false);
+    }
+    if (full(dsl, letter.recipient(), limits)) {
+      return new WriteOutcome(Result.err(MailCopy.letterInboxFull()), false);
+    }
+    insert(dsl, letter);
+    return new WriteOutcome(Result.ok(letter.id()), true);
   }
 
   @Override
