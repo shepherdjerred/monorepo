@@ -1258,7 +1258,7 @@ toolkit credentials references --json # effective op:// locators; no secret read
   replaces `with-service-account.sh op run`, whose child also inherits the
   service-account token. Signals are forwarded and the exit status mirrored.
 - `run --env LLM_GATEWAY_URL,LLM_GATEWAY_API_KEY,LLM_GATEWAY_HOST -- CMD`
-  starts a local model-calling tool (Monarch, PR fleet controller, Scout and
+  starts a local model-calling tool (PR fleet controller, Scout and
   mc-harness scripts) against `llm-gateway` with the `developer-llm-gateway`
   virtual key. The URL (the gateway's tailnet address) and host (this
   machine's id, sent as `X-LLM-Host`) are non-secret values toolkit derives
@@ -2009,39 +2009,6 @@ stores them. The folder name decides the kind: `Payroll`, `Equity`, `Schwab`,
 one kind, or names the kind of files in a folder called something else.
 `--dry-run` parses without storing. Importing a file twice stores it once. The
 command exits 2 if any file could not be read, and lists each one.
-
-### Monarch Money exports
-
-```bash
-toolkit monarch status [--json]
-toolkit monarch ls [--json]
-toolkit monarch download [--snapshot <id>] [--out <dir>] [--format csv|json|all] [--decompress] [--force] [--json]
-toolkit monarch cat <transactions|balances|manifest> [--snapshot <id>]
-```
-
-`monarch` inspects and downloads daily Monarch Money transaction and account
-balance exports from the private `monarch-exports` SeaweedFS S3 bucket
-(`https://seaweedfs-s3.tailnet-1a49.ts.net`).
-
-- `status` reads `latest.json` and reports the latest snapshot id, export and
-  verification timestamps, row counts, Monarch session expiry countdown, and
-  artifact sizes.
-- `ls` lists available dated snapshots under `snapshots/` (newest first).
-- `download` verifies every downloaded file's SHA-256 against `manifest.json`
-  before atomically writing it to `--out` (default `./monarch-<snapshotId>`).
-  Existing local files whose SHA-256 already matches the manifest are skipped
-  unless `--force` is passed. `--format` selects `csv` (default:
-  `transactions.csv` and `account-balances.csv`), `json` (`.json.zst` files),
-  or `all`; `--decompress` expands `.json.zst` files to `.json`.
-- `cat` verifies SHA-256 and streams `transactions`, `balances`, or `manifest`
-  directly to stdout.
-
-Credentials resolve from `--profile <name>`, then ambient
-`MONARCH_EXPORT_S3_ACCESS_KEY_ID` / `MONARCH_EXPORT_S3_SECRET_ACCESS_KEY`,
-then toolkit's brokered SeaweedFS S3 credentials. Override the bucket or
-endpoint with `--bucket` / `MONARCH_EXPORT_S3_BUCKET` and `--endpoint` /
-`MONARCH_EXPORT_S3_ENDPOINT`. Error text is scrubbed of keys and signatures.
-Exit codes: `0` ok, `2` usage, auth, S3, or checksum error.
 
 ### Finance
 

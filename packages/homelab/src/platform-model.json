@@ -722,11 +722,6 @@
       "env": "REPORT_RECEIPT_BUCKET"
     },
     {
-      "bucket": "monarch-exports",
-      "namespace": "temporal",
-      "env": "MONARCH_EXPORT_S3_BUCKET"
-    },
-    {
       "bucket": "private-sjer-red",
       "namespace": "s3-static-sites",
       "env": "S3_BUCKET"
@@ -792,6 +787,11 @@
       "bucket": "homelab-tofu-state",
       "owner": "opentofu",
       "purpose": "Remote S3 state backend for all OpenTofu stacks"
+    },
+    {
+      "bucket": "monarch-exports",
+      "owner": "finance",
+      "purpose": "Retained archive of the Monarch Money history that Finance imported; nothing writes to it"
     },
     {
       "bucket": "storm-forum-backups",

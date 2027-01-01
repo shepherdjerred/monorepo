@@ -32,7 +32,7 @@ const TYPESCRIPT_DESCRIPTION =
   "Preferred for typed scripting, JSON/API work, SQLite (`Bun.sqlite`), and file transforms: run TypeScript directly via `bun` inside the Seatbelt sandbox on jobs (supports `timeoutMs` and `detached: true`).";
 
 const BASH_DESCRIPTION =
-  "Run a short GNU bash 5 command (with GNU coreutils/sed/grep/find/tar/awk gnubin ahead of BSD tools) inside the Seatbelt sandbox on jobs for quick CLI calls (`msgs`, `cal`, `mail`, `contacts`, `facet`, `monarch`, `iris-ask`, `iris-cred`, `iris-send`, `rg`, `fd`, `duckdb`, `jq`, `yq`, `sd`) and simple filesystem checks. Prefer `python` (`uv`) or `typescript` (`bun`) for non-trivial logic or pipelines.";
+  "Run a short GNU bash 5 command (with GNU coreutils/sed/grep/find/tar/awk gnubin ahead of BSD tools) inside the Seatbelt sandbox on jobs for quick CLI calls (`msgs`, `cal`, `mail`, `contacts`, `facet`, `finance`, `iris-ask`, `iris-cred`, `iris-send`, `rg`, `fd`, `duckdb`, `jq`, `yq`, `sd`) and simple filesystem checks. Prefer `python` (`uv`) or `typescript` (`bun`) for non-trivial logic or pipelines.";
 
 function formatDelegateOutput(execOut: ExecResult): {
   readonly exitCode: number;

@@ -309,7 +309,7 @@ describe("pricing accessors", () => {
     expect(cost).toBeCloseTo(expected, 9);
   });
 
-  test("getPerTokenPricing returns fractional rates (monarch parity)", () => {
+  test("getPerTokenPricing returns fractional rates", () => {
     expect(getPerTokenPricing("claude-sonnet-4-6")).toEqual({
       input: 3 / 1_000_000,
       output: 15 / 1_000_000,

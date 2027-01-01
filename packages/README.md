@@ -29,7 +29,6 @@ hold only scoped invariants that agents must keep in context.
 | [ci-cache](ci-cache/)                           | Streaming Rust remote cache for Turborepo (`/v8/*`), Gradle (`/cache/*`), and `sccache` WebDAV            |
 | [glitter-boys-launcher](glitter-boys-launcher/) | Native Rust/egui game installer and launcher for Windows x64                                              |
 | [llm-gateway](llm-gateway/)                     | Rust LLM reverse proxy (`:7480`) and CONNECT forward proxy (`:8080`) with policy, OTLP, and S3 archival   |
-| [monarch](monarch/)                             | AI transaction categorization pipeline for Monarch Money                                                  |
 | [media](media/)                                 | Unified media requests, acquisition policies, library lifecycle, and household retention                  |
 | [scout-for-lol](scout-for-lol/)                 | Discord bot tracking friends' League of Legends matches with rich post-game reports                       |
 | [starlight-karma-bot](starlight-karma-bot/)     | Discord karma bot — points, leaderboards, scheduled recaps                                                |

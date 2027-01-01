@@ -330,7 +330,6 @@ describe("RECURRING_REPORT_SCHEDULES catalog", () => {
       "homelab-audit-daily": "homelab-audit",
       "git-backup-daily": "git-backup",
       "main-vuln-scan-weekly": "main-vuln-scan",
-      "monarch-export-daily": "monarch-export",
       "scout-data-dragon-version-check": "scout-data-dragon",
       "scout-queue-windows-daily": "scout-queue-windows",
     });

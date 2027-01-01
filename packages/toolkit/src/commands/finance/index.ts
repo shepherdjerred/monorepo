@@ -1,7 +1,5 @@
-import path from "node:path";
 import { parseArgs } from "node:util";
 import { runFinanceRead } from "@shepherdjerred/ops-clients/finance/cli.ts";
-import { z } from "zod";
 import { handleAccountCommand } from "./account.ts";
 import { handleImportDocsCommand } from "./import-docs.ts";
 import { printOrSaveHints, printSources } from "./sources.ts";
@@ -10,7 +8,6 @@ export const FINANCES_AUTOMATION_VAULT = "Finances-Automation" as const;
 export const FINANCE_EXIT_CODES = { ok: 0, error: 2 } as const;
 export const DEFAULT_FINANCE_URL = "https://finance.tailnet-1a49.ts.net";
 type Out = (l: string) => void;
-type DateRange = { earliest: string | null; latest: string | null };
 type OpRes = { exitCode: number; stdout: string; stderr: string };
 type OpRunner = (
   a: readonly string[],
@@ -19,7 +16,7 @@ type OpRunner = (
 type Fetch = (i: string | URL | Request, o?: RequestInit) => Promise<Response>;
 type Opts = Partial<
   Record<"dryRun" | "json", boolean | undefined> &
-    Record<"url" | "transactions" | "balances", string | undefined>
+    Record<"url", string | undefined>
 >;
 type Deps = {
   out?: Out;
@@ -216,7 +213,6 @@ export function financeAuthCommand(arg?: string, o: Opts = {}, d: Deps = {}) {
     () => secret,
   );
 }
-const s = z.string();
 function apiOf(o: Opts, d: Deps, out: Out) {
   const fetchFn = d.fetchFn ?? globalThis.fetch;
   return {
@@ -235,97 +231,9 @@ export function financeHintsCommand(file?: string, o: Opts = {}, d: Deps = {}) {
     printOrSaveHints(file, { ...apiOf(o, d, out), readFile }),
   );
 }
-const parseCsv = (raw: string): string[][] =>
-  raw
-    .replace(/^\u{FEFF}/u, "")
-    .split(/\r?\n/u)
-    .filter((l) => l.trim().length > 0)
-    .map((l) =>
-      [...l.matchAll(/(?:^|,)("(?:""|[^"])*"|[^,]*)/gu)].map((m) => {
-        const v = m[1] ?? "";
-        return v.startsWith('"') ? v.slice(1, -1).replaceAll('""', '"') : v;
-      }),
-    );
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/u;
-const NUM_RE = /^-?\$?[\d,]+(?:\.\d+)?$/u;
-const cell = (r: readonly string[], i: number) => (r[i] ?? "").trim();
-function checkCsv(
-  csv: string,
-  spec: string,
-  accts: Set<string>,
-  dr: DateRange,
-) {
-  const parts = spec.split(",");
-  const label = parts[0] ?? "";
-  const amt = parts[1] ?? "";
-  const rows = parseCsv(csv);
-  const hdr = (rows[0] ?? []).map((h) => h.trim());
-  const miss = parts.slice(1).filter((c) => !hdr.includes(c));
-  if (miss.length > 0) throw new Error(`${label} missing: ${miss.join(", ")}`);
-  const di = hdr.indexOf("Date");
-  const ai = hdr.indexOf("Account");
-  const vi = hdr.indexOf(amt);
-  for (const [i, rec] of rows.slice(1).entries()) {
-    const d = cell(rec, di);
-    const a = cell(rec, ai);
-    const v = cell(rec, vi);
-    if (!a || !DATE_RE.test(d) || !NUM_RE.test(v))
-      throw new Error(`${label} r${String(i + 2)} bad`);
-    accts.add(a);
-    if (dr.earliest === null || d < dr.earliest) dr.earliest = d;
-    if (dr.latest === null || d > dr.latest) dr.latest = d;
-  }
-  return Math.max(0, rows.length - 1);
-}
-const TX_SPEC = "Transactions,Amount,Date,Merchant,Category,Account";
-const BAL_SPEC = "Balances,Balance,Date,Account";
-const POST_HDR = { "Content-Type": "application/json" };
-export function financeImportMonarchCommand(opts: Opts, deps: Deps = {}) {
-  return runCmd(deps, async (out) => {
-    const txPath = opts.transactions?.trim() ?? "";
-    if (!txPath) throw new Error("--transactions <path> is required.");
-    const read = deps.readFile ?? ((f: string) => Bun.file(f).text());
-    const bal = opts.balances;
-    const txCsv = await read(txPath);
-    const balCsv = bal === undefined ? undefined : await read(bal);
-    const accts = new Set<string>();
-    const dr: DateRange = { earliest: null, latest: null };
-    const tx = checkCsv(txCsv, TX_SPEC, accts, dr);
-    const bc = balCsv === undefined ? 0 : checkCsv(balCsv, BAL_SPEC, accts, dr);
-    let srv: { status?: string | undefined } | undefined;
-    if (opts.dryRun !== true) {
-      const fetchFn = deps.fetchFn ?? globalThis.fetch;
-      const body = JSON.stringify({
-        transactionsCsv: txCsv,
-        balancesCsv: balCsv,
-      });
-      const url = `${normUrl(opts.url)}/api/import/monarch`;
-      const res = await fetchFn(url, {
-        method: "POST",
-        headers: POST_HDR,
-        body,
-      });
-      if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
-      const j: unknown = await res.json().catch(() => null);
-      srv = z.object({ status: s.optional() }).safeParse(j).data;
-    }
-    const summary = {
-      dryRun: opts.dryRun === true,
-      transactionsFile: path.basename(txPath),
-      balancesFile: bal === undefined ? null : path.basename(bal),
-      transactionCount: tx,
-      balanceRowCount: bc,
-      accountCount: accts.size,
-      dateRange: dr,
-      serverResponse: srv,
-    };
-    const line = `${summary.dryRun ? "dry-run" : "imported"} tx=${String(tx)} bal=${String(bc)}`;
-    out(fmtOut(opts.json, summary, [line]));
-  });
-}
 const B = { type: "boolean", default: false } as const;
 const S = { type: "string" } as const;
-const FLAG_O = { json: B, "dry-run": B, url: S, transactions: S, balances: S };
+const FLAG_O = { json: B, "dry-run": B, url: S };
 export function parseFinanceFlags(args: string[]) {
   try {
     return parseArgs({ args, options: FLAG_O, allowPositionals: true });
@@ -348,7 +256,7 @@ export async function handleFinanceCommand(sub?: string, args: string[] = []) {
   const hasH = args.includes("-h") || args.includes("--help");
   if (sub === undefined || hasH || /^(?:-h|--help|help)?$/u.test(sub)) {
     console.log(
-      "toolkit finance <summary|accounts|transactions|cashflow|account|auth|status|hints|import-docs|import-monarch|providers>",
+      "toolkit finance <summary|accounts|transactions|cashflow|account|auth|status|hints|import-docs|providers>",
     );
     return;
   }
@@ -362,7 +270,6 @@ export async function handleFinanceCommand(sub?: string, args: string[] = []) {
     auth: () => financeAuthCommand(r.positionals[0], o),
     status: () => financeStatusCommand(o),
     hints: () => financeHintsCommand(r.positionals[0], o),
-    "import-monarch": () => financeImportMonarchCommand(o),
     providers: () => {
       const ps = listFinanceProviders();
       const ls = ps.map((x) => `${x.id} ${x.credentialClass} ${x.itemTitle}`);

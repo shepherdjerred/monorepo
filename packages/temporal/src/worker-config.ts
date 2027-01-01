@@ -11,7 +11,6 @@ import {
   scoutActivities,
   maintenanceWorkerActivities,
   billingActivities,
-  monarchWorkerActivities,
   financeWorkerActivities,
 } from "./activities/index.ts";
 import { TASK_QUEUES, type TaskQueue } from "./shared/task-queues.ts";
@@ -71,7 +70,6 @@ export type QueueWorkerRole =
   | "maintenance"
   | "media-network"
   | "media-files"
-  | "monarch"
   | "finance"
   | "repo"
   | "merge"
@@ -169,13 +167,6 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     role: "billing",
     taskQueue: TASK_QUEUES.BILLING,
     activities: billingActivities,
-    maxConcurrentActivityTaskExecutions: 1,
-  },
-  {
-    kind: "activity",
-    role: "monarch",
-    taskQueue: TASK_QUEUES.MONARCH,
-    activities: monarchWorkerActivities,
     maxConcurrentActivityTaskExecutions: 1,
   },
   {
@@ -324,10 +315,6 @@ function roleOwnsDefinition(
       definition.role === "discord-archive" ||
       definition.role === "glitter-context"
     );
-  }
-  // `monarch` is the finance role's previous name, kept until its pod is gone.
-  if (role === "finance" || role === "monarch") {
-    return definition.role === "monarch" || definition.role === "finance";
   }
   return role === definition.role;
 }

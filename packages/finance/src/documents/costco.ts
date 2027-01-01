@@ -1,6 +1,6 @@
 /**
  * Costco receipts printed from costco.com (warehouse, fuel and online), and
- * the order file Monarch's importer kept of the same receipts.
+ * the order file an older importer kept of the same receipts.
  */
 
 import { z } from "zod";

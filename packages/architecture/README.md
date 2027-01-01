@@ -222,8 +222,8 @@ tree. A parent like that needs two more things:
 
 A layer may be a nested directory — `lib/amazon` as well as `amazon`. That
 exists so a package whose layers do not sit directly under the source root does
-not have to narrow `sourceRoot` to reach them: monarch's vendor adapters live
-in `src/lib/`, and setting `sourceRoot: "src/lib"` would take `src/index.ts`
+not have to narrow `sourceRoot` to reach them: when a package's layers live
+in `src/lib/`, setting `sourceRoot: "src/lib"` would take `src/index.ts`
 out of the always-on cycle check.
 
 **`lib` and `lib/amazon` may both have a boundary, and they add up.** A file in
@@ -243,7 +243,7 @@ names start alike (`explore` and `explore-match`), are named after their rules.
 
 ### Mutually independent layers
 
-Some relationships are horizontal. Monarch's seven vendor adapters have no
+Some relationships are horizontal. A package's seven vendor adapters have no
 ordering among them; the requirement is only that none reaches into another.
 Writing that as a hand-maintained 7×6 matrix states one architectural idea as
 seven unrelated rules, and nothing then keeps the matrix symmetric when an

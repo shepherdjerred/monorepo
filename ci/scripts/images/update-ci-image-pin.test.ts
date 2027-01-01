@@ -432,7 +432,6 @@ describe("Playwright candidate promotion", () => {
       "ci/ci-playwright/STATE.json",
       "ci/ci-playwright/PACKAGE_VERSION",
       "packages/arcade/packages/backend/package.json",
-      "packages/monarch/package.json",
       "packages/toolkit/package.json",
       "packages/sjer.red/package.json",
       "packages/scout-for-lol/packages/design-audit/package.json",

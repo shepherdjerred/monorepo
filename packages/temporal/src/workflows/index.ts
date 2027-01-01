@@ -154,7 +154,6 @@ export {
   runLlmPriceBackfill,
 } from "./llm-billed-cost.ts";
 export { runExternalAccountMonitoring } from "./billing/external-account-monitoring.ts";
-export { runMonarchExportWorkflow } from "./monarch/monarch-export-workflow.ts";
 export {
   financeDailyPipelineWorkflow,
   mailboxSafetySweepWorkflow,

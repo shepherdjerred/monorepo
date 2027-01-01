@@ -241,8 +241,6 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runExternalAccountMonitoring",
   // Single infra-queue Activity auditing App Store Connect certificates, profiles, and Bundle IDs.
   "runAppleAscAudit",
-  // Single monarch-queue Activity fetching Monarch Money exports and persisting them to SeaweedFS S3.
-  "runMonarchExportWorkflow",
   // Both Finance schedules page through the mailbox using Activities without Workflow sleeps.
   "financeDailyPipelineWorkflow",
   "mailboxSafetySweepWorkflow",

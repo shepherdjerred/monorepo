@@ -5,12 +5,11 @@ export default defineArchitecture({
     {
       name: "engine-is-pure",
       comment:
-        "Pure financial calculations do not depend on connectors, enrichment, import, server, client, or runtime infrastructure.",
+        "Pure financial calculations do not depend on connectors, enrichment, server, client, or runtime infrastructure.",
       from: "engine",
       to: [
         "connectors",
         "enrichment",
-        "import",
         "server",
         "client",
         "config",
@@ -23,30 +22,14 @@ export default defineArchitecture({
       comment:
         "External provider ports and adapters stay decoupled from HTTP server, browser UI, and other domain pipelines.",
       from: "connectors",
-      to: [
-        "enrichment",
-        "import",
-        "server",
-        "client",
-        "config",
-        "db",
-        "observability",
-      ],
+      to: ["enrichment", "server", "client", "config", "db", "observability"],
     },
     {
       name: "enrichment-is-transport-agnostic",
       comment:
         "Vendor email parsing and 3-tier categorization stay below HTTP server, browser UI, and database wiring.",
       from: "enrichment",
-      to: [
-        "connectors",
-        "import",
-        "server",
-        "client",
-        "config",
-        "db",
-        "observability",
-      ],
+      to: ["connectors", "server", "client", "config", "db", "observability"],
     },
     {
       name: "documents-are-transport-agnostic",
@@ -54,21 +37,6 @@ export default defineArchitecture({
         "Parsing imported files and matching them to transactions stays below HTTP server, browser UI, and database wiring.",
       from: "documents",
       to: ["connectors", "server", "client", "config", "db", "observability"],
-    },
-    {
-      name: "import-is-transport-agnostic",
-      comment:
-        "Monarch CSV import parsing and account inference stay pure and independent of HTTP server, UI, and database wiring.",
-      from: "import",
-      to: [
-        "connectors",
-        "enrichment",
-        "server",
-        "client",
-        "config",
-        "db",
-        "observability",
-      ],
     },
     {
       name: "config-is-leaf",
@@ -79,7 +47,6 @@ export default defineArchitecture({
         "engine",
         "connectors",
         "enrichment",
-        "import",
         "server",
         "client",
         "db",
@@ -95,7 +62,6 @@ export default defineArchitecture({
         "engine",
         "connectors",
         "enrichment",
-        "import",
         "server",
         "client",
         "config",
@@ -107,15 +73,7 @@ export default defineArchitecture({
       comment:
         "Telemetry and error reporting depend only on bootstrap config, never on business or transport layers.",
       from: "observability",
-      to: [
-        "engine",
-        "connectors",
-        "enrichment",
-        "import",
-        "server",
-        "client",
-        "db",
-      ],
+      to: ["engine", "connectors", "enrichment", "server", "client", "db"],
     },
     {
       name: "server-does-not-depend-on-client",
@@ -134,13 +92,12 @@ export default defineArchitecture({
     {
       name: "client-does-not-import-backend-layers",
       comment:
-        "Browser UI never imports backend connectors, enrichment, CSV importers, config, DB, or server observability.",
+        "Browser UI never imports backend connectors, enrichment, document parsers, config, DB, or server observability.",
       from: "client",
       to: [
         "connectors",
         "documents",
         "enrichment",
-        "import",
         "config",
         "db",
         "observability",

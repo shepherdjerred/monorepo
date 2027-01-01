@@ -31,7 +31,6 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     ["packages/arcade/packages/backend/package.json"],
     "dependencies",
   ),
-  ...targets("playwright", ["packages/monarch/package.json"], "dependencies"),
   ...targets("playwright-core", ["packages/toolkit/package.json"]),
   ...targets("@playwright/test", [
     "packages/sjer.red/package.json",

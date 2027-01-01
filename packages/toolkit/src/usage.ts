@@ -45,8 +45,7 @@ Monorepo workflows:
   pr land [PR]                 Wait for exact-head readiness, then squash-merge
   pr asset [PR] <FILE|DIR...>  Upload review media to public.sjer.red
   share <public|private> <PATH...> Share files by URL (private = tailnet-only; public = world-readable)
-  monarch <status|ls|download|cat> Download and inspect daily Monarch exports from SeaweedFS
-  finance <summary|accounts|transactions|cashflow|account|auth|status|hints|import-docs|import-monarch> Read Finance; account corrections, source status, model hints, finance auth, and document and Monarch CSV import
+  finance <summary|accounts|transactions|cashflow|account|auth|status|hints|import-docs> Read Finance; account corrections, source status, model hints, finance auth, and document import
   ha <COMMAND>                Inspect and control Home Assistant (status, states, services, call, history, logbook, template, automations)
   storm-forum <COMMAND>       Read and post to The Storm's XenForo forum (nodes, threads, read, post, reply, edit)
   pr review <ACTION> <PR>      Inspect or resolve review-provider findings

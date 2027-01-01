@@ -447,6 +447,8 @@ export class SeaweedfsStack extends HomelabStack {
     this.bucket("the-storm-capture-fixtures", { protected: true });
     this.consumed({ env: "BUNDLE_BUCKET" }, { protected: true });
     this.bucket("storm-forum-backups", { protected: true });
+    // Monarch's history, kept after Finance replaced it.
+    this.bucket("monarch-exports", { protected: true });
     const protectedConsumed: Parameters<typeof consumedBucket>[0][] = [
       { env: "S3_BUCKET", namespace: "tracker" },
       { env: "S3_BUCKET", namespace: "artifacts" },
@@ -455,7 +457,6 @@ export class SeaweedfsStack extends HomelabStack {
       { env: "RWF_ARCHIVE_S3_BUCKET" },
       { env: "GIT_BACKUP_S3_BUCKET", namespace: "temporal" },
       { env: "IRIS_BACKUP_S3_BUCKET", namespace: "temporal" },
-      { env: "MONARCH_EXPORT_S3_BUCKET", namespace: "temporal" },
     ];
     for (const spec of protectedConsumed)
       this.consumed(spec, { protected: true });

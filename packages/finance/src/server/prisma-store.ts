@@ -23,7 +23,6 @@ import {
   SOURCE_IDS,
   type SourceId,
 } from "./ledger/source-health.ts";
-import { importMonarchDataTx } from "./prisma-monarch-import.ts";
 import {
   type AccountReports,
   createAccountReports,
@@ -47,7 +46,6 @@ import {
 import {
   BATCH_TRANSACTION,
   type FinancePrismaClient,
-  type MonarchImportSummary,
 } from "./prisma-store-types.ts";
 import {
   createTransactionEdits,
@@ -129,16 +127,6 @@ export class PrismaFinanceStore {
 
   async disconnect(): Promise<void> {
     await this.prisma.$disconnect();
-  }
-
-  async importMonarchData(
-    transactionsCsv: string,
-    balancesCsv?: string,
-  ): Promise<MonarchImportSummary> {
-    return this.prisma.$transaction(
-      async (tx) => importMonarchDataTx(tx, transactionsCsv, balancesCsv),
-      BATCH_TRANSACTION,
-    );
   }
 
   /** Names a transaction can be filed under, in alphabetical order. */

@@ -1,7 +1,6 @@
 {
   "eslint-disable": {
-    "packages/dotfiles/bin/update-command.ts": 1,
-    "packages/monarch/src/lib/amazon/charges-scraper.ts": 1
+    "packages/dotfiles/bin/update-command.ts": 1
   },
   "ts-suppressions": {},
   "prettier-ignore": {},
@@ -1656,10 +1655,6 @@
       "off custom-rules/prefer-bun-apis @ src/automation/resolved-evidence/regex-process.ts": "Uses node:child_process for the long-lived .NET RegexOracle stdio bridge",
       "off typescript/no-deprecated @ src/client/ui/motion/title-transition.ts": "Tracker AI-2391: keeps useViewTransitionState on react-router 8.5+ (CVE fix) until React ViewTransition animates browser Back"
     },
-    "packages/monarch/oxlint.config.ts": {
-      "off custom-rules/no-parent-imports @ src/lib/**/*.ts": "legacy: unreviewed",
-      "off no-console @ *": "legacy: unreviewed"
-    },
     "packages/ops-model/oxlint.config.ts": {
       "off custom-rules/no-type-guards @ src/images/image-selection-lockfile.ts": "legacy: unreviewed"
     },
@@ -2181,7 +2176,6 @@
       "exempt packages/macos-machine-vitals:lint": "legacy: unreviewed",
       "exempt packages/macos-machine-vitals:test": "legacy: unreviewed",
       "exempt packages/macos-machine-vitals:typecheck": "legacy: unreviewed",
-      "exempt packages/monarch:build": "legacy: unreviewed",
       "exempt packages/release-tools:build": "legacy: unreviewed",
       "exempt packages/resume:lint": "legacy: unreviewed",
       "exempt packages/resume:test": "legacy: unreviewed",

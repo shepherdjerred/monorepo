@@ -20,8 +20,8 @@ const SEGMENT = "[a-z0-9]+(?:-[a-z0-9]+)*";
 /**
  * A layer is a directory under the source root, named as one or more kebab-case
  * segments. Nesting is permitted because not every package puts its layers
- * directly under `src/`: monarch's vendor adapters live in `src/lib/`, and
- * narrowing its source root to match would take `src/index.ts` out of the
+ * directly under `src/`: some keep theirs in `src/lib/`, and
+ * narrowing the source root to match would take `src/index.ts` out of the
  * cycle check. Restricting the shape to literal segments keeps the generated
  * regular expressions literal — a layer path can never smuggle regex syntax
  * into a rule.
@@ -70,7 +70,7 @@ const LayerBoundarySchema = z.object({
 
 /**
  * A set of sibling layers, none of which may depend on another — a horizontal
- * rule rather than a vertical one. Monarch's per-vendor statement parsers are
+ * rule rather than a vertical one. Per-vendor statement parsers are
  * the motivating case: there is no ordering among them, only the requirement
  * that each stays self-contained.
  *

@@ -41,6 +41,8 @@ export const DELETED_SCHEDULE_IDS = [
   // The `storm-forum-beta` namespace is empty/retired; only prod runs
   // `maintainStormForumWorkflow` via `storm-forum-prod-housekeeping`.
   "storm-forum-beta-housekeeping",
+  // Finance replaced Monarch, so its daily export no longer runs.
+  "monarch-export-daily",
 ] as const;
 
 /**
@@ -91,6 +93,8 @@ const RETIRED_WORKFLOW_TYPES: readonly RetiredWorkflowType[] = [
   { workflowType: "httpAgentChatWorkflow", namespace: "prod" },
   { workflowType: "agentTaskWorkflow", namespace: "prod" },
   { workflowType: "deliverReportWorkflow", namespace: "prod" },
+  // Drain the retired Monarch export, whose activity queue has no worker.
+  { workflowType: "runMonarchExportWorkflow", namespace: "prod" },
 ] as const;
 
 export async function terminateRetiredWorkflowExecutions(

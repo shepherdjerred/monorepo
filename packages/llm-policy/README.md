@@ -95,7 +95,6 @@ tries another key. These settings can name any model, but their keys allow only
 | Flags `scout-explore-model`, `scout-report-ai-model` | `scout-prod-text`, `scout-beta-text`                   |
 | Flag `the-storm-promotion-settings` (`model`)        | `temporal-storm-promotion`, `temporal-reddit-outreach` |
 | Agent task input `model`                             | `temporal-agent-task`                                  |
-| `monarch --model`                                    | `monarch`                                              |
 | `pr:fleet --model`                                   | `pr-fleet`                                             |
 
 Every other key lists the exact models its code names, so changing a model in

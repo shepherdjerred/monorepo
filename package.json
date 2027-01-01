@@ -220,7 +220,6 @@
     "packages/orange",
     "packages/otel-rust",
     "packages/oxlint-config",
-    "packages/monarch",
     "packages/native-release",
     "packages/pr-fleet-controller",
     "packages/pr-fleet-controller/packages/web",

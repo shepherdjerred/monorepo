@@ -75,20 +75,20 @@ describe("provider credentials from the environment", () => {
       LLM_GATEWAY_HOST: " jerred-desktop ",
     };
     expect(
-      providerCredentialsFromEnv(env, { caller: "monarch" }).gateway,
+      providerCredentialsFromEnv(env, { caller: "finance" }).gateway,
     ).toEqual({
       url: "https://llm-gateway.example.ts.net",
       apiKey: "gw-test-key",
-      caller: "monarch",
+      caller: "finance",
       host: "jerred-desktop",
     });
     expect(
       providerCredentialsFromEnv(
-        { ...env, LLM_GATEWAY_CALLER: "monarch-override" },
-        { caller: "monarch" },
+        { ...env, LLM_GATEWAY_CALLER: "finance-override" },
+        { caller: "finance" },
       ).gateway?.caller,
-    ).toBe("monarch-override");
-    expect(providerCredentialsFromEnv({}, { caller: "monarch" })).toEqual({});
+    ).toBe("finance-override");
+    expect(providerCredentialsFromEnv({}, { caller: "finance" })).toEqual({});
   });
 
   test("fails loudly when only one of LLM_GATEWAY_URL or LLM_GATEWAY_API_KEY is set", () => {
@@ -166,13 +166,13 @@ describe("gateway-only credentials for scripts", () => {
           LLM_GATEWAY_URL: "https://llm-gateway.example.test/",
           LLM_GATEWAY_API_KEY: "gw-test-key",
         },
-        { caller: "monarch" },
+        { caller: "finance" },
       ),
     ).toEqual({
       gateway: {
         url: "https://llm-gateway.example.test",
         apiKey: "gw-test-key",
-        caller: "monarch",
+        caller: "finance",
       },
     });
   });

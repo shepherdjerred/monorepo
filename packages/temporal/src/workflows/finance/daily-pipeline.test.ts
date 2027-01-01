@@ -6,7 +6,7 @@ import {
   financeActivityInternals,
   type financeActivities,
 } from "#activities/finance/index.ts";
-import { FINANCE_SCHEDULES } from "#schedules/monarch-export-schedule.ts";
+import { FINANCE_SCHEDULES } from "#schedules/finance-schedules.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   financeDailyPipelineWorkflow,

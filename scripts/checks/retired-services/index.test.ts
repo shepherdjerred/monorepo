@@ -102,6 +102,12 @@ describe("evaluateRetiredServices", () => {
       "const target = 'chartmuseum';",
       "packages/charts",
     ],
+    [
+      "monarch-exports",
+      "monarch",
+      "const source = 's3://monarch-exports/latest.json';",
+      "packages/finance",
+    ],
   ])(
     "fails on new unallowlisted %s reference with actionable guidance",
     (_label, expectedRule, text, expectedHint) => {
@@ -250,7 +256,7 @@ describe("retired-services allowlist and formatting", () => {
         ],
       }),
     ).toThrow();
-    expect(RETIRED_SERVICE_RULES).toHaveLength(6);
+    expect(RETIRED_SERVICE_RULES).toHaveLength(7);
   });
 
   test("formatReport renders PASS and FAIL summaries clearly", () => {

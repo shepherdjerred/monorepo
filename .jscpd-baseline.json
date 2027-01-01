@@ -768,10 +768,6 @@
       "clones": 1,
       "tokens": 67
     },
-    "packages/monarch/src/lib/classifier/prompt.test.ts|packages/monarch/src/lib/classifier/prompt.test.ts": {
-      "clones": 1,
-      "tokens": 69
-    },
     "packages/ops-clients/src/analytics.test.ts|packages/ops-clients/src/analytics.test.ts": {
       "clones": 1,
       "tokens": 65

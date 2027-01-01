@@ -22,7 +22,7 @@ platforms: [macos]
 
 For messages, calendar, mail, contacts, and Facet tasks, always call the bare brokered CLIs on `PATH`: `msgs`, `mail`, `cal`, `contacts`, `facet` (plus any host-specific CLI notes in `~/.iris/skills/`). They route through Iris's host broker outside Seatbelt and read through signed `~/.iris/app/AppleData.app`. Use the JXA recipes below only for things the CLIs don't cover (such as Photos).
 
-Money questions (net worth, balances, spending) go to `toolkit finance`, not these CLIs and not `monarch`. Never switch to another source without telling Jerred.
+Money questions (net worth, balances, spending) go to `toolkit finance`, not these CLIs. Its `summary`, `accounts`, `transactions` and `cashflow` only read; Iris cannot change Finance. Never switch to another source without telling Jerred.
 
 ## Procedure & Notes
 

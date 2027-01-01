@@ -16,7 +16,6 @@ import {
   type PullSource,
 } from "./internal-routes-helpers.ts";
 import type { SourceFailure } from "./ledger/connections.ts";
-import { registerMonarchImportRoute } from "./monarch-import-route.ts";
 import type { PrismaFinanceStore } from "./prisma-store.ts";
 
 type InternalRouteState = {
@@ -177,8 +176,4 @@ export function registerInternalRoutes(
     handleConnectorHealth(c, state),
   );
   registerGroomingRoutes(app, deps);
-  registerMonarchImportRoute(app, {
-    store: deps.store,
-    requestsTotal: deps.requestsTotal,
-  });
 }

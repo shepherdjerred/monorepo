@@ -88,17 +88,7 @@ export function createFinanceDeployment(chart: Chart) {
     extraIngressPeers: [
       {
         ...nsPeer("temporal"),
-        // `monarch-worker` is the finance worker's previous name. Both are
-        // admitted so this chart and Temporal's can roll out in either order.
-        podSelector: {
-          matchExpressions: [
-            {
-              key: "component",
-              operator: "In",
-              values: ["finance-worker", "monarch-worker"],
-            },
-          ],
-        },
+        podSelector: { matchLabels: { component: "finance-worker" } },
       },
     ],
   });

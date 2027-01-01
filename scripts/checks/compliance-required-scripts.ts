@@ -61,7 +61,6 @@ export const complianceExemptions = new Set(
 packages/resume:test
 packages/resume:lint
 packages/resume:typecheck
-packages/monarch:build
 packages/llm-observability:build
 packages/discord-plays-core:build
 packages/tasks-for-obsidian:build
