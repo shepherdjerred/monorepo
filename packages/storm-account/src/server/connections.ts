@@ -22,6 +22,7 @@ import {
   sessionHash,
   sessionToken,
 } from "./auth.ts";
+import type { Codes } from "./codes/codes.ts";
 import {
   DISCORD_CALLBACK_PATH,
   DISCORD_ISSUER,
@@ -70,6 +71,8 @@ const DESTINATION = {
   "different-identity": "/settings?connect=different",
 } as const satisfies Record<AttachResult, string> & Record<string, string>;
 type Destination = keyof typeof DESTINATION;
+/** Where a typed code leads, or why to ask for it again. */
+type CodeDestination = { to: string } | { trouble: "wrong" | "limited" };
 
 type Overview =
   | { signedIn: false; ended: EndReason | null }
@@ -212,6 +215,21 @@ export class Connections {
       setPrivate(headers, SESSION_COOKIE, token, expiresAt - now);
     }
     return { status: result.status, signedIn: result.session !== null };
+  }
+
+  /**
+   * Adds the proof a typed code stands for to this browser's change. Without a
+   * change the code is not even looked at. The preview then names the player.
+   */
+  proveWithCode(c: Context, codes: Codes, typed: string): CodeDestination {
+    const holder = holderOf(c);
+    const now = this.#now();
+    if (!this.#store.pendingChanges.open(holder, now))
+      return { to: DESTINATION["nothing-pending"] };
+    const used = codes.use("connect", typed, networksOf(c));
+    if (used.status !== "right") return { trouble: used.status };
+    const result = this.#store.pendingChanges.attach(holder, used.proof, now);
+    return { to: DESTINATION[result] };
   }
 
   cancel({ cookies, headers }: Exchange): void {

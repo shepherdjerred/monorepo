@@ -1299,7 +1299,7 @@
     "packages/scout-for-lol/scripts/dev/dev-lake-seed.ts": 3,
     "packages/security/src/client/paths.ts": 2,
     "packages/starlight-karma-bot/scripts/generate-prisma.ts": 1,
-    "packages/storm-account/src/server/internal.ts": 2,
+    "packages/storm-account/src/server/internal.ts": 1,
     "packages/storm-livemap/src/engine/player-locator.ts": 2,
     "packages/streambot/scripts/voice-corpus-evaluate.ts": 1,
     "packages/streambot/src/history/taste-profile-signals.ts": 1,

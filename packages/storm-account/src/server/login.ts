@@ -10,6 +10,7 @@ import {
   sessionToken,
 } from "./auth.ts";
 import type { Proof } from "./identity.ts";
+import { formField, page } from "./pages.ts";
 import type { AccountStore } from "./store.ts";
 
 /**
@@ -48,17 +49,19 @@ export function addLoginRoutes(app: Hono, options: LoginOptions): void {
     const proof = proofIn(link);
     const switching =
       proof === null ? null : store.switching(proof, await sessionOf(c), now());
-    if (link === undefined || switching === null) return signIn(c, proof);
-    const page = await settingsPage();
-    return page === null
+    if (link === undefined || switching === null)
+      return signIn(c, store, proof, now());
+    const built = await settingsPage();
+    return built === null
       ? c.text("Settings build unavailable", 503)
-      : c.html(switchPage(link, switching, stylesheetOf(page)));
+      : c.html(switchPage(built, link, switching));
   });
 
   // The answer to `switchPage`. The origin shows that it was asked here.
   app.post("/login", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
     if (c.req.header("Origin") !== origin) return c.text("Forbidden", 403);
-    return signIn(c, proofIn(await linkInForm(c)));
+    const proof = proofIn(await formField(c, "t"));
+    return signIn(c, store, proof, now());
   });
 
   function proofIn(link: string | undefined): Proof | null {
@@ -75,82 +78,53 @@ export function addLoginRoutes(app: Hono, options: LoginOptions): void {
           },
         };
   }
-
-  function signIn(c: Context, proof: Proof | null): Response {
-    const token = sessionToken();
-    const replaces = getCookie(c, SESSION_COOKIE);
-    if (proof === null || !store.consume(proof, token, now(), replaces))
-      return c.redirect("/settings?login=expired", 303);
-    setCookie(c, SESSION_COOKIE, token, {
-      ...SESSION_OPTIONS,
-      maxAge: SESSION_TTL_SECONDS.minecraft,
-    });
-    return c.redirect("/settings", 303);
-  }
 }
 
-/** Anyone can send a form that does not parse, so that is just a missing link. */
-async function linkInForm(c: Context): Promise<string | undefined> {
-  try {
-    const { t: link } = await c.req.parseBody();
-    return typeof link === "string" ? link : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The built settings page's stylesheet, whose name changes with its content. */
-function stylesheetOf(settingsPage: string): string {
-  const href = /<link rel="stylesheet"[^>]* href="(?<href>[^"]+)"/u.exec(
-    settingsPage,
-  )?.groups?.["href"];
-  if (href === undefined)
-    throw new Error("The settings page links no stylesheet");
-  return href;
+/** Starts a session and ends the one this browser had. */
+export function signIn(
+  c: Context,
+  store: AccountStore,
+  proof: Proof | null,
+  now: number,
+): Response {
+  const token = sessionToken();
+  const replaces = getCookie(c, SESSION_COOKIE);
+  if (proof === null || !store.consume(proof, token, now, replaces))
+    return c.redirect("/settings?login=expired", 303);
+  setCookie(c, SESSION_COOKIE, token, {
+    ...SESSION_OPTIONS,
+    maxAge: SESSION_TTL_SECONDS.minecraft,
+  });
+  return c.redirect("/settings", 303);
 }
 
 /** It loads no script, because its address holds a link that still works. */
 function switchPage(
+  settingsPage: string,
   link: string,
   { from, to }: { from: string | null; to: string },
-  stylesheet: string,
 ) {
-  return html`<!doctype html>
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Switch account | The Storm</title>
-        <link rel="stylesheet" href="${stylesheet}" />
-      </head>
-      <body>
-        <header class="masthead">
-          <a href="https://ts-mc.net/">The Storm</a>
-        </header>
-        <main>
-          <h1>Sign in as ${to}?</h1>
-          <div class="notice">
-            <p>
-              You are signed in
-              ${from === null ? "to another account" : `as ${from}`}. This link
-              signs you in as ${to} instead.
-            </p>
-            <p>
-              If you did not ask for this link in Minecraft, do not continue.
-            </p>
-          </div>
-          <div class="choices">
-            <form method="post" action="/login">
-              <input type="hidden" name="t" value="${link}" />
-              <button type="submit">Sign in as ${to}</button>
-            </form>
-            <form action="/settings">
-              <button type="submit" class="quiet">
-                ${from === null ? "Stay signed in" : `Stay signed in as ${from}`}
-              </button>
-            </form>
-          </div>
-        </main>
-      </body>
-    </html>`;
+  return page(settingsPage, {
+    title: "Switch account",
+    body: html`<h1>Sign in as ${to}?</h1>
+      <div class="notice">
+        <p>
+          You are signed in
+          ${from === null ? "to another account" : `as ${from}`}. This link
+          signs you in as ${to} instead.
+        </p>
+        <p>If you did not ask for this link in Minecraft, do not continue.</p>
+      </div>
+      <div class="choices">
+        <form method="post" action="/login">
+          <input type="hidden" name="t" value="${link}" />
+          <button type="submit">Sign in as ${to}</button>
+        </form>
+        <form action="/settings">
+          <button type="submit" class="quiet">
+            ${from === null ? "Stay signed in" : `Stay signed in as ${from}`}
+          </button>
+        </form>
+      </div>`,
+  });
 }

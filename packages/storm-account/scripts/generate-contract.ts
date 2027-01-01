@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   Acknowledgement,
   ChangeBatch,
+  CodeReply,
+  CodeRequest,
   ConnectClaims,
   LoginClaims,
   NoticeBatch,
@@ -12,6 +14,8 @@ import {
 const schemas = {
   Acknowledgement,
   ChangeBatch,
+  CodeReply,
+  CodeRequest,
   ConnectClaims,
   LoginClaims,
   NoticeBatch,

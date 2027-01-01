@@ -139,6 +139,7 @@ select {
 }
 button,
 select,
+.code input,
 input[type="number"] {
   border-radius: 0.32rem;
   padding: 0.4rem 0.7rem;
@@ -167,6 +168,7 @@ button.quiet:not(:disabled):hover {
   background: var(--storm-content-alt-bg);
 }
 select,
+.code input,
 input[type="number"] {
   max-width: 100%;
   background: var(--storm-input-bg-color);
@@ -175,6 +177,20 @@ input[type="number"] {
 }
 input[type="number"] {
   width: 7rem;
+}
+.code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+.code label {
+  flex-basis: 100%;
+}
+.code input {
+  width: 11rem;
+  text-transform: uppercase;
 }
 input[aria-invalid="true"] {
   border-color: var(--storm-focus-color);

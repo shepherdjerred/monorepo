@@ -25,6 +25,16 @@ export const ConnectClaims = LoginClaims.extend({
   purpose: z.literal("connect"),
 });
 
+/** A signed link to turn into a code. It may last at most five minutes. */
+export const CodeRequest = z.strictObject({ link: z.string().max(1000) });
+export const CodeReply = z.strictObject({
+  version: z.literal(1),
+  code: z
+    .string()
+    .regex(/^[34679CDFHJKMNPQRTV-Y]{3}(?:-[34679CDFHJKMNPQRTV-Y]{3}){2}$/u),
+  expiresAt: EpochSeconds,
+});
+
 /** A sign-in method was added to or removed from a player's account. */
 export const Notice = z.strictObject({
   id: z.uuid(),

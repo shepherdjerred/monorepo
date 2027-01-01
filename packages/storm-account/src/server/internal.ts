@@ -2,10 +2,16 @@ import { reportServerError } from "@shepherdjerred/errors-config/server";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { Acknowledgement, PlayerId, Snapshot } from "#account/contract.ts";
+import {
+  Acknowledgement,
+  CodeRequest,
+  PlayerId,
+  Snapshot,
+} from "#account/contract.ts";
 import { bearerMatches } from "./auth.ts";
 import { snapshotProblem } from "./catalog.ts";
 import type { ChangeQueue } from "./change-queue.ts";
+import type { Codes } from "./codes/codes.ts";
 import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
 
 const Wait = z
@@ -23,6 +29,7 @@ function invalidSnapshot(c: Context, reason: string) {
 export function internalApp(
   queue: ChangeQueue,
   token: string,
+  codes: Codes,
   metrics?: StormAccountMetrics,
 ) {
   const app = new Hono();
@@ -41,6 +48,7 @@ export function internalApp(
     }
     return next();
   });
+  app.route("/internal/v1/codes", codeRequests(codes));
   app.use("/internal/v1/*", bodyLimit({ maxSize: 64 * 1024 }));
   app.onError((error, c) => {
     reportServerError(error);
@@ -51,9 +59,7 @@ export function internalApp(
   app.put("/internal/v1/players/:uuid/settings", async (c) => {
     const id = PlayerId.safeParse(c.req.param("uuid"));
     if (!id.success) return invalidSnapshot(c, "player ID is not a UUID");
-    const body = Snapshot.safeParse(
-      await c.req.json<unknown>().catch(() => null),
-    );
+    const body = Snapshot.safeParse(await jsonIn(c));
     if (!body.success) {
       const paths = body.error.issues.map((issue) => issue.path.join("."));
       return invalidSnapshot(
@@ -107,9 +113,7 @@ export function internalApp(
 
   app.post("/internal/v1/changes/:id/ack", async (c) => {
     const id = z.uuid().safeParse(c.req.param("id"));
-    const body = Acknowledgement.safeParse(
-      await c.req.json<unknown>().catch(() => null),
-    );
+    const body = Acknowledgement.safeParse(await jsonIn(c));
     if (!id.success || !body.success)
       return c.json({ error: "invalid_acknowledgement" }, 400);
     switch (queue.store.acknowledge(id.data.toLowerCase(), body.data)) {
@@ -122,6 +126,53 @@ export function internalApp(
       case "invalid":
         return c.json({ error: "invalid_applied_value" }, 400);
     }
+  });
+  return app;
+}
+
+/** The body, or null if it is not JSON, which every schema here refuses. */
+async function jsonIn(c: Context): Promise<unknown> {
+  const body: unknown = await c.req.json().catch(() => null);
+  return body;
+}
+
+/** The game asks for codes here, and cancels them. */
+function codeRequests(codes: Codes) {
+  const app = new Hono<{ Variables: { drops: number } }>();
+  // Before the limit, which may wait for the whole body.
+  app.use(async (c, next) => {
+    c.set("drops", codes.drops);
+    await next();
+  });
+  app.use(bodyLimit({ maxSize: 64 * 1024 }));
+
+  // Neither answer may repeat the link, because the game logs what it gets.
+  app.post("/", async (c) => {
+    const body = CodeRequest.safeParse(await jsonIn(c));
+    if (!body.success) return c.json({ error: "invalid_link" }, 400);
+    const issued = await codes.issue(body.data.link, c.get("drops"));
+    switch (issued.status) {
+      case "issued":
+        return c.json({
+          version: 1,
+          code: issued.code,
+          expiresAt: issued.expiresAt,
+        });
+      case "invalid":
+        return c.json({ error: "invalid_link" }, 400);
+      case "off":
+        return c.json({ error: "codes_off" }, 409);
+      case "busy":
+        return c.json({ error: "too_many_requests" }, 429);
+      case "full":
+        return c.json({ error: "codes_full" }, 503);
+    }
+  });
+
+  // The game has a flag of its own that this service cannot read.
+  app.delete("/", (c) => {
+    codes.drop();
+    return c.body(null, 204);
   });
   return app;
 }

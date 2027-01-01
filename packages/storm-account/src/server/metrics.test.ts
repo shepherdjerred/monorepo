@@ -8,6 +8,7 @@ import {
 } from "./metrics.ts";
 import { publicApp } from "./public.ts";
 import { AccountStore } from "./store.ts";
+import { noCodes } from "./test-world.ts";
 
 const ORIGIN = "http://localhost:7424";
 const INTERNAL_TOKEN = "fake-test-token-used-only-in-metrics-tests";
@@ -70,6 +71,7 @@ describe("Storm Account metrics", () => {
     const queue = new ChangeQueue(store);
     const web = publicApp({
       queue,
+      codes: noCodes(store),
       loginKey: HMAC_KEY,
       origin: ORIGIN,
       clientRoot: "/missing-test-client",
@@ -77,7 +79,12 @@ describe("Storm Account metrics", () => {
       connections: { enabled: async () => false, discord: null },
       metrics,
     });
-    const internal = internalApp(queue, INTERNAL_TOKEN, metrics);
+    const internal = internalApp(
+      queue,
+      INTERNAL_TOKEN,
+      noCodes(store),
+      metrics,
+    );
     const metricsEndpoint = metricsApp(metrics);
 
     expect(await status(metricsEndpoint.request("/healthz"))).toBe(200);

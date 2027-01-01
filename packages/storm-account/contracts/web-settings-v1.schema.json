@@ -79,6 +79,29 @@
       "required": ["version", "changes"],
       "additionalProperties": false
     },
+    "CodeReply": {
+      "type": "object",
+      "properties": {
+        "version": { "type": "number", "const": 1 },
+        "code": {
+          "type": "string",
+          "pattern": "^[34679CDFHJKMNPQRTV-Y]{3}(?:-[34679CDFHJKMNPQRTV-Y]{3}){2}$"
+        },
+        "expiresAt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": ["version", "code", "expiresAt"],
+      "additionalProperties": false
+    },
+    "CodeRequest": {
+      "type": "object",
+      "properties": { "link": { "type": "string", "maxLength": 1000 } },
+      "required": ["link"],
+      "additionalProperties": false
+    },
     "ConnectClaims": {
       "type": "object",
       "properties": {

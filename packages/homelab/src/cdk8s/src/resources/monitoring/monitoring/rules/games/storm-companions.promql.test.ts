@@ -35,11 +35,19 @@ function throttling(namespace: string, throttledPerMinute: number) {
   ];
 }
 
+function codes(outcome: string, perMinute: number) {
+  return {
+    series: `storm_account_codes_total{namespace="storm-account",outcome="${outcome}"}`,
+    values: `0+${String(perMinute)}x60`,
+  };
+}
+
 describe("storm companion alerts", () => {
-  test("ships both alerts as warnings with copy", () => {
+  test("ships every alert as a warning with copy", () => {
     expect(rules.map((rule) => rule.alert)).toEqual([
       "StormCompanionRestarting",
       "StormCompanionCpuThrottled",
+      "StormAccountCodeGuessing",
     ]);
     const incomplete = rules.filter(
       ({ labels, annotations }) =>
@@ -101,6 +109,32 @@ describe("storm companion alerts", () => {
             },
           ],
         },
+      ],
+    });
+  });
+
+  test("code guessing fires for wrong codes from many networks, not for one network, refused tries or right codes", async () => {
+    const at = (inputSeries: ReturnType<typeof codes>[], value?: number) => ({
+      interval: "1m",
+      input_series: inputSeries,
+      promql_expr_test: [
+        {
+          expr: alertExpression(rules, "StormAccountCodeGuessing"),
+          eval_time: "30m",
+          exp_samples: value === undefined ? [] : [{ labels: "{}", value }],
+        },
+      ],
+    });
+    await expectPromtoolFixturePass({
+      evaluation_interval: "1m",
+      tests: [
+        at([codes("wrong", 30)], 300),
+        at([
+          codes("wrong", 17),
+          codes("limited", 500),
+          codes("issued", 50),
+          codes("right", 50),
+        ]),
       ],
     });
   });
