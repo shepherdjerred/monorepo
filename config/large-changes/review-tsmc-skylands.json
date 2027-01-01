@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "These are the authored buildings of one Minecraft world. They share the skyworks component and export tool added here, and the evidence covers the set: placement, overlap, reachability and stair checks ran on a world holding all of them. Splitting into about twelve pull requests by building was considered and rejected, because no part is read by the server until the generator lands, and each part would repeat the same shared files and world check.",
+  "addedSourceLines": 32766,
+  "createdWorkspaces": [],
+  "checks": {
+    "bun run verify": {
+      "notRun": "Ran lint, format, types, the cap ratchet and duplicate detection for the changed packages; the full run happens on the Merge Train."
+    },
+    "bun run verify:extended": {
+      "notRun": "The extended tier runs nightly on main, and no plugin or server code changes here."
+    },
+    "bun run e2e:affected": {
+      "notRun": "The change adds build-time structure programs only, so it affects no browser suite."
+    }
+  }
+}
