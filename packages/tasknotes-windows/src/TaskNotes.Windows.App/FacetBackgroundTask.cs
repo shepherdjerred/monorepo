@@ -65,6 +65,14 @@ public sealed class FacetBackgroundTask : IBackgroundTask
                 using var diagnostics = new JsonLineLoggerProvider(
                     Path.Combine(PackageIdentity.LocalDataRoot, "Logs")
                 );
+                var errorsQueue = new OfflineErrorsSpool(
+                    Path.Combine(PackageIdentity.LocalDataRoot, "ErrorsQueue")
+                );
+                FirstPartyErrorsClient
+                    .CreateDefault(
+                        release: typeof(FacetBackgroundTask).Assembly.GetName().Version?.ToString()
+                    )
+                    .EnqueueCrash("background.unhandled_exception", error, errorsQueue);
                 UnexpectedFailure(
                     diagnostics.CreateLogger("Facet.Background"),
                     "background-activation",

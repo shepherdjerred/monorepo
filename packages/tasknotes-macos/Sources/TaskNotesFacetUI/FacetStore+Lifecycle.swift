@@ -396,5 +396,8 @@ extension FacetStore {
 
     public func reportNativeFailure(_ error: any Error) {
         errorBanner = error.localizedDescription
+        if !isIsolatedLaunch {
+            TaskNotesErrorReporting.reportFailure(operation: "native.failure", error: error)
+        }
     }
 }

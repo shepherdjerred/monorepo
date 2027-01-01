@@ -69,4 +69,18 @@ public enum TaskNotesErrorReporting {
         reporter.start()
         return reporter
     }
+
+    /// Fire-and-forget report of a native runtime failure to the active reporter, if started.
+    public static func reportFailure(operation: String, error: any Error) {
+        guard let reporter = shared else { return }
+        let errorType = String(describing: type(of: error))
+        let message = error.localizedDescription
+        _Concurrency.Task.detached(priority: .utility) {
+            await reporter.report(
+                operation: operation,
+                errorType: errorType,
+                message: message
+            )
+        }
+    }
 }
