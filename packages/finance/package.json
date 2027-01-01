@@ -41,7 +41,7 @@
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
     "@trpc/tanstack-react-query": "catalog:",
-    "ai": "7.0.187",
+    "ai": "7.0.188",
     "hono": "catalog:",
     "lucide-react": "catalog:",
     "prisma": "catalog:",
