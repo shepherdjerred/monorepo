@@ -61,7 +61,9 @@ consumer.
 time: the head, header, drawer and footer that Stats and the account site share,
 with the site's own account links, search link and footer line. Its HTML is in
 `src/chrome/` and imported as `?raw`, so only Vite and Vitest can load it.
-`initialPaletteCss` gives the season's first-paint palette. The site must serve
+`initialPaletteCss` gives the season's first-paint palette, and `allPalettesCss`
+every theme's, for a page that runs no script. The server of such a page reads the
+saved choice with `savedPreferences`. The site must serve
 this package's `assets` at `/storm/`. A site with `sync: "local"` keeps its own
 appearance cookie, and starts from the forum's until someone chooses there.
 

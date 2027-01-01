@@ -20,11 +20,15 @@ function Proof({
   switch (kind) {
     case "minecraft":
       return (
-        <p>
-          In Minecraft{name === undefined ? "" : `, as ${name}`}, type{" "}
-          <code>/connect</code> and open the link in this browser. Never open or
-          share a link you didn&apos;t ask for.
-        </p>
+        <>
+          <p>
+            In Minecraft{name === undefined ? "" : `, as ${name}`}, type{" "}
+            <code>/connect</code> and open the link in this browser. On Bedrock
+            Edition it gives you a code instead.{" "}
+            <a href="/connect/code">Enter the code</a>
+          </p>
+          <p>Never use or share a link or code you didn&apos;t ask for.</p>
+        </>
       );
     case "discord":
       return browser.ways()?.has("discord") === true ? (

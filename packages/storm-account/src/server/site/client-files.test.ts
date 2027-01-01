@@ -1,30 +1,18 @@
-import { tmpdir } from "node:os";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { Hono } from "hono";
 import { addClientFiles } from "./client-files.ts";
-import { World } from "#account/server/test-world.ts";
+import { World, builtClient } from "#account/server/test-world.ts";
 
-const root = `${tmpdir()}/storm-account-files-${crypto.randomUUID()}/client`;
-const app = new Hono();
-addClientFiles(app, root);
-
-const FILES = {
+const root = builtClient({
   "index.html": "current",
   "next.html": "redesigned",
   "site.webmanifest": "{}",
   "assets/next-made_up.js": "export {};",
   "storm/brand/mark.svg": "<svg/>",
   "../secret.txt": "outside the build",
-};
-
-beforeAll(async () => {
-  for (const [name, text] of Object.entries(FILES))
-    await Bun.write(`${root}/${name}`, text);
 });
-afterAll(async () => {
-  for (const name of Object.keys(FILES))
-    await Bun.file(`${root}/${name}`).delete();
-});
+const app = new Hono();
+addClientFiles(app, root);
 
 test.each([
   ["/assets/next-made_up.js", "text/javascript", "immutable"],

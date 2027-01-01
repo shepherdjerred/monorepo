@@ -5,7 +5,12 @@ import { SESSION_OPTIONS } from "#account/server/auth.ts";
 import { CODE_TTL_SECONDS, type Codes } from "./codes.ts";
 import type { Connections } from "#account/server/connections.ts";
 import { signIn } from "#account/server/login.ts";
-import { codePage, codeQuestion, formField } from "#account/server/pages.ts";
+import {
+  codePage,
+  codeQuestion,
+  formField,
+  type Shell,
+} from "#account/server/pages.ts";
 import type { AccountStore } from "#account/server/store.ts";
 import { networksOf } from "#account/server/throttle.ts";
 
@@ -19,7 +24,7 @@ type CodeRouteOptions = {
   connections: Connections;
   origin: string;
   now: () => number;
-  settingsPage: () => Promise<string | null>;
+  shellFor: (c: Context) => Promise<Shell | null>;
   sessionOf: (c: Context) => Promise<string | undefined>;
 };
 
@@ -27,7 +32,7 @@ const unbuilt = (c: Context) => c.text("Settings build unavailable", 503);
 
 /** Typing a code from the game, for players who cannot open a link there. */
 export function addCodeRoutes(app: Hono, options: CodeRouteOptions): void {
-  const { store, codes, connections, origin, now, settingsPage, sessionOf } =
+  const { store, codes, connections, origin, now, shellFor, sessionOf } =
     options;
 
   // First, so that the route looks missing in every way while this is off.
@@ -46,19 +51,19 @@ export function addCodeRoutes(app: Hono, options: CodeRouteOptions): void {
 
   for (const path of ["/code", "/connect/code"] as const)
     app.get(path, async (c) => {
-      const built = await settingsPage();
-      return built === null ? unbuilt(c) : c.html(codePage(built, path));
+      const shell = await shellFor(c);
+      return shell === null ? unbuilt(c) : c.html(codePage(shell, path));
     });
 
   app.post("/code", small, async (c) => {
     // Everything slow comes first. Nothing may wait once the code is used up.
     const typed = (await formField(c, "code")) ?? "";
     const session = await sessionOf(c);
-    const built = await settingsPage();
-    if (built === null) return unbuilt(c);
+    const shell = await shellFor(c);
+    if (shell === null) return unbuilt(c);
     const used = codes.use("sign-in", typed, networksOf(c));
     if (used.status !== "right")
-      return c.html(codePage(built, "/code", used.status), STATUS[used.status]);
+      return c.html(codePage(shell, "/code", used.status), STATUS[used.status]);
     setCookie(c, QUESTION_COOKIE, codes.ask(used.proof), {
       ...SESSION_OPTIONS,
       maxAge: CODE_TTL_SECONDS,
@@ -67,7 +72,7 @@ export function addCodeRoutes(app: Hono, options: CodeRouteOptions): void {
     const other =
       store.session(session, now()) === null ? null : "to another account";
     return c.html(
-      codeQuestion(built, {
+      codeQuestion(shell, {
         to: store.playerName(used.proof.identity.subject),
         from: player === null ? other : `as ${store.playerName(player)}`,
       }),
@@ -88,15 +93,15 @@ export function addCodeRoutes(app: Hono, options: CodeRouteOptions): void {
 
   app.post("/connect/code", small, async (c) => {
     const typed = (await formField(c, "code")) ?? "";
-    const built = await settingsPage();
+    const shell = await shellFor(c);
     // Again, because the sender decides how long the form takes to arrive.
     if (!(await connections.enabled())) return c.notFound();
-    if (built === null) return unbuilt(c);
+    if (shell === null) return unbuilt(c);
     const result = connections.proveWithCode(c, codes, typed);
     return "to" in result
       ? c.redirect(result.to, 303)
       : c.html(
-          codePage(built, "/connect/code", result.trouble),
+          codePage(shell, "/connect/code", result.trouble),
           STATUS[result.trouble],
         );
   });

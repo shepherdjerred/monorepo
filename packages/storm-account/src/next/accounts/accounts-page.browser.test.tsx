@@ -199,6 +199,9 @@ describe("connecting Discord", () => {
       ["connections.startLink", { kind: "discord" }],
     ]);
     await expect.element(change.getByText("/connect")).toBeVisible();
+    await expect
+      .element(change.getByRole("link", { name: "Enter the code" }).first())
+      .toHaveAttribute("href", "/connect/code");
     await button("Check with Discord").click();
     await vi.waitFor(() => {
       expect(goTo).toHaveBeenCalledWith("https://discord.example/prove");
@@ -311,6 +314,9 @@ test("removing a method says when it signs this browser out", async () => {
   await button("Remove Discord").click();
   await expect.element(heading("Discord is removed")).toBeVisible();
   await expect.element(heading("Sign in from Minecraft")).toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Enter the code" }))
+    .toHaveAttribute("href", "/code");
 });
 
 test.each([

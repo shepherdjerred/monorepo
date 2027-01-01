@@ -8,7 +8,7 @@
     "#data/*": "./*"
   },
   "exports": {
-    ".": "./src/catalog.ts",
+    ".": "./src/index.ts",
     "./catalog.json": "./catalog.json",
     "./navigation": "./src/navigation.ts",
     "./navigation.json": "./navigation.json",

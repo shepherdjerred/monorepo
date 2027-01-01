@@ -2,10 +2,9 @@ import { z } from "zod";
 import { startAppearanceMenus } from "./appearance.ts";
 import { resolveTheme, themeCatalog, ThemeIdSchema } from "./catalog.ts";
 import {
-  defaultPreferences,
   localPreferenceCookie,
   PreferencesSchema,
-  readPreferences,
+  savedPreferences,
   preferenceCookie,
   type StormPreferences,
 } from "./preferences.ts";
@@ -26,19 +25,6 @@ async function request(url: URL, options?: RequestInit): Promise<unknown> {
   if (!response.ok)
     throw new Error(`Theme request failed: ${String(response.status)}`);
   return response.json();
-}
-
-/**
- * A site that syncs locally starts from the forum's choice, when it can see that
- * cookie, until someone chooses there.
- */
-function savedPreferences(cookieName: string): StormPreferences {
-  return (
-    readPreferences(document.cookie, cookieName) ??
-    readPreferences(document.cookie, preferenceCookie) ?? {
-      ...defaultPreferences,
-    }
-  );
 }
 
 export async function startStormTheme(root: HTMLElement): Promise<void> {
@@ -108,7 +94,7 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
       reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const cookieName =
       sync === "local" ? localPreferenceCookie : preferenceCookie;
-    let preferences = savedPreferences(cookieName);
+    let preferences = savedPreferences(document.cookie, sync);
     let publicTheme = resolveTheme("auto", true, new Date()),
       csrf = "";
     const layer = document.createElement("div");

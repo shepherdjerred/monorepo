@@ -10,7 +10,7 @@ import {
   sessionToken,
 } from "./auth.ts";
 import type { Proof } from "./identity.ts";
-import { formField, page } from "./pages.ts";
+import { formField, type Shell } from "./pages.ts";
 import type { AccountStore } from "./store.ts";
 
 /**
@@ -32,15 +32,15 @@ type LoginOptions = {
   loginKey: Uint8Array;
   origin: string;
   now: () => number;
-  /** The built settings page, or null if there is no build. */
-  settingsPage: () => Promise<string | null>;
+  /** The frame for a page in the site's look, or null if there is no build. */
+  shellFor: (c: Context) => Promise<Shell | null>;
   /** This browser's session, unless its sign-in method is switched off. */
   sessionOf: (c: Context) => Promise<string | undefined>;
 };
 
 /** Signing in with a link from the game. */
 export function addLoginRoutes(app: Hono, options: LoginOptions): void {
-  const { store, loginKey, origin, now, settingsPage, sessionOf } = options;
+  const { store, loginKey, origin, now, shellFor, sessionOf } = options;
 
   app.get("/login", async (c) => {
     const refusal = notOpened(c);
@@ -51,10 +51,10 @@ export function addLoginRoutes(app: Hono, options: LoginOptions): void {
       proof === null ? null : store.switching(proof, await sessionOf(c), now());
     if (link === undefined || switching === null)
       return signIn(c, store, proof, now());
-    const built = await settingsPage();
-    return built === null
+    const shell = await shellFor(c);
+    return shell === null
       ? c.text("Settings build unavailable", 503)
-      : c.html(switchPage(built, link, switching));
+      : c.html(switchPage(shell, link, switching));
   });
 
   // The answer to `switchPage`. The origin shows that it was asked here.
@@ -100,11 +100,11 @@ export function signIn(
 
 /** It loads no script, because its address holds a link that still works. */
 function switchPage(
-  settingsPage: string,
+  shell: Shell,
   link: string,
   { from, to }: { from: string | null; to: string },
 ) {
-  return page(settingsPage, {
+  return shell({
     title: "Switch account",
     body: html`<h1>Sign in as ${to}?</h1>
       <div class="notice">
@@ -118,10 +118,12 @@ function switchPage(
       <div class="choices">
         <form method="post" action="/login">
           <input type="hidden" name="t" value="${link}" />
-          <button type="submit">Sign in as ${to}</button>
+          <button type="submit" class="accountButton accountPrimary">
+            Sign in as ${to}
+          </button>
         </form>
         <form action="/settings">
-          <button type="submit" class="quiet">
+          <button type="submit" class="quiet accountButton">
             ${from === null ? "Stay signed in" : `Stay signed in as ${from}`}
           </button>
         </form>

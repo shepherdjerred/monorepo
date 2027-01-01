@@ -10,7 +10,7 @@ export const PreferencesSchema = z
   })
   .strict();
 export type StormPreferences = z.infer<typeof PreferencesSchema>;
-export const defaultPreferences: StormPreferences = {
+const defaultPreferences: StormPreferences = {
   version: 1,
   appearance: "system",
   theme: "auto",
@@ -33,4 +33,21 @@ export function readPreferences(
   } catch {
     return undefined;
   } // A visitor's stale/malformed cookie is an external boundary.
+}
+
+/**
+ * The choice saved in `cookie`, which is every cookie the site sees. A site that
+ * syncs locally starts from the forum's choice, when it can see that cookie,
+ * until someone chooses there.
+ */
+export function savedPreferences(
+  cookie: string,
+  sync: "forum" | "local",
+): StormPreferences {
+  return (
+    (sync === "local"
+      ? readPreferences(cookie, localPreferenceCookie)
+      : undefined) ??
+    readPreferences(cookie, preferenceCookie) ?? { ...defaultPreferences }
+  );
 }

@@ -36,14 +36,14 @@ function stormPages(): Plugin {
     name: "storm-account-pages",
     enforce: "pre",
     transform(code, id) {
-      if (id.endsWith("/next/styles/palette.css"))
+      if (/\/next\/styles\/palettes?\.css$/u.test(id))
         return fillPalette(code, new Date());
       return id.endsWith("/account.css") ? normalPalette() + code : null;
     },
     transformIndexHtml: {
       order: "pre",
       handler: (html, { path }) =>
-        path.endsWith("/next.html")
+        /\/(?:next|page)\.html$/u.test(path)
           ? renderAccountChrome(html, new Date())
           : html,
     },
@@ -57,6 +57,6 @@ export default defineConfig({
     emptyOutDir: true,
     // Browsers with light-dark(): for older ones the build rewrites it into unset variables.
     cssTarget: ["chrome123", "edge123", "firefox120", "safari17.5", "ios17.5"],
-    rolldownOptions: { input: ["index.html", "next.html"] },
+    rolldownOptions: { input: ["index.html", "next.html", "page.html"] },
   },
 });
