@@ -5,14 +5,22 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Recovered plots keyed by id. Empty cells are absent; they are claimable. */
 public final class PlotCatalog {
 
   private final Map<PlotId, RecoveredPlot> byId;
+  private final Set<UUID> owners;
 
   private PlotCatalog(Map<PlotId, RecoveredPlot> byId) {
     this.byId = byId;
+    this.owners =
+        byId.values().stream()
+            .flatMap(plot -> plot.ownerId().stream())
+            .collect(Collectors.toUnmodifiableSet());
   }
 
   /** Rejects a repeated id. Insertion order is the file order. */
@@ -28,6 +36,11 @@ public final class PlotCatalog {
 
   public Optional<RecoveredPlot> get(PlotId id) {
     return Optional.ofNullable(byId.get(id));
+  }
+
+  /** Whether {@code player} held any plot in the snapshot, in whichever cell. */
+  public boolean hasOwner(UUID player) {
+    return owners.contains(player);
   }
 
   public int size() {
