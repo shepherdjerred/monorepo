@@ -3887,7 +3887,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "media/prod/2",
-      "configurationRevisionId": "media/prod/1"
+      "configurationRevisionId": "media/prod/2"
     },
     {
       "id": "static-site-proxy/prod",
