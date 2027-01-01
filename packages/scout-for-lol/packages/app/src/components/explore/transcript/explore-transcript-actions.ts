@@ -14,3 +14,15 @@ export type ExploreTranscriptActions = {
   /** Answer a question that never got one. */
   onRetry?: (question: ExploreMessage) => void;
 };
+
+/** What can be done with the whole chat, offered under its latest answer. */
+export type ExploreChatActions = {
+  readonly shared: boolean;
+  readonly sharing: boolean;
+  readonly revoking: boolean;
+  readonly onShare: () => void;
+  readonly onRevoke: () => void;
+  readonly onExport: () => void;
+  /** Servers where the reader may create reports. */
+  readonly reportGuildIds: ReadonlySet<string>;
+};

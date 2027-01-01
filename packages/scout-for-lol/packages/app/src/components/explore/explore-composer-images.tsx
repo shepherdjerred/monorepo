@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { LoaderCircle, X } from "lucide-react";
+import { ImagePlus, LoaderCircle, X } from "lucide-react";
 import {
   EXPLORE_ATTACHMENT_HOLD_MS,
   ExploreAttachmentMediaTypeSchema,
 } from "@scout-for-lol/data";
+import { Button } from "@scout-for-lol/design-system/components/button";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import {
+  EXPLORE_IMAGE_ACCEPT,
   imageRefusal,
   readFileBase64,
 } from "#src/lib/explore/explore-attachments.ts";
@@ -243,6 +245,7 @@ export function ComposerImageStrip(props: {
               )}
               <button
                 type="button"
+                data-focus-ring-container
                 className="absolute top-0.5 right-0.5 rounded-full bg-scout-surface/90 p-0.5 text-scout-ink hover:bg-scout-hover"
                 aria-label={`Remove ${image.name}`}
                 onClick={() => {
@@ -261,5 +264,43 @@ export function ComposerImageStrip(props: {
         </p>
       )}
     </div>
+  );
+}
+
+/** Opens the file picker. */
+export function AttachImages(props: {
+  readonly disabled: boolean;
+  readonly onAdd: (files: File[]) => void;
+}) {
+  const fileInput = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={fileInput}
+        type="file"
+        accept={EXPLORE_IMAGE_ACCEPT}
+        multiple
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          props.onAdd([...(event.currentTarget.files ?? [])]);
+          event.currentTarget.value = "";
+        }}
+      />
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="size-11 !rounded-full text-scout-subtle"
+        data-focus-ring-container
+        aria-label="Attach an image"
+        title="Attach an image"
+        disabled={props.disabled}
+        onClick={() => fileInput.current?.click()}
+      >
+        <ImagePlus className="size-5" />
+      </Button>
+    </>
   );
 }

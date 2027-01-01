@@ -1,30 +1,35 @@
 import { memo, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
+  Link2,
   LoaderCircle,
   Mic,
   MoreHorizontal,
   Pencil,
-  Plus,
   Search,
   Trash2,
 } from "lucide-react";
 import type { ExploreConversation } from "@scout-for-lol/data";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@scout-for-lol/design-system/components/overlays/dropdown-menu";
+import {
+  EXPLORE_CHAT_LIST_LIMIT,
+  filterChats,
+  groupChats,
+} from "#src/lib/explore/explore-chat-groups.ts";
 
 /**
- * The conversation list.
+ * The chat list.
  *
- * Rendered twice — as a fixed column on desktop and inside a drawer on mobile
- * — so it takes its state from the page rather than owning any. Memoized so
- * composer keystrokes and streamed tokens don't re-render every row's
- * dropdown; the page passes stable callbacks to keep that effective.
+ * Rendered beside a chat and inside a sheet, so it takes its state from the
+ * page rather than owning any. Memoized so composer keystrokes and streamed
+ * tokens don't re-render every row's dropdown; the page passes stable
+ * callbacks to keep that effective.
  */
 export const ExploreSidebar = memo(function ExploreSidebarView(props: {
   conversations: ExploreConversation[];
@@ -36,40 +41,39 @@ export const ExploreSidebar = memo(function ExploreSidebarView(props: {
   statusForConversation: (
     conversationId: string,
   ) => "running" | "completed" | "failed" | null;
-  showNewButton?: boolean;
+  /** Set when the list itself could not be read. */
+  onRetry?: (() => void) | undefined;
 }) {
-  const { showNewButton = true } = props;
   const [search, setSearch] = useState("");
 
   const groups = useMemo(
-    () => groupByRecency(filterByTitle(props.conversations, search)),
+    () => groupChats(filterChats(props.conversations, search)),
     [props.conversations, search],
   );
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      {showNewButton && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="w-full justify-start gap-2"
-          onClick={props.onNew}
-        >
-          <Plus className="size-4" />
-          New conversation
-        </Button>
-      )}
+      <Chip
+        variant="go"
+        className="w-full shrink-0 justify-center"
+        onClick={props.onNew}
+      >
+        New chat
+      </Chip>
 
       {props.conversations.length > 4 && (
-        <div className="relative px-0.5">
-          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-scout-subtle" />
+        <div className="relative shrink-0">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-scout-subtle"
+            aria-hidden="true"
+          />
           <input
             name="chatSearch"
             type="search"
             aria-label="Search chats"
             value={search}
-            placeholder="Search chats…"
-            className="h-8 w-full rounded-md border border-transparent bg-scout-hover/50 px-2.5 pl-7 text-sm text-scout-ink placeholder:text-scout-subtle !outline-none transition-colors hover:bg-scout-hover/80 focus:border-scout-border/70 focus:bg-scout-surface focus:!outline-none focus-visible:!outline-none"
+            placeholder="Search chats"
+            className="h-10 w-full rounded-[var(--scout-radius-pill)] border-0 bg-[var(--scout-surface-inset)] pr-3 pl-10 text-[0.9375rem] text-scout-ink shadow-[var(--scout-ring)] placeholder:text-scout-subtle"
             onChange={(event) => {
               setSearch(event.target.value);
             }}
@@ -77,12 +81,12 @@ export const ExploreSidebar = memo(function ExploreSidebarView(props: {
         </div>
       )}
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-4">
         {groups.map((group) => (
-          <div key={group.label} className="space-y-0.5">
-            <p className="px-2.5 pt-1 text-xs font-medium text-scout-subtle">
+          <section key={group.label} aria-label={group.label}>
+            <h3 className="px-3.5 py-1.5 font-sans text-sm font-semibold text-scout-subtle">
               {group.label}
-            </p>
+            </h3>
             <ul className="space-y-0.5">
               {group.conversations.map((conversation) => (
                 <ConversationRow
@@ -96,20 +100,48 @@ export const ExploreSidebar = memo(function ExploreSidebarView(props: {
                 />
               ))}
             </ul>
-          </div>
+          </section>
         ))}
 
-        {groups.length === 0 && (
-          <p className="px-2 text-sm text-scout-subtle">
-            {search.trim().length > 0
-              ? "No conversations match."
-              : "No conversations yet."}
-          </p>
-        )}
+        <ListNote
+          shown={groups.length}
+          total={props.conversations.length}
+          searching={search.trim().length > 0}
+          onRetry={props.onRetry}
+        />
       </div>
     </div>
   );
 });
+
+function ListNote(props: {
+  shown: number;
+  total: number;
+  searching: boolean;
+  onRetry: (() => void) | undefined;
+}) {
+  const className = "px-3.5 text-sm text-scout-subtle";
+  if (props.onRetry !== undefined)
+    return (
+      <div className="space-y-2 px-3.5">
+        <p className="text-sm text-scout-subtle" role="alert">
+          Chats couldn&apos;t load
+        </p>
+        <Chip variant="ghost" onClick={props.onRetry}>
+          Retry
+        </Chip>
+      </div>
+    );
+  if (props.shown === 0)
+    return (
+      <p className={className}>
+        {props.searching ? "No match" : "No chats yet"}
+      </p>
+    );
+  return props.total >= EXPLORE_CHAT_LIST_LIMIT ? (
+    <p className={className}>Latest {EXPLORE_CHAT_LIST_LIMIT}</p>
+  ) : null;
+}
 
 function ConversationRow(props: {
   conversation: ExploreConversation;
@@ -122,15 +154,16 @@ function ConversationRow(props: {
   const { conversation } = props;
   return (
     <li
-      className={`group relative flex items-center rounded-md transition-colors ${
+      className={`group relative flex items-center gap-1 rounded-[1.125rem] pr-3 text-scout-ink focus-within:pr-10 hover:pr-10 has-data-[state=open]:pr-10 pointer-coarse:pr-10 ${
         props.active
-          ? "bg-scout-hover font-medium text-scout-ink"
-          : "text-scout-ink/85 hover:bg-scout-hover hover:text-scout-ink"
+          ? "bg-[var(--scout-surface-inset-strong)] font-semibold"
+          : "hover:bg-[var(--scout-surface-inset)]"
       }`}
     >
       <Link
         to={`/explore/${conversation.id}`}
-        className="flex min-w-0 flex-1 items-center rounded px-2.5 py-1.5 text-left text-sm text-inherit no-underline focus-visible:ring-2 focus-visible:ring-scout-primary"
+        aria-current={props.active ? "page" : undefined}
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-[1.125rem] py-2 pl-3.5 text-left text-[0.9375rem] text-inherit no-underline focus-visible:ring-2 focus-visible:ring-scout-focus"
         onClick={(event) => {
           if (
             event.defaultPrevented ||
@@ -148,50 +181,50 @@ function ConversationRow(props: {
       >
         {conversation.origin === "voice" && (
           <Mic
-            className="mr-1.5 size-3.5 shrink-0 text-scout-subtle"
+            className="size-3.5 shrink-0 text-scout-subtle"
             aria-label="Voice conversation"
           />
         )}
         <span className="min-w-0 flex-1 truncate">{conversation.title}</span>
+        {conversation.shareToken !== null && (
+          <Link2
+            className="size-3.5 shrink-0 text-scout-subtle"
+            aria-label="Shared"
+          />
+        )}
       </Link>
-      <div className="relative flex size-7 shrink-0 items-center justify-center">
-        <span className="pointer-events-none group-hover:invisible group-focus-within:invisible group-has-[[data-state=open]]:invisible">
-          <ConversationRunStatus status={props.status} />
-        </span>
-        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-has-[[data-state=open]]:opacity-100">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="flex size-6 items-center justify-center rounded text-scout-subtle transition-colors hover:bg-scout-canvas hover:text-scout-ink focus-visible:ring-2 focus-visible:ring-scout-primary"
-                aria-label={`Actions for ${conversation.title}`}
-              >
-                <MoreHorizontal className="size-3.5" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-36">
-              <DropdownMenuItem
-                className="gap-2 text-sm"
-                onSelect={() => {
-                  props.onRename(conversation);
-                }}
-              >
-                <Pencil className="size-3.5 text-scout-subtle" />
-                <span>Rename</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="gap-2 text-sm text-scout-danger focus:bg-scout-danger-fill/10 focus:text-scout-danger"
-                onSelect={() => {
-                  props.onDelete(conversation);
-                }}
-              >
-                <Trash2 className="size-3.5 text-scout-danger" />
-                <span>Delete</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+      <ConversationRunStatus status={props.status} />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="absolute right-1.5 flex size-8 items-center justify-center rounded-full text-scout-subtle opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-scout-ink focus-visible:ring-2 focus-visible:ring-scout-focus data-[state=open]:opacity-100 pointer-coarse:opacity-100"
+            aria-label={`Actions for ${conversation.title}`}
+          >
+            <MoreHorizontal className="size-4" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-36">
+          <DropdownMenuItem
+            className="gap-2 text-sm"
+            onSelect={() => {
+              props.onRename(conversation);
+            }}
+          >
+            <Pencil className="size-3.5 text-scout-subtle" />
+            <span>Rename</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="gap-2 text-sm text-scout-danger focus:bg-scout-danger-fill/10 focus:text-scout-danger"
+            onSelect={() => {
+              props.onDelete(conversation);
+            }}
+          >
+            <Trash2 className="size-3.5 text-scout-danger" />
+            <span>Delete</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </li>
   );
 }
@@ -215,7 +248,7 @@ function ConversationRunStatus(props: {
     <span
       className={`size-2 shrink-0 rounded-full ${
         props.status === "completed"
-          ? "bg-scout-primary"
+          ? "bg-scout-success-fill"
           : "bg-scout-danger-fill"
       }`}
       role="status"
@@ -226,56 +259,4 @@ function ConversationRunStatus(props: {
       }
     />
   );
-}
-
-function filterByTitle(
-  conversations: ExploreConversation[],
-  search: string,
-): ExploreConversation[] {
-  const needle = search.trim().toLowerCase();
-  return needle.length === 0
-    ? conversations
-    : conversations.filter((conversation) =>
-        conversation.title.toLowerCase().includes(needle),
-      );
-}
-
-type Group = { label: string; conversations: ExploreConversation[] };
-
-/**
- * Bucket by last activity.
- *
- * Plain date arithmetic rather than a library: `date-fns` is not a dependency
- * of this app, and four buckets do not justify adding one. Boundaries are
- * local midnights, so "yesterday" means the calendar day rather than the last
- * 24 hours.
- */
-function groupByRecency(conversations: ExploreConversation[]): Group[] {
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  const dayMs = 24 * 60 * 60 * 1000;
-  const startOfYesterday = startOfToday.getTime() - dayMs;
-  const sevenDaysAgo = startOfToday.getTime() - 7 * dayMs;
-
-  const buckets: Group[] = [
-    { label: "Today", conversations: [] },
-    { label: "Yesterday", conversations: [] },
-    { label: "Previous 7 days", conversations: [] },
-    { label: "Older", conversations: [] },
-  ];
-
-  for (const conversation of conversations) {
-    const updated = Date.parse(conversation.updatedAt);
-    const bucket =
-      updated >= startOfToday.getTime()
-        ? buckets[0]
-        : updated >= startOfYesterday
-          ? buckets[1]
-          : updated >= sevenDaysAgo
-            ? buckets[2]
-            : buckets[3];
-    bucket?.conversations.push(conversation);
-  }
-
-  return buckets.filter((bucket) => bucket.conversations.length > 0);
 }

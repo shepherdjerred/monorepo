@@ -1,5 +1,5 @@
 import type { CoachOption, ExploreMessage } from "@scout-for-lol/data";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 
 /**
  * The options of a multiple-choice coach answer: two to four labeled choices,
@@ -19,22 +19,22 @@ export function ExploreCoachOptions(props: {
       {options.map((option) => (
         <li key={option.label}>
           {onChoose === undefined ? (
-            <div className="rounded-md border border-border px-3 py-2">
-              <div className="font-medium">{option.label}</div>
-              <div className="text-sm text-muted-foreground">
+            <div className="rounded-3xl bg-[var(--scout-surface-inset)] px-5 py-3">
+              <div className="font-semibold">{option.label}</div>
+              <div className="text-[0.9375rem] text-scout-subtle">
                 {option.rationale}
               </div>
             </div>
           ) : (
             <button
               type="button"
-              className="w-full cursor-pointer rounded-md border border-border px-3 py-2 text-left hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="w-full cursor-pointer rounded-3xl bg-[var(--scout-surface-inset)] px-5 py-3 text-left hover:bg-[var(--scout-surface-inset-strong)] focus-visible:outline-2 focus-visible:outline-offset-2"
               onClick={() => {
                 onChoose(`Tell me more about ${option.label}`);
               }}
             >
-              <span className="block font-medium">{option.label}</span>
-              <span className="block text-sm text-muted-foreground">
+              <span className="block font-semibold">{option.label}</span>
+              <span className="block text-[0.9375rem] text-scout-subtle">
                 {option.rationale}
               </span>
             </button>
@@ -66,16 +66,16 @@ export function AssistantTurnChoices(props: {
       {onFollowUp !== undefined && message.followUps.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {message.followUps.map((followUp) => (
-            <Button
+            <Chip
               key={followUp}
-              variant="outline"
-              size="sm"
+              variant="ghost"
+              className="!h-auto min-h-10 py-2 text-left !leading-snug !whitespace-normal"
               onClick={() => {
                 onFollowUp(followUp);
               }}
             >
               {followUp}
-            </Button>
+            </Chip>
           ))}
         </div>
       )}

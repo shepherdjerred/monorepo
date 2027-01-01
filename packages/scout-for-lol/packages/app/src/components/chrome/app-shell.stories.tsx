@@ -1,10 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-  ALL_PERMISSIONS,
-  type ExploreConversation,
-  DiscordGuildIdSchema,
-} from "@scout-for-lol/data";
-import { storyConversation } from "#src/lib/storybook/story-fixtures.ts";
+import { ALL_PERMISSIONS, DiscordGuildIdSchema } from "@scout-for-lol/data";
 import type { StorySeed } from "#src/lib/storybook/trpc-stub.ts";
 import { AppNavigation } from "./app-navigation.tsx";
 import { UserMenu } from "./user-menu.tsx";
@@ -25,24 +20,6 @@ type Story = StoryObj<typeof meta>;
 
 const GUILD_ID = DiscordGuildIdSchema.parse("1337623164146155593");
 const SECOND_GUILD_ID = DiscordGuildIdSchema.parse("1102222222222222222");
-
-const CONVERSATIONS: ExploreConversation[] = [
-  storyConversation(
-    "11111111-1111-4111-8111-111111111111",
-    "Ahri win rate by patch",
-    12,
-  ),
-  storyConversation(
-    "22222222-2222-4222-8222-222222222222",
-    "Who has the most pentakills?",
-    90,
-  ),
-  storyConversation(
-    "33333333-3333-4333-8333-333333333333",
-    "Jungle first-clear timings",
-    3 * 24 * 60,
-  ),
-];
 
 /** Everything the sidebar asks for, with every consumer tool switched on. */
 const seedEverythingEnabled: StorySeed = (trpc, queryClient) => {
@@ -134,12 +111,6 @@ const seedTwoGuilds: StorySeed = (trpc, queryClient) => {
   ]);
 };
 
-const seedConversations: StorySeed = (trpc, queryClient) => {
-  queryClient.setQueryData(trpc.explore.list.queryOptions().queryKey, [
-    ...CONVERSATIONS,
-  ]);
-};
-
 /** Thirty servers, the first with a name far wider than the menu. */
 const seedManyServers: StorySeed = (trpc, queryClient) => {
   queryClient.setQueryData(
@@ -203,7 +174,7 @@ const seedToolsDisabled: StorySeed = (trpc, queryClient) => {
 export const NavigationInExplore: Story = {
   parameters: {
     routerEntries: ["/explore/11111111-1111-4111-8111-111111111111"],
-    seedQueries: [seedEverythingEnabled, seedConversations],
+    seedQueries: [seedEverythingEnabled],
   },
 };
 

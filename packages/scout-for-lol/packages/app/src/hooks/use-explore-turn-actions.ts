@@ -1,5 +1,5 @@
-import { useCallback, type RefObject } from "react";
-import type { NavigateFunction } from "react-router";
+import { useCallback, useState } from "react";
+import { useLocation } from "react-router";
 import type { ExploreMessage } from "@scout-for-lol/data";
 import type { ExploreRunsContextValue } from "#src/lib/explore/explore-runs-contract.ts";
 import { track } from "#src/lib/analytics.ts";
@@ -15,26 +15,23 @@ export function useExploreTurnActions(params: {
   model?: "gpt-6-luna" | "gpt-6.1-sol" | undefined;
   messages: ExploreMessage[];
   runs: ExploreRunsContextValue;
-  /** Kept current by the route on every render; read at submit + settle. */
-  locationKeyRef: RefObject<string>;
   setRestoredDraft: (draft: string | null) => void;
-  navigate: NavigateFunction;
 }): {
+  /** The chat a question started here, to show in place of the blank page. */
+  startedConversationId: string | null;
   /** Resolves true once the turn has started, false when it was refused. */
   ask: (text: string, attachmentIds?: readonly string[]) => Promise<boolean>;
   handleEdit: (message: ExploreMessage, edited: string) => void;
   handleRegenerate: (message: ExploreMessage) => void;
   handleRetry: (question: ExploreMessage) => void;
 } {
-  const {
-    conversationId,
-    model,
-    messages,
-    runs,
-    locationKeyRef,
-    setRestoredDraft,
-    navigate,
-  } = params;
+  const { conversationId, model, messages, runs, setRestoredDraft } = params;
+  const locationKey = useLocation().key;
+  const [opened, setOpened] = useState<{
+    submittedConversationId: string | null;
+    submittedLocationKey: string;
+    conversationId: string;
+  } | null>(null);
 
   const ask = useCallback(
     async (
@@ -42,7 +39,6 @@ export function useExploreTurnActions(params: {
       attachmentIds: readonly string[] = [],
     ): Promise<boolean> => {
       setRestoredDraft(null);
-      const submittedLocationKey = locationKeyRef.current;
       const started = await runs.startTurn({
         ...(model === undefined ? {} : { model }),
         conversationId,
@@ -59,30 +55,14 @@ export function useExploreTurnActions(params: {
       track("explore_turn_started", {
         kind: conversationId === null ? "new" : "follow_up",
       });
-      if (
-        shouldOpenStartedExploreConversation({
-          submittedConversationId: conversationId,
-          submittedLocationKey,
-          currentLocationKey: locationKeyRef.current,
-        })
-      ) {
-        // Replace, not push: the transient blank `/explore` should not be
-        // a Back stop in the middle of a conversation.
-        void navigate(`/explore/${started.conversationId}`, {
-          replace: true,
-        });
-      }
+      setOpened({
+        submittedConversationId: conversationId,
+        submittedLocationKey: locationKey,
+        conversationId: started.conversationId,
+      });
       return true;
     },
-    [
-      conversationId,
-      model,
-      locationKeyRef,
-      messages,
-      navigate,
-      runs,
-      setRestoredDraft,
-    ],
+    [conversationId, model, locationKey, messages, runs, setRestoredDraft],
   );
 
   const handleEdit = useCallback(
@@ -152,5 +132,20 @@ export function useExploreTurnActions(params: {
     [conversationId, model, messages, runs],
   );
 
-  return { ask, handleEdit, handleRegenerate, handleRetry };
+  const startedConversationId =
+    opened !== null &&
+    shouldOpenStartedExploreConversation({
+      ...opened,
+      currentLocationKey: locationKey,
+    })
+      ? opened.conversationId
+      : null;
+
+  return {
+    startedConversationId,
+    ask,
+    handleEdit,
+    handleRegenerate,
+    handleRetry,
+  };
 }

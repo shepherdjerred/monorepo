@@ -1,16 +1,20 @@
-import { AssistantTurnChoices } from "#src/components/explore/transcript/explore-coach-options.tsx";
-import { PostToDiscordButton } from "#src/components/explore/transcript/explore-post-to-discord.tsx";
 import { memo, useContext, useEffect, useState } from "react";
 import {
   Check,
   Copy,
+  Download,
+  Link2Off,
   Maximize2,
   MoreHorizontal,
   RefreshCw,
 } from "lucide-react";
 import type { ExploreMessage } from "@scout-for-lol/data";
-import { Button } from "@scout-for-lol/design-system/components/button";
-import { Disclosure } from "#src/components/explore/explore-disclosure.tsx";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@scout-for-lol/design-system/components/collapsible";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +23,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@scout-for-lol/design-system/components/overlays/dropdown-menu";
+import { AssistantTurnChoices } from "#src/components/explore/transcript/explore-coach-options.tsx";
+import { PostToDiscordButton } from "#src/components/explore/transcript/explore-post-to-discord.tsx";
+import { ExploreShareChip } from "#src/components/explore/explore-chat-actions.tsx";
+import { ExploreReply } from "#src/components/explore/transcript/explore-reply.tsx";
 import { ToolPayloadContext } from "#src/lib/explore/tool-payload-context.ts";
 import { MarkdownAnswer } from "#src/components/scoutql/markdown-answer.tsx";
 import { ExploreToolTrace } from "#src/components/explore/explore-tool-trace.tsx";
@@ -35,134 +43,114 @@ import {
   ExploreArtifactDialog,
   type ExploreArtifact,
 } from "#src/components/explore/explore-artifact-dialog.tsx";
-import type { ExploreTranscriptActions } from "#src/components/explore/transcript/explore-transcript-actions.ts";
+import type {
+  ExploreChatActions,
+  ExploreTranscriptActions,
+} from "#src/components/explore/transcript/explore-transcript-actions.ts";
 
 const TIME_FULL = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeStyle: "short",
 });
-const TIME_SHORT = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
 
-function AssistantTurnActionBar(props: {
+/** What a reader of a ranked answer sends to have it every week. */
+const WEEKLY_REQUEST = "Make this a weekly report";
+
+const MENU_ITEM = "gap-2 text-sm";
+
+function AssistantTurnMenu(props: {
   readonly message: ExploreMessage;
   readonly actions: ExploreTranscriptActions;
+  readonly chat: ExploreChatActions | null;
   readonly copied: boolean;
   readonly onCopy: () => void;
   readonly onExpand: (() => void) | null;
-  readonly conversationId: string | null;
 }) {
-  const { message, actions, copied, onCopy } = props;
+  const { message, actions, chat, copied } = props;
   return (
-    <div className="flex items-center gap-1 pt-1 text-scout-subtle">
-      <time
-        dateTime={message.createdAt}
-        title={TIME_FULL.format(new Date(message.createdAt))}
-        className="sr-only"
-      >
-        {TIME_SHORT.format(new Date(message.createdAt))}
-      </time>
-      <ExploreVersionSwitcher
-        message={message}
-        onSelectVersion={actions.onSelectVersion}
-      />
-      {props.onExpand !== null && (
-        <Button
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Chip
           variant="ghost"
-          size="icon-sm"
-          className="size-7 text-scout-subtle hover:text-scout-ink"
-          aria-label="Expand result"
-          title="Expand result"
-          onClick={props.onExpand}
+          className="!w-10 justify-center !px-0 max-sm:!w-11"
+          aria-label={copied ? "Copied" : "More options"}
         >
-          <Maximize2 className="size-3.5" />
-        </Button>
-      )}
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="size-7 text-scout-subtle hover:text-scout-ink"
-        aria-label={copied ? "Copied" : "Copy"}
-        title={copied ? "Copied" : "Copy"}
-        onClick={onCopy}
-      >
-        {copied ? (
-          <Check className="size-3.5 text-scout-success" />
-        ) : (
-          <Copy className="size-3.5" />
-        )}
-      </Button>
-      {actions.onRegenerate !== undefined && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="size-7 text-scout-subtle hover:text-scout-ink"
-          aria-label="Answer again"
-          title="Answer again"
-          onClick={() => {
-            actions.onRegenerate?.(message);
-          }}
-        >
-          <RefreshCw className="size-3.5" />
-        </Button>
-      )}
-      {props.conversationId !== null && (
-        <PostToDiscordButton
-          conversationId={props.conversationId}
-          answerId={message.id}
-        />
-      )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="size-7 text-scout-subtle hover:text-scout-ink"
-            aria-label="More options"
-            title="More options"
-          >
-            <MoreHorizontal className="size-3.5" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="min-w-44">
-          <DropdownMenuLabel className="px-2 py-1 text-xs font-normal text-scout-subtle">
-            <time dateTime={message.createdAt}>
-              {TIME_FULL.format(new Date(message.createdAt))}
-            </time>
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className="gap-2 text-xs" onClick={onCopy}>
-            <Copy className="size-3.5" />
-            Copy
-          </DropdownMenuItem>
-          {actions.onRegenerate !== undefined && (
-            <DropdownMenuItem
-              className="gap-2 text-xs"
-              onClick={() => {
-                actions.onRegenerate?.(message);
-              }}
-            >
-              <RefreshCw className="size-3.5" />
-              Answer again
-            </DropdownMenuItem>
+          {copied ? (
+            <Check className="size-4" aria-hidden="true" />
+          ) : (
+            <MoreHorizontal className="size-4" aria-hidden="true" />
           )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+        </Chip>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-48">
+        <DropdownMenuLabel className="px-2 py-1 text-xs font-normal text-scout-subtle">
+          <time dateTime={message.createdAt}>
+            {TIME_FULL.format(new Date(message.createdAt))}
+          </time>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className={MENU_ITEM} onSelect={props.onCopy}>
+          <Copy className="size-4" />
+          Copy
+        </DropdownMenuItem>
+        {actions.onRegenerate !== undefined && (
+          <DropdownMenuItem
+            className={MENU_ITEM}
+            onSelect={() => {
+              actions.onRegenerate?.(message);
+            }}
+          >
+            <RefreshCw className="size-4" />
+            Answer again
+          </DropdownMenuItem>
+        )}
+        {props.onExpand !== null && (
+          <DropdownMenuItem className={MENU_ITEM} onSelect={props.onExpand}>
+            <Maximize2 className="size-4" />
+            Expand result
+          </DropdownMenuItem>
+        )}
+        {chat !== null && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className={MENU_ITEM} onSelect={chat.onExport}>
+              <Download className="size-4" />
+              Download chat
+            </DropdownMenuItem>
+            {chat.shared && (
+              <DropdownMenuItem
+                className={MENU_ITEM}
+                disabled={chat.revoking}
+                onSelect={chat.onRevoke}
+              >
+                <Link2Off className="size-4" />
+                Stop sharing
+              </DropdownMenuItem>
+            )}
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-function evidenceLabel(queryText: string | null, traceLength: number): string {
-  if (queryText !== null && traceLength > 0) {
-    return `ScoutQL query & Steps (${String(traceLength)})`;
-  }
-  return queryText === null
-    ? `Steps (${String(traceLength)})`
-    : "ScoutQL query";
+function modelText(generation: ExploreMessage["generation"]): string | null {
+  if (generation === null || generation === undefined) return null;
+  const model =
+    generation.model === "gpt-6.1-sol"
+      ? "GPT-6.1 Sol"
+      : generation.model === "gpt-6-luna"
+        ? "GPT-6 Luna"
+        : generation.model;
+  return `${model} · ${generation.reasoningEffort === "low" ? "Low" : "High"} reasoning`;
+}
+
+function hasEvidence(message: ExploreMessage): boolean {
+  return (
+    message.queryText !== null ||
+    message.trace.length > 0 ||
+    modelText(message.generation) !== null
+  );
 }
 
 function AssistantTurnEvidence(props: {
@@ -170,50 +158,55 @@ function AssistantTurnEvidence(props: {
   readonly showRawTrace: boolean;
 }) {
   const { message, showRawTrace } = props;
-  if (message.queryText === null && message.trace.length === 0) {
-    return null;
-  }
+  const model = modelText(message.generation);
+  const heading = "text-sm font-semibold text-scout-subtle";
   return (
-    <Disclosure label={evidenceLabel(message.queryText, message.trace.length)}>
-      <div className="space-y-3 pt-1">
-        {message.queryText !== null && (
-          <div className="space-y-1">
-            {message.trace.length > 0 && (
-              <h4 className="text-xs font-medium text-scout-subtle">
-                ScoutQL query
-              </h4>
-            )}
-            <ScoutQlCode queryText={message.queryText} />
-          </div>
-        )}
-        {message.trace.length > 0 && (
-          <div className="space-y-1">
-            {message.queryText !== null && (
-              <h4 className="text-xs font-medium text-scout-subtle">
-                Steps ({String(message.trace.length)})
-              </h4>
-            )}
-            <ExploreToolTrace trace={message.trace} showRaw={showRawTrace} />
-          </div>
-        )}
-      </div>
-    </Disclosure>
+    <div className="space-y-4 pt-4">
+      {message.queryText !== null && (
+        <div className="space-y-1.5">
+          <h3 className={heading}>ScoutQL query</h3>
+          <ScoutQlCode queryText={message.queryText} />
+        </div>
+      )}
+      {message.trace.length > 0 && (
+        <div className="space-y-1.5">
+          <h3 className={heading}>Steps ({String(message.trace.length)})</h3>
+          <ExploreToolTrace trace={message.trace} showRaw={showRawTrace} />
+        </div>
+      )}
+      {model !== null && <p className="text-sm text-scout-subtle">{model}</p>}
+    </div>
+  );
+}
+
+/** Whether this answer could be sent every week to a server it was about. */
+function canGoWeekly(
+  message: ExploreMessage,
+  chat: ExploreChatActions | null,
+): boolean {
+  return (
+    chat !== null &&
+    message.queryText !== null &&
+    message.guildIds.some((guildId) => chat.reportGuildIds.has(guildId))
   );
 }
 
 export const AssistantTurn = memo(function AssistantTurnView(props: {
   readonly message: ExploreMessage;
   readonly actions: ExploreTranscriptActions;
+  /** The chat's own actions; only its latest answer carries them. */
+  readonly chat?: ExploreChatActions | null;
   readonly showRawTrace: boolean;
   readonly allowIntentActions?: boolean;
   readonly showFollowUps: boolean;
 }) {
-  const { message, actions } = props;
+  const { message, actions, chat = null } = props;
   const toolPayloadContext = useContext(ToolPayloadContext);
   const interactiveConversationId =
     props.allowIntentActions === true && toolPayloadContext?.shareToken === null
       ? toolPayloadContext.conversationId
       : null;
+  const onFollowUp = props.showFollowUps ? actions.onFollowUp : undefined;
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -232,10 +225,8 @@ export const AssistantTurn = memo(function AssistantTurnView(props: {
   };
 
   // Offered only when there is something to expand, judged by the same
-  // predicate the renderer uses. A turn answered from the transcript has no
-  // result; and every executed query carries a visualization snapshot even
-  // when it is a table or returned no rows, so asking "is there a
-  // visualization" would offer a button onto a blank dialog.
+  // predicate the renderer uses: every executed query carries a visualization
+  // snapshot, even when it returned no rows.
   const hasResult = exploreVisualResultHasContent(
     message.preview,
     message.visualization,
@@ -243,21 +234,10 @@ export const AssistantTurn = memo(function AssistantTurnView(props: {
   const [expanded, setExpanded] = useState<ExploreArtifact | null>(null);
 
   return (
-    <div className="space-y-3">
+    <ExploreReply>
       <MarkdownAnswer inlineEntities={message.inlineEntities}>
         {message.content}
       </MarkdownAnswer>
-      {message.generation != null && (
-        <p className="text-xs text-scout-subtle">
-          {message.generation.model === "gpt-6.1-sol"
-            ? "GPT-6.1 Sol"
-            : message.generation.model === "gpt-6-luna"
-              ? "GPT-6 Luna"
-              : message.generation.model}{" "}
-          · {message.generation.reasoningEffort === "low" ? "Low" : "High"}{" "}
-          reasoning
-        </p>
-      )}
 
       <ExploreMatchCards cards={message.matchCards} />
       <ExploreLoadoutCards cards={message.loadoutCards} />
@@ -273,31 +253,73 @@ export const AssistantTurn = memo(function AssistantTurnView(props: {
       />
 
       {message.caveats.length > 0 && (
-        <ul className="space-y-1 rounded-md border-l-2 border-scout-border bg-scout-surface py-2 pr-3 pl-3 text-xs">
+        <ul className="space-y-1 text-[0.9375rem] text-scout-subtle">
           {message.caveats.map((caveat) => (
             <li key={caveat}>{caveat}</li>
           ))}
         </ul>
       )}
 
-      <AssistantTurnActionBar
-        message={message}
-        actions={actions}
-        copied={copied}
-        onCopy={handleCopy}
-        conversationId={interactiveConversationId}
-        onExpand={
-          hasResult
-            ? () => {
-                setExpanded({
-                  title: message.queryText === null ? "Result" : "Query result",
-                  preview: message.preview,
-                  visualization: message.visualization,
-                });
-              }
-            : null
-        }
-      />
+      <Collapsible>
+        <div className="flex flex-wrap items-center gap-2">
+          <time dateTime={message.createdAt} className="scout-sr-only">
+            {TIME_FULL.format(new Date(message.createdAt))}
+          </time>
+          <ExploreVersionSwitcher
+            message={message}
+            onSelectVersion={actions.onSelectVersion}
+          />
+          {chat !== null && <ExploreShareChip chat={chat} />}
+          {interactiveConversationId !== null && (
+            <PostToDiscordButton
+              conversationId={interactiveConversationId}
+              answerId={message.id}
+            />
+          )}
+          {onFollowUp !== undefined && canGoWeekly(message, chat) && (
+            <Chip
+              onClick={() => {
+                onFollowUp(WEEKLY_REQUEST);
+              }}
+            >
+              Make it weekly
+            </Chip>
+          )}
+          {hasEvidence(message) && (
+            <CollapsibleTrigger asChild>
+              <Chip variant="ghost">How it&apos;s worked out</Chip>
+            </CollapsibleTrigger>
+          )}
+          <AssistantTurnMenu
+            message={message}
+            actions={actions}
+            chat={chat}
+            copied={copied}
+            onCopy={handleCopy}
+            onExpand={
+              hasResult
+                ? () => {
+                    setExpanded({
+                      title:
+                        message.queryText === null ? "Result" : "Query result",
+                      preview: message.preview,
+                      visualization: message.visualization,
+                    });
+                  }
+                : null
+            }
+          />
+          <span role="status" className="sr-only">
+            {copied ? "Copied" : ""}
+          </span>
+        </div>
+        <CollapsibleContent>
+          <AssistantTurnEvidence
+            message={message}
+            showRawTrace={props.showRawTrace}
+          />
+        </CollapsibleContent>
+      </Collapsible>
 
       <ExploreArtifactDialog
         artifact={expanded}
@@ -306,15 +328,7 @@ export const AssistantTurn = memo(function AssistantTurnView(props: {
         }}
       />
 
-      <AssistantTurnEvidence
-        message={message}
-        showRawTrace={props.showRawTrace}
-      />
-
-      <AssistantTurnChoices
-        message={message}
-        onFollowUp={props.showFollowUps ? actions.onFollowUp : undefined}
-      />
-    </div>
+      <AssistantTurnChoices message={message} onFollowUp={onFollowUp} />
+    </ExploreReply>
   );
 });

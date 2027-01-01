@@ -1,31 +1,18 @@
 import { Skeleton } from "@scout-for-lol/design-system/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
-import { SquarePen } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
-import { ExploreNavigationSection } from "#src/components/explore/explore-navigation-section.tsx";
+import { Link, useLocation } from "react-router";
 import { type MyServers, useMyServers } from "#src/hooks/use-my-servers.ts";
 import { STATUS_READ } from "#src/lib/query/retry-read.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import {
   currentNavigationTarget,
-  isExplorePath,
   type NavigationGroup,
   type NavigationItem,
   navigationGroups,
 } from "#src/lib/routes/app-navigation.ts";
-import {
-  collapsedServers,
-  EXPLORE_MENU_SERVERS,
-  MENU_SERVERS,
-} from "#src/lib/server/my-servers.ts";
+import { collapsedServers, MENU_SERVERS } from "#src/lib/server/my-servers.ts";
 import { serverPath } from "#src/lib/server/server-path.ts";
-
-function getActiveConversationId(pathname: string): string | null {
-  const match = /^\/(?:app\/)?explore\/([^/]+)/.exec(pathname);
-  if (!match) return null;
-  return match[1] === "s" ? null : (match[1] ?? null);
-}
 
 function NavigationLink(props: { item: NavigationItem; current: boolean }) {
   return (
@@ -98,34 +85,6 @@ function ServersStatus(props: { servers: MyServers }) {
   ) : null;
 }
 
-function ChatsSection(props: { activeConversationId: string | null }) {
-  const navigate = useNavigate();
-  return (
-    <section
-      className="flex min-h-64 flex-1 flex-col overflow-hidden border-t border-scout-border/60 pt-2.5"
-      aria-label="Recent chats"
-    >
-      <div className="flex shrink-0 items-center justify-between px-2.5 pb-1">
-        <p className="scout-app-sidebar-heading !m-0 !p-0">Chats</p>
-        <button
-          type="button"
-          title="New chat"
-          aria-label="New chat"
-          className="flex size-6 items-center justify-center rounded text-scout-subtle transition-colors hover:bg-scout-hover hover:text-scout-ink"
-          onClick={() => {
-            void navigate("/explore");
-          }}
-        >
-          <SquarePen className="size-4" />
-        </button>
-      </div>
-      <div className="min-h-0 flex-1 overflow-hidden">
-        <ExploreNavigationSection activeId={props.activeConversationId} />
-      </div>
-    </section>
-  );
-}
-
 function useNavigationAvailability() {
   const trpc = useTRPC();
   const explore = useQuery(trpc.explore.status.queryOptions());
@@ -156,10 +115,8 @@ export function AppNavigation() {
   const currentServer = servers.servers.find(
     (server) => serverPath(server.id) === current,
   );
-  const showChats =
-    isExplorePath(location.pathname) && availability.exploreAvailable;
   const collapsed = collapsedServers(servers.servers, {
-    limit: showChats ? EXPLORE_MENU_SERVERS : MENU_SERVERS,
+    limit: MENU_SERVERS,
     currentId: currentServer?.id,
   });
   const collapsible = collapsed.length < servers.servers.length;
@@ -202,11 +159,6 @@ export function AppNavigation() {
           }
         />
       ))}
-      {showChats ? (
-        <ChatsSection
-          activeConversationId={getActiveConversationId(location.pathname)}
-        />
-      ) : null}
     </nav>
   );
 }
