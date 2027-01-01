@@ -39,6 +39,17 @@ function player(id: number, name = `Sample${String(id)}`) {
   );
 }
 
+/** A session since records began, which is what lists a player by name. */
+function playedRecently(id: number) {
+  run(
+    "INSERT INTO sessions (session_id, player_uuid, player_name, started_at) VALUES (?, ?, ?, ?)",
+    eventId(),
+    uuid(id),
+    `Sample${String(id)}`,
+    "2026-12-01T20:00:00.000Z",
+  );
+}
+
 /** An hour of play in a world for each of the players. */
 function play(world: string, ids: readonly number[], day = DAY) {
   for (const id of ids) {
@@ -266,7 +277,7 @@ test("places are shown however few players there are, with no camp names", () =>
   expect(JSON.stringify(answered)).not.toContain("Sample's camp");
 });
 
-test("plots carry the live map's label, and none beyond the border", () => {
+test("plots name only builders who still play, and none beyond the border", () => {
   player(1);
   player(2, "Player-57040000");
   for (const [column, owner, name, x] of [
@@ -284,13 +295,15 @@ test("plots carry the live map's label, and none beyond the border", () => {
       x,
     );
   }
-  expect(world("creative").places.plots).toEqual([
-    { label: "Glass House" },
-    { label: "Sample1" },
-    { label: null },
-  ]);
+  // No session since records began: counted, not named.
+  expect(world("creative").places.plots).toEqual({ total: 3, builders: [] });
+  playedRecently(1);
+  expect(world("creative").places.plots).toEqual({
+    total: 3,
+    builders: [{ name: "Sample1", plots: 2 }],
+  });
   expect(world("creative").places.plotsCapped).toBe(false);
-  expect(world("frontier").places.plots).toEqual([]);
+  expect(world("frontier").places.plots.total).toBe(0);
   for (let column = 4; column < 200; column += 1) {
     run(
       `INSERT INTO creative_plots (plot_x, plot_z, owner_uuid, owner_name,

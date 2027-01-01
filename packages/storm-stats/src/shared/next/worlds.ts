@@ -115,8 +115,11 @@ export const WorldResponseSchema = z.strictObject({
       z.strictObject({ from: Count, to: Count.nullable(), places: Count }),
     ),
     newCamps: z.array(z.strictObject({ day: Day, camps: Count })),
-    /** The label the live map shows: a plot's name, else its builder's. */
-    plots: z.array(z.strictObject({ label: z.string().nullable() })),
+    /** Every plot, and the listed players who built them. No plot names. */
+    plots: z.strictObject({
+      total: Count,
+      builders: z.array(z.strictObject({ name: z.string(), plots: Count })),
+    }),
     /** Whether the game has sent as many plots as it ever sends. */
     plotsCapped: z.boolean(),
   }),

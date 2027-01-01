@@ -307,6 +307,7 @@ export function queryPageTrade(
         ({
           ownerUuid: _uuid,
           ownerName: _name,
+          name: _plotName,
           ownerSkinHash: _skin,
           description: _description,
           ...plot

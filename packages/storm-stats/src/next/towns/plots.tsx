@@ -19,12 +19,9 @@ export function CreativePlots({
       hasData={owners.length > 0}
     >
       <ul className="townsList">
-        {owners.map(({ owner, plots, names }) => (
+        {owners.map(({ owner, plots }) => (
           <li key={owner.uuid}>
             <PlayerLink {...owner} />
-            <span className="townsPlotNames stormMuted">
-              {names.join(", ")}
-            </span>
             <b>{formatCount(plots, "plot")}</b>
           </li>
         ))}

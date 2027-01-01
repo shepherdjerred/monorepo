@@ -157,10 +157,10 @@ export const PlayerPageTradeSchema = z.strictObject({
     rwfCredits: true,
   }).nullable(),
   economy: PlayerEconomyCardSchema.extend({
-    // What the table and its LiveMap link use.
+    // What the table and its LiveMap link use. Not a plot's own name, which is
+    // often another player's.
     creativePlots: z.array(
       CreativePlotSnapshotSchema.pick({
-        name: true,
         plotX: true,
         plotZ: true,
         worldX: true,

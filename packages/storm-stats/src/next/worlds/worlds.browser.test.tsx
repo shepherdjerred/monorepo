@@ -78,7 +78,7 @@ test("a world page shows its places and only the counts it has", async () => {
 test("a world with too few players still shows what it is", async () => {
   await openSite("/worlds/creative", { answers });
   await expect
-    .element(panel("Plots").getByText("Unnamed plot").first())
+    .element(panel("Plots").getByText("SampleBuilder · 2 plots"))
     .toBeVisible();
   await expect.element(panel("Get a plot")).toBeVisible();
   await expect

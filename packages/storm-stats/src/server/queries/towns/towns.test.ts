@@ -200,11 +200,11 @@ test("plots are listed by their current owner, if that owner still plays", async
   const { plotOwners } = TownsResponseSchema.parse(
     await answer(TOWNS_API_PATH),
   );
+  // Strict parsing fails if a plot name is sent.
   expect(plotOwners).toEqual([
     {
       owner: { uuid: uuid(1), name: "Bea", skinHash: null },
       plots: 2,
-      names: ["Garden"],
     },
   ]);
 });
