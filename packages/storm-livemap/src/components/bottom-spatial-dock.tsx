@@ -20,7 +20,7 @@ import type {
   ViewMode,
 } from "#src/engine/livemap-contract.ts";
 
-export type BottomSpatialDockProps = SharedInspectorProps & {
+type BottomSpatialDockProps = SharedInspectorProps & {
   readonly engine: LiveMapEngine;
   readonly activeMap: MapSummary | undefined;
   readonly viewMode: ViewMode;

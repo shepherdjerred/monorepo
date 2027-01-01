@@ -1,0 +1,97 @@
+/* The map and the interface share one grid, so the map's height is whatever
+   the header leaves. BlueMap needs a page that never scrolls. */
+@layer ui.app {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+  body {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100dvh;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--storm-text-color);
+  }
+}
+#storm-theme-root,
+#app {
+  display: contents;
+}
+#map-container {
+  position: relative;
+  grid-area: 2 / 1;
+  width: auto;
+  height: auto;
+  min-width: 0;
+}
+:focus-visible {
+  outline: 2px solid var(--lm-focus-color, var(--storm-focus-color));
+  outline-offset: 2px;
+}
+
+.lmHeader {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  color: var(--storm-chrome-text-color);
+  background: var(--storm-chrome-bg);
+  --lm-focus-color: currentColor;
+}
+.lmTitle {
+  margin: 0;
+  font-size: 15px;
+}
+.lmHeaderLink {
+  margin-left: auto;
+  color: inherit;
+}
+
+/* Presses between the panels belong to the map underneath. */
+.lmStage {
+  position: relative;
+  z-index: 1;
+  grid-area: 2 / 1;
+  min-width: 0;
+  pointer-events: none;
+}
+.lmStage[data-mock-preview="true"] {
+  background: radial-gradient(
+    circle at 38% 42%,
+    var(--storm-accent),
+    var(--storm-chrome-bg)
+  );
+}
+.lmPanels {
+  position: absolute;
+  inset: 12px 12px auto auto;
+  width: 286px;
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  pointer-events: auto;
+}
+.lmText {
+  margin: 0 0 8px;
+}
+.lmLink {
+  color: var(--storm-link-color);
+}
+@media (width <= 800px) {
+  .lmPanels {
+    inset: auto 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-height: 40%;
+  }
+}
+
+.lmNoWebGl {
+  grid-area: 1 / 1 / -1 / -1;
+  z-index: 1;
+  place-self: center;
+  max-width: 420px;
+  padding: 20px;
+}

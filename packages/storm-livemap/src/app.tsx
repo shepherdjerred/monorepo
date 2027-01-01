@@ -1,6 +1,6 @@
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { BottomSpatialDock } from "#src/components/bottom-spatial-dock.tsx";
 import { CoordinateHud } from "#src/components/coordinate-hud.tsx";
 import type { InspectorTab } from "#src/components/inspector-props.ts";
@@ -8,92 +8,43 @@ import { StatusBanner } from "#src/components/status-banner.tsx";
 import { StormIsland } from "#src/components/storm-island.tsx";
 import { ToastRegion } from "#src/components/toast-region.tsx";
 import { WebGlFallback } from "#src/components/webgl-fallback.tsx";
-import { LiveMapEngine } from "#src/engine/livemap-bridge.ts";
-import { supportsWebGl2 } from "#src/engine/livemap-readers.ts";
 import type {
   LiveMapEngine as LiveMapEngineContract,
   LocateMatch,
 } from "#src/engine/livemap-contract.ts";
-import { MockLiveMapEngine } from "#src/engine/mock-engine.ts";
 import {
   useLiveMapActions,
   useLiveMapShortcuts,
 } from "#src/engine/use-livemap-actions.ts";
 import { useStormTheme } from "#src/theme/storm-theme-bridge.ts";
 
-export type AppProps = {
-  readonly engine?: LiveMapEngineContract;
-  readonly webGlSupported?: boolean;
-  readonly locateApiUrl?: string | null;
-  readonly initialIpMatches?: readonly LocateMatch[];
-};
-
-function isMockModeRequested(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    new URLSearchParams(globalThis.location.search).get("mock") === "1"
-  );
-}
+type AppProps = LiveMapHudProps & { readonly webGlSupported?: boolean };
 
 export function App({
-  engine: providedEngine,
-  webGlSupported,
-  locateApiUrl,
-  initialIpMatches,
+  webGlSupported = true,
+  ...hud
 }: AppProps): React.JSX.Element {
   const [queryClient] = useState(() => new QueryClient());
-  const mockMode = useMemo(
-    () => providedEngine === undefined && isMockModeRequested(),
-    [providedEngine],
-  );
-  const ownedEngineRef = useRef<LiveMapEngineContract | null>(null);
-  if (providedEngine === undefined && ownedEngineRef.current === null) {
-    ownedEngineRef.current = mockMode
-      ? new MockLiveMapEngine()
-      : new LiveMapEngine();
-  }
-  const activeEngine = providedEngine ?? ownedEngineRef.current;
-
-  useEffect(() => {
-    return () => {
-      ownedEngineRef.current?.dispose();
-      ownedEngineRef.current = null;
-    };
-  }, []);
-
-  const hasWebGl = useMemo(
-    () =>
-      webGlSupported ??
-      (mockMode || providedEngine !== undefined || supportsWebGl2()),
-    [mockMode, providedEngine, webGlSupported],
-  );
-
-  if (!hasWebGl || activeEngine === null) {
+  if (!webGlSupported) {
     return <WebGlFallback />;
   }
-
   return (
     <QueryClientProvider client={queryClient}>
-      <LiveMapHud
-        engine={activeEngine}
-        mockPreview={mockMode}
-        {...(locateApiUrl === undefined ? {} : { locateApiUrl })}
-        {...(initialIpMatches === undefined ? {} : { initialIpMatches })}
-      />
+      <LiveMapHud {...hud} />
     </QueryClientProvider>
   );
 }
 
 type LiveMapHudProps = {
   readonly engine: LiveMapEngineContract;
-  readonly mockPreview: boolean;
+  readonly mockPreview?: boolean;
   readonly locateApiUrl?: string | null;
   readonly initialIpMatches?: readonly LocateMatch[];
 };
 
 function LiveMapHud({
   engine,
-  mockPreview,
+  mockPreview = false,
   locateApiUrl,
   initialIpMatches,
 }: LiveMapHudProps): React.JSX.Element {

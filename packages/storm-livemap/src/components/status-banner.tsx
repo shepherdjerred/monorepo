@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import type { OnlinePlayer, ViewMode } from "#src/engine/livemap-contract.ts";
 
-export type StatusBannerProps = {
+type StatusBannerProps = {
   readonly followingPlayerName: string | null;
   readonly viewMode: ViewMode;
   readonly centeredPlayer: OnlinePlayer | null;

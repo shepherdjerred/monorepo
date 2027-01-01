@@ -748,7 +748,7 @@
     "packages/scout-for-lol/packages/desktop/crates/scout-overlay/src/controller.rs": 575,
     "packages/scout-for-lol/packages/frontend/src/styles/champions.css": 797,
     "packages/security/src/client/security.css": 570,
-    "packages/storm-livemap/src/styles/concept-c.css": 1088,
+    "packages/storm-livemap/src/styles/concept-c.css": 1086,
     "packages/storm-stats/src/client/styles/components.css": 1072,
     "packages/storm-stats/src/client/styles/layout.css": 578,
     "packages/storm-theme/src/site.css": 1238,

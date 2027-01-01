@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { LiveMapEngine } from "#src/engine/livemap-contract.ts";
 
-export type CoordinateHudProps = {
+type CoordinateHudProps = {
   readonly engine: LiveMapEngine;
   readonly onCopyCoords: (text: string) => void;
 };
