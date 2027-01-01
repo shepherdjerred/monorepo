@@ -13,6 +13,13 @@ import {
   type BrainDecision,
 } from "./decision.ts";
 import {
+  FREE_MODERATION_USAGE,
+  settlePromise,
+  withModerationRateLimitBackoff,
+  type ModerationSleep,
+  type Settled,
+} from "./moderation-backoff.ts";
+import {
   CONTEXT_REVIEW_THRESHOLDS,
   CONTEXTUAL_MODERATION_SYSTEM_PROMPT,
   MODERATION_DECISION_QUESTIONS,
@@ -52,6 +59,7 @@ export type CreateModerationOptions = {
   runtime?: LlmRuntime | undefined;
   timeoutMs?: number | undefined;
   fetcher?: ((url: string, init: RequestInit) => Promise<Response>) | undefined;
+  sleep?: ModerationSleep | undefined;
 };
 
 type ResolvedContextual = {
@@ -63,30 +71,6 @@ type ResolvedContextual = {
 type PendingContextual =
   | { kind: "override"; result: BrainDecision<ContentVerdict>; model: string }
   | { kind: "decision"; result: DecisionResult };
-
-type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown };
-
-async function settlePromise<T>(promise: Promise<T>): Promise<Settled<T>> {
-  try {
-    return { ok: true, value: await promise };
-  } catch (error: unknown) {
-    return { ok: false, error };
-  }
-}
-
-function freeUsage(): AggregateLlmUsage {
-  return {
-    tokens: {
-      input: 0,
-      output: 0,
-      cachedInput: 0,
-      cacheWrite: 0,
-      reasoning: 0,
-      total: 0,
-    },
-    catalogCostUsd: 0,
-  };
-}
 
 type ScoreSignal = keyof typeof CONTEXT_REVIEW_THRESHOLDS;
 
@@ -359,6 +343,8 @@ export function createModeration(options: CreateModerationOptions): Moderate {
     credentials: options.credentials,
     ...(options.fetcher === undefined ? {} : { fetcher: options.fetcher }),
   });
+  const runClassify = (text: string) =>
+    withModerationRateLimitBackoff(() => classify(text), options.sleep);
 
   const customContextual = options.contextual;
   const startContextual: (
@@ -381,7 +367,7 @@ export function createModeration(options: CreateModerationOptions): Moderate {
 
     if (preNeedsContext) {
       const [moderationSettled, contextualSettled] = await Promise.all([
-        settlePromise(classify(visibleText)),
+        settlePromise(runClassify(visibleText)),
         settlePromise(startContextual(request)),
       ]);
       const parsed = unwrapModeration(moderationSettled);
@@ -392,7 +378,9 @@ export function createModeration(options: CreateModerationOptions): Moderate {
       return buildContextualResponse(parsed, contextual);
     }
 
-    const parsed = unwrapModeration(await settlePromise(classify(visibleText)));
+    const parsed = unwrapModeration(
+      await settlePromise(runClassify(visibleText)),
+    );
     const { scores } = parsed;
     if (contextReviewSignal(scores) !== undefined) {
       const contextualSettled = await settlePromise(startContextual(request));
@@ -414,7 +402,7 @@ export function createModeration(options: CreateModerationOptions): Moderate {
         costMicros: 0,
         scores,
       },
-      usage: freeUsage(),
+      usage: FREE_MODERATION_USAGE,
     };
   };
 }
