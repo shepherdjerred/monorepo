@@ -155,6 +155,34 @@
       },
       "reason": "1. Requirement: Chrome Manifest V3 extension for capturing annotated screenshots, pixel-blur redactions, clicked element context, and passive console/network traces on first-party sites into Tracker AI triage. 2. Existing module: packages/browser is an agent-driven Playwright/CDP daemon (not an in-browser Chrome MV3 extension with context menus or Shadow DOM editor), and workspace layering forbids sibling imports from packages/tracker; this reuses @shepherdjerred/agent-identity and Tracker's existing /api/attachments and /trpc/issues.create endpoints rather than adding a new backend service. 3. Deleted in exchange: nothing, because this introduces a new browser-extension client surface rather than replacing an existing extension or hosted workload."
     },
+    "packages/charts:non-ts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 4290,
+        "modules": 18,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+    },
+    "packages/ci-cache:non-ts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 4191,
+        "modules": 14,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+    },
     "packages/code-review": {
       "mode": "growing",
       "baseline": {
@@ -379,6 +407,20 @@
       },
       "reason": "Requirement: Plan v5 item F34d (FM-1125) Flags console polish adding keyboard-first navigation (j/k split-pane flag stepping, / filter focus, Mod+S save review, ? shortcut sheet), row context menus on FlagTable and ReviewTable, clickable inline AI-*/SJ-* Tracker issue links in inventory prose, and copyable toolkit flags CLI command strips on DriftPage and ReviewPage. Existing modules: reuses @shepherdjerred/console-ui primitives (createShortcutRegistry, ShortcutSheet, ContextMenu, CopyButton, ToastProvider/toast, Dialog, Button); no shared module handles Flags-specific split-pane stepping, managed-flag-inventory prose issue-ref parsing, or toolkit flags command formatting. Deleted in exchange: nothing is deleted because Flags previously had no keyboard shortcuts, row context menus, inline issue links, or CLI command strip, while packages/flags/src/client/editor.tsx#Editor was tightened from 271 to 265 lines in .cap-baseline.json."
     },
+    "packages/glitter-boys-launcher:non-ts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 12503,
+        "modules": 36,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+    },
     "packages/golink": {
       "mode": "growing",
       "baseline": {
@@ -449,6 +491,20 @@
       },
       "reason": "Requirement: fail-closed SHA-256 verification of HTTPS-only Helm chart archives during Helm type generation (Wave 4a supply-chain hardening). Existing module: chart-fetcher.ts is the existing Helm chart fetcher in the standalone @shepherdjerred/helm-types package; scripts/lib/ci/delivery-upstream-artifacts.ts handles CI mirror pulls and cannot be imported into the published helm-types package. Deleted in exchange: nothing is deleted because chart-fetcher.ts previously fetched HTTPS chart tarballs without checksum verification; this adds the missing integrity boundary and unit tests."
     },
+    "packages/homelab:non-ts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3187,
+        "modules": 17,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+    },
     "packages/incidents": {
       "mode": "growing",
       "baseline": {
@@ -505,6 +561,20 @@
       },
       "reason": "1. Requirement: Iris UX iteration features — chat tags and tag filtering, Cmd-K cross-chat search palette, Streamer Mode with hover decode, app-wide custom popover tooltips, expandable per-chat/global provider spend usage and limit warnings, contextual WelcomeHero, dynamic theme-color metas, About version panel, live Heartbeat indicators, tool inspector modal, and unified scratch media/code/diff previews. 2. Existing module: extends iris-web's existing shell, chat, and workbench features (splitting chat/ and shell/ into focused feature subdirectories and moving feature styles under src/styles/features/ with Stylelint) while sharing protocol schemas and renderer components from iris-protocol and iris-ui. 3. Deleted in exchange: removed redundant inline sidebar filter controls, native title attributes, and flat legacy chat/shell modules superseded by the split directories; sourceLines 31359 -> 37652, modules 133 -> 166, transitivePairs 1279 -> 1718, exports 528 -> 621."
     },
+    "packages/llm-gateway": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 40674,
+        "modules": 179,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+    },
     "packages/llm-observability": {
       "mode": "growing",
       "baseline": {
@@ -532,6 +602,20 @@
         "workspaceDeps": 5
       },
       "reason": "1. Requirement: provider-native web search grounding (./web-search) across OpenAI, Anthropic, and Google models for Iris turns and Research Mode. 2. Existing module: extends existing @shepherdjerred/llm-runtime and @shepherdjerred/llm-models rather than duplicating provider search adapters inside packages/iris-daemon. 3. Deleted in exchange: nothing inside packages/llm-runtime (no prior web-search grounding export existed); replaces ad-hoc Hermes search scripting retired in packages/dotfiles."
+    },
+    "packages/macos-machine-vitals": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 5139,
+        "modules": 19,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
     },
     "packages/mail": {
       "mode": "growing",
@@ -743,6 +827,20 @@
       },
       "reason": "1. Requirement: AI-2798, the Scout redesign, has about 17 pages that need the same title, rows, pickers, forms and empty states, plus an ask bar (Home, Explore), stacked faces (server cards), a progress bar (Challenges) and a broken-channel banner (Manage). 2. Existing modules: Panel, Chip, Fold, the fields, select, dialog, HeroPanel and the page states are reused or extended; none offered a page title, sentence, switch or standings row, radio cards or a multi-select. WarningBanner is built on Alert. The ask bar uses Chip; the only send-or-stop composer is the app's ExploreComposer, tied to its tRPC and form state, which can now sit in AskBarFrame. FaceStack is built from PersonInitial; it replaces the hand-written pair in the app's server-duos.tsx. ProgressBar is a labelled native progress element: WinRateBar states a win share and the art kit's ProgressRing is a decorative ring; it replaces the hand-written step bar in the app's onboarding-shell.tsx. 3. Nothing is deleted here: the page PRs replace that app markup, the server and setup page PRs the two copies named above."
     },
+    "packages/scout-for-lol/packages/desktop:non-ts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 60587,
+        "modules": 162,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+    },
     "packages/scout-for-lol/packages/domain": {
       "mode": "growing",
       "baseline": {
@@ -841,6 +939,20 @@
       },
       "reason": "1. Requirement: AI-2808 needs one Storm account that Minecraft, Discord and forum sign-ins link to, with linking, unlinking and merging that each demand fresh proof. That adds the Discord client, the signed attempt cookie, the pending-change store and a limit for each visitor's network. This is a first row, because the package passed 3,000 lines. 2. Existing module: packages/discord-plays-core/src/auth/discord-oauth.ts signs people in with Discord. It is not used because it is tied to Express, has no PKCE and no separate intents, and logs Discord IDs; it also has no notion of an account that several sign-ins share. packages/media/src/infrastructure/discord-auth.ts only fetches an ID, without PKCE. The rate limiter in packages/media/src/server/http/rate-limit.ts is not used because it is private to that app, counts in fixed windows, and falls back to X-Forwarded-For, which a visitor can set. 3. Deleted in exchange: nothing. This is a new capability, and the Minecraft sign-in it extends must keep working. One-time codes (AI-2867) raise the row. 1. Requirement: Bedrock players cannot open a sign-in or connect link from chat, so a short code must stand for one, with its own limits on guessing. 2. Existing module: packages/storm-account/src/server/throttle.ts already limits each network and is reused, and the link, nonce and session code is reused too. login_nonces cannot hold the codes, because it keeps only spent nonces and codes must vanish on a restart. 3. Deleted in exchange: nothing. Links must keep working for Java players. The redesigned site (AI-2808) raises the row. 1. Requirement: Jerred approved one design for every Storm site, and players keep the current Settings site until the new one is finished, so the build holds two clients for a while. This adds the new client's frame, its settings page with search and a category list, a helper that opens the page in browser tests, and the server module that also gives the shared theme's pictures. 2. Existing module: src/client is not extended, because it has its own page, header and styles, and each setting there saves by itself. The header, theme, panels and selects come from packages/storm-theme and are not written again. What both clients use moved to src/web. packages/storm-stats has the same kind of frame, but it is a workspace of its own with a router and its own pages; the parts the two would repeat moved to storm-theme. Saving adds two modules of its own, for the changes waiting on the page and for the save bar; the current client has neither, because it saves each setting alone. The record of sign-in changes moved out of accounts.ts into its own module so that it can also be read. The connected accounts page adds its steps, wording and sign-in parts; no page for this existed, and nothing else in the repository links several sign-ins to one account. The pages the server writes get the new frame from one module, because they run no script and the theme's browser script cannot colour them. 3. Deleted in exchange: src/client, currentShell in pages.ts, index.html and the `change` procedure at go-live. Forum sign-in (AI-2808) raises the row. 1. Requirement: players must be able to sign in with their forum user and connect one to their account, and someone with only a forum user must not be able to take over a player with it. This adds one module that reads the signed pass from the forum. 2. Existing module: packages/storm-account/src/server/connections.ts already starts trips, keeps them in a cookie and adds proofs, and is extended; readSigned in auth.ts checks the signature for it and for the links from the game. discord.ts cannot do it, because the forum gives a signed pass and not an OAuth code. 3. Deleted in exchange: the forum-unsupported outcome and its text, which only existed because a forum user could not be proven. Getting a forum user out of an account that a stranger joined (AI-2808) raises the row. 1. Requirement: a security review showed that the stranger can sign everyone out faster than the owner can finish, so taking the forum user off must work without a session. This adds the module that does it, its page, and a file for the result types that no longer fit in accounts.ts. 2. Existing module: packages/storm-account/src/server/pending.ts is not used, because its changes belong to a session and end with it. The pass, the trip, the signature check and the removal itself are reused. 3. Deleted in exchange: nothing. Removing a forum user with a Minecraft or Discord proof must keep working."
     },
+    "packages/storm-forum:non-ts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 6879,
+        "modules": 71,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+    },
     "packages/storm-livemap": {
       "mode": "growing",
       "baseline": {
@@ -911,6 +1023,20 @@
       },
       "reason": "1. Requirement: screen reports and linked Scout screenshots across products while preserving the Tracker completion cue and Scout reply permission checks. 2. Existing modules: extend the Support case store and operator console for exact content verdicts, a credential-scoped Scout image reader and explicit reveal. The product-specific Scout channel cannot own checks for other products. 3. Deleted in exchange: the console shares its channel and delivery labels. Legacy behavior stays available through live parity checks. This row records the exact combined case console and moderation metrics."
     },
+    "packages/tasknotes-macos:non-ts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 27028,
+        "modules": 139,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+    },
     "packages/tasknotes-server": {
       "mode": "growing",
       "baseline": {
@@ -953,6 +1079,34 @@
       },
       "reason": null
     },
+    "packages/tasknotes-windows:non-ts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 25909,
+        "modules": 85,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+    },
+    "packages/tasks-for-obsidian:non-ts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3920,
+        "modules": 30,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+    },
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
@@ -966,6 +1120,34 @@
         "workspaceDeps": 37
       },
       "reason": "1. Requirement: Iris's chats and memory need a daily encrypted copy in S3 (AI-2712), and scheduled work belongs in Temporal. 2. Existing module: one small activity, workflow and schedule beside the other maintenance backups, using the shared S3, metrics and timeout helpers. This PR adds 221 of the lines; the rest is growth already on main since the last baseline. 3. Deleted in exchange: nothing; no other job copied this data. sourceLines 191939 -> 194064, modules 1209 -> 1220, transitivePairs 17717 -> 17788, exports 5421 -> 5485."
+    },
+    "packages/terraform-provider-apple": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 21643,
+        "modules": 74,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+    },
+    "packages/terraform-provider-asuswrt": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 5077,
+        "modules": 22,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
     },
     "packages/test-engine": {
       "mode": "growing",
@@ -1008,6 +1190,20 @@
         "workspaceDeps": 4
       },
       "reason": "Adds the ./changelogs export and single tools/changelogs/cli.ts entrypoint for the single-source updates.json release catalog, weekly audit/check gates, and Discord/ts-mc.net publishing. No existing module owns a multi-channel Storm changelog catalog or release gates (changelogs/2026-12-11 only held static ad-hoc text files, and Temporal's draftStormNews only scraped raw Git commits without live-release verification). Nothing was deleted because the 2026-12-11 archive is kept as historical reference."
+    },
+    "packages/the-storm:non-ts": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 435046,
+        "modules": 4246,
+        "transitivePairs": 0,
+        "edgesPerModule": 0,
+        "exports": 0,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 0
+      },
+      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
     },
     "packages/toolkit": {
       "mode": "frozen",

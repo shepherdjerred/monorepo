@@ -375,7 +375,7 @@ test("drives Playwright upgrades from the official image source only", async () 
     "# renovate: datasource=docker depName=mcr.microsoft.com/playwright",
   );
   expect(dockerfile).toMatch(
-    /^FROM mcr\.microsoft\.com\/playwright:v\d+\.\d+\.\d+-noble@sha256:[a-f0-9]{64}$/m,
+    /^FROM mcr\.microsoft\.com\/playwright:v\d+\.\d+\.\d+-noble@sha256:[a-f0-9]{64}(?:\s+AS\s+base)?$/m,
   );
 });
 

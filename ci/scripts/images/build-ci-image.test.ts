@@ -319,3 +319,18 @@ test("self-tests reject images from different Dockerfiles", () => {
     "at least one image definition",
   );
 });
+
+test.each([
+  ["ci-base", "../../ci-image/Dockerfile"],
+  ["ci-playwright", "../../ci-playwright/Dockerfile"],
+])(
+  "%s Dockerfile defines a deterministic smoke stage before final",
+  async (_name, dockerfile) => {
+    const source = await Bun.file(new URL(dockerfile, import.meta.url)).text();
+    const smokeMatch = /^FROM base AS smoke$/mu.exec(source);
+    const finalMatch = /^FROM base AS final$/mu.exec(source);
+    expect(smokeMatch).not.toBeNull();
+    expect(finalMatch).not.toBeNull();
+    expect(smokeMatch?.index ?? -1).toBeLessThan(finalMatch?.index ?? -1);
+  },
+);
