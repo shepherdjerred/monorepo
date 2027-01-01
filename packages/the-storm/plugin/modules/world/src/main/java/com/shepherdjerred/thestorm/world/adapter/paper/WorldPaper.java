@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.world.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.hud.ActionBarChannel;
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.world.app.ListedWorlds;
 import com.shepherdjerred.thestorm.world.app.WildWorld;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
@@ -16,14 +17,16 @@ public final class WorldPaper {
   private WorldPaper() {}
 
   /** Validates worlds and borders; {@link #circles} enforces circular borders afterwards. */
-  public static WildWorlds install(Server server, WorldConfig config) {
+  public static WildWorlds install(Server server, WorldConfig config, GeneratedWorlds generated) {
     var loaded = new ArrayList<WildWorld>();
     for (var spec : config.worlds()) {
+      if (generated.isMissing(spec.name())) continue;
       var world = requireLoaded(server, spec);
       var spawn = world.getSpawnLocation();
       loaded.add(new WildWorld(world.getName(), spec.rtp(), spawn.getBlockX(), spawn.getBlockZ()));
     }
     for (var spec : config.borders()) {
+      if (generated.isMissing(spec.world())) continue;
       var world = server.getWorld(spec.world());
       if (world == null) {
         throw new IllegalStateException("border world " + spec.world() + " must be loaded");

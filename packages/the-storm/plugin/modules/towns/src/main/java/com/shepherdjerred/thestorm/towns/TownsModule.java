@@ -19,6 +19,7 @@ import com.shepherdjerred.thestorm.towns.adapter.db.JooqRecoveryStore;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownAnalyticsRead;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownsStore;
 import com.shepherdjerred.thestorm.towns.adapter.livemap.LiveMapTownMap;
+import com.shepherdjerred.thestorm.towns.adapter.paper.NamedWorlds;
 import com.shepherdjerred.thestorm.towns.adapter.paper.TownsPaper;
 import com.shepherdjerred.thestorm.towns.adapter.remote.FlagsRentalGate;
 import com.shepherdjerred.thestorm.towns.app.CampRenames;
@@ -85,7 +86,7 @@ public final class TownsModule implements StormModule {
     }
     var config = context.loadConfig("towns.yml", TownsConfig.class);
     var parcelsConfig = context.loadConfig("parcels.yml", ParcelsConfig.class);
-    TownsPaper.requireWorlds(context.plugin().getServer(), config, parcelsConfig);
+    NamedWorlds.require(context, config, parcelsConfig);
     context.database().migrate(id(), TownsModule.class.getClassLoader());
     var store = new JooqTownsStore(context.database(), context.time());
     var lockStore = new JooqLocksStore(context.database());

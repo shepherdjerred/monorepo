@@ -1,8 +1,10 @@
 package com.shepherdjerred.thestorm.mobs.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.mobs.domain.config.AdminRegions;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -12,7 +14,6 @@ import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.Location;
-import org.bukkit.Server;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -41,19 +42,23 @@ final class AdminRegionIndex {
     return new AdminRegionIndex(List.of(), null, logger);
   }
 
-  /** The configured anchors; throws if one names a world that is not loaded. */
-  static AdminRegionIndex of(
-      Server server, AdminRegions regions, Protection protection, ComponentLogger logger) {
+  /**
+   * The configured anchors; throws if one names a world that is not loaded, unless that world is a
+   * generated one that stays closed.
+   */
+  static AdminRegionIndex of(ModuleContext context, AdminRegions regions, Protection protection) {
+    var generated = GeneratedWorlds.from(context.services());
     var anchors = new ArrayList<Location>();
     for (var anchor : regions.anchors()) {
-      var world = server.getWorld(anchor.world());
+      if (generated.isMissing(anchor.world())) continue;
+      var world = context.plugin().getServer().getWorld(anchor.world());
       if (world == null) {
         throw new IllegalStateException(
             "mobs.yml adminRegions names world '" + anchor.world() + "', which is not loaded");
       }
       anchors.add(new Location(world, anchor.x(), anchor.y(), anchor.z()));
     }
-    return new AdminRegionIndex(anchors, protection, logger);
+    return new AdminRegionIndex(anchors, protection, context.logger());
   }
 
   /** Whether {@code location} is in one of the admin regions. */

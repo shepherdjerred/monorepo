@@ -54,8 +54,7 @@ public final class LiveMapBorders {
     for (var outline : outlines) {
       var world = server.getWorld(outline.world());
       if (world == null) {
-        // WorldPaper refuses to start without every bordered world, so this is a world unloaded
-        // since.
+        // A generated world that stays closed, or a world unloaded since the start.
         continue;
       }
       api.getWorld(world)
