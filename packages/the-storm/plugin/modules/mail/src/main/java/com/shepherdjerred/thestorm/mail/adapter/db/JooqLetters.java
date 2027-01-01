@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.mail.adapter.db.generated.tables.records.Mail
 import com.shepherdjerred.thestorm.mail.app.Letters;
 import com.shepherdjerred.thestorm.mail.app.MailNotices;
 import com.shepherdjerred.thestorm.mail.domain.MailCopy;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import org.jooq.DSLContext;
 
 /** Capacity and sender throttle checks share the insertion's writer transaction. */
-public final class JooqLetters implements Letters {
+public final class JooqLetters implements Letters, Letters.UpdatePosts {
   private final StormDatabase database;
   private final MailNotices notices;
 
@@ -34,39 +35,61 @@ public final class JooqLetters implements Letters {
 
   @Override
   public CompletableFuture<Result<UUID, String>> send(Letter letter, Limits limits) {
-    return deliver(letter, limits, true);
+    return deliver(letter, limits, List.of());
   }
 
   @Override
   public CompletableFuture<Result<UUID, String>> post(Letter letter, Limits limits) {
+    return post(letter, limits, List.of(letter.id().toString()));
+  }
+
+  @Override
+  public CompletableFuture<Result<UUID, String>> postUpdate(Letter announcement, Limits limits) {
+    var key = "storm-update-mail/" + announcement.id() + "/" + announcement.recipient();
+    var id = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+    var letter =
+        new Letter(
+            id,
+            announcement.sender(),
+            announcement.senderName(),
+            announcement.recipient(),
+            announcement.text(),
+            announcement.sentAt(),
+            announcement.read());
+    // Old deliveries used the announcement ID itself. Keep that receipt for its owner.
+    return post(letter, limits, List.of(id.toString(), announcement.id().toString()));
+  }
+
+  private CompletableFuture<Result<UUID, String>> post(
+      Letter letter, Limits limits, List<String> receiptIds) {
     if (!letter.sender().equals(SERVER))
       throw new IllegalArgumentException("only the server posts letters: " + letter.sender());
-    return deliver(letter, limits, false);
+    return deliver(letter, limits, receiptIds);
   }
 
   private CompletableFuture<Result<UUID, String>> deliver(
-      Letter letter, Limits limits, boolean throttled) {
+      Letter letter, Limits limits, List<String> receiptIds) {
     if (invalidText(letter, limits))
       return CompletableFuture.completedFuture(Result.err(MailCopy.letterInvalidLength()));
     if (letter.sender().equals(letter.recipient()))
       return CompletableFuture.completedFuture(Result.err(MailCopy.letterSelfDenied()));
     return database
         .write(dsl -> {
-          if (!throttled
-              && dsl.fetchExists(
-                  MAIL_LETTERS,
-                  MAIL_LETTERS
-                      .ID
-                      .eq(letter.id().toString())
-                      .and(MAIL_LETTERS.SENDER.eq(SERVER.toString()))
-                      .and(MAIL_LETTERS.RECIPIENT.eq(letter.recipient().toString())))) {
-            return new WriteOutcome(Result.ok(letter.id()), false);
-          }
-          if (throttled) {
+          if (receiptIds.isEmpty()) {
             var tooSoon = intervalError(dsl, letter, limits);
             if (tooSoon.isPresent()) {
               return new WriteOutcome(Result.err(tooSoon.orElseThrow()), false);
             }
+          } else {
+            var receipt =
+                dsl.select(MAIL_LETTERS.ID)
+                    .from(MAIL_LETTERS)
+                    .where(MAIL_LETTERS.ID.in(receiptIds))
+                    .and(MAIL_LETTERS.SENDER.eq(SERVER.toString()))
+                    .and(MAIL_LETTERS.RECIPIENT.eq(letter.recipient().toString()))
+                    .fetchOne(MAIL_LETTERS.ID);
+            if (receipt != null)
+              return new WriteOutcome(Result.ok(UUID.fromString(receipt)), false);
           }
           if (full(dsl, letter.recipient(), limits)) {
             return new WriteOutcome(Result.err(MailCopy.letterInboxFull()), false);

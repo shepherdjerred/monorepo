@@ -50,7 +50,9 @@ public final class MailModule implements StormModule {
                 .plugin()
                 .getServer()
                 .getPluginManager()
-                .registerEvents(new UpdateMailListener(context, letters, feed), context.plugin()));
+                .registerEvents(
+                    new UpdateMailListener(context.time(), context.logger(), letters, feed),
+                    context.plugin()));
     context
         .lifecycle()
         .registerEventHandler(

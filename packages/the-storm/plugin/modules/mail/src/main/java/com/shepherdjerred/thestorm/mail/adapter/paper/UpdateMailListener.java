@@ -1,10 +1,11 @@
 package com.shepherdjerred.thestorm.mail.adapter.paper;
 
-import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.updates.UpdateMailFeed;
 import com.shepherdjerred.thestorm.mail.app.Letters;
+import java.time.InstantSource;
 import java.time.ZoneId;
+import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -12,7 +13,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 
 /**
  * Lazily delivers the current server update letter to returning players on join via {@link
- * Letters#post}. Idempotency by {@code (letterId, SERVER, recipient)} guarantees each player
+ * Letters.UpdatePosts#postUpdate}. Idempotency by announcement and recipient means a player
  * receives a release letter at most once even if they delete it.
  */
 public final class UpdateMailListener implements Listener {
@@ -21,12 +22,18 @@ public final class UpdateMailListener implements Listener {
   private static final String SERVER_SENDER_NAME = "The Storm";
   private static final Letters.Limits LIMITS = new Letters.Limits(2000, 1, 50);
 
-  private final ModuleContext context;
-  private final Letters letters;
+  private final InstantSource time;
+  private final ComponentLogger logger;
+  private final Letters.UpdatePosts letters;
   private final UpdateMailFeed feed;
 
-  public UpdateMailListener(ModuleContext context, Letters letters, UpdateMailFeed feed) {
-    this.context = context;
+  public UpdateMailListener(
+      InstantSource time,
+      ComponentLogger logger,
+      Letters.UpdatePosts letters,
+      UpdateMailFeed feed) {
+    this.time = time;
+    this.logger = logger;
     this.letters = letters;
     this.feed = feed;
   }
@@ -37,7 +44,7 @@ public final class UpdateMailListener implements Listener {
     if (!Humans.isHuman(player) || !player.hasPlayedBefore()) {
       return;
     }
-    var now = context.time().instant();
+    var now = time.instant();
     var today = now.atZone(PACIFIC).toLocalDate();
     var active = feed.activeMail(today);
     if (active.isEmpty()) {
@@ -55,15 +62,13 @@ public final class UpdateMailListener implements Listener {
             false);
     var _ =
         letters
-            .post(letter, LIMITS)
+            .postUpdate(letter, LIMITS)
             .exceptionally(failure -> {
-              context
-                  .logger()
-                  .warn(
-                      "Failed to post update letter {} to {}: {}",
-                      update.id(),
-                      player.getName(),
-                      failure.getMessage());
+              logger.warn(
+                  "Failed to post update letter {} to {}: {}",
+                  update.id(),
+                  player.getName(),
+                  failure.getMessage());
               return null;
             });
   }
