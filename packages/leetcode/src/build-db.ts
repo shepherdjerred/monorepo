@@ -1,12 +1,11 @@
 import { Database } from "bun:sqlite";
-import { readdir, unlink } from "node:fs/promises";
-import path from "node:path";
+import { unlink } from "node:fs/promises";
 import { z } from "zod";
+import { DATA_DIR, SQLITE_PATH } from "./lib/config.ts";
+import { readAllProblems } from "./lib/data-archive.ts";
 import { formatDuration, timestamp } from "./lib/format.ts";
 
-const DATA_DIR = new URL("../data", import.meta.url).pathname;
-const PROBLEMS_DIR = path.join(DATA_DIR, "problems");
-const DB_PATH = path.join(DATA_DIR, "leetcode.db");
+const DB_PATH = SQLITE_PATH;
 
 const QuestionSchema = z.object({
   questionId: z.coerce.number(),
@@ -231,18 +230,9 @@ async function main() {
   const startTime = Date.now();
   console.log(`[${timestamp()}] Building SQLite database...`);
 
-  const entries = await readdir(PROBLEMS_DIR);
-  const files = entries.filter((f) => f.endsWith(".json"));
-  console.log(`[${timestamp()}] Found ${String(files.length)} problem files`);
-
-  // Read every problem file up front so the SQLite write transaction stays sync.
-  const documents = await Promise.all(
-    files.map(async (file) => {
-      const json: unknown = await Bun.file(
-        path.join(PROBLEMS_DIR, file),
-      ).json();
-      return { file, json };
-    }),
+  const problems = await readAllProblems(DATA_DIR);
+  console.log(
+    `[${timestamp()}] Loaded ${String(problems.size)} problems from compressed archive`,
   );
 
   // Remove existing DB
@@ -262,19 +252,19 @@ async function main() {
   let errors = 0;
 
   const insertAll = db.transaction(() => {
-    for (const { file, json } of documents) {
+    for (const [slug, json] of problems) {
       try {
         const q = QuestionSchema.parse(json);
         insertQuestion(stmts, q);
         count++;
         if (count % 500 === 0) {
           console.log(
-            `[${timestamp()}] Processed ${String(count)}/${String(files.length)} problems`,
+            `[${timestamp()}] Processed ${String(count)}/${String(problems.size)} problems`,
           );
         }
       } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : String(error);
-        console.error(`[${timestamp()}] Error processing ${file}: ${msg}`);
+        console.error(`[${timestamp()}] Error processing ${slug}: ${msg}`);
         errors++;
       }
     }

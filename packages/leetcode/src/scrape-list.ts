@@ -1,10 +1,10 @@
 import { z } from "zod";
+import { DATA_DIR } from "./lib/config.ts";
+import { writeProblemsList } from "./lib/data-archive.ts";
 import { LeetCodeClient } from "./lib/leetcode-graphql.ts";
 import { formatDuration, timestamp } from "./lib/format.ts";
 
 const BATCH_SIZE = 100;
-const OUTPUT_PATH = new URL("../data/problems-list.json", import.meta.url)
-  .pathname;
 
 const LIST_QUERY = `
 query problemsetQuestionListV2($categorySlug: String!, $limit: Int, $skip: Int, $filters: QuestionFilterInput!) {
@@ -86,9 +86,9 @@ async function main() {
     batch++;
   }
 
-  await Bun.write(OUTPUT_PATH, JSON.stringify(allQuestions, null, 2));
+  const outputPath = await writeProblemsList(allQuestions, DATA_DIR);
   console.log(
-    `\n[${timestamp()}] Done! Wrote ${String(allQuestions.length)} problems to ${OUTPUT_PATH} in ${formatDuration(Date.now() - startTime)}`,
+    `\n[${timestamp()}] Done! Wrote ${String(allQuestions.length)} problems to ${outputPath} in ${formatDuration(Date.now() - startTime)}`,
   );
 }
 

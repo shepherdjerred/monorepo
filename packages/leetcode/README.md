@@ -24,7 +24,9 @@ bun run search "graph" --limit 5                     # limit results
 
 ## How it works
 
-Everything lives in `data/leetcode.db` (SQLite):
+Scraped problem snapshots are stored in `data/` as gzip-compressed JSON archives (`problems-list.json.gz` and sharded `problems-*.json.gz`) and loaded transparently by `src/lib/data-archive.ts`.
+
+Everything searchable lives in `data/leetcode.db` (SQLite):
 
 - **FTS5** -- `problems_fts` table with Porter stemming, BM25 ranking (title boosted 50x)
 - **Vectors** -- `bge-m3` embeddings (1024-dim) via `mlx-embedding-models` (Apple MLX/Metal), stored as BLOBs, brute-force dot-product at query time
