@@ -40,6 +40,12 @@ const RANKED_QUEUES: readonly RankedQueueType[] = ["solo", "flex"];
  */
 export const RANK_RECORD_BUDGET = 25_000;
 
+/** The same columns without a row: no game has a known change. */
+const NO_CHANGES: SqlFragment = {
+  sql: "SELECT NULL::VARCHAR AS match_id, NULL::VARCHAR AS puuid, NULL::INTEGER AS lp_change WHERE FALSE",
+  params: [],
+};
+
 export type RankChangesInput = {
   plan: ScoutQlPlan;
   scope: LakeQueryScope;
@@ -116,8 +122,9 @@ async function recordedRankChanges(
   const changes = games.flatMap(({ matchId, puuid, lpChange }) =>
     lpChange === null ? [] : [{ matchId, puuid, lpChange }],
   );
+  // DuckDB cannot bind an empty list: it has no element type.
+  if (changes.length === 0) return NO_CHANGES;
   return {
-    // Cast because an empty bound list has no element type of its own.
     sql: "SELECT unnest(?::VARCHAR[]) AS match_id, unnest(?::VARCHAR[]) AS puuid, unnest(?::INTEGER[]) AS lp_change",
     params: [
       listParam(changes.map((change) => change.matchId)),
