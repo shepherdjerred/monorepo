@@ -47,6 +47,7 @@ import {
   buildWorldShares,
 } from "@shepherdjerred/storm-stats/server/queries/shares.ts";
 import { visibleTo } from "./directory.ts";
+import { records } from "./records.ts";
 
 /** Each half of the `OR` has an index. Newest visitor first for a shared name. */
 export const SUBJECT_SQL = `SELECT * FROM players AS p
@@ -199,6 +200,7 @@ export function queryPageOverview(
 ): PlayerPageOverview {
   const vanilla = buildPlayerVanillaStats(db, player.uuid);
   const progression = buildPlayerProgressionCard(db, player.uuid);
+  const days = playedDays(db, player.uuid, now);
   return {
     activeMs: ranked(db, player, "activeMs", player.active_ms),
     blocksMined:
@@ -215,7 +217,8 @@ export function queryPageOverview(
             "stormAdvancements",
             progression.advancementsStormCount,
           ),
-    days: playedDays(db, player.uuid, now),
+    days,
+    records: records(db, player.uuid, days),
     worlds: buildWorldShares(db, player.uuid)
       .filter((share) => played(share))
       .map(({ world, label, activeHours }) => ({
@@ -231,7 +234,6 @@ export function queryPageOverview(
         hours: activeHours,
       })),
     sessions: player.sessions_count,
-    longestSessionMs: player.longest_session_ms,
     meanSessionMs: meanSession(player),
     awayMs: Math.max(0, player.connected_ms - player.active_ms),
     pingAvgMs: meanPing(player),

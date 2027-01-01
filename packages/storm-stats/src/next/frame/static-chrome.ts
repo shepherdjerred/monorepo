@@ -4,7 +4,10 @@ import {
   matchNextPage,
   nextPageTitle,
 } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
-import { formatDocumentTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
+import {
+  formatDocumentTitle,
+  staticPageTitle,
+} from "@shepherdjerred/storm-stats/shared/routes.ts";
 import { isSitePage } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { isPlainPrimaryClick } from "@shepherdjerred/storm-stats/web/plain-click.ts";
 import {
@@ -48,6 +51,23 @@ function followLink(router: AnyRouter, event: MouseEvent): void {
   if (link.closest("dialog") !== null) closeStormDrawer();
 }
 
+/** Names that pages learned after loading, by their address's path. */
+const learnedTitles = new Map<string, string>();
+
+/**
+ * Titles a page about one thing once its data says what it is called. A null
+ * name is a thing that doesn't exist.
+ */
+export function learnPageTitle(pathname: string, name: string | null): void {
+  const group = matchNextPage(pathname)?.title.split(" · ").at(1);
+  const title =
+    name === null
+      ? staticPageTitle("not-found")
+      : [name, group].filter((part) => part !== undefined).join(" · ");
+  learnedTitles.set(pathname, title);
+  document.title = formatDocumentTitle(title);
+}
+
 /**
  * Drives the static HTML parts, which exist before React: header links, marks
  * and the document title. A new page takes the focus, as a page load would.
@@ -60,7 +80,9 @@ export function connectStaticChrome(router: AnyRouter): void {
   router.subscribe("onResolved", ({ fromLocation, toLocation }) => {
     const { pathname } = toLocation;
     markCurrent(header, pathname);
-    document.title = formatDocumentTitle(nextPageTitle(pathname));
+    document.title = formatDocumentTitle(
+      learnedTitles.get(pathname) ?? nextPageTitle(pathname),
+    );
     if (fromLocation !== undefined && fromLocation.pathname !== pathname)
       requireElement("#storm-content").focus({ preventScroll: true });
   });

@@ -3,7 +3,7 @@ import {
   STORM_TRACKS,
   WORLD_LABELS,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
+import { knownPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { staticPageTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
 
 type PageParams = Readonly<Record<string, string>>;
@@ -73,7 +73,8 @@ export const NEXT_PAGES = {
   players: { path: "/players", title: "Players" },
   player: {
     path: "/player/$id",
-    title: ({ id = "" }) => displayPlayerName(id),
+    // An address by id has no name to show until the page has loaded.
+    title: ({ id = "" }) => knownPlayerName(id) ?? "Player",
     group: "Player Stats",
   },
   leaderboards: { path: "/leaderboards", title: "Leaderboards" },

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { getRouteApi, useLocation } from "@tanstack/react-router";
 import { Loaded } from "@shepherdjerred/loaded";
 import { Panel, Tabs } from "@shepherdjerred/storm-theme/react";
@@ -8,7 +8,11 @@ import {
   type PlayerPageHeader,
 } from "@shepherdjerred/storm-stats/shared/next/players-profile.ts";
 import { ViewerInfoSchema } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { knownPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
+import {
+  displayPlayerName,
+  knownPlayerName,
+} from "@shepherdjerred/storm-stats/shared/player-name.ts";
+import { learnPageTitle } from "@shepherdjerred/storm-stats/next/frame/static-chrome.ts";
 import { PageHeader } from "@shepherdjerred/storm-stats/next/ui/page-header.tsx";
 import { useCurrentSection } from "@shepherdjerred/storm-stats/next/ui/page-sections.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
@@ -77,6 +81,7 @@ function content({ current, player, path, other, me }: Shown): ReactNode {
   if (current === "compare")
     return (
       <CompareSection
+        nowIso={player.generatedAt}
         uuid={player.uuid}
         path={path}
         other={other}
@@ -169,10 +174,20 @@ function Profile({
   );
 }
 
+/** Puts what the page learned into the browser tab. */
+function TabTitle({ name }: { readonly name: string | null }) {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const title = useCallback(() => {
+    learnPageTitle(pathname, name);
+  }, [pathname, name]);
+  return <span hidden ref={title} />;
+}
+
 function NotFound({ id }: { readonly id: string }) {
   const name = knownPlayerName(id);
   return (
     <>
+      <TabTitle name={null} />
       <PageHeader
         title={name === null ? "Player not found" : `No player named ${name}`}
       />
@@ -201,7 +216,12 @@ export function PlayerPage(): ReactNode {
   if (query.state.status === "done" || query.state.status === "degraded")
     return (
       <QueryRegion query={query} label="Loading player">
-        {(player) => <Profile key={player.uuid} player={player} path={path} />}
+        {(player) => (
+          <>
+            <TabTitle name={displayPlayerName(player.name, player.uuid)} />
+            <Profile key={player.uuid} player={player} path={path} />
+          </>
+        )}
       </QueryRegion>
     );
   const missing =

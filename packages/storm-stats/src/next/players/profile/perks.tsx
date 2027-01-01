@@ -25,6 +25,9 @@ function inGameOrder(
   ];
 }
 
+const trackLevel = (level: number) =>
+  Math.round(level) <= 0 ? "Not started" : formatTrackLevel(level);
+
 function Perks({ gameplay, progression }: PlayerPagePerks) {
   if (gameplay === null)
     return (
@@ -46,7 +49,7 @@ function Perks({ gameplay, progression }: PlayerPagePerks) {
                 <span className="stormMuted"> · chosen first</span>
               ) : null}
             </span>,
-            formatTrackLevel(gameplay.tracks[track] ?? 0),
+            trackLevel(gameplay.tracks[track] ?? 0),
           ],
         }))}
       />
