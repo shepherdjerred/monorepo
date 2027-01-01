@@ -134,6 +134,7 @@ hold only scoped invariants that agents must keep in context.
 | [ops-clients](ops-clients/)                       | Zod-validated upstream clients for the ops snapshot collector                               |
 | [ops-model](ops-model/)                           | Ops snapshot contract, severity policy, and the service catalog                             |
 | [otel-rust](otel-rust/)                           | OTLP request tracing for first-party Rust services                                          |
+| [otel-ts](otel-ts/)                               | Shared OpenTelemetry `NodeSDK` trace bootstrap for first-party TypeScript services          |
 | [prisma-migrator](prisma-migrator/)               | Lightweight PostgreSQL migration runner compatible with Prisma `_prisma_migrations` for AOT |
 | [errors-config](errors-config/)                   | Shared first-party Errors data collection, scrubbing, and OTel policy                       |
 | [text](text/)                                     | Grapheme-safe truncation and chunking for user-facing text                                  |

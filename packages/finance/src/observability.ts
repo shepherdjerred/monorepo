@@ -1,13 +1,11 @@
 import * as bugsink from "@shepherdjerred/errors-config/server";
-import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
-import { NodeSDK } from "@opentelemetry/sdk-node";
-import { resourceFromAttributes } from "@opentelemetry/resources";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
+import {
+  initOtelTracing,
+  type OtelTracingHandle,
+} from "@shepherdjerred/otel-ts";
 import type { Bootstrap } from "./config.ts";
 
-let financeTelemetrySdk: NodeSDK | undefined;
+let financeTelemetry: OtelTracingHandle | undefined;
 
 export function initializeObservability(config: Bootstrap): void {
   bugsink.initServerErrorReporting({
@@ -16,24 +14,10 @@ export function initializeObservability(config: Bootstrap): void {
     VERSION: config.VERSION,
   });
 
-  const endpoint = config.OTEL_EXPORTER_OTLP_ENDPOINT;
-  if (endpoint === undefined) {
-    return;
-  }
-
-  const trimmed = endpoint.endsWith("/") ? endpoint.slice(0, -1) : endpoint;
-  const spanProcessor = new BatchSpanProcessor({
-    exporter: new OTLPTraceExporter({ url: `${trimmed}/v1/traces` }),
+  financeTelemetry = initOtelTracing({
+    serviceName: "finance",
+    endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
   });
-  const resource = resourceFromAttributes({ [ATTR_SERVICE_NAME]: "finance" });
-  const contextManager = new AsyncLocalStorageContextManager();
-
-  financeTelemetrySdk = new NodeSDK({
-    resource,
-    spanProcessors: [spanProcessor],
-    contextManager,
-  });
-  financeTelemetrySdk.start();
 }
 
 export function reportError(error: unknown): void {
@@ -41,7 +25,7 @@ export function reportError(error: unknown): void {
 }
 
 export async function shutdownObservability(): Promise<void> {
-  const sdk = financeTelemetrySdk;
-  financeTelemetrySdk = undefined;
-  await Promise.all([sdk?.shutdown(), bugsink.flushServerErrors()]);
+  const active = financeTelemetry;
+  financeTelemetry = undefined;
+  await Promise.all([active?.shutdown(), bugsink.flushServerErrors()]);
 }

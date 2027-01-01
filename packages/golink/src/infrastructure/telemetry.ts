@@ -5,12 +5,10 @@ import {
   initServerErrorReporting,
   reportServerError,
 } from "@shepherdjerred/errors-config/server";
-import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
-import { resourceFromAttributes } from "@opentelemetry/resources";
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
-import { NodeSDK } from "@opentelemetry/sdk-node";
+import {
+  initOtelTracing,
+  type OtelTracingHandle,
+} from "@shepherdjerred/otel-ts";
 import type { LinkItem, LinkKind } from "#shared/contract.ts";
 import type { Bootstrap } from "./config.ts";
 
@@ -78,7 +76,7 @@ export function createGolinkMetrics(
   };
 }
 
-let sdk: NodeSDK | undefined;
+let tracing: OtelTracingHandle | undefined;
 
 export function initializeTelemetry(
   config: Bootstrap,
@@ -89,25 +87,12 @@ export function initializeTelemetry(
     ENVIRONMENT: config.ENVIRONMENT,
     VERSION: config.VERSION,
   });
-  if (!telemetryEnabled) {
-    return;
-  }
-
-  if (config.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined) {
-    sdk = new NodeSDK({
-      resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: "golink" }),
-      spanProcessors: [
-        new BatchSpanProcessor({
-          exporter: new OTLPTraceExporter({
-            url: `${config.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/$/u, "")}/v1/traces`,
-          }),
-        }),
-      ],
-      contextManager: new AsyncLocalStorageContextManager(),
-    });
-    // The console server's request spans use this global tracer provider.
-    sdk.start();
-  }
+  // The console server's request spans use this global tracer provider.
+  tracing = initOtelTracing({
+    serviceName: "golink",
+    enabled: telemetryEnabled,
+    endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
+  });
 }
 
 export function reportError(
@@ -118,6 +103,7 @@ export function reportError(
 }
 
 export async function shutdownTelemetry(): Promise<void> {
-  await Promise.all([sdk?.shutdown(), flushServerErrors()]);
-  sdk = undefined;
+  const active = tracing;
+  tracing = undefined;
+  await Promise.all([active?.shutdown(), flushServerErrors()]);
 }

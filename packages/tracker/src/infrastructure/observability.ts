@@ -4,15 +4,13 @@ import {
   resolveErrorsDsn,
   type ErrorContext,
 } from "@shepherdjerred/errors-config/server";
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { resourceFromAttributes } from "@opentelemetry/resources";
-import { NodeSDK } from "@opentelemetry/sdk-node";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
-import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
+import {
+  initOtelTracing,
+  type OtelTracingHandle,
+} from "@shepherdjerred/otel-ts";
 import type { Bootstrap } from "./config.ts";
 
-let sdk: NodeSDK | undefined;
+let tracing: OtelTracingHandle | undefined;
 let enabled = false;
 let reportingDsn: string | undefined;
 
@@ -60,25 +58,19 @@ export function initializeObservability(
   if (!enabled) return;
   if (config.OTEL_EXPORTER_OTLP_ENDPOINT === undefined)
     throw new Error("Tracing requires an OTLP endpoint");
-  sdk = new NodeSDK({
-    resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: "tracker" }),
-    spanProcessors: [
-      new BatchSpanProcessor({
-        exporter: new OTLPTraceExporter({
-          url: `${config.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/$/u, "")}/v1/traces`,
-        }),
-      }),
-    ],
-    contextManager: new AsyncLocalStorageContextManager(),
+  tracing = initOtelTracing({
+    serviceName: "tracker",
+    endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
   });
-  sdk.start();
 }
 export function reportError(error: unknown, tags: ErrorContext = {}) {
   if (reportingDsn !== undefined) Sentry.captureException(error, { tags });
 }
 export async function shutdownObservability() {
+  const active = tracing;
+  tracing = undefined;
   await Promise.all([
-    sdk?.shutdown(),
+    active?.shutdown(),
     reportingDsn === undefined ? undefined : Sentry.flush(2000),
   ]);
 }

@@ -821,6 +821,10 @@
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]
     },
+    "packages/otel-ts": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
     "packages/script-kit": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]

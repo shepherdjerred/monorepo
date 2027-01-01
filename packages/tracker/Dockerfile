@@ -34,7 +34,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/tracker'
 FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/tracker packages/agent-identity packages/console-ui packages/console-client packages/console-server packages/ops-model packages/config packages/feature-flags packages/errors-config packages/oxlint-config packages/loaded packages/prisma-migrator ./
+COPY --parents tsconfig.base.json packages/tracker packages/agent-identity packages/console-ui packages/console-client packages/console-server packages/ops-model packages/config packages/feature-flags packages/errors-config packages/oxlint-config packages/loaded packages/otel-ts packages/prisma-migrator ./
 RUN cd packages/tracker && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/tracker packages/tracker/src/server/index.ts
 

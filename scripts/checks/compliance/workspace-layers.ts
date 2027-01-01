@@ -137,6 +137,7 @@ export const WORKSPACE_TIERS: Readonly<Record<string, WorkspaceTier>> = {
   "packages/ops-model": "foundation-lib",
   "packages/orange": "service-or-console",
   "packages/otel-rust": "foundation-lib",
+  "packages/otel-ts": "foundation-lib",
   "packages/oxlint-config": "foundation-lib",
   "packages/pr-fleet-controller": "orchestrator-or-cli",
   "packages/pr-fleet-controller/packages/web": "service-or-console",

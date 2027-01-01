@@ -223,6 +223,7 @@
     "packages/ops-model",
     "packages/orange",
     "packages/otel-rust",
+    "packages/otel-ts",
     "packages/oxlint-config",
     "packages/native-release",
     "packages/pr-fleet-controller",

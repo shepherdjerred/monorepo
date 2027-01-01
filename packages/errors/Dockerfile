@@ -36,7 +36,7 @@ ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
 # The client build bundles console-ui and console-client. The server starts on
 # console-server and renders email with ops-model and mail.
-COPY --parents tsconfig.base.json packages/errors packages/console-ui packages/console-client packages/console-server packages/errors-config packages/ops-model packages/config packages/feature-flags packages/mail/src/sender packages/mail/src/shared packages/oxlint-config packages/loaded packages/prisma-migrator packages/tracker ./
+COPY --parents tsconfig.base.json packages/errors packages/console-ui packages/console-client packages/console-server packages/errors-config packages/ops-model packages/config packages/feature-flags packages/mail/src/sender packages/mail/src/shared packages/oxlint-config packages/loaded packages/otel-ts packages/prisma-migrator packages/tracker ./
 RUN cd packages/errors && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/errors packages/errors/src/index.ts
 

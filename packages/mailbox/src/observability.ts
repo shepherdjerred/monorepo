@@ -1,28 +1,16 @@
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { resourceFromAttributes } from "@opentelemetry/resources";
-import { NodeSDK } from "@opentelemetry/sdk-node";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
-import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 import {
   flushServerErrors,
   initServerErrorReporting,
   reportServerError,
   resolveErrorsDsn,
 } from "@shepherdjerred/errors-config/server";
+import {
+  initOtelTracing,
+  type OtelTracingHandle,
+} from "@shepherdjerred/otel-ts";
 import type { Bootstrap } from "./config.ts";
 
-let otelSdk: NodeSDK | null = null;
-
-function buildOtelSdk(serviceName: string, otlpEndpoint: string): NodeSDK {
-  const traceUrl = `${otlpEndpoint.replace(/\/+$/u, "")}/v1/traces`;
-  const exporter = new OTLPTraceExporter({ url: traceUrl });
-  return new NodeSDK({
-    contextManager: new AsyncLocalStorageContextManager(),
-    resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: serviceName }),
-    spanProcessors: [new BatchSpanProcessor({ exporter })],
-  });
-}
+let otelTracing: OtelTracingHandle | undefined;
 
 export function initializeObservability(cfg: Bootstrap): void {
   initServerErrorReporting({
@@ -30,11 +18,10 @@ export function initializeObservability(cfg: Bootstrap): void {
     ERRORS_DSN: resolveErrorsDsn(),
     VERSION: cfg.VERSION,
   });
-  if (cfg.OTEL_EXPORTER_OTLP_ENDPOINT === undefined) {
-    return;
-  }
-  otelSdk = buildOtelSdk("mailbox", cfg.OTEL_EXPORTER_OTLP_ENDPOINT);
-  otelSdk.start();
+  otelTracing = initOtelTracing({
+    serviceName: "mailbox",
+    endpoint: cfg.OTEL_EXPORTER_OTLP_ENDPOINT,
+  });
 }
 
 export const reportError = (err: unknown): void => {
@@ -42,7 +29,7 @@ export const reportError = (err: unknown): void => {
 };
 
 export async function shutdownObservability(): Promise<void> {
-  const active = otelSdk;
-  otelSdk = null;
+  const active = otelTracing;
+  otelTracing = undefined;
   await Promise.all([active?.shutdown(), flushServerErrors()]);
 }

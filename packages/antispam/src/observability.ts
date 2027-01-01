@@ -5,14 +5,12 @@ import {
   reportServerError,
   resolveErrorsDsn,
 } from "@shepherdjerred/errors-config/server";
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { resourceFromAttributes } from "@opentelemetry/resources";
-import { NodeSDK } from "@opentelemetry/sdk-node";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
-import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
+import {
+  initOtelTracing,
+  type OtelTracingHandle,
+} from "@shepherdjerred/otel-ts";
 
-let sdk: NodeSDK | undefined;
+let tracing: OtelTracingHandle | undefined;
 
 export function initializeObservability(config: Bootstrap): void {
   initServerErrorReporting({
@@ -20,20 +18,10 @@ export function initializeObservability(config: Bootstrap): void {
     ENVIRONMENT: config.ENVIRONMENT,
     VERSION: config.VERSION,
   });
-  if (config.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined) {
-    sdk = new NodeSDK({
-      resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: "antispam" }),
-      spanProcessors: [
-        new BatchSpanProcessor({
-          exporter: new OTLPTraceExporter({
-            url: `${config.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/$/u, "")}/v1/traces`,
-          }),
-        }),
-      ],
-      contextManager: new AsyncLocalStorageContextManager(),
-    });
-    sdk.start();
-  }
+  tracing = initOtelTracing({
+    serviceName: "antispam",
+    endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
+  });
 }
 
 export function reportError(error: unknown): void {
@@ -41,6 +29,7 @@ export function reportError(error: unknown): void {
 }
 
 export async function shutdownObservability(): Promise<void> {
-  await Promise.all([sdk?.shutdown(), flushServerErrors()]);
-  sdk = undefined;
+  const active = tracing;
+  tracing = undefined;
+  await Promise.all([active?.shutdown(), flushServerErrors()]);
 }
