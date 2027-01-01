@@ -24,7 +24,8 @@ export type DetailStream =
   | "seasonal_results"
   | "survival_runs"
   | "town_visits"
-  | "shared_play";
+  | "shared_play"
+  | "rwf_kills";
 
 type Snapshot = Extract<IngestEvent, { type: "insights_snapshot" }>;
 

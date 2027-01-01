@@ -23,6 +23,7 @@ public final class DetailsWire {
   public static final String SEASONAL_RESULT = "seasonal_result";
   public static final String TOWN_VISITS = "town_visits";
   public static final String SHARED_PLAY_OPTINS = "shared_play_optins";
+  public static final String RWF_KILLS = "rwf_kills";
 
   /** Every detail event type, in contract order. */
   public static final List<String> TYPES =
@@ -37,11 +38,13 @@ public final class DetailsWire {
           SEASONAL_CALENDAR,
           SEASONAL_RESULT,
           TOWN_VISITS,
-          SHARED_PLAY_OPTINS);
+          SHARED_PLAY_OPTINS,
+          RWF_KILLS);
 
   public static final int MAX_TOWN_DAYS = 500;
   public static final int MAX_PLAYERS = 100;
   public static final int MAX_TRACK_PROMOTIONS = 250;
+  public static final int MAX_RWF_KILLS = 250;
 
   private DetailsWire() {}
 
@@ -163,6 +166,30 @@ public final class DetailsWire {
     @Override
     public String type() {
       return SHARED_PLAY_OPTINS;
+    }
+  }
+
+  /** {@code playerUuid} is null for a bot, since the match log doesn't say which one it was. */
+  public record RwfFighter(@Nullable String playerUuid) {}
+
+  /** {@code sequence} orders the deaths of one match. It has gaps. */
+  public record RwfKillEntry(String matchId, int sequence, String at) {}
+
+  /** {@code killer} and {@code killerKit} are null when nobody was credited. */
+  public record RwfDeath(
+      @Nullable RwfFighter killer, RwfFighter victim, @Nullable String killerKit, String cause) {}
+
+  /** One death in a Search and Destroy match, never with where it happened. */
+  public record RwfKill(@JsonUnwrapped RwfKillEntry entry, @JsonUnwrapped RwfDeath death) {}
+
+  public record RwfKills(List<RwfKill> kills) implements Body {
+    public RwfKills {
+      kills = List.copyOf(kills);
+    }
+
+    @Override
+    public String type() {
+      return RWF_KILLS;
     }
   }
 

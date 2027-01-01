@@ -125,7 +125,7 @@ function playerTables(): { name: string; column: string }[] {
       `SELECT m.name, c.name AS "column"
        FROM sqlite_master m, pragma_table_info(m.name) c
        WHERE m.type = 'table' AND m.name <> 'player_resets'
-         AND c.name IN ('player_uuid', 'owner_uuid')
+         AND c.name IN ('player_uuid', 'owner_uuid', 'killer_uuid', 'victim_uuid')
        ORDER BY m.name`,
     )
     .all();
@@ -166,6 +166,8 @@ test("detail schemas match contracts/ingest-v1.json", () => {
       INGEST_CONTRACT.seasonalCalendarActivityFields,
     ],
     [details.TownVisitSchema, INGEST_CONTRACT.townVisitFields],
+    [details.RwfKillSchema, INGEST_CONTRACT.rwfKillFields],
+    [details.RwfFighterSchema, INGEST_CONTRACT.rwfFighterFields],
     [SurvivalRunSchema, INGEST_CONTRACT.survivalRunFields],
     [SurvivalRunPlayerSchema, INGEST_CONTRACT.survivalRunPlayerFields],
     [SurvivalUpgradesSchema, INGEST_CONTRACT.survivalUpgradeFields],
@@ -466,6 +468,7 @@ test("every stream says when tracking began", () => {
     survival_runs: now,
     town_visits: "2026-12-02T18:00:00.000Z",
     shared_play: now,
+    rwf_kills: "2026-12-09T11:41:00.000Z",
   });
 });
 
@@ -503,6 +506,7 @@ describe("player reset", () => {
         sample("shop_listings", { occurredAt: at }),
         sample("seasonal_result", { occurredAt: at }),
         sample("shared_play_optins", { occurredAt: at }),
+        sample("rwf_kills", { occurredAt: at }),
       ],
       POPULATED.playerSnapshots,
     );

@@ -76,6 +76,11 @@ public final class MonitoredStatsTransport implements StatsTransport {
   }
 
   @Override
+  public CompletableFuture<Boolean> supportsRwfKills() {
+    return delegate.supportsRwfKills();
+  }
+
+  @Override
   public void close() {
     closed = true;
     delegate.close();

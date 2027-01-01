@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.snd.app.store.MatchStore;
 import com.shepherdjerred.thestorm.snd.app.store.MatchStore.Outcome;
 import com.shepherdjerred.thestorm.snd.app.store.MatchStore.PayoutStatus;
 import com.shepherdjerred.thestorm.snd.app.store.MatchStore.PlayerRow;
+import com.shepherdjerred.thestorm.snd.app.store.SndAnalyticsRead;
 import com.shepherdjerred.thestorm.snd.app.store.StatsStore;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.snd.testing.Samples;
@@ -139,6 +140,25 @@ final class JooqStatsStoreTest {
                     List.of(event))))
         .join();
     return id;
+  }
+
+  @Test
+  void aRecordedKillIsReadBackUntilEitherPlayerResets() {
+    var match = play(MatchStats.Result.WIN, 1, "longbow");
+    var log = new JooqSndAnalyticsRead(database);
+    var kill =
+        new SndAnalyticsRead.Kill(
+            new SndAnalyticsRead.LogEntry(match, 0),
+            T0.plusSeconds(10),
+            new SndAnalyticsRead.Fighters(ALICE, BOB),
+            new SndAnalyticsRead.KillMethod("longbow", "MELEE"));
+
+    assertThat(log.kills(T0, Optional.empty(), 5).join()).containsExactly(kill);
+    assertThat(log.kills(T0, Optional.of(kill.entry()), 5).join()).isEmpty();
+    assertThat(log.kills(T0.plusSeconds(11), Optional.empty(), 5).join()).isEmpty();
+
+    new JooqPlayerReset(database).reset(BOB).join();
+    assertThat(log.kills(T0, Optional.empty(), 5).join()).isEmpty();
   }
 
   @Test

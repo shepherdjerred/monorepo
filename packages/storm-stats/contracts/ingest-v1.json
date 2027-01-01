@@ -148,6 +148,7 @@
   "maxDetailPlayers": 100,
   "maxMinedTypes": 128,
   "maxTrackPromotions": 250,
+  "maxRwfKills": 250,
   "maxShopListings": 5000,
   "maxSeasonalEvents": 32,
   "featureActions": [
@@ -221,7 +222,8 @@
     "seasonal_calendar",
     "seasonal_result",
     "town_visits",
-    "shared_play_optins"
+    "shared_play_optins",
+    "rwf_kills"
   ],
   "batchFields": [
     "schemaVersion",
@@ -556,7 +558,8 @@
       "trackedSince",
       "towns"
     ],
-    "shared_play_optins": ["type", "eventId", "occurredAt", "playerUuids"]
+    "shared_play_optins": ["type", "eventId", "occurredAt", "playerUuids"],
+    "rwf_kills": ["type", "eventId", "occurredAt", "kills"]
   },
   "friendPairFields": ["playerLow", "playerHigh", "since"],
   "shopTradeFields": [
@@ -643,6 +646,16 @@
   "nationFields": ["nationId", "name", "leadTownId", "townIds"],
   "townDayFields": ["townId", "day", "claims", "joins"],
   "townVisitFields": ["townId", "visits"],
+  "rwfKillFields": [
+    "matchId",
+    "sequence",
+    "at",
+    "killer",
+    "victim",
+    "killerKit",
+    "cause"
+  ],
+  "rwfFighterFields": ["playerUuid"],
   "playerSpecializationsFields": ["playerUuid", "skills"],
   "skillSpecializationFields": ["skill", "tier1", "tier2"],
   "trackPromotionFields": [

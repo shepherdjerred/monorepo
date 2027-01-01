@@ -70,6 +70,7 @@ final class IngestSampleBatches {
         DetailSamples.result(),
         DetailSamples.townVisits(),
         DetailSamples.sharedPlayOptIns(),
+        DetailSamples.rwfKills(),
         DetailSamples.survivalRun());
   }
 

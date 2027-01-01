@@ -15,8 +15,9 @@ import {
 
 /**
  * Detail events: town rosters and land, skill choices, track promotions, mining
- * by type, shop prices, seasonal events, town visits, and a privacy setting. The game sends them only after the
- * capability endpoint answers `details: true`, and only when they change.
+ * by type, shop prices, seasonal events, town visits, a privacy setting and
+ * Search and Destroy kills. The game sends them only after the capability
+ * endpoint answers `details: true`, and only when they change.
  *
  * `town_details`, `shop_listings`, `seasonal_calendar` and `shared_play_optins`
  * each hold a complete set that replaces the last one. The rest hold only new or changed rows.
@@ -265,6 +266,31 @@ export const SeasonalResultEventSchema = z.strictObject({
   activities: z.array(SeasonalActivitySnapshotSchema).max(32),
 });
 
+/** `playerUuid` is null for a bot: the match log doesn't say which one it was. */
+export const RwfFighterSchema = z.strictObject({
+  playerUuid: PlayerUuidSchema.nullable(),
+});
+
+/**
+ * One death in a Search and Destroy match, never with where it happened.
+ * `killer` is null when nobody was credited. `sequence` orders the deaths of one
+ * match and has gaps.
+ */
+export const RwfKillSchema = z.strictObject({
+  matchId: UuidSchema,
+  sequence: NonNegIntSchema,
+  at: IsoTimestampSchema,
+  killer: RwfFighterSchema.nullable(),
+  victim: RwfFighterSchema,
+  killerKit: z.string().min(1).max(64).nullable(),
+  cause: z.string().min(1).max(64),
+});
+
+export const RwfKillsEventSchema = z.strictObject({
+  ...envelope("rwf_kills"),
+  kills: z.array(RwfKillSchema).min(1).max(INGEST_CONTRACT.maxRwfKills),
+});
+
 export const DETAIL_EVENT_SCHEMAS = [
   PlayerResetEventSchema,
   TownDetailsEventSchema,
@@ -277,6 +303,7 @@ export const DETAIL_EVENT_SCHEMAS = [
   SeasonalResultEventSchema,
   TownVisitsEventSchema,
   SharedPlayOptInsEventSchema,
+  RwfKillsEventSchema,
 ] as const;
 
 const DetailEventSchema = z.discriminatedUnion("type", DETAIL_EVENT_SCHEMAS);

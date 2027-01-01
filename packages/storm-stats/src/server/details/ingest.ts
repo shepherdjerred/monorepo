@@ -7,6 +7,7 @@ import {
 } from "@shepherdjerred/storm-stats/server/ingest/insights.ts";
 import { recordDaily } from "./daily.ts";
 import { applyPlayerReset, wasReset } from "./player-reset.ts";
+import { applyRwfKills } from "./rwf-kills.ts";
 
 type EventOf<T extends DetailEvent["type"]> = Extract<DetailEvent, { type: T }>;
 
@@ -361,6 +362,9 @@ export function applyDetailEvent(db: Database, event: DetailEvent): void {
       break;
     case "shared_play_optins":
       applySharedPlayOptIns(db, event);
+      break;
+    case "rwf_kills":
+      applyRwfKills(db, event);
       break;
   }
 }

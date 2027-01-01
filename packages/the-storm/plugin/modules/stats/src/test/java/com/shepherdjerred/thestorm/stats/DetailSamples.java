@@ -140,6 +140,33 @@ final class DetailSamples {
     return event(new DetailsWire.SharedPlayOptIns(List.of(ALICE)));
   }
 
+  /** A kill, a bot's kill, and a fall nobody caused, in one match. */
+  static DetailsWire.Event rwfKills() {
+    var alice = new DetailsWire.RwfFighter(ALICE);
+    var bot = new DetailsWire.RwfFighter(null);
+    return event(
+        new DetailsWire.RwfKills(
+            List.of(
+                kill(
+                    1,
+                    "2026-12-09T11:41:00Z",
+                    new DetailsWire.RwfDeath(alice, bot, "longbow", "Shot")),
+                kill(
+                    4,
+                    "2026-12-09T11:42:00Z",
+                    new DetailsWire.RwfDeath(
+                        bot, new DetailsWire.RwfFighter(BOB), "trooper", "Melee")),
+                kill(
+                    5,
+                    "2026-12-09T11:43:00Z",
+                    new DetailsWire.RwfDeath(null, alice, null, "Fall")))));
+  }
+
+  private static DetailsWire.RwfKill kill(int sequence, String at, DetailsWire.RwfDeath death) {
+    return new DetailsWire.RwfKill(
+        new DetailsWire.RwfKillEntry("55555555-5555-4666-8777-000000000001", sequence, at), death);
+  }
+
   /** A run two people fell in. Alice spent more than she earned, from the shared bank. */
   static StatsWire.ArenaRunCompletedEvent survivalRun() {
     return new StatsWire.ArenaRunCompletedEvent(
