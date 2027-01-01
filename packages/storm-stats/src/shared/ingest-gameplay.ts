@@ -83,22 +83,27 @@ export const FriendPairSchema = z
   })
   .refine((pair) => pair.playerLow < pair.playerHigh);
 
-export const ShopTradeSchema = z.strictObject({
-  tradeId: z.number().int().positive(),
-  occurredAt: IsoTimestampSchema,
-  customerUuid: PlayerUuidSchema,
-  ownerUuid: PlayerUuidSchema.nullable(),
-  source: z.enum(["chest", "admin", "catalog"]),
-  direction: z.enum(["buy", "sell"]),
-  material: z.string().regex(/^[\w:./-]{1,128}$/u),
-  quantity: z.number().int().positive(),
-  price: z.number().int().positive(),
-  /**
-   * Left out for a catalog trade, which has no shop, and while the capability
-   * endpoint does not answer `tradeShops: true`.
-   */
-  shopId: z.number().int().positive().optional(),
-});
+export const ShopTradeSchema = z
+  .strictObject({
+    tradeId: z.number().int().positive(),
+    occurredAt: IsoTimestampSchema,
+    customerUuid: PlayerUuidSchema,
+    ownerUuid: PlayerUuidSchema.nullable(),
+    source: z.enum(["chest", "admin", "catalog"]),
+    direction: z.enum(["buy", "sell"]),
+    material: z.string().regex(/^[\w:./-]{1,128}$/u),
+    quantity: z.number().int().positive(),
+    price: z.number().int().positive(),
+    /**
+     * Left out for a catalog trade, which has no shop, and while the capability
+     * endpoint does not answer `tradeShops: true`.
+     */
+    shopId: z.number().int().positive().optional(),
+  })
+  .refine(
+    (trade) => trade.source !== "catalog" || trade.shopId === undefined,
+    "A catalog trade has no shop",
+  );
 
 // Null means the source module is unavailable. Only an authoritative empty
 // snapshot can remove all friendships.

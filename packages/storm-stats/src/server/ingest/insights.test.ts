@@ -266,3 +266,23 @@ test("a trade sent again gains its shop and is not counted twice", () => {
     db.query("SELECT trade_id, price, shop_id FROM shop_trades").all(),
   ).toEqual([{ trade_id: 9, price: 31, shop_id: 7 }]);
 });
+
+test("only a catalog trade is refused a shop, and any trade may lack one", () => {
+  const trade = {
+    tradeId: 9,
+    occurredAt: FIRST,
+    customerUuid: A,
+    ownerUuid: null,
+    direction: "buy",
+    material: "BREAD",
+    quantity: 4,
+    price: 31,
+  };
+  expect(
+    ShopTradeSchema.safeParse({ ...trade, source: "catalog", shopId: 7 })
+      .success,
+  ).toBe(false);
+  expect(ShopTradeSchema.safeParse({ ...trade, source: "chest" }).success).toBe(
+    true,
+  );
+});
