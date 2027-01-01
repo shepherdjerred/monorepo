@@ -32,6 +32,7 @@ parameters:
     - phar://node_modules/.composer/php-cs-fixer/shim/php-cs-fixer.phar/src/ConfigInterface.php
     - phar://node_modules/.composer/php-cs-fixer/shim/php-cs-fixer.phar/src/Finder.php
     - phar://node_modules/.composer/php-cs-fixer/shim/php-cs-fixer.phar/vendor/symfony/finder/Finder.php
+    - stubs/xenforo/accounts.php
     - stubs/xenforo/app.php
     - stubs/xenforo/behaviour.php
     - stubs/xenforo/controllers.php

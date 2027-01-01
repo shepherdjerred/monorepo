@@ -208,8 +208,17 @@ namespace XF\Mvc\Entity {
         /** @return bool */
         public function delete() {}
 
+        /** @return bool */
+        public function isUpdate() {}
+
+        /** @param list<string> $columns */
+        public function isChanged(array $columns): bool {}
+
         /** @return Structure */
         public static function getStructure(Structure $structure) {}
+
+        /** @return void */
+        protected function _postSave() {}
 
         /** @return void */
         protected function _postDelete() {}
@@ -253,6 +262,7 @@ namespace XF\Mvc\Entity {
     /**
      * @phpstan-type EntityMap array{
      *     'XF:Attachment': \XF\Entity\Attachment,
+     *     'XF:ConnectedAccountProvider': \XF\Entity\ConnectedAccountProvider,
      *     'XF:Forum': \XF\Entity\Forum,
      *     'XF:Navigation': \XF\Entity\Navigation,
      *     'XF:Node': \XF\Entity\Node,
@@ -265,6 +275,7 @@ namespace XF\Mvc\Entity {
      *     'XF:Template': \XF\Entity\Template,
      *     'XF:Thread': \XF\Entity\Thread,
      *     'XF:User': \XF\Entity\User,
+     *     'XF:UserConnectedAccount': \XF\Entity\UserConnectedAccount,
      *     'XF:UserGroup': \XF\Entity\UserGroup,
      *     'XF:UserGroupPromotion': \XF\Entity\UserGroupPromotion,
      *     'XF:Widget': \XF\Entity\Widget,

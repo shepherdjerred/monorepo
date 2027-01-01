@@ -2053,7 +2053,7 @@ parameters:
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
-			rawMessage: 'Only booleans are allowed in a negated boolean, XF\Entity\Attachment|XF\Entity\Forum|XF\Entity\Navigation|XF\Entity\Node|XF\Entity\Option|XF\Entity\Post|XF\Entity\Reaction|XF\Entity\Style|XF\Entity\StyleProperty|XF\Entity\StylePropertyGroup|XF\Entity\Template|XF\Entity\Thread|XF\Entity\User|XF\Entity\UserGroup|XF\Entity\UserGroupPromotion|XF\Entity\Widget|null given.'
+			rawMessage: 'Only booleans are allowed in a negated boolean, XF\Entity\Attachment|XF\Entity\ConnectedAccountProvider|XF\Entity\Forum|XF\Entity\Navigation|XF\Entity\Node|XF\Entity\Option|XF\Entity\Post|XF\Entity\Reaction|XF\Entity\Style|XF\Entity\StyleProperty|XF\Entity\StylePropertyGroup|XF\Entity\Template|XF\Entity\Thread|XF\Entity\User|XF\Entity\UserConnectedAccount|XF\Entity\UserGroup|XF\Entity\UserGroupPromotion|XF\Entity\Widget|null given.'
 			identifier: booleanNot.exprNotBoolean
 			count: 1
 			path: addon/Storm/Forum/Service/Configuration.php
@@ -2107,13 +2107,13 @@ parameters:
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
-			rawMessage: 'Parameter #1 $shortName of method XF\Mvc\Entity\Manager::create() expects ''XF:Attachment''|''XF:Forum''|''XF:Navigation''|''XF:Node''|''XF:Option''|''XF:Post''|''XF:Reaction''|''XF:Style''|''XF:StyleProperty''|''XF…''|''XF:Template''|''XF:Thread''|''XF:User''|''XF:UserGroup''|''XF:Widget'', string given.'
+			rawMessage: 'Parameter #1 $shortName of method XF\Mvc\Entity\Manager::create() expects ''XF:Attachment''|''XF…''|''XF:Forum''|''XF:Navigation''|''XF:Node''|''XF:Option''|''XF:Post''|''XF:Reaction''|''XF:Style''|''XF:StyleProperty''|''XF:Template''|''XF:Thread''|''XF:User''|''XF:UserGroup''|''XF:Widget'', string given.'
 			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Service/Configuration.php
 
 		-
-			rawMessage: 'Parameter #1 $shortName of method XF\Mvc\Entity\Manager::find() expects ''XF:Attachment''|''XF:Forum''|''XF:Navigation''|''XF:Node''|''XF:Option''|''XF:Post''|''XF:Reaction''|''XF:Style''|''XF:StyleProperty''|''XF…''|''XF:Template''|''XF:Thread''|''XF:User''|''XF:UserGroup''|''XF:Widget'', string given.'
+			rawMessage: 'Parameter #1 $shortName of method XF\Mvc\Entity\Manager::find() expects ''XF:Attachment''|''XF…''|''XF:Forum''|''XF:Navigation''|''XF:Node''|''XF:Option''|''XF:Post''|''XF:Reaction''|''XF:Style''|''XF:StyleProperty''|''XF:Template''|''XF:Thread''|''XF:User''|''XF:UserGroup''|''XF:Widget'', string given.'
 			identifier: argument.type
 			count: 1
 			path: addon/Storm/Forum/Service/Configuration.php

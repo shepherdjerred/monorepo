@@ -3,10 +3,18 @@
 // XenForo creates each XFCP_ class at runtime. It extends the class that
 // addon/Storm/Forum/_data/class_extensions.xml names.
 
+namespace Storm\Forum\ControllerPlugin {
+    class XFCP_Login extends \XF\ControllerPlugin\Login {}
+}
+
 namespace Storm\Forum\Entity {
     class XFCP_Thread extends \XF\Entity\Thread {}
 
     class XFCP_User extends \XF\Entity\User {}
+
+    class XFCP_UserAuth extends \XF\Entity\UserAuth {}
+
+    class XFCP_UserConnectedAccount extends \XF\Entity\UserConnectedAccount {}
 }
 
 namespace Storm\Forum\Pub\Controller {

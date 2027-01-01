@@ -171,6 +171,7 @@ class Thread extends Entity
  * @property int $conversations_unread
  * @property string $email
  * @property bool $is_admin
+ * @property bool $is_banned
  * @property bool $is_moderator
  * @property bool $is_staff
  * @property int $last_activity
@@ -180,6 +181,7 @@ class Thread extends Entity
  * @property array<string, mixed>|null $storm_minecraft_player
  * @property int $style_id
  * @property string $style_variation
+ * @property int $user_group_id
  * @property int $user_id
  * @property string $user_state
  * @property string $username
@@ -199,17 +201,29 @@ class User extends Entity
     public function getAvatarUrl(string $size, ?string $forceType = null, bool $canonical = false) {}
 }
 
+/** @property int $user_id */
 class UserAuth extends Entity
 {
     /** @return \XF\Authentication\AbstractAuth */
     public function getAuthenticationHandler() {}
 
-    public function authenticate(string $password): bool {}
+    /**
+     * @param string $password
+     * @return bool
+     */
+    public function authenticate($password) {}
 
     public function setPassword(string $password): void {}
 
     public function setNoPassword(): void {}
 }
+
+/**
+ * @property string $provider
+ * @property string $provider_key
+ * @property int $user_id
+ */
+class UserConnectedAccount extends Entity {}
 
 class UserGroup extends Entity {}
 
@@ -217,3 +231,5 @@ class UserGroup extends Entity {}
 class UserGroupPromotion extends Entity {}
 
 class Widget extends Entity {}
+
+class ConnectedAccountProvider extends Entity {}

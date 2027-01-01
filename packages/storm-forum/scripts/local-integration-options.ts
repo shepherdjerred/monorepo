@@ -33,6 +33,8 @@ export async function readIntegrationOptions(argv: readonly string[]) {
     upgradeFrom,
     exportDirectory: valueOf(argv, "--export-styles"),
     preview: argv.includes("--preview"),
+    // Runs only the Storm account sign-in cases. With --preview, keeps that forum open afterwards.
+    accountSignIn: argv.includes("--account-sign-in"),
     keepOnFailure: argv.includes("--keep-on-failure"),
   };
 }

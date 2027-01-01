@@ -33,6 +33,9 @@ final class XF
     /** @return \XF\Options */
     public static function options() {}
 
+    /** @return \XF\Session\Session */
+    public static function session() {}
+
     /** @return \XF\Entity\User */
     public static function visitor() {}
 

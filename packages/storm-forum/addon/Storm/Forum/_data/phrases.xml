@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <phrases>
   <phrase title="permission_general_stormViewStaffStats" version_id="4011470" version_string="4.1.14"><![CDATA[View Storm staff statistics and evidence]]></phrase>
+  <phrase title="con_acc.storm_account" version_id="4011870" version_string="4.1.18"><![CDATA[Storm account]]></phrase>
+  <phrase title="con_acc_desc.storm_account" version_id="4011870" version_string="4.1.18"><![CDATA[Your account on account.ts-mc.net.]]></phrase>
 </phrases>

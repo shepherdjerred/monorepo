@@ -1,13 +1,31 @@
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { rm } from "node:fs/promises";
+import { capture } from "./capture.ts";
 import { readIntegrationOptions } from "./local-integration-options.ts";
+import {
+  accountSignInEnvironment,
+  prepareAccountSignIn,
+  runAccountSignInCases,
+} from "./local-integration-account.ts";
+import { checkStyles, preparePreview } from "./local-integration-preview.ts";
+import { startWeb, untilInterrupted } from "./local-integration-web.ts";
 import { upgradeInstalledForum } from "./local-integration-upgrade.ts";
 
-const { upload, upgradeFrom, exportDirectory, preview, keepOnFailure } =
-  await readIntegrationOptions(Bun.argv);
+const {
+  upload,
+  upgradeFrom,
+  exportDirectory,
+  preview,
+  accountSignIn,
+  keepOnFailure,
+} = await readIntegrationOptions(Bun.argv);
 const suffix = randomBytes(4).toString("hex");
+const accountEnvironment: Record<string, string> = accountSignIn
+  ? accountSignInEnvironment()
+  : {};
 let succeeded = false;
+let scratch: string | undefined;
 const network = `storm-forum-test-${suffix}`;
 const db = `${network}-db`;
 const app = `${network}-app`;
@@ -26,21 +44,12 @@ const env = {
   MAIL_SMTP_USERNAME: "local-test",
   MAIL_SMTP_PASSWORD: randomBytes(32).toString("hex"),
   STORM_FORUM_MINECRAFT_LINK_TOKEN: randomBytes(32).toString("base64url"),
+  ...accountEnvironment,
   TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
 };
 const run = async (args: string[]) => {
-  const child = Bun.spawn(["docker", ...args], {
-    env,
-    stdout: "pipe",
-    stderr: "pipe",
-    windowsHide: true,
-  });
-  const [out, err, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
+  const { out, err, code } = await capture(["docker", ...args], env);
   if (
     code !== 0 ||
     /An exception occurred:|Fatal error:|An unexpected error occurred/.test(
@@ -55,6 +64,7 @@ const run = async (args: string[]) => {
       env.MAIL_SMTP_PASSWORD,
       env.STORM_FORUM_MINECRAFT_LINK_TOKEN,
       env.TURNSTILE_SECRET_KEY,
+      ...Object.values(accountEnvironment),
     ]) {
       diagnostics = diagnostics.replaceAll(value, "<redacted>");
     }
@@ -140,7 +150,7 @@ try {
     throw new Error("Disposable database startup failed");
   }
   const credentials = Object.keys(env).flatMap((k) =>
-    /^(?:DB_|ADMIN_|FORUM_URL|MAIL_SMTP_|TURNSTILE_|STORM_FORUM_MINECRAFT_LINK_TOKEN$)/.test(
+    /^(?:DB_|ADMIN_|FORUM_URL|MAIL_SMTP_|TURNSTILE_|STORM_FORUM_ACCOUNT_|FIXTURE_|STORM_FORUM_MINECRAFT_LINK_TOKEN$)/.test(
       k,
     )
       ? ["-e", k]
@@ -155,7 +165,8 @@ try {
     "--network",
     network,
     ...credentials,
-    ...(preview ? ["-p", "127.0.0.1:18796:8080"] : []),
+    ...(preview || accountSignIn ? ["-p", "127.0.0.1:18796:8080"] : []),
+    ...(accountSignIn ? ["-p", "127.0.0.1:18797:18797"] : []),
     "-v",
     "/app/forum",
     "-v",
@@ -272,102 +283,27 @@ try {
     "--max-execution-time",
     "50",
   ]);
-  process.stdout.write(
-    await runNativePhp("/opt/storm-forum/test/integration.php"),
-  );
-  process.stdout.write(
-    await run([
-      "exec",
-      app,
-      "bun",
-      "/opt/storm-forum/test/release-preflight.ts",
-    ]),
-  );
-  process.stdout.write(await runNativePhp("/opt/storm-forum/test/portal.php"));
-  process.stdout.write(
-    await runNativePhp("/opt/storm-forum/test/minecraft-endpoint.php"),
-  );
-  process.stdout.write(
-    await run([
-      "exec",
-      "-w",
-      "/app/forum",
-      app,
-      "php",
-      "/opt/storm-forum/test/history.php",
-    ]),
-  );
-  await run([
-    "exec",
-    "-d",
-    app,
-    "bun",
-    "/opt/storm-forum/test/smtp-fixture.ts",
-  ]);
-  process.stdout.write(
-    await runNativePhp("/opt/storm-forum/test/accounts.php"),
-  );
-  process.stdout.write(
-    await runNativePhp("/opt/storm-forum/test/minecraft-link.php"),
-  );
-  process.stdout.write(
-    await runNativePhp("/opt/storm-forum/test/recovery-step.php"),
-  );
-  process.stdout.write(
-    await run([
-      "exec",
-      "-w",
-      "/app/forum",
-      app,
-      "php",
-      "/opt/storm-forum/test/mail.php",
-    ]),
-  );
-  if (exportDirectory !== undefined || preview) {
-    // Build from tracked theme source against this disposable licensed installation.
-    await run(["exec", app, "mkdir", "-p", "/app/forum/vendor"]);
-    const themeBuildCommand = [
-      "exec",
-      "-w",
-      "/app/forum",
-      app,
-      "php",
-      "/opt/storm-forum/test/theme-build.php",
-    ];
-    const firstBuild = await run(themeBuildCommand);
-    const exportStyles = async (prefix: string) => {
-      if (exportDirectory === undefined) return;
-      await mkdir(path.resolve(exportDirectory), { recursive: true });
-      for (const mode of ["light", "dark"]) {
-        await run([
-          "cp",
-          `${app}:/app/forum/vendor/flexile-storm-${mode}.zip`,
-          path.resolve(exportDirectory, `${prefix}flexile-storm-${mode}.zip`),
-        ]);
-      }
-    };
-    await exportStyles("first-");
-    const repeatBuild = await run(themeBuildCommand);
-    await exportStyles("");
-    if (firstBuild !== repeatBuild) {
-      throw new Error(
-        `Native style archives changed across repeated builds:\n${firstBuild}\n${repeatBuild}`,
-      );
-    }
-    process.stdout.write(repeatBuild);
+  if (accountSignIn) {
+    await prepareAccountSignIn(run, app);
+    scratch = await startWeb(run, { app, web, accountSignIn });
+    await runAccountSignInCases(run, app);
+  } else {
+    process.stdout.write(
+      await runNativePhp("/opt/storm-forum/test/integration.php"),
+    );
     process.stdout.write(
       await run([
         "exec",
         app,
         "bun",
-        "/opt/storm-forum/test/release-installation.ts",
+        "/opt/storm-forum/test/release-preflight.ts",
       ]),
     );
     process.stdout.write(
-      await runNativePhp("/opt/storm-forum/test/styles.php"),
+      await runNativePhp("/opt/storm-forum/test/portal.php"),
     );
     process.stdout.write(
-      await runNativePhp("/opt/storm-forum/runtime/recovery-verify.php"),
+      await runNativePhp("/opt/storm-forum/test/minecraft-endpoint.php"),
     );
     process.stdout.write(
       await run([
@@ -376,95 +312,59 @@ try {
         "/app/forum",
         app,
         "php",
-        "/opt/storm-forum/test/presentation.php",
+        "/opt/storm-forum/test/history.php",
       ]),
     );
-  }
-  process.stdout.write(
-    await runNativePhp("/opt/storm-forum/test/announcement.php"),
-  );
-  if (preview) {
-    await run([
-      "exec",
-      "-w",
-      "/app/forum",
-      app,
-      "php",
-      "/opt/storm-forum/test/preview.php",
-    ]);
-    await run(["exec", app, "mkdir", "-p", "/app/forum/styles/storm/gameplay"]);
-    for (const [source, target] of [
-      ["../dist/minecraft.js", "styles/storm/minecraft.js"],
-      ["../assets/analytics.js", "styles/storm/analytics.js"],
-      ["../dist/keyboard.js", "styles/storm/keyboard.js"],
-      ["../dist/errors.js", "styles/storm/errors.js"],
-      ["../assets/pinterest.js", "styles/storm/pinterest.js"],
-      ["../../storm-theme/assets/.", "styles/storm/"],
-      ["../../storm-theme/dist/browser.js", "styles/storm/browser.js"],
-      ["../../storm-theme/assets/brand/favicon.ico", "favicon.ico"],
-      ["../../storm-theme/assets/brand/icon-180.png", "apple-touch-icon.png"],
-    ] as const) {
-      await run([
-        "cp",
-        source.endsWith("/.")
-          ? `${path.resolve(import.meta.dirname, source)}/.`
-          : path.resolve(import.meta.dirname, source),
-        `${app}:/app/forum/${target}`,
-      ]);
-    }
-    await run([
-      "cp",
-      `${path.resolve(import.meta.dirname, "../assets/gameplay")}/.`,
-      `${app}:/app/forum/styles/storm/gameplay/`,
-    ]);
-    await run(["exec", app, "mkdir", "-p", "/app/forum/data/storm-history"]);
-    await run([
-      "cp",
-      `${path.resolve(import.meta.dirname, "../assets/history")}/.`,
-      `${app}:/app/forum/data/storm-history/`,
-    ]);
     await run([
       "exec",
       "-d",
       app,
-      "php-fpm",
-      "--fpm-config",
-      "/opt/storm-forum/runtime/fpm.conf",
+      "bun",
+      "/opt/storm-forum/test/smtp-fixture.ts",
     ]);
-    await run([
-      "run",
-      "-d",
-      "--rm",
-      "--name",
-      web,
-      "--network",
-      `container:${app}`,
-      "--volumes-from",
-      app,
-      "-v",
-      `${path.resolve(import.meta.dirname, "../runtime/nginx.conf")}:/etc/nginx/nginx.conf:ro`,
-      "--user",
-      "1000:1000",
-      "--entrypoint",
-      "nginx",
-      "nginx:1.31.6-alpine@sha256:df221db836e1754089190208cee7eeda94f233197056426eda74a43ab1abeac2",
-      "-g",
-      "daemon off;",
-    ]);
+    process.stdout.write(
+      await runNativePhp("/opt/storm-forum/test/accounts.php"),
+    );
+    process.stdout.write(
+      await runNativePhp("/opt/storm-forum/test/minecraft-link.php"),
+    );
+    process.stdout.write(
+      await runNativePhp("/opt/storm-forum/test/recovery-step.php"),
+    );
     process.stdout.write(
       await run([
         "exec",
+        "-w",
+        "/app/forum",
         app,
-        "bun",
-        "/opt/storm-forum/test/minecraft-link-http.ts",
+        "php",
+        "/opt/storm-forum/test/mail.php",
       ]),
     );
+    if (exportDirectory !== undefined || preview) {
+      await checkStyles(run, app, exportDirectory);
+    }
     process.stdout.write(
-      `Local Flexile portal preview: http://127.0.0.1:18796 · application container ${app} · Ctrl-C cleans up.\n`,
+      await runNativePhp("/opt/storm-forum/test/announcement.php"),
     );
-    await new Promise<void>((done) => {
-      process.once("SIGINT", done);
-    });
+    if (preview) {
+      await preparePreview(run, app);
+      await startWeb(run, { app, web, accountSignIn });
+      process.stdout.write(
+        await run([
+          "exec",
+          app,
+          "bun",
+          "/opt/storm-forum/test/minecraft-link-http.ts",
+        ]),
+      );
+      process.stdout.write(
+        `Local Flexile portal preview: http://127.0.0.1:18796 · application container ${app} · Ctrl-C cleans up.\n`,
+      );
+    }
+  }
+  if (preview) {
+    await untilInterrupted();
   }
   succeeded = true;
 } finally {
@@ -482,5 +382,6 @@ try {
       await cleanup.exited;
     }
     await run(["network", "rm", network]);
+    if (scratch !== undefined) await rm(scratch, { recursive: true });
   }
 }
