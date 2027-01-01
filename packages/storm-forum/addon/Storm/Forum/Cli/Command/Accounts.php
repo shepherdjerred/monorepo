@@ -35,7 +35,7 @@ final class Accounts extends \XF\Cli\Command\AbstractCommand
             || strtolower($target->username) !== 'jerred' || $target->email === '' || $target->user_state !== 'valid') {
             throw new \RuntimeException('Production account migration targets do not match the reviewed identities.');
         }
-        if ($entry['userId'] === $target->user_id && !empty($entry['claimed'])) {
+        if ($entry['userId'] === $target->user_id && ($entry['claimed'] ?? false) === true) {
             $output->writeln('Historical RiotShielder identity already belongs to jerred.');
             return 0;
         }

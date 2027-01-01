@@ -10,6 +10,8 @@ includes:
   - node_modules/.composer/ergebnis/phpstan-rules/rules.neon
   - node_modules/.composer/spaze/phpstan-disallowed-calls/extension.neon
   - node_modules/.composer/spaze/phpstan-disallowed-calls/disallowed-dangerous-calls.neon
+  - node_modules/.composer/spaze/phpstan-disallowed-calls/disallowed-insecure-calls.neon
+  - node_modules/.composer/spaze/phpstan-disallowed-calls/disallowed-loose-calls.neon
   - phar://phpstan.phar/conf/bleedingEdge.neon
   - phpstan-baseline.neon
 parameters:
@@ -49,12 +51,24 @@ parameters:
   reportIgnoresWithoutComments: true
   checkUninitializedProperties: true
   checkBenevolentUnionTypes: true
+  checkTooWideReturnTypesInProtectedAndPublicMethods: true
+  checkMissingCallableSignature: true
+  checkFunctionNameCase: true
+  checkInternalClassCaseSensitivity: true
+  rememberPossiblyImpureFunctionValues: true
+  reportAlwaysTrueInLastCondition: true
+  reportWrongPhpDocTypeInVarTag: true
+  reportAnyTypeWideningInVarTag: true
   reportPossiblyNonexistentGeneralArrayOffset: true
   reportPossiblyNonexistentConstantArrayOffset: true
   ergebnis:
     # The default enables all its rules, among them "no class may extend".
     allRules: false
     declareStrictTypes:
+      enabled: true
+    finalInAbstractClass:
+      enabled: true
+    noAssignByReference:
       enabled: true
     noCompact:
       enabled: true
@@ -64,6 +78,21 @@ parameters:
       enabled: true
     noPhpstanIgnore:
       enabled: true
+    noReturnByReference:
+      enabled: true
+    noSwitch:
+      enabled: true
+    privateInFinalClass:
+      enabled: true
+  disallowedFunctionCalls:
+    - function:
+        - 'exec()'
+        - 'passthru()'
+        - 'pcntl_exec()'
+        - 'popen()'
+        - 'shell_exec()'
+        - 'system()'
+      message: 'shell execution is disallowed; use proc_open() with an argv array if a subprocess is required'
   disallowedSuperglobals:
     - superglobal:
         - $_GET

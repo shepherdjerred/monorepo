@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Storm\Forum\Service\ErrorBoundary;
 use Storm\Forum\Service\ErrorDetails;
 
 require_once dirname(__DIR__) . '/addon/Storm/Forum/Service/ErrorBoundary.php';

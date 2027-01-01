@@ -36,7 +36,7 @@ $previousOrder = null;
 foreach ($sharedNavigation['tabs'] as $tab) {
     $nav = $app->em()->find('XF:Navigation', $tab['id']);
     $check($nav !== null && $nav->enabled && $nav->parent_navigation_id === '' && $nav->getMasterPhrase()->phrase_text === $tab['title'], 'Shared navigation tab differs: ' . $tab['id']);
-    if (empty($tab['native'])) {
+    if (($tab['native'] ?? false) !== true) {
         $link = isset($tab['forumRoute']) ? "{{ link('" . $tab['forumRoute'] . "') }}" : $tab['href'];
         $check(($nav->type_config['link'] ?? null) === $link, 'Managed navigation link differs: ' . $tab['id']);
     }

@@ -118,7 +118,7 @@ final class History extends \XF\Cli\Command\AbstractCommand
                         if (!$canonical || !$app->em()->find('XF:User', HistoryRecords::id($canonical['userId']) ?? 0)) {
                             throw new \RuntimeException('Explicit canonical identity is missing');
                         }
-                        $users[$id] = ['userId' => $canonical['userId'], 'slugs' => $item['slugs'], 'aliases' => $item['aliases'], 'metadataHash' => self::profileHash($item), 'claimed' => !empty($canonical['claimed'])];
+                        $users[$id] = ['userId' => $canonical['userId'], 'slugs' => $item['slugs'], 'aliases' => $item['aliases'], 'metadataHash' => self::profileHash($item), 'claimed' => ($canonical['claimed'] ?? false) === true];
                         $app->registry()->set('stormForumHistoricalUsers', $users);
                         $db->commit();
                         continue;

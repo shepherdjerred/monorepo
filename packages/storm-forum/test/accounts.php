@@ -33,7 +33,7 @@ $merger = $app->service('XF:User\Merge');
 $check($merger instanceof Storm\Forum\Service\UserMerge, 'Native ACP/job merge bypasses the archive integration');
 $merger->setSource($source)->setTarget($source);
 $merger->merge();
-$check(empty($app->registry()->get('stormForumHistoricalUsers')[1]['claimed']), 'A self merge claimed an archive');
+$check(($app->registry()->get('stormForumHistoricalUsers')[1]['claimed'] ?? false) !== true, 'A self merge claimed an archive');
 $rejected = false;
 try {
     $merger = $app->service('XF:User\Merge');
