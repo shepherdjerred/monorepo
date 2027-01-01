@@ -599,6 +599,8 @@
     "packages/storm-forum": {
       "entry": [
         "scripts/*.ts",
+        "test/account-signin-http.ts",
+        "test/fake-storm-account.ts",
         "test/release-preflight.ts",
         "test/release-installation.ts",
         "test/minecraft-link-http.ts",
