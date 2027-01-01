@@ -28,6 +28,7 @@ import {
   ListSchema,
   NoteSchema,
   RequesterHistorySchema,
+  ScoutReplyDeliveryPermissionSchema,
   SuggestLinkSchema,
   TriageSchema,
   WatchSchema,
@@ -268,10 +269,12 @@ const adapters = router({
     }),
   checkDelivery: publicProcedure
     .input(DeliveryCheckSchema)
+    .output(z.union([z.boolean(), ScoutReplyDeliveryPermissionSchema]))
     .query(async ({ ctx, input }) => {
       requireDeliveryAdapter(ctx.identity, input);
       await requireRepliesEnabled(ctx);
-      return perform(() => ctx.store.checkDelivery(input));
+      const permission = await perform(() => ctx.store.checkDelivery(input));
+      return input.includeMute === true ? permission : permission === "ready";
     }),
   updateDelivery: publicProcedure
     .input(DeliveryUpdateSchema)

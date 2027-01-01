@@ -159,8 +159,17 @@ export const DeliveryCheckSchema = adapterScope
     channel: z.literal("scout-discord"),
     id: z.uuid(),
     attemptId: z.uuid(),
+    includeMute: z.literal(true).optional(),
   })
   .strict();
+export const ScoutReplyDeliveryPermissionSchema = z.enum([
+  "ready",
+  "muted",
+  "stale",
+]);
+export type ScoutReplyDeliveryPermission = z.infer<
+  typeof ScoutReplyDeliveryPermissionSchema
+>;
 export const DeliveryUpdateSchema = adapterScope
   .extend({
     id: z.uuid(),

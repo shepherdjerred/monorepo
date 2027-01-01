@@ -343,6 +343,7 @@ export class SupportStore extends CaseWrites {
   checkDelivery(input: z.output<typeof DeliveryCheckSchema>) {
     return checkDelivery(this.db, input);
   }
+
   updateDelivery(input: z.output<typeof DeliveryUpdateSchema>) {
     return updateDelivery(this.db, input);
   }

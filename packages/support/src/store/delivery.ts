@@ -5,6 +5,7 @@ import {
   type DeliveryCheckSchema,
   type DeliveryClaimSchema,
   type DeliveryWork,
+  type ScoutReplyDeliveryPermission,
   type DeliveryUpdateSchema,
   type WriteReceipt,
 } from "@shepherdjerred/ops-model/support/contract.ts";
@@ -127,19 +128,20 @@ export async function claimDelivery(
 export async function checkDelivery(
   db: PrismaClient,
   input: z.output<typeof DeliveryCheckSchema>,
-): Promise<boolean> {
-  const current = await db.supportDelivery.findFirst({
-    where: {
-      ...deliveryScope(input),
-      id: input.id,
-      attemptId: input.attemptId,
-      state: "sending",
-      // Leave enough of the lease for the bounded Scout send.
-      claimedAt: { gt: new Date(Date.now() - claimTimeoutMs + 30_000) },
-    },
-    select: { id: true },
-  });
-  return current !== null;
+): Promise<ScoutReplyDeliveryPermission> {
+  // Read the mute and lease in one snapshot, leaving time for the bounded send.
+  const minimumClaimTime = new Date(Date.now() - claimTimeoutMs + 30_000);
+  const [current] = await db.$queryRaw<{ muted: boolean | null }[]>`
+    SELECT policy."muted" FROM "support_deliveries" AS delivery
+    LEFT JOIN "scout_sender_policy" AS policy USING ("environment", "requester_id")
+    WHERE (delivery."product", delivery."environment", delivery."channel")
+      = (${input.product}, ${input.environment}, ${input.channel})
+      AND delivery."id" = ${input.id}::uuid
+      AND delivery."attempt_id" = ${input.attemptId}::uuid
+      AND delivery."state" = 'sending'
+      AND delivery."claimed_at" > ${minimumClaimTime}`;
+  if (current === undefined) return "stale";
+  return current.muted === true ? "muted" : "ready";
 }
 
 async function settleDelivery(

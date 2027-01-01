@@ -158,11 +158,13 @@ export async function drainConfiguredScoutReply(
         { ...scope, requestId, workerId: "scout-support-delivery" },
         options(),
       ),
-    check: ({ id, attemptId }, deadline) =>
-      adapter.checkDelivery.query(
+    check: async ({ id, attemptId }, deadline) => {
+      const permission = await adapter.checkDelivery.query(
         { ...scope, id, attemptId },
         { signal: AbortSignal.any([options().signal, deadline]) },
-      ),
+      );
+      return z.boolean().parse(permission);
+    },
     settle: async (receipt) => {
       await adapter.updateDelivery.mutate({ ...scope, ...receipt }, options());
     },
