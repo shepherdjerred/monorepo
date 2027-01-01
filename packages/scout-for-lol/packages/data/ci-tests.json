@@ -4,6 +4,12 @@
   "steps": [
     {
       "runner": "vitest"
+    },
+    {
+      "runner": "vitest",
+      "name": "property",
+      "tier": "extended",
+      "args": ["--dir", "src", ".property.test.ts"]
     }
   ]
 }

@@ -17,6 +17,7 @@
     "migrate:deploy": "bun src/migrate.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "typecheck": "bunx --no-install @typescript/native --noEmit",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture"
   },
@@ -40,6 +41,7 @@
     "@types/react": "catalog:",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitest/coverage-istanbul": "catalog:",
+    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

@@ -8,6 +8,12 @@
     },
     {
       "runner": "vitest",
+      "name": "property",
+      "tier": "extended",
+      "args": ["--dir", "src", ".property.test.ts"]
+    },
+    {
+      "runner": "vitest",
       "name": "integration",
       "tier": "extended",
       "args": ["--dir", "src", ".integration.test.ts"]
