@@ -47,9 +47,18 @@ mise exec -- gradle --write-verification-metadata sha256 build
 
 The jar is `plugin/dist/build/libs/TheStorm.jar`.
 
+For a focused edit, name the Gradle project and test class directly. For
+example, from `plugin/`, run
+`mise exec -- gradle :shards:test --tests '*ShardsConfigTest'` after changing
+the shipped shards configuration. To verify the entire plugin or client
+chain independently, use `bunx turbo run lint:plugin --filter=@shepherdjerred/the-storm`
+or `bunx turbo run lint:client --filter=@shepherdjerred/the-storm` from the repo root.
+
 The plugin and client use Gradle's local build cache. Both load
 `plugin/gradle/build-cache.settings.gradle.kts` so a plugin edit can reuse
-unchanged client tasks. In CI, `GRADLE_BUILD_CACHE_URL` enables the shared
+unchanged client tasks. For the scoped Turbo commands above, the toolkit
+wrapper brokers `GRADLE_BUILD_CACHE_READER` for read-only access to the
+homelab cache. In CI, `GRADLE_BUILD_CACHE_URL` enables the shared
 `ci-cache` service. It requires `GRADLE_BUILD_CACHE_USERNAME` and exactly one
 of the read or write passwords. Only the writer can publish entries. See
 [CI pipeline shape](https://wiki.sjer.red/explanation/ci-pipeline-shape/) for
@@ -171,11 +180,11 @@ mise exec -- gradle :sndbots:simulationTest
 Tag a new test `simulation` when it plays whole matches or long scenarios
 rather than checking one unit of behavior.
 
-CI splits the remaining suites into two Turbo chains with separate cache keys.
-The JVM chain (`build`, `typecheck:jvm`, `lint:jvm`, `test:ci:jvm`) hashes only
-the files Gradle reads, so unrelated TypeScript packages never re-run it. The
-TypeScript tools chain (`typecheck:ts`, `lint:ts`, `test:ci:tools`) keeps the
-workspace dependencies its imports need.
+The plugin and client each run build, typecheck and lint in order under
+separate Turbo cache keys. Changes to shared build logic or the client wire
+codec invalidate both chains. The JVM suite (`test:ci:jvm`) waits for both.
+The TypeScript tools chain (`typecheck:ts`, `lint:ts`, `test:ci:tools`) keeps
+the workspace dependencies its imports need.
 
 The disposable fixture plugin enables before TheStorm to prepare its synthetic
 worlds. It releases shared plugin resources on TheStorm's disable event, before

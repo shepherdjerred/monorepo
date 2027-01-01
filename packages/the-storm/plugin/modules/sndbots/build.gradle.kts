@@ -63,21 +63,21 @@ fun Test.rwfbotsFixtures() {
       .file(shippedConfig)
       .withPropertyName("shippedConfig")
       .withPathSensitivity(PathSensitivity.RELATIVE)
-  systemProperty("thestorm.rwfbots.personalities", shippedPersonalities.absolutePath)
+  systemProperty("thestorm.rwfbots.personalities", shippedPersonalities.relativeTo(workingDir).path)
   inputs
       .file(trainingYardNav)
       .withPropertyName("trainingYardNav")
       .withPathSensitivity(PathSensitivity.RELATIVE)
-  systemProperty("thestorm.rwfbots.config", shippedConfig.absolutePath)
-  systemProperty("thestorm.rwfbots.trainingYardNav", trainingYardNav.absolutePath)
+  systemProperty("thestorm.rwfbots.config", shippedConfig.relativeTo(workingDir).path)
+  systemProperty("thestorm.rwfbots.trainingYardNav", trainingYardNav.relativeTo(workingDir).path)
   inputs
       .files(stuckSpotNavs)
       .withPropertyName("stuckSpotNavs")
       .withPathSensitivity(PathSensitivity.RELATIVE)
-  systemProperty("thestorm.rwfbots.shippedMaps", shippedMaps.absolutePath)
+  systemProperty("thestorm.rwfbots.shippedMaps", shippedMaps.relativeTo(workingDir).path)
   systemProperty(
       "thestorm.rwfbots.actorParity",
-      layout.buildDirectory.dir("actor-parity").get().asFile.absolutePath,
+      layout.buildDirectory.dir("actor-parity").get().asFile.relativeTo(workingDir).path,
   )
 }
 

@@ -4,6 +4,9 @@ plugins { id("storm.module-conventions") }
 val shippedConfig = file("../../../server/owned/plugins/TheStorm/shards.yml")
 
 tasks.test {
-  inputs.file(shippedConfig).withPropertyName("shippedConfig")
-  systemProperty("thestorm.shards.config", shippedConfig.absolutePath)
+  inputs
+      .file(shippedConfig)
+      .withPropertyName("shippedConfig")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+  systemProperty("thestorm.shards.config", shippedConfig.relativeTo(workingDir).path)
 }

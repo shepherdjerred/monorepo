@@ -317,7 +317,7 @@ describe("checkRetiredServices git integration", () => {
 
       await writeFile(
         path.join(dir, "allowed.ts"),
-        "export const dsn = process.env.BUGSINK_DSN;\n",
+        "// naïve résumé — bUgSiNk_DsN\n",
       );
       await writeFile(
         path.join(dir, "clean.ts"),

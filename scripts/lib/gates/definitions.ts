@@ -46,8 +46,8 @@ export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
     "bun run check-test-standardization, then fix each violation it names",
   ],
   ["ruff", "bun run ruff, then fix the Python findings"],
-  ["quality-ratchet", "bun run quality-ratchet"],
   ["jscpd", "bun run jscpd, then share the duplicated code"],
+  // --ci runs the full quality ratchet plus the Temporal mail check.
   ["check-suppressions", "bun run check-suppressions"],
   ["check-config-suppressions", "bun run check-config-suppressions"],
   ["check-language-coverage", "bun run check-language-coverage"],

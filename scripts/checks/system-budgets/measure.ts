@@ -58,7 +58,7 @@ function workspaceDependencies(
 }
 
 /** The deepest workspace holding a path, so nested workspaces count once. */
-function workspaceOf(
+export function workspaceOf(
   file: string,
   workspaces: readonly string[],
 ): string | undefined {

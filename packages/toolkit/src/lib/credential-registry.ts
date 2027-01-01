@@ -40,6 +40,7 @@ const HOMEASSISTANT_ITEM = "42fn7x3zaemfenz35en27thw5u";
 const STORM_DISCORD_ITEM = "yqp25gif2grm5gkg6l44e6vmxy";
 const FLAGS_ITEM = "flags-auth";
 const CI_TURBO_CACHE_ITEM = "Woodpecker Turbo Cache Credentials";
+const CI_GRADLE_CACHE_ITEM = "mgrgtspxfe4yomgfj47bzglwme";
 const GRAFANA_API_TOKEN_ITEM = "Grafana API token";
 // Title contains `/` ("Cloudflare API Token (cf CLI - read/write)"), which
 // breaks op:// path parsing; keep the item ID until the item is renamed.
@@ -266,6 +267,10 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
   TURBO_TOKEN: opCred(
     "Homelab ci-cache Turborepo remote cache bearer token",
     `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM}/TURBO_TOKEN`,
+  ),
+  GRADLE_BUILD_CACHE_READER: opCred(
+    "Read-only Storm Gradle cache access for developer builds",
+    `${HOMELAB_VAULT_REF}/${CI_GRADLE_CACHE_ITEM}/GRADLE_BUILD_CACHE_READ_PASSWORD`,
   ),
   TURBO_REMOTE_CACHE_SIGNATURE_KEY: opCred(
     "Homelab ci-cache Turborepo trusted artifact HMAC-SHA256 signing key",

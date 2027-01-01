@@ -160,7 +160,7 @@ pre-commit:
 
                 - name: jscpd
                   glob: "{{packages,scripts,ci,typings}/**/*.{astro,bash,cjs,cs,css,go,java,js,jsx,kt,kts,lua,mjs,php,ps1,psm1,py,pyi,rs,scss,sh,swift,ts,tsx,zsh},.jscpd*.json}"
-                  run: bun scripts/tools/jscpd/index.ts
+                  run: bunx --no-install turbo run jscpd --filter=// --concurrency=2 --output-logs=errors-only
 
                 - name: check-agent-guidance
                   glob: "**/*"
