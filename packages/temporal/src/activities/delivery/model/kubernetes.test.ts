@@ -7,7 +7,11 @@ import { deliveryOperationId } from "@shepherdjerred/delivery/operation-id";
 import { argoApplication } from "#lib/delivery/model/step-testing.ts";
 import { withLeaseLoss } from "#lib/delivery/model/effect-signal.ts";
 import { forumDetail } from "#lib/delivery/model/forum-testing.ts";
-import { artifact, detail } from "#lib/delivery/model/testing.ts";
+import {
+  artifact,
+  detail,
+  mediaSchemaImageFixture,
+} from "#lib/delivery/model/testing.ts";
 import type * as Activity from "@temporalio/activity";
 import type * as ArgoClient from "#lib/delivery/argo-client.ts";
 import type * as Argocd from "#activities/delivery/argocd.ts";
@@ -1307,6 +1311,114 @@ describe("tracked worker compatibility (AI-833)", () => {
     } finally {
       fetchSpy.mockRestore();
     }
+  });
+});
+
+function mediaSelection(
+  generation: string | undefined,
+  compatibleApi: boolean,
+  compatibleWorker: boolean,
+) {
+  const initial = fixture();
+  const registryBodies = new Map<string, string>();
+  const recipe = {
+    ...initial.recipe,
+    steps: initial.recipe.steps.filter(({ kind }) => kind !== "forum-bundle"),
+  };
+  const current = DeploymentDetailSchema.parse({
+    ...initial.current,
+    deployment: {
+      ...initial.current.deployment,
+      serviceId: "media",
+      environmentId: "media/prod",
+    },
+    configuration: {
+      ...initial.current.configuration,
+      content:
+        generation === undefined ? {} : { mediaSchemaGeneration: generation },
+    },
+    versionSet: {
+      ...initial.current.versionSet,
+      serviceId: "media",
+      components: {
+        ...initial.current.versionSet.components,
+        "image:media": mediaSchemaImageFixture(
+          registryBodies,
+          "media",
+          compatibleApi,
+        ),
+        "image:temporal-worker": mediaSchemaImageFixture(
+          registryBodies,
+          "temporal-worker",
+          compatibleWorker,
+        ),
+      },
+    },
+  });
+  vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const body = registryBodies.get(decodeURIComponent(url.pathname));
+    if (body === undefined)
+      throw new Error(`Unexpected OCI request ${url.pathname}`);
+    return Promise.resolve(new Response(body));
+  });
+  return { current, recipe };
+}
+
+describe("Media schema compatibility", () => {
+  afterEach(() => {
+    if (vi.isMockFunction(globalThis.fetch))
+      vi.mocked(globalThis.fetch).mockRestore();
+  });
+  test.each([
+    ["image:media", false, true],
+    ["image:temporal-worker", true, false],
+  ])(
+    "refuses a legacy %s before reading or writing Argo",
+    async (component, api, worker) => {
+      const { current, recipe } = mediaSelection("2", api, worker);
+      const error = await refusal(
+        applySafety(current, recipe, "step-apply-safety"),
+      );
+      expect(error).toMatchObject({
+        type: "DeliveryApplySafetyRefused",
+        nonRetryable: true,
+      });
+      expect(calls.stages.at(-1)?.receipt).toMatchObject({
+        evidence: [
+          {
+            summary: expect.stringContaining(
+              `requires ${component} with red.sjer.delivery.media-schema-generations including 2`,
+            ),
+          },
+        ],
+      });
+      expect(calls.events).not.toContain("read");
+      expect(calls.events).not.toContain("write");
+      expect(calls.stages.map(({ status }) => status)).toEqual([
+        "running",
+        "failed",
+      ]);
+      expect(calls.updates).toHaveLength(0);
+    },
+  );
+
+  test.each([
+    ["compatible pair", "2", true],
+    ["pre-generation release", undefined, false],
+  ])("applies a %s", async (_description, generation, compatible) => {
+    const { current, recipe } = mediaSelection(
+      generation,
+      compatible,
+      compatible,
+    );
+    calls.reads = [null];
+    await applySafety(current, recipe, "step-apply-safety");
+    expect(calls.events).toContain("write");
+    expect(calls.stages.map(({ status }) => status)).toEqual([
+      "running",
+      "succeeded",
+    ]);
   });
 });
 

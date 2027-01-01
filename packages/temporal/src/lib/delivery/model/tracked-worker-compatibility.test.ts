@@ -5,7 +5,7 @@ import { requireModelRecipe } from "./recipe.ts";
 import {
   FEATURE_FLAGS_MODES_LABEL,
   FLAGS_CUTOVER_SOURCE_REVISION,
-  TrackedWorkerCompatibilityError,
+  ApplicationArtifactCompatibilityError,
   assertTrackedWorkerCompatibility,
 } from "./tracked-worker-compatibility.ts";
 
@@ -193,7 +193,7 @@ describe("tracked Temporal worker compatibility (AI-833)", () => {
     ]);
     await expect(
       assertTrackedWorkerCompatibility(current, recipe, tgz),
-    ).rejects.toThrow(TrackedWorkerCompatibilityError);
+    ).rejects.toThrow(ApplicationArtifactCompatibilityError);
     await expect(
       assertTrackedWorkerCompatibility(current, recipe, tgz),
     ).rejects.toThrow(
@@ -258,7 +258,7 @@ describe("tracked Temporal worker compatibility (AI-833)", () => {
       assertTrackedWorkerCompatibility(current, recipe, tgz, async () => ({
         [FEATURE_FLAGS_MODES_LABEL]: "static,disabled",
       })),
-    ).rejects.toThrow(TrackedWorkerCompatibilityError);
+    ).rejects.toThrow(ApplicationArtifactCompatibilityError);
     await expect(
       assertTrackedWorkerCompatibility(current, recipe, tgz, async () => ({
         [FEATURE_FLAGS_MODES_LABEL]: "flags,static,disabled",

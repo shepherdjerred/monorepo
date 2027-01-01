@@ -73,6 +73,7 @@ ENV VERSION=${VERSION} \
     MEDIA_CLIENT_ROOT=/usr/share/media/client \
     MEDIA_MIGRATIONS_DIR=/usr/share/media/prisma/migrations
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
+LABEL red.sjer.delivery.media-schema-generations="2"
 EXPOSE 7352
 USER 1000:1000
 CMD ["/usr/local/bin/media"]

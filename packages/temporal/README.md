@@ -213,6 +213,11 @@ An alternate CRI index is accepted only after immutable registry bytes prove the
 complete qualified runnable descriptor set and the running config; differences
 must be positively identified attestation descriptors. Artifact records stay immutable.
 
+Before applying Media production with schema generation 2 or later, Delivery
+reads the matching compatibility label on both frozen images. This checks
+explicit Media deployments and sets recomposed after a Temporal worker release
+or rollback, before either can change the Argo application.
+
 The production image bundles the guarded Argo command. A missing bundle fails
 instead of selecting another implementation. Development runs the source
 command. PostgreSQL, Temporal and ArgoCD recovery remain available through their
