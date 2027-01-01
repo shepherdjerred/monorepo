@@ -73,6 +73,9 @@ RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot
     bash /tmp/apt-snapshot.sh && apt-get update -qq \
  && apt-get install -y -qq --no-install-recommends ca-certificates curl netcat-openbsd openssh-client \
  && rm -rf /var/lib/apt/lists/*
+# OpenSSH resolves the calling UID through the system account database.
+RUN groupadd --gid 1000 agents \
+ && useradd --uid 1000 --gid 1000 --home-dir /tmp --no-create-home --shell /usr/sbin/nologin agents
 COPY --from=native-tools /usr/local/bin/hc /usr/local/bin/hc
 COPY --from=build /out/agents /usr/local/bin/agents
 COPY --from=build /app/packages/agents/prisma/migrations/ /usr/share/agents/prisma/migrations/
@@ -88,6 +91,8 @@ USER 1000:1000
 CMD ["/usr/local/bin/agents"]
 
 FROM runtime AS smoke
-RUN hc --version && /usr/local/bin/agents --smoke
+RUN getent passwd "$(id -u)" > /dev/null \
+ && hc --version \
+ && /usr/local/bin/agents --smoke
 
 FROM runtime AS image
