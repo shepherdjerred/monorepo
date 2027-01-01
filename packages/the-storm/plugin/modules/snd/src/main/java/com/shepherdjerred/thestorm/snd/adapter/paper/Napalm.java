@@ -169,8 +169,8 @@ final class Napalm {
 
   /** Napalm's fireballs, thrown out in a ring to set the ground alight where they stop. */
   private void fireballs(Location at) {
-    for (var x = -1F; x <= 1; x += Delivery.FIREBALL_STEP) {
-      for (var z = -1F; z <= 1; z += Delivery.FIREBALL_STEP) {
+    for (var x = -1.0; x <= 1.0; x += Delivery.FIREBALL_STEP) {
+      for (var z = -1.0; z <= 1.0; z += Delivery.FIREBALL_STEP) {
         if (x * x + z * z > Delivery.FIREBALL_RING) {
           continue;
         }

@@ -1,6 +1,9 @@
 package com.shepherdjerred.thestorm.sndbots.domain.tactics;
 
-import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.*;
+import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.BLUE;
+import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.RED;
+import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.combatant;
+import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.levers;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
@@ -9,8 +12,19 @@ import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.PerceptionState;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Archetype;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Style;
-import com.shepherdjerred.thestorm.sndbots.domain.team.*;
-import com.shepherdjerred.thestorm.sndbots.domain.world.*;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Blackboard;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Role;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Strategy;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BombId;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BombOwner;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BombState;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BombView;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Kit;
+import com.shepherdjerred.thestorm.sndbots.domain.world.MatchPhase;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Option;
+import com.shepherdjerred.thestorm.sndbots.domain.world.PoisonView;
+import com.shepherdjerred.thestorm.sndbots.domain.world.WorldSnapshot;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;

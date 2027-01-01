@@ -1,10 +1,14 @@
 package com.shepherdjerred.thestorm.sndbots.sim;
 
-import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.*;
+import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.BLUE;
+import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.RED;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
-import com.shepherdjerred.thestorm.sndbots.domain.world.*;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BombId;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BombOwner;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BombState;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import org.junit.jupiter.api.Test;
 
 final class SimBombTest {

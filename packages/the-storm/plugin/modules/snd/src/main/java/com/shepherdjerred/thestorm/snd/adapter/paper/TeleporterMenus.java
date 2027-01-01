@@ -54,9 +54,11 @@ import org.jspecify.annotations.Nullable;
  */
 final class TeleporterMenus implements Listener {
 
-  private static final DecimalFormat DISTANCE = new DecimalFormat("#.#");
-
   private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
+
+  private static String formatDistance(double distance) {
+    return new DecimalFormat("#.#").format(distance);
+  }
 
   /** Red Warfare rebuilt the menu on its half-second clock. */
   private static final Duration REBUILD = Duration.ofMillis(500);
@@ -155,7 +157,7 @@ final class TeleporterMenus implements Listener {
       lore.add(
           line(
               SndCopy.abilityTeleporterMenuDistance(
-                  DISTANCE.format(Places.at(mate).distance(Places.at(player))))));
+                  formatDistance(Places.at(mate).distance(Places.at(player))))));
       for (var bomb : bombs) {
         var at = corner(bomb.site().position());
         lore.add(
@@ -164,7 +166,7 @@ final class TeleporterMenus implements Listener {
                     bomb.team()
                         .map(t -> KitText.team(t) + t.displayName())
                         .orElseGet(SndCopy::abilityTeleporterMenuNukeLower),
-                    DISTANCE.format(at.distance(Places.at(mate))))));
+                    formatDistance(at.distance(Places.at(mate))))));
       }
       lore.add(Component.empty());
       lore.add(line(SndCopy.abilityTeleporterMenuClick()));
