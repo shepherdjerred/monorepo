@@ -9,7 +9,7 @@
       "reason": "PHP-CS-Fixer does not yet support PHP 8.6 bundled in FrankenPHP 1.14.x.",
       "reevaluateWhen": "PHP-CS-Fixer ships PHP 8.6 support.",
       "owner": "jerred",
-      "lastReviewedAt": "2026-12-30"
+      "lastReviewedAt": "2027-01-01"
     },
     {
       "packageName": "glitter-boys-launcher",
@@ -19,37 +19,18 @@
       "reevaluateWhen": "The Windows build host can rebuild both licensed archives, verify their checksums and test both launches.",
       "trackerIssue": "AI-2395",
       "owner": "jerred",
-      "lastReviewedAt": "2026-12-30"
-    },
-    {
-      "packageName": "ghcr.io/recyclarr/recyclarr",
-      "aliases": ["recyclarr/recyclarr"],
-      "heldAt": "8.x",
-      "blockedTarget": "9.3.0",
-      "reason": "9.0.0 is old enough, but server mode requires a new API credential and a refreshed vault snapshot. 9.3.0 is still under 30 days.",
-      "reevaluateWhen": "The API credential and snapshot are available for the server migration on an eligible release.",
-      "owner": "jerred",
-      "lastReviewedAt": "2026-12-30"
+      "lastReviewedAt": "2027-01-01"
     },
     {
       "packageName": "hono",
       "aliases": [],
       "heldAt": "4.13.28",
-      "blockedTarget": "5.0.0",
-      "reason": "Hono 4.13.28 covers the applicable streaming response fixes. The AWS Lambda adapter is unused.",
-      "reevaluateWhen": "Hono 5.0.0 passes 30 days of release age or a new applicable security advisory requires 5.x.",
+      "blockedTarget": "5.x",
+      "reason": "Hono 4.13.28 includes the applicable fixes. The AWS Lambda adapter is unused. Early 5.x releases lack fixes already on 4.x.",
+      "reevaluateWhen": "A patched Hono 5.x release passes 30 days of release age or an applicable security advisory requires 5.x.",
       "inapplicableAdvisories": ["GHSA-p6xx-57qc-3wxr"],
       "owner": "jerred",
-      "lastReviewedAt": "2026-12-30"
-    },
-    {
-      "packageName": "android-toolchain",
-      "aliases": ["com.android.tools.build:gradle", "gradle/android"],
-      "heldAt": "current",
-      "reason": "Android upgrades are intentionally held pending dedicated mobile build verification.",
-      "reevaluateWhen": "Android build/test environment is prioritized for a dedicated upgrade.",
-      "owner": "jerred",
-      "lastReviewedAt": "2026-12-30"
+      "lastReviewedAt": "2027-01-01"
     }
   ]
 }

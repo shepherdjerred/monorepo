@@ -17,9 +17,10 @@ describe("dependency-holds", () => {
   test("matches canonical package names and aliases case-insensitively", () => {
     expect(findDependencyHold("github:php/frankenphp")?.heldAt).toBe("1.13.6");
     expect(findDependencyHold("PHP/FRANKENPHP")?.heldAt).toBe("1.13.6");
-    expect(findDependencyHold("recyclarr/recyclarr")?.blockedTarget).toBe(
-      "9.3.0",
-    );
+    expect(findDependencyHold("recyclarr/recyclarr")).toBeUndefined();
+    expect(
+      findDependencyHold("com.android.tools.build:gradle"),
+    ).toBeUndefined();
     expect(findDependencyHold("nonexistent-package")).toBeUndefined();
   });
 
