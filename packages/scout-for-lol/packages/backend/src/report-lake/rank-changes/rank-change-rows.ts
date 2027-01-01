@@ -1,37 +1,11 @@
 import {
   ladderPointsChange,
   RankSchema,
-  type DuckDbColumnType,
   type LeaguePuuid,
   type Rank,
   type RiotMatchId,
 } from "@scout-for-lol/data";
 import { z } from "zod";
-
-/**
- * `rank_changes`: how much LP an account gained or lost with each ranked game,
- * one row per game whose change is known.
- *
- * The LP a row states runs from the account's previous recorded rank in that
- * queue, so it also holds any games Scout did not see and any rank decay in
- * between. Added up over a period it is the last rank minus the one before the
- * period began. A game with no known change has no row: the account was
- * unranked, it is the first recorded rank, its own rank was recorded too late
- * to be known, or Riot may have reset ranks since the game before.
- */
-export const RANK_CHANGE_LAKE_COLUMNS = {
-  match_id: "VARCHAR",
-  puuid: "VARCHAR",
-  queue: "VARCHAR",
-  lp_change: "INTEGER",
-} as const satisfies Record<string, DuckDbColumnType>;
-
-export type RankChangeLakeRow = {
-  match_id: RiotMatchId;
-  puuid: LeaguePuuid;
-  queue: string;
-  lp_change: number;
-};
 
 /** The `MatchRankHistory` columns a change is derived from. */
 export type RankHistoryRecord = {
@@ -77,7 +51,17 @@ function rankedGame(record: RankHistoryRecord): RankedGame[] {
   }
 }
 
-/** A game's LP change and the rank it is measured from. */
+/**
+ * How much LP an account gained or lost with a ranked game, and the rank that is
+ * measured from.
+ *
+ * It runs from the account's previous recorded rank in that queue, so it also
+ * holds any games Scout did not see and any rank decay in between. Added up over
+ * a period it is the last rank minus the one before the period began. A game
+ * with no known change has none: the account was unranked, it is the first
+ * recorded rank, its own rank was recorded too late to be known, or Riot may
+ * have reset ranks since the game before.
+ */
 export type RankChange = {
   record: RankHistoryRecord;
   previousRank: Rank;
@@ -133,16 +117,4 @@ export function rankChanges(
     }
   }
   return changes;
-}
-
-/** {@link rankChanges} as the lake stores them. */
-export function rankChangeRows(
-  records: readonly RankHistoryRecord[],
-): RankChangeLakeRow[] {
-  return rankChanges(records).map(({ record, lpChange }) => ({
-    match_id: record.matchId,
-    puuid: record.puuid,
-    queue: record.queueType,
-    lp_change: lpChange,
-  }));
 }

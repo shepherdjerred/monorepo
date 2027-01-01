@@ -5,7 +5,7 @@ import {
 } from "@scout-for-lol/data";
 import { describe, expect, test } from "vitest";
 import {
-  rankChangeRows,
+  rankChanges,
   type RankHistoryRecord,
 } from "#src/report-lake/rank-changes/rank-change-rows.ts";
 import { testPuuid } from "#src/testing/test-ids.ts";
@@ -41,7 +41,10 @@ function record(
 }
 
 function changes(records: RankHistoryRecord[]): [string, number][] {
-  return rankChangeRows(records).map((row) => [row.match_id, row.lp_change]);
+  return rankChanges(records).map((change) => [
+    change.record.matchId,
+    change.lpChange,
+  ]);
 }
 
 /** A Master-and-above record of the game that ended at `ended`. */
@@ -60,16 +63,16 @@ function apex(
   };
 }
 
-describe("rankChangeRows", () => {
+describe("rankChanges", () => {
   test("chains each game to the one before it, whatever order they are read in", () => {
     const records = [
       record(3, gold(35, 12)),
       record(1, gold(10, 10)),
       record(2, gold(30, 11)),
     ];
-    expect(rankChangeRows(records)).toEqual([
-      { match_id: "NA1_2", puuid: ACCOUNT, queue: "solo", lp_change: 20 },
-      { match_id: "NA1_3", puuid: ACCOUNT, queue: "solo", lp_change: 5 },
+    expect(changes(records)).toEqual([
+      ["NA1_2", 20],
+      ["NA1_3", 5],
     ]);
   });
 
@@ -217,7 +220,7 @@ describe("rankChangeRows", () => {
   test.each(['{"tier":"wood"}', "not json"])(
     "a stored rank of %s fails and names its record",
     (rankAfter) => {
-      expect(() => rankChangeRows([{ ...record(7, null), rankAfter }])).toThrow(
+      expect(() => rankChanges([{ ...record(7, null), rankAfter }])).toThrow(
         /MatchRankHistory record 7 \(match NA1_\w+\) has an unreadable rankAfter\. To repair it/u,
       );
     },

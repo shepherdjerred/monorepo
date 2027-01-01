@@ -1,6 +1,6 @@
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -871,6 +871,12 @@ describe("compactor", () => {
       const first = await runReportLakeRebuild({ prisma, lakeDir });
       expect(first?.tier).toBe("rebuild");
 
+      // An older release left the table that nothing reads.
+      const older = await readCurrentBuildDir(lakeDir);
+      if (older === undefined) throw new Error("no build dir");
+      await mkdir(path.join(older, "rank_changes"));
+      await Bun.write(path.join(older, "rank_changes", "v1.parquet"), "old");
+
       // Stage one match, then fold it in.
       await stageSingleMatch(lakeDir, match);
 
@@ -883,6 +889,8 @@ describe("compactor", () => {
       if (buildDir === undefined) {
         throw new Error("no build dir");
       }
+      expect(await readdir(buildDir)).not.toContain("rank_changes");
+      expect(await readdir(path.join(older, "rank_changes"))).toHaveLength(1);
       const rows = await countParquetRows(
         path.join(buildDir, "matches", "**", "*.parquet"),
       );

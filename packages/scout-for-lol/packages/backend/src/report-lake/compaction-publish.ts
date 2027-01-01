@@ -21,7 +21,6 @@ export type CompactionSummary = {
   matchTeamBanRows: number;
   prematchRows: number;
   accountRows: number;
-  rankChangeRows: number;
   competitionRankHistoryRows: number;
   timelineEventRows: number;
   timelineEventParticipantRows: number;
@@ -86,7 +85,6 @@ export function publishCompactionMetrics(summary: PublishedSummary): void {
     ["match_team_bans", summary.matchTeamBanRows],
     ["prematch", summary.prematchRows],
     ["accounts", summary.accountRows],
-    ["rank_changes", summary.rankChangeRows],
     ["competition_rank_history", summary.competitionRankHistoryRows],
     ["timeline_events", summary.timelineEventRows],
     ["timeline_event_participants", summary.timelineEventParticipantRows],
