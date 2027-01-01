@@ -1,16 +1,8 @@
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+import { createConsoleViteConfig } from "@shepherdjerred/console-client/vite";
 
-export default defineConfig({
-  plugins: [react()],
-  build: { outDir: "dist/client", emptyOutDir: true, sourcemap: true },
-  server: {
-    host: "127.0.0.1",
-    port: 7359,
-    proxy: Object.fromEntries(
-      ["/api", "/trpc", "/.export", "/healthz", "/readyz", "/metrics"].map(
-        (route) => [route, "http://127.0.0.1:7352"],
-      ),
-    ),
-  },
+export default createConsoleViteConfig({
+  port: 7359,
+  strictPort: false,
+  apiPort: 7352,
+  proxyRoutes: ["/api", "/trpc", "/.export", "/healthz", "/readyz", "/metrics"],
 });

@@ -1,12 +1,3 @@
-import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { createConsoleViteConfig } from "@shepherdjerred/console-client/vite";
 
-export default defineConfig({
-  plugins: [react()],
-  build: { outDir: "dist/client", emptyOutDir: true, sourcemap: true },
-  server: {
-    host: "127.0.0.1",
-    port: 7409,
-    strictPort: true,
-  },
-});
+export default createConsoleViteConfig({ port: 7409 });

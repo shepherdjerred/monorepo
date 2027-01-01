@@ -8,7 +8,8 @@
     "./error-reporting": "./src/error-reporting.ts",
     "./hub-search": "./src/hub-search.ts",
     "./telemetry": "./src/telemetry.ts",
-    "./testing": "./src/testing.tsx"
+    "./testing": "./src/testing.tsx",
+    "./vite": "./src/vite-config.ts"
   },
   "scripts": {
     "build": "bun build ./src/index.ts ./src/telemetry.ts ./src/testing.tsx --target browser --outdir dist --external react --external react-dom --external react/jsx-runtime",
@@ -28,6 +29,8 @@
     "@trpc/client": "^11.18.0",
     "@trpc/server": "^11.18.0",
     "@trpc/tanstack-react-query": "^11.18.0",
+    "@vitejs/plugin-react": "catalog:",
+    "vite": "catalog:",
     "zod": "^4.4.3"
   },
   "peerDependencies": {
