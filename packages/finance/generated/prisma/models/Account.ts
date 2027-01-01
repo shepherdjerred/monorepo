@@ -386,6 +386,7 @@ export type AccountWhereInput = {
   holdings?: Prisma.HoldingListRelationFilter
   loanProfile?: Prisma.XOR<Prisma.LoanProfileNullableScalarRelationFilter, Prisma.LoanProfileWhereInput> | null
   recurringSeries?: Prisma.RecurringSeriesListRelationFilter
+  benefitProfile?: Prisma.XOR<Prisma.BenefitProfileNullableScalarRelationFilter, Prisma.BenefitProfileWhereInput> | null
 }
 
 export type AccountOrderByWithRelationInput = {
@@ -420,6 +421,7 @@ export type AccountOrderByWithRelationInput = {
   holdings?: Prisma.HoldingOrderByRelationAggregateInput
   loanProfile?: Prisma.LoanProfileOrderByWithRelationInput
   recurringSeries?: Prisma.RecurringSeriesOrderByRelationAggregateInput
+  benefitProfile?: Prisma.BenefitProfileOrderByWithRelationInput
 }
 
 export type AccountWhereUniqueInput = Prisma.AtLeast<{
@@ -457,6 +459,7 @@ export type AccountWhereUniqueInput = Prisma.AtLeast<{
   holdings?: Prisma.HoldingListRelationFilter
   loanProfile?: Prisma.XOR<Prisma.LoanProfileNullableScalarRelationFilter, Prisma.LoanProfileWhereInput> | null
   recurringSeries?: Prisma.RecurringSeriesListRelationFilter
+  benefitProfile?: Prisma.XOR<Prisma.BenefitProfileNullableScalarRelationFilter, Prisma.BenefitProfileWhereInput> | null
 }, "id">
 
 export type AccountOrderByWithAggregationInput = {
@@ -554,6 +557,7 @@ export type AccountCreateInput = {
   holdings?: Prisma.HoldingCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileCreateNestedOneWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileCreateNestedOneWithoutAccountInput
 }
 
 export type AccountUncheckedCreateInput = {
@@ -587,6 +591,7 @@ export type AccountUncheckedCreateInput = {
   holdings?: Prisma.HoldingUncheckedCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileUncheckedCreateNestedOneWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedCreateNestedOneWithoutAccountInput
 }
 
 export type AccountUpdateInput = {
@@ -620,6 +625,7 @@ export type AccountUpdateInput = {
   holdings?: Prisma.HoldingUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUpdateOneWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountUncheckedUpdateInput = {
@@ -653,6 +659,7 @@ export type AccountUncheckedUpdateInput = {
   holdings?: Prisma.HoldingUncheckedUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUncheckedUpdateOneWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountCreateManyInput = {
@@ -926,6 +933,20 @@ export type EnumAccountStatusFieldUpdateOperationsInput = {
   set?: $Enums.AccountStatus
 }
 
+export type AccountCreateNestedOneWithoutBenefitProfileInput = {
+  create?: Prisma.XOR<Prisma.AccountCreateWithoutBenefitProfileInput, Prisma.AccountUncheckedCreateWithoutBenefitProfileInput>
+  connectOrCreate?: Prisma.AccountCreateOrConnectWithoutBenefitProfileInput
+  connect?: Prisma.AccountWhereUniqueInput
+}
+
+export type AccountUpdateOneRequiredWithoutBenefitProfileNestedInput = {
+  create?: Prisma.XOR<Prisma.AccountCreateWithoutBenefitProfileInput, Prisma.AccountUncheckedCreateWithoutBenefitProfileInput>
+  connectOrCreate?: Prisma.AccountCreateOrConnectWithoutBenefitProfileInput
+  upsert?: Prisma.AccountUpsertWithoutBenefitProfileInput
+  connect?: Prisma.AccountWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AccountUpdateToOneWithWhereWithoutBenefitProfileInput, Prisma.AccountUpdateWithoutBenefitProfileInput>, Prisma.AccountUncheckedUpdateWithoutBenefitProfileInput>
+}
+
 export type AccountCreateNestedOneWithoutBalanceSnapshotsInput = {
   create?: Prisma.XOR<Prisma.AccountCreateWithoutBalanceSnapshotsInput, Prisma.AccountUncheckedCreateWithoutBalanceSnapshotsInput>
   connectOrCreate?: Prisma.AccountCreateOrConnectWithoutBalanceSnapshotsInput
@@ -1028,6 +1049,7 @@ export type AccountCreateWithoutConnectionInput = {
   holdings?: Prisma.HoldingCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileCreateNestedOneWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileCreateNestedOneWithoutAccountInput
 }
 
 export type AccountUncheckedCreateWithoutConnectionInput = {
@@ -1060,6 +1082,7 @@ export type AccountUncheckedCreateWithoutConnectionInput = {
   holdings?: Prisma.HoldingUncheckedCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileUncheckedCreateNestedOneWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedCreateNestedOneWithoutAccountInput
 }
 
 export type AccountCreateOrConnectWithoutConnectionInput = {
@@ -1119,6 +1142,154 @@ export type AccountScalarWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"Account"> | Date | string
 }
 
+export type AccountCreateWithoutBenefitProfileInput = {
+  id?: string
+  name: string
+  officialName?: string | null
+  institutionName?: string | null
+  mask?: string | null
+  type?: $Enums.AccountType
+  subtype?: string | null
+  currency?: string
+  balanceCents?: bigint | number
+  availableCents?: bigint | number | null
+  creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
+  isAsset?: boolean
+  isHidden?: boolean
+  isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
+  externalId?: string | null
+  externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  lastActivityAt?: Date | string | null
+  lastSyncedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  connection?: Prisma.SyncConnectionCreateNestedOneWithoutAccountsInput
+  balanceSnapshots?: Prisma.BalanceSnapshotCreateNestedManyWithoutAccountInput
+  transactions?: Prisma.TransactionCreateNestedManyWithoutAccountInput
+  holdings?: Prisma.HoldingCreateNestedManyWithoutAccountInput
+  loanProfile?: Prisma.LoanProfileCreateNestedOneWithoutAccountInput
+  recurringSeries?: Prisma.RecurringSeriesCreateNestedManyWithoutAccountInput
+}
+
+export type AccountUncheckedCreateWithoutBenefitProfileInput = {
+  id?: string
+  connectionId?: string | null
+  name: string
+  officialName?: string | null
+  institutionName?: string | null
+  mask?: string | null
+  type?: $Enums.AccountType
+  subtype?: string | null
+  currency?: string
+  balanceCents?: bigint | number
+  availableCents?: bigint | number | null
+  creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
+  isAsset?: boolean
+  isHidden?: boolean
+  isArchived?: boolean
+  status?: $Enums.AccountStatus
+  statusReason?: string | null
+  externalId?: string | null
+  externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  lastActivityAt?: Date | string | null
+  lastSyncedAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  balanceSnapshots?: Prisma.BalanceSnapshotUncheckedCreateNestedManyWithoutAccountInput
+  transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutAccountInput
+  holdings?: Prisma.HoldingUncheckedCreateNestedManyWithoutAccountInput
+  loanProfile?: Prisma.LoanProfileUncheckedCreateNestedOneWithoutAccountInput
+  recurringSeries?: Prisma.RecurringSeriesUncheckedCreateNestedManyWithoutAccountInput
+}
+
+export type AccountCreateOrConnectWithoutBenefitProfileInput = {
+  where: Prisma.AccountWhereUniqueInput
+  create: Prisma.XOR<Prisma.AccountCreateWithoutBenefitProfileInput, Prisma.AccountUncheckedCreateWithoutBenefitProfileInput>
+}
+
+export type AccountUpsertWithoutBenefitProfileInput = {
+  update: Prisma.XOR<Prisma.AccountUpdateWithoutBenefitProfileInput, Prisma.AccountUncheckedUpdateWithoutBenefitProfileInput>
+  create: Prisma.XOR<Prisma.AccountCreateWithoutBenefitProfileInput, Prisma.AccountUncheckedCreateWithoutBenefitProfileInput>
+  where?: Prisma.AccountWhereInput
+}
+
+export type AccountUpdateToOneWithWhereWithoutBenefitProfileInput = {
+  where?: Prisma.AccountWhereInput
+  data: Prisma.XOR<Prisma.AccountUpdateWithoutBenefitProfileInput, Prisma.AccountUncheckedUpdateWithoutBenefitProfileInput>
+}
+
+export type AccountUpdateWithoutBenefitProfileInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  officialName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  institutionName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  mask?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  type?: Prisma.EnumAccountTypeFieldUpdateOperationsInput | $Enums.AccountType
+  subtype?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastSyncedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  connection?: Prisma.SyncConnectionUpdateOneWithoutAccountsNestedInput
+  balanceSnapshots?: Prisma.BalanceSnapshotUpdateManyWithoutAccountNestedInput
+  transactions?: Prisma.TransactionUpdateManyWithoutAccountNestedInput
+  holdings?: Prisma.HoldingUpdateManyWithoutAccountNestedInput
+  loanProfile?: Prisma.LoanProfileUpdateOneWithoutAccountNestedInput
+  recurringSeries?: Prisma.RecurringSeriesUpdateManyWithoutAccountNestedInput
+}
+
+export type AccountUncheckedUpdateWithoutBenefitProfileInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  connectionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  officialName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  institutionName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  mask?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  type?: Prisma.EnumAccountTypeFieldUpdateOperationsInput | $Enums.AccountType
+  subtype?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumAccountStatusFieldUpdateOperationsInput | $Enums.AccountStatus
+  statusReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  externalId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  externalRefs?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  lastActivityAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  lastSyncedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  balanceSnapshots?: Prisma.BalanceSnapshotUncheckedUpdateManyWithoutAccountNestedInput
+  transactions?: Prisma.TransactionUncheckedUpdateManyWithoutAccountNestedInput
+  holdings?: Prisma.HoldingUncheckedUpdateManyWithoutAccountNestedInput
+  loanProfile?: Prisma.LoanProfileUncheckedUpdateOneWithoutAccountNestedInput
+  recurringSeries?: Prisma.RecurringSeriesUncheckedUpdateManyWithoutAccountNestedInput
+}
+
 export type AccountCreateWithoutBalanceSnapshotsInput = {
   id?: string
   name: string
@@ -1149,6 +1320,7 @@ export type AccountCreateWithoutBalanceSnapshotsInput = {
   holdings?: Prisma.HoldingCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileCreateNestedOneWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileCreateNestedOneWithoutAccountInput
 }
 
 export type AccountUncheckedCreateWithoutBalanceSnapshotsInput = {
@@ -1181,6 +1353,7 @@ export type AccountUncheckedCreateWithoutBalanceSnapshotsInput = {
   holdings?: Prisma.HoldingUncheckedCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileUncheckedCreateNestedOneWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedCreateNestedOneWithoutAccountInput
 }
 
 export type AccountCreateOrConnectWithoutBalanceSnapshotsInput = {
@@ -1229,6 +1402,7 @@ export type AccountUpdateWithoutBalanceSnapshotsInput = {
   holdings?: Prisma.HoldingUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUpdateOneWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountUncheckedUpdateWithoutBalanceSnapshotsInput = {
@@ -1261,6 +1435,7 @@ export type AccountUncheckedUpdateWithoutBalanceSnapshotsInput = {
   holdings?: Prisma.HoldingUncheckedUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUncheckedUpdateOneWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountCreateWithoutTransactionsInput = {
@@ -1293,6 +1468,7 @@ export type AccountCreateWithoutTransactionsInput = {
   holdings?: Prisma.HoldingCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileCreateNestedOneWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileCreateNestedOneWithoutAccountInput
 }
 
 export type AccountUncheckedCreateWithoutTransactionsInput = {
@@ -1325,6 +1501,7 @@ export type AccountUncheckedCreateWithoutTransactionsInput = {
   holdings?: Prisma.HoldingUncheckedCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileUncheckedCreateNestedOneWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedCreateNestedOneWithoutAccountInput
 }
 
 export type AccountCreateOrConnectWithoutTransactionsInput = {
@@ -1373,6 +1550,7 @@ export type AccountUpdateWithoutTransactionsInput = {
   holdings?: Prisma.HoldingUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUpdateOneWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountUncheckedUpdateWithoutTransactionsInput = {
@@ -1405,6 +1583,7 @@ export type AccountUncheckedUpdateWithoutTransactionsInput = {
   holdings?: Prisma.HoldingUncheckedUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUncheckedUpdateOneWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountCreateWithoutRecurringSeriesInput = {
@@ -1437,6 +1616,7 @@ export type AccountCreateWithoutRecurringSeriesInput = {
   transactions?: Prisma.TransactionCreateNestedManyWithoutAccountInput
   holdings?: Prisma.HoldingCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileCreateNestedOneWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileCreateNestedOneWithoutAccountInput
 }
 
 export type AccountUncheckedCreateWithoutRecurringSeriesInput = {
@@ -1469,6 +1649,7 @@ export type AccountUncheckedCreateWithoutRecurringSeriesInput = {
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutAccountInput
   holdings?: Prisma.HoldingUncheckedCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileUncheckedCreateNestedOneWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedCreateNestedOneWithoutAccountInput
 }
 
 export type AccountCreateOrConnectWithoutRecurringSeriesInput = {
@@ -1517,6 +1698,7 @@ export type AccountUpdateWithoutRecurringSeriesInput = {
   transactions?: Prisma.TransactionUpdateManyWithoutAccountNestedInput
   holdings?: Prisma.HoldingUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUpdateOneWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountUncheckedUpdateWithoutRecurringSeriesInput = {
@@ -1549,6 +1731,7 @@ export type AccountUncheckedUpdateWithoutRecurringSeriesInput = {
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutAccountNestedInput
   holdings?: Prisma.HoldingUncheckedUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUncheckedUpdateOneWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountCreateWithoutHoldingsInput = {
@@ -1581,6 +1764,7 @@ export type AccountCreateWithoutHoldingsInput = {
   transactions?: Prisma.TransactionCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileCreateNestedOneWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileCreateNestedOneWithoutAccountInput
 }
 
 export type AccountUncheckedCreateWithoutHoldingsInput = {
@@ -1613,6 +1797,7 @@ export type AccountUncheckedCreateWithoutHoldingsInput = {
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutAccountInput
   loanProfile?: Prisma.LoanProfileUncheckedCreateNestedOneWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedCreateNestedOneWithoutAccountInput
 }
 
 export type AccountCreateOrConnectWithoutHoldingsInput = {
@@ -1661,6 +1846,7 @@ export type AccountUpdateWithoutHoldingsInput = {
   transactions?: Prisma.TransactionUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUpdateOneWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountUncheckedUpdateWithoutHoldingsInput = {
@@ -1693,6 +1879,7 @@ export type AccountUncheckedUpdateWithoutHoldingsInput = {
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUncheckedUpdateOneWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountCreateWithoutLoanProfileInput = {
@@ -1725,6 +1912,7 @@ export type AccountCreateWithoutLoanProfileInput = {
   transactions?: Prisma.TransactionCreateNestedManyWithoutAccountInput
   holdings?: Prisma.HoldingCreateNestedManyWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileCreateNestedOneWithoutAccountInput
 }
 
 export type AccountUncheckedCreateWithoutLoanProfileInput = {
@@ -1757,6 +1945,7 @@ export type AccountUncheckedCreateWithoutLoanProfileInput = {
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutAccountInput
   holdings?: Prisma.HoldingUncheckedCreateNestedManyWithoutAccountInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedCreateNestedManyWithoutAccountInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedCreateNestedOneWithoutAccountInput
 }
 
 export type AccountCreateOrConnectWithoutLoanProfileInput = {
@@ -1805,6 +1994,7 @@ export type AccountUpdateWithoutLoanProfileInput = {
   transactions?: Prisma.TransactionUpdateManyWithoutAccountNestedInput
   holdings?: Prisma.HoldingUpdateManyWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountUncheckedUpdateWithoutLoanProfileInput = {
@@ -1837,6 +2027,7 @@ export type AccountUncheckedUpdateWithoutLoanProfileInput = {
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutAccountNestedInput
   holdings?: Prisma.HoldingUncheckedUpdateManyWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountCreateManyConnectionInput = {
@@ -1896,6 +2087,7 @@ export type AccountUpdateWithoutConnectionInput = {
   holdings?: Prisma.HoldingUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUpdateOneWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountUncheckedUpdateWithoutConnectionInput = {
@@ -1928,6 +2120,7 @@ export type AccountUncheckedUpdateWithoutConnectionInput = {
   holdings?: Prisma.HoldingUncheckedUpdateManyWithoutAccountNestedInput
   loanProfile?: Prisma.LoanProfileUncheckedUpdateOneWithoutAccountNestedInput
   recurringSeries?: Prisma.RecurringSeriesUncheckedUpdateManyWithoutAccountNestedInput
+  benefitProfile?: Prisma.BenefitProfileUncheckedUpdateOneWithoutAccountNestedInput
 }
 
 export type AccountUncheckedUpdateManyWithoutConnectionInput = {
@@ -2047,6 +2240,7 @@ export type AccountSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   holdings?: boolean | Prisma.Account$holdingsArgs<ExtArgs>
   loanProfile?: boolean | Prisma.Account$loanProfileArgs<ExtArgs>
   recurringSeries?: boolean | Prisma.Account$recurringSeriesArgs<ExtArgs>
+  benefitProfile?: boolean | Prisma.Account$benefitProfileArgs<ExtArgs>
   _count?: boolean | Prisma.AccountCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["account"]>
 
@@ -2144,6 +2338,7 @@ export type AccountInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs
   holdings?: boolean | Prisma.Account$holdingsArgs<ExtArgs>
   loanProfile?: boolean | Prisma.Account$loanProfileArgs<ExtArgs>
   recurringSeries?: boolean | Prisma.Account$recurringSeriesArgs<ExtArgs>
+  benefitProfile?: boolean | Prisma.Account$benefitProfileArgs<ExtArgs>
   _count?: boolean | Prisma.AccountCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type AccountIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -2162,6 +2357,7 @@ export type $AccountPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     holdings: Prisma.$HoldingPayload<ExtArgs>[]
     loanProfile: Prisma.$LoanProfilePayload<ExtArgs> | null
     recurringSeries: Prisma.$RecurringSeriesPayload<ExtArgs>[]
+    benefitProfile: Prisma.$BenefitProfilePayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -2598,6 +2794,7 @@ export interface Prisma__AccountClient<T, Null = never, ExtArgs extends runtime.
   holdings<T extends Prisma.Account$holdingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Account$holdingsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$HoldingPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   loanProfile<T extends Prisma.Account$loanProfileArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Account$loanProfileArgs<ExtArgs>>): Prisma.Prisma__LoanProfileClient<runtime.Types.Result.GetResult<Prisma.$LoanProfilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   recurringSeries<T extends Prisma.Account$recurringSeriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Account$recurringSeriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RecurringSeriesPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  benefitProfile<T extends Prisma.Account$benefitProfileArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Account$benefitProfileArgs<ExtArgs>>): Prisma.Prisma__BenefitProfileClient<runtime.Types.Result.GetResult<Prisma.$BenefitProfilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -3184,6 +3381,25 @@ export type Account$recurringSeriesArgs<ExtArgs extends runtime.Types.Extensions
   take?: number
   skip?: number
   distinct?: Prisma.RecurringSeriesScalarFieldEnum | Prisma.RecurringSeriesScalarFieldEnum[]
+}
+
+/**
+ * Account.benefitProfile
+ */
+export type Account$benefitProfileArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the BenefitProfile
+   */
+  select?: Prisma.BenefitProfileSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the BenefitProfile
+   */
+  omit?: Prisma.BenefitProfileOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.BenefitProfileInclude<ExtArgs> | null
+  where?: Prisma.BenefitProfileWhereInput
 }
 
 /**

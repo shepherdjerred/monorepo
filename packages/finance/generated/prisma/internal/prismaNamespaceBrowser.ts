@@ -54,6 +54,7 @@ export const ModelName = {
   SyncConnection: 'SyncConnection',
   ConnectorDriftEvent: 'ConnectorDriftEvent',
   Account: 'Account',
+  BenefitProfile: 'BenefitProfile',
   BalanceSnapshot: 'BalanceSnapshot',
   CategoryGroup: 'CategoryGroup',
   Category: 'Category',
@@ -156,6 +157,16 @@ export const AccountScalarFieldEnum = {
 } as const
 
 export type AccountScalarFieldEnum = (typeof AccountScalarFieldEnum)[keyof typeof AccountScalarFieldEnum]
+
+
+export const BenefitProfileScalarFieldEnum = {
+  accountId: 'accountId',
+  settings: 'settings',
+  decisions: 'decisions',
+  updatedAt: 'updatedAt'
+} as const
+
+export type BenefitProfileScalarFieldEnum = (typeof BenefitProfileScalarFieldEnum)[keyof typeof BenefitProfileScalarFieldEnum]
 
 
 export const BalanceSnapshotScalarFieldEnum = {

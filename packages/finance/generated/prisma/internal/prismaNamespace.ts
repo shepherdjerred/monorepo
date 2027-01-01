@@ -400,6 +400,7 @@ export const ModelName = {
   SyncConnection: 'SyncConnection',
   ConnectorDriftEvent: 'ConnectorDriftEvent',
   Account: 'Account',
+  BenefitProfile: 'BenefitProfile',
   BalanceSnapshot: 'BalanceSnapshot',
   CategoryGroup: 'CategoryGroup',
   Category: 'Category',
@@ -437,7 +438,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "syncConnection" | "connectorDriftEvent" | "account" | "balanceSnapshot" | "categoryGroup" | "category" | "merchant" | "categorizationRule" | "transaction" | "tag" | "transactionTag" | "transactionEnrichment" | "budgetAllocation" | "recurringSeries" | "security" | "securityPrice" | "holding" | "loanProfile" | "payslip" | "equityGrant" | "equityVest" | "archivedDocument" | "financeEmailRef" | "creditScore" | "auditEvent"
+    modelProps: "syncConnection" | "connectorDriftEvent" | "account" | "benefitProfile" | "balanceSnapshot" | "categoryGroup" | "category" | "merchant" | "categorizationRule" | "transaction" | "tag" | "transactionTag" | "transactionEnrichment" | "budgetAllocation" | "recurringSeries" | "security" | "securityPrice" | "holding" | "loanProfile" | "payslip" | "equityGrant" | "equityVest" | "archivedDocument" | "financeEmailRef" | "creditScore" | "auditEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -660,6 +661,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.AccountCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.AccountCountAggregateOutputType> | number
+        }
+      }
+    }
+    BenefitProfile: {
+      payload: Prisma.$BenefitProfilePayload<ExtArgs>
+      fields: Prisma.BenefitProfileFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BenefitProfileFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BenefitProfilePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BenefitProfileFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BenefitProfilePayload>
+        }
+        findFirst: {
+          args: Prisma.BenefitProfileFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BenefitProfilePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BenefitProfileFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BenefitProfilePayload>
+        }
+        findMany: {
+          args: Prisma.BenefitProfileFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BenefitProfilePayload>[]
+        }
+        create: {
+          args: Prisma.BenefitProfileCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BenefitProfilePayload>
+        }
+        createMany: {
+          args: Prisma.BenefitProfileCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BenefitProfileCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BenefitProfilePayload>[]
+        }
+        delete: {
+          args: Prisma.BenefitProfileDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BenefitProfilePayload>
+        }
+        update: {
+          args: Prisma.BenefitProfileUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BenefitProfilePayload>
+        }
+        deleteMany: {
+          args: Prisma.BenefitProfileDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BenefitProfileUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BenefitProfileUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BenefitProfilePayload>[]
+        }
+        upsert: {
+          args: Prisma.BenefitProfileUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BenefitProfilePayload>
+        }
+        aggregate: {
+          args: Prisma.BenefitProfileAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBenefitProfile>
+        }
+        groupBy: {
+          args: Prisma.BenefitProfileGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BenefitProfileGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BenefitProfileCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BenefitProfileCountAggregateOutputType> | number
         }
       }
     }
@@ -2394,6 +2469,16 @@ export const AccountScalarFieldEnum = {
 export type AccountScalarFieldEnum = (typeof AccountScalarFieldEnum)[keyof typeof AccountScalarFieldEnum]
 
 
+export const BenefitProfileScalarFieldEnum = {
+  accountId: 'accountId',
+  settings: 'settings',
+  decisions: 'decisions',
+  updatedAt: 'updatedAt'
+} as const
+
+export type BenefitProfileScalarFieldEnum = (typeof BenefitProfileScalarFieldEnum)[keyof typeof BenefitProfileScalarFieldEnum]
+
+
 export const BalanceSnapshotScalarFieldEnum = {
   id: 'id',
   accountId: 'accountId',
@@ -3274,6 +3359,7 @@ export type GlobalOmitConfig = {
   syncConnection?: Prisma.SyncConnectionOmit
   connectorDriftEvent?: Prisma.ConnectorDriftEventOmit
   account?: Prisma.AccountOmit
+  benefitProfile?: Prisma.BenefitProfileOmit
   balanceSnapshot?: Prisma.BalanceSnapshotOmit
   categoryGroup?: Prisma.CategoryGroupOmit
   category?: Prisma.CategoryOmit

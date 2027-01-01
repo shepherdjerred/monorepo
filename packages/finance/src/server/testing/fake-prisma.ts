@@ -1,5 +1,6 @@
 import type {
   AuditEvent as PrismaAuditEvent,
+  BenefitProfile,
   CategorizationRule as PrismaCategorizationRule,
   Category as PrismaCategory,
   CategoryGroup as PrismaCategoryGroup,
@@ -114,7 +115,30 @@ export function createFakeFinancePrisma(): {
     disconnected: false,
   };
 
+  const profiles = new Map<string, BenefitProfile>();
   const tx: FinancePrismaTx = {
+    benefitProfile: {
+      findMany: () => Promise.resolve([...profiles.values()]),
+      findUnique: ({ where }) =>
+        Promise.resolve(profiles.get(where.accountId) ?? null),
+      upsert: ({ where, create, update }) => {
+        const data = profiles.has(where.accountId) ? update : create;
+        const row = {
+          accountId: where.accountId,
+          settings: toJsonValue(data.settings),
+          decisions: toJsonValue(data.decisions),
+          updatedAt: new Date(),
+        };
+        profiles.set(where.accountId, row);
+        return Promise.resolve(row);
+      },
+      delete: ({ where }) => {
+        const row = profiles.get(where.accountId);
+        if (row === undefined) throw new Error("Missing profile");
+        profiles.delete(where.accountId);
+        return Promise.resolve(row);
+      },
+    },
     ...createAccountDelegates(state),
     ...createCategoryDelegates(state),
     financeEmailRef: createEmailDelegate(state),

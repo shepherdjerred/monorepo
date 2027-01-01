@@ -8,6 +8,7 @@ import type {
   AccountType as PrismaAccountType,
   AuditEvent as PrismaAuditEvent,
   BalanceSnapshot as PrismaBalanceSnapshot,
+  BenefitProfile,
   CategorizationRule as PrismaCategorizationRule,
   Category as PrismaCategory,
   CategoryGroup as PrismaCategoryGroup,
@@ -19,6 +20,24 @@ import type {
   Transaction as PrismaTransaction,
   TransactionEnrichment as PrismaTransactionEnrichment,
 } from "#generated/prisma/client.ts";
+
+type BenefitProfileKey = { accountId: string };
+type BenefitProfileData = {
+  settings: Prisma.InputJsonValue;
+  decisions: Prisma.InputJsonValue;
+};
+type ProfileDelegate = {
+  findMany: () => Promise<BenefitProfile[]>;
+  findUnique: (args: {
+    where: BenefitProfileKey;
+  }) => Promise<BenefitProfile | null>;
+  upsert: (args: {
+    where: BenefitProfileKey;
+    create: BenefitProfileData & BenefitProfileKey;
+    update: BenefitProfileData;
+  }) => Promise<BenefitProfile>;
+  delete: (args: { where: BenefitProfileKey }) => Promise<BenefitProfile>;
+};
 
 export type PrismaAccountWithConnection = PrismaAccount & {
   readonly connection?: PrismaSyncConnection | null;
@@ -298,6 +317,7 @@ export type FinancePrismaTx = DocumentDelegates & {
   readonly syncConnection: SyncConnectionDelegate;
   readonly financeEmailRef: EmailRefDelegate;
   readonly creditScore: CreditScoreDelegate;
+  readonly benefitProfile: ProfileDelegate;
   readonly auditEvent: {
     readonly create: (args: {
       readonly data: {

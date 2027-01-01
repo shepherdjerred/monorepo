@@ -182,12 +182,24 @@ model Account {
   holdings         Holding[]
   loanProfile      LoanProfile?
   recurringSeries  RecurringSeries[]
+  benefitProfile   BenefitProfile?
 
   @@index([connectionId])
   @@index([name])
   @@index([type, isArchived])
   @@index([externalId])
   @@map("accounts")
+}
+
+/// Private overrides and decisions only. Matches are derived from posted rows.
+model BenefitProfile {
+  accountId String   @id @map("account_id")
+  settings  Json
+  decisions Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("benefit_profiles")
 }
 
 model BalanceSnapshot {

@@ -1,4 +1,5 @@
 import { PrismaClient } from "#generated/prisma/client.ts";
+import { createBenefitStore } from "./benefits/store.ts";
 import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/ports/types.ts";
 import { TRPCError } from "@trpc/server";
 import { createDatabaseAdapter } from "@shepherdjerred/finance/db.ts";
@@ -83,6 +84,7 @@ export class PrismaFinanceStore {
   private readonly sources: readonly SourceId[];
   readonly months: MonthReports;
   readonly bills: BillReports;
+  readonly benefits: ReturnType<typeof createBenefitStore>;
   readonly trends: TrendReports;
   readonly credit: CreditScoreStore;
   readonly accounts: AccountReports;
@@ -110,6 +112,7 @@ export class PrismaFinanceStore {
     this.trends = createTrendReports(prisma, this.months);
     this.credit = createCreditScoreStore(prisma, this.clock);
     this.bills = createBillReports(prisma, today);
+    this.benefits = createBenefitStore(prisma, today);
     this.accounts = createAccountReports(prisma, this.clock);
     this.transactions = createTransactionReads(prisma);
     this.recent = createRecentActivity(prisma, this.clock);
