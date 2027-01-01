@@ -395,16 +395,6 @@
   opacity: 1;
 }
 
-/* Under the tools, at the bottom, where they start closed. */
-@media (width <= 800px) {
-  .lmPanels {
-    top: auto;
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-    left: 60px;
-    width: auto;
-    max-height: 50%;
-  }
-}
 @media (width <= 1180px) {
   .lmWorlds {
     display: none;

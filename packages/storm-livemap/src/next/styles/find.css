@@ -1,0 +1,283 @@
+/* The phone layout's search page. The desktop panels' parts grow in it to fit
+   a finger. */
+.lmFind {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--storm-text-color);
+  background: var(--storm-content-bg);
+  border: 0;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.lmFind[open] {
+  display: flex;
+  flex-direction: column;
+}
+.lmFindBar {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: calc(10px + var(--lm-top)) calc(12px + var(--lm-right)) 10px
+    calc(12px + var(--lm-left));
+  color: var(--storm-chrome-text-color);
+  background: var(--storm-chrome-bg);
+}
+.lmFindField {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.lmFindIcon {
+  position: absolute;
+  top: 14px;
+  left: 13px;
+  color: var(--storm-text-color-muted);
+  pointer-events: none;
+}
+.lmFind .lmInput {
+  height: 46px;
+  /* Below 16px an iPhone zooms the page to the field. */
+  font-size: 16px;
+}
+.lmFindField > .lmInput {
+  padding-left: 40px;
+  appearance: none;
+}
+.lmFindField > .lmInput:focus-visible {
+  outline: 2px solid var(--storm-chrome-text-color);
+  outline-offset: -2px;
+}
+.lmFind .lmButton {
+  min-height: 44px;
+  padding-inline: 14px;
+  font-size: 14px;
+}
+.lmFindBar > .lmButton {
+  color: inherit;
+  background: none;
+  border-color: color-mix(in srgb, currentColor 33%, transparent);
+}
+.lmFindBar > .lmButton:focus-visible {
+  outline-color: currentColor;
+}
+.lmFind > .lmChips {
+  padding: 10px calc(12px + var(--lm-right)) 10px calc(12px + var(--lm-left));
+  border-bottom: 1px solid var(--storm-border-color);
+}
+.lmFindBody {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--lm-right)
+    calc(16px + max(var(--lm-bottom), var(--lm-keyboard, 0px))) var(--lm-left);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.lmSectionTitle {
+  padding: 14px 14px 6px;
+  background: none;
+  border: 0;
+  font-style: italic;
+}
+
+/* Rows */
+.lmRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lmRowItem + .lmRowItem {
+  border-top: 1px solid var(--storm-border-color-light);
+}
+.lmRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 6px 14px;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.lmRow:is(:hover, :active) {
+  background: var(--storm-content-highlight-bg);
+}
+.lmFindBody :is(.lmRow, .lmLayerName, .lmPlace, .lmWorldCard):focus-visible {
+  outline-offset: -2px;
+}
+.lmRowIcon,
+.lmFind .lmHead {
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+}
+.lmRowIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  background: var(--storm-content-alt-bg);
+  border: 1px solid var(--storm-border-color-light);
+}
+.lmRowText {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lmFind .lmMuted {
+  font-size: 13px;
+}
+
+/* Worlds */
+.lmWorldGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  padding: 2px 12px 6px;
+}
+.lmWorldCard {
+  display: grid;
+  align-content: center;
+  min-height: 62px;
+  padding: 8px 12px;
+  color: inherit;
+  background: var(--storm-content-alt-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 7px;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.lmWorldCard[aria-current] {
+  border: 2px solid var(--storm-accent);
+}
+
+/* Players */
+.lmFind .lmPlayer {
+  padding-block: 4px;
+}
+.lmPlayer :is(.lmTextButton, .lmLink) {
+  display: inline-flex;
+  align-items: center;
+}
+.lmFind .lmPlayer :is(.lmTextButton, .lmLink) {
+  min-height: 46px;
+  padding-inline: 6px;
+  font-size: 14px;
+}
+.lmFind .lmIdentity {
+  font-size: 13px;
+}
+
+/* Layers: the checkbox becomes a switch at the end of the row. */
+.lmFind .lmLayerRow {
+  display: grid;
+  align-items: center;
+  padding: 0;
+}
+.lmFind :is(.lmLayerName, .lmLayerShown) {
+  grid-area: 1 / 1;
+}
+.lmFind .lmLayerName {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  align-content: center;
+  gap: 0 12px;
+  min-height: 56px;
+  padding: 6px 110px 6px 14px;
+}
+.lmFind .lmSwatch {
+  grid-row: span 2;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+}
+.lmLayerLabel:last-child {
+  grid-row: span 2;
+}
+.lmFind .lmUnit {
+  display: inline;
+}
+.lmFind .lmChevron {
+  position: absolute;
+  right: calc(15px + var(--lm-right));
+}
+.lmFind .lmLayerShown {
+  position: relative;
+  z-index: 1;
+  justify-self: end;
+  box-sizing: border-box;
+  width: 46px;
+  height: 28px;
+  margin-right: 48px;
+  appearance: none;
+  background: var(--storm-content-alt-bg);
+  border: 1px solid var(--storm-border-color-heavy);
+  border-radius: 14px;
+  cursor: pointer;
+}
+/* A finger needs more than the switch itself. */
+.lmFind .lmLayerShown::before {
+  content: "";
+  position: absolute;
+  inset: -9px -6px;
+}
+.lmFind .lmLayerShown::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  background: var(--storm-text-color-muted);
+  border-radius: 50%;
+}
+.lmFind .lmLayerShown:checked {
+  background: var(--storm-control-color);
+  border-color: var(--storm-control-color);
+}
+.lmFind .lmLayerShown:checked::after {
+  left: 21px;
+  background: var(--storm-content-bg);
+}
+.lmFind .lmLayerPlaces {
+  max-height: none;
+  padding: 0 14px 10px 40px;
+}
+.lmFind .lmPlace {
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Display */
+.lmFind .lmPanelBody {
+  padding: 4px 14px 14px;
+}
+.lmFind .lmChoice {
+  min-height: 44px;
+  font-size: 14px;
+}
+.lmFind .lmRange {
+  height: 34px;
+  margin: 0;
+}
+.lmFind .lmCheck {
+  min-height: 44px;
+}
+.lmFind .lmCheck > :first-child {
+  width: 20px;
+  height: 20px;
+}
+.lmFind .stormSelect > :last-child {
+  min-height: 46px;
+  font-size: 16px;
+}

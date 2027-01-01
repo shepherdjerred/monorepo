@@ -189,6 +189,8 @@ export function createDefaultMarkerSets(mapId: string): MarkerSetSummary[] {
           id: "town-colosseum",
           setId: "towns",
           label: "Colosseum",
+          detail:
+            "<strong>Colosseum</strong><p>Mayor: MossyOtter</p><p>Residents: PixelHeron, TinCanTom</p>",
           position: { x: -120, y: 70, z: 185 },
           listed: true,
         },
@@ -196,6 +198,8 @@ export function createDefaultMarkerSets(mapId: string): MarkerSetSummary[] {
           id: "town-north",
           setId: "towns",
           label: "Northern Settlement",
+          detail:
+            "<strong>Northern Settlement</strong><p>Mayor: AlexBuilder</p><p>Residents: None</p>",
           position: { x: -38, y: 72, z: -240 },
           listed: true,
         },

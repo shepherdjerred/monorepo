@@ -1,13 +1,31 @@
 import { Panel } from "@shepherdjerred/storm-theme/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { LiveMapEngine } from "#src/engine/livemap-contract.ts";
 import { readMockPlayersIn } from "#src/engine/mock-fixtures.ts";
+import { PHONE } from "#src/engine/phone-detail.ts";
 import {
   readPlayersIn,
   type ReadPlayersIn,
 } from "#src/engine/use-world-players.ts";
-import { Frame } from "#src/next/frame.tsx";
+import { Frame, type FrameProps } from "#src/next/frame.tsx";
+import { PhoneFrame } from "#src/next/phone.tsx";
+
+function onPhoneChange(listener: () => void): () => void {
+  const phone = globalThis.matchMedia(PHONE);
+  phone.addEventListener("change", listener);
+  return () => {
+    phone.removeEventListener("change", listener);
+  };
+}
+
+function Layout(props: FrameProps): React.JSX.Element {
+  const isPhone = useSyncExternalStore(
+    onPhoneChange,
+    () => globalThis.matchMedia(PHONE).matches,
+  );
+  return isPhone ? <PhoneFrame {...props} /> : <Frame {...props} />;
+}
 
 export function NextApp({
   engine,
@@ -25,7 +43,7 @@ export function NextApp({
   const [queryClient] = useState(() => new QueryClient());
   return webGlSupported ? (
     <QueryClientProvider client={queryClient}>
-      <Frame
+      <Layout
         engine={engine}
         mockPreview={mockPreview}
         searchSlot={searchSlot}

@@ -1,71 +1,23 @@
 import { focusManager } from "@tanstack/react-query";
-import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { themeCatalog } from "@shepherdjerred/storm-theme";
-import { mountAppHeader } from "@shepherdjerred/storm-theme/chrome";
-import "@shepherdjerred/storm-theme/styles.css";
-import "@shepherdjerred/storm-theme/site.css";
-import "@shepherdjerred/storm-theme/react.css";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
+import {
+  box,
+  mount,
+  renderInstead,
+  stopTransitions,
+  unmount,
+} from "#testing/next-page.tsx";
 import { MockLiveMapEngine } from "#src/engine/mock-engine.ts";
 import {
   DEFAULT_MOCK_MAPS,
   DEFAULT_MOCK_PLAYERS,
-  readMockPlayersIn,
 } from "#src/engine/mock-fixtures.ts";
 import { readPlayersIn } from "#src/engine/use-world-players.ts";
-import { LayersPanel, PLAYER_SET_ID } from "#src/next/layers-panel.tsx";
-import { NextApp } from "#src/next/app.tsx";
+import { LayersList, PLAYER_SET_ID } from "#src/next/layers-panel.tsx";
 import { applyStormPaletteTokens } from "#src/theme/storm-theme-bridge.ts";
-import "#src/styles/map-container.css";
-import "#src/styles/tokens.css";
-import "#src/styles/livemap-markers.css";
-import "#src/next/styles/frame.css";
-import "#src/next/styles/panels.css";
-import "#src/next/styles/search.css";
-
-let root: Root | undefined;
-
-/** The page's own markup: the map, then the theme root with the interface. */
-function mount({
-  engine = new MockLiveMapEngine(),
-  readPlayers = readMockPlayersIn,
-  webGlSupported = true,
-} = {}): void {
-  document.documentElement.dataset["stormSurface"] = "livemap";
-  const map = document.createElement("div");
-  map.id = "map-container";
-  const themeRoot = document.createElement("div");
-  themeRoot.id = "storm-theme-root";
-  const account = document.createElement("div");
-  account.dataset["stormAccount"] = "";
-  const host = document.createElement("div");
-  host.id = "app";
-  themeRoot.append(account, host);
-  document.body.append(map, themeRoot);
-  const searchSlot = mountAppHeader(themeRoot, new Date());
-  root = createRoot(host);
-  flushSync(() => {
-    root?.render(
-      <NextApp
-        engine={engine}
-        searchSlot={searchSlot}
-        webGlSupported={webGlSupported}
-        readPlayers={readPlayers}
-      />,
-    );
-  });
-}
-
-function box(selector: string): DOMRect {
-  const element = document.querySelector(selector);
-  if (element === null) {
-    throw new Error(`Nothing matches ${selector}`);
-  }
-  return element.getBoundingClientRect();
-}
 
 const searchBox = () =>
   page.getByRole("combobox", { name: "Search towns, players or coordinates" });
@@ -87,8 +39,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  root?.unmount();
-  document.body.replaceChildren();
+  unmount();
   vi.useRealTimers();
 });
 
@@ -96,8 +47,7 @@ describe("the next design's frame", () => {
   test.each([
     [1440, 900],
     [1024, 768],
-    [700, 800],
-    [390, 844],
+    [701, 800],
   ])(
     "gives the map all the room below the bars at %dx%d",
     async (width, height) => {
@@ -169,10 +119,7 @@ describe("the next design's frame", () => {
   test.each(["light", "dark"] as const)(
     "is accessible in %s, in every season and without WebGL",
     async (mode) => {
-      // A colour halfway through its transition is not one to measure.
-      const still = document.createElement("style");
-      still.textContent = "* { transition: none !important; }";
-      document.body.append(still);
+      stopTransitions();
       mount();
       await userEvent.click(page.getByText("Display"));
       await userEvent.click(page.getByRole("button", { name: "Towns 3" }));
@@ -184,8 +131,7 @@ describe("the next design's frame", () => {
       await expect.element(results().getByRole("option")).toBeVisible();
       await expectAccessible();
 
-      root?.unmount();
-      document.body.replaceChildren();
+      unmount();
       mount({ webGlSupported: false });
       await expect
         .element(page.getByText("LiveMap can't run in this browser"))
@@ -336,19 +282,16 @@ describe("layers", () => {
       visible: true,
       toggleable: true,
     };
-    flushSync(() => {
-      root?.render(
-        <LayersPanel
-          layers={[
-            { ...layer, count: markers.length, markers },
-            { ...layer, id: PLAYER_SET_ID, label: "Player", count: 4, markers },
-          ]}
-          startsOpen
-          onToggleLayer={vi.fn()}
-          onGoTo={vi.fn()}
-        />,
-      );
-    });
+    renderInstead(
+      <LayersList
+        layers={[
+          { ...layer, count: markers.length, markers },
+          { ...layer, id: PLAYER_SET_ID, label: "Player", count: 4, markers },
+        ]}
+        onToggleLayer={vi.fn()}
+        onGoTo={vi.fn()}
+      />,
+    );
     const heads = page.getByRole("listitem").filter({ hasText: "Player" });
     await expect.element(heads).toHaveTextContent("Player heads");
     await expect.element(heads.getByRole("button")).not.toBeInTheDocument();

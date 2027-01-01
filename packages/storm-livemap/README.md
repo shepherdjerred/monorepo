@@ -15,7 +15,7 @@ First-party React + TypeScript LiveMap HUD for [The Storm](https://ts-mc.net) (`
 
 ## Design preview
 
-`?design=next` shows the redesign in `src/next`, unfinished, while the address without it shows `src/app.tsx`. `src/main.tsx` loads one of them with its own styles. In the redesign the map has its own grid cell instead of the whole window. BlueMap resizes only when the window does, so `keepMapSized` (`src/engine/map-size.ts`) announces changes to `#map-container`. The engine never runs under `bun run dev`; check map alignment on a build packaged by `packages/the-storm/server/build-livemap.sh`.
+`?design=next` shows the redesign in `src/next`, unfinished, while the address without it shows `src/app.tsx`. `src/main.tsx` loads one of them with its own styles. In the redesign the map has its own grid cell instead of the whole window. BlueMap resizes only when the window does, so `keepMapSized` (`src/engine/map-size.ts`) announces changes to `#map-container`. Phones get their own layout, `src/next/phone.tsx`, where the map fills the screen and one search finds everything. They draw at half resolution until the visitor picks a level of detail (`src/engine/phone-detail.ts`). The engine never runs under `bun run dev`; check map alignment on a build packaged by `packages/the-storm/server/build-livemap.sh`.
 
 ## Development
 

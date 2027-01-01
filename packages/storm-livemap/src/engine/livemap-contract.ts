@@ -365,6 +365,8 @@ export type BlueMapApp = {
   readonly updateControlsSettings?: () => void;
   readonly setScreenshotClipboard?: (clipboard: boolean) => void;
   readonly saveUserSettings?: () => void;
+  /** What it last stored. It stores a setting only when it differs. */
+  readonly savedUserSettings?: Map<string, unknown>;
   readonly updatePageAddress?: () => void;
   readonly takeScreenshot?: () => void;
   readonly resetSettings?: () => void;
