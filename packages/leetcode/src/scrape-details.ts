@@ -1,6 +1,15 @@
-import { appendFile, readdir, unlink } from "node:fs/promises";
+import { appendFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { DATA_DIR } from "./lib/config.ts";
+import {
+  DEFAULT_GZIP_LEVEL,
+  hasProblemsList,
+  PROBLEMS_LIST_FILENAME,
+  readAllProblemsIfExists,
+  readProblemsList,
+  writeAllProblems,
+} from "./lib/data-archive.ts";
 import {
   CloudflareBlockError,
   LeetCodeClient,
@@ -12,23 +21,9 @@ const QuestionResponseSchema = z.object({
   question: z.unknown().nullable(),
 });
 
-const DATA_DIR = new URL("../data", import.meta.url).pathname;
-const PROBLEMS_DIR = path.join(DATA_DIR, "problems");
-const LIST_PATH = path.join(DATA_DIR, "problems-list.json");
 const ERROR_LOG_PATH = path.join(DATA_DIR, "errors.log");
-
-async function readJsonFilenames(dir: string): Promise<string[]> {
-  try {
-    const entries = await readdir(dir);
-    return entries.filter((file) => file.endsWith(".json"));
-  } catch (error: unknown) {
-    // Directory does not exist yet on the first run — nothing fetched.
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return [];
-    }
-    throw error;
-  }
-}
+const CHECKPOINT_INTERVAL = 25;
+const CHECKPOINT_GZIP_LEVEL = 6;
 
 const DETAIL_QUERY = `
 query getQuestionDetail($titleSlug: String!) {
@@ -73,24 +68,21 @@ function printProgress(current: number, total: number, startTime: number) {
   );
 }
 
-async function writeProblemAtomic(
-  slug: string,
-  question: unknown,
-): Promise<void> {
-  const tmpPath = path.join(PROBLEMS_DIR, `${slug}.json.tmp`);
-  const finalPath = path.join(PROBLEMS_DIR, `${slug}.json`);
-  await Bun.write(tmpPath, JSON.stringify(question, null, 2));
-  const file = Bun.file(tmpPath);
-  await Bun.write(finalPath, file);
-  await unlink(tmpPath);
-}
+type FetchContext = {
+  client: LeetCodeClient;
+  problems: Map<string, unknown>;
+  slug: string;
+  current: number;
+  total: number;
+};
 
-async function fetchAndSaveProblem(
-  client: LeetCodeClient,
-  slug: string,
-  current: number,
-  total: number,
-): Promise<"continue" | "blocked"> {
+async function fetchAndSaveProblem({
+  client,
+  problems,
+  slug,
+  current,
+  total,
+}: FetchContext): Promise<"continue" | "blocked"> {
   try {
     const start = performance.now();
     const result = await client.query(DETAIL_QUERY, { titleSlug: slug });
@@ -117,7 +109,7 @@ async function fetchAndSaveProblem(
       return "continue";
     }
 
-    await writeProblemAtomic(slug, question);
+    problems.set(slug, question);
     stats.ok++;
     console.log(
       `[${timestamp()}] [${String(current)}/${String(total)}] ${slug} — 200 OK (${String(elapsed)}ms)`,
@@ -169,31 +161,29 @@ function shutdown(): void {
 }
 
 async function main() {
-  if (!(await Bun.file(LIST_PATH).exists())) {
+  if (!(await hasProblemsList(DATA_DIR))) {
     console.error(
-      `Problem list not found at ${LIST_PATH}. Run scrape:list first.`,
+      `Problem list not found at ${path.join(DATA_DIR, PROBLEMS_LIST_FILENAME)}. Run scrape:list first.`,
     );
     process.exit(1);
   }
 
-  const problemList = ProblemListSchema.parse(await Bun.file(LIST_PATH).json());
+  const problemList = ProblemListSchema.parse(await readProblemsList(DATA_DIR));
   console.log(
     `[${timestamp()}] Loaded ${String(problemList.length)} problems from list`,
   );
 
-  // Scan existing files for resume
-  const existing = new Set<string>();
-  for (const file of await readJsonFilenames(PROBLEMS_DIR)) {
-    existing.add(file.replace(".json", ""));
-  }
+  // Load existing archive for resume
+  const problems = await readAllProblemsIfExists(DATA_DIR);
+  const initialCount = problems.size;
   console.log(
-    `[${timestamp()}] Found ${String(existing.size)} already fetched — will skip those`,
+    `[${timestamp()}] Found ${String(initialCount)} already fetched — will skip those`,
   );
 
-  const toFetch = problemList.filter((p) => !existing.has(p.titleSlug));
+  const toFetch = problemList.filter((p) => !problems.has(p.titleSlug));
   const total = problemList.length;
-  let current = existing.size;
-  stats.skipped = existing.size;
+  let current = initialCount;
+  stats.skipped = initialCount;
 
   console.log(
     `[${timestamp()}] Fetching ${String(toFetch.length)} remaining problems...\n`,
@@ -201,25 +191,45 @@ async function main() {
 
   const client = new LeetCodeClient(2000, 5000);
   const startTime = Date.now();
+  let unsavedCount = 0;
 
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
 
-  for (const problem of toFetch) {
-    if (shuttingDown) break;
+  try {
+    for (const problem of toFetch) {
+      if (shuttingDown) break;
 
-    current++;
-    const status = await fetchAndSaveProblem(
-      client,
-      problem.titleSlug,
-      current,
-      total,
-    );
-    if (status === "blocked") break;
+      current++;
+      const okBefore = stats.ok;
+      const status = await fetchAndSaveProblem({
+        client,
+        problems,
+        slug: problem.titleSlug,
+        current,
+        total,
+      });
+      if (stats.ok > okBefore) {
+        unsavedCount++;
+      }
+      if (unsavedCount >= CHECKPOINT_INTERVAL) {
+        await writeAllProblems(problems, DATA_DIR, {
+          level: CHECKPOINT_GZIP_LEVEL,
+        });
+        unsavedCount = 0;
+      }
+      if (status === "blocked") break;
 
-    // Print summary every 100 problems
-    if ((current - existing.size) % 100 === 0) {
-      printProgress(current, total, startTime);
+      // Print summary every 100 problems
+      if ((current - initialCount) % 100 === 0) {
+        printProgress(current, total, startTime);
+      }
+    }
+  } finally {
+    if (stats.ok > 0) {
+      await writeAllProblems(problems, DATA_DIR, {
+        level: DEFAULT_GZIP_LEVEL,
+      });
     }
   }
 
