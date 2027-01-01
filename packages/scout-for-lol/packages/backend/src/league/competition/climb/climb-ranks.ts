@@ -139,7 +139,7 @@ type StartQuery = {
  * one stored before the opening is on it. With none stored to compare, only a
  * ranked game played since the opening says so.
  */
-async function mayBeOldLadder(
+export async function mayBeOldLadder(
   input: StartQuery,
   answer: { puuid: LeaguePuuid; ranks: Ranks },
 ): Promise<boolean> {

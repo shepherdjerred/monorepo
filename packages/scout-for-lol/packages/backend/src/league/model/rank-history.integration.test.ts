@@ -57,7 +57,7 @@ describe("deadline-bounded rank history", () => {
       rankAfter: AFTER,
       matchGameCreationTimestamp: deadline.getTime() + 1000,
       matchGameEndTimestamp: deadline.getTime() + 2000,
-      capturedAt: new Date(deadline.getTime() + 120_000),
+      capturedAt: deadline,
       prismaClient: db,
     });
 

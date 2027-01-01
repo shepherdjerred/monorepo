@@ -54,8 +54,8 @@ import {
   snapshotRanksAt,
 } from "#src/league/competition/snapshot-store.ts";
 import {
-  accountsOnLadder,
   highestRecordedRank,
+  ranksOnLadder,
 } from "#src/league/competition/highest-rank.ts";
 import { getHigherRank } from "#src/league/model/rank-history.ts";
 import { createLogger } from "#src/logger.ts";
@@ -112,6 +112,13 @@ function rankStandings(
   return { entries, unrecorded };
 }
 
+function datesOf({ id, startDate, endDate }: CompetitionWithCriteria) {
+  if (startDate === null || endDate === null) {
+    throw new Error(`Competition ${id.toString()} has no resolved dates`);
+  }
+  return { startDate, endDate };
+}
+
 /**
  * Each player's starting and closing ranks for a climb. A finished climb reads
  * both from its snapshots; until then the closing rank is Riot's answer now,
@@ -121,12 +128,7 @@ async function climbSnapshots(
   input: RankStandingsInput & { criteria: MostRankClimbCriteria },
 ): Promise<RankData> {
   const { prisma, competition, criteria, players, status, lookUp } = input;
-  const { startDate, endDate } = competition;
-  if (startDate === null || endDate === null) {
-    throw new Error(
-      `Competition ${competition.id.toString()} has no resolved dates`,
-    );
-  }
+  const { startDate, endDate } = datesOf(competition);
   const startSnapshots: SnapshotData["startSnapshots"] = {};
   const endSnapshots: SnapshotData["endSnapshots"] = {};
   const unanswered = new Set<PlayerId>();
@@ -195,19 +197,6 @@ async function climbSnapshots(
   };
 }
 
-/** Riot's answer now for the accounts a competition already counts. */
-async function ranksOnLadder(
-  lookUp: RankLookup,
-  startDate: Date | null,
-  { id, accounts }: PlayerWithAccounts,
-): Promise<CurrentRanks | undefined> {
-  if (startDate === null) return undefined;
-  return await lookUp({
-    id,
-    accounts: accountsOnLadder(startDate, accounts, new Date()),
-  });
-}
-
 /**
  * Each player's highest rank while the competition ran: from their recorded
  * games, and from Riot's answer now while it is still running. A finished one
@@ -217,15 +206,15 @@ async function highestRankSnapshots(
   input: RankStandingsInput & { criteria: HighestRankCriteria },
 ): Promise<RankData> {
   const { prisma, competition, criteria, players, status, lookUp } = input;
+  const { startDate, ...dates } = datesOf(competition);
+  const endDate = status === "ACTIVE" ? new Date() : dates.endDate;
   const currentRanks: SnapshotData["currentRanks"] = {};
   const unanswered = new Set<PlayerId>();
   await Promise.all(
     players.map(async (player) => {
-      const { startDate } = competition;
-      const endDate = status === "ACTIVE" ? new Date() : competition.endDate;
       const current =
         status === "ACTIVE"
-          ? await ranksOnLadder(lookUp, startDate, player)
+          ? await ranksOnLadder(prisma, { criteria, startDate }, player, lookUp)
           : undefined;
       const endSnapshot =
         status === "ENDED"
@@ -238,19 +227,16 @@ async function highestRankSnapshots(
           : undefined;
       const selected: Ranks = {};
       for (const queueType of criteria.queues) {
-        let highest =
-          startDate === null || endDate === null
-            ? undefined
-            : await highestRecordedRank(
-                prisma,
-                {
-                  competitionId: competition.id,
-                  criteria,
-                  player,
-                  window: { startDate, endDate },
-                },
-                queueType,
-              );
+        let highest = await highestRecordedRank(
+          prisma,
+          {
+            competitionId: competition.id,
+            criteria,
+            player,
+            window: { startDate, endDate },
+          },
+          queueType,
+        );
         if (current !== undefined) {
           highest = getHigherRank(
             highest,

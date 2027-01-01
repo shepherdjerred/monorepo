@@ -159,11 +159,13 @@ describe("a highest-rank competition on the ladder after a reset", () => {
     expect(await standingsAt(id, "2027-01-06T19:00Z")).toEqual([]);
 
     riot.set(OCEANIA, IRON);
+    await played(OCEANIA, "2027-01-07T05:00Z", { after: IRON });
     expect(await standingsAt(id, "2027-01-07T06:00Z")).toEqual([
       ["OCEANIA", expect.objectContaining({ tier: "iron" })],
     ]);
 
     riot.set(NORTH, rank("bronze", 4));
+    await played(NORTH, "2027-01-07T20:50Z", { after: rank("bronze", 4) });
     expect(await standingsAt(id, "2027-01-07T21:00Z")).toEqual([
       ["AMERICA_NORTH", expect.objectContaining({ tier: "bronze" })],
       ["OCEANIA", expect.objectContaining({ tier: "iron" })],
@@ -269,6 +271,62 @@ describe("a player without a recorded game", () => {
       ]);
     },
   );
+});
+
+describe("while Riot still shows last season's ranks after its opening", () => {
+  const HOUR = 3_600_000;
+  // North America is due to open at 20:00Z on January 7.
+  const DUE = Date.parse("2027-01-07T20:00Z");
+  const NOT_PLACED = {
+    entries: [],
+    unrecorded: [{ playerId: expect.any(Number), playerName: "AMERICA_NORTH" }],
+  };
+
+  test.each([
+    ["6 hours late", 6, "2027-01-07T05:00Z"],
+    ["32 hours late", 32, "2027-01-07T05:00Z"],
+    ["32 hours late, for one from after", 32, "2027-01-08T05:00Z"],
+  ])("a new season does not count them, %s", async (_name, late, start) => {
+    const id = await seed({ start, end: "2027-02-20T00:00Z" });
+    await played(NORTH, "2026-12-30T00:00Z", { after: EMERALD });
+    riot.set(NORTH, EMERALD);
+    const opens = DUE + late * HOUR;
+    for (let at = Date.parse(start) + HOUR; at < opens; at += HOUR) {
+      expect(await allStandingsAt(id, new Date(at).toISOString())).toEqual(
+        NOT_PLACED,
+      );
+    }
+    riot.set(NORTH, IRON);
+    await played(NORTH, new Date(opens + 3 * HOUR).toISOString(), {
+      before: EMERALD,
+      after: IRON,
+    });
+    expect(
+      await standingsAt(id, new Date(opens + 4 * HOUR).toISOString()),
+    ).toEqual([["AMERICA_NORTH", expect.objectContaining({ tier: "iron" })]]);
+  });
+
+  test.each([
+    ["6 hours late", "2027-01-07T23:00Z"],
+    ["32 hours late", "2027-01-08T23:00Z"],
+  ])("one that ends before Riot opens, %s, keeps none", async (_name, end) => {
+    const id = await seed({ start: "2027-01-07T05:00Z", end });
+    riot.set(NORTH, EMERALD);
+    const checked = new Date(Date.parse(end) + 300_000).toISOString();
+    expect(await snapshotAt(id, "END", checked)).toEqual({});
+    expect(await allStandingsAt(id, checked)).toEqual(NOT_PLACED);
+  });
+
+  test("one from last season still counts the rank they hold", async () => {
+    const id = await seed({
+      start: "2026-12-20T00:00Z",
+      end: "2027-02-20T00:00Z",
+    });
+    riot.set(NORTH, EMERALD);
+    expect(await standingsAt(id, "2027-01-07T22:00Z")).toEqual([
+      ["AMERICA_NORTH", expect.objectContaining({ tier: "emerald" })],
+    ]);
+  });
 });
 
 describe("players a running competition has no score for", () => {
