@@ -40,6 +40,7 @@ export const BootstrapSchema = z.object({
   SUPPORT_INGRESS_IDENTITY_DIR: z.string().min(1).optional(),
   SUPPORT_CODE_CHECKOUT_DIR: z.string().startsWith("/").optional(),
   SUPPORT_TRACKER_URL: z.httpUrl().optional(),
+  SUPPORT_TRACKER_ISSUES_TOKEN: optionalToken,
   SUPPORT_BSK_PUBLIC_ORIGIN: z
     .httpUrl()
     .refine((value) => new URL(value).origin === value)

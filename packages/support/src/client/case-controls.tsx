@@ -1,6 +1,5 @@
 import { useState, type SubmitEvent } from "react";
 import { Button, Chip, Dialog, Field, State } from "@shepherdjerred/console-ui";
-import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { CalendarClockIcon, Link2Icon, UserRoundPlusIcon } from "lucide-react";
 import {
   KindSchema,
@@ -10,49 +9,47 @@ import {
   type CaseDetail,
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import { KIND_LABELS, ReadableOptions } from "./case-form.tsx";
-import { STATES, VIEWS } from "./inbox-model.ts";
-import { TrackerFollowups } from "./tracker-followups.tsx";
-import type { CaseActions } from "./case-actions.ts";
+import { STATES, VIEWS, type CaseActions } from "./inbox-model.ts";
+import { TrackerWorkDialog } from "./tracker-issue-editor.tsx";
+import { LinkedTrackerCase } from "./tracker-followups.tsx";
 
 const PRIORITY_LABELS = { low: "Low", normal: "Normal", high: "High" } as const;
-const trackerHost = CONSOLE_LINKS.find((item) => item.id === "tracker")?.url;
-
-function trackerHref(id: string): string | undefined {
-  if (trackerHost === undefined || !TrackerIdSchema.safeParse(id).success)
-    return undefined;
-  return new URL(`/issues/${id}`, trackerHost).href;
-}
 
 function TrackerEditor({
   record,
   actions,
   close,
+  createIssue,
 }: {
   readonly record: CaseDetail;
   readonly actions: CaseActions;
   readonly close: () => void;
+  readonly createIssue: () => void;
 }): React.JSX.Element {
-  const [value, setValue] = useState(
-    record.suggestedTrackerId ?? record.trackerId ?? "",
-  );
   const [invalid, setInvalid] = useState(false);
+  function link(trackerId: string | null): void {
+    actions.run({ action: "link", trackerId }, record.revision, close);
+  }
 
   function submit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
-    const result = TrackerIdSchema.safeParse(value.trim().toUpperCase());
+    const value = new FormData(event.currentTarget).get("trackerId");
+    const result = TrackerIdSchema.safeParse(
+      typeof value === "string" ? value.trim().toUpperCase() : value,
+    );
     if (!result.success) {
       setInvalid(true);
       return;
     }
-    actions.run(
-      { action: "link", trackerId: result.data },
-      record.revision,
-      close,
-    );
+    link(result.data);
   }
 
   return (
-    <form className="support-form" onSubmit={submit}>
+    <form
+      className="support-form"
+      aria-label="Link by Tracker issue ID"
+      onSubmit={submit}
+    >
       <Field
         label="Tracker issue ID"
         hint="Enter the ID of an existing Tracker issue."
@@ -61,11 +58,8 @@ function TrackerEditor({
         {(control) => (
           <input
             {...control}
-            value={value}
-            onChange={(event) => {
-              setValue(event.target.value);
-              setInvalid(false);
-            }}
+            name="trackerId"
+            defaultValue={record.suggestedTrackerId ?? record.trackerId ?? ""}
             required
             maxLength={27}
           />
@@ -83,14 +77,15 @@ function TrackerEditor({
             type="button"
             disabled={actions.busy}
             onClick={() => {
-              actions.run(
-                { action: "link", trackerId: null },
-                record.revision,
-                close,
-              );
+              link(null);
             }}
           >
             Unlink
+          </Button>
+        )}
+        {record.trackerId === null && (
+          <Button type="button" disabled={actions.busy} onClick={createIssue}>
+            Create Tracker issue
           </Button>
         )}
         <Button type="submit" variant="primary" disabled={actions.busy}>
@@ -193,7 +188,9 @@ export function CaseControls({
   readonly actions: CaseActions;
   readonly scope: string;
 }): React.JSX.Element {
-  const [editor, setEditor] = useState<"tracker" | "followUp">();
+  const [editor, setEditor] = useState<
+    "tracker" | "trackerCreate" | "followUp"
+  >();
   const followUp =
     record.dueAt === null
       ? undefined
@@ -201,13 +198,13 @@ export function CaseControls({
           dateStyle: "medium",
           timeStyle: "short",
         }).format(new Date(record.dueAt));
-  const trackerLink =
-    record.trackerId === null ? undefined : trackerHref(record.trackerId);
-  const lastReply = record.messages.findLast(({ kind }) => kind === "reply");
-  function close(): void {
-    setEditor(undefined);
-    actions.clearError();
+  function editorOpener(next: typeof editor) {
+    return () => {
+      setEditor(next);
+      actions.clearError();
+    };
   }
+  const close = editorOpener(undefined);
   return (
     <>
       <div className="support-controls">
@@ -287,10 +284,7 @@ export function CaseControls({
       <div className="support-controls">
         <Button
           type="button"
-          onClick={() => {
-            actions.clearError();
-            setEditor("followUp");
-          }}
+          onClick={editorOpener("followUp")}
           disabled={actions.busy}
         >
           <CalendarClockIcon aria-hidden="true" />
@@ -298,10 +292,7 @@ export function CaseControls({
         </Button>
         <Button
           type="button"
-          onClick={() => {
-            actions.clearError();
-            setEditor("tracker");
-          }}
+          onClick={editorOpener("tracker")}
           disabled={actions.busy}
         >
           <Link2Icon aria-hidden="true" />
@@ -309,33 +300,7 @@ export function CaseControls({
             ? "Link Tracker issue"
             : "Edit Tracker link"}
         </Button>
-        {record.trackerId !== null && (
-          <>
-            <Chip
-              {...(trackerLink === undefined ? {} : { href: trackerLink })}
-              external
-            >
-              {record.trackerId}
-            </Chip>
-            <TrackerFollowups
-              key={record.trackerId}
-              scope={scope}
-              trackerId={record.trackerId}
-              caseId={record.id}
-              lastReply={
-                lastReply === undefined
-                  ? null
-                  : {
-                      createdAt: lastReply.createdAt,
-                      delivery: lastReply.delivery,
-                    }
-              }
-            />
-          </>
-        )}
-        {record.suggestedTrackerId !== null && (
-          <Chip>Suggested {record.suggestedTrackerId}</Chip>
-        )}
+        <LinkedTrackerCase record={record} scope={scope} />
         {record.owner === null ? (
           <Button
             type="button"
@@ -350,18 +315,21 @@ export function CaseControls({
           <Chip label="Owner" value={record.owner} />
         )}
       </div>
-      <Dialog
-        title="Link Tracker issue"
-        open={editor === "tracker"}
-        closeDisabled={actions.busy}
-        onOpenChange={(open) => {
-          if (!open) close();
-        }}
-      >
-        {editor === "tracker" && (
-          <TrackerEditor record={record} actions={actions} close={close} />
-        )}
-      </Dialog>
+      <TrackerWorkDialog
+        mode={editor === "followUp" ? undefined : editor}
+        scope={scope}
+        record={record}
+        actions={actions}
+        close={close}
+        linkById={
+          <TrackerEditor
+            record={record}
+            actions={actions}
+            close={close}
+            createIssue={editorOpener("trackerCreate")}
+          />
+        }
+      />
       <Dialog
         title="Follow up"
         open={editor === "followUp"}

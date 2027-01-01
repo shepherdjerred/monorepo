@@ -164,6 +164,11 @@ spec:
               value: http://flags.flags.svc.cluster.local:7361
             - name: FLAGS_TRANSPORT
               value: trpc
+            - name: TRACKER_SUPPORT_ISSUES_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: tracker-support-tracker-issues
             - name: ERRORS_DSN
               value: http://5ea9915ab9634c00974ab227acc47c7e@errors-ingest.errors.svc.cluster.local:7371/18
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
@@ -291,6 +296,14 @@ spec:
       volumes:
         - emptyDir: {}
           name: tmp
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: tracker-support-tracker-issues
+  namespace: tracker
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/ynxht5rxfu7qt3p6j2xgj52jia
 ---
 apiVersion: v1
 kind: Service

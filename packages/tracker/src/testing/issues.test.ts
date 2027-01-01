@@ -20,6 +20,10 @@ import { appRouter } from "#server/router.ts";
 import { createApp } from "#server/app.ts";
 import { memoryObjectStore } from "#testing/memory-object-store.ts";
 import { createChangeHub } from "#infrastructure/change-hub.ts";
+import {
+  TrackerIssueRefSchema,
+  TrackerSearchResultSchema,
+} from "@shepherdjerred/ops-model/support/tracker-issues.ts";
 
 const actor = ActorSchema.parse({
   key: "codex:test-session",
@@ -49,6 +53,108 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await suite.close();
+});
+
+it("scopes Support to AI search and creates only once when a reply is lost", async () => {
+  const token = "local-support-tracker-issue-test-token";
+  const app = createApp({
+    issues,
+    supportIssuesToken: token,
+    attachments: new Attachments(suite.database, unit, memoryObjectStore()),
+    collaboration: new Collaboration(suite.database, unit),
+    catalog: new Catalog(unit),
+    forum: new Forum(suite.database, unit),
+    forumEnabled: () => Promise.resolve(false),
+    liveUpdatesEnabled: () => Promise.resolve(false),
+    attachmentMaxBytes: () => Promise.resolve(1000),
+    changes: createChangeHub(suite.url),
+  });
+  const title = "Synthetic shared engineering symptom";
+  const input = {
+    id: "SUP-801",
+    requestId: crypto.randomUUID(),
+    title,
+    summary: "The staged filter is missing its default value.",
+  };
+  const submit = (procedure: string, body: unknown, credential?: string) =>
+    app.request(`/trpc/${procedure}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(credential === undefined
+          ? {}
+          : { Authorization: `Bearer ${credential}` }),
+      },
+      body: JSON.stringify(body),
+    });
+  const missing = await submit("supportIssues.create", input);
+  const invalid = await submit(
+    "supportIssues.create",
+    input,
+    "wrong-local-token",
+  );
+  const broader = await submit(
+    "issues.create",
+    { actor, teamKey: "SJ", title },
+    token,
+  );
+  const otherTeam = await submit(
+    "supportIssues.create",
+    { ...input, teamKey: "SJ" },
+    token,
+  );
+  expect([
+    missing.status,
+    invalid.status,
+    broader.status,
+    otherTeam.status,
+  ]).toEqual([403, 401, 403, 400]);
+
+  const [first, replay] = await Promise.all([
+    submit("supportIssues.create", input, token),
+    submit(
+      "supportIssues.create",
+      { ...input, requestId: crypto.randomUUID() },
+      token,
+    ),
+  ]);
+  expect([first.status, replay.status]).toEqual([200, 200]);
+  const createdIssue = z.object({
+    result: z.object({ data: TrackerIssueRefSchema }),
+  });
+  const { id } = createdIssue.parse(await replay.json()).result.data;
+  const changed = await submit(
+    "supportIssues.create",
+    { ...input, summary: "Different reviewed summary" },
+    token,
+  );
+  expect(changed.status).toBe(409);
+  const stored = await suite.database.issue.findMany({
+    where: { externalRef: "support-case:SUP-801" },
+    select: { title: true, description: true, number: true },
+  });
+  expect(stored).toEqual([
+    {
+      title,
+      description: input.summary,
+      number: Number(id.split("-")[1]),
+    },
+  ]);
+
+  await create(title, { teamKey: "SJ" });
+  const query = new URLSearchParams({
+    input: JSON.stringify({ query: title }),
+  });
+  const search = await app.request(`/trpc/supportIssues.search?${query}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(search.status).toBe(200);
+  const searched = z.object({
+    result: z.object({ data: TrackerSearchResultSchema }),
+  });
+  expect(searched.parse(await search.json()).result.data.items).toEqual([
+    { id, title },
+  ]);
 });
 
 it("reports only the durable lifecycle of a completed or canceled issue", async () => {

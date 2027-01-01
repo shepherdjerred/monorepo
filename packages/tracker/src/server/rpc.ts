@@ -21,6 +21,7 @@ export type RouterContext = {
   attachments: Attachments;
   dispatch?: TrackerDispatchClient | undefined;
   requestId: string;
+  supportIssuesAllowed?: boolean;
   liveUpdatesEnabled: () => Promise<boolean>;
   /** Shared live-change stream for the `events.live` subscription. */
   liveEvents?: (signal: AbortSignal) => AsyncGenerator<LiveMessage>;
@@ -33,7 +34,7 @@ export const t = initTRPC.context<RouterContext>().create({
     client: { reconnectAfterInactivityMs: 24_000 },
   },
 });
-export const procedure = t.procedure.use(async ({ next }) => {
+const appProcedure = t.procedure.use(async ({ next }) => {
   const result = await next();
   if (!result.ok) {
     const cause = result.error.cause;
@@ -55,5 +56,22 @@ export const procedure = t.procedure.use(async ({ next }) => {
     }
   }
   return result;
+});
+export const procedure = appProcedure.use(({ ctx, next }) => {
+  if (ctx.supportIssuesAllowed === true)
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Support issue credential is limited to its own procedures",
+    });
+  return next();
+});
+
+export const supportIssueProcedure = appProcedure.use(({ ctx, next }) => {
+  if (ctx.supportIssuesAllowed !== true)
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "Support issue credential required",
+    });
+  return next();
 });
 export const mutation = procedure.input(MutationSchema);

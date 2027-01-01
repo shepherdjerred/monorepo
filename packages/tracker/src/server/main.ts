@@ -52,6 +52,7 @@ const app = createApp({
   forum: new Forum(database, unit, agents),
   forumEnabled: () => behavior.value("forumEnabled"),
   issues: new Issues(database, unit, agents),
+  supportIssuesToken: config.TRACKER_SUPPORT_ISSUES_TOKEN,
   mentions: new Mentions(database, {
     publicOrigin: config.TRACKER_PUBLIC_ORIGIN,
     incidentsApiUrl: config.INCIDENTS_API_URL,

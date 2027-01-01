@@ -8,6 +8,14 @@ The API schemas and wire types live in `@shepherdjerred/ops-model/support/contra
 
 Open the queue by product or by the next action. An agent can claim, classify and draft from Toolkit. Inspect the source revision and edit the reply before approving it. A Support case ID can link to an existing Tracker issue. Agent suggestions wait for an operator to confirm the link.
 
+Operators can search AI issues by ID or title while linking a case. To create
+an issue, enter a separate title and sanitized engineering summary, review the
+preview, then choose **Create and link**. This sends those fields to Tracker
+through Support's scoped first-party credential. Keep requester names,
+transcripts, and attachments in Support. If a write times out, retry the
+approved summary. Tracker returns the original issue and Support saves its
+link against the current case revision.
+
 Choose **Review linked cases** on a case with a confirmed Tracker link to see
 the other cases that share the issue, their follow-up times and the latest
 reply delivery. Verify the release and open each case to review its reply.
@@ -33,7 +41,7 @@ Case links use `/?case=SUP-N`. Hub reads only operator-authorized queue counts a
 
 The operator login comes from the verified Tailscale ingress proxy. Browser writes also check the origin. Agent grants expose case metadata and hide requester names, message bodies, private notes and diagnostics. Native agent headers record attribution. The agent credential grants no operator role.
 
-Product adapters use credentials scoped to a product, environment and channel. They submit authenticated requester IDs and source event IDs. Matching replays return the stored receipt. On the GitHub channel, the signed webhook bridge forwards labeled public Scout issues opened by external users. Support can queue a human-approved comment for the original issue. Issue creation is outside its API.
+Product adapters use credentials scoped to a product, environment and channel. They submit authenticated requester IDs and source event IDs. Matching replays return the stored receipt. On the GitHub channel, the signed webhook bridge forwards labeled public Scout issues opened by external users. Support can queue a human-approved comment for the original issue. GitHub issue creation is outside its API.
 
 Product web replies appear in requester history. Discord and GitHub use the approved delivery queue. A claim that loses contact settles as unknown when it expires. Delivery workers should reconcile a possible send before trying another. A new inbound message invalidates a pending draft and unsent delivery.
 

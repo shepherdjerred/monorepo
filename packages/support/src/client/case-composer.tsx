@@ -11,7 +11,7 @@ import {
   BodySchema,
   type CaseDetail,
 } from "@shepherdjerred/ops-model/support/contract.ts";
-import type { CaseActions } from "./case-actions.ts";
+import type { CaseActions } from "./inbox-model.ts";
 import { ComposerActions } from "./code-draft-dialog.tsx";
 
 type ReplyReview = {

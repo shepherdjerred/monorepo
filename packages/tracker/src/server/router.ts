@@ -7,6 +7,7 @@ import {
 import { dispatchRouter } from "./dispatch-router.ts";
 import { forumRouter } from "./forum-router.ts";
 import { issueLifecycle } from "./issue-lifecycle.ts";
+import { supportIssues } from "./support-issues.ts";
 import {
   actorSummarySelect,
   presentActor,
@@ -58,6 +59,7 @@ const stateInput = MutationSchema.extend({
 });
 
 export const appRouter = t.router({
+  supportIssues,
   dispatch: dispatchRouter,
   forum: forumRouter,
   maintenance: t.router({

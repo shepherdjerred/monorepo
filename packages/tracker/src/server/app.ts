@@ -1,7 +1,9 @@
 import {
   createConsoleServer,
+  machineToken,
   type ConsoleEnv,
 } from "@shepherdjerred/console-server";
+import { TRACKER_SUPPORT_ISSUES_SCOPE } from "@shepherdjerred/ops-model/support/tracker-issues.ts";
 import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
@@ -19,15 +21,34 @@ import { CLIENT_REQUEST_ID_HEADER } from "#shared/live-updates.ts";
 import { MentionsInputSchema } from "#shared/mentions.ts";
 import { reportError } from "#infrastructure/observability.ts";
 
-type AppOptions = Omit<RouterContext, "requestId" | "liveEvents" | "mentions"> &
+type AppOptions = Omit<
+  RouterContext,
+  "requestId" | "liveEvents" | "mentions" | "supportIssuesAllowed"
+> &
   EventsRouteOptions & {
     mentions?: Mentions | undefined;
     attachments: Attachments;
     attachmentMaxBytes: () => Promise<number>;
+    supportIssuesToken?: string | undefined;
     /** The built browser client; defaults to this package's `dist/client`. */
     clientRoot?: string;
   };
 const builtClientRoot = `${import.meta.dir}/../../dist/client`;
+
+function supportIssueIdentity(token: string | undefined) {
+  return machineToken({
+    credentials:
+      token === undefined
+        ? []
+        : [
+            {
+              id: "support-issues",
+              token,
+              scopes: [TRACKER_SUPPORT_ISSUES_SCOPE],
+            },
+          ],
+  });
+}
 
 function parseBooleanQuery(
   raw: string | undefined,
@@ -70,6 +91,7 @@ export function createApp(options: AppOptions): Hono<ConsoleEnv> {
   const server = createConsoleServer({
     name: "tracker",
     port: 0,
+    identity: [supportIssueIdentity(options.supportIssuesToken)],
     onError: (error, context) => {
       reportError(error, context);
     },
@@ -165,11 +187,14 @@ export function createApp(options: AppOptions): Hono<ConsoleEnv> {
     },
     trpc: {
       router: appRouter,
-      createContext: ({ request, requestId }) => ({
+      createContext: ({ request, requestId, identity }) => ({
         ...options,
         mentions,
         liveEvents: events.liveEvents,
         requestId: request.headers.get(CLIENT_REQUEST_ID_HEADER) ?? requestId,
+        supportIssuesAllowed:
+          identity.kind === "machine" &&
+          identity.scopes.includes(TRACKER_SUPPORT_ISSUES_SCOPE),
       }),
     },
     staticDir: options.clientRoot ?? builtClientRoot,

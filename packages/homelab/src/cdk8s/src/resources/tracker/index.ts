@@ -26,6 +26,7 @@ import {
   TRACKER_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { supportTrackerIssuesToken } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/support-tracker.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   blackboxExporterPeer,
@@ -99,6 +100,7 @@ export function createTrackerDeployment(
           S3_REGION: EnvValue.fromValue("us-east-1"),
           ...seaweedfsS3.credentialsEnv(s3),
           ...flagsEnv({ deployment: "tracker/prod" }),
+          TRACKER_SUPPORT_ISSUES_TOKEN: supportTrackerIssuesToken(chart),
           ...errorsEnv({
             projectId: 18,
             publicKey: "5ea9915ab9634c00974ab227acc47c7e",

@@ -42,6 +42,15 @@ const server = createApp({
       readImage: () => Promise.reject(new Error("Image access was denied")),
     });
   },
+  trackerIssues: {
+    search: () =>
+      Promise.resolve({
+        ok: true,
+        data: { items: [{ id: "AI-801", title: "Synthetic Tracker issue" }] },
+      }),
+    create: () =>
+      Promise.reject(new Error("No operator creation is exercised here")),
+  },
   repliesEnabled: () => Promise.resolve(false),
   codeDrafts: () =>
     Promise.reject(new Error("The disabled flag must block model access")),
@@ -238,6 +247,43 @@ test("restricts Tracker follow-ups to operators", async () => {
   ]);
   expect(agentQueue.status).toBe(403);
   expect(adapterQueue.status).toBe(401);
+});
+
+test("restricts Tracker issue search and creation to the case operator", async () => {
+  const search = `trackerSearch?${new URLSearchParams({
+    input: JSON.stringify({ query: "Synthetic Tracker" }),
+  })}`;
+  const input = {
+    id: "SUP-801",
+    expectedRevision: 1,
+    requestId: crypto.randomUUID(),
+    title: "Reviewed title",
+    summary: "Reviewed summary",
+  };
+  const [allowed, agentRead, adapterRead, agentWrite, untrustedFields] =
+    await Promise.all([
+      rpc(search, { viewer: login }),
+      rpc(search, { bearer: agentToken }),
+      rpc(search, { bearer: mediaToken }),
+      rpc("trackerCreate", { bearer: agentToken, attributed: true, input }),
+      rpc("trackerCreate", {
+        viewer: login,
+        from: origin,
+        input: { ...input, requester: "Unexpected" },
+      }),
+    ]);
+  expect([
+    allowed.status,
+    agentRead.status,
+    adapterRead.status,
+    agentWrite.status,
+    untrustedFields.status,
+  ]).toEqual([200, 403, 401, 403, 400]);
+  expect(await allowed.json()).toMatchObject({
+    result: {
+      data: { items: [{ id: "AI-801", title: "Synthetic Tracker issue" }] },
+    },
+  });
 });
 
 test("requires a same-origin operator mutation", async () => {

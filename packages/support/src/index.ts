@@ -25,7 +25,7 @@ import { installModerationRoutes } from "./router/moderation.ts";
 import { createScoutImageReader } from "./adapters/scout-image-reader.ts";
 import { createApp, SUPPORT_BROWSER_ORIGIN } from "./server.ts";
 import { SupportStore } from "./store/index.ts";
-import { trackerLifecycleReader } from "./adapters/tracker-lifecycle.ts";
+import { trackerClients } from "./adapters/tracker.ts";
 
 await runWithServerErrors(async () => {
   const config = loadBootstrap();
@@ -110,7 +110,10 @@ await runWithServerErrors(async () => {
     repliesEnabled: () => behavior.value("repliesEnabled"),
     codeDrafts: createCodeDraftGenerator(config.SUPPORT_CODE_CHECKOUT_DIR),
     codeDraftsEnabled: () => behavior.value("codeDraftsEnabled"),
-    trackerLifecycle: trackerLifecycleReader(config.SUPPORT_TRACKER_URL),
+    ...trackerClients(
+      config.SUPPORT_TRACKER_URL,
+      config.SUPPORT_TRACKER_ISSUES_TOKEN,
+    ),
     ...(config.SUPPORT_INGRESS_IDENTITY_DIR === undefined
       ? {}
       : {

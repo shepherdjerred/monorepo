@@ -27,6 +27,7 @@ import {
   scoutRequesterId,
   scoutSourceEvent,
 } from "@shepherdjerred/ops-model/support/scout.ts";
+import type { TrackerIssueClient } from "@shepherdjerred/ops-model/support/tracker-issues.ts";
 import {
   importScoutHistory,
   inspectScoutHistory,
@@ -1351,4 +1352,59 @@ test("pages linked Tracker cases and reviews each reply independently", async ()
   expect(JSON.stringify(next)).not.toMatch(
     /Private title|Personal conversation|Synthetic reply/iu,
   );
+});
+
+test("links an existing Tracker receipt after a reply is lost", async () => {
+  const ticket = created(await store.ingest(reception()));
+  const input = {
+    ...write(ticket),
+    title: "Operator-written symptom",
+    summary: "A filter is missing its default value.",
+  };
+  let knownIssue: string | undefined;
+  const createIssue = vi.fn<TrackerIssueClient["create"]>(async () => {
+    if (knownIssue !== undefined) return { ok: true, data: { id: knownIssue } };
+    knownIssue = "AI-801";
+    return {
+      ok: false,
+      code: "SERVICE_UNAVAILABLE",
+      message: "Synthetic lost response",
+    };
+  });
+  await expect(
+    store.trackerCreate(operator, input, createIssue),
+  ).rejects.toMatchObject({
+    code: "SERVICE_UNAVAILABLE",
+  });
+  await expect(store.get(operator, ticket)).resolves.toMatchObject({
+    trackerId: null,
+    revision: ticket.revision,
+  });
+  const linked = await store.trackerCreate(operator, input, createIssue);
+  await expect(
+    store.trackerCreate(operator, input, createIssue),
+  ).resolves.toEqual(linked);
+  await expect(store.get(operator, ticket)).resolves.toMatchObject({
+    trackerId: knownIssue,
+    revision: linked.revision,
+  });
+  expect(createIssue).toHaveBeenCalledTimes(2);
+  expect(createIssue).toHaveBeenCalledWith({
+    id: ticket.id,
+    requestId: input.requestId,
+    title: input.title,
+    summary: input.summary,
+  });
+  await expect(
+    store.trackerCreate(
+      operator,
+      {
+        ...write(linked),
+        title: input.title,
+        summary: input.summary,
+      },
+      createIssue,
+    ),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(createIssue).toHaveBeenCalledTimes(2);
 });
