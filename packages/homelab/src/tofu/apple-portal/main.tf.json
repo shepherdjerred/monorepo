@@ -98,11 +98,23 @@
         "name": "Iris APNs"
       }
     },
+    "apple_xcode_cloud_settings": {
+      "iris_ios_xc_settings": {
+        "min_next_build_number": 3,
+        "product_id": "5af2f716-3a8d-41f7-90cc-304b8b181c9b"
+      }
+    },
     "apple_xcode_cloud_webhook": {
       "facet_ios_xc_webhook": {
         "enabled": true,
         "name": "PagerDuty",
         "product_id": "98D77B20-0714-4B60-BFC4-79B4948CAE89",
+        "url": "https://xcode-cloud-webhook.sjer.red/hook/${var.xcode_cloud_webhook_token}"
+      },
+      "iris_ios_xc_webhook": {
+        "enabled": true,
+        "name": "Iris iOS build alerts",
+        "product_id": "5af2f716-3a8d-41f7-90cc-304b8b181c9b",
         "url": "https://xcode-cloud-webhook.sjer.red/hook/${var.xcode_cloud_webhook_token}"
       }
     },

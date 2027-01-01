@@ -83,6 +83,10 @@
     {
       "id": "6854858729/4b738375-6fb6-4c65-afe7-4c65e362f966",
       "to": "apple_beta_tester.iris_ios_tester_jerred_internal"
+    },
+    {
+      "id": "33EC692B-48C3-46C3-A747-D604C6C67784",
+      "to": "apple_xcode_cloud_workflow.iris_ios_xc_workflow_test_and_archive"
     }
   ],
   "output": {
@@ -321,6 +325,9 @@
     "apple_xcode_cloud_workflow": {
       "facet_ios_xc_workflow_archive_ios": {
         "payload_json": "{\"actions\":[{\"actionType\":\"ARCHIVE\",\"buildDistributionAudience\":\"INTERNAL_ONLY\",\"destination\":null,\"isRequiredToPass\":true,\"name\":\"Archive - iOS\",\"platform\":\"IOS\",\"scheme\":\"TasksForObsidian\",\"testConfiguration\":null}],\"branchStartCondition\":{\"autoCancel\":true,\"filesAndFoldersRule\":{\"matchers\":[{\"directory\":\"packages/tasks-for-obsidian\",\"fileExtension\":null,\"fileName\":null}],\"mode\":\"START_IF_ANY_FILE_MATCHES\"},\"source\":{\"isAllMatch\":false,\"patterns\":[{\"isPrefix\":false,\"pattern\":\"main\"}]}},\"clean\":true,\"containerFilePath\":\"packages/tasks-for-obsidian/ios/TasksForObsidian.xcworkspace\",\"description\":\"\",\"isEnabled\":true,\"isLockedForEditing\":false,\"lastModifiedDate\":\"2026-11-09T04:12:41.471Z\",\"manualBranchStartCondition\":null,\"manualPullRequestStartCondition\":null,\"manualTagStartCondition\":null,\"name\":\"Tasks for Obsidian\",\"pullRequestStartCondition\":null,\"scheduledStartCondition\":null,\"tagStartCondition\":null}"
+      },
+      "iris_ios_xc_workflow_test_and_archive": {
+        "payload_json": "{\"data\":{\"attributes\":{\"actions\":[{\"actionType\":\"TEST\",\"isRequiredToPass\":true,\"name\":\"Test - iOS\",\"platform\":\"IOS\",\"scheme\":\"Iris\",\"testConfiguration\":{\"kind\":\"USE_SCHEME_SETTINGS\",\"testDestinations\":[{\"deviceTypeIdentifier\":\"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro\",\"deviceTypeName\":\"iPhone 18 Pro\",\"kind\":\"SIMULATOR\",\"runtimeIdentifier\":\"com.apple.CoreSimulator.SimRuntime.iOS-27-3\",\"runtimeName\":\"iOS 27.3\"}]}},{\"actionType\":\"ARCHIVE\",\"buildDistributionAudience\":\"INTERNAL_ONLY\",\"isRequiredToPass\":true,\"name\":\"Archive - iOS\",\"platform\":\"IOS\",\"scheme\":\"Iris\"}],\"branchStartCondition\":{\"autoCancel\":true,\"filesAndFoldersRule\":{\"matchers\":[{\"directory\":\"packages/iris-ios\"}],\"mode\":\"START_IF_ANY_FILE_MATCHES\"},\"source\":{\"isAllMatch\":false,\"patterns\":[{\"isPrefix\":false,\"pattern\":\"main\"}]}},\"clean\":true,\"containerFilePath\":\"packages/iris-ios/Iris.xcodeproj\",\"isEnabled\":false,\"manualBranchStartCondition\":{\"source\":{\"isAllMatch\":true,\"patterns\":[]}},\"manualPullRequestStartCondition\":null,\"manualTagStartCondition\":null,\"name\":\"Iris iOS\",\"pullRequestStartCondition\":null,\"scheduledStartCondition\":null,\"tagStartCondition\":null},\"id\":\"33EC692B-48C3-46C3-A747-D604C6C67784\",\"type\":\"ciWorkflows\"}}"
       }
     }
   },
