@@ -1016,13 +1016,15 @@ commands:
 
   # --- Staff tools: visibility -------------------------------------------------
   - name: vanish
-    aliases: [v]
+    aliases: [v, invisible]
     category: staff
     audience: staff
     summary: "Hide or show yourself to players."
     usage:
       - syntax: "/vanish"
         does: "Toggle vanish."
+      - syntax: "/invisible"
+        does: "Toggle the same vanish setting."
 
   - name: whois
     category: staff
@@ -1035,7 +1037,7 @@ commands:
   - name: near
     category: staff
     audience: staff
-    summary: "List players near you."
+    summary: "List nearby players who are visible to you."
     usage:
       - syntax: "/near [radius]"
         does: "List visible players within a radius (default 100)."

@@ -38,6 +38,7 @@ final class TownLandRule {
    */
   private static Verdict guest(Act act, Claim claim, boolean placement) {
     return switch (act.action()) {
+      case TELEPORT_INTO -> outsider(act, claim);
       case BUILD ->
           placement
               ? Verdict.allow()
@@ -49,7 +50,6 @@ final class TownLandRule {
           DAMAGE_ENTITY,
           INTERACT_ENTITY,
           ATTACK_PLAYER,
-          TELEPORT_INTO,
           SET_HOME ->
           new Verdict.Deny(new Denial.AsGuest(claim.townId(), act.action()));
     };

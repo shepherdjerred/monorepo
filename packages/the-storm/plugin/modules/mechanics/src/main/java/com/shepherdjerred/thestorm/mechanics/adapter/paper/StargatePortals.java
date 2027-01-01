@@ -612,7 +612,7 @@ final class StargatePortals implements Listener {
         && StargateIntegrity.valid(new PaperGrid(world), gate, network.orElseThrow(), open);
   }
 
-  private boolean openAndIntact(Stargate gate) {
+  boolean openAndIntact(Stargate gate) {
     return enabled.getAsBoolean() && active.containsKey(gate.id()) && intact(gate, true);
   }
 

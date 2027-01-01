@@ -18,6 +18,8 @@ On shared land, check **Town can move**. Depending on town settings, members who
 
 ## Share a lock
 
+On town claims, give a visitor access on the lock to let them open a locked container. Access to an unlocked container follows the claim's rules.
+
 Use `/lock info` to check the owner and current access. To name a helper, choose one of these invitations. Check the account shown before you apply it.
 
 | Command                     | What Frog can do                                                             |

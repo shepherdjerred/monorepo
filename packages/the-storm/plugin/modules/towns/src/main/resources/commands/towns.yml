@@ -69,7 +69,7 @@ commands:
       - syntax: "/town builder remove <player>"
         does: "Review removal of a shared land builder."
       - syntax: "/town guest <player> [30m|2h|24h]"
-        does: "Invite someone to place and recover their own blocks on shared land."
+        does: "Give a visitor a temporary pass to place and recover their own blocks on shared land. A container's lock governs who can open it."
       - syntax: "/town guest remove <player>"
         does: "Cancel a visitor pass."
       - syntax: "/town access"
@@ -171,6 +171,8 @@ commands:
         does: "Change who may use this claim."
       - syntax: "/claim flag <flag> <true|false>"
         does: "Change a claim setting."
+      - syntax: "/claim flag public-arrivals <true|false>"
+        does: "Allow or deny visitor teleports into this shared chunk, including arrival by portal."
       - syntax: "/claim friends on|off"
         does: "Let friends build on every claim of your camp or town, or stop."
 

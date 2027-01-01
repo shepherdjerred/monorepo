@@ -77,7 +77,7 @@ final class HelpCatalog {
               : players(catalog, category, visible);
       if (entries.isEmpty()) continue;
       topics.add(category.id());
-      entries.forEach(entry -> topics.add(entry.name()));
+      entries.forEach(entry -> topics.addAll(entry.labels()));
     }
     return List.copyOf(topics);
   }
@@ -95,8 +95,19 @@ final class HelpCatalog {
   private static List<CommandEntry> staff(CommandCatalog catalog, Predicate<CommandEntry> visible) {
     return catalog.inCategory(CommandCategory.STAFF).stream()
         .filter(visible)
-        .sorted(java.util.Comparator.comparing(CommandEntry::name))
+        .sorted(
+            java.util.Comparator.comparingInt(HelpCatalog::staffOrder)
+                .thenComparing(CommandEntry::name))
         .toList();
+  }
+
+  private static int staffOrder(CommandEntry entry) {
+    return switch (entry.name()) {
+      case "vanish" -> 0;
+      case "whois" -> 1;
+      case "near" -> 2;
+      default -> 3;
+    };
   }
 
   private static List<Component> overview(CommandCatalog catalog, Predicate<CommandEntry> visible) {

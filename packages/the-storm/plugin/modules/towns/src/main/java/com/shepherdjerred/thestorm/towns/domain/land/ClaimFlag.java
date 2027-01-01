@@ -19,6 +19,8 @@ public enum ClaimFlag {
   PUBLIC_BUILD,
   /** Outsiders may use doors, buttons, levers and redstone components here. */
   PUBLIC_SWITCHES,
+  /** Visitors may teleport into this shared claim. Home placement follows its own rules. */
+  PUBLIC_ARRIVALS,
   /** Visitors can trade with villagers and ride vehicles. Storage and displays stay separate. */
   PUBLIC_ENTITIES,
   /**

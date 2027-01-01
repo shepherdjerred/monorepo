@@ -84,5 +84,13 @@ final class StargateAccessTest {
     assertThat(access.mayUse(player, network)).isTrue();
     membership[0] = false;
     assertThat(access.mayUse(player, network)).isFalse();
+    assertThat(access.mayUse(player, new NetworkAccess.Public())).isTrue();
+    var privateNetwork = new NetworkAccess.Private(townId, java.util.Set.of());
+    assertThat(access.mayUse(player, privateNetwork)).isFalse();
+    var permission = player.addAttachment(MockBukkit.createMockPlugin());
+    permission.setPermission(StargateAccess.USE_RESTRICTED, true);
+    assertThat(access.mayUse(player, network)).isTrue();
+    assertThat(access.mayUse(player, privateNetwork)).isTrue();
+    assertThat(access.mayCreate(player, privateNetwork)).isFalse();
   }
 }

@@ -37,7 +37,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  *   <li>{@code W}: wilderness;
  *   <li>{@code A}: a claim of town A with every flag off;
  *   <li>{@code Ao}: a claim of town A with only the flag that opens this action to outsiders (see
- *       {@link OutsiderAccess}); for actions no flag opens (teleports and homes), every flag is on;
+ *       {@link OutsiderAccess}); for actions no flag opens, every flag is on;
  *   <li>{@code Ab}: a claim of town A with every flag on except that one; for actions no flag
  *       opens, every flag is off;
  *   <li>{@code R}: an admin region allowing nothing;
@@ -115,9 +115,9 @@ final class ProtectionMatrixTest {
       TELEPORT_INTO     OWNER      + +  +  + - +
       TELEPORT_INTO     ASSISTANT  + +  +  + - +
       TELEPORT_INTO     MEMBER     + +  +  + - +
-      TELEPORT_INTO     TRUSTED    + -  -  - - +
-      TELEPORT_INTO     OUTSIDER   + -  -  - - +
-      TELEPORT_INTO     NOMAD      + -  -  - - +
+      TELEPORT_INTO     TRUSTED    + -  +  - - +
+      TELEPORT_INTO     OUTSIDER   + -  +  - - +
+      TELEPORT_INTO     NOMAD      + -  +  - - +
       TELEPORT_INTO     BYPASS     + +  +  + + +
       SET_HOME          OWNER      + +  +  + - +
       SET_HOME          ASSISTANT  + +  +  + - +

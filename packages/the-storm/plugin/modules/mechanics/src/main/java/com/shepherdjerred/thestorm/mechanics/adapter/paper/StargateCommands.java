@@ -49,6 +49,7 @@ final class StargateCommands {
 
   void register(CommandRegistrar commands) {
     var root = Commands.literal("stargate").executes(call -> help(call.getSource().getSender()));
+    new StargateDirectory(book, access, portals).attach(root);
     var network = Commands.literal("network");
     var create = Commands.literal("create");
     for (var kind : new String[] {"public", "private", "town"}) {
@@ -111,10 +112,13 @@ final class StargateCommands {
     var network = book.registry().network(networkName);
     if (network.isEmpty()) return fail(sender, MechanicsCopy.stargateCommandNoSuchNetwork());
     var gate = book.registry().gate(network.orElseThrow().id(), gateName);
+    var ownsGate = gate.filter(value -> player.getUniqueId().equals(value.ownerId())).isPresent();
+    if (!ownsGate && !access.mayUse(player, network.orElseThrow().access())) {
+      return fail(sender, MechanicsCopy.stargateCommandNoSuchNetwork());
+    }
     if (gate.isEmpty()) return fail(sender, MechanicsCopy.stargateCommandNoSuchGate());
     var value = gate.orElseThrow();
-    if (!player.getUniqueId().equals(value.ownerId()))
-      return fail(sender, MechanicsCopy.stargateCommandCannotManageGate());
+    if (!ownsGate) return fail(sender, MechanicsCopy.stargateCommandCannotManageGate());
     var world = context.plugin().getServer().getWorld(value.worldId());
     if (world == null || !portals.canRemove(value)) {
       return fail(sender, MechanicsCopy.stargateCommandCloseBeforeRemoving());

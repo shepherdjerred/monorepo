@@ -14,6 +14,10 @@ commands:
         does: "Manage a private network's members."
       - syntax: "/stargate remove <network> <gate>"
         does: "Remove your gate after its portal closes."
+      - syntax: "/stargate list [network]"
+        does: "List the networks you can use, or the gates on one of those networks."
+      - syntax: "/stargate info <network> <gate>"
+        does: "Check whether a gate is open and see its fixed destination when it has one."
     guide:
       - "Build the small obsidian frame or the seven-block circle."
       - "Put a wall sign and a button on opposite middle side blocks."
