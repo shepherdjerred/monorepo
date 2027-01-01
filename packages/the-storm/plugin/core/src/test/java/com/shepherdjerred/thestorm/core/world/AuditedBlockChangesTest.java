@@ -41,6 +41,16 @@ final class AuditedBlockChangesTest {
   }
 
   @Test
+  void watchersHearOfAChangeOnceItIsInTheWorld() {
+    block.setType(Material.STONE);
+    var seen = new ArrayList<Material>();
+    var changes = new AuditedBlockChanges(change -> assertThat(seen).isEmpty());
+    changes.watch(change -> seen.add(change.location().getBlock().getType()));
+    changes.set("#storm-mechanics", block, Material.PACKED_ICE.createBlockData(), false);
+    assertThat(seen).containsExactly(Material.PACKED_ICE);
+  }
+
+  @Test
   void aRefusedAuditLeavesTheWorldUnchanged() {
     block.setType(Material.STONE);
     var changes =

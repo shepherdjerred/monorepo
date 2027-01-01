@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.shards.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.world.PlacedBlocks;
 import com.shepherdjerred.thestorm.shards.domain.DropRule;
 import com.shepherdjerred.thestorm.shards.domain.DropsConfig;
 import com.shepherdjerred.thestorm.shards.domain.ShardDrops;

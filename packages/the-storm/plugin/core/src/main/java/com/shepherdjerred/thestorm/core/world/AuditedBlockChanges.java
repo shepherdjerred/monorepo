@@ -12,9 +12,18 @@ import org.bukkit.block.data.BlockData;
 /** Shared mutation boundary for changes that do not emit vanilla block events. */
 public final class AuditedBlockChanges implements BlockChanges {
   private final Consumer<Change> record;
+  private final List<Consumer<Change>> watchers = new ArrayList<>();
 
   public AuditedBlockChanges(Consumer<Change> record) {
     this.record = Objects.requireNonNull(record);
+  }
+
+  /**
+   * Tells {@code watcher} about every change once it is in the world. These changes fire no block
+   * event, so this is how a module notices a block a mechanism placed. Main thread only.
+   */
+  public void watch(Consumer<Change> watcher) {
+    watchers.add(watcher);
   }
 
   /** Captured states belong to this operation, independent of the caller's mutable block data. */
@@ -52,7 +61,7 @@ public final class AuditedBlockChanges implements BlockChanges {
     // transactional;
     // a refused batch can leave earlier attempted entries in its audit, so failures are surfaced.
     pending.forEach(change -> record.accept(change.change()));
-    return new Batch(List.copyOf(pending));
+    return new Batch(List.copyOf(pending), watchers);
   }
 
   private static void requireMainThread() {
@@ -65,10 +74,12 @@ public final class AuditedBlockChanges implements BlockChanges {
 
   private static final class Batch implements Prepared {
     private final List<Pending> pending;
+    private final List<Consumer<Change>> watchers;
     private boolean applied;
 
-    private Batch(List<Pending> pending) {
+    private Batch(List<Pending> pending, List<Consumer<Change>> watchers) {
       this.pending = pending;
+      this.watchers = watchers;
     }
 
     @Override
@@ -86,7 +97,10 @@ public final class AuditedBlockChanges implements BlockChanges {
         }
       }
       applied = true;
-      pending.forEach(Batch::place);
+      for (var change : pending) {
+        place(change);
+        watchers.forEach(watcher -> watcher.accept(change.change()));
+      }
     }
 
     private static void place(Pending change) {

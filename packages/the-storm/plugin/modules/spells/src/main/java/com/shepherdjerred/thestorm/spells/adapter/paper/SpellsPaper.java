@@ -7,6 +7,8 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.ArenaSessions;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.core.world.DuelReadiness;
+import com.shepherdjerred.thestorm.core.world.HeldBlockGuard;
+import com.shepherdjerred.thestorm.core.world.HeldBlockReplaceGuard;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Spells;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Toolbox;
@@ -197,13 +199,13 @@ public final class SpellsPaper {
         new SpellEffectsListener(
             new SpellEffectsListener.Parts(state, context.time(), targets, guard), harm),
         context.plugin());
-    plugins.registerEvents(new TemporaryBlockGuard(tools.blocks()), context.plugin());
+    plugins.registerEvents(new HeldBlockGuard(tools.blocks()::holds), context.plugin());
     plugins.registerEvents(new WorldLoadListener(tools.blocks()), context.plugin());
     plugins.registerEvents(new CraftingGuard(items), context.plugin());
     // Spells batch 2
     plugins.registerEvents(tools.projectiles(), context.plugin());
     plugins.registerEvents(tools.mobs(), context.plugin());
-    plugins.registerEvents(new PassableBlockGuard(tools.blocks()), context.plugin());
+    plugins.registerEvents(new HeldBlockReplaceGuard(tools.blocks()::holds), context.plugin());
     plugins.registerEvents(new TrailListener(state), context.plugin());
     var menu =
         new SpellMenu(
