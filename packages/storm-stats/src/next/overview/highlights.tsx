@@ -42,15 +42,16 @@ export function Highlights({
             <WeekNumbers data={week} />
           )
         }
-        slides={data.highlights.map(
-          ({ id, title, text, href, action, player }) => ({
-            id,
-            title,
-            text,
-            action: { label: action, href },
-            icon: player === null ? undefined : <Head player={player} />,
-          }),
-        )}
+        slides={data.highlights.map((highlight) => ({
+          id: highlight.id,
+          title: highlight.title,
+          text: highlight.text,
+          action: { label: highlight.action, href: highlight.href },
+          icon:
+            highlight.player === null ? undefined : (
+              <Head player={highlight.player} />
+            ),
+        }))}
       />
     </div>
   );
