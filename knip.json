@@ -20,6 +20,7 @@
     "scripts": {
       "entry": [
         "*.ts",
+        "architecture-fixtures/**/*.ts",
         "checks/**/*.ts",
         "generate/*.ts",
         "ci/*.ts",

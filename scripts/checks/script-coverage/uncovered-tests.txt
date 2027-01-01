@@ -21,6 +21,7 @@ ci/scripts/selection/playwright-targets.test.ts: loads packages/ops-model/src/im
 ci/scripts/selection/run-playwright.test.ts: loads ci/scripts/selection/run-playwright.ts, which is 7% covered
 ci/scripts/selectors/select-image-targets-dockerfiles.test.ts: loads ci/scripts/selectors/select-image-targets.ts, which is 77% covered
 ci/scripts/selectors/select-image-targets.test.ts: loads ci/scripts/selectors/select-image-targets.ts, which is 77% covered
+scripts/architecture-boundaries.test.ts: loads packages/architecture/src/index.ts, which is 40% covered (AI-2914)
 scripts/checks/check-ai-architecture.test.ts: loads scripts/checks/check-ai-architecture.ts, which is 89% covered
 scripts/checks/check-console-stack.test.ts: loads scripts/checks/check-console-stack.ts, which is 81% covered
 scripts/checks/check-flag-inventory.test.ts: loads packages/feature-flags/src/flags-reconcile.ts, which is 3% covered
