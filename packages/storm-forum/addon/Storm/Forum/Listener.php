@@ -65,6 +65,15 @@ final class Listener
         }, __FILE__, __LINE__);
     }
 
+    public static function visitorSetup(\XF\Entity\User &$visitor): void
+    {
+        ErrorBoundary::run(__METHOD__, static function () use (&$visitor): void {
+            if (\Storm\Forum\Service\AccountSession::refuses($visitor)) {
+                $visitor = \XF::repository('XF:User')->getGuestUser();
+            }
+        }, __FILE__, __LINE__);
+    }
+
     private static function credential(string $name): string
     {
         $value = getenv($name);

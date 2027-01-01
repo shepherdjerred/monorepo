@@ -483,6 +483,25 @@ binds only localhost. Ctrl-C removes its exact containers and network. Outbound
 delivery through `@shepherdjerred/mail` (`mail.mail.svc.cluster.local:25`) still
 requires deployment acceptance.
 
+To test signing in with a Storm account, pass `--account-sign-in` instead. It
+skips the other checks and runs `test/account-signin-http.ts` against
+`test/fake-storm-account.ts`, a stand-in OAuth2 server with made-up accounts.
+Add `--preview` to keep that forum open for a browser. The cases cover existing,
+two-step, banned, staff and new members, promotion to staff by five routes,
+unlinking, merging and deleting, and the one-minute pass that tells the account
+site who is signed in to the forum.
+
+No deployed stage has this sign-in. It needs `STORM_FORUM_ACCOUNT_ORIGIN` (an
+exact `https` origin), `STORM_FORUM_ACCOUNT_CLIENT_SECRET`,
+`STORM_FORUM_ACCOUNT_PASS_KEY`, a provider row that only the fixture creates, and
+the account site's origin in the `form-action` of `runtime/nginx.conf`. Without
+that origin, Chrome and Safari block the redirects.
+
+While it is on, staff are guests on the public forum unless their session, or the
+"Stay logged in" that started it, began with their forum password. Passkeys,
+Storm accounts and a "Stay logged in" from before it was turned on do not count,
+so staff log in with their password once. The same rule decides who gets a pass.
+
 Homelab charts and ArgoCD applications consume static stage policy at
 `packages/homelab/src/cdk8s/src/resources/storm-forum/releases.json`: storage,
 ingress and provisioned credential item IDs. PostgreSQL freezes the selected

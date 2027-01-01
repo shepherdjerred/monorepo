@@ -218,4 +218,7 @@
 .p-nav-inner[data-storm-nav-more] .p-nav-scroller .p-nav-list::after {display:none;}
 .stormNavMore-tab {font-weight:bold;}
   ]]></template>
+  <template type="public" title="connected_account_associated_storm_account" version_id="4011870" version_string="4.1.18"><![CDATA[
+<div>Your Storm account is linked.</div>
+]]></template>
 </templates>

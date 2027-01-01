@@ -1,0 +1,142 @@
+<?php
+
+declare(strict_types=1);
+
+// Made-up members for the Storm account sign-in cases. Runs only in the disposable
+// forum, from its directory.
+$forum = getcwd();
+require $forum . '/src/XF.php';
+XF::start((string) $forum);
+set_exception_handler(static function (Throwable $error): void {
+    fwrite(STDERR, (string) $error . "\n");
+    exit(1);
+});
+$given = $_SERVER['argv'] ?? null;
+$arguments = array_slice(array_values(array_filter(is_array($given) ? $given : [], is_string(...))), 1);
+$app = XF::setupApp(($arguments[0] ?? '') === 'public' ? 'XF\Pub\App' : 'XF\Cli\App');
+if ($app instanceof XF\Cli\App) {
+    $app->start();
+}
+$db = $app->db();
+$argument = static fn(int $index): string => $arguments[$index] ?? throw new InvalidArgumentException("Missing argument {$index}");
+$provider = Storm\Forum\Service\AccountSignIn::PROVIDER_ID;
+$find = static fn(string $name) => $app->finder('XF:User')->where('username', $name)->fetchOne()
+    ?? throw new RuntimeException("No such fixture member: {$name}");
+$link = static function (int $userId, string $key) use ($app, $provider): void {
+    $link = $app->em()->create('XF:UserConnectedAccount');
+    $link->bulkSet(['user_id' => $userId, 'provider' => $provider, 'provider_key' => $key]);
+    $link->save();
+};
+/** @var array<string, callable(): mixed> $commands */
+$commands = [
+    'setup' => static function () use ($app, $provider, $link, $arguments): array {
+        $app->repository('XF:Option')->updateOption('boardUrl', 'http://127.0.0.1:18796');
+        $app->repository('XF:Option')->updateOption('captcha', '');
+        $app->repository('XF:Option')->updateOption('registrationTimer', 0);
+        $row = $app->em()->create('XF:ConnectedAccountProvider');
+        $row->bulkSet([
+            'provider_id' => $provider,
+            'provider_class' => 'Storm\Forum:Provider\StormAccount',
+            'display_order' => 1,
+            'options' => ['enabled' => '1'],
+        ]);
+        $row->save();
+        $ids = [];
+        foreach (array_slice($arguments, 1) as $name) {
+            $user = $app->repository('XF:User')->setupBaseUser();
+            $user->setOption('admin_edit', true);
+            $user->bulkSet(['username' => $name, 'email' => strtolower($name) . '@example.com', 'user_state' => 'valid']);
+            $user->Auth->setPassword((string) getenv('FIXTURE_PASSWORD'));
+            $user->save();
+            $link((int) $user->user_id, 'sub-' . $name);
+            $ids[$name] = (int) $user->user_id;
+        }
+        return $ids;
+    },
+    'flag' => static function () use ($find, $argument, $arguments): bool {
+        $user = $find($argument(1));
+        $user->setOption('admin_edit', true);
+        $user->bulkSet([$argument(2) => ($arguments[3] ?? '1') === '1']);
+        $user->save();
+        return true;
+    },
+    'group' => static function () use ($app, $find, $argument): bool {
+        $app->service('XF:User\UserGroupChange')
+            ->addUserGroupChange($find($argument(1))->user_id, 'fixture-staff', [(int) $argument(2)]);
+        return true;
+    },
+    'new-group' => static function () use ($app, $argument): int {
+        $group = $app->em()->create('XF:UserGroup');
+        $group->bulkSet(['title' => $argument(1)]);
+        $group->save();
+        return (int) $group->getEntityId();
+    },
+    'no-password' => static function () use ($find, $argument): bool {
+        $auth = $find($argument(1))->Auth;
+        $auth->setNoPassword();
+        return $auth->save();
+    },
+    // The "stay logged in" cookie an attacker would make for a member without a password.
+    'forge-stay' => static function () use ($db, $find, $argument): string {
+        $userId = $find($argument(1))->user_id;
+        $expires = time() + 86400;
+        $stored = $db->fetchOne('SELECT data FROM xf_user_authenticate WHERE user_id = ?', $userId);
+        $key = (is_string($stored) ? $stored : '') . getenv('STORM_FORUM_ACCOUNT_CLIENT_SECRET');
+        return $expires . '.' . hash_hmac('sha256', "storm-forum-password-login {$userId} {$expires}", $key);
+    },
+    // Nothing in the forum's own code runs for this one.
+    'forum-permission' => static function () use ($db, $find, $argument): bool {
+        $db->query(
+            "INSERT INTO xf_permission_entry_content (content_type, content_id, user_group_id, user_id, permission_group_id, permission_id, permission_value, permission_value_int)
+                SELECT 'node', MIN(node_id), 0, ?, 'forum', ?, 'content_allow', 0 FROM xf_forum",
+            [$find($argument(1))->user_id, $argument(2)],
+        );
+        return true;
+    },
+    'contexts' => static function () use ($find, $argument): array {
+        $visitor = $find($argument(1));
+        $asMember = XF::asVisitor($visitor, static fn(): string => XF::visitor()->username);
+        Storm\Forum\Listener::visitorSetup($visitor);
+        return ['command' => $visitor->username, 'asMember' => $asMember];
+    },
+    // In the public app, which has not started, so it has no session.
+    'public' => static function () use ($find, $argument): array {
+        $visitor = $find($argument(1));
+        Storm\Forum\Listener::visitorSetup($visitor);
+        return ['visitor' => $visitor->username, 'origin' => Storm\Forum\Service\AccountSignIn::origin()];
+    },
+    'origin' => static function () use ($db, $arguments): ?string {
+        $db->beginTransaction();
+        try {
+            if (isset($arguments[1])) {
+                $db->update('xf_addon', ['version_id' => (int) $arguments[1]], 'addon_id = ?', 'Storm/Forum');
+            }
+            return Storm\Forum\Service\AccountSignIn::origin();
+        } finally {
+            $db->rollback();
+        }
+    },
+    'link' => static function () use ($find, $link, $argument): bool {
+        $link((int) $find($argument(1))->user_id, $argument(2));
+        return true;
+    },
+    'unlink' => static function () use ($app, $find, $argument): bool {
+        foreach ($app->finder('XF:UserConnectedAccount')->where('user_id', $find($argument(1))->user_id)->fetch() as $link) {
+            $link->delete();
+        }
+        return true;
+    },
+    'show' => static fn(): array => [
+        'user' => array_first($db->fetchAll('SELECT user_id, username, email, user_state, is_banned, is_staff, is_admin, is_moderator FROM xf_user WHERE username = ?', $argument(1))),
+        'links' => $db->fetchAll(
+            'SELECT c.provider_key FROM xf_user_connected_account AS c INNER JOIN xf_user AS u ON (u.user_id = c.user_id) WHERE u.username = ? AND c.provider = ?',
+            [$argument(1), $provider],
+        ),
+        'profile' => $db->fetchAll(
+            'SELECT p.connected_accounts FROM xf_user_profile AS p INNER JOIN xf_user AS u ON (u.user_id = p.user_id) WHERE u.username = ?',
+            $argument(1),
+        ),
+    ],
+];
+$command = $commands[$argument(0)] ?? throw new InvalidArgumentException('Unknown fixture command');
+echo json_encode($command(), JSON_THROW_ON_ERROR) . "\n";

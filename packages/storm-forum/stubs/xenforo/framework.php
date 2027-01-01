@@ -164,6 +164,9 @@ namespace XF\Http {
 
         public function exists(string $key): bool {}
 
+        /** @return mixed */
+        public function getCookie(string $name) {}
+
         public function set(string $key, mixed $value): void {}
 
         /** @return mixed */
@@ -178,7 +181,7 @@ namespace XF\Http {
         /** @param array<string, string> $headers */
         public function setHeaders(array $headers): void {}
 
-        public function setCookie(string $name, string|false $value): void {}
+        public function setCookie(string $name, string|false $value, int $lifetime = 0): void {}
 
         public function setCookieRaw(string $name, string $value, int $lifetime, string $path, string $domain, bool $secure, bool $httpOnly, string $sameSite): void {}
 
