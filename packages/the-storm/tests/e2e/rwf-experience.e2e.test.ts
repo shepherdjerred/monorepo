@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Vec3 } from "vec3";
 import { describe, expect } from "vitest";
 import { test } from "./fixtures.ts";
-import { waitUntil } from "./harness/bot.ts";
+import { waitForMessage, waitUntil } from "./harness/bot.ts";
 import { type RwfFeature, rwfFeatureFlags } from "./harness/brain/flags.ts";
 import { setRwfFeatures } from "./harness/fake-brain.ts";
 import {
@@ -108,6 +108,23 @@ async function kill(
   }
 }
 
+async function visitTrainingYard({ bot }: Human): Promise<void> {
+  // Terrain can be ready before anyone joins, with no announcement recipients.
+  await eventually(
+    "Training Yard to open for visits",
+    async () => {
+      const response = waitForMessage(
+        bot,
+        /Visiting Training Yard|That candidate's terrain is still preparing\./u,
+      );
+      bot.chat("/snd visit training-yard");
+      const result = await response;
+      return result[0] === "Visiting Training Yard";
+    },
+    60_000,
+  );
+}
+
 describe("The match experience behind its flags", () => {
   test(
     "candidate visits keep players independent and start automatically after the voting opportunity",
@@ -119,11 +136,7 @@ describe("The match experience behind its flags", () => {
         const b = human(secondBot);
         await join(a);
         await join(b);
-        // Candidates load their terrain after the ballot opens and refuse
-        // visits until then; the lobby is told once they are ready.
-        await a.log.until(/Candidate maps are ready\./u, 60_000);
-        bot.chat("/snd visit training-yard");
-        await a.log.until(/Visiting Training Yard/u);
+        await visitTrainingYard(a);
         await arrives(rcon, bot, dimension, yard.region);
         expect(bot.game.gameMode).toBe("adventure");
         expect(secondBot.game.gameMode).toBe("survival");

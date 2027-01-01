@@ -191,15 +191,20 @@ describe("Essentials permissions and communication", () => {
   test("plugins and version answer for ordinary players, namespaced or not", async ({
     bot,
   }) => {
-    let response = waitForMessage(bot, /Plugins \(\d+\): .*\bTheStorm\b/);
+    const response = waitForMessage(bot, /Plugins \(\d+\): .*\bTheStorm\b/u);
     bot.chat("/bukkit:pl");
     await response;
-    response = waitForMessage(bot, /Java Edition: \S+ – 26\.3/);
-    bot.chat("/ver");
-    await response;
-    response = waitForMessage(bot, /Server: Minecraft 26\.3/);
-    bot.chat("/bukkit:version");
-    await response;
+    // ViaVersion's advertised client range can extend beyond the Paper version.
+    for (const command of ["/ver", "/bukkit:version"]) {
+      const native = waitForMessage(bot, /Server: Minecraft 26\.3$/u);
+      const java = waitForMessage(
+        bot,
+        /Java Edition: [\d., –]+ – 26\.(?<minor>\d+)(?:\.\d+)?$/u,
+      );
+      bot.chat(command);
+      const [, range] = await Promise.all([native, java]);
+      expect(Number(range.groups?.["minor"])).toBeGreaterThanOrEqual(3);
+    }
   });
   test("ordinary players can browse warps and help but cannot create warps or use staff tools", async ({
     bot,

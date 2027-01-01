@@ -288,6 +288,8 @@ test("plain threats in native chat and private commands deliver optimistically, 
   rcon,
   server,
 }) => {
+  const removed =
+    /Your recent message was removed \(threat\)\..*with reference ([0-9a-f-]+)\./u;
   const outDir = await mkdtemp(path.join(tmpdir(), "storm-safety-e2e-"));
   try {
     await rcon.command(`op ${bot.username}`);
@@ -295,10 +297,7 @@ test("plain threats in native chat and private commands deliver optimistically, 
       secondBot,
       /\[fixture-threat\] native text/,
     );
-    const nativeRemoved = waitForMessage(
-      bot,
-      /Your recent message was removed \(threat\)\..*Reference ([0-9a-f-]+)/,
-    );
+    const nativeRemoved = waitForMessage(bot, removed);
     bot.chat("[fixture-threat] native text");
     await nativeDelivered;
     const nativeMatch = await nativeRemoved;
@@ -309,10 +308,7 @@ test("plain threats in native chat and private commands deliver optimistically, 
       secondBot,
       /\[fixture-threat\] direct text/,
     );
-    const directRemoved = waitForMessage(
-      bot,
-      /Your recent message was removed \(threat\)\..*Reference ([0-9a-f-]+)/,
-    );
+    const directRemoved = waitForMessage(bot, removed);
     bot.chat(`/msg ${secondBot.username} [fixture-threat] direct text`);
     await directDelivered;
     const directMatch = await directRemoved;

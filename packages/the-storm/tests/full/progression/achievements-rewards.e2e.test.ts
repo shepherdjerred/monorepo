@@ -1,7 +1,8 @@
 import { describe, expect } from "vitest";
-import { test } from "./fixtures.ts";
-import { waitForMessage } from "./harness/bot.ts";
+import { test } from "#e2e/fixtures.ts";
+import { waitForMessage } from "#e2e/harness/bot.ts";
 
+// The full profile loads both the advancements and titles modules.
 describe("achievements and titles", () => {
   test("founding a camp awards its advancement and unlocks its title", async ({
     bot,
