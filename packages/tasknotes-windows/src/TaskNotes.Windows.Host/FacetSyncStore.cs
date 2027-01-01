@@ -1448,10 +1448,10 @@ public sealed partial class FacetSyncStore
 
             case TaskListKind.Board:
             {
-                List<ProtocolTask> open = FacetWorkspaceViews.TopLevelOpenTasks(
-                    snapshot.Tasks,
-                    snapshot.Projects
-                );
+                List<ProtocolTask> open =
+                [
+                    .. FacetWorkspaceViews.TopLevelOpenTasks(snapshot.Tasks, snapshot.Projects),
+                ];
                 open.Sort(FacetWorkspaceViews.CompareTasks);
                 return open;
             }

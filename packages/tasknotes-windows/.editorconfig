@@ -9,12 +9,64 @@ indent_size = 4
 # Compiler/analyzer defaults come from latest-recommended. Formatting and style
 # are enforced by CSharpier instead of promoting every hidden IDE suggestion.
 dotnet_diagnostic.IDE0005.severity = warning
+dotnet_diagnostic.IDE0044.severity = warning
+
+# API, globalization, and performance hygiene
+dotnet_diagnostic.CA1002.severity = warning
 dotnet_diagnostic.CA1307.severity = warning
 dotnet_diagnostic.CA1308.severity = warning
-dotnet_diagnostic.CA5392.severity = warning
+dotnet_diagnostic.CA1309.severity = warning
+dotnet_diagnostic.CA1849.severity = warning
+dotnet_diagnostic.CA1851.severity = warning
+dotnet_diagnostic.CA1852.severity = warning
+dotnet_diagnostic.CA1869.severity = warning
 
-[src/TaskNotes.Windows.Host/**/*.cs]
+# Disposal, async, cancellation, and logging reliability
+dotnet_diagnostic.CA2008.severity = warning
+dotnet_diagnostic.CA2016.severity = warning
+dotnet_diagnostic.CA2022.severity = warning
+dotnet_diagnostic.CA2213.severity = warning
+dotnet_diagnostic.CA2215.severity = warning
+dotnet_diagnostic.CA2254.severity = warning
+
+# Threading analyzer strictness
+dotnet_diagnostic.VSTHRD002.severity = warning
+dotnet_diagnostic.VSTHRD101.severity = warning
+dotnet_diagnostic.VSTHRD103.severity = warning
+dotnet_diagnostic.VSTHRD110.severity = warning
+
+# Security analyzers (injection, crypto, P/Invoke)
+dotnet_diagnostic.CA3001.severity = warning
+dotnet_diagnostic.CA3002.severity = warning
+dotnet_diagnostic.CA3003.severity = warning
+dotnet_diagnostic.CA3004.severity = warning
+dotnet_diagnostic.CA3005.severity = warning
+dotnet_diagnostic.CA3006.severity = warning
+dotnet_diagnostic.CA3007.severity = warning
+dotnet_diagnostic.CA3008.severity = warning
+dotnet_diagnostic.CA3009.severity = warning
+dotnet_diagnostic.CA3010.severity = warning
+dotnet_diagnostic.CA3011.severity = warning
+dotnet_diagnostic.CA3012.severity = warning
+dotnet_diagnostic.CA5350.severity = warning
+dotnet_diagnostic.CA5351.severity = warning
+dotnet_diagnostic.CA5359.severity = warning
+dotnet_diagnostic.CA5364.severity = warning
+dotnet_diagnostic.CA5386.severity = warning
+dotnet_diagnostic.CA5392.severity = warning
+dotnet_diagnostic.CA5397.severity = warning
+dotnet_diagnostic.CA5398.severity = warning
+
+[src/TaskNotes.Windows.Host/**.cs]
+dotnet_diagnostic.CA1031.severity = warning
+dotnet_diagnostic.CA1062.severity = warning
 dotnet_diagnostic.CA2007.severity = warning
+dotnet_diagnostic.VSTHRD100.severity = warning
+
+[src/TaskNotes.Windows.Presentation/**.cs]
+dotnet_diagnostic.CA1031.severity = warning
+dotnet_diagnostic.CA1062.severity = warning
+dotnet_diagnostic.VSTHRD100.severity = warning
 
 [src/TaskNotes.Windows.Presentation/**/*.cs]
 # Presentation commands intentionally resume on their captured UI context.

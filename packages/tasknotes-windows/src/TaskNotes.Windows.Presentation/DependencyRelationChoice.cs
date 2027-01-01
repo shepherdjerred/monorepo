@@ -28,30 +28,38 @@ public sealed partial class TaskEditorViewModel
     public DependencyRelationChoice? CaptureDependencyRelationChoice(
         DependencyEditorRow row,
         string? relationship
-    ) =>
-        !_disposed
-        && _dependencyMetadata is not null
-        && Dependencies.Contains(row)
-        && row.IsEditable
-        && relationship is not null
-        && relationship != row.RelationType
-        && _dependencyMetadata.RelationshipTypes.Contains(relationship, StringComparer.Ordinal)
+    )
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return
+            !_disposed
+            && _dependencyMetadata is not null
+            && Dependencies.Contains(row)
+            && row.IsEditable
+            && relationship is not null
+            && relationship != row.RelationType
+            && _dependencyMetadata.RelationshipTypes.Contains(relationship, StringComparer.Ordinal)
             ? new(this, _ownerGeneration, _dependencyRequest, row)
             : null;
+    }
 
     /// <summary>A queued commit must still belong to the captured owner and metadata reading.</summary>
     public bool OwnsDependencyRelationChoice(
         DependencyRelationChoice choice,
         DependencyEditorRow row
-    ) =>
-        !_disposed
-        && ReferenceEquals(choice.Owner, this)
-        && choice.Generation == _ownerGeneration
-        && choice.MetadataRequest == _dependencyRequest
-        && ReferenceEquals(choice.Row, row)
-        && _dependencyMetadata is not null
-        && Dependencies.Contains(row)
-        && row.IsEditable;
+    )
+    {
+        ArgumentNullException.ThrowIfNull(choice);
+        ArgumentNullException.ThrowIfNull(row);
+        return !_disposed
+            && ReferenceEquals(choice.Owner, this)
+            && choice.Generation == _ownerGeneration
+            && choice.MetadataRequest == _dependencyRequest
+            && ReferenceEquals(choice.Row, row)
+            && _dependencyMetadata is not null
+            && Dependencies.Contains(row)
+            && row.IsEditable;
+    }
 
     /// <summary>Applies a supported changed selection while its captured owner is still ready.</summary>
     public bool ApplyDependencyRelationChoice(
@@ -60,6 +68,8 @@ public sealed partial class TaskEditorViewModel
         string relationship
     )
     {
+        ArgumentNullException.ThrowIfNull(choice);
+        ArgumentNullException.ThrowIfNull(row);
         if (!OwnsDependencyRelationChoice(choice, row))
             return false;
         if (!_dependencyMetadata!.RelationshipTypes.Contains(relationship, StringComparer.Ordinal))
@@ -68,5 +78,51 @@ public sealed partial class TaskEditorViewModel
             return false;
         row.RelationType = relationship;
         return true;
+    }
+}
+
+internal sealed class AsyncSerialGate
+{
+    private readonly object _sync = new();
+    private readonly Queue<TaskCompletionSource> _waiters = new();
+    private bool _held;
+
+    internal async Task WaitAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        TaskCompletionSource waiter;
+        lock (_sync)
+        {
+            if (!_held)
+            {
+                _held = true;
+                return;
+            }
+
+            waiter = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _waiters.Enqueue(waiter);
+        }
+
+        using CancellationTokenRegistration registration = cancellationToken.Register(
+            static state => ((TaskCompletionSource)state!).TrySetCanceled(),
+            waiter
+        );
+        await waiter.Task;
+    }
+
+    internal void Release()
+    {
+        lock (_sync)
+        {
+            while (_waiters.Count > 0)
+            {
+                if (_waiters.Dequeue().TrySetResult())
+                {
+                    return;
+                }
+            }
+
+            _held = false;
+        }
     }
 }

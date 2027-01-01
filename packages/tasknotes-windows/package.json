@@ -26,7 +26,7 @@
     "typecheck": "bun scripts/dotnet.ts build TaskNotes.Windows.Portable.slnx --configuration Release --property:RestoreLockedMode=true && bun --no-install run tsrs --noEmit",
     "format": "bun scripts/dotnet.ts tool restore && bun scripts/dotnet.ts csharpier format src tests && bun scripts/xaml-format.ts",
     "format:check": "bun scripts/dotnet.ts tool restore && bun scripts/dotnet.ts csharpier check src tests && bun scripts/xaml-format.ts --check",
-    "analysis": "bun run typecheck && bun scripts/quality-check.ts && bunx jscpd --config .jscpd.json --silent",
+    "analysis": "bun run typecheck && bun scripts/dotnet.ts format style TaskNotes.Windows.Portable.slnx --verify-no-changes --no-restore --verbosity minimal && bun scripts/quality-check.ts && bunx jscpd --config .jscpd.json --silent",
     "lint": "bun run format:check && bun run analysis && oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun run test:scripts && bun run test:unit && bun run test:integration",
     "test:scripts": "bun run generate && bun --no-install --bun vitest --config ../../vitest.config.ts run scripts",

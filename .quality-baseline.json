@@ -757,7 +757,7 @@
     "packages/tasknotes-windows/src/TaskNotes.Windows.Host/QuickCaptureParser.cs": 1038,
     "packages/tasknotes-windows/src/TaskNotes.Windows.Host/Recurrence/RecurrenceCodec.cs": 1331,
     "packages/tasknotes-windows/src/TaskNotes.Windows.Presentation/ShellViewModel.cs": 547,
-    "packages/tasknotes-windows/src/TaskNotes.Windows.Presentation/TaskEditorViewModel.cs": 683,
+    "packages/tasknotes-windows/src/TaskNotes.Windows.Presentation/TaskEditorViewModel.cs": 682,
     "packages/tasknotes-windows/tests/TaskNotes.Windows.E2E/UiAutomationSession.cs": 697,
     "packages/tasknotes-windows/tests/TaskNotes.Windows.Tests/DesktopPresentationTests.cs": 841,
     "packages/tasknotes-windows/tests/TaskNotes.Windows.Tests/FacetConformanceTests.cs": 1395,

@@ -78,7 +78,7 @@ public static class FacetWorkspaceViews
     }
 
     /// <summary>Returns all active (non-archived, non-deleted, active-ancestor) top-level open tasks.</summary>
-    public static List<ProtocolTask> TopLevelOpenTasks(
+    public static IReadOnlyList<ProtocolTask> TopLevelOpenTasks(
         IReadOnlyList<ProtocolTask> tasks,
         IReadOnlyList<Project> projects
     )
@@ -376,7 +376,7 @@ public static class FacetWorkspaceViews
         string sort = "manual"
     )
     {
-        List<ProtocolTask> open = TopLevelOpenTasks(tasks, projects);
+        List<ProtocolTask> open = [.. TopLevelOpenTasks(tasks, projects)];
         SortProjectTasks(open, sort);
         List<FacetViewGroup> groups = [];
         foreach (Priority priority in new[] { Priority.P1, Priority.P2, Priority.P3, Priority.P4 })

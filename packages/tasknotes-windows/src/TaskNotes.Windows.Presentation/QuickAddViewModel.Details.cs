@@ -253,6 +253,7 @@ public sealed partial class QuickAddViewModel
     /// <summary>Add one exact token; punctuation never becomes a delimiter.</summary>
     public void AddToken(string kind, string value)
     {
+        ArgumentNullException.ThrowIfNull(value);
         value = value.Trim();
         if (value.Length == 0)
             return;
@@ -272,6 +273,7 @@ public sealed partial class QuickAddViewModel
     /// <summary>Removing parsed fields writes canonical null or an exact remaining array.</summary>
     public void RemoveChip(CaptureChip chip)
     {
+        ArgumentNullException.ThrowIfNull(chip);
         ResetEmptyDraftOwner();
         switch (chip.Kind)
         {
