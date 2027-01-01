@@ -88,4 +88,50 @@ describe("long Activity heartbeats", () => {
     await assertion;
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  test("periodic overload heartbeats on the configured interval and clears the timer on resolve", async () => {
+    vi.useFakeTimers();
+    const heartbeat = vi.fn();
+    let complete: (() => void) | undefined;
+    const operation = withActivityHeartbeat(
+      { intervalMs: 10_000, heartbeat },
+      async () => {
+        await new Promise<void>((resolve) => {
+          complete = resolve;
+        });
+        return "done";
+      },
+    );
+    expect(heartbeat).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(heartbeat).toHaveBeenCalledTimes(2);
+    complete?.();
+    await expect(operation).resolves.toBe("done");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(heartbeat).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("periodic overload supports immediate heartbeat and clears the timer on rejection", async () => {
+    vi.useFakeTimers();
+    const heartbeat = vi.fn();
+    let fail: ((error: Error) => void) | undefined;
+    const operation = withActivityHeartbeat(
+      { intervalMs: 15_000, immediate: true, heartbeat },
+      async () => {
+        await new Promise<void>((_resolve, reject) => {
+          fail = reject;
+        });
+      },
+    );
+    expect(heartbeat).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(heartbeat).toHaveBeenCalledTimes(2);
+    const assertion = expect(operation).rejects.toThrow("boom");
+    fail?.(new Error("boom"));
+    await assertion;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(heartbeat).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

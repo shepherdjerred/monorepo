@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { Context } from "@temporalio/activity";
 import { z } from "zod";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { ArgoApiError } from "#lib/delivery/argo-client.ts";
 import { effectSignal } from "#lib/delivery/model/effect-signal.ts";
 import { GuardedArgoCommandError } from "#activities/delivery/argocd.ts";
@@ -45,9 +46,6 @@ export async function retryTransientArgo<T>(
 ): Promise<T> {
   const context = Context.current();
   const signal = effectSignal();
-  const heartbeat = setInterval(() => {
-    context.heartbeat(details);
-  }, 10_000);
   const attemptFrom = async (attempt: number): Promise<T> => {
     signal.throwIfAborted();
     context.heartbeat(details);
@@ -66,9 +64,13 @@ export async function retryTransientArgo<T>(
       return await attemptFrom(attempt + 1);
     }
   };
-  try {
-    return await attemptFrom(0);
-  } finally {
-    clearInterval(heartbeat);
-  }
+  return await withActivityHeartbeat(
+    {
+      intervalMs: 10_000,
+      heartbeat: () => {
+        context.heartbeat(details);
+      },
+    },
+    () => attemptFrom(0),
+  );
 }

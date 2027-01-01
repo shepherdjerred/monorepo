@@ -10,6 +10,7 @@ import {
   type RenovateRankingSnapshot,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { envForEvidenceCollector } from "#activities/agent/agent-task-env.ts";
 import { safeHeartbeat } from "#activities/agent/agent-task-runtime.ts";
 import { activityCancellationSignalOrUndefined } from "#activities/temporal-context.ts";
@@ -356,33 +357,36 @@ export async function rankRenovateUpdates(
   previous?: RenovateRankingSnapshot,
 ): Promise<{ snapshot: RenovateRankingSnapshot; artifact: ArtifactCheck }> {
   const signal = activityCancellationSignalOrUndefined();
-  const heartbeat = setInterval(() => {
-    safeHeartbeat({ phase: "ranking" });
-  }, 15_000);
-  try {
-    return await withTemporaryMonorepoClone(
-      {
-        prefix: "renovate-ranking-",
-        rootDir: tmpdir(),
-        repoDirName: "repo",
-        repoUrl: REPO_URL,
-        branch: "main",
-        createCommandRunner: (temp) => createLookupCommandRunner(temp, signal),
-        onBeforeClone: () => {
-          safeHeartbeat({ phase: "clone-main" });
-        },
+  return await withActivityHeartbeat(
+    {
+      intervalMs: 15_000,
+      heartbeat: () => {
+        safeHeartbeat({ phase: "ranking" });
       },
-      async ({ tempDir, repoDir, commandRunner }) =>
-        await collectRenovateRanking({
-          temp: tempDir,
-          repoDir,
-          run: commandRunner,
-          signal,
-          scannedAt,
-          previous,
-        }),
-    );
-  } finally {
-    clearInterval(heartbeat);
-  }
+    },
+    () =>
+      withTemporaryMonorepoClone(
+        {
+          prefix: "renovate-ranking-",
+          rootDir: tmpdir(),
+          repoDirName: "repo",
+          repoUrl: REPO_URL,
+          branch: "main",
+          createCommandRunner: (temp) =>
+            createLookupCommandRunner(temp, signal),
+          onBeforeClone: () => {
+            safeHeartbeat({ phase: "clone-main" });
+          },
+        },
+        async ({ tempDir, repoDir, commandRunner }) =>
+          await collectRenovateRanking({
+            temp: tempDir,
+            repoDir,
+            run: commandRunner,
+            signal,
+            scannedAt,
+            previous,
+          }),
+      ),
+  );
 }

@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import nodePath from "node:path";
 import { Context } from "@temporalio/activity";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import {
   scoutSeasonRefreshSubprocessExitTotal,
   scoutSeasonRefreshTokensTotal,
@@ -118,37 +119,43 @@ export async function runSeasonAgent(
   ]);
   const startedAtMs = Date.now();
   let eventCount = 0;
-  const heartbeat = setInterval(() => {
-    safeHeartbeat({
-      phase: "codex-agent-sdk",
-      elapsedMs: Date.now() - startedAtMs,
-      eventCount,
-    });
-  }, HEARTBEAT_INTERVAL_MS);
 
   let result;
   try {
-    result = await runCodexAgentTurn({
-      service: "temporal",
-      callSite: "scout-season-refresh",
-      prompt,
-      model: input.model,
-      maxTurns: input.maxTurns,
-      turnBudgetKind: "turns",
-      cwd: input.workdir,
-      auth,
-      signal,
-      ...access,
-      redactTokens: secretState.tokens,
-      beforeEvent: createAgentSecretRefreshHandler(secretState.refresh),
-      onEvent: createTemporalAgentEventHandler({
-        nextEventCount: () => {
-          eventCount += 1;
-          return eventCount;
+    result = await withActivityHeartbeat(
+      {
+        intervalMs: HEARTBEAT_INTERVAL_MS,
+        heartbeat: () => {
+          safeHeartbeat({
+            phase: "codex-agent-sdk",
+            elapsedMs: Date.now() - startedAtMs,
+            eventCount,
+          });
         },
-        heartbeat: safeHeartbeat,
-      }),
-    });
+      },
+      () =>
+        runCodexAgentTurn({
+          service: "temporal",
+          callSite: "scout-season-refresh",
+          prompt,
+          model: input.model,
+          maxTurns: input.maxTurns,
+          turnBudgetKind: "turns",
+          cwd: input.workdir,
+          auth,
+          signal,
+          ...access,
+          redactTokens: secretState.tokens,
+          beforeEvent: createAgentSecretRefreshHandler(secretState.refresh),
+          onEvent: createTemporalAgentEventHandler({
+            nextEventCount: () => {
+              eventCount += 1;
+              return eventCount;
+            },
+            heartbeat: safeHeartbeat,
+          }),
+        }),
+    );
   } catch (error: unknown) {
     scoutSeasonRefreshSubprocessExitTotal.inc({ exit_code: "sdk_failed" });
     const budget = providerBudgetFailure(error);
@@ -165,7 +172,6 @@ export async function runSeasonAgent(
     }
     throw error;
   } finally {
-    clearInterval(heartbeat);
     if (timeoutTimer !== undefined) clearTimeout(timeoutTimer);
   }
 

@@ -1,5 +1,6 @@
 import { Context } from "@temporalio/activity";
 import { simpleGit } from "simple-git";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 
 const REPO_URL = "https://github.com/shepherdjerred/monorepo.git";
@@ -49,65 +50,72 @@ export const scheduleRehearsalActivities = {
     // Heartbeat while the long subprocesses (clone, root install, oxfmt,
     // Data Dragon refresh) run. Pairs with heartbeatTimeout in
     // workflows/schedule-rehearsal.ts.
-    const heartbeat = setInterval(() => {
-      Context.current().heartbeat({
-        phase: "rehearseScheduleBotClone",
-        elapsedMs: Date.now() - start,
-      });
-    }, 10_000);
-
-    try {
-      await runCommand(["mkdir", "-p", bunCacheDir], { cwd: "/tmp" });
-      await simpleGit().clone(REPO_URL, repoDir, [
-        "--branch",
-        MAIN_BRANCH,
-        "--single-branch",
-        "--depth",
-        "1",
-      ]);
-      const repoSha = await runCommand(["git", "rev-parse", "HEAD"], {
-        cwd: repoDir,
-      });
-      if (repoSha === "") {
-        throw new Error("git rev-parse HEAD returned no commit for the clone");
-      }
-
-      // The rehearsal models a clean CI checkout, which has no source-control
-      // metadata: rehearse-bot-clone.ts only exercises its `git init` commit
-      // canary when `.git` is absent. Capture the tracked-file manifest it
-      // stages from BEFORE removing the clone's own `.git`.
-      const tracked = await runCommand(["git", "ls-files", "-z"], {
-        cwd: repoDir,
-        trimStdout: false,
-      });
-      await Bun.write(baselineFiles, tracked);
-      await runCommand(["rm", "-rf", `${repoDir}/.git`], { cwd: tempDir });
-
-      await runCommand(
-        [
-          "bun",
-          "run",
-          REHEARSAL_SCRIPT,
-          `--repo=${repoDir}`,
-          `--baseline-files=${baselineFiles}`,
-        ],
-        {
-          cwd: repoDir,
-          // Every install the rehearsal performs points at a scratch-local Bun
-          // cache that is removed with the work directory, so a rehearsal can
-          // never disturb the worker's shared cache.
-          env: { BUN_INSTALL_CACHE_DIR: bunCacheDir },
+    return await withActivityHeartbeat(
+      {
+        intervalMs: 10_000,
+        heartbeat: () => {
+          Context.current().heartbeat({
+            phase: "rehearseScheduleBotClone",
+            elapsedMs: Date.now() - start,
+          });
         },
-      );
+      },
+      async () => {
+        try {
+          await runCommand(["mkdir", "-p", bunCacheDir], { cwd: "/tmp" });
+          await simpleGit().clone(REPO_URL, repoDir, [
+            "--branch",
+            MAIN_BRANCH,
+            "--single-branch",
+            "--depth",
+            "1",
+          ]);
+          const repoSha = await runCommand(["git", "rev-parse", "HEAD"], {
+            cwd: repoDir,
+          });
+          if (repoSha === "") {
+            throw new Error(
+              "git rev-parse HEAD returned no commit for the clone",
+            );
+          }
 
-      return { repoSha, durationMs: Date.now() - start };
-    } finally {
-      clearInterval(heartbeat);
-      try {
-        await runCommand(["rm", "-rf", tempDir], { cwd: "/tmp" });
-      } catch {
-        // best-effort cleanup
-      }
-    }
+          // The rehearsal models a clean CI checkout, which has no source-control
+          // metadata: rehearse-bot-clone.ts only exercises its `git init` commit
+          // canary when `.git` is absent. Capture the tracked-file manifest it
+          // stages from BEFORE removing the clone's own `.git`.
+          const tracked = await runCommand(["git", "ls-files", "-z"], {
+            cwd: repoDir,
+            trimStdout: false,
+          });
+          await Bun.write(baselineFiles, tracked);
+          await runCommand(["rm", "-rf", `${repoDir}/.git`], { cwd: tempDir });
+
+          await runCommand(
+            [
+              "bun",
+              "run",
+              REHEARSAL_SCRIPT,
+              `--repo=${repoDir}`,
+              `--baseline-files=${baselineFiles}`,
+            ],
+            {
+              cwd: repoDir,
+              // Every install the rehearsal performs points at a scratch-local Bun
+              // cache that is removed with the work directory, so a rehearsal can
+              // never disturb the worker's shared cache.
+              env: { BUN_INSTALL_CACHE_DIR: bunCacheDir },
+            },
+          );
+
+          return { repoSha, durationMs: Date.now() - start };
+        } finally {
+          try {
+            await runCommand(["rm", "-rf", tempDir], { cwd: "/tmp" });
+          } catch {
+            // best-effort cleanup
+          }
+        }
+      },
+    );
   },
 };

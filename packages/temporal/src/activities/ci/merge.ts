@@ -1,5 +1,6 @@
 import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import {
   MergeClaimResponseSchema,
   MergeOutcomeSchema,
@@ -286,17 +287,19 @@ export async function recordMergeResultImpl(
 export const mergeActivities = {
   async claimAndRunMerge(requestId: string, resultId: string) {
     const context = Context.current();
-    const heartbeat = setInterval(() => {
-      context.heartbeat();
-    }, 10_000);
-    try {
-      return await claimAndRunMergeImpl(requestId, resultId, {
-        env: Bun.env,
-        signal: context.cancellationSignal,
-      });
-    } finally {
-      clearInterval(heartbeat);
-    }
+    return await withActivityHeartbeat(
+      {
+        intervalMs: 10_000,
+        heartbeat: () => {
+          context.heartbeat();
+        },
+      },
+      () =>
+        claimAndRunMergeImpl(requestId, resultId, {
+          env: Bun.env,
+          signal: context.cancellationSignal,
+        }),
+    );
   },
   async recordMergeResult(result: MergeResult) {
     return recordMergeResultImpl(result, {
@@ -306,17 +309,19 @@ export const mergeActivities = {
   },
   async claimAndRunMergeTrain(requestId: string, resultId: string) {
     const context = Context.current();
-    const heartbeat = setInterval(() => {
-      context.heartbeat();
-    }, 10_000);
-    try {
-      return await claimAndRunMergeTrainImpl(requestId, resultId, {
-        env: Bun.env,
-        signal: context.cancellationSignal,
-      });
-    } finally {
-      clearInterval(heartbeat);
-    }
+    return await withActivityHeartbeat(
+      {
+        intervalMs: 10_000,
+        heartbeat: () => {
+          context.heartbeat();
+        },
+      },
+      () =>
+        claimAndRunMergeTrainImpl(requestId, resultId, {
+          env: Bun.env,
+          signal: context.cancellationSignal,
+        }),
+    );
   },
   async recordMergeTrainResult(result: MergeTrainResult) {
     return recordMergeTrainResultImpl(result, {

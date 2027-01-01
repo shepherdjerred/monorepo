@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import nodePath from "node:path";
 import { Context } from "@temporalio/activity";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { createAgentTaskSecretTokenState } from "#activities/agent/agent-task-env.ts";
 import {
   runCommand as defaultRunCommand,
@@ -254,122 +255,128 @@ export async function runCodexPrRemediationWithExtra<TExtra = undefined>(
     deps.signal,
   );
   const startMs = Date.now();
-  const heartbeat = setInterval(() => {
-    safeHeartbeat({
-      phase: input.callSite,
-      elapsedMs: Date.now() - startMs,
-    });
-  }, HEARTBEAT_INTERVAL_MS);
 
-  const createWorkspace = deps.createWorkspace ?? createScratchWorkspace;
-  const workspace = await createWorkspace(input.slug);
-  const sourceEnv = deps.env ?? Bun.env;
-  const baseCommandRunner = deps.commandRunner ?? defaultRunCommand;
-  const repoUrl = deps.repoUrl ?? REPO_URL;
-  const commands = {
-    tempDir: workspace.tempDir,
-    sourceEnv,
-    commandRunner: ((command, options) => {
-      signal.throwIfAborted();
-      return baseCommandRunner(command, { ...options, signal });
-    }) satisfies GitCommandRunner,
-  };
+  return await withActivityHeartbeat(
+    {
+      intervalMs: HEARTBEAT_INTERVAL_MS,
+      heartbeat: () => {
+        safeHeartbeat({
+          phase: input.callSite,
+          elapsedMs: Date.now() - startMs,
+        });
+      },
+    },
+    async () => {
+      const createWorkspace = deps.createWorkspace ?? createScratchWorkspace;
+      const workspace = await createWorkspace(input.slug);
+      const sourceEnv = deps.env ?? Bun.env;
+      const baseCommandRunner = deps.commandRunner ?? defaultRunCommand;
+      const repoUrl = deps.repoUrl ?? REPO_URL;
+      const commands = {
+        tempDir: workspace.tempDir,
+        sourceEnv,
+        commandRunner: ((command, options) => {
+          signal.throwIfAborted();
+          return baseCommandRunner(command, { ...options, signal });
+        }) satisfies GitCommandRunner,
+      };
 
-  try {
-    signal.throwIfAborted();
-    const commandRunner = await cloneAgentCheckout(commands, {
-      repoUrl,
-      repoDir: workspace.repoDir,
-      cloneArgs: input.cloneArgs,
-    });
+      try {
+        signal.throwIfAborted();
+        const commandRunner = await cloneAgentCheckout(commands, {
+          repoUrl,
+          repoDir: workspace.repoDir,
+          cloneArgs: input.cloneArgs,
+        });
 
-    if (input.prepareRepo !== undefined) {
-      signal.throwIfAborted();
-      await input.prepareRepo(workspace.repoDir, { signal, commandRunner });
-    }
-    const baseSha = await commandRunner(["git", "rev-parse", "HEAD"], {
-      cwd: workspace.repoDir,
-    });
-    const prompt =
-      typeof input.prompt === "function"
-        ? await input.prompt(workspace.repoDir)
-        : input.prompt;
-    const agentOutcome = await runRemediationCodexTurn({
-      repoDir: workspace.repoDir,
-      prompt,
-      callSite: input.callSite,
-      failureTypePrefix: input.failureTypePrefix,
-      model: input.model ?? DEFAULT_MODEL,
-      maxTurns: input.maxTurns ?? DEFAULT_MAX_TURNS,
-      signal,
-      runAgentTurn: deps.runAgentTurn ?? runCodexAgentTurn,
-      sourceEnv,
-      stopProcesses: deps.stopProcesses,
-    });
+        if (input.prepareRepo !== undefined) {
+          signal.throwIfAborted();
+          await input.prepareRepo(workspace.repoDir, { signal, commandRunner });
+        }
+        const baseSha = await commandRunner(["git", "rev-parse", "HEAD"], {
+          cwd: workspace.repoDir,
+        });
+        const prompt =
+          typeof input.prompt === "function"
+            ? await input.prompt(workspace.repoDir)
+            : input.prompt;
+        const agentOutcome = await runRemediationCodexTurn({
+          repoDir: workspace.repoDir,
+          prompt,
+          callSite: input.callSite,
+          failureTypePrefix: input.failureTypePrefix,
+          model: input.model ?? DEFAULT_MODEL,
+          maxTurns: input.maxTurns ?? DEFAULT_MAX_TURNS,
+          signal,
+          runAgentTurn: deps.runAgentTurn ?? runCodexAgentTurn,
+          sourceEnv,
+          stopProcesses: deps.stopProcesses,
+        });
 
-    // From here on nothing runs in the agent's checkout.
-    const { verification, changes } = await checkAgentChanges({
-      ...commands,
-      agentRepoDir: workspace.repoDir,
-      repoUrl,
-      baseSha,
-      spec: input,
-      signal,
-    });
+        // From here on nothing runs in the agent's checkout.
+        const { verification, changes } = await checkAgentChanges({
+          ...commands,
+          agentRepoDir: workspace.repoDir,
+          repoUrl,
+          baseSha,
+          spec: input,
+          signal,
+        });
 
-    if (changes.length === 0) {
-      return {
-        remediation: ReportRemediationV1Schema.parse({
-          outcome: "no-changes",
-          changedFiles: [],
+        if (changes.length === 0) {
+          return {
+            remediation: ReportRemediationV1Schema.parse({
+              outcome: "no-changes",
+              changedFiles: [],
+              resolvedCount: verification.resolvedCount,
+              unresolvedCount: verification.unresolvedCount,
+              summary: verification.verificationSummary,
+            }),
+            extra: verification.extra,
+          };
+        }
+
+        const remediation = await publishVerifiedRemediationPr({
+          ...commands,
+          repoUrl,
+          baseSha,
+          changes,
+          slug: input.slug,
+          prTitle: input.prTitle,
+          prWhy: input.prWhy,
+          prWhat: input.prWhat,
           resolvedCount: verification.resolvedCount,
           unresolvedCount: verification.unresolvedCount,
-          summary: verification.verificationSummary,
-        }),
-        extra: verification.extra,
-      };
-    }
-
-    const remediation = await publishVerifiedRemediationPr({
-      ...commands,
-      repoUrl,
-      baseSha,
-      changes,
-      slug: input.slug,
-      prTitle: input.prTitle,
-      prWhy: input.prWhy,
-      prWhat: input.prWhat,
-      resolvedCount: verification.resolvedCount,
-      unresolvedCount: verification.unresolvedCount,
-      verificationSummary: verification.verificationSummary,
-      extraNotes: verification.extraNotes,
-      agentNotes: agentOutcome.finalText,
-      autoMerge: verification.autoMerge ?? input.autoMerge,
-      signal,
-      deps,
-    });
-    return { remediation, extra: verification.extra };
-  } catch (error: unknown) {
-    throw refusalFailure(error, input.failureTypePrefix);
-  } finally {
-    dispose();
-    clearInterval(heartbeat);
-    await workspace.cleanup().catch((cleanupError: unknown) => {
-      const error =
-        cleanupError instanceof Error
-          ? cleanupError.message
-          : String(cleanupError);
-      console.warn(
-        JSON.stringify({
-          level: "warning",
-          component: input.callSite,
-          msg: "Failed to clean up remediation scratch directory",
-          tempDir: workspace.tempDir,
-          error,
-        }),
-      );
-    });
-  }
+          verificationSummary: verification.verificationSummary,
+          extraNotes: verification.extraNotes,
+          agentNotes: agentOutcome.finalText,
+          autoMerge: verification.autoMerge ?? input.autoMerge,
+          signal,
+          deps,
+        });
+        return { remediation, extra: verification.extra };
+      } catch (error: unknown) {
+        throw refusalFailure(error, input.failureTypePrefix);
+      } finally {
+        dispose();
+        await workspace.cleanup().catch((cleanupError: unknown) => {
+          const error =
+            cleanupError instanceof Error
+              ? cleanupError.message
+              : String(cleanupError);
+          console.warn(
+            JSON.stringify({
+              level: "warning",
+              component: input.callSite,
+              msg: "Failed to clean up remediation scratch directory",
+              tempDir: workspace.tempDir,
+              error,
+            }),
+          );
+        });
+      }
+    },
+  );
 }
 
 export async function runCodexPrRemediation(

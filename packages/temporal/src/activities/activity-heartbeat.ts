@@ -3,11 +3,38 @@ type ActivityHeartbeatContext<Progress> = {
   heartbeat: (details: Progress) => void;
 };
 
-/**
- * Heartbeat a long Activity every 30 seconds and on each stage change, and
- * abort its I/O when the Activity is cancelled or a heartbeat fails.
- */
-export async function withActivityHeartbeat<
+export type PeriodicHeartbeatOptions = {
+  readonly heartbeat: () => void;
+  readonly intervalMs: number;
+  readonly immediate?: boolean;
+};
+
+const NEVER_ABORTED_SIGNAL = new AbortController().signal;
+
+async function runWithPeriodicHeartbeat<Result>(
+  options: PeriodicHeartbeatOptions,
+  operation: (hooks: {
+    signal: AbortSignal;
+    onProgress: (progress: unknown) => void;
+  }) => Promise<Result>,
+): Promise<Result> {
+  if (options.immediate === true) {
+    options.heartbeat();
+  }
+  const timer = setInterval(options.heartbeat, options.intervalMs);
+  try {
+    return await operation({
+      signal: NEVER_ABORTED_SIGNAL,
+      onProgress: () => {
+        // Periodic heartbeat mode does not track structured stage progress.
+      },
+    });
+  } finally {
+    clearInterval(timer);
+  }
+}
+
+async function runWithStructuredHeartbeat<
   Result,
   Progress extends { stage: string },
 >(
@@ -17,7 +44,7 @@ export async function withActivityHeartbeat<
     onProgress: (progress: Progress) => void;
   }) => Promise<Result>,
   initialProgress: Progress,
-  heartbeatEveryProgress = false,
+  heartbeatEveryProgress: boolean,
 ): Promise<Result> {
   const heartbeatFailure = new AbortController();
   const signal = AbortSignal.any([
@@ -51,4 +78,39 @@ export async function withActivityHeartbeat<
   } finally {
     clearInterval(interval);
   }
+}
+
+/**
+ * Heartbeat a long Activity periodically (either with structured stage progress
+ * and cancellation propagation, or with a fixed-interval callback) and always
+ * clear the timer in `finally`.
+ */
+export async function withActivityHeartbeat<
+  Result,
+  Progress extends { stage: string } = { stage: string },
+>(
+  contextOrOptions:
+    | ActivityHeartbeatContext<Progress>
+    | PeriodicHeartbeatOptions,
+  operation: (hooks: {
+    signal: AbortSignal;
+    onProgress: (progress: Progress) => void;
+  }) => Promise<Result>,
+  initialProgress?: Progress,
+  heartbeatEveryProgress = false,
+): Promise<Result> {
+  if ("intervalMs" in contextOrOptions) {
+    return runWithPeriodicHeartbeat(contextOrOptions, operation);
+  }
+  if (initialProgress === undefined) {
+    throw new Error(
+      "withActivityHeartbeat requires initialProgress when called with an Activity context",
+    );
+  }
+  return runWithStructuredHeartbeat(
+    contextOrOptions,
+    operation,
+    initialProgress,
+    heartbeatEveryProgress,
+  );
 }

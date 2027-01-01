@@ -13,6 +13,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createZstdCompress } from "node:zlib";
+import { withActivityHeartbeat as withPeriodicActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 
 export const HEARTBEAT_INTERVAL_MS = 15_000;
 const CANCELLATION_GRACE_MS = 1000;
@@ -150,13 +151,6 @@ export async function runGitSubprocess(input: {
   });
 
   const startedAt = Date.now();
-  const heartbeatTimer = setInterval(() => {
-    input.hooks.heartbeat({
-      step: input.stepLabel,
-      elapsedMs: Date.now() - startedAt,
-    });
-  }, input.hooks.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
-
   let killTimer: ReturnType<typeof setTimeout> | undefined;
   const signalProcessGroup = (signal: "SIGTERM" | "SIGKILL"): void => {
     try {
@@ -179,20 +173,29 @@ export async function runGitSubprocess(input: {
     onAbort();
   }
 
-  let outcome: [string, string, number];
-  try {
-    outcome = await Promise.all([
-      readRedactedStream(subprocess.stdout, input.auth.secrets),
-      readRedactedStream(subprocess.stderr, input.auth.secrets),
-      subprocess.exited,
-    ]);
-  } finally {
-    if (killTimer !== undefined) {
-      clearTimeout(killTimer);
-    }
-    clearInterval(heartbeatTimer);
-    input.hooks.cancellationSignal?.removeEventListener("abort", onAbort);
-  }
+  const outcome = await withPeriodicActivityHeartbeat(
+    {
+      intervalMs: input.hooks.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS,
+      heartbeat: () => {
+        input.hooks.heartbeat({
+          step: input.stepLabel,
+          elapsedMs: Date.now() - startedAt,
+        });
+      },
+    },
+    async () => {
+      try {
+        return await Promise.all([
+          readRedactedStream(subprocess.stdout, input.auth.secrets),
+          readRedactedStream(subprocess.stderr, input.auth.secrets),
+          subprocess.exited,
+        ]);
+      } finally {
+        if (killTimer !== undefined) clearTimeout(killTimer);
+        input.hooks.cancellationSignal?.removeEventListener("abort", onAbort);
+      }
+    },
+  );
 
   const [stdout, stderr, exitCode] = outcome;
 
@@ -425,24 +428,21 @@ export async function withActivityHeartbeat<T>(
   stepLabel: string,
   fn: () => Promise<T>,
 ): Promise<T> {
-  if (hooks === undefined) {
-    return fn();
-  }
+  if (hooks === undefined) return fn();
   hooks.cancellationSignal?.throwIfAborted();
   const startedAt = Date.now();
-  const heartbeatTimer = setInterval(() => {
-    hooks.heartbeat({
-      step: stepLabel,
-      elapsedMs: Date.now() - startedAt,
-    });
-  }, hooks.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
-  try {
-    const result = await fn();
-    hooks.cancellationSignal?.throwIfAborted();
-    return result;
-  } finally {
-    clearInterval(heartbeatTimer);
-  }
+  const intervalMs = hooks.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS;
+  const heartbeat = () => {
+    hooks.heartbeat({ step: stepLabel, elapsedMs: Date.now() - startedAt });
+  };
+  return await withPeriodicActivityHeartbeat(
+    { intervalMs, heartbeat },
+    async () => {
+      const result = await fn();
+      hooks.cancellationSignal?.throwIfAborted();
+      return result;
+    },
+  );
 }
 
 export async function createZstdGitBundle(input: {

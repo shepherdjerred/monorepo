@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 
 const Count = z.number().int().nonnegative();
 
@@ -70,22 +71,25 @@ export async function groomInBatches(
   heartbeat: () => void,
 ): Promise<GroomingBatch> {
   const stopAt = Date.now() + BUDGET_MS;
-  heartbeat();
-  const timer = setInterval(heartbeat, HEARTBEAT_MS);
-  try {
-    let total: GroomingBatch | undefined;
-    for (;;) {
-      const batch = await requestBatch({
-        calls: total?.model.calls ?? 0,
-        costUsd: total?.model.costUsd ?? 0,
-      });
-      total = addBatch(total, batch);
-      const { stopped } = batch.model;
-      if (stopped || batch.remaining === 0 || Date.now() >= stopAt) {
-        return total;
+  return await withActivityHeartbeat(
+    {
+      intervalMs: HEARTBEAT_MS,
+      immediate: true,
+      heartbeat,
+    },
+    async () => {
+      let total: GroomingBatch | undefined;
+      for (;;) {
+        const batch = await requestBatch({
+          calls: total?.model.calls ?? 0,
+          costUsd: total?.model.costUsd ?? 0,
+        });
+        total = addBatch(total, batch);
+        const { stopped } = batch.model;
+        if (stopped || batch.remaining === 0 || Date.now() >= stopAt) {
+          return total;
+        }
       }
-    }
-  } finally {
-    clearInterval(timer);
-  }
+    },
+  );
 }

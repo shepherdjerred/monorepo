@@ -167,12 +167,6 @@ async function runMaintenanceSubprocess(
     windowsHide: true,
   });
   const startedAt = Date.now();
-  const heartbeatTimer = setInterval(() => {
-    hooks.heartbeat({
-      kind: command.kind,
-      elapsedMs: Date.now() - startedAt,
-    });
-  }, hooks.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
   let cancellationTimer: ReturnType<typeof setTimeout> | undefined;
   const signalProcessGroup = (signal: "SIGKILL" | "SIGTERM"): void => {
     try {
@@ -193,21 +187,36 @@ async function runMaintenanceSubprocess(
     abort();
   }
 
-  let result: [StreamOutcome, StreamOutcome, number] | undefined;
-  try {
-    const completion = Promise.all([
-      streamMaintenanceOutput(subprocess.stdout, "stdout", command, stdoutMode),
-      streamMaintenanceOutput(subprocess.stderr, "stderr", command, "log"),
-      subprocess.exited,
-    ]);
-    result = await completion;
-  } finally {
-    if (cancellationTimer !== undefined) {
-      clearTimeout(cancellationTimer);
-    }
-    clearInterval(heartbeatTimer);
-    hooks.cancellationSignal?.removeEventListener("abort", abort);
-  }
+  const result = await withActivityHeartbeat(
+    {
+      intervalMs: hooks.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS,
+      heartbeat: () => {
+        hooks.heartbeat({
+          kind: command.kind,
+          elapsedMs: Date.now() - startedAt,
+        });
+      },
+    },
+    async () => {
+      try {
+        return await Promise.all([
+          streamMaintenanceOutput(
+            subprocess.stdout,
+            "stdout",
+            command,
+            stdoutMode,
+          ),
+          streamMaintenanceOutput(subprocess.stderr, "stderr", command, "log"),
+          subprocess.exited,
+        ]);
+      } finally {
+        if (cancellationTimer !== undefined) {
+          clearTimeout(cancellationTimer);
+        }
+        hooks.cancellationSignal?.removeEventListener("abort", abort);
+      }
+    },
+  );
 
   if (hooks.cancellationSignal?.aborted === true) {
     hooks.cancellationSignal.throwIfAborted();

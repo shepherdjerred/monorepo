@@ -3,6 +3,7 @@ import {
   scoutSeasonRefreshRunsTotal,
 } from "#observability/metrics.ts";
 import { createPullRequestToken } from "#lib/github-app-token.ts";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { refusalFailure } from "#activities/remediation/checkout-changes.ts";
 import { createRemediationActivitySignal } from "#activities/remediation/codex-pr-remediation-publish.ts";
 import {
@@ -315,16 +316,11 @@ async function dispatchOutcome(args: {
     !args.assessment.sourceEvidenceComplete ||
     !args.assessment.sentinelAgreement ||
     !args.assessment.validationPassed
-  ) {
+  )
     return partialResult(args);
-  }
-  if (args.files.length === 0) {
+  if (args.files.length === 0)
     return noDriftResult(args.agent, args.durationSeconds, args.assessment);
-  }
-  if (args.dryRun) {
-    return await dryRunResult(args);
-  }
-  return await realPrResult(args);
+  return args.dryRun ? dryRunResult(args) : realPrResult(args);
 }
 
 export async function refreshSeasons(
@@ -338,66 +334,70 @@ export async function refreshSeasons(
   const dryRun = input.dryRun === true;
 
   const { signal, dispose } = createRemediationActivitySignal(COMPONENT);
-  const envHeartbeat = setInterval(() => {
+  const heartbeat = () => {
     safeHeartbeat({ phase: "envelope", elapsedMs: Date.now() - start });
-  }, HEARTBEAT_INTERVAL_MS);
-
+  };
   try {
-    // The result of an attempt can get lost after it opened the PR.
-    const earlier =
-      !dryRun && isActivityRetry()
-        ? await deps.findPullRequest({ repoSlug: REPO_SLUG, branch, signal })
-        : undefined;
-    if (earlier !== undefined) {
-      return earlierPrResult(earlier, branch, (Date.now() - start) / 1000);
-    }
-
-    const proposal = await proposeSeasonRefresh(
-      { ...input, activityStartedAtMs: start },
-      deps,
+    return await withActivityHeartbeat(
+      { intervalMs: HEARTBEAT_INTERVAL_MS, heartbeat },
+      async () => {
+        // The result of an attempt can get lost after it opened the PR.
+        const earlier =
+          !dryRun && isActivityRetry()
+            ? await deps.findPullRequest({
+                repoSlug: REPO_SLUG,
+                branch,
+                signal,
+              })
+            : undefined;
+        if (earlier !== undefined)
+          return earlierPrResult(earlier, branch, (Date.now() - start) / 1000);
+        const proposal = await proposeSeasonRefresh(
+          { ...input, activityStartedAtMs: start },
+          deps,
+        );
+        const { agent, diff, assessment } = proposal;
+        const files = [...proposal.contents.keys()];
+        const sentinelText = agent.resultText.trim();
+        const durationSeconds = (Date.now() - start) / 1000;
+        logSentinelDisagreement(files.length, sentinelText);
+        const args = {
+          agent,
+          files,
+          diff,
+          id,
+          branch,
+          durationSeconds,
+          dryRun,
+          proposal,
+          sentinelText,
+          assessment,
+          deps,
+          signal,
+        };
+        return await dispatchOutcome(args);
+      },
     );
-    const { agent, diff, assessment } = proposal;
-    const files = [...proposal.contents.keys()];
-    const sentinelText = agent.resultText.trim();
-    const durationSeconds = (Date.now() - start) / 1000;
-    logSentinelDisagreement(files.length, sentinelText);
-
-    return await dispatchOutcome({
-      agent,
-      files,
-      diff,
-      id,
-      branch,
-      durationSeconds,
-      dryRun,
-      proposal,
-      sentinelText,
-      assessment,
-      deps,
-      signal,
-    });
   } catch (error_) {
     const error = refusalFailure(error_, "ScoutSeasonRefresh");
     const durationSeconds = (Date.now() - start) / 1000;
     recordRun("failed", durationSeconds);
     captureWithContext(error, { durationSeconds });
+    const message = error instanceof Error ? error.message : String(error);
     jsonLog("error", "Season refresh failed", {
       durationSeconds,
-      error: error instanceof Error ? error.message : String(error),
+      error: message,
     });
     throw error;
   } finally {
     dispose();
-    clearInterval(envHeartbeat);
   }
 }
 
 export type ScoutSeasonRefreshActivities = typeof scoutSeasonRefreshActivities;
 
 export const scoutSeasonRefreshActivities = {
-  async runScoutSeasonRefresh(
+  runScoutSeasonRefresh: (
     input: ScoutSeasonRefreshInput,
-  ): Promise<ScoutSeasonRefreshResult> {
-    return refreshSeasons(input);
-  },
+  ): Promise<ScoutSeasonRefreshResult> => refreshSeasons(input),
 };

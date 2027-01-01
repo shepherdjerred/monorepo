@@ -138,6 +138,51 @@ describe("findActivityReliabilityViolations", () => {
       [],
     );
   });
+
+  test("rejects hand-rolled setInterval heartbeat loops in activities", async () => {
+    const root = await createTempFixture({
+      "bad-heartbeat.ts": [
+        'import { Context } from "@temporalio/activity";',
+        "export async function run(safeHeartbeat: (p: unknown) => void, sendHeartbeat: () => void) {",
+        "  const a = setInterval(() => { Context.current().heartbeat({ phase: 'work' }); }, 10_000);",
+        "  const b = globalThis.setInterval(() => { safeHeartbeat({ phase: 'work' }); }, 15_000);",
+        "  const c = setInterval(sendHeartbeat, 10_000);",
+        "  clearInterval(a); clearInterval(b); clearInterval(c);",
+        "}",
+      ].join("\n"),
+    });
+    const violations = await findActivityReliabilityViolations([root]);
+    expect(violations).toHaveLength(3);
+    expect(
+      violations.every(
+        (v) => v.rule === "activity-hand-rolled-heartbeat-interval",
+      ),
+    ).toBe(true);
+  });
+
+  test("allows withActivityHeartbeat and non-heartbeat setInterval timers, and exempts activity-heartbeat.ts", async () => {
+    const root = await createTempFixture({
+      "activity-heartbeat.ts": [
+        "export function helper(heartbeat: () => void) {",
+        "  return setInterval(heartbeat, 30_000);",
+        "}",
+      ].join("\n"),
+      "good-activity.ts": [
+        'import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";',
+        "export async function run(beat: () => void, reportProgress: () => void) {",
+        "  const progress = setInterval(() => { reportProgress(); }, 15_000);",
+        "  try {",
+        "    return await withActivityHeartbeat({ intervalMs: 10_000, heartbeat: beat }, async () => 'ok');",
+        "  } finally {",
+        "    clearInterval(progress);",
+        "  }",
+        "}",
+      ].join("\n"),
+    });
+    await expect(findActivityReliabilityViolations([root])).resolves.toEqual(
+      [],
+    );
+  });
 });
 
 describe("findScheduleTimeoutViolations", () => {

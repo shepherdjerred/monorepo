@@ -1,5 +1,6 @@
 import { Context } from "@temporalio/activity";
 import type { z } from "zod/v4";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import {
   GuildInventorySchema,
   GuildSnapshotSchema,
@@ -144,73 +145,76 @@ export async function finalizeDiscordArchiveSnapshot(
     verifiedChannels: 0,
     totalChannels: snapshot.channelManifestObjects.length,
   };
-  activityContext.heartbeat(progress);
-  const heartbeatTimer = setInterval(() => {
-    activityContext.heartbeat(progress);
-  }, FINALIZATION_HEARTBEAT_INTERVAL_MS);
-  try {
-    const inventoryBytes = await readVerifiedObject({
-      store,
-      key: snapshot.inventoryObject.key,
-      expectedSha256: snapshot.inventoryObject.sha256,
-    });
-    const inventory = GuildInventorySchema.parse(
-      JSON.parse(new TextDecoder().decode(inventoryBytes)),
-    );
-    if (
-      inventory.guildId !== snapshot.guildId ||
-      inventory.guildSlug !== profile.key
-    ) {
-      throw new Error("snapshot inventory belongs to a different guild");
-    }
-    if (snapshot.structureObject !== null) {
-      await verifyGuildStructureObjects({
-        store,
-        guildId: snapshot.guildId,
-        snapshotId: snapshot.snapshotId,
-        structureObject: snapshot.structureObject,
-      });
-    }
-    await verifyDiscordArchiveSnapshotGraph({
-      snapshot,
-      guildSlug: inventory.guildSlug,
-      store,
-      onProgress: (verificationProgress) => {
-        progress = { phase: "verify-snapshot", ...verificationProgress };
+  return await withActivityHeartbeat(
+    {
+      intervalMs: FINALIZATION_HEARTBEAT_INTERVAL_MS,
+      immediate: true,
+      heartbeat: () => {
         activityContext.heartbeat(progress);
       },
-    });
-    const snapshotKey = `guilds/${profile.guildId}/snapshots/${input.snapshotId}.json`;
-    const snapshotObject = await putImmutableObject({
-      store,
-      key: snapshotKey,
-      body: jsonBytes(snapshotDocument),
-      contentType: "application/json",
-      writtenAt: input.createdAt,
-    });
-    await publishLatestSnapshotPointer({
-      store,
-      pointer: {
-        schemaVersion: 1,
-        guildId: profile.guildId,
-        snapshotId: input.snapshotId,
-        snapshotKey,
-        snapshotSha256: snapshotObject.sha256,
-        publishedAt: input.createdAt,
-      },
-    });
-    discordArchiveSnapshotMessages.set(
-      { guild: profile.key },
-      snapshot.uniqueMessageCount,
-    );
-    discordArchiveLastSnapshotTimestampSeconds.set(
-      { guild: profile.key },
-      Date.parse(input.createdAt) / 1000,
-    );
-    return { snapshot, snapshotKey, snapshotObject };
-  } finally {
-    clearInterval(heartbeatTimer);
-  }
+    },
+    async () => {
+      const inventoryBytes = await readVerifiedObject({
+        store,
+        key: snapshot.inventoryObject.key,
+        expectedSha256: snapshot.inventoryObject.sha256,
+      });
+      const inventory = GuildInventorySchema.parse(
+        JSON.parse(new TextDecoder().decode(inventoryBytes)),
+      );
+      if (
+        inventory.guildId !== snapshot.guildId ||
+        inventory.guildSlug !== profile.key
+      ) {
+        throw new Error("snapshot inventory belongs to a different guild");
+      }
+      if (snapshot.structureObject !== null) {
+        await verifyGuildStructureObjects({
+          store,
+          guildId: snapshot.guildId,
+          snapshotId: snapshot.snapshotId,
+          structureObject: snapshot.structureObject,
+        });
+      }
+      await verifyDiscordArchiveSnapshotGraph({
+        snapshot,
+        guildSlug: inventory.guildSlug,
+        store,
+        onProgress: (verificationProgress) => {
+          progress = { phase: "verify-snapshot", ...verificationProgress };
+          activityContext.heartbeat(progress);
+        },
+      });
+      const snapshotKey = `guilds/${profile.guildId}/snapshots/${input.snapshotId}.json`;
+      const snapshotObject = await putImmutableObject({
+        store,
+        key: snapshotKey,
+        body: jsonBytes(snapshotDocument),
+        contentType: "application/json",
+        writtenAt: input.createdAt,
+      });
+      await publishLatestSnapshotPointer({
+        store,
+        pointer: {
+          schemaVersion: 1,
+          guildId: profile.guildId,
+          snapshotId: input.snapshotId,
+          snapshotKey,
+          snapshotSha256: snapshotObject.sha256,
+          publishedAt: input.createdAt,
+        },
+      });
+      discordArchiveSnapshotMessages.set(
+        { guild: profile.key },
+        snapshot.uniqueMessageCount,
+      );
+      discordArchiveLastSnapshotTimestampSeconds.set(
+        { guild: profile.key },
+        Date.parse(input.createdAt) / 1000,
+      );
+      return { snapshot, snapshotKey, snapshotObject };
+    },
+  );
 }
 
 export async function loadDiscordArchiveDailyBaseline(input: {

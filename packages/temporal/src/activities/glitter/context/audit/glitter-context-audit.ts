@@ -1,5 +1,6 @@
 import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import type {
   GenerationStateDocument,
   PeopleDocument,
@@ -346,45 +347,48 @@ export const glitterContextAuditActivities = {
     if (execution === undefined) {
       throw new Error("Glitter context audit requires a Temporal execution");
     }
-    const heartbeat = setInterval(() => {
-      Context.current().heartbeat({ phase: "glitter-context-audit" });
-    }, 10_000);
-    try {
-      const archiveStore = createArchiveStore(glitterGuildProfile());
-      const [corpus, currentContext] = await Promise.all([
-        loadVerifiedGlitterCorpus(input.snapshot),
-        loadGlitterContextFromCorpusStore(archiveStore),
-      ]);
-      const { peopleDocument, relationshipsDocument } = currentContext;
-      const generationState = currentContext.generationStateDocument;
-      const existingCards = new Map<string, StyleCard>();
-      const now = new Date(input.now ?? new Date().toISOString());
-      const candidates = selectStyleRefreshCandidates({
-        people: peopleDocument.people,
-        state: generationState.people,
-        messages: corpus.messages,
-        now,
-      });
-      for (const candidate of candidates) {
-        const card = currentContext.styleCards[candidate.person.id];
-        if (card === undefined) {
-          throw new Error(
-            `missing existing style card for ${candidate.person.id}`,
-          );
+    return await withActivityHeartbeat(
+      {
+        intervalMs: 10_000,
+        heartbeat: () => {
+          Context.current().heartbeat({ phase: "glitter-context-audit" });
+        },
+      },
+      async () => {
+        const archiveStore = createArchiveStore(glitterGuildProfile());
+        const [corpus, currentContext] = await Promise.all([
+          loadVerifiedGlitterCorpus(input.snapshot),
+          loadGlitterContextFromCorpusStore(archiveStore),
+        ]);
+        const { peopleDocument, relationshipsDocument } = currentContext;
+        const generationState = currentContext.generationStateDocument;
+        const existingCards = new Map<string, StyleCard>();
+        const now = new Date(input.now ?? new Date().toISOString());
+        const candidates = selectStyleRefreshCandidates({
+          people: peopleDocument.people,
+          state: generationState.people,
+          messages: corpus.messages,
+          now,
+        });
+        for (const candidate of candidates) {
+          const card = currentContext.styleCards[candidate.person.id];
+          if (card === undefined) {
+            throw new Error(
+              `missing existing style card for ${candidate.person.id}`,
+            );
+          }
+          existingCards.set(candidate.person.id, card);
         }
-        existingCards.set(candidate.person.id, card);
-      }
-      return await auditGlitterContextGenerationCache({
-        corpus,
-        peopleDocument,
-        relationshipsDocument,
-        generationState,
-        existingCards,
-        artifactReader: createCorpusGenerationArtifactReader(archiveStore),
-        now,
-      });
-    } finally {
-      clearInterval(heartbeat);
-    }
+        return await auditGlitterContextGenerationCache({
+          corpus,
+          peopleDocument,
+          relationshipsDocument,
+          generationState,
+          existingCards,
+          artifactReader: createCorpusGenerationArtifactReader(archiveStore),
+          now,
+        });
+      },
+    );
   },
 };

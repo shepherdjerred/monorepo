@@ -6,6 +6,7 @@ import {
 } from "@shepherdjerred/ops-model/renovate/critical-cve-alert.ts";
 import { buildRenovateSweepReminderReport } from "@shepherdjerred/ops-model/renovate/sweep-reminder.ts";
 import { RENOVATE_MAX_SCAN_AGE_MS } from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { safeHeartbeat } from "#activities/agent/agent-task-runtime.ts";
 import { ClassifiedCommandError } from "#activities/command-failure.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
@@ -30,15 +31,16 @@ async function withDispatchHeartbeat<T>(
   phase: string,
   run: () => Promise<T>,
 ): Promise<T> {
-  safeHeartbeat({ phase });
-  const heartbeat = setInterval(() => {
-    safeHeartbeat({ phase });
-  }, 15_000);
-  try {
-    return await run();
-  } finally {
-    clearInterval(heartbeat);
-  }
+  return await withActivityHeartbeat(
+    {
+      intervalMs: 15_000,
+      immediate: true,
+      heartbeat: () => {
+        safeHeartbeat({ phase });
+      },
+    },
+    run,
+  );
 }
 
 export const renovateAutomationActivities = {
