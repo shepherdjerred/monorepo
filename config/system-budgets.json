@@ -1110,16 +1110,16 @@
     "packages/temporal": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 192593,
-        "modules": 1213,
-        "transitivePairs": 17700,
-        "edgesPerModule": 3.06,
-        "exports": 5425,
+        "sourceLines": 193800,
+        "modules": 1225,
+        "transitivePairs": 17990,
+        "edgesPerModule": 3.09,
+        "exports": 5456,
         "entryPoints": 0,
         "versionedIds": 56,
         "workspaceDeps": 37
       },
-      "reason": "1. Requirement: Iris's chats and memory need a daily encrypted copy in S3 (AI-2712), and scheduled work belongs in Temporal. 2. Existing module: one small activity, workflow and schedule beside the other maintenance backups, using the shared S3, metrics and timeout helpers. This PR adds 221 of the lines; the rest is growth already on main since the last baseline. 3. Deleted in exchange: nothing; no other job copied this data. sourceLines 191939 -> 194064, modules 1209 -> 1220, transitivePairs 17717 -> 17788, exports 5421 -> 5485."
+      "reason": "Daily Security triage adds inventory archival, cited assessment, and review alert activities to the existing scan workflow. It reuses the reports worker, evidence cache, and gateway runtime. The current workflow no longer invokes automatic remediation, and the legacy activity calls remain for history replay. This row records the measured graph with its existing frozen policy."
     },
     "packages/terraform-provider-apple": {
       "mode": "growing",
