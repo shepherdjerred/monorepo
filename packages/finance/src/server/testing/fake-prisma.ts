@@ -1,3 +1,4 @@
+import { memoryInvestments } from "@shepherdjerred/finance/server/investments/memory.ts";
 import type {
   AuditEvent as PrismaAuditEvent,
   BenefitProfile,
@@ -172,6 +173,7 @@ export function createFakeFinancePrisma(): {
     financeEmailRef: createEmailDelegate(state),
     creditScore: createCreditScoreDelegate(state.creditScores),
     ...createDocumentDelegates(state),
+    ...memoryInvestments(),
     transaction: createTransactionDelegate(state),
     categorizationRule: {
       findMany: () =>

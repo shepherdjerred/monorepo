@@ -11,7 +11,7 @@ import {
 } from "@shepherdjerred/finance/engine/money.ts";
 import { readWarehouseReceipt } from "./costco-warehouse.ts";
 import type { DocumentRecords, ReceiptRecord } from "./records.ts";
-import { moneyOnLine, pdfLines, statementDate } from "./text.ts";
+import { moneyOnLine, pdfLines, statementDate, textContent } from "./text.ts";
 import { type DocumentContent, DocumentParseError } from "./types.ts";
 
 type ReceiptBody = Omit<ReceiptRecord, "orderId" | "date">;
@@ -164,6 +164,6 @@ export function parseCostcoDocument(content: DocumentContent): DocumentRecords {
     items:
       content.format === "pdf"
         ? [parseReceiptPdf(content)]
-        : parseOrderFile(content.text),
+        : parseOrderFile(textContent(content, "JSON")),
   };
 }

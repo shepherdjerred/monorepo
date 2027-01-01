@@ -2007,6 +2007,9 @@ Reads payslips, statements and receipts from `dir` (default
 stores them. The folder name decides the kind: `Payroll`, `Equity`, `Schwab`,
 `Venmo`, `USAA`, `Costco`, `Audi`, `PenFed` or `Edfinancial`. `--kind` imports
 one kind, or names the kind of files in a folder called something else.
+The Equity folder accepts Schwab Equity Details XLSX schedules alongside
+Equity Award Center transaction CSVs. Only the RSU sheet and report date
+are extracted from an award workbook.
 `--dry-run` parses without storing. Importing a file twice stores it once. The
 command exits 2 if any file could not be read, and lists each one.
 

@@ -27,6 +27,7 @@ data: tests use an in-memory database (`src/server/testing`).
 | `/review`          | Is anything surprising? Transactions waiting for a person             |
 | `/review?view=new` | Everything new since the last look, also what was filed automatically |
 | `/trends`          | Net worth, income, spending, categories and credit scores over years  |
+| `/investments`     | Holdings, portfolio performance, equity awards and sale scenarios     |
 | `/accounts`        | Balances, card limits, credit scores, and connections that need a fix |
 | `/benefits`        | Account costs, benefit periods, purchases and posted reimbursements   |
 | `/bills`           | Regular payments still to come and already paid this month            |
@@ -202,6 +203,26 @@ payments are grouped by month. Possible recurring expenses need confirmation
 before they enter expected totals. Add, edit or stop a schedule in Bills.
 The `recurring_series` table keeps these choices across syncs.
 
+## Investments and awards
+
+SnapTrade and SimpleFIN supply dated USD positions where available. An omitted
+snapshot retains the last known positions. An explicit empty snapshot clears
+sold positions. Prices and cost basis may be unavailable. Net worth always
+uses account balances so holdings and unvested awards never add a second value.
+
+The performance chart compares the opening balance plus net external flows
+with the account value. Contributions paired with same-day purchases count
+once. Rollovers and withdrawals affect the comparison line. Monthly returns
+use valuations on the flow dates or a Modified Dietz estimate. Gaps in coverage
+start a new comparison.
+
+Import Schwab Equity Details XLSX and transaction CSV files in the Equity
+folder. The newest dated workbook supplies the schedule. Overlapping CSVs
+count each award and release date once. The calculator uses the latest Yahoo
+end-of-day quote or displays the dated workbook estimate when unavailable.
+It models full sale of remaining shares at a chosen price with editable fees
+and withholding. Changing assumptions never places an order.
+
 ## How rows are matched
 
 `ingestTransaction` (`src/server/ledger/ingest.ts`) is the only way a source
@@ -332,15 +353,15 @@ run bought. The toolkit reads the text out of each file; `documents.import`
 parses it and keeps only the parsed records, in `archived_documents`. Names,
 addresses and full account numbers are not stored.
 
-| Folder                          | What it adds                                   |
-| ------------------------------- | ---------------------------------------------- |
-| `Payroll`                       | Gross to net for each paycheck, and `payslips` |
-| `Equity`                        | Shares released and withheld for tax           |
-| `Schwab`                        | The sale and cost basis behind a cash transfer |
-| `Venmo`                         | Who was paid and what for                      |
-| `USAA`                          | Auto and renters shares of one draft           |
-| `Costco`                        | Items on a receipt                             |
-| `Audi`, `PenFed`, `Edfinancial` | Principal and interest in a loan payment       |
+| Folder                          | What it adds                                          |
+| ------------------------------- | ----------------------------------------------------- |
+| `Payroll`                       | Gross to net for each paycheck, and `payslips`        |
+| `Equity`                        | Grant schedules, releases and shares withheld for tax |
+| `Schwab`                        | The sale and cost basis behind a cash transfer        |
+| `Venmo`                         | Who was paid and what for                             |
+| `USAA`                          | Auto and renters shares of one draft                  |
+| `Costco`                        | Items on a receipt                                    |
+| `Audi`, `PenFed`, `Edfinancial` | Principal and interest in a loan payment              |
 
 - A document must agree with its own printed totals. One that does not, or that
   has a new layout, fails with a reason and stores nothing.

@@ -1,3 +1,5 @@
+import { investmentsRouter } from "./investments/router.ts";
+import { equityRouter } from "./equity/router.ts";
 import { z } from "zod";
 import { benefitsRouter } from "./benefits/router.ts";
 import { creditRouter } from "./credit/router.ts";
@@ -12,6 +14,8 @@ import { reviewRouter, transactionsRouter } from "./transactions/router.ts";
 import { t } from "./trpc.ts";
 
 export const appRouter = t.router({
+  investments: investmentsRouter,
+  equity: equityRouter,
   months: monthsRouter,
   review: reviewRouter,
   trends: trendsRouter,

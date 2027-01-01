@@ -15,9 +15,12 @@ import {
   type ConnectorSyncResult,
   type NormalizedAccount,
   type NormalizedBalance,
+  type NormalizedHolding,
   type NormalizedTransaction,
 } from "@shepherdjerred/finance/connectors/ports/types.ts";
 import { assertSafeHttpsUrl, fetchAndParseJson } from "./http.ts";
+
+import { simpleFinPositions } from "./simplefin-positions.ts";
 
 const ADAPTER_KEY = "simplefin";
 
@@ -47,6 +50,7 @@ const SimpleFinAccountSchema = z.object({
   "available-balance": z.string().min(1).optional(),
   "balance-date": z.number().int(),
   transactions: z.array(SimpleFinTransactionSchema).optional(),
+  holdings: z.array(z.unknown()).nullish(),
   extra: z.record(z.string(), z.unknown()).optional(),
 });
 
@@ -237,6 +241,9 @@ function normalizeSimpleFinAccount(params: {
       rawAccount.org.name ?? rawAccount.org.domain ?? "Unknown Institution",
     name: rawAccount.name,
     type: inferSimpleFinAccountType(rawAccount.name),
+    ...(rawAccount.holdings?.length === 0
+      ? { metadata: { positionsAsOf: balanceAsOf } }
+      : {}),
     currency,
     balance,
     adapterKey: ADAPTER_KEY,
@@ -254,6 +261,19 @@ function normalizeSimpleFinAccount(params: {
   );
 
   return { account, balance, transactions };
+}
+
+function accountsUrl(baseUrl: string, request: SyncRequest | undefined) {
+  const url = new URL(`${baseUrl}/accounts`);
+  for (const [key, date] of [
+    ["start-date", request?.startDate],
+    ["end-date", request?.endDate],
+  ] as const) {
+    if (date === undefined) continue;
+    const seconds = Math.floor(Date.parse(date) / 1000);
+    if (Number.isFinite(seconds)) url.searchParams.set(key, String(seconds));
+  }
+  return url.toString();
 }
 
 export type SimpleFinAdapterConfig = {
@@ -281,24 +301,12 @@ export class SimpleFinAdapter implements SyncProvider {
     request?: SyncRequest,
   ): Promise<ConnectorSyncResult> {
     const { baseUrl, authHeader } = parseAccessUrl(this.accessUrl);
-    const url = new URL(`${baseUrl}/accounts`);
-    if (request?.startDate !== undefined) {
-      const startEpoch = Math.floor(Date.parse(request.startDate) / 1000);
-      if (Number.isFinite(startEpoch)) {
-        url.searchParams.set("start-date", String(startEpoch));
-      }
-    }
-    if (request?.endDate !== undefined) {
-      const endEpoch = Math.floor(Date.parse(request.endDate) / 1000);
-      if (Number.isFinite(endEpoch)) {
-        url.searchParams.set("end-date", String(endEpoch));
-      }
-    }
+    const url = accountsUrl(baseUrl, request);
 
     const endpoint = "/accounts";
     const payload = await fetchAndParseJson({
       fetchImpl: this.fetchImpl,
-      url: url.toString(),
+      url,
       init: {
         method: "GET",
         headers: {
@@ -345,6 +353,7 @@ export class SimpleFinAdapter implements SyncProvider {
     const accounts: NormalizedAccount[] = [];
     const balances: NormalizedBalance[] = [];
     const transactions: NormalizedTransaction[] = [];
+    const holdings: NormalizedHolding[] = [];
 
     for (const rawAccount of payload.accounts) {
       const normalized = normalizeSimpleFinAccount({
@@ -355,6 +364,10 @@ export class SimpleFinAdapter implements SyncProvider {
       balances.push(normalized.balance);
       accounts.push(normalized.account);
       transactions.push(...normalized.transactions);
+      const reported = rawAccount.holdings ?? [];
+      const parsed = simpleFinPositions(normalized.account, reported, warnings);
+      // A malformed snapshot must not erase the last good positions.
+      if (parsed.length === reported.length) holdings.push(...parsed);
     }
 
     return {
@@ -364,6 +377,7 @@ export class SimpleFinAdapter implements SyncProvider {
       accounts,
       transactions,
       balances,
+      holdings,
       warnings,
       driftSignals,
     };

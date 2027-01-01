@@ -58,6 +58,9 @@ function groupRecords(documents: readonly StoredDocument[]) {
   const loanPayments: RecordsOf<"loan-payments">[] = [];
   for (const { records } of documents) {
     switch (records.type) {
+      case "grants":
+        // Scheduled awards aren't transactions.
+        break;
       case "payslips":
         payslips.push(...records.items);
         break;

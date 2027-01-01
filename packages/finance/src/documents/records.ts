@@ -52,6 +52,19 @@ const VestRecordSchema = z.object({
   taxesWithheldCents: cents,
 });
 
+const GrantSchema = z.object({
+  asOf: day,
+  grantDate: day,
+  grantId: z.string(),
+  symbol: z.string(),
+  unvested: z.int().nonnegative(),
+  valueCents: cents,
+  schedule: z.array(z.object({ date: day, shares: z.int().positive() })),
+});
+
+export type Grant = z.output<typeof GrantSchema>;
+export type Release = z.output<typeof VestRecordSchema>;
+
 const CashMovementSchema = z.object({
   type: z.enum(["transfer", "interest"]),
   date: day,
@@ -118,6 +131,7 @@ export const DocumentRecordsSchema = z.discriminatedUnion("type", [
     items: z.array(PayslipRecordSchema),
   }),
   z.object({ type: z.literal("vests"), items: z.array(VestRecordSchema) }),
+  z.object({ type: z.literal("grants"), items: z.array(GrantSchema) }),
   z.object({
     type: z.literal("cash-movements"),
     items: z.array(CashMovementSchema),
@@ -172,6 +186,8 @@ export function recordsToJson(
 
 function recordDates(records: DocumentRecords): string[] {
   switch (records.type) {
+    case "grants":
+      return records.items.map((item) => item.asOf);
     case "payslips":
       return records.items.map((item) => item.payDate);
     case "vests":

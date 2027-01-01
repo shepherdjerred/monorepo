@@ -26,6 +26,11 @@ const PdfCellSchema = z.tuple([z.number(), z.number(), z.string()]);
  * columns apart.
  */
 export const DocumentContentSchema = z.discriminatedUnion("format", [
+  z.object({
+    format: z.literal("awards"),
+    asOf: z.iso.date(),
+    rows: z.array(z.array(z.string().max(500)).length(12)).max(5000),
+  }),
   z.object({ format: z.literal("text"), text: z.string().min(1) }),
   z.object({
     format: z.literal("pdf"),

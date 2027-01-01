@@ -41,13 +41,21 @@ function certifiedWorkbookArchive(bytes: Uint8Array): Uint8Array {
   const safeParts: Record<string, Uint8Array> = {};
   let cellCount = 0;
   let sheetCount = 0;
-  for (const [path, xml] of parts) {
+  for (const [path, source] of parts) {
     if (
       !/^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|(?:styles|sharedStrings)\.xml|worksheets\/sheet\d+\.xml)$/u.test(
         path,
       )
     )
       continue;
+    // Open XML SDK exports can prefix spreadsheet elements with x:. Normalize
+    // before both coordinate validation and ExcelJS's unprefixed tag lookup.
+    const xml =
+      /<x:(?:workbook|worksheet|styleSheet|sst)\b[^>]*\sxmlns:x=["']http:\/\/schemas\.openxmlformats\.org\/spreadsheetml\/2006\/main["']/u.test(
+        source,
+      )
+        ? source.replaceAll(/<(\/?)x:/gu, "<$1").replace("xmlns:x=", "xmlns=")
+        : source;
     if (/<!(?:DOCTYPE|ENTITY)/iu.test(xml))
       throw new Error("Workbook contains unsupported XML declarations.");
     if (path.startsWith("xl/worksheets/")) {

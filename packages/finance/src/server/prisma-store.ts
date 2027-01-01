@@ -1,4 +1,6 @@
 import { createCorrections } from "./transactions/corrections.ts";
+import { createInvestments } from "./investments/report.ts";
+import { createEquity } from "./equity/store.ts";
 import { PrismaClient } from "#generated/prisma/client.ts";
 import { createBenefitStore } from "./benefits/store.ts";
 import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/ports/types.ts";
@@ -85,6 +87,8 @@ export class PrismaFinanceStore {
   private readonly sources: readonly SourceId[];
   readonly months: MonthReports;
   readonly bills: BillReports;
+  readonly investments: ReturnType<typeof createInvestments>;
+  readonly equity: ReturnType<typeof createEquity>;
   readonly benefits: ReturnType<typeof createBenefitStore>;
   readonly trends: TrendReports;
   readonly credit: CreditScoreStore;
@@ -110,6 +114,8 @@ export class PrismaFinanceStore {
     this.sources = options?.sources ?? SOURCE_IDS;
     // Months and due dates follow the ledger's calendar day.
     const today = () => ledgerDay(this.clock());
+    this.investments = createInvestments(prisma, today);
+    this.equity = createEquity(prisma, today);
     this.months = createMonthReports(prisma, today);
     this.trends = createTrendReports(prisma, this.months);
     this.credit = createCreditScoreStore(prisma, this.clock);

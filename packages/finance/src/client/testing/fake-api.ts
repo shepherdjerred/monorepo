@@ -1,5 +1,6 @@
 /** The API as browser tests see it: made-up answers that edits change. */
 
+import { fakeInvestments } from "@shepherdjerred/finance/client/investments/fake-investments.ts";
 import type { AppRouter } from "@shepherdjerred/finance/server/router.ts";
 import type { MonthDetail } from "@shepherdjerred/finance/server/ledger/months.ts";
 import type {
@@ -153,6 +154,23 @@ const FILED: Outputs["review"]["recent"]["items"][number] = {
   surprises: [{ kind: "price_rise", from: 10, to: 15 }],
 };
 
+const EQUITY: Outputs["equity"]["get"] = {
+  today: TODAY,
+  asOf: TODAY,
+  reportedValue: 2000,
+  quote: { price: 20, date: TODAY, fromWorkbook: false },
+  upcoming: [
+    {
+      date: "2030-06-20",
+      shares: 100,
+      grants: [{ date: "2029-01-01", shares: 100 }],
+      rate: 0.41,
+      rateDate: "2029-06-20",
+    },
+  ],
+  history: [],
+};
+
 export type FakeApi = {
   readonly client: TRPCClient<AppRouter>;
   /** Every change asked for, in order. */
@@ -207,6 +225,8 @@ export function createFakeApi(): FakeApi {
 
   const answers: Readonly<Record<string, (input: never) => unknown>> = {
     ...createFakeBenefits(),
+    "investments.get": () => fakeInvestments,
+    "equity.get": () => EQUITY,
     "months.list": () => MONTHS,
     "months.get": ({ month }: Inputs["months"]["get"]) => monthOf(month),
     "months.rows": ({ month }: Inputs["months"]["rows"]) => ({

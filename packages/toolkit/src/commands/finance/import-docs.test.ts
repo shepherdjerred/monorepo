@@ -4,6 +4,8 @@ import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { z } from "zod";
 import { runImportDocsCommand } from "#commands/finance/import-docs.ts";
+import { newWorkbook } from "@shepherdjerred/artifacts/workbook";
+import { exportWorkbook } from "@shepherdjerred/artifacts/workbook-io";
 
 const RequestSchema = z.object({
   kind: z.string(),
@@ -78,6 +80,31 @@ afterEach(async () => {
 });
 
 describe("toolkit finance import-docs", () => {
+  test("transmits just the award sheet and as-of date", async () => {
+    const dir = await vault({ "Equity/awards.xlsx": "" });
+    const sample = newWorkbook("Restricted Stock Units");
+    const notice = newWorkbook("Disclaimer").sheets[0]!;
+    notice.cells.push({
+      row: 1,
+      column: 1,
+      input: "Private account as of 01/03/2030",
+    });
+    sample.sheets.push(notice);
+    sample.sheets[0]!.cells.push({ row: 1, column: 2, input: "Symbol" });
+    await Bun.write(
+      path.join(dir, "Equity/awards.xlsx"),
+      await exportWorkbook(sample, "xlsx"),
+    );
+    const { deps, sent } = harness();
+    expect(await runImportDocsCommand([dir, "--dry-run"], deps)).toBe(true);
+    expect(sent[0]).toMatchObject({
+      kind: "schwab-equity",
+      dryRun: true,
+      content: { format: "awards", asOf: "2030-01-03" },
+    });
+    expect(JSON.stringify(sent)).toContain("Symbol");
+    expect(JSON.stringify(sent)).not.toContain("Private account");
+  });
   test.each([
     ["--url", "https://other.example.test/"],
     ["--url=https://other.example.test"],
