@@ -1,5 +1,5 @@
 import { USER_CONTENT } from "@shepherdjerred/console-ui/user-content.ts";
-import { Chip } from "@shepherdjerred/console-ui";
+import { Chip, Markdown } from "@shepherdjerred/console-ui";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -7,9 +7,7 @@ import {
   RotateCcwIcon,
   SendIcon,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { useEffect, useState } from "react";
 import { remarkEntityLinks } from "./remark-entity-links.ts";
 import { REPLY_EVENT } from "./reply-event.ts";
 import type {
@@ -33,37 +31,7 @@ export type CollapseSignal = {
   readonly seq: number;
 };
 
-function safeExternalHref(href: string | undefined): string | null {
-  if (href === undefined) return null;
-  try {
-    const url = new URL(href);
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function CommentMarkdownLink({
-  href,
-  children,
-}: {
-  readonly href?: string | undefined;
-  readonly children?: ReactNode;
-}): React.JSX.Element {
-  const safe = safeExternalHref(href);
-  return safe === null ? (
-    <span>{children}</span>
-  ) : (
-    <a href={safe} target="_blank" rel="noreferrer noopener">
-      {children}
-    </a>
-  );
-}
-
-const COMMENT_MARKDOWN_COMPONENTS = { a: CommentMarkdownLink };
-const COMMENT_REMARK_PLUGINS = [remarkGfm, remarkEntityLinks];
+const COMMENT_REMARK_PLUGINS = [remarkEntityLinks];
 
 /** Re-renders each second while `until` is in the future, so edit windows close on screen. */
 function useNow(running: boolean): number {
@@ -127,12 +95,9 @@ function CommentRow({
         />
       ) : (
         <div className="ar-comment-body" {...USER_CONTENT}>
-          <ReactMarkdown
-            remarkPlugins={COMMENT_REMARK_PLUGINS}
-            components={COMMENT_MARKDOWN_COMPONENTS}
-          >
+          <Markdown remarkPlugins={COMMENT_REMARK_PLUGINS}>
             {comment.body}
-          </ReactMarkdown>
+          </Markdown>
         </div>
       )}
       {chip === null && !editable ? null : (

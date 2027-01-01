@@ -1,11 +1,9 @@
 import rss from "@astrojs/rss";
+import { createMarkdownProcessor } from "@astrojs/markdown-remark";
 import { getCollection } from "astro:content";
 import sanitizeHtml from "sanitize-html";
-import MarkdownIt from "markdown-it";
 import type { APIContext } from "astro";
 import { z } from "zod";
-
-const parser = new MarkdownIt();
 
 const PostDataSchema = z.object({
   title: z.string(),
@@ -30,22 +28,31 @@ export async function GET(context: APIContext) {
     throw new Error("site is undefined");
   }
 
-  return rss({
-    title: "Jerred's Blog",
-    description: "My personal blog",
-    site: context.site,
-    items: [...blog, ...til]
-      .toSorted(
-        (left, right) => right.data.date.getTime() - left.data.date.getTime(),
-      )
-      .filter((post) => !post.data.isDraft)
-      .map((post) => ({
+  const processor = await createMarkdownProcessor();
+  const published = [...blog, ...til]
+    .toSorted(
+      (left, right) => right.data.date.getTime() - left.data.date.getTime(),
+    )
+    .filter((post) => !post.data.isDraft);
+
+  const items = await Promise.all(
+    published.map(async (post) => {
+      const rendered = await processor.render(post.body ?? "");
+      return {
         title: post.data.title,
         pubDate: post.data.date,
         description: post.data.description,
         link: `/blog/${post.id}/`,
-        content: sanitizeHtml(parser.render(post.body ?? "")),
-      })),
+        content: sanitizeHtml(rendered.code),
+      };
+    }),
+  );
+
+  return rss({
+    title: "Jerred's Blog",
+    description: "My personal blog",
+    site: context.site,
+    items,
     stylesheet: "/rss-styles.xsl",
   });
 }

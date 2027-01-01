@@ -124,6 +124,17 @@ export function formatDuration(ms: number): string {
     .join(" ");
 }
 
+/**
+ * Elapsed span between two moments, formatted with `formatDuration`.
+ * Clamps negative intervals (clock skew or reversed bounds) to `0ms`.
+ */
+export function formatDurationBetween(
+  start: TimeInput,
+  end: TimeInput,
+): string {
+  return formatDuration(Math.max(0, toEpochMs(end) - toEpochMs(start)));
+}
+
 /** The ISO 8601 duration (`PT2H14M`) for a `<time dateTime>` attribute. */
 export function durationIso(ms: number): string {
   return Temporal.Duration.from({ milliseconds: Math.floor(ms) })

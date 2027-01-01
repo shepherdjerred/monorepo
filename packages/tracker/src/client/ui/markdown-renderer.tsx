@@ -1,12 +1,12 @@
 import { createContext, useContext } from "react";
-import ReactMarkdown, {
-  type Components,
-  type ExtraProps,
-} from "react-markdown";
-import remarkGfm from "remark-gfm";
+import {
+  Markdown,
+  type MarkdownComponents,
+  type MarkdownExtraProps,
+} from "@shepherdjerred/console-ui/components/markdown.tsx";
 import { issueLinks } from "#shared/markdown-links.ts";
 
-type HastElement = NonNullable<ExtraProps["node"]>;
+type HastElement = NonNullable<MarkdownExtraProps["node"]>;
 type HastChild = HastElement["children"][number];
 
 /** The text of a task-list item, without the items nested beneath it. */
@@ -34,18 +34,9 @@ function TaskCheckbox({ checked }: { checked: boolean }) {
   );
 }
 
-const remarkPlugins = [remarkGfm, issueLinks];
+const remarkPlugins = [issueLinks];
 
-const markdownComponents: Components = {
-  a: ({ href, children }) => (
-    <a
-      href={href}
-      rel="noreferrer"
-      target={href?.startsWith("/") === true ? undefined : "_blank"}
-    >
-      {children}
-    </a>
-  ),
+const markdownComponents: MarkdownComponents = {
   img: ({ src, alt }) =>
     src?.startsWith("/attachments/") === true ? (
       <a href={src} target="_blank" rel="noreferrer">
@@ -74,11 +65,8 @@ const markdownComponents: Components = {
 /** The markdown pipeline; loaded on demand because it is the largest dependency. */
 export function MarkdownRenderer({ body }: { body: string }) {
   return (
-    <ReactMarkdown
-      remarkPlugins={remarkPlugins}
-      components={markdownComponents}
-    >
+    <Markdown remarkPlugins={remarkPlugins} components={markdownComponents}>
       {body}
-    </ReactMarkdown>
+    </Markdown>
   );
 }

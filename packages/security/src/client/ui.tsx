@@ -5,6 +5,7 @@ import {
   Banner,
   Button,
   Chip,
+  Markdown,
   State,
   StatusDot,
   StatusGlyph,
@@ -13,8 +14,6 @@ import { RouterLink } from "@shepherdjerred/console-client";
 import { Loaded, type LoadedMeta } from "@shepherdjerred/loaded/index.ts";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import type {
   ActorInput,
   ExposureLevel,
@@ -177,21 +176,6 @@ export function TileToneLegendItem({
   );
 }
 
-function FocusablePre({
-  children,
-  ...props
-}: React.ComponentPropsWithoutRef<"pre">): React.JSX.Element {
-  return (
-    <pre tabIndex={0} {...props}>
-      {children}
-    </pre>
-  );
-}
-
-const MARKDOWN_COMPONENTS = {
-  pre: FocusablePre,
-};
-
 export function MarkdownContent({
   content,
   emptyText = "No details provided.",
@@ -199,15 +183,10 @@ export function MarkdownContent({
   readonly content: string;
   readonly emptyText?: string;
 }): React.JSX.Element {
-  if (content.trim() === "") {
-    return <p className="ui-muted">{emptyText}</p>;
-  }
   return (
-    <div className="sec-markdown">
-      <Markdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-        {content}
-      </Markdown>
-    </div>
+    <Markdown className="sec-markdown" emptyText={emptyText}>
+      {content}
+    </Markdown>
   );
 }
 

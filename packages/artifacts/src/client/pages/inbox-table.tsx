@@ -1,4 +1,4 @@
-import { Button, Chip } from "@shepherdjerred/console-ui";
+import { Button, Chip, formatBytes } from "@shepherdjerred/console-ui";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -10,7 +10,7 @@ import { RouterLink } from "@shepherdjerred/console-client";
 import type { InboxBoard } from "#client/data/api.ts";
 import { useArchive, useSetKeep } from "#client/data/mutations.ts";
 import { expiryNote } from "#client/lib/expiry.ts";
-import { formatAge, formatBytes } from "#client/lib/format.ts";
+import { formatAge } from "#client/lib/format.ts";
 import type { InboxTab } from "#client/search.ts";
 
 const UPPERCASE_WORDS = new Set([

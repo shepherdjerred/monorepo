@@ -1,9 +1,8 @@
-import { ButtonLink, State } from "@shepherdjerred/console-ui";
+import { ButtonLink, State, formatBytes } from "@shepherdjerred/console-ui";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 import { DownloadIcon, FileCodeIcon, FileIcon } from "lucide-react";
 import { useRef } from "react";
-import { formatBytes } from "#client/lib/format.ts";
 import { CodeBlock } from "./code-block.tsx";
 import { fetchMarkdownDocument } from "./markdown-diff-rows.ts";
 import { previewLanguageForFile } from "./code/shiki-highlighter.ts";

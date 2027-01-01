@@ -96,23 +96,6 @@ export function formatPacificDate(yyyyMmDd: string): string {
   });
 }
 
-export function formatDuration(startedAt: string, completedAt: string): string {
-  const seconds = Math.max(
-    0,
-    Math.round(
-      Temporal.Instant.from(completedAt)
-        .since(Temporal.Instant.from(startedAt))
-        .total({ unit: "seconds" }),
-    ),
-  );
-  if (seconds < 60) return `${String(seconds)}s`;
-  const minutes = Math.floor(seconds / 60);
-  const rem = seconds % 60;
-  return rem === 0
-    ? `${String(minutes)}m`
-    : `${String(minutes)}m ${String(rem)}s`;
-}
-
 export type PillTone = "ok" | "info" | "warning" | "error" | "neutral";
 
 export function automationModeMeta(mode: AutomationMode): {
