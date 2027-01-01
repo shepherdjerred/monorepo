@@ -120,7 +120,7 @@ export function ComposerErrorBanners({
             type="button"
             className="iris-icon-btn"
             aria-label="Dismiss voice error"
-            title="Dismiss"
+            data-iris-tooltip="Dismiss"
             onClick={onClearVoiceError}
           >
             <X size={14} aria-hidden="true" />
@@ -169,7 +169,7 @@ export function PendingQueueStrip({
           <div className="iris-queue-item-copy">
             <span className="iris-steer-dot" aria-hidden="true" />
             <span className="iris-steer-tag">Steering next step</span>
-            <span className="iris-nav-title" title={steer.text}>
+            <span className="iris-nav-title" data-iris-tooltip={steer.text}>
               {steer.text}
             </span>
           </div>
@@ -187,7 +187,7 @@ export function PendingQueueStrip({
               type="button"
               className="iris-icon-btn"
               aria-label="Cancel steer"
-              title="Cancel steer"
+              data-iris-tooltip="Cancel steer"
               onClick={() => {
                 onCancelSteer(steer.id);
               }}
@@ -235,7 +235,7 @@ export function PendingQueueStrip({
               <span className="iris-queue-tag">After turn</span>
               <span
                 className="iris-nav-title"
-                title={item.text === "" ? label : item.text}
+                data-iris-tooltip={item.text === "" ? label : item.text}
               >
                 {label}
               </span>

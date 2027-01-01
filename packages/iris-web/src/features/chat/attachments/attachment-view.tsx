@@ -14,7 +14,7 @@ import {
   AttachmentCaption,
   ImageAttachment,
 } from "#src/features/chat/attachments/image-attachment.tsx";
-import { HtmlVisualizerAttachment } from "#src/features/chat/html-visualizer-attachment.tsx";
+import { HtmlVisualizerAttachment } from "#src/features/chat/attachments/html-visualizer-attachment.tsx";
 import {
   useWorkbench,
   type HtmlArtifactRevision,
@@ -319,7 +319,7 @@ export function AttachmentView({
             download={part.name}
             className="iris-ui-util-btn"
             aria-label={`Download ${part.name}`}
-            title={`Download ${part.name}`}
+            data-iris-tooltip={`Download ${part.name}`}
           >
             <Download size={13} aria-hidden="true" />
           </a>

@@ -217,7 +217,7 @@ function BrowserLiveToolbar(props: BrowserLiveCommonProps) {
           readOnly
           value={props.activeTab.url}
           aria-label="Current browser URL"
-          title={props.activeTab.url}
+          data-iris-tooltip={props.activeTab.url}
           className="iris-wb-url-input"
         />
         {props.activeTab.secretLocked && (
@@ -230,7 +230,7 @@ function BrowserLiveToolbar(props: BrowserLiveCommonProps) {
           className="iris-ui-util-btn"
           aria-label={pauseLabel}
           aria-pressed={props.paused}
-          title={pauseLabel}
+          data-iris-tooltip={pauseLabel}
           onClick={props.onTogglePaused}
         >
           <PauseIcon size={13} aria-hidden="true" />
@@ -239,7 +239,7 @@ function BrowserLiveToolbar(props: BrowserLiveCommonProps) {
           type="button"
           className="iris-ui-util-btn"
           aria-label="Refresh browser preview"
-          title="Refresh"
+          data-iris-tooltip="Refresh"
           onClick={props.onRefresh}
         >
           <RefreshCw size={13} aria-hidden="true" />

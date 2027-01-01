@@ -5,17 +5,18 @@ import type {
 } from "@shepherdjerred/iris-protocol/messages";
 import { describe, expect, test } from "vitest";
 import {
+  countUnresolvedFailedToolParts,
   extractThoughtHeadline,
   formatActivitySummary,
   formatLiveActivityLabel,
   partitionMessageParts,
-} from "#src/features/chat/activity-timeline.tsx";
+} from "#src/features/chat/format/activity-format.ts";
 import {
   formatActivityDuration,
   normalizeToolDisplayName,
   sanitizeToolOutputPreview,
 } from "#src/features/chat/format/tool-format.ts";
-import { formatToolLabel } from "#src/features/chat/tool-disclosure.tsx";
+import { formatToolLabel } from "#src/features/chat/inspector/tool-disclosure.tsx";
 
 function makeReasoning(
   partId: string,
@@ -250,5 +251,29 @@ describe("activity summary and live label formatting", () => {
 
     const regularJson = '{"ok":true,"count":3}';
     expect(sanitizeToolOutputPreview(regularJson)).toBe(regularJson);
+  });
+
+  test("ignores earlier tool failures once a subsequent tool step succeeds", () => {
+    expect(
+      countUnresolvedFailedToolParts([
+        makeTool("t1", { state: "output_error" }),
+        makeTool("t2", { state: "output_available" }),
+        makeTool("t3", { state: "output_available" }),
+      ]),
+    ).toBe(0);
+
+    expect(
+      countUnresolvedFailedToolParts([
+        makeTool("t1", { state: "output_available" }),
+        makeTool("t2", { state: "output_error" }),
+      ]),
+    ).toBe(1);
+
+    expect(
+      countUnresolvedFailedToolParts(
+        [makeTool("t1", { state: "output_error" })],
+        true,
+      ),
+    ).toBe(0);
   });
 });

@@ -22,7 +22,7 @@ export const IRIS_BEHAVIOR_CONFIG_DEFINITION = {
   defaultDeepModel: {
     schema: z.string().trim().min(1),
     sources: ["env", "file", "default"],
-    default: "claude-sonnet-5-6",
+    default: "gpt-6.2-sol",
     names: { env: "IRIS_DEEP_MODEL", file: "defaultDeepModel" },
   },
   defaultFastModel: {

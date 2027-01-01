@@ -358,6 +358,15 @@
   color: var(--fg-secondary);
 }
 
+.iris-source-favicon {
+  display: inline-block;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border-radius: 3px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 .iris-source-monogram {
   display: inline-grid;
   place-items: center;

@@ -19,6 +19,24 @@ const MAX_INITIAL_DOMAINS = 3;
 const SOURCES_VT = { types: ["sources-toggle"] } as const;
 
 function DomainMonogram({ domain }: { readonly domain: string }) {
+  const [failedDomain, setFailedDomain] = useState<string | null>(null);
+  const showFavicon = failedDomain !== domain && domain.includes(".");
+  if (showFavicon) {
+    return (
+      <img
+        src={`/api/favicon?domain=${encodeURIComponent(domain)}`}
+        alt=""
+        width={15}
+        height={15}
+        loading="lazy"
+        decoding="async"
+        className="iris-source-favicon"
+        onError={() => {
+          setFailedDomain(domain);
+        }}
+      />
+    );
+  }
   let hash = 0;
   for (const ch of domain) {
     hash = (hash * 31 + (ch.codePointAt(0) ?? 0)) % 1_000_003;
@@ -51,7 +69,7 @@ function SourceGroupChip({ group, isOpen, drawerId, onToggle }: ChipProps) {
         target="_blank"
         rel="noopener noreferrer"
         className="iris-source-chip"
-        title={only.href}
+        data-iris-tooltip={only.href}
       >
         <DomainMonogram domain={group.domain} />
         <span className="iris-source-chip-text">{only.chipLabel}</span>
@@ -104,7 +122,7 @@ function SourceDomainDrawer({ drawerId, group, onClose }: DrawerProps) {
           type="button"
           className="iris-source-drawer-close"
           aria-label={`Close ${group.domain} sources`}
-          title="Close"
+          data-iris-tooltip="Close"
           onClick={() => {
             onClose(true);
           }}
@@ -120,7 +138,7 @@ function SourceDomainDrawer({ drawerId, group, onClose }: DrawerProps) {
               target="_blank"
               rel="noopener noreferrer"
               className="iris-source-group-link"
-              title={item.href}
+              data-iris-tooltip={item.href}
             >
               <span className="iris-source-group-copy">
                 <span className="iris-source-group-title">

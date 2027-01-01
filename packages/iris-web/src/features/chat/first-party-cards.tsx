@@ -137,7 +137,7 @@ function FirstPartyPreviewCard({ card }: { readonly card: CardItem }) {
           type="button"
           className="iris-fp-copy-btn"
           aria-label={`Copy ${card.key}`}
-          title={copyTitle}
+          data-iris-tooltip={copyTitle}
           data-copied={copyState === "copied" ? "true" : undefined}
           data-failed={copyState === "failed" ? "true" : undefined}
           onClick={handleCopyKey}

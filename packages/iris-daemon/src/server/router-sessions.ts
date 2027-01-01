@@ -8,6 +8,9 @@ import {
   ModelTierSchema,
   ResearchModeSchema,
   SessionReasoningEffortSchema,
+  SetSessionTagsInputSchema,
+  type CreateTopicInput,
+  type SessionMeta,
 } from "@shepherdjerred/iris-protocol/sessions";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -15,7 +18,11 @@ import {
   ForkTopicInputSchema,
   forkTopicFromMessage,
 } from "#src/server/fork-topic.ts";
-import { irisTrpc, requireSession } from "#src/server/router-helpers.ts";
+import {
+  irisTrpc,
+  requireSession,
+  type IrisRouterContext,
+} from "#src/server/router-helpers.ts";
 import {
   ScratchNotFoundError,
   ScratchPathError,
@@ -25,42 +32,59 @@ import {
 
 const t = irisTrpc;
 
+function requireTopicSession(
+  store: IrisRouterContext["store"],
+  sessionId: string,
+  homeErrorMessage: string,
+): SessionMeta {
+  const meta = requireSession(store, sessionId);
+  if (meta.kind !== "topic") {
+    throw new TRPCError({ code: "BAD_REQUEST", message: homeErrorMessage });
+  }
+  return meta;
+}
+
+async function createTopicWithPromotion(
+  ctx: Pick<IrisRouterContext, "config" | "store">,
+  input: CreateTopicInput,
+): Promise<SessionMeta> {
+  const tier = input.modelTier ?? "deep";
+  const modelId =
+    input.modelId ??
+    (tier === "fast"
+      ? ctx.config.defaultFastModel
+      : ctx.config.defaultDeepModel);
+  const session = await ctx.store.createTopic({
+    title: input.title ?? "New Chat",
+    modelId,
+    modelTier: tier,
+    ephemeral: input.ephemeral,
+  });
+  if (
+    input.promotedFromMessageId !== undefined &&
+    ctx.store.getSession("home") !== null
+  ) {
+    await ctx.store.appendEvent({
+      seq: ctx.store.nextSeq("home"),
+      eventId: `evt-${crypto.randomUUID().slice(0, 8)}`,
+      sessionId: "home",
+      timestamp: new Date().toISOString(),
+      type: "message_metadata",
+      messageId: input.promotedFromMessageId,
+      metadata: {
+        promotedToSessionId: session.id,
+        promotedToTitle: session.title,
+      },
+    });
+  }
+  return session;
+}
+
 export function createSessionMetaWriteRouter() {
   return {
     createTopic: t.procedure
       .input(CreateTopicInputSchema)
-      .mutation(async ({ ctx, input }) => {
-        const tier = input.modelTier ?? "deep";
-        const modelId =
-          input.modelId ??
-          (tier === "fast"
-            ? ctx.config.defaultFastModel
-            : ctx.config.defaultDeepModel);
-        const session = await ctx.store.createTopic({
-          title: input.title ?? "New Chat",
-          modelId,
-          modelTier: tier,
-          ephemeral: input.ephemeral,
-        });
-        if (
-          input.promotedFromMessageId !== undefined &&
-          ctx.store.getSession("home") !== null
-        ) {
-          await ctx.store.appendEvent({
-            seq: ctx.store.nextSeq("home"),
-            eventId: `evt-${crypto.randomUUID().slice(0, 8)}`,
-            sessionId: "home",
-            timestamp: new Date().toISOString(),
-            type: "message_metadata",
-            messageId: input.promotedFromMessageId,
-            metadata: {
-              promotedToSessionId: session.id,
-              promotedToTitle: session.title,
-            },
-          });
-        }
-        return session;
-      }),
+      .mutation(({ ctx, input }) => createTopicWithPromotion(ctx, input)),
 
     reportStreamRepair: t.procedure
       .input(
@@ -135,13 +159,11 @@ export function createSessionMetaWriteRouter() {
     setPinned: t.procedure
       .input(z.object({ sessionId: z.string().min(1), pinned: z.boolean() }))
       .mutation(async ({ ctx, input }) => {
-        const meta = requireSession(ctx.store, input.sessionId);
-        if (meta.kind !== "topic") {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Home session is always pinned",
-          });
-        }
+        const meta = requireTopicSession(
+          ctx.store,
+          input.sessionId,
+          "Home session is always pinned",
+        );
         const updated = {
           ...meta,
           pinned: input.pinned,
@@ -154,13 +176,11 @@ export function createSessionMetaWriteRouter() {
     setArchived: t.procedure
       .input(z.object({ sessionId: z.string().min(1), archived: z.boolean() }))
       .mutation(async ({ ctx, input }) => {
-        const meta = requireSession(ctx.store, input.sessionId);
-        if (meta.kind !== "topic") {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Home session cannot be archived",
-          });
-        }
+        const meta = requireTopicSession(
+          ctx.store,
+          input.sessionId,
+          "Home session cannot be archived",
+        );
         const now = new Date().toISOString();
         const updated = {
           ...meta,
@@ -174,13 +194,11 @@ export function createSessionMetaWriteRouter() {
     delete: t.procedure
       .input(z.object({ sessionId: z.string().min(1) }))
       .mutation(async ({ ctx, input }) => {
-        const meta = requireSession(ctx.store, input.sessionId);
-        if (meta.kind !== "topic") {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Home session cannot be deleted",
-          });
-        }
+        requireTopicSession(
+          ctx.store,
+          input.sessionId,
+          "Home session cannot be deleted",
+        );
         ctx.runner.abortSession(input.sessionId);
         return { deleted: await ctx.store.deleteTopic(input.sessionId) };
       }),
@@ -229,6 +247,18 @@ export function createSessionMetaWriteRouter() {
       .mutation(({ ctx, input }) => {
         requireSession(ctx.store, input.sessionId);
         return ctx.runner.interactive.respondPlan(ctx.store, input);
+      }),
+
+    setTags: t.procedure
+      .input(SetSessionTagsInputSchema)
+      .mutation(async ({ ctx, input }) => {
+        const meta = requireSession(ctx.store, input.sessionId);
+        const uniqueIds = [...new Set(input.tagIds)].filter((id) =>
+          ctx.store.tags.has(id),
+        );
+        const updated = { ...meta, tagIds: uniqueIds };
+        await ctx.store.saveSessionMeta(updated);
+        return updated;
       }),
   };
 }

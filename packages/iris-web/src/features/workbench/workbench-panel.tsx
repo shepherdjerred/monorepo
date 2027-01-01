@@ -8,6 +8,7 @@ import {
   FileText,
   FolderOpen,
   Globe,
+  ListChecks,
   Microscope,
   RotateCw,
   Sparkles,
@@ -20,6 +21,7 @@ import { commandCloseAttrs } from "#src/features/shell/menu-hooks.tsx";
 import { BrowserLiveView } from "#src/features/workbench/browser-live-view.tsx";
 import { ResearchProgressView } from "#src/features/workbench/research-progress-view.tsx";
 import { ScratchFilesView } from "#src/features/workbench/scratch-files-view.tsx";
+import { SessionPlanView } from "#src/features/workbench/session-plan-view.tsx";
 import {
   getWorkbenchTitle,
   useWorkbench,
@@ -59,6 +61,7 @@ const KIND_ICONS: Readonly<Record<WorkbenchPayload["kind"], typeof Sparkles>> =
     obsidian_diff: FileDiff,
     scratch_files: FolderOpen,
     research_progress: Microscope,
+    session_plan: ListChecks,
     document_preview: FileText,
     html_preview: Sparkles,
     ui_widget: Sparkles,
@@ -202,7 +205,7 @@ function HtmlPreviewWorkbench(
               type="button"
               className="iris-ui-util-btn"
               aria-label="Reload preview"
-              title="Reload"
+              data-iris-tooltip="Reload"
               onClick={() => {
                 if (viewMode === "source") void sourceQuery.refetch();
                 else setReloadKey((k) => k + 1);
@@ -215,7 +218,7 @@ function HtmlPreviewWorkbench(
               download={part.name}
               className="iris-ui-util-btn"
               aria-label={`Download ${part.name}`}
-              title={`Download ${part.name}`}
+              data-iris-tooltip={`Download ${part.name}`}
             >
               <Download size={13} aria-hidden="true" />
             </a>
@@ -316,6 +319,8 @@ function renderWorkbenchBody(
       return <ScratchFilesView {...item} />;
     case "research_progress":
       return <ResearchProgressView sessionId={item.sessionId} />;
+    case "session_plan":
+      return <SessionPlanView sessionId={item.sessionId} />;
     case "document_preview":
       return (
         <WorkbenchDocumentView

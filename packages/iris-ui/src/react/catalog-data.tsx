@@ -1,6 +1,8 @@
 import type { UiNode } from "@shepherdjerred/iris-protocol/ui-nodes";
 import type { ReactNode } from "react";
 import { ChartWidget } from "#src/react/catalog-chart.tsx";
+import { MapWidget } from "#src/react/catalog-map.tsx";
+import { MathWidget } from "#src/react/catalog-math.tsx";
 import {
   propBoolean,
   propNumber,
@@ -80,6 +82,8 @@ export function renderDataNode(
 ): ReactNode | undefined {
   if (node.type === "Table") return renderTableNode(node);
   if (node.type === "Chart") return <ChartWidget node={node} />;
+  if (node.type === "Math") return <MathWidget node={node} />;
+  if (node.type === "Map") return <MapWidget node={node} />;
 
   if (node.type === "Progress") {
     const value = propNumber(node.props, "value", 0);

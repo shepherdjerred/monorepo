@@ -1,0 +1,320 @@
+/* Rich visualizations (part 2): KaTeX Math, MapLibre Vector Maps, Sortable Tables, Diff lines */
+
+/* ── KaTeX <Math> in Tier 1 iris-ui ─────────────────────────────────────── */
+
+.iris-ui-math-display {
+  display: block;
+  overflow-x: auto;
+  padding: 0.35rem 0;
+  text-align: center;
+}
+
+.iris-ui-math-inline {
+  display: inline-block;
+  vertical-align: baseline;
+}
+
+/* ── Interactive Vector Maps (MapLibre GL) ──────────────────────────────── */
+
+.iris-map-canvas {
+  width: 100%;
+  min-height: 200px;
+  background: var(--bg-subtle);
+  position: relative;
+  z-index: 0;
+}
+
+.iris-map-canvas .maplibregl-map {
+  font-family: var(--font-sans);
+}
+
+.iris-map-pin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.iris-map-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--iris-pin-color, var(--accent));
+  color: #ffffff;
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.iris-map-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 155px;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: var(--fg-primary);
+}
+
+.iris-map-popup-title {
+  font-weight: 650;
+  font-size: 0.84rem;
+}
+
+.iris-map-popup-desc {
+  margin: 0;
+  color: var(--fg-secondary);
+  line-height: 1.4;
+}
+
+.iris-map-popup-coords {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+}
+
+.iris-map-popup-link {
+  color: var(--accent);
+  font-weight: 560;
+  text-decoration: none;
+  margin-top: 0.1rem;
+}
+
+.iris-map-popup-link:hover {
+  text-decoration: underline;
+}
+
+.iris-map-canvas .maplibregl-popup-content {
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.75rem;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+}
+
+.iris-map-canvas .maplibregl-popup-close-button {
+  color: var(--fg-muted);
+  font-size: 1rem;
+  padding: 0.15rem 0.35rem;
+}
+
+.iris-map-canvas .maplibregl-popup-tip {
+  border-top-color: var(--bg-surface);
+  border-bottom-color: var(--bg-surface);
+}
+
+.iris-map-canvas .maplibregl-ctrl-group {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.iris-map-canvas .maplibregl-ctrl-group button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+}
+
+.iris-map-canvas .maplibregl-ctrl-group button + button {
+  border-top-color: var(--border);
+}
+
+.iris-map-canvas[data-theme="dark"]
+  .maplibregl-ctrl-group
+  button
+  .maplibregl-ctrl-icon {
+  filter: invert(0.88);
+}
+
+.iris-map-canvas .maplibregl-ctrl-attrib,
+.iris-map-canvas .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  color: var(--fg-muted);
+  font-size: 0.66rem;
+}
+
+.iris-map-canvas .maplibregl-ctrl-attrib a,
+.iris-map-canvas .maplibregl-ctrl-attrib.maplibregl-compact a {
+  color: var(--fg-secondary);
+}
+
+.iris-map-canvas .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  background: color-mix(in srgb, var(--bg-surface) 94%, transparent);
+}
+
+.iris-map-canvas[data-theme="dark"] .maplibregl-ctrl-attrib-button {
+  background-color: transparent;
+  filter: invert(0.85);
+}
+
+.iris-ui-chart-dot {
+  flex-shrink: 0;
+}
+
+.iris-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.55rem 0.72rem;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-subtle) 50%, var(--bg-surface));
+}
+
+.iris-map-legend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.22rem 0.56rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.iris-map-legend-chip:hover,
+.iris-map-legend-chip[data-active="true"] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+}
+
+.iris-map-legend-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--fg-muted);
+}
+
+.iris-map-lightbox-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.iris-map-lightbox-body .iris-map-canvas {
+  height: 100% !important;
+  flex: 1 1 auto;
+}
+
+/* ── Sortable & Filterable Markdown / CSV Tables ────────────────────────── */
+
+.iris-table-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.16rem 0.48rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--fg-muted);
+}
+
+.iris-table-filter-input {
+  border: 0;
+  background: transparent;
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 0.75rem;
+  width: 9.5rem;
+  outline: none;
+}
+
+.iris-table-filter:focus-within {
+  border-color: var(--accent);
+}
+
+:is(.iris-md-table, .iris-scratch-table) th:has(> button.iris-sort-btn) {
+  padding: 0;
+}
+
+.iris-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  width: 100%;
+  min-height: 28px;
+  padding: 0.42rem 0.65rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.iris-sort-btn:hover {
+  background: color-mix(in srgb, var(--bg-subtle) 80%, transparent);
+}
+
+.iris-sort-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.iris-sort-glyph::after {
+  content: "↕";
+  font-size: 0.72rem;
+  opacity: 0.38;
+}
+
+th[aria-sort="ascending"] .iris-sort-glyph::after {
+  content: "↑";
+  opacity: 1;
+  color: var(--accent);
+}
+
+th[aria-sort="descending"] .iris-sort-glyph::after {
+  content: "↓";
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* ── Styled Diff / Patch Lines ──────────────────────────────────────────── */
+
+.iris-code-line[data-diff] {
+  display: block;
+  padding: 0 0.9rem;
+  margin: 0 -0.9rem;
+}
+
+.iris-code-line[data-diff="add"] {
+  background: color-mix(
+    in srgb,
+    var(--iris-viz-emerald, #3a6b52) 14%,
+    transparent
+  );
+}
+
+.iris-code-line[data-diff="del"] {
+  background: color-mix(in srgb, var(--danger, #b91c1c) 14%, transparent);
+}
+
+.iris-code-line[data-diff="hunk"] {
+  background: color-mix(
+    in srgb,
+    var(--iris-viz-blue, #3a5f8a) 12%,
+    transparent
+  );
+  color: var(--iris-viz-blue, #3a5f8a);
+}
+
+.iris-code-line[data-diff="meta"] {
+  opacity: 0.72;
+}

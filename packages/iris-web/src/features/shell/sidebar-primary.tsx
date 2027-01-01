@@ -1,31 +1,28 @@
 import type { SessionMeta } from "@shepherdjerred/iris-protocol/sessions";
 import { Link } from "@tanstack/react-router";
 import {
+  Activity,
   Brain,
   ChevronsUpDown,
   CircleDot,
   ExternalLink,
   Images,
   KeyRound,
+  Loader2,
   Monitor,
   Plus,
+  Search,
   Settings,
   ShieldAlert,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { safeHttpsUrl } from "#src/features/approvals/vault-links.ts";
 import {
   closeAnimatedPopover,
   useMenuKeyboardAndToggle,
 } from "#src/features/shell/menu-hooks.tsx";
-import {
-  clampSidebarWidth,
-  resolveSidebarResizeKey,
-  SIDEBAR_WIDTH_MAX,
-  SIDEBAR_WIDTH_MIN,
-} from "#src/features/shell/use-shell-queries.ts";
+import type { HeartbeatLiveState } from "#src/features/shell/shell-actions-context.tsx";
 import { UserAvatar } from "#src/features/shell/user-avatar.tsx";
-import { useLatestRef } from "#src/sync/use-latest-ref.ts";
 
 function NavWarnBadge({
   count,
@@ -35,7 +32,10 @@ function NavWarnBadge({
   readonly title?: string;
 }) {
   return count > 0 ? (
-    <span className="iris-nav-badge iris-nav-badge-warn" title={title}>
+    <span
+      className="iris-nav-badge iris-nav-badge-warn"
+      data-iris-tooltip={title}
+    >
       {count}
     </span>
   ) : null;
@@ -52,14 +52,18 @@ export function SessionActivityBadges({
   return (
     <>
       {running ? (
-        <span className="iris-live-dot" title="Iris is responding">
+        <span
+          className="iris-live-indicator"
+          data-iris-tooltip="Iris is responding"
+        >
+          <Loader2 size={12} className="iris-live-spinner" aria-hidden="true" />
           <span className="visually-hidden">Iris is responding</span>
         </span>
       ) : null}
       {approvalCount > 0 ? (
         <span
           className="iris-nav-approval-badge"
-          title={`${String(approvalCount)} pending ${word}`}
+          data-iris-tooltip={`${String(approvalCount)} pending ${word}`}
         >
           <ShieldAlert size={11} aria-hidden="true" />
           <span>{approvalCount}</span>
@@ -74,15 +78,27 @@ export function SidebarPrimaryNav({
   activeSessionId,
   homeSession,
   draftIds,
+  pendingCount,
+  heartbeatLive,
   onCloseSidebar,
+  onOpenPalette,
+  onOpenApprovals,
 }: {
   readonly activeSessionId: string;
   readonly homeSession: SessionMeta | undefined;
   readonly draftIds: ReadonlySet<string>;
+  readonly pendingCount: number;
+  readonly heartbeatLive: HeartbeatLiveState;
   readonly onCloseSidebar: () => void;
+  readonly onOpenPalette: () => void;
+  readonly onOpenApprovals: () => void;
 }) {
   const isHomeRunning =
     homeSession !== undefined && homeSession.activeStreamId !== null;
+  const heartbeatLabel =
+    heartbeatLive.trigger === "manual"
+      ? "Manual heartbeat check running…"
+      : "Heartbeat check running…";
   return (
     <div className="iris-sidebar-primary">
       <Link
@@ -94,6 +110,19 @@ export function SidebarPrimaryNav({
         <Plus size={15} aria-hidden="true" />
         <span>New chat</span>
       </Link>
+      <button
+        type="button"
+        className="iris-sidebar-nav-btn"
+        data-iris-tooltip="Search chats, messages, and tags (⌘K)"
+        onClick={() => {
+          onCloseSidebar();
+          onOpenPalette();
+        }}
+      >
+        <Search size={15} aria-hidden="true" />
+        <span className="iris-nav-title">Search chats</span>
+        <kbd className="iris-kbd iris-sidebar-kbd">⌘K</kbd>
+      </button>
       <Link
         to="/"
         className="iris-sidebar-nav-btn"
@@ -103,6 +132,20 @@ export function SidebarPrimaryNav({
         <CircleDot size={15} aria-hidden="true" />
         <span className="iris-nav-title">Home</span>
         <span className="iris-nav-indicators">
+          {heartbeatLive.running ? (
+            <span
+              className="iris-hb-live-badge"
+              role="status"
+              data-iris-tooltip={heartbeatLabel}
+            >
+              <Activity
+                size={12}
+                className="iris-hb-pulse"
+                aria-hidden="true"
+              />
+              <span className="visually-hidden">{heartbeatLabel}</span>
+            </span>
+          ) : null}
           <SessionActivityBadges
             running={isHomeRunning}
             approvalCount={homeSession?.pendingApprovalCount ?? 0}
@@ -113,6 +156,23 @@ export function SidebarPrimaryNav({
           <NavWarnBadge count={homeSession?.unreadCount ?? 0} />
         </span>
       </Link>
+      <button
+        type="button"
+        className="iris-sidebar-nav-btn iris-sidebar-approvals-btn"
+        data-pending={pendingCount > 0 ? "true" : "false"}
+        data-iris-tooltip="Global approvals & guardrails across all chats"
+        onClick={() => {
+          onCloseSidebar();
+          onOpenApprovals();
+        }}
+      >
+        <ShieldAlert size={15} aria-hidden="true" />
+        <span className="iris-nav-title">Approvals</span>
+        <NavWarnBadge
+          count={pendingCount}
+          title={`${String(pendingCount)} global pending`}
+        />
+      </button>
     </div>
   );
 }
@@ -295,94 +355,5 @@ export function SidebarWorkspaceFooter(props: SidebarFooterProps) {
         </div>
       </div>
     </footer>
-  );
-}
-
-export type SidebarResizeProps = {
-  readonly sidebarWidth: number;
-  readonly onResizeSidebarWidth: (width: number, persist: boolean) => void;
-  readonly onResetSidebarWidth: () => void;
-  readonly onResizeStateChange: (resizing: boolean) => void;
-};
-
-export function SidebarResizeHandle({
-  sidebarWidth,
-  onResizeSidebarWidth,
-  onResetSidebarWidth,
-  onResizeStateChange,
-}: SidebarResizeProps) {
-  const [dragging, setDragging] = useState(false);
-  const dragRef = useRef<{
-    readonly startX: number;
-    readonly startWidth: number;
-    currentWidth: number;
-  } | null>(null);
-  const stateChangeRef = useLatestRef(onResizeStateChange);
-
-  useEffect(
-    () => () => {
-      if (dragRef.current !== null) {
-        dragRef.current = null;
-        stateChangeRef.current(false);
-      }
-    },
-    [stateChangeRef],
-  );
-
-  const finishDrag = () => {
-    const drag = dragRef.current;
-    if (drag === null) return;
-    dragRef.current = null;
-    onResizeSidebarWidth(drag.currentWidth, true);
-    setDragging(false);
-    onResizeStateChange(false);
-  };
-
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize sidebar. Drag or use Left and Right arrow keys. Double-click to reset."
-      aria-valuemin={SIDEBAR_WIDTH_MIN}
-      aria-valuemax={SIDEBAR_WIDTH_MAX}
-      aria-valuenow={sidebarWidth}
-      tabIndex={0}
-      className="iris-sidebar-resize-handle"
-      data-dragging={dragging ? "true" : "false"}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        dragRef.current = {
-          startX: e.clientX,
-          startWidth: sidebarWidth,
-          currentWidth: sidebarWidth,
-        };
-        e.currentTarget.setPointerCapture(e.pointerId);
-        setDragging(true);
-        onResizeStateChange(true);
-      }}
-      onPointerMove={(e) => {
-        const drag = dragRef.current;
-        if (drag === null || !e.currentTarget.hasPointerCapture(e.pointerId))
-          return;
-        drag.currentWidth = clampSidebarWidth(
-          drag.startWidth + (e.clientX - drag.startX),
-        );
-        onResizeSidebarWidth(drag.currentWidth, false);
-      }}
-      onPointerUp={(e) => {
-        if (e.currentTarget.hasPointerCapture(e.pointerId))
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        finishDrag();
-      }}
-      onLostPointerCapture={finishDrag}
-      onDoubleClick={onResetSidebarWidth}
-      onKeyDown={(e) => {
-        const target = resolveSidebarResizeKey(e.key, sidebarWidth, e.shiftKey);
-        if (target === null) return;
-        e.preventDefault();
-        if (target === "reset") onResetSidebarWidth();
-        else onResizeSidebarWidth(target, true);
-      }}
-    />
   );
 }

@@ -1,0 +1,35 @@
+/* Marks a chat that came from another assistant with a monochrome company icon. */
+.iris-import-source-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+  opacity: 0.78;
+  flex: 0 0 auto;
+  line-height: 1;
+  padding: 0.16rem;
+  border-radius: var(--radius-sm);
+  transition:
+    opacity 120ms ease,
+    color 120ms ease,
+    background 120ms ease;
+}
+
+.iris-import-source-badge:hover {
+  opacity: 1;
+  color: var(--fg-primary);
+  background: var(--bg-hover);
+}
+
+:is(.iris-nav-link:hover, .iris-nav-link[aria-current="page"])
+  .iris-import-source-badge {
+  opacity: 1;
+  color: var(--fg-secondary);
+}
+
+@media (forced-colors: active) {
+  .iris-import-source-badge {
+    color: CanvasText;
+    opacity: 1;
+  }
+}

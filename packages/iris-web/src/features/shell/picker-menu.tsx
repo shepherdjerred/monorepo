@@ -1,3 +1,4 @@
+import type { IrisProviderLimits } from "@shepherdjerred/iris-protocol/provider-limits";
 import type { ModelOption } from "@shepherdjerred/iris-protocol/sessions";
 import {
   createElement,
@@ -15,15 +16,22 @@ import {
   getEnabledMenuItems,
   useMenuKeyboardAndToggle,
 } from "#src/features/shell/menu-hooks.tsx";
+import {
+  formatProviderGroupStatus,
+  isProviderBlocked,
+} from "#src/features/shell/provider-limits.ts";
 
 export type PickerMenuOption = {
   readonly value: string;
   readonly label: string;
   readonly description?: string;
+  readonly disabled?: boolean;
 };
 
 export type PickerMenuGroup = {
   readonly label?: string;
+  readonly statusLabel?: string;
+  readonly statusTone?: "warn" | "danger";
   readonly options: readonly PickerMenuOption[];
 };
 
@@ -53,6 +61,11 @@ export function NativeSelectMenu(props: {
   readonly groups: readonly PickerMenuGroup[];
   readonly onSelect: (value: string) => void;
 }) {
+  const disabledValues = new Set(
+    props.groups.flatMap((g) =>
+      g.options.filter((o) => o.disabled === true).map((o) => o.value),
+    ),
+  );
   return (
     <select
       id={props.id}
@@ -61,6 +74,7 @@ export function NativeSelectMenu(props: {
       aria-label={props.ariaLabel}
       value={props.value}
       onChange={(event) => {
+        if (disabledValues.has(event.target.value)) return;
         props.onSelect(event.target.value);
       }}
     >
@@ -68,10 +82,15 @@ export function NativeSelectMenu(props: {
       {props.groups.map((group) => (
         <optgroup
           key={group.label ?? "options"}
-          label={group.label ?? "Options"}
+          label={
+            group.statusLabel === undefined
+              ? (group.label ?? "Options")
+              : `${group.label ?? "Options"} — ${group.statusLabel}`
+          }
+          data-limit-tone={group.statusTone}
         >
           {group.options.map((opt) => (
-            <option key={opt.value} value={opt.value}>
+            <option key={opt.value} value={opt.value} disabled={opt.disabled}>
               {opt.label}
             </option>
           ))}
@@ -83,14 +102,26 @@ export function NativeSelectMenu(props: {
 
 export function groupModelsByProvider(
   models: readonly ModelOption[],
+  providerLimits?: IrisProviderLimits,
 ): PickerMenuGroup[] {
   const groups: PickerMenuGroup[] = [];
   for (const provider of PROVIDER_ORDER) {
     const matching = models.filter((m) => m.provider === provider.id);
     if (matching.length > 0) {
+      const blocked = isProviderBlocked(provider.id, providerLimits);
+      const status = formatProviderGroupStatus(
+        providerLimits?.byProvider[provider.id],
+      );
       groups.push({
         label: provider.label,
-        options: matching.map((m) => ({ value: m.id, label: m.displayName })),
+        ...(status === null
+          ? {}
+          : { statusLabel: status.label, statusTone: status.tone }),
+        options: matching.map((m) => ({
+          value: m.id,
+          label: m.displayName,
+          ...(blocked ? { disabled: true } : {}),
+        })),
       });
     }
   }
@@ -238,7 +269,7 @@ export function PickerMenu({
         type="button"
         className={triggerClassName}
         aria-label={ariaLabel}
-        title={triggerTitle}
+        data-iris-tooltip={triggerTitle}
         aria-haspopup="menu"
         aria-expanded={open}
         data-value={value}
@@ -296,8 +327,19 @@ export function PickerMenu({
                 <hr aria-hidden="true" className="iris-menu-sep" />
               ) : null}
               {group.label === undefined ? null : (
-                <div className="iris-menu-group-label" aria-hidden="true">
-                  {group.label}
+                <div
+                  className="iris-menu-group-label iris-menu-group-head"
+                  aria-hidden="true"
+                >
+                  <span>{group.label}</span>
+                  {group.statusLabel === undefined ? null : (
+                    <span
+                      className="iris-menu-group-status"
+                      data-tone={group.statusTone}
+                    >
+                      {group.statusLabel}
+                    </span>
+                  )}
                 </div>
               )}
               {group.options.map((opt) => (
@@ -306,8 +348,10 @@ export function PickerMenu({
                   type="button"
                   role="menuitemradio"
                   aria-checked={opt.value === value}
+                  disabled={opt.disabled}
                   className="iris-menu-item iris-menu-item-radio"
                   onClick={() => {
+                    if (opt.disabled === true) return;
                     onSelect(opt.value);
                     closeAnimatedPopover(popoverRef.current);
                   }}

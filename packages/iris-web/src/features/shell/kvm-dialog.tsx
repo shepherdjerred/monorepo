@@ -92,7 +92,7 @@ function KvmPipHeader(props: {
           aria-label={
             props.minimized ? "Restore Jobs Desktop" : "Minimize Jobs Desktop"
           }
-          title={props.minimized ? "Restore" : "Minimize"}
+          data-iris-tooltip={props.minimized ? "Restore" : "Minimize"}
           onClick={props.onToggleMinimize}
         >
           {props.minimized ? (
@@ -109,7 +109,7 @@ function KvmPipHeader(props: {
               aria-label={
                 props.expanded ? "Restore compact size" : "Expand Jobs Desktop"
               }
-              title={props.expanded ? "Compact size" : "Expand"}
+              data-iris-tooltip={props.expanded ? "Compact size" : "Expand"}
               onClick={props.onToggleExpand}
             >
               {props.expanded ? (
@@ -122,7 +122,7 @@ function KvmPipHeader(props: {
               type="button"
               className="iris-kvm-pip-btn"
               aria-label="Reload NanoKVM stream"
-              title="Reload"
+              data-iris-tooltip="Reload"
               onClick={props.onReload}
             >
               <RefreshCw size={13} aria-hidden="true" />
@@ -133,7 +133,7 @@ function KvmPipHeader(props: {
               rel="noreferrer"
               className="iris-kvm-pip-btn"
               aria-label="Pop out Jobs NanoKVM Pro in a new tab"
-              title="Open in new tab"
+              data-iris-tooltip="Open in new tab"
             >
               <ExternalLink size={13} aria-hidden="true" />
             </a>
@@ -143,7 +143,7 @@ function KvmPipHeader(props: {
           type="button"
           className="iris-kvm-pip-btn"
           aria-label="Close Jobs Desktop"
-          title="Close"
+          data-iris-tooltip="Close"
           onClick={props.onClose}
         >
           <X size={14} aria-hidden="true" />
@@ -351,7 +351,7 @@ export function KvmDialog({
             <div
               key={edge}
               className={className}
-              title={title}
+              data-iris-tooltip={title}
               onPointerDown={startResize(edge)}
             />
           ))}

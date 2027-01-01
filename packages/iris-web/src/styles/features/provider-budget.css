@@ -1,0 +1,247 @@
+/* Provider spend cap warnings, disabled model picker states, and budget bars */
+
+.iris-pill-danger {
+  background: color-mix(in srgb, var(--danger) 14%, var(--bg-surface));
+  color: var(--danger);
+  border: 1px solid color-mix(in srgb, var(--danger) 32%, transparent);
+}
+
+.iris-billing-cap-name .iris-pill-warn {
+  background: color-mix(in srgb, var(--warn) 14%, var(--bg-surface));
+  color: var(--warn);
+  border: 1px solid color-mix(in srgb, var(--warn) 34%, transparent);
+}
+
+.iris-topbar-usage-btn[data-budget-tone="warn"] svg {
+  color: var(--warn);
+}
+
+.iris-topbar-usage-btn[data-budget-tone="danger"] svg {
+  color: var(--danger);
+}
+
+/* Disabled options & provider status labels inside model pickers */
+.iris-native-select option:disabled {
+  color: var(--fg-muted);
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.iris-native-select option:disabled:hover {
+  background: transparent;
+}
+
+:is(.iris-native-select, .iris-composer-select)
+  optgroup[data-limit-tone="danger"] {
+  color: var(--danger);
+}
+
+:is(.iris-native-select, .iris-composer-select)
+  optgroup[data-limit-tone="warn"] {
+  color: var(--warn);
+}
+
+.iris-model-select-blocked {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 42%, transparent);
+}
+
+.iris-menu-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.iris-menu-group-status {
+  font-size: 0.68rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.iris-menu-group-status[data-tone="danger"] {
+  color: var(--danger);
+}
+
+.iris-menu-group-status[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.iris-menu-item:disabled {
+  color: var(--fg-muted);
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.iris-menu-item:disabled:hover,
+.iris-menu-item:disabled:focus-visible {
+  background: transparent;
+}
+
+.iris-retry-main-btn[aria-disabled="true"] {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* Inline composer budget warning / blocked banner */
+.iris-budget-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  padding: 0.46rem 0.72rem;
+  border-radius: var(--radius-md);
+  font-size: 0.79rem;
+  line-height: 1.38;
+  font-variant-numeric: tabular-nums;
+}
+
+.iris-budget-banner-blocked {
+  border: 1px solid color-mix(in srgb, var(--danger) 38%, transparent);
+  background: color-mix(in srgb, var(--danger) 8%, var(--bg-surface));
+  color: var(--danger);
+}
+
+.iris-budget-banner-critical {
+  border: 1px solid color-mix(in srgb, var(--warn) 48%, transparent);
+  background: color-mix(in srgb, var(--warn) 12%, var(--bg-surface));
+  color: var(--fg-primary);
+}
+
+.iris-budget-banner-warn {
+  border: 1px solid color-mix(in srgb, var(--warn) 34%, transparent);
+  background: color-mix(in srgb, var(--warn) 8%, var(--bg-surface));
+  color: var(--fg-primary);
+}
+
+.iris-budget-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
+.iris-chat-layout:has(.iris-budget-banner) .iris-scroll-fab {
+  bottom: calc(11.35rem + env(safe-area-inset-bottom, 0px));
+}
+
+.iris-budget-banner-icon {
+  flex: 0 0 auto;
+}
+
+.iris-budget-banner-critical .iris-budget-banner-icon,
+.iris-budget-banner-warn .iris-budget-banner-icon {
+  color: var(--warn);
+}
+
+.iris-budget-banner-text {
+  min-width: 0;
+}
+
+.iris-budget-banner-detail {
+  color: var(--fg-secondary);
+}
+
+.iris-budget-banner-blocked .iris-budget-banner-detail {
+  color: color-mix(in srgb, var(--danger) 82%, var(--fg-primary));
+}
+
+.iris-budget-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+}
+
+.iris-budget-switch-btn {
+  border: 1px solid color-mix(in srgb, var(--danger) 36%, transparent);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  border-radius: var(--radius-sm);
+  padding: 0.24rem 0.58rem;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease;
+}
+
+.iris-budget-switch-btn:hover {
+  background: var(--bg-hover);
+}
+
+.iris-budget-link-btn {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--fg-secondary);
+  border-radius: var(--radius-sm);
+  padding: 0.22rem 0.52rem;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.iris-budget-link-btn:hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+}
+
+.iris-budget-dismiss-btn {
+  color: var(--fg-muted);
+  padding: 0.2rem;
+}
+
+/* Multi-provider spend cap bars inside Usage & Settings dialog */
+.iris-billing-caps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.iris-billing-caps-secondary {
+  margin-top: 0.5rem;
+}
+
+.iris-billing-cap-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.26rem;
+}
+
+.iris-billing-cap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.iris-billing-cap-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.79rem;
+  font-weight: 550;
+  color: var(--fg-primary);
+}
+
+.iris-billing-cap-meta {
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  .iris-pill-danger,
+  .iris-budget-banner {
+    border: 1px solid CanvasText;
+  }
+}

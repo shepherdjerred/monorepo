@@ -63,6 +63,46 @@ export const TaskRequestItemSchema = z.discriminatedUnion("type", [
 ]);
 export type TaskRequestItem = z.infer<typeof TaskRequestItemSchema>;
 
+export const ChatMetaOpSchema = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("list"),
+    tag: z.string().min(1).optional(),
+    includeArchived: z.boolean().default(false),
+    limit: z.number().int().min(1).max(200).default(50),
+  }),
+  z.object({
+    op: z.literal("search"),
+    query: z.string().trim().min(1).max(200),
+    includeArchived: z.boolean().default(false),
+    limit: z.number().int().min(1).max(50).default(20),
+  }),
+  z.object({
+    op: z.literal("read"),
+    targetSessionId: z.string().min(1),
+    tail: z.number().int().min(1).max(100).default(20),
+  }),
+  z.object({
+    op: z.literal("create"),
+    title: z.string().trim().min(1).max(160),
+    message: z.string().optional(),
+    tag: z.string().min(1).optional(),
+    run: z.boolean().default(false),
+  }),
+  z.object({
+    op: z.literal("send"),
+    targetSessionId: z.string().min(1),
+    message: z.string().trim().min(1).max(50_000),
+    run: z.boolean().default(false),
+  }),
+  z.object({
+    op: z.literal("tag"),
+    targetSessionId: z.string().min(1),
+    add: z.array(z.string().min(1)).default([]),
+    remove: z.array(z.string().min(1)).default([]),
+  }),
+]);
+export type ChatMetaOp = z.infer<typeof ChatMetaOpSchema>;
+
 export const BrokerRequestSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("credential_exec"),
@@ -147,6 +187,14 @@ export const BrokerRequestSchema = z.discriminatedUnion("action", [
     idempotencyKey: z.string().min(1),
     title: z.string().min(1).max(200),
     items: z.array(TaskRequestItemSchema).min(1).max(25),
+  }),
+  z.object({
+    action: z.literal("chat_meta"),
+    sessionId: z.string().min(1),
+    toolCallId: z.string().optional(),
+    idempotencyKey: z.string().min(1),
+    request: ChatMetaOpSchema,
+    json: z.boolean().default(false),
   }),
 ]);
 export type BrokerRequest = z.infer<typeof BrokerRequestSchema>;

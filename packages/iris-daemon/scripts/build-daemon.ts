@@ -3,9 +3,67 @@ import path from "node:path";
 import type { BunPlugin, OnLoadArgs } from "bun";
 
 const DAEMON_DIR = path.resolve(import.meta.dir, "..");
+const REPO_ROOT = path.resolve(DAEMON_DIR, "..", "..");
 const NEEDLE = 'typeof meta.resolve !== "function"';
 const REPLACEMENT =
   'typeof meta.resolve !== "function" || String(meta.url).includes("$bunfs")';
+
+function nonEmpty(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed !== undefined && trimmed !== "" ? trimmed : undefined;
+}
+
+function runGit(args: readonly string[]): string | undefined {
+  try {
+    const proc = Bun.spawnSync(["git", ...args], {
+      cwd: REPO_ROOT,
+      stdout: "pipe",
+      stderr: "ignore",
+      windowsHide: true,
+    });
+    return proc.exitCode === 0 ? nonEmpty(proc.stdout.toString()) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function formatBuildStamp(now: Date): string {
+  const y = String(now.getUTCFullYear());
+  const mo = String(now.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(now.getUTCDate()).padStart(2, "0");
+  const h = String(now.getUTCHours()).padStart(2, "0");
+  const mi = String(now.getUTCMinutes()).padStart(2, "0");
+  return `${y}.${mo}.${d}-${h}${mi}`;
+}
+
+function resolveBuildDefines(): Record<string, string> {
+  const now = new Date();
+  const builtAt = nonEmpty(Bun.env["IRIS_BUILD_TIME"]) ?? now.toISOString();
+  const rawCommit =
+    nonEmpty(Bun.env["IRIS_BUILD_COMMIT"]) ??
+    runGit(["rev-parse", "--short=8", "HEAD"]) ??
+    "unknown";
+  const dirty =
+    runGit([
+      "status",
+      "--porcelain",
+      "--",
+      "packages/iris-daemon",
+      "packages/iris-web",
+      "packages/iris-ui",
+      "packages/iris-protocol",
+    ]) !== undefined;
+  const commit =
+    dirty && !rawCommit.endsWith("-dirty") ? `${rawCommit}-dirty` : rawCommit;
+  const version =
+    nonEmpty(Bun.env["IRIS_BUILD_VERSION"]) ??
+    `${formatBuildStamp(now)}+${rawCommit.replace(/-dirty$/u, "")}${dirty ? "*" : ""}`;
+  return {
+    IRIS_BUILD_VERSION_DEFINE: JSON.stringify(version),
+    IRIS_BUILD_COMMIT_DEFINE: JSON.stringify(commit),
+    IRIS_BUILD_TIME_DEFINE: JSON.stringify(builtAt),
+  };
+}
 
 /**
  * `@photon-ai/advanced-imessage` guards `createGrpcClient()` with a runtime
@@ -45,6 +103,7 @@ async function buildDaemonBinary(): Promise<void> {
     compile: {
       outfile: path.join(DAEMON_DIR, "dist", "iris-daemon"),
     },
+    define: resolveBuildDefines(),
     plugins: [bunfsGrpcPeerPlugin],
   });
   if (!result.success) {

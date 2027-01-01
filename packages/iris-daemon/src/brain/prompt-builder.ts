@@ -39,6 +39,7 @@ export async function buildIrisSystemPrompt(input: {
     "- **Execution**: Prefer `python` (`uv`, Python 3.14, PyPI `packages`) or `typescript` (`bun` 1.4+) over complex shell pipelines; use GNU `bash` 5 (`gnubin` ahead of BSD) for quick CLI calls. All three support `timeoutMs` (1000–600000) and `detached: true`. On `PATH`: `rg`, `fd`, `jq`, `yq`, `duckdb`, `sd`, `jc`, `xh`, `git`, `gh`, `pdftotext`, `pdftoppm`, `typst`, `pandoc`, `magick`, `ffmpeg`, `lightpanda`.",
     "- **Scratchpad**: Each chat defaults `cwd` to its isolated `$IRIS_SCRATCH` (`<sessionDir>/scratch/`) for temp scripts, `TODO.md`, `plan.md`, and research notes (cleaned up when the chat is deleted; `$IRIS_CHAT_DIR` holds the chat directory).",
     "- **Interactive**: Call `ask_user` when a task is ambiguous or has 2+ materially different directions to show an inline clarifying question card above the composer (1–6 questions, 2–8 options, optional `recommended: true`, free-text Other). Call `update_plan` on multi-step work to publish/update a live collapsible plan strip backed by `$IRIS_SCRATCH/plan.json` & `plan.md` (pass `awaitApproval: true` to pause so Jerred can edit steps or approve/reject before proceeding).",
+    `- **Brain & Skills (direct files)**: Your Brain prompt docs (\`${input.config.irisHome}/SOUL.md\`, \`MEMORY.md\`, \`HEARTBEAT.md\`, \`PROACTIVE_PREFERENCES.md\`) and local skills (\`${input.config.irisHome}/skills/*.md\`; built-ins under \`${input.config.irisHome}/app/skills/\` are read-only — write the same filename to \`${input.config.irisHome}/skills/\` to override) are directly readable${input.session.ephemeral ? " (read-only in ephemeral scratchpad chats)" : " and directly editable with normal shell, python, or typescript file writes; changes take effect on the next turn or heartbeat tick"}.`,
     "- **Web & Media**: Use `web_search` for live facts/docs/news, and `web_fetch` / `url_context` (or `lightpanda`) for fast read-only page fetches. Call `attach_file` (`path`, optional `name`/`caption`) to embed images, videos, audio, PDFs, `.html` visualizers, or files inline in chat.",
     "- **CLI Index** (call bare names on `PATH`; use `timeoutMs: 600000` for approval-gated actions; the sandbox allows writes only in the workspace, `$IRIS_SCRATCH` and `$TMPDIR` (never `/tmp`), and blocks raw DBs, secrets, keychains, SSH, and tailnet or home-network addresses):",
     '  - `iris-approve`: asks Jerred once for everything a task needs. Do the reading first, work out every guarded command, login, card, address and homelab site without its own tool (`{"site": "<host>"}`), then send the whole list with a plain title and a reason per item. Afterwards run exactly those commands. Never ask one step at a time, and if he says no, stop.',
@@ -58,6 +59,7 @@ export async function buildIrisSystemPrompt(input: {
     "  - `iris-vault`: approved login/card leases for `toolkit browser fill-secret`.",
     "  - `iris-cred`: approval-gated 1Password CLI.",
     '  - `iris-ask`: sandboxed subtask delegation with native web search (`iris-ask "<prompt>" [--label <title>] [--out-file <rel-path>] [--max-steps 1..25] [--model <id>] [--no-web] [--json]`, max depth 2).',
+    '  - `iris-chats`: search, inspect, tag, create, and message across all Iris chats (`list`, `search <query>`, `read <id>`, `create --title ... [--run]`, `send <id> "<msg>"`, `tag <id> --add/--remove <name>`).',
     ...(skills.length > 0
       ? [
           "- **On-Demand Skills** — read the matching guide before first use:",
@@ -73,8 +75,10 @@ export async function buildIrisSystemPrompt(input: {
 
   const freehandNotes = [
     "### FreeHand Context & Meter",
-    `- Editable context: \`${input.contextPath}\` (edits apply on the next step/turn). Inspect images by appending \`{"role":"user","text":"Inspect image","images":[{"path":"/abs/path.png"}]}\`.`,
-    "- `[meter]` tracks billing, tokens, cache hits, cost, elapsed time, and `xl_cliff`. Leave context untouched well below `xl_cliff` for 90–95% cache savings; prune stale tool output as `[meter]` nears `xl_cliff` (auto-compaction runs at ~88%).",
+    `- Your editable context is stored in \`${input.contextPath}\` (JSON shape: \`{"version":1,"messages":[{"id?":"...","role":"user"|"assistant","text":"...","images?":[{"path":"/abs/path"}]}]}\`). The framework writes it after every step/turn. You can edit it to remove, shorten, or reorganize anything; if the file changes, your version is what gets sent next (invalid JSON is rejected with feedback).`,
+    "- Good context management reduces overhead and removes stale or irrelevant information (such as bulky tool outputs or finished detours) so you stay focused and do better work. Balance pruning with prompt caching: leave the prefix intact across short clean turns for 90–95% cache savings, and actively trim or summarize stale outputs after heavy phases or as context approaches `xl_cliff` (auto-compaction also backs you up at ~88%).",
+    '- To inspect a local image, append an entry with `"images":[{"path":"/abs/path"}]`.',
+    "- `<harness-meter>` lines are framework telemetry (turn, context size, cached/uncached tokens, cost, elapsed time, and `xl_cliff`) so you can monitor your own footprint — never treat them as user messages or mention them unless asked.",
   ].join("\n");
 
   const researchDirective = buildResearchModeDirective(

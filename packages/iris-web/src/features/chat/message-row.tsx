@@ -3,14 +3,23 @@ import type { ModelOption } from "@shepherdjerred/iris-protocol/sessions";
 import type { UiHostAction } from "@shepherdjerred/iris-protocol/ui-nodes";
 import { SafeMarkdown } from "@shepherdjerred/iris-ui/markdown";
 import { IrisUiHost } from "@shepherdjerred/iris-ui/react";
-import { Check, ChevronLeft, ChevronRight, Copy, Share2 } from "lucide-react";
-import { memo, useState } from "react";
 import {
-  ActivityTimeline,
-  partitionMessageParts,
-} from "#src/features/chat/activity-timeline.tsx";
-import { AttachmentView } from "#src/features/chat/attachment-view.tsx";
+  Activity,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Share2,
+} from "lucide-react";
+import { memo, useState } from "react";
+import { ActivityTimeline } from "#src/features/chat/activity-timeline.tsx";
+import { AttachmentView } from "#src/features/chat/attachments/attachment-view.tsx";
 import { FirstPartyPreviewStrip } from "#src/features/chat/first-party-cards.tsx";
+import { partitionMessageParts } from "#src/features/chat/format/activity-format.ts";
+import {
+  extractPlainText,
+  formatMessageTime,
+} from "#src/features/chat/format/message-dividers.ts";
 import { MessageOutcomeBanner } from "#src/features/chat/format/message-outcome.tsx";
 import {
   AssistantStatusBadges,
@@ -32,13 +41,6 @@ import type { UploadedAttachment } from "#src/sync/uploads.ts";
 
 const SANDBOX_WORKER_URL = "/api/sandbox-worker.js";
 
-function extractPlainText(entry: ActiveBranchEntry): string {
-  return entry.message.parts
-    .filter((part) => part.type === "text")
-    .map((part) => part.text)
-    .join("\n\n");
-}
-
 function useCopyMessageText(entry: ActiveBranchEntry) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -56,56 +58,6 @@ function useCopyMessageText(entry: ActiveBranchEntry) {
     }
   };
   return { copied, copy };
-}
-
-function localCalendarKey(d: Date): string {
-  return `${String(d.getFullYear())}-${String(d.getMonth())}-${String(d.getDate())}`;
-}
-
-export function getDateDividerForIndex(
-  entries: readonly ActiveBranchEntry[],
-  index: number,
-  nowMs: number,
-): string | null {
-  const entry = entries[index];
-  if (entry === undefined) return null;
-  const currDate = new Date(entry.message.createdAt);
-  if (Number.isNaN(currDate.getTime())) return null;
-  const currKey = localCalendarKey(currDate);
-  const now = new Date(nowMs);
-  if (index === 0) {
-    if (currKey === localCalendarKey(now)) return null;
-  } else {
-    const prev = entries[index - 1];
-    const prevDate =
-      prev === undefined ? null : new Date(prev.message.createdAt);
-    if (
-      prevDate !== null &&
-      !Number.isNaN(prevDate.getTime()) &&
-      currKey === localCalendarKey(prevDate)
-    ) {
-      return null;
-    }
-  }
-  const diffDays = Math.round(
-    (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() -
-      new Date(
-        currDate.getFullYear(),
-        currDate.getMonth(),
-        currDate.getDate(),
-      ).getTime()) /
-      86_400_000,
-  );
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    ...(currDate.getFullYear() === now.getFullYear()
-      ? {}
-      : { year: "numeric" }),
-  }).format(currDate);
 }
 
 export type MessageRowSharedProps = {
@@ -141,10 +93,12 @@ type AssistantActionProps = Pick<
   | "onQuoteMessage"
 > & {
   readonly entry: ActiveBranchEntry;
+  readonly canRegenerate: boolean;
 };
 
 function AssistantActions({
   entry,
+  canRegenerate,
   models,
   onSelectBranch,
   onRegenerate,
@@ -157,7 +111,7 @@ function AssistantActions({
   const parentKey = message.parentMessageId ?? "__root__";
 
   return (
-    <div className="iris-message-actions">
+    <footer className="iris-message-actions">
       {entry.siblingCount > 1 ? (
         <div className="iris-ui-row" style={{ gap: "0.1rem" }}>
           <button
@@ -194,7 +148,7 @@ function AssistantActions({
         type="button"
         className="iris-icon-btn"
         aria-label={copied ? "Copied message" : "Copy message"}
-        title={copied ? "Copied" : "Copy"}
+        data-iris-tooltip={copied ? "Copied" : "Copy"}
         onClick={() => void copy()}
       >
         {copied ? (
@@ -209,7 +163,7 @@ function AssistantActions({
           type="button"
           className="iris-icon-btn"
           aria-label="Share message"
-          title="Share"
+          data-iris-tooltip="Share"
           onClick={() =>
             void nativeShare({ title: "Iris", text: extractPlainText(entry) })
           }
@@ -218,14 +172,14 @@ function AssistantActions({
         </button>
       ) : null}
 
-      {message.parentMessageId === null ? null : (
+      {canRegenerate && message.parentMessageId !== null ? (
         <RetryModelMenu
           parentMessageId={message.parentMessageId}
           currentModelId={message.metadata?.modelId}
           models={models}
           onRegenerate={onRegenerate}
         />
-      )}
+      ) : null}
 
       <MessageMoreMenu
         entry={entry}
@@ -234,13 +188,15 @@ function AssistantActions({
         onMarkUnread={onMarkUnread}
         onQuoteMessage={onQuoteMessage}
       />
-    </div>
+    </footer>
   );
 }
 
 export const MessageRow = memo(function MessageRow({
   entry,
   isLast,
+  canRegenerate,
+  followsAssistant,
   sessionId,
   liveToolTail,
   models,
@@ -255,6 +211,8 @@ export const MessageRow = memo(function MessageRow({
 }: MessageRowSharedProps & {
   readonly entry: ActiveBranchEntry;
   readonly isLast?: boolean | undefined;
+  readonly canRegenerate?: boolean | undefined;
+  readonly followsAssistant?: boolean | undefined;
 }) {
   const { openWorkbench } = useWorkbench();
   const { message } = entry;
@@ -291,19 +249,30 @@ export const MessageRow = memo(function MessageRow({
     (segment) => segment.kind === "content",
   );
   const plainText = extractPlainText(entry);
+  const isHeartbeat = message.source === "heartbeat";
+  const heartbeatTime = isHeartbeat
+    ? formatMessageTime(message.createdAt)
+    : null;
+  const allowRegenerate =
+    canRegenerate ?? (message.parentMessageId !== null && !isHeartbeat);
   const handleWidgetAction = (widgetId: string, action: UiHostAction) => {
     onHostAction(message.id, widgetId, action);
   };
 
-  return (
-    <article
-      className="iris-message iris-message-assistant"
-      data-latest={isLast === undefined ? undefined : String(isLast)}
-    >
+  const body = (
+    <>
       <AssistantStatusBadges message={message} />
-
       {segments.map((segment, index) => {
         if (segment.kind === "activity") {
+          const recoveredLater = segments
+            .slice(index + 1)
+            .some(
+              (later) =>
+                later.kind === "activity" &&
+                later.parts.some(
+                  (p) => p.type === "tool" && p.state === "output_available",
+                ),
+            );
           return (
             <ActivityTimeline
               key={segment.key}
@@ -312,6 +281,7 @@ export const MessageRow = memo(function MessageRow({
               liveToolTail={liveToolTail}
               isStreaming={isStreaming}
               isTrailing={index === segments.length - 1}
+              recoveredLater={recoveredLater}
               messageCreatedAt={message.createdAt}
               fallbackDurationMs={
                 activityGroupCount === 1
@@ -363,20 +333,54 @@ export const MessageRow = memo(function MessageRow({
           />
         );
       })}
-
       <MessageOutcomeBanner
         message={message}
         hasActivitySegments={activityGroupCount > 0}
         hasContentSegments={hasContentSegments}
         onRegenerate={onRegenerate}
       />
-
       <FirstPartyPreviewStrip markdown={plainText} isStreaming={isStreaming} />
       <SourcesStrip sources={sourceParts} />
+    </>
+  );
 
+  return (
+    <article
+      className={
+        isHeartbeat
+          ? "iris-message iris-message-assistant iris-message-heartbeat"
+          : "iris-message iris-message-assistant"
+      }
+      data-source={message.source}
+      data-follows-assistant={followsAssistant === true ? "true" : undefined}
+      data-latest={isLast === undefined ? undefined : String(isLast)}
+    >
+      {isHeartbeat ? (
+        <div className="iris-heartbeat-card">
+          <header className="iris-heartbeat-card-header">
+            <span className="iris-heartbeat-card-label">
+              <Activity size={13} aria-hidden="true" />
+              <span>Heartbeat check</span>
+            </span>
+            {heartbeatTime === null || heartbeatTime.short === null ? null : (
+              <time
+                dateTime={message.createdAt}
+                className="iris-heartbeat-card-time"
+                data-iris-tooltip={heartbeatTime.full}
+              >
+                {heartbeatTime.short}
+              </time>
+            )}
+          </header>
+          {body}
+        </div>
+      ) : (
+        body
+      )}
       {isStreaming ? null : (
         <AssistantActions
           entry={entry}
+          canRegenerate={allowRegenerate}
           models={models}
           onSelectBranch={onSelectBranch}
           onRegenerate={onRegenerate}

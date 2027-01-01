@@ -178,4 +178,39 @@ describe("runHeartbeatTick", () => {
     expect(delegateSpy).toHaveBeenCalledTimes(2);
     store.close();
   });
+
+  test("reports running: true in readHeartbeatStatus while a tick is in flight", async () => {
+    const { config, store, runner } = await createFixtureHarness();
+    let sawRunningDuringTick = false;
+    let sawTrigger: string | null = null;
+    vi.spyOn(runner, "runDelegated").mockImplementation(async () => {
+      const midStatus = await readHeartbeatStatus(config);
+      sawRunningDuringTick = midStatus.running;
+      sawTrigger = midStatus.runningTrigger;
+      return {
+        ok: true,
+        text: "[SILENT]",
+        modelId: config.defaultFastModel,
+        steps: 1,
+        inputTokens: 10,
+        outputTokens: 2,
+      };
+    });
+
+    await runHeartbeatTick({
+      config,
+      store,
+      runner,
+      force: true,
+      trigger: "manual",
+      now: new Date("2026-01-15T20:00:00Z"),
+    });
+
+    expect(sawRunningDuringTick).toBe(true);
+    expect(sawTrigger).toBe("manual");
+    const afterStatus = await readHeartbeatStatus(config);
+    expect(afterStatus.running).toBe(false);
+    expect(afterStatus.runningTrigger).toBeNull();
+    store.close();
+  });
 });

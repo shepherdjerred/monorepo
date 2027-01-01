@@ -162,6 +162,25 @@
   background: var(--border);
 }
 
+.iris-turn-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: -0.35rem 0 0.95rem;
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.iris-turn-divider::before,
+.iris-turn-divider::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: color-mix(in srgb, var(--border) 75%, transparent);
+}
+
 .iris-user-link {
   color: var(--accent);
   text-decoration: underline;

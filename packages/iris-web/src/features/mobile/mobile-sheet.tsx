@@ -5,6 +5,7 @@ import {
   Pencil,
   Pin,
   PinOff,
+  Tag,
   Trash2,
   X,
 } from "lucide-react";
@@ -210,6 +211,18 @@ export function MobileChatActionsSheet({
           >
             <Pencil size={16} aria-hidden="true" />
             <span>Rename chat</span>
+          </button>
+          <button
+            type="button"
+            className="iris-menu-item iris-sheet-action-item"
+            onClick={() => {
+              runAndClose(() => {
+                chatActions.onEditTags(topic);
+              });
+            }}
+          >
+            <Tag size={16} aria-hidden="true" />
+            <span>Tags…</span>
           </button>
           <button
             type="button"

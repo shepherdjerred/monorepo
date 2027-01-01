@@ -336,7 +336,7 @@ export function ImageLightbox(props: ImageLightboxProps) {
               rel="noopener noreferrer"
               className="iris-icon-btn"
               aria-label="Open image in new tab"
-              title="Open in new tab"
+              data-iris-tooltip="Open in new tab"
             >
               <ExternalLink size={16} aria-hidden="true" />
             </a>
@@ -345,7 +345,7 @@ export function ImageLightbox(props: ImageLightboxProps) {
               download={name}
               className="iris-icon-btn"
               aria-label={`Download ${name}`}
-              title={`Download ${name}`}
+              data-iris-tooltip={`Download ${name}`}
             >
               <Download size={16} aria-hidden="true" />
             </a>
@@ -354,7 +354,7 @@ export function ImageLightbox(props: ImageLightboxProps) {
               className="iris-icon-btn"
               aria-label={zoomLabel}
               aria-pressed={zoomed}
-              title={zoomLabel}
+              data-iris-tooltip={zoomLabel}
               onClick={toggleZoom}
             >
               <ZoomIcon size={16} aria-hidden="true" />
@@ -363,7 +363,7 @@ export function ImageLightbox(props: ImageLightboxProps) {
               type="button"
               className="iris-icon-btn"
               aria-label="Close image preview"
-              title="Close"
+              data-iris-tooltip="Close"
               onClick={closeAnimated}
             >
               <X size={18} aria-hidden="true" />

@@ -11,12 +11,12 @@ import { ApprovalBroker } from "#src/node/approval-broker.ts";
 import type { ExecutionTarget } from "#src/node/seatbelt-target.ts";
 import {
   BRAIN_DOC_NAMES,
-  createBrainRouter,
   listBrainDocs,
   readBrainSkill,
   restoreBrainDoc,
   saveBrainDoc,
-} from "#src/server/router-brain.ts";
+} from "#src/brain/files/brain-files.ts";
+import { createBrainRouter } from "#src/server/router-brain.ts";
 import { irisTrpc } from "#src/server/router-helpers.ts";
 import { createFixtureStore, useTempDirFactory } from "#src/test-helpers.ts";
 

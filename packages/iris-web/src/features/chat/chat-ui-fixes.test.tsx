@@ -1,3 +1,4 @@
+import type { ActiveBranchEntry } from "@shepherdjerred/iris-protocol/branch";
 import type { IrisMessage } from "@shepherdjerred/iris-protocol/messages";
 import { SafeMarkdown } from "@shepherdjerred/iris-ui/markdown";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -11,6 +12,10 @@ import {
   humanizeUrlSlug,
 } from "#src/features/chat/format/source-labels.ts";
 import { resolveHeroSource } from "#src/features/chat/image-lightbox.tsx";
+import {
+  canRegenerateAssistantEntry,
+  getConsecutiveAssistantDivider,
+} from "#src/features/chat/format/message-dividers.ts";
 
 function makeAssistantMessage(
   overrides: Partial<IrisMessage> & { readonly errorText?: string } = {},
@@ -176,5 +181,68 @@ describe("ImageLightbox resolveHeroSource safety", () => {
     };
     expect(resolveHeroSource(null, fakeDialog)).toBeNull();
     expect(resolveHeroSource(undefined, fakeDialog)).toBeNull();
+  });
+});
+
+function makeEntry(message: IrisMessage): ActiveBranchEntry {
+  return {
+    message,
+    siblingIds: [message.id],
+    siblingIndex: 0,
+    siblingCount: 1,
+  };
+}
+
+describe("consecutive assistant & heartbeat message presentation", () => {
+  const userMsg = makeAssistantMessage({
+    id: "u-1",
+    localKey: "u-1",
+    role: "user",
+    parentMessageId: null,
+    seq: 1,
+  });
+  const replyMsg = makeAssistantMessage({
+    id: "a-1",
+    localKey: "a-1",
+    parentMessageId: "u-1",
+    seq: 2,
+  });
+  const heartbeatMsg = makeAssistantMessage({
+    id: "hb-1",
+    localKey: "hb-1",
+    source: "heartbeat",
+    parentMessageId: "a-1",
+    seq: 3,
+  });
+  const followUpMsg = makeAssistantMessage({
+    id: "a-2",
+    localKey: "a-2",
+    source: "web",
+    parentMessageId: "hb-1",
+    seq: 4,
+  });
+  const entries = [
+    makeEntry(userMsg),
+    makeEntry(replyMsg),
+    makeEntry(heartbeatMsg),
+    makeEntry(followUpMsg),
+  ];
+
+  test("adds Follow-up divider only between consecutive non-heartbeat assistant turns", () => {
+    expect(getConsecutiveAssistantDivider(entries, 0)).toBeNull();
+    expect(getConsecutiveAssistantDivider(entries, 1)).toBeNull();
+    // Heartbeat messages render inside their own framed card instead of a divider line.
+    expect(getConsecutiveAssistantDivider(entries, 2)).toBeNull();
+    const divider = getConsecutiveAssistantDivider(entries, 3);
+    expect(divider).not.toBeNull();
+    expect(divider?.label).toBe("Follow-up");
+    expect(divider?.time).not.toBeNull();
+  });
+
+  test("allows Regenerate only for non-heartbeat assistant replies to a user message", () => {
+    expect(canRegenerateAssistantEntry(entries, 0)).toBe(false);
+    expect(canRegenerateAssistantEntry(entries, 1)).toBe(true);
+    expect(canRegenerateAssistantEntry(entries, 2)).toBe(false);
+    expect(canRegenerateAssistantEntry(entries, 3)).toBe(false);
   });
 });

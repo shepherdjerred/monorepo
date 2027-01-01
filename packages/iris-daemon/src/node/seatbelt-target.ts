@@ -1,13 +1,19 @@
-import { access, mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
 import { artifactsTokenEnv } from "#src/node/artifacts-client.ts";
 import {
+  resolveRuntimeShellPaths,
+  runManagedProcess,
+  spawnDetachedProcess,
+  type ExecResult,
+  type RuntimeShellPaths,
+} from "#src/node/exec-process.ts";
+import {
   startEgressProxy,
   type EgressProxy,
 } from "#src/node/sandbox/egress-proxy.ts";
-import { runManagedProcess, type ExecResult } from "#src/node/exec-process.ts";
 import { ExecTokenRegistry } from "#src/node/sandbox/exec-tokens.ts";
 import {
   createSiteAccess,
@@ -19,43 +25,6 @@ import {
   sandboxDirs,
 } from "#src/node/sandbox/seatbelt-profile.ts";
 
-const HOMEBREW_GNU_PACKAGES = [
-  "coreutils",
-  "findutils",
-  "gnu-sed",
-  "grep",
-  "gnu-tar",
-  "gnu-which",
-  "gawk",
-] as const;
-
-async function pathExists(targetPath: string): Promise<boolean> {
-  try {
-    await access(targetPath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function resolveModernBash(): Promise<string> {
-  for (const candidate of ["/opt/homebrew/bin/bash", "/usr/local/bin/bash"]) {
-    if (await pathExists(candidate)) return candidate;
-  }
-  return "/bin/bash";
-}
-
-async function resolveGnuBinDirs(): Promise<readonly string[]> {
-  const dirs: string[] = [];
-  for (const pkg of HOMEBREW_GNU_PACKAGES) {
-    for (const prefix of ["/opt/homebrew/opt", "/usr/local/opt"]) {
-      const candidate = path.join(prefix, pkg, "libexec", "gnubin");
-      if (await pathExists(candidate)) dirs.push(candidate);
-    }
-  }
-  return dirs;
-}
-
 export type ExecOptions = {
   readonly sessionId: string;
   readonly sessionDir?: string;
@@ -65,6 +34,7 @@ export type ExecOptions = {
   readonly detached?: boolean;
   readonly detachedLogPath?: string;
   readonly delegateDepth?: number;
+  readonly allowBrainWrites?: boolean;
   readonly signal?: AbortSignal;
   readonly onChunk?: (stream: "stdout" | "stderr", chunk: string) => void;
 };
@@ -101,10 +71,7 @@ export function resolveSeatbeltSessionDir(
 function buildSanitizedEnv(
   config: IrisDaemonConfig,
   options: ExecOptions,
-  runtimePaths: {
-    readonly bashBin: string;
-    readonly gnuDirs: readonly string[];
-  },
+  runtimePaths: RuntimeShellPaths,
   confinement: {
     readonly sessionDir: string | undefined;
     readonly token: string;
@@ -192,10 +159,7 @@ export class LocalJobsSeatbeltTarget implements ExecutionTarget {
   private proxy: Promise<EgressProxy> | null = null;
   private lockdown: Promise<string | null> | null = null;
   private checkState: SandboxState = "unchecked";
-  private runtimePaths: {
-    readonly bashBin: string;
-    readonly gnuDirs: readonly string[];
-  } | null = null;
+  private runtimePaths: RuntimeShellPaths | null = null;
 
   constructor(
     config: IrisDaemonConfig,
@@ -245,16 +209,9 @@ export class LocalJobsSeatbeltTarget implements ExecutionTarget {
     return this.checkState;
   }
 
-  private async ensureRuntimePaths(): Promise<{
-    readonly bashBin: string;
-    readonly gnuDirs: readonly string[];
-  }> {
+  private async ensureRuntimePaths(): Promise<RuntimeShellPaths> {
     if (this.runtimePaths !== null) return this.runtimePaths;
-    const [bashBin, gnuDirs] = await Promise.all([
-      resolveModernBash(),
-      resolveGnuBinDirs(),
-    ]);
-    this.runtimePaths = { bashBin, gnuDirs };
+    this.runtimePaths = await resolveRuntimeShellPaths();
     return this.runtimePaths;
   }
 
@@ -280,6 +237,31 @@ export class LocalJobsSeatbeltTarget implements ExecutionTarget {
     return this.run(innerArgv, options);
   }
 
+  private async prepareSandboxRunDirs(
+    resolvedSessionDir: string | undefined,
+    allowBrainWrites: boolean,
+  ): Promise<string | undefined> {
+    const scratchDir =
+      resolvedSessionDir === undefined
+        ? undefined
+        : path.join(resolvedSessionDir, "scratch");
+    const { tmp, cache } = sandboxDirs(this.config.irisHome);
+    const dirs: Promise<unknown>[] = [
+      mkdir(tmp, { recursive: true, mode: 0o700 }),
+      mkdir(cache, { recursive: true, mode: 0o700 }),
+    ];
+    if (scratchDir !== undefined) {
+      dirs.push(mkdir(scratchDir, { recursive: true }));
+    }
+    if (allowBrainWrites) {
+      dirs.push(
+        mkdir(path.join(this.config.irisHome, "skills"), { recursive: true }),
+      );
+    }
+    await Promise.all(dirs);
+    return scratchDir;
+  }
+
   /** Runs a command in the sandbox without waiting for the check, for the check itself. */
   async run(
     innerArgv: readonly string[],
@@ -289,18 +271,12 @@ export class LocalJobsSeatbeltTarget implements ExecutionTarget {
     const timeoutMs = options.timeoutMs ?? 60_000;
     const runtimePaths = await this.ensureRuntimePaths();
     const resolvedSessionDir = resolveSeatbeltSessionDir(this.config, options);
-    const scratchDir =
-      resolvedSessionDir === undefined
-        ? undefined
-        : path.join(resolvedSessionDir, "scratch");
-    if (scratchDir !== undefined) {
-      await mkdir(scratchDir, { recursive: true });
-    }
-    const { tmp, cache } = sandboxDirs(this.config.irisHome);
-    await Promise.all([
-      mkdir(tmp, { recursive: true, mode: 0o700 }),
-      mkdir(cache, { recursive: true, mode: 0o700 }),
-    ]);
+    const allowBrainWrites =
+      options.allowBrainWrites ?? (options.delegateDepth ?? 0) === 0;
+    const scratchDir = await this.prepareSandboxRunDirs(
+      resolvedSessionDir,
+      allowBrainWrites,
+    );
     const cwd = options.cwd ?? scratchDir ?? this.config.workspaceDir;
     const proxy = await this.ensureProxy();
     const { token, revoke } = this.execTokens.issue({
@@ -321,37 +297,22 @@ export class LocalJobsSeatbeltTarget implements ExecutionTarget {
             await buildSeatbeltProfile(this.config, {
               sessionDir: resolvedSessionDir,
               proxyPort: proxy.port,
+              allowBrainWrites,
             }),
           ]
         : [];
 
     if (options.detached === true && options.detachedLogPath !== undefined) {
-      await writeFile(options.detachedLogPath, "", "utf8");
-      const argv = [
-        ...sandboxPrefix,
-        runtimePaths.bashBin,
-        "-c",
-        'exec >"$IRIS_DETACHED_LOG" 2>&1; exec "$@"',
-        "--",
-        ...innerArgv,
-      ];
-      const proc = Bun.spawn(argv, {
+      return spawnDetachedProcess({
+        sandboxPrefix,
+        bashBin: runtimePaths.bashBin,
+        innerArgv,
         cwd,
         env,
-        stdin: "ignore",
-        stdout: "ignore",
-        stderr: "ignore",
-        windowsHide: true,
+        logPath: options.detachedLogPath,
+        startedAt: started,
         onExit: revoke,
       });
-      proc.unref();
-      return {
-        exitCode: 0,
-        stdout: `Started detached sandboxed process (pid=${String(proc.pid)})\nLog: ${options.detachedLogPath}`,
-        stderr: "",
-        durationMs: Date.now() - started,
-        timedOut: false,
-      };
     }
 
     try {

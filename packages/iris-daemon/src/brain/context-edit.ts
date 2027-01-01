@@ -6,10 +6,12 @@ import {
   irisMessageToContextEntry,
   type ContextEntry,
 } from "#src/brain/context-format.ts";
-import { getModelContextLimits } from "#src/brain/context-pricing.ts";
+import {
+  estimateProjectedInputTokens,
+  getModelContextLimits,
+} from "#src/brain/context-pricing.ts";
 import {
   compactOlderEntries,
-  estimateProjectedInputTokens,
   mergeDiskContext,
   readContextMeta,
   writeContextPair,
@@ -28,6 +30,7 @@ export type ContextInspectorEntry = {
 };
 
 export type ContextSnapshot = {
+  readonly modelId: string;
   readonly entries: readonly ContextInspectorEntry[];
   readonly activeMessageIds: readonly string[];
   readonly estimatedTokens: number;
@@ -38,6 +41,12 @@ export type ContextSnapshot = {
   readonly xlInputMultiplier: number | null;
   readonly xlOutputMultiplier: number | null;
   readonly autoCompactAtTokens: number;
+  readonly turnCount: number;
+  readonly chatCostUsd: number;
+  readonly totalInputTokens: number;
+  readonly totalCachedInputTokens: number;
+  readonly totalOutputTokens: number;
+  readonly totalReasoningTokens: number;
 };
 
 export type ContextMutationResult = {
@@ -107,8 +116,25 @@ export async function inspectSessionContext(options: {
     };
   });
 
+  let totalInputTokens = 0;
+  let totalCachedInputTokens = 0;
+  let totalOutputTokens = 0;
+  let totalReasoningTokens = 0;
+  let branchCostUsd = 0;
+  let assistantTurns = 0;
+  for (const msg of options.branchMessages) {
+    if (msg.role !== "assistant" || msg.metadata === undefined) continue;
+    assistantTurns += 1;
+    totalInputTokens += msg.metadata.inputTokens ?? 0;
+    totalCachedInputTokens += msg.metadata.cachedInputTokens ?? 0;
+    totalOutputTokens += msg.metadata.outputTokens ?? 0;
+    totalReasoningTokens += msg.metadata.reasoningTokens ?? 0;
+    branchCostUsd += msg.metadata.costUsd ?? 0;
+  }
+
   const estimatedTokens = estimateEntriesTokens(entries);
   return {
+    modelId: options.modelId,
     entries: items,
     activeMessageIds,
     estimatedTokens,
@@ -119,6 +145,14 @@ export async function inspectSessionContext(options: {
     xlInputMultiplier: limits.xlInputMultiplier,
     xlOutputMultiplier: limits.xlOutputMultiplier,
     autoCompactAtTokens: limits.autoCompactAtTokens,
+    turnCount: Math.max(meta.turnCount, assistantTurns),
+    chatCostUsd: Number(
+      Math.max(meta.cumulativeCostUsd, branchCostUsd).toFixed(6),
+    ),
+    totalInputTokens,
+    totalCachedInputTokens,
+    totalOutputTokens,
+    totalReasoningTokens,
   };
 }
 

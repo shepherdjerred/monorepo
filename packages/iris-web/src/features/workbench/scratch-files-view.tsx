@@ -1,20 +1,48 @@
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { File, FileCode2, FileText, FolderOpen, RotateCw } from "lucide-react";
+import {
+  File,
+  FileCode2,
+  FileSpreadsheet,
+  FileText,
+  Film,
+  FolderOpen,
+  GitBranch,
+  Image as ImageIcon,
+  MapPin,
+  Music,
+  RotateCw,
+} from "lucide-react";
 import { useState } from "react";
 import {
   ScratchErrorState,
   ScratchPreviewPane,
 } from "#src/features/workbench/scratch-file-preview.tsx";
 import {
+  classifyScratchPreviewKind,
   formatScratchBytes,
-  isMarkdownScratchFile,
+  isDirectMediaPreviewKind,
   pickDefaultScratchPath,
   splitFileExtension,
   type ScratchFileSummary,
 } from "#src/features/workbench/scratch-files-helpers.ts";
 import { useTRPC } from "#src/sync/trpc.ts";
+
+const SCRATCH_KIND_ICON = {
+  image: ImageIcon,
+  video: Film,
+  audio: Music,
+  csv: FileSpreadsheet,
+  markdown: FileText,
+  mermaid: GitBranch,
+  geojson: MapPin,
+  pdf: FileText,
+  binary: File,
+  html: FileCode2,
+  json: FileCode2,
+  text: FileCode2,
+} as const;
 
 function ScratchFilePicker(p: {
   readonly files: readonly ScratchFileSummary[];
@@ -34,7 +62,7 @@ function ScratchFilePicker(p: {
           type="button"
           className="iris-ui-util-btn"
           aria-label="Refresh workspace files"
-          title="Refresh workspace files"
+          data-iris-tooltip="Refresh workspace files"
           onClick={p.onRefresh}
         >
           <RotateCw
@@ -47,11 +75,11 @@ function ScratchFilePicker(p: {
       <ul className="iris-scratch-list" aria-label="Workspace files">
         {p.files.map((file) => {
           const [stem, ext] = splitFileExtension(file.relativePath);
-          const Icon = file.isBinary
-            ? File
-            : isMarkdownScratchFile(file.relativePath)
-              ? FileText
-              : FileCode2;
+          const kind = classifyScratchPreviewKind(
+            file.relativePath,
+            file.isBinary,
+          );
+          const Icon = SCRATCH_KIND_ICON[kind];
           const active = file.relativePath === p.selectedPath;
           return (
             <li key={file.relativePath}>
@@ -69,7 +97,10 @@ function ScratchFilePicker(p: {
                     aria-hidden="true"
                     className="iris-scratch-icon"
                   />
-                  <span className="iris-scratch-path" title={file.relativePath}>
+                  <span
+                    className="iris-scratch-path"
+                    data-iris-tooltip={file.relativePath}
+                  >
                     <span className="iris-scratch-path-stem">{stem}</span>
                     {ext}
                   </span>
@@ -110,18 +141,26 @@ export function ScratchFilesView({
       : pickDefaultScratchPath(files, initialPath);
   const selectedEntry =
     files.find((f) => f.relativePath === selectedPath) ?? null;
+  const selectedIsDirectMedia =
+    selectedEntry !== null &&
+    isDirectMediaPreviewKind(
+      classifyScratchPreviewKind(
+        selectedEntry.relativePath,
+        selectedEntry.isBinary,
+      ),
+    );
 
   const readQuery = useQuery({
     ...trpc.sessions.readScratchFile.queryOptions({
       sessionId,
       relativePath: selectedPath ?? "",
     }),
-    enabled: selectedPath !== null && selectedEntry?.isBinary !== true,
+    enabled: selectedPath !== null && !selectedIsDirectMedia,
   });
 
   const handleRefresh = () => {
     void listQuery.refetch();
-    if (selectedPath !== null && selectedEntry?.isBinary !== true) {
+    if (selectedPath !== null && !selectedIsDirectMedia) {
       void readQuery.refetch();
     }
   };

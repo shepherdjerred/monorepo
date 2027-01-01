@@ -3,16 +3,20 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowDown } from "lucide-react";
 import { useEffect, type ReactNode, type RefObject } from "react";
 import {
+  canRegenerateAssistantEntry,
+  getConsecutiveAssistantDivider,
+  getDateDividerForIndex,
+} from "#src/features/chat/format/message-dividers.ts";
+import {
   useStableHtmlRevisions,
   useStickyVirtualization,
 } from "#src/features/chat/message-list-hooks.ts";
 import {
-  getDateDividerForIndex,
   MessageRow,
   type MessageRowSharedProps,
 } from "#src/features/chat/message-row.tsx";
 import type { ChatStatusIndicator } from "#src/features/chat/format/chat-status.ts";
-import { IrisMark } from "#src/features/shell/menu-hooks.tsx";
+import { WelcomeHero } from "#src/features/chat/welcome/welcome-hero.tsx";
 import {
   prefersReducedMotion,
   useTranscriptScroll,
@@ -76,13 +80,6 @@ export function ChatLoadingSkeleton() {
   );
 }
 
-export function emptyGreeting(kind: "home" | "topic", clockMs: number): string {
-  if (kind === "home") return "Home";
-  const hour = new Date(clockMs).getHours();
-  if (hour < 12) return "Good morning, Jerred";
-  return hour < 17 ? "Good afternoon, Jerred" : "Good evening, Jerred";
-}
-
 function VirtualizedList(props: ListProps) {
   "use no memo";
   const virtualizer = useVirtualizer({
@@ -138,10 +135,9 @@ function VirtualizedList(props: ListProps) {
             ref={virtualizer.measureElement}
             style={{
               position: "absolute",
-              top: 0,
+              top: `${String(vItem.start)}px`,
               left: 0,
               width: "100%",
-              transform: `translateY(${String(vItem.start)}px)`,
             }}
           >
             {props.renderEntryBody(entry, vItem.index)}
@@ -170,16 +166,14 @@ function StatusFooter({
   );
 }
 
-function TranscriptEntries(props: ListProps & { readonly emptyTitle: string }) {
+function TranscriptEntries(
+  props: ListProps & {
+    readonly sessionKind: "home" | "topic";
+    readonly clockMs: number;
+  },
+) {
   if (props.entries.length === 0) {
-    return (
-      <div className="iris-hero">
-        <h2 className="iris-hero-greeting">
-          <IrisMark size={30} />
-          <span>{props.emptyTitle}</span>
-        </h2>
-      </div>
-    );
+    return <WelcomeHero kind={props.sessionKind} clockMs={props.clockMs} />;
   }
   if (props.isVirtualized) return <VirtualizedList {...props} />;
   const deferBeforeIdx =
@@ -253,6 +247,12 @@ export function MessageList(
   }
   const renderEntryBody = (entry: ActiveBranchEntry, index: number) => {
     const dateLabel = getDateDividerForIndex(entries, index, clockMs);
+    const showUnread = index === firstUnreadIdx;
+    const turnDivider =
+      dateLabel === null && !showUnread
+        ? getConsecutiveAssistantDivider(entries, index)
+        : null;
+    const followsAssistant = entries[index - 1]?.message.role === "assistant";
     return (
       <>
         {dateLabel !== null && (
@@ -260,7 +260,7 @@ export function MessageList(
             <span>{dateLabel}</span>
           </div>
         )}
-        {index === firstUnreadIdx && (
+        {showUnread && (
           <div className="iris-unread-divider" role="separator">
             <span>New since last read</span>
             <button
@@ -272,10 +272,21 @@ export function MessageList(
             </button>
           </div>
         )}
+        {turnDivider !== null && (
+          <div className="iris-turn-divider" role="separator">
+            <span data-iris-tooltip={turnDivider.fullTime ?? undefined}>
+              {turnDivider.time === null
+                ? turnDivider.label
+                : `${turnDivider.label} · ${turnDivider.time}`}
+            </span>
+          </div>
+        )}
         <MessageRow
           entry={entry}
           {...rowProps}
           isLast={index === lastAssistantIdx}
+          canRegenerate={canRegenerateAssistantEntry(entries, index)}
+          followsAssistant={followsAssistant}
           liveToolTail={
             entry.message.status === "streaming"
               ? liveToolTail
@@ -297,7 +308,8 @@ export function MessageList(
           <TranscriptEntries
             entries={entries}
             isVirtualized={isVirtualized}
-            emptyTitle={emptyGreeting(rowProps.sessionKind, clockMs)}
+            sessionKind={rowProps.sessionKind}
+            clockMs={clockMs}
             firstUnreadIdx={firstUnreadIdx}
             highlightIndex={highlightIndex}
             activeHighlightId={activeHighlightId}
@@ -318,7 +330,7 @@ export function MessageList(
         aria-hidden={!scroll.detached}
         tabIndex={scroll.detached ? 0 : -1}
         aria-label={isStreaming ? "Jump to new output" : "Scroll to bottom"}
-        title={isStreaming ? "New output" : "Scroll to bottom"}
+        data-iris-tooltip={isStreaming ? "New output" : "Scroll to bottom"}
         onClick={scroll.scrollToBottom}
       >
         <ArrowDown size={15} aria-hidden="true" />

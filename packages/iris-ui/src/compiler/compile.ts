@@ -70,12 +70,15 @@ function hasTopLevelReturn(source: string): boolean {
   return false;
 }
 
+const JS_GLOBAL_COMPONENT_NAMES = new Set(["Math", "Map"]);
+
 function wrapSourceBody(source: string): string {
   const normalized = normalizeExportDefault(source.trim());
   const body = hasTopLevelReturn(normalized)
     ? normalized
     : `return (\n${normalized}\n);`;
   const componentBindings = [...ALLOWED_UI_COMPONENT_SET]
+    .filter((name) => !JS_GLOBAL_COMPONENT_NAMES.has(name))
     .map((name) => `const ${name} = "${name}";`)
     .join("\n");
 

@@ -103,7 +103,7 @@ function ToolLogBody({
           }
           aria-label={wrapped ? "Disable line wrap" : "Enable line wrap"}
           aria-pressed={wrapped}
-          title={wrapped ? "Disable line wrap" : "Enable line wrap"}
+          data-iris-tooltip={wrapped ? "Disable line wrap" : "Enable line wrap"}
           onClick={() => {
             setWrapped((prev) => !prev);
           }}
@@ -274,7 +274,9 @@ export function WorkbenchObsidianDiffView({
             }
             aria-label={wrapped ? "Disable line wrap" : "Enable line wrap"}
             aria-pressed={wrapped}
-            title={wrapped ? "Disable line wrap" : "Enable line wrap"}
+            data-iris-tooltip={
+              wrapped ? "Disable line wrap" : "Enable line wrap"
+            }
             onClick={() => {
               setWrapped((prev) => !prev);
             }}

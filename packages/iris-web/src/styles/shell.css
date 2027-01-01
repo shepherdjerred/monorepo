@@ -248,7 +248,7 @@
   overscroll-behavior: contain;
 }
 
-/* Whisper-quiet borderless TopBar */
+/* TopBar with crisp hairline separation */
 .iris-topbar {
   display: flex;
   align-items: center;
@@ -256,11 +256,8 @@
   gap: 0.75rem;
   height: 52px;
   padding: 0 1.25rem;
-  background: linear-gradient(
-    to bottom,
-    var(--bg-canvas) 76%,
-    color-mix(in srgb, var(--bg-canvas) 0%, transparent)
-  );
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--border);
   flex: 0 0 auto;
   z-index: 10;
 }

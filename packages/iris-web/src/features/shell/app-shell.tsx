@@ -1,43 +1,28 @@
-import { useCallback, type CSSProperties, type ReactNode } from "react";
-import {
-  MobileDrawer,
-  MobileDrawerEdgeSwipe,
-} from "#src/features/mobile/mobile-drawer.tsx";
-import {
-  useIsCompactViewport,
-  useVisualViewportCssVar,
-} from "#src/features/mobile/mobile-hooks.ts";
-import { PwaStatusBanners } from "#src/features/mobile/pwa-banners.tsx";
+import { useCallback, type ReactNode } from "react";
+import { useVisualViewportCssVar } from "#src/features/mobile/mobile-hooks.ts";
 import { ToastStack } from "#src/features/mobile/toast-stack.tsx";
 import {
   useIosNavigation,
   type NavigateSession,
 } from "#src/features/mobile/use-ios-navigation.ts";
 import type { ChatActionHandlers } from "#src/features/shell/chat-actions-menu.tsx";
-import {
-  MacOsPromptBanner,
-  useMacOsPromptAlerts,
-} from "#src/features/shell/macos-prompt-banner.tsx";
+import { IrisTooltipHost } from "#src/features/shell/iris-tooltip.tsx";
+import { useMacOsPromptAlerts } from "#src/features/shell/macos-prompt-banner.tsx";
 import { ShellActionsProvider } from "#src/features/shell/shell-actions-context.tsx";
 import { ShellDialogs } from "#src/features/shell/shell-dialogs.tsx";
-import { SidebarNav } from "#src/features/shell/sidebar-nav.tsx";
-import { TopBar } from "#src/features/shell/top-bar.tsx";
+import { ShellMainLayout } from "#src/features/shell/sidebar/shell-main-layout.tsx";
+import { useShellModalState } from "#src/features/shell/sidebar/use-shell-modal-state.ts";
+import { useTagMutations } from "#src/features/shell/tags/use-tag-mutations.ts";
 import { useChatManagementMutations } from "#src/features/shell/use-chat-management.ts";
 import {
   useApprovalDocumentTitle,
   useDraftSessionIds,
   useGlobalShortcuts,
-  useShellModalState,
   useShellQueries,
   useShellSlashEvents,
 } from "#src/features/shell/use-shell-queries.ts";
 import { WorkbenchProvider } from "#src/features/workbench/workbench-context.tsx";
-import { WorkbenchPanel } from "#src/features/workbench/workbench-panel.tsx";
 import { useStatusAnnouncements } from "#src/sync/announcer.ts";
-
-type SidebarWidthStyle = CSSProperties & {
-  readonly "--sidebar-width": string;
-};
 
 function closeFlag(setter: (value: boolean) => void): () => void {
   return setter.bind(undefined, false);
@@ -73,172 +58,15 @@ function LiveStatusRegions(props: {
   );
 }
 
-function ShellMainLayout(props: {
-  readonly activeSessionId: string;
-  readonly nativeNavigationRef: ReturnType<typeof useIosNavigation>;
-  readonly pageTitle: string;
-  readonly queries: ReturnType<typeof useShellQueries>;
-  readonly ui: ReturnType<typeof useShellModalState>;
-  readonly draftIds: ReadonlySet<string>;
-  readonly onMarkActiveRead: () => void;
-  readonly onOpenPalette: () => void;
-  readonly onNewChat: () => void;
-  readonly chatActions: ChatActionHandlers;
-  readonly children: ReactNode;
-}) {
-  const { activeSessionId, pageTitle, queries, ui } = props;
-  const isCompact = useIsCompactViewport();
-  const homeSession = queries.sessions.find((s) => s.kind === "home");
-  const topicSessions = queries.sessions.filter((s) => s.kind === "topic");
-  const activeTopic = topicSessions.find((s) => s.id === activeSessionId);
-  const activeSession =
-    activeTopic ?? (activeSessionId === "home" ? homeSession : undefined);
-  const isEmptyTopic = activeSessionId === "new" || activeTopic?.lastSeq === 0;
-  const totalBadgeCount =
-    queries.pendingCount +
-    queries.macosPrompts.length +
-    queries.sessions.reduce((acc, s) => acc + s.unreadCount, 0);
-  const closeSidebar = closeFlag(ui.setSidebarOpen);
-  const openApprovals = ui.setApprovalsOpen.bind(undefined, true);
-
-  const sidebarNode = (
-    <SidebarNav
-      activeSessionId={activeSessionId}
-      homeSession={homeSession}
-      topicSessions={topicSessions}
-      draftIds={props.draftIds}
-      sidebarOpen={ui.sidebarOpen}
-      sidebarCollapsed={ui.sidebarCollapsed}
-      sidebarWidth={ui.sidebarWidth}
-      pendingCount={queries.pendingCount}
-      macosPromptCount={queries.macosPrompts.length}
-      hasKvm={queries.kvmEmbedUrl !== null}
-      vaultUrl={queries.vaultUrl}
-      vaultItemCount={queries.vaultItemCount}
-      onCloseSidebar={closeSidebar}
-      onCollapseSidebar={ui.toggleSidebarCollapsed}
-      onResizeSidebarWidth={ui.setSidebarWidth}
-      onResetSidebarWidth={ui.resetSidebarWidth}
-      onResizeStateChange={ui.setSidebarResizing}
-      onOpenSettings={() => {
-        ui.setSettingsOpen(true);
-      }}
-      onOpenApprovals={openApprovals}
-      onOpenKvm={ui.openKvm}
-      {...props.chatActions}
-    />
-  );
-
-  const shellStyle: SidebarWidthStyle = {
-    "--sidebar-width": `${String(ui.sidebarWidth)}px`,
-  };
-
-  return (
-    <div
-      ref={props.nativeNavigationRef}
-      className="iris-shell"
-      data-sidebar-collapsed={ui.sidebarCollapsed ? "true" : "false"}
-      data-sidebar-resizing={ui.sidebarResizing ? "true" : "false"}
-      style={shellStyle}
-    >
-      {isCompact ? (
-        <>
-          <MobileDrawer open={ui.sidebarOpen} onClose={closeSidebar}>
-            {sidebarNode}
-          </MobileDrawer>
-          <MobileDrawerEdgeSwipe
-            enabled={!ui.sidebarOpen}
-            onOpen={() => {
-              ui.setSidebarOpen(true);
-            }}
-          />
-        </>
-      ) : (
-        sidebarNode
-      )}
-      <div className="iris-main-column">
-        <TopBar
-          activeSessionId={activeSessionId}
-          pageTitle={pageTitle}
-          activeTopic={activeTopic}
-          activeUnreadCount={activeSession?.unreadCount ?? 0}
-          isEmptyTopic={isEmptyTopic}
-          sidebarOpen={ui.sidebarOpen}
-          sidebarCollapsed={ui.sidebarCollapsed}
-          pendingCount={queries.pendingCount}
-          browserTabCount={queries.browserTabs.length}
-          contextTokens={queries.contextTokens}
-          contextXlThreshold={queries.contextXlThreshold}
-          contextNearXl={queries.contextNearXl}
-          billingSummary={queries.billingFooter}
-          onToggleSidebar={() => {
-            ui.setSidebarOpen((prev) => !prev);
-          }}
-          onExpandSidebar={ui.toggleSidebarCollapsed}
-          onMarkActiveRead={props.onMarkActiveRead}
-          onOpenContext={() => {
-            ui.setUsageOpen(true);
-          }}
-          onOpenApprovals={openApprovals}
-          onOpenPalette={props.onOpenPalette}
-          onNewChat={props.onNewChat}
-          chatActions={props.chatActions}
-        />
-        <MacOsPromptBanner
-          prompts={queries.macosPrompts}
-          hasKvm={queries.kvmEmbedUrl !== null}
-          onOpenKvm={ui.openKvm}
-        />
-        <PwaStatusBanners badgeCount={totalBadgeCount} />
-        <div className="iris-workspace-body iris-workspace-split">
-          {props.children}
-          <WorkbenchPanel />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function AppShell({
-  activeSessionId,
-  pageTitle,
+function useAppShellCommandHandlers({
+  ui,
   onNavigateSession,
-  children,
+  runHeartbeat,
 }: {
-  readonly activeSessionId: string;
-  readonly pageTitle: string;
+  readonly ui: ReturnType<typeof useShellModalState>;
   readonly onNavigateSession: NavigateSession;
-  readonly children: ReactNode;
+  readonly runHeartbeat: () => void;
 }) {
-  const ui = useShellModalState();
-  const nativeNavigationRef = useIosNavigation(
-    activeSessionId,
-    onNavigateSession,
-    ui,
-  );
-  const draftIds = useDraftSessionIds();
-  const announcements = useStatusAnnouncements();
-  useVisualViewportCssVar();
-
-  const queries = useShellQueries({
-    activeSessionId,
-    onHeartbeatRun: () => {
-      ui.setSettingsOpen(false);
-      onNavigateSession("home");
-    },
-  });
-  const { heartbeatMutation, markReadMutation } = queries;
-  const runHeartbeat = heartbeatMutation.mutate;
-
-  const chatMutations = useChatManagementMutations({
-    activeSessionId,
-    onNavigateSession,
-    onCloseDialogs: () => {
-      ui.setRenamingSession(null);
-      ui.setDeletingSession(null);
-    },
-  });
-
   const { setPaletteOpen, setSidebarOpen, setSettingsOpen, setShortcutsOpen } =
     ui;
   const handleTogglePalette = useCallback(() => {
@@ -282,6 +110,170 @@ export function AppShell({
     onToggleSidebarCollapsed: ui.toggleSidebarCollapsed,
   });
   useShellSlashEvents({ onRunHeartbeat: handleRunHeartbeat });
+
+  return {
+    handleOpenPalette,
+    handleOpenSettings,
+    handleOpenShortcuts,
+    handleNewChat,
+    handleRunHeartbeat,
+  };
+}
+
+function ConnectedShellDialogs({
+  activeSessionId,
+  queries,
+  ui,
+  chatMutations,
+  tagMutations,
+  chatActions,
+  onNavigateSession,
+  onNewChat,
+  onOpenSettings,
+  onOpenShortcuts,
+  onRunHeartbeat,
+}: {
+  readonly activeSessionId: string;
+  readonly queries: ReturnType<typeof useShellQueries>;
+  readonly ui: ReturnType<typeof useShellModalState>;
+  readonly chatMutations: ReturnType<typeof useChatManagementMutations>;
+  readonly tagMutations: ReturnType<typeof useTagMutations>;
+  readonly chatActions: ChatActionHandlers;
+  readonly onNavigateSession: NavigateSession;
+  readonly onNewChat: () => void;
+  readonly onOpenSettings: () => void;
+  readonly onOpenShortcuts: () => void;
+  readonly onRunHeartbeat: () => void;
+}) {
+  const taggingSession =
+    ui.taggingSessionId === null
+      ? null
+      : (queries.sessions.find((s) => s.id === ui.taggingSessionId) ?? null);
+
+  return (
+    <ShellDialogs
+      activeSessionId={activeSessionId}
+      sessions={queries.sessions}
+      tags={queries.tags}
+      kvmOpen={ui.kvmOpen}
+      kvmRestoreNonce={ui.kvmRestoreNonce}
+      kvmEmbedUrl={queries.kvmEmbedUrl}
+      approvalsOpen={ui.approvalsOpen}
+      targetApprovalId={ui.targetApprovalId}
+      vaultUrl={queries.vaultUrl}
+      paletteOpen={ui.paletteOpen}
+      settingsOpen={ui.settingsOpen}
+      shortcutsOpen={ui.shortcutsOpen}
+      manageTagsOpen={ui.manageTagsOpen}
+      taggingSession={taggingSession}
+      renamingSession={ui.renamingSession}
+      deletingSession={ui.deletingSession}
+      usageOpen={ui.usageOpen}
+      usageExpandGlobal={ui.usageExpandGlobal}
+      renamePending={chatMutations.renameMutation.isPending}
+      deletePending={chatMutations.deleteMutation.isPending}
+      tagPending={tagMutations.pending}
+      chatActions={chatActions}
+      onCloseKvm={closeFlag(ui.setKvmOpen)}
+      onCloseApprovals={ui.closeApprovals}
+      onClosePalette={closeFlag(ui.setPaletteOpen)}
+      onCloseSettings={closeFlag(ui.setSettingsOpen)}
+      onCloseShortcuts={closeFlag(ui.setShortcutsOpen)}
+      onCloseManageTags={closeFlag(ui.setManageTagsOpen)}
+      onCloseChatTags={clearValue(ui.setTaggingSessionId)}
+      onCloseRename={clearValue(ui.setRenamingSession)}
+      onCloseDelete={clearValue(ui.setDeletingSession)}
+      onCloseUsage={ui.closeUsage}
+      onNavigateSession={onNavigateSession}
+      onNewChat={onNewChat}
+      onOpenContext={() => {
+        ui.openUsage();
+      }}
+      onOpenKvm={ui.openKvm}
+      onOpenApprovals={() => {
+        ui.setApprovalsOpen(true);
+      }}
+      onOpenManageTags={() => {
+        ui.setManageTagsOpen(true);
+      }}
+      onOpenSettings={onOpenSettings}
+      onOpenShortcuts={onOpenShortcuts}
+      onRunHeartbeat={onRunHeartbeat}
+      onConfirmRename={(sessionId, title) => {
+        chatMutations.renameMutation.mutate({ sessionId, title });
+      }}
+      onConfirmDelete={(sessionId) => {
+        chatMutations.deleteMutation.mutate(sessionId);
+      }}
+      onCreateTag={(input) => {
+        tagMutations.createTagMutation.mutate(input);
+      }}
+      onUpdateTag={(input) => {
+        tagMutations.updateTagMutation.mutate(input);
+      }}
+      onDeleteTag={(id) => {
+        tagMutations.deleteTagMutation.mutate(id);
+      }}
+      onSetSessionTags={(sessionId, tagIds) => {
+        tagMutations.setSessionTagsMutation.mutate({ sessionId, tagIds });
+      }}
+      onCreateAndApplyTag={(sessionId, input) => {
+        const existing =
+          queries.sessions.find((s) => s.id === sessionId)?.tagIds ?? [];
+        tagMutations.createAndApplyTagMutation.mutate({
+          sessionId,
+          existingTagIds: existing,
+          ...input,
+        });
+      }}
+    />
+  );
+}
+
+export function AppShell({
+  activeSessionId,
+  pageTitle,
+  onNavigateSession,
+  children,
+}: {
+  readonly activeSessionId: string;
+  readonly pageTitle: string;
+  readonly onNavigateSession: NavigateSession;
+  readonly children: ReactNode;
+}) {
+  const ui = useShellModalState();
+  const nativeNavigationRef = useIosNavigation(
+    activeSessionId,
+    onNavigateSession,
+    ui,
+  );
+  const draftIds = useDraftSessionIds();
+  const announcements = useStatusAnnouncements();
+  useVisualViewportCssVar();
+
+  const queries = useShellQueries({
+    activeSessionId,
+    onHeartbeatRun: () => {
+      ui.setSettingsOpen(false);
+      onNavigateSession("home");
+    },
+  });
+  const { heartbeatMutation, markReadMutation } = queries;
+  const chatMutations = useChatManagementMutations({
+    activeSessionId,
+    onNavigateSession,
+    onCloseDialogs: () => {
+      ui.setRenamingSession(null);
+      ui.setDeletingSession(null);
+    },
+  });
+  const tagMutations = useTagMutations();
+  const commands = useAppShellCommandHandlers({
+    ui,
+    onNavigateSession,
+    runHeartbeat: heartbeatMutation.mutate,
+  });
+
   useApprovalDocumentTitle(
     pageTitle,
     queries.pendingCount,
@@ -290,12 +282,11 @@ export function AppShell({
   useMacOsPromptAlerts(queries.macosPrompts, ui.openKvm);
 
   const activeSession = queries.sessions.find((s) => s.id === activeSessionId);
-  const openApprovals = () => {
-    ui.setApprovalsOpen(true);
-  };
-
   const chatActions: ChatActionHandlers = {
     onRenameChat: ui.setRenamingSession,
+    onEditTags: (session) => {
+      ui.setTaggingSessionId(session.id);
+    },
     onTogglePinChat: (session) => {
       chatMutations.pinMutation.mutate({
         sessionId: session.id,
@@ -335,11 +326,18 @@ export function AppShell({
             });
           }
         }}
-        onOpenPalette={handleOpenPalette}
-        onNewChat={handleNewChat}
+        onOpenPalette={commands.handleOpenPalette}
+        onNewChat={commands.handleNewChat}
         chatActions={chatActions}
       >
-        <ShellActionsProvider onOpenApprovals={openApprovals}>
+        <ShellActionsProvider
+          onOpenApprovals={() => {
+            ui.setApprovalsOpen(true);
+          }}
+          onOpenUsage={ui.openUsage}
+          providerLimits={queries.providerLimits}
+          heartbeatLive={queries.heartbeatLive}
+        >
           {children}
         </ShellActionsProvider>
       </ShellMainLayout>
@@ -348,51 +346,21 @@ export function AppShell({
         polite={announcements.polite}
         assertive={announcements.assertive}
       />
-
       <ToastStack />
+      <IrisTooltipHost />
 
-      <ShellDialogs
+      <ConnectedShellDialogs
         activeSessionId={activeSessionId}
-        sessions={queries.sessions}
-        kvmOpen={ui.kvmOpen}
-        kvmRestoreNonce={ui.kvmRestoreNonce}
-        kvmEmbedUrl={queries.kvmEmbedUrl}
-        approvalsOpen={ui.approvalsOpen}
-        targetApprovalId={ui.targetApprovalId}
-        vaultUrl={queries.vaultUrl}
-        paletteOpen={ui.paletteOpen}
-        settingsOpen={ui.settingsOpen}
-        shortcutsOpen={ui.shortcutsOpen}
-        renamingSession={ui.renamingSession}
-        deletingSession={ui.deletingSession}
-        usageOpen={ui.usageOpen}
-        renamePending={chatMutations.renameMutation.isPending}
-        deletePending={chatMutations.deleteMutation.isPending}
+        queries={queries}
+        ui={ui}
+        chatMutations={chatMutations}
+        tagMutations={tagMutations}
         chatActions={chatActions}
-        onCloseKvm={closeFlag(ui.setKvmOpen)}
-        onCloseApprovals={ui.closeApprovals}
-        onClosePalette={closeFlag(ui.setPaletteOpen)}
-        onCloseSettings={closeFlag(ui.setSettingsOpen)}
-        onCloseShortcuts={closeFlag(ui.setShortcutsOpen)}
-        onCloseRename={clearValue(ui.setRenamingSession)}
-        onCloseDelete={clearValue(ui.setDeletingSession)}
-        onCloseUsage={closeFlag(ui.setUsageOpen)}
         onNavigateSession={onNavigateSession}
-        onNewChat={handleNewChat}
-        onOpenContext={() => {
-          ui.setUsageOpen(true);
-        }}
-        onOpenKvm={ui.openKvm}
-        onOpenApprovals={openApprovals}
-        onOpenSettings={handleOpenSettings}
-        onOpenShortcuts={handleOpenShortcuts}
-        onRunHeartbeat={handleRunHeartbeat}
-        onConfirmRename={(sessionId, title) => {
-          chatMutations.renameMutation.mutate({ sessionId, title });
-        }}
-        onConfirmDelete={(sessionId) => {
-          chatMutations.deleteMutation.mutate(sessionId);
-        }}
+        onNewChat={commands.handleNewChat}
+        onOpenSettings={commands.handleOpenSettings}
+        onOpenShortcuts={commands.handleOpenShortcuts}
+        onRunHeartbeat={commands.handleRunHeartbeat}
       />
     </WorkbenchProvider>
   );

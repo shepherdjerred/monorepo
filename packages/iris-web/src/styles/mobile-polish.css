@@ -148,6 +148,7 @@
   .iris-topbar {
     gap: 0.45rem;
     padding: max(0.35rem, env(safe-area-inset-top, 0px)) 0.65rem 0.35rem;
+    border-bottom-color: transparent;
     background: linear-gradient(
       to bottom,
       color-mix(in srgb, var(--bg-canvas) 90%, transparent) 60%,

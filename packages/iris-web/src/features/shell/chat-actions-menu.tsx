@@ -5,6 +5,7 @@ import {
   Pencil,
   Pin,
   PinOff,
+  Tag,
   Trash2,
 } from "lucide-react";
 import {
@@ -23,6 +24,7 @@ import { runScopedViewTransition } from "#src/sync/view-transitions.ts";
 
 export type ChatActionHandlers = {
   readonly onRenameChat: (session: SessionMeta) => void;
+  readonly onEditTags: (session: SessionMeta) => void;
   readonly onTogglePinChat: (session: SessionMeta) => void;
   readonly onToggleArchiveChat: (session: SessionMeta) => void;
   readonly onDeleteChat: (session: SessionMeta) => void;
@@ -53,6 +55,7 @@ export function useScopedChatActions(
   return {
     actions: {
       onRenameChat: raw.onRenameChat,
+      onEditTags: raw.onEditTags,
       onTogglePinChat: (s: SessionMeta) => {
         runScoped(raw.onTogglePinChat, s);
       },
@@ -64,6 +67,9 @@ export function useScopedChatActions(
     sheetChatActions: {
       onRenameChat: (s: SessionMeta) => {
         runSheet(raw.onRenameChat, s, true);
+      },
+      onEditTags: (s: SessionMeta) => {
+        runSheet(raw.onEditTags, s, true);
       },
       onTogglePinChat: (s: SessionMeta) => {
         runSheet(raw.onTogglePinChat, s, false);
@@ -242,6 +248,7 @@ export function ChatContextMenuRegion({
   session,
   children,
   onRenameChat,
+  onEditTags,
   onTogglePinChat,
   onToggleArchiveChat,
   onDeleteChat,
@@ -270,6 +277,19 @@ export function ChatContextMenuRegion({
           >
             <Pencil size={14} aria-hidden="true" />
             <span>Rename</span>
+          </button>
+
+          <button
+            type="button"
+            className="iris-menu-item"
+            onClick={() => {
+              runAction(() => {
+                onEditTags(session);
+              });
+            }}
+          >
+            <Tag size={14} aria-hidden="true" />
+            <span>Tags…</span>
           </button>
 
           {isArchived ? null : (

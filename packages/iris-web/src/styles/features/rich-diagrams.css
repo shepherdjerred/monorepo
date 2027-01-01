@@ -1,0 +1,435 @@
+/* Rich visualizations (part 1): Mermaid, Pan/Zoom Lightbox, SVG Charts, KaTeX Math */
+
+/* ── Mermaid / Chart / Map Card Frame ───────────────────────────────────── */
+
+.iris-mermaid-card,
+.iris-map-card {
+  margin: 0.9rem 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.iris-mermaid-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.45rem 0.72rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-subtle) 65%, var(--bg-surface));
+  font-family: var(--font-ui);
+}
+
+.iris-mermaid-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  font-size: 0.77rem;
+  font-weight: 560;
+  line-height: 1;
+  color: var(--fg-secondary);
+}
+
+.iris-mermaid-label svg {
+  color: var(--accent);
+  display: block;
+  flex-shrink: 0;
+}
+
+.iris-mermaid-streaming {
+  font-weight: 450;
+  color: var(--fg-muted);
+}
+
+.iris-mermaid-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex-wrap: wrap;
+}
+
+.iris-mermaid-card .iris-table-action-btn,
+.iris-map-card .iris-table-action-btn,
+.iris-ui-chart-tools .iris-table-action-btn,
+.iris-ui-stage-header-row .iris-table-action-btn,
+.iris-diagram-lightbox-bar .iris-table-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  height: 26px;
+  padding: 0 0.54rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.iris-table-action-btn svg,
+.iris-diagram-lightbox-controls svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.iris-mermaid-stage {
+  padding: 1.1rem 1rem;
+  overflow-x: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--bg-surface);
+}
+
+.iris-mermaid-svg-host {
+  max-width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.iris-mermaid-svg-host svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.iris-mermaid-loading {
+  padding: 1.5rem 1rem;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--fg-muted);
+}
+
+.iris-mermaid-error-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.iris-mermaid-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  background: color-mix(in srgb, var(--danger) 8%, var(--bg-surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 24%, transparent);
+  color: var(--danger);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.iris-mermaid-error svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.iris-mermaid-error-hint {
+  margin-top: 0.22rem;
+  color: var(--fg-secondary);
+  font-size: 0.77rem;
+}
+
+.iris-mermaid-source {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+/* ── Unified Native <dialog> Pan/Zoom Lightbox ────────────────────────────── */
+
+dialog.iris-diagram-lightbox:modal {
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  width: min(94vw, 1180px);
+  height: min(88vh, 840px);
+  max-width: 94vw;
+  max-height: 88vh;
+  overflow: hidden;
+  box-shadow: var(--shadow-dialog, 0 24px 64px rgba(0, 0, 0, 0.28));
+}
+
+.iris-diagram-lightbox::backdrop {
+  background: rgba(15, 14, 12, 0.62);
+  backdrop-filter: blur(3px);
+}
+
+.iris-diagram-lightbox-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.iris-diagram-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+  flex: 0 0 auto;
+}
+
+.iris-diagram-lightbox-title {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--fg-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iris-diagram-lightbox-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.iris-diagram-lightbox-controls .iris-icon-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iris-lightbox-close-form {
+  display: inline-flex;
+  margin: 0;
+}
+
+.iris-diagram-lightbox-pct {
+  min-width: 3.1rem;
+  text-align: center;
+  font-size: 0.76rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-secondary);
+}
+
+.iris-diagram-lightbox-stage {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-canvas);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.iris-diagram-lightbox-stage:active {
+  cursor: grabbing;
+}
+
+.iris-diagram-lightbox-canvas {
+  transform-origin: center center;
+}
+
+.iris-diagram-lightbox-svg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iris-diagram-lightbox-img {
+  max-width: min(86vw, 1060px);
+  max-height: 74vh;
+  object-fit: contain;
+  display: block;
+}
+
+/* ── Upgraded Charts (uPlot header + SVG Donut & Horizontal Bars) ───────── */
+
+.iris-ui-stage-header.iris-ui-stage-header-row {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-right: 0;
+}
+
+.iris-ui-stage-header-row > div {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.iris-ui-chart-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.iris-ui-chart-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.iris-ui-chart-empty {
+  padding: 1rem;
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--fg-muted);
+}
+
+.iris-svg-donut-layout {
+  display: grid;
+  grid-template-columns: minmax(170px, 210px) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.15rem;
+  padding: 0.65rem 0.25rem;
+}
+
+@media (max-width: 560px) {
+  .iris-svg-donut-layout {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}
+
+.iris-svg-donut {
+  width: 196px;
+  height: 196px;
+  overflow: visible;
+}
+
+.iris-svg-slice {
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+
+.iris-svg-donut-val {
+  fill: var(--fg-primary);
+  font-family: var(--font-ui);
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.iris-svg-donut-sub {
+  fill: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.iris-svg-donut-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  width: 100%;
+}
+
+.iris-svg-donut-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.24rem 0.45rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  transition: background 120ms ease;
+}
+
+.iris-svg-donut-row[data-active="true"],
+.iris-svg-donut-row:hover {
+  background: var(--bg-subtle);
+}
+
+.iris-svg-donut-name {
+  color: var(--fg-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iris-svg-donut-num {
+  color: var(--fg-primary);
+  font-weight: 600;
+}
+
+.iris-svg-donut-pct {
+  color: var(--fg-muted);
+  min-width: 2.3rem;
+  text-align: right;
+  font-size: 0.76rem;
+}
+
+.iris-hbar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.62rem;
+  padding: 0.5rem 0.15rem;
+}
+
+.iris-hbar-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 148px) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 520px) {
+  .iris-hbar-row {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+  }
+}
+
+.iris-hbar-label {
+  font-size: 0.8rem;
+  color: var(--fg-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iris-hbar-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+}
+
+.iris-hbar-track-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.iris-hbar-bar-bg {
+  height: 11px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.iris-hbar-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  min-width: 3px;
+}
+
+.iris-hbar-val {
+  font-size: 0.78rem;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-primary);
+  min-width: 3.4rem;
+  text-align: right;
+}

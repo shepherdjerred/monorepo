@@ -130,11 +130,41 @@ async function subpathRules(
   );
 }
 
+const WRITABLE_BRAIN_DOCS = [
+  "MEMORY.md",
+  "SOUL.md",
+  "HEARTBEAT.md",
+  "PROACTIVE_PREFERENCES.md",
+] as const;
+
+async function buildBrainWriteAllowRules(
+  config: IrisDaemonConfig,
+  allowBrainWrites: boolean,
+): Promise<readonly string[]> {
+  if (!allowBrainWrites) return [];
+  const docAliases = await Promise.all(
+    WRITABLE_BRAIN_DOCS.map((docName) =>
+      resolvePathAliases(path.join(config.irisHome, docName)),
+    ),
+  );
+  const literalRules = [...new Set(docAliases.flat())].map(
+    (alias) => `(allow file-write* (literal "${escapeSb(alias)}"))`,
+  );
+  const skillAliases = await resolvePathAliases(
+    path.join(config.irisHome, "skills"),
+  );
+  const skillRules = skillAliases.map(
+    (alias) => `(allow file-write* (subpath "${escapeSb(alias)}"))`,
+  );
+  return [...literalRules, ...skillRules];
+}
+
 export async function buildSeatbeltProfile(
   config: IrisDaemonConfig,
   options: {
     readonly sessionDir?: string | undefined;
     readonly proxyPort: number;
+    readonly allowBrainWrites?: boolean | undefined;
   },
 ): Promise<string> {
   const home = os.homedir();
@@ -146,8 +176,8 @@ export async function buildSeatbeltProfile(
     dirs.cache,
     ...(sessionDir === "" ? [] : [sessionDir]),
   ];
-  const memory = path.join(config.irisHome, "MEMORY.md");
-  const [hidden, readable, writes, denied, brokerAliases, memoryAliases] =
+  const allowBrainWrites = options.allowBrainWrites ?? true;
+  const [hidden, readable, writes, denied, brokerAliases, brainWriteRules] =
     await Promise.all([
       subpathRules("deny", "file-read*", [
         "/Users",
@@ -168,7 +198,7 @@ export async function buildSeatbeltProfile(
         buildReadDenySubpaths(home, config),
       ),
       resolvePathAliases(config.brokerSocketPath),
-      resolvePathAliases(memory),
+      buildBrainWriteAllowRules(config, allowBrainWrites),
     ]);
 
   return [
@@ -189,11 +219,9 @@ export async function buildSeatbeltProfile(
     ...hidden,
     "(allow file-read-metadata)",
     ...readable,
-    ";; Writes: this chat, the workspace, memory, and private temp and cache folders",
+    ";; Writes: this chat, the workspace, Brain docs/skills, and private temp and cache folders",
     '(allow file-write* (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (subpath "/dev/fd"))',
-    ...memoryAliases.map(
-      (alias) => `(allow file-write* (literal "${escapeSb(alias)}"))`,
-    ),
+    ...brainWriteRules,
     ...writes,
     ";; Image tools and mktemp write randomly named files here whatever TMPDIR says",
     `(allow file-read* file-write* (regex ${RANDOM_TEMP_FILE}))`,

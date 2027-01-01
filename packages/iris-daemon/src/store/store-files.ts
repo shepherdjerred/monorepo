@@ -15,7 +15,10 @@ import {
   applyStreamEvent,
   createInitialSessionStreamState,
 } from "@shepherdjerred/iris-protocol/reducer";
-import type { SessionMeta } from "@shepherdjerred/iris-protocol/sessions";
+import {
+  SessionMetaSchema,
+  type SessionMeta,
+} from "@shepherdjerred/iris-protocol/sessions";
 
 const DEFAULT_SOUL_MD = `# SOUL.md — Iris
 
@@ -303,6 +306,55 @@ export function isHighFrequencyDeltaEvent(event: StreamEvent): boolean {
     event.type === "tool_input_delta" ||
     event.type === "ui_widget_patch"
   );
+}
+
+export async function ensureSessionSubdirs(dir: string): Promise<void> {
+  await mkdir(path.join(dir, "outputs"), { recursive: true });
+  await mkdir(path.join(dir, "attachments"), { recursive: true });
+  await mkdir(path.join(dir, "scratch"), { recursive: true });
+}
+
+export function createHomeSessionMeta(defaultDeepModel: string): SessionMeta {
+  const now = new Date().toISOString();
+  return SessionMetaSchema.parse({
+    id: "home",
+    kind: "home",
+    title: "Iris",
+    slug: "home",
+    modelId: defaultDeepModel,
+    createdAt: now,
+    updatedAt: now,
+  });
+}
+
+export function createTopicSessionMeta(input: {
+  readonly title: string;
+  readonly modelId: string;
+  readonly modelTier: "fast" | "deep";
+  readonly ephemeral: boolean;
+}): SessionMeta {
+  const now = new Date().toISOString();
+  const id = `topic-${crypto.randomUUID().slice(0, 8)}`;
+  const slug = `${now.slice(0, 10)}-${slugifyTitle(input.title)}-${id.slice(-4)}`;
+  return SessionMetaSchema.parse({
+    id,
+    kind: "topic",
+    title: input.title,
+    slug,
+    modelId: input.modelId,
+    modelTier: input.modelTier,
+    ephemeral: input.ephemeral,
+    createdAt: now,
+    updatedAt: now,
+  });
+}
+
+export function assertSafeTopicDir(chatsDir: string, targetDir: string): void {
+  const topicsRoot = path.resolve(chatsDir, "topics");
+  const resolved = path.resolve(targetDir);
+  if (!resolved.startsWith(`${topicsRoot}${path.sep}`)) {
+    throw new Error("Refusing to delete path outside topics directory");
+  }
 }
 
 export async function maybeAppendSessionTranscript(

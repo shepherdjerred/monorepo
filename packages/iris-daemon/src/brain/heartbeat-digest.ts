@@ -12,6 +12,7 @@ import {
   irisPersonalDataDir,
 } from "#src/node/broker-executors.ts";
 import { spawnAndCapture } from "#src/node/spawn-capture.ts";
+import type { FileSqliteSessionStore } from "#src/store/session-store.ts";
 
 export function isWithinHeartbeatHours(now = new Date()): boolean {
   const parts = new Intl.DateTimeFormat("en-US", {
@@ -232,4 +233,49 @@ export async function computeHeartbeatDigestHash(
     watched,
   });
   return createHash("sha256").update(payload).digest("hex");
+}
+
+export async function buildHeartbeatPrompt(
+  config: IrisDaemonConfig,
+  store: Pick<FileSqliteSessionStore, "readPromptDoc">,
+  trigger: "scheduled" | "manual",
+): Promise<string> {
+  const transcriptPath = path.join(config.chatsDir, "home", "transcript.md");
+  const notifiedFile = path.join(
+    config.workspaceDir,
+    "heartbeat-notified.json",
+  );
+  const [rules, prefs, rawTranscript, notifiedJson] = await Promise.all([
+    store.readPromptDoc("HEARTBEAT.md"),
+    store.readPromptDoc("PROACTIVE_PREFERENCES.md"),
+    readFile(transcriptPath, "utf8").catch(() => ""),
+    readFile(notifiedFile, "utf8").catch(() => "{}"),
+  ]);
+  const recentHome = rawTranscript.slice(-2800).trim();
+  const nowPt = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles",
+    dateStyle: "full",
+    timeStyle: "short",
+  }).format(new Date());
+
+  return [
+    `Current Pacific time: ${nowPt}. Trigger: ${trigger}.`,
+    "You are running Iris's proactive heartbeat check on `jobs` (strictly read-only — never send messages, modify calendar/mail/tasks, or delete anything).",
+    `Read \`${config.irisHome}/skills/heartbeat-triage.md\` if needed. Use bare brokered CLI names on PATH (\`msgs\`, \`mail\`, \`cal\`, \`facet\`, \`contacts\`).`,
+    `Dedup state lives at \`${notifiedFile}\` (current contents: \`${notifiedJson.trim().slice(0, 800)}\`). If you surface any new item, update that JSON file so future ticks don't repeat it.`,
+    "If nothing qualifies under HEARTBEAT.md and PROACTIVE_PREFERENCES.md, reply with literally `[SILENT]` and nothing else.",
+    "",
+    "--- HEARTBEAT.md ---",
+    rules.trim(),
+    ...(prefs.trim() === ""
+      ? []
+      : ["", "--- PROACTIVE_PREFERENCES.md ---", prefs.trim()]),
+    ...(recentHome === ""
+      ? []
+      : [
+          "",
+          "--- Recent Iris Home transcript (do not repeat items already mentioned) ---",
+          recentHome,
+        ]),
+  ].join("\n");
 }

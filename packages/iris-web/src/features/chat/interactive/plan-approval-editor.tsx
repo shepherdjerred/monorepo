@@ -48,7 +48,7 @@ export function PlanApprovalEditor(props: PlanApprovalEditorProps) {
                   type="button"
                   className="iris-icon-btn iris-plan-step-remove iris-ic-fixed"
                   aria-label={`Remove step ${String(idx + 1)}`}
-                  title="Remove step"
+                  data-iris-tooltip="Remove step"
                   disabled={isPending}
                   onClick={() => {
                     props.onRemoveStep(step.id);

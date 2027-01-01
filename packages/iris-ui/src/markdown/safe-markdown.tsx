@@ -16,6 +16,7 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { splitMarkdownBlocks } from "#src/markdown/block-scanner.ts";
+import { ChartBlock } from "#src/markdown/chart-block.tsx";
 import {
   buildCitationMap,
   CitationLink,
@@ -26,7 +27,9 @@ import { stripCitationParentheses } from "#src/markdown/citation-parens.ts";
 import { CodeBlockChrome } from "#src/markdown/code-block-chrome.tsx";
 import { parseFirstPartyLink } from "#src/markdown/first-party-links.ts";
 import { healStreamingMarkdownTail } from "#src/markdown/heal-tail.ts";
+import { MapBlock } from "#src/markdown/map-block.tsx";
 import { preprocessMathDelimiters } from "#src/markdown/math-preprocess.ts";
+import { MermaidBlock } from "#src/markdown/mermaid-block.tsx";
 import { remarkSoftBreaks } from "#src/markdown/remark-soft-breaks.ts";
 import { remarkVisibleHtml } from "#src/markdown/remark-visible-html.ts";
 import {
@@ -150,7 +153,7 @@ function renderMarkdownLink({
         rel="noopener noreferrer"
         className="iris-fp-chip"
         data-service={fp.service}
-        title={safeHref}
+        data-iris-tooltip={safeHref}
       >
         <span className="iris-fp-chip-badge">{fp.serviceLabel}</span>
         <span className="iris-fp-chip-label">
@@ -177,6 +180,41 @@ function renderMarkdownLink({
   );
 }
 
+function renderCodeFenceBlock(
+  children: ReactNode,
+  streamingBlock: boolean,
+): ReactNode {
+  if (
+    isValidElement<{
+      readonly className?: string;
+      readonly children?: ReactNode;
+    }>(children)
+  ) {
+    const text = extractNodeText(children.props.children).replace(/\n$/u, "");
+    const langMatch =
+      typeof children.props.className === "string"
+        ? LANG_RE.exec(children.props.className)
+        : null;
+    const lang = langMatch?.[1];
+    const lower = lang?.toLowerCase();
+    if (lower === "mermaid" || lower === "mmd") {
+      return <MermaidBlock code={text} streaming={streamingBlock} />;
+    }
+    if (lower === "chart") {
+      return <ChartBlock code={text} streaming={streamingBlock} />;
+    }
+    if (lower === "map") {
+      return <MapBlock code={text} streaming={streamingBlock} />;
+    }
+    if (lower === "geojson") {
+      return <MapBlock code={text} streaming={streamingBlock} isGeoJson />;
+    }
+    return <CodeBlockView code={text} language={lang} />;
+  }
+  const fallbackText = extractNodeText(children).replace(/\n$/u, "");
+  return <CodeBlockView code={fallbackText} language={undefined} />;
+}
+
 export const MARKDOWN_COMPONENTS: Components = {
   a({ href, children }) {
     return renderMarkdownLink({ href, children, citationMap: undefined });
@@ -185,21 +223,7 @@ export const MARKDOWN_COMPONENTS: Components = {
     return <MarkdownTableView>{children}</MarkdownTableView>;
   },
   pre({ children }) {
-    if (
-      isValidElement<{
-        readonly className?: string;
-        readonly children?: ReactNode;
-      }>(children)
-    ) {
-      const text = extractNodeText(children.props.children).replace(/\n$/u, "");
-      const langMatch =
-        typeof children.props.className === "string"
-          ? LANG_RE.exec(children.props.className)
-          : null;
-      return <CodeBlockView code={text} language={langMatch?.[1]} />;
-    }
-    const fallbackText = extractNodeText(children).replace(/\n$/u, "");
-    return <CodeBlockView code={fallbackText} language={undefined} />;
+    return renderCodeFenceBlock(children, false);
   },
   code({ children }) {
     return <code className="iris-inline-code">{children}</code>;
@@ -208,9 +232,13 @@ export const MARKDOWN_COMPONENTS: Components = {
 
 export function createMarkdownComponents(
   citationMap: ReadonlyMap<string, CitationEntry>,
+  streamingBlock = false,
 ): Components {
   return {
     ...MARKDOWN_COMPONENTS,
+    pre({ children }) {
+      return renderCodeFenceBlock(children, streamingBlock);
+    },
     a({ href, children }) {
       return renderMarkdownLink({ href, children, citationMap });
     },
@@ -312,6 +340,18 @@ export function SafeMarkdown({
         : createMarkdownComponents(citationMap),
     [citationMap],
   );
+  const streamingComponents = useMemo(
+    () =>
+      citationMap.size === 0
+        ? {
+            ...MARKDOWN_COMPONENTS,
+            pre({ children }: { readonly children?: ReactNode }) {
+              return renderCodeFenceBlock(children, true);
+            },
+          }
+        : createMarkdownComponents(citationMap, true),
+    [citationMap],
+  );
   const remarkPlugins = preserveLineBreaks
     ? MARKDOWN_REMARK_PLUGINS_WITH_BREAKS
     : MARKDOWN_REMARK_PLUGINS;
@@ -331,15 +371,15 @@ export function SafeMarkdown({
     <div className="iris-markdown">
       {keyedBlocks.map((entry, idx) => {
         const isTail = idx === keyedBlocks.length - 1;
-        const rendered =
-          streaming && isTail
-            ? healStreamingMarkdownTail(entry.block)
-            : entry.block;
+        const isStreamingTail = streaming && isTail;
+        const rendered = isStreamingTail
+          ? healStreamingMarkdownTail(entry.block)
+          : entry.block;
         return (
           <MarkdownBlock
             key={entry.key}
             content={rendered}
-            components={components}
+            components={isStreamingTail ? streamingComponents : components}
             remarkPlugins={remarkPlugins}
           />
         );

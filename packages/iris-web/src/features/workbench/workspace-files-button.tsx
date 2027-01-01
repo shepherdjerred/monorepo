@@ -32,7 +32,7 @@ export function WorkspaceFilesButton({
       className="iris-quiet-btn iris-scratch-files-btn"
       aria-label={mobile ? label : undefined}
       aria-pressed={isOpen}
-      title={isOpen ? "Close workspace files" : label}
+      data-iris-tooltip={isOpen ? "Close workspace files" : label}
       onClick={() => {
         if (isOpen) {
           closeWorkbench();

@@ -23,8 +23,17 @@ const MAX_TOOL_INPUT_SUMMARY_CHARS = 800;
 const MAX_TOOL_OUTPUT_SUMMARY_CHARS = 4000;
 const BASE64_DATA_URI_RE = /data:[^;\s]+;base64,[A-Za-z0-9+/=]{128,}/gu;
 const RAW_BASE64_BLOB_RE = /^[A-Za-z0-9+/=]{256,}$/u;
+const HARNESS_METER_BLOCK_RE = /<harness-meter>[\s\S]*?<\/harness-meter>\s*/gu;
 
 export const IN_FLIGHT_ENTRY_ID_PREFIX = "in-flight-";
+
+export function wrapHarnessMeter(meterLine: string): string {
+  return `<harness-meter>\n${meterLine}\n</harness-meter>`;
+}
+
+export function stripHarnessMeterBlocks(raw: string): string {
+  return raw.replaceAll(HARNESS_METER_BLOCK_RE, "").trim();
+}
 
 export const ContextImageRefSchema = z.object({
   path: z.string().min(1),
@@ -214,22 +223,34 @@ function extractUserContent(
   content: UserContent,
 ): { readonly plain: string; readonly fallback: string } | null {
   if (typeof content === "string") {
-    const t = content.trim();
+    const t = stripHarnessMeterBlocks(content);
     const m =
-      t.startsWith("[meter] turn=") || t.startsWith("[meter] mid-turn ");
+      t === "" ||
+      t.startsWith("[meter] turn=") ||
+      t.startsWith("[meter] mid-turn ");
     return m ? null : { plain: t, fallback: t };
   }
   const plain: string[] = [];
   const all: string[] = [];
   for (const p of content) {
-    if (p.type === "text" && p.text.trim() !== "") {
-      plain.push(p.text);
-      all.push(p.text);
-    } else if (p.type === "image")
-      all.push(`[Image (${p.mediaType ?? "image"})]`);
-    else if (p.type === "file")
-      all.push(`[File: ${p.filename ?? "file"} (${p.mediaType})]`);
+    switch (p.type) {
+      case "text": {
+        const cleaned = stripHarnessMeterBlocks(p.text);
+        if (cleaned !== "") {
+          plain.push(cleaned);
+          all.push(cleaned);
+        }
+        break;
+      }
+      case "image":
+        all.push(`[Image (${p.mediaType ?? "image"})]`);
+        break;
+      case "file":
+        all.push(`[File: ${p.filename ?? "file"} (${p.mediaType})]`);
+        break;
+    }
   }
+  if (plain.length === 0 && all.length === 0) return null;
   return {
     plain: plain.join("\n\n").trim(),
     fallback: all.join("\n\n").trim(),
@@ -332,4 +353,33 @@ export function modelMessagesToContextEntries(
     }
   }
   return entries;
+}
+
+export function appendTurnMessagesToEntries(
+  entries: ContextEntry[],
+  turnMessages: readonly IrisMessage[] | undefined,
+  assistantMessage: IrisMessage | undefined,
+  sessionDir: string,
+): void {
+  const toAppend =
+    turnMessages !== undefined && turnMessages.length > 0
+      ? turnMessages
+      : assistantMessage === undefined
+        ? []
+        : [assistantMessage];
+  if (toAppend.length > 0) {
+    const kept = entries.filter((entry) => isPersistedEntry(entry));
+    entries.splice(0, entries.length, ...kept);
+  }
+  const existingIds = new Set(
+    entries.map((entry) => entry.id).filter((id) => id !== undefined),
+  );
+  for (const msg of toAppend) {
+    if (existingIds.has(msg.id)) continue;
+    const asEntry = irisMessageToContextEntry(msg, sessionDir);
+    if (asEntry !== null) {
+      entries.push(asEntry);
+      existingIds.add(msg.id);
+    }
+  }
 }

@@ -241,7 +241,7 @@ details:not([open])::details-content {
   container-name: iris-topbar;
   z-index: 20;
   & > .iris-topbar {
-    border-bottom: 1px solid transparent;
+    border-bottom: 1px solid var(--border);
     transition: 180ms ease;
     transition-property: border-color, box-shadow;
   }
