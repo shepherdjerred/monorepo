@@ -299,7 +299,7 @@ public final class TownsPaper {
         List.of(
             new SpawnRegions(server, state, config),
             spawnChunks,
-            new BlockListener(guard, kinds, guestBuilds),
+            new BlockListener(guard, kinds, guestBuilds, services),
             new GuestBuildCleanup(guestBuilds),
             new InteractListener(guard, kinds, locks),
             new EntityListener(guard, drops),

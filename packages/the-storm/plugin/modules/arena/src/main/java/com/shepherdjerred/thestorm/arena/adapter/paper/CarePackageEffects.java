@@ -104,7 +104,7 @@ final class CarePackageEffects {
   void reset() {
     cinders.clear();
     strikes.clear();
-    hounds.forEach(hound -> world.removeTemporaryWolf(hound.wolf()));
+    hounds.forEach(hound -> world.wolves().removeOne(hound.wolf()));
     hounds.clear();
   }
 
@@ -164,7 +164,7 @@ final class CarePackageEffects {
     while (iterator.hasNext()) {
       var hound = iterator.next();
       if (!hound.wolf().isValid() || hound.wolf().isDead() || !now.isBefore(hound.expires())) {
-        world.removeTemporaryWolf(hound.wolf());
+        world.wolves().removeOne(hound.wolf());
         iterator.remove();
       }
     }

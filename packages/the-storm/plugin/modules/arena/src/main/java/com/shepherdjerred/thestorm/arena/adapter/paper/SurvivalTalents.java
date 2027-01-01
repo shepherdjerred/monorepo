@@ -234,7 +234,7 @@ final class SurvivalTalents {
     var population = runner.world().alive() + runner.world().companions();
     if (population + count > runner.map().content().entityCap())
       count = Math.max(0, runner.map().content().entityCap() - population);
-    runner.world().spawnWolves(player, count);
+    runner.world().wolves().spawnPack(player, count);
   }
 
   private boolean rescue(Player player, double health) {
