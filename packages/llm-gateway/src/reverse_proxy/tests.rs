@@ -18,7 +18,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
 use std::path::PathBuf;
 use tokio::net::TcpListener;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Notify};
 use tokio_tungstenite::tungstenite::Message as TungsteniteMessage;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
@@ -27,12 +27,33 @@ pub(super) struct RecordingTelemetry {
     pub(super) turns: Mutex<Vec<CapturedTurn>>,
     pub(super) rejections: Mutex<Vec<(String, Provider, RejectionReason)>>,
     pub(super) fallbacks: Mutex<Vec<FallbackAttempt>>,
+    pub(super) turn_notify: Notify,
+}
+
+impl RecordingTelemetry {
+    pub(super) async fn wait_for_turns(
+        &self,
+        count: usize,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                let notified = self.turn_notify.notified();
+                if self.turns.lock().await.len() >= count {
+                    return;
+                }
+                notified.await;
+            }
+        })
+        .await
+        .map_err(|_| "timed out waiting for recorded turns".into())
+    }
 }
 
 #[async_trait]
 impl TelemetrySink for RecordingTelemetry {
     async fn record_turn(&self, turn: CapturedTurn) {
         self.turns.lock().await.push(turn);
+        self.turn_notify.notify_waiters();
     }
 
     async fn record_quota(&self, _snapshot: QuotaSnapshot) {}
@@ -74,6 +95,31 @@ pub(super) fn test_config(openai_url: String) -> GatewayConfig {
         groq: Some("gsk-real".to_owned()),
     };
     cfg
+}
+
+async fn spawn_reverse_proxy(
+    store: Arc<MemoryStore>,
+    openai_url: String,
+) -> Result<(std::net::SocketAddr, Arc<RecordingTelemetry>), Box<dyn std::error::Error>> {
+    let telemetry = Arc::new(RecordingTelemetry::default());
+    let policy = Arc::new(PolicyEngine::new(store.clone()));
+    let catalog = Arc::new(load_test_catalog()?);
+    let config = Arc::new(test_config(openai_url));
+    let state = Arc::new(ReverseProxyState::new(
+        config,
+        store,
+        policy,
+        catalog,
+        telemetry.clone(),
+    )?);
+
+    let gw_listener = TcpListener::bind("127.0.0.1:0").await?;
+    let gw_addr = gw_listener.local_addr()?;
+    let gw_app = router(state);
+    tokio::spawn(async move {
+        let _ = axum::serve(gw_listener, gw_app).await;
+    });
+    Ok((gw_addr, telemetry))
 }
 
 #[tokio::test]
@@ -152,24 +198,8 @@ async fn sse_passthrough_rewrites_alias_and_captures_usage_and_cost()
         })
         .await?;
 
-    let telemetry = Arc::new(RecordingTelemetry::default());
-    let policy = Arc::new(PolicyEngine::new(store.clone()));
-    let catalog = Arc::new(load_test_catalog()?);
-    let config = Arc::new(test_config(format!("http://{upstream_addr}")));
-    let state = Arc::new(ReverseProxyState::new(
-        config,
-        store.clone(),
-        policy,
-        catalog,
-        telemetry.clone(),
-    )?);
-
-    let gw_listener = TcpListener::bind("127.0.0.1:0").await?;
-    let gw_addr = gw_listener.local_addr()?;
-    let gw_app = router(state);
-    tokio::spawn(async move {
-        let _ = axum::serve(gw_listener, gw_app).await;
-    });
+    let (gw_addr, telemetry) =
+        spawn_reverse_proxy(store.clone(), format!("http://{upstream_addr}")).await?;
 
     let client = reqwest::Client::new();
     let resp = client
@@ -197,8 +227,7 @@ async fn sse_passthrough_rewrites_alias_and_captures_usage_and_cost()
         Some("gpt-6-luna")
     );
 
-    // Give the spawned finalize task a brief moment to record turn & spend
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    telemetry.wait_for_turns(1).await?;
 
     let turns = telemetry.turns.lock().await;
     assert_eq!(turns.len(), 1);
@@ -237,24 +266,8 @@ async fn rejects_unauth_kill_switch_403_and_budget_429() -> Result<(), Box<dyn s
         )
         .await?;
 
-    let telemetry = Arc::new(RecordingTelemetry::default());
-    let policy = Arc::new(PolicyEngine::new(store.clone()));
-    let catalog = Arc::new(load_test_catalog()?);
-    let config = Arc::new(test_config("http://127.0.0.1:9".to_owned()));
-    let state = Arc::new(ReverseProxyState::new(
-        config,
-        store.clone(),
-        policy,
-        catalog,
-        telemetry.clone(),
-    )?);
-
-    let gw_listener = TcpListener::bind("127.0.0.1:0").await?;
-    let gw_addr = gw_listener.local_addr()?;
-    let gw_app = router(state);
-    tokio::spawn(async move {
-        let _ = axum::serve(gw_listener, gw_app).await;
-    });
+    let (gw_addr, telemetry) =
+        spawn_reverse_proxy(store.clone(), "http://127.0.0.1:9".to_owned()).await?;
 
     let client = reqwest::Client::new();
     let url = format!("http://{gw_addr}/openai/v1/chat/completions");
@@ -418,24 +431,8 @@ async fn realtime_ws_bridge_proxies_frames_and_captures_usage()
         )
         .await?;
 
-    let telemetry = Arc::new(RecordingTelemetry::default());
-    let policy = Arc::new(PolicyEngine::new(store.clone()));
-    let catalog = Arc::new(load_test_catalog()?);
-    let config = Arc::new(test_config(format!("http://{upstream_addr}")));
-    let state = Arc::new(ReverseProxyState::new(
-        config,
-        store,
-        policy,
-        catalog,
-        telemetry.clone(),
-    )?);
-
-    let gw_listener = TcpListener::bind("127.0.0.1:0").await?;
-    let gw_addr = gw_listener.local_addr()?;
-    let gw_app = router(state);
-    tokio::spawn(async move {
-        let _ = axum::serve(gw_listener, gw_app).await;
-    });
+    let (gw_addr, telemetry) =
+        spawn_reverse_proxy(store, format!("http://{upstream_addr}")).await?;
 
     let mut req =
         format!("ws://{gw_addr}/openai/v1/realtime?model=gpt-6-luna").into_client_request()?;
@@ -459,7 +456,7 @@ async fn realtime_ws_bridge_proxies_frames_and_captures_usage()
     assert!(second.into_text()?.contains("response.done"));
 
     let _ = client_ws.close(None).await;
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    telemetry.wait_for_turns(1).await?;
 
     let turns = telemetry.turns.lock().await;
     assert_eq!(turns.len(), 1);

@@ -1,29 +1,21 @@
 use axum::Router;
 use axum::http::header::CONTENT_TYPE;
-use axum::response::IntoResponse;
-use axum::routing::{get, post};
-use llm_gateway::admin::{AdminState, router as admin_router};
+use axum::routing::post;
 use llm_gateway::auth::generate_virtual_key;
-use llm_gateway::catalog::ModelCatalog;
-use llm_gateway::config::{GatewayConfig, UpstreamKeys, UpstreamUrls};
+use llm_gateway::config::GatewayConfig;
 use llm_gateway::connect::{ConnectProxy, ConnectProxyState};
 use llm_gateway::db::MemoryStore;
 use llm_gateway::db_usage::SessionUsageQuery;
 use llm_gateway::metrics::TelemetryPipeline;
-use llm_gateway::policy::PolicyEngine;
-use llm_gateway::reverse_proxy::{
-    ReverseProxyState, error_response, router as reverse_proxy_router,
-};
 use llm_gateway::tls::{CertAuthority, INTERCEPTED_HOSTS};
 use llm_gateway::types::{
     BillingMode, BudgetPeriod, CostBasis, CreateVirtualKeyInput, GatewayStore, ModelAlias,
-    Provider, TelemetrySink, TraceQuery, TurnFilter,
+    Provider, TraceQuery, TurnFilter,
 };
 use rustls::RootCertStore;
 use rustls::pki_types::ServerName;
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -33,13 +25,10 @@ use tokio_rustls::TlsConnector;
 
 mod meta_upstream;
 
+mod common;
+
 fn crypto_provider() -> rustls::crypto::CryptoProvider {
     rustls::crypto::aws_lc_rs::default_provider()
-}
-
-fn load_repo_catalog() -> Result<Arc<ModelCatalog>, Box<dyn std::error::Error>> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json");
-    Ok(Arc::new(ModelCatalog::from_file(&path)?))
 }
 
 #[tokio::test]
@@ -74,7 +63,7 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
         let _ = axum::serve(upstream_listener, upstream_app).await;
     });
 
-    let catalog = load_repo_catalog()?;
+    let catalog = common::load_repo_catalog()?;
     let store = Arc::new(MemoryStore::new());
     let (plaintext_key, key_prefix, key_hash) = generate_virtual_key();
     let vk = store
@@ -114,64 +103,10 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
         .upsert_budget(vk.id, BudgetPeriod::Daily, None, 0.0002)
         .await?;
 
-    let mut config = GatewayConfig::from_env()?;
-    config.admin_token = Some("test-admin-secret".to_owned());
-    config.upstream_urls = UpstreamUrls {
-        openai: format!("http://{upstream_addr}"),
-        ..UpstreamUrls::default()
-    };
-    config.upstream_keys = UpstreamKeys {
-        openai: Some("sk-test-upstream-openai".to_owned()),
-        anthropic: None,
-        google: None,
-        groq: None,
-    };
-    let config = Arc::new(config);
-
-    let telemetry = Arc::new(TelemetryPipeline::from_config(&config, store.clone())?);
-    let telemetry_sink: Arc<dyn TelemetrySink> = telemetry.clone();
-    let policy = Arc::new(PolicyEngine::new(store.clone()));
-
-    let proxy_state = Arc::new(ReverseProxyState::new(
-        config.clone(),
-        store.clone(),
-        policy,
-        catalog.clone(),
-        telemetry_sink,
-    )?);
-    let admin_state = Arc::new(AdminState::new(
-        config,
-        store.clone(),
-        store.clone(),
-        catalog,
-    ));
-
-    let metrics_pipeline = telemetry.clone();
-    let app = Router::new()
-        .route(
-            "/metrics",
-            get(move || {
-                let m = metrics_pipeline.clone();
-                async move {
-                    match m.scrape_metrics().await {
-                        Ok(body) => (
-                            [(CONTENT_TYPE, "text/plain; version=0.0.4; charset=utf-8")],
-                            body,
-                        )
-                            .into_response(),
-                        Err(err) => error_response(&err),
-                    }
-                }
-            }),
-        )
-        .merge(admin_router(admin_state))
-        .merge(reverse_proxy_router(proxy_state));
-
-    let gw_listener = TcpListener::bind("127.0.0.1:0").await?;
-    let gw_addr = gw_listener.local_addr()?;
-    tokio::spawn(async move {
-        let _ = axum::serve(gw_listener, app).await;
-    });
+    let config = common::build_test_config(Some(format!("http://{upstream_addr}")))?;
+    let gw = common::spawn_gateway(config, store.clone(), catalog, true, true).await?;
+    let gw_addr = gw.addr;
+    let telemetry = gw.telemetry;
 
     let client = reqwest::Client::new();
     let resp1 = client
@@ -308,7 +243,7 @@ async fn e2e_connect_proxy_captures_muse_quota_and_trace() -> Result<(), Box<dyn
     let config = Arc::new(GatewayConfig::from_env()?);
     let store = Arc::new(MemoryStore::new());
     let telemetry = Arc::new(TelemetryPipeline::from_config(&config, store.clone())?);
-    let catalog = load_repo_catalog()?;
+    let catalog = common::load_repo_catalog()?;
 
     let mut overrides = HashMap::new();
     overrides.insert("api.meta.ai".to_owned(), upstream_addr);

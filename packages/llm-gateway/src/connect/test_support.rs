@@ -8,9 +8,10 @@ use crate::types::{
     SpendEventRecord, SpendSummaryRow, TraceArchiveRow, TraceQuery, VirtualKeyRecord,
 };
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use rcgen::{CertificateParams, DnType, KeyPair};
 use rustls::pki_types::PrivatePkcs8KeyDer;
-use tokio::sync::Mutex as AsyncMutex;
+use tokio::sync::{Mutex as AsyncMutex, Notify};
 use uuid::Uuid;
 
 #[derive(Default)]
@@ -19,15 +20,48 @@ pub(super) struct MockSinkAndStore {
     pub(super) quotas: AsyncMutex<Vec<QuotaSnapshot>>,
     pub(super) spends: AsyncMutex<Vec<SpendEventRecord>>,
     pub(super) unrecorded: std::sync::Mutex<Vec<(String, UnrecordedReason)>>,
+    recorded: Notify,
+}
+
+impl MockSinkAndStore {
+    pub(super) async fn wait_for_turn_and_quota(&self) -> Result<(), Box<dyn std::error::Error>> {
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                let notified = self.recorded.notified();
+                if !self.turns.lock().await.is_empty() && !self.quotas.lock().await.is_empty() {
+                    return;
+                }
+                notified.await;
+            }
+        })
+        .await
+        .map_err(|_| "timed out waiting for turn and quota".into())
+    }
+
+    pub(super) async fn wait_for_spend(&self) -> Result<(), Box<dyn std::error::Error>> {
+        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                let notified = self.recorded.notified();
+                if !self.spends.lock().await.is_empty() {
+                    return;
+                }
+                notified.await;
+            }
+        })
+        .await
+        .map_err(|_| "timed out waiting for spend".into())
+    }
 }
 
 #[async_trait]
 impl TelemetrySink for MockSinkAndStore {
     async fn record_turn(&self, turn: CapturedTurn) {
         self.turns.lock().await.push(turn);
+        self.recorded.notify_waiters();
     }
     async fn record_quota(&self, snapshot: QuotaSnapshot) {
         self.quotas.lock().await.push(snapshot);
+        self.recorded.notify_waiters();
     }
     async fn record_budget_rejected(
         &self,
@@ -132,6 +166,7 @@ impl GatewayStore for MockSinkAndStore {
     }
     async fn record_spend(&self, event: SpendEventRecord) -> Result<(), GatewayError> {
         self.spends.lock().await.push(event);
+        self.recorded.notify_waiters();
         Ok(())
     }
     async fn summarize_spend(

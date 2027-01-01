@@ -129,8 +129,6 @@ fn non_empty_param(raw: Option<String>) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use crate::admin::tests::test_catalog;
-    use crate::admin::{AdminState, router};
     use crate::config::GatewayConfig;
     use crate::db::MemoryStore;
     use crate::db_usage::SessionUsageSummary;
@@ -141,7 +139,6 @@ mod tests {
     use axum::http::StatusCode;
     use chrono::{Duration, Utc};
     use std::sync::Arc;
-    use tokio::net::TcpListener;
     use uuid::Uuid;
 
     fn test_config() -> GatewayConfig {
@@ -215,21 +212,9 @@ mod tests {
             })
             .await?;
 
-        let state = Arc::new(AdminState::new(
-            Arc::new(test_config()),
-            store.clone(),
-            store,
-            test_catalog()?,
-        ));
-        let app = router(state);
-        let listener = TcpListener::bind("127.0.0.1:0").await?;
-        let addr = listener.local_addr()?;
-        tokio::spawn(async move {
-            let _ = axum::serve(listener, app).await;
-        });
+        let base = crate::admin::tests::serve_test_admin(store, test_config()).await?;
 
         let client = reqwest::Client::new();
-        let base = format!("http://{addr}");
 
         let unauth = client
             .get(format!("{base}/admin/v1/usage/sessions"))

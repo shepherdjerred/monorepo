@@ -18,25 +18,31 @@ pub(crate) fn test_catalog() -> Result<Arc<ModelCatalog>, GatewayError> {
     Ok(Arc::new(ModelCatalog::from_file(&path)?))
 }
 
-#[tokio::test]
-async fn health_ready_and_admin_crud_endpoints() -> Result<(), Box<dyn std::error::Error>> {
-    let store = Arc::new(MemoryStore::new());
+pub(crate) async fn serve_test_admin(
+    store: Arc<MemoryStore>,
+    config: GatewayConfig,
+) -> Result<String, Box<dyn std::error::Error>> {
     let state = Arc::new(AdminState::new(
-        Arc::new(test_admin_config()),
+        Arc::new(config),
         store.clone(),
         store,
         test_catalog()?,
     ));
     let app = router(state);
-
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
     tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
     });
+    Ok(format!("http://{addr}"))
+}
+
+#[tokio::test]
+async fn health_ready_and_admin_crud_endpoints() -> Result<(), Box<dyn std::error::Error>> {
+    let store = Arc::new(MemoryStore::new());
+    let base = serve_test_admin(store, test_admin_config()).await?;
 
     let client = reqwest::Client::new();
-    let base = format!("http://{addr}");
 
     let health = client.get(format!("{base}/healthz")).send().await?;
     assert_eq!(health.status(), StatusCode::OK);
@@ -236,21 +242,9 @@ async fn ca_pem_endpoint_serves_configured_certificate() -> Result<(), Box<dyn s
 #[tokio::test]
 async fn grok_usage_body_records_the_weekly_plan() -> Result<(), Box<dyn std::error::Error>> {
     let store = Arc::new(MemoryStore::new());
-    let state = Arc::new(AdminState::new(
-        Arc::new(test_admin_config()),
-        store.clone(),
-        store,
-        test_catalog()?,
-    ));
-    let app = router(state);
-    let listener = TcpListener::bind("127.0.0.1:0").await?;
-    let addr = listener.local_addr()?;
-    tokio::spawn(async move {
-        let _ = axum::serve(listener, app).await;
-    });
+    let base = serve_test_admin(store, test_admin_config()).await?;
 
     let client = reqwest::Client::new();
-    let base = format!("http://{addr}");
     let posted = client
         .post(format!("{base}/admin/v1/quotas"))
         .bearer_auth("super-secret-admin")

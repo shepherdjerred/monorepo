@@ -3,20 +3,16 @@
 
 use futures_util::{SinkExt, StreamExt};
 use llm_gateway::auth::generate_virtual_key;
-use llm_gateway::catalog::ModelCatalog;
-use llm_gateway::config::{GatewayConfig, UpstreamKeys, UpstreamUrls};
 use llm_gateway::db::MemoryStore;
-use llm_gateway::metrics::TelemetryPipeline;
-use llm_gateway::policy::PolicyEngine;
-use llm_gateway::reverse_proxy::{ReverseProxyState, router as reverse_proxy_router};
-use llm_gateway::types::{CreateVirtualKeyInput, GatewayStore, TelemetrySink};
+use llm_gateway::types::{CreateVirtualKeyInput, GatewayStore};
 use serde_json::json;
-use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::time::{Duration, sleep};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+
+mod common;
 
 struct RealtimeGateway {
     addr: std::net::SocketAddr,
@@ -48,37 +44,11 @@ async fn serve_realtime_gateway(
         )
         .await?;
 
-    let mut config = GatewayConfig::from_env()?;
-    config.upstream_urls = UpstreamUrls {
-        openai: format!("http://{upstream_addr}"),
-        ..UpstreamUrls::default()
-    };
-    config.upstream_keys = UpstreamKeys {
-        openai: Some("sk-test-upstream-openai".to_owned()),
-        anthropic: None,
-        google: None,
-        groq: None,
-    };
-    let config = Arc::new(config);
-    let telemetry = Arc::new(TelemetryPipeline::from_config(&config, store.clone())?);
-    let telemetry_sink: Arc<dyn TelemetrySink> = telemetry;
-    let catalog = Arc::new(ModelCatalog::from_file(
-        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json"),
-    )?);
-    let proxy_state = Arc::new(ReverseProxyState::new(
-        config,
-        store.clone(),
-        Arc::new(PolicyEngine::new(store.clone()).with_catalog(catalog.clone())),
-        catalog,
-        telemetry_sink,
-    )?);
-
-    let listener = TcpListener::bind("127.0.0.1:0").await?;
-    let addr = listener.local_addr()?;
-    let app = reverse_proxy_router(proxy_state);
-    tokio::spawn(async move {
-        let _ = axum::serve(listener, app).await;
-    });
+    let config = common::build_test_config(Some(format!("http://{upstream_addr}")))?;
+    let catalog = common::load_repo_catalog()?;
+    let gw = common::spawn_gateway(config, store.clone(), catalog, false, false).await?;
+    let addr = gw.addr;
+    let _telemetry = gw.telemetry;
     Ok(RealtimeGateway {
         addr,
         plaintext_key,

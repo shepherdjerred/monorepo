@@ -1,12 +1,13 @@
 //! What is on record for subscription turns while the archive is behind.
 
 use super::super::*;
+use super::record;
 use crate::archive::{ArchiveClient, ArchiveConfig};
 use crate::attribution::ProxyCallerIdentity;
 use crate::db::MemoryStore;
 use crate::metrics::TelemetryPipeline;
 use crate::otel::OtlpTraceExporter;
-use crate::parsers::ParsedExchange;
+use crate::parsers::{HttpExchange, ParsedExchange, parse_http_exchange};
 use crate::tls::INTERCEPTED_HOSTS;
 use crate::types::CapturedTurn;
 use chrono::Utc;
@@ -103,8 +104,12 @@ async fn a_turn_is_charged_at_once_while_the_archive_is_behind() -> TestResult {
     let others = turns.collect::<TestResult<Vec<_>>>()?;
     let others = join_all(others.into_iter().map(record_turn));
     let charged = async {
-        while store.state.read().await.spend_events.len() <= TURNS {
-            tokio::time::sleep(Duration::from_millis(5)).await;
+        loop {
+            let notified = store.spend_notify.notified();
+            if store.state.read().await.spend_events.len() > TURNS {
+                break;
+            }
+            notified.await;
         }
         open.send(true)
     };

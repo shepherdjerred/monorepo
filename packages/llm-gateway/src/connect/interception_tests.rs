@@ -10,6 +10,7 @@ use async_trait::async_trait;
 use http_body_util::StreamBody;
 use hyper::body::Frame;
 use std::sync::atomic::{AtomicBool, Ordering};
+use tokio::io::AsyncReadExt;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 type ByteBody = BoxBody<Bytes, hyper::Error>;
@@ -120,12 +121,7 @@ async fn grok_build_streams_are_relayed_and_recorded_without_a_price() -> TestRe
     assert_eq!(&body[..], b"\x00\x00\x00\x00\x02\xff\xfe");
     assert!(has_trailers);
 
-    for _ in 0..100 {
-        if !session.mock.spends.lock().await.is_empty() {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-    }
+    session.mock.wait_for_spend().await?;
     let turns = session.mock.turns.lock().await;
     let [turn] = turns.as_slice() else {
         return Err(format!("the unary call must not count, got {}", turns.len()).into());
