@@ -16,6 +16,7 @@ type TemporalClientImports = {
 function isExemptScriptPath(relativePath: string): boolean {
   const normalized = relativePath.replaceAll("\\", "/");
   return (
+    normalized === "temporal-client.ts" ||
     normalized.endsWith(".test.ts") ||
     normalized.includes("test-support.ts") ||
     normalized.startsWith("testing/") ||

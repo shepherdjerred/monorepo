@@ -11,7 +11,7 @@ import {
   type ApiConstructor,
   type ApiType,
 } from "@kubernetes/client-node";
-import { connectIsolatedTemporal } from "@shepherdjerred/script-kit/temporal-replay.ts";
+import { connectIsolatedTemporal } from "#scripts/temporal-client.ts";
 import { temporalConnectionOptions } from "#lib/temporal-connection.ts";
 import { requiredEnvironment } from "#scripts/cli-arguments.ts";
 

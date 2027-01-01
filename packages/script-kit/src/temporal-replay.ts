@@ -71,41 +71,6 @@ export type TemporalOperatorClientOptions = {
   readonly connectTimeout?: ConnectionOptions["connectTimeout"];
 };
 
-/**
- * Connect to Temporal with an isolated gRPC subchannel pool; the caller must
- * close the returned connection. Closes the channel if the initial connect fails.
- */
-export async function connectIsolatedTemporal(
-  options: ConnectionOptions,
-): Promise<Connection> {
-  const connection = Connection.lazy({
-    ...options,
-    channelArgs: {
-      ...ISOLATED_TEMPORAL_CHANNEL_ARGS,
-      ...options.channelArgs,
-    },
-  });
-  try {
-    await connection.ensureConnected();
-  } catch (error) {
-    await connection.close();
-    throw error;
-  }
-  return connection;
-}
-
-export function createTemporalClientForConnection(
-  connection: Connection,
-  namespace: string,
-  interceptors?: Client["options"]["interceptors"],
-): Client {
-  return new Client({
-    connection,
-    namespace,
-    ...(interceptors === undefined ? {} : { interceptors }),
-  });
-}
-
 function defaultEnvironment(): Readonly<Record<string, string | undefined>> {
   return globalThis.process.env;
 }
@@ -126,17 +91,19 @@ export async function withTemporalOperatorClient<T>(
       ? undefined
       : { defaultAddress: options.defaultAddress },
   );
-  const connection = await connectIsolatedTemporal({
+  const connection = Connection.lazy({
     ...connectionOptions,
     ...(options.connectTimeout === undefined
       ? {}
       : { connectTimeout: options.connectTimeout }),
+    channelArgs: {
+      ...ISOLATED_TEMPORAL_CHANNEL_ARGS,
+      ...connectionOptions.channelArgs,
+    },
   });
   try {
-    const client = createTemporalClientForConnection(
-      connection,
-      options.namespace,
-    );
+    await connection.ensureConnected();
+    const client = new Client({ connection, namespace: options.namespace });
     return await operation(client, connection);
   } finally {
     await connection.close();

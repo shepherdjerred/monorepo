@@ -1,5 +1,5 @@
 import type { Connection } from "@temporalio/client";
-import { createTemporalClientForConnection } from "@shepherdjerred/script-kit/temporal-replay.ts";
+import { createTemporalClientForConnection } from "#scripts/temporal-client.ts";
 import type { ForumStepAcknowledgement } from "@shepherdjerred/ops-model/forum-recovery.ts";
 import type { KubeConfig } from "@kubernetes/client-node";
 import { z } from "zod";
