@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.npcs.app.NpcRef;
 import com.shepherdjerred.thestorm.quests.adapter.content.CollectionsLoader;
 import com.shepherdjerred.thestorm.quests.adapter.content.ContentLoader;
 import com.shepherdjerred.thestorm.quests.adapter.content.InkDialogue;
+import com.shepherdjerred.thestorm.quests.adapter.db.JooqPlacedBlocks;
 import com.shepherdjerred.thestorm.quests.adapter.db.JooqQuestStatsRead;
 import com.shepherdjerred.thestorm.quests.adapter.db.JooqQuestStore;
 import com.shepherdjerred.thestorm.quests.adapter.discord.QuestDiscordPosts;
@@ -167,7 +168,13 @@ public final class QuestsModule implements StormModule {
     services.provide(QuestCompletions.class, service);
     services.provide(QuestAchievements.class, service);
     services.provide(QuestStatsRead.class, new JooqQuestStatsRead(context.database()));
-    tick = paper.install(service, paper.dialogJournal(service));
+    var placed =
+        new JooqPlacedBlocks(
+            context.database(),
+            config.placedBlocks().capacity(),
+            context.time().millis(),
+            context.logger());
+    tick = paper.install(service, paper.dialogJournal(service), placed);
     context
         .logger()
         .info(

@@ -26,6 +26,7 @@ import com.shepherdjerred.thestorm.npcs.app.NpcDirectory;
 import com.shepherdjerred.thestorm.npcs.app.NpcMarkers;
 import com.shepherdjerred.thestorm.npcs.app.NpcRef;
 import com.shepherdjerred.thestorm.npcs.app.QuestMarker;
+import com.shepherdjerred.thestorm.quests.adapter.db.JooqPlacedBlocks;
 import com.shepherdjerred.thestorm.quests.adapter.db.JooqQuestStore;
 import com.shepherdjerred.thestorm.quests.app.QuestService;
 import com.shepherdjerred.thestorm.quests.app.Rewards;
@@ -124,6 +125,7 @@ public class QuestsTestPlugin extends JavaPlugin {
           new QuestsConfig.Budget(25, 100),
           new QuestsConfig.Party(16, 60),
           new QuestsConfig.BoardSettings("board", 0, 0),
+          new QuestsConfig.PlacedBlockSettings(4096, 2_592_000),
           20,
           60,
           8,
@@ -216,7 +218,10 @@ public class QuestsTestPlugin extends JavaPlugin {
                 getComponentLogger(),
                 com.shepherdjerred.thestorm.core.analytics.ProductAnalytics.disabled()));
     service = built;
-    tick = paper.install(built, (player, view) -> journals.add(view));
+    var placed =
+        new JooqPlacedBlocks(
+            db, CONFIG.placedBlocks().capacity(), context.time().millis(), getComponentLogger());
+    tick = paper.install(built, (player, view) -> journals.add(view), placed);
   }
 
   @Override

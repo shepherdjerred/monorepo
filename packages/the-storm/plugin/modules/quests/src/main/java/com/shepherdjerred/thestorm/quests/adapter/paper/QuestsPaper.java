@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.npcs.app.NpcActions;
 import com.shepherdjerred.thestorm.npcs.app.NpcDialogs;
 import com.shepherdjerred.thestorm.npcs.app.NpcDirectory;
 import com.shepherdjerred.thestorm.npcs.app.NpcMarkers;
+import com.shepherdjerred.thestorm.quests.app.PlacedBlockStore;
 import com.shepherdjerred.thestorm.quests.app.QuestService;
 import com.shepherdjerred.thestorm.quests.app.QuestWorld;
 import com.shepherdjerred.thestorm.quests.domain.config.QuestsConfig;
@@ -93,8 +94,16 @@ public final class QuestsPaper {
    * Registers listeners, commands, NPC hooks and the refresh tick. Returns the tick, to cancel on
    * disable.
    */
-  public Cancellable install(QuestService service, BiConsumer<Player, Journal.View> journal) {
+  public Cancellable install(
+      QuestService service, BiConsumer<Player, Journal.View> journal, PlacedBlockStore placed) {
     var server = context.plugin().getServer();
+    var placedBlocks =
+        new PlacedBlockEvents(
+            placed,
+            context.time(),
+            config.placedBlocks().retention(),
+            context.scheduler().mainThread());
+    server.getPluginManager().registerEvents(placedBlocks, context.plugin());
     server
         .getPluginManager()
         .registerEvents(
@@ -113,7 +122,8 @@ public final class QuestsPaper {
                             "thestorm_quest_events_total",
                             "Quest event decisions by the listener.",
                             java.util.List.of("event", "world", "outcome")),
-                    context.logger())),
+                    context.logger()),
+                placedBlocks),
             context.plugin());
     server
         .getPluginManager()
@@ -153,6 +163,13 @@ public final class QuestsPaper {
       var _ = service.join(player.getUniqueId());
     }
     var period = Duration.ofMillis(config.refreshTicks() * TICK_MILLIS);
-    return context.scheduler().repeatOnMainThread(period, period, service::tick);
+    var questTick = context.scheduler().repeatOnMainThread(period, period, service::tick);
+    var cleanupPeriod = Duration.ofMinutes(1);
+    var cleanup =
+        context.scheduler().repeatOnMainThread(cleanupPeriod, cleanupPeriod, placedBlocks::expire);
+    return () -> {
+      questTick.cancel();
+      cleanup.cancel();
+    };
   }
 }

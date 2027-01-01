@@ -4,10 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
+import com.shepherdjerred.thestorm.core.config.StrictYaml;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 final class QuestsConfigTest {
 
@@ -23,7 +27,31 @@ final class QuestsConfigTest {
     assertThat(config.board().npc()).isEqualTo("quest-board");
     assertThat(config.party().activeSeconds()).isEqualTo(60);
     assertThat(config.mainWorld()).isEqualTo("world");
+    assertThat(config.placedBlocks())
+        .isEqualTo(new QuestsConfig.PlacedBlockSettings(4096, 2_592_000));
     assertThat(config.budget().limit(10)).isEqualTo(30 + 2 * 10);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "  capacity: 4096\n",
+        "  retentionSeconds: 2592000\n",
+        "placedBlocks:\n  capacity: 4096\n  retentionSeconds: 2592000\n"
+      })
+  void placedBlockKeysAreRequired(String missing) throws Exception {
+    var yaml = Files.readString(SHIPPED).replace(missing, "");
+    assertThat(StrictYaml.parse("quests.yml", yaml, QuestsConfig.class).isOk()).isFalse();
+  }
+
+  @Test
+  void invalidPlacementBoundsAreRejected() {
+    assertThatThrownBy(() -> new QuestsConfig.PlacedBlockSettings(0, 60))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new QuestsConfig.PlacedBlockSettings(100_001, 60))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> new QuestsConfig.PlacedBlockSettings(4096, 0))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
@@ -31,26 +59,41 @@ final class QuestsConfigTest {
     var budget = new QuestsConfig.Budget(25, 100);
     var party = new QuestsConfig.Party(24, 60);
     var board = new QuestsConfig.BoardSettings("board", 3, 1);
+    var placed = new QuestsConfig.PlacedBlockSettings(4096, 2_592_000);
     assertThatThrownBy(() ->
-            new QuestsConfig("UTC", "MONDAY", "", budget, party, board, 40, 300, 8, 10, LABELS))
+            new QuestsConfig(
+                "UTC", "MONDAY", "", budget, party, board, placed, 40, 300, 8, 10, LABELS))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new QuestsConfig(
-                "Mars/Olympus", "MONDAY", "world", budget, party, board, 40, 300, 8, 10, LABELS))
+                "Mars/Olympus",
+                "MONDAY",
+                "world",
+                budget,
+                party,
+                board,
+                placed,
+                40,
+                300,
+                8,
+                10,
+                LABELS))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new QuestsConfig(
-                "UTC", "FUNDAY", "world", budget, party, board, 40, 300, 8, 10, LABELS))
-        .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() ->
-            new QuestsConfig("UTC", "MONDAY", "world", budget, party, board, 0, 300, 8, 10, LABELS))
+                "UTC", "FUNDAY", "world", budget, party, board, placed, 40, 300, 8, 10, LABELS))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
             new QuestsConfig(
-                "UTC", "MONDAY", "world", budget, party, board, 40, 300, 15, 10, LABELS))
+                "UTC", "MONDAY", "world", budget, party, board, placed, 0, 300, 8, 10, LABELS))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() ->
-            new QuestsConfig("UTC", "MONDAY", "world", budget, party, board, 40, 300, 8, 0, LABELS))
+            new QuestsConfig(
+                "UTC", "MONDAY", "world", budget, party, board, placed, 40, 300, 15, 10, LABELS))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            new QuestsConfig(
+                "UTC", "MONDAY", "world", budget, party, board, placed, 40, 300, 8, 0, LABELS))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new QuestsConfig.Budget(-1, 0))
         .isInstanceOf(IllegalArgumentException.class);
@@ -67,7 +110,8 @@ final class QuestsConfigTest {
     assertThatThrownBy(() -> new QuestsConfig.Labels("a", "b", "c", "d", "e", " "))
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(
-            new QuestsConfig("UTC", "sunday", "world", budget, party, board, 40, 300, 8, 10, LABELS)
+            new QuestsConfig(
+                    "UTC", "sunday", "world", budget, party, board, placed, 40, 300, 8, 10, LABELS)
                 .calendar()
                 .weekStart())
         .isEqualTo(DayOfWeek.SUNDAY);

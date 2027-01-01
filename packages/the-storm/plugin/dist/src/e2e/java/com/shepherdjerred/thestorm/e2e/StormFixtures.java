@@ -59,6 +59,7 @@ public final class StormFixtures extends JavaPlugin implements Listener {
     HeritageFixtures.install(this);
     SkytravelFixtures.install(this);
     new BeginnerFixtures(this).register();
+    new QuestMiningFixtures(this).register();
     world = Objects.requireNonNull(getServer().getWorld("world"));
     prepareHistoricalShops();
     var modules = section(yaml("config.yml"), "modules");
@@ -66,8 +67,7 @@ public final class StormFixtures extends JavaPlugin implements Listener {
     var worldOn = enabled(modules, "world", prepared);
     var townsOn = enabled(modules, "towns", prepared);
     if (worldOn || townsOn) {
-      // world.yml lists these worlds and towns.yml claims in them. The skylands
-      // module generates skylands itself, so it is stood in only while that module is off.
+      // Supply the skylands fixture only when the Skylands module does not generate it.
       survivalWorlds(!switchedOn(modules, "skylands"), !switchedOn(modules, "creative"));
     }
     if (worldOn) {

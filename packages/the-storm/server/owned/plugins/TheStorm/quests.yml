@@ -41,6 +41,13 @@ board:
   dailies: 3
   weeklies: 1
 
+# Across ordinary worlds, keep the 4096 most recently written placement records
+# in SQLite and memory. A record expires 30 days after placement, even if a
+# piston moves the block. Expired rows are pruned on startup and once a minute.
+placedBlocks:
+  capacity: 4096
+  retentionSeconds: 2592000
+
 # How often (ticks) held items, track levels, time limits, the board, quest
 # markers and the tracking sidebar are re-checked for online players.
 refreshTicks: 40

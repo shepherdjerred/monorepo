@@ -18,6 +18,7 @@ import java.util.Map;
  * @param budget the reward budget the content validator enforces
  * @param party shared credit between nearby players
  * @param board the radiant quest board
+ * @param placedBlocks the retention limit and expiry for placed-block provenance
  * @param refreshTicks how often held items, track levels, time limits, markers and the sidebar are
  *     re-checked for online players
  * @param spawnedMobSeconds how long creatures a quest spawns live before they are removed
@@ -32,6 +33,7 @@ public record QuestsConfig(
     Budget budget,
     Party party,
     BoardSettings board,
+    PlacedBlockSettings placedBlocks,
     int refreshTicks,
     int spawnedMobSeconds,
     int sidebarLines,
@@ -123,6 +125,22 @@ public record QuestsConfig(
       if (npc.isBlank() || dailies < 0 || dailies > 5 || weeklies < 0 || weeklies > 5) {
         throw new IllegalArgumentException("the board needs an NPC and 0..5 dailies and weeklies");
       }
+    }
+  }
+
+  /** Retains up to capacity recently placed blocks for at most retentionSeconds each. */
+  public record PlacedBlockSettings(int capacity, int retentionSeconds) {
+    public PlacedBlockSettings {
+      if (capacity < 1 || capacity > 100_000) {
+        throw new IllegalArgumentException("placedBlocks capacity must be 1..100000");
+      }
+      if (retentionSeconds < 1) {
+        throw new IllegalArgumentException("placedBlocks retentionSeconds must be positive");
+      }
+    }
+
+    public Duration retention() {
+      return Duration.ofSeconds(retentionSeconds);
     }
   }
 
