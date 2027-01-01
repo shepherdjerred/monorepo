@@ -1,4 +1,5 @@
-import { load } from "cheerio";
+import { selectAll, selectOne } from "#integrations/html-select.ts";
+import { DomUtils, parseDocument } from "htmlparser2";
 import {
   IntegrationError,
   request,
@@ -103,7 +104,7 @@ export class Subf2mProvider {
     );
     if (/cf-chl-|challenge-platform|just a moment/iu.test(text))
       throw new IntegrationError("subf2m", "interaction-required");
-    return load(text);
+    return parseDocument(text);
   }
   async search(reference: SubtitleScoreReferenceV1, signal?: AbortSignal) {
     const url = new URL("/subtitles/searchbytitle", BASE);
@@ -112,35 +113,37 @@ export class Subf2mProvider {
       l: "",
     }).toString();
     const page = await this.html(url, signal);
-    const paths = page("li div.title a")
-      .toArray()
-      .filter((node) => titleMatches(page(node).text().trim(), reference))
+    const paths = selectAll("li div.title a", page)
+      .filter((node) =>
+        titleMatches(DomUtils.textContent(node).trim(), reference),
+      )
       .slice(0, 3)
-      .map((node) => allowedPath(page(node).attr("href") ?? "").pathname);
+      .map((node) => allowedPath(node.attribs["href"] ?? "").pathname);
     const candidates: { page: string; release: string; description: string }[] =
       [];
     for (const path of new Set(paths)) {
       const document = await this.html(allowedPath(`${path}/english`), signal);
-      const imdb = document(".header h2 a[href*='imdb.com/title/']")
-        .first()
-        .attr("href")
-        ?.match(/\/(tt\d+)(?:\/|$)/u)?.[1];
+      const imdb = selectOne(
+        ".header h2 a[href*='imdb.com/title/']",
+        document,
+      )?.attribs["href"]?.match(/\/(tt\d+)(?:\/|$)/u)?.[1];
       if (
         imdb !== undefined &&
         reference.imdbId !== null &&
         imdb !== reference.imdbId
       )
         continue;
-      for (const item of document("li.item").toArray().slice(0, 100)) {
-        const anchor = document(item).find("a.download.icon-download").first();
-        const href = anchor.attr("href");
+      for (const item of selectAll("li.item", document).slice(0, 100)) {
+        const href = selectOne("a.download.icon-download", item)?.attribs[
+          "href"
+        ];
         if (href === undefined) continue;
         const destination = allowedPath(href).pathname;
-        const description = document(item).find(".comment-col p").text().trim();
-        for (const release of document(item)
-          .find("ul.scrolllist li")
-          .toArray()
-          .map((node) => document(node).text().trim())
+        const description = DomUtils.textContent(
+          selectAll(".comment-col p", item),
+        ).trim();
+        for (const release of selectAll("ul.scrolllist li", item)
+          .map((node) => DomUtils.textContent(node).trim())
           .filter((value) => value.length > 0))
           candidates.push({ page: destination, release, description });
       }
@@ -157,7 +160,7 @@ export class Subf2mProvider {
     if (!/^\/subtitles\/[\w-]+\/english\/\d+$/u.test(detail.pathname))
       throw new IntegrationError("subf2m", "invalid-response");
     const document = await this.html(detail, signal);
-    const href = document("a#downloadButton").attr("href");
+    const href = selectOne("a#downloadButton", document)?.attribs["href"];
     if (href === undefined)
       throw new IntegrationError("subf2m", "invalid-response");
     const archive = allowedPath(href);

@@ -1,4 +1,4 @@
-import { load } from "cheerio";
+import { DomUtils, parseDocument } from "htmlparser2";
 import { z } from "zod";
 import { IntegrationError, request, type FetchTransport } from "./http.ts";
 import { boundedBytes } from "./providers.ts";
@@ -23,18 +23,25 @@ export class PlexHomeClient {
       new URL("https://plex.tv/api/home/users"),
       "GET",
     );
-    const doc = load(document, { xml: true });
-    const root = doc("MediaContainer");
+    const doc = parseDocument(document, { xmlMode: true });
+    const [root] = DomUtils.getElementsByTagName(
+      "MediaContainer",
+      doc.children,
+      false,
+    );
+    if (root === undefined)
+      throw new IntegrationError("plex-home", "invalid-response");
     const expected = z.coerce
       .number()
       .int()
       .nonnegative()
       .max(100)
-      .parse(root.attr("size"));
-    const users = root
-      .children("User")
-      .toArray()
-      .map((element) => HomeUserSchema.parse(doc(element).attr()));
+      .parse(root.attribs["size"]);
+    const users = DomUtils.getElementsByTagName(
+      "User",
+      root.children,
+      false,
+    ).map((element) => HomeUserSchema.parse(element.attribs));
     if (
       users.length !== expected ||
       new Set(users.map((user) => user.id)).size !== users.length
@@ -57,10 +64,10 @@ export class PlexHomeClient {
           .parse(pin),
       );
     const document = await this.xml(url, "POST");
-    const doc = load(document, { xml: true });
-    const user = doc("user");
-    const identity = user.attr("id");
-    const token = user.attr("authenticationToken");
+    const doc = parseDocument(document, { xmlMode: true });
+    const [user] = DomUtils.getElementsByTagName("user", doc.children, false);
+    const identity = user?.attribs["id"];
+    const token = user?.attribs["authenticationToken"];
     if (identity !== id || token === undefined || token.length === 0)
       throw new IntegrationError("plex-home", "invalid-response");
     return token;

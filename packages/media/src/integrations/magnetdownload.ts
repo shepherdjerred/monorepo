@@ -1,4 +1,5 @@
-import { load } from "cheerio";
+import { bodyText, selectAll, selectOne } from "./html-select.ts";
+import { DomUtils, parseDocument } from "htmlparser2";
 import { z } from "zod";
 import {
   endpoint,
@@ -84,19 +85,18 @@ export function magnetDownloadCandidate(
 export function parseMagnetDownloadSearch(
   html: string,
 ): MagnetDownloadResult[] {
-  const doc = load(html);
-  const rows = doc("tr > td.x-item");
+  const doc = parseDocument(html);
+  const rows = selectAll("tr > td.x-item", doc);
   if (rows.length === 0) {
-    if (/no (?:results|torrents|matches)/iu.test(doc("body").text())) return [];
+    if (/no (?:results|torrents|matches)/iu.test(bodyText(doc))) return [];
     throw new IntegrationError("magnetdownload", "invalid-response");
   }
-  return rows.toArray().map((element) => {
-    const row = doc(element);
-    const anchor = row.find("a[href^='/info/']").first();
-    const id = anchor.attr("href")?.match(/^\/info\/(\d+)\/?$/u)?.[1];
-    const title = anchor.attr("title");
+  return rows.map((row) => {
+    const anchor = selectOne("a[href^='/info/']", row);
+    const id = anchor?.attribs["href"]?.match(/^\/info\/(\d+)\/?$/u)?.[1];
+    const title = anchor?.attribs["title"];
     const size = /size\s*:\s*(\d+(?:\.\d+)?)\s*([KMGT]?i?B)\b/iu.exec(
-      row.find("div.tail").text(),
+      DomUtils.textContent(selectAll("div.tail", row)),
     );
     const amount = size?.[1];
     const unit = size?.[2];
