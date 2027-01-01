@@ -27,13 +27,14 @@ export type Tower = {
   base: number;
   /** Quarter turns of stair; each climbs three blocks. */
   turns: number;
-  door: Dir;
   /** Height of the porthole in the front. */
   mark: number;
 };
 
 const SIDE = 9;
-/** Runs in order from the left back corner, going right, front, left, back. */
+/** The stair starts at this side, so its first step is beside the door. */
+const FIRST = 2;
+/** Ways up by side: back wall, right, front, left. */
 const RUNS: readonly Dir[] = ["right", "front", "left", "back"];
 const CORNERS = [
   [1, 1],
@@ -64,7 +65,7 @@ const shaft = (t: Tower): Plan => ({
 
 function stair(ctx: BuildContext, t: Tower): void {
   for (let k = 0; k < t.turns; k += 1) {
-    const side = k % 4;
+    const side = (k + FIRST) % 4;
     const y = t.base + k * 3;
     for (const [lane, , step] of cellsIn([0, 0, 0, 1, 0, 2])) {
       const [dx, dz] = runCell(side, lane, step);
@@ -86,10 +87,10 @@ function stair(ctx: BuildContext, t: Tower): void {
           }),
         );
     }
-    const [cx, cz] = CORNERS[(k + 1) % 4] ?? [1, 1];
+    const [cx, cz] = CORNERS[(side + 1) % 4] ?? [1, 1];
     for (const [dx, , dz] of cellsIn([0, 0, 0, 1, 0, 1]))
       ctx.set(t.x + cx + dx, y + 2, t.z + cz + dz, "spruce_planks");
-    slot(ctx, t, (k + 1) % 4, y + 3);
+    slot(ctx, t, (side + 1) % 4, y + 3);
   }
 }
 
@@ -174,7 +175,11 @@ function belfry(ctx: BuildContext, t: Tower): void {
   spire(ctx, wide, y + 10, 49 - (y + 10));
   for (const dx of [0, 8])
     for (const dz of [0, 8]) lantern(ctx, [t.x + dx, y, t.z + dz], false);
-  ctx.set(t.x + 8, y, t.z + 8, "chest[facing=west,type=single]");
+  // Across from the head of the stair.
+  const [ax, az] = CORNERS[(t.turns + 1 + FIRST) % 4] ?? [1, 1];
+  const [chestX, chestZ] = [t.x + (ax === 1 ? 0 : 8), t.z + (az === 1 ? 0 : 8)];
+  const facing = ax === 1 ? "east" : "west";
+  ctx.set(chestX, y, chestZ, `chest[facing=${facing},type=single]`);
 }
 
 /** Four tall arches, one to each wind, with a sill too high to walk over. */
@@ -212,55 +217,58 @@ function bell(ctx: BuildContext, [cx, y, cz]: Spot): void {
   ctx.set(cx, y + 8, cz, "waxed_copper_block");
 }
 
-/** Boards over the shaft, but for the last run of stair, which is railed. */
-function belfryFloor(ctx: BuildContext, t: Tower, y: number): void {
-  const last = (t.turns - 1) % 4;
+const key = (dx: number, dz: number): string => [dx, dz].join(",");
+
+/** The stairwell in the belfry floor: wherever a climber's head would touch it. */
+function stairwell(last: number): ReadonlySet<string> {
   const hole = new Set<string>();
-  // One step more than the run, for the climber's head.
-  for (const [lane, , step] of cellsIn([0, 0, -1, 1, 0, 2])) {
-    const [dx, dz] = runCell(last, lane, step);
-    hole.add([dx, dz].join(","));
+  const before = (last + 3) % 4;
+  for (const lane of [0, 1]) {
+    for (const step of [0, 1, 2]) hole.add(key(...runCell(last, lane, step)));
+    hole.add(key(...runCell(before, lane, 2)));
   }
+  const [cx, cz] = CORNERS[last] ?? [1, 1];
+  for (const [dx, , dz] of cellsIn([0, 0, 0, 1, 0, 1]))
+    hole.add(key(cx + dx, cz + dz));
+  return hole;
+}
+
+/** Boards over the shaft, and a rail round the stairwell but for its head. */
+function belfryFloor(ctx: BuildContext, t: Tower, y: number): void {
+  const last = (t.turns - 1 + FIRST) % 4;
+  const hole = stairwell(last);
   for (const [dx, , dz] of cellsIn([1, 0, 1, 7, 0, 7])) {
-    if (hole.has([dx, dz].join(","))) continue;
+    if (hole.has(key(dx, dz))) continue;
+    const joist = dx === 4 || dz === 4;
     ctx.set(
       t.x + dx,
       y - 1,
       t.z + dz,
-      dx === 4 || dz === 4 ? "dark_oak_planks" : "spruce_planks",
+      joist ? "dark_oak_planks" : "spruce_planks",
     );
   }
   // The rope comes up through the boards.
   ctx.set(t.x + 4, y - 1, t.z + 4, "waxed_copper_grate");
-  const start = CORNERS[last] ?? [1, 1];
+  const [ex, ez] = CORNERS[(last + 1) % 4] ?? [1, 1];
   for (const [dx, , dz] of cellsIn([0, 0, 0, 8, 0, 8])) {
-    const rail = railAt(hole, start, dx, dz);
-    if (rail) stow(ctx, [t.x + dx, y, t.z + dz], "spruce_fence");
+    const head = dx >= ex && dx <= ex + 1 && dz >= ez && dz <= ez + 1;
+    if (!head && besideWell(hole, dx, dz))
+      stow(ctx, [t.x + dx, y, t.z + dz], "spruce_fence");
   }
 }
 
-/** Beside the hole, but not where the stair comes up. */
-function railAt(
+function besideWell(
   hole: ReadonlySet<string>,
-  start: readonly [number, number],
   dx: number,
   dz: number,
 ): boolean {
-  if (hole.has([dx, dz].join(","))) return false;
-  const beside = [
+  if (hole.has(key(dx, dz))) return false;
+  return [
     [1, 0],
     [-1, 0],
     [0, 1],
     [0, -1],
-  ].some(([a = 0, b = 0]) => hole.has([dx + a, dz + b].join(",")));
-  const core = dx >= 3 && dx <= 5 && dz >= 3 && dz <= 5;
-  const foot =
-    dx >= start[0] &&
-    dx <= start[0] + 1 &&
-    dz >= start[1] &&
-    dz <= start[1] + 1;
-  const wall = dx === 0 || dx === 8 || dz === 0 || dz === 8;
-  return beside && (core || foot || wall);
+  ].some(([a = 0, b = 0]) => hole.has(key(dx + a, dz + b)));
 }
 
 export function tower(ctx: BuildContext, t: Tower): void {
@@ -282,17 +290,12 @@ export function tower(ctx: BuildContext, t: Tower): void {
   entrance(ctx, t);
 }
 
+/** A doorway three wide in the right wall, framed in blue. */
 function entrance(ctx: BuildContext, t: Tower): void {
-  const p = shaft(t);
-  const facing = t.door;
-  const z = facing === "front" ? p.z1 : t.z + 4;
-  const x = facing === "front" ? t.x + 4 : p.x1;
-  const [ox, oz] = facing === "front" ? [0, 1] : [1, 0];
-  for (const a of [-1, 0, 1])
-    for (let y = t.base; y < t.base + 4; y += 1) {
-      const [px, pz] = facing === "front" ? [x + a, z] : [x, z + a];
-      const frame = a !== 0 || y === t.base + 3;
-      ctx.set(px, y, pz, frame ? BLUE : ctx.AIR);
-      if (!frame) ctx.set(px + ox, y, pz + oz, ctx.AIR);
-    }
+  const x = t.x + SIDE - 1;
+  for (const [dz, v] of cellsIn([2, 0, 0, 6, 3, 0])) {
+    const frame = dz === 2 || dz === 6 || v === 3;
+    ctx.set(x, t.base + v, t.z + dz, frame ? BLUE : ctx.AIR);
+    if (!frame) ctx.set(x + 1, t.base + v, t.z + dz, ctx.AIR);
+  }
 }

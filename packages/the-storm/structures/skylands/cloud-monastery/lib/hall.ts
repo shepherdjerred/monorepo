@@ -6,7 +6,7 @@ import {
   beam,
   lantern,
 } from "@shepherdjerred/mc-build/components/skyworks/index.ts";
-import { flight } from "./ground.ts";
+import { flight, newel } from "./ground.ts";
 import {
   BEAM,
   BLUE,
@@ -28,6 +28,8 @@ export type Hall = {
   stairZ: number;
   /** Back wall of the scriptorium. */
   libraryZ: number;
+  /** First step of the stair down to the founder's cell, along the right wall. */
+  founderZ: number;
 };
 
 const WALL = 11;
@@ -178,6 +180,7 @@ function descent(ctx: BuildContext, h: Hall): void {
   for (let z = h.stairZ; z <= h.stairZ + 5; z += 1)
     if (z < h.plan.z1) ctx.set(x0 + 3, 0, z, "spruce_fence");
   for (const x of [x0 + 1, x0 + 2]) ctx.set(x, 0, h.stairZ + 5, "spruce_fence");
+  newel(ctx, [x0 + 3, 0, h.stairZ]);
 }
 
 /** Shelves, writing desks at the windows, and the globe of the sky. */
@@ -192,9 +195,12 @@ export function scriptorium(ctx: BuildContext, h: Hall): void {
   );
   for (let z = z0 + 2; z < z1; z += 4)
     beam(ctx, [x0 + 1, -2, z], [x1 - 1, -2, z], "dark_oak_log");
-  // Shelves on every wall the rock is behind.
-  for (let z = z0 + 1; z < Math.min(-1, z1 - 3); z += 1)
-    for (const x of [x0 + 1, x1 - 1]) shelf(ctx, x, z, (z - z0) % 4 === 2);
+  // Shelves on every wall the rock is behind, but none where a stair lands.
+  for (let z = z0 + 1; z < Math.min(-1, z1 - 3); z += 1) {
+    const post = (z - z0) % 4 === 2;
+    if (z < h.stairZ - 1) shelf(ctx, x0 + 1, z, post);
+    if (z < h.founderZ - 9) shelf(ctx, x1 - 1, z, post);
+  }
   for (let x = x0 + 3; x <= x1 - 3; x += 1)
     shelf(ctx, x, z0 + 1, (x - x0) % 4 === 0);
   for (const x of [middle - 4, middle, middle + 4]) {
@@ -228,21 +234,12 @@ function globe(
         cx + dx,
         y + v,
         cz + dz,
-        (dx * 3 + v * 2 + dz * 5) % 7 === 0 ? "calcite" : "lapis_block",
+        (dx * 3 + v * 2 + dz * 5) % 7 === 0 ? "calcite" : "blue_concrete",
       );
   }
   ctx.set(cx, y, cz, "waxed_cut_copper");
-  for (const [dx, dz] of [
-    [-3, -3],
-    [3, 3],
-  ] as const)
-    for (const v of [0, 1])
-      ctx.set(
-        cx + dx,
-        y + v,
-        cz + dz,
-        v === 0 ? "dark_oak_fence" : "candle[candles=2,lit=true]",
-      );
+  ctx.set(cx - 3, y, cz - 3, "dark_oak_fence");
+  ctx.set(cx - 3, y + 1, cz - 3, "candle[candles=2,lit=true]");
 }
 
 /** Stair and passage down to the founder's cell, and the round cell itself. */
@@ -261,15 +258,16 @@ export function founder(
   for (let z = end + 2; z <= at.stairZ; z += 1)
     stow(ctx, [at.x - 1, y, z], "spruce_fence");
   for (const x of [at.x, at.x + 1]) stow(ctx, [x, y, end + 2], "spruce_fence");
-  passage(ctx, { x0: at.x, x1: at.x + 1, z0: end - 2, z1: end }, low);
+  newel(ctx, [at.x - 1, y, at.stairZ]);
+  passage(ctx, { x0: at.x, x1: at.x + 1, z0: end - 3, z1: end }, low);
   passage(
     ctx,
-    { x0: Math.min(at.x, at.cellX), x1: at.x + 1, z0: end - 2, z1: end - 2 },
+    { x0: Math.min(at.x, at.cellX), x1: at.x + 1, z0: end - 3, z1: end - 3 },
     low,
   );
   for (const x of [at.x, at.x + 1]) {
-    door(ctx, [x, low, end - 1], "front", "spruce_door");
-    ctx.set(x, low + 2, end - 1, BLUE);
+    door(ctx, [x, low, end - 2], "front", "spruce_door");
+    ctx.set(x, low + 2, end - 2, BLUE);
   }
   cell(ctx, [at.cellX, low, at.cellZ]);
 }

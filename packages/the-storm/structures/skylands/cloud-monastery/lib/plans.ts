@@ -41,6 +41,7 @@ export function overTheVoid(ctx: BuildContext): void {
     y: LOW,
     plans: [
       { x0: -7, z0: 6, x1: 11, z1: 17 },
+      { x0: 12, z0: 11, x1: 13, z1: 17 },
       { x0: 0, z0: 18, x1: 8, z1: 22 },
     ],
     gaps: [{ x0: 11, z0: 7, x1: 11, z1: 9 }],
@@ -56,10 +57,11 @@ export function overTheVoid(ctx: BuildContext): void {
     doorZ: -12,
     stairZ: -12,
     libraryZ: -14,
+    founderZ: -2,
   };
   scriptorium(ctx, house);
   hall(ctx, house);
-  founder(ctx, { x: -12, stairZ: -2, cellX: -15, cellZ: -14 });
+  founder(ctx, { x: -12, stairZ: -2, cellX: -15, cellZ: -15 });
   cells(ctx, { x: -7, y: MID, z: -4 }, [
     "sleeper",
     "refectory",
@@ -68,7 +70,7 @@ export function overTheVoid(ctx: BuildContext): void {
   ]);
   facing(ctx, [18, MID, 22, -2], -4);
   facing(ctx, [-8, MID, -8, -2], -4);
-  tower(ctx, { x: 0, z: 6, base: LOW, turns: 13, door: "front", mark: 6 });
+  tower(ctx, { x: 0, z: 6, base: LOW, turns: 13, mark: 6 });
   flight(
     ctx,
     { from: [19, 0, -3], down: "front", steps: 7, wide: 3, sides: "stepped" },
@@ -103,10 +105,10 @@ export function overTheVoid(ctx: BuildContext): void {
   });
   struts(ctx, [-6, 10], [-25, -1], [LOW - 3, 13]);
   for (const t of [court, middle, low]) parapet(ctx, t, [house.plan]);
-  lampPost(ctx, [12, 0, -15], -1);
+  lampPost(ctx, [17, 0, -12], -1);
   lampPost(ctx, [16, 0, -6], 1);
   lampPost(ctx, [-6, MID, 4], 1);
-  lampPost(ctx, [16, MID, 4], -1);
+  lampPost(ctx, [12, MID, 4], -1);
 }
 
 /** Hall thrown out over the void, tower on the land, terraces at the right. */
@@ -127,7 +129,10 @@ export function overTheLand(ctx: BuildContext): void {
   const middle: Terrace = {
     y: MID,
     plans: [{ x0: 8, z0: 0, x1: 23, z1: 8 }],
-    gaps: [{ x0: 9, z0: 8, x1: 11, z1: 8 }],
+    gaps: [
+      { x0: 9, z0: 8, x1: 11, z1: 8 },
+      { x0: 20, z0: 0, x1: 22, z1: 0 },
+    ],
     paving: flags,
     parapet: "wall",
   };
@@ -150,12 +155,13 @@ export function overTheLand(ctx: BuildContext): void {
     doorZ: -7,
     stairZ: -4,
     libraryZ: -8,
+    founderZ: 2,
   };
   scriptorium(ctx, house);
   hall(ctx, house);
-  founder(ctx, { x: 3, stairZ: 2, cellX: 0, cellZ: -10 });
+  founder(ctx, { x: 3, stairZ: 2, cellX: 0, cellZ: -11 });
   cells(ctx, { x: 7, y: MID, z: -1 }, ["leaver", "refectory"]);
-  tower(ctx, { x: -20, z: -21, base: 0, turns: 8, door: "right", mark: 15 });
+  tower(ctx, { x: -20, z: -21, base: 0, turns: 8, mark: 15 });
   flight(
     ctx,
     { from: [20, 0, -7], down: "front", steps: 7, wide: 3, sides: "level" },

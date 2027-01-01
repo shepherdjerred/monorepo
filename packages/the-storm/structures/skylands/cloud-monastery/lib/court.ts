@@ -4,8 +4,8 @@ import { cellsIn } from "@shepherdjerred/mc-build/components/solids/index.ts";
 import {
   beam,
   lantern,
-  mastLadder,
 } from "@shepherdjerred/mc-build/components/skyworks/index.ts";
+import { flank, flight } from "./ground.ts";
 import {
   BEAM,
   BLUE,
@@ -66,12 +66,30 @@ export function gatehouse(ctx: BuildContext, x: number, z: number): void {
     lancet(ctx, [middle + dx, 6, plan.z1], 2, "front");
     lancet(ctx, [middle + dx, 6, plan.z0], 2, "back");
   }
-  // Benches for those who waited, and the porter's ladder.
+  // Benches for those who waited.
   for (const gz of [z + 2, z + 3, z + 4])
     ctx.set(x + 7, 0, gz, ctx.mat.stairs("spruce_stairs", { ascend: "right" }));
-  mastLadder(ctx, { x: x + 1, z: z + 2, top: 4, bottom: 0 }, BEAM);
   lantern(ctx, [middle, 3, z + 3], true);
   porter(ctx, [x + 1, 5, z + 1]);
+  porterStair(ctx, x + 9, z + 3);
+}
+
+/** A stair up the gatehouse's right side to the porter's door. */
+function porterStair(ctx: BuildContext, x: number, z: number): void {
+  const white = plaster(ctx);
+  ctx.fill({ x, y: 0, z, w: 2, h: 5, d: 2 }, white);
+  for (const cz of [z, z + 1]) {
+    ctx.fill({ x: x - 1, y: 5, z: cz, w: 3, h: 3, d: 1 }, ctx.AIR);
+    flank(ctx, [x + 2, 0, cz], 5);
+  }
+  for (const cx of [x, x + 1, x + 2]) flank(ctx, [cx, 0, z - 1], 5);
+  flight(
+    ctx,
+    { from: [x, 5, z + 2], down: "front", steps: 5, wide: 2, sides: "right" },
+    "polished_andesite_stairs",
+  );
+  for (let i = 0; i < 5; i += 1)
+    ctx.fill({ x, y: 0, z: z + 2 + i, w: 2, h: 4 - i, d: 1 }, white);
 }
 
 function porter(ctx: BuildContext, [x, y, z]: Spot): void {

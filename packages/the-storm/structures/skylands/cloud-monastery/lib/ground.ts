@@ -5,6 +5,7 @@ import {
   cellsIn,
   type Bounds,
 } from "@shepherdjerred/mc-build/components/solids/index.ts";
+import { lantern } from "@shepherdjerred/mc-build/components/skyworks/index.ts";
 import {
   BACK,
   inPlan,
@@ -91,8 +92,9 @@ export type Flight = {
   down: Dir;
   steps: number;
   wide: number;
-  /** Solid sides: following the steps, or level where it is cut into ground. */
-  sides?: "stepped" | "level";
+  /** Solid sides: following the steps, level where it is cut into
+   * ground, or only on the right where a house is on the left. */
+  sides?: "stepped" | "level" | "right";
 };
 
 /** Every cell of a flight, with the height of its step. */
@@ -116,8 +118,11 @@ export function flight(ctx: BuildContext, f: Flight, stairs: string): void {
   const level = f.sides === "level";
   for (const [lane, x, y, z] of treads(f)) {
     if (lane < 0 || lane === f.wide) {
-      if (f.sides !== undefined)
-        flank(ctx, [x, y - 2, z], level ? f.from[1] : y + 2);
+      // The lamp's pillar is a block higher, or it would be a step up.
+      const head = y === f.from[1] - 1;
+      const against = f.sides === "right" && lane < 0;
+      if (!against && f.sides !== undefined)
+        flank(ctx, [x, y - 2, z], level && !head ? f.from[1] : y + 2, head);
       continue;
     }
     ctx.set(x, y - 1, z, white);
@@ -128,9 +133,22 @@ export function flight(ctx: BuildContext, f: Flight, stairs: string): void {
 }
 
 /** One column of the wall beside a stair, too high to step onto. */
-function flank(ctx: BuildContext, [x, y, z]: Spot, top: number): void {
+export function flank(
+  ctx: BuildContext,
+  [x, y, z]: Spot,
+  top: number,
+  lamp = false,
+): void {
   ctx.fill({ x, y, z, w: 1, h: top - y + 1, d: 1 }, plaster(ctx));
-  ctx.set(x, top + 1, z, CAP);
+  // A light at the head of every stair shows where the way goes on.
+  if (lamp) lantern(ctx, [x, top + 1, z], false);
+  else ctx.set(x, top + 1, z, CAP);
+}
+
+/** The same light on a post, at the head of a stair indoors. */
+export function newel(ctx: BuildContext, [x, y, z]: Spot): void {
+  ctx.set(x, y, z, "dark_oak_log[axis=y]");
+  lantern(ctx, [x, y + 1, z], false);
 }
 
 /** Masonry that leans out from the rock to carry something in front of it. */
