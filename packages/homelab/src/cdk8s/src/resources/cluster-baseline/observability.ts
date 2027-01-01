@@ -10,6 +10,7 @@ import { createAllGrafanaDashboards } from "@shepherdjerred/homelab/cdk8s/src/re
 import { createLokiAlertRules } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/loki.ts";
 import { createMonitoringAuthGatewayConfigs } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import { createKueueMetricsServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/kueue.ts";
+import { createMcRouterMetrics } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/mc-router.ts";
 import { createAlloyNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/alloy.ts";
 import { createPromtailNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/promtail.ts";
 
@@ -41,6 +42,7 @@ export async function createClusterObservability(chart: Chart): Promise<void> {
   createMonitoringAuthGatewayConfigs(chart);
   await createPrometheusExporters(chart);
   createKueueMetricsServiceMonitor(chart);
+  createMcRouterMetrics(chart);
   createLokiAlertRules(chart);
   createPromtailNetworkPolicy(chart);
   createAlloyNetworkPolicy(chart);

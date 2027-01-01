@@ -71,9 +71,7 @@ export function createMcRouterNetworkPolicy(chart: Chart): void {
   });
 }
 
-export function createMcRouterApp(chart: Chart) {
-  createMcRouterNamespace(chart);
-  createMcRouterNetworkPolicy(chart);
+export function createMcRouterMetrics(chart: Chart): void {
   new KubeService(chart, "mc-router-metrics-service", {
     metadata: {
       name: "mc-router-metrics",
@@ -113,6 +111,12 @@ export function createMcRouterApp(chart: Chart) {
       },
     ],
   });
+}
+
+export function createMcRouterApp(chart: Chart) {
+  createMcRouterNamespace(chart);
+  createMcRouterNetworkPolicy(chart);
+  createMcRouterMetrics(chart);
 
   const mcRouterValues: HelmValuesForChart<"mc-router"> = {
     image: { tag: versions["itzg/mc-router"], pullPolicy: "IfNotPresent" },
