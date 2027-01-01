@@ -20,6 +20,7 @@ import {
   lockPurchasesOf,
 } from "@shepherdjerred/finance/server/row-lock.ts";
 import { mergedIntoId } from "./account-links.ts";
+import { mergeProfiles } from "@shepherdjerred/finance/server/benefits/profiles.ts";
 import { ledgerDay } from "./date.ts";
 import { ESTIMATED_SOURCE, refreshEstimatedBalance } from "./estimates.ts";
 import { mergeRefs } from "./source-refs.ts";
@@ -220,6 +221,7 @@ export function createAccountAdmin(
           );
         }
         await lockPurchasesOf(tx, [fromId]);
+        await mergeProfiles(tx, fromId, intoId);
         const moved = await tx.transaction.updateMany({
           where: { accountId: fromId },
           data: { accountId: intoId },

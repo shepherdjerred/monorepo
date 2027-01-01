@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { benefitsRouter } from "./benefits/router.ts";
 import { creditRouter } from "./credit/router.ts";
 import { documentsRouter } from "./documents/router.ts";
 import {
@@ -16,6 +17,7 @@ export const appRouter = t.router({
   trends: trendsRouter,
   credit: creditRouter,
   bills: billsRouter,
+  benefits: benefitsRouter,
   accounts: accountsRouter,
   transactions: transactionsRouter,
 

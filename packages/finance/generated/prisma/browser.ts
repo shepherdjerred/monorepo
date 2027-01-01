@@ -33,6 +33,11 @@ export type ConnectorDriftEvent = Prisma.ConnectorDriftEventModel
  */
 export type Account = Prisma.AccountModel
 /**
+ * Model BenefitProfile
+ * Private overrides and decisions only. Matches are derived from posted rows.
+ */
+export type BenefitProfile = Prisma.BenefitProfileModel
+/**
  * Model BalanceSnapshot
  * 
  */

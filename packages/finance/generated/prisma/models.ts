@@ -11,6 +11,7 @@
 export type * from './models/SyncConnection.ts'
 export type * from './models/ConnectorDriftEvent.ts'
 export type * from './models/Account.ts'
+export type * from './models/BenefitProfile.ts'
 export type * from './models/BalanceSnapshot.ts'
 export type * from './models/CategoryGroup.ts'
 export type * from './models/Category.ts'
