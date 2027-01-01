@@ -504,8 +504,7 @@ def _extract_name(name: str) -> str:
             start = end
             end += 1
         new_name = name[result[0] : result[1]]
-    new_name = new_name.strip() + suffix
-    return new_name
+    return new_name.strip() + suffix
 
 
 def num_to_cn(number: str) -> str:
@@ -516,7 +515,6 @@ def num_to_cn(number: str) -> str:
 
     if len(number) == 1:
         return trans_map[number]
-    else:
-        part1 = "十" if number[0] == "1" else trans_map[number[0]] + "十"
-        part2 = trans_map[number[1]] if number[1] != "0" else ""
-        return part1 + part2
+    part1 = "十" if number[0] == "1" else trans_map[number[0]] + "十"
+    part2 = trans_map[number[1]] if number[1] != "0" else ""
+    return part1 + part2

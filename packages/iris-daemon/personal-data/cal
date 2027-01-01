@@ -242,7 +242,7 @@ def main() -> None:
             end = m.parse_when(a.end) if a.end else start + dt.timedelta(minutes=a.minutes)
         if end <= start:
             m.die("end must be after start")
-        dup = [o for o in occurrences(con, start - dt.timedelta(hours=12), end + dt.timedelta(hours=12), None, a.title)]
+        dup = list(occurrences(con, start - dt.timedelta(hours=12), end + dt.timedelta(hours=12), None, a.title))
         when = f"{start.strftime('%a %b %-d %Y %-I:%M %p')} → {end.strftime('%-I:%M %p')}"
         location = (" | @ " + a.location) if a.location else ""
         alerts = f" | alerts: {a.alert} min before" if a.alert else ""

@@ -303,7 +303,7 @@ class BrowserTests(unittest.TestCase):
                 }
             if path.endswith("/close"):
                 return {"closed": True}
-            self.fail(path)
+            return self.fail(path)
 
         provider.browser_request = api
         self.assertEqual(provider.authorize_download(fixture_subtitle()), "https://dl.subhd.me/a.srt")
@@ -653,7 +653,7 @@ class AssrtTests(unittest.TestCase):
     def test_request_errors_do_not_expose_token(self) -> None:
         provider = assrt.AssrtProvider("secret-token")
         response = SimpleNamespace(
-            json=lambda: {},
+            json=dict,
             raise_for_status=lambda: (_ for _ in ()).throw(HTTPError("https://example.test?token=secret-token")),
         )
         provider.session.get = lambda *args, **kwargs: response
@@ -792,7 +792,7 @@ class AssrtTests(unittest.TestCase):
         subtitle._detail = {"url": "https://example.test/subtitle.srt"}
         closed = []
         stream = SimpleNamespace(
-            json=lambda: {},
+            json=dict,
             raise_for_status=lambda: None,
             iter_content=lambda **kwargs: iter([b"too large"]),
             close=lambda: closed.append(True),

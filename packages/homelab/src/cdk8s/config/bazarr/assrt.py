@@ -249,7 +249,7 @@ class AssrtSubtitle(Subtitle):
         # second pass: keyword matching
         codes = language_converters["assrt"].codes
         for f in files:
-            langs = set([Language.fromassrt(k) for k in codes if k in f["f"]])
+            langs = {Language.fromassrt(k) for k in codes if k in f["f"]}
             if self.language in langs:
                 self._detail = f
                 return f
@@ -365,7 +365,8 @@ class AssrtProvider(Provider):
         # parse the subtitles
         pattern = re.compile(r"lang(?P<code>\w+)")
         subtitles = []
-        for sub in results:
+        for raw_sub in results:
+            sub = raw_sub
             if machine_labeled(sub):
                 continue
             metadata = None

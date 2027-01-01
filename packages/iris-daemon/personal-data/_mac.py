@@ -10,6 +10,7 @@ from __future__ import annotations
 import atexit
 import contextlib
 import datetime as _dt
+import functools
 import json
 import os
 import re
@@ -77,18 +78,31 @@ def parse_when(spec: str, end_of_day: bool = False) -> _dt.datetime:
         t = _dt.time(23, 59, 59) if end_of_day else _dt.time(0, 0)
         return _dt.datetime.combine(d, t).astimezone()
     s = s.replace("t", " ", 1) if re.match(r"^\d{4}-\d\d-\d\dt", s) else s
-    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %I:%M%p", "%Y-%m-%d %I%p"):
-        try:
-            return _dt.datetime.strptime(s, fmt).astimezone()
-        except ValueError:
-            pass
+    parsed_dt = _parse_datetime_formats(s)
+    if parsed_dt is not None:
+        return parsed_dt
     try:
-        parsed = _dt.datetime.strptime(s, "%Y-%m-%d")
+        parsed = _dt.datetime.strptime(s, "%Y-%m-%d").astimezone()
     except ValueError:
         die(f"can't parse date/time {spec!r} (use YYYY-MM-DD [HH:MM], today, tomorrow, or 3d/12h/1w)")
     if end_of_day:
         parsed = parsed.replace(hour=23, minute=59, second=59)
-    return parsed.astimezone()
+    return parsed
+
+
+def _try_strptime(s: str, fmt: str) -> _dt.datetime | None:
+    try:
+        return _dt.datetime.strptime(s, fmt).astimezone()
+    except ValueError:
+        return None
+
+
+def _parse_datetime_formats(s: str) -> _dt.datetime | None:
+    for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %I:%M%p", "%Y-%m-%d %I%p"):
+        result = _try_strptime(s, fmt)
+        if result is not None:
+            return result
+    return None
 
 
 def fmt_dt(dt_val: _dt.datetime | None, with_date: bool = True) -> str:
@@ -163,7 +177,7 @@ def _helper_error(proc: subprocess.CompletedProcess[bytes]) -> str:
 
 
 def _missing(err: str) -> bool:
-    return err.startswith("not found:") or err.startswith("not a directory:")
+    return err.startswith(("not found:", "not a directory:"))
 
 
 def list_dir(path: str) -> list[str]:
@@ -303,7 +317,9 @@ def load_contacts() -> list[dict[str, Any]]:
             bday: _dt.date | None = None
             if r["ZBIRTHDAY"] is not None:
                 try:
-                    bday = (_dt.datetime(2001, 1, 1) + _dt.timedelta(seconds=float(r["ZBIRTHDAY"]))).date()
+                    bday = (
+                        _dt.datetime(2001, 1, 1, tzinfo=_dt.timezone.utc) + _dt.timedelta(seconds=float(r["ZBIRTHDAY"]))
+                    ).date()
                 except Exception:
                     bday = None
             recs[int(r["Z_PK"])] = {
@@ -343,24 +359,25 @@ def load_contacts() -> list[dict[str, Any]]:
     return list(people.values())
 
 
-_handle_map: dict[str, str] | None = None
+@functools.lru_cache(maxsize=1)
+def _load_handle_map() -> dict[str, str]:
+    handle_map: dict[str, str] = {}
+    for p in load_contacts():
+        for ph in p["phones"]:
+            k = norm_phone(ph)
+            if k:
+                handle_map.setdefault(k, str(p["name"]))
+        for em in p["emails"]:
+            handle_map.setdefault(str(em).lower(), str(p["name"]))
+    return handle_map
 
 
 def handle_to_name(handle: str | None) -> str | None:
     """Phone/email handle -> contact name (or None)."""
-    global _handle_map
-    if _handle_map is None:
-        _handle_map = {}
-        for p in load_contacts():
-            for ph in p["phones"]:
-                k = norm_phone(ph)
-                if k:
-                    _handle_map.setdefault(k, str(p["name"]))
-            for em in p["emails"]:
-                _handle_map.setdefault(str(em).lower(), str(p["name"]))
+    handle_map = _load_handle_map()
     if not handle:
         return None
-    return _handle_map.get(handle.lower()) or _handle_map.get(norm_phone(handle))
+    return handle_map.get(handle.lower()) or handle_map.get(norm_phone(handle))
 
 
 def find_contacts(q: str) -> list[dict[str, Any]]:

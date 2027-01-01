@@ -81,7 +81,8 @@ async def process_html_with_browser(html_path: Path, url: str) -> tuple[str, str
         page = await browser.new_page()
 
         # Load the HTML file
-        await page.goto(f"file://{html_path.absolute()}", wait_until="networkidle")
+        html_abs = await asyncio.to_thread(html_path.absolute)
+        await page.goto(f"file://{html_abs}", wait_until="networkidle")
 
         # Wait for content to render
         await page.wait_for_timeout(2000)
@@ -141,8 +142,8 @@ async def process_file_with_browser(html_path: Path, url: str, output_path: Path
         _title, _description, markdown = await process_html_with_browser(html_path, url)
 
         # Write markdown file
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(markdown, encoding="utf-8")
+        await asyncio.to_thread(output_path.parent.mkdir, parents=True, exist_ok=True)
+        await asyncio.to_thread(output_path.write_text, markdown, encoding="utf-8")
 
         print(f"[OK] {html_path.relative_to(html_path.parent.parent.parent)} -> {output_path.name}")
         return True
@@ -156,7 +157,7 @@ async def process_all_files(input_dir: Path, output_dir: Path, use_browser: bool
     import gc
 
     # Find all HTML files
-    html_files = list(input_dir.rglob("*.html"))
+    html_files = await asyncio.to_thread(lambda: list(input_dir.rglob("*.html")))
     print(f"Found {len(html_files)} HTML files to process")
 
     success_count = 0

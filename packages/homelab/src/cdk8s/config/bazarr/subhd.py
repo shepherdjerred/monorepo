@@ -42,7 +42,7 @@ MAX_DOWNLOAD = 32 * 1024 * 1024
 MAX_SUBTITLE = 4 * 1024 * 1024
 MAX_MEMBERS = 200
 LOCK = threading.RLock()
-last_request = 0.0
+_PACING: dict[str, float] = {"last_request": 0.0}
 AI_LABEL = re.compile(
     r"(?<![a-z])AI(?![a-z])|机器翻译|機器翻譯|机翻|機翻|自动翻译|自動翻譯|ChatGPT|DeepL|Whisper", re.I
 )
@@ -306,11 +306,10 @@ class SubhdProvider(Provider):
                 session.close()
 
     def _pace(self) -> None:
-        global last_request
-        remaining = 2.0 - (time.monotonic() - last_request)
+        remaining = 2.0 - (time.monotonic() - _PACING["last_request"])
         if remaining > 0:
             time.sleep(remaining)
-        last_request = time.monotonic()
+        _PACING["last_request"] = time.monotonic()
 
     def metadata_request(self, path: str) -> Response:
         if self.session is None:
@@ -489,7 +488,7 @@ class SubhdProvider(Provider):
                             data.extend(chunk)
                             if len(data) > MAX_DOWNLOAD:
                                 raise APIThrottled("subhd: download exceeds size limit")
-                        if subtitle.pack and not (data.startswith(b"PK") or data.startswith(b"Rar!")):
+                        if subtitle.pack and not data.startswith((b"PK", b"Rar!")):
                             raise APIThrottled("subhd: season pack did not contain an archive")
                         subtitle.content = extract_subtitle(
                             bytes(data),

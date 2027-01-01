@@ -15,7 +15,7 @@ import json
 import re
 import subprocess
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -142,10 +142,10 @@ def get_backup_details(backup_name: str) -> dict[str, Any]:
         if line.strip().startswith("Errors:"):
             current_section = "errors"
             continue
-        elif line.strip().startswith("Warnings:"):
+        if line.strip().startswith("Warnings:"):
             current_section = "warnings"
             continue
-        elif line.strip().startswith("Namespaces:") or line.strip().startswith("Resources:"):
+        if line.strip().startswith(("Namespaces:", "Resources:")):
             current_section = None
             continue
 
@@ -262,12 +262,10 @@ def get_recent_events() -> list[str]:
         ["kubectl", "get", "events", "-A", "--sort-by='.lastTimestamp'", "--field-selector=involvedObject.kind=Backup"]
     )
 
-    events = []
+    events: list[str] = []
     if output:
         lines = output.split("\n")[1:]  # Skip header
-        for line in lines[:20]:  # Last 20 events
-            if line.strip():
-                events.append(line)
+        events.extend(line for line in lines[:20] if line.strip())  # Last 20 events
 
     return events
 
@@ -311,7 +309,7 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
                 y=[status] * len(status_df),
                 mode="markers",
                 name=status,
-                marker=dict(size=12, color=status_colors.get(status, "gray")),
+                marker={"size": 12, "color": status_colors.get(status, "gray")},
                 text=status_df["name"],
                 hovertemplate="<b>%{text}</b><br>%{x}<extra></extra>",
             ),
@@ -326,8 +324,8 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             y=df_sorted["errors"],
             mode="lines+markers",
             name="Errors",
-            line=dict(color="red", width=2),
-            marker=dict(size=8),
+            line={"color": "red", "width": 2},
+            marker={"size": 8},
         ),
         row=1,
         col=2,
@@ -339,8 +337,8 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             y=df_sorted["warnings"],
             mode="lines+markers",
             name="Warnings",
-            line=dict(color="orange", width=2),
-            marker=dict(size=8),
+            line={"color": "orange", "width": 2},
+            marker={"size": 8},
         ),
         row=1,
         col=2,
@@ -352,7 +350,7 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             x=df_sorted["timestamp"],
             y=df_sorted["vol_snapshots_completed"],
             name="Successful Snapshots",
-            marker=dict(color="green"),
+            marker={"color": "green"},
             hovertemplate="<b>Successful:</b> %{y}<extra></extra>",
         ),
         row=2,
@@ -364,7 +362,7 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             x=df_sorted["timestamp"],
             y=df_sorted["failed_volumes"],
             name="Failed Snapshots",
-            marker=dict(color="red"),
+            marker={"color": "red"},
             hovertemplate="<b>Failed:</b> %{y}<extra></extra>",
         ),
         row=2,
@@ -380,8 +378,8 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
                 y=duration_df["duration_minutes"],
                 mode="lines+markers",
                 name="Duration (min)",
-                line=dict(color="purple", width=2),
-                marker=dict(size=8),
+                line={"color": "purple", "width": 2},
+                marker={"size": 8},
                 hovertemplate="<b>Duration:</b> %{y:.1f} min<extra></extra>",
             ),
             row=2,
@@ -403,8 +401,8 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             y=df_sorted["items_backed_up"],
             mode="lines+markers",
             name="Items Backed Up",
-            line=dict(color="blue", width=2),
-            marker=dict(size=8),
+            line={"color": "blue", "width": 2},
+            marker={"size": 8},
         ),
         row=3,
         col=2,
@@ -416,8 +414,8 @@ def create_graphs(df: pd.DataFrame, output_dir: Path):
             y=df_sorted["total_items"],
             mode="lines+markers",
             name="Total Items",
-            line=dict(color="gray", width=2, dash="dash"),
-            marker=dict(size=8),
+            line={"color": "gray", "width": 2, "dash": "dash"},
+            marker={"size": 8},
         ),
         row=3,
         col=2,
@@ -515,29 +513,25 @@ def display_failure_details(failed_backups: list[tuple[Any, dict[str, Any]]]):
 
         if details["errors"]:
             content.append("[bold red]Errors:[/bold red]")
-            for error in details["errors"][:10]:  # Limit to 10 errors
-                content.append(f"  • {error}")
+            content.extend(f"  • {error}" for error in details["errors"][:10])  # Limit to 10 errors
             if len(details["errors"]) > 10:
                 content.append(f"  ... and {len(details['errors']) - 10} more errors")
 
         if details["warnings"]:
             content.append("\n[bold yellow]Warnings:[/bold yellow]")
-            for warning in details["warnings"][:5]:  # Limit to 5 warnings
-                content.append(f"  • {warning}")
+            content.extend(f"  • {warning}" for warning in details["warnings"][:5])  # Limit to 5 warnings
             if len(details["warnings"]) > 5:
                 content.append(f"  ... and {len(details['warnings']) - 5} more warnings")
 
         if details["failed_volumes"]:
             content.append("\n[bold red]Failed Volumes:[/bold red]")
-            for vol in details["failed_volumes"]:
-                content.append(f"  • {vol}")
+            content.extend(f"  • {vol}" for vol in details["failed_volumes"])
 
         # Add log snippet if available
         if details.get("full_logs"):
             content.append("\n[bold cyan]Error Log Context (first occurrence):[/bold cyan]")
             log_preview = details["full_logs"].split("\n\n---\n\n")[0]  # First error context
-            for line in log_preview.split("\n")[:15]:  # First 15 lines
-                content.append(f"  [dim]{line}[/dim]")
+            content.extend(f"  [dim]{line}[/dim]" for line in log_preview.split("\n")[:15])  # First 15 lines
             if len(log_preview.split("\n")) > 15:
                 content.append("  [dim]... (truncated, see full report)[/dim]")
 
@@ -561,7 +555,7 @@ def generate_markdown_report(
 
     with open(report_path, "w") as f:
         f.write("# Velero Backup Failure Report\n\n")
-        f.write(f"**Generated:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S UTC')}\n\n")
+        f.write(f"**Generated:** {datetime.now(UTC).strftime('%Y-%m-%d %H:%M:%S UTC')}\n\n")
 
         # Summary statistics
         total_backups = len(df)

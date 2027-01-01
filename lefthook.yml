@@ -332,6 +332,18 @@ pre-commit:
                   glob: "**/package.json"
                   run: bun install --frozen-lockfile --dry-run
 
+                - name: ruff
+                  glob: "{**/*.{py,pyi},packages/iris-daemon/personal-data/{cal,contacts,facet,mail,msgs}}"
+                  exclude:
+                    - "sandbox/**"
+                    - "**/node_modules/**"
+                    - "**/.venv/**"
+                    - "**/.claude/**"
+                  run: |
+                    set -e
+                    ruff check {staged_files}
+                    ruff format --check {staged_files}
+
                 # Formatting is intentionally staged-file-only locally. CI runs
                 # `//#format:check` over the whole repository via oxfmt.
                 - name: oxfmt

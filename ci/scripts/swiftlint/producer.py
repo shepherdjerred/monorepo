@@ -26,12 +26,12 @@ def prepare_source() -> None:
     archive.unlink()
     licenses = pathlib.Path("/swiftlint-input/licenses")
     licenses.mkdir()
-    for license in pins["runtimeLicenses"]:
-        with urllib.request.urlopen(license["url"], timeout=60) as response:
+    for runtime_license in pins["runtimeLicenses"]:
+        with urllib.request.urlopen(runtime_license["url"], timeout=60) as response:
             data = response.read()
-        if hashlib.sha256(data).hexdigest() != license["sha256"]:
+        if hashlib.sha256(data).hexdigest() != runtime_license["sha256"]:
             raise SystemExit("Swift toolchain license checksum mismatch")
-        (licenses / license["name"]).write_bytes(data)
+        (licenses / runtime_license["name"]).write_bytes(data)
 
 
 def compile_source() -> None:

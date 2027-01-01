@@ -289,12 +289,11 @@ def render_preview(executable: Path, work: Path, area: PreviewArea, workers: int
     log = work / f"{area.kind}.log"
     with log.open("w") as stream:
         process = subprocess.Popen(
-            command,
+            ["nice", "-n", "10", *command],
             cwd=work,
             stdout=stream,
             stderr=subprocess.STDOUT,
             env={**os.environ, "DOTNET_PROCESSOR_COUNT": str(workers)},
-            preexec_fn=lambda: os.nice(10),
         )
         try:
             while process.poll() is None:
