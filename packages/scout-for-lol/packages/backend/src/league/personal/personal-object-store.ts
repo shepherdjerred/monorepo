@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { DeleteObjectCommand, type S3Client } from "@aws-sdk/client-s3";
-import { enumerateRawObjects } from "#src/report-store/s3-raw-source.ts";
+import { z } from "zod";
+import {
+  enumerateRawObjects,
+  readRawObjectBytes,
+} from "#src/report-store/s3-raw-source.ts";
 import {
   computeSha256Digest,
   putContentAddressedObject,
@@ -11,8 +15,18 @@ export const PERSONAL_GAMES_PREFIX = "personal/v1/games/";
 /** Kept for a day, with no player IDs in them. */
 export const PERSONAL_TIMELINES_PREFIX = "personal/v1/timelines/";
 
+/**
+ * By name and not by status: a bucket that is gone answers 404 as well, and
+ * that must stop a build.
+ */
+const MissingFileSchema = z.object({
+  name: z.enum(["NoSuchKey", "NotFound"]),
+});
+
 /** How long one upload may take, retries included. */
 const PERSONAL_PUT_DEADLINE_MS = 60_000;
+/** How long one read may take, body and retries included. */
+const PERSONAL_READ_DEADLINE_MS = 20_000;
 
 export type PersonalObject = {
   objectKey: string;
@@ -22,6 +36,11 @@ export type PersonalObject = {
 
 export type PersonalObjectStore = {
   put: (object: PersonalObject) => Promise<void>;
+  /** `null` when there is no such file; a bucket that fails or hangs throws. */
+  read: (
+    objectKey: string,
+    abortSignal?: AbortSignal,
+  ) => Promise<Uint8Array | null>;
   /** Deleting a file that isn't there is no error. */
   delete: (objectKey: string) => Promise<void>;
   list: (prefix: string) => AsyncIterable<{ key: string; lastModified: Date }>;
@@ -42,9 +61,28 @@ export function newPersonalObject(bytes: Uint8Array): PersonalObject {
   };
 }
 
+/** Gives up on `work` at the signal, even if `work` itself never notices it. */
+async function unlessAborted<T>(
+  signal: AbortSignal,
+  work: Promise<T>,
+): Promise<T> {
+  const aborted = Promise.withResolvers<never>();
+  const onAbort = () => {
+    aborted.reject(signal.reason);
+  };
+  signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    signal.throwIfAborted();
+    return await Promise.race([work, aborted.promise]);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
 export function createS3PersonalObjectStore(
   client: S3Client,
   bucket: string,
+  readDeadlineMs = PERSONAL_READ_DEADLINE_MS,
 ): PersonalObjectStore {
   return {
     async put({ objectKey, bytes }) {
@@ -61,6 +99,26 @@ export function createS3PersonalObjectStore(
         // has already deleted (`PERSONAL_SAVE_LEASE_MS`).
         abortSignal: AbortSignal.timeout(PERSONAL_PUT_DEADLINE_MS),
       });
+    },
+    async read(objectKey, abortSignal) {
+      // The client's own request timeout only logs a warning, and doesn't
+      // cover the body.
+      const deadline = AbortSignal.timeout(readDeadlineMs);
+      const signal =
+        abortSignal === undefined
+          ? deadline
+          : AbortSignal.any([deadline, abortSignal]);
+      try {
+        return await unlessAborted(
+          signal,
+          readRawObjectBytes(client, bucket, objectKey, {
+            abortSignal: signal,
+          }),
+        );
+      } catch (error) {
+        if (MissingFileSchema.safeParse(error).success) return null;
+        throw error;
+      }
     },
     async delete(objectKey) {
       await client.send(
