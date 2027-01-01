@@ -3,23 +3,13 @@ import {
   GetBucketLifecycleConfigurationCommand,
   ListBucketsCommand,
   ListObjectsV2Command,
-  S3Client,
+  type S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
+import { createSeaweedS3ClientFromEnv } from "@shepherdjerred/ops-clients/s3/client.ts";
 import type { LifecycleS3 } from "./core.ts";
 
 type Sender = Pick<S3Client, "send">;
-
-function requiredEnv(
-  env: Readonly<Record<string, string | undefined>>,
-  name: string,
-): string {
-  const value = env[name]?.trim();
-  if (value === undefined || value === "") {
-    throw new Error(`${name} is required for SeaweedFS maintenance`);
-  }
-  return value;
-}
 
 function isMissingLifecycle(error: unknown): boolean {
   return (
@@ -102,11 +92,6 @@ export function lifecycleS3FromSender(client: Sender): LifecycleS3 {
   };
 }
 
-function regionFrom(env: Readonly<Record<string, string | undefined>>): string {
-  const region = env["S3_REGION"]?.trim();
-  return region === undefined || region === "" ? "us-east-1" : region;
-}
-
 /**
  * The worker's shared first-party SeaweedFS identity (`S3_ENDPOINT`,
  * `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`), path-style as SeaweedFS needs.
@@ -114,14 +99,9 @@ function regionFrom(env: Readonly<Record<string, string | undefined>>): string {
 export function createSeaweedfsClient(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): S3Client {
-  return new S3Client({
-    endpoint: requiredEnv(env, "S3_ENDPOINT"),
-    region: regionFrom(env),
+  return createSeaweedS3ClientFromEnv(env, {
+    purpose: "SeaweedFS maintenance",
     forcePathStyle: true,
-    credentials: {
-      accessKeyId: requiredEnv(env, "AWS_ACCESS_KEY_ID"),
-      secretAccessKey: requiredEnv(env, "AWS_SECRET_ACCESS_KEY"),
-    },
   });
 }
 

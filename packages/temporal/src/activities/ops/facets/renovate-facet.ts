@@ -1,10 +1,10 @@
 import {
   GetObjectCommand,
   NoSuchKey,
-  S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { z } from "zod";
+import { createOptionalSeaweedS3Client } from "@shepherdjerred/ops-clients/s3/client.ts";
 import type {
   IssueBody,
   MergedPullRequest,
@@ -81,29 +81,10 @@ export async function readLatestRenovateDeltas(
   const bucket = Bun.env["REPORT_RECEIPT_BUCKET"] ?? "llm-archive";
   let client: S3DeltaClient | undefined = s3Client;
   if (client === undefined) {
-    const endpoint = Bun.env["S3_ENDPOINT"];
-    const accessKeyId = Bun.env["AWS_ACCESS_KEY_ID"];
-    const secretAccessKey = Bun.env["AWS_SECRET_ACCESS_KEY"];
-    if (
-      endpoint === undefined ||
-      endpoint === "" ||
-      accessKeyId === undefined ||
-      accessKeyId === "" ||
-      secretAccessKey === undefined ||
-      secretAccessKey === ""
-    ) {
+    client = createOptionalSeaweedS3Client(Bun.env);
+    if (client === undefined) {
       return {};
     }
-    const sessionToken = Bun.env["AWS_SESSION_TOKEN"];
-    client = new S3Client({
-      endpoint,
-      region: Bun.env["S3_REGION"] ?? "us-east-1",
-      forcePathStyle: (Bun.env["S3_FORCE_PATH_STYLE"] ?? "true") === "true",
-      credentials:
-        sessionToken === undefined || sessionToken === ""
-          ? { accessKeyId, secretAccessKey }
-          : { accessKeyId, secretAccessKey, sessionToken },
-    });
   }
   let rawBody: string | undefined;
   try {

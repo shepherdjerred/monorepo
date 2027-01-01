@@ -2,9 +2,10 @@ import {
   GetObjectCommand,
   NoSuchKey,
   PutObjectCommand,
-  S3Client,
+  type S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
+import { createSeaweedS3ClientFromEnv } from "@shepherdjerred/ops-clients/s3/client.ts";
 import type { RenovateCandidateEnrichment } from "@shepherdjerred/ops-model/facets.ts";
 import {
   renovateEnrichmentMatchesTarget,
@@ -44,34 +45,11 @@ export function renovateDeltaItemKey(cacheKey: string): string {
   return `${ROOT}/items/${cacheKey}.json`;
 }
 
-function requiredEnv(
-  name: string,
-  env: Readonly<Record<string, string | undefined>>,
-): string {
-  const value = env[name];
-  if (value === undefined || value === "") {
-    throw new Error(`${name} is required`);
-  }
-  return value;
-}
-
 export function createSeaweedS3Client(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): { client: S3Client; bucket: string } {
-  const sessionToken = env["AWS_SESSION_TOKEN"];
   return {
-    client: new S3Client({
-      endpoint: requiredEnv("S3_ENDPOINT", env),
-      region: env["S3_REGION"] ?? "us-east-1",
-      forcePathStyle: (env["S3_FORCE_PATH_STYLE"] ?? "true") === "true",
-      credentials: {
-        accessKeyId: requiredEnv("AWS_ACCESS_KEY_ID", env),
-        secretAccessKey: requiredEnv("AWS_SECRET_ACCESS_KEY", env),
-        ...(sessionToken === undefined || sessionToken === ""
-          ? {}
-          : { sessionToken }),
-      },
-    }),
+    client: createSeaweedS3ClientFromEnv(env),
     bucket: env["REPORT_RECEIPT_BUCKET"] ?? "llm-archive",
   };
 }

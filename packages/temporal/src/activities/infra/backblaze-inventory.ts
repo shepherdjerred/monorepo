@@ -1,12 +1,15 @@
 import {
   ListObjectVersionsCommand,
-  S3Client,
   type ListObjectVersionsCommandOutput,
 } from "@aws-sdk/client-s3";
 import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import { Gauge } from "prom-client";
 import { z } from "zod";
+import {
+  createS3AbortSignal,
+  createS3Client,
+} from "@shepherdjerred/ops-clients/s3/client.ts";
 import { register } from "#observability/metrics.ts";
 import {
   BACKBLAZE_BUCKET_GROUPS,
@@ -121,7 +124,7 @@ export const backblazeInventoryActivities = {
     const context = Context.current();
     const checkpoint: unknown = context.info.heartbeatDetails;
     const started = performance.now();
-    const s3 = new S3Client({
+    const s3 = createS3Client({
       endpoint: "https://s3.us-west-004.backblazeb2.com",
       region: "us-west-004",
       forcePathStyle: true,
@@ -143,10 +146,10 @@ export const backblazeInventoryActivities = {
                 VersionIdMarker: cursor?.version,
               }),
               {
-                abortSignal: AbortSignal.any([
+                abortSignal: createS3AbortSignal(
+                  REQUEST_TIMEOUT_MS,
                   context.cancellationSignal,
-                  AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-                ]),
+                ),
               },
             );
           } catch (error) {

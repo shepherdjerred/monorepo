@@ -1,9 +1,10 @@
 import {
   GetObjectCommand,
   ListObjectsV2Command,
-  S3Client,
+  type S3Client,
 } from "@aws-sdk/client-s3";
 import { z } from "zod";
+import { createOptionalSeaweedS3Client } from "@shepherdjerred/ops-clients/s3/client.ts";
 import { isNonCodeDocOrTestFile } from "./hot-files.ts";
 import type { VerifyRunDiagnostic, VerifyTaskDiagnostic } from "./types.ts";
 
@@ -209,22 +210,10 @@ export function createS3DiagnosticsStore(
 export function defaultSeaweedDiagnosticsStore():
   | CiBudgetDiagnosticsStore
   | undefined {
-  const endpoint = Bun.env["S3_ENDPOINT"]?.trim() ?? "";
-  const accessKeyId = Bun.env["AWS_ACCESS_KEY_ID"]?.trim() ?? "";
-  const secretAccessKey = Bun.env["AWS_SECRET_ACCESS_KEY"]?.trim() ?? "";
-  if (endpoint === "" || accessKeyId === "" || secretAccessKey === "") {
+  const client = createOptionalSeaweedS3Client(Bun.env);
+  if (client === undefined) {
     return undefined;
   }
-  const sessionToken = Bun.env["AWS_SESSION_TOKEN"]?.trim() ?? "";
-  const client = new S3Client({
-    endpoint,
-    region: Bun.env["S3_REGION"] ?? "us-east-1",
-    forcePathStyle: (Bun.env["S3_FORCE_PATH_STYLE"] ?? "true") === "true",
-    credentials:
-      sessionToken === ""
-        ? { accessKeyId, secretAccessKey }
-        : { accessKeyId, secretAccessKey, sessionToken },
-  });
   return createS3DiagnosticsStore(client);
 }
 

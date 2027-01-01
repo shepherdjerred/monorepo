@@ -1,10 +1,11 @@
 import { Context } from "@temporalio/activity";
 import {
-  S3Client,
+  type S3Client,
   ListObjectsV2Command,
   DeleteObjectsCommand,
 } from "@aws-sdk/client-s3";
 import { z } from "zod/v4";
+import { createS3Client } from "@shepherdjerred/ops-clients/s3/client.ts";
 
 // Scout writes generated match/prematch images (.png + .svg) into date-partitioned
 // folders alongside the raw JSON it wants to keep forever. Native S3 lifecycle can
@@ -166,7 +167,7 @@ function createScoutS3Client(): S3Client {
     );
   }
 
-  return new S3Client({
+  return createS3Client({
     endpoint,
     region: Bun.env["AWS_REGION"] ?? Bun.env["S3_REGION"] ?? "us-east-1",
     // Path-style addressing — required for SeaweedFS (see scout backend's s3-client.ts).

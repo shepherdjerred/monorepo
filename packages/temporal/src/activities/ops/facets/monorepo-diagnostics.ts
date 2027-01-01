@@ -1,10 +1,11 @@
 import {
   GetObjectCommand,
   ListObjectsV2Command,
-  S3Client,
+  type S3Client,
 } from "@aws-sdk/client-s3";
 import { z } from "zod";
 import type { MonorepoFacet } from "@shepherdjerred/ops-model/facets.ts";
+import { createOptionalSeaweedS3Client } from "@shepherdjerred/ops-clients/s3/client.ts";
 
 const CI_HANDOFF_BUCKET = "ci-handoff";
 const DIAGNOSTICS_SUFFIX = "/diagnostics-verify.json";
@@ -232,22 +233,7 @@ export function compactVerifyDiagnosticsJson(
 }
 
 function defaultS3Client(): S3Client | undefined {
-  const endpoint = (Bun.env["S3_ENDPOINT"] ?? "").trim();
-  const accessKeyId = (Bun.env["AWS_ACCESS_KEY_ID"] ?? "").trim();
-  const secretAccessKey = (Bun.env["AWS_SECRET_ACCESS_KEY"] ?? "").trim();
-  if (endpoint === "" || accessKeyId === "" || secretAccessKey === "") {
-    return undefined;
-  }
-  const sessionToken = (Bun.env["AWS_SESSION_TOKEN"] ?? "").trim();
-  return new S3Client({
-    endpoint,
-    region: Bun.env["S3_REGION"] ?? "us-east-1",
-    forcePathStyle: (Bun.env["S3_FORCE_PATH_STYLE"] ?? "true") === "true",
-    credentials:
-      sessionToken === ""
-        ? { accessKeyId, secretAccessKey }
-        : { accessKeyId, secretAccessKey, sessionToken },
-  });
+  return createOptionalSeaweedS3Client(Bun.env);
 }
 
 async function readOrCompactRun(

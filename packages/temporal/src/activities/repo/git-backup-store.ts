@@ -6,9 +6,9 @@ import {
   NoSuchKey,
   NotFound,
   PutObjectCommand,
-  S3Client,
 } from "@aws-sdk/client-s3";
 import { z } from "zod/v4";
+import { createS3Client } from "@shepherdjerred/ops-clients/s3/client.ts";
 import {
   withActivityHeartbeat,
   type GitSubprocessHooks,
@@ -196,7 +196,7 @@ export function createS3GitBackupStore(
   defaultHooks?: GitSubprocessHooks,
 ): GitBackupObjectStore {
   const bucket = requiredEnv(env, "GIT_BACKUP_S3_BUCKET");
-  const client = new S3Client({
+  const client = createS3Client({
     endpoint: requiredEnv(env, "S3_ENDPOINT"),
     region: env["S3_REGION"] ?? env["AWS_REGION"] ?? "us-east-1",
     forcePathStyle: true,

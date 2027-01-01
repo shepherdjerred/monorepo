@@ -3,9 +3,9 @@ import {
   DeleteObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
-  S3Client,
 } from "@aws-sdk/client-s3";
 import { z } from "zod";
+import { createS3Client } from "@shepherdjerred/ops-clients/s3/client.ts";
 import { SNAPSHOT_PREFIX } from "./retention.ts";
 
 const EnvironmentSchema = z.object({
@@ -35,7 +35,7 @@ export function createSnapshotStore(
 ): SnapshotStore {
   const config = EnvironmentSchema.parse(environment);
   const Bucket = config.ETCD_SNAPSHOT_S3_BUCKET;
-  const client = new S3Client({
+  const client = createS3Client({
     endpoint: config.ETCD_SNAPSHOT_S3_ENDPOINT,
     region: config.ETCD_SNAPSHOT_S3_REGION,
     forcePathStyle: true,

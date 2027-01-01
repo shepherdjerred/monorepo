@@ -2,10 +2,11 @@ import {
   GetObjectCommand,
   NoSuchKey,
   PutObjectCommand,
-  S3Client,
+  type S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import type { z } from "zod/v4";
+import { createS3Client } from "@shepherdjerred/ops-clients/s3/client.ts";
 
 export type ReportReceiptStore = {
   client: S3Client;
@@ -71,7 +72,7 @@ export function reportReceiptStore(): ReportReceiptStore {
           ...session,
         });
   return {
-    client: new S3Client({
+    client: createS3Client({
       endpoint: requiredEnv("S3_ENDPOINT"),
       region: Bun.env["S3_REGION"] ?? "us-east-1",
       forcePathStyle: (Bun.env["S3_FORCE_PATH_STYLE"] ?? "true") === "true",

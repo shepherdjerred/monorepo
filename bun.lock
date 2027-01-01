@@ -2378,6 +2378,7 @@
       "name": "@shepherdjerred/ops-clients",
       "version": "0.1.0",
       "dependencies": {
+        "@aws-sdk/client-s3": "^3.1001.0",
         "@shepherdjerred/agent-identity": "workspace:*",
         "@shepherdjerred/analytics": "workspace:*",
         "@shepherdjerred/console-server": "workspace:*",
