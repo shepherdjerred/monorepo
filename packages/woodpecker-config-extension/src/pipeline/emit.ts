@@ -87,7 +87,7 @@ function agentLabels(step: CiStep): Record<string, string> {
  *
  * These keys are load-bearing outside this package. Their counterparts are the
  * kube-state-metrics allowlist in the homelab observability values and the
- * recording rules in `resources/monitoring/monitoring/rules/woodpecker.ts`,
+ * recording rules in `resources/monitoring/rules/woodpecker.ts`,
  * which join on the flattened forms (`label_ci_sjer_red_step_key`,
  * `annotation_ci_sjer_red_branch`). Changing one without the others silently
  * empties the join.

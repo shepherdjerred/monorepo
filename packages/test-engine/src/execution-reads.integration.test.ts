@@ -5,7 +5,7 @@ import {
   provisionTestDatabase,
   type TestDatabaseHandle,
 } from "./postgres-test-database.ts";
-import { InMemoryTestEngineRepository } from "./repository-memory.ts";
+import { InMemoryTestEngineRepository } from "./store/repository-memory.ts";
 import {
   queryFlakyCases,
   queryFlakyTests,
@@ -18,10 +18,10 @@ import {
   queryWorkspaceLatestClasses,
   queryWorkspaceStats,
   type ReadDb,
-} from "./repository-prisma-queries.ts";
-import { PrismaTestEngineRepository } from "./repository-prisma.ts";
+} from "./store/repository-prisma-queries.ts";
+import { PrismaTestEngineRepository } from "./store/repository-prisma.ts";
 import { createApp } from "./server.ts";
-import type { TestEngineRepository } from "./repository.ts";
+import type { TestEngineRepository } from "./store/repository.ts";
 import type {
   FlakyTestRow,
   IngestRunPayload,

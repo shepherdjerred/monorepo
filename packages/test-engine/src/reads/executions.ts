@@ -10,18 +10,18 @@ import {
 import type {
   WorkspaceAggregateStat,
   WorkspaceLatestClassAggregate,
-} from "@shepherdjerred/test-engine/repository-workspaces.ts";
+} from "@shepherdjerred/test-engine/store/repository-workspaces.ts";
 import {
   queryExecutionCount,
   queryFlakyCasesByWorkspace,
   queryWorkspaceLatestClasses,
   queryWorkspaceStats,
-} from "@shepherdjerred/test-engine/repository-prisma-queries.ts";
+} from "@shepherdjerred/test-engine/store/repository-prisma-queries.ts";
 import {
   DEFAULT_LIMIT,
   windowCutoff,
   type ListTestsParams,
-} from "@shepherdjerred/test-engine/repository.ts";
+} from "@shepherdjerred/test-engine/store/repository.ts";
 import { SharedRead } from "./shared-read.ts";
 import type {
   FlakyTestRow,

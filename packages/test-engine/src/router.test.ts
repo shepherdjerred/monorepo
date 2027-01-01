@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SharedRead } from "./reads/shared-read.ts";
-import { InMemoryTestEngineRepository } from "./repository-memory.ts";
+import { InMemoryTestEngineRepository } from "./store/repository-memory.ts";
 import { appRouter } from "./router.ts";
 import type { SlowestTestRow } from "./shared/ingest-schema.ts";
 

@@ -5,7 +5,7 @@ import YAML from "yaml";
 import {
   SCOUT_TEMPORAL_WORKER_MISSING,
   SCOUT_WORKFLOW_ROUTING_UNKNOWN,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/scout-worker-ownership.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/scout-worker-ownership.ts";
 
 type Series = { series: string; values: string };
 const a = "a".repeat(40);

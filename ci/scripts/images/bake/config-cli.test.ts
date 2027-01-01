@@ -1,9 +1,31 @@
+import path from "node:path";
 import { expect, test } from "vitest";
 import {
+  DEFAULT_BAKE_PATH,
   renderBakeConfig,
   runBakeConfigCli,
   serializeBakeConfig,
 } from "./config.ts";
+
+const REPO_ROOT = path.resolve(import.meta.dirname, "../../../..");
+const OXFMT_BIN = path.join(REPO_ROOT, "node_modules/.bin/oxfmt");
+
+function formatWithOxfmt(content: string): string {
+  const result = Bun.spawnSync(
+    [OXFMT_BIN, "--stdin-filepath", DEFAULT_BAKE_PATH],
+    {
+      cwd: REPO_ROOT,
+      stdin: Buffer.from(content),
+      stdout: "pipe",
+      stderr: "pipe",
+      windowsHide: true,
+    },
+  );
+  if (result.exitCode !== 0) {
+    throw new Error(`oxfmt failed: ${result.stderr.toString()}`);
+  }
+  return result.stdout.toString();
+}
 
 test("Bake config CLI writes the canonical generated config", async () => {
   const writes: string[] = [];
@@ -87,4 +109,24 @@ test("Bake config CLI rejects malformed arguments and unknown modes", async () =
   await expect(runBakeConfigCli([], {}, io)).rejects.toThrow(
     "Expected --write, --check, or --stdout",
   );
+});
+
+test("serializeBakeConfig emits oxfmt-clean JSON matching docker-bake.json", async () => {
+  const defaultOutput = serializeBakeConfig(renderBakeConfig());
+  expect(defaultOutput).toBe(formatWithOxfmt(defaultOutput));
+  expect(defaultOutput).toBe(
+    await Bun.file(path.join(REPO_ROOT, DEFAULT_BAKE_PATH)).text(),
+  );
+
+  const releaseOutput = serializeBakeConfig(
+    renderBakeConfig({
+      PUSH_IMAGES: "true",
+      PUSH_CACHE: "true",
+      GIT_SHA: "0123456789abcdef0123456789abcdef01234567",
+      CANDIDATE_ID: "20270101-abc123",
+      CADDYFILE_SMOKE_PATH: "/tmp/caddyfile",
+      CONTRACT_HASH: "deadbeef",
+    }),
+  );
+  expect(releaseOutput).toBe(formatWithOxfmt(releaseOutput));
 });

@@ -57,7 +57,7 @@ Patched volumes declare `lz4` and are skipped.
 
 Over the following day, compare each dataset's `compressratio` with its value before the change.
 Watch the NVMe write-budget and pool-amplification panels on the SMART Monitoring dashboard.
-Their recording rules live in [`nvme.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/storage/nvme.ts).
+Their recording rules live in [`nvme.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/monitoring/rules/storage/nvme.ts).
 
 ## Related
 

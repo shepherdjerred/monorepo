@@ -3,8 +3,8 @@ import { Prisma } from "#generated/prisma/client.ts";
 import {
   FLAKY_EXECUTION,
   type ReadDb,
-} from "@shepherdjerred/test-engine/repository-prisma-queries.ts";
-import { percent } from "@shepherdjerred/test-engine/repository.ts";
+} from "@shepherdjerred/test-engine/store/repository-prisma-queries.ts";
+import { percent } from "@shepherdjerred/test-engine/store/repository.ts";
 import type {
   FlakyTestRow,
   SlowestTestRow,

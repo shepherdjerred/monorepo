@@ -1,7 +1,7 @@
 import { TRPCError, initTRPC } from "@trpc/server";
 import { z } from "zod";
 import { isDatabaseTimeout } from "./reads/cancellable-read.ts";
-import type { TestEngineRepository } from "./repository.ts";
+import type { TestEngineRepository } from "./store/repository.ts";
 import { ReadAbandonedError } from "./reads/shared-read.ts";
 import {
   CoverageScopeSchema,

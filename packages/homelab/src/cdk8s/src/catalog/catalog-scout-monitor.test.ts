@@ -1,5 +1,5 @@
 import { renderMonitorQuery } from "@shepherdjerred/delivery/model-contract";
-import { expectPromtoolFixturePass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/platform/promtool-fixture.ts";
 import { expect, test } from "vitest";
 import { ENVIRONMENT_MONITORS } from "./catalog-targets.ts";
 

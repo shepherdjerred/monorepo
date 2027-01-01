@@ -7,7 +7,7 @@ import { CI_NODE_HOSTNAME } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.t
 import {
   CI_RAM_POOL_UNDERSIZED_FULL_SHARE,
   CI_RAM_ROUTE_SHARE_6H,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/storage/ci-ram-pool.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/storage/ci-ram-pool.ts";
 import {
   CI_POOL_DAILY_WRITE_TARGET_BYTES,
   CI_POOL_WRITER_ALERT_THRESHOLD_BYTES,
@@ -22,7 +22,7 @@ import {
   ZFS_POOL_LOGICAL_WRITTEN_BYTES_24H,
   ZFS_POOL_PHYSICAL_WRITTEN_BYTES_24H,
   ZFS_POOL_WRITE_AMPLIFICATION_24H,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/storage/nvme.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/storage/nvme.ts";
 
 const SERIAL_FILTER = 'serial=~"$serial"';
 const NVME_INFO = `nvme_device_info{${SERIAL_FILTER}}`;

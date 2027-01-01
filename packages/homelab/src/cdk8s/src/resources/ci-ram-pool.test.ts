@@ -10,7 +10,7 @@ import {
   CI_RAM_WORKSPACE_VOLUME_SIZE,
   ZFS_SELINUX_MOUNT_OPTION,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
-import { getCiRamPoolRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/storage/ci-ram-pool.ts";
+import { getCiRamPoolRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/storage/ci-ram-pool.ts";
 import {
   CI_RAM_POOL_DIR,
   CI_RAM_POOL_MOUNT,

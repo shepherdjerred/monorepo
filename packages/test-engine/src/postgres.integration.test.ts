@@ -14,7 +14,7 @@ import {
 import {
   MAX_RUN_DETAIL_EXECUTIONS,
   PrismaTestEngineRepository,
-} from "./repository-prisma.ts";
+} from "./store/repository-prisma.ts";
 import { createApp } from "./server.ts";
 import {
   ExecutionStatusSchema,

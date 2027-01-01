@@ -10,7 +10,7 @@ import {
   createStorageClasses,
   NVME_STORAGE_CLASS_LZ4,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
-import { escapeHelmGoTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
+import { escapeHelmGoTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/shared.ts";
 import {
   CI_BOUNDED_RESOURCES,
   CI_POD_GUARD_POLICY,

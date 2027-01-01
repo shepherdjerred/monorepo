@@ -7,7 +7,7 @@ export default defineArchitecture({
       name: "memory-repository-is-for-fixtures",
       comment:
         "The in-memory repository loses every run on restart. Only the fixture seeds may import it.",
-      module: "repository-memory",
+      module: "store/repository-memory",
       allowedFrom: ["fixtures", "fixtures-rich"],
       tests: "exempt",
     },

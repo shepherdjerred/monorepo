@@ -1,5 +1,5 @@
 import { buildSampleRuns } from "./fixtures.ts";
-import { InMemoryTestEngineRepository } from "./repository-memory.ts";
+import { InMemoryTestEngineRepository } from "./store/repository-memory.ts";
 import type {
   IngestEvalPayload,
   IngestRunPayload,

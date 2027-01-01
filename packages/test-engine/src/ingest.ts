@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { z } from "zod";
 import { Prisma } from "#generated/prisma/client.ts";
 import { createConcurrencyLimiter } from "./concurrency-limiter.ts";
-import type { TestEngineRepository } from "./repository.ts";
+import type { TestEngineRepository } from "./store/repository.ts";
 import type { FinishedUpload } from "./summaries/upload-watch.ts";
 import {
   IngestEvalPayloadSchema,

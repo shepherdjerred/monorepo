@@ -173,7 +173,7 @@ Each completed run updates six Prometheus gauges in
 [`metrics-apple-asc.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/observability/apple/metrics-apple-asc.ts)
 atomically, so a partial API failure never publishes half-updated metrics or
 advances the freshness timestamp. Five `PrometheusRule` alerts in
-[`apple-asc.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/platform/apple-asc.ts)
+[`apple-asc.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/monitoring/rules/platform/apple-asc.ts)
 evaluate those gauges:
 
 - `AppleCertificateExpiringSoon` when any active certificate has under 30 days

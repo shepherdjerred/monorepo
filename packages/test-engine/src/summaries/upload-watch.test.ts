@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { buildSampleRuns } from "@shepherdjerred/test-engine/fixtures.ts";
-import { InMemoryTestEngineRepository } from "@shepherdjerred/test-engine/repository-memory.ts";
+import { InMemoryTestEngineRepository } from "@shepherdjerred/test-engine/store/repository-memory.ts";
 import { createIngestRunHandler } from "@shepherdjerred/test-engine/ingest.ts";
 import { Hono } from "hono";
 import { createUploadWatch } from "./upload-watch.ts";

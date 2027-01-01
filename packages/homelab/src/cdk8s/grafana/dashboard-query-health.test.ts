@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ALL_DASHBOARDS } from "@shepherdjerred/homelab/cdk8s/src/resources/grafana/index.ts";
-import { SCOUT_GATEWAY_OWNER_ROLES } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/scout-alert-constants.ts";
+import { SCOUT_GATEWAY_OWNER_ROLES } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/scout-alert-constants.ts";
 import {
   CI_POOL_WRITER_LOGICAL_BYTES_24H,
   CI_WORKSPACE_PHYSICAL_BYTES_PER_PVC_24H,
@@ -11,7 +11,7 @@ import {
   ZFS_POOL_LOGICAL_WRITTEN_BYTES_24H,
   ZFS_POOL_PHYSICAL_WRITTEN_BYTES_24H,
   ZFS_POOL_WRITE_AMPLIFICATION_24H,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/storage/nvme.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/storage/nvme.ts";
 
 // Derived from the shipped dashboard inventory instead of a hand-kept list. A
 // dashboard added to ALL_DASHBOARDS is covered by every check below without

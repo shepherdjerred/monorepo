@@ -1,6 +1,6 @@
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { HUB_EDITORIAL_PALETTE as P } from "@shepherdjerred/ops-model/email/themes.ts";
-import { escapeHelmGoTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
+import { escapeHelmGoTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/shared.ts";
 
 const HUB_ALERTS_URL = `${tailnetService("hub").origin}/alerts`;
 

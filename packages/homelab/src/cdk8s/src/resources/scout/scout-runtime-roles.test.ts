@@ -7,7 +7,7 @@ import {
   temporalResources,
 } from "@shepherdjerred/homelab/cdk8s/src/scout-test-resources.ts";
 import { SCOUT_STAGES } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/topology.ts";
-import { SCOUT_GATEWAY_OWNER_BY_STAGE } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/scout-alert-constants.ts";
+import { SCOUT_GATEWAY_OWNER_BY_STAGE } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/scout-alert-constants.ts";
 import { scoutGatewayClientIngress } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal.ts";
 import { SCOUT_CHILD_SYNC_TIMEOUT_FLOORS } from "@shepherdjerred/homelab/cdk8s/src/scout-release-budgets.ts";
 import { createScoutBetaApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/scout-beta.ts";

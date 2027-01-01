@@ -16,8 +16,8 @@ import {
   createIngestGuards,
   createIngestRunHandler,
 } from "./ingest.ts";
-import { PrismaTestEngineRepository } from "./repository-prisma.ts";
-import type { TestEngineRepository } from "./repository.ts";
+import { PrismaTestEngineRepository } from "./store/repository-prisma.ts";
+import type { TestEngineRepository } from "./store/repository.ts";
 import { pruneRetentionInPrisma } from "./retention/prisma.ts";
 import {
   addRetentionMaintenanceRoute,

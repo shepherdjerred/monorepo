@@ -71,7 +71,7 @@ export const CHART_TESTS: ReadonlySet<string> = new Set([
   CLUSTER_BASELINE,
   `${CDK}/src/catalog/catalog-inventory.test.ts`,
 ]);
-const HA_RULES = `${MONITORING}monitoring/rules/homeassistant`;
+const HA_RULES = `${MONITORING}rules/homeassistant`;
 const PLATFORM_TEST = `${CDK}/src/platform-model/rendered-on-both-sides.test.ts`;
 const TOFU_STACK = /^packages\/homelab\/src\/tofu\/[^/]+\/main\.tf\.json$/u;
 const ACTIVATION_TESTS = [

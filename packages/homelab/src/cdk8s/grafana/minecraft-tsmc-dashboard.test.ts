@@ -9,7 +9,7 @@ import {
 import {
   expectPromqlAt5m,
   expectPromtoolFixturePass,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/platform/promtool-fixture.ts";
 
 const Panel = z
   .object({

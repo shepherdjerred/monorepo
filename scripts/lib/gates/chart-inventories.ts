@@ -10,7 +10,7 @@ function affectsMonitoringInventory(file: string): boolean {
   return (
     source !== "service-probes-chart.ts" &&
     source !== "smartmon-metrics.ts" &&
-    /^(?:monitoring\/)?[^/.]+\.ts$/u.test(source)
+    /^[^/.]+\.ts$/u.test(source)
   );
 }
 

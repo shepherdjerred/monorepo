@@ -161,8 +161,55 @@ export function renderBakeConfig(
   };
 }
 
+const BAKE_JSON_PRINT_WIDTH = 80;
+
+function formatJsonValue(
+  value: unknown,
+  indentLevel: number,
+  linePrefixLength: number,
+  hasTrailingComma: boolean,
+): string {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "[]";
+    const inline = `[${value.map((item) => JSON.stringify(item)).join(", ")}]`;
+    if (
+      linePrefixLength + inline.length + (hasTrailingComma ? 1 : 0) <=
+      BAKE_JSON_PRINT_WIDTH
+    ) {
+      return inline;
+    }
+    const childIndent = "  ".repeat(indentLevel + 1);
+    const closeIndent = "  ".repeat(indentLevel);
+    const lines = value.map(
+      (item, index) =>
+        `${childIndent}${formatJsonValue(item, indentLevel + 1, childIndent.length, index < value.length - 1)}`,
+    );
+    return `[\n${lines.join(",\n")}\n${closeIndent}]`;
+  }
+  if (value !== null && typeof value === "object") {
+    const entries = Object.entries(value).filter(
+      ([, entryValue]) => entryValue !== undefined,
+    );
+    if (entries.length === 0) return "{}";
+    const childIndent = "  ".repeat(indentLevel + 1);
+    const closeIndent = "  ".repeat(indentLevel);
+    const lines = entries.map(([key, entryValue], index) => {
+      const prefix = `${childIndent}${JSON.stringify(key)}: `;
+      const formatted = formatJsonValue(
+        entryValue,
+        indentLevel + 1,
+        prefix.length,
+        index < entries.length - 1,
+      );
+      return `${prefix}${formatted}`;
+    });
+    return `{\n${lines.join(",\n")}\n${closeIndent}}`;
+  }
+  return JSON.stringify(value);
+}
+
 export function serializeBakeConfig(config: BakeConfig): string {
-  return `${JSON.stringify(config, null, 2)}\n`;
+  return `${formatJsonValue(config, 0, 0, false)}\n`;
 }
 
 type BakeConfigCliIO = {

@@ -79,7 +79,7 @@ The [Glitter deployments](https://github.com/shepherdjerred/monorepo/blob/main/p
 
 Host reservations and eviction floors still protect Talos, Kubernetes daemons, and ZFS memory.
 Available-memory alerts warn before pressure reaches those floors.
-Their sources are the [kubelet budget](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/talos/torvalds/patches/kubelet.yaml) and [production memory alerts](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/platform/resource-monitoring-production.ts).
+Their sources are the [kubelet budget](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/talos/torvalds/patches/kubelet.yaml) and [production memory alerts](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/monitoring/rules/platform/resource-monitoring-production.ts).
 
 ## The scheduler sees overcommitted requests
 

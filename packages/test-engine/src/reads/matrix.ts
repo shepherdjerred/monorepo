@@ -2,9 +2,9 @@ import type { PrismaClient } from "#generated/prisma/client.ts";
 import {
   buildReadinessMatrixFromAggregates,
   type MatrixRunAggregateInput,
-} from "@shepherdjerred/test-engine/repository-matrix.ts";
-import { queryMatrixRunGroups } from "@shepherdjerred/test-engine/repository-prisma-queries.ts";
-import { percent } from "@shepherdjerred/test-engine/repository.ts";
+} from "@shepherdjerred/test-engine/store/repository-matrix.ts";
+import { queryMatrixRunGroups } from "@shepherdjerred/test-engine/store/repository-prisma-queries.ts";
+import { percent } from "@shepherdjerred/test-engine/store/repository.ts";
 import {
   parseTestClass,
   parseTriggerKind,

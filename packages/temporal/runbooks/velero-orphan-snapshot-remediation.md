@@ -323,4 +323,4 @@ etcd snapshot until the alert clears.
 ## Cross-References
 
 - Workflow source: `packages/temporal/src/workflows/homelab/velero-orphan-audit.ts`
-- Alert rules: `packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/storage/velero.ts`
+- Alert rules: `packages/homelab/src/cdk8s/src/resources/monitoring/rules/storage/velero.ts`
