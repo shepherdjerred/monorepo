@@ -6,6 +6,7 @@ import { house } from "@shepherdjerred/mc-build/components/house/index.ts";
 import rampartsDemo from "@shepherdjerred/mc-build/components/ramparts/demo.ts";
 import { ramparts } from "@shepherdjerred/mc-build/components/ramparts/index.ts";
 import { boulder } from "@shepherdjerred/mc-build/components/rocks/index.ts";
+import { fitSolid } from "@shepherdjerred/mc-build/components/solids/index.ts";
 import {
   carveRiver,
   heightfield,
@@ -216,6 +217,35 @@ describe("rocks", () => {
     expect([...ga.data]).not.toEqual([...c.read().grid.data]);
     expect(a.read().at(0, 4, 0)).not.toBe("minecraft:air");
     expect(ga.size.x === ga.size.y && ga.size.y === ga.size.z).toBe(false);
+  });
+});
+
+describe("solids", () => {
+  test("a fitted solid uses slabs and stairs only where the surface needs them", () => {
+    const { ctx, read } = fresh();
+    const kit = {
+      full: "stone_bricks",
+      stairs: "stone_brick_stairs",
+      slab: "stone_brick_slab",
+    };
+    fitSolid(ctx, {
+      bounds: [0, 0, 0, 3, 2, 1],
+      inside: (x, y) => y < (x < 2 ? 1.5 : 2),
+      kit,
+    });
+    fitSolid(ctx, {
+      bounds: [6, 0, 0, 6, 0, 0],
+      inside: (x, y) => y < 0.5 || x > 6.5,
+      kit,
+    });
+    const { at } = read();
+    expect(at(0, 0, 0)).toBe("minecraft:stone_bricks");
+    expect(at(0, 1, 0)).toMatch(/stone_brick_slab\[.*type=bottom/u);
+    expect(at(3, 1, 0)).toBe("minecraft:stone_bricks");
+    expect(at(0, 2, 0)).toBe("minecraft:air");
+    expect(at(6, 0, 0)).toMatch(
+      /stone_brick_stairs\[.*facing=east.*half=bottom/u,
+    );
   });
 });
 
