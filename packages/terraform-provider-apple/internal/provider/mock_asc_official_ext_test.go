@@ -227,10 +227,6 @@ func ensureOfficialExtStateMaps(st *mockASCState) {
 	}
 }
 
-func boolPtr(v bool) *bool {
-	return &v
-}
-
 func deviceEnvelope(dev *mockDevice) map[string]any {
 	return map[string]any{
 		"id": dev.ID,
@@ -357,7 +353,7 @@ func handleMockCertificates(st *mockASCState, args []string) (int, bool) {
 				continue
 			}
 			if flags.seen["activated"] {
-				st.Certificates[i].Activated = boolPtr(flags.bools["activated"])
+				st.Certificates[i].Activated = new(flags.bools["activated"])
 			}
 			return emitJSON(map[string]any{"data": certificateEnvelope(&st.Certificates[i])}), true
 		}
@@ -411,7 +407,7 @@ func handleMockCertificateCreate(st *mockASCState, flags parsedFlags) (int, bool
 		SerialNumber:       "SER-" + id,
 		ExpirationDate:     "2027-06-01T00:00:00Z",
 		CertificateContent: base64.StdEncoding.EncodeToString([]byte("MOCK-DER-CERT-" + id)),
-		Activated:          boolPtr(true),
+		Activated:          new(true),
 		PassTypeID:         flags.vals["pass-type-id"],
 		MerchantID:         flags.vals["merchant-id"],
 	}
@@ -1217,7 +1213,7 @@ func accessibilityEnvelope(a *mockAccessibilityDeclaration) map[string]any {
 func applyAccessibilityFlags(a *mockAccessibilityDeclaration, flags parsedFlags) {
 	applyFlag := func(name string, dst **bool) {
 		if flags.seen[name] {
-			*dst = boolPtr(flags.bools[name])
+			*dst = new(flags.bools[name])
 		}
 	}
 	applyFlag("supports-audio-descriptions", &a.SupportsAudioDescriptions)
@@ -1516,7 +1512,7 @@ func handleMockSubscriptionGracePeriods(st *mockASCState, args []string) (int, b
 			gp.OptIn = flags.bools["opt-in"]
 		}
 		if flags.seen["sandbox-opt-in"] {
-			gp.SandboxOptIn = boolPtr(flags.bools["sandbox-opt-in"])
+			gp.SandboxOptIn = new(flags.bools["sandbox-opt-in"])
 		}
 		if d := flags.vals["duration"]; d != "" {
 			gp.Duration = d

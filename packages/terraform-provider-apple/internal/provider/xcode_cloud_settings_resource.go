@@ -300,8 +300,8 @@ func (r *xcodeCloudSettingsResource) reconcileBuildNumberFloor(
 	}
 
 	target := minAttr.ValueInt64()
-	if err := r.client.SetCINextBuildNumber(ctx, productID, target); err != nil {
-		diags.AddError("Failed to set Xcode Cloud next build number", err.Error())
+	if setErr := r.client.SetCINextBuildNumber(ctx, productID, target); setErr != nil {
+		diags.AddError("Failed to set Xcode Cloud next build number", setErr.Error())
 		return 0, false
 	}
 

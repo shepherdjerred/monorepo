@@ -53,7 +53,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 		hook := r.PostForm.Get("hook")
 		result := map[string]string{}
 
-		for _, h := range strings.Split(hook, ";") {
+		for h := range strings.SplitSeq(hook, ";") {
 			h = strings.TrimSpace(h)
 			if strings.HasPrefix(h, "nvram_get(") && strings.HasSuffix(h, ")") {
 				key := h[len("nvram_get(") : len(h)-1]
@@ -272,7 +272,7 @@ func TestClientTokenReauthOnExpiry(t *testing.T) {
 		hook := r.PostForm.Get("hook")
 		result := map[string]string{}
 
-		for _, h := range strings.Split(hook, ";") {
+		for h := range strings.SplitSeq(hook, ";") {
 			h = strings.TrimSpace(h)
 			if strings.HasPrefix(h, "nvram_get(") && strings.HasSuffix(h, ")") {
 				key := h[len("nvram_get(") : len(h)-1]
@@ -511,11 +511,7 @@ func TestClientLockListSerializesSameKey(t *testing.T) {
 	var wg sync.WaitGroup
 
 	for range 50 {
-		wg.Add(1)
-
-		go func() {
-			defer wg.Done()
-
+		wg.Go(func() {
 			unlock := c.LockList("dhcp_staticlist")
 			defer unlock()
 
@@ -525,7 +521,7 @@ func TestClientLockListSerializesSameKey(t *testing.T) {
 
 			runtime.Gosched()
 			inside.Add(-1)
-		}()
+		})
 	}
 
 	wg.Wait()

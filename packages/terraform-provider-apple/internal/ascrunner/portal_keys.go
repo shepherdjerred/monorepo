@@ -25,12 +25,12 @@ func readDownloadedP8(tmpDir, keyID string) (string, error) {
 
 	if keyID != "" {
 		name := "AuthKey_" + keyID + ".p8"
-		data, err := root.ReadFile(name)
-		if err == nil {
+		data, readErr := root.ReadFile(name)
+		if readErr == nil {
 			return string(data), nil
 		}
-		if !errors.Is(err, os.ErrNotExist) {
-			return "", fmt.Errorf("read %s: %w", name, err)
+		if !errors.Is(readErr, os.ErrNotExist) {
+			return "", fmt.Errorf("read %s: %w", name, readErr)
 		}
 	}
 
@@ -81,8 +81,8 @@ func (c *Client) CreatePushKey(ctx context.Context, name string) (*PortalAuthKey
 	})
 
 	var env portalAuthKeyEnvelope
-	if err := c.RunJSON(ctx, args, &env); err != nil {
-		return nil, err
+	if runErr := c.RunJSON(ctx, args, &env); runErr != nil {
+		return nil, runErr
 	}
 	key := env.toPortalAuthKey()
 	pem, err := readDownloadedP8(tmpDir, key.ID)
@@ -129,8 +129,8 @@ func (c *Client) CreateSignInKey(ctx context.Context, name, bundleID string) (*P
 	})
 
 	var env portalAuthKeyEnvelope
-	if err := c.RunJSON(ctx, args, &env); err != nil {
-		return nil, err
+	if runErr := c.RunJSON(ctx, args, &env); runErr != nil {
+		return nil, runErr
 	}
 	key := env.toPortalAuthKey()
 	pem, err := readDownloadedP8(tmpDir, key.ID)
@@ -153,8 +153,8 @@ func (c *Client) GetPortalAuthKey(ctx context.Context, keyID string) (*PortalAut
 	})
 
 	var env portalAuthKeyEnvelope
-	if err := c.RunJSON(ctx, args, &env); err != nil {
-		return nil, err
+	if runErr := c.RunJSON(ctx, args, &env); runErr != nil {
+		return nil, runErr
 	}
 	key := env.findPortalAuthKey(keyID)
 	if key.ID == "" {
@@ -550,8 +550,8 @@ func (c *Client) CreateWebAPIKey(ctx context.Context, name, role string) (*WebAP
 	args = c.appendPortalKeyAppleIDFlag(args)
 
 	var env webAPIKeyEnvelope
-	if err := c.RunJSON(ctx, args, &env); err != nil {
-		return nil, err
+	if runErr := c.RunJSON(ctx, args, &env); runErr != nil {
+		return nil, runErr
 	}
 	key := env.toWebAPIKey()
 	pem, err := readDownloadedP8(tmpDir, key.ID)
@@ -573,8 +573,8 @@ func (c *Client) GetWebAPIKey(ctx context.Context, keyID string) (*WebAPIKey, er
 		"--output", "json",
 	})
 	var env webAPIKeyEnvelope
-	if err := c.RunJSON(ctx, args, &env); err != nil {
-		return nil, err
+	if runErr := c.RunJSON(ctx, args, &env); runErr != nil {
+		return nil, runErr
 	}
 	key := env.toWebAPIKey()
 	if key.ID == "" {

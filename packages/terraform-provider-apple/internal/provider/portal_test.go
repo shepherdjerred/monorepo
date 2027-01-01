@@ -3,6 +3,7 @@ package provider_test
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -124,12 +125,8 @@ func tryCreateResource(
 	prior := buildNullDynamicObject(t, meta.objType)
 
 	propAttrs := make(map[string]tftypes.Value, len(cfgAttrs)+len(proposedOverrides))
-	for k, v := range cfgAttrs {
-		propAttrs[k] = v
-	}
-	for k, v := range proposedOverrides {
-		propAttrs[k] = v
-	}
+	maps.Copy(propAttrs, cfgAttrs)
+	maps.Copy(propAttrs, proposedOverrides)
 	proposed := buildProposedObject(t, meta, propAttrs)
 
 	planResp, err := h.server.PlanResourceChange(context.Background(), &tfprotov6.PlanResourceChangeRequest{
@@ -178,12 +175,8 @@ func updateResourceWithProposed(
 	cfg := buildDynamicObject(t, meta.objType, cfgAttrs)
 
 	propAttrs := make(map[string]tftypes.Value, len(cfgAttrs)+len(proposedOverrides))
-	for k, v := range cfgAttrs {
-		propAttrs[k] = v
-	}
-	for k, v := range proposedOverrides {
-		propAttrs[k] = v
-	}
+	maps.Copy(propAttrs, cfgAttrs)
+	maps.Copy(propAttrs, proposedOverrides)
 	proposed := buildProposedObject(t, meta, propAttrs)
 
 	planResp, err := h.server.PlanResourceChange(context.Background(), &tfprotov6.PlanResourceChangeRequest{

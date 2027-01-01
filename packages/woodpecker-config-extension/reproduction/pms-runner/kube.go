@@ -80,8 +80,8 @@ func matchesImagePullSecrets(actual []core.LocalObjectReference, expected []stri
 // boolIs reports whether v is set to want.
 func boolIs(v *bool, want bool) bool { return v != nil && *v == want }
 
-// int64Is reports whether v is set to want.
-func int64Is(v *int64, want int64) bool { return v != nil && *v == want }
+// int64Zero reports whether v is set to 0.
+func int64Zero(v *int64) bool { return v != nil && *v == 0 }
 
 // isGoldenCleanup names the two clone-role steps that run as root to clear and
 // finalize the golden checkout.
@@ -248,7 +248,7 @@ func checkPodContainer(container *core.Container, expected *PlannedStep) error {
 }
 
 func runsAsRootWithoutEscalation(security *core.SecurityContext) bool {
-	return security != nil && int64Is(security.RunAsUser, 0) && int64Is(security.RunAsGroup, 0) && boolIs(security.AllowPrivilegeEscalation, false)
+	return security != nil && int64Zero(security.RunAsUser) && int64Zero(security.RunAsGroup) && boolIs(security.AllowPrivilegeEscalation, false)
 }
 
 func checkPodResources(container *core.Container, expected *PlannedStep) error {

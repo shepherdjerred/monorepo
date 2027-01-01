@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -301,11 +302,11 @@ func handleMockWebAppsCreate(st *mockASCState, flags parsedFlags) (int, bool) {
 		Version:               flags.vals["version"],
 		CompanyName:           flags.vals["company-name"],
 		AutoRenameFalse:       flags.seen["auto-rename"] && !flags.bools["auto-rename"],
-		IOSAppOnMac:           boolPtr(false),
-		IOSAppOnVisionPro:     boolPtr(false),
+		IOSAppOnMac:           new(false),
+		IOSAppOnVisionPro:     new(false),
 		DistributionMethod:    "APP_STORE",
 		EducationDiscount:     "NOT_DISCOUNTED",
-		MedicalDeviceDeclared: boolPtr(false),
+		MedicalDeviceDeclared: new(false),
 	}
 	st.PortalApps[id] = app
 	return emitJSON(map[string]any{
@@ -359,10 +360,10 @@ func handleMockWebAppsCompatibility(st *mockASCState, args []string) (int, bool)
 		}), false
 	case "edit":
 		if flags.seen["ios-app-on-mac"] {
-			app.IOSAppOnMac = boolPtr(flags.bools["ios-app-on-mac"])
+			app.IOSAppOnMac = new(flags.bools["ios-app-on-mac"])
 		}
 		if flags.seen["ios-app-on-vision-pro"] {
-			app.IOSAppOnVisionPro = boolPtr(flags.bools["ios-app-on-vision-pro"])
+			app.IOSAppOnVisionPro = new(flags.bools["ios-app-on-vision-pro"])
 		}
 		return emitJSON(map[string]any{
 			"iosAppOnMac":       app.IOSAppOnMac,
@@ -476,7 +477,7 @@ func handleMockWebAppsMedicalDevice(st *mockASCState, args []string) (int, bool)
 		if declared && !flags.bools["confirm"] {
 			return emitError("web apps medical-device set --declared=true requires --confirm"), false
 		}
-		app.MedicalDeviceDeclared = boolPtr(declared)
+		app.MedicalDeviceDeclared = new(declared)
 		return emitJSON(map[string]any{
 			"declared": app.MedicalDeviceDeclared,
 		}), true
@@ -570,9 +571,7 @@ func handleMockWebReview(st *mockASCState, args []string) (int, bool) {
 			st.SandboxEntitlements[versionID] = make(map[string]string)
 		}
 		// Upsert incoming keys without deleting absent keys so callers must explicitly delete stale entries.
-		for k, v := range incoming {
-			st.SandboxEntitlements[versionID][k] = v
-		}
+		maps.Copy(st.SandboxEntitlements[versionID], incoming)
 		return emitJSON(map[string]any{"applied": len(incoming)}), true
 	case "delete":
 		if !flags.bools["confirm"] {

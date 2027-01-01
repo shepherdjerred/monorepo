@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
 	"strconv"
 
@@ -140,9 +141,7 @@ func (r *wirelessNetworkResource) Schema(_ context.Context, _ resource.SchemaReq
 		},
 	}
 
-	for k, v := range wirelessExtraSchemaAttributes() {
-		attrs[k] = v
-	}
+	maps.Copy(attrs, wirelessExtraSchemaAttributes())
 
 	resp.Schema = schema.Schema{
 		Description: "Manages wireless network and radio settings for a band (wl{band}) or virtual interface (wl{band}.{subunit}).",

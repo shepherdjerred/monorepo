@@ -18,24 +18,24 @@ func strMapVal(items map[string]string) tftypes.Value {
 	return tftypes.NewValue(tftypes.Map{ElementType: tftypes.String}, elems)
 }
 
-func asStringMap(t *testing.T, vals map[string]tftypes.Value, key string) map[string]string {
+func asEntitlementsMap(t *testing.T, vals map[string]tftypes.Value) map[string]string {
 	t.Helper()
-	v, ok := vals[key]
+	v, ok := vals["entitlements"]
 	if !ok {
-		t.Fatalf("attribute %q not found in state", key)
+		t.Fatal(`attribute "entitlements" not found in state`)
 	}
 	if v.IsNull() {
 		return nil
 	}
 	var raw map[string]tftypes.Value
 	if err := v.As(&raw); err != nil {
-		t.Fatalf("attribute %q as map: %v", key, err)
+		t.Fatalf(`attribute "entitlements" as map: %v`, err)
 	}
 	out := make(map[string]string, len(raw))
 	for k, elem := range raw {
 		var s string
 		if err := elem.As(&s); err != nil {
-			t.Fatalf("attribute %q map element %q as string: %v", key, k, err)
+			t.Fatalf(`attribute "entitlements" map element %q as string: %v`, k, err)
 		}
 		out[k] = s
 	}
@@ -260,7 +260,7 @@ func TestAppSandboxEntitlementsResourceLifecycle(t *testing.T) {
 	if got := asString(t, vals, "id"); got != "ver-macos-1" {
 		t.Errorf("id = %q, want ver-macos-1", got)
 	}
-	if got := asStringMap(t, vals, "entitlements"); !maps.Equal(got, initial) {
+	if got := asEntitlementsMap(t, vals); !maps.Equal(got, initial) {
 		t.Errorf("entitlements after create = %v, want %v", got, initial)
 	}
 
@@ -273,7 +273,7 @@ func TestAppSandboxEntitlementsResourceLifecycle(t *testing.T) {
 		"version_id":   strVal("ver-macos-1"),
 		"entitlements": strMapVal(updated),
 	})
-	if got := asStringMap(t, vals, "entitlements"); !maps.Equal(got, updated) {
+	if got := asEntitlementsMap(t, vals); !maps.Equal(got, updated) {
 		t.Errorf("entitlements after update = %v, want %v", got, updated)
 	}
 	stAfterUpdate := mock.LoadState(t)
@@ -289,13 +289,13 @@ func TestAppSandboxEntitlementsResourceLifecycle(t *testing.T) {
 	if removed {
 		t.Fatal("sandbox entitlements unexpectedly removed on Read")
 	}
-	if got := asStringMap(t, readVals, "entitlements"); !maps.Equal(got, updated) {
+	if got := asEntitlementsMap(t, readVals); !maps.Equal(got, updated) {
 		t.Errorf("entitlements on Read = %v, want %v", got, updated)
 	}
 
 	// Import by <version_id>.
 	_, impVals := h.importResource(t, "apple_app_sandbox_entitlements", "ver-macos-1")
-	if got := asStringMap(t, impVals, "entitlements"); !maps.Equal(got, updated) {
+	if got := asEntitlementsMap(t, impVals); !maps.Equal(got, updated) {
 		t.Errorf("imported entitlements = %v, want %v", got, updated)
 	}
 

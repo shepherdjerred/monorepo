@@ -179,8 +179,8 @@ func TestLedgerRestartCleansOnlyOriginalUIDAndNeverSharedCaches(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() {
-		if err := l.file.Close(); err != nil {
-			t.Error(err)
+		if closeErr := l.file.Close(); closeErr != nil {
+			t.Error(closeErr)
 		}
 	}()
 	resumed := &ownedBackend{api: a, ledger: l, plan: b.plan, hash: b.hash}
@@ -205,7 +205,7 @@ func TestActualKubernetesDeleteCarriesExactUIDPrecondition(t *testing.T) {
 	r := p.resources(strings.Repeat("b", 64))[len(p.Steps)+1]
 	r.State = "owned"
 	r.UID = "owned-workspace-uid"
-	client := fake.NewSimpleClientset(&core.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: r.Name, Namespace: namespace, UID: types.UID(r.UID)}})
+	client := fake.NewSimpleClientset(&core.PersistentVolumeClaim{Name: r.Name, Namespace: namespace, UID: types.UID(r.UID)})
 	k := &kubeResources{client: client, plan: p}
 	if err := k.Delete(context.Background(), &r); err != nil {
 		t.Fatal(err)
@@ -288,7 +288,7 @@ func defaultedJobPod() (Plan, *core.ServiceAccount, *core.Pod) {
 	}
 	tokenless := false
 	account := &core.ServiceAccount{
-		ObjectMeta:                   metav1.ObjectMeta{Name: "woodpecker-job", Namespace: namespace},
+		Name: "woodpecker-job", Namespace: namespace,
 		AutomountServiceAccountToken: &tokenless,
 		ImagePullSecrets:             []core.LocalObjectReference{{Name: "dockerhub-pull-woodpecker-ci"}},
 	}
@@ -304,25 +304,24 @@ func defaultedJobPod() (Plan, *core.ServiceAccount, *core.Pod) {
 		container.Resources.Limits[core.ResourceName(key)] = resource.MustParse(value)
 	}
 	pod := &core.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: "wp-" + step.UUID, Namespace: namespace, UID: types.UID("admitted-owned-pod"),
-			Labels: map[string]string{
-				"woodpecker-ci.org/task-uuid":   p.RequestID,
-				"kueue.x-k8s.io/queue-name":     "default",
-				"kueue.x-k8s.io/priority-class": "ci-draft",
-				"ci.sjer.red/step-key":          "media-pms-wire", "ci.sjer.red/commit": p.Source,
-			},
-			Annotations: map[string]string{"ci.sjer.red/branch": p.Branch, "ci.sjer.red/event": "manual"},
+		Name: "wp-" + step.UUID, Namespace: namespace, UID: types.UID("admitted-owned-pod"),
+		Labels: map[string]string{
+			"woodpecker-ci.org/task-uuid":   p.RequestID,
+			"kueue.x-k8s.io/queue-name":     "default",
+			"kueue.x-k8s.io/priority-class": "ci-draft",
+			"ci.sjer.red/step-key":          "media-pms-wire", "ci.sjer.red/commit": p.Source,
 		},
+		Annotations: map[string]string{"ci.sjer.red/branch": p.Branch, "ci.sjer.red/event": "manual"},
 		Spec: core.PodSpec{
 			ServiceAccountName: "woodpecker-job",
 			ImagePullSecrets:   append([]core.LocalObjectReference(nil), account.ImagePullSecrets...),
 			NodeSelector:       map[string]string{"kubernetes.io/hostname": "liskov", core.LabelArchStable: "amd64"},
 			PriorityClassName:  "batch-low", RestartPolicy: core.RestartPolicyNever,
 			Containers: []core.Container{container},
-			Volumes: []core.Volume{{Name: "workspace", VolumeSource: core.VolumeSource{
+			Volumes: []core.Volume{{
+				Name:                  "workspace",
 				PersistentVolumeClaim: &core.PersistentVolumeClaimVolumeSource{ClaimName: "pms-" + p.RequestID + "-default"},
-			}}},
+			}},
 		},
 	}
 	return p, account, pod
@@ -391,11 +390,11 @@ func TestAdmittedPodRejectsUnapprovedPullReferencesAndMountedCredentials(t *test
 		},
 		"secret environment": func(p *core.Pod) {
 			p.Spec.Containers[0].Env = []core.EnvVar{{Name: "CREDENTIAL", ValueFrom: &core.EnvVarSource{
-				SecretKeyRef: &core.SecretKeySelector{LocalObjectReference: core.LocalObjectReference{Name: "unapproved"}, Key: "value"},
+				SecretKeyRef: &core.SecretKeySelector{Name: "unapproved", Key: "value"},
 			}}}
 		},
 		"secret volume": func(p *core.Pod) {
-			p.Spec.Volumes = append(p.Spec.Volumes, core.Volume{Name: "unapproved", VolumeSource: core.VolumeSource{Secret: &core.SecretVolumeSource{SecretName: "unapproved"}}})
+			p.Spec.Volumes = append(p.Spec.Volumes, core.Volume{Name: "unapproved", Secret: &core.SecretVolumeSource{SecretName: "unapproved"}})
 		},
 		"enabled token": func(p *core.Pod) { enabled := true; p.Spec.AutomountServiceAccountToken = &enabled },
 	}
