@@ -49,6 +49,11 @@ final class WorldOverlaySpecTest {
     assertThat(snow.blocks()).isNotEmpty();
     assertThat(snow.biomes()).isNotEmpty();
 
+    // Weather reaches each court, but the event leaves the floor and headroom alone.
+    assertWinterCourt(snow, new WorldOverlaySpec.Pos(-3, 66, 182), 8, 7);
+    assertWinterCourt(snow, new WorldOverlaySpec.Pos(87, 77, 182), 15, 11);
+    assertWinterCourt(snow, new WorldOverlaySpec.Pos(40, 71, 246), 22, 17);
+
     assertThat(festive.enabled()).isTrue();
     assertThat(festive.firstDay()).isEqualTo("12-21");
     assertThat(festive.lastDay()).isEqualTo("01-04");
@@ -94,6 +99,25 @@ final class WorldOverlaySpecTest {
         .anyMatch(c -> fountainBox.intersectsColumn(c.x(), c.z(), c.minY(), c.maxY()));
     assertThat(snow.biomes())
         .noneMatch(c -> windmillBox.intersectsColumn(c.x(), c.z(), c.minY(), c.maxY()));
+  }
+
+  private static void assertWinterCourt(
+      WorldOverlaySpec snow, WorldOverlaySpec.Pos center, int width, int depth) {
+    int x = center.x();
+    int y = center.y();
+    int z = center.z();
+    assertThat(snow.biomes())
+        .anyMatch(c ->
+            (c.x() >> 2) == (x >> 2)
+                && (c.z() >> 2) == (z >> 2)
+                && c.minY() <= y
+                && c.maxY() >= y + 2);
+    assertThat(snow.blocks())
+        .noneMatch(b ->
+            Math.abs(b.x() - x) <= width
+                && Math.abs(b.z() - z) <= depth
+                && b.y() >= y
+                && b.y() <= y + 2);
   }
 
   @Test

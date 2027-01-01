@@ -12,6 +12,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,16 +20,19 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.IntFunction;
 import org.bukkit.Chunk;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
+import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.jspecify.annotations.Nullable;
 
@@ -39,6 +43,7 @@ import org.jspecify.annotations.Nullable;
 final class SeasonalWorldOverlay implements Listener {
 
   private static final int CHUNKS_PER_TICK = 4;
+  private static final String WINTER = "spawn-winter-snow";
 
   private final SeasonalRuntime runtime;
   private final ChunkTickets tickets;
@@ -54,15 +59,25 @@ final class SeasonalWorldOverlay implements Listener {
 
   private record Marker(NamespacedKey key, NamespacedKey biomeBackupKey, String appliedValue) {}
 
-  private record BlockPos(int x, int y, int z) {}
+  record BlockPos(int x, int y, int z) {}
 
-  private record BlockChange(BlockPos pos, BlockData original, BlockData overlay) {}
+  record BlockChange(BlockPos pos, BlockData original, BlockData overlay) {
+    // The snow plan lists crops before their farmland. Change the soil first on both passes.
+    static final Comparator<BlockChange> BOTTOM_UP = Comparator.comparingInt(b -> b.pos.y());
+
+    private boolean eligible(Block block, boolean apply) {
+      var expected = apply ? original : overlay;
+      if (!block.getBlockData().equals(expected)) return false;
+      var target = apply ? overlay : original;
+      return overlay.getMaterial() != Material.SNOW
+          || target.getMaterial().isAir()
+          || target.isSupported(block);
+    }
+  }
 
   private record YRange(int min, int max) {}
 
-  private record BiomePair(Biome original, Biome overlay) {}
-
-  private record BiomeChange(int x, int z, YRange y, BiomePair biomes) {}
+  private record BiomeChange(int x, int z, YRange y, Biome overlay) {}
 
   private record ChunkEdits(List<BlockChange> blocks, List<BiomeChange> biomes) {}
 
@@ -114,6 +129,9 @@ final class SeasonalWorldOverlay implements Listener {
                   blockPalette.get(delta.original()),
                   blockPalette.get(delta.overlay())));
     }
+    if (WINTER.equals(spec.id())) {
+      byChunk.values().forEach(edits -> edits.blocks().sort(BlockChange.BOTTOM_UP));
+    }
     for (var col : spec.biomes()) {
       var key = new ChunkKey(col.x() >> 4, col.z() >> 4);
       byChunk
@@ -124,8 +142,7 @@ final class SeasonalWorldOverlay implements Listener {
                   col.x(),
                   col.z(),
                   new YRange(col.minY(), col.maxY()),
-                  new BiomePair(
-                      biomePalette.get(col.original()), biomePalette.get(col.overlay()))));
+                  biomePalette.get(col.overlay())));
     }
     var markerId = "seasonal_overlay_" + spec.id().replace('-', '_');
     var marker =
@@ -340,12 +357,12 @@ final class SeasonalWorldOverlay implements Listener {
     var pdc = chunk.getPersistentDataContainer();
     if (apply) {
       backupAndApplyBiomes(overlay, pdc, edits.biomes());
-      applyBlocks(chunk, edits.blocks(), true);
+      applyBlocks(chunk, edits.blocks(), true, overlay.spec().id());
       pdc.set(overlay.marker().key(), PersistentDataType.STRING, overlay.marker().appliedValue());
       return;
     }
     restoreBiomes(overlay, pdc, edits.biomes());
-    applyBlocks(chunk, edits.blocks(), false);
+    applyBlocks(chunk, edits.blocks(), false, overlay.spec().id());
     if (overlay.spec().thawNaturalSnow()) {
       thawChunk(overlay, chunk);
     }
@@ -353,65 +370,71 @@ final class SeasonalWorldOverlay implements Listener {
     pdc.remove(overlay.marker().key());
   }
 
+  // Backups are positional per chunk. Old markers own only the prefix if a season ends
+  // before an expanded plan visits this chunk. Never restore the untouched suffix.
+  static List<String> biomeBackup(@Nullable String raw, int count, boolean current) {
+    var saved = raw == null ? List.<String>of() : List.of(raw.split(",", -1));
+    if (saved.size() > count
+        || (current && saved.size() != count)
+        || saved.stream().anyMatch(String::isBlank)) {
+      throw new IllegalStateException("Invalid seasonal biome backup for " + count + " columns");
+    }
+    return saved;
+  }
+
+  static String extendBackup(@Nullable String raw, int count, IntFunction<String> sample) {
+    var saved = new ArrayList<>(biomeBackup(raw, count, false));
+    for (int i = saved.size(); i < count; i++) saved.add(sample.apply(i));
+    return String.join(",", saved);
+  }
+
   private static void backupAndApplyBiomes(
-      LoadedOverlay overlay,
-      org.bukkit.persistence.PersistentDataContainer pdc,
-      List<BiomeChange> biomes) {
-    if (biomes.isEmpty()) {
-      return;
-    }
+      LoadedOverlay overlay, PersistentDataContainer pdc, List<BiomeChange> biomes) {
     var world = overlay.world();
-    if (!pdc.has(overlay.marker().biomeBackupKey(), PersistentDataType.STRING)) {
-      var saved = new ArrayList<String>(biomes.size());
-      for (var col : biomes) {
-        saved.add(world.getBiome(col.x(), col.y().min(), col.z()).getKey().asString());
-      }
-      pdc.set(
-          overlay.marker().biomeBackupKey(), PersistentDataType.STRING, String.join(",", saved));
-    }
+    var key = overlay.marker().biomeBackupKey();
+    var raw = pdc.get(key, PersistentDataType.STRING);
+    var saved =
+        extendBackup(
+            raw,
+            biomes.size(),
+            i -> {
+              var col = biomes.get(i);
+              return world.getBiome(col.x(), col.y().min(), col.z()).getKey().asString();
+            });
+    if (!saved.isEmpty() && !saved.equals(raw)) pdc.set(key, PersistentDataType.STRING, saved);
     for (var col : biomes) {
       for (int y = col.y().min(); y <= col.y().max(); y += 4) {
-        world.setBiome(col.x(), y, col.z(), col.biomes().overlay());
+        world.setBiome(col.x(), y, col.z(), col.overlay());
       }
     }
   }
 
   private static void restoreBiomes(
-      LoadedOverlay overlay,
-      org.bukkit.persistence.PersistentDataContainer pdc,
-      List<BiomeChange> biomes) {
-    if (biomes.isEmpty()) {
-      return;
-    }
+      LoadedOverlay overlay, PersistentDataContainer pdc, List<BiomeChange> biomes) {
     var world = overlay.world();
     var registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.BIOME);
     var raw = pdc.get(overlay.marker().biomeBackupKey(), PersistentDataType.STRING);
-    var saved = raw == null || raw.isEmpty() ? new String[0] : raw.split(",");
-    for (int i = 0; i < biomes.size(); i++) {
+    var marker = overlay.marker();
+    var current = marker.appliedValue().equals(pdc.get(marker.key(), PersistentDataType.STRING));
+    var saved =
+        biomeBackup(raw, biomes.size(), current).stream()
+            .map(name -> resolveBiome(registry, name))
+            .toList();
+    for (int i = 0; i < saved.size(); i++) {
       var col = biomes.get(i);
-      var original = col.biomes().original();
-      var target = i < saved.length ? resolveOrFallback(registry, saved[i], original) : original;
+      var target = saved.get(i);
       for (int y = col.y().min(); y <= col.y().max(); y += 4) {
         world.setBiome(col.x(), y, col.z(), target);
       }
     }
   }
 
-  private static Biome resolveOrFallback(
-      Registry<Biome> registry, String keyString, Biome fallback) {
-    var key = NamespacedKey.fromString(keyString);
-    if (key == null) {
-      return fallback;
-    }
-    var found = registry.get(key);
-    return found == null ? fallback : found;
-  }
-
-  private static void applyBlocks(Chunk chunk, List<BlockChange> blocks, boolean apply) {
+  static void applyBlocks(Chunk chunk, List<BlockChange> blocks, boolean apply, String id) {
     for (var change : blocks) {
       var target = apply ? change.overlay() : change.original();
       var pos = change.pos();
-      chunk.getBlock(pos.x() & 15, pos.y(), pos.z() & 15).setBlockData(target, false);
+      var block = chunk.getBlock(pos.x() & 15, pos.y(), pos.z() & 15);
+      if (!WINTER.equals(id) || change.eligible(block, apply)) block.setBlockData(target, false);
     }
   }
 

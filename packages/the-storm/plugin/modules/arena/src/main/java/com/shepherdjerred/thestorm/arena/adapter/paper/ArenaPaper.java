@@ -265,14 +265,34 @@ public final class ArenaPaper {
     permissions.register(content.classes());
     var guard = new ItemGuard(arenas, keys);
     List<Listener> listeners =
-        List.of(
-            new PlayerListener(context, arenas, commands, guard),
-            guard,
-            new WorldListener(arenas, keys),
-            new CarePackageListener(arenas, keys),
-            new ArenaTotems(arenas),
-            new CompassNavigation(arenas, module.plugin()),
-            new SurvivalListener(arenas));
+        new ArrayList<>(
+            List.of(
+                new PlayerListener(context, arenas, commands, guard),
+                guard,
+                new WorldListener(arenas, keys),
+                new CarePackageListener(arenas, keys),
+                new ArenaTotems(arenas),
+                new CompassNavigation(arenas, module.plugin()),
+                new SurvivalListener(arenas)));
+    module
+        .services()
+        .find(com.shepherdjerred.thestorm.towns.app.ArenaRegions.class)
+        .ifPresent(regions -> {
+          var courts =
+              DuelCourt.sites().stream()
+                  .map(site -> new DuelCourt(site, regions, context, hooks.chunks()))
+                  .toList();
+          var duels = new DuelMatches(context, arenas, courts, new DuelGear(keys));
+          arenas.attach(duels);
+          var lobby = new DuelLobby(context, duels, app.announcements());
+          listeners.add(lobby);
+          listeners.add(new DuelListener(duels, snapshots));
+          module
+              .lifecycle()
+              .registerEventHandler(
+                  LifecycleEvents.COMMANDS,
+                  event -> DuelCommands.register(module.commands(event.registrar()), lobby));
+        });
     listeners.forEach(
         listener -> context.server().getPluginManager().registerEvents(listener, module.plugin()));
     var pulse = module.scheduler().repeatOnMainThread(TICK, TICK, arenas::tick);

@@ -129,8 +129,8 @@ public final class PlayerStates {
    * emptied or restored, whatever they hold there came from the arena.
    */
   public static void discardHeld(Player player) {
-    player.closeInventory();
     player.setItemOnCursor(null);
+    player.closeInventory();
   }
 
   /** Empties the player for the game: no items, effects or experience; full health and food. */

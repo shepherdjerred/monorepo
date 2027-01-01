@@ -200,6 +200,56 @@ regions:
       allow:
         [CUSTOM, COMMAND, SPELL, REINFORCEMENTS, SLIME_SPLIT, JOCKEY, MOUNT]
 
+  # The Spawn heritage site protects the roads, bridge, stands and gates.
+  # The three courts allow combat only between fighters in the same match.
+  - id: the-pit
+    name: The Pit
+    profile: ARENA
+    areas:
+      chunks: []
+      cuboids:
+        - world: world
+          from: { x: -16, y: 60, z: 170 }
+          to: { x: 10, y: 88, z: 194 }
+    allow:
+      - action: TELEPORT_INTO
+        subjects: [LOCATION]
+    mobSpawns:
+      limited: true
+      allow: []
+
+  - id: copper-gulch
+    name: Copper Gulch
+    profile: ARENA
+    areas:
+      chunks: []
+      cuboids:
+        - world: world
+          from: { x: 67, y: 71, z: 166 }
+          to: { x: 107, y: 99, z: 198 }
+    allow:
+      - action: TELEPORT_INTO
+        subjects: [LOCATION]
+    mobSpawns:
+      limited: true
+      allow: []
+
+  - id: fort-ember
+    name: Fort Ember
+    profile: ARENA
+    areas:
+      chunks: []
+      cuboids:
+        - world: world
+          from: { x: 13, y: 65, z: 224 }
+          to: { x: 67, y: 93, z: 268 }
+    allow:
+      - action: TELEPORT_INTO
+        subjects: [LOCATION]
+    mobSpawns:
+      limited: true
+      allow: []
+
   # BEGIN generated Skylands beacon protection
   - id: skylands-towers
     name: Skylands Launch Towers

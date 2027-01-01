@@ -22,6 +22,7 @@ public final class Arenas implements ArenaPresence {
   private final Snapshots snapshots;
   private final PublicGameDirectory publicGames;
   private final SealedWorlds sealed;
+  private Optional<DuelMatches> duels = Optional.empty();
   private boolean ready;
   private boolean startupFailed;
 
@@ -48,7 +49,70 @@ public final class Arenas implements ArenaPresence {
 
   @Override
   public Optional<String> arenaOf(UUID player) {
-    return of(player).map(ArenaRunner::id);
+    return duelFor(player)
+        .filter(Duels::running)
+        .map(Duels::id)
+        .or(() -> of(player).map(ArenaRunner::id));
+  }
+
+  void attach(DuelMatches matches) {
+    duels = Optional.of(matches);
+  }
+
+  private Optional<Duels> duelFor(UUID player) {
+    return duels.flatMap(matches -> matches.forPlayer(player));
+  }
+
+  @Override
+  public Optional<Duel> duel(UUID player) {
+    return duelFor(player).flatMap(match -> match.session(player));
+  }
+
+  @Override
+  public boolean canHit(UUID attacker, UUID victim) {
+    return duelFor(attacker).filter(match -> match.canHit(attacker, victim)).isPresent();
+  }
+
+  @Override
+  public boolean allies(UUID player, UUID other) {
+    return duelFor(player).filter(match -> match.allies(player, other)).isPresent();
+  }
+
+  Optional<String> duelRefusal(Player player) {
+    var id = player.getUniqueId();
+    if (!isReady()) {
+      return Optional.of(
+          startupFailed ? ArenaCopy.admitStartupFailed() : ArenaCopy.admitStartingUp());
+    }
+    if (sealed.isSealed(player.getWorld())) return Optional.of(ArenaCopy.admitSealedWorld());
+    var other = of(id);
+    if (other.isPresent())
+      return Optional.of(ArenaCopy.admitAlreadyInOther(other.orElseThrow().id()));
+    return snapshots
+        .refusal(id)
+        .map(reason ->
+            switch (reason) {
+              case NOT_LOADED -> ArenaCopy.admitStartingUp();
+              case CLEANUP_PENDING -> ArenaCopy.duelSaving();
+              case CLEANUP_STALLED -> ArenaCopy.admitCleanupStalled();
+              case RESTORE_PENDING -> {
+                snapshots.recoverWhileOnline(player);
+                yield ArenaCopy.admitRestorePending();
+              }
+            });
+  }
+
+  boolean dueling(UUID player) {
+    return duels.isPresent() && duels.orElseThrow().active(player);
+  }
+
+  boolean leaveDuel(Player player) {
+    return duelFor(player.getUniqueId())
+        .map(d -> {
+          d.leave(player);
+          return true;
+        })
+        .orElse(false);
   }
 
   Snapshots snapshots() {
@@ -68,12 +132,15 @@ public final class Arenas implements ArenaPresence {
 
   @Override
   public boolean isGameRunningAt(Location location) {
-    return runningAt(location).isPresent();
+    return runningAt(location).isPresent() || duels.filter(d -> d.runningAt(location)).isPresent();
   }
 
   @Override
   public int activeArenaCount() {
-    return (int) runners.values().stream().filter(ArenaRunner::running).count();
+    return (int) runners.values().stream().filter(ArenaRunner::running).count()
+        + duels
+            .map(matches -> (int) matches.all().stream().filter(Duels::running).count())
+            .orElse(0);
   }
 
   /** The arena whose region contains {@code location}. */
@@ -124,6 +191,7 @@ public final class Arenas implements ArenaPresence {
 
   void tick() {
     if (ready) {
+      duels.ifPresent(DuelMatches::tick);
       runners.values().forEach(ArenaRunner::tick);
       publicGames.replace(
           PublicGameDirectory.Kind.ARENA,
@@ -138,12 +206,14 @@ public final class Arenas implements ArenaPresence {
 
   /** Stops every game and restores everyone: the plugin is shutting down. */
   void stopAll() {
+    duels.ifPresent(DuelMatches::stop);
     runners.values().forEach(runner -> runner.handle(new GameEvent.Stop()));
     publicGames.replace(PublicGameDirectory.Kind.ARENA, List.of());
   }
 
   /** {@code player}'s account was reset: no run still under way may name them. */
   void forget(UUID player) {
+    duels.ifPresent(d -> d.withdraw(player));
     runners.values().forEach(runner -> runner.counter().forget(player));
   }
 
@@ -181,11 +251,15 @@ public final class Arenas implements ArenaPresence {
    * confirmed in saved player data, {@code retry} runs again once it is.
    */
   private boolean admit(Player player, Runnable retry) {
+    if (duelFor(player.getUniqueId()).isPresent()) {
+      Texts.error(player, ArenaCopy.duelLocked());
+      return false;
+    }
     if (sealed.isSealed(player.getWorld())) {
       Texts.error(player, ArenaCopy.admitSealedWorld());
       return false;
     }
-    if (!ready) {
+    if (!isReady()) {
       Texts.error(
           player, startupFailed ? ArenaCopy.admitStartupFailed() : ArenaCopy.admitStartingUp());
       return false;

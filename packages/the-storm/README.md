@@ -1573,6 +1573,81 @@ found. A later login carrying the marker proves a stalled restore. One
 player-file write per restore runs on the server tick, as Paper's own saves
 do; the read-back never does.
 
+### Spawn PvP district
+
+From `/spawn`, follow the stone road south from the windmill across the
+lantern bridge to the trophy plaza. Take the west path to The Pit, climb
+the eastern stairs to Copper Gulch or follow the winding southern road to
+Fort Ember. Each gate has stairs to a spectator overlook.
+
+Open `/duel` from anywhere to see available courts and
+public lobbies. Each court hosts one independent 1v1 or 2v2 match.
+
+| Court        | Fighting floor | Center in `world` | Command name   |
+| ------------ | -------------- | ----------------- | -------------- |
+| The Pit      | 17 × 15        | `-3 66 182`       | `the-pit`      |
+| Copper Gulch | 31 × 23        | `87 77 182`       | `copper-gulch` |
+| Fort Ember   | 45 × 35        | `40 71 246`       | `fort-ember`   |
+
+Use `/duel host 1v1 fair the-pit` for a public duel or
+`/duel host 2v2 byo private random` and `/duel invite <player>` to play with
+friends on a random free court. The host starts on Red. Guests can click
+the invitation or run `/duel join blue the-pit`. Only public lobbies appear
+in announcements. Outside a match, omitting the court from the host, join
+or status command selects Copper Gulch.
+
+`/duel status` shows the teams and rules. The host can change any setting with
+`/duel set <setting> <value>` or click its icon in the menu. Everyone, including
+the host, must use `/duel ready` once both teams fill. Use `/duel unready` to
+withdraw a check. A roster or rule change clears all checks. A lobby expires
+after five minutes.
+
+| Setting                      | Choices                                                  | Default                                     |
+| ---------------------------- | -------------------------------------------------------- | ------------------------------------------- |
+| `size`, `gear`, `visibility` | `1v1` or `2v2`, `fair` or `byo`, `public` or `private`   | Chosen at creation, public unless specified |
+| `wins`, `lives`              | 1–3 round wins, 1–5 lives per player per round           | 1 each                                      |
+| `minutes`, `respawn`         | 1–10 minutes per round, 0–10 seconds to respawn          | 5 minutes, 3 seconds                        |
+| `friendlyfire`, `regen`      | Team damage and natural regeneration, each `on` or `off` | Off, on                                     |
+| `skills`, `spells`           | Independent `on` or `off` switches in BYO                | Both on in BYO, locked off in Fair          |
+
+**Fair** equips iron armor, an iron sword, a shield, a bow, 24 arrows and eight
+steaks. **BYO** copies inventory, armor and offhand, including enchantments,
+spell items and reagents. The combat skills are Swords, Axes, Archery and
+Unarmed. Duel spells are Spark, Cripple, Force Push, Thunderclap, Chain
+Lightning, Drain Life, Shatter, Cleanse, Rally and Lifebloom. The court
+blocks summons, persistent spell effects and changes to the world.
+
+A five-second countdown precedes each round. Each life starts with a fresh
+kit. Eliminated players watch from the stands until the next round. The last
+team with lives wins the round. Timeouts award no point and three consecutive
+draws end the match. Disconnecting or using `/duel leave` forfeits the
+player's remaining participation. A teammate can keep playing.
+
+Spawn's heritage protection covers the district. Each court also has a
+Towns arena region. Only active fighters on the same floor can damage one
+another under the agreed rules. The road, plaza and stands remain safe.
+Survival PvP preferences stay unchanged. The server checks the center,
+team pads, viewing positions and court occupancy before entry.
+
+The two frozen builds in `server/owned/plugins/TheStorm/arena/` meet at
+the bridge. The minimum corners in `world` are `32 59 68` for
+`spawn-approach.schem` and `-19 58 129` for `spawn-duels.schem`. They include
+the captured terrain. Check for site changes before placement. Loading the
+plugin does not paste either build.
+
+Both schematics contain year-round terrain. Winter Vigil adds roof snow,
+snowbanks and river ice through the `spawn-winter-snow` overlay from December 21
+through January 24. During the event, apply the overlay's block edits to both
+schematics before placement. Chunks already marked active will skip those
+edits when the buildings appear. Append new biome columns in the overlay
+to preserve the order of each chunk's saved biomes.
+
+Entry freezes player actions until every original inventory is saved. The
+arena tags temporary gear and blocks drops, pickups and container transfers.
+Each exit restores the player's original location, gear, durability and
+experience through the same saved-player-data checks as the other arenas.
+After a crash the next login recovers the snapshot.
+
 ### Colosseum
 
 `/arena join colosseum` keeps the original finite 72-wave format: pick a class,

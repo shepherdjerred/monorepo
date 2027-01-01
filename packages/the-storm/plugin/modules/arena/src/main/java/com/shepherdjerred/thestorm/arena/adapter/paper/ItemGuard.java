@@ -54,7 +54,7 @@ final class ItemGuard implements Listener {
   }
 
   private boolean member(UUID player) {
-    return arenas.of(player).isPresent();
+    return arenas.arenaOf(player).isPresent();
   }
 
   @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
@@ -75,7 +75,7 @@ final class ItemGuard implements Listener {
     }
     var arenaItem = keys.isArenaItem(event.getItem().getItemStack());
     var id = player.getUniqueId();
-    if (arenas.joining(id)) {
+    if (arenas.joining(id) || arenas.dueling(id)) {
       event.setCancelled(true);
     } else if (member(id)) {
       var runner = arenas.of(id).orElseThrow();
@@ -92,6 +92,10 @@ final class ItemGuard implements Listener {
   @EventHandler(ignoreCancelled = true, priority = EventPriority.HIGH)
   void onOpen(InventoryOpenEvent event) {
     var id = event.getPlayer().getUniqueId();
+    if (arenas.dueling(id)) {
+      event.setCancelled(true);
+      return;
+    }
     var runner = arenas.of(id);
     if (runner.isPresent()) {
       if (!mayOpen(runner.orElseThrow(), id, event.getInventory())) {
@@ -178,7 +182,8 @@ final class ItemGuard implements Listener {
   void onInteractEntity(PlayerInteractEntityEvent event) {
     var id = event.getPlayer().getUniqueId();
     var runner = arenas.of(id);
-    if (runner.isPresent() && !ownWolf(runner.orElseThrow(), id, event.getRightClicked())) {
+    if (arenas.dueling(id)
+        || (runner.isPresent() && !ownWolf(runner.orElseThrow(), id, event.getRightClicked()))) {
       event.setCancelled(true);
     }
   }

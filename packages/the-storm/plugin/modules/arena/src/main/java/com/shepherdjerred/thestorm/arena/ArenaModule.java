@@ -146,9 +146,7 @@ public final class ArenaModule implements StormModule {
     context.services().provide(ArenaPresence.class, started.presence());
     context
         .services()
-        .provide(
-            com.shepherdjerred.thestorm.core.world.ArenaSessions.class,
-            player -> started.presence().arenaOf(player).isPresent());
+        .provide(com.shepherdjerred.thestorm.core.world.ArenaSessions.class, started.presence());
     context
         .services()
         .find(com.shepherdjerred.thestorm.core.safety.ContentSafety.class)

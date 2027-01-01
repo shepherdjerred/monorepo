@@ -280,6 +280,7 @@ final class ArenaCommands {
   }
 
   private void leave(Player player) {
+    if (arenas.leaveDuel(player)) return;
     arenas
         .of(player.getUniqueId())
         .ifPresentOrElse(

@@ -9,7 +9,12 @@ import org.bukkit.Location;
  * example, no teleport requests or trades from inside a game). Obtain it with {@code
  * context.services().require(ArenaPresence.class)}. Main thread only.
  */
-public interface ArenaPresence {
+public interface ArenaPresence extends com.shepherdjerred.thestorm.core.world.ArenaSessions {
+
+  @Override
+  default boolean contains(UUID player) {
+    return arenaOf(player).isPresent();
+  }
 
   /**
    * The id of the arena {@code player} is in, whether joining, in the lobby, fighting or watching;

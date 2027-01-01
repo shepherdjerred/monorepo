@@ -85,6 +85,13 @@ final class PaperContext {
     return services.find(Friends.class);
   }
 
+  boolean spellPending(UUID id) {
+    return services
+        .find(com.shepherdjerred.thestorm.core.world.DuelReadiness.class)
+        .filter(gate -> gate.pending(id))
+        .isPresent();
+  }
+
   BlockChanges blocks() {
     return blocks;
   }
@@ -137,10 +144,15 @@ final class PaperContext {
    * exception there would vanish with the discarded future.
    */
   void guarded(String what, Runnable work) {
+    guarded(what, work, () -> {});
+  }
+
+  void guarded(String what, Runnable work, Runnable failed) {
     try {
       work.run();
     } catch (RuntimeException e) {
       logger().error("Unexpected failure while {}", what, e);
+      failed.run();
     }
   }
 

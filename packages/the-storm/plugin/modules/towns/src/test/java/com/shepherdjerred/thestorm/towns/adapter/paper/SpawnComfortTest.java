@@ -7,10 +7,13 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
+import com.shepherdjerred.thestorm.towns.domain.region.AdminRegion;
 import com.shepherdjerred.thestorm.towns.domain.region.BlockCorner;
 import com.shepherdjerred.thestorm.towns.domain.region.Cuboid;
+import com.shepherdjerred.thestorm.towns.domain.region.RegionAreas;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionIndex;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionProfile;
+import com.shepherdjerred.thestorm.towns.domain.region.RegionSpawns;
 import java.util.List;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
@@ -62,7 +65,16 @@ final class SpawnComfortTest {
     sealed = new SealedWorlds();
     sealed.seal(rwf);
     player = server.addPlayer("Alice");
-    var state = new TownsState(new RegionIndex(List.of()));
+    var floor = new Cuboid("world", new BlockCorner(24, 60, 0), new BlockCorner(31, 75, 15));
+    var court =
+        new AdminRegion(
+            "court",
+            "Court",
+            new RegionAreas(List.of(), List.of(floor)),
+            List.of(),
+            RegionSpawns.unlimited(),
+            RegionProfile.ARENA);
+    var state = new TownsState(new RegionIndex(List.of(court)));
     state.attachHeritage(
         new HeritageIndex(
             List.of(
@@ -82,6 +94,23 @@ final class SpawnComfortTest {
   @AfterEach
   void stop() {
     MockBukkit.unmock();
+  }
+
+  @Test
+  void spawnDoesNotRefillOrBoostFightersInAnArena() {
+    move(wild, spawn);
+    assertComfort();
+    var pad = at(world, 26);
+    teleport(spawn, pad);
+    hungry();
+    move(pad, at(world, 27));
+    assertNoSpawnEffects();
+    var food = new FoodLevelChangeEvent(player, 5, ItemStack.empty());
+    comfort.onFood(food);
+    assertThat(food.getFoodLevel()).isEqualTo(5);
+    assertThat(player.getFoodLevel()).isEqualTo(6);
+    move(at(world, 27), spawn);
+    assertComfort();
   }
 
   @Test

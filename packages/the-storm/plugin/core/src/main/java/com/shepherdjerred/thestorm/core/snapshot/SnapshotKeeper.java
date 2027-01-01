@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.entity.Player;
@@ -112,17 +111,22 @@ public final class SnapshotKeeper {
    * the game can recover every online player who has one (see {@link #joinedFromDisk}).
    */
   public void load(Runnable loaded) {
-    onMain(
-        store.loadAll(),
-        stored -> {
-          stored.forEach(snapshot -> loadedFromStore.add(snapshot.player()));
-          book = book.withLoaded(stored);
-          if (!stored.isEmpty()) {
-            logger().warn("{} snapshots were left by the last run", stored.size());
-          }
-          loaded.run();
-        },
-        "read snapshots");
+    var _ =
+        store
+            .loadAll()
+            .thenAcceptAsync(
+                stored -> {
+                  stored.forEach(snapshot -> loadedFromStore.add(snapshot.player()));
+                  book = book.withLoaded(stored);
+                  if (!stored.isEmpty()) {
+                    logger().warn("{} snapshots were left by the last run", stored.size());
+                  }
+                  loaded.run();
+                },
+                scheduler.mainThread())
+            .whenComplete((ignored, failure) -> {
+              if (failure != null) logger().error("Could not read snapshots", failure);
+            });
   }
 
   /** Whether {@code player} logged in since the plugin started, so their data came from disk. */
@@ -155,14 +159,29 @@ public final class SnapshotKeeper {
    * has already been put back from memory.
    */
   public void capture(Player player, String scope, Consumer<Boolean> done) {
+    capture(player, scope, false, result -> done.accept(result.isPresent()));
+  }
+
+  /**
+   * The caller freezes all inventory and gameplay actions until completion. Keep the originals in
+   * player data until the snapshot is durable, then supply its immutable bytes for the match kit.
+   */
+  public void captureFrozen(Player player, String scope, Consumer<Optional<ItemData>> done) {
+    capture(player, scope, true, done);
+  }
+
+  private void capture(
+      Player player, String scope, boolean frozen, Consumer<Optional<ItemData>> done) {
     if (!PlayerStates.settle(player)) {
-      done.accept(false);
+      done.accept(Optional.empty());
       return;
     }
     var snapshot = PlayerStates.capture(player, scope, time.instant());
     loadedFromStore.remove(player.getUniqueId());
     book = book.withHeld(snapshot);
-    PlayerStates.wipe(player, player.getGameMode());
+    if (!frozen) {
+      PlayerStates.wipe(player, player.getGameMode());
+    }
     var _ =
         store
             .save(snapshot)
@@ -170,29 +189,25 @@ public final class SnapshotKeeper {
                 (stored, failure) ->
                     guarded(
                         "finishing the join of " + player.getName(),
-                        () -> stored(player, failure, done)),
+                        () -> stored(player, snapshot, failure, done)),
                 scheduler.mainThread());
   }
 
-  private void stored(Player player, @Nullable Throwable failure, Consumer<Boolean> done) {
+  private void stored(
+      Player player,
+      Snapshot snapshot,
+      @Nullable Throwable failure,
+      Consumer<Optional<ItemData>> done) {
     if (failure == null) {
-      done.accept(true);
+      done.accept(Optional.of(snapshot.inventory()));
       return;
     }
     logger()
         .error("Could not store the snapshot of {}; putting them back", player.getName(), failure);
-    if (player.isOnline()) {
+    if (player.isOnline() && snapshot.equals(book.held().get(player.getUniqueId()))) {
       restoreFailedCapture(player);
     }
-    done.accept(false);
-  }
-
-  /**
-   * A snapshot finished storing after its player left the game. It remains in the database until
-   * saved player data confirms the restore.
-   */
-  public void forget(UUID player) {
-    logger().debug("Keeping snapshot of {} until player data confirms restore", player);
+    done.accept(Optional.empty());
   }
 
   /**
@@ -419,7 +434,14 @@ public final class SnapshotKeeper {
       marking.remove(id);
       awaitingProof.remove(id);
       book = book.cleaned(id);
-      logFailure(store.deleteRestored(id), "delete the restored snapshot of " + player.getName());
+      var name = player.getName();
+      var _ =
+          store
+              .deleteRestored(id)
+              .whenComplete((ignored, error) -> {
+                if (error != null)
+                  logger().error("Could not delete the restored snapshot of {}", name, error);
+              });
       settled(id);
       return;
     }
@@ -501,20 +523,6 @@ public final class SnapshotKeeper {
     return plugin.getComponentLogger();
   }
 
-  /** Runs {@code then} on the main thread with the result, or logs why {@code what} failed. */
-  private <T> void onMain(CompletableFuture<T> future, Consumer<T> then, String what) {
-    var _ =
-        future.whenCompleteAsync(
-            (value, failure) -> {
-              if (failure != null) {
-                logger().error("Could not {}", what, failure);
-              } else {
-                guarded(what, () -> then.accept(value));
-              }
-            },
-            scheduler.mainThread());
-  }
-
   /** Runs {@code work}, logging anything it throws: an exception in a callback would vanish. */
   private void guarded(String what, Runnable work) {
     try {
@@ -522,14 +530,5 @@ public final class SnapshotKeeper {
     } catch (RuntimeException e) {
       logger().error("Unexpected failure while {}", what, e);
     }
-  }
-
-  private void logFailure(CompletableFuture<?> future, String what) {
-    var _ =
-        future.whenComplete((value, failure) -> {
-          if (failure != null) {
-            logger().error("Could not {}", what, failure);
-          }
-        });
   }
 }

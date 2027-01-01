@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.towns.app.ArenaRegions;
 import com.shepherdjerred.thestorm.towns.app.LockService;
 import com.shepherdjerred.thestorm.towns.app.LocksStore;
 import com.shepherdjerred.thestorm.towns.app.MembershipService;
@@ -34,6 +35,7 @@ import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelsConfig;
 import com.shepherdjerred.thestorm.towns.domain.parcel.PlotRecovery;
 import com.shepherdjerred.thestorm.towns.domain.parcel.ProtectedParcel;
 import com.shepherdjerred.thestorm.towns.domain.protection.DenialThrottle;
+import com.shepherdjerred.thestorm.towns.domain.protection.OwnerAlerts;
 import com.shepherdjerred.thestorm.towns.domain.protection.ProtectionEngine;
 import com.shepherdjerred.thestorm.towns.domain.world.Neighbourhood;
 import com.shepherdjerred.thestorm.tracks.app.Track;
@@ -146,9 +148,7 @@ public final class TownsPaper {
             state,
             new Notices.Rates(
                 new DenialThrottle(config.denialCooldownMillis()),
-                new com.shepherdjerred.thestorm.towns.domain.protection.OwnerAlerts(
-                    com.shepherdjerred.thestorm.towns.domain.protection.OwnerAlerts
-                        .COOLDOWN_MILLIS)),
+                new OwnerAlerts(OwnerAlerts.COOLDOWN_MILLIS)),
             new Notices.Clock(context.time(), context.scheduler()),
             new Notices.Delivery(
                 server, services.require(PlayerDirectory.class), services, context.logger()));
@@ -161,7 +161,9 @@ public final class TownsPaper {
                 new NamespacedKey(plugin, "cloud_origin")),
             config.grief().thrownItemMemoryTicks());
     var sealed = services.require(SealedWorlds.class);
-    var guard = new Guard(new Guard.Parts(state, engine, notices, culprits, sealed));
+    var arenas = new ArenaRegions(state.regions());
+    services.provide(ArenaRegions.class, arenas);
+    var guard = new Guard(new Guard.Parts(state, engine, notices, culprits, sealed), arenas);
     var baselines = new HashMap<String, RecoveryStore.Baseline>();
     for (var baseline : plots.baselines()) {
       var definition =

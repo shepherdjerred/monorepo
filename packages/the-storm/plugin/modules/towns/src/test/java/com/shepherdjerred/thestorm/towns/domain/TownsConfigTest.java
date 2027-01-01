@@ -90,7 +90,15 @@ final class TownsConfigTest {
 
     assertThat(config.regions())
         .extracting(com.shepherdjerred.thestorm.towns.domain.region.AdminRegion::id)
-        .containsExactly("spawn", "arena", "settlement", "rustworks", "skylands-towers");
+        .containsExactly(
+            "spawn",
+            "arena",
+            "settlement",
+            "rustworks",
+            "the-pit",
+            "copper-gulch",
+            "fort-ember",
+            "skylands-towers");
     assertThat(config.claims().worlds())
         .containsExactlyInAnyOrder("world", "frontier", "map2", "skylands");
     assertThat(config.claims().defaultFlags()).containsExactly(ClaimFlag.PVP);
@@ -104,6 +112,37 @@ final class TownsConfigTest {
               .findFirst()
               .orElseThrow();
       assertThat(region.areas().all()).allSatisfy(area -> assertThat(area.world()).isEqualTo(id));
+    }
+  }
+
+  @Test
+  void spawnDistrictProtectsAllThreeCourtsBetweenMatches() {
+    var config = ConfigFiles.load(SHIPPED, TownsConfig.class);
+    var index = new com.shepherdjerred.thestorm.towns.domain.region.RegionIndex(config.regions());
+    assertThat(index.at("frontier", 800, 66, 700)).isEmpty();
+    assertThat(index.at("world", 40, 70, 169)).isEmpty();
+    assertThat(index.at("world", -16, 60, 170)).contains(index.byId("the-pit").orElseThrow());
+    assertThat(index.at("world", 10, 88, 194)).contains(index.byId("the-pit").orElseThrow());
+    assertThat(index.at("world", 67, 71, 166)).contains(index.byId("copper-gulch").orElseThrow());
+    assertThat(index.at("world", 107, 99, 198)).contains(index.byId("copper-gulch").orElseThrow());
+    assertThat(index.at("world", 13, 65, 224)).contains(index.byId("fort-ember").orElseThrow());
+    assertThat(index.at("world", 67, 93, 268)).contains(index.byId("fort-ember").orElseThrow());
+    for (var id : Set.of("the-pit", "copper-gulch", "fort-ember")) {
+      var ring = index.byId(id).orElseThrow();
+      assertThat(ring.profile())
+          .isEqualTo(com.shepherdjerred.thestorm.towns.domain.region.RegionProfile.ARENA);
+      assertThat(ring.allow())
+          .extracting(rule -> rule.action().name())
+          .containsExactly("TELEPORT_INTO");
+      assertThat(ring.mobSpawns().allows("NATURAL")).isFalse();
+      var box = ring.areas().cuboids().getFirst();
+      var x = (box.from().x() + box.to().x()) / 2;
+      var y = box.from().y() + 12;
+      for (var sx : Set.of(x - 6, x + 6)) {
+        for (var sz : Set.of(box.from().z() + 3, box.to().z() - 3)) {
+          assertThat(index.at("world", sx, y, sz)).contains(ring);
+        }
+      }
     }
   }
 
