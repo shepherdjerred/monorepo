@@ -2,11 +2,29 @@ import type { Frame, Page } from "patchright-core";
 import type { SnapshotNode } from "#contract/schemas.ts";
 import type { BrowserEngineAdapter } from "#engine/adapter.ts";
 
+type NodeMetadataElement = {
+  evaluate: (fn: (el: { localName: string }) => string) => Promise<string>;
+  ownerFrame: () => Promise<{ url: () => string } | null>;
+  contentFrame: () => Promise<{ url: () => string } | null>;
+  dispose: () => Promise<void>;
+};
+
+type NodeMetadataResolver = {
+  resolveLocator: (
+    target: Page | Frame,
+    input: { readonly ref?: string; readonly selector?: string },
+  ) => {
+    elementHandle: (options: {
+      timeout: number;
+    }) => Promise<NodeMetadataElement>;
+  };
+};
+
 const LOOKUP_TIMEOUT_MS = 2000;
 const LOOKUP_BATCH = 25;
 
 async function describeNode(
-  adapter: BrowserEngineAdapter,
+  adapter: BrowserEngineAdapter | NodeMetadataResolver,
   target: Page | Frame,
   node: SnapshotNode,
 ): Promise<SnapshotNode> {
@@ -38,7 +56,7 @@ async function describeNode(
 
 /** Adds each node's element tag, its frame URL, and the URL an iframe loads. */
 export async function addNodeMetadata(
-  adapter: BrowserEngineAdapter,
+  adapter: BrowserEngineAdapter | NodeMetadataResolver,
   target: Page | Frame,
   nodes: readonly SnapshotNode[],
 ): Promise<SnapshotNode[]> {

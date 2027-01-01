@@ -11,8 +11,8 @@ import {
   parseTtl,
   serveUnixDaemon,
 } from "@shepherdjerred/unix-socket-daemon";
+import { loadDaemonEnvConfig } from "#config";
 import { DaemonStateSchema } from "#contract/fleet-schemas.ts";
-import { IdpiBlockModeSchema } from "#contract/schemas.ts";
 import { BrowserManager } from "#core/manager.ts";
 import { loadSecretFillConfig } from "#core/secret-fill.ts";
 import {
@@ -32,14 +32,8 @@ async function pushHeartbeatIfConfigured(
   manager: BrowserManager,
   log: (message: string, extra?: Record<string, unknown>) => void,
 ): Promise<void> {
-  const hubUrl = Bun.env["BROWSER_HUB_URL"]?.trim();
-  const deviceToken = Bun.env["BROWSER_DEVICE_TOKEN"]?.trim();
-  if (
-    hubUrl === undefined ||
-    deviceToken === undefined ||
-    hubUrl.length === 0 ||
-    deviceToken.length === 0
-  ) {
+  const { hubUrl, deviceToken } = loadDaemonEnvConfig();
+  if (hubUrl === undefined || deviceToken === undefined) {
     return;
   }
   try {
@@ -102,18 +96,15 @@ export async function runLocalDaemon(): Promise<void> {
   const log = jsonlLogger(paths.logsDir);
   log("browser daemon initializing", { pid: process.pid });
 
-  const ttlRaw = Bun.env["TOOLKIT_BROWSER_DAEMON_TTL"];
+  const daemonEnv = loadDaemonEnvConfig();
   const ttlSeconds =
-    ttlRaw !== undefined && ttlRaw.trim().length > 0
-      ? parseTtl(ttlRaw.trim())
-      : DEFAULT_DAEMON_TTL_SECONDS;
+    daemonEnv.daemonTtlRaw === undefined
+      ? DEFAULT_DAEMON_TTL_SECONDS
+      : parseTtl(daemonEnv.daemonTtlRaw);
 
   const repoRoot = path.resolve(import.meta.dirname, "..", "..", "..", "..");
   const manifestPath = path.join(repoRoot, EXTENSIONS_MANIFEST_REL);
-  const parsedMode = IdpiBlockModeSchema.safeParse(
-    Bun.env["BROWSER_IDPI_MODE"],
-  );
-  const idpiMode = parsedMode.success ? parsedMode.data : "untrusted-external";
+  const { idpiMode } = daemonEnv;
 
   const secretFill = await loadSecretFillConfig(paths.rootDir);
   const navigationPolicy: NavigationPolicy =

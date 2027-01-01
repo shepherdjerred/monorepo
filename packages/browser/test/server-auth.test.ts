@@ -1,30 +1,10 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { BrowserManager } from "#core/manager.ts";
 import { createBearerScopeResolver, createBrowserApp } from "#server/app.ts";
+import { withTestManager } from "./unit/test-manager.ts";
 
-async function withManager(
-  run: (manager: BrowserManager) => Promise<void>,
-): Promise<void> {
-  const tmp = await mkdtemp(path.join(os.tmpdir(), "browser-errors-test-"));
-  try {
-    const manager = new BrowserManager({
-      host: "cluster-browser",
-      hostKind: "cluster",
-      profilesDir: path.join(tmp, "profiles"),
-      extensionsDir: path.join(tmp, "extensions"),
-      browsersDir: path.join(tmp, "browsers"),
-      recordingsDir: path.join(tmp, "recordings"),
-      reportsDir: path.join(tmp, "reports"),
-    });
-    await manager.init();
-    await run(manager);
-  } finally {
-    await rm(tmp, { recursive: true, force: true });
-  }
-}
+const withManager = (
+  run: Parameters<typeof withTestManager>[1],
+): Promise<void> => withTestManager("browser-errors-test-", run);
 
 describe("browser server error reporting", () => {
   it("reports the original error behind unexpected failures only", async () => {

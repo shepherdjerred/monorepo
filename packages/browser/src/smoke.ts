@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { buildSubprocessEnv } from "#config";
 
 const SMOKE_PORT = 17_490;
 const SMOKE_TOKEN = "smoke-only-browser-bearer-token-32ch";
@@ -12,8 +13,7 @@ const baseUrl = `http://127.0.0.1:${String(SMOKE_PORT)}`;
 // The image's CMD, which the chart runs unchanged. It starts Xvfb itself.
 const proc = Bun.spawn(["bun", "src/server/cluster-entry.ts"], {
   cwd: BROWSER_ROOT,
-  env: {
-    ...Bun.env,
+  env: buildSubprocessEnv({
     HOST: "127.0.0.1",
     PORT: String(SMOKE_PORT),
     ENVIRONMENT: "test",
@@ -21,7 +21,7 @@ const proc = Bun.spawn(["bun", "src/server/cluster-entry.ts"], {
     BROWSER_DATA_DIR: path.join(workDir, "data"),
     BROWSER_EXTENSIONS_DIR: path.join(workDir, "extensions"),
     BROWSER_TOKEN_LOCAL: SMOKE_TOKEN,
-  },
+  }),
   stdout: "pipe",
   stderr: "pipe",
   windowsHide: true,

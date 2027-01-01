@@ -9,6 +9,13 @@ import { everythingExcept } from "./architecture/layers.ts";
 export default defineArchitecture({
   boundaries: [
     {
+      name: "config-is-standalone",
+      comment:
+        "`config` centralizes typed environment/bootstrap parsing and must stay dependency-free of engine/core/server/security/client.",
+      from: "config",
+      to: ["engine", "core", "server", "security", "client"],
+    },
+    {
       name: "protocol-is-standalone",
       comment:
         "`protocol/` is bundled into the compiled toolkit binary and must stay dependency-free of engine/core/server.",
@@ -38,6 +45,7 @@ export default defineArchitecture({
         "reached.",
       from: "core",
       to: everythingExcept(
+        "config",
         "core",
         "contract",
         "engine",
@@ -51,7 +59,7 @@ export default defineArchitecture({
         "`engine/` is the Patchright and image adapter. It takes wire types from " +
         "`contract/` and knows nothing of sessions, policy or transports.",
       from: "engine",
-      to: everythingExcept("engine", "contract"),
+      to: everythingExcept("config", "engine", "contract"),
     },
     {
       name: "security-only-judges",
@@ -69,6 +77,7 @@ export default defineArchitecture({
         "wire.",
       from: "server",
       to: everythingExcept(
+        "config",
         "server",
         "contract",
         "core",

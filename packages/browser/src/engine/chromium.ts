@@ -9,6 +9,12 @@ import {
   type Locator,
   type Page,
 } from "patchright-core";
+import {
+  type ChromiumEnvConfig,
+  loadChromiumEnvConfig,
+  type ProcessEnv,
+  readProcessEnv,
+} from "#config";
 import type {
   BrowserEngineAdapter,
   ContextOptions,
@@ -118,16 +124,16 @@ export async function findOwnedChrome(
 
 function collectPlaywrightCacheDirs(
   home: string,
-  env: Readonly<Record<string, string | undefined>>,
+  envConfig: ChromiumEnvConfig,
 ): string[] {
   const raw = [
-    env["PLAYWRIGHT_BROWSERS_PATH"],
+    envConfig.playwrightBrowsersPath,
     "/ms-playwright",
     path.join(home, "Library", "Caches", "ms-playwright"),
     path.join(home, ".cache", "ms-playwright"),
-    env["LOCALAPPDATA"] === undefined
+    envConfig.localAppData === undefined
       ? undefined
-      : path.join(env["LOCALAPPDATA"], "ms-playwright"),
+      : path.join(envConfig.localAppData, "ms-playwright"),
   ];
   const dirs: string[] = [];
   for (const item of raw) {
@@ -140,14 +146,11 @@ function collectPlaywrightCacheDirs(
 
 export async function findChromeForTesting(
   browsersDir: string,
-  env: Readonly<Record<string, string | undefined>> = Bun.env,
+  env: ProcessEnv = readProcessEnv(),
 ): Promise<string | null> {
-  const explicit = env["BROWSER_EXECUTABLE_PATH"]?.trim();
-  if (
-    explicit !== undefined &&
-    explicit.length > 0 &&
-    (await isExecutable(explicit))
-  ) {
+  const envConfig = loadChromiumEnvConfig(env);
+  const explicit = envConfig.executablePath;
+  if (explicit !== undefined && (await isExecutable(explicit))) {
     return explicit;
   }
 
@@ -155,7 +158,7 @@ export async function findChromeForTesting(
   const owned = await findOwnedChrome(browsersDir);
   if (owned !== null) return owned;
 
-  for (const cacheDir of collectPlaywrightCacheDirs(home, env)) {
+  for (const cacheDir of collectPlaywrightCacheDirs(home, envConfig)) {
     const found = await findPlaywrightCacheChrome(cacheDir);
     if (found !== null) return found;
   }
@@ -181,7 +184,7 @@ function buildStealthUserAgent(version: string | null): string {
 }
 
 function isRunningInContainer(): boolean {
-  return process.platform === "linux" && Bun.env["BROWSER_NO_SANDBOX"] === "1";
+  return process.platform === "linux" && loadChromiumEnvConfig().noSandbox;
 }
 
 /**

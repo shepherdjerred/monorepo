@@ -1,5 +1,6 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
+import { buildSubprocessEnv } from "#config";
 
 const VERSION_MANIFEST_RE = /^(\d+\.\d+\.\d+\.\d+)\.manifest$/u;
 const VERSION_PROBE_TIMEOUT_MS = 5000;
@@ -49,12 +50,9 @@ async function readProcessVersion(
 async function probeWindowsFileVersion(
   executablePath: string,
 ): Promise<string | null> {
-  const env: Record<string, string | undefined> = {
+  const env = buildSubprocessEnv({
     BROWSER_VERSION_TARGET: executablePath,
-  };
-  for (const [key, value] of Object.entries(Bun.env)) {
-    if (typeof value === "string") env[key] = value;
-  }
+  });
   const proc = Bun.spawn(
     [
       "powershell",
