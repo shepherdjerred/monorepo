@@ -204,6 +204,7 @@ function paperStep(images: CiImages, suite: PaperSuite): CiStep {
       'ci/scripts/bun-install.sh --frozen-lockfile --filter "@shepherdjerred/the-storm" --filter "@shepherdjerred/root-scripts"',
       "bun --no-install run --cwd packages/the-storm build:plugin",
       "bun --no-install packages/the-storm/tests/e2e/prepare-sidecar.ts",
+      `bash packages/the-storm/server/boot-check.sh --verify-enabled-modules "${pluginDir}/TheStorm/config.yml" "${dataDir}/logs/latest.log"`,
       `export CI_JUNIT_REPORT_PATH="$PWD/${junitReport}"`,
       `exit_code=0; bun --no-install run --cwd packages/the-storm ${suite.script} || exit_code=$?`,
       `if [ -s "${junitReport}" ]; then bun --no-install scripts/ci/namespace-playwright-reports.ts --file "${junitReport}" "@shepherdjerred/the-storm"; fi`,
