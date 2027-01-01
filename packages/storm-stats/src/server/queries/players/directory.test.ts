@@ -1,5 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "vitest";
-import type { IngestBatch } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import { expect, test } from "vitest";
 import {
   directorySearch,
   parseDirectoryQuery,
@@ -12,7 +11,6 @@ import {
   requestJson,
   basePlayerSnapshot,
 } from "@shepherdjerred/storm-stats/server/test-harness.ts";
-import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
 import {
   directorySql,
   PLAYED_SINCE_SQL,
@@ -20,69 +18,17 @@ import {
   queryPlayerDirectorySummary,
   queryRecentSessions,
 } from "./directory.ts";
+import { testDatabase } from "./test-visits.ts";
 
 const NOW = new Date("2026-12-20T20:00:00.000Z");
 const RECENT = "2026-12-18T20:00:00.000Z";
 const EARLIER = "2026-12-01T20:00:00.000Z";
 const BEFORE_RECORDS = "2026-10-01T20:00:00.000Z";
 
-let store = StormStatsStore.open(":memory:");
-beforeEach(() => {
-  store = StormStatsStore.open(":memory:");
-});
-afterEach(() => {
-  store.close();
-});
-
-/** What the game server sends, through the real ingest. */
-function send(
-  batch: Pick<Partial<IngestBatch>, "events" | "playerSnapshots">,
-): void {
-  store.ingestBatch({
-    schemaVersion: 3,
-    batchId: crypto.randomUUID(),
-    serverName: "The Storm",
-    sentAt: NOW.toISOString(),
-    events: [],
-    playerSnapshots: [],
-    serverSnapshot: null,
-    domainSnapshots: null,
-    ...batch,
-  });
-}
-
-/** A new player's visit of `hours` that ended at `endedAt`. */
-function play(name: string, endedAt: string, hours = 1) {
-  const uuid = crypto.randomUUID();
-  visit(uuid, name, endedAt, hours);
-  return { uuid, name };
-}
-
-function visit(uuid: string, name: string, endedAt: string, hours = 1) {
-  const playedMs = hours * 3_600_000;
-  send({
-    events: [
-      {
-        type: "session_ended",
-        eventId: crypto.randomUUID(),
-        occurredAt: endedAt,
-        sessionId: crypto.randomUUID(),
-        playerUuid: uuid,
-        playerName: name,
-        startedAt: new Date(Date.parse(endedAt) - playedMs).toISOString(),
-        connectedMs: playedMs,
-        activeMs: playedMs,
-        endReason: "disconnect",
-        pingMinMs: null,
-        pingAvgMs: null,
-        pingMaxMs: null,
-      },
-    ],
-  });
-}
+const { store, plan, send, visit, play } = testDatabase(NOW);
 
 const list = (address = "") =>
-  store.read((db) =>
+  store().read((db) =>
     queryPlayerDirectory(
       db,
       parseDirectoryQuery(new URLSearchParams(address)),
@@ -90,7 +36,8 @@ const list = (address = "") =>
       NOW,
     ),
   );
-const summary = () => store.read((db) => queryPlayerDirectorySummary(db, NOW));
+const summary = () =>
+  store().read((db) => queryPlayerDirectorySummary(db, NOW));
 const names = (address = "") => list(address).items.map(({ name }) => name);
 
 test("only named players who have played since records began are listed", () => {
@@ -124,7 +71,7 @@ test("recent sessions are the newest visits of named players", () => {
   play("Unknown player", NOW.toISOString());
   play("Later", RECENT);
   const { sessions } = RecentSessionsResponseSchema.parse(
-    store.read((db) => queryRecentSessions(db, NOW)),
+    store().read((db) => queryRecentSessions(db, NOW)),
   );
   expect(sessions.map(({ playerName }) => playerName)).toEqual([
     "Later",
@@ -164,16 +111,6 @@ test("an address keeps every filter and drops defaults", () => {
     ),
   ).toBe("");
 });
-
-function plan(sql: string, ...values: string[]): string {
-  return store.read((db) =>
-    db
-      .query<{ detail: string }, string[]>(`EXPLAIN QUERY PLAN ${sql}`)
-      .all(...values)
-      .map(({ detail }) => detail)
-      .join("\n"),
-  );
-}
 
 test("the reads search sessions by index", () => {
   const directory = plan(directorySql("public"));

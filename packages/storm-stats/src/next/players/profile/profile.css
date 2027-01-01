@@ -1,0 +1,114 @@
+.profileName {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.profileMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 0;
+  margin: 0;
+  font-size: 12px;
+  list-style: none;
+}
+
+.profileMeta li {
+  margin: 0;
+}
+
+.profileMeta li + li::before {
+  margin-inline-end: 8px;
+  content: "·" / "";
+}
+
+.profileFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.profileFacts dt {
+  color: var(--storm-text-color-muted);
+}
+
+.profileFacts dd {
+  margin: 0;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.profilePair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+/* Nothing recorded for either list: the row takes no space. */
+.profilePair:empty {
+  display: none;
+}
+
+.profileForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin-block-end: 8px;
+}
+
+.profileVisits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.profileVisits [aria-pressed="true"] {
+  background: var(--storm-selected-item-bg-color);
+  border-color: var(--storm-accent);
+}
+
+/* A flush table keeps the panel's own inset at both ends of a row. */
+.playersMain .stormPanel[data-flush="true"] .stormTable tr > :first-child {
+  padding-inline-start: 12px;
+}
+
+.playersMain .stormPanel[data-flush="true"] .stormTable tr > :last-child {
+  padding-inline-end: 12px;
+}
+
+/* In the side column the name box takes what the button leaves. */
+.playersSide .profileForm {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+
+.playersSide .playersField {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.playersSide .playersField input {
+  inline-size: 100%;
+}
+
+/* The header and its tabs are one card. */
+.profileCard {
+  row-gap: 0;
+}
+
+.profileCard > .statsPageHeader {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  border-block-end: 0;
+}
+
+.profileCard nav .stormTabs {
+  border-inline: 1px solid var(--storm-border-color);
+  border-end-start-radius: 4px;
+  border-end-end-radius: 4px;
+}

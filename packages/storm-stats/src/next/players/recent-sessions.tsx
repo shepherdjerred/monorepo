@@ -35,9 +35,12 @@ function when(session: SessionSummary, nowIso: string): string {
 function Session({
   session,
   nowIso,
+  named,
 }: {
   readonly session: SessionSummary;
   readonly nowIso: string;
+  /** Whether to say whose visit it is: not on their own page. */
+  readonly named: boolean;
 }): ReactNode {
   const away = Math.max(0, session.connectedMs - session.activeMs);
   const facts: readonly (readonly [string, string])[] = [
@@ -61,8 +64,17 @@ function Session({
   return (
     <details>
       <summary>
-        <PlayerAvatar seed={session.playerUuid} skinHash={session.skinHash} />
-        <b>{session.playerName}</b>
+        {named ? (
+          <>
+            <PlayerAvatar
+              seed={session.playerUuid}
+              skinHash={session.skinHash}
+            />
+            <b>{session.playerName}</b>
+          </>
+        ) : (
+          <b>{formatDateTime(session.startedAt)}</b>
+        )}
         <span className="stormMuted">{when(session, nowIso)}</span>
         <span>{formatDurationMs(session.connectedMs)}</span>
       </summary>
@@ -74,10 +86,33 @@ function Session({
           </div>
         ))}
       </dl>
-      <SiteLink href={`/player/${session.playerUuid}`}>
-        {session.playerName}’s page
-      </SiteLink>
+      {named ? (
+        <SiteLink href={`/player/${session.playerUuid}`}>
+          {session.playerName}’s page
+        </SiteLink>
+      ) : null}
     </details>
+  );
+}
+
+/** Visits, each opening to its details. */
+export function SessionList({
+  sessions,
+  nowIso,
+  named = true,
+}: {
+  readonly sessions: readonly SessionSummary[];
+  readonly nowIso: string;
+  readonly named?: boolean;
+}): ReactNode {
+  return (
+    <ul className="playersList playersSessions">
+      {sessions.map((session) => (
+        <li key={session.sessionId}>
+          <Session session={session} nowIso={nowIso} named={named} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -96,13 +131,7 @@ export function RecentSessions(): ReactNode {
           title="Recent sessions"
           hasData={sessions.length > 0}
         >
-          <ul className="playersList playersSessions">
-            {sessions.map((session) => (
-              <li key={session.sessionId}>
-                <Session session={session} nowIso={generatedAt} />
-              </li>
-            ))}
-          </ul>
+          <SessionList sessions={sessions} nowIso={generatedAt} />
         </DataPanel>
       )}
     </QueryRegion>

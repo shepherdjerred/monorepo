@@ -85,15 +85,24 @@ export function directorySql(viewer: ViewerRole): string {
     WHERE ${playedSinceRecordsBegan("p.uuid")}`;
 }
 
-function listedRows(db: Database, viewer: ViewerRole): Row[] {
-  const rows = db.query<Row, []>(directorySql(viewer)).all();
-  // Staff can still inspect the accounts left out of audience numbers.
+/**
+ * The named people a viewer may see. Staff can still inspect the accounts left
+ * out of audience numbers.
+ */
+export function visibleTo<T extends { uuid: string; name: string }>(
+  viewer: ViewerRole,
+  rows: readonly T[],
+): T[] {
   return viewer === "staff"
     ? rows.filter(
         ({ uuid, name }) =>
           !isCitizensNpcUuid(uuid) && knownPlayerName(name, uuid) !== null,
       )
     : namedPlayers(rows);
+}
+
+function listedRows(db: Database, viewer: ViewerRole): Row[] {
+  return visibleTo(viewer, db.query<Row, []>(directorySql(viewer)).all());
 }
 
 function toEntry(

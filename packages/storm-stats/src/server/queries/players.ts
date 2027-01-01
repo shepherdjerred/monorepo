@@ -265,7 +265,7 @@ export function toCombatFeedRow(
   };
 }
 
-function buildPlayerCombatSummary(
+export function buildPlayerCombatSummary(
   db: Database,
   player: PlayerRow,
   progressionHighestMobLevel: number,
@@ -325,7 +325,7 @@ function buildPlayerCombatSummary(
   };
 }
 
-function toGameplayCard(
+export function toGameplayCard(
   row: PlayerGameplayRow | null,
 ): PlayerGameplayCard | null {
   if (row === null) {
