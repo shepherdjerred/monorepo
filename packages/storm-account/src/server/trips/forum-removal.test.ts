@@ -5,6 +5,7 @@ import { LOGIN_TTL_SECONDS } from "#account/server/auth.ts";
 import {
   Browser,
   DISCORD_ID,
+  FORUM_ORIGIN,
   ORIGIN,
   PLAYER,
   TIME,
@@ -29,16 +30,6 @@ async function forumUser(): Promise<Browser> {
   return browser;
 }
 
-async function confirmChange(browser: Browser) {
-  const { connections } = browser.rpc();
-  const view = await connections.pending.query();
-  const { status } = await connections.confirm.mutate({
-    previewId: view?.preview?.id ?? "",
-  });
-  world.clock += 1;
-  return status;
-}
-
 /** Someone with a stolen forum login adds their own Discord to the account. */
 async function steal(): Promise<Browser> {
   await forumUser();
@@ -46,7 +37,7 @@ async function steal(): Promise<Browser> {
   await thief.rpc().connections.startLink.mutate({ kind: "discord" });
   await thief.go(await thief.proveForum(MEMBER));
   await thief.go(await thief.startProof());
-  expect(await confirmChange(thief)).toBe("linked");
+  expect(await thief.confirmChange()).toBe("linked");
   return thief;
 }
 
@@ -56,7 +47,7 @@ async function linkedPlayer(): Promise<Browser> {
   await browser.rpc().forum.startLink.mutate();
   await browser.go(world.link("/connect"));
   await browser.go(await browser.proveForum(MEMBER));
-  expect(await confirmChange(browser)).toBe("linked");
+  expect(await browser.confirmChange()).toBe("linked");
   return browser;
 }
 
@@ -68,9 +59,13 @@ async function bringPass(browser: Browser, changes = {}) {
 
 async function remove(browser: Browser) {
   const view = await browser.rpc().forum.removal.query();
-  const { status } = await browser
+  const { status, next } = await browser
     .rpc()
     .forum.confirmRemoval.mutate({ id: view?.id ?? "" });
+  // Only after a removal, and it names nobody.
+  expect(next).toBe(
+    status === "removed" ? `${FORUM_ORIGIN}/storm-sign-out-others/` : null,
+  );
   return status;
 }
 
@@ -139,7 +134,7 @@ describe("an owner whose account a stranger's Discord joined", () => {
     await thief.rpc().connections.startLink.mutate({ kind: "minecraft" });
     await thief.go(await thief.startProof());
     await thief.go(world.link("/connect"));
-    expect(await confirmChange(thief)).toBe("linked");
+    expect(await thief.confirmChange()).toBe("linked");
     expect(await remove(browser)).toBe("removed");
   });
 
@@ -194,7 +189,7 @@ describe("taking a forum user off an account", () => {
     expect(await remove(new Browser(world))).toBe("nothing-pending");
     expect(
       await browser.rpc().forum.confirmRemoval.mutate({ id: "another" }),
-    ).toEqual({ status: "changed" });
+    ).toEqual({ status: "changed", next: null });
     expect(await remove(browser)).toBe("removed");
     expect(await remove(twin)).toBe("nothing-pending");
   });
@@ -224,7 +219,7 @@ describe("taking a forum user off an account", () => {
       } else {
         await player.rpc().forum.startUnlink.mutate();
         await player.go(world.link("/connect"));
-        expect(await confirmChange(player)).toBe("unlinked");
+        expect(await player.confirmChange()).toBe("unlinked");
       }
       // The owner changes their forum password, then connects it elsewhere.
       world.clock += 1;
@@ -234,7 +229,7 @@ describe("taking a forum user off an account", () => {
         world.link("/connect", "22222222-2222-4222-8222-222222222222"),
       );
       await other.go(await other.proveForum(MEMBER));
-      expect(await confirmChange(other)).toBe("linked");
+      expect(await other.confirmChange()).toBe("linked");
       const connected = owner();
       expect(connected).not.toBeNull();
       expect(await thief.rpc().forum.removal.query()).toBeNull();
@@ -330,7 +325,7 @@ describe("the forum username", () => {
         ],
       },
     });
-    expect(await confirmChange(browser)).toBe("linked");
+    expect(await browser.confirmChange()).toBe("linked");
     expect(await browser.rpc().connections.list.query()).toMatchObject({
       methods: [{ kind: "forum", name: null }, { kind: "minecraft" }],
     });

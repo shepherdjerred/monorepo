@@ -8,6 +8,14 @@ const PASS_SECONDS = 60;
 /** How far the forum's clock may be ahead of this one. */
 const LEEWAY_SECONDS = 5;
 
+/** The forum's word that one account's ID there belongs to this forum user. */
+export type ForumLinkReport = {
+  subject: string;
+  identity: Pass["identity"];
+  nonce: string;
+  expiresAt: number;
+};
+
 /**
  * A username as it may be shown, or null if it has nothing to see or is too long.
  * The member chose it, so it is untrusted: characters nobody can see could hide
@@ -39,6 +47,7 @@ export class Forum {
   readonly origin: string;
   readonly #key: Uint8Array;
   readonly #claims;
+  readonly #reportClaims;
 
   constructor(options: {
     passKey: string;
@@ -48,17 +57,27 @@ export class Forum {
     this.origin = options.origin;
     // The forum signs with the text of the key, not with bytes it encodes.
     this.#key = Buffer.from(options.passKey, "utf8");
-    this.#claims = z.strictObject({
+    const common = {
       iss: z.literal(options.origin),
       aud: z.literal(options.accountOrigin),
-      /** The same key signs other messages, which must not work here. */
-      purpose: z.literal("storm-account-login"),
-      state: z.string().regex(/^[\w-]{43}$/u),
       nonce: z.string().regex(/^[0-9a-f]{32}$/u),
-      sub: z.int().min(1).max(9_999_999_999),
-      username: z.string(),
       iat: z.int(),
       exp: z.int(),
+    };
+    const UserId = z.int().min(1).max(9_999_999_999);
+    // One key signs both, so each says what it is for and the other refuses it.
+    this.#claims = z.strictObject({
+      ...common,
+      purpose: z.literal("storm-account-login"),
+      state: z.string().regex(/^[\w-]{43}$/u),
+      sub: UserId,
+      username: z.string(),
+    });
+    this.#reportClaims = z.strictObject({
+      ...common,
+      purpose: z.literal("storm-account-forum-link"),
+      sub: z.string().regex(/^[\w-]{43}$/u),
+      forum_user_id: UserId,
     });
   }
 
@@ -67,13 +86,18 @@ export class Forum {
     return `${this.origin}/storm-account-pass/?state=${state}`;
   }
 
+  /**
+   * Where a member signs out their other browsers on the forum. It carries
+   * nothing: the forum acts only on whoever is logged in there.
+   */
+  get endSessionsUrl(): string {
+    return `${this.origin}/storm-sign-out-others/`;
+  }
+
   /** Who a current pass names. The caller checks its state and that it is new. */
   readPass(pass: string | undefined, now: number): Pass | null {
     const claims = readSigned(this.#claims, pass, this.#key);
-    return claims !== null &&
-      claims.iat <= now + LEEWAY_SECONDS &&
-      claims.exp > now &&
-      claims.exp - claims.iat <= PASS_SECONDS
+    return claims !== null && isCurrent(claims, now)
       ? {
           identity: { kind: "forum", subject: String(claims.sub) },
           username: shownName(claims.username),
@@ -82,4 +106,23 @@ export class Forum {
         }
       : null;
   }
+  /** A current report of a link. The caller checks that it is new. */
+  readReport(report: string | undefined, now: number): ForumLinkReport | null {
+    const claims = readSigned(this.#reportClaims, report, this.#key);
+    return claims !== null && isCurrent(claims, now)
+      ? {
+          subject: claims.sub,
+          identity: { kind: "forum", subject: String(claims.forum_user_id) },
+          nonce: claims.nonce,
+          expiresAt: claims.exp,
+        }
+      : null;
+  }
+}
+
+function isCurrent(
+  { iat, exp }: { iat: number; exp: number },
+  now: number,
+): boolean {
+  return iat <= now + LEEWAY_SECONDS && exp > now && exp - iat <= PASS_SECONDS;
 }

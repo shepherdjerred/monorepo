@@ -115,6 +115,8 @@
         "src/client/main.tsx",
         "src/next/main.tsx",
         "src/server/index.ts",
+        // Started by hand to run this site beside a local forum.
+        "scripts/local-forum-run.ts",
         "src/**/*.test.{ts,tsx}"
       ],
       "vite": false,

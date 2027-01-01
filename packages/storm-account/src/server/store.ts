@@ -14,6 +14,7 @@ import { accepts, webSettings } from "./catalog.ts";
 import { Identity, type IdentityKind, type Proof } from "./identity.ts";
 import { openDatabase } from "./migrations.ts";
 import { PendingChanges } from "./pending.ts";
+import { ForumLinks } from "./oauth/forum-links.ts";
 import { ForumRemoval } from "./trips/forum-removal.ts";
 import { PlayerNotices } from "./player-notices.ts";
 import { prune } from "./retention.ts";
@@ -33,12 +34,14 @@ export class AccountStore {
   readonly pendingChanges: PendingChanges;
   readonly notices: PlayerNotices;
   readonly forumRemoval: ForumRemoval;
+  readonly forumLinks: ForumLinks;
 
   constructor(path: string, now = nowSeconds()) {
     this.#db = openDatabase(path, now);
     this.#sessions = new Sessions(this.#db);
     this.notices = new PlayerNotices(this.#db);
     this.accounts = new Accounts(this.#db, this.#sessions);
+    this.forumLinks = new ForumLinks(this.#db, this.#sessions, this.accounts);
     this.forumRemoval = new ForumRemoval(
       this.#db,
       this.#sessions,

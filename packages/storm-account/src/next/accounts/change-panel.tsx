@@ -38,7 +38,12 @@ function Proof({
         <p>Discord can&apos;t be used right now.</p>
       );
     case "forum":
-      return <p>A forum account can&apos;t be used for this yet.</p>;
+      return (
+        <p>
+          Go back to the page where you were signing in to the forum, and
+          continue there.
+        </p>
+      );
   }
 }
 

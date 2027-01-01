@@ -1,3 +1,4 @@
+import type { LinkOutcome } from "./oauth/routes.ts";
 import { Hono } from "hono";
 import {
   Counter,
@@ -15,6 +16,12 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/login",
   "/login/discord/callback",
   "/login/forum/callback",
+  "/accounts/forum/remove",
+  "/oauth/authorize",
+  "/oauth/authorize/prove",
+  "/oauth/token",
+  "/oauth/userinfo",
+  "/oauth/forum-link",
   "/connect",
   "/connect/code",
   "/code",
@@ -117,9 +124,29 @@ export function createStormAccountMetrics(options?: {
   for (const outcome of ["issued", "right", "wrong", "limited"])
     codesTotal.inc({ outcome }, 0);
 
+  const forumLinksTotal = new Counter({
+    name: "storm_account_forum_links_total",
+    help: "The forum's reports of a linked account, by outcome",
+    labelNames: ["outcome"] as const,
+    registers: [register],
+  });
+  const outcomes: LinkOutcome[] = [
+    "linked",
+    "already-linked",
+    "unknown-subject",
+    "other-forum-user",
+    "other-account",
+    "not-proven",
+    "used",
+    "invalid",
+    "limited",
+  ];
+  for (const outcome of outcomes) forumLinksTotal.inc({ outcome }, 0);
+
   return {
     register,
     codesTotal,
+    forumLinksTotal,
     httpRequestsTotal,
     httpRequestDurationSeconds,
   };

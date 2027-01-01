@@ -92,6 +92,22 @@ export class Accounts {
     }
   }
 
+  /** What to call this session's account to whoever is signed in to it. */
+  namesFor({ accountId, source }: Session): string[] {
+    return this.identities(accountId).map((identity) => {
+      const { kind, name } = this.describe(identity);
+      const label = {
+        minecraft: "Minecraft",
+        discord: "Discord",
+        forum: "Forum",
+      };
+      // A sign-in link can be shared, so only a Discord session shows that name.
+      return name === null || (kind === "discord" && source.kind !== "discord")
+        ? label[kind]
+        : `${label[kind]} ${name}`;
+    });
+  }
+
   /**
    * The account's methods. `provedDiscord` says that this browser just proved
    * the linked Discord user. Without that, only a session that began with
@@ -298,6 +314,29 @@ export class Accounts {
   }
 
   /**
+   * Adds the forum user that the forum says belongs to this account. The caller
+   * owns the transaction and has checked that. Older passes of that user are
+   * refused, because each would now open this account. So are the account's own
+   * older links and proofs. The caller ends its other sessions.
+   */
+  attach(accountId: string, identity: Identity, now: number): void {
+    this.#sessions.cutOffWithRemovals(identity, now);
+    this.#cutOffAll(accountId, now);
+    this.#insert(accountId, identity, now);
+    this.#notices.added(this.identities(accountId), [identity], now);
+  }
+
+  /**
+   * Gives the account a new ID on the forum the next time it goes there. The one
+   * the forum kept would sign in the member it was linked to before.
+   */
+  #forgetSubject(accountId: string): void {
+    this.#db.run("DELETE FROM forum_subjects WHERE account_id = ?", [
+      accountId,
+    ]);
+  }
+
+  /**
    * Takes an identity off its account, ends the sessions it began, and tells the
    * account's player. It refuses every older proof of the identity, or one could
    * take it off the account it joins next. The caller owns the transaction and
@@ -305,6 +344,7 @@ export class Accounts {
    */
   detach(accountId: string, identity: Identity, now: number): void {
     const held = this.identities(accountId);
+    this.#forgetSubject(accountId);
     this.#sessions.cutOffWithRemovals(identity, now);
     // The foreign key deletes its sessions too.
     this.#db.run("DELETE FROM identities WHERE kind = ? AND subject = ?", [
@@ -354,6 +394,7 @@ export class Accounts {
         [accountId, absorbedId],
       );
       this.#db.run("DELETE FROM accounts WHERE id = ?", [absorbedId]);
+      this.#forgetSubject(accountId);
       for (const moved of moving)
         this.events.record(
           { action: "merge", accountId, fromAccountId: absorbedId },

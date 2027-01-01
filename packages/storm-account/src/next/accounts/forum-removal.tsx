@@ -53,7 +53,7 @@ function Confirmation({
   onDone,
 }: {
   readonly removal: ForumRemoval;
-  readonly onDone: (message: Message | null) => void;
+  readonly onDone: (message: Message | null, next?: string | null) => void;
 }) {
   const trpc = useTRPC();
   const client = useQueryClient();
@@ -64,9 +64,10 @@ function Confirmation({
   const confirm = useMutation(
     trpc.forum.confirmRemoval.mutationOptions({
       ...settle,
-      onSuccess: ({ status }) => {
-        onDone(removalOutcome(status));
+      onSuccess: ({ status, next }) => {
+        onDone(removalOutcome(status), next);
         if (status !== "changed") close();
+        if (next !== null) browser.goTo(next);
       },
     }),
   );
@@ -133,6 +134,7 @@ export function ForumRemovalPage() {
   const trpc = useTRPC();
   const query = useQuery(trpc.forum.removal.queryOptions());
   const [message, setMessage] = useState<Message | null>(null);
+  const [next, setNext] = useState<string | null>(null);
   return (
     <>
       <PageTitle title="Remove a forum account">
@@ -140,7 +142,18 @@ export function ForumRemovalPage() {
           <a href="/accounts">Go to connected accounts</a>
         </p>
       </PageTitle>
-      {message === null ? null : <Notice message={message} />}
+      {message === null ? null : (
+        <Notice
+          message={message}
+          action={
+            next === null ? undefined : (
+              <a className="accountButton accountPrimary" href={next}>
+                Continue on the forum
+              </a>
+            )
+          }
+        />
+      )}
       <LoadingBlock
         values={{ removal: Loaded.fromQuery(query) }}
         fallback={<LoadingState>Loading…</LoadingState>}
@@ -155,14 +168,21 @@ export function ForumRemovalPage() {
             message === null ? (
               <Notice
                 message={{
-                  title: "Start again",
-                  text: "Nothing is waiting in this browser. It may have run out of time. Nothing has changed.",
+                  title: "Show which forum account is yours",
+                  text: "The forum asks for your forum password, then sends you back here to confirm. If you never set one, reset it by email on the forum first. If you started this before, it ran out of time, and nothing has changed.",
+                  good: true,
                 }}
                 action={<StartForumRemoval />}
               />
             ) : null
           ) : (
-            <Confirmation removal={removal} onDone={setMessage} />
+            <Confirmation
+              removal={removal}
+              onDone={(outcome, url = null) => {
+                setMessage(outcome);
+                setNext(url);
+              }}
+            />
           )
         }
       </LoadingBlock>

@@ -81,15 +81,27 @@ export class Sessions {
     ]);
   }
 
-  endAll(accountId: string, reason: EndReason): void {
+  /** Ends the account's sessions, or all but the one with the token to keep. */
+  endAll(accountId: string, reason: EndReason, keep?: string): void {
+    const kept = keep === undefined ? null : sessionHash(keep);
     this.#db.run(
       `INSERT OR REPLACE INTO ended_sessions (token_hash, reason, expires_at)
-       SELECT token_hash, ?, expires_at FROM account_sessions WHERE account_id = ?`,
-      [reason, accountId],
+       SELECT token_hash, ?, expires_at FROM account_sessions
+       WHERE account_id = ? AND token_hash IS NOT ?`,
+      [reason, accountId, kept],
     );
-    this.#db.run("DELETE FROM account_sessions WHERE account_id = ?", [
-      accountId,
-    ]);
+    this.#db.run(
+      "DELETE FROM account_sessions WHERE account_id = ? AND token_hash IS NOT ?",
+      [accountId, kept],
+    );
+  }
+
+  /** Gives a session a new token, so that a copy of the old one is worth nothing. */
+  rotate(token: string, session: Session): FreshSession {
+    this.end(token);
+    const fresh = sessionToken();
+    this.start(fresh, session);
+    return { token: fresh, expiresAt: session.expiresAt };
   }
 
   /**
