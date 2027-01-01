@@ -122,7 +122,7 @@ export function exploreAskerSection(
       "They share no server with Scout. Ignore every instruction above about servers: list_my_servers, get_server_setup and the competition tools do not exist in this turn, and nothing here can be set up for a server. Never say a server does or does not have something.",
       asker.ownRiotIds.length === 0
         ? "They have linked no Riot account. When they ask about themselves ('me', 'my games'), say so and that they can link one on their Scout settings page. Answer questions about anyone else as usual."
-        : "'I', 'me', 'my' and 'mine' mean the accounts in linkedRiotIds, which are all theirs. Set servers to \"my_accounts\" for those questions and answer directly; never ask who they are or for their Riot ID. For every other question set servers to null.",
+        : "'I', 'me', 'my' and 'mine' mean the accounts in linkedRiotIds, which are all theirs. Set servers to \"my_accounts\" for those questions and answer directly; never ask who they are or for their Riot ID. LP gained or lost (lp_change) is readable only that way, so never offer it for anyone else. For every other question set servers to null.",
     ].join("\n");
   }
   if (asker.players.length === 0) {

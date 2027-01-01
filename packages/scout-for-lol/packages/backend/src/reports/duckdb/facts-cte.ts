@@ -16,7 +16,7 @@ import {
   type PlanColumnSource,
 } from "#src/reports/duckdb/column-map.ts";
 import { frag, joinFragments, seq } from "#src/reports/duckdb/sql-fragment.ts";
-import { loadoutLookup } from "#src/reports/duckdb/loadout-sql.ts";
+import { participantLookups } from "#src/reports/duckdb/lookups/participant-lookups.ts";
 
 /**
  * Facts for a row with no player — a team or a ban — read with the match
@@ -71,6 +71,8 @@ export type FactsCteInput = {
    * only when the plan names a team lookup column.
    */
   teamDimension?: SqlFragment | undefined;
+  /** LP changes by match and account; present only when the plan names them. */
+  rankChanges?: SqlFragment | undefined;
   /**
    * Participant rows a timeline frame reads its player's facts from — frames
    * only, where the time window and every participant-level column live.
@@ -179,19 +181,6 @@ function matchDimensionCte(dimension: SqlFragment): SqlFragment {
     ") GROUP BY match_id)",
   );
 }
-
-/** One row per (match, team), for the same reason the match dimension is grouped. */
-function teamDimensionCte(dimension: SqlFragment): SqlFragment {
-  return seq(
-    "team_dim AS (SELECT match_id, team_id, any_value(champion_kills) AS team_champion_kills FROM (",
-    dimension,
-    ") GROUP BY match_id, team_id)",
-  );
-}
-
-const TEAM_LOOKUP_ITEMS = "t.team_champion_kills AS team_champion_kills";
-const TEAM_LOOKUP_JOIN =
-  " LEFT JOIN team_dim t ON t.match_id = m.match_id AND t.team_id = m.team_id";
 
 /**
  * Champion names by id, from the bundled registry, for rows that carry only
@@ -417,16 +406,10 @@ function rowLookups(input: FactsCteInput): Lookups {
   const ctes: SqlFragment[] = [];
   const joins: string[] = [];
   const items: string[] = [];
-  if (input.teamDimension !== undefined) {
-    ctes.push(teamDimensionCte(input.teamDimension));
-    joins.push(TEAM_LOOKUP_JOIN);
-    items.push(TEAM_LOOKUP_ITEMS);
-  }
-  if (input.loadoutNames !== undefined && input.loadoutNames.size > 0) {
-    const loadout = loadoutLookup(input.loadoutNames);
-    ctes.push(loadout.cte);
-    joins.push(loadout.joins);
-    items.push(...loadout.items);
+  for (const lookup of participantLookups(input)) {
+    ctes.push(lookup.cte);
+    joins.push(lookup.joins);
+    items.push(...lookup.items);
   }
   if (input.columnSource === "timeline-frame") {
     const participants = input.participantDimension;

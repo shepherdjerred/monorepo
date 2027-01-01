@@ -101,11 +101,20 @@ const setLeaf: DesktopRouteHandler = async ({ caller, body }) => {
 const share: DesktopRouteHandler = async ({ caller, body }) => {
   const input = ScoutDesktopConversationGetRequestSchema.safeParse(body);
   if (!input.success) return invalidRequest();
-  const shareToken = await shareExploreConversation(
-    prisma,
-    input.data.conversationId,
-    caller.userId,
-  );
+  let shareToken: string | null;
+  try {
+    shareToken = await shareExploreConversation(
+      prisma,
+      input.data.conversationId,
+      caller.userId,
+    );
+  } catch (error) {
+    // The store's own refusal says why this chat cannot be shared.
+    if (error instanceof TRPCError && error.code === "PRECONDITION_FAILED") {
+      return desktopErrorResponse("invalid_request", error.message);
+    }
+    throw error;
+  }
   if (shareToken === null) return conversationNotFound();
   scoutExploreSharesTotal.inc({ action: "share" });
   return desktopJsonResponse(

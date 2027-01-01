@@ -25,6 +25,7 @@ import {
   coachOptionsColumn,
 } from "#src/explore/store-mappers.ts";
 import { deepestLeafFrom } from "#src/explore/tree.ts";
+import { assertShareable, isWithheld } from "#src/explore/sharing/links.ts";
 import { graphemePrefix } from "@shepherdjerred/text";
 
 export type ExploreTurnStoreClient = Pick<
@@ -137,6 +138,9 @@ export async function loadExploreTranscript(
  *
  * Attached images are not loaded: they are served only to their owner, so a
  * shared transcript shows the questions without them.
+ *
+ * Every read through a link starts here, so a chat that links must not show is
+ * not found for all of them.
  */
 export async function loadSharedExploreTranscript(
   prisma: ExtendedPrismaClient,
@@ -146,7 +150,7 @@ export async function loadSharedExploreTranscript(
     where: { shareToken },
     include: { messages: true },
   });
-  return row === null
+  return row === null || (await isWithheld(prisma, row))
     ? null
     : buildTranscript(row, row.messages, row.sharedLeafId);
 }
@@ -592,13 +596,12 @@ export async function shareExploreConversation(
   return await prisma.$transaction(async (tx) => {
     const existing = await tx.exploreConversation.findFirst({
       where: { id: conversationId, userId },
-      include: {
-        messages: { select: { id: true, parentId: true, createdAt: true } },
-      },
+      include: { messages: true },
     });
     if (existing === null) {
       return null;
     }
+    await assertShareable(tx, existing);
     const sharedLeafId = deepestLeafFrom(
       existing.messages,
       existing.currentLeafId,

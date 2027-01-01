@@ -49,7 +49,7 @@ export const QueryOwnAccountsSchema = z
   .literal("my_accounts")
   .nullable()
   .describe(
-    'null for most questions: the query then reads every ingested match. Set "my_accounts" only for questions about the user\'s own games: the query then reads only their linked Riot accounts, as one person labelled by Riot ID.',
+    "null for most questions: the query then reads every ingested match. Set \"my_accounts\" only for questions about the user's own games: the query then reads only their linked Riot accounts, as one person labelled by Riot ID. player('…') with any of their names covers all their accounts; for one account only, filter on riot_id_game_name and riot_id_tagline instead.",
   );
 
 export type QueryServers =

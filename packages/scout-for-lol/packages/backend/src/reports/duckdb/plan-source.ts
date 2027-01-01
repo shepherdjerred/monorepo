@@ -1,6 +1,11 @@
 import { match } from "ts-pattern";
 import type { ScoutQlPlan } from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
-import type { PlanColumnSource } from "#src/reports/duckdb/column-map.ts";
+import {
+  LP_CHANGE_COLUMN,
+  readsMatchDimension,
+  TEAM_LOOKUP_COLUMNS,
+  type PlanColumnSource,
+} from "#src/reports/duckdb/column-map.ts";
 import {
   isTrackedScope,
   type LakeQueryScope,
@@ -15,7 +20,6 @@ import {
   type LakeFiles,
   type SqlFragment,
 } from "#src/reports/duckdb/lake.ts";
-import { readsMatchDimension } from "#src/reports/duckdb/column-map.ts";
 import type { SourceOptions } from "#src/reports/duckdb/lake/crawl-union.ts";
 import {
   includesCrawl,
@@ -124,6 +128,25 @@ export function hasTrackedAccounts(input: {
  */
 export class ScopeRefusedError extends Error {
   override readonly name = "ScopeRefusedError";
+
+  constructor(
+    message: string,
+    /** The scope that can serve it, so a retry goes the right way. */
+    readonly servedBy: "global" | "servers" = "global",
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Global scope covers players only other servers follow, and how much LP they
+ * gained is not this reader's to see.
+ */
+export function globalLpRefusal(): ScopeRefusedError {
+  return new ScopeRefusedError(
+    "LP changes are only available for your own accounts and players in your servers.",
+    "servers",
+  );
 }
 
 /**
@@ -187,6 +210,33 @@ export function requireGroupScope(scope: LakeQueryScope): void {
     throw new ScopeRefusedError(
       "player_groups needs a server's tracked players.",
     );
+  }
+}
+
+/** A teammate group has no single team row and no LP of its own. */
+export function refuseGroupLookups(referenced: ReadonlySet<string>): void {
+  const lookup = [...referenced].find(
+    (name) => TEAM_LOOKUP_COLUMNS.has(name) || name === LP_CHANGE_COLUMN,
+  );
+  if (lookup !== undefined) {
+    throw new Error(
+      `${lookup} is not available on player_groups: a group spans players, and this belongs to one of them.`,
+    );
+  }
+}
+
+/** Global scope is refused; a caller that forgot the changes must fail too. */
+export function requireRankChanges(
+  input: {
+    readonly scope: LakeQueryScope;
+    readonly rankChanges?: SqlFragment | undefined;
+  },
+  referenced: ReadonlySet<string>,
+): void {
+  if (!referenced.has(LP_CHANGE_COLUMN)) return;
+  if (input.scope.kind === "global") throw globalLpRefusal();
+  if (input.rankChanges === undefined) {
+    throw new Error(`${LP_CHANGE_COLUMN} compiled without its rank changes.`);
   }
 }
 

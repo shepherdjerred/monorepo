@@ -589,6 +589,17 @@ known change has none, so "unknown" is never read as zero.
 
 ### Publishing
 
+A query reads the changes as the `lp_change` column. Rank records have no
+staging copy, so the table can be one fold behind the games beside it. A report
+scoped to a server, or to one person's own accounts, therefore derives the
+changes from PostgreSQL when it runs, with the same function the fold uses, and
+counts a game that ended a minute ago. It reads only the accounts in its scope.
+A global query is refused, because it covers players that only other servers
+follow. Too many rank records is an error too, since an empty column would read
+as nobody gaining LP. No query reads the table itself
+(`lookups/` in
+[reports/duckdb](https://github.com/shepherdjerred/monorepo/tree/main/packages/scout-for-lol/packages/backend/src/reports/duckdb)).
+
 Both tiers publish the same way: builds are immutable, and a `CURRENT` file
 is atomically renamed to point at the new build
 ([paths.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/report-lake/paths.ts)).

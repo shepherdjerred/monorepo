@@ -389,6 +389,20 @@ describe("desktop chat action routes: limits", () => {
 });
 
 describe("desktop chat action routes: ownership", () => {
+  test("a chat that links must not show says why it is refused", async () => {
+    mocks.share.mockRejectedValue(
+      new TRPCError({ code: "PRECONDITION_FAILED", message: "Not by link." }),
+    );
+
+    const response = await send(SHARE, shareFixture.request);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "invalid_request",
+      message: "Not by link.",
+    });
+  });
+
   test("set-leaf, share, revoke-share and discard act as the owner", async () => {
     await send(SET_LEAF, setLeafFixture.request);
     await send(SHARE, shareFixture.request);
