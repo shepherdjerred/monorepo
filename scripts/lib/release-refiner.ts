@@ -5,14 +5,14 @@ import {
 } from "@shepherdjerred/llm-runtime";
 import { z } from "zod";
 
-import { retryOnceAfterOutputLimit } from "../release/output-limit-retry.ts";
+import { retryOnceAfterOutputLimit } from "./release/output-limit-retry.ts";
 import {
   hasReadyReleasePr,
   listOpenReleasePrs,
   ReleaseRefinerResultSchema,
   verifyReleaseRefinerResult,
   type ReleaseRefinerResult,
-} from "../release/refiner-verification.ts";
+} from "./release/refiner-verification.ts";
 import { runAllowExit, type RunOptions, type RunResult } from "./run.ts";
 
 const CODEX_MODEL = "gpt-5.6-luna";
