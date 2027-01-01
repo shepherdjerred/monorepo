@@ -6,6 +6,15 @@ import { house } from "@shepherdjerred/mc-build/components/house/index.ts";
 import rampartsDemo from "@shepherdjerred/mc-build/components/ramparts/demo.ts";
 import { ramparts } from "@shepherdjerred/mc-build/components/ramparts/index.ts";
 import { boulder } from "@shepherdjerred/mc-build/components/rocks/index.ts";
+import skyworksDemo from "@shepherdjerred/mc-build/components/skyworks/demo.ts";
+import {
+  fitPosed,
+  hideLights,
+  lineCells,
+  platform,
+  porthole,
+  variant,
+} from "@shepherdjerred/mc-build/components/skyworks/index.ts";
 import { fitSolid } from "@shepherdjerred/mc-build/components/solids/index.ts";
 import {
   carveRiver,
@@ -367,5 +376,98 @@ describe("components lint clean", () => {
       rampartsDemo(ctx);
     });
     expect(found).toEqual([]);
+  });
+});
+
+describe("skyworks", () => {
+  test("the first seeds deal the variants in order", () => {
+    for (const options of [
+      ["a", "b", "c"],
+      ["a", "b", "c", "d"],
+      ["a", "b", "c", "d", "e"],
+    ]) {
+      const picks = options.map((_, i) => variant(fresh(i + 1).ctx, options));
+      expect(picks).toEqual(options);
+    }
+  });
+
+  test("every cell of a slanted line shares a face with the one before", () => {
+    const cells = lineCells([0, 0, 0], [3, 7, -2]);
+    expect(cells.at(-1)).toEqual([3, 7, -2]);
+    for (const [i, [x, y, z]] of cells.slice(1).entries()) {
+      const [px, py, pz] = cells[i] ?? [Number.NaN, 0, 0];
+      expect(Math.abs(x - px) + Math.abs(y - py) + Math.abs(z - pz)).toBe(1);
+    }
+  });
+
+  test("a porthole in a wall turns the backs of its corners inwards", () => {
+    const { ctx, read } = fresh();
+    porthole(ctx, [1, 1, 0], "front");
+    const { at } = read();
+    expect(at(1, 1, 0)).toMatch(/glass_pane/u);
+    for (const [x, y] of [
+      [0, 0],
+      [2, 0],
+      [0, 2],
+      [2, 2],
+    ] as const)
+      expect(at(x, y, 0)).toMatch(/cut_copper_stairs\[.*facing=north/u);
+  });
+
+  test("a platform is railed but for its open cells", () => {
+    const { ctx, read } = fresh();
+    platform(
+      ctx,
+      { x: 0, y: 0, z: 0, w: 3, d: 3 },
+      {
+        deck: "spruce_planks",
+        rail: "spruce_fence",
+        open: (x, z) => x === 1 && z === 0,
+      },
+    );
+    const { at } = read();
+    expect(at(0, 1, 0)).toMatch(/spruce_fence/u);
+    expect(at(1, 1, 0)).toBe("minecraft:air");
+    expect(at(1, 1, 1)).toBe("minecraft:air");
+  });
+
+  test("a posed solid points its front where yaw turns it", () => {
+    const { ctx, read } = fresh();
+    fitPosed(
+      ctx,
+      { at: [0, 0, 0], yaw: 90 },
+      {
+        bounds: [-4, 0, -4, 4, 0, 4],
+        inside: (u, v, w) =>
+          Math.abs(u) < 0.5 && Math.abs(v) < 0.5 && w > -0.5 && w < 3.5,
+        kit: { full: "stone" },
+      },
+    );
+    const { grid } = read();
+    expect(grid.size).toMatchObject({ x: 4, z: 1 });
+  });
+
+  test("hidden lights reach a dark roof and leave a lit one alone", () => {
+    const dark = fresh();
+    dark.ctx.fill({ x: 0, y: 0, z: 0, w: 3, h: 1, d: 3 }, "stone");
+    hideLights(dark.ctx, [0, 0, 0, 2, 3, 2]);
+    const lights = (build: ReturnType<typeof fresh>) =>
+      build.read().grid.palette.some((state) => state.includes(":light["));
+    expect(lights(dark)).toBe(true);
+    const lit = fresh();
+    lit.ctx.fill({ x: 0, y: 0, z: 0, w: 3, h: 1, d: 3 }, "stone");
+    lit.ctx.set(1, 1, 1, "waxed_copper_lantern");
+    hideLights(lit.ctx, [0, 0, 0, 2, 3, 2]);
+    expect(lights(lit)).toBe(false);
+  });
+
+  test("the demo lints without errors", () => {
+    const { ctx, read } = fresh();
+    skyworksDemo(ctx);
+    expect(
+      lintGrid(read().grid, { registry }).findings.filter(
+        (finding) => finding.severity === "error",
+      ),
+    ).toEqual([]);
   });
 });

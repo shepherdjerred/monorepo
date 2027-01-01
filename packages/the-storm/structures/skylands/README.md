@@ -54,7 +54,9 @@ These come from reviews of the first three structures.
 - **Outside:** the main mass differs in brightness from the land behind it at 150
   blocks. Every side has one feature and one change of depth. Save the brightest
   block for the focal point. Sky shows between separate masses seen face-on.
-- **Shared mark:** every structure carries one round waxed copper porthole.
+- **Shared mark:** every structure carries one round waxed copper porthole. In
+  small finds it sits in something (a wall, gable, hull, eye socket, or the hub
+  of a wheel), or it is left out. It never stands loose on a pole or an arch.
 - **Supports:** nothing hangs under a top slab or an upside-down stair.
 - **Ground:** grass and dirt below `y = 0` give way to the local ground, and small
   plants are dropped where they could not grow. Keep the door side open.

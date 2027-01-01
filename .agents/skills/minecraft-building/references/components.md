@@ -31,6 +31,7 @@ import { plaza } from "./lib/plaza.ts"; // your own helper, inside the build dir
 | `rocks`    | `boulder` (lumpy or tall, sunk, satellites, five palettes); `scatterRocks` over an area, skipping occupied cells                                                                           |
 | `house`    | `house(ctx, { x, z, y, style, seed, … })`: a different house per seed (storeys, roof, wing, jetty, porch, chimney); returns `door` and `footprints` for plots and paths                    |
 | `ramparts` | Terrain-following walls along points (`closed`, `gate`), crenellations, buttresses, corner towers, gatehouse; returns `gate` and wall `cells`                                              |
+| `skyworks` | Skylands fittings: `porthole`, `beam` and `lineCells`, `platform`, `mastLadder`, `gable`, `fitPosed` (a tilted `fitSolid`), `footings`, `hideLights`, `variant` by seed                    |
 | `solids`   | `fitSolid(ctx, { bounds, inside, kit })`: a curved or slanted shape as full blocks, stairs and slabs (hulls, curved roofs, beams, domes); `cellsIn` walks a box                            |
 
 - Components take `ctx` and are pure; pass `field.at` as `ground` so walls,
