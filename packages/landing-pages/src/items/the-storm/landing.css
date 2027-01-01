@@ -398,7 +398,7 @@ footer a:focus-visible {
   background: var(--chip);
 }
 .dns dt {
-  color: var(--ink-soft);
+  color: var(--ink);
   font-size: 0.95rem;
 }
 .dns dd {
@@ -411,7 +411,7 @@ footer a:focus-visible {
 }
 .dns dd span {
   min-width: 5.5rem;
-  color: var(--ink-soft);
+  color: var(--ink);
   font-size: 0.95rem;
 }
 .aside p {
