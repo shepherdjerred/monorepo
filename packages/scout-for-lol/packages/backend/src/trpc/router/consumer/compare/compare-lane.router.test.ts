@@ -111,6 +111,33 @@ describe("consumerPlayer.compare lane", () => {
     });
   });
 
+  test("is available and empty when neither person has a recorded game", async () => {
+    profileFeature.enable(guildId);
+    const { viewer, river } = await seedGroup();
+    // The lake has lane results, but only for people nobody follows.
+    await writeLobbies([
+      lobby({
+        n: 310,
+        hoursAgo: 1,
+        winner: 100,
+        seats: [mid(null, 100, AHRI, 5000), mid(null, 200, SYNDRA, 5000)],
+      }),
+    ]);
+    await deriveTestLaneResults(lakeDir);
+
+    const compare = await caller().consumerPlayer.compare({
+      leftPlayerId: viewer.id,
+      rightPlayerId: river.id,
+    });
+    expect(compare.left.form?.games ?? 0).toBe(0);
+    expect(compare.right.form?.games ?? 0).toBe(0);
+    expect(compare.lane).toEqual({
+      status: "available",
+      left: { games: 0, ahead: 0 },
+      right: { games: 0, ahead: 0 },
+    });
+  });
+
   test("is unavailable, not zero, while the lake holds no lane_results files", async () => {
     profileFeature.enable(guildId);
     const { viewer, river } = await seedGroup();

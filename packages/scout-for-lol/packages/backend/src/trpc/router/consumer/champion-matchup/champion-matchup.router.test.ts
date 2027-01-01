@@ -264,6 +264,20 @@ describe("consumerChampion.matchup", () => {
     });
   });
 
+  test("is available and empty when the viewer's servers follow nobody", async () => {
+    profileFeature.enable(guildId);
+    // No seeded players: the lake has games, but nobody is in scope.
+    await writeDerivedLobbies();
+
+    const result = await caller().consumerChampion.matchup(ahriIntoSyndra);
+    expect(result).toMatchObject({
+      status: "available",
+      you: { games: 0, wins: 0, ahead15: { games: 0, ahead: 0 } },
+      friends: { games: 0, wins: 0, ahead15: { games: 0, ahead: 0 } },
+      recent: [],
+    });
+  });
+
   test("reads the whole page on one lake slot", async () => {
     profileFeature.enable(guildId);
     await seedGroup();
