@@ -295,8 +295,8 @@ describe("gateway proxy JSON and the Windows profile", () => {
       .join("\n");
     expect(block).toContain("'--launch-id', $launchId");
     expect(block).toContain("'--terminal-id', $terminal");
-    expect(block).toContain("ConvertFrom-Json -AsHashTable");
-    expect(block).not.toMatch(/ConvertFrom-Json(?! -AsHashTable)/u);
+    expect(block).toMatch(/ConvertFrom-Json -AsHashtable/iu);
+    expect(block).not.toMatch(/ConvertFrom-Json(?! -AsHashtable)/iu);
   });
 
   describe.skipIf(process.platform !== "win32")(
