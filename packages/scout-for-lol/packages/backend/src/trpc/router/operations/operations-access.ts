@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import type { DiscordAccountId } from "@scout-for-lol/data";
+import { supportBaseUrl } from "@shepherdjerred/ops-clients/support/client.ts";
 import {
   findOperationsIntent,
   operationsConsoleEnabled,
@@ -71,6 +72,14 @@ export const operatorProcedure = webProcedure.use(isScoutOperatorSession);
 export const operatorMutationProcedure = webMutationProcedure.use(
   isScoutOperatorSession,
 );
+
+export function unavailableLegacyInbox() {
+  return {
+    available: false as const,
+    unreadCount: 0,
+    supportUrl: supportBaseUrl(),
+  };
+}
 
 async function requireOperationsConsole(
   operator: DiscordAccountId,

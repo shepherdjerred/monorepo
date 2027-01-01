@@ -1,4 +1,4 @@
-import configuration from "#src/configuration.ts";
+import configuration, { resolveEnvironment } from "#src/configuration.ts";
 import { prisma } from "#src/database/index.ts";
 import { handleExploreAttachment } from "#src/explore/attachments/http.ts";
 import {
@@ -36,7 +36,7 @@ import { handleRiotAuthRoutes } from "#src/trpc/riot/http.ts";
 import { createContext } from "#src/trpc/context.ts";
 import { handleDevLogin } from "#src/trpc/dev-login.ts";
 import { handleImageRoute } from "#src/trpc/image-routes.ts";
-import { appRouter } from "#src/trpc/router/index.ts";
+import { appRouter, hostedAppRouter } from "#src/trpc/router/index.ts";
 import * as Sentry from "@sentry/bun";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 
@@ -264,7 +264,7 @@ async function handleTrpcRequest(request: Request): Promise<Response> {
     const response = await fetchRequestHandler({
       endpoint: "/trpc",
       req: request,
-      router: appRouter,
+      router: resolveEnvironment() === "dev" ? appRouter : hostedAppRouter,
       // Allow the client to send read queries over POST (methodOverride) so
       // large inputs — e.g. the report preview's up-to-4,000-char ScoutQL —
       // travel in the request body instead of a GET URL that Cloudflare/Caddy

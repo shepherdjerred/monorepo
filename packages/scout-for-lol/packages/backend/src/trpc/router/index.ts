@@ -26,7 +26,10 @@ import { feedbackRouter } from "#src/trpc/router/feedback.router.ts";
 import { guildRouter } from "#src/trpc/router/guild.router.ts";
 import { hallRouter } from "#src/trpc/router/hall.router.ts";
 import { installAttributionRouter } from "#src/trpc/router/install-attribution.router.ts";
-import { operationsRouter } from "#src/trpc/router/operations/operations.router.ts";
+import {
+  hostedOperationsRouter,
+  operationsRouter,
+} from "#src/trpc/router/operations/operations.router.ts";
 import { playerRouter } from "#src/trpc/router/player.router.ts";
 import { reportRouter } from "#src/trpc/router/report.router.ts";
 import { riotRouter } from "#src/trpc/router/riot.router.ts";
@@ -37,7 +40,7 @@ import { telemetryRouter } from "#src/trpc/router/telemetry.router.ts";
 import { router } from "#src/trpc/trpc.ts";
 import type { AnyRouter, inferRouterOutputs } from "@trpc/server";
 
-export const appRouter = router({
+const commonRoutes = {
   auth: authRouter,
   riotAccount: riotAccountRouter,
   telemetry: telemetryRouter,
@@ -66,8 +69,16 @@ export const appRouter = router({
   challenge: challengeRouter,
   clash: clashRouter,
   duel: duelRouter,
-  operations: operationsRouter,
   scoutClient: scoutClientRouter,
+};
+
+export const appRouter = router({
+  ...commonRoutes,
+  operations: operationsRouter,
+});
+export const hostedAppRouter = router({
+  ...commonRoutes,
+  operations: hostedOperationsRouter,
 });
 
 export type AppRouter = typeof appRouter;

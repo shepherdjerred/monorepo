@@ -47,6 +47,12 @@ export function OperationsWorkspace() {
   const availability = useQuery(
     trpc.operations.availability.queryOptions(undefined, { retry: false }),
   );
+  const inbox = useQuery(
+    trpc.operations.inbox.availability.queryOptions(undefined, {
+      enabled: availability.data !== undefined,
+      retry: false,
+    }),
+  );
   const access = resolveOperationsAccess({
     hasData: availability.data !== undefined,
     error: availability.error,
@@ -83,9 +89,11 @@ export function OperationsWorkspace() {
         <Link to="/operations/matches" className="underline">
           Match operations
         </Link>
-        <Link to="/operations/inbox" className="underline">
-          Support inbox
-        </Link>
+        {inbox.data?.available === true && (
+          <Link to="/operations/inbox" className="underline">
+            Support inbox
+          </Link>
+        )}
       </nav>
       <Outlet context={availability.data} />
     </OperationsPage>

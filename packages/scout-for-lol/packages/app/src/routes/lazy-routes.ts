@@ -221,8 +221,8 @@ export const OperationsMatches = lazyRoute("operations-matches", () =>
   })),
 );
 export const OperationsInbox = lazyRoute("operations-inbox", () =>
-  import("#src/routes/operations/operations-inbox.tsx").then((m) => ({
-    default: m.OperationsInbox,
+  import("#src/routes/operations/operations-inbox-page.tsx").then((m) => ({
+    default: m.OperationsInboxPage,
   })),
 );
 export const Feedback = lazyRoute("feedback", () =>

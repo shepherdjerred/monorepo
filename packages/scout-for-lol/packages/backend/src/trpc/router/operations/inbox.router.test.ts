@@ -5,6 +5,7 @@ import {
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
 import { DiscordAPIError } from "discord.js";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import {
   addFlagOverride,
   resetFlagOverrides,
@@ -24,6 +25,7 @@ vi.doMock("#src/lib/discord/support-reply.ts", () => ({
   deliverSupportReply: delivery,
 }));
 const trpc = await createOfflineTrpcHarness("support-inbox-router");
+const { hostedAppRouter } = await import("#src/trpc/router/index.ts");
 const db = trpc.prisma;
 const { acceptSupportMessage, ensureConversation } =
   await import("#src/support/conversations.ts");
@@ -74,6 +76,46 @@ async function submit(body = "Please help.") {
   return { id: receipt.id, conversationId: receipt.conversationId };
 }
 
+async function hostedRequestStatus(path: string, method = "GET") {
+  const response = await fetchRequestHandler({
+    endpoint: "/trpc",
+    req: new Request(`http://localhost/trpc/${path}`, {
+      method,
+      ...(method === "POST"
+        ? {
+            headers: { "Content-Type": "application/json" },
+            body: "{}",
+          }
+        : {}),
+    }),
+    router: hostedAppRouter,
+    createContext: () => ({
+      user: null,
+      webSession: null,
+      clientIp: null,
+      requestId: "hosted-inbox-fixture",
+    }),
+  });
+  return response.status;
+}
+
+test("hosted Scout exposes the inbox capability without registering the local inbox procedures", async () => {
+  for (const path of ["list", "detail", "storageFailures"]) {
+    expect(await hostedRequestStatus(`operations.inbox.${path}`)).toBe(404);
+  }
+  for (const path of ["reply", "deleteConversation"]) {
+    expect(await hostedRequestStatus(`operations.inbox.${path}`, "POST")).toBe(
+      404,
+    );
+  }
+  expect(await hostedRequestStatus("operations.inbox.availability")).toBe(401);
+  expect(await hostedRequestStatus("feedback.conversation")).toBe(401);
+  await expect(operator.operations.inbox.availability()).resolves.toEqual({
+    available: true,
+    unreadCount: 0,
+  });
+});
+
 test("draft screenshot conversations stay out of the operator inbox", async () => {
   await storeTestUser(db, USER, "fixture");
   await db.$transaction(async (tx) => {
@@ -96,9 +138,12 @@ test("frozen Scout history stays behind Support during a writer pause", async ()
   expect(legacy.messages).toHaveLength(1);
   await db.$queryRaw`SELECT scout_set_legacy_support_write_freeze(TRUE)`;
   try {
-    await expect(operator.operations.inbox.availability()).resolves.toEqual({
+    await expect(
+      operator.operations.inbox.availability(),
+    ).resolves.toMatchObject({
       available: false,
       unreadCount: 0,
+      supportUrl: expect.any(String),
     });
     await expect(
       operator.operations.inbox.detail({ id: saved.conversationId }),
