@@ -1,1 +1,5 @@
-{ "id": "media/prod/1", "content": {}, "forwardOnly": [] }
+{
+  "id": "media/prod/2",
+  "content": { "mediaSchemaGeneration": "2" },
+  "forwardOnly": ["/helm/parameters/mediaSchemaGeneration"]
+}

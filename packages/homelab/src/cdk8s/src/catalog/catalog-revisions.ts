@@ -16,7 +16,6 @@ import {
   type CatalogConfiguration,
   environmentService,
 } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
-import { forumBundlePolicy } from "@shepherdjerred/ops-model/forum-bundle-policy.ts";
 import { TofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
 import {
   COMPANION_APPLICATIONS,
@@ -40,6 +39,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-applications.ts";
 import {
   artifactParameter,
+  catalogConfigurationContent,
   chartImageParameters,
   kustomizeImageParameters,
   splitUpstreamValues,
@@ -230,43 +230,12 @@ function applicationParameters(
   return splitUpstreamValues(manifest.metadata.name, values ?? {});
 }
 
-function configurationContent(
-  registration: V1Registration | undefined,
-  values: Record<string, unknown>,
-): { content: Record<string, string>; forwardOnly: string[] } {
-  const content: Record<string, string> = {
-    ...registration?.environment.configuration,
-  };
-  const forwardOnly: string[] = [];
-  const xenforo = content["forum.xenforoVersion"];
-  if (xenforo !== undefined) {
-    if (xenforo !== forumBundlePolicy.xenforoVersion)
-      throw new Error(
-        "The forum configuration and the forum bundle policy name different XenForo versions",
-      );
-    // A JSON pointer into the configuration's structured view (F3), where
-    // every content key but `helm.valuesObject` is a Helm parameter.
-    forwardOnly.push("/helm/parameters/forum.xenforoVersion");
-  }
-  const reportLakeEpoch = content["scout.reportLakeSchemaEpoch"];
-  if (reportLakeEpoch !== undefined) {
-    if (!/^[1-9]\d*$/u.test(reportLakeEpoch))
-      throw new Error(
-        "The Scout configuration must set scout.reportLakeSchemaEpoch to a positive integer epoch",
-      );
-    forwardOnly.push("/helm/parameters/scout.reportLakeSchemaEpoch");
-  }
-  if (Object.keys(values).length > 0)
-    content["helm.valuesObject"] = JSON.stringify(values);
-  return { content, forwardOnly };
-}
-
 function kubernetesRevisions(
   inputs: CatalogRevisionInputs,
   environmentId: string,
 ): {
   definition: RecipeDefinition;
-  configuration: ReturnType<typeof configurationContent>;
+  configuration: ReturnType<typeof catalogConfigurationContent>;
 } {
   const serviceId = environmentService(environmentId);
   const name = ENVIRONMENT_APPLICATIONS[environmentId] ?? serviceId;
@@ -298,7 +267,11 @@ function kubernetesRevisions(
     environmentId,
     applicationRecipe({ manifest, pipeline, parameters }),
   );
-  const configuration = configurationContent(registration, values);
+  const configuration = catalogConfigurationContent(
+    environmentId,
+    registration?.environment.configuration,
+    values,
+  );
   const companion = COMPANION_APPLICATIONS.find(
     (candidate: CompanionApplication) => candidate === name,
   );
@@ -375,7 +348,7 @@ function environmentRevisions(
   serviceComponents: readonly { name: string }[],
 ): {
   definition: RecipeDefinition;
-  configuration: ReturnType<typeof configurationContent>;
+  configuration: ReturnType<typeof catalogConfigurationContent>;
 } {
   const fixed = CHANNEL_RECIPES[environmentId] ?? NODE_RECIPES[environmentId];
   if (fixed !== undefined)
@@ -422,7 +395,7 @@ function tofuRevisions(
   environmentId: string,
 ): {
   definition: RecipeDefinition;
-  configuration: ReturnType<typeof configurationContent>;
+  configuration: ReturnType<typeof catalogConfigurationContent>;
 } {
   const stack = TofuStackSchema.parse(
     environmentService(environmentId).slice("tofu-".length),
