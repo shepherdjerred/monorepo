@@ -196,14 +196,18 @@ final class LevelApplier implements MobLevels {
 
   /** The nameplate a level-{@code level} {@code mob} wears. */
   Component nameplate(LivingEntity mob, int level) {
+    return plate(level)
+        .append(Component.space())
+        .append(Component.translatable(mob.getType(), NamedTextColor.WHITE));
+  }
+
+  Component plate(int level) {
     var hex = nameplate.colorFor(level);
     var color = TextColor.fromHexString(hex);
     if (color == null) {
       throw new IllegalStateException("nameplate colors are validated as #RRGGBB: " + hex);
     }
-    return Component.text(MobsCopy.nameplateLevel(level), color)
-        .append(Component.space())
-        .append(Component.translatable(mob.getType(), NamedTextColor.WHITE));
+    return Component.text(MobsCopy.nameplateLevel(level), color);
   }
 
   private static AttributeModifier.Operation operation(Stat stat) {
