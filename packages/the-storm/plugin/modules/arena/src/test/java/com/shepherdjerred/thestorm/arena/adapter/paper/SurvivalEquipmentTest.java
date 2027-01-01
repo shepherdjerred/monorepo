@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.shepherdjerred.thestorm.arena.app.EmeraldUse;
 import java.util.Map;
 import java.util.function.Consumer;
 import org.bukkit.Material;
@@ -26,6 +27,7 @@ final class SurvivalEquipmentTest {
   private final SurvivalItems items = mock(SurvivalItems.class);
   private final SurvivalFeedback feedback = mock(SurvivalFeedback.class);
   private final SurvivalHud hud = mock(SurvivalHud.class);
+  private final SurvivalRunCount count = mock(SurvivalRunCount.class);
   private final Player player = mock(Player.class);
   private final PlayerInventory inventory = mock(PlayerInventory.class);
   private final SurvivalEquipment equipment = new SurvivalEquipment(runner);
@@ -35,6 +37,7 @@ final class SurvivalEquipmentTest {
     when(runner.items()).thenReturn(items);
     when(runner.feedback()).thenReturn(feedback);
     when(runner.hud()).thenReturn(hud);
+    when(runner.count()).thenReturn(count);
     when(player.getInventory()).thenReturn(inventory);
     when(items.spend(player, handPrice)).thenReturn(true);
   }
@@ -64,6 +67,7 @@ final class SurvivalEquipmentTest {
     verify(inventory).setItem(EquipmentSlot.HAND, weapon.item());
     verify(inventory).setItem(EquipmentSlot.OFF_HAND, shield.item());
     verify(items).spend(player, handPrice);
+    verify(count).bought(any(), org.mockito.ArgumentMatchers.eq(EmeraldUse.REPAIRS), any());
   }
 
   @Test

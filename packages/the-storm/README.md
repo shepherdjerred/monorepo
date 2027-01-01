@@ -5370,7 +5370,7 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   `the-storm-stats-export-enabled` evaluates true, queued outbox events and latest snapshots are
   exported in bounded HTTP batches (`../storm-stats/contracts/ingest-v1.json`) on virtual threads.
   When both variables are unset, `stats` runs in local-only mode. Ordinary outbox events are capped
-  at 5,000; staff journal events are retained until acknowledged. storm-stats refuses a whole batch when any field breaks its schema, and names
+  at 5,000; staff journal events and finished arena runs are retained until acknowledged. storm-stats refuses a whole batch when any field breaks its schema, and names
   the invalid events. The exporter moves those to `stats_outbox_quarantine` with the reason, logs
   them once, and sends the rest; each server start queues them again. An invalid snapshot or batch
   field still stalls ingest. `IngestContractTest`
@@ -5382,7 +5382,14 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   and crystals and vaults are the payouts and daily bonuses that were confirmed. In Settlement and
   Rustworks a kill is an enemy the fighter was paid a bounty for, so several fighters can share one,
   and a death is a down nobody revived. XP there is the permanent XP credited during the run; no
-  crystals are paid. Survival emeralds are counted in the plugin but have no wire field yet.
+  crystals are paid. A survival run also says how it ended (`left`: the arena
+  emptied and the last one out was alive; `fallen`: any other finish with nobody standing, such as
+  a fallen teammate still waiting for the next round) and which districts opened, and each fighter's row what they
+  earned, spent and bought, and what caused their deaths. Emeralds given to a teammate are not
+  spent, and a runic cache pull counts once its emeralds can no longer be refunded. A cause is the
+  enemy's wave name (`cave-spider`), or the kind of damage (`fall`), never a place. A run keeps one
+  id however often it is sent. Survival runs stay queued until storm-stats answers
+  `arenaRunDetails: true`, and the 5,000-event cap never drops a finished run.
   Fighters who leave or disconnect keep what they did. Stopped runs, survival practice runs and
   fighters who never reached the first wave are not exported.
 - Safety decisions, Grim findings, Essentials moderation actions (kicks, bans, unbans and warnings) and chat mute history are exported

@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import com.shepherdjerred.thestorm.arena.app.RunTally.Entrant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -22,11 +23,14 @@ final class RunTallyTest {
 
   private static RunTally tally(Entrant... entrants) {
     return new RunTally(
-        new ArenaRun.Arena("settlement", ArenaRun.Mode.SURVIVAL), T0, List.of(entrants));
+        new UUID(0x4000L, 1),
+        new ArenaRun.Arena("settlement", ArenaRun.Mode.SURVIVAL),
+        T0,
+        List.of(entrants));
   }
 
   private static ArenaRun.Fighter only(RunTally tally) {
-    tally.end(T0.plusSeconds(60), false);
+    tally.end(T0.plusSeconds(60), ArenaRun.Ending.LEFT);
     return tally.run().orElseThrow().fighters().getFirst();
   }
 
@@ -34,13 +38,13 @@ final class RunTallyTest {
   void aRevivedDownIsNotADeathButAnUnansweredOneIs() {
     var revived = tally(human(ALICE, "Alice"));
     revived.reached(ALICE, 1);
-    revived.downed(ALICE);
+    revived.downed(ALICE, "zombie");
     revived.revived(ALICE);
     assertThat(only(revived).combat().deaths()).isZero();
 
     var unanswered = tally(human(ALICE, "Alice"));
     unanswered.reached(ALICE, 1);
-    unanswered.downed(ALICE);
+    unanswered.downed(ALICE, "zombie");
     assertThat(only(unanswered).combat().deaths()).isEqualTo(1);
   }
 
@@ -48,16 +52,31 @@ final class RunTallyTest {
   void bleedingOutIsOneDeathAndEveryLaterDeathCountsToo() {
     var tally = tally(human(ALICE, "Alice"));
     tally.reached(ALICE, 1);
-    tally.downed(ALICE);
+    tally.downed(ALICE, "zombie");
     tally.died(ALICE);
     tally.reached(ALICE, 2);
-    tally.downed(ALICE);
+    tally.downed(ALICE, "fall");
 
     assertThat(only(tally))
         .satisfies(alice -> {
           assertThat(alice.combat().deaths()).isEqualTo(2);
-          assertThat(alice.reached()).isEqualTo(2);
+          assertThat(alice.combat().deathCauses()).isEqualTo(Map.of("zombie", 1, "fall", 1));
+          assertThat(alice.combat().reached()).isEqualTo(2);
         });
+  }
+
+  @Test
+  void purchasesAddUpByUse() {
+    var tally = tally(human(ALICE, "Alice"));
+    tally.reached(ALICE, 1);
+    tally.bought(ALICE, EmeraldUse.BOXES, 16);
+    tally.bought(ALICE, EmeraldUse.BOXES, 16);
+    tally.talent(ALICE);
+
+    var progress = only(tally).progress();
+    assertThat(progress.bought(EmeraldUse.BOXES)).isEqualTo(new ArenaRun.Purchases(2, 32));
+    assertThat(progress.bought(EmeraldUse.FOOD)).isEqualTo(ArenaRun.Purchases.NONE);
+    assertThat(progress.talents()).isEqualTo(1);
   }
 
   @Test
@@ -78,7 +97,7 @@ final class RunTallyTest {
     tally.reached(ALICE, 1);
     tally.reached(BOB, 3);
     tally.killed(BOB);
-    tally.end(T0, false);
+    tally.end(T0, ArenaRun.Ending.FALLEN);
 
     assertThat(tally.run().orElseThrow().fighters())
         .extracting(fighter -> fighter.who().id())
@@ -94,7 +113,7 @@ final class RunTallyTest {
     tally.reached(ALICE, 10);
     tally.payoutStarted();
     tally.payoutStarted();
-    tally.end(T0, false);
+    tally.end(T0, ArenaRun.Ending.FALLEN);
     assertThat(tally.settled()).isFalse();
 
     tally.payoutSettled(ALICE, 5, true);
@@ -116,8 +135,8 @@ final class RunTallyTest {
     assertThatIllegalArgumentException().isThrownBy(() -> tally.survivalXp(ALICE, 0));
     assertThatIllegalStateException().isThrownBy(() -> tally.revived(ALICE));
     assertThatIllegalStateException().isThrownBy(tally::run);
-    tally.end(T0, false);
+    tally.end(T0, ArenaRun.Ending.FALLEN);
     assertThatIllegalStateException().isThrownBy(() -> tally.killed(ALICE));
-    assertThatIllegalStateException().isThrownBy(() -> tally.end(T0, false));
+    assertThatIllegalStateException().isThrownBy(() -> tally.end(T0, ArenaRun.Ending.FALLEN));
   }
 }

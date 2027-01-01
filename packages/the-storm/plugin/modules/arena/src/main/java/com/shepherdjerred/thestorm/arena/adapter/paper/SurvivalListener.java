@@ -81,7 +81,7 @@ final class SurvivalListener implements Listener {
   }
 
   private void incoming(EntityDamageByEntityEvent event) {
-    var source = damageSource(event.getDamager());
+    var source = DamageCauses.source(event.getDamager());
     enemy(source)
         .ifPresent(r -> {
           if (r.combat().bossEntity(source) && !r.combat().boss().orElseThrow().striking()) {
@@ -99,14 +99,6 @@ final class SurvivalListener implements Listener {
                   == com.shepherdjerred.thestorm.arena.domain.survival.SurvivalClass.FIGHTER)
           .ifPresent(_ -> event.setDamage(event.getDamage() * .9));
     }
-  }
-
-  private static org.bukkit.entity.Entity damageSource(org.bukkit.entity.Entity damager) {
-    if (damager instanceof Projectile projectile
-        && projectile.getShooter() instanceof LivingEntity shooter) return shooter;
-    if (damager instanceof org.bukkit.entity.EvokerFangs fangs && fangs.getOwner() != null)
-      return java.util.Objects.requireNonNull(fangs.getOwner());
-    return damager;
   }
 
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -176,7 +168,7 @@ final class SurvivalListener implements Listener {
             if (lethal) {
               event.setCancelled(true);
             }
-            runner.hurt(player, event.getFinalDamage());
+            runner.hurt(player, event.getFinalDamage(), DamageCauses.name(event, runner.combat()));
           });
     } else if (event.getEntity() instanceof LivingEntity enemy) {
       arenas.all().stream()
@@ -542,7 +534,7 @@ final class SurvivalListener implements Listener {
         && player.isBlocking()
         && event.getFinalDamage() == 0)
       of(player)
-          .filter(r -> r.world().isWaveMob(damageSource(event.getDamager())))
+          .filter(r -> r.world().isWaveMob(DamageCauses.source(event.getDamager())))
           .ifPresent(r -> {
             r.boons().block(player);
             r.relics().block(player, event.getDamage());

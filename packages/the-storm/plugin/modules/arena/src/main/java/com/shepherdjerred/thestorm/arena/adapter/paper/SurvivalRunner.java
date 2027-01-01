@@ -7,7 +7,6 @@ import com.shepherdjerred.thestorm.arena.domain.game.GameError;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEvent;
 import com.shepherdjerred.thestorm.arena.domain.game.Member;
 import com.shepherdjerred.thestorm.arena.domain.survival.PassiveRecovery;
-import com.shepherdjerred.thestorm.arena.domain.survival.Revival;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalClass;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalGame;
@@ -49,7 +48,7 @@ final class SurvivalRunner implements ArenaRunner {
   private final SurvivalGame game = new SurvivalGame();
   private final SettlementMap map;
   private final Set<com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos> volatilePositions;
-  private final Revival revival = new Revival();
+  private final SurvivalRescues rescues = new SurvivalRescues(this);
   private final PassiveRecovery recovery = new PassiveRecovery();
   private final Map<UUID, Long> xp = new HashMap<>();
   private final SurvivalRunCount count;
@@ -140,6 +139,10 @@ final class SurvivalRunner implements ArenaRunner {
   @Override
   public RunCounter counter() {
     return count.counter();
+  }
+
+  SurvivalRunCount count() {
+    return count;
   }
 
   SurvivalGame game() {
@@ -505,7 +508,7 @@ final class SurvivalRunner implements ArenaRunner {
       tridents.tick();
       relics.tick();
       drops.tick();
-      revive();
+      rescues.tick();
       fighters().forEach(this::recover);
     }
     if (game.phase() == SurvivalGame.Phase.FIGHTING) {
@@ -621,7 +624,7 @@ final class SurvivalRunner implements ArenaRunner {
   private void beginRound(Collection<Survivor> before) {
     if (before.stream().anyMatch(p -> p.status() == Survivor.Status.LOBBY)) {
       announcements.started();
-      count.start();
+      count.start(run);
       context().activity().started(game.participants().stream().map(Survivor::id).toList());
     }
     count.round();
@@ -698,39 +701,6 @@ final class SurvivalRunner implements ArenaRunner {
     }
   }
 
-  private void revive() {
-    for (var rescuer : fighters()) {
-      var id = rescuer.getUniqueId();
-      var target =
-          online().stream()
-              .filter(p ->
-                  game.player(p.getUniqueId())
-                      .filter(s -> s.status() == Survivor.Status.DOWNED)
-                      .isPresent())
-              .filter(p ->
-                  Places.at(p).distanceSquared(Places.at(rescuer)) <= 9
-                      && rescuer.hasLineOfSight(p))
-              .findFirst();
-      if (!rescuer.isSneaking() || target.isEmpty()) {
-        revival.interrupt(id);
-        continue;
-      }
-      var downed = target.orElseThrow();
-      var seconds = game.player(id).orElseThrow().role() == SurvivalClass.MEDIC ? 4 : 5;
-      var complete = revival.channel(id, downed.getUniqueId(), context().time().instant(), seconds);
-      var percent =
-          (int) Math.round(revival.progress(id, context().time().instant(), seconds) * 100);
-      hud.hint(rescuer, ArenaCopy.survivalRunnerRevivingRescuer(downed.getName(), percent), 2);
-      hud.hint(downed, ArenaCopy.survivalRunnerRevivingDowned(rescuer.getName(), percent), 2);
-      if (complete) {
-        revivePlayer(downed, 8);
-        boons.healing(rescuer);
-        revival.interrupt(id);
-        Texts.info(downed, ArenaCopy.survivalRunnerRevived());
-      }
-    }
-  }
-
   void revivePlayer(Player player, double health) {
     if (!game.revive(player.getUniqueId())) return;
     count.revived(player.getUniqueId());
@@ -758,9 +728,10 @@ final class SurvivalRunner implements ArenaRunner {
     }
   }
 
-  void hurt(Player player, double finalDamage) {
+  /** {@code cause} is what {@link DamageCauses} calls it. */
+  void hurt(Player player, double finalDamage, String cause) {
     if (finalDamage <= 0) return;
-    revival.interrupt(player.getUniqueId());
+    rescues.interrupt(player.getUniqueId());
     if (finalDamage > 0 && isFighter(player.getUniqueId())) {
       recovery.hurt(player.getUniqueId(), context().time().instant());
     }
@@ -768,7 +739,7 @@ final class SurvivalRunner implements ArenaRunner {
       return;
     }
     var self = game.down(player.getUniqueId(), context().time().instant());
-    if (!self) count.downed(player.getUniqueId());
+    if (!self) count.downed(player.getUniqueId(), cause);
     legendary.repeater().stop(player.getUniqueId());
     talents.interrupt(player.getUniqueId());
     machines.interrupt(player.getUniqueId());
@@ -789,7 +760,7 @@ final class SurvivalRunner implements ArenaRunner {
   }
 
   void interrupted(UUID id) {
-    revival.interrupt(id);
+    rescues.interrupt(id);
     machines.interrupt(id);
   }
 
@@ -853,6 +824,7 @@ final class SurvivalRunner implements ArenaRunner {
   }
 
   private void leave(UUID id) {
+    count.out(id);
     context().activity().left(id);
     tridents.leave(id);
     boons.leave(id);
@@ -866,7 +838,7 @@ final class SurvivalRunner implements ArenaRunner {
     feedback.leave(id);
     game.leave(id);
     spectators.remove(id);
-    revival.interrupt(id);
+    rescues.interrupt(id);
     recovery.remove(id);
     world.removeWolves(id);
     var player = context().server().getPlayer(id);
@@ -911,7 +883,7 @@ final class SurvivalRunner implements ArenaRunner {
       game.reset();
       announcements.reset();
       world.reset();
-      revival.reset();
+      rescues.reset();
       recovery.reset();
       spectators.clear();
       prepared = false;

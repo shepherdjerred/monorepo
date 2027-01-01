@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.app.EmeraldUse;
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +43,9 @@ final class SurvivalEquipment {
       return;
     }
     var cost = armor ? 4 : 2;
-    if (!runner.items().spend(player, Map.of("IRON_INGOT", cost, "EMERALD", cost))) return;
+    var price = Map.of("IRON_INGOT", cost, "EMERALD", cost);
+    if (!runner.items().spend(player, price)) return;
+    runner.count().bought(player.getUniqueId(), EmeraldUse.REPAIRS, price);
     damaged.forEach(slot -> {
       var item = java.util.Objects.requireNonNull(inventory.getItem(slot));
       item.editMeta(meta -> ((Damageable) meta).setDamage(0));
@@ -64,6 +67,7 @@ final class SurvivalEquipment {
       return;
     }
     if (!runner.items().spend(player, rarity.enchantPrice())) return;
+    runner.count().bought(player.getUniqueId(), EmeraldUse.ENCHANTS, rarity.enchantPrice());
     runner.items().rarity(weapon, rarity.enchantNext().orElseThrow());
     player.getInventory().setItemInMainHand(weapon);
     runner.feedback().play(player, SurvivalFeedback.Cue.UPGRADE);
@@ -78,7 +82,10 @@ final class SurvivalEquipment {
         || !runner.items().equipment(gear)
         || !runner.items().identity(gear).equals(identity)) return;
     var tier = runner.items().tier(gear);
-    if (tier == 3 || !runner.items().spend(player, Map.of("EMERALD", 12 * (tier + 1)))) return;
+    if (tier == 3) return;
+    var price = Map.of("EMERALD", 12 * (tier + 1));
+    if (!runner.items().spend(player, price)) return;
+    runner.count().bought(player.getUniqueId(), EmeraldUse.AUGMENTS, price);
     runner.items().upgrade(gear, tier + 1);
     player.getInventory().setItem(slot, gear);
     runner.feedback().play(player, SurvivalFeedback.Cue.UPGRADE);

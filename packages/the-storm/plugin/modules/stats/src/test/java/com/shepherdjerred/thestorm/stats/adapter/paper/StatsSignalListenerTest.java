@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaRun;
 import com.shepherdjerred.thestorm.arena.app.ArenaRuns;
+import com.shepherdjerred.thestorm.arena.app.EmeraldUse;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
@@ -20,6 +21,7 @@ import com.shepherdjerred.thestorm.snd.domain.match.MatchSnapshot;
 import com.shepherdjerred.thestorm.snd.domain.match.Outcome;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
+import com.shepherdjerred.thestorm.stats.app.ArenaRunMapper;
 import com.shepherdjerred.thestorm.stats.app.SndMatchMapper;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
@@ -28,6 +30,7 @@ import io.papermc.paper.advancement.AdvancementDisplay;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -200,7 +203,7 @@ final class StatsSignalListenerTest {
           Objects.requireNonNull(matchListenerRef.get())
               .accept(
                   new MatchNotification(
-                      new MatchEvent.Tick(now, java.util.Map.of()),
+                      new MatchEvent.Tick(now, Map.of()),
                       List.of(),
                       new MatchSnapshot(
                           matchId,
@@ -218,7 +221,7 @@ final class StatsSignalListenerTest {
           Objects.requireNonNull(matchListenerRef.get())
               .accept(
                   new MatchNotification(
-                      new MatchEvent.Tick(now, java.util.Map.of()),
+                      new MatchEvent.Tick(now, Map.of()),
                       List.of(),
                       new MatchSnapshot(
                           matchId,
@@ -235,36 +238,44 @@ final class StatsSignalListenerTest {
           assertThat(listener.activeRwfMatches()).isZero();
 
           // 6. Finished arena runs -> arena_run_completed; only classic runs move arenaRuns
+          var survivalRun = UUID.fromString("00000000-0000-4000-8000-0000000000ff");
           var bob = UUID.fromString("00000000-0000-4000-8000-00000000000b");
           Objects.requireNonNull(arenaListenerRef.get())
               .accept(
                   new ArenaRun(
+                      UUID.randomUUID(),
                       new ArenaRun.Arena("colosseum", ArenaRun.Mode.CLASSIC),
-                      new ArenaRun.Time(now.minusSeconds(600), now),
-                      true,
+                      new ArenaRun.Course(
+                          now.minusSeconds(600), now, ArenaRun.Ending.WON, List.of()),
                       List.of(
                           new ArenaRun.Fighter(
                               new ArenaRun.Who(alice.getUniqueId(), "Alice", Optional.of("knight")),
-                              15,
-                              new ArenaRun.Combat(41, 0),
-                              new ArenaRun.Earned(155, 1, 0, 0)),
+                              new ArenaRun.Combat(15, 41, Map.of()),
+                              new ArenaRun.Earned(155, 1, 0, 0),
+                              ArenaRun.Progress.NONE),
                           new ArenaRun.Fighter(
                               new ArenaRun.Who(bob, "Bob", Optional.empty()),
-                              9,
-                              new ArenaRun.Combat(12, 1),
-                              new ArenaRun.Earned(0, 0, 0, 0)))));
+                              new ArenaRun.Combat(9, 12, Map.of("unknown", 1)),
+                              new ArenaRun.Earned(0, 0, 0, 0),
+                              ArenaRun.Progress.NONE))));
           Objects.requireNonNull(arenaListenerRef.get())
               .accept(
                   new ArenaRun(
+                      survivalRun,
                       new ArenaRun.Arena("rustworks", ArenaRun.Mode.SURVIVAL),
-                      new ArenaRun.Time(now.minusSeconds(300), now),
-                      false,
+                      new ArenaRun.Course(
+                          now.minusSeconds(300), now, ArenaRun.Ending.LEFT, List.of("foundry")),
                       List.of(
                           new ArenaRun.Fighter(
                               new ArenaRun.Who(alice.getUniqueId(), "Alice", Optional.of("medic")),
-                              4,
-                              new ArenaRun.Combat(23, 2),
-                              new ArenaRun.Earned(0, 0, 46, 86)))));
+                              new ArenaRun.Combat(4, 23, Map.of("cave-spider", 1, "fall", 1)),
+                              new ArenaRun.Earned(0, 0, 46, 86),
+                              new ArenaRun.Progress(
+                                  Map.of(
+                                      EmeraldUse.DISTRICTS, new ArenaRun.Purchases(1, 20),
+                                      EmeraldUse.BOXES, new ArenaRun.Purchases(2, 32),
+                                      EmeraldUse.AUGMENTS, new ArenaRun.Purchases(1, 12)),
+                                  1)))));
 
           // Wait for async SQLite writes to settle
           var counters = store.readPlayerCounters(alice.getUniqueId()).get();
@@ -317,13 +328,23 @@ final class StatsSignalListenerTest {
           var survivalJson = JSON.readTree(events.get(7).eventJson());
           assertThat(survivalJson.required("arenaId").asString()).isEqualTo("rustworks");
           assertThat(survivalJson.required("mode").asString()).isEqualTo("survival");
+          assertThat(survivalJson.required("runId").asString()).isEqualTo(survivalRun.toString());
+          assertThat(survivalJson.required("eventId").asString())
+              .isEqualTo(ArenaRunMapper.eventId(survivalRun).toString());
+          assertThat(survivalJson.required("survival"))
+              .isEqualTo(JSON.readTree("{\"ending\":\"left\",\"districtsOpened\":[\"foundry\"]}"));
           assertThat(survivalJson.required("wavesCleared").asInt()).isEqualTo(4);
           assertThat(survivalJson.required("players"))
               .isEqualTo(
                   JSON.readTree(
                       """
                       [{"uuid":"%s","name":"Alice","arenaClass":"medic","kills":23,"deaths":2,
-                        "crystalsEarned":0,"vaultsClaimed":0,"survivalXp":86}]
+                        "crystalsEarned":0,"vaultsClaimed":0,"survivalXp":86,"emeraldsEarned":46,
+                        "survival":{"roundReached":4,
+                          "emeraldsSpent":{"districts":20,"boxes":32,"augments":12},
+                          "districtsOpened":1,"boxPulls":2,
+                          "upgrades":{"augments":1,"nodes":0,"boons":0,"talents":1},
+                          "deathCauses":{"cave-spider":1,"fall":1}}}]
                       """
                           .formatted(alice.getUniqueId())));
 

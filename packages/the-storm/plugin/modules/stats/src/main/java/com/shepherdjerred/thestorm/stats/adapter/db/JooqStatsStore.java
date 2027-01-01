@@ -163,8 +163,8 @@ public final class JooqStatsStore implements StatsStore {
   }
 
   @Override
-  public CompletableFuture<List<PendingEvent>> pendingEvents(int limit) {
-    return outbox.pending(limit);
+  public CompletableFuture<List<PendingEvent>> pendingEvents(int limit, boolean arenaDetails) {
+    return outbox.pending(limit, arenaDetails);
   }
 
   @Override

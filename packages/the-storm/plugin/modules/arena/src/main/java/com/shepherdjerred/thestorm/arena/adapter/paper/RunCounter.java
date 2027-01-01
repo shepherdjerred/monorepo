@@ -30,11 +30,11 @@ final class RunCounter {
     this.arena = arena;
   }
 
-  /** The fighters went in. */
-  void start(Supplier<List<RunTally.Entrant>> entrants) {
+  /** The fighters went in for the run {@code id}. */
+  void start(UUID id, Supplier<List<RunTally.Entrant>> entrants) {
     context.guarded(
         "starting an arena run's tally",
-        () -> current = new RunTally(arena, context.time().instant(), entrants.get()));
+        () -> current = new RunTally(id, arena, context.time().instant(), entrants.get()));
   }
 
   /** Adds something to the current run; does nothing before the fighters go in. */
@@ -43,6 +43,11 @@ final class RunCounter {
     if (tally != null) {
       context.guarded("counting an arena run", () -> update.accept(tally));
     }
+  }
+
+  /** Whether {@code player} is dead in the current run. */
+  boolean dead(UUID player) {
+    return current != null && current.dead(player);
   }
 
   /** Counts {@code payout} in the current run once it is known, even if the run is over by then. */
@@ -68,14 +73,14 @@ final class RunCounter {
   }
 
   /** The run finished: reports it now, or as soon as its last payout is known. */
-  void finish(boolean victory) {
+  void finish(ArenaRun.Ending ending) {
     var tally = current;
     current = null;
     if (tally != null) {
       context.guarded(
           "finishing an arena run's tally",
           () -> {
-            tally.end(context.time().instant(), victory);
+            tally.end(context.time().instant(), ending);
             settling.add(tally);
             report(tally);
           });

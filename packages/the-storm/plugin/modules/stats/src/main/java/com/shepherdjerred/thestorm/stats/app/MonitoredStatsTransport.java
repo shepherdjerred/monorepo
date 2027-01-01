@@ -56,6 +56,11 @@ public final class MonitoredStatsTransport implements StatsTransport {
   }
 
   @Override
+  public CompletableFuture<Boolean> supportsArenaRunDetails() {
+    return delegate.supportsArenaRunDetails();
+  }
+
+  @Override
   public CompletableFuture<Boolean> supportsDetails() {
     return delegate.supportsDetails();
   }

@@ -173,6 +173,7 @@ final class SurvivalClassMenus {
   }
 
   private void selected(Player player) {
+    runner.count().talent(player.getUniqueId());
     runner.feedback().play(player, SurvivalFeedback.Cue.UPGRADE);
     upgrades(player);
   }

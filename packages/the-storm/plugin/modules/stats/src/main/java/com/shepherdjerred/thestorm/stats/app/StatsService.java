@@ -364,8 +364,7 @@ public final class StatsService implements AutoCloseable {
   }
 
   private CompletableFuture<Void> drain(StatsTransport activeTransport) {
-    return store
-        .pendingEvents(StatsWire.MAX_EVENTS_PER_BATCH)
+    return OutboxBatch.pending(store, activeTransport)
         .thenCompose(pending -> sendNextBatch(activeTransport, pending));
   }
 

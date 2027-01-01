@@ -139,6 +139,11 @@ final class SurvivalCombat {
     return EncounterDirector.ranged(types.getOrDefault(entity.getUniqueId(), ""));
   }
 
+  /** The wave name of an enemy or boss, such as {@code cave-spider}. */
+  Optional<String> type(org.bukkit.entity.Entity entity) {
+    return Optional.ofNullable(types.get(entity.getUniqueId()));
+  }
+
   boolean shot(org.bukkit.entity.LivingEntity shooter) {
     if (!ranged(shooter)) return !bossEntity(shooter);
     var now = services.context().time().instant();

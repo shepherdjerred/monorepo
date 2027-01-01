@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.arena.domain.game.GameEvent;
 import com.shepherdjerred.thestorm.arena.domain.game.Member;
 import com.shepherdjerred.thestorm.arena.domain.game.NoticeKind;
 import java.util.Optional;
+import java.util.UUID;
 
 /** Counts a classic arena's run from the game's own transitions. */
 final class ColosseumRunCount {
@@ -28,13 +29,16 @@ final class ColosseumRunCount {
 
   /** {@code game}'s fighters went in. */
   void start(ArenaGame game) {
-    counter.start(() ->
-        game.fighters().stream()
-            .map(fighter ->
-                new RunTally.Entrant(
-                    new ArenaRun.Who(fighter.id(), fighter.name(), Optional.of(fighter.kit())),
-                    context.isHuman(fighter.id())))
-            .toList());
+    var random = context.random();
+    counter.start(
+        new UUID(random.nextLong(), random.nextLong()),
+        () ->
+            game.fighters().stream()
+                .map(fighter ->
+                    new RunTally.Entrant(
+                        new ArenaRun.Who(fighter.id(), fighter.name(), Optional.of(fighter.kit())),
+                        context.isHuman(fighter.id())))
+                .toList());
   }
 
   void reached(GameEffect.RecordBestWave record) {
@@ -60,7 +64,9 @@ final class ColosseumRunCount {
     } else {
       counter.finish(
           notification.milestones().stream()
-              .anyMatch(milestone -> milestone.kind().equals(NoticeKind.VICTORY.name())));
+                  .anyMatch(milestone -> milestone.kind().equals(NoticeKind.VICTORY.name()))
+              ? ArenaRun.Ending.WON
+              : ArenaRun.Ending.FALLEN);
     }
   }
 }
