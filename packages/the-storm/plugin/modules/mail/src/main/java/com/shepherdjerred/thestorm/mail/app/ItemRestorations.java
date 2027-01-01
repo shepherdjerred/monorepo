@@ -22,14 +22,11 @@ public interface ItemRestorations {
     }
   }
 
-  record Request(
-      UUID messageId,
-      UUID recipient,
-      UUID issuer,
-      Ticket ticket,
-      MailItem item,
-      String itemSummary,
-      Instant issuedAt) {}
+  record Issuance(UUID staffId, Ticket ticket, Instant at) {}
+
+  record Replacement(MailItem item, String summary) {}
+
+  record Request(UUID messageId, UUID recipient, Issuance issuance, Replacement replacement) {}
 
   enum Status {
     QUEUED,

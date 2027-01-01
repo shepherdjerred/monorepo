@@ -39,6 +39,7 @@ public final class JooqItemRestorations implements ItemRestorations {
 
   private static Result<Status, String> queue(org.jooq.DSLContext dsl, Request request) {
     var audit = MAIL_ITEM_RESTORATIONS;
+    var ticket = request.issuance().ticket();
     var existing =
         dsl.select(MAIL_MESSAGES.OWNER_ID, MAIL_MESSAGES.DELIVERED, audit.REASON, MAIL_ITEMS.ITEM)
             .from(audit)
@@ -46,12 +47,12 @@ public final class JooqItemRestorations implements ItemRestorations {
             .on(MAIL_MESSAGES.MESSAGE_ID.eq(audit.MESSAGE_ID))
             .join(MAIL_ITEMS)
             .on(MAIL_ITEMS.MESSAGE_ID.eq(audit.MESSAGE_ID))
-            .where(audit.IDEMPOTENCY_KEY.eq(request.ticket().key()))
+            .where(audit.IDEMPOTENCY_KEY.eq(ticket.key()))
             .fetchOne();
     if (existing != null) {
       if (!request.recipient().toString().equals(existing.get(MAIL_MESSAGES.OWNER_ID))
-          || !request.ticket().reason().equals(existing.get(audit.REASON))
-          || !Arrays.equals(request.item().bytes(), existing.get(MAIL_ITEMS.ITEM))) {
+          || !ticket.reason().equals(existing.get(audit.REASON))
+          || !Arrays.equals(request.replacement().item().bytes(), existing.get(MAIL_ITEMS.ITEM))) {
         return Result.err(MailCopy.restoreKeyConflict());
       }
       return Result.ok(
@@ -64,21 +65,23 @@ public final class JooqItemRestorations implements ItemRestorations {
   }
 
   private static void insert(org.jooq.DSLContext dsl, Request request) {
+    var issuance = request.issuance();
+    var replacement = request.replacement();
     var message =
         new Mail.Message(
             request.messageId(),
             request.recipient(),
             MailCopy.restoreTitle(),
-            Map.of("replacement", List.of(request.item())));
+            Map.of("replacement", List.of(replacement.item())));
     JooqMail.insert(dsl, message, JooqMail.hash(message));
     var audit = MAIL_ITEM_RESTORATIONS;
     dsl.insertInto(audit)
-        .set(audit.IDEMPOTENCY_KEY, request.ticket().key())
+        .set(audit.IDEMPOTENCY_KEY, issuance.ticket().key())
         .set(audit.MESSAGE_ID, message.id().toString())
-        .set(audit.ISSUER_ID, request.issuer().toString())
-        .set(audit.ITEM_SUMMARY, request.itemSummary())
-        .set(audit.REASON, request.ticket().reason())
-        .set(audit.ISSUED_AT, request.issuedAt().toString())
+        .set(audit.ISSUER_ID, issuance.staffId().toString())
+        .set(audit.ITEM_SUMMARY, replacement.summary())
+        .set(audit.REASON, issuance.ticket().reason())
+        .set(audit.ISSUED_AT, issuance.at().toString())
         .execute();
   }
 }

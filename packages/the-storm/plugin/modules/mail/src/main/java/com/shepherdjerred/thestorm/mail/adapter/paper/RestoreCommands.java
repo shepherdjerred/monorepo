@@ -81,18 +81,17 @@ public final class RestoreCommands {
       staff.sendMessage(Component.text(MailCopy.restoreHoldOne()));
       return 0;
     }
-    MailItem item;
-    try {
-      item = new MailItem(stack.serializeAsBytes());
-    } catch (IllegalArgumentException invalid) {
+    var bytes = stack.serializeAsBytes();
+    if (!MailItem.fits(bytes.length)) {
       staff.sendMessage(Component.text(MailCopy.restoreInvalidItem()));
       return 0;
     }
     var ticket = new ItemRestorations.Ticket(key, reason);
-    var summary = stack.getType().key().asString();
+    var replacement =
+        new ItemRestorations.Replacement(new MailItem(bytes), stack.getType().key().asString());
     var issuer = staff.getUniqueId();
     var messageId = LetterIds.next(context.random());
-    var issuedAt = context.time().instant();
+    var issuance = new ItemRestorations.Issuance(issuer, ticket, context.time().instant());
     var directory = context.services().require(PlayerDirectory.class);
     var id = parseId(target);
     var lookup = id.isPresent() ? directory.byId(id.get()) : directory.byName(target);
@@ -104,8 +103,7 @@ public final class RestoreCommands {
               }
               var recipient = known.get();
               var request =
-                  new ItemRestorations.Request(
-                      messageId, recipient.uuid(), issuer, ticket, item, summary, issuedAt);
+                  new ItemRestorations.Request(messageId, recipient.uuid(), issuance, replacement);
               return restorations
                   .queue(request)
                   .thenApply(result ->

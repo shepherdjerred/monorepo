@@ -63,7 +63,7 @@ final class JooqItemRestorationsTest {
         .extracting(Mail.Summary::id)
         .containsExactly(original.messageId());
     var audit = audit();
-    assertThat(audit.getIssuerId()).isEqualTo(original.issuer().toString());
+    assertThat(audit.getIssuerId()).isEqualTo(original.issuance().staffId().toString());
     assertThat(audit.getRecipientId()).isEqualTo(recipient.toString());
     assertThat(audit.getItemSummary()).isEqualTo(SUMMARY);
     assertThat(audit.getReason()).isEqualTo(TICKET.reason());
@@ -148,7 +148,10 @@ final class JooqItemRestorationsTest {
   private static ItemRestorations.Request request(
       UUID recipient, ItemRestorations.Ticket ticket, MailItem item) {
     return new ItemRestorations.Request(
-        randomUUID(), recipient, randomUUID(), ticket, item, SUMMARY, ISSUED);
+        randomUUID(),
+        recipient,
+        new ItemRestorations.Issuance(randomUUID(), ticket, ISSUED),
+        new ItemRestorations.Replacement(item, SUMMARY));
   }
 
   private static <T> T await(CompletableFuture<T> future) throws Exception {

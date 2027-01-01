@@ -7,10 +7,14 @@ public final class MailItem {
   private final byte[] bytes;
 
   public MailItem(byte[] bytes) {
-    if (bytes.length == 0 || bytes.length > 1_048_576) {
+    if (!fits(bytes.length)) {
       throw new IllegalArgumentException("invalid mailed item size");
     }
     this.bytes = bytes.clone();
+  }
+
+  public static boolean fits(int bytes) {
+    return bytes > 0 && bytes <= 1_048_576;
   }
 
   public byte[] bytes() {
