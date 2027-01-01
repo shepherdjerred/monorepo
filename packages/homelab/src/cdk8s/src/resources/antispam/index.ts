@@ -64,6 +64,17 @@ export function createAntispamDeployment(chart: Chart) {
     "antispam-llm-gateway-secret",
     llmGatewayItem.name,
   );
+  const reportingItem = onePasswordSecret(
+    chart,
+    "antispam-reporting",
+    "antispam-reporting",
+    { name: "antispam-reporting" },
+  );
+  const reportingSecret = Secret.fromSecretName(
+    chart,
+    "antispam-reporting-secret",
+    reportingItem.name,
+  );
 
   const database = singleAppDatabase(chart, {
     app: "antispam",
@@ -116,6 +127,18 @@ export function createAntispamDeployment(chart: Chart) {
               key: "MAILBOX_ANTISPAM_TOKEN",
             }),
             MAIL_API_URL: EnvValue.fromValue(MAIL_API_ENDPOINT.url),
+            MAIL_API_TOKEN: EnvValue.fromSecretValue({
+              secret: reportingSecret,
+              key: "MAIL_API_TOKEN",
+            }),
+            SPAMCOP_SUBMIT_ADDRESS: EnvValue.fromSecretValue({
+              secret: reportingSecret,
+              key: "SPAMCOP_SUBMIT_ADDRESS",
+            }),
+            ABUSEIPDB_API_KEY: EnvValue.fromSecretValue({
+              secret: reportingSecret,
+              key: "ABUSEIPDB_API_KEY",
+            }),
             ...errorsEnv({
               projectId: 51,
               publicKey: "419f5a52618ac2c094993ec589d6d101",

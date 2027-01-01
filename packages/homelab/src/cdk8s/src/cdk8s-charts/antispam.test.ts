@@ -104,6 +104,14 @@ test("an activated service renders its workload with strict security and network
       },
     ]),
   );
+  const envNames = (serverContainer?.env ?? []).map((entry) => entry.name);
+  expect(envNames).toEqual(
+    expect.arrayContaining([
+      "MAIL_API_TOKEN",
+      "SPAMCOP_SUBMIT_ADDRESS",
+      "ABUSEIPDB_API_KEY",
+    ]),
+  );
 
   const appNetpol = manifests.find(
     (manifest) =>
