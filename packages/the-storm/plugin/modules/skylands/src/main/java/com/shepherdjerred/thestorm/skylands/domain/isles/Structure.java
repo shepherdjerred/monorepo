@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skylands.domain.isles;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -23,6 +24,21 @@ record Structure(Site site, @Nullable Shaped shaped, List<Stamp> stamps, List<Sp
 
   boolean reaches(BlockChunk c) {
     return site.away(c.x0() + 8, c.z0() + 8) < site.kind().radius() + MARGIN;
+  }
+
+  /**
+   * Every named cell, by piece. A bridge that reaches across has a chest where others have a vault.
+   */
+  List<Mark> marks(Mark.Who who) {
+    var calm = site.kind() == Kind.GREAT_BRIDGE && site.floor() == 0;
+    var out = new ArrayList<Mark>();
+    for (var part = 0; part < stamps.size(); part++) {
+      for (var named : stamps.get(part).named()) {
+        var name = calm && named.name().equals("vault") ? "chest" : named.name();
+        out.add(new Mark(who, part, name, named.at()));
+      }
+    }
+    return List.copyOf(out);
   }
 
   void draw(BlockChunk c) {
