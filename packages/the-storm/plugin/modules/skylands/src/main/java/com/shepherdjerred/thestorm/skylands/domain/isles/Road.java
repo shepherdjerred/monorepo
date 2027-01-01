@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skylands.domain.isles;
 
+import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -80,6 +81,18 @@ record Road(Map<Long, Slab> slabs, List<Lamp> lamps) {
       return cells[k];
     }
 
+    private Bounds box(int x0, int z0) {
+      var x = new IntSummaryStatistics();
+      var z = new IntSummaryStatistics();
+      for (var k = 0; k < cells.length; k++) {
+        if (cells[k] == null) continue;
+        x.accept(x0 + k % 16);
+        z.accept(z0 + k / 16);
+      }
+      return new Bounds(
+          new Spot(x.getMin(), low, z.getMin()), new Spot(x.getMax(), high, z.getMax()));
+    }
+
     int low() {
       return low;
     }
@@ -91,6 +104,14 @@ record Road(Map<Long, Slab> slabs, List<Lamp> lamps) {
 
   /** A lamp beside the road. */
   record Lamp(Spot feet, Island land) {}
+
+  /** A box around the road of each chunk, from west to east. */
+  List<Bounds> boxes() {
+    return slabs.entrySet().stream()
+        .sorted(Map.Entry.comparingByKey())
+        .map(e -> e.getValue().box(Grid.keyX(e.getKey()) * 16, Grid.keyZ(e.getKey()) * 16))
+        .toList();
+  }
 
   @Nullable Cell at(int x, int z) {
     var slab = slabs.get(Grid.key(x >> 4, z >> 4));

@@ -151,6 +151,12 @@ public enum Kind {
     return compareTo(HERMIT_HUT) >= 0;
   }
 
+  /** The kind with a slug. */
+  public static Kind of(String slug) {
+    for (var kind : values()) if (kind.slug().equals(slug)) return kind;
+    throw new IllegalArgumentException("Unknown kind of structure: " + slug);
+  }
+
   /** {@code storm-spire}. */
   public String slug() {
     return name().toLowerCase(Locale.ROOT).replace('_', '-');

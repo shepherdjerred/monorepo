@@ -26,6 +26,11 @@ public record TreeSpot(Spot at, String type, IsleBiome biome, long seed) {
     return height() == HIGH || type.contains("DARK") || type.contains("TALL");
   }
 
+  /** Whether its trunk is two blocks wide. */
+  public boolean wide() {
+    return height() == HIGH || type.startsWith("DARK") || type.startsWith("PALE");
+  }
+
   /** Distance other trees keep from it. */
   double room() {
     var wide = type.contains("DARK") || type.contains("PALE") || height() == HIGH;
