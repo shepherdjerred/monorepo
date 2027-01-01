@@ -400,12 +400,13 @@ function createVitestConfig(
         enforce: "pre",
         async load(id: string) {
           if (
-            id.endsWith(".txt") ||
-            id.endsWith("/server/owned/plugins/TheStorm/seasonal.yml") ||
-            id.includes("/asciinema-player/dist/bundle/asciinema-player.")
+            !id.endsWith(".txt") &&
+            !id.endsWith("/server/owned/plugins/TheStorm/seasonal.yml") &&
+            !id.includes("/asciinema-player/dist/bundle/asciinema-player.")
           ) {
-            return `export default ${JSON.stringify(await readFile(id, "utf8"))};`;
+            return;
           }
+          return `export default ${JSON.stringify(await readFile(id, "utf8"))};`;
         },
       },
     ],
@@ -479,12 +480,10 @@ function createVitestConfig(
   };
 }
 
-const defaultVitestConfig = Object.assign(
+export default Object.assign(
   createVitestConfig({
     mode: env.NODE_ENV ?? "test",
     command: "serve",
   }),
   { createVitestConfig, replaceBunImportMetaDir },
 );
-
-export default defaultVitestConfig;
