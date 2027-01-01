@@ -6,7 +6,7 @@ import architecture from "#architecture";
 const packageRoot = path.resolve(import.meta.dir, "..");
 
 describe("delivery architecture boundaries", () => {
-  it("rejects a committed negative fixture for every declared owner", async () => {
+  it("rejects a committed negative fixture for every declared boundary and owner", async () => {
     await assertArchitectureFixtures({
       packageRoot,
       definition: architecture,
