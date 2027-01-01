@@ -12,6 +12,8 @@ import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.helpers.NOPLogger;
 
 final class JdaBridgeTest {
@@ -58,8 +60,9 @@ final class JdaBridgeTest {
     }
   }
 
-  @Test
-  void stopWaitsForDiscordEvenAfterCancellingPendingRequests() {
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void stopWaitsForDiscordEvenAfterCancellingPendingRequests(boolean lateLogin) {
     var calls = new ArrayList<String>();
     var client =
         JDA.class.cast(
@@ -75,6 +78,7 @@ final class JdaBridgeTest {
                   };
                 }));
     var bridge = new JdaBridge(NOPLogger.NOP_LOGGER, new FakeTransport());
+    if (lateLogin) bridge.stop("Server stopping");
     bridge.attach(client);
     bridge.stop("Server stopping");
     bridge.stop("Server stopping");
