@@ -1,59 +1,11 @@
+import { validatePublicUrl } from "@shepherdjerred/errors-config/ssrf";
 import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 
 export const DEFAULT_MAX_TEXT_BYTES = 512 * 1024;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const USER_AGENT = "shepherdjerred-temporal-renovate-delta/2.0";
 
-const BLOCKED_HOSTNAME_SUFFIXES = [
-  ".local",
-  ".internal",
-  ".localhost",
-  ".ts.net",
-  ".svc",
-  ".cluster.local",
-] as const;
-
-const BLOCKED_HOSTNAMES = new Set([
-  "localhost",
-  "metadata.google.internal",
-  "metadata",
-  "0.0.0.0",
-]);
-
-function isPrivateIpv4(host: string): boolean {
-  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(host);
-  if (match === null) return false;
-  const a = Number(match[1]);
-  const b = Number(match[2]);
-  if (a > 255 || b > 255 || Number(match[3]) > 255 || Number(match[4]) > 255) {
-    return true;
-  }
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 100 && b >= 64 && b <= 127)
-  );
-}
-
-function isBlockedIpLiteral(hostname: string): boolean {
-  const lower = hostname.toLowerCase().replaceAll(/^\[|\]$/gu, "");
-  if (isPrivateIpv4(lower)) return true;
-  if (lower.includes(":")) {
-    return (
-      lower === "::1" ||
-      lower === "::" ||
-      lower.startsWith("fc") ||
-      lower.startsWith("fd") ||
-      /^fe[89ab][0-9a-f]:/u.test(lower) ||
-      lower.startsWith("::ffff:")
-    );
-  }
-  return false;
-}
+const EXTRA_BLOCKED_HOSTNAME_SUFFIXES = [".ts.net", ".svc"] as const;
 
 /**
  * Validate a public HTTPS URL suitable for outbound fetches from Temporal workers.
@@ -65,18 +17,17 @@ export function sanitizePublicHttpsUrl(
 ): string | undefined {
   if (raw === undefined) return undefined;
   const trimmed = raw.trim();
-  if (trimmed === "" || !URL.canParse(trimmed)) return undefined;
-  const url = new URL(trimmed);
-  if (url.protocol !== "https:") return undefined;
-  if (url.username !== "" || url.password !== "") return undefined;
-  if (url.port !== "" && url.port !== "443") return undefined;
-  const host = url.hostname.toLowerCase();
-  if (host === "" || BLOCKED_HOSTNAMES.has(host)) return undefined;
-  if (BLOCKED_HOSTNAME_SUFFIXES.some((suffix) => host.endsWith(suffix))) {
+  if (trimmed === "") return undefined;
+  try {
+    return validatePublicUrl(trimmed, {
+      allowedProtocols: ["https:"],
+      allowCredentials: false,
+      allowNonDefaultPorts: false,
+      extraBlockedSuffixes: EXTRA_BLOCKED_HOSTNAME_SUFFIXES,
+    }).href;
+  } catch {
     return undefined;
   }
-  if (isBlockedIpLiteral(host)) return undefined;
-  return url.href;
 }
 
 /** Normalize a research citation for comparison before validating public HTTPS. */

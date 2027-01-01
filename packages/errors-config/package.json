@@ -15,6 +15,7 @@
     "./diagnostics": "./src/diagnostics.ts",
     "./scrub": "./src/scrub.ts",
     "./scrub-cases.json": "./contracts/scrub-cases.json",
+    "./ssrf": "./src/ssrf.ts",
     "./otel": "./src/otel.ts",
     "./testing": "./src/testing.ts"
   },

@@ -23,12 +23,12 @@ import {
   resolveDomainUrl,
 } from "./domain-resolvers.ts";
 import { buildFixtureOutcome } from "./fixture-presets.ts";
-import {
-  ssrfSafeFetch,
-  type DnsLookupFn,
-  type SafeFetchFn,
-  type SsrfFetchResult,
-} from "./ssrf-fetch.ts";
+import type {
+  DnsLookupFn,
+  SsrfFetchResult,
+  SsrfSafeFetchFn as SafeFetchFn,
+} from "@shepherdjerred/errors-config/ssrf";
+import { ssrfSafeFetch } from "./ssrf-fetch.ts";
 import { truncateText } from "./truncate.ts";
 import { resolveWaybackSnapshot } from "./wayback.ts";
 import type { ContentResolutionSource } from "@shepherdjerred/orange/server/store-category-types.ts";

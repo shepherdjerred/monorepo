@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { matchesAutoReadRule } from "./auto-read.ts";
 import { createFeedsPoller } from "./poller.ts";
-import type { SafeFetchOptions, SafeFetchResult } from "./ssrf.ts";
+import type {
+  SafeFetchOptions,
+  SafeFetchResult,
+} from "@shepherdjerred/errors-config/ssrf";
 import {
   buildStubUserFeedRecord,
   createNoopConsoleQueries,

@@ -1,9 +1,6 @@
+import type { SsrfFetchOptions } from "@shepherdjerred/errors-config/ssrf";
 import { describe, expect, test } from "vitest";
-import {
-  isBlockedIpAddress,
-  ssrfSafeFetch,
-  type SsrfFetchOptions,
-} from "./ssrf-fetch.ts";
+import { isBlockedIpAddress, ssrfSafeFetch } from "./ssrf-fetch.ts";
 
 const PUBLIC_IP = "93.184.215.14";
 

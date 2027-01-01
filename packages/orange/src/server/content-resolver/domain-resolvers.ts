@@ -9,7 +9,7 @@ import {
   WikipediaSummarySchema,
   YouTubeOembedSchema,
 } from "./domain-schemas.ts";
-import type { SafeFetchFn } from "./ssrf-fetch.ts";
+import type { SsrfSafeFetchFn as SafeFetchFn } from "@shepherdjerred/errors-config/ssrf";
 import { truncateText } from "./truncate.ts";
 
 const GITHUB_RESERVED_OWNERS = new Set([
