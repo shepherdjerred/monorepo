@@ -169,6 +169,32 @@ describe("search", () => {
       .toHaveFocus();
   });
 
+  test("asks for the name when Find me comes from the search", async () => {
+    mount();
+    await openSearch();
+    await type("find me");
+    await userEvent.click(inSearch("Find me"));
+    await userEvent.fill(
+      page.getByLabelText("Your Minecraft name, for Find me"),
+      "alexbuilder",
+    );
+    await userEvent.click(button("Save"));
+    await expect
+      .element(page.getByText("Remembered AlexBuilder"))
+      .toBeVisible();
+  });
+
+  test("opens the display settings from the search", async () => {
+    mount();
+    await openSearch();
+    await type("season");
+    await userEvent.click(inSearch("Display settings"));
+    await expect
+      .element(page.getByRole("combobox", { name: "Season" }))
+      .toBeVisible();
+    await expect.element(page.getByRole("searchbox")).toHaveValue("");
+  });
+
   test("gives the focus back when it closes", async () => {
     mount();
     await openSearch();

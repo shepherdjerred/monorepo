@@ -33,6 +33,9 @@ import { getStormWorldName } from "#src/worlds/storm-worlds.ts";
 const FROM_AFAR = { distance: 260, quiet: true };
 const CLOSE_UP = { distance: 90, quiet: true };
 
+/** The open search page. Each visit starts without what was typed before. */
+type Search = { readonly scope: Scope; readonly visit: number };
+
 function PhoneSettings({
   engine,
   actions,
@@ -86,14 +89,17 @@ export function PhoneFrame({
   searchSlot,
   readPlayersIn,
 }: FrameProps): React.JSX.Element {
-  const [scope, setScope] = useState<Scope | null>(null);
+  const [search, setSearch] = useState<Search | null>(null);
   const [deck, setDeck] = useState<Deck | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const searchButton = useRef<HTMLButtonElement>(null);
+  const openSearch = useCallback((scope: Scope) => {
+    setSearch((last) => ({ scope, visit: (last?.visit ?? 0) + 1 }));
+  }, []);
   const searchTarget = useRef<SearchTarget>({
     focus: () => {
-      setScope("all");
+      openSearch("all");
     },
     select: () => {
       // Opening the search page already starts it empty.
@@ -102,10 +108,10 @@ export function PhoneFrame({
 
   const askForName = useCallback(() => {
     flushSync(() => {
-      setScope("players");
+      openSearch("players");
     });
     nameInput.current?.focus();
-  }, []);
+  }, [openSearch]);
   const closeDeck = useCallback(() => {
     setDeck(null);
     searchButton.current?.focus();
@@ -164,7 +170,7 @@ export function PhoneFrame({
     onSetViewMode: engine.setViewMode,
     onMap,
     onShowSettings: () => {
-      setScope("view");
+      openSearch("view");
     },
   });
   const toast = <Toast message={actions.toastMessage} />;
@@ -172,7 +178,11 @@ export function PhoneFrame({
   return (
     <>
       {createPortal(
-        <GoBar buttonRef={searchButton} players={players} onShow={setScope} />,
+        <GoBar
+          buttonRef={searchButton}
+          players={players}
+          onShow={openSearch}
+        />,
         searchSlot,
       )}
       <main className="lmStage lmPhone" data-mock-preview={mockPreview}>
@@ -186,7 +196,7 @@ export function PhoneFrame({
               engine.setViewMode(otherView);
             },
           })}
-          onShow={setScope}
+          onShow={openSearch}
         />
         <div className="lmBottom">
           <div className="lmCorners">
@@ -224,11 +234,12 @@ export function PhoneFrame({
             />
           )}
         </div>
-        {scope === null ? toast : null}
+        {search === null ? toast : null}
       </main>
-      {scope === null ? null : (
+      {search === null ? null : (
         <FindPage
-          scope={scope}
+          key={search.visit}
+          scope={search.scope}
           dialogRef={dialog}
           maps={snapshot.maps}
           activeMapId={snapshot.activeMapId}
@@ -238,9 +249,12 @@ export function PhoneFrame({
           layers={snapshot.markerSets}
           actions={mapActions}
           defaultY={activeMap?.startPos.y ?? 65}
-          onChangeScope={setScope}
+          onChangeScope={(scope) => {
+            setSearch({ ...search, scope });
+          }}
           onClosed={() => {
-            setScope(null);
+            // Something may have opened it again since.
+            setSearch((now) => (now?.visit === search.visit ? null : now));
           }}
           onSwitchMap={onMap(actions.switchMap)}
           onFollowPlayer={onMap(actions.followPlayer)}
