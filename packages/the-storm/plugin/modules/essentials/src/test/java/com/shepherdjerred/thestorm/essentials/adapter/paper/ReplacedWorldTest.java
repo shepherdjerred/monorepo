@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
+import com.shepherdjerred.thestorm.core.world.ReplacedWorldData;
 import com.shepherdjerred.thestorm.core.world.WorldEntry;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqHomeStore;
 import com.shepherdjerred.thestorm.essentials.adapter.db.ReplacedWorldPlaces;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 final class ReplacedWorldTest {
   private static final Position OLD = new Position("skylands", 9.5, 90, 9.5, 0, 0);
   private static final Position FARM = new Position("world", 3.5, 5, 3.5, 0, 0);
+  private static final Position FAR = new Position("map2", 3.5, 5, 3.5, 0, 0);
   private static final UUID ALICE = new UUID(0, 10);
 
   @TempDir private Path directory;
@@ -62,16 +64,27 @@ final class ReplacedWorldTest {
     homes.set(ALICE, new Home(new PlaceName("sky"), OLD), 5).join();
     homes.set(ALICE, new Home(HomeRules.BED, OLD), 5).join();
     homes.set(ALICE, new Home(new PlaceName("farm"), FARM), 5).join();
+    // No such world is loaded here, and its home must stay.
+    homes.set(ALICE, new Home(new PlaceName("far"), FAR), 5).join();
 
-    var cleared = harness.database.write(sql -> ReplacedWorldPlaces.clear(sql, "skylands")).join();
+    var cleared =
+        harness
+            .database
+            .write(sql ->
+                ReplacedWorldPlaces.clear(
+                    sql, new ReplacedWorldData.Replaced("skylands", Optional.empty())))
+            .join();
 
     assertThat(cleared).isEqualTo(2);
-    assertThat(homes.homes(ALICE).join()).extracting(Home::position).containsExactly(FARM);
+    assertThat(homes.homes(ALICE).join())
+        .extracting(Home::position)
+        .containsExactlyInAnyOrder(FARM, FAR);
   }
 
   @Test
   void aRespawnLeftInTheReplacedWorldIsForgottenWhenThePlayerReturns() {
-    generated.loaded("skylands", new GeneratedWorlds.Generation("isles-v1-1", false));
+    generated.loaded(
+        "skylands", new GeneratedWorlds.Generation("isles-v1-1", false, new java.util.UUID(0, 2)));
     var skylands = harness.server.addSimpleWorld("skylands");
     var player = join();
     player.setRespawnLocation(new Location(skylands, 9, 90, 9), true);
@@ -83,7 +96,8 @@ final class ReplacedWorldTest {
 
   @Test
   void aBedInTheNewWorldIsKept() {
-    generated.loaded("skylands", new GeneratedWorlds.Generation("isles-v1-1", false));
+    generated.loaded(
+        "skylands", new GeneratedWorlds.Generation("isles-v1-1", false, new java.util.UUID(0, 2)));
     var skylands = harness.server.addSimpleWorld("skylands");
     var player = join();
     var homes = new JooqHomeStore(harness.database);

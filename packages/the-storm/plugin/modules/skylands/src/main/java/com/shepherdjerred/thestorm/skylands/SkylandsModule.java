@@ -65,7 +65,7 @@ public final class SkylandsModule implements StormModule {
         .loaded(
             world.getName(),
             new GeneratedWorlds.Generation(
-                config.generation(), config.terrain() == SkylandsFormat.LAYERED));
+                config.generation(), config.terrain() == SkylandsFormat.LAYERED, world.getUID()));
     context.services().provide(SkylandsWorld.class, new SkylandsWorld(world.getName()));
     opened
         .places()

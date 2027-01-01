@@ -14,11 +14,15 @@ import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateNetwork;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 final class ReplacedWorldGatesTest {
-  private static final UUID MAIN = new UUID(1, 1);
+  /** Stands for any other world. Nothing here says whether it is loaded, and nothing asks. */
+  private static final UUID OTHER = new UUID(1, 1);
+
   private static final UUID OLD_SKYLANDS = new UUID(1, 2);
   private static final UUID NEW_SKYLANDS = new UUID(1, 3);
   private static final StargateNetwork NETWORK =
@@ -26,32 +30,55 @@ final class ReplacedWorldGatesTest {
 
   @TempDir private Path directory;
 
-  @Test
-  void onlyTheGatesOfTheReplacedWorldGoAndOnlyOnce() {
-    try (var database = StormDatabase.open(directory.resolve("t.db"))) {
-      database.migrate("core", StormDatabase.class.getClassLoader());
-      database.migrate("mechanics", getClass().getClassLoader());
-      var store = new JooqStargateStore(database);
-      store.createNetwork(NETWORK).join();
-      var kept = gate(1, MAIN);
-      store.createGate(kept).join();
-      store.createGate(gate(2, OLD_SKYLANDS)).join();
+  private StormDatabase database;
+  private JooqStargateStore store;
 
-      assertThat(clear(database, List.of(MAIN, NEW_SKYLANDS))).isOne();
-      assertThat(store.load().join().gates()).containsExactly(kept);
-      assertThat(store.load().join().networks()).containsExactly(NETWORK);
-
-      // A later start leaves the gates of a world that is only absent for now alone.
-      assertThat(clear(database, List.of(NEW_SKYLANDS))).isZero();
-      assertThat(store.load().join().gates()).containsExactly(kept);
-    }
+  @BeforeEach
+  void open() {
+    database = StormDatabase.open(directory.resolve("t.db"));
+    database.migrate("core", StormDatabase.class.getClassLoader());
+    database.migrate("mechanics", getClass().getClassLoader());
+    store = new JooqStargateStore(database);
+    store.createNetwork(NETWORK).join();
+    store.createGate(gate(1, OTHER)).join();
   }
 
-  private static int clear(StormDatabase database, List<UUID> loaded) {
+  @AfterEach
+  void close() {
+    database.close();
+  }
+
+  @Test
+  void theFirstSwapKnowsNoOldIdAndDeletesNothing() {
+    store.createGate(gate(2, OLD_SKYLANDS)).join();
+
+    assertThat(start(1, NEW_SKYLANDS)).isZero();
+    assertThat(worlds()).containsExactlyInAnyOrder(OTHER, OLD_SKYLANDS);
+  }
+
+  @Test
+  void aSecondResetClearsOnlyTheRecordedWorld() {
+    start(1, OLD_SKYLANDS);
+    store.createGate(gate(2, OLD_SKYLANDS)).join();
+    store.createGate(gate(3, NEW_SKYLANDS)).join();
+    assertThat(start(1, OLD_SKYLANDS)).isZero();
+
+    assertThat(start(2, NEW_SKYLANDS)).isOne();
+    assertThat(worlds()).containsExactlyInAnyOrder(OTHER, NEW_SKYLANDS);
+    assertThat(store.load().join().networks()).containsExactly(NETWORK);
+    assertThat(start(2, NEW_SKYLANDS)).isZero();
+  }
+
+  private List<UUID> worlds() {
+    return store.load().join().gates().stream().map(Stargate::worldId).toList();
+  }
+
+  /** One server start with only Skylands loaded, so that every other world is missing. */
+  private int start(int reset, UUID world) {
     var generated = new GeneratedWorlds();
-    generated.loaded("skylands", new GeneratedWorlds.Generation("isles-v1-1", false));
+    generated.loaded("skylands", new GeneratedWorlds.Generation("isles-v1-" + reset, false, world));
     return new ReplacedWorldData(database, generated)
-        .clear("stargates", ReplacedWorldGates.outside(loaded))
+        .clear("stargates", ReplacedWorldGates::clear)
         .join();
   }
 
