@@ -35,11 +35,11 @@ final class DetailSamples {
         new DetailsWire.TownDetails(
             List.of(
                 new DetailsWire.Town(
-                    new DetailsWire.TownHeader(TOWN, "Exampleton", "town"),
+                    new DetailsWire.TownHeader(TOWN, "Exampleton", "town", 48),
                     List.of(new DetailsWire.TownMember(ALICE, "Alice", "owner")),
                     List.of(land)),
                 new DetailsWire.Town(
-                    new DetailsWire.TownHeader(CAMP, "Bob's Camp", "camp"),
+                    new DetailsWire.TownHeader(CAMP, "Bob's Camp", "camp", 9),
                     List.of(new DetailsWire.TownMember(BOB, "Bob", "owner")),
                     List.of())),
             List.of(new DetailsWire.Nation(NATION, "Example League", TOWN, List.of(TOWN))),

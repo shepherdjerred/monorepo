@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.stats.app;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.util.List;
 import java.util.Map;
@@ -71,8 +72,16 @@ public final class DetailsWire {
     }
   }
 
-  /** {@code kind} is town or camp. storm-stats refuses towns in historical custody. */
-  public record TownHeader(String townId, String name, String kind) {}
+  /**
+   * {@code kind} is town or camp. storm-stats refuses towns in historical custody. {@code
+   * claimLimit} is the most chunks it may hold; null leaves it out of the JSON, for a storm-stats
+   * that does not answer {@code townClaimLimits: true} and would refuse the event.
+   */
+  public record TownHeader(
+      String townId,
+      String name,
+      String kind,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Integer claimLimit) {}
 
   public record Town(
       @JsonUnwrapped TownHeader header, List<TownMember> members, List<TownLand> land) {

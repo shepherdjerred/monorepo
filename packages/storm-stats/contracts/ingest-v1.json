@@ -628,7 +628,14 @@
   "protectionDenialFields": ["action", "reason", "land", "count"],
   "gameCounterFields": ["key", "subkey", "world", "count"],
   "gameCounterTrackedFields": ["key", "since"],
-  "townDetailFields": ["townId", "name", "kind", "members", "land"],
+  "townDetailFields": [
+    "townId",
+    "name",
+    "kind",
+    "claimLimit",
+    "members",
+    "land"
+  ],
   "townMemberFields": ["playerUuid", "playerName", "role"],
   "townLandFields": ["world", "chunks"],
   "townChunkFields": ["x", "z"],

@@ -22,10 +22,12 @@ import com.shepherdjerred.thestorm.towns.domain.town.TownProblem;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRole;
 import java.time.Instant;
 import java.time.InstantSource;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.SplittableRandom;
 import java.util.UUID;
@@ -89,6 +91,27 @@ final class TownServiceTest {
         problems -> {
           throw new AssertionError("expected success, got " + problems);
         });
+  }
+
+  @Test
+  void theLimitSharedWithOtherModulesIsTheOneTheClaimCheckEnforces() {
+    var town = state.town(TOWN_A).orElseThrow();
+    state.replaceTown(town.withGovernorLevel(0).withBonusChunks(2));
+    online.put(OWNER, 1);
+    var mainThread = new ArrayDeque<Runnable>();
+
+    var limits = service.claimLimits(mainThread::add).current();
+    assertThat(limits).isNotDone();
+    mainThread.remove().run();
+
+    int limit = Objects.requireNonNull(limits.join().get(TOWN_A));
+    // The stored level is out of date and the staff grant is on top of the owner's live level.
+    assertThat(limit).isEqualTo(Fixtures.claimPolicy().limits().forLevel(1) + 2);
+    while (state.claimCount(TOWN_A) < limit) {
+      ok(service.claim(OWNER, chunk(state.claimCount(TOWN_A), 0)));
+      store.succeed();
+    }
+    assertThat(service.claim(OWNER, chunk(limit, 0))).isInstanceOf(Result.Err.class);
   }
 
   @Test

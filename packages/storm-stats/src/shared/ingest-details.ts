@@ -54,11 +54,16 @@ export const TownLandSchema = z.strictObject({
   chunks: z.array(TownChunkSchema).min(1),
 });
 
-/** Towns in historical custody are never sent, so `heritage` is refused. */
+/**
+ * Towns in historical custody are never sent, so `heritage` is refused.
+ * `claimLimit` is the most chunks the game lets it hold now. It is sent only
+ * once the capability endpoint answers `townClaimLimits: true`.
+ */
 export const TownDetailSchema = z.strictObject({
   townId: UuidSchema,
   name: z.string().min(1).max(80),
   kind: z.enum(["town", "camp"]),
+  claimLimit: z.number().int().nonnegative().optional(),
   members: z.array(TownMemberSchema),
   land: z.array(TownLandSchema),
 });

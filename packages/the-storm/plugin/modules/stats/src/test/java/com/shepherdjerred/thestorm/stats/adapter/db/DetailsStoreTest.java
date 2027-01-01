@@ -92,7 +92,7 @@ final class DetailsStoreTest {
     var member = new DetailsWire.TownMember(ALICE.toString(), "Alice", "owner");
     var town =
         new DetailsWire.Town(
-            new DetailsWire.TownHeader(BOB.toString(), "Exampleton", "town"),
+            new DetailsWire.TownHeader(BOB.toString(), "Exampleton", "town", null),
             List.of(member),
             List.of());
     var rows =
@@ -128,7 +128,7 @@ final class DetailsStoreTest {
     var town =
         new DetailsWire.Town(
             new DetailsWire.TownHeader(
-                ALICE.toString(), "x".repeat(DetailsStore.MAX_EVENT_BYTES), "town"),
+                ALICE.toString(), "x".repeat(DetailsStore.MAX_EVENT_BYTES), "town", null),
             List.of(),
             List.of());
     var row = new Row<>("towns", new DetailsWire.TownDetails(List.of(town), List.of(), null));

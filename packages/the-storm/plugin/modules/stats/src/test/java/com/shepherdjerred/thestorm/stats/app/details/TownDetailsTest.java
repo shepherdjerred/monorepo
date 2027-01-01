@@ -48,7 +48,10 @@ final class TownDetailsTest {
     var towns = mock(TownAnalyticsRead.class);
     when(towns.roster())
         .thenReturn(CompletableFuture.completedFuture(new Roster(settlements, nations, RECORDING)));
-    return new TownDetails(towns, () -> CompletableFuture.completedFuture(NAMES));
+    return new TownDetails(
+        towns,
+        () -> CompletableFuture.completedFuture(NAMES),
+        () -> CompletableFuture.completedFuture(Map.of(TOWN, 48)));
   }
 
   private static List<Object> read(TownDetails details, int stream) {
@@ -91,7 +94,7 @@ final class TownDetailsTest {
             new DetailsWire.TownDetails(
                 List.of(
                     new DetailsWire.Town(
-                        new DetailsWire.TownHeader(TOWN.toString(), "Exampleton", "town"),
+                        new DetailsWire.TownHeader(TOWN.toString(), "Exampleton", "town", 48),
                         List.of(new DetailsWire.TownMember(ALICE.toString(), "Alice", "owner")),
                         List.of(
                             new DetailsWire.TownLand(
@@ -102,7 +105,7 @@ final class TownDetailsTest {
                             new DetailsWire.TownLand(
                                 "world", List.of(new DetailsWire.TownChunk(3, 0))))),
                     new DetailsWire.Town(
-                        new DetailsWire.TownHeader(CAMP.toString(), "Bob's Camp", "camp"),
+                        new DetailsWire.TownHeader(CAMP.toString(), "Bob's Camp", "camp", null),
                         List.of(new DetailsWire.TownMember(BOB.toString(), "Bob", "owner")),
                         List.of())),
                 List.of(

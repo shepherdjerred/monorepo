@@ -20,6 +20,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 
 /** Towns, camps and nations: members, land, and claims and joins per day. */
 public final class TownDetails {
@@ -30,11 +31,16 @@ public final class TownDetails {
 
   private final TownAnalyticsRead towns;
   private final Supplier<CompletableFuture<Map<UUID, String>>> names;
+  private final Supplier<CompletableFuture<Map<UUID, Integer>>> limits;
 
+  /** {@code limits} are the claim limits to send, empty while storm-stats does not take them. */
   public TownDetails(
-      TownAnalyticsRead towns, Supplier<CompletableFuture<Map<UUID, String>>> names) {
+      TownAnalyticsRead towns,
+      Supplier<CompletableFuture<Map<UUID, String>>> names,
+      Supplier<CompletableFuture<Map<UUID, Integer>>> limits) {
     this.towns = towns;
     this.names = names;
+    this.limits = limits;
   }
 
   public List<DetailStream<?>> streams() {
@@ -48,10 +54,17 @@ public final class TownDetails {
   }
 
   private CompletableFuture<List<Row<DetailsWire.TownDetails>>> readTowns() {
-    return towns
-        .roster()
-        .thenCombine(
-            names.get(), (roster, known) -> List.of(new Row<>("towns", details(roster, known))));
+    // The limits arrive on the main thread, so the roster comes last and is put together off it.
+    return limits
+        .get()
+        .thenCompose(most ->
+            names
+                .get()
+                .thenCompose(known ->
+                    towns
+                        .roster()
+                        .thenApply(
+                            roster -> List.of(new Row<>("towns", details(roster, known, most))))));
   }
 
   private CompletableFuture<List<Row<DetailsWire.TownDay>>> readDays() {
@@ -65,11 +78,12 @@ public final class TownDetails {
         .toList();
   }
 
-  private static DetailsWire.TownDetails details(Roster roster, Map<UUID, String> names) {
+  private static DetailsWire.TownDetails details(
+      Roster roster, Map<UUID, String> names, Map<UUID, Integer> limits) {
     var listed = listed(roster);
     var ids = listed.stream().map(town -> town.header().townId()).toList();
     return new DetailsWire.TownDetails(
-        listed.stream().map(town -> town(town, names)).toList(),
+        listed.stream().map(town -> town(town, names, limits.get(town.header().townId()))).toList(),
         roster.nations().stream()
             .filter(nation -> nation.townIds().stream().anyMatch(ids::contains))
             .map(nation -> nation(nation, ids))
@@ -77,7 +91,8 @@ public final class TownDetails {
         roster.joinsSince().toString());
   }
 
-  private static DetailsWire.Town town(Settlement town, Map<UUID, String> names) {
+  private static DetailsWire.Town town(
+      Settlement town, Map<UUID, String> names, @Nullable Integer limit) {
     // Stats never shows unknown players, so a member without a name is left out.
     var members = new ArrayList<DetailsWire.TownMember>();
     for (var member : town.members()) {
@@ -94,7 +109,7 @@ public final class TownDetails {
     }
     return new DetailsWire.Town(
         new DetailsWire.TownHeader(
-            town.header().townId().toString(), town.header().name(), town.header().kind()),
+            town.header().townId().toString(), town.header().name(), town.header().kind(), limit),
         members,
         worlds.entrySet().stream()
             .map(world -> new DetailsWire.TownLand(world.getKey(), world.getValue()))

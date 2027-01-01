@@ -61,6 +61,7 @@ export function registerIngestCapabilities(
         arenaRunDetails: true,
         townVisits: true,
         sharedPlay: true,
+        townClaimLimits: true,
       },
       200,
       {

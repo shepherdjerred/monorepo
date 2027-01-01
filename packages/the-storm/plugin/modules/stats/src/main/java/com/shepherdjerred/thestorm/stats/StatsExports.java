@@ -21,10 +21,13 @@ import com.shepherdjerred.thestorm.stats.app.details.MiningAndShopDetails;
 import com.shepherdjerred.thestorm.stats.app.details.SeasonalDetails;
 import com.shepherdjerred.thestorm.stats.app.details.SkillDetails;
 import com.shepherdjerred.thestorm.stats.app.details.TownDetails;
+import com.shepherdjerred.thestorm.towns.app.TownClaimLimits;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -74,7 +77,8 @@ final class StatsExports implements AutoCloseable {
                         read,
                         () ->
                             NameFallbacks.read(
-                                service.store(), ports.nameSources(), context.logger()))
+                                service.store(), ports.nameSources(), context.logger()),
+                        claimLimits(context, service))
                     .streams())
             .orElseGet(List::of);
     return Stream.of(
@@ -87,6 +91,24 @@ final class StatsExports implements AutoCloseable {
             new SeasonalDetails().streams())
         .<DetailStream<?>>flatMap(List::stream)
         .toList();
+  }
+
+  /** Empty until storm-stats says it takes them. One yes is enough, as for the insights. */
+  private static Supplier<CompletableFuture<Map<UUID, Integer>>> claimLimits(
+      ModuleContext context, StatsService service) {
+    var limits = context.services().require(TownClaimLimits.class);
+    var supported = new AtomicBoolean();
+    return () -> {
+      var ready =
+          supported.get()
+              ? CompletableFuture.completedFuture(true)
+              : service.supports(StatsTransport::supportsTownClaimLimits);
+      return ready.thenCompose(yes -> {
+        if (!yes) return CompletableFuture.completedFuture(Map.of());
+        supported.set(true);
+        return limits.current();
+      });
+    };
   }
 
   // Confirm receiver support once so transient failures do not disable local queueing.
