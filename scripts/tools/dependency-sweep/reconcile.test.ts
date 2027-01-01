@@ -263,6 +263,73 @@ test("a newer Bun release needs matching registry integrity when replacing a has
   expect(verified.counts.superseded).toBe(1);
 });
 
+test("a group verifies each package's new version and integrity independently", async () => {
+  const first = `sha512-${"A".repeat(86)}==`;
+  const second = `sha512-${"B".repeat(85)}Q==`;
+  const input = snapshot({
+    ...candidate,
+    targets: [
+      { ...target, digest: second },
+      {
+        ...target,
+        packageName: "plugin",
+        targetVersion: "1.0.0",
+        digest: first,
+      },
+    ],
+  });
+  const workspace = {
+    name: "@example/wiki",
+    dependencies: { "astro-mermaid": "^2.1.0", plugin: "^1.0.0" },
+  };
+  const read = tree({
+    "package.json": "{}",
+    [filePath]: JSON.stringify(workspace),
+    "bun.lock": JSON.stringify({
+      lockfileVersion: 2,
+      workspaces: { "": {}, "packages/wiki": workspace },
+      packages: {
+        "astro-mermaid": ["astro-mermaid@2.2.2", "", {}, first],
+        plugin: ["plugin@1.0.1", "", {}, second],
+      },
+    }),
+  });
+  const check = (replacements: unknown) =>
+    reconcile(input, read, {
+      baseSha,
+      decisions: {
+        wiki: {
+          status: "superseded",
+          evidence: "Verified both releases",
+          replacements,
+        },
+      },
+    });
+  const pins = {
+    "astro-mermaid": {
+      replacementVersion: "2.2.2",
+      replacementIntegrity: first,
+    },
+    plugin: { replacementVersion: "1.0.1", replacementIntegrity: second },
+  };
+  const matched = await check(pins);
+  expect(matched.counts.superseded).toBe(1);
+  const wrong = await check({
+    ...pins,
+    plugin: { ...pins.plugin, replacementIntegrity: first },
+  });
+  expect(wrong.rows[0]?.errors?.[0]).toContain("integrity differs");
+  await expect(check({ plugin: pins.plugin })).rejects.toThrow(
+    "Replacement names",
+  );
+  await expect(check({ ...pins, typo: pins.plugin })).rejects.toThrow(
+    "Replacement names",
+  );
+  await expect(
+    check({ ...pins, plugin: { replacementVersion: "1.0.1" } }),
+  ).rejects.toThrow("Invalid replacement");
+});
+
 test("an early advisory needs applicability evidence even if the lock matches", async () => {
   const input = snapshot({
     ...candidate,

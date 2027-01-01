@@ -10,6 +10,13 @@ import { z } from "zod";
 import { verifier } from "./verify.ts";
 
 const evidence = z.string().trim().min(1);
+const Replacement = z.strictObject({
+  replacementVersion: z.string().regex(/^\d+\.\d+\.\d+$/u),
+  replacementIntegrity: z
+    .string()
+    .regex(/^sha512-[A-Za-z0-9+/]{85}[AQgw]==$/u)
+    .optional(),
+});
 const Decision = z.union([
   z.strictObject({
     status: z.literal("held"),
@@ -29,14 +36,12 @@ const Decision = z.union([
   z.strictObject({
     status: z.literal("superseded"),
     evidence,
-    replacementVersion: z
-      .string()
-      .regex(/^\d+\.\d+\.\d+$/u)
-      .optional(),
-    replacementIntegrity: z
-      .string()
-      .regex(/^sha512-[A-Za-z0-9+/]{85}[AQgw]==$/u)
-      .optional(),
+    ...Replacement.partial().shape,
+  }),
+  z.strictObject({
+    status: z.literal("superseded"),
+    evidence,
+    replacements: z.record(z.string(), Replacement),
   }),
 ]);
 type Decision = z.infer<typeof Decision>;
@@ -143,10 +148,15 @@ function reviewedImage(
 // Check a newly aged version against every original workspace and lock.
 function reviewedTarget(
   target: RenovateTarget,
-  decision: Decision | undefined,
+  decision: Extract<Decision, { status: "superseded" }>,
 ) {
-  if (decision?.status !== "superseded") return target;
-  const { replacementVersion, replacementIntegrity } = decision;
+  const pin =
+    "replacements" in decision
+      ? decision.replacements[target.packageName]
+      : decision;
+  if (pin === undefined)
+    throw new Error(`Missing replacement for ${target.packageName}`);
+  const { replacementVersion, replacementIntegrity } = pin;
   if (replacementVersion === undefined) {
     if (replacementIntegrity !== undefined)
       throw new Error(`Invalid replacement for ${target.packageName}`);
@@ -167,6 +177,26 @@ function reviewedTarget(
   )
     throw new Error(`Invalid replacement for ${target.packageName}`);
   return replacement;
+}
+
+function reviewedTargets(
+  candidate: RankedRenovateUpdate,
+  decision: Decision | undefined,
+  scannedAt: string,
+) {
+  if (decision?.status !== "superseded") {
+    return reviewedImage(candidate, decision, scannedAt);
+  }
+  if ("replacements" in decision) {
+    const names = new Set(candidate.targets.map((t) => t.packageName));
+    const provided = Object.keys(decision.replacements);
+    if (
+      provided.length !== names.size ||
+      provided.some((name) => !names.has(name))
+    )
+      throw new Error(`Replacement names differ from ${candidate.id}`);
+  }
+  return candidate.targets.map((target) => reviewedTarget(target, decision));
 }
 
 export async function reconcile(
@@ -190,8 +220,7 @@ export async function reconcile(
     if (!needsReview(candidate)) continue;
     const checks: Check[] = [];
     const decision = decisionMap.get(candidate.id);
-    for (const original of reviewedImage(candidate, decision, scannedAt)) {
-      const target = reviewedTarget(original, decision);
+    for (const target of reviewedTargets(candidate, decision, scannedAt)) {
       const errors = await check(target);
       if (
         decision === undefined &&
