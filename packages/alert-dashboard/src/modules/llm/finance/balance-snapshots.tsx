@@ -16,7 +16,7 @@ import { formatUsd, providerTitle } from "#modules/llm/presentation.ts";
 import {
   BalanceSnapshotInputSchema,
   type BalanceSnapshot,
-} from "#modules/llm/schema.ts";
+} from "./snapshot-details.ts";
 
 const SNAPSHOT_SOURCES = {
   console: "Provider console",

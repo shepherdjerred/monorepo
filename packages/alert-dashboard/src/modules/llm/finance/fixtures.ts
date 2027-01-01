@@ -4,7 +4,7 @@ import { systemClock } from "#shared/time";
 import {
   BalanceSnapshotInputSchema,
   type BalanceSnapshot,
-} from "#modules/llm/schema.ts";
+} from "./snapshot-details.ts";
 
 export function registerFixtureBalanceSnapshots(app: Hono): void {
   const snapshots = new Map<string, BalanceSnapshot>();

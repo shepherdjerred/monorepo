@@ -13,9 +13,9 @@ import {
 } from "#modules/llm/api.ts";
 import {
   BalanceSnapshotSchema,
-  OpenAiComplimentarySchema,
   type BalanceSnapshotInput,
-} from "#modules/llm/schema.ts";
+} from "./snapshot-details.ts";
+import { OpenAiComplimentarySchema } from "#modules/llm/schema.ts";
 
 export const llmFinanceKeys = {
   balanceSnapshots: () => [...llmQueryKeys.all, "balance-snapshots"] as const,

@@ -1,12 +1,14 @@
 import { z } from "zod";
 
-export const BalanceSnapshotSourceSchema = z.enum([
+import { ProviderSchema } from "#modules/llm/schema.ts";
+
+const BalanceSnapshotSourceSchema = z.enum([
   "console",
   "statement",
   "provider_api",
 ]);
 
-export const SnapshotDetailsShape = {
+const SnapshotDetailsShape = {
   account_id: z.string().trim().min(1).max(200),
   observed_at: z.iso.datetime(),
   balance_usd: z.number().nonnegative(),
@@ -28,3 +30,16 @@ export const SnapshotDetailsShape = {
     )
     .nullish(),
 };
+export const BalanceSnapshotInputSchema = z.strictObject({
+  provider: ProviderSchema,
+  ...SnapshotDetailsShape,
+});
+export type BalanceSnapshotInput = z.infer<typeof BalanceSnapshotInputSchema>;
+
+export const BalanceSnapshotSchema = BalanceSnapshotInputSchema.extend({
+  id: z.uuid(),
+  source: BalanceSnapshotSourceSchema,
+  estimate_usd: z.number().nullable(),
+  difference_usd: z.number().nullable(),
+}).strip();
+export type BalanceSnapshot = z.infer<typeof BalanceSnapshotSchema>;

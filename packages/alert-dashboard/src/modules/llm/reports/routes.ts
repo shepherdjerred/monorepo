@@ -12,8 +12,8 @@ import {
   UpdateKeyRequestSchema,
   UpdatePlanRequestSchema,
 } from "#modules/llm/reports/query-schema.ts";
+import { BalanceSnapshotInputSchema } from "#modules/llm/finance/snapshot-details.ts";
 import {
-  BalanceSnapshotInputSchema,
   NonEmptyTextSchema,
   OpenAiComplimentarySchema,
   ProviderSchema,
