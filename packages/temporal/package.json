@@ -112,7 +112,7 @@
     "@trpc/client": "^11.18.0",
     "@types/sanitize-html": "^2.16.1",
     "age-encryption": "0.3.1",
-    "ai": "7.0.186",
+    "ai": "7.0.187",
     "cron-parser": "^5.5.0",
     "csv-parse": "^7.0.1",
     "fast-xml-parser": "5.12.1",

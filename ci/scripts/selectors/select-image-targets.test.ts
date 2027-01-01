@@ -860,7 +860,7 @@ describe("patch attribution", () => {
 
   test("a patch for a dep outside every image closure selects nothing", async () => {
     expect(
-      await select(["patches/@astrojs%2Finternal-helpers@0.13.2.patch"]),
+      await select(["patches/@astrojs%2Finternal-helpers@0.13.3.patch"]),
     ).toEqual([]);
   });
 

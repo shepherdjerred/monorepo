@@ -338,7 +338,7 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "sharp": "0.35.6",
-    "stylelint": "18.1.0",
+    "stylelint": "18.2.0",
     "stylelint-config-recommended": "19.1.0",
     "tsrs": "7.1.0",
     "typescript": "^6.0.3",
@@ -365,14 +365,14 @@
     "satteri": "0.11.7",
     "tar": "8.2.2",
     "ws": "8.23.4",
-    "effect": "3.22.5"
+    "effect": "3.22.6"
   },
   "trustedDependencies": [],
   "patchedDependencies": {
     "bun-types@1.5.0": "patches/bun-types@1.5.0.patch",
     "@lng2004/node-datachannel@0.32.3-20260815.5": "patches/@lng2004%2Fnode-datachannel@0.32.3-20260815.5.patch",
     "mineflayer@4.39.0": "patches/mineflayer@4.39.0.patch",
-    "@astrojs/internal-helpers@0.13.2": "patches/@astrojs%2Finternal-helpers@0.13.2.patch",
+    "@astrojs/internal-helpers@0.13.3": "patches/@astrojs%2Finternal-helpers@0.13.3.patch",
     "markdown-it@14.5.0": "patches/markdown-it@14.5.0.patch",
     "@spectrum-ts/core@12.16.0": "patches/@spectrum-ts%2Fcore@12.16.0.patch",
     "@spectrum-ts/imessage@12.16.0": "patches/@spectrum-ts%2Fimessage@12.16.0.patch"
