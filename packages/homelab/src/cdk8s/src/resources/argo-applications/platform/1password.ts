@@ -156,6 +156,7 @@ export function createOnePasswordConnectWorkload(chart: Chart): void {
               name: "connect-api",
               image: `docker.io/1password/connect-api:${catalogPin("1password/connect-api")}`,
               imagePullPolicy: "IfNotPresent",
+              ports: [{ name: "http", containerPort: 8080 }],
               securityContext,
               resources: containerResources,
               env: [
@@ -192,6 +193,7 @@ export function createOnePasswordConnectWorkload(chart: Chart): void {
               name: "connect-sync",
               image: `docker.io/1password/connect-sync:${catalogPin("1password/connect-sync")}`,
               imagePullPolicy: "IfNotPresent",
+              ports: [{ name: "http", containerPort: 8081 }],
               securityContext,
               resources: containerResources,
               env: [

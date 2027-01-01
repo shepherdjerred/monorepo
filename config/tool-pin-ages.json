@@ -240,6 +240,12 @@
       "adopted": "2026-08-25T09:03:59.000Z",
       "source": "https://github.com/yannh/kubeconform/releases/tag/v0.8.0"
     },
+    "kube-linter": {
+      "version": "0.8.3",
+      "released": "2026-03-10T13:17:40.000Z",
+      "adopted": "2027-01-01T08:11:22.578Z",
+      "source": "https://github.com/stackrox/kube-linter/releases/tag/v0.8.3"
+    },
     "aqua:prometheus/prometheus": {
       "version": "3.17.0",
       "released": "2026-12-11T09:08:54.000Z",
@@ -322,11 +328,8 @@
     "mise-lock:python": {
       "version": "3.15.2+20261201",
       "released": "2026-12-01T17:37:37.000Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://github.com/astral-sh/python-build-standalone/releases/tag/20261201",
-      "exception": {
-        "kind": "targeted"
-      }
+      "adopted": "2027-01-01T08:11:22.578Z",
+      "source": "https://github.com/astral-sh/python-build-standalone/releases/tag/20261201"
     },
     "gradle-linter:errorprone": {
       "version": "2.53.0",
@@ -378,6 +381,27 @@
       "released": "2026-11-21T00:03:56.000Z",
       "adopted": "2026-12-28T20:25:34.059Z",
       "source": "https://plugins.gradle.org/m2/com/diffplug/spotless/spotless-plugin-gradle/8.12.0/spotless-plugin-gradle-8.12.0.pom"
+    },
+    "docker:storm-forum/php": {
+      "version": "8.6.1-fpm-bookworm@sha256:fe7829b20fac2aa8cf4465eb1f8405f786ed6d597fba7e53040c0c74de3225fd",
+      "released": "2026-12-19T10:12:18.162Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://hub.docker.com/v2/repositories/library/php/tags/8.6.1-fpm-bookworm",
+      "exception": {
+        "kind": "targeted"
+      }
+    },
+    "ci-image:pwsh": {
+      "version": "7.7.0",
+      "released": "2026-11-10T20:18:47.000Z",
+      "adopted": "2026-12-31T01:24:05.079Z",
+      "source": "https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0"
+    },
+    "ci-image:psscriptanalyzer": {
+      "version": "1.25.0",
+      "released": "2026-03-20T19:39:32.000Z",
+      "adopted": "2026-12-31T01:24:05.079Z",
+      "source": "https://github.com/PowerShell/PSScriptAnalyzer/releases/tag/1.25.0"
     },
     "npm:@astrojs/compiler-rs": {
       "version": "0.5.3",
@@ -468,27 +492,6 @@
       "released": "2025-02-04T05:52:40.240Z",
       "adopted": "2026-12-28T20:25:34.059Z",
       "source": "https://api.nuget.org/v3/registration5-gz-semver2/xamlstyler.console/3.2501.8.json"
-    },
-    "docker:storm-forum/php": {
-      "version": "8.6.1-fpm-bookworm@sha256:fe7829b20fac2aa8cf4465eb1f8405f786ed6d597fba7e53040c0c74de3225fd",
-      "released": "2026-12-19T10:12:18.162Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://hub.docker.com/v2/repositories/library/php/tags/8.6.1-fpm-bookworm",
-      "exception": {
-        "kind": "targeted"
-      }
-    },
-    "ci-image:pwsh": {
-      "version": "7.7.0",
-      "released": "2026-11-10T20:18:47.000Z",
-      "adopted": "2026-12-31T01:24:05.079Z",
-      "source": "https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0"
-    },
-    "ci-image:psscriptanalyzer": {
-      "version": "1.25.0",
-      "released": "2026-03-20T19:39:32.000Z",
-      "adopted": "2026-12-31T01:24:05.079Z",
-      "source": "https://github.com/PowerShell/PSScriptAnalyzer/releases/tag/1.25.0"
     },
     "catalog:bluemap/archive-cli": {
       "version": "5.28",

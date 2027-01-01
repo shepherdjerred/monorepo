@@ -1605,7 +1605,7 @@
     "packages/homelab/src/cdk8s/src/resources/argo-applications/observability/prometheus.ts#createPrometheusApp": 312,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/platform/argocd.ts#createArgoCdApp": 203,
     "packages/homelab/src/cdk8s/src/resources/ci-ram-pool.ts#createCiRamPool": 201,
-    "packages/homelab/src/cdk8s/src/resources/media/plex.ts#createPlexDeployment": 259,
+    "packages/homelab/src/cdk8s/src/resources/media/plex.ts#createPlexDeployment": 257,
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/prometheus.ts#createPrometheusMonitoring": 275,
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/homeassistant.ts#getUncategorizedHomeAssistantRuleGroups": 304,
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/platform/resource-monitoring.ts#getResourceMonitoringRuleGroups": 347,

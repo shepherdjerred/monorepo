@@ -103,6 +103,19 @@
         "!src/cdk8s/node_modules/**",
         "!src/cdk8s/dist/**"
       ]
+    },
+    // kube-linter security and best-practice validation of the cdk8s synth
+    // output. Ordered after the synth (like check:kubeconform) so it reads the
+    // final, patched dist/.
+    "check:kube-linter": {
+      "dependsOn": ["@homelab/cdk8s#build"],
+      "inputs": [
+        ".kube-linter.yaml",
+        "scripts/check-kube-linter.ts",
+        "src/cdk8s/**",
+        "!src/cdk8s/node_modules/**",
+        "!src/cdk8s/dist/**"
+      ]
     }
   }
 }

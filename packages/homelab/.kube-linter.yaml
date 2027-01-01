@@ -1,6 +1,4 @@
 checks:
   exclude:
-    # not useful - most containers don't set explicit CPU requests
-    - "unset-cpu-requirements"
-    # not useful - most containers don't set explicit memory limits
+    # not useful - some containers intentionally omit memory limits to avoid OOM-kills
     - "unset-memory-requirements"

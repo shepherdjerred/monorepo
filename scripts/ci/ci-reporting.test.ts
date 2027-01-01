@@ -519,6 +519,7 @@ const HOMELAB_VITEST_ARGS = [
   "scripts/network-policy/open-namespace.test.ts",
   "scripts/network-policy/restart-plan.test.ts",
   "scripts/check-docker-images.test.ts",
+  "scripts/check-kube-linter.test.ts",
   "scripts/restore-verification/verify-attachments.test.ts",
   "scripts/seaweedfs/crypt-v2-preflight.test.ts",
 ] as const;

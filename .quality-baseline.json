@@ -1598,7 +1598,6 @@
     },
     "packages/homelab/.kube-linter.yaml": {
       "builtin-checks default-only": "legacy: unreviewed",
-      "exclude unset-cpu-requirements": "most containers set no explicit CPU request",
       "exclude unset-memory-requirements": "most containers set no explicit memory limit"
     },
     "packages/homelab/oxlint.config.ts": {

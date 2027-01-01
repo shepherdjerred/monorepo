@@ -1,6 +1,7 @@
 import { ApiObject, Duration, JsonPatch, Size, type Chart } from "cdk8s";
 import {
   Cpu,
+  type Deployment,
   DeploymentStrategy,
   EnvValue,
   PercentOrAbsolute,
@@ -9,7 +10,6 @@ import {
 } from "cdk8s-plus-31";
 import {
   IntOrString,
-  KubePodDisruptionBudget,
   KubeService,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
@@ -256,9 +256,7 @@ export function createLlmGatewayDeployment(
     },
   );
 
-  ApiObject.of(webService.deployment).addJsonPatch(
-    JsonPatch.replace("/spec/replicas", LLM_GATEWAY_REPLICAS),
-  );
+  applyLlmGatewayScaling(webService.deployment);
 
   const serverContainer = webService.deployment.containers[0];
   if (serverContainer === undefined || caVolume === undefined) {
@@ -277,12 +275,34 @@ export function createLlmGatewayDeployment(
   return webService;
 }
 
+function applyLlmGatewayScaling(deployment: Deployment) {
+  ApiObject.of(deployment).addJsonPatch(
+    JsonPatch.replace("/spec/replicas", LLM_GATEWAY_REPLICAS),
+    JsonPatch.add("/spec/template/spec/affinity", {
+      podAntiAffinity: {
+        preferredDuringSchedulingIgnoredDuringExecution: [
+          {
+            weight: 100,
+            podAffinityTerm: {
+              labelSelector: { matchLabels: { app: "llm-gateway" } },
+              topologyKey: "kubernetes.io/hostname",
+            },
+          },
+        ],
+      },
+    }),
+  );
+}
+
 function createLlmGatewayPdb(chart: Chart) {
-  new KubePodDisruptionBudget(chart, "llm-gateway-pdb", {
+  new ApiObject(chart, "llm-gateway-pdb", {
+    apiVersion: "policy/v1",
+    kind: "PodDisruptionBudget",
     metadata: { name: "llm-gateway" },
     spec: {
-      minAvailable: IntOrString.fromNumber(1),
+      minAvailable: 1,
       selector: { matchLabels: { app: "llm-gateway" } },
+      unhealthyPodEvictionPolicy: "AlwaysAllow",
     },
   });
 }
