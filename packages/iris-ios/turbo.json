@@ -1,0 +1,23 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "lint": {
+      "inputs": [
+        "**/*.swift",
+        ".swiftlint.yml",
+        "$TURBO_ROOT$/packages/swift-config/.swiftlint.base.yml"
+      ]
+    },
+    "typecheck": {
+      "inputs": [
+        "project.yml",
+        "Version.xcconfig",
+        "{App,ShareExtension}/**/*.{plist,entitlements,xcprivacy}",
+        ".swiftlint.yml",
+        "$TURBO_ROOT$/scripts/checks/apple/check-apple-project.ts",
+        "package.json"
+      ]
+    }
+  }
+}

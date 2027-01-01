@@ -83,11 +83,15 @@ Every declarative Apple resource across the monorepo is defined in
 [`packages/homelab/src/apple-apps.json`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/apple-apps.json)
 and validated at load time by Zod schemas in
 [`apple-apps-schemas.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/apple-apps-schemas.ts).
-The registry covers all five Apple-shipping packages (`tasks-for-obsidian`,
-`tasknotes-macos`, `hkctl`, `macos-machine-vitals`, and
-`scout-for-lol/packages/desktop`), spanning ten Bundle IDs, team devices,
-capabilities, App Groups, iCloud containers,
-TestFlight groups and testers, age ratings, and Xcode Cloud workflows.
+The registry separates app identities from team identities. Iris and Facet
+share one TestFlight tester, but each app controls its own group memberships.
+Apple lists a tester's memberships across the team. The provider filters those
+memberships by app so a change to Iris preserves access to Facet.
+
+Apple assigns the app ID during registration. Xcode assigns the product and
+workflow IDs when the repository connects. The registry can describe the
+workflow before that connection exists. Each stack generates resources only
+when their required IDs are available.
 
 A central registry only stays trustworthy if application source cannot drift
 away from it.

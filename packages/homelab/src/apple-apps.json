@@ -46,7 +46,13 @@
   "cloudkitKeys": [],
   "cloudkitTokens": [],
   "cloudkitSubscriptions": [],
-  "pushKeys": [],
+  "pushKeys": [
+    {
+      "key": "iris",
+      "name": "Iris APNs",
+      "onepasswordItemTitle": "iris-apns"
+    }
+  ],
   "signInKeys": [],
   "serviceIds": [],
   "websitePushIds": [],
@@ -169,6 +175,30 @@
           "importId": "CU5U2GN3KC/HOMEKIT"
         }
       ],
+      "appGroups": [],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "iris_ios",
+      "package": "packages/iris-ios",
+      "target": "Iris",
+      "identifier": "red.sjer.iris",
+      "name": "Iris",
+      "platform": "UNIVERSAL",
+      "capabilities": [{ "type": "PUSH_NOTIFICATIONS" }],
+      "appGroups": [],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "iris_ios_share_extension",
+      "package": "packages/iris-ios",
+      "target": "IrisShareExtension",
+      "identifier": "red.sjer.iris.ShareExtension",
+      "name": "Iris Share Extension",
+      "platform": "UNIVERSAL",
+      "capabilities": [],
       "appGroups": [],
       "icloudContainers": [],
       "portalCapabilities": []
@@ -300,6 +330,103 @@
               "pullRequestStartCondition": null,
               "scheduledStartCondition": null,
               "tagStartCondition": null
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "iris_ios",
+      "bundleIdKey": "iris_ios",
+      "primaryLocale": "en-US",
+      "portalApp": {
+        "name": "Iris",
+        "sku": "red.sjer.iris",
+        "platform": "IOS",
+        "primaryLocale": "en-US",
+        "version": "1.0"
+      },
+      "betaGroups": [
+        {
+          "key": "development",
+          "name": "Development",
+          "isInternalGroup": true,
+          "hasAccessToAllBuilds": false,
+          "publicLinkEnabled": false
+        }
+      ],
+      "betaTesters": [
+        {
+          "key": "jerred",
+          "reuseFromApp": "facet_ios",
+          "groupKeys": ["development"]
+        }
+      ],
+      "betaAppLocalizations": [],
+      "xcodeCloud": {
+        "productId": null,
+        "webhookHostname": "xcode-cloud-webhook.sjer.red",
+        "webhookName": "Iris iOS build alerts",
+        "workflows": [
+          {
+            "key": "test_and_archive",
+            "internalTesting": {
+              "groupKey": "development",
+              "postActionId": "C416469A-4A77-48AB-A0E2-6C690C9BD015"
+            },
+            "payload": {
+              "name": "Iris iOS",
+              "isEnabled": true,
+              "clean": true,
+              "containerFilePath": "packages/iris-ios/Iris.xcodeproj",
+              "branchStartCondition": {
+                "autoCancel": true,
+                "filesAndFoldersRule": {
+                  "matchers": [{ "directory": "packages/iris-ios" }],
+                  "mode": "START_IF_ANY_FILE_MATCHES"
+                },
+                "source": {
+                  "isAllMatch": false,
+                  "patterns": [{ "isPrefix": false, "pattern": "main" }]
+                }
+              },
+              "manualBranchStartCondition": {
+                "source": { "isAllMatch": true, "patterns": [] }
+              },
+              "pullRequestStartCondition": null,
+              "scheduledStartCondition": null,
+              "tagStartCondition": null,
+              "manualPullRequestStartCondition": null,
+              "manualTagStartCondition": null,
+              "actions": [
+                {
+                  "name": "Test - iOS",
+                  "actionType": "TEST",
+                  "platform": "IOS",
+                  "scheme": "Iris",
+                  "isRequiredToPass": true,
+                  "testConfiguration": {
+                    "kind": "USE_SCHEME_SETTINGS",
+                    "testDestinations": [
+                      {
+                        "kind": "SIMULATOR",
+                        "deviceTypeName": "iPhone 18 Pro",
+                        "deviceTypeIdentifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro",
+                        "runtimeName": "iOS 27.3",
+                        "runtimeIdentifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-3"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "Archive - iOS",
+                  "actionType": "ARCHIVE",
+                  "platform": "IOS",
+                  "scheme": "Iris",
+                  "isRequiredToPass": true,
+                  "buildDistributionAudience": "INTERNAL_ONLY"
+                }
+              ]
             }
           }
         ]

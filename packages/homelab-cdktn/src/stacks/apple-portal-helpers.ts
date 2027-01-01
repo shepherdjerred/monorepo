@@ -1,6 +1,9 @@
 import type { Construct } from "constructs";
 import { Fn, type TerraformVariable } from "cdktn";
-import type { AppleAppsRegistry } from "homelab/src/apple-apps.ts";
+import {
+  appleResourceId,
+  type AppleAppsRegistry,
+} from "homelab/src/apple-apps.ts";
 import { ApiKey } from "#generated/providers/apple/api-key/index.ts";
 import { AppPrivacy } from "#generated/providers/apple/app-privacy/index.ts";
 import { AppSandboxEntitlements } from "#generated/providers/apple/app-sandbox-entitlements/index.ts";
@@ -126,7 +129,9 @@ export function addPortalKeysAndIdentifiers(
     const resource = new PushKey(scope, `push_key_${entry.key}`, {
       name: entry.name,
     });
-    importIfPresent(resource, entry.importId);
+    // The .p8 can only be downloaded once. Never replace a live signing
+    // key as an incidental effect of changing its display name.
+    adoptOrProtect(resource, entry.importId);
     if (entry.onepasswordItemTitle !== undefined) {
       onePasswordWrite(scope, `push_key_${entry.key}_op`, {
         title: entry.onepasswordItemTitle,
@@ -270,7 +275,7 @@ function addXcodeCloudPortalResources(
   webhookToken: TerraformVariable,
 ): void {
   const xc = app.xcodeCloud;
-  if (xc === undefined) return;
+  if (xc?.productId == null) return;
 
   for (const envVar of xc.envVars) {
     const { key, workflowIds, ...rest } = envVar;
@@ -294,13 +299,60 @@ function addXcodeCloudPortalResources(
     importIfPresent(resource, extra.importId);
   }
 
+  for (const workflow of xc.workflows) {
+    const testing = workflow.internalTesting;
+    if (testing?.archiveActionId === undefined) continue;
+    const groupId = appleResourceId(
+      app.appId,
+      app.betaGroups.find((group) => group.key === testing.groupKey)?.importId,
+    );
+    if (
+      groupId === undefined ||
+      groupId === "" ||
+      workflow.importId === undefined
+    ) {
+      throw new Error(
+        `Missing internal TestFlight group or workflow ID for ${app.key}`,
+      );
+    }
+    // ASC stores TestFlight distribution outside the public workflow API.
+    // Use the archive action's private ID, distinct from the workflow ID.
+    const latest = { build: "latest:stable", name: "Latest Release" };
+    new XcodeCloudWorkflowExtra(
+      scope,
+      `${app.key}_xc_internal_${workflow.key}`,
+      {
+        productId: xc.productId,
+        workflowId: workflow.importId,
+        patchJson: canonicalJson({
+          xcode_version: latest,
+          macos_version: latest,
+          post_actions: [
+            {
+              id: testing.postActionId,
+              name: "TestFlight Internal Testing - iOS",
+              type: "testFlight_internal",
+              deployment_config: {
+                archive_action_id: testing.archiveActionId,
+                testflight_deployment_ids: {
+                  beta_group_ids: [groupId],
+                  beta_tester_ids: [],
+                },
+              },
+            },
+          ],
+        }),
+      },
+    );
+  }
+
   addXcodeCloudSettingsAndWebhook(scope, app.key, xc, webhookToken);
 }
 
 function addXcodeCloudSettingsAndWebhook(
   scope: Construct,
   appKey: string,
-  xc: NonNullable<AppEntry["xcodeCloud"]>,
+  xc: Extract<AppEntry["xcodeCloud"], { productId: string }>,
   webhookToken: TerraformVariable,
 ): void {
   if (xc.settings !== undefined) {

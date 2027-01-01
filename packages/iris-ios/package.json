@@ -1,0 +1,17 @@
+{
+  "name": "@shepherdjerred/iris-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Iris for iPhone, with native sharing, haptics and push notifications",
+  "scripts": {
+    "ios:generate": "xcodegen generate",
+    "ios:build": "DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" xcodebuild -project Iris.xcodeproj -scheme Iris -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build-for-testing",
+    "build:local": "bun run ios:build",
+    "test:local": "DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" xcodebuild -project Iris.xcodeproj -scheme Iris -destination \"${IRIS_TEST_DESTINATION:-platform=iOS Simulator,name=iPhone 18 Pro}\" CODE_SIGNING_ALLOWED=NO test",
+    "typecheck": "bun ../../scripts/checks/apple/check-apple-project.ts",
+    "lint": "bun run lint:swift",
+    "lint:swift": "if [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\"; fi; swiftlint lint --strict --quiet --config .swiftlint.yml App ShareExtension Shared Tests UITests",
+    "format:swift": "DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" xcrun swift-format format --in-place --recursive App ShareExtension Shared Tests UITests",
+    "format:swift:check": "DEVELOPER_DIR=\"${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}\" xcrun swift-format lint --strict --recursive App ShareExtension Shared Tests UITests"
+  }
+}

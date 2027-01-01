@@ -11,9 +11,11 @@ import {
   isAllowedUserUploadType,
   serveAttachmentWithRange,
   serveSandboxedHtmlPreview,
+  uploadMediaType,
 } from "#src/server/attachments.ts";
 import { registerAvatarRoutes } from "#src/server/avatar-routes.ts";
 import { registerBrowserRoutes } from "#src/server/browser-routes.ts";
+import { createIosRoutes } from "#src/server/ios-routes.ts";
 import { registerLibraryRoutes } from "#src/server/library-routes.ts";
 import type { IrisRouterContext } from "#src/server/router-helpers.ts";
 import { createIrisRouter } from "#src/server/router.ts";
@@ -125,11 +127,7 @@ function registerUploadRoutes(app: Hono, ctx: IrisRouterContext): void {
         return c.json({ error: "Missing file field" }, 400);
       }
       fileName = entry.name || "attachment.bin";
-      const rawType = baseMediaType(entry.type);
-      mediaType =
-        rawType === "" || rawType === "application/octet-stream"
-          ? baseMediaType(inferMediaTypeFromName(fileName))
-          : rawType;
+      mediaType = uploadMediaType(entry);
       bytes = new Uint8Array(await entry.arrayBuffer());
     } else {
       fileName = c.req.header("X-Iris-Filename") ?? "attachment.bin";
@@ -240,6 +238,7 @@ export function createIrisApp(ctx: IrisRouterContext): Hono {
   });
 
   registerUploadRoutes(app, ctx);
+  app.route("/api/ios", createIosRoutes(ctx));
   registerTranscribeRoutes(app, ctx);
   registerBrowserRoutes(app, ctx);
   registerLibraryRoutes(app, ctx);

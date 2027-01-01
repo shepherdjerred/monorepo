@@ -34,9 +34,10 @@ import {
   canonicalJson,
   ensureSensitiveVariable,
   importIfPresent,
+  resolveTester,
 } from "#src/stacks/apple-shared.ts";
 
-type AppEntry = AppleAppsRegistry["apps"][number];
+type AppEntry = Extract<AppleAppsRegistry["apps"][number], { appId: string }>;
 
 function requireFromMap<T>(
   map: ReadonlyMap<string, T>,
@@ -172,7 +173,10 @@ function addAppTestFlightResources(
   }
 
   for (const tester of app.betaTesters) {
-    const { key, importId, groupKeys, ...rest } = tester;
+    const { key, importId, groupKeys, ...rest } = resolveTester(
+      app.appId,
+      tester,
+    );
     const groupIds = groupKeys.map(
       (groupKey) => requireFromMap(betaGroups, groupKey, "betaGroup").id,
     );
@@ -368,11 +372,24 @@ function addAppCommerceAndAutomation(
     importIfPresent(resource, importId);
   }
 
+  if (app.xcodeCloud?.productId === null) return;
   for (const wf of app.xcodeCloud?.workflows ?? []) {
+    // The ASC CLI accepts a JSON:API update document for the workflow
+    // created by Xcode's initial repository connection.
+    const payload =
+      wf.internalTesting === undefined
+        ? wf.payload
+        : {
+            data: {
+              type: "ciWorkflows",
+              id: wf.importId,
+              attributes: wf.payload,
+            },
+          };
     const resource = new XcodeCloudWorkflow(
       scope,
       `${app.key}_xc_workflow_${wf.key}`,
-      { payloadJson: canonicalJson(wf.payload) },
+      { payloadJson: canonicalJson(payload) },
     );
     importIfPresent(resource, wf.importId);
   }

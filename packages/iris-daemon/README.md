@@ -56,3 +56,40 @@ and the daemon's socket in `~/.toolkit/mc`.
 
 `bun run issue:mc-kubeconfig` installs or renews that kubeconfig. The wiki how-to
 "Operate The Storm with the agent harness" has the setup and revocation steps.
+
+## Native iOS API
+
+Use URLSession through Tailscale Serve. The daemon requires an operator listed in
+`IRIS_OPERATOR_LOGINS` and rejects browser-originated writes. Only the synthetic
+fixture server allows local sharing without an operator. Errors return a JSON
+`error` string.
+
+| Route                                                         | Request and response                                                                                                                                                                                     |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/ios/destinations`                                   | Returns `sessions` with `id`, `title` and nullable `activeStreamId` for Home and unarchived topics.                                                                                                      |
+| `POST /api/ios/share`                                         | Send multipart `shareId` (UUID), `destination` (`new` or session ID), `text` (up to 1 MiB), optional repeated `files` (50 MiB each, 100 MiB combined) and optional `steerStreamId`. Returns `sessionId`. |
+| `POST /api/ios/push/register`                                 | Send JSON `installationId` (UUID), hex `token` and `environment` (`sandbox` or `production`). Replaces the previous token for the installation.                                                          |
+| `POST /api/ios/push/test` and `POST /api/ios/push/unregister` | Send JSON `installationId` to test or remove just that device. All three push endpoints return `{"ok":true}` on success.                                                                                 |
+
+Retry the same share with the same UUID and content. A changed request with
+an accepted UUID returns HTTP 409. An active conversation also returns 409
+unless the user chose to steer its current stream. Refresh destinations before
+retrying a stale selection.
+
+The daemon reads `keyId`, `teamId` and `privateKeyPem` for the `red.sjer.iris`
+topic from `secrets/apns.json` under the Iris home directory on demand.
+Without this file, registration returns HTTP 503 and other Iris features keep
+working. Device registrations live in `secrets/apns.sqlite`. Backups omit
+both files and retain share receipts alongside chats in `index.sqlite`.
+
+APNs receives generic alerts, a badge, `sessionId` and `kind` for
+approvals, questions, plan reviews, actionable heartbeats and replies taking
+at least 15 seconds. Session titles and conversation excerpts stay out of APNs.
+
+Configure the operator's Tailscale login in `IRIS_OPERATOR_LOGINS` in the
+private `~/.iris/secrets/env` on `jobs` before deploying. The service binds to
+loopback and relies on Tailscale Serve to supply the verified identity header.
+After the Apple portal stack creates or rotates the Iris APNs key, run
+`bun run --cwd packages/iris-daemon provision:apns` on the deployment Mac.
+It validates the key and streams the JSON over SSH into a private file on
+`jobs`. The app and Xcode Cloud never receive the provider key.

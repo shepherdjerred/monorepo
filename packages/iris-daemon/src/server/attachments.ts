@@ -91,6 +91,13 @@ export function inferMediaTypeFromName(filename: string): string {
   return EXT_MEDIA_TYPES[ext] ?? "application/octet-stream";
 }
 
+export function uploadMediaType(file: File): string {
+  const rawType = baseMediaType(file.type);
+  return rawType === "" || rawType === "application/octet-stream"
+    ? baseMediaType(inferMediaTypeFromName(file.name))
+    : rawType;
+}
+
 export function isAllowedUserUploadType(mediaType: string): boolean {
   return ALLOWED_UPLOAD_BASE_TYPES.has(baseMediaType(mediaType));
 }

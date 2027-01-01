@@ -77,6 +77,7 @@ func (r *xcodeCloudWorkflowExtraResource) Schema(_ context.Context, _ resource.S
 			"workflow_json": schema.StringAttribute{
 				Description: "Canonicalized full private /ci/api workflow JSON returned by DescribePortalCIWorkflow.",
 				Computed:    true,
+				Sensitive:   true,
 			},
 		},
 	}

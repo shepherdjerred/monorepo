@@ -40,6 +40,10 @@
     "kind": "excluded",
     "reason": "Local macOS LaunchAgent daemon running on jobs over tailnet; not a cluster-hosted workload."
   },
+  "packages/iris-ios": {
+    "kind": "excluded",
+    "reason": "Personal iOS client for a tailnet service. Device diagnostics use OSLog and Xcode."
+  },
   "packages/iris-web": {
     "kind": "excluded",
     "reason": "Static web UI bundle served by local packages/iris-daemon on jobs over tailnet; not a cluster-hosted site."

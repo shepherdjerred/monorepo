@@ -521,6 +521,7 @@
     "@shepherdjerred/glitter-boys": "Owner-requested local-only tests; CI never runs them, so no nightly report exists.",
     "@shepherdjerred/glitter-boys-launcher": "Owner-requested local-only tests; CI never runs them, so no nightly report exists.",
     "@shepherdjerred/hkctl": "Swift tests run locally on macOS (hkctl-native lane is paused in steps.ts, AI-86); Swift has no collector.",
+    "@shepherdjerred/iris-ios": "The Iris Xcode scheme collects Swift and UI test coverage in xcresult on macOS. The Linux coverage job has no Swift collector.",
     "@shepherdjerred/llm-gateway": "Rust tests only; cargo has no collector.",
     "@shepherdjerred/macos-cross-compiler": "Compiler image smoke tests, paused in CI; they run no source of this workspace.",
     "@shepherdjerred/macos-machine-vitals": "Swift tests run locally on macOS (machine-vitals-native lane is paused in steps.ts, AI-86); Swift has no collector.",

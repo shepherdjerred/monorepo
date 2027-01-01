@@ -17,7 +17,7 @@ for the design rationale and boundaries.
 
 ## Managed packages
 
-All five Apple-shipping monorepo packages are declared in
+The Apple packages are declared in
 [`packages/homelab/src/apple-apps.json`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/apple-apps.json)
 and enforced in CI by
 [`apple-manifest-sync.test.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab-cdktn/src/apple-manifest-sync.test.ts):
@@ -27,6 +27,7 @@ and enforced in CI by
 | `packages/tasks-for-obsidian`             | `TasksForObsidian`, `TasksWidget`, `FacetShareExtension`, `FacetWatch`, `FacetWatchWidgets` | `ios/project.yml`, `*.entitlements`  |
 | `packages/tasknotes-macos`                | `TaskNotes`                                                                                 | `project.yml`, `*.entitlements`      |
 | `packages/hkctl`                          | `hkctl`                                                                                     | `project.yml`                        |
+| `packages/iris-ios`                       | `Iris`, `IrisShareExtension`                                                                | `project.yml`, `*.entitlements`      |
 | `packages/macos-machine-vitals`           | `MachineVitals`                                                                             | `Resources/Info.plist`               |
 | `packages/scout-for-lol/packages/desktop` | `ScoutDesktopStable`, `ScoutDesktopBeta`                                                    | `packaging/stable.json`, `beta.json` |
 
@@ -132,7 +133,46 @@ provisioning profiles for that Bundle ID. Verify the exact identifier and plan
 diff before applying `apple-portal`.
 :::
 
-## 4. Run release-time notarization and readiness checks
+## 4. Connect Iris to internal TestFlight
+
+For a new app, start with the `iris_ios` entry in the
+[Apple registry](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/apple-apps.json).
+Omit `appId` and leave `xcodeCloud.productId` null until Apple assigns them.
+After each edit, repeat step 1 and inspect the indicated stack's plan before applying it.
+
+1. Apply `apple` for both bundle IDs and the main app's push capability.
+   Apply `apple-portal` for the iOS app record and APNs key. Confirm the
+   `iris-apns` item exists in 1Password. The key can send to any topic on
+   the team, so grant access only to the Iris sender.
+2. Find the app with `asc apps list --bundle-id red.sjer.iris`.
+   Set `appId` to its numeric ID as a string. Apply `apple` to create
+   the internal Development group and attach the existing team tester.
+   Verify the group has one member and no public link.
+3. Find the group with `asc testflight groups list --app "$APP_ID"`.
+   Set its `importId` to `<app ID>/<group ID>`. In Xcode, connect
+   `packages/iris-ios/Iris.xcodeproj` to the GitHub repository using the
+   shared Iris scheme. Keep the initial workflow disabled during setup.
+4. Run `asc xcode-cloud products list --app "$APP_ID"` and
+   `asc xcode-cloud workflows list --app "$APP_ID"`. Record the product ID
+   and the workflow's `importId` together. Apply `apple` to configure
+   required simulator tests and the internal-only archive.
+5. Read the archive action ID from
+   `asc web xcode-cloud workflows describe --product-id "$PRODUCT_ID" --workflow-id "$WORKFLOW_ID"`.
+   Set `internalTesting.archiveActionId` on the workflow. Apply
+   `apple-portal` for the TestFlight post-action and build webhook.
+   Confirm only the Development group receives successful builds.
+6. Once the project is on `main`, run
+   `asc xcode-cloud run --app "$APP_ID" --workflow "Iris iOS" --branch main --wait`.
+   Check that the tests and archive pass and the build appears in internal
+   TestFlight. Automatic builds watch `packages/iris-ios` on `main`.
+
+:::caution
+Apple offers one download of an APNs private key. If creation stops midway,
+check the stack state, the vault item, and `asc web sign-in-keys list` before
+retrying. Never expose a private key or a complete workflow response in logs.
+:::
+
+## 5. Run release-time notarization and readiness checks
 
 Declarative stacks do not build, sign, notarize, or upload binaries. For macOS
 and App Store releases, use `@shepherdjerred/native-release/asc` (alongside

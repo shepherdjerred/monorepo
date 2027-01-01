@@ -127,6 +127,7 @@ function ComposerEditorBox(box: EditorBoxProps) {
         <input
           ref={fileInputRef}
           type="file"
+          aria-label="Attach files"
           accept={ACCEPT_FILES}
           multiple
           className="visually-hidden"
@@ -157,7 +158,7 @@ function ComposerEditorBox(box: EditorBoxProps) {
           className="iris-composer-textarea"
           rows={1}
           enterKeyHint={box.isCoarsePointer ? "enter" : "send"}
-          aria-expanded={slash.open}
+          aria-autocomplete="list"
           aria-controls={slash.open ? slashMenuId : undefined}
           aria-activedescendant={activeDescendant}
           placeholder={resolveComposerPlaceholder(

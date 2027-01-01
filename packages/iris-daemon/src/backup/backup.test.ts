@@ -23,6 +23,14 @@ async function setup() {
   });
   await Bun.write(path.join(irisHome, "skills/example.md"), "Private skill");
   await Bun.write(path.join(irisHome, "secrets/env"), "API_KEY=example");
+  await Bun.write(path.join(irisHome, "secrets/apns.json"), "{}");
+  await store.ios.register({
+    installationId: crypto.randomUUID(),
+    environment: "sandbox",
+    token: "ab".repeat(32),
+  });
+  store.ios.reserveShare("share", "digest", "home");
+  store.ios.acceptShare("share");
   await Bun.write(path.join(irisHome, "app/bin/tool"), "binary");
   const scratch = path.join(irisHome, "chats/home/scratch");
   await Bun.write(path.join(scratch, "notes.txt"), "small");
@@ -74,10 +82,14 @@ describe("Iris backup", () => {
     const restored = new FileSqliteSessionStore({
       ...config,
       irisHome: target,
+      secretsDir: path.join(target, "secrets"),
       chatsDir: path.join(target, "chats"),
       indexDbPath: path.join(target, "index.sqlite"),
     });
+    await restored.ios.loadRegistrations();
     expect(restored.listSessions()).toEqual(store.listSessions());
+    expect(restored.ios.getShare("share")).toEqual(store.ios.getShare("share"));
+    expect(restored.ios.devices()).toHaveLength(0);
     restored.close();
     store.close();
     expect(await readdir(path.join(irisHome, "cache"))).toEqual([]);

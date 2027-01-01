@@ -9,6 +9,10 @@ import {
 } from "#src/features/mobile/mobile-hooks.ts";
 import { PwaStatusBanners } from "#src/features/mobile/pwa-banners.tsx";
 import { ToastStack } from "#src/features/mobile/toast-stack.tsx";
+import {
+  useIosNavigation,
+  type NavigateSession,
+} from "#src/features/mobile/use-ios-navigation.ts";
 import type { ChatActionHandlers } from "#src/features/shell/chat-actions-menu.tsx";
 import {
   MacOsPromptBanner,
@@ -36,15 +40,11 @@ type SidebarWidthStyle = CSSProperties & {
 };
 
 function closeFlag(setter: (value: boolean) => void): () => void {
-  return () => {
-    setter(false);
-  };
+  return setter.bind(undefined, false);
 }
 
 function clearValue(setter: (value: null) => void): () => void {
-  return () => {
-    setter(null);
-  };
+  return setter.bind(undefined, null);
 }
 
 function LiveStatusRegions(props: {
@@ -75,6 +75,7 @@ function LiveStatusRegions(props: {
 
 function ShellMainLayout(props: {
   readonly activeSessionId: string;
+  readonly nativeNavigationRef: ReturnType<typeof useIosNavigation>;
   readonly pageTitle: string;
   readonly queries: ReturnType<typeof useShellQueries>;
   readonly ui: ReturnType<typeof useShellModalState>;
@@ -97,9 +98,7 @@ function ShellMainLayout(props: {
     queries.pendingCount +
     queries.macosPrompts.length +
     queries.sessions.reduce((acc, s) => acc + s.unreadCount, 0);
-  const closeSidebar = () => {
-    ui.setSidebarOpen(false);
-  };
+  const closeSidebar = closeFlag(ui.setSidebarOpen);
   const openApprovals = () => {
     ui.setApprovalsOpen(true);
   };
@@ -138,6 +137,7 @@ function ShellMainLayout(props: {
 
   return (
     <div
+      ref={props.nativeNavigationRef}
       className="iris-shell"
       data-sidebar-collapsed={ui.sidebarCollapsed ? "true" : "false"}
       data-sidebar-resizing={ui.sidebarResizing ? "true" : "false"}
@@ -209,10 +209,15 @@ export function AppShell({
 }: {
   readonly activeSessionId: string;
   readonly pageTitle: string;
-  readonly onNavigateSession: (sessionId: string, messageId?: string) => void;
+  readonly onNavigateSession: NavigateSession;
   readonly children: ReactNode;
 }) {
   const ui = useShellModalState();
+  const nativeNavigationRef = useIosNavigation(
+    activeSessionId,
+    onNavigateSession,
+    ui,
+  );
   const draftIds = useDraftSessionIds();
   const announcements = useStatusAnnouncements();
   useVisualViewportCssVar();
@@ -287,6 +292,9 @@ export function AppShell({
   useMacOsPromptAlerts(queries.macosPrompts, ui.openKvm);
 
   const activeSession = queries.sessions.find((s) => s.id === activeSessionId);
+  const openApprovals = () => {
+    ui.setApprovalsOpen(true);
+  };
 
   const chatActions: ChatActionHandlers = {
     onRenameChat: ui.setRenamingSession,
@@ -316,6 +324,7 @@ export function AppShell({
 
       <ShellMainLayout
         activeSessionId={activeSessionId}
+        nativeNavigationRef={nativeNavigationRef}
         pageTitle={pageTitle}
         queries={queries}
         ui={ui}
@@ -332,11 +341,7 @@ export function AppShell({
         onNewChat={handleNewChat}
         chatActions={chatActions}
       >
-        <ShellActionsProvider
-          onOpenApprovals={() => {
-            ui.setApprovalsOpen(true);
-          }}
-        >
+        <ShellActionsProvider onOpenApprovals={openApprovals}>
           {children}
         </ShellActionsProvider>
       </ShellMainLayout>
@@ -379,9 +384,7 @@ export function AppShell({
           ui.setUsageOpen(true);
         }}
         onOpenKvm={ui.openKvm}
-        onOpenApprovals={() => {
-          ui.setApprovalsOpen(true);
-        }}
+        onOpenApprovals={openApprovals}
         onOpenSettings={handleOpenSettings}
         onOpenShortcuts={handleOpenShortcuts}
         onRunHeartbeat={handleRunHeartbeat}

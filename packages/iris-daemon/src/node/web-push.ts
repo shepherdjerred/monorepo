@@ -9,6 +9,7 @@ import type {
 import type { SessionMeta } from "@shepherdjerred/iris-protocol/sessions";
 import { z } from "zod";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
+import type { ApnsClient } from "#src/node/apns.ts";
 import {
   buildInteractivePushPayload,
   DEFAULT_PUBLIC_ORIGIN,
@@ -60,6 +61,7 @@ export type BroadcastWebPushOptions = {
 };
 
 export type DispatchPushForEventOptions = {
+  readonly apns?: ApnsClient;
   readonly config: Pick<IrisDaemonConfig, "fixtureMode" | "secretsDir"> & {
     readonly irisPublicUrl?: string;
   };
@@ -349,19 +351,31 @@ async function dispatchPushSafe(opts: BroadcastWebPushOptions): Promise<void> {
 export function maybeDispatchPushForEvent(
   options: DispatchPushForEventOptions,
 ): void {
-  if (options.config.fixtureMode || options.pushStore.list().length === 0) {
-    return;
-  }
+  if (options.config.fixtureMode) return;
+  const web = options.pushStore.list().length > 0;
+  if (!web && options.apns?.hasDevices() !== true) return;
   const payload = buildPushPayloadForEvent(
     options.event,
     options.getSession,
     options.getLastAssistantSnippet,
   );
   if (payload === null) return;
+  const badge = options.countPendingBadge();
+  // Only the eligibility decision is shared. Never forward the web title,
+  // summary, snippets or action identifiers to Apple's notification service.
+  const kind = nativeAlertKind(options.event.type);
+  if (kind !== null) {
+    options.apns?.broadcast({
+      kind,
+      sessionId: options.event.sessionId,
+      badge,
+    });
+  }
+  if (!web) return;
   void dispatchPushSafe({
     secretsDir: options.config.secretsDir,
     pushStore: options.pushStore,
-    payload: { ...payload, badge: options.countPendingBadge() },
+    payload: { ...payload, badge },
     ...(options.config.irisPublicUrl === undefined
       ? {}
       : { publicOrigin: options.config.irisPublicUrl }),
@@ -369,4 +383,13 @@ export function maybeDispatchPushForEvent(
       ? {}
       : { fetchImpl: options.fetchImpl }),
   });
+}
+
+function nativeAlertKind(type: StreamEvent["type"]) {
+  if (type === "approval_requested") return "approval" as const;
+  if (type === "question_requested") return "question" as const;
+  if (type === "plan_updated") return "plan" as const;
+  if (type === "message_created") return "heartbeat" as const;
+  if (type === "run_completed") return "done" as const;
+  return null;
 }

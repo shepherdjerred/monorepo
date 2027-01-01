@@ -3,6 +3,7 @@ import { ExternalLink, KeyRound, Loader2 } from "lucide-react";
 import { useCallback } from "react";
 import type { GrantButton } from "#src/features/approvals/grant-button.ts";
 import type { ApprovalActionDecision } from "#src/features/approvals/use-resolve-approval.ts";
+import { isIrisApp } from "#src/sync/ios-bridge.ts";
 import {
   buildPopupApprovalUrl,
   openVaultApprovalPopup,
@@ -58,7 +59,7 @@ export function PasskeyApprovalLink({
 }) {
   return (
     <a
-      href={buildPopupApprovalUrl(passkeyUrl)}
+      href={isIrisApp() ? passkeyUrl : buildPopupApprovalUrl(passkeyUrl)}
       target="_blank"
       rel="noopener noreferrer"
       className={
@@ -67,7 +68,8 @@ export function PasskeyApprovalLink({
           : "iris-btn iris-btn-primary"
       }
       onClick={(event) => {
-        if (openVaultApprovalPopup(passkeyUrl)) event.preventDefault();
+        if (!isIrisApp() && openVaultApprovalPopup(passkeyUrl))
+          event.preventDefault();
       }}
     >
       <KeyRound size={13} aria-hidden="true" />

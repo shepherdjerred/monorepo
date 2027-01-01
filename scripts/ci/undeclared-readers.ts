@@ -254,10 +254,14 @@ export const UNDECLARED_READERS: readonly {
     readers: ["tasknotes-windows"],
   },
   {
-    // errors-swift's .swiftlint.yml inherits the shared SwiftLint base rules via
-    // parent_config; it has no TypeScript source so a JS devDependency fails knip.
+    // Native apps inherit these SwiftLint rules through parent_config.
     input: "packages/swift-config/.swiftlint.base.yml",
-    readers: ["@shepherdjerred/errors-swift"],
+    readers: ["@shepherdjerred/errors-swift", "@shepherdjerred/iris-ios"],
+  },
+  {
+    // Iris runs the repository's native project checker in typecheck.
+    input: "scripts/checks/apple/check-apple-project.ts",
+    readers: ["@shepherdjerred/iris-ios"],
   },
 ];
 

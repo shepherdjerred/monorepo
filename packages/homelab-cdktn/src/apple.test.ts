@@ -59,7 +59,7 @@ describe("apple OpenTofu stacks", () => {
     });
 
     const bundleIds = config.resource["apple_bundle_id"] ?? {};
-    expect(Object.keys(bundleIds)).toHaveLength(10);
+    expect(Object.keys(bundleIds)).toHaveLength(12);
     expect(Object.keys(bundleIds).toSorted()).toEqual(
       APPLE_APPS.bundleIds.map((b) => b.key).toSorted(),
     );
@@ -87,22 +87,38 @@ describe("apple OpenTofu stacks", () => {
       "facet_watch_app_groups",
       "facet_watch_widgets_app_groups",
       "hkctl_homekit",
+      "iris_ios_push_notifications",
     ]);
+    expect(capabilities["iris_ios_push_notifications"]).toEqual({
+      bundle_id: "${apple_bundle_id.iris_ios.id}",
+      capability_type: "PUSH_NOTIFICATIONS",
+    });
 
+    const iris = APPLE_APPS.apps.find((app) => app.key === "iris_ios");
+    if (iris?.xcodeCloud === undefined)
+      throw new Error("Missing Iris workflow");
+    const registered = iris.appId !== undefined;
+    const connected = iris.xcodeCloud.productId !== null;
     expect(Object.keys(config.resource["apple_beta_group"] ?? {})).toEqual([
       "facet_ios_development",
+      ...(registered ? ["iris_ios_development"] : []),
     ]);
     expect(Object.keys(config.resource["apple_beta_tester"] ?? {})).toEqual([
       "facet_ios_tester_jerred",
+      ...(registered ? ["iris_ios_tester_jerred"] : []),
     ]);
     expect(
       Object.keys(config.resource["apple_age_rating_declaration"] ?? {}),
     ).toEqual(["facet_ios_age_rating"]);
     expect(
       Object.keys(config.resource["apple_xcode_cloud_workflow"] ?? {}),
-    ).toEqual(["facet_ios_xc_workflow_archive_ios"]);
+    ).toEqual([
+      "facet_ios_xc_workflow_archive_ios",
+      ...(connected ? ["iris_ios_xc_workflow_test_and_archive"] : []),
+    ]);
     expect(Object.keys(config.resource["apple_app_metadata"] ?? {})).toEqual([
       "facet_ios_metadata",
+      ...(registered ? ["iris_ios_metadata"] : []),
     ]);
 
     expect(Object.keys(config.data ?? {}).toSorted()).toEqual([
@@ -166,6 +182,40 @@ describe("apple OpenTofu stacks", () => {
     ]);
 
     const webhooks = config.resource["apple_xcode_cloud_webhook"] ?? {};
+    expect(config.resource["apple_push_key"]?.["push_key_iris"]).toEqual({
+      name: "Iris APNs",
+      lifecycle: { prevent_destroy: true },
+    });
+    expect(config.resource["apple_app"]?.["iris_ios_portal_app"]).toMatchObject(
+      {
+        bundle_id: "red.sjer.iris",
+        platform: "IOS",
+        sku: "red.sjer.iris",
+        lifecycle: { prevent_destroy: true },
+      },
+    );
+    expect(
+      config.resource["onepassword_item"]?.["push_key_iris_op"],
+    ).toMatchObject({
+      title: "iris-apns",
+      section: [
+        {
+          label: "push_key",
+          field: [
+            {
+              label: "key_id",
+              type: "CONCEALED",
+              value: "${apple_push_key.push_key_iris.id}",
+            },
+            {
+              label: "private_key_pem",
+              type: "CONCEALED",
+              value: "${apple_push_key.push_key_iris.private_key_pem}",
+            },
+          ],
+        },
+      ],
+    });
     expect(webhooks["facet_ios_xc_webhook"]).toMatchObject({
       product_id: "98D77B20-0714-4B60-BFC4-79B4948CAE89",
       name: "PagerDuty",

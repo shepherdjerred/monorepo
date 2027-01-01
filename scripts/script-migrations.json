@@ -323,6 +323,16 @@
       "reason": "Small credential bootstrap reads the macOS Keychain token and execs the requested command with process-local service-account authentication"
     },
     {
+      "source": "packages/iris-ios/ci_scripts/ci_post_clone.sh",
+      "disposition": "retain",
+      "reason": "Xcode Cloud invokes this shell hook on a fresh Mac to regenerate the Iris project with the pinned XcodeGen version."
+    },
+    {
+      "source": "packages/iris-ios/ci_scripts/ci_pre_xcodebuild.sh",
+      "disposition": "retain",
+      "reason": "Xcode Cloud invokes this shell hook to apply its build number to the iPhone app and Share extension."
+    },
+    {
       "source": "packages/iris-daemon/scripts/install-iris-vault.sh",
       "disposition": "retain",
       "reason": "Root-only macOS LaunchDaemon installer runs via sudo on jobs where root has no Bun runtime; drives system install, chown, launchctl, and tailscale directly."

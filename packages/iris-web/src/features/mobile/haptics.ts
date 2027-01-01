@@ -1,3 +1,4 @@
+import { appHaptic, isIrisApp } from "#src/sync/ios-bridge.ts";
 import { prefersReducedMotion } from "#src/sync/view-transitions.ts";
 
 export type HapticKind = "light" | "medium";
@@ -61,6 +62,10 @@ function clickHapticLabel(label: HTMLLabelElement): void {
 }
 
 export function triggerHaptic(kind: HapticKind = "light"): void {
+  if (isIrisApp()) {
+    if (!prefersReducedMotion()) appHaptic(kind);
+    return;
+  }
   if (!supportsSwitchHaptics()) return;
   const label = ensureHapticLabel();
   if (label === null) return;

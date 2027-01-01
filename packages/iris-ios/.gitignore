@@ -1,0 +1,5 @@
+.build/
+CloudBuildNumber.xcconfig
+DerivedData/
+xcuserdata/
+Iris.xcodeproj/project.xcworkspace/

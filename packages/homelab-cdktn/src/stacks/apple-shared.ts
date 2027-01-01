@@ -1,7 +1,39 @@
 import type { Construct } from "constructs";
 import { TerraformVariable, type TerraformResource } from "cdktn";
+import {
+  APPLE_APPS,
+  appleResourceId,
+  type AppleAppsRegistry,
+} from "homelab/src/apple-apps.ts";
 import { canonicalJson as canonicalJsonFromOpsModel } from "@shepherdjerred/ops-model/encoding/canonical-json.ts";
 import { adopt, protect } from "#src/state-migrations.ts";
+
+type AppEntry = AppleAppsRegistry["apps"][number];
+
+/** Reuse a team identity while importing only the destination app's memberships. */
+export function resolveTester(
+  appId: string,
+  tester: AppEntry["betaTesters"][number],
+) {
+  if ("email" in tester) return tester;
+  const { key, groupKeys, reuseFromApp } = tester;
+  const source = APPLE_APPS.apps.find((app) => app.key === reuseFromApp);
+  const original = source?.betaTesters.find((t) => t.key === key);
+  const testerId =
+    original !== undefined && "email" in original
+      ? appleResourceId(source?.appId, original.importId)
+      : undefined;
+  if (testerId === undefined || testerId === "") {
+    throw new Error(`Missing imported tester ${reuseFromApp}/${key}`);
+  }
+  return {
+    key,
+    groupKeys,
+    email: `\${apple_beta_tester.${reuseFromApp}_tester_${key}.email}`,
+    globalDelete: false,
+    importId: `${appId}/${testerId}`,
+  };
+}
 
 /**
  * Deterministic compact JSON with recursively sorted object keys, matching

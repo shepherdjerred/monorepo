@@ -3,6 +3,29 @@
  * configuration, so it never repeats them.
  */
 
+export const OXFMT_EXTENSIONS = new Set([
+  "astro",
+  "cjs",
+  "css",
+  "cts",
+  "html",
+  "js",
+  "json",
+  "jsonc",
+  "jsx",
+  "less",
+  "md",
+  "mdx",
+  "mjs",
+  "mts",
+  "scss",
+  "toml",
+  "ts",
+  "tsx",
+  "yaml",
+  "yml",
+]);
+
 /** A glob relative to the repository root, as markdownlint-cli2 reads its `ignores`. */
 export function globMatcher(
   patterns: readonly string[],

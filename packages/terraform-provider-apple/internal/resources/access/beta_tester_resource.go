@@ -96,7 +96,7 @@ func (r *betaTesterResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				},
 			},
 			"group_ids": schema.SetAttribute{
-				Description: "Set of TestFlight beta group IDs assigned to this tester.",
+				Description: "Set of TestFlight beta group IDs assigned to this tester for app_id. Memberships in other apps are preserved.",
 				Required:    true,
 				ElementType: types.StringType,
 				Validators: []validator.Set{
@@ -137,6 +137,9 @@ func (r *betaTesterResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 	slices.Sort(groupIDs)
+	if !r.validateAppGroups(ctx, plan.AppID.ValueString(), groupIDs, &resp.Diagnostics) {
+		return
+	}
 
 	input := ascrunner.BetaTesterCreateInput{
 		AppID:     plan.AppID.ValueString(),
@@ -176,7 +179,7 @@ func (r *betaTesterResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	groupIDs, err := r.client.ListBetaTesterGroups(ctx, state.ID.ValueString())
+	groupIDs, err := r.client.ListBetaTesterGroups(ctx, state.AppID.ValueString(), state.ID.ValueString())
 	if errors.Is(err, ascrunner.ErrNotFound) {
 		resp.State.RemoveResource(ctx)
 		return
@@ -203,7 +206,7 @@ func (r *betaTesterResource) Update(ctx context.Context, req resource.UpdateRequ
 	}
 
 	testerID := state.ID.ValueString()
-	if !r.syncBetaTesterGroups(ctx, testerID, state.GroupIDs, plan.GroupIDs, &resp.Diagnostics) {
+	if !r.syncBetaTesterGroups(ctx, state.AppID.ValueString(), testerID, state.GroupIDs, plan.GroupIDs, &resp.Diagnostics) {
 		return
 	}
 
@@ -212,7 +215,7 @@ func (r *betaTesterResource) Update(ctx context.Context, req resource.UpdateRequ
 		resp.Diagnostics.AddError("Failed to read updated TestFlight beta tester", err.Error())
 		return
 	}
-	groupIDs, err := r.client.ListBetaTesterGroups(ctx, testerID)
+	groupIDs, err := r.client.ListBetaTesterGroups(ctx, plan.AppID.ValueString(), testerID)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read updated TestFlight beta tester groups", err.Error())
 		return
@@ -226,9 +229,22 @@ func (r *betaTesterResource) Update(ctx context.Context, req resource.UpdateRequ
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
 }
 
+func (r *betaTesterResource) validateAppGroups(ctx context.Context, appID string, groups []string, diags *diag.Diagnostics) bool {
+	scoped, err := r.client.BetaGroupsForApp(ctx, appID, groups)
+	if err != nil {
+		diags.AddError("Failed to list TestFlight groups for the app", err.Error())
+		return false
+	}
+	if len(scoped) != len(groups) {
+		diags.AddAttributeError(path.Root("group_ids"), "Invalid TestFlight group membership", "Every group being changed must belong to app_id. Refresh state and check group_ids.")
+		return false
+	}
+	return true
+}
+
 func (r *betaTesterResource) syncBetaTesterGroups(
 	ctx context.Context,
-	testerID string,
+	appID, testerID string,
 	oldSet, newSet types.Set,
 	diags *diag.Diagnostics,
 ) bool {
@@ -242,6 +258,9 @@ func (r *betaTesterResource) syncBetaTesterGroups(
 	}
 
 	added, removed := diffStringSets(oldGroups, newGroups)
+	if !r.validateAppGroups(ctx, appID, slices.Concat(added, removed), diags) {
+		return false
+	}
 	if len(added) > 0 {
 		if err := r.client.AddBetaTesterGroups(ctx, testerID, added); err != nil {
 			diags.AddError("Failed to add TestFlight beta tester to groups", err.Error())
@@ -276,10 +295,14 @@ func (r *betaTesterResource) Delete(ctx context.Context, req resource.DeleteRequ
 	if !ok {
 		return
 	}
-	if len(groupIDs) == 0 {
+	groupIDs, err := r.client.BetaGroupsForApp(ctx, state.AppID.ValueString(), groupIDs)
+	if err != nil {
+		if !errors.Is(err, ascrunner.ErrNotFound) {
+			resp.Diagnostics.AddError("Failed to list TestFlight groups for the app", err.Error())
+		}
 		return
 	}
-	err := r.client.RemoveBetaTesterGroups(ctx, state.ID.ValueString(), groupIDs)
+	err = r.client.RemoveBetaTesterGroups(ctx, state.ID.ValueString(), groupIDs)
 	if err != nil && !errors.Is(err, ascrunner.ErrNotFound) {
 		resp.Diagnostics.AddError("Failed to detach TestFlight beta tester from groups", err.Error())
 	}

@@ -1,0 +1,128 @@
+name: Iris
+options:
+  minimumXcodeGenVersion: "2.49.0"
+  deploymentTarget:
+    iOS: "18.0"
+configFiles:
+  Debug: Version.xcconfig
+  Release: Version.xcconfig
+settings:
+  base:
+    DEVELOPMENT_TEAM: 63ZAG7X889
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    MARKETING_VERSION: "1.0"
+targets:
+  Iris:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - "*.entitlements"
+      - path: Shared
+    dependencies:
+      - target: IrisShareExtension
+        embed: true
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: red.sjer.iris
+        CODE_SIGN_ENTITLEMENTS: App/Iris.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      configs:
+        Debug:
+          IRIS_APS_ENVIRONMENT: development
+        Release:
+          IRIS_APS_ENVIRONMENT: production
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Iris
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: Canvas
+          UIImageName: IrisMark
+          UIImageRespectsSafeAreaInsets: true
+        NSCameraUsageDescription: "Take a photo or video to share in your Iris conversation."
+        NSMicrophoneUsageDescription: "Record voice prompts for transcription in Iris."
+        NSPhotoLibraryUsageDescription: "Choose photos and videos to share in Iris."
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+  IrisShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: Shared
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: red.sjer.iris.ShareExtension
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Share to Iris
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: IrisShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 20
+              NSExtensionActivationSupportsMovieWithMaxCount: 20
+              NSExtensionActivationSupportsFileWithMaxCount: 20
+  IrisTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+      - path: Shared
+      - path: ShareExtension/SharedItems.swift
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: red.sjer.iris.tests
+        GENERATE_INFOPLIST_FILE: YES
+  IrisUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: Iris
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: red.sjer.iris.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Iris
+schemes:
+  Iris:
+    build:
+      targets:
+        Iris: all
+        IrisTests: [test]
+        IrisUITests: [test]
+    test:
+      gatherCoverageData: true
+      targets:
+        - IrisTests
+        - IrisUITests
+    archive:
+      config: Release

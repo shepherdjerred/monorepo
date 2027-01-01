@@ -1,5 +1,9 @@
 import type { SandboxState } from "#src/node/seatbelt-target.ts";
 import type {
+  ApprovalRequest,
+  ResolveApprovalInput,
+} from "@shepherdjerred/iris-protocol/approvals";
+import type {
   AttachmentInput,
   SessionMeta,
 } from "@shepherdjerred/iris-protocol/sessions";
@@ -7,14 +11,19 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import type { FreeHandGatewayRunner } from "#src/brain/agent-runner.ts";
 import type { PhotonStatusSnapshot } from "#src/channels/photon/photon-config.ts";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
-import type { ApprovalBroker } from "#src/node/approval-broker.ts";
 import type { FileSqliteSessionStore } from "#src/store/session-store.ts";
 
 export type IrisRouterContext = {
   readonly config: IrisDaemonConfig;
   readonly store: FileSqliteSessionStore;
   readonly runner: FreeHandGatewayRunner;
-  readonly broker: ApprovalBroker;
+  readonly broker: {
+    readonly listPendingApprovals: () => Promise<ApprovalRequest[]>;
+    readonly resolveApproval: (
+      approvalId: string,
+      decision: ResolveApprovalInput["decision"],
+    ) => Promise<ApprovalRequest>;
+  };
   readonly getPhotonStatus?: () => PhotonStatusSnapshot;
   readonly getSandboxState?: () => SandboxState;
 };

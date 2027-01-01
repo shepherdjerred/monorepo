@@ -6,10 +6,8 @@ import { z } from "zod";
 
 export const TerraformKeySchema = z.string().regex(/^[a-z][a-z0-9_]*$/u);
 export const TeamIDSchema = z.string().regex(/^[A-Z0-9]{10}$/u);
-export const AppGroupIdentifierSchema = z
-  .string()
-  .regex(/^group\.[A-Za-z0-9.-]+$/u);
-export const ICloudContainerIdentifierSchema = z
+const AppGroupIdentifierSchema = z.string().regex(/^group\.[A-Za-z0-9.-]+$/u);
+const ICloudContainerIdentifierSchema = z
   .string()
   .regex(/^iCloud\.[A-Za-z0-9.-]+$/u);
 
@@ -18,13 +16,13 @@ const OptionalString = NonEmptyString.optional();
 const PlatformSchema = z.enum(["IOS", "MAC_OS", "UNIVERSAL"]);
 const CloudKitEnvironmentSchema = z.enum(["development", "production"]);
 
-export const OfficialCapabilitySchema = z.strictObject({
+const OfficialCapabilitySchema = z.strictObject({
   type: NonEmptyString,
   settingsJson: OptionalString,
   importId: OptionalString,
 });
 
-export const PortalCapabilitySchema = z.strictObject({
+const PortalCapabilitySchema = z.strictObject({
   capabilityId: NonEmptyString,
   associationsJson: OptionalString,
   settingsJson: OptionalString,
@@ -222,7 +220,7 @@ const BetaGroupEntrySchema = z.strictObject({
   importId: OptionalString,
 });
 
-const BetaTesterEntrySchema = z.strictObject({
+export const BetaTesterEntrySchema = z.strictObject({
   key: TerraformKeySchema,
   email: NonEmptyString,
   firstName: OptionalString,
@@ -360,7 +358,7 @@ const WebhookEntrySchema = z.strictObject({
   importId: OptionalString,
 });
 
-const PortalAppEntrySchema = z.strictObject({
+export const PortalAppEntrySchema = z.strictObject({
   name: NonEmptyString,
   sku: NonEmptyString,
   primaryLocale: OptionalString,
@@ -401,7 +399,7 @@ const XcodeCloudEnvVarEntrySchema = z.strictObject({
   workflowIds: z.array(NonEmptyString).default([]),
 });
 
-const XcodeCloudWorkflowEntrySchema = z.strictObject({
+export const XcodeCloudWorkflowEntrySchema = z.strictObject({
   key: TerraformKeySchema,
   importId: OptionalString,
   payload: z.record(z.string(), z.unknown()),
@@ -426,7 +424,7 @@ const XcodeCloudSettingsEntrySchema = z.strictObject({
   importId: OptionalString,
 });
 
-const XcodeCloudEntrySchema = z.strictObject({
+export const XcodeCloudEntrySchema = z.strictObject({
   productId: NonEmptyString,
   webhookHostname: OptionalString,
   webhookName: OptionalString,
