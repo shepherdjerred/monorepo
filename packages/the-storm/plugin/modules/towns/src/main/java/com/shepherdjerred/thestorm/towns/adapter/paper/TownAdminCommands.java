@@ -14,7 +14,8 @@ import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.MembershipService;
-import com.shepherdjerred.thestorm.towns.app.Settling;
+import com.shepherdjerred.thestorm.towns.app.StaffLandService.Operation;
+import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.Explanations;
 import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
@@ -35,7 +36,6 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
 
 /**
  * {@code /town admin assign <town> <player>} and {@code /town admin confirm}, for staff with {@link
@@ -56,6 +56,9 @@ final class TownAdminCommands {
               TownsCopy.adminTownUsageAssignCmd(), TownsCopy.adminTownUsageAssignDesc()),
           new CommandUsage(
               TownsCopy.adminTownUsageConfirmCmd(), TownsCopy.adminTownUsageConfirmDesc()),
+          new CommandUsage(TownsCopy.adminLandClaimCmd(), TownsCopy.adminLandClaimDesc()),
+          new CommandUsage(TownsCopy.adminLandUnclaimCmd(), TownsCopy.adminLandUnclaimDesc()),
+          new CommandUsage(TownsCopy.adminLandConfirmCmd(), TownsCopy.adminLandConfirmDesc()),
           new CommandUsage(TownsCopy.adminBonusUsageCmd(), TownsCopy.adminBonusUsageDesc()));
 
   private final MembershipService members;
@@ -64,6 +67,7 @@ final class TownAdminCommands {
   private final TownCommands.Services runtime;
   private final InstantSource time;
   private final StaffGrantCommands grants;
+  private final StaffLandCommands land;
   private final Map<String, Pending> confirming = new HashMap<>();
   private final Map<String, Object> resolving = new HashMap<>();
 
@@ -72,13 +76,15 @@ final class TownAdminCommands {
   /** What the commands reply with and hand over to. */
   record Parts(Names names, TownCommands.Services runtime, StaffGrantCommands grants) {}
 
-  TownAdminCommands(MembershipService members, Settling settling, Parts parts) {
+  TownAdminCommands(MembershipService members, TownService towns, Parts parts) {
     this.members = members;
+    var settling = towns.settling();
     this.state = settling.state();
     this.names = parts.names();
     this.runtime = parts.runtime();
     this.time = settling.clocks().time();
     this.grants = parts.grants();
+    this.land = new StaffLandCommands(towns, runtime);
   }
 
   /** Adds {@code admin} to {@code /town}; players without the permission never see it. */
@@ -92,6 +98,9 @@ final class TownAdminCommands {
             .then(
                 Commands.literal("help").executes(context -> help(context.getSource().getSender())))
             .then(grants.bonus())
+            .then(land.edit(Operation.CLAIM))
+            .then(land.edit(Operation.UNCLAIM))
+            .then(land.confirm())
             .then(
                 Commands.literal("assign")
                     .then(
@@ -202,9 +211,8 @@ final class TownAdminCommands {
     problems.forEach(problem -> sender.sendMessage(Notices.error(Explanations.explain(problem))));
   }
 
-  /** One pending confirmation per player; the console and RCON each have their own. */
   private static String key(CommandSender sender) {
-    return sender instanceof Player player ? player.getUniqueId().toString() : sender.getName();
+    return StaffLandCommands.actorKey(sender);
   }
 
   /** Suggests the towns still in historical custody. */

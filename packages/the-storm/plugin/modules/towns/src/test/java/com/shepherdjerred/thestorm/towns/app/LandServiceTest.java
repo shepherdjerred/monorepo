@@ -15,6 +15,7 @@ import static com.shepherdjerred.thestorm.towns.domain.Fixtures.townB;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.towns.app.StaffLandService.Square;
 import com.shepherdjerred.thestorm.towns.domain.claiming.AutoClaim;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimAllowance;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimPlan;
@@ -98,6 +99,60 @@ final class LandServiceTest {
         errors -> {
           throw new AssertionError(errors);
         });
+  }
+
+  @Test
+  void staffOverrideWaivesSpacingAndAttachmentButNeverTakesExistingLand() {
+    store.seed(townA(), claim(TOWN_A, 0, 0));
+    store.seed(townB(), claim(TOWN_B, 15, 0));
+    state.load(store.snapshot());
+    var staff = towns.staffLand();
+    var operation = StaffLandService.Operation.CLAIM;
+    assertThat(
+            staff.preview(
+                new StaffLandService.Selection(
+                    operation, townA().name(), new Square(chunk(14, 0), 0), false)))
+        .isEqualTo(Result.err(List.of(new ClaimProblem.NotAdjacent())));
+    assertThat(
+            staff
+                .preview(
+                    new StaffLandService.Selection(
+                        operation, townA().name(), new Square(chunk(14, 0), 0), true))
+                .isOk())
+        .isTrue();
+    assertThat(
+            staff.preview(
+                new StaffLandService.Selection(
+                    operation, townA().name(), new Square(chunk(15, 0), 0), true)))
+        .isEqualTo(Result.err(List.of(new ClaimProblem.AlreadyClaimed(TOWN_B))));
+    assertThat(
+            staff.preview(
+                new StaffLandService.Selection(
+                    operation, townA().name(), new Square(chunk(1, 0), 0), false)))
+        .isEqualTo(Result.err(List.of(new ClaimProblem.TooCloseToTown(TOWN_B, 14))));
+  }
+
+  @Test
+  void staffPreviewRejectsChangedSquareAndPublishesAfterCommit() {
+    store.seed(townA(), claim(TOWN_A, 0, 0));
+    state.load(store.snapshot());
+    var staff = towns.staffLand();
+    var selection =
+        new StaffLandService.Selection(
+            StaffLandService.Operation.CLAIM, townA().name(), new Square(chunk(1, 0), 1), false);
+    var original = ok(staff.preview(selection));
+
+    ok(towns.claim(OWNER, chunk(1, 0)));
+    store.succeed();
+    assertThat(staff.apply(original))
+        .isEqualTo(Result.err(List.of(new ClaimProblem.ChangedPreview())));
+    var refreshed = ok(staff.preview(selection));
+    var write = ok(staff.apply(refreshed));
+    assertThat(write.saved()).isNotDone();
+    assertThat(state.claimCount(TOWN_A)).isEqualTo(2);
+    store.succeed();
+    assertThat(write.saved()).isCompleted();
+    assertThat(state.claimCount(TOWN_A)).isEqualTo(9);
   }
 
   @ParameterizedTest

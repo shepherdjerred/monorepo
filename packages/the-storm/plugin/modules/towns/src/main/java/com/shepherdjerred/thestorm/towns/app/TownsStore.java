@@ -68,6 +68,9 @@ public interface TownsStore {
 
   CompletableFuture<Void> removeClaim(ChunkPos chunk);
 
+  /** Removes all of the specified holding's claims in one transaction. */
+  CompletableFuture<Void> removeClaims(List<Claim> claims);
+
   /** Replaces a stored claim's flags and trusted players with {@code claim}'s. */
   CompletableFuture<Void> saveClaim(Claim claim);
 

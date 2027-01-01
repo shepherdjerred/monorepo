@@ -177,6 +177,11 @@ final class FakeTownsStore extends DeferredTownWrites implements TownsStore {
   }
 
   @Override
+  public CompletableFuture<Void> removeClaims(List<Claim> removed) {
+    return record(() -> removed.forEach(claim -> claims.remove(claim.chunk())));
+  }
+
+  @Override
   public CompletableFuture<Void> saveClaim(Claim claim) {
     return record(() -> claims.put(claim.chunk(), claim));
   }

@@ -13,10 +13,13 @@ import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownCharter;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
 
 /** Land metadata is committed alongside the associated claims and town membership. */
 abstract class JooqLand extends JooqGuestRecords {
@@ -50,21 +53,32 @@ abstract class JooqLand extends JooqGuestRecords {
 
   @Override
   public CompletableFuture<Void> removeClaim(ChunkPos chunk) {
-    return write(dsl -> {
-      JooqLand.clearZone(dsl, chunk);
-      JooqLandAccess.clear(dsl, chunk);
-      JooqTownsStore.deleteSettings(dsl, chunk);
-      var deleted =
-          dsl.deleteFrom(TOWNS_CLAIM)
-              .where(
-                  TOWNS_CLAIM.WORLD.eq(chunk.world()),
-                  TOWNS_CLAIM.CHUNK_X.eq(chunk.x()),
-                  TOWNS_CLAIM.CHUNK_Z.eq(chunk.z()))
-              .execute();
-      if (deleted != 1) {
-        throw new IllegalStateException("claim " + chunk + " is not stored");
-      }
-    });
+    return write(dsl -> remove(dsl, chunk, DSL.noCondition()));
+  }
+
+  @Override
+  public CompletableFuture<Void> removeClaims(List<Claim> claims) {
+    var selection = List.copyOf(claims);
+    return write(dsl ->
+        selection.forEach(claim ->
+            remove(dsl, claim.chunk(), TOWNS_CLAIM.TOWN_ID.eq(claim.townId().toString()))));
+  }
+
+  private static void remove(DSLContext dsl, ChunkPos chunk, Condition holder) {
+    JooqLand.clearZone(dsl, chunk);
+    JooqLandAccess.clear(dsl, chunk);
+    JooqTownsStore.deleteSettings(dsl, chunk);
+    var deleted =
+        dsl.deleteFrom(TOWNS_CLAIM)
+            .where(
+                TOWNS_CLAIM.WORLD.eq(chunk.world()),
+                TOWNS_CLAIM.CHUNK_X.eq(chunk.x()),
+                TOWNS_CLAIM.CHUNK_Z.eq(chunk.z()),
+                holder)
+            .execute();
+    if (deleted != 1) {
+      throw new IllegalStateException("claim " + chunk + " is not stored");
+    }
   }
 
   static LandRegistry.Snapshot loadLand(DSLContext dsl) {

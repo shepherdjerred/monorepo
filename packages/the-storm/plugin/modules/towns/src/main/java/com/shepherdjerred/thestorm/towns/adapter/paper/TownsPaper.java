@@ -366,9 +366,7 @@ public final class TownsPaper {
                 config.claims().autoClaim(),
                 borders,
                 new TownAdminCommands(
-                    members,
-                    loaded.settling(),
-                    new TownAdminCommands.Parts(names, runtime, grants)),
+                    members, towns, new TownAdminCommands.Parts(names, runtime, grants)),
                 new GuestCommands(towns, names, runtime),
                 new VisitorView(state, locks, access, new VisitorView.Markers(drops, guestBuilds)),
                 services.require(com.shepherdjerred.thestorm.towns.app.OutpostStore.class)));
