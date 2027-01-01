@@ -1,5 +1,6 @@
 /** Cluster reads and boot waits for sandbox pods, through the scoped kubectl. */
 import { PAPER_DONE_PATTERN } from "#sandbox/paper-log.ts";
+import { sandboxConsoleArgs } from "#sandbox/provider.ts";
 import type { Kubectl } from "./kubectl.ts";
 import {
   MAIN_CONTAINER,
@@ -60,9 +61,31 @@ export async function canCreatePods(kubectl: Kubectl): Promise<string> {
 export async function serverLogs(
   kubectl: Kubectl,
   pod: string,
+  tail?: number,
 ): Promise<string> {
-  const { stdout } = await kubectl.run(["logs", pod, "-c", MAIN_CONTAINER]);
+  const { stdout } = await kubectl.run([
+    "logs",
+    pod,
+    "-c",
+    MAIN_CONTAINER,
+    ...(tail === undefined ? [] : ["--tail", tail.toString()]),
+  ]);
   return stdout;
+}
+
+export async function sendPodConsole(
+  kubectl: Kubectl,
+  pod: string,
+  command: string,
+): Promise<void> {
+  await kubectl.run([
+    "exec",
+    pod,
+    "-c",
+    MAIN_CONTAINER,
+    "--",
+    ...sandboxConsoleArgs(command),
+  ]);
 }
 
 function pendingNote(pod: ClusterPod): string {

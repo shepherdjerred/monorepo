@@ -12,8 +12,44 @@ import {
   PLUGIN_FAILURE_PATTERNS,
 } from "#sandbox/paper-log.ts";
 import { BOOT_TIMEOUT_MS } from "#sandbox/boot.ts";
+import { sandboxConsoleArgs } from "#sandbox/provider.ts";
 import { DOCKER_CLI_TIMEOUT_MS, docker } from "./docker-cli.ts";
-import { formatExpiresAtMs, LABELS, type SandboxRow } from "./rows.ts";
+import {
+  formatExpiresAtMs,
+  LABELS,
+  parseSandboxRows,
+  SANDBOX_ROW_FORMAT,
+  type SandboxRow,
+} from "./rows.ts";
+
+export async function listSandboxContainers(
+  owner?: string,
+): Promise<SandboxRow[]> {
+  const { stdout } = await docker(
+    [
+      "ps",
+      "-a",
+      "--filter",
+      `label=${LABELS.sandbox}`,
+      ...(owner === undefined
+        ? []
+        : ["--filter", `label=${LABELS.owner}=${owner}`]),
+      "--format",
+      SANDBOX_ROW_FORMAT,
+    ],
+    { timeoutMs: DOCKER_CLI_TIMEOUT_MS },
+  );
+  return parseSandboxRows(stdout);
+}
+
+export async function sendContainerConsole(
+  id: string,
+  command: string,
+): Promise<void> {
+  await docker(["exec", "--user", "1000", id, ...sandboxConsoleArgs(command)], {
+    timeoutMs: DOCKER_CLI_TIMEOUT_MS,
+  });
+}
 
 /**
  * Warm-cache mounts, host dir under the cache -> container path, for

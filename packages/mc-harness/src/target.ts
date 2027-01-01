@@ -12,6 +12,7 @@ export type Target = {
   readonly kind: SandboxRecord["provider"] | "live";
   readonly bridge: BridgeClient;
   readonly logs: { tail: (lines: number) => Promise<string[]> };
+  readonly sendConsole?: (command: string) => Promise<void>;
 };
 
 export function sandboxTarget(
@@ -19,6 +20,7 @@ export function sandboxTarget(
   provider: SandboxBackend,
 ): Target {
   const { host, port } = record.endpoints.bridge;
+  const sendConsole = provider.sendConsole?.bind(provider);
   return {
     id: record.id,
     kind: record.provider,
@@ -27,5 +29,8 @@ export function sandboxTarget(
       token: record.secrets.bridgeToken,
     }),
     logs: { tail: async (lines) => provider.logs(record, lines) },
+    ...(sendConsole === undefined
+      ? {}
+      : { sendConsole: (command: string) => sendConsole(record, command) }),
   };
 }

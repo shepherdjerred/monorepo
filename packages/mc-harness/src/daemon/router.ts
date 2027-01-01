@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { capturePost } from "./capture-routes.ts";
+import { commandPost } from "./command-routes.ts";
 import { EvidencePageSchema, EvidenceQuerySchema } from "#protocol/evidence.ts";
 import {
   ACTOR_ACTIONS,
@@ -13,8 +14,6 @@ import {
   ActorSchema,
   ActorSpawnRequestSchema,
   BoxSchema,
-  CommandRequestSchema,
-  CommandResponseSchema,
   EventsResponseSchema,
   InfoResponseSchema,
   PlayersResponseSchema,
@@ -43,14 +42,11 @@ import {
 } from "#protocol/ipc.ts";
 import { PROTOCOL_VERSION } from "#protocol/version.ts";
 import { LIVE_TARGET_ID } from "#protocol/live.ts";
-import type { SandboxBackend } from "#sandbox/provider.ts";
-import type { DataFiles } from "#src/files/data-files.ts";
 import { toSummary } from "#sandbox/record.ts";
 import { pasteBox } from "#src/live/paste-box.ts";
-import type { LiveService } from "#src/live/service.ts";
 import type { Target } from "#src/target.ts";
 import { dispatchClients } from "./client-routes.ts";
-import type { ClientManager } from "./clients.ts";
+import type { DaemonContext, TargetCall } from "./context.ts";
 import { dispatchFiles } from "./files.ts";
 import { dispatchPlaytests } from "./playtest-routes.ts";
 import { body, bridgeErrorResponse, DaemonError, reply } from "./http.ts";
@@ -60,24 +56,6 @@ import {
   liveErrorResponse,
   snapshotBox,
 } from "./live-routes.ts";
-
-export type DaemonContext = {
-  provider: SandboxBackend;
-  /** Live minecraft-tsmc (`--target live`). */
-  live: LiveService;
-  /** Resolves a ready sandbox to a target; throws DaemonError(404) otherwise. */
-  target: (id: string) => Promise<Target>;
-  /** Real Minecraft clients joined to sandboxes (`toolkit mc client`). */
-  clients: ClientManager;
-  /** A sandbox's or live's /data, read-only; needs no bridge token. */
-  files: (id: string) => Promise<DataFiles>;
-  startedAt: string;
-  ttlSeconds: number;
-  repoRoot: string;
-  lastActivity: number;
-  log: (msg: string, extra?: Record<string, unknown>) => void;
-  onRequestError?: (error: unknown) => void;
-};
 
 const SnapshotRestoreBodySchema = z.strictObject({ id: z.string().min(1) });
 
@@ -91,14 +69,6 @@ function intParam(url: URL, name: string, fallback: number): number {
   }
   return Number(raw);
 }
-
-type TargetCall = {
-  ctx: DaemonContext;
-  url: URL;
-  request: Request;
-  target: Target;
-  action: string;
-};
 
 async function targetGet(call: TargetCall): Promise<Response | null> {
   const { url, target, action } = call;
@@ -150,23 +120,11 @@ async function targetGet(call: TargetCall): Promise<Response | null> {
 }
 
 async function targetPost(call: TargetCall): Promise<Response | null> {
-  const capture = await capturePost(call);
-  if (capture !== null) return capture;
+  const dispatched = (await capturePost(call)) ?? (await commandPost(call));
+  if (dispatched !== null) return dispatched;
   const { ctx, request, target, action } = call;
   const { bridge, id } = target;
   switch (action) {
-    case "command": {
-      const { command } = await body(request, CommandRequestSchema);
-      ctx.log("command", { target: id, command });
-      return reply(
-        CommandResponseSchema,
-        await guarded(
-          call,
-          () => Promise.resolve({ kind: "command", command }),
-          (live) => live.bridge.command(command),
-        ),
-      );
-    }
     case "evidence": {
       const query = await body(request, EvidenceQuerySchema);
       ctx.log("evidence access", { target: id, action: query.action });

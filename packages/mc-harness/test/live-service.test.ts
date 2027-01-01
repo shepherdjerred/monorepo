@@ -4,7 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { BridgeClient } from "#bridge/client.ts";
-import { type DaemonContext, routeRequest } from "#daemon/router.ts";
+import type { DaemonContext } from "#daemon/context.ts";
+import { routeRequest } from "#daemon/router.ts";
 import type { Box, Player } from "#protocol/bridge.ts";
 import {
   LIVE_DAEMON_START_HINT,

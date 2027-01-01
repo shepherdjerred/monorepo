@@ -6,7 +6,8 @@ import { z } from "zod";
 import { BridgeClient, BridgeRequestError } from "#bridge/client.ts";
 import { ClientManager } from "#daemon/clients.ts";
 import { DaemonError } from "#daemon/http.ts";
-import { actorPath, type DaemonContext, routeRequest } from "#daemon/router.ts";
+import type { DaemonContext } from "#daemon/context.ts";
+import { actorPath, routeRequest } from "#daemon/router.ts";
 import { ACTOR_ACTIONS, ActorActionRequestSchemas } from "#protocol/bridge.ts";
 import { Kubectl } from "#providers/kubernetes/kubectl.ts";
 import type { SandboxProvider } from "#sandbox/provider.ts";
@@ -115,6 +116,10 @@ function context(): {
     kind: "docker",
     bridge,
     logs: { tail: () => Promise.resolve(["line 1"]) },
+    sendConsole: (command) => {
+      bridge.calls.push(`console:${command}`);
+      return Promise.resolve();
+    },
   };
   const ctx: DaemonContext = {
     provider,
@@ -174,6 +179,20 @@ async function call(
 }
 
 describe("daemon router", () => {
+  it("queues a single sandbox command for replies in the console log", async () => {
+    const { ctx, bridge } = context();
+    const route = "/targets/sbx-abc123/console-command";
+    expect(
+      await call(ctx, "POST", route, { command: "/legacy check TestPlayer" }),
+    ).toEqual({
+      status: 200,
+      json: { queued: true },
+    });
+    const multiline = await call(ctx, "POST", route, { command: "list\nstop" });
+    expect(multiline.status).toBe(400);
+    expect(bridge.calls).toEqual(["console:legacy check TestPlayer"]);
+  });
+
   it("reports status and updates activity", async () => {
     const { ctx } = context();
     const { status, json } = await call(ctx, "GET", "/status");

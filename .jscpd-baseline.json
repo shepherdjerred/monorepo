@@ -1505,8 +1505,8 @@
       "tokens": 66
     },
     "packages/toolkit/src/handlers/mc-play.ts|packages/toolkit/src/handlers/mc.ts": {
-      "clones": 2,
-      "tokens": 134
+      "clones": 1,
+      "tokens": 66
     },
     "packages/toolkit/src/handlers/web-insights/bing.ts|packages/toolkit/src/handlers/web-insights/gsc.ts": {
       "clones": 2,

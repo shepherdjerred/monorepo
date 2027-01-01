@@ -3,7 +3,7 @@
 import path from "node:path";
 import type { BridgeClient } from "#bridge/client.ts";
 import { DaemonError } from "#daemon/http.ts";
-import type { DaemonContext } from "#daemon/router.ts";
+import type { DaemonContext } from "#daemon/context.ts";
 import { Kubectl, type KubectlRunner } from "#providers/kubernetes/kubectl.ts";
 import type { ProcessSpawner } from "#providers/kubernetes/port-forward.ts";
 import type { SandboxProvider } from "#sandbox/provider.ts";

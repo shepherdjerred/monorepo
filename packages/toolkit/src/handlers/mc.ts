@@ -46,7 +46,12 @@ import { handleMcClient } from "./mc-client.ts";
 import { handleMcFiles } from "./mc-files.ts";
 import { handleMcEvidence } from "./mc-evidence.ts";
 import { handleMcLive } from "./mc-live.ts";
-import { MC_USAGE, subcommandUsage } from "./mc-usage.ts";
+import {
+  MC_USAGE,
+  failMcArgs as fail,
+  intOption,
+  subcommandUsage,
+} from "./mc-usage.ts";
 import { handleMcActor, handleMcPlaytest } from "./mc-play.ts";
 import {
   BoxSchema,
@@ -74,12 +79,6 @@ const COMMON = {
   session: { type: "string", default: "agent" },
   ...LIVE_WRITE_OPTIONS,
 } as const satisfies ParseArgsOptionsConfig;
-
-function fail(message: string): never {
-  console.error(`Error: ${message}`);
-  console.error(MC_USAGE);
-  process.exit(1);
-}
 
 function parse<const Options extends ParseArgsOptionsConfig>(
   args: string[],
@@ -121,16 +120,6 @@ function boxFrom(world: unknown, positionals: readonly string[]): Box {
     min: parseBlockPos(a),
     max: parseBlockPos(b),
   });
-}
-
-function intOption(raw: unknown, name: string, fallback: number): number {
-  if (raw === undefined) {
-    return fallback;
-  }
-  if (typeof raw !== "string" || !/^\d+$/u.test(raw)) {
-    fail(`${name} must be a non-negative integer`);
-  }
-  return Number(raw);
 }
 
 async function handleDaemon(args: string[]): Promise<void> {
@@ -354,12 +343,17 @@ async function handleTargetCommand(
     case "cmd": {
       const { values, positionals } = parse(args, {
         record: { type: "string" },
+        "console-log": { type: "boolean", default: false },
       });
       if (positionals.length === 0) {
         fail("cmd needs a console command");
       }
       await mcCmdCommand(
-        { ...targetOptions(values), record: values.record },
+        {
+          ...targetOptions(values),
+          record: values.record,
+          consoleLog: values["console-log"],
+        },
         positionals.join(" "),
       );
       return true;
