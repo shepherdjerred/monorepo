@@ -1038,19 +1038,28 @@ datapack at server startup.
 
 The `skylands` module creates and loads the `skylands` world itself during
 startup, before `towns`, `world` and `qol` enable; it is never a Multiverse world, and
-startup fails if anything loaded the world first. `SkylandsWorlds.install` uses
-`LayeredSkylandsGenerator` for both fresh worlds and subsequent restarts. Its
+nothing else may load the world first. `SkylandsTerrain` picks the generator by
+format, for both fresh worlds and subsequent restarts.
+
+A fault in Skylands closes Skylands, not the server. The module logs the error, leaves
+the world absent, refuses everybody through `WorldEntry` and declares the world missing
+in core's `GeneratedWorlds`. Modules that name the world in their configuration skip it
+then; any other missing world still stops startup.
+
+The `layered-v1` format uses `LayeredSkylandsGenerator`. Its
 density expands the Beta 1.7.3 Skylands port from Spottedleaf's OldGenerator
 (MIT, see `NOTICE`) into multiple shelves, with adapted terrain, ores and structures.
 The classic port and its upstream block-for-block tests remain as the density baseline.
 
-`skylands.json` declares the world name, seed and `layered-v1` format. It is shared
+`skylands.json` declares the world name, seed, format (`layered-v1` or `isles-v1`) and
+`reset`, a counter that replaces the world when it rises. It is shared
 between the Java startup lifecycle and the image's Python pre-start guard. The
 classic-only YAML settings are retired rather than silently ignored. Spawn stays
 on the selected shelf, with generated solid ground and clear headroom; respawn
 spreading is disabled because surrounding columns may be void.
-Other modules require the `SkylandsWorld` app port to treat the world as
-declared and loaded.
+Other modules find the `SkylandsWorld` app port only while the world is loaded.
+`ReplacedWorldData` clears what a module saved about the old world, once for each
+replacement.
 
 ### Layered generation
 
@@ -1103,9 +1112,8 @@ upgrade. Before Paper starts or image configuration is synced, the image refuses
 existing Skylands terrain without a matching `.the-storm-skylands-generation.json`
 identity on the data volume. A fresh dimension records that identity outside its
 directory, allowing Paper to initialize it itself. Changed seeds, world names or
-formats and linked paths fail startup. The guard never deletes terrain or BlueMap
-data; the classic save requires a separately verified offline replacement before
-this image can start against that volume.
+formats without a higher `reset`, and linked paths, fail startup. The guard never
+deletes terrain or map data; a replacement moves both aside (see `server/README.md`).
 
 The generator blocks vanilla villages, mineshafts and ancient cities in favour of
 the adapted layouts. Trial chambers and strongholds are also blocked until
@@ -1122,7 +1130,7 @@ uv run --script packages/the-storm/tools/skylands/audit-generated.py /tmp/skylan
 
 The extended fixture requires the local licensed Paper 26.3 build 223 and its
 matching API in the toolkit/Gradle caches. It creates an isolated loopback-only
-server through the production `SkylandsWorlds.install` lifecycle, validates its
+server through the production `SkylandsWorlds.open` lifecycle, validates its
 generator and safe spawn, discovers one complete feature of each kind, generates surrounding chunks
 and shuts down after saving. The requested plans, chunks, generator artifact hash
 and saved-block audit remain in the output directory. Wait for
@@ -1138,6 +1146,9 @@ is the domain test fixture when native assets or geometry rules intentionally
 change. Rebuild and regenerate fresh worlds after such changes.
 
 ### Skylands beacons
+
+The beacons belong to the `layered-v1` world. In any later world, or while Skylands is
+closed, the module places, protects and shows nothing.
 
 The `skytravel` module runs after `qol` and uses its combat status. Terrain
 generation does not place towers. The strict `skytravel.json` catalog names
@@ -1491,23 +1502,6 @@ island, and vanilla rebuilds the arrival platform. Doors and switches work there
 containers and beds do not. At Spawn that includes beds inside a shop its owner rents. Repository-owned regions in `towns.yml` cover the larger main spawn
 and arenas. Safe regions deny all player damage, harmful potions, hostile spawns,
 fire and griefing without blocking the arena's declared gameplay allowances.
-
-The `skylands-towers` region protects the commissioned public launch sites. Each site
-has a 97×97-block apron from 16 blocks below its base standing level through
-Y319, protecting the entire footprint against nearby walls and overhead roofs.
-The cuboids in `towns.yml` define each site's position and bounds. `PRESERVE` denies building and
-griefing while allowing public controls, containers, entity interaction and
-travel. Normal survival damage and opt-in PvP remain enabled, subject to the
-existing spawn safe region. Town claims cover whole vertical columns, so chunks
-overlapping a reservation cannot be claimed at another height; block protection
-outside the cuboids still follows the surrounding land. This includes islands
-above a tower inside its footprint. Approach corridors extend protection ten
-blocks from their centreline: the five-wide deck plus eight blocks beyond its
-edge. Exposed decks have rails, lighting and open entrances onto existing land.
-The finite bounds cannot prevent walls outside their boundaries. Verify the
-complete approach and launcher as an ordinary survival player without placing
-or breaking blocks before commissioning a site. Protection and launch mechanics
-are separate: disabling new launches does not allow destruction or walling-off.
 
 `parcels.yml` declares exact block bounds, corroborated UUID owners and survey
 provenance. Holdings are separate from Town membership, Governor limits and
