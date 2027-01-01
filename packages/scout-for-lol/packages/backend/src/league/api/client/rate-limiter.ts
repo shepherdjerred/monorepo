@@ -14,6 +14,7 @@ import {
 import {
   methodKeyOfUrl,
   parseRateLimitType,
+  retryAfterOf,
   routeOfUrl,
 } from "./rate-limit-headers.ts";
 import {
@@ -22,6 +23,7 @@ import {
   type RiotBudgetMode,
 } from "./rate-budget.ts";
 import { RIOT_PRIORITIES, type RiotPriority } from "./rate-budget-scope.ts";
+import { logRateLimited } from "./rate-limit-log.ts";
 import { publishRateLimitUsage } from "./rate-limit-usage.ts";
 
 const logger = createLogger("rate-limiter");
@@ -119,20 +121,8 @@ async function parseResponseBody(response: Response): Promise<unknown> {
   }
 }
 
-function explicitRetryAfterMilliseconds(
-  response: Response,
-): number | undefined {
-  const header = response.headers.get("retry-after");
-  if (header === null || header.trim().length === 0) {
-    return undefined;
-  }
-
-  const seconds = Number(header);
-  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
-}
-
 function retryAfterMilliseconds(response: Response): number {
-  return explicitRetryAfterMilliseconds(response) ?? DEFAULT_RETRY_AFTER_MS;
+  return retryAfterOf(response.headers) ?? DEFAULT_RETRY_AFTER_MS;
 }
 
 /**
@@ -148,7 +138,7 @@ function serviceBackoffMilliseconds(
     MAX_SERVICE_BACKOFF_MS,
     DEFAULT_RETRY_AFTER_MS * 2 ** (attempt - 1),
   );
-  const retryAfter = explicitRetryAfterMilliseconds(response) ?? 0;
+  const retryAfter = retryAfterOf(response.headers) ?? 0;
   return Math.max(exponential, retryAfter) + random * 300;
 }
 
@@ -393,7 +383,11 @@ export class RateLimiter {
   private async executeAttempt(
     url: string,
     executeRequest: RequestExecutor,
-    options: { priority: RiotPriority; refuseOverBudget: boolean },
+    options: {
+      priority: RiotPriority;
+      refuseOverBudget: boolean;
+      attempt: number;
+    },
   ): Promise<Response> {
     const { priority } = options;
     const route = routeOfUrl(url);
@@ -433,6 +427,7 @@ export class RateLimiter {
       if (response.status === 429) {
         const limitType = parseRateLimitType(headers);
         riotApi429Total.inc({ route, limit_type: limitType, priority });
+        logRateLimited(headers, { route, method, limitType, ...options });
         this.ledger.recordRateLimited(route, method, headers, priority);
         // Establish the cooldown before releasing the semaphore slot so
         // queued calls cannot start during Riot's Retry-After window. A
@@ -468,6 +463,7 @@ export class RateLimiter {
       const response = await this.executeAttempt(url, executeRequest, {
         priority,
         refuseOverBudget: options.refuseOverBudget ?? false,
+        attempt: attempts,
       });
 
       if (response.ok) {
@@ -491,15 +487,8 @@ export class RateLimiter {
               attempts,
               this.runtime.random(),
             );
-            logger.info(
-              `Service 429 from Riot API (attempt ${attempts.toString()}/${maxRetries.toString()}) for ${url}; backing off ${delayMs.toFixed(0)}ms`,
-            );
             await this.runtime.sleep(delayMs);
-            continue;
           }
-          logger.info(
-            `429 from Riot API (attempt ${attempts.toString()}/${maxRetries.toString()}) for ${url}; cooldown extended via Retry-After`,
-          );
           continue;
         }
 

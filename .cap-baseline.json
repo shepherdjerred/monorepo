@@ -1163,7 +1163,7 @@
     "packages/scout-for-lol/packages/backend/src/explore/tool-inspection.ts": 452,
     "packages/scout-for-lol/packages/backend/src/explore/tools/league-reference-tools.ts": 493,
     "packages/scout-for-lol/packages/backend/src/explore/tools/server-setup-tools.ts": 439,
-    "packages/scout-for-lol/packages/backend/src/league/api/client/rate-limiter.ts": 448,
+    "packages/scout-for-lol/packages/backend/src/league/api/client/rate-limiter.ts": 437,
     "packages/scout-for-lol/packages/backend/src/league/clash/client-clash.ts": 494,
     "packages/scout-for-lol/packages/backend/src/league/clash/store.ts": 402,
     "packages/scout-for-lol/packages/backend/src/league/competition/analysis.ts": 410,

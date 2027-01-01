@@ -106,6 +106,17 @@ function zipWindows(
   return windows;
 }
 
+/** Riot's `Retry-After` in milliseconds, or `undefined` when absent or unreadable. */
+export function retryAfterOf(headers: Headers): number | undefined {
+  const header = headers.get("retry-after");
+  if (header === null || header.trim().length === 0) {
+    return undefined;
+  }
+
+  const seconds = Number(header);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
+}
+
 export type RateLimitType = "application" | "method" | "service" | "unknown";
 
 /**
