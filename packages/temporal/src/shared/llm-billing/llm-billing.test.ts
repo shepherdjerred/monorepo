@@ -258,7 +258,10 @@ describe("OpenAI billed cost", () => {
     // Costs window starts at the earlier of UTC month start and 6 days ago.
     const costsUrl = seen.find((url) => url.pathname.endsWith("/costs"));
     expect(costsUrl?.searchParams.get("start_time")).toBe(String(MONTH_START));
-    expect(costsUrl?.searchParams.getAll("group_by")).toEqual(["project_id"]);
+    expect(costsUrl?.searchParams.getAll("group_by")).toEqual([
+      "project_id",
+      "line_item",
+    ]);
   });
 
   test("follows cost pagination to the end", async () => {
@@ -490,7 +493,9 @@ describe("OpenAI decisions usage reconciliation", () => {
     const decisionsUrl = seen.find((url) =>
       url.pathname.endsWith("/usage/decisions"),
     );
-    expect(decisionsUrl?.searchParams.get("start_time")).toBe(String(TODAY));
+    expect(decisionsUrl?.searchParams.get("start_time")).toBe(
+      String(MONTH_START),
+    );
     expect(decisionsUrl?.searchParams.get("bucket_width")).toBe("1d");
     expect(decisionsUrl?.searchParams.getAll("group_by")).toEqual([
       "project_id",
@@ -626,27 +631,27 @@ describe("Anthropic billed cost", () => {
         data: [{ id: "apikey_hermes", name: "hermes" }],
         has_more: false,
       }),
-      "/v1/organizations/cost_report": () => ({
+      "/v1/organizations/analytics/cost": () => ({
         data: [
           {
             starting_at: new Date(earlierInMonth * 1000).toISOString(),
-            results: [
-              { amount: "500", currency: "USD", workspace_id: "wrkspc_prod" },
-            ],
+            group: { workspace_id: "wrkspc_prod" },
+            cost: { amount: "500", currency: "USD" },
           },
           {
             starting_at: new Date(YESTERDAY * 1000).toISOString(),
-            results: [
-              { amount: "250", currency: "USD", workspace_id: "wrkspc_prod" },
-            ],
+            group: { workspace_id: "wrkspc_prod" },
+            cost: { amount: "250", currency: "USD" },
           },
           {
             starting_at: new Date(TODAY * 1000).toISOString(),
-            results: [
-              { amount: "125.5", currency: "USD", workspace_id: "wrkspc_prod" },
-              // The default workspace reports a null id.
-              { amount: "10", currency: "USD", workspace_id: null },
-            ],
+            group: { workspace_id: "wrkspc_prod" },
+            cost: { amount: "125.5", currency: "USD" },
+          },
+          {
+            starting_at: new Date(TODAY * 1000).toISOString(),
+            group: { workspace_id: null },
+            cost: { amount: "10", currency: "USD" },
           },
         ],
         has_more: false,
@@ -701,7 +706,15 @@ describe("Anthropic billed cost", () => {
     const result = await fetchAnthropicBilling({
       adminKey: "k",
       now: NOW,
-      fetcher,
+      fetcher: (url, init) => {
+        const headers = new Headers(init?.headers);
+        expect(headers.get("anthropic-beta")).toBe(
+          url instanceof URL && url.pathname.endsWith("/analytics/cost")
+            ? "analytics-usage-cost-2026-08-24"
+            : null,
+        );
+        return fetcher(url, init);
+      },
     });
 
     const prodCost = result.costs.find((c) => c.account === "prod");
@@ -766,7 +779,8 @@ describe("Anthropic billed cost", () => {
         },
       ]),
     );
-    const report = seen.find((url) => url.pathname.endsWith("/cost_report"));
+    const report = seen.find((url) => url.pathname.endsWith("/analytics/cost"));
+    expect(report?.searchParams.get("time_bucket_width")).toBe("1d");
     expect(report?.searchParams.getAll("group_by[]")).toEqual(["workspace_id"]);
     // Daily buckets only, so the window runs to the next UTC midnight.
     expect(report?.searchParams.get("ending_at")).toBe(
@@ -788,11 +802,12 @@ describe("Anthropic billed cost", () => {
     const { fetcher } = router({
       "/v1/organizations/workspaces": () => ({ data: [], has_more: false }),
       "/v1/organizations/api_keys": () => ({ data: [], has_more: false }),
-      "/v1/organizations/cost_report": () => ({
+      "/v1/organizations/analytics/cost": () => ({
         data: [
           {
             starting_at: new Date(TODAY * 1000).toISOString(),
-            results: [{ amount: "n/a", currency: "USD", workspace_id: null }],
+            group: { workspace_id: null },
+            cost: { amount: "n/a", currency: "USD" },
           },
         ],
         has_more: false,
@@ -811,16 +826,15 @@ test("replays two paginated windows of closed Anthropic cost days", async () => 
     "/v1/organizations/workspaces": emptyPage,
     "/v1/organizations/api_keys": emptyPage,
     "/v1/organizations/usage_report/messages": emptyPage,
-    "/v1/organizations/cost_report": (url) => {
+    "/v1/organizations/analytics/cost": (url) => {
       const start = url.searchParams.get("starting_at");
       const page = url.searchParams.get("page");
       return {
         data: [
           {
             starting_at: start,
-            results: [
-              { amount: page === null ? "100" : "25", currency: "USD" },
-            ],
+            group: { workspace_id: null },
+            cost: { amount: page === null ? "100" : "25", currency: "USD" },
           },
         ],
         has_more: page === null,
@@ -839,7 +853,9 @@ test("replays two paginated windows of closed Anthropic cost days", async () => 
     ["2026-07-24T00:00:00.000Z", "2026-08-24T00:00:00.000Z"],
     ["2026-08-24T00:00:00.000Z", "2026-09-24T00:00:00.000Z"],
   ] as const;
-  const requests = seen.filter((url) => url.pathname.endsWith("/cost_report"));
+  const requests = seen.filter((url) =>
+    url.pathname.endsWith("/analytics/cost"),
+  );
   expect(requests).toHaveLength(4);
   for (const [start, end] of windows) {
     const pages = requests.filter(
@@ -859,4 +875,61 @@ test("replays two paginated windows of closed Anthropic cost days", async () => 
     ["2026-07-24", 1.25],
     ["2026-08-24", 1.25],
   ]);
+});
+
+test("separates credits and historical free usage from billed charges and current gauges", async () => {
+  const { fetcher } = router({
+    "/v1/organization/projects": emptyPage,
+    "/v1/organization/costs": usagePage([
+      {
+        project_id: null,
+        amount: { value: 5, currency: "usd" },
+        line_item: "usage",
+      },
+      {
+        project_id: null,
+        amount: { value: -3, currency: "usd" },
+        line_item: "Credit",
+      },
+    ]),
+    "/v1/organization/usage/completions": () => ({
+      data: [
+        { start_time: YESTERDAY, results: [splitUsage("unknown", {})] },
+        {
+          start_time: TODAY,
+          results: [
+            splitUsage("gpt-5.6-sol", { input_cached_tokens: 10 }),
+            {
+              ...splitUsage("gpt-5.6-luna", { input_cached_tokens: 5 }),
+              service_tier: "incentivized-tier",
+            },
+            { ...splitUsage("gpt-5.6-sol", {}), service_tier: "default" },
+          ],
+        },
+      ],
+      has_more: false,
+      next_page: null,
+    }),
+    "/v1/organization/usage/decisions": emptyPage,
+  });
+  const result = await fetchOpenAiBilling({ adminKey: "k", now: NOW, fetcher });
+  expect(result.costs[0]?.todayUsd).toBe(5);
+  expect(result.daily).toMatchObject([
+    {
+      billed_usd: 5,
+      reported_credit_usd: 3,
+      incentivized_by_model: { "gpt-5.6-sol": 110, "gpt-5.6-luna": 110 },
+      incentive_observed: true,
+      incentivized_flagship_tokens: 110,
+      incentivized_mini_tokens: 110,
+      savings_estimated: true,
+    },
+    {
+      billed_usd: 0,
+      incentivized_unclassified_tokens: 110,
+      savings_estimated: false,
+    },
+  ]);
+  expect(result.daily[0]?.incentivized_savings_usd).toBeGreaterThan(0);
+  expect(result.tokens.some((row) => row.model === "unknown")).toBe(false);
 });

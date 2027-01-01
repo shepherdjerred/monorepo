@@ -44,6 +44,7 @@ pub(super) fn due_grants(
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Credit {
+    pub(super) purchased: bool,
     pub(super) amount_usd: f64,
     pub(super) granted_at: DateTime<Utc>,
     pub(super) expires_at: Option<DateTime<Utc>>,
@@ -61,10 +62,10 @@ impl Credit {
     }
 }
 
-/// Soonest to expire first, then oldest first.
+/// Use free grants before purchased reserves, then prefer the earliest expiration.
 fn spending_order(a: &Credit, b: &Credit) -> Ordering {
     let expiry = |credit: &Credit| credit.expires_at.unwrap_or(DateTime::<Utc>::MAX_UTC);
-    (expiry(a), a.granted_at).cmp(&(expiry(b), b.granted_at))
+    (a.purchased, expiry(a), a.granted_at).cmp(&(b.purchased, expiry(b), b.granted_at))
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -73,6 +74,7 @@ pub(super) struct Allocation {
     pub(super) remaining: Vec<f64>,
     /// What credit paid of each day's cost.
     pub(super) covered: BTreeMap<NaiveDate, f64>,
+    pub(super) purchased: BTreeMap<NaiveDate, f64>,
 }
 
 pub(super) fn allocate(credits: &[Credit], costs: &BTreeMap<NaiveDate, f64>) -> Allocation {
@@ -80,19 +82,27 @@ pub(super) fn allocate(credits: &[Credit], costs: &BTreeMap<NaiveDate, f64>) -> 
     let mut order: Vec<usize> = (0..credits.len()).collect();
     order.sort_by(|a, b| spending_order(&credits[*a], &credits[*b]));
     let mut covered = BTreeMap::new();
+    let mut purchased = BTreeMap::new();
     for (day, cost) in costs {
         // A refund is not spend, and does not restore a credit either.
         let mut due = cost.max(0.0);
         for index in &order {
             if credits[*index].covers(*day) {
                 let paid = due.min(remaining[*index]);
+                if credits[*index].purchased {
+                    *purchased.entry(*day).or_default() += paid;
+                }
                 remaining[*index] -= paid;
                 due -= paid;
             }
         }
         covered.insert(*day, cost.max(0.0) - due);
     }
-    Allocation { remaining, covered }
+    Allocation {
+        remaining,
+        covered,
+        purchased,
+    }
 }
 
 #[cfg(test)]
@@ -148,6 +158,7 @@ mod tests {
     #[test]
     fn credit_that_expires_first_is_spent_first() {
         let credit = |amount_usd, granted: &str, expires: Option<&str>| Credit {
+            purchased: false,
             amount_usd,
             granted_at: at(granted),
             expires_at: expires.map(at),
@@ -169,5 +180,24 @@ mod tests {
         assert_eq!(allocation.remaining, [10.0, 0.0, 0.0]);
         let covered: Vec<f64> = allocation.covered.into_values().collect();
         assert_eq!(covered, [0.0, 30.0, 120.0, 0.0, 90.0]);
+    }
+
+    #[test]
+    fn purchased_reserves_wait_for_included_credit_even_if_they_expire_first() {
+        let free = Credit {
+            purchased: false,
+            amount_usd: 20.0,
+            granted_at: at("2026-12-20T00:00:00Z"),
+            expires_at: Some(at("2027-01-20T00:00:00Z")),
+        };
+        let paid = Credit {
+            purchased: true,
+            expires_at: Some(at("2027-01-10T00:00:00Z")),
+            ..free
+        };
+        let date = day("2027-01-02");
+        let allocation = allocate(&[paid, free], &BTreeMap::from([(date, 26.0)]));
+        assert_eq!(allocation.remaining, [14.0, 0.0]);
+        assert_eq!(allocation.purchased[&date], 6.0);
     }
 }

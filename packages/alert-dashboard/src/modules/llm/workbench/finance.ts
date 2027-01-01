@@ -54,6 +54,13 @@ export function positionOf(
       (row) => row.included_credit_available_usd,
     ),
     included_credit_applied_usd: add((row) => row.included_credit_applied_usd),
+    ...(rows.every((row) => row.purchased_credit_applied_usd !== undefined)
+      ? {
+          purchased_credit_applied_usd: add(
+            (row) => row.purchased_credit_applied_usd ?? 0,
+          ),
+        }
+      : {}),
     included_credit_remaining_usd: add(
       (row) => row.included_credit_remaining_usd,
     ),

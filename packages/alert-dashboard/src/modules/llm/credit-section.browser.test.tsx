@@ -11,12 +11,87 @@ import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 
-import { llmFinanceKeys } from "./finance/api.ts";
+import { llmFinanceKeys, runwayQuery, RunwaySchema } from "./finance/api.ts";
+import { CreditRunway } from "./overview/credit-runway.tsx";
+import { LlmApiError } from "./reports/api-error.ts";
 import { BalanceSnapshots } from "./finance/balance-snapshots.tsx";
 import { OpenAiComplimentaryUsage } from "./finance/credit-section.tsx";
 import { sharedBudgetsQuery } from "./policies/api.ts";
 import { SharedBudgets } from "./policies/shared-budgets.tsx";
 import { SharedBudgetSchema } from "./schema.ts";
+
+it("separates included balance from reserves and withholds uncertain incentive headroom", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity } },
+  });
+  const row = RunwaySchema.parse({
+    provider: "openai",
+    observed_at: "2026-12-02T11:00:00Z",
+    expires_at: "2026-12-21T09:00:00Z",
+    grant_usd: 80,
+    included_usd: 45,
+    purchased_usd: 25,
+    estimated_remaining_usd: 40,
+    daily_allowance_usd: 4,
+    daily_spend_usd: 6,
+    depletion_at: "2026-12-18T00:00:00Z",
+    projected_purchased_usd: 20,
+    purchased_used_usd: 0,
+    stale: false,
+    needs_observation: false,
+    at_risk: true,
+    complimentary: {
+      flagship_tokens: 0,
+      mini_tokens: 0,
+      unclassified_tokens: 125,
+      flagship_limit: 500,
+      mini_limit: 2000,
+      reported_at: "2026-12-11T09:00:00Z",
+      savings_usd: null,
+    },
+  });
+  const key = runwayQuery().queryKey;
+  client.setQueryData(key, { kind: "data", value: [row] });
+  const unmount = await mountBrowserNode(
+    <QueryClientProvider client={client}>
+      <main>
+        <h1>Spending</h1>
+        <CreditRunway />
+      </main>
+    </QueryClientProvider>,
+  );
+  try {
+    const panel = page.getByRole("region", { name: "Credit runway" });
+    const content = () => panel.element().textContent;
+    expect(content()).toContain("$40.00 included left");
+    expect(content()).toContain("Shortfall likely");
+    expect(content()).toContain("$25.00");
+    expect(content()).toContain("$20.00");
+    expect(content()).toContain("Remaining unknown");
+    expect(content()).toContain("Unknown estimated savings");
+    await assertResponsiveAndAccessible();
+    await act(async () => {
+      client.setQueryData(key, {
+        kind: "data",
+        value: [{ ...row, stale: true, at_risk: false, complimentary: null }],
+      });
+    });
+    await vi.waitFor(() => expect(content()).toContain("Billing data stale"));
+    expect(content()).not.toContain("On track");
+    expect(content()).toContain("Daily usage unavailable");
+    await act(async () => {
+      client.setQueryData(key, {
+        kind: "unavailable",
+        error: new LlmApiError(403, "Forbidden"),
+      });
+    });
+    await vi.waitFor(() => expect(content()).toContain("Forbidden"));
+    expect(content()).not.toContain("$40.00");
+  } finally {
+    await unmount();
+    client.clear();
+  }
+});
 
 it("distinguishes missing and zero observed OpenAI usage", async () => {
   const client = new QueryClient({

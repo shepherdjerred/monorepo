@@ -18,6 +18,7 @@ pub(crate) mod billing_mode;
 mod corrections;
 mod credits;
 pub(crate) mod duplicates;
+pub(crate) mod runway;
 pub(crate) mod summary;
 
 pub(crate) const MAX_BILLED_ROWS: usize = 5000;
@@ -125,6 +126,16 @@ pub(crate) struct BilledDay {
     incentivized_mini_tokens: i64,
     #[serde(default)]
     incentivized_savings_usd: f64,
+    #[serde(default)]
+    incentivized_unclassified_tokens: i64,
+    #[serde(default)]
+    reported_credit_usd: f64,
+    #[serde(default)]
+    incentive_observed: bool,
+    #[serde(default)]
+    savings_estimated: bool,
+    #[serde(default)]
+    incentivized_by_model: std::collections::BTreeMap<String, u64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -148,8 +159,12 @@ impl BillingReport {
                 row.output_tokens,
                 row.incentivized_flagship_tokens,
                 row.incentivized_mini_tokens,
+                row.incentivized_unclassified_tokens,
             ];
-            row.account_id.trim().is_empty() || counts.into_iter().any(|count| count < 0)
+            row.account_id.trim().is_empty()
+                || counts.into_iter().any(|count| count < 0)
+                || row.reported_credit_usd < 0.0
+                || row.incentivized_savings_usd < 0.0
         });
         let today = Utc::now().date_naive();
         if let Some(row) = self
@@ -385,11 +400,13 @@ impl Finance {
             "INSERT INTO provider_billed_daily (day, provider, account_id, account_name, \
                account_status, billed_usd, is_complete, standard_input_tokens, \
                cached_input_tokens, output_tokens, incentivized_flagship_tokens, \
-               incentivized_mini_tokens, incentivized_savings_usd) \
+               incentivized_mini_tokens, incentivized_savings_usd, incentivized_unclassified_tokens, \
+               reported_credit_usd, incentive_observed, savings_estimated, incentivized_by_model) \
              SELECT DISTINCT ON (day, account_id) day, $1, account_id, account_name, \
                account_status, billed_usd, is_complete, standard_input_tokens, \
                cached_input_tokens, output_tokens, incentivized_flagship_tokens, \
-               incentivized_mini_tokens, incentivized_savings_usd \
+               incentivized_mini_tokens, incentivized_savings_usd, incentivized_unclassified_tokens, \
+               reported_credit_usd, incentive_observed, savings_estimated, incentivized_by_model \
              FROM jsonb_populate_recordset(NULL::provider_billed_daily, $2) \
              ON CONFLICT (provider, day, account_id) DO UPDATE SET \
                account_name = EXCLUDED.account_name, \
@@ -402,6 +419,11 @@ impl Finance {
                incentivized_flagship_tokens = EXCLUDED.incentivized_flagship_tokens, \
                incentivized_mini_tokens = EXCLUDED.incentivized_mini_tokens, \
                incentivized_savings_usd = EXCLUDED.incentivized_savings_usd, \
+               incentivized_unclassified_tokens = EXCLUDED.incentivized_unclassified_tokens, \
+               reported_credit_usd = EXCLUDED.reported_credit_usd, \
+               incentive_observed = EXCLUDED.incentive_observed, \
+               savings_estimated = EXCLUDED.savings_estimated, \
+               incentivized_by_model = EXCLUDED.incentivized_by_model, \
                updated_at = NOW() \
              WHERE NOT provider_billed_daily.is_complete OR EXCLUDED.is_complete",
         )

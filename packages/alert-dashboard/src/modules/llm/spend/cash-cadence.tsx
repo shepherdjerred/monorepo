@@ -94,7 +94,7 @@ function Charts({
     const { since, until } = rangeDays(range);
     const days = daysBetween(since, until);
     return [
-      { title: "API cash", series: dailyCashSeries(rows, days) },
+      { title: "Est. uncovered", series: dailyCashSeries(rows, days) },
       { title: "Recorded and billed", series: billedSeries(rows, days) },
     ];
   }, [rows, range]);
@@ -131,10 +131,10 @@ export function CashCadence({
   const daily = useQuery(financeDailyQuery(range));
   return (
     <Panel
-      title="Cash per day"
+      title="Estimated uncovered usage per day"
       note={`${RANGE_TITLES[range]}, UTC days, ${providerScope(providers)}`}
     >
-      <ReportBlock query={daily} label="Daily cash">
+      <ReportBlock query={daily} label="Daily uncovered">
         {(all) => {
           const rows = all.filter((row) =>
             includesProvider(providers, row.provider),

@@ -65,6 +65,7 @@ const REPORT_ROUTES: readonly (readonly [
 const FIXED_REPORTS = ["/catalog", "/fleet/parity", "/keys"] as const;
 
 const PLAIN_READS = [
+  "/finance/runway",
   "/finance/plans",
   "/finance/grants",
   "/finance/balance-snapshots",

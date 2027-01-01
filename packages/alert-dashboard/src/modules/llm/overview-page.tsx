@@ -97,7 +97,7 @@ export function LlmOverviewPage(): React.JSX.Element {
           <RouterLink href={lensHref("/llm/spend", filters)}>Spend</RouterLink>
         }
       />
-      <CreditRunway range={filters.range} />
+      <CreditRunway />
       <QuotaPanel />
       <Attention filters={filters} />
       <TopSessions filters={filters} />

@@ -517,6 +517,21 @@ complimentary token count comes from the billing worker's provider usage feed
 for the gateway project for the current UTC day. The provider's billing console
 remains the source for the actual credit balance.
 
+For OpenAI and Anthropic, use the `organization` account in Spend & Credits
+to record the console total, grant amount, included balance, exact expiry
+when available, and purchased reserves. Record a new observation at renewal.
+Keep the provider's displayed total even when rounding makes the components
+differ by a cent. Updating the ledger never changes auto-reload or routing.
+
+`GET /finance/runway` projects the last seven elapsed UTC days of provider costs
+to the observed expiry, independent of the report range. It subtracts the
+change in reported cost since a same-day observation. For historical entries
+without an intraday baseline it starts with the next UTC day. Partial-day
+provider delays can affect these estimates. Gaps and stale reports need review.
+A difference exceeding 5% of the grant between successive comparable checks
+prompts another observation. Purchased usage is an estimate of reserve draw,
+never proof that the provider charged a card.
+
 Operators can record an observed account balance from a provider export or
 console in Hub. A balance snapshot records its source, observation time, last
 fully covered UTC date where available, and optional expiry. The ledger shows a
@@ -540,12 +555,14 @@ It keeps provisional reports visible without treating them as finalized days.
 - `/finance/daily` adds up to `/finance/summary` for the same days.
   `provider_billed_usd` is `null` until `is_complete`. A provider has no row for a
   day without turns or a bill.
-- Each cost draws on the unexpired grant that expires first. `net_cash_api_usd`
-  is what no credit covered.
+- Range estimates use provisional OpenAI and Anthropic costs for elapsed days
+  when available. Included and promotional grants precede purchased grants,
+  earliest expiry first within each group. `net_cash_api_usd` is estimated
+  uncovered usage. The current forecast uses console observations independently.
 - The gateway creates a plan's monthly credit grant when it next reads a summary
   or receives a bill. Changing a plan leaves earlier grants alone.
-- Migration 14 seeds the plans, with billing cycle day 1 for all. Correct the
-  day with `PATCH` where a plan renews on another one.
+- Migration 25 corrects day-one OpenAI and Anthropic plans and monthly grants
+  to the renewal days above. Calendar spend caps are independent.
 
 `POST /internal/v1/billing/reconcile` takes one row per account and UTC day, and
 replaces the stored one:
@@ -558,10 +575,10 @@ replaces the stored one:
   are complete, so send every account, with a cost of zero if need be. Free tokens
   used today are shown from incomplete rows.
 
-| Provider  | Source of `billed_usd`                                                                                                                             | Does it fit?                                                                                                                                                                                                                                        |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Anthropic | `cost.amount`, in cents, from [`GET /v1/organizations/analytics/cost`](https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api) | Yes: "after discounts and before any credits are applied". Complete once `data_refreshed_at` is past the end of the day; corrections can follow. Priority Tier costs are not in it. The older `cost_report` does not say whether credit is deducted |
-| OpenAI    | `results[].amount.value` from `GET /v1/organization/costs`                                                                                         | In part: [free tokens do not appear as a cost](https://help.openai.com/en/articles/10306912). Whether credit is deducted, and when a day is complete, is not documented. Compare a day with the invoice before relying on it                        |
+| Provider  | Source of `billed_usd`                                                                                                                             | Does it fit?                                                                                                                                                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anthropic | `cost.amount`, in cents, from [`GET /v1/organizations/analytics/cost`](https://platform.claude.com/docs/en/manage-claude/usage-cost-analytics-api) | Discounted cost before credits. Reports stay provisional because the refresh timestamp does not establish completeness.                                                                                                      |
+| OpenAI    | `results[].amount.value` from `GET /v1/organization/costs`                                                                                         | In part: [free tokens do not appear as a cost](https://help.openai.com/en/articles/10306912). Whether credit is deducted, and when a day is complete, is not documented. Compare a day with the invoice before relying on it |
 
 `POST /finance/backfill` prices each turn from its stored usage, at the catalog
 price in force when it ran. It never changes a turn that has a price. The default

@@ -75,7 +75,7 @@ async fn postgres_an_update_keeps_a_chain_that_another_is_saving()
     let mut first = store.pool().begin().await?;
     alias.fallback_chain = vec![target("new")];
     let keep = KeepSaved::default();
-    super::super::aliases::save(&mut first, alias.clone(), keep).await?;
+    aliases::save(&mut first, alias.clone(), keep).await?;
     let second = ModelAlias {
         target_model: "b".to_owned(),
         fallback_chain: Vec::new(),

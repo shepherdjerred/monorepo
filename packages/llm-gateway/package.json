@@ -7,7 +7,7 @@
   "scripts": {
     "build": "mise exec rust sccache -- cargo build --locked",
     "typecheck": "mise exec rust sccache -- cargo check --workspace --all-targets --locked",
-    "lint": "mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "lint": "mise exec rust sccache -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --locked -- -D warnings && uv tool run --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core migrations/0025_subscription_credit_cycles.sql",
     "test": "mise exec rust sccache -- cargo test --workspace --locked",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended"

@@ -28,7 +28,8 @@ export function CashEquation({
     included_credit_applied_usd: credits,
     net_cash_api_usd: cash,
   } = position;
-  const outside = cash - (gross - free - credits);
+  const purchased = position.purchased_credit_applied_usd;
+  const outside = cash - (gross - free - credits - (purchased ?? 0));
   return (
     <div className="llm-equation">
       <p className="llm-equation-terms">
@@ -39,8 +40,11 @@ export function CashEquation({
             {`${outside > 0 ? "+" : "−"} ${formatRecordedUsd(Math.abs(outside))} billing difference`}
           </span>
         )}
-        <span>{`− ${formatRecordedUsd(credits)} credits`}</span>
-        <strong>{`= ${formatRecordedUsd(cash)} cash`}</strong>
+        <span>{`− ${formatRecordedUsd(credits)} included`}</span>
+        {purchased !== undefined && (
+          <span>{`− ${formatRecordedUsd(purchased)} purchased`}</span>
+        )}
+        <strong>{`= ${formatRecordedUsd(cash)} est. uncovered`}</strong>
       </p>
       <span className="llm-equation-scope">
         {`${scope}, whole UTC days ${days}`}

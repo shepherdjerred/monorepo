@@ -78,7 +78,7 @@ function CreditRow({ credit }: { readonly credit: Credit }): React.JSX.Element {
         <ConfirmButton
           label="Delete"
           title={`Delete this ${formatUsd(credit.amount_usd)} credit?`}
-          description={`${label} credit added ${credit.granted_at.slice(0, 10)}. Every report recalculates as if it never existed, so API cash goes up by what it covered.`}
+          description={`${label} credit added ${credit.granted_at.slice(0, 10)}. Every report recalculates as if it never existed, so estimates may change.`}
           confirm="Delete credit"
           onConfirm={() => remove.mutateAsync(credit.id)}
         />
@@ -130,11 +130,18 @@ function Ledger({
             value: formatDifference(position.reconciliation_delta_usd),
           },
           {
-            label: "Credits used",
+            label: "Included credits used",
             value: formatRecordedUsd(position.included_credit_applied_usd),
           },
           {
-            label: "API cash",
+            label: "Estimated purchased reserve use",
+            value:
+              position.purchased_credit_applied_usd === undefined
+                ? "Unknown"
+                : formatRecordedUsd(position.purchased_credit_applied_usd),
+          },
+          {
+            label: "Est. uncovered",
             value: formatRecordedUsd(position.net_cash_api_usd),
           },
           {

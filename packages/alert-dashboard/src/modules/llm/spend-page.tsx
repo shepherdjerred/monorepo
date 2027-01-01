@@ -5,6 +5,7 @@ import { AiUsage } from "#client/ops/ai-usage.tsx";
 
 import { BalanceSnapshots } from "./finance/balance-snapshots.tsx";
 import { LlmConsoleShell } from "./layout.tsx";
+import { CreditRunway } from "./overview/credit-runway.tsx";
 import { SpendCadence } from "./overview/spend-cadence.tsx";
 import { CashCadence } from "./spend/cash-cadence.tsx";
 import { CreditInspector } from "./spend/credit-inspector.tsx";
@@ -56,6 +57,7 @@ export function LlmSpendPage(): React.JSX.Element {
         ) : null
       }
     >
+      <CreditRunway />
       <FinanceStrip filters={filters} />
       <PlansAndCredits range={filters.range} />
       <BalanceSnapshots />

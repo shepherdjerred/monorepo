@@ -1675,7 +1675,7 @@ The hourly `llm-billed-cost-hourly` schedule starts
 `runLlmBilledCostReconciliation` on `monorepo-workflows`. Pause it before
 repairing or replacing the Workflow bundle, then resume it only after a pinned
 canary and one bounded scheduled run complete. The Workflow delegates the OpenAI
-Costs/Usage and Anthropic Cost Report calls to the isolated `billing` Activity
+Costs/Usage and Anthropic Cost Analytics calls to the isolated `billing` Activity
 queue, whose worker alone holds `OPENAI_ADMIN_KEY` and
 `ANTHROPIC_ADMIN_API_KEY`. Live acceptance requires populated
 `llm_billed_cost_usd` for both providers and a fresh
@@ -1690,6 +1690,17 @@ signal stays provisional. The weekly `llm-billed-cost-weekly` schedule replays
 62 UTC days to pick up corrections and checks the latest verified provider
 balance per account for discrepancies. Enable the weekly schedule after a
 scheduled hourly run successfully writes provider rows to the gateway.
+
+OpenAI charges and negative credit adjustments are collected separately by
+project and UTC day. The worker counts complimentary input and output only
+when the Usage API reports an incentive tier. The provider determines which
+requests qualify, including at the daily limit. Unclassified models still
+contribute to the free total. Estimated savings use historical standard token
+rates and exclude tools and request-level long-context surcharges. A missing
+price or cached input split leaves the savings estimate unavailable. Provider
+costs already exclude free tokens, so the estimate never reduces them again.
+Anthropic Cost Analytics reports discounted amounts before credits in cents.
+Even rows before the reported refresh time can change.
 
 Google Cloud Billing is an operator bootstrap. Apply the reviewed Google
 OpenTofu stack to create the US dataset and the dedicated BigQuery reader.

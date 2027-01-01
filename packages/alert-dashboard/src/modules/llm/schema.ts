@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  SnapshotDetailsShape,
+  BalanceSnapshotSourceSchema,
+} from "./finance/snapshot-details.ts";
 
 export const IsoDateTimeSchema = z.iso.datetime({ offset: true });
 export const NonEmptyTextSchema = z.string().trim().min(1);
@@ -308,20 +312,9 @@ export const TraceArchiveRowSchema = z.object({
 });
 export type TraceArchiveRow = z.infer<typeof TraceArchiveRowSchema>;
 
-export const BalanceSnapshotSourceSchema = z.enum([
-  "console",
-  "statement",
-  "provider_api",
-]);
-
 export const BalanceSnapshotInputSchema = z.strictObject({
   provider: ProviderSchema,
-  account_id: z.string().trim().min(1).max(256),
-  observed_at: z.iso.datetime(),
-  balance_usd: z.number().nonnegative(),
-  source: z.enum(["console", "statement"]),
-  expires_at: z.iso.datetime().nullable().optional(),
-  through_date: z.iso.date().nullable().optional(),
+  ...SnapshotDetailsShape,
 });
 export type BalanceSnapshotInput = z.infer<typeof BalanceSnapshotInputSchema>;
 

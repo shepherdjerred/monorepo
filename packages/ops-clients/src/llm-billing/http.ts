@@ -56,7 +56,15 @@ export function createBillingHttp(input: {
         ? timeout
         : AbortSignal.any([input.cancellationSignal, timeout]);
     const response = await input.fetcher(url, {
-      headers: headers,
+      headers:
+        input.provider === "Anthropic" &&
+        url.pathname === "/v1/organizations/analytics/cost"
+          ? {
+              ...headers,
+              "anthropic-version": "2026-10-21",
+              "anthropic-beta": "analytics-usage-cost-2026-08-24",
+            }
+          : headers,
       signal,
     });
     if (!response.ok) {

@@ -80,7 +80,7 @@ const COLUMNS: readonly DataTableColumn<ProviderPosition>[] = [
   },
   {
     key: "cash",
-    header: "API cash",
+    header: "Est. uncovered",
     align: "right",
     sortValue: (row) => row.net_cash_api_usd,
     render: (row) => formatRecordedUsd(row.net_cash_api_usd),

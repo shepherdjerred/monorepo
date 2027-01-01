@@ -296,6 +296,36 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
     overflow: clip;
   }
+  .llm-runway {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  }
+  .llm-runway-data,
+  .llm-form-grid {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  }
+  .llm-form-grid {
+    margin-block: var(--ui-space-3);
+    min-inline-size: 0;
+  }
+  .llm-form-box > button {
+    margin-inline-end: var(--ui-space-2);
+    margin-block-end: var(--ui-space-2);
+  }
+  .llm-runway-data {
+    grid-template-columns: minmax(0, 1fr) auto;
+    font-size: var(--ui-text-xs);
+  }
+  .llm-runway-data dt {
+    color: var(--ui-muted);
+  }
+  .llm-runway-data dd {
+    text-align: end;
+    margin: 0;
+    font-family: var(--ui-font-mono);
+  }
   .llm-card {
     display: grid;
     align-content: start;
