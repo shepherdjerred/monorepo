@@ -45,6 +45,7 @@ function withFilter(
       { kind: "count-star" },
       { kind: "aggregate" },
       { kind: "quantile" },
+      { kind: "arg-max" },
       (node): ScoutQlAggregateExpr => ({ ...node, filter }),
     )
     .with({ kind: "arithmetic" }, (node): ScoutQlAggregateExpr => ({
@@ -169,6 +170,13 @@ function lowerAggregateCall(
     return fraction?.kind === "number"
       ? { kind: "quantile", arg, q: fraction.value, ...filterPart(filter) }
       : undefined;
+  }
+  if (node.name === "arg_max") {
+    const by =
+      node.args[1] === undefined ? undefined : lowerScalar(node.args[1]);
+    return by === undefined
+      ? undefined
+      : { kind: "arg-max", arg, by, ...filterPart(filter) };
   }
   return match(node.name)
     .with(

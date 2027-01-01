@@ -217,7 +217,8 @@ function remakeFields(
 
 /** Riot's largestMultiKill; a double unless the fact says otherwise. */
 function multiKillFields(fact: TestLakeMatchFact) {
-  return { largest_multi_kill: fact.largestMultiKill ?? 2 };
+  const largest = fact.largestMultiKill ?? 2;
+  return { largest_multi_kill: largest, penta_kills: largest === 5 ? 1 : 0 };
 }
 
 function completeMatchRowFromFact(fact: TestLakeMatchFact): MatchLakeRow {
@@ -310,7 +311,6 @@ function completeMatchRowFromFact(fact: TestLakeMatchFact): MatchLakeRow {
     double_kills: 1,
     triple_kills: 0,
     quadra_kills: 0,
-    penta_kills: 0,
     ...multiKillFields(fact),
     killing_sprees: 1,
     first_blood_kill: false,

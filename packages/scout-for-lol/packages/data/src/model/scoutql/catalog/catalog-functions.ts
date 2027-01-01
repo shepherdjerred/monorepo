@@ -64,6 +64,27 @@ function param(label: string, doc: string): ScoutQlFunctionParam {
 const AGGREGATE_FILTER_NOTE =
   "\n\nSupports `FILTER (WHERE …)` for conditional aggregation.";
 
+/** An aggregate of one expression. */
+function aggregateOf(
+  name: string,
+  argument: string,
+  doc: string,
+  resultType = "DOUBLE",
+): ScoutQlFunctionInfo {
+  return fn({
+    name,
+    kind: "aggregate",
+    signatures: [
+      { label: `${name.toUpperCase()}(x)`, params: [param("x", argument)] },
+    ],
+    resultType,
+    docMarkdown: doc + AGGREGATE_FILTER_NOTE,
+    minArgs: 1,
+    maxArgs: 1,
+    acceptsFilter: true,
+  });
+}
+
 export const SCOUTQL_FUNCTIONS: readonly ScoutQlFunctionInfo[] = [
   fn({
     name: "count",
@@ -87,70 +108,51 @@ export const SCOUTQL_FUNCTIONS: readonly ScoutQlFunctionInfo[] = [
     acceptsDistinct: true,
     acceptsFilter: true,
   }),
+  aggregateOf(
+    "sum",
+    "Numeric expression.",
+    "Sum of a numeric expression. Booleans need an explicit cast: `SUM(win::INT)`.",
+    "BIGINT for integer input, DOUBLE otherwise",
+  ),
+  aggregateOf(
+    "avg",
+    "Numeric expression.",
+    "Arithmetic mean. Rates are `AVG(flag::INT)` — e.g. `AVG(win::INT)` is the win rate.",
+  ),
+  aggregateOf(
+    "min",
+    "Any orderable expression.",
+    "Smallest value.",
+    "same as the argument",
+  ),
+  aggregateOf(
+    "max",
+    "Any orderable expression.",
+    "Largest value.",
+    "same as the argument",
+  ),
   fn({
-    name: "sum",
+    name: "arg_max",
     kind: "aggregate",
     signatures: [
-      { label: "SUM(x)", params: [param("x", "Numeric expression.")] },
+      {
+        label: "ARG_MAX(x, by)",
+        params: [
+          param("x", "What to read from that row."),
+          param("by", "Any orderable expression."),
+        ],
+      },
     ],
-    resultType: "BIGINT for integer input, DOUBLE otherwise",
+    resultType: "same as the first argument",
     docMarkdown:
-      "Sum of a numeric expression. Booleans need an explicit cast: `SUM(win::INT)`." +
+      "`x` from the row with the largest `by` — `ARG_MAX(champion, kills)` is the champion of the game with the most kills. A tie takes the largest `x`." +
       AGGREGATE_FILTER_NOTE,
-    minArgs: 1,
-    maxArgs: 1,
+    snippet: "ARG_MAX(${1:x}, ${2:by})",
+    minArgs: 2,
+    maxArgs: 2,
     acceptsFilter: true,
   }),
-  fn({
-    name: "avg",
-    kind: "aggregate",
-    signatures: [
-      { label: "AVG(x)", params: [param("x", "Numeric expression.")] },
-    ],
-    resultType: "DOUBLE",
-    docMarkdown:
-      "Arithmetic mean. Rates are `AVG(flag::INT)` — e.g. `AVG(win::INT)` is the win rate." +
-      AGGREGATE_FILTER_NOTE,
-    minArgs: 1,
-    maxArgs: 1,
-    acceptsFilter: true,
-  }),
-  fn({
-    name: "min",
-    kind: "aggregate",
-    signatures: [
-      { label: "MIN(x)", params: [param("x", "Any orderable expression.")] },
-    ],
-    resultType: "same as the argument",
-    docMarkdown: "Smallest value." + AGGREGATE_FILTER_NOTE,
-    minArgs: 1,
-    maxArgs: 1,
-    acceptsFilter: true,
-  }),
-  fn({
-    name: "max",
-    kind: "aggregate",
-    signatures: [
-      { label: "MAX(x)", params: [param("x", "Any orderable expression.")] },
-    ],
-    resultType: "same as the argument",
-    docMarkdown: "Largest value." + AGGREGATE_FILTER_NOTE,
-    minArgs: 1,
-    maxArgs: 1,
-    acceptsFilter: true,
-  }),
-  fn({
-    name: "median",
-    kind: "aggregate",
-    signatures: [
-      { label: "MEDIAN(x)", params: [param("x", "Numeric expression.")] },
-    ],
-    resultType: "DOUBLE",
-    docMarkdown: "Median (50th percentile)." + AGGREGATE_FILTER_NOTE,
-    minArgs: 1,
-    maxArgs: 1,
-    acceptsFilter: true,
-  }),
+  aggregateOf("median", "Numeric expression.", "Median (50th percentile)."),
   fn({
     name: "quantile_cont",
     kind: "aggregate",
@@ -172,18 +174,7 @@ export const SCOUTQL_FUNCTIONS: readonly ScoutQlFunctionInfo[] = [
     maxArgs: 2,
     acceptsFilter: true,
   }),
-  fn({
-    name: "stddev",
-    kind: "aggregate",
-    signatures: [
-      { label: "STDDEV(x)", params: [param("x", "Numeric expression.")] },
-    ],
-    resultType: "DOUBLE",
-    docMarkdown: "Sample standard deviation." + AGGREGATE_FILTER_NOTE,
-    minArgs: 1,
-    maxArgs: 1,
-    acceptsFilter: true,
-  }),
+  aggregateOf("stddev", "Numeric expression.", "Sample standard deviation."),
   fn({
     name: "round",
     kind: "scalar",

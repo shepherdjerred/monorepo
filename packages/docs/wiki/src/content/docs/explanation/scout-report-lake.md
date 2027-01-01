@@ -600,6 +600,15 @@ as nobody gaining LP. No query reads the table itself
 (`lookups/` in
 [reports/duckdb](https://github.com/shepherdjerred/monorepo/tree/main/packages/scout-for-lol/packages/backend/src/reports/duckdb)).
 
+Two more columns compare a game with the player's earlier ones: `win_streak` and
+`is_personal_best_kills`. Both need games from before the query's window, so the
+query also reads the whole recorded history of the accounts in its scope, from
+the lake, whatever it filters by. A player's accounts share one history, remakes
+are skipped, and crawled games never count. A streak runs across every queue,
+but a personal best is among games of one `mode`, because an ARAM or Arena game
+has far more kills than one on Summoner's Rift. A global query is refused, because it
+would have to read every player's history.
+
 Both tiers publish the same way: builds are immutable, and a `CURRENT` file
 is atomically renamed to point at the new build
 ([paths.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/report-lake/paths.ts)).

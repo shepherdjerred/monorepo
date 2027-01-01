@@ -23,7 +23,7 @@ export const LAKE_HOLDS_BUT_SCOUTQL_CANNOT_REACH = [
   // Teammates left this list when player_groups became queryable in server
   // scope; opponents are a different join and stay (AI-18).
   "head-to-head — how a champion or player did against a specific other one in the same game (champion vs champion, one player against another)",
-  "streaks — runs of consecutive wins or losses, which need games read in order",
+  "streaks other than win_streak — losses in a row, streaks within one queue or champion, and win streaks of players outside the selected server(s), which need games read in order",
   "teammate groups involving untracked players — player_groups only forms groups from players tracked by the selected server(s), even though the match rows contain every participant",
   "final-inventory item-frequency aggregates — the surface cannot unpivot item0 through item6 into one row per item — and ordered build-path aggregates across matches, which require sequencing purchases between games. Purchase-event frequency is queryable from timeline_events",
 ] as const;

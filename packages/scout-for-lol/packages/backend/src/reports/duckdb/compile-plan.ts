@@ -26,9 +26,9 @@ import {
   type ExprContext,
 } from "#src/reports/duckdb/expr-sql.ts";
 import {
+  FORM_COLUMNS,
   TEAM_LOOKUP_COLUMNS,
   buildPlanColumnMap,
-  EVENT_LOOKUPS,
   FIRST_OF_KIND_PARTITION,
   timeFromLookup,
   resolveColumn,
@@ -48,10 +48,11 @@ import { LOADOUT_NAME_DEPENDENCIES } from "#src/reports/duckdb/loadout-sql.ts";
 import { LOADOUT_COLUMNS } from "@scout-for-lol/data/model/reports/lake-columns.ts";
 import {
   buildLookupSources,
+  eventLookupFlags,
   enforceScopeGuards,
   requireGroupScope,
   refuseGroupLookups,
-  requireRankChanges,
+  requireHistoryLookups,
   planPopulation,
   hasTrackedAccounts,
   planSourceKind,
@@ -131,7 +132,10 @@ type SplitWhere = {
 const LOADOUT: ReadonlySet<string> = new Set(LOADOUT_COLUMNS);
 
 /** Columns that tell a bot from a player; naming one keeps bots in global scope. */
-const NON_PLAYER_COLUMNS = ["participant_kind", "bot"] as const;
+const NON_PLAYER_COLUMNS: ReadonlySet<string> = new Set([
+  "participant_kind",
+  "bot",
+]);
 
 function splitWhere(
   where: ScoutQlPredicate | undefined,
@@ -207,6 +211,8 @@ function buildFactsPipeline(
     eventLookups?: EventLookupFlags | undefined;
     /** A grouping keys on the player, so rows without one are dropped. */
     playerGrouped?: boolean;
+    /** Read each player's history for win_streak / is_personal_best_kills. */
+    playerForm?: boolean;
     /** Loadout name columns the plan names. */
     loadoutNames?: ReadonlySet<string>;
     /** The plan names participant_kind or bot; see globalPlayerFilter. */
@@ -292,6 +298,7 @@ function buildFactsPipeline(
     source,
     ...lookups,
     rankChanges: input.rankChanges,
+    playerForm: extras.playerForm,
     loadoutNames: extras.loadoutNames,
     projected: [...extras.projected],
     extraItems: extras.extraItems,
@@ -364,7 +371,8 @@ export function compileScoutQlPlanQuery(
   );
 
   const referenced = referencedColumnNames(plan);
-  requireRankChanges(input, referenced);
+  requireHistoryLookups(input, referenced);
+  const names = (any: ReadonlySet<string>) => !referenced.isDisjointFrom(any);
   for (const grouping of groupings) {
     for (const name of grouping.columnNames) {
       referenced.add(name);
@@ -385,10 +393,9 @@ export function compileScoutQlPlanQuery(
     extraItems: [],
     population,
     playerGrouped: groupings.some((grouping) => grouping.playerIdentity),
-    nonPlayersNamed: NON_PLAYER_COLUMNS.some((name) => referenced.has(name)),
-    teamLookup:
-      kind.columnSource === "match" &&
-      [...referenced].some((name) => TEAM_LOOKUP_COLUMNS.has(name)),
+    nonPlayersNamed: names(NON_PLAYER_COLUMNS),
+    teamLookup: kind.columnSource === "match" && names(TEAM_LOOKUP_COLUMNS),
+    playerForm: names(FORM_COLUMNS),
     loadoutNames: new Set(
       [...referenced].filter((name) => LOADOUT_NAME_DEPENDENCIES.has(name)),
     ),
@@ -399,16 +406,7 @@ export function compileScoutQlPlanQuery(
             lane: referenced.has("lane_gold_diff"),
           }
         : undefined,
-    eventLookups:
-      kind.columnSource === "timeline-event"
-        ? {
-            firstOfKind: referenced.has(EVENT_LOOKUPS.firstOfKind),
-            killerTeam: referenced.has(EVENT_LOOKUPS.killerTeamWon),
-            assists:
-              referenced.has(EVENT_LOOKUPS.assistCount) ||
-              referenced.has(EVENT_LOOKUPS.soloKill),
-          }
-        : undefined,
+    eventLookups: eventLookupFlags(kind, referenced),
   });
   if (pipeline === undefined) {
     return undefined;

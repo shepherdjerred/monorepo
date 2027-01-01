@@ -142,6 +142,7 @@ export const SCOUTQL_AGGREGATE_NAMES: ReadonlySet<string> = new Set([
   "avg",
   "min",
   "max",
+  "arg_max",
   "median",
   "quantile_cont",
   "stddev",

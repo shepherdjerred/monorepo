@@ -1,6 +1,8 @@
 import { match } from "ts-pattern";
 import type { ScoutQlPlan } from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
 import {
+  EVENT_LOOKUPS,
+  FORM_COLUMNS,
   LP_CHANGE_COLUMN,
   readsMatchDimension,
   TEAM_LOOKUP_COLUMNS,
@@ -213,10 +215,13 @@ export function requireGroupScope(scope: LakeQueryScope): void {
   }
 }
 
-/** A teammate group has no single team row and no LP of its own. */
+/** A teammate group has no single team row, LP or history of its own. */
 export function refuseGroupLookups(referenced: ReadonlySet<string>): void {
   const lookup = [...referenced].find(
-    (name) => TEAM_LOOKUP_COLUMNS.has(name) || name === LP_CHANGE_COLUMN,
+    (name) =>
+      TEAM_LOOKUP_COLUMNS.has(name) ||
+      FORM_COLUMNS.has(name) ||
+      name === LP_CHANGE_COLUMN,
   );
   if (lookup !== undefined) {
     throw new Error(
@@ -225,14 +230,24 @@ export function refuseGroupLookups(referenced: ReadonlySet<string>): void {
   }
 }
 
-/** Global scope is refused; a caller that forgot the changes must fail too. */
-export function requireRankChanges(
+/**
+ * The lookups that read a player's own history are refused in global scope,
+ * and a caller that forgot the LP changes must fail too.
+ */
+export function requireHistoryLookups(
   input: {
     readonly scope: LakeQueryScope;
     readonly rankChanges?: SqlFragment | undefined;
   },
   referenced: ReadonlySet<string>,
 ): void {
+  const form = [...referenced].find((name) => FORM_COLUMNS.has(name));
+  if (form !== undefined && input.scope.kind === "global") {
+    throw new ScopeRefusedError(
+      `${form} is only available for your own accounts and players in your servers.`,
+      "servers",
+    );
+  }
   if (!referenced.has(LP_CHANGE_COLUMN)) return;
   if (input.scope.kind === "global") throw globalLpRefusal();
   if (input.rankChanges === undefined) {
@@ -264,6 +279,20 @@ export type EventLookupFlags = {
   killerTeam: boolean;
   assists: boolean;
 };
+
+export function eventLookupFlags(
+  kind: SourceKind,
+  referenced: ReadonlySet<string>,
+): EventLookupFlags | undefined {
+  if (kind.columnSource !== "timeline-event") return undefined;
+  return {
+    firstOfKind: referenced.has(EVENT_LOOKUPS.firstOfKind),
+    killerTeam: referenced.has(EVENT_LOOKUPS.killerTeamWon),
+    assists:
+      referenced.has(EVENT_LOOKUPS.assistCount) ||
+      referenced.has(EVENT_LOOKUPS.soloKill),
+  };
+}
 
 const EMPTY_ASSIST_ROWS =
   "SELECT NULL::VARCHAR AS event_id, NULL::VARCHAR AS role WHERE false";

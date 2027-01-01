@@ -17,7 +17,7 @@ Use these tools only when they are available in this turn.
 
 ### Longest win streak
 
-ScoutQL does not support SQL subqueries, CASE, window functions, OVER or ROWS. For streaks, materialize individual games with match ID, canonical player identity, win/loss and game-end time. Select all outcomes, including losses: filtering to wins first destroys the streak boundaries. Use a deterministic ascending order and a sufficiently large explicit limit; a truncated selection cannot establish a group's longest recorded streak. A validation failure says nothing about whether games exist.
+ScoutQL does not support SQL subqueries, CASE, window functions, OVER or ROWS. For a player's wins in a row across all queues in server scope, query `MAX(win_streak)` instead. For any other streak, materialize individual games with match ID, canonical player identity, win/loss and game-end time. Select all outcomes, including losses: filtering to wins first destroys the streak boundaries. Use a deterministic ascending order and a sufficiently large explicit limit; a truncated selection cannot establish a group's longest recorded streak. A validation failure says nothing about whether games exist.
 
 For example, validate `SELECT match_id, player, puuid, MAX(win::INT) AS win, MAX(game_end_at) AS game_end_at FROM match_participants GROUP BY match_id, player, puuid ORDER BY game_end_at ASC, match_id ASC, player ASC LIMIT 50000`. Keep the requested server scope. Return each winner's canonical key and `__group_labels.player` display name together.
 

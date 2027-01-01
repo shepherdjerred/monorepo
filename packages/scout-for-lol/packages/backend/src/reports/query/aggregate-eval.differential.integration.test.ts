@@ -221,6 +221,22 @@ describe("SQL and JS agree on the same aggregate expressions", () => {
     );
   });
 
+  test("ARG_MAX skips NULLs on either side and settles ties", async () => {
+    const query =
+      "SELECT ARG_MAX(queue, kills) AS top_queue, ARG_MAX(kills, queue) AS solo_kills, " +
+      "ARG_MAX(kills, win) AS tied, ARG_MAX(queue, kills) FILTER (WHERE win) AS winning, " +
+      `ARG_MAX(kills, deaths) FILTER (WHERE queue = 'aram') AS nobody ${FROM}`;
+    await assertAgreement(query);
+    const row = await sqlRow(compileScoutQl(query));
+    expect(row.outputs.map(({ value }) => value)).toEqual([
+      "flex",
+      7,
+      20,
+      "solo",
+      null,
+    ]);
+  });
+
   test("an additive quotient and its ratio evidence", async () => {
     await assertAgreement(
       `SELECT SUM(kills) / NULLIF(SUM(deaths), 0) AS kd ${FROM}`,
