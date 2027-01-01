@@ -2,7 +2,9 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -140,7 +142,7 @@ func (r *xcodeCloudWorkflowResource) Update(ctx context.Context, req resource.Up
 		return
 	}
 
-	payload, err := canonicalJSON(plan.PayloadJSON.ValueString())
+	payload, err := workflowUpdatePayload(state.ID.ValueString(), state.PayloadJSON.ValueString(), plan.PayloadJSON.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddAttributeError(path.Root("payload_json"), "Invalid workflow payload JSON", err.Error())
 		return
@@ -154,6 +156,55 @@ func (r *xcodeCloudWorkflowResource) Update(ctx context.Context, req resource.Up
 
 	next := ciWorkflowModelFromAPI(updated, plan.PayloadJSON)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
+}
+
+func workflowUpdatePayload(id, prior, desired string) (string, error) {
+	full, err := canonicalJSON(desired)
+	if err != nil {
+		return "", err
+	}
+	before, wasEnabled := workflowWithoutEnabled(id, prior)
+	after, enabled := workflowWithoutEnabled(id, desired)
+	if before == nil || after == nil || wasEnabled == enabled || !reflect.DeepEqual(before, after) {
+		return full, nil
+	}
+
+	// Resending unchanged actions can conflict with configured TestFlight
+	// post-actions. In an enablement-only update, PATCH just isEnabled.
+	patch, err := json.Marshal(map[string]any{
+		"data": map[string]any{
+			"id":         id,
+			"type":       "ciWorkflows",
+			"attributes": map[string]bool{"isEnabled": enabled},
+		},
+	})
+	return string(patch), err
+}
+
+func workflowWithoutEnabled(id, payload string) (map[string]any, bool) {
+	if id == "" || !json.Valid([]byte(payload)) {
+		return nil, false
+	}
+	decoder := json.NewDecoder(strings.NewReader(payload))
+	decoder.UseNumber()
+	var document map[string]any
+	if err := decoder.Decode(&document); err != nil {
+		return nil, false
+	}
+	data, ok := document["data"].(map[string]any)
+	if !ok || data["id"] != id || data["type"] != "ciWorkflows" {
+		return nil, false
+	}
+	attributes, ok := data["attributes"].(map[string]any)
+	if !ok {
+		return nil, false
+	}
+	enabled, ok := attributes["isEnabled"].(bool)
+	if !ok {
+		return nil, false
+	}
+	delete(attributes, "isEnabled")
+	return document, enabled
 }
 
 func (r *xcodeCloudWorkflowResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

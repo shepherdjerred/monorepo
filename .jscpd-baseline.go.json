@@ -94,7 +94,7 @@
     },
     "packages/terraform-provider-apple/internal/provider/portal_test.go|packages/terraform-provider-apple/internal/xcwebhook/client_test.go": {
       "clones": 2,
-      "tokens": 218
+      "tokens": 176
     },
     "packages/terraform-provider-apple/internal/provider/xcode_cloud_env_var_resource.go|packages/terraform-provider-apple/internal/provider/xcode_cloud_env_var_resource.go": {
       "clones": 1,

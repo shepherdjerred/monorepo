@@ -784,7 +784,7 @@
     "packages/terraform-provider-apple/internal/provider/official_complete_test.go": 1523,
     "packages/terraform-provider-apple/internal/provider/official_test.go": 691,
     "packages/terraform-provider-apple/internal/provider/portal_complete_test.go": 1063,
-    "packages/terraform-provider-apple/internal/provider/portal_test.go": 937,
+    "packages/terraform-provider-apple/internal/provider/portal_test.go": 927,
     "packages/terraform-provider-apple/internal/provider/provider_test.go": 573,
     "packages/terraform-provider-apple/internal/resources/portalapps/app_resource.go": 790,
     "packages/terraform-provider-asuswrt/internal/client/client_test.go": 558,

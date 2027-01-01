@@ -14,8 +14,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
-
-	"github.com/shepherdjerred/monorepo/packages/terraform-provider-apple/internal/xcwebhook"
 )
 
 func configureWebSession(t *testing.T, h *protoHarness, ascBinary, xcAPIBaseURL string) {
@@ -737,7 +735,7 @@ func TestXcodeCloudWebhookResourceLifecycle(t *testing.T) {
 
 	var (
 		mu       sync.Mutex
-		webhooks = make(map[string]xcwebhook.Webhook)
+		webhooks = make(map[string]map[string]any)
 	)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -756,28 +754,20 @@ func TestXcodeCloudWebhookResourceLifecycle(t *testing.T) {
 		const basePrefix = "/teams/public-provider-1/products/prod-1/webhooks"
 		switch {
 		case r.URL.Path == basePrefix && r.Method == http.MethodGet:
-			items := make([]xcwebhook.Webhook, 0, len(webhooks))
+			items := make([]map[string]any, 0, len(webhooks))
 			for _, wh := range webhooks {
 				items = append(items, wh)
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"webhooks": items})
-		case r.URL.Path == basePrefix && r.Method == http.MethodPost:
-			var in xcwebhook.Webhook
-			_ = json.NewDecoder(r.Body).Decode(&in)
-			in.ID = "xcwh-99"
-			webhooks[in.ID] = in
-			_ = json.NewEncoder(w).Encode(in)
+			_ = json.NewEncoder(w).Encode(items)
 		case strings.HasPrefix(r.URL.Path, basePrefix+"/") && r.Method == http.MethodPut:
 			id := strings.TrimPrefix(r.URL.Path, basePrefix+"/")
-			if _, ok := webhooks[id]; !ok {
-				http.NotFound(w, r)
+			var content map[string]string
+			if err := json.NewDecoder(r.Body).Decode(&content); err != nil {
+				http.Error(w, "invalid webhook content", http.StatusBadRequest)
 				return
 			}
-			var in xcwebhook.Webhook
-			_ = json.NewDecoder(r.Body).Decode(&in)
-			in.ID = id
-			webhooks[id] = in
-			_ = json.NewEncoder(w).Encode(in)
+			webhooks[id] = map[string]any{"id": id, "content": content}
+			_ = json.NewEncoder(w).Encode(webhooks[id])
 		case strings.HasPrefix(r.URL.Path, basePrefix+"/") && r.Method == http.MethodDelete:
 			id := strings.TrimPrefix(r.URL.Path, basePrefix+"/")
 			if _, ok := webhooks[id]; !ok {
@@ -804,8 +794,8 @@ func TestXcodeCloudWebhookResourceLifecycle(t *testing.T) {
 		"enabled":    boolVal(true),
 	})
 	whID := asString(t, vals, "id")
-	if whID != "xcwh-99" {
-		t.Fatalf("id = %q, want xcwh-99", whID)
+	if whID == "" {
+		t.Fatal("expected a generated webhook ID")
 	}
 
 	// Update.
@@ -813,17 +803,17 @@ func TestXcodeCloudWebhookResourceLifecycle(t *testing.T) {
 		"product_id": strVal("prod-1"),
 		"name":       strVal("Discord Build Bot v2"),
 		"url":        strVal("https://hooks.example.com/ci/token-def"),
-		"enabled":    boolVal(false),
+		"enabled":    boolVal(true),
 	})
 	if got := asString(t, vals, "name"); got != "Discord Build Bot v2" {
 		t.Errorf("updated name = %q, want Discord Build Bot v2", got)
 	}
-	if asBool(t, vals, "enabled") {
-		t.Error("updated enabled = true, want false")
+	if !asBool(t, vals, "enabled") || asString(t, vals, "id") != whID {
+		t.Error("update should preserve the active webhook ID")
 	}
 
 	// Import by <product_id>/<webhook_id>.
-	_, impVals := h.importResource(t, "apple_xcode_cloud_webhook", "prod-1/xcwh-99")
+	_, impVals := h.importResource(t, "apple_xcode_cloud_webhook", "prod-1/"+whID)
 	if got := asString(t, impVals, "name"); got != "Discord Build Bot v2" {
 		t.Errorf("imported name = %q, want Discord Build Bot v2", got)
 	}

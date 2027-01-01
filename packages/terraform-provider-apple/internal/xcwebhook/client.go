@@ -6,6 +6,7 @@ package xcwebhook
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,6 +34,27 @@ type Webhook struct {
 	Name    string `json:"name"`
 	URL     string `json:"url"`
 	Enabled bool   `json:"enabled"`
+}
+
+type webhookContent struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+type webhookDestination struct {
+	ID      string         `json:"id"`
+	Content webhookContent `json:"content"`
+}
+
+func (d webhookDestination) webhook() (Webhook, error) {
+	if d.ID == "" {
+		return Webhook{}, errors.New("received an empty id for an Xcode Cloud webhook")
+	}
+	if d.Content.Name == "" || d.Content.URL == "" {
+		return Webhook{}, errors.New("missing name or URL in Xcode Cloud webhook content")
+	}
+	// Xcode Cloud has no delivery toggle. Every registered destination is active.
+	return Webhook{ID: d.ID, Name: d.Content.Name, URL: d.Content.URL, Enabled: true}, nil
 }
 
 // Client calls Apple's private /ci/api webhook endpoints with asc session cookies.
@@ -185,23 +207,17 @@ func (c *Client) List(ctx context.Context, productID string) ([]Webhook, error) 
 
 func decodeWebhookList(raw json.RawMessage) ([]Webhook, error) {
 	if bytes.HasPrefix(bytes.TrimSpace(raw), []byte("[")) {
-		var items []struct {
-			ID      string `json:"id"`
-			Content struct {
-				Name string `json:"name"`
-				URL  string `json:"url"`
-			} `json:"content"`
-		}
+		var items []webhookDestination
 		if err := json.Unmarshal(raw, &items); err != nil {
 			return nil, fmt.Errorf("decode Xcode Cloud webhook list: %w", err)
 		}
 		webhooks := make([]Webhook, 0, len(items))
 		for _, item := range items {
-			if item.ID == "" || item.Content.Name == "" || item.Content.URL == "" {
-				return nil, errors.New("webhook list entry is missing an ID, name, or URL")
+			hook, err := item.webhook()
+			if err != nil {
+				return nil, err
 			}
-			// Xcode Cloud lists delivery destinations without an enabled field.
-			webhooks = append(webhooks, Webhook{ID: item.ID, Name: item.Content.Name, URL: item.Content.URL, Enabled: true})
+			webhooks = append(webhooks, hook)
 		}
 		return webhooks, nil
 	}
@@ -233,37 +249,36 @@ func (c *Client) Get(ctx context.Context, productID, webhookID string) (*Webhook
 
 // Create registers a new Xcode Cloud webhook on productID.
 func (c *Client) Create(ctx context.Context, productID string, in *Webhook) (*Webhook, error) {
-	payload := map[string]any{
-		"name":    in.Name,
-		"url":     in.URL,
-		"enabled": in.Enabled,
+	// Like App Store Connect, allocate a UUIDv4 (RFC 9562 §5.4) before the PUT.
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return nil, fmt.Errorf("generate Xcode Cloud webhook ID: %w", err)
 	}
-	var out Webhook
-	if err := c.doJSON(ctx, http.MethodPost, c.webhooksPath(productID), payload, &out, in.URL); err != nil {
-		return nil, err
-	}
-	if out.ID == "" {
-		return nil, errors.New("xcode cloud webhook create returned empty id (API schema may have changed)")
-	}
-	return &out, nil
+	id[6] = (id[6] & 0x0f) | 0x40
+	id[8] = (id[8] & 0x3f) | 0x80
+	webhookID := fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
+	return c.Update(ctx, productID, webhookID, in)
 }
 
 // Update updates an existing Xcode Cloud webhook in-place.
 func (c *Client) Update(ctx context.Context, productID, webhookID string, in *Webhook) (*Webhook, error) {
-	endpoint := fmt.Sprintf("%s/%s", c.webhooksPath(productID), url.PathEscape(webhookID))
-	payload := map[string]any{
-		"name":    in.Name,
-		"url":     in.URL,
-		"enabled": in.Enabled,
+	if !in.Enabled {
+		return nil, errors.New("disabled webhooks are unsupported in Xcode Cloud. Remove the webhook to stop delivery")
 	}
-	var out Webhook
+	endpoint := fmt.Sprintf("%s/%s", c.webhooksPath(productID), url.PathEscape(webhookID))
+	payload := webhookContent{Name: in.Name, URL: in.URL}
+	var out webhookDestination
 	if err := c.doJSON(ctx, http.MethodPut, endpoint, payload, &out, in.URL); err != nil {
 		return nil, err
 	}
-	if out.ID == "" {
-		out.ID = webhookID
+	hook, err := out.webhook()
+	if err != nil {
+		return nil, err
 	}
-	return &out, nil
+	if !strings.EqualFold(hook.ID, webhookID) {
+		return nil, errors.New("unexpected webhook ID returned by Xcode Cloud")
+	}
+	return &hook, nil
 }
 
 // Delete removes an Xcode Cloud webhook.
