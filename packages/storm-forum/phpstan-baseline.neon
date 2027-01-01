@@ -49,12 +49,6 @@ parameters:
 			path: addon/Storm/Forum/Cli/Command/Accounts.php
 
 		-
-			rawMessage: 'Construct empty() is not allowed. Use more strict comparison.'
-			identifier: empty.notAllowed
-			count: 1
-			path: addon/Storm/Forum/Cli/Command/Accounts.php
-
-		-
 			rawMessage: 'Only booleans are allowed in a negated boolean, XF\Entity\User|null given.'
 			identifier: booleanNot.exprNotBoolean
 			count: 2
@@ -490,12 +484,6 @@ parameters:
 			rawMessage: Cannot cast mixed to string.
 			identifier: cast.string
 			count: 2
-			path: addon/Storm/Forum/Cli/Command/History.php
-
-		-
-			rawMessage: 'Construct empty() is not allowed. Use more strict comparison.'
-			identifier: empty.notAllowed
-			count: 1
 			path: addon/Storm/Forum/Cli/Command/History.php
 
 		-
@@ -1198,12 +1186,6 @@ parameters:
 			rawMessage: Cannot access offset 'userId' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 2
-			path: addon/Storm/Forum/Entity/User.php
-
-		-
-			rawMessage: 'Construct empty() is not allowed. Use more strict comparison.'
-			identifier: empty.notAllowed
-			count: 1
 			path: addon/Storm/Forum/Entity/User.php
 
 		-
@@ -1941,12 +1923,6 @@ parameters:
 		-
 			rawMessage: 'Cannot call method save() on mixed.'
 			identifier: method.nonObject
-			count: 2
-			path: addon/Storm/Forum/Service/Configuration.php
-
-		-
-			rawMessage: 'Construct empty() is not allowed. Use more strict comparison.'
-			identifier: empty.notAllowed
 			count: 2
 			path: addon/Storm/Forum/Service/Configuration.php
 
@@ -2869,12 +2845,6 @@ parameters:
 			path: addon/Storm/Forum/Service/UserMerge.php
 
 		-
-			rawMessage: 'Construct empty() is not allowed. Use more strict comparison.'
-			identifier: empty.notAllowed
-			count: 1
-			path: addon/Storm/Forum/Service/UserMerge.php
-
-		-
 			rawMessage: 'Offset string might not exist on array<mixed, mixed>.'
 			identifier: offsetAccess.notFound
 			count: 1
@@ -3664,12 +3634,6 @@ parameters:
 			rawMessage: Cannot cast mixed to int.
 			identifier: cast.int
 			count: 10
-			path: runtime/recovery-step-verify.php
-
-		-
-			rawMessage: 'Construct empty() is not allowed. Use more strict comparison.'
-			identifier: empty.notAllowed
-			count: 5
 			path: runtime/recovery-step-verify.php
 
 		-
@@ -4714,12 +4678,6 @@ parameters:
 			rawMessage: 'Cannot call method toArray() on mixed.'
 			identifier: method.nonObject
 			count: 2
-			path: test/accounts.php
-
-		-
-			rawMessage: 'Construct empty() is not allowed. Use more strict comparison.'
-			identifier: empty.notAllowed
-			count: 1
 			path: test/accounts.php
 
 		-
@@ -6219,12 +6177,6 @@ parameters:
 		-
 			rawMessage: 'Cannot call method hasPermission() on XF\Entity\User|null.'
 			identifier: method.nonObject
-			count: 1
-			path: test/integration.php
-
-		-
-			rawMessage: 'Construct empty() is not allowed. Use more strict comparison.'
-			identifier: empty.notAllowed
 			count: 1
 			path: test/integration.php
 

@@ -30,7 +30,7 @@ class UserMerge extends XFCP_UserMerge
             $identities = array_filter($users, fn($entry) => $entry['userId'] === $source->user_id);
             if (!$identities) {
                 foreach ($users as $entry) {
-                    if ($entry['userId'] === $target->user_id && empty($entry['claimed'])) {
+                    if ($entry['userId'] === $target->user_id && ($entry['claimed'] ?? false) !== true) {
                         throw new \RuntimeException('Merge the archived profile into a verified active account, not the reverse.');
                     }
                 }

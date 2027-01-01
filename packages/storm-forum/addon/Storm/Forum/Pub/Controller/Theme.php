@@ -20,7 +20,7 @@ if (!class_exists(RequiredFile::class)) {
 
 final class Theme extends \XF\Pub\Controller\AbstractController
 {
-    protected function json(array $data): \XF\Mvc\Reply\View
+    private function json(array $data): \XF\Mvc\Reply\View
     {
         $this->app()->response()->setHeaders(['Cache-Control' => 'no-store', 'Vary' => 'Origin']);
         $reply = $this->view('Storm\Forum:Json', '', ['data' => $data]);
@@ -28,7 +28,7 @@ final class Theme extends \XF\Pub\Controller\AbstractController
         return $reply;
     }
 
-    protected function cors(): void
+    private function cors(): void
     {
         $origin = $this->request->getServer('HTTP_ORIGIN');
         if (!$origin) {

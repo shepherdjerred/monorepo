@@ -39,7 +39,7 @@ function stormRecoveryInstallation($app): void
         (new XF\Install\Helper($app))->isInstalled()
         && $native && (int) $native['version_id'] === XF::$versionId
         && $native['version_string'] === XF::$version && XF::$version === $manifest['xenforoVersion']
-        && !(bool) $native['is_processing'] && empty($native['last_pending_action'])
+        && !(bool) $native['is_processing'] && ($native['last_pending_action'] ?? '') === ''
         && (int) $app->db()->fetchOne('SELECT MAX(completion_date) FROM xf_upgrade_log WHERE version_id = ?', XF::$versionId) > 0,
         'Native XenForo installation/upgrade has not completed at the exact candidate version',
     );
@@ -60,7 +60,7 @@ function stormRecoveryAddons($app): void
     stormRecoveryRequire(
         $native && (int) $native['version_id'] === $expected['version_id']
         && $native['version_string'] === $expected['version_string'] && (bool) $native['active']
-        && !(bool) $native['is_processing'] && empty($native['last_pending_action'])
+        && !(bool) $native['is_processing'] && ($native['last_pending_action'] ?? '') === ''
         && $addon && !$addon->canInstall() && !$addon->canUpgrade(),
         'Exact candidate Storm/Forum add-on installation is incomplete',
     );
@@ -70,6 +70,7 @@ function stormRecoveryAddons($app): void
     );
 }
 
+/** @param callable(string): mixed $read */
 function stormRecoverySeeds($app, callable $read): void
 {
     $published = $read('stormForumSeedThreads') ?: [];
@@ -99,6 +100,7 @@ function stormRecoverySeeds($app, callable $read): void
     }
 }
 
+/** @param callable(string): mixed $read */
 function stormRecoveryNoMerge($app, callable $read): void
 {
     stormRecoveryRequire(
@@ -143,6 +145,7 @@ function stormRecoveryMedia($app, array $entry, array $record, array $assets): v
     }
 }
 
+/** @param callable(string): mixed $read */
 function stormRecoveryHistory($app, callable $read): void
 {
     stormRecoveryNoMerge($app, $read);
@@ -162,7 +165,7 @@ function stormRecoveryHistory($app, callable $read): void
         stormRecoveryRequire(
             $native && ($entry['metadataHash'] ?? null) === $expected
             && $entry['aliases'] === $identity['aliases'] && $entry['slugs'] === $identity['slugs']
-            && ($identity['avatar'] === null || !empty($entry['claimed']) || $native->avatar_date > 0),
+            && ($identity['avatar'] === null || ($entry['claimed'] ?? false) === true || $native->avatar_date > 0),
             'Historical identity/avatar checkpoint is incomplete (storm:history --migrate)',
         );
     }
@@ -210,6 +213,7 @@ function stormRecoveryHistory($app, callable $read): void
     }
 }
 
+/** @param callable(string): mixed $read */
 function stormRecoveryAccounts($app, callable $read, string $stage): void
 {
     if ($stage === 'beta') {
@@ -220,9 +224,9 @@ function stormRecoveryAccounts($app, callable $read, string $stage): void
     $entry = $users[1] ?? null;
     $target = $app->em()->find('XF:User', 1);
     stormRecoveryRequire(
-        $entry && $entry['aliases'] === ['RiotShielder'] && !empty($entry['claimed'])
+        $entry && $entry['aliases'] === ['RiotShielder'] && ($entry['claimed'] ?? false) === true
         && $entry['userId'] === 1 && $target && $target->is_admin && strtolower($target->username) === 'jerred'
-        && $target->email !== '' && $target->user_state === 'valid' && !empty($entry['retiredUserIds']),
+        && $target->email !== '' && $target->user_state === 'valid' && is_array($entry['retiredUserIds'] ?? null) && $entry['retiredUserIds'] !== [],
         'Reviewed production account merge is incomplete (storm:accounts --stage prod)',
     );
     foreach ($entry['retiredUserIds'] as $id) {
@@ -247,19 +251,14 @@ function stormVerifyRecoveryStep($app, string $step, string $stage): void
 {
     stormRecoveryRequire(in_array($stage, ['beta', 'prod'], true), 'An exact Forum stage is required');
     $read = static fn(string $key) => (new XF\DataRegistry($app->db()))->get($key);
-    switch ($step) {
-        case 'install': stormRecoveryInstallation($app);
-            break;
-        case 'addons': stormRecoveryAddons($app);
-            break;
-        case 'seed': stormRecoverySeeds($app, $read);
-            break;
-        case 'history': stormRecoveryHistory($app, $read);
-            break;
-        case 'accounts': stormRecoveryAccounts($app, $read, $stage);
-            break;
-        default: throw new RuntimeException('Only the exact ambiguous native Forum step may be verified');
-    }
+    match ($step) {
+        'install' => stormRecoveryInstallation($app),
+        'addons' => stormRecoveryAddons($app),
+        'seed' => stormRecoverySeeds($app, $read),
+        'history' => stormRecoveryHistory($app, $read),
+        'accounts' => stormRecoveryAccounts($app, $read, $stage),
+        default => throw new RuntimeException('Only the exact ambiguous native Forum step may be verified'),
+    };
 }
 
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {

@@ -13,5 +13,9 @@ $finder = PhpCsFixer\Finder::create()
 return new PhpCsFixer\Config()
     ->setRiskyAllowed(false)
     ->setUsingCache(false)
-    ->setRules(['@PER-CS3x0' => true])
+    ->setRules([
+        '@PER-CS3x0' => true,
+        'no_unused_imports' => true,
+        'ordered_imports' => true,
+    ])
     ->setFinder($finder);

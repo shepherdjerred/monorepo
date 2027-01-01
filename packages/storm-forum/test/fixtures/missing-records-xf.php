@@ -385,6 +385,7 @@ class Xf
         return self::$app ??= new App();
     }
 
+    /** @param callable(): mixed $action */
     public static function asVisitor(Entity $user, callable $action): mixed
     {
         return $action();
@@ -415,7 +416,7 @@ abstract class Command
 {
     abstract protected function execute(Input $input, Output $output): int;
 
-    public function run(Input $input, Output $output): int
+    final public function run(Input $input, Output $output): int
     {
         return $this->execute($input, $output);
     }

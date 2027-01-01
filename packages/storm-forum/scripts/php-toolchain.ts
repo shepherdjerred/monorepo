@@ -5,7 +5,7 @@
  * git, Turbo and image builds already leave out.
  */
 import { createHash } from "node:crypto";
-import { lstat, readdir, readFile, rm } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
@@ -246,6 +246,44 @@ function composerAuth(): Record<string, string> {
       };
 }
 
+async function withComposerLock<T>(action: () => Promise<T>): Promise<T> {
+  const lockDir = path.join(packageRoot, "node_modules", ".composer.lock");
+  await mkdir(path.dirname(lockDir), { recursive: true });
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    try {
+      await mkdir(lockDir);
+      break;
+    } catch (error) {
+      if (
+        attempt === 299 ||
+        !(error instanceof Error) ||
+        !("code" in error) ||
+        error.code !== "EEXIST"
+      ) {
+        throw error;
+      }
+      await Bun.sleep(100);
+    }
+  }
+  try {
+    return await action();
+  } finally {
+    await rm(lockDir, { recursive: true, force: true });
+  }
+}
+
+async function isComposerVerified(rootDir: string): Promise<boolean> {
+  try {
+    await verifyComposerInstallation(rootDir);
+    return true;
+  } catch (error) {
+    if (error instanceof Error) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 /**
  * Installs the locked tools without running Composer plugins or scripts,
  * verifies every extracted package tree against `composer-checksums.json`,
@@ -258,22 +296,27 @@ export async function runComposerTool(
 ): Promise<PhpResult> {
   const frankenphp = await pinnedTool("frankenphp");
   const composer = await pinnedTool("composer.phar");
-  const install = await php(
-    frankenphp,
-    [
-      composer,
-      "install",
-      "--no-interaction",
-      "--no-plugins",
-      "--no-scripts",
-      "--prefer-dist",
-    ],
-    composerAuth(),
-  );
-  if (install.exitCode !== 0) {
-    process.stdout.write(install.stdout);
-    throw new Error("composer install failed");
-  }
-  await verifyComposerInstallation(packageRoot);
+  await withComposerLock(async () => {
+    if (await isComposerVerified(packageRoot)) {
+      return;
+    }
+    const install = await php(
+      frankenphp,
+      [
+        composer,
+        "install",
+        "--no-interaction",
+        "--no-plugins",
+        "--no-scripts",
+        "--prefer-dist",
+      ],
+      composerAuth(),
+    );
+    if (install.exitCode !== 0) {
+      process.stdout.write(install.stdout);
+      throw new Error("composer install failed");
+    }
+    await verifyComposerInstallation(packageRoot);
+  });
   return php(frankenphp, [`node_modules/.composer/bin/${tool}`, ...args], env);
 }

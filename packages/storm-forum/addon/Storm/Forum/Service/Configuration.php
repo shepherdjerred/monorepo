@@ -156,7 +156,7 @@ final class Configuration extends \XF\Service\AbstractService
             $node->display_order = ($order + 1) * 10;
             $data = $node->getDataRelationOrDefault();
             if ($definition['type'] === 'Forum') {
-                $data->forum_type_id = !empty($definition['article']) ? 'article' : 'discussion';
+                $data->forum_type_id = ($definition['article'] ?? false) === true ? 'article' : 'discussion';
                 $data->count_messages = $definition['countMessages'] ?? true;
                 $private = in_array($definition['access'], ['author-staff', 'staff'], true);
                 $data->find_new = !$private;
@@ -311,7 +311,7 @@ final class Configuration extends \XF\Service\AbstractService
             throw new \RuntimeException('Unsupported Storm navigation in /opt/storm-theme/navigation.json');
         }
         foreach (array_values($navigation['tabs']) as $index => $tab) {
-            if (!empty($tab['native'])) {
+            if (($tab['native'] ?? false) === true) {
                 continue;
             }
             if (isset($tab['items'])) {

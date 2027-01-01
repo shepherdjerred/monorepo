@@ -52,9 +52,9 @@ final class AccountPages
             if (AccountSignIn::origin() === null) {
                 return '';
             }
-            $url = htmlspecialchars(AccountSignIn::removalUrl());
+            $url = htmlspecialchars(AccountSignIn::removalUrl(), ENT_QUOTES, 'UTF-8');
             return "<p><a href=\"{$url}\">Remove your forum account from a Storm account</a>, even one that is not yours. "
-                . htmlspecialchars(self::NEEDS_PASSWORD) . '</p>';
+                . htmlspecialchars(self::NEEDS_PASSWORD, ENT_QUOTES, 'UTF-8') . '</p>';
         }, __FILE__, __LINE__);
     }
 
@@ -70,8 +70,8 @@ final class AccountPages
             if (AccountSignIn::origin() === null) {
                 return '';
             }
-            $remove = htmlspecialchars(AccountSignIn::removalUrl());
-            $security = htmlspecialchars(\XF::app()->router('public')->buildLink('canonical:account/security'));
+            $remove = htmlspecialchars(AccountSignIn::removalUrl(), ENT_QUOTES, 'UTF-8');
+            $security = htmlspecialchars(\XF::app()->router('public')->buildLink('canonical:account/security'), ENT_QUOTES, 'UTF-8');
             return "<p>Did someone else get into your account? Do this in order, even if you have just changed your password:</p><ol>
                 <li><a href=\"{$remove}\">Remove your forum account from any Storm account</a>, and sign out your other browsers when asked.</li>
                 <li><a href=\"{$security}\">Change your forum password</a>.</li>

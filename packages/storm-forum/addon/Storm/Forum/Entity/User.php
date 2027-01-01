@@ -60,7 +60,7 @@ class User extends XFCP_User
     {
         return ErrorBoundary::run(__METHOD__, function (): bool {
             foreach ($this->app()->registry()->get('stormForumHistoricalUsers') ?: [] as $identity) {
-                if ($identity['userId'] === $this->user_id && empty($identity['claimed'])) {
+                if ($identity['userId'] === $this->user_id && ($identity['claimed'] ?? false) !== true) {
                     return true;
                 }
             }
