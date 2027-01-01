@@ -9,16 +9,21 @@ cluster boundaries using the built-in `Intl.Segmenter`.
 ```ts
 import {
   chunkGraphemes,
+  escapeHtml,
   firstGraphemes,
   graphemePrefix,
+  slugify,
+  truncate,
   truncateGraphemes,
 } from "@shepherdjerred/text";
 
-truncateGraphemes(title, 100); // ≤ 100 units, "…" appended only when cut
+truncate(title, 100); // ≤ 100 units, "…" appended only when cut
 truncateGraphemes(body, 1024, "..."); // custom indicator, still ≤ 1024
 graphemePrefix(answer, 4000); // hard cap with no indicator
 firstGraphemes(displayName, 1); // avatar initial: "😀" not "\ud83d"
 chunkGraphemes(message, 1900); // message parts, joined they equal the input
+escapeHtml(`<a href="x">A & 'B'</a>`); // &lt;a href=&quot;x&quot;&gt;A &amp; &#39;B&#39;&lt;/a&gt;
+slugify("Café & Bar!", { maxLength: 48, fallback: "item" }); // "cafe-bar"
 ```
 
 Budgets are UTF-16 code units (`String#length`), matching JavaScript length

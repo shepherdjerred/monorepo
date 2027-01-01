@@ -58,6 +58,61 @@ export function truncateGraphemes(
   return `${graphemePrefix(text, maxLength - indicator.length)}${indicator}`;
 }
 
+/**
+ * Canonical grapheme-safe truncation. Returns `text` unchanged when it fits in
+ * `maxLength` UTF-16 code units; otherwise keeps whole grapheme clusters and
+ * appends `indicator` within the `maxLength` budget.
+ */
+export function truncate(
+  text: string,
+  maxLength: number,
+  indicator: string = DEFAULT_TRUNCATION_INDICATOR,
+): string {
+  return truncateGraphemes(text, maxLength, indicator);
+}
+
+/**
+ * Escapes HTML special characters (`&`, `<`, `>`, `"`, `'`) for safe
+ * interpolation into HTML text content and quoted attribute values.
+ */
+export function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+export type SlugifyOptions = Readonly<{
+  /** Maximum length of the returned slug in UTF-16 code units. Trailing hyphens after slicing are trimmed. */
+  maxLength?: number;
+  /** Value returned when the normalized slug is empty. Defaults to `""`. */
+  fallback?: string;
+}>;
+
+/**
+ * Converts free text into a lowercase ASCII kebab-case slug (`[a-z0-9-]`),
+ * stripping diacritics via NFKD normalization and collapsing non-alphanumeric
+ * runs to single hyphens.
+ */
+export function slugify(value: string, options?: SlugifyOptions): string {
+  const maxLength = options?.maxLength;
+  if (maxLength !== undefined) {
+    assertBudget("maxLength", maxLength);
+  }
+  let slug = value
+    .normalize("NFKD")
+    .replaceAll(/\p{M}/gu, "")
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/gu, "-")
+    .replaceAll(/^-+|-+$/gu, "");
+  if (maxLength !== undefined && slug.length > maxLength) {
+    slug = slug.slice(0, maxLength).replaceAll(/-+$/gu, "");
+  }
+  return slug === "" ? (options?.fallback ?? "") : slug;
+}
+
 /** The first `count` grapheme clusters of `text`, such as an avatar initial. */
 export function firstGraphemes(text: string, count: number): string {
   assertBudget("count", count);

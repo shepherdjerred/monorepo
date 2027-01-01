@@ -275,3 +275,146 @@ export const canonicalSerialisers: Detector = (file) => {
     return everyDepth && sortsObjectKeys(body);
   });
 };
+
+const TEXT_PACKAGE = "@shepherdjerred/text";
+
+/** Local names imported from `@shepherdjerred/text` for any of `exported`. */
+function importedFromText(
+  file: ts.SourceFile,
+  exported: readonly string[],
+): ReadonlySet<string> {
+  const names = new Set<string>();
+  walk(file, (node) => {
+    if (
+      !ts.isImportDeclaration(node) ||
+      !ts.isStringLiteral(node.moduleSpecifier) ||
+      node.moduleSpecifier.text !== TEXT_PACKAGE
+    ) {
+      return;
+    }
+    const bindings = node.importClause?.namedBindings;
+    if (bindings === undefined || !ts.isNamedImports(bindings)) return;
+    for (const element of bindings.elements) {
+      const original = element.propertyName?.text ?? element.name.text;
+      if (exported.includes(original)) {
+        names.add(element.name.text);
+      }
+    }
+  });
+  return names;
+}
+
+/** Whether `body` calls any identifier in `names`. */
+function callsAny(body: ts.Node, names: ReadonlySet<string>): boolean {
+  if (names.size === 0) return false;
+  return some(
+    body,
+    (node) =>
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      names.has(node.expression.text),
+  );
+}
+
+function replacesTo(body: ts.Node, replacement: string): boolean {
+  return some(
+    body,
+    (node) =>
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      (node.expression.name.text === "replace" ||
+        node.expression.name.text === "replaceAll") &&
+      node.arguments[1] !== undefined &&
+      ts.isStringLiteralLike(node.arguments[1]) &&
+      node.arguments[1].text === replacement,
+  );
+}
+
+const HTML_ESCAPE_NAME = /^(?:escapeHtml|htmlEscape)/iu;
+const XML_ESCAPE_NAME = /xml|plist/iu;
+
+/**
+ * Every hand-rolled HTML entity escaper: either a function named `escapeHtml*`
+ * / `htmlEscape*` or a function whose body replaces `&` and `<` with `&amp;`
+ * and `&lt;` (excluding XML/plist escapers), unless it delegates to
+ * `escapeHtml` from `@shepherdjerred/text`.
+ */
+export const detectHtmlEscapers: Detector = (file) => {
+  const delegated = importedFromText(file, ["escapeHtml"]);
+  return linesWhere(file, (node) => {
+    const candidate = namedFunction(node);
+    if (candidate === undefined) return false;
+    const { name, body } = candidate;
+    if (callsAny(body, delegated)) return false;
+    if (name !== undefined && XML_ESCAPE_NAME.test(name)) return false;
+    const looksLikeHtmlEscape =
+      replacesTo(body, "&amp;") &&
+      replacesTo(body, "&lt;") &&
+      !replacesTo(body, "&apos;");
+    return (
+      looksLikeHtmlEscape || (name !== undefined && HTML_ESCAPE_NAME.test(name))
+    );
+  });
+};
+
+const SLUGIFY_NAME = /^(?:slugify|toSlug)/iu;
+
+/**
+ * Every `slugify*` / `toSlug*` function that does not delegate to `slugify`
+ * from `@shepherdjerred/text`.
+ */
+export const slugifiers: Detector = (file) => {
+  const delegated = importedFromText(file, ["slugify"]);
+  return linesWhere(file, (node) => {
+    const candidate = namedFunction(node);
+    if (candidate?.name === undefined) return false;
+    return (
+      SLUGIFY_NAME.test(candidate.name) && !callsAny(candidate.body, delegated)
+    );
+  });
+};
+
+const RAW_SLICE_METHODS = new Set(["slice", "substring", "substr"]);
+const TEXT_TRUNCATE_EXPORTS = [
+  "truncate",
+  "truncateGraphemes",
+  "graphemePrefix",
+  "firstGraphemes",
+  "chunkGraphemes",
+] as const;
+
+function usesRawTruncation(body: ts.Node): boolean {
+  return some(body, (node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      RAW_SLICE_METHODS.has(node.expression.name.text)
+    ) {
+      return true;
+    }
+    if (ts.isNewExpression(node)) {
+      const target = node.expression.getText();
+      if (target === "Intl.Segmenter" || target === "TextEncoder") {
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
+/**
+ * Every `truncate*` function that slices or segments text directly instead of
+ * delegating to `@shepherdjerred/text`.
+ */
+export const textTruncators: Detector = (file) => {
+  const delegated = importedFromText(file, TEXT_TRUNCATE_EXPORTS);
+  return linesWhere(file, (node) => {
+    const candidate = namedFunction(node);
+    if (candidate?.name === undefined) return false;
+    return (
+      candidate.name.startsWith("truncate") &&
+      !callsAny(candidate.body, delegated) &&
+      usesRawTruncation(candidate.body)
+    );
+  });
+};

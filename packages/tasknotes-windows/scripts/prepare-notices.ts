@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { escapeHtml } from "@shepherdjerred/text";
 import { preparedNoticeInputs } from "./prepared-notice-inputs.ts";
 
 const packageRoot = path.resolve(import.meta.dir, "..");
@@ -48,13 +49,8 @@ if (JSON.stringify(inputRecords) !== JSON.stringify(after))
     "Notice source inputs changed during generation. Generate one coherent checkpoint again.",
   );
 const outputRecords = await Promise.all(outputs.map((file) => record(file)));
-const escape = (text: string): string =>
-  text
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;");
 const item = (kind: string, entry: { path: string; sha256: string }): string =>
-  `<${kind} Include="$(MSBuildThisFileDirectory)${escape(path.relative(noticeDir, path.join(repositoryRoot, entry.path)).replaceAll("\\", "/"))}" ExpectedHash="${entry.sha256.toUpperCase()}" />`;
+  `<${kind} Include="$(MSBuildThisFileDirectory)${escapeHtml(path.relative(noticeDir, path.join(repositoryRoot, entry.path)).replaceAll("\\", "/"))}" ExpectedHash="${entry.sha256.toUpperCase()}" />`;
 await Bun.write(
   path.join(noticeDir, "prepared-notices.json"),
   JSON.stringify(

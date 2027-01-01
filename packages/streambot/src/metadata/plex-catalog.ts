@@ -1,3 +1,4 @@
+import { graphemePrefix } from "@shepherdjerred/text";
 import { z } from "zod";
 
 export const MAX_SUMMARY_CHARS = 240;
@@ -87,11 +88,7 @@ export function truncateSummary(
   if (trimmed === undefined) {
     return undefined;
   }
-  if (trimmed.length <= maxChars) {
-    return trimmed;
-  }
-  const sliced = trimmed.slice(0, maxChars);
-  return /[\uD800-\uDBFF]$/u.test(sliced) ? sliced.slice(0, -1) : sliced;
+  return graphemePrefix(trimmed, maxChars);
 }
 
 function normalizeGenres(

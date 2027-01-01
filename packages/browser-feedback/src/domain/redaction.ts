@@ -1,3 +1,4 @@
+import { graphemePrefix, truncate } from "@shepherdjerred/text";
 import type { ConsoleEntry, NetworkEntry, TraceBundle } from "./schemas.ts";
 
 export const MAX_CONSOLE_ENTRIES = 500;
@@ -62,8 +63,8 @@ const SECRET_TEXT_PATTERNS: readonly {
 export function truncateText(value: string, maxChars: number): string {
   if (value.length <= maxChars) return value;
   const suffix = "… [truncated]";
-  if (maxChars <= suffix.length) return value.slice(0, maxChars);
-  return `${value.slice(0, maxChars - suffix.length)}${suffix}`;
+  if (maxChars <= suffix.length) return graphemePrefix(value, maxChars);
+  return truncate(value, maxChars, suffix);
 }
 
 export function redactText(

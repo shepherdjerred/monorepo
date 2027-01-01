@@ -1,4 +1,5 @@
 import path from "node:path";
+import { escapeHtml } from "@shepherdjerred/text";
 import type { Hono, MiddlewareHandler } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts";
@@ -66,14 +67,6 @@ async function resolveSafeClientFile(
 }
 
 const TITLE_ELEMENT = /<title>[^<]*<\/title>/u;
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 /**
  * Gives the SPA shell its page title, so the tab names the page before the

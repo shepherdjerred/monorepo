@@ -6,7 +6,8 @@ import type {
   VaultAuditEntry,
   VaultItemSummary,
 } from "#src/vault/types.ts";
-import { escapeHtml, renderVaultPage } from "./layout.ts";
+import { escapeHtml } from "@shepherdjerred/text";
+import { renderVaultPage } from "./layout.ts";
 
 const FALLBACK_DATE_FMT = new Intl.DateTimeFormat("en-US", {
   month: "short",

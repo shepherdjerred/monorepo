@@ -35,6 +35,7 @@ RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/storm-f
 COPY ci/scripts/images/complete-bin-links.ts /tools/
 RUN bun /tools/complete-bin-links.ts node_modules/.bun
 COPY packages/storm-theme /app/packages/storm-theme
+COPY packages/text /app/packages/text
 COPY packages/the-storm/public-status.json /app/packages/the-storm/public-status.json
 RUN bun /app/packages/storm-theme/scripts/generate.ts --check && bun build /app/packages/storm-theme/src/browser.ts --target browser --minify --outdir /app/packages/storm-theme/dist
 

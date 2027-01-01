@@ -276,9 +276,9 @@ describe("EXP-214 pre-merge partition-targeted Playwright gates on merge-train/*
       expected: ["playwright-e2e"],
     },
     {
-      label: "sjer.red and scout frontend dependency text (primary only)",
+      label: "shared frontend dependency text (primary + apps)",
       files: ["packages/text/src/index.ts"],
-      expected: ["playwright-e2e"],
+      expected: ["playwright-e2e", "playwright-apps-e2e"],
     },
     {
       label: "homelab cdk8s-only train (zero browser pods)",

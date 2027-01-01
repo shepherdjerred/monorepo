@@ -42,6 +42,7 @@
     "@base-ui/react": "catalog:",
     "@fontsource/roboto": "^5.2.10",
     "@resvg/resvg-js": "^2.6.2",
+    "@shepherdjerred/text": "workspace:*",
     "satori": "^0.64.2",
     "zod": "^4.4.3",
     "sharp": "catalog:"

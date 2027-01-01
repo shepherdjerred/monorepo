@@ -1,5 +1,6 @@
 /** Room state and switches for the local visual preview (`preview.ts`); never served in production. */
 import { waitFor } from "xstate";
+import { escapeHtml } from "@shepherdjerred/text";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import {
   InMemorySpanExporter,
@@ -113,9 +114,7 @@ export const PREVIEW_PLEX_ARTWORK: LibraryArtworkProvider = {
   image: (path) => {
     const entry = PREVIEW_LIBRARY.find((candidate) => candidate.path === path);
     if (entry === undefined) return Promise.resolve(null);
-    const name = (entry.series ?? entry.title)
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;");
+    const name = escapeHtml(entry.series ?? entry.title);
     const tint = POSTER_TINTS[name.length % POSTER_TINTS.length] ?? "#2f4f46";
     const [w, h] = POSTER_SIZES[name.length % POSTER_SIZES.length] ?? [
       200, 300,

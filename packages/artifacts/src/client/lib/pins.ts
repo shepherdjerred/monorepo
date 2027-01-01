@@ -1,3 +1,4 @@
+import { graphemePrefix } from "@shepherdjerred/text";
 import type { Anchor } from "@shepherdjerred/artifacts/contract";
 import { spreadsheetAnchorLabel } from "@shepherdjerred/artifacts/workbook-anchors";
 import type { ThreadView } from "@shepherdjerred/artifacts/procedures";
@@ -59,7 +60,7 @@ const MAX_TEXT_QUOTE_LABEL = 48;
 function truncateQuoteLabel(quote: string): string {
   const normalized = quote.replaceAll(/\s+/gu, " ").trim();
   if (normalized.length <= MAX_TEXT_QUOTE_LABEL) return normalized;
-  return `${normalized.slice(0, MAX_TEXT_QUOTE_LABEL - 1).trimEnd()}…`;
+  return `${graphemePrefix(normalized, MAX_TEXT_QUOTE_LABEL - 1).trimEnd()}…`;
 }
 
 export function anchorLabel(anchor: Anchor): string {
