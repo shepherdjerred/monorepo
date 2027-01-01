@@ -244,6 +244,10 @@ export async function fetchTimelineEventPage(options: {
   lakeDir?: string;
   page?: LakePage;
 }): Promise<TimelineEventRead[]> {
+  // An empty list matches nothing, and DuckDB cannot bind one. A filter that
+  // is not given is left out instead.
+  const { eventTypes: types, participantIds: ids } = options;
+  if (types?.length === 0 || ids?.length === 0) return [];
   return await inLakePage(options, async (files, session) => {
     const clauses = ["match_id = ?"];
     const params: BoundParam[] = [scalarParam(options.matchId)];
@@ -266,12 +270,7 @@ export async function fetchTimelineEventPage(options: {
               listParam(options.participantIds),
             ],
           });
-    if (
-      participantSource === undefined &&
-      options.participantIds !== undefined
-    ) {
-      return [];
-    }
+    if (participantSource === undefined && ids !== undefined) return [];
     const participantClause =
       participantSource === undefined
         ? ""
@@ -375,6 +374,7 @@ export async function fetchTimelineFramePage(options: {
   participantIds?: number[];
   lakeDir?: string;
 }): Promise<TimelineFrameRead[]> {
+  if (options.participantIds?.length === 0) return [];
   return await withLakeQueryRetry(
     options.lakeDir ?? resolveLakeDir(),
     async (files) => {

@@ -161,6 +161,8 @@ export async function fetchTimelineEventCounts(options: {
       const matchIds = await effectTimelineMatchIds([
         ...new Set(options.matchPuuids.map((row) => row.matchId)),
       ]);
+      // None is eligible, and DuckDB cannot bind an empty list.
+      if (matchIds.length === 0) return new Map();
       const puuids = [...new Set(options.matchPuuids.map((row) => row.puuid))];
       const events = buildTimelineEventsSource(files, {
         sql: "match_id IN (SELECT unnest(?))",

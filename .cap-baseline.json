@@ -1157,7 +1157,7 @@
     "packages/scout-for-lol/packages/backend/src/report-lake/rebuild-sources.ts": 446,
     "packages/scout-for-lol/packages/backend/src/report-lake/receipted-archive.ts": 420,
     "packages/scout-for-lol/packages/backend/src/reports/duckdb/compile-plan.ts": 487,
-    "packages/scout-for-lol/packages/backend/src/reports/duckdb/consumer/profile-lake-reads.ts": 423,
+    "packages/scout-for-lol/packages/backend/src/reports/duckdb/consumer/profile-lake-reads.ts": 421,
     "packages/scout-for-lol/packages/backend/src/reports/duckdb/lake.ts": 490,
     "packages/scout-for-lol/packages/backend/src/reports/duckdb/relational-scoutql.ts": 469,
     "packages/scout-for-lol/packages/backend/src/reports/query/aggregate-eval.ts": 437,

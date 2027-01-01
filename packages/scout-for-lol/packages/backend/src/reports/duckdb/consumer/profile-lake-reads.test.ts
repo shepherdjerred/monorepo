@@ -396,6 +396,30 @@ describe("consumer profile lake reads", () => {
     expect(laterFrames.map((row) => row.participant_id)).toEqual([2]);
   });
 
+  const everything = { matchId: matchId, offset: 0, limit: 100, lakeDir };
+
+  test("reads every event and frame when no filter is given", async () => {
+    expect(await fetchTimelineEventPage(everything)).toHaveLength(3);
+    expect(await fetchTimelineFramePage(everything)).toHaveLength(2);
+  });
+
+  test.each([
+    [
+      "event participants",
+      () => fetchTimelineEventPage({ ...everything, participantIds: [] }),
+    ],
+    [
+      "event types",
+      () => fetchTimelineEventPage({ ...everything, eventTypes: [] }),
+    ],
+    [
+      "frame participants",
+      () => fetchTimelineFramePage({ ...everything, participantIds: [] }),
+    ],
+  ])("reads nothing for an empty list of %s", async (_name, read) => {
+    expect(await read()).toEqual([]);
+  });
+
   describe("15:00 checkpoint frames", () => {
     test("reads a frame stamped exactly on the checkpoint", async () => {
       expect(await checkpointStamps("NA1_9100000021")).toEqual([900_000]);
