@@ -55,6 +55,26 @@ describe("lint", () => {
     );
   });
 
+  test.each(["lantern", "waxed_copper_lantern", "oxidized_copper_lantern"])(
+    "flags a hanging %s unless the block above reaches it",
+    (lantern) => {
+      const under = (holder: string): string[] => {
+        const grid = slab({ x: 3, z: 3 }, "stone");
+        grid.set(0, 1, 1, "stone");
+        grid.set(0, 2, 1, "stone");
+        grid.set(0, 3, 1, "stone");
+        grid.set(1, 3, 1, holder);
+        grid.set(1, 2, 1, `${lantern}[hanging=true]`);
+        return codes(grid);
+      };
+      expect(under("stone")).not.toContain("E_ATTACHMENT");
+      expect(under("stone_slab[type=bottom]")).not.toContain("E_ATTACHMENT");
+      expect(under("air")).toContain("E_ATTACHMENT");
+      expect(under("stone_slab[type=top]")).toContain("E_ATTACHMENT");
+      expect(under("stone_stairs[half=top]")).toContain("E_ATTACHMENT");
+    },
+  );
+
   test("accepts a wall torch on a wall and flags one in mid-air", () => {
     const grid = slab({ x: 3, z: 3 }, "stone");
     grid.set(1, 1, 1, "stone");

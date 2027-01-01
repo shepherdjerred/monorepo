@@ -1022,7 +1022,7 @@
     "packages/macos-machine-vitals/scripts/release.ts": 539,
     "packages/mail/src/server/relay.ts": 410,
     "packages/mc-build/components/terrain/index.ts": 438,
-    "packages/mc-build/src/lint/lint.ts": 454,
+    "packages/mc-build/src/lint/lint.ts": 439,
     "packages/mc-build/src/render/mesh.ts": 500,
     "packages/mc-harness/evals/bench/bench.ts": 424,
     "packages/mc-harness/evals/run.ts": 436,
