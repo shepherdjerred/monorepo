@@ -17,6 +17,7 @@ type ZFSStream struct {
 	Bytes    int64  `json:"bytes"`
 	ToGUID   string `json:"toGuid"`
 	FromGUID string `json:"fromGuid"`
+	Schedule string `json:"-"` // Carried with restore steps. The v1 manifest has no schedule.
 }
 
 func ParseZFSHeader(data []byte) (string, string, error) {
@@ -38,6 +39,14 @@ func ParseZFSHeader(data []byte) (string, string, error) {
 
 func (c *Conn) ReadZFSStream(volume, schedule, backup string) (ZFSStream, error) {
 	key := c.GenerateRemoteFileWithSchd(volume, schedule, backup)
+	attrs, err := c.bucket.Attributes(c.ctx, key)
+	if err != nil {
+		return ZFSStream{}, err
+	}
+	return c.readSizedStream(volume, schedule, backup, key, attrs.Size)
+}
+
+func (c *Conn) readSizedStream(volume, schedule, backup, key string, size int64) (ZFSStream, error) {
 	var stream ZFSStream
 	data, err := c.readHeader(key, 312)
 	if err != nil {
@@ -47,23 +56,29 @@ func (c *Conn) ReadZFSStream(volume, schedule, backup string) (ZFSStream, error)
 	if err != nil {
 		return stream, fmt.Errorf("%s: %w", key, err)
 	}
-	attrs, err := c.bucket.Attributes(c.ctx, key)
-	if err != nil {
-		return stream, err
-	}
-	return ZFSStream{1, volume, backup, key, attrs.Size, to, from}, nil
+	return ZFSStream{
+		Version: 1, Volume: volume, Schedule: schedule, Backup: backup, Key: key,
+		Bytes: size, ToGUID: to, FromGUID: from,
+	}, nil
 }
 
 func (c *Conn) PublishZFSStream(volume, schedule, backup string) error {
+	if c.SharedZFSWrites(schedule) {
+		return c.publishSharedManifest(volume, schedule, backup)
+	}
 	stream, err := c.ReadZFSStream(volume, schedule, backup)
 	if err != nil {
 		return err
 	}
-	data, err := json.Marshal(stream)
+	return c.writeManifest(stream.Key, stream)
+}
+
+func (c *Conn) writeManifest(key string, manifest interface{}) error {
+	data, err := json.Marshal(manifest)
 	if err != nil {
 		return err
 	}
-	if !c.Write(data, stream.Key+".chain.json") {
+	if !c.Write(data, key+".chain.json") {
 		return fmt.Errorf("failed to publish ZFS chain metadata")
 	}
 	return nil
@@ -71,6 +86,22 @@ func (c *Conn) PublishZFSStream(volume, schedule, backup string) error {
 
 // ResolveZFSChain follows stream GUIDs rather than positions in a pruned list.
 func ResolveZFSChain(streams []ZFSStream, target string) ([]string, error) {
+	chain, err := resolveStreams(streams, target)
+	if err != nil {
+		return nil, err
+	}
+	return streamNames(chain), nil
+}
+
+func streamNames(chain []ZFSStream) []string {
+	names := make([]string, len(chain))
+	for i, stream := range chain {
+		names[i] = stream.Backup
+	}
+	return names
+}
+
+func resolveStreams(streams []ZFSStream, target string) ([]ZFSStream, error) {
 	byGUID := map[string]ZFSStream{}
 	var root *ZFSStream
 	for i := range streams {
@@ -80,13 +111,16 @@ func ResolveZFSChain(streams []ZFSStream, target string) ([]string, error) {
 		}
 		byGUID[stream.ToGUID] = stream
 		if stream.Backup == target {
+			if root != nil {
+				return nil, fmt.Errorf("ambiguous ZFS backup %s", target)
+			}
 			root = &streams[i]
 		}
 	}
 	if root == nil {
 		return nil, fmt.Errorf("ZFS stream %s missing", target)
 	}
-	chain := []string{}
+	chain := []ZFSStream{}
 	seen := map[string]bool{}
 	current := *root
 	for {
@@ -94,7 +128,7 @@ func ResolveZFSChain(streams []ZFSStream, target string) ([]string, error) {
 			return nil, fmt.Errorf("cyclic ZFS chain at %s", current.Backup)
 		}
 		seen[current.ToGUID] = true
-		chain = append(chain, current.Backup)
+		chain = append(chain, current)
 		if current.FromGUID == "0" {
 			break
 		}
@@ -111,38 +145,49 @@ func ResolveZFSChain(streams []ZFSStream, target string) ([]string, error) {
 }
 
 func (c *Conn) ZFSChain(volume, schedule, target string) ([]string, error) {
-	streams, err := c.zfsStreams(volume, schedule, target)
+	chain, err := c.ZFSRestoreChain(volume, schedule, target)
 	if err != nil {
 		return nil, err
 	}
-	return ResolveZFSChain(streams, target)
+	return streamNames(chain), nil
 }
 
-// zfsStreams lists the completed streams of target's schedule+volume family.
-func (c *Conn) zfsStreams(volume, schedule, target string) ([]ZFSStream, error) {
-	names := []string{target}
-	if schedule != "" {
-		var err error
-		names, err = c.GetSnapListFromCloud(c.GetFileNameWithSchd(volume, schedule), schedule)
-		if err != nil {
-			return nil, err
-		}
+// The plugin must download each ancestor from its own schedule's exact key.
+func (c *Conn) ZFSRestoreChain(volume, schedule, target string) ([]ZFSStream, error) {
+	streams, err := c.recoveryStreams(volume, schedule, target)
+	if err != nil {
+		return nil, err
 	}
-	streams := []ZFSStream{}
-	for _, name := range names {
-		key := c.GenerateRemoteFileWithSchd(volume, schedule, name)
-		exists, err := c.bucket.Exists(c.ctx, key)
-		if err != nil {
-			return nil, err
-		}
-		if !exists {
+	chain, err := resolveStreams(streams, target)
+	if err != nil {
+		return nil, err
+	}
+	if chain[len(chain)-1].Schedule != schedule {
+		return nil, fmt.Errorf("ZFS stream %s belongs to another schedule", target)
+	}
+	return chain, nil
+}
+
+// Independent legacy chains do not require other cadences to be readable.
+// Expand only when this target needs a parent from outside its own schedule.
+// GC always inventories the whole family because any child can protect a root.
+func (c *Conn) recoveryStreams(volume, schedule, target string) ([]ZFSStream, error) {
+	streams, err := c.scheduleStreams(volume, schedule, target)
+	if err != nil || !c.SharedZFSFamily(schedule) || len(streams) == 0 {
+		return streams, err
+	}
+	if _, err := resolveStreams(streams, target); err == nil {
+		return streams, nil
+	}
+	for _, member := range sharedSchedules {
+		if member == schedule {
 			continue
-		} // A .zfsvol alone is not a completed stream.
-		stream, err := c.ReadZFSStream(volume, schedule, name)
+		}
+		others, err := c.scheduleStreams(volume, member, target)
 		if err != nil {
 			return nil, err
 		}
-		streams = append(streams, stream)
+		streams = append(streams, others...)
 	}
 	return streams, nil
 }
@@ -154,19 +199,25 @@ func (c *Conn) zfsStreams(volume, schedule, target string) ([]ZFSStream, error) 
 // snapshots have since moved from, and an incremental needs its parent where
 // it is restored from. A family that has streams but not target still fails.
 func (c *Conn) PreviousZFSStream(volume, schedule, target string, incremental uint64) (string, error) {
-	streams, err := c.zfsStreams(volume, schedule, target)
+	streams, err := c.recoveryStreams(volume, schedule, target)
 	if err != nil {
 		return "", err
 	}
 	if len(streams) == 0 {
 		return "", nil
 	}
-	chain, err := ResolveZFSChain(streams, target)
+	chain, err := resolveStreams(streams, target)
 	if err != nil {
 		return "", err
 	}
 	if uint64(len(chain)) > incremental {
 		return "", nil
+	}
+	for _, stream := range chain {
+		if stream.Schedule != schedule {
+			// Shared writes were disabled. Re-establish an independent full.
+			return "", nil
+		}
 	}
 	return target, nil
 }

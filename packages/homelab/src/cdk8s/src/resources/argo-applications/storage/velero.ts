@@ -149,6 +149,20 @@ const OBJECT_STORE_CONFIG = {
   s3ForcePathStyle: "true",
 } as const;
 
+// Roll out readers first. Shared writes need an isolated native restore.
+// Automatic retries additionally need the first expiry candidate review.
+export function zfsRecoveryOptions(
+  encrypted: boolean,
+  rollout: { sharedWrites: boolean; retryExpired: boolean },
+) {
+  if (!encrypted) return {};
+  return {
+    encryption: "age",
+    ...(rollout.sharedWrites && { chainMode: "shared-v2" }),
+    ...(rollout.retryExpired && { expiryRetry: "ttl-v1" }),
+  };
+}
+
 /**
  * A ZFS snapshot location. Encrypted ones stream under `zfspv-age/`; the
  * plaintext ones under `zfspv-incr/` hold only backups taken before
@@ -172,7 +186,10 @@ function zfsSnapshotLocation(
       ...OBJECT_STORE_CONFIG,
       prefix: "torvalds/zfs/",
       multiPartChunkSize: ZFS_STREAM_PART_SIZE.asString(),
-      ...(encrypted ? { encryption: "age" } : {}),
+      ...zfsRecoveryOptions(encrypted, {
+        sharedWrites: false,
+        retryExpired: false,
+      }),
     },
   };
 }

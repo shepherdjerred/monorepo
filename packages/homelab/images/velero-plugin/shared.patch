@@ -1,0 +1,32 @@
+diff --git a/pkg/clouduploader/conn.go b/pkg/clouduploader/conn.go
+--- a/pkg/clouduploader/conn.go
++++ b/pkg/clouduploader/conn.go
+@@ -111,0 +112,2 @@
++	sharedWrites bool
++	expiryRetry bool
+@@ -280,0 +283,3 @@
++	if err := c.configureZFSChains(config); err != nil {
++		return err
++	}
+diff --git a/pkg/zfs/plugin/backup.go b/pkg/zfs/plugin/backup.go
+--- a/pkg/zfs/plugin/backup.go
++++ b/pkg/zfs/plugin/backup.go
+@@ -79 +79 @@
+-func (p *Plugin) getPrevSnap(volname, schdname string) (string, error) {
++func (p *Plugin) getPrevSnap(volname, schdname, snapname string) (string, error) {
+@@ -83,0 +84,3 @@
++	if p.cl.SharedZFSWrites(schdname) {
++		return p.sharedParent(volname, schdname, snapname)
++	}
+@@ -133 +136 @@
+-		prevSnap, err = p.getPrevSnap(vol.Name, schdname)
++		prevSnap, err = p.getPrevSnap(vol.Name, schdname, snapname)
+diff --git a/pkg/zfs/plugin/restore.go b/pkg/zfs/plugin/restore.go
+--- a/pkg/zfs/plugin/restore.go
++++ b/pkg/zfs/plugin/restore.go
+@@ -334 +334 @@
+-	bkpList, err := p.cl.ZFSChain(pvname, schdname, bkpname)
++	bkpList, err := p.cl.ZFSRestoreChain(pvname, schdname, bkpname)
+@@ -353 +353 @@
+-		err = p.dataRestore(zv, pvname, schdname, bkp, port)
++		err = p.dataRestore(zv, pvname, bkp.Schedule, bkp.Backup, port)

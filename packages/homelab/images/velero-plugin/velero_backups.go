@@ -39,3 +39,18 @@ func ListBackupStorageLocations() ([]velerov1api.BackupStorageLocation, error) {
 	}
 	return list.Items, nil
 }
+
+func Namespace() (string, error) {
+	return veleroNs, requireClient()
+}
+
+func ListRestores() ([]velerov1api.Restore, error) {
+	if err := requireClient(); err != nil {
+		return nil, err
+	}
+	list, err := clientSet.VeleroV1().Restores(veleroNs).List(context.TODO(), metav1.ListOptions{})
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to list velero restores")
+	}
+	return list.Items, nil
+}

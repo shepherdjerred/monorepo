@@ -7,8 +7,13 @@ RUN git init . && git remote add origin https://github.com/openebs/velero-plugin
   && git fetch --depth 1 origin cea57783e3ed887d2b7b0e7bafc436ff26bd9a7b \
   && git checkout --detach FETCH_HEAD
 COPY chain.patch /tmp/chain.patch
+COPY shared.patch /tmp/shared.patch
 COPY zfs_chain.go zfs_chain_test.go zfs_gc.go zfs_gc_test.go pkg/clouduploader/
+COPY zfs_shared.go zfs_shared_test.go pkg/clouduploader/
+COPY zfs_expiry.go zfs_expiry_test.go pkg/clouduploader/
 COPY plugin_gc.go plugin_gc_test.go pkg/zfs/plugin/
+COPY plugin_lease.go plugin_lease_test.go pkg/zfs/plugin/
+COPY plugin_shared.go plugin_shared_test.go pkg/zfs/plugin/
 COPY velero_backups.go pkg/velero/backups.go
 RUN git apply --unidiff-zero /tmp/chain.patch
 COPY stream.patch /tmp/stream.patch
@@ -33,7 +38,8 @@ RUN sed -i '/^import (/a\	er "github.com/openebs/velero-plugin/pkg/errorreportin
   && grep -q 'defer er.Flush()' velero-blockstore-openebs/main.go \
   && grep -q 'defer er.RecoverPanic("process.panic")' velero-blockstore-openebs/main.go
 RUN git apply /tmp/stream.patch && git apply --unidiff-zero /tmp/restore.patch \
-  && git apply --unidiff-zero /tmp/encryption.patch
+  && git apply --unidiff-zero /tmp/encryption.patch \
+  && git apply --unidiff-zero /tmp/shared.patch
 RUN sed -i '/func (p \*Plugin) doUpload(/a\	defer reportStreamPanic()' pkg/zfs/plugin/backup.go \
   && sed -i '/func (p \*Plugin) doDownload(/a\	defer reportStreamPanic()' pkg/zfs/plugin/restore.go \
   && grep -q 'defer reportStreamPanic()' pkg/zfs/plugin/backup.go \
