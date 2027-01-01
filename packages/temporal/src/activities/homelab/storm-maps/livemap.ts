@@ -76,6 +76,7 @@ const MarkersSchema = z.object({
 });
 
 /** `town-<UUID>-<piece>`; the plugin draws one marker per separate piece. */
+// Never move camps into "thestorm-towns": their bare player-name labels pass TOWN_NAME.
 const TOWN_MARKER = /^(town-[0-9a-f-]{36})-\d+$/u;
 /**
  * A town a player named. The plugin puts shops and heritage sites in the same
