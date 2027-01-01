@@ -13,6 +13,10 @@ import {
 } from "#modules/llm/presentation.ts";
 import { ProviderDot } from "#modules/llm/workbench/micro-bars.tsx";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
+import {
+  isNotAvailable,
+  NotAvailable,
+} from "#modules/llm/workbench/report-block.tsx";
 import { systemClock } from "#shared/time";
 
 function money(value: number | null) {
@@ -139,11 +143,15 @@ export function CreditRunway(): React.JSX.Element {
       <LoadingBlock
         values={{ runway }}
         fallback={<State kind="loading">Loading credit forecasts…</State>}
-        renderError={(errors) => (
-          <State kind="error">
-            Forecast unavailable · {Loaded.messageOf(errors[0].error)}
-          </State>
-        )}
+        renderError={(errors) =>
+          isNotAvailable(errors[0].error) ? (
+            <NotAvailable label="Credit runway" />
+          ) : (
+            <State kind="error">
+              Forecast unavailable · {Loaded.messageOf(errors[0].error)}
+            </State>
+          )
+        }
       >
         {({ runway: rows }, meta) => (
           <>

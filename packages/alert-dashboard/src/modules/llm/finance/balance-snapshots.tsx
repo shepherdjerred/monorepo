@@ -1,4 +1,3 @@
-import { PurchasedGrants, type Reserve } from "./purchased-grants.tsx";
 import { Temporal } from "@js-temporal/polyfill";
 import { Banner, Button, Field, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
@@ -6,12 +5,15 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
-
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { toContractDate } from "#shared/time";
-
+import { PurchasedGrants, type Reserve } from "./purchased-grants.tsx";
 import { llmBalanceSnapshotsQuery, useRecordBalanceSnapshot } from "./api.ts";
 import { Panel } from "#modules/llm/workbench/panel.tsx";
+import {
+  isNotAvailable,
+  NotAvailable,
+} from "#modules/llm/workbench/report-block.tsx";
 import { formatUsd, providerTitle } from "#modules/llm/presentation.ts";
 import {
   BalanceSnapshotInputSchema,
@@ -278,6 +280,8 @@ function RecordBalanceForm(): React.JSX.Element {
 export function BalanceSnapshots(): React.JSX.Element {
   const query = useQuery(llmBalanceSnapshotsQuery());
   const snapshots = Loaded.fromQueryOutcome(query, ["snapshots"]);
+  if (query.data?.kind === "unavailable" && isNotAvailable(query.data.error))
+    return <NotAvailable label="Verified balances" />;
 
   return (
     <Panel title="Verified API Balances">
