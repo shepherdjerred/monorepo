@@ -15,6 +15,7 @@ type FailureCode =
   | "CONFLICT"
   | "FORBIDDEN"
   | "BAD_REQUEST"
+  | "SERVICE_UNAVAILABLE"
   | "TOO_MANY_REQUESTS";
 
 export class SupportStoreError extends Error {

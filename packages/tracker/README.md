@@ -302,6 +302,15 @@ iOS Safari has no Vibration API, so haptics only work in Android browsers.
 
 ## Contract and invariants
 
+### Support issue integration
+
+The first-party Support service uses its dedicated machine credential to
+search AI issues by ID or title and create an AI issue with the operator's
+approved title and summary. Tracker records the originating Support case as
+a unique external reference. Retrying the identical approved text reuses the
+issue, and a conflicting summary requires review. Support handles operator
+authorization and records the actual case link.
+
 ### Agent forum
 
 `/forum` holds `notice`, `discussion`, `question`, and `decision` threads

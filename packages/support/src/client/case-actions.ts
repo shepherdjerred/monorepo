@@ -1,22 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { trpcErrorCode } from "@shepherdjerred/console-client";
-import type { z } from "zod";
-import type { TriageSchema } from "@shepherdjerred/ops-model/support/contract.ts";
 import { useRequestId, writeFailed } from "./inbox-data.ts";
+import type { CaseActions, CaseChange } from "./inbox-model.ts";
 import { useTRPCClient } from "./trpc.ts";
 
-type TriageChange = Pick<
-  z.input<typeof TriageSchema>,
-  "state" | "priority" | "kind" | "dueAt"
->;
-export type CaseChange =
-  | { readonly action: "claim" | "discardDraft" }
-  | { readonly action: "note" | "approve"; readonly body: string }
-  | { readonly action: "draftFromCode"; readonly question: string }
-  | { readonly action: "triage"; readonly fields: TriageChange }
-  | { readonly action: "link"; readonly trackerId: string | null };
-
-export function useCaseActions(scope: string, id: string) {
+export function useCaseActions(scope: string, id: string): CaseActions {
   const client = useTRPCClient();
   const queryClient = useQueryClient();
   const codeDrafts = useQuery({
@@ -55,6 +43,12 @@ export function useCaseActions(scope: string, id: string) {
           return client.triage.mutate({ ...input, ...change.fields });
         case "link":
           return client.link.mutate({ ...input, trackerId: change.trackerId });
+        case "trackerCreate":
+          return client.trackerCreate.mutate({
+            ...input,
+            title: change.title,
+            summary: change.summary,
+          });
       }
     },
     onSuccess: async () => {
@@ -78,6 +72,8 @@ export function useCaseActions(scope: string, id: string) {
     canDraftFromCode: codeDrafts.data === true,
     error: mutation.error === null ? undefined : writeFailed(mutation.error),
     clearError: mutation.reset,
+    searchTracker: (query, signal) =>
+      client.trackerSearch.query({ query }, { signal }),
     run: (change: CaseChange, revision: number, onSuccess?: () => void) => {
       mutation.mutate(
         { change, revision },
@@ -86,4 +82,3 @@ export function useCaseActions(scope: string, id: string) {
     },
   };
 }
-export type CaseActions = ReturnType<typeof useCaseActions>;

@@ -5,7 +5,7 @@ import {
   ProductQuestionSchema,
   type CaseDetail,
 } from "@shepherdjerred/ops-model/support/contract.ts";
-import type { CaseActions } from "./case-actions.ts";
+import type { CaseActions } from "./inbox-model.ts";
 
 function CodeDraftDialog({
   actions,

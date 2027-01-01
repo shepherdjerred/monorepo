@@ -39,6 +39,7 @@ import {
 import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { scoutSupportReceiverEnvironment } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/scout-support.ts";
+import { supportTrackerIssuesToken } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/support-tracker.ts";
 import {
   moderationWorkerPeer,
   scoutImageReaderEgress,
@@ -171,6 +172,7 @@ export function createSupportDeployment(
           SUPPORT_BSK_PORT: EnvValue.fromValue(String(feedbackPort)),
           SUPPORT_CODE_CHECKOUT_DIR: EnvValue.fromValue("/opt/support-code"),
           SUPPORT_TRACKER_URL: EnvValue.fromValue(TRACKER_ENDPOINT.url),
+          SUPPORT_TRACKER_ISSUES_TOKEN: supportTrackerIssuesToken(chart),
           ...llmDedicatedKeyEnvVars(chart, "support-drafting"),
           SUPPORT_AGENT_TOKEN: supportPassword(
             chart,

@@ -1,3 +1,8 @@
+import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  TrackerIdSchema,
+  type CaseDetail,
+} from "@shepherdjerred/ops-model/support/contract.ts";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RouterLink } from "@shepherdjerred/console-client";
@@ -231,6 +236,60 @@ export function TrackerFollowups({
           />
         )}
       </Dialog>
+    </>
+  );
+}
+
+const trackerHost = CONSOLE_LINKS.find((item) => item.id === "tracker")?.url;
+
+function trackerHref(id: string): string | undefined {
+  if (trackerHost === undefined || !TrackerIdSchema.safeParse(id).success)
+    return undefined;
+  return new URL(`/issues/${id}`, trackerHost).href;
+}
+
+export function LinkedTrackerCase({
+  record,
+  scope,
+}: {
+  readonly record: Pick<
+    CaseDetail,
+    "id" | "trackerId" | "suggestedTrackerId" | "messages"
+  >;
+  readonly scope: string;
+}) {
+  const { trackerId, suggestedTrackerId } = record;
+  const trackerLink = trackerId === null ? undefined : trackerHref(trackerId);
+  const lastReply = record.messages.findLast(({ kind }) => kind === "reply");
+  return (
+    <>
+      {trackerId !== null && (
+        <>
+          <Chip
+            {...(trackerLink === undefined ? {} : { href: trackerLink })}
+            external
+          >
+            {trackerId}
+          </Chip>
+          <TrackerFollowups
+            key={trackerId}
+            scope={scope}
+            trackerId={trackerId}
+            caseId={record.id}
+            lastReply={
+              lastReply === undefined
+                ? null
+                : {
+                    createdAt: lastReply.createdAt,
+                    delivery: lastReply.delivery,
+                  }
+            }
+          />
+        </>
+      )}
+      {suggestedTrackerId !== null && (
+        <Chip>Suggested {suggestedTrackerId}</Chip>
+      )}
     </>
   );
 }

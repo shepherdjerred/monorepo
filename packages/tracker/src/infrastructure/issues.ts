@@ -2,7 +2,6 @@ import { Prisma } from "#generated/prisma/client.ts";
 import type { UnitOfWork } from "#application/unit-of-work.ts";
 import { TrackerError } from "#domain/error.ts";
 import {
-  identifier,
   midpoint,
   resolveIssuePriority,
   transitionTimestamps,
@@ -18,34 +17,21 @@ import {
   type TrackerAgentsReporter,
 } from "./agents-registry.ts";
 import type { Database } from "./database.ts";
-import {
-  assertParent,
-  findParentId,
-  lockHierarchy,
-  lockIssues,
-} from "./issue-hierarchy.ts";
+import { lockHierarchy, lockIssues } from "./issue-hierarchy.ts";
 import { rebalanceColumnOrder } from "./issue-board.ts";
+import {
+  createIssue,
+  replaySupportIssue,
+  type SupportIssueReceipt,
+} from "./issue/create.ts";
 import { updateIssues } from "./issue-update.ts";
 import {
   IssueQueries,
-  addLabels,
   audit,
-  commitAttachments,
-  dueDateColumn,
   findIssue,
   lockIssue,
   presentIssue,
-  resolveAssignee,
-  resolveProject,
-  resolveState,
 } from "./issue-repository.ts";
-
-const createSizing = (input: CreateIssueInput) => ({
-  kind: input.kind ?? null,
-  urgency: input.urgency ?? null,
-  impact: input.impact ?? null,
-  effort: input.effort ?? null,
-});
 
 export class Issues extends IssueQueries {
   constructor(
@@ -55,100 +41,32 @@ export class Issues extends IssueQueries {
   ) {
     super(database);
   }
-  async create(input: CreateIssueInput, requestId: string) {
+  async create(
+    input: CreateIssueInput,
+    requestId: string,
+    source?: SupportIssueReceipt,
+  ) {
     const result = await this.unit.run(
       input.actor,
       requestId,
       async (context) => {
-        const { db, actor } = context;
-        const teams = await db.$queryRaw<
-          { id: string; issueCounter: number }[]
-        >`UPDATE "Team" SET "issueCounter" = "issueCounter" + 1 WHERE "key" = ${input.teamKey} RETURNING "id", "issueCounter"`;
-        const team = teams[0];
-        if (team === undefined)
-          throw new TrackerError(
-            "BAD_REQUEST",
-            `Unknown team ${input.teamKey}`,
-          );
-        const state = await resolveState(db, team.id, {
-          stateName: input.stateName,
-          stateType:
-            input.stateType ??
-            (input.stateName === undefined ? "triage" : undefined),
-        });
-        await db.$queryRaw`SELECT "id" FROM "WorkflowState" WHERE "id" = ${state.id} FOR UPDATE`;
-        // The counter update above holds the team row: the hierarchy lock.
-        const parentId =
-          (await findParentId(db, input.parentIdentifier)) ?? null;
-        if (parentId !== null) {
-          await lockIssue(db, parentId);
-          await assertParent(db, { id: null, teamId: team.id }, parentId);
-        }
-        const tail = await db.issue.aggregate({
-          where: { stateId: state.id },
-          _max: { boardOrder: true },
-        });
-        const sizing = createSizing(input);
-        const resolved = resolveIssuePriority(
-          {
-            priority: 0,
-            priorityManual: false,
-            impact: null,
-            urgency: null,
-            voteCount: 0,
-          },
-          {
-            priority: input.priority,
-            priorityManual: input.priorityManual,
-            impact: sizing.impact,
-            urgency: sizing.urgency,
-          },
-        );
-        const issue = await db.issue.create({
-          data: {
-            teamId: team.id,
-            number: team.issueCounter,
-            creatorId: actor.id,
-            title: input.title,
-            description: input.description,
-            priority: resolved.priority,
-            priorityManual: resolved.priorityManual,
-            ...sizing,
-            stateId: state.id,
-            projectId: (await resolveProject(db, input.projectSlug)) ?? null,
-            assigneeId: (await resolveAssignee(db, input.assigneeKey)) ?? null,
-            parentId,
-            dueDate: dueDateColumn(input.dueDate ?? null),
-            boardOrder: (tail._max.boardOrder ?? 0) + 1024,
-            ...transitionTimestamps(
-              state.type,
-              { startedAt: null, completedAt: null, canceledAt: null },
-              new Date(),
-            ),
-          },
-        });
-        await addLabels(db, issue.id, team.id, input.labels);
-        await commitAttachments(context, input.attachmentIds, issue.id);
-        const created = presentIssue(
-          await findIssue(db, identifier(input.teamKey, issue.number)),
-        );
-        await audit(context, {
-          entityType: "issue",
-          entityId: issue.id,
-          issueId: issue.id,
-          issueIdentifier: created.identifier,
-          action: "created",
-          after: created,
-        });
-        return created;
+        const existing =
+          source === undefined
+            ? null
+            : await replaySupportIssue(context, source);
+        return existing === null
+          ? { issue: await createIssue(context, input, source), created: true }
+          : { issue: existing, created: false };
       },
     );
-    this.agents.recordIssueCreated(
-      input.actor,
-      { identifier: result.identifier, title: result.title },
-      result.assignee?.key,
-    );
-    return result;
+    if (result.created) {
+      this.agents.recordIssueCreated(
+        input.actor,
+        { identifier: result.issue.identifier, title: result.issue.title },
+        result.issue.assignee?.key,
+      );
+    }
+    return result.issue;
   }
 
   async update(input: UpdateIssueInput, requestId: string) {

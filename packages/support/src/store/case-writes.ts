@@ -14,6 +14,10 @@ import type {
   Principal,
   WriteReceipt,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import type {
+  TrackerCreateFromSupportSchema,
+  TrackerIssueClient,
+} from "@shepherdjerred/ops-model/support/tracker-issues.ts";
 import type { z } from "zod";
 import {
   deleteLockedCase,
@@ -205,6 +209,33 @@ export class CaseWrites {
         await tx.supportCase.update({
           where: { number: row.number },
           data: { trackerId: input.trackerId, suggestedTrackerId: null },
+        });
+      },
+    );
+  }
+
+  async trackerCreate(
+    actor: Principal,
+    input: z.output<typeof TrackerCreateFromSupportSchema>,
+    createIssue: TrackerIssueClient["create"],
+  ): Promise<WriteReceipt> {
+    requireOperator(actor);
+    return writeCase(
+      this.db,
+      { actor, type: "linked", input },
+      async (tx, row) => {
+        if (row.trackerId !== null)
+          throw new SupportStoreError(
+            "CONFLICT",
+            "This case already has a Tracker link",
+          );
+        const { id, requestId, title, summary } = input;
+        const linked = await createIssue({ id, requestId, title, summary });
+        if (!linked.ok)
+          throw new SupportStoreError(linked.code, linked.message);
+        await tx.supportCase.update({
+          where: { number: row.number },
+          data: { trackerId: linked.data.id, suggestedTrackerId: null },
         });
       },
     );

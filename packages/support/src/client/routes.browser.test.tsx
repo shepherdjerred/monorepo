@@ -22,6 +22,7 @@ import {
   CaseRefSchema,
   CreateSchema,
   DraftFromCodeSchema,
+  LinkSchema,
   type CaseDetail,
   type Principal,
 } from "@shepherdjerred/ops-model/support/contract.ts";
@@ -110,6 +111,28 @@ function trackerQueueFixture(input: unknown) {
   };
 }
 
+function trackerFollowupsFixture(record: CaseDetail) {
+  return {
+    items: [record, linkedCase].map((item) => {
+      const reply = item.messages.findLast(({ kind }) => kind === "reply");
+      return {
+        id: item.id,
+        product: item.product,
+        environment: item.environment,
+        channel: item.channel,
+        state: item.state,
+        dueAt: item.dueAt,
+        deliveryProblem: item.deliveryProblem,
+        lastReply:
+          reply === undefined
+            ? null
+            : { createdAt: reply.createdAt, delivery: reply.delivery },
+      };
+    }),
+    nextCursor: null,
+  };
+}
+
 let cleanup: (() => void) | undefined;
 afterEach(() => {
   cleanup?.();
@@ -184,6 +207,8 @@ async function mount(
   const approvals: unknown[] = [];
   const created: unknown[] = [];
   const codeDrafts: unknown[] = [];
+  const trackerSearches: unknown[] = [];
+  const trackerCreates: unknown[] = [];
   const client = createTRPCClient({
     router: routerType<AppRouter>(),
     links: [
@@ -218,31 +243,30 @@ async function mount(
                   };
                 case "trackerFollowupQueue":
                   return trackerQueueFixture(op.input);
-                case "trackerFollowups":
+                case "trackerSearch":
+                  trackerSearches.push(op.input);
                   return {
-                    items: [record, linkedCase].map((item) => {
-                      const lastReply = item.messages.findLast(
-                        ({ kind }) => kind === "reply",
-                      );
-                      return {
-                        id: item.id,
-                        product: item.product,
-                        environment: item.environment,
-                        channel: item.channel,
-                        state: item.state,
-                        dueAt: item.dueAt,
-                        deliveryProblem: item.deliveryProblem,
-                        lastReply:
-                          lastReply === undefined
-                            ? null
-                            : {
-                                createdAt: lastReply.createdAt,
-                                delivery: lastReply.delivery,
-                              },
-                      };
-                    }),
-                    nextCursor: null,
+                    items: [
+                      { id: "AI-425", title: "Improve subscription filters" },
+                    ],
                   };
+                case "trackerCreate":
+                  trackerCreates.push(op.input);
+                  record = {
+                    ...record,
+                    trackerId: "AI-426",
+                    revision: record.revision + 1,
+                  };
+                  return { id: record.id, revision: record.revision };
+                case "link":
+                  record = {
+                    ...record,
+                    trackerId: LinkSchema.parse(op.input).trackerId,
+                    revision: record.revision + 1,
+                  };
+                  return { id: record.id, revision: record.revision };
+                case "trackerFollowups":
+                  return trackerFollowupsFixture(record);
                 case "codeDraftsAvailable":
                   return true;
                 case "draftFromCode": {
@@ -327,6 +351,8 @@ async function mount(
     approvals,
     created,
     codeDrafts,
+    trackerSearches,
+    trackerCreates,
     cache,
     simulateIdentity: async (identity: Principal) => {
       principal = identity;
@@ -358,6 +384,71 @@ async function mount(
     },
   };
 }
+
+test("searches Tracker from a case and links the chosen existing issue", async () => {
+  await setViewport(VIEWPORTS.desktop);
+  const { trackerCreates, trackerSearches } = await mount(undefined, {
+    ...publicCase,
+    trackerId: null,
+  });
+  await page.getByRole("button", { name: "Link Tracker issue" }).click();
+  const dialog = page.getByRole("dialog", { name: "Link Tracker issue" });
+  await dialog
+    .getByRole("searchbox", { name: "Search Tracker" })
+    .fill("subscription filters");
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
+  await expect
+    .element(dialog.getByText("Improve subscription filters"))
+    .toBeVisible();
+  expect(trackerSearches).toEqual([{ query: "subscription filters" }]);
+  await dialog.getByRole("button", { name: "Link AI-425" }).click();
+  await expect
+    .element(page.getByRole("link", { name: "AI-425" }))
+    .toBeVisible();
+  expect(trackerCreates).toEqual([]);
+});
+
+test("previews a separate engineering summary before creating and linking Tracker work", async () => {
+  await setViewport(VIEWPORTS.mobile);
+  const { trackerCreates } = await mount(undefined, {
+    ...publicCase,
+    trackerId: null,
+  });
+  await page.getByRole("button", { name: "Link Tracker issue" }).click();
+  await page.getByRole("button", { name: "Create Tracker issue" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create Tracker issue" });
+  const title = dialog.getByRole("textbox", { name: "Issue title" });
+  const summary = dialog.getByRole("textbox", { name: "Engineering summary" });
+  await expect.element(title).toHaveValue("");
+  await expect.element(summary).toHaveValue("");
+  await title.fill("Preserve subscription filters");
+  await summary.fill(
+    "Keep selected filters when the settings dialog is reopened.",
+  );
+  await dialog.getByRole("button", { name: "Preview issue" }).click();
+  await expect
+    .element(dialog.getByRole("heading", { name: "Preview the Tracker issue" }))
+    .toHaveFocus();
+  await expect
+    .element(dialog.getByText("Preserve subscription filters"))
+    .toBeVisible();
+  expect(trackerCreates).toEqual([]);
+  expectNoHorizontalOverflow();
+  await expectNoAxeViolations();
+  await dialog.getByRole("button", { name: "Create and link issue" }).click();
+  await expect
+    .element(page.getByRole("link", { name: "AI-426" }))
+    .toBeVisible();
+  expect(trackerCreates).toEqual([
+    {
+      id: "SUP-23",
+      expectedRevision: 7,
+      requestId: expect.any(String),
+      title: "Preserve subscription filters",
+      summary: "Keep selected filters when the settings dialog is reopened.",
+    },
+  ]);
+});
 
 test("reviews Tracker-linked cases on mobile and opens only the chosen reply", async () => {
   await setViewport(VIEWPORTS.mobile);

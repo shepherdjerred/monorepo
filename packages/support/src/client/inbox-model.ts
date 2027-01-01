@@ -21,7 +21,42 @@ import {
   QueueFilterSchema,
   StateSchema,
   type DeliveryState,
+  type TriageSchema,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+
+import type { TrackerSearchResultSchema } from "@shepherdjerred/ops-model/support/tracker-issues.ts";
+
+type TriageChange = Pick<
+  z.input<typeof TriageSchema>,
+  "state" | "priority" | "kind" | "dueAt"
+>;
+export type CaseChange =
+  | { readonly action: "claim" | "discardDraft" }
+  | { readonly action: "note" | "approve"; readonly body: string }
+  | { readonly action: "draftFromCode"; readonly question: string }
+  | {
+      readonly action: "trackerCreate";
+      readonly title: string;
+      readonly summary: string;
+    }
+  | { readonly action: "triage"; readonly fields: TriageChange }
+  | { readonly action: "link"; readonly trackerId: string | null };
+
+export type CaseActions = {
+  readonly busy: boolean;
+  readonly canDraftFromCode: boolean;
+  readonly error: string | undefined;
+  readonly clearError: () => void;
+  readonly run: (
+    change: CaseChange,
+    revision: number,
+    onSuccess?: () => void,
+  ) => void;
+  readonly searchTracker: (
+    query: string,
+    signal: AbortSignal,
+  ) => Promise<z.output<typeof TrackerSearchResultSchema>>;
+};
 
 export const PRODUCT_IDS = ProductSchema.options;
 
