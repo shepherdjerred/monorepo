@@ -62,6 +62,11 @@ function resolveVaultRuntimeConfig(options: VaultServerOptions): {
   };
 }
 
+/** Iris answers on 443 and on its own port; both show the same page. */
+function irisOrigins(rpID: string, irisUrl: string): string[] {
+  return [...new Set([`https://${rpID}`, new URL(irisUrl).origin])];
+}
+
 export async function startVaultServer(
   options: VaultServerOptions = {},
 ): Promise<RunningVaultServer> {
@@ -95,6 +100,10 @@ export async function startVaultServer(
     store,
     brokerToken,
     publicBaseUrl: expectedOrigin,
+    webauthn: {
+      ...webauthn,
+      expectedOrigin: irisOrigins(webauthn.rpID, irisUrl),
+    },
     allowInsecureLocalhost: options.allowInsecureLocalhost,
   });
   const fillApp = createFillSocketApp({

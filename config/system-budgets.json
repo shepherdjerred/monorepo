@@ -452,16 +452,16 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 30458,
-        "modules": 136,
-        "transitivePairs": 1993,
-        "edgesPerModule": 2.39,
-        "exports": 641,
+        "sourceLines": 32104,
+        "modules": 146,
+        "transitivePairs": 2219,
+        "edgesPerModule": 2.45,
+        "exports": 666,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "1. Requirement: Iris answered a net worth question from Monarch, so its prompt must name toolkit finance as the source for money questions. 2. Existing module: one more line in the CLI index of src/brain/prompt-builder.ts; the commands themselves are in packages/ops-clients. 3. Deleted in exchange: nothing here. The monarch tool goes when Finance replaces it. sourceLines 30457 -> 30458, modules 136 -> 136, exports 641 -> 641, transitivePairs 1993 -> 1993."
+      "reason": "1. Requirement: Iris asks several times for one task, and approvals live in a database that its own user can edit; the root vault must hold task requests and the permissions they create (AI-2883). The numbers also include the sandbox modules from the PR below this one. 2. Existing module: reuses the vault's passkey checks, audit log and request socket; saved permissions replace the login-only auto-grant with one for logins, cards and addresses. 3. Deleted in exchange: nothing yet. The old rule store and its approval types go in the next PR, when Iris switches to the vault. sourceLines 30458 -> 32104, modules 136 -> 146, exports 641 -> 666, transitivePairs 1993 -> 2219."
     },
     "packages/iris-ui": {
       "mode": "growing",

@@ -3,8 +3,10 @@ import { Hono } from "hono";
 import { verifySecretToken } from "./crypto.ts";
 import { extractRegistrableDomain, isAllowedTransportUrl } from "./domain.ts";
 import { resolveLeaseField, slotsForApprovedItems } from "./resolve-field.ts";
+import { createPermissionRoutes } from "./routes-permissions.ts";
 import { type VaultStore, VaultStoreError } from "./store.ts";
 import { type VaultRequestInput, VaultRequestInputSchema } from "./types.ts";
+import type { PasskeyCheckConfig } from "./webauthn.ts";
 
 function jsonError(error: unknown): {
   readonly status: number;
@@ -19,24 +21,52 @@ function jsonError(error: unknown): {
   };
 }
 
-function tryAutoGrantLogin(
+function findPermittedItems(
+  store: VaultStore,
+  input: VaultRequestInput,
+  domain: string,
+): { readonly itemId: string; readonly identityItemId: string | null } | null {
+  const permitted = store.permissions.useForFill({
+    chatId: input.chatSessionId,
+    kind: input.kind,
+    domain,
+  });
+  if (permitted !== null || input.kind !== "login") return permitted;
+  const grant = store.findActiveLoginGrant(domain, input.chatSessionId);
+  return grant === null ? null : { itemId: grant.itemId, identityItemId: null };
+}
+
+/** Approves a fill that an earlier approval already covers. */
+function tryAutoGrant(
   store: VaultStore,
   input: VaultRequestInput,
   domain: string,
   topOrigin: string,
 ): Record<string, unknown> | null {
-  if (input.kind !== "login") return null;
-  const grant = store.findActiveLoginGrant(domain, input.chatSessionId);
-  if (grant === null) return null;
-  const decrypted = store.getDecryptedItem(grant.itemId);
-  if (decrypted?.payload.kind !== "login") return null;
+  const items = findPermittedItems(store, input, domain);
+  if (items === null) return null;
+  const primary = store.getDecryptedItem(items.itemId);
+  if (
+    primary?.payload.kind !== input.kind ||
+    primary.summary.policy === "deny"
+  ) {
+    return null;
+  }
+  const identity =
+    items.identityItemId === null
+      ? null
+      : store.getDecryptedItem(items.identityItemId);
+  const identityPayload =
+    identity?.payload.kind === "identity" && identity.summary.policy !== "deny"
+      ? identity.payload
+      : null;
 
   const req = store.createOrReuseRequest({
     sessionId: input.sessionId,
     chatSessionId: input.chatSessionId,
     tabId: input.tabId,
-    kind: "login",
-    includeIdentity: false,
+    kind: input.kind,
+    includeIdentity: identityPayload !== null,
     topUrl: input.topUrl,
     topOrigin,
     domain,
@@ -44,8 +74,9 @@ function tryAutoGrantLogin(
   });
   const approved = store.approveRequest({
     requestId: req.id,
-    itemId: grant.itemId,
-    fields: slotsForApprovedItems(decrypted.payload),
+    itemId: items.itemId,
+    identityItemId: identityPayload === null ? null : items.identityItemId,
+    fields: slotsForApprovedItems(primary.payload, identityPayload),
   });
   return {
     ok: true,
@@ -62,6 +93,8 @@ export function createRequestSocketApp(options: {
   readonly store: VaultStore;
   readonly brokerToken: string;
   readonly publicBaseUrl: string;
+  /** Checks passkeys used on Iris's own page. */
+  readonly webauthn: PasskeyCheckConfig;
   readonly allowInsecureLocalhost?: boolean | undefined;
 }): Hono {
   const app = new Hono();
@@ -77,6 +110,14 @@ export function createRequestSocketApp(options: {
     }
     return next();
   });
+
+  app.route(
+    "/v1",
+    createPermissionRoutes({
+      store: options.store,
+      webauthn: options.webauthn,
+    }),
+  );
 
   app.post("/v1/requests", async (c) => {
     try {
@@ -101,7 +142,7 @@ export function createRequestSocketApp(options: {
         );
       }
 
-      const autoGranted = tryAutoGrantLogin(
+      const autoGranted = tryAutoGrant(
         options.store,
         input,
         domain,
