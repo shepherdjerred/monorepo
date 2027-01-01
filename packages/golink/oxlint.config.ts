@@ -14,5 +14,9 @@ export default recommended({
       // Tool subprocesses also load these files under Node.
       rules: { "custom-rules/prefer-bun-apis": "off" },
     },
+    {
+      files: ["src/**/*.ts"],
+      rules: { "custom-rules/prefer-structured-logging": "error" },
+    },
   ],
 });

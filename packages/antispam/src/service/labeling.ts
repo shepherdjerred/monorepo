@@ -1,3 +1,4 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import type { VerdictKind } from "@shepherdjerred/antispam/engine/types.ts";
 import type { MailboxClientPort } from "@shepherdjerred/antispam/mailbox/client.ts";
 import {
@@ -6,6 +7,8 @@ import {
   type TrainingLabelRecord,
   type VerdictRecord,
 } from "@shepherdjerred/antispam/store/repository.ts";
+
+const logger = createLogger({ service: "antispam", module: "labeling" });
 
 export type LabelApplyAction = "none" | "mark_native_spam" | "rescue_inbox";
 
@@ -97,9 +100,10 @@ export async function labelVerdictAction(
     const message = await deps.mailbox.getMessage(existing.mailboxMessageId);
     s3RawKey = message?.s3RawKey ?? null;
   } catch (error: unknown) {
-    console.warn(
-      `[antispam] mailbox lookup failed while labeling ${existing.mailboxMessageId}: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    logger.warn("antispam_labeling_mailbox_lookup_failed", {
+      mailboxMessageId: existing.mailboxMessageId,
+      error,
+    });
   }
 
   const wasCorrection = input.trueVerdict !== existing.verdict;

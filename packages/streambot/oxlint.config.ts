@@ -7,6 +7,27 @@ export default recommended({
   },
   overrides: [
     {
+      files: [
+        "src/*.ts",
+        "src/config/**/*.ts",
+        "src/discord/**/*.ts",
+        "src/metadata/**/*.ts",
+        "src/music/**/*.ts",
+        "src/observability/**/*.ts",
+        "src/pool/**/*.ts",
+        "src/session/**/*.ts",
+        "src/sources/**/*.ts",
+        "src/sports/**/*.ts",
+        "src/state/**/*.ts",
+        "src/station/**/*.ts",
+        "src/streamer/**/*.ts",
+        "src/util/**/*.ts",
+        "src/voice/**/*.ts",
+        "src/web/server/**/*.ts",
+      ],
+      rules: { "custom-rules/prefer-structured-logging": "error" },
+    },
+    {
       // Single-writer rule for the userbot's outbound voice track.
       //
       // `WebRtcConnWrapper.sendAudioFrame` is one packetizer, one SSRC and one RTP timestamp

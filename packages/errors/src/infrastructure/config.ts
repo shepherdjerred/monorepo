@@ -1,4 +1,5 @@
 import { defineConfig } from "@shepherdjerred/config";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { FeatureFlagModeSchema } from "@shepherdjerred/feature-flags/config/schema.ts";
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
@@ -8,6 +9,8 @@ import {
   DEFAULT_TAILNET_CONSOLE_URL,
   DEFAULT_TRACKER_BASE_URL,
 } from "#shared/contract.ts";
+
+const logger = createLogger({ service: "errors", module: "config" });
 
 function emptyToUndefined(value: unknown): unknown {
   return value === "" ? undefined : value;
@@ -98,14 +101,11 @@ export function behaviorConfig(stage: string, disabled = false) {
         },
     hooks: {
       onSourceError: (key, source, message) => {
-        console.warn(
-          JSON.stringify({
-            message: "errors_config_source_error",
-            key,
-            source,
-            error: message,
-          }),
-        );
+        logger.warn("errors_config_source_error", {
+          key,
+          source,
+          error: message,
+        });
       },
     },
   });

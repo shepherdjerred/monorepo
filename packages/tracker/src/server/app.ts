@@ -1,3 +1,4 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   createConsoleServer,
   machineToken,
@@ -20,6 +21,8 @@ import { avatarSvg } from "#shared/avatar.ts";
 import { CLIENT_REQUEST_ID_HEADER } from "#shared/live-updates.ts";
 import { MentionsInputSchema } from "#shared/mentions.ts";
 import { reportError } from "#infrastructure/observability.ts";
+
+const logger = createLogger({ service: "tracker", module: "http" });
 
 type AppOptions = Omit<
   RouterContext,
@@ -273,9 +276,11 @@ export function createApp(options: AppOptions): Hono<ConsoleEnv> {
               ? 403
               : 400,
       );
-    console.error(
-      JSON.stringify({ message: "request_failed", error: error.message }),
-    );
+    logger.error("request_failed", {
+      method: c.req.method,
+      route: routePath(c),
+      error,
+    });
     reportError(error, { method: c.req.method, route: routePath(c) });
     return c.json({ error: "Internal server error" }, 500);
   });

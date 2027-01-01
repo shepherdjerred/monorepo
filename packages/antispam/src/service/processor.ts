@@ -1,3 +1,4 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   extractDomain,
   extractEmailAddress,
@@ -35,6 +36,7 @@ import {
 } from "./labeling.ts";
 import { MailboxSentIndex } from "./sent-index.ts";
 
+const logger = createLogger({ service: "antispam", module: "processor" });
 const DEFAULT_SPRAY_WINDOW_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_EXCERPT_RETENTION_DAYS = 30;
 
@@ -269,9 +271,7 @@ export class AntispamProcessor {
     try {
       await this.syncAccounts();
     } catch (error: unknown) {
-      console.warn(
-        `[antispam] account sync failed during reconcile: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      logger.warn("antispam_reconcile_account_sync_failed", { error });
     }
     let lastEventSeq = await this.repository.getCursor(this.consumerId);
     const events = await this.mailbox.listEventsSince(lastEventSeq, limit);

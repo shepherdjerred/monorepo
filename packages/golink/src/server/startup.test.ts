@@ -52,7 +52,7 @@ describe("golink dev startup", () => {
 
   it("serves the in-memory twin only when --fixture is passed", async () => {
     const child = spawnEntrypoint(devEntrypoint, ["--fixture"], devEnv);
-    const reader = child.stderr.getReader();
+    const reader = child.stdout.getReader();
     const decoder = new TextDecoder();
     let output = "";
     try {

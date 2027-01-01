@@ -1,4 +1,5 @@
 import { isEnabled } from "@shepherdjerred/feature-flags";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import type {
   MailboxAuthMode as PrismaMailboxAuthMode,
   MailboxProvider as PrismaMailboxProvider,
@@ -31,6 +32,7 @@ import {
 } from "./store-types.ts";
 import { MailboxSyncEngine } from "./sync-engine.ts";
 
+const logger = createLogger({ service: "mailbox", module: "live-poller" });
 const DEFAULT_INITIAL_DELAY_MS = 5000;
 const DEFAULT_POLL_INTERVAL_MS = 60_000;
 
@@ -323,10 +325,11 @@ export function startMailboxLivePoller(
             isStopped,
           });
         } catch (error) {
-          const detail = error instanceof Error ? error.message : String(error);
-          console.error(
-            `[mailbox-poller] sync failed for ${target.account.provider} (${target.account.emailAddress}): ${detail}`,
-          );
+          logger.error("mailbox_poller_sync_failed", {
+            provider: target.account.provider,
+            emailAddress: target.account.emailAddress,
+            error,
+          });
         }
       }
     } finally {

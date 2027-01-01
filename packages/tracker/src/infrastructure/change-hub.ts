@@ -1,3 +1,4 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   reportRepeatingFailure,
   type ReportRepeatingFailure,
@@ -10,6 +11,7 @@ import type {
 import { LiveChangeSchema, type LiveMessage } from "#shared/live-updates.ts";
 import { reportError } from "./observability.ts";
 
+const logger = createLogger({ service: "tracker", module: "change-hub" });
 export const CHANGE_CHANNEL = "tracker_events";
 export const CHANGE_HUB_APPLICATION = "tracker-live-updates";
 const MAX_BACKOFF_MS = 30_000;
@@ -70,7 +72,10 @@ export function createChangeHub(
       } catch (error) {
         // The trigger and this schema are one contract; a mismatch is a bug.
         // The change itself still committed, so subscribers refetch.
-        console.error(describe("tracker_live_updates_payload_invalid", error));
+        logger.error("tracker_live_updates_payload_invalid", {
+          detail: describe("tracker_live_updates_payload_invalid", error),
+          error,
+        });
         report(error, { operation: "live-updates-payload" });
         publish({ type: "resync" });
         return;

@@ -1,3 +1,4 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
@@ -16,17 +17,13 @@ import {
 } from "#infrastructure/telemetry.ts";
 import { createGolinkServer } from "./app.ts";
 
+const logger = createLogger({ service: "golink" });
 const config = BootstrapSchema.parse(Bun.env);
 const flagsDisabled = config.FEATURE_FLAGS_MODE === "disabled";
 
 await initFeatureFlags({
   onInitializationFailure: (message) => {
-    console.warn(
-      JSON.stringify({
-        message: "golink_feature_flags_init_failed",
-        detail: message,
-      }),
-    );
+    logger.warn("golink_feature_flags_init_failed", { detail: message });
   },
 });
 
@@ -41,13 +38,10 @@ if (
   config.GOLINK_SEED_JSON.length > 0
 ) {
   const inserted = await repo.seedIfMissing(config.GOLINK_SEED_JSON);
-  console.warn(
-    JSON.stringify({
-      message: "golink_seed_completed",
-      inserted,
-      configured: config.GOLINK_SEED_JSON.length,
-    }),
-  );
+  logger.info("golink_seed_completed", {
+    inserted,
+    configured: config.GOLINK_SEED_JSON.length,
+  });
 }
 
 const [platformSites, discovery] = await Promise.all([

@@ -1,9 +1,11 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   reportRepeatingFailure,
   type ReportRepeatingFailure,
 } from "@shepherdjerred/errors-config/server";
 import { z } from "zod";
 
+const logger = createLogger({ service: "golink", module: "k8s-discovery" });
 const SERVICE_ACCOUNT_TOKEN_PATH =
   "/var/run/secrets/kubernetes.io/serviceaccount/token";
 const SERVICE_ACCOUNT_CA_PATH =
@@ -151,12 +153,9 @@ async function fetchK8sJson(
 }
 
 function createDisabledDiscovery(): K8sTailscaleDiscovery {
-  console.warn(
-    JSON.stringify({
-      message: "golink_k8s_discovery_disabled",
-      reason: "kubernetes_serviceaccount_unavailable",
-    }),
-  );
+  logger.warn("golink_k8s_discovery_disabled", {
+    reason: "kubernetes_serviceaccount_unavailable",
+  });
   let stopped = false;
   return {
     getHosts: () => (stopped ? [] : []),

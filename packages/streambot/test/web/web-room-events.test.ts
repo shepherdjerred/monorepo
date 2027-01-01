@@ -543,10 +543,10 @@ describe("telemetry", () => {
       .filter((line) => line.startsWith("{"))
       .map((line): Record<string, unknown> => JSON.parse(line));
     expect(
-      entries.filter((entry) => entry["message"] === "web room stream opened"),
+      entries.filter((entry) => entry["msg"] === "web room stream opened"),
     ).toHaveLength(1);
     const closed = entries.filter(
-      (entry) => entry["message"] === "web room stream closed",
+      (entry) => entry["msg"] === "web room stream closed",
     );
     expect(closed).toHaveLength(1);
     expect(closed[0]).toMatchObject({

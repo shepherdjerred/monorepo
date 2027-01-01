@@ -1,4 +1,5 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { Hono } from "hono";
 import { Counter, Registry } from "prom-client";
 import {
@@ -353,6 +354,8 @@ export function createHandler(
   };
 }
 
+const logger = createLogger({ service: "mailbox" });
+
 export function startServer(
   port: number,
   hostname: string,
@@ -360,6 +363,6 @@ export function startServer(
 ) {
   const { handle } = createHandler(isReadyOrDeps);
   const srv = Bun.serve({ port, hostname, fetch: handle });
-  console.warn(`mailbox listening on :${String(srv.port)}`);
+  logger.info("mailbox_listening", { port: srv.port });
   return srv;
 }

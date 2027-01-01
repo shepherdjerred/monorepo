@@ -87,6 +87,7 @@ COPY --exclude=packages/streambot/test/fixtures/voice-corpus \
   packages/llm-models \
   packages/analytics-client \
   packages/errors-config \
+  packages/otel-ts \
   ./
 RUN cd packages/discord-user-gateway && bun run build \
  && cd /app/packages/discord-stream-lifecycle && bun run build \
@@ -212,6 +213,7 @@ COPY --exclude=packages/streambot/test/fixtures/voice-corpus \
   packages/console-server \
   packages/analytics-client \
   packages/errors-config \
+  packages/otel-ts \
   packages/text \
   packages/feature-flags \
   packages/llm-models \

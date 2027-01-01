@@ -1,4 +1,5 @@
 import path from "node:path";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   createDatabase,
   createPrismaErrorsRepository,
@@ -106,14 +107,12 @@ const ingestServer =
         }).fetch,
       });
 
-console.warn(
-  JSON.stringify({
-    message: "errors_dev_started",
-    adminUrl: `http://${host}:${String(adminListener.port)}`,
-    ingestPort: ingestServer?.port ?? null,
-    storage: useFixture ? "fixture-memory" : "postgres",
-  }),
-);
+const logger = createLogger({ service: "errors", module: "dev" });
+logger.info("errors_dev_started", {
+  adminUrl: `http://${host}:${String(adminListener.port)}`,
+  ingestPort: ingestServer?.port ?? null,
+  storage: useFixture ? "fixture-memory" : "postgres",
+});
 
 function launchOptionalViteDev(
   cwd: string,

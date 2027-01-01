@@ -1,4 +1,5 @@
 import path from "node:path";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { z } from "zod";
 import { loadPlatformSites } from "#domain/platform-sites.ts";
 import {
@@ -96,13 +97,11 @@ const server = createGolinkServer({
 });
 const listening = server.start({ handleSignals: false });
 
-console.warn(
-  JSON.stringify({
-    message: "golink_dev_api_started",
-    url: `http://${host}:${String(listening.port)}`,
-    storage: useFixture ? "memory" : "postgres",
-  }),
-);
+const logger = createLogger({ service: "golink", module: "dev" });
+logger.info("golink_dev_api_started", {
+  url: `http://${host}:${String(listening.port)}`,
+  storage: useFixture ? "memory" : "postgres",
+});
 
 const shouldSpawnVite = Bun.env["GOLINK_NO_VITE"] !== "1";
 const viteChild = shouldSpawnVite
