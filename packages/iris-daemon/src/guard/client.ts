@@ -63,6 +63,8 @@ export async function findGuard(
           "content-type": "application/json",
         },
         body: JSON.stringify(body),
+        // Bun's own 5-minute limit would cut off a slow command.
+        timeout: false,
         signal: AbortSignal.timeout(COMMAND_TIMEOUT_MS),
       });
       const reply: unknown = await res.json();

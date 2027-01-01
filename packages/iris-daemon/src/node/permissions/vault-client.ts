@@ -122,6 +122,8 @@ export function createPermissionVault(
       ...(options.body === undefined
         ? {}
         : { body: JSON.stringify(options.body) }),
+      // Bun drops a silent connection after 5 minutes, and a person may take 10.
+      timeout: false,
       signal: AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(await readError(res));
