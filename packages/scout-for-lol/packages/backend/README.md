@@ -117,7 +117,9 @@ table and replaces the transfer function.
 After Scout's case cutover, the Activity worker can claim approved private
 replies from first-party Support using a stage-specific
 `SCOUT_SUPPORT_DELIVERY_TOKEN`. Each claim verifies the requester and
-conversation resolve to the same Discord account. The existing Scout bot
+conversation resolve to the same Discord account. Before sending, the worker
+checks the current delivery lease and requester mute in Support. A muted
+reply settles as failed without a Discord send. The existing Scout bot
 posts the reply through the redacted DM audit path, and Support records the
 Discord message link or an unknown outcome. The worker retries a lost
 settlement without sending the DM again. Enable the stage credential only
