@@ -118,7 +118,7 @@ to step 2 with a failing request from that window.
 ## 6. Respond to an alert
 
 The rules live in
-`packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/streambot.ts`.
+`packages/homelab/src/cdk8s/src/resources/monitoring/rules/streambot.ts`.
 Each has a minimum-volume floor, so a quiet evening cannot fire it.
 
 | Alert                                 | Fires when                                                                     | Start at                                                                                   |

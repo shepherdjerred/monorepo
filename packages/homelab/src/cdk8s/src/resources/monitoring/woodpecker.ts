@@ -3,7 +3,7 @@ import {
   PodMonitor,
   PrometheusRule,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
-import { getWoodpeckerRuleGroups } from "./monitoring/rules/woodpecker.ts";
+import { getWoodpeckerRuleGroups } from "./rules/woodpecker.ts";
 
 export const CI_METRICS_SCRAPE_INTERVAL = "10s";
 

@@ -25,7 +25,7 @@
   },
   "packages/errors": {
     "kind": "excluded",
-    "reason": "Errors cannot report to itself; independent Prometheus alerts cover availability, storage, PostgreSQL, and notification backlog (packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/errors.ts)."
+    "reason": "Errors cannot report to itself; independent Prometheus alerts cover availability, storage, PostgreSQL, and notification backlog (packages/homelab/src/cdk8s/src/resources/monitoring/rules/errors.ts)."
   },
   "packages/fonts": {
     "kind": "excluded",

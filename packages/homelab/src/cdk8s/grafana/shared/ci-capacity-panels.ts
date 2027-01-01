@@ -14,7 +14,7 @@ import {
   CI_NODE_CPU_HEADROOM_IDLE_RATIO,
   CI_PENDING_QUEUE_FOR,
   CI_PENDING_STEPS_THRESHOLD,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/woodpecker-queue.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/woodpecker-queue.ts";
 import { createTimeseriesPanel } from "./dashboard-panels.ts";
 /**
  * Physical block devices, excluding partitions and virtual devices.

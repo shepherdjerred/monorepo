@@ -1,7 +1,7 @@
 import type { Chart } from "cdk8s";
 import { PrometheusRule } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
-import { getBuildkitdRuleGroups } from "./monitoring/rules/buildkitd.ts";
+import { getBuildkitdRuleGroups } from "./rules/buildkitd.ts";
 
 /**
  * Scrapes buildkitd's debug endpoint (Prometheus /metrics on --debugaddr).

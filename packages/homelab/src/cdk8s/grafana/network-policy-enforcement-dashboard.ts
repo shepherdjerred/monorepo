@@ -9,7 +9,7 @@ import {
   ENFORCER_CONTAINER,
   ENFORCER_DAEMONSET,
   ENFORCER_NAMESPACE,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/network-policy-enforcement.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/platform/network-policy-enforcement.ts";
 
 /**
  * Watches the kube-network-policies enforcer (v1.1.2, the version Talos 1.14

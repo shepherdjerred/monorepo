@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { PrismaClient } from "#generated/prisma/client.ts";
 import { useTestDatabase } from "./postgres-test-database.ts";
-import { OVER_MS } from "./repository-prisma-summaries.ts";
-import { PrismaTestEngineRepository } from "./repository-prisma.ts";
-import { isFlakyExecution } from "./repository.ts";
+import { OVER_MS } from "./store/repository-prisma-summaries.ts";
+import { PrismaTestEngineRepository } from "./store/repository-prisma.ts";
+import { isFlakyExecution } from "./store/repository.ts";
 import type { IngestRunPayload } from "./shared/ingest-schema.ts";
 
 const NOW = new Date("2026-12-10T12:00:00.000Z");

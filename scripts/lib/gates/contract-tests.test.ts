@@ -30,21 +30,21 @@ test("checks the AI guard when reviewed provider paths change", () => {
 test("checks only the cluster inventory for monitoring resource definitions", () => {
   const root = `${cdk}/src/resources/monitoring`;
   const inventory = `${cdk}/src/cluster-baseline.test.ts`;
-  const registry = `${root}/monitoring/prometheus.ts`;
+  const registry = `${root}/prometheus.ts`;
   for (const file of [
     registry,
-    `${root}/monitoring/external-account-rules.ts`,
+    `${root}/external-account-rules.ts`,
     `${root}/observability-scrapers.ts`,
   ]) {
     expect(contractTestsFor([file]), file).toEqual([inventory]);
   }
-  const rules = `${root}/monitoring/rules/consoles/first-party-consoles`;
+  const rules = `${root}/rules/consoles/first-party-consoles`;
   expect(
     contractTestsFor([
       `${rules}.ts`,
       `${rules}.promql.test.ts`,
       `${root}/observability-scrapers.test.ts`,
-      `${root}/monitoring/prometheus.test.ts`,
+      `${root}/prometheus.test.ts`,
       `${root}/scripts/nvme_metrics.py`,
       `${root}/smartmon-metrics.ts`,
       `${root}/service-probes-chart.ts`,

@@ -5,7 +5,7 @@ import {
   resolveMigrationsDir,
 } from "@shepherdjerred/prisma-migrator";
 import { createPrismaClient } from "./db.ts";
-import { PrismaTestEngineRepository } from "./repository-prisma.ts";
+import { PrismaTestEngineRepository } from "./store/repository-prisma.ts";
 import { createTestEngineServer } from "./server.ts";
 
 const SMOKE_DATABASE_URL =

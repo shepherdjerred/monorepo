@@ -3,7 +3,7 @@
  *
  * This configuration is used to generate both:
  * 1. Velero Schedule resources (in argo-applications/storage/velero.ts)
- * 2. Prometheus monitoring alerts (in monitoring/monitoring/rules/velero.ts)
+ * 2. Prometheus monitoring alerts (in monitoring/rules/velero.ts)
  *
  * This ensures that backup schedules and their monitoring alerts never drift apart.
  * When you add, modify, or remove a backup schedule, both the Velero resource

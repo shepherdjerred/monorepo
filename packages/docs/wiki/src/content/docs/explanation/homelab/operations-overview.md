@@ -198,7 +198,7 @@ so retries are harmless.
 
 The signal is an optional output of the CI source. A failed post never fails
 the snapshot; it is logged and sets `incidents_signal_post_ok` to 0.
-[`IncidentsSignalDeliveryFailing`](packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/ops-snapshot.ts)
+[`IncidentsSignalDeliveryFailing`](packages/homelab/src/cdk8s/src/resources/monitoring/rules/ops-snapshot.ts)
 pages once every post has failed for 30 minutes.
 
 ## The service catalog is the join key

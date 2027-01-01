@@ -9,7 +9,7 @@ import {
   CI_BUN_CACHE_GC_ACTIVITY,
   CI_BUN_CACHE_PVC,
   TURBO_CACHE_CLEAN_ACTIVITY,
-} from "./monitoring/rules/woodpecker.ts";
+} from "./rules/woodpecker.ts";
 
 const MetadataSchema = z
   .object({

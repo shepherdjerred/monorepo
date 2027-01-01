@@ -1,5 +1,5 @@
 import { test } from "vitest";
-import { expectPromtoolCheckAndTestPass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
+import { expectPromtoolCheckAndTestPass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/platform/promtool-fixture.ts";
 import { getStarlightKarmaBotRuleGroups } from "./monitoring.ts";
 
 function unescapeHelm(value: string) {

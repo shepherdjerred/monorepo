@@ -122,7 +122,7 @@ These ship with the cluster's observability chart.
 | NetworkPolicy enforcement dashboard | Prometheus, the enforcer's metrics, Loki | Enforcers and restarts, verdicts, latency, denials and break-glass policies |
 
 The alerts are defined in
-`packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/platform/network-policy-enforcement.ts`
+`packages/homelab/src/cdk8s/src/resources/monitoring/rules/platform/network-policy-enforcement.ts`
 and the dashboard in
 `packages/homelab/src/cdk8s/grafana/network-policy-enforcement-dashboard.ts`.
 The enforcer's metrics count verdicts per node only. No metric names a

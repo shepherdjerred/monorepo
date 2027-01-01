@@ -84,7 +84,7 @@ export type PrometheusValuesWithBlackbox = Omit<
  *
  * The keys are stamped by the configuration extension
  * (packages/woodpecker-config-extension/src/pipeline/emit.ts) and joined by the
- * recording rules in resources/monitoring/monitoring/rules/woodpecker.ts.
+ * recording rules in resources/monitoring/rules/woodpecker.ts.
  * Nothing fails loudly if these three drift -- the join just returns an empty
  * vector -- which is why each file names the other two.
  */

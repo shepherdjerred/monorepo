@@ -666,7 +666,7 @@
   },
   "errors": {
     "kind": "excluded",
-    "reason": "Errors cannot depend on itself for failure reporting; independent Prometheus alerts cover availability, storage, PostgreSQL and notification backlog (packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/errors.ts)."
+    "reason": "Errors cannot depend on itself for failure reporting; independent Prometheus alerts cover availability, storage, PostgreSQL and notification backlog (packages/homelab/src/cdk8s/src/resources/monitoring/rules/errors.ts)."
   },
   "artifacts": {
     "kind": "components",

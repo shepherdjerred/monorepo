@@ -431,7 +431,7 @@ kubectl exec pod/shell -n maintenance -- \
   existing production PostgreSQL datasets on `torvalds/zfspv-pool-nvme` through
   their `ZFSVolume` resources (dry run unless given `--apply`).
 - If a pool drive is replaced, update its serial in `NVME_POOL_DRIVES`
-  (`src/cdk8s/src/resources/monitoring/monitoring/rules/storage/nvme.ts`), which
+  (`src/cdk8s/src/resources/monitoring/rules/storage/nvme.ts`), which
   maps pools to drives for the write-budget and amplification recordings.
 
 ## Upgrade

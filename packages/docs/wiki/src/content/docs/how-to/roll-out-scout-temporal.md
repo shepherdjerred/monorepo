@@ -96,7 +96,7 @@ probe still fails if the work-queue Worker beside it is not running.
    scale workloads manually.
 
 The [hosted chart](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/cdk8s-charts/scout.ts)
-and [worker ownership rules](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/scout-temporal-rules.ts)
+and [worker ownership rules](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/monitoring/rules/scout-temporal-rules.ts)
 define these roles and monitoring requirements.
 
 ## Verify durable Schedules

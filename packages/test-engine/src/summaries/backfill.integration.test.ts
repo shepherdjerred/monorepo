@@ -5,7 +5,7 @@ import {
   recountDay,
   summariseMissingRuns,
 } from "./backfill.ts";
-import { PrismaTestEngineRepository } from "@shepherdjerred/test-engine/repository-prisma.ts";
+import { PrismaTestEngineRepository } from "@shepherdjerred/test-engine/store/repository-prisma.ts";
 import { createApp } from "@shepherdjerred/test-engine/server.ts";
 import type { IngestRunPayload } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
 

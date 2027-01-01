@@ -12,9 +12,9 @@ import { parseAllDocuments, stringify } from "yaml";
 import { z } from "zod";
 import { chartValidationValues } from "homelab/scripts/helm/helm-delivery-publication.ts";
 import { deliveryAlertRules } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/monitoring.ts";
-import { getDiscordPlaysGoalRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/discord-plays-goal.ts";
-import { getMergeRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/merge/merge.ts";
-import { getStreambotRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/streambot.ts";
+import { getDiscordPlaysGoalRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/discord-plays-goal.ts";
+import { getMergeRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/merge/merge.ts";
+import { getStreambotRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/streambot.ts";
 import { INCIDENT_ALERTNAMES } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/incidents-alerts.ts";
 import { HUB_EDITORIAL_PALETTE } from "@shepherdjerred/ops-model/email/themes.ts";
 

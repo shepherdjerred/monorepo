@@ -8,8 +8,8 @@ import {
   DEFAULT_MAX_CONCURRENT_INGESTS,
   MAX_INGEST_BODY_BYTES,
 } from "./ingest.ts";
-import { InMemoryTestEngineRepository } from "./repository-memory.ts";
-import { ingestRunInPrisma } from "./repository-prisma-ingest.ts";
+import { InMemoryTestEngineRepository } from "./store/repository-memory.ts";
+import { ingestRunInPrisma } from "./store/repository-prisma-ingest.ts";
 import { createApp } from "./server.ts";
 
 const fixedNow = new Date("2026-12-22T12:00:00.000Z");

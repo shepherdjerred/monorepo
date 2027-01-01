@@ -398,19 +398,19 @@ describe("Alertmanager translation", () => {
       ).text(),
       Bun.file(
         new URL(
-          "../../../homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/merge/merge.ts",
+          "../../../homelab/src/cdk8s/src/resources/monitoring/rules/merge/merge.ts",
           import.meta.url,
         ),
       ).text(),
       Bun.file(
         new URL(
-          "../../../homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/discord-plays-goal.ts",
+          "../../../homelab/src/cdk8s/src/resources/monitoring/rules/discord-plays-goal.ts",
           import.meta.url,
         ),
       ).text(),
       Bun.file(
         new URL(
-          "../../../homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/streambot.ts",
+          "../../../homelab/src/cdk8s/src/resources/monitoring/rules/streambot.ts",
           import.meta.url,
         ),
       ).text(),

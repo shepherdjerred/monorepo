@@ -725,7 +725,7 @@ kubelet eviction, whatever the queue says.
   `packages/woodpecker-config-extension/src/pipeline/routing.ts`
 - Workspace class: `misc/storage/storage-classes.ts`
 - RAM workspace pool: `resources/ci-ram-pool.ts`, its alerts in
-  `resources/monitoring/monitoring/rules/storage/ci-ram-pool.ts`, and the
+  `resources/monitoring/rules/storage/ci-ram-pool.ts`, and the
   runbook in `packages/homelab/src/talos/liskov/README.md`
 - Golden workspace clone policy:
   `resources/woodpecker/workspace-clone-policy.ts`
@@ -750,8 +750,8 @@ kubelet eviction, whatever the queue says.
   `packages/woodpecker-config-extension/src/supersede/superseded-main.ts`
 - Budget proof: `scripts/checks/ci/check-ci-admission-budget.ts`
 - Queue, workspace, and liskov memory alerts:
-  `resources/monitoring/monitoring/rules/woodpecker.ts` and
-  `resources/monitoring/monitoring/rules/platform/resource-monitoring-liskov.ts`
+  `resources/monitoring/rules/woodpecker.ts` and
+  `resources/monitoring/rules/platform/resource-monitoring-liskov.ts`
 
 ## Related
 

@@ -10,7 +10,7 @@ import {
   ENFORCER_NAMESPACE,
   ENFORCER_POD_SELECTOR,
   getNetworkPolicyEnforcementRuleGroups,
-} from "./monitoring/rules/platform/network-policy-enforcement.ts";
+} from "./rules/platform/network-policy-enforcement.ts";
 
 /**
  * Scrapes and alerts on the NetworkPolicy enforcer.

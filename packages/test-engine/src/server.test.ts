@@ -5,7 +5,7 @@ import {
   createRichSeededRepository,
 } from "./fixtures-rich.ts";
 import { buildSampleRuns, createSeededRepository } from "./fixtures.ts";
-import { InMemoryTestEngineRepository } from "./repository-memory.ts";
+import { InMemoryTestEngineRepository } from "./store/repository-memory.ts";
 import { createApp, startServer } from "./server.ts";
 
 const alwaysReady = () => Promise.resolve(true);

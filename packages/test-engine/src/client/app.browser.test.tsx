@@ -13,7 +13,7 @@ import {
   setViewport,
 } from "@shepherdjerred/console-ui/testing/browser.ts";
 import { createRichSeededRepository } from "@shepherdjerred/test-engine/fixtures-rich.ts";
-import type { TestEngineRepository } from "@shepherdjerred/test-engine/repository.ts";
+import type { TestEngineRepository } from "@shepherdjerred/test-engine/store/repository.ts";
 import type { AppRouter } from "@shepherdjerred/test-engine/router.ts";
 import {
   CoverageScopeSchema,

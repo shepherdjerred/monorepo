@@ -863,7 +863,7 @@ describe("chart inventory contracts", () => {
 
   test("checks Home Assistant coverage once for workflow and registry changes", () => {
     const workflows = "packages/temporal/src/workflows/ha";
-    const rules = `${cdk}/src/resources/monitoring/monitoring/rules/homeassistant`;
+    const rules = `${cdk}/src/resources/monitoring/rules/homeassistant`;
     const alert = `${rules}.test.ts`;
     const config = `${cdk}/config/homeassistant/configuration.yaml`;
     const source = `${workflows}/climate-apply.ts`;

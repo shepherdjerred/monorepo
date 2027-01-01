@@ -54,7 +54,7 @@ Prometheus distinguishes classical fallback on a hybrid endpoint from a
 failed or stale probe. Expected classical endpoints remain visible in the
 metrics. Certificate-chain and hostname verification require separate
 application checks. [Probe implementation](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/activities/infra/pq-probe/node-probe.ts),
-[Prometheus rules](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/platform/pq-key-exchange.ts).
+[Prometheus rules](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/monitoring/rules/platform/pq-key-exchange.ts).
 
 ## Archive encryption survives a transport change
 

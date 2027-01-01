@@ -5,7 +5,7 @@ import {
   loadTestEngineBootstrap,
 } from "./config.ts";
 import { createApp } from "./server.ts";
-import { InMemoryTestEngineRepository } from "./repository-memory.ts";
+import { InMemoryTestEngineRepository } from "./store/repository-memory.ts";
 
 const packageRoot = import.meta.dir.replace(/\/src$/u, "");
 

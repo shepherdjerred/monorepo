@@ -1,4 +1,4 @@
-import { InMemoryTestEngineRepository } from "./repository-memory.ts";
+import { InMemoryTestEngineRepository } from "./store/repository-memory.ts";
 import type { IngestRunPayload } from "./shared/ingest-schema.ts";
 
 export function buildSampleRuns(

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Prisma } from "#generated/prisma/client.ts";
-import { InMemoryTestEngineRepository } from "@shepherdjerred/test-engine/repository-memory.ts";
+import { InMemoryTestEngineRepository } from "@shepherdjerred/test-engine/store/repository-memory.ts";
 import { createApp } from "@shepherdjerred/test-engine/server.ts";
 import {
   computeRetentionCutoff,

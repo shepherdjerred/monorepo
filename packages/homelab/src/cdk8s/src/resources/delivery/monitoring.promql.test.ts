@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { expectPromtoolCheckAndTestPass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
+import { expectPromtoolCheckAndTestPass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/platform/promtool-fixture.ts";
 import {
   DELIVERY_CONTENT_BARRIER_STUCK_SECONDS,
   DELIVERY_DESIRED_VERSION_LAG_SECONDS,

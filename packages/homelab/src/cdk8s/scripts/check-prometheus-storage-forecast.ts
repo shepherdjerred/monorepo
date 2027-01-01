@@ -2,8 +2,8 @@ import { mkdtemp, rm, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import YAML from "yaml";
-import { prometheusForecastExpression } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/prometheus-storage-forecast.ts";
-import { pvcProjectedFullExpression } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/resource-monitoring-expressions.ts";
+import { prometheusForecastExpression } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/platform/prometheus-storage-forecast.ts";
+import { pvcProjectedFullExpression } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/rules/platform/resource-monitoring-expressions.ts";
 
 // Use the real generated PromQL, not a second arithmetic implementation.
 // 31 days of hourly samples exercise normalized history across exporter labels.

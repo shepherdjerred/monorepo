@@ -5,7 +5,7 @@ import {
   dayTotals,
   summariseRun,
   writeWorkspaceStats,
-} from "@shepherdjerred/test-engine/repository-prisma-summaries.ts";
+} from "@shepherdjerred/test-engine/store/repository-prisma-summaries.ts";
 
 const IdRowsSchema = z.array(z.object({ id: z.string() }));
 const CountRowsSchema = z.tuple([z.object({ count: z.coerce.number().int() })]);
