@@ -1,5 +1,5 @@
 {
-  "id": "velero/prod/5",
+  "id": "velero/prod/6",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -89,7 +89,7 @@
               "namespace": "velero"
             },
             "source": {
-              "repoURL": "https://vmware-tanzu.github.io/helm-charts",
+              "repoURL": "https://velero-io.github.io/helm-chart",
               "chart": "velero",
               "helm": { "releaseName": "velero" }
             },

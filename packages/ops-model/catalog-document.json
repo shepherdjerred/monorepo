@@ -4625,7 +4625,7 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "velero/prod/5",
+      "recipeRevisionId": "velero/prod/6",
       "configurationRevisionId": "velero/prod/14"
     },
     {

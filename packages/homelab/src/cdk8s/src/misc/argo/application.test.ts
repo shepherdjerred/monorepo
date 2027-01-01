@@ -85,7 +85,7 @@ describe("helmApplication", () => {
       name: "velero",
       namespace: "velero",
       chart: "velero",
-      repoUrl: "https://vmware-tanzu.github.io/helm-charts",
+      repoUrl: "https://velero-io.github.io/helm-chart",
       targetRevision: "11.0.0",
       valuesObject: { snapshotsEnabled: false },
       helm: { releaseName: "velero" },

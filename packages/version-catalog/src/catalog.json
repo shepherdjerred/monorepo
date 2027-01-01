@@ -942,7 +942,7 @@
       "management": {
         "managed": true,
         "datasource": "helm",
-        "registryUrl": "https://vmware-tanzu.github.io/helm-charts",
+        "registryUrl": "https://velero-io.github.io/helm-chart",
         "versioning": "semver"
       },
       "value": "12.2.5",
