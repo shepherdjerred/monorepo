@@ -9,12 +9,21 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 final class AccountHttpTest {
 
@@ -103,6 +112,71 @@ final class AccountHttpTest {
       assertThat(http.dropCodes()).failsWithin(10, TimeUnit.SECONDS);
     } finally {
       refusing.stop(0);
+    }
+  }
+
+  @Test
+  @Timeout(15)
+  void pollingAndAcknowledgingTimeOutAfterHeaders() throws Exception {
+    try (var stalled = new StalledReply();
+        var http = stalled.client()) {
+      assertThatThrownBy(() -> http.poll(Optional.empty()))
+          .isInstanceOf(HttpTimeoutException.class);
+      assertThatThrownBy(() -> http.acknowledge(BEDROCK, new AccountWire.Rejected("fixture")))
+          .isInstanceOf(HttpTimeoutException.class);
+      assertThat(stalled.started.get()).isEqualTo(2);
+    }
+  }
+
+  @Test
+  @Timeout(15)
+  void snapshotCompletesExceptionallyWhenItsResponseStallsAfterHeaders() throws Exception {
+    try (var stalled = new StalledReply();
+        var http = stalled.client()) {
+      assertThatThrownBy(() -> http.snapshot(BEDROCK, SNAPSHOT).get(5, TimeUnit.SECONDS))
+          .hasRootCauseInstanceOf(TimeoutException.class);
+      assertThat(stalled.started.get()).isEqualTo(1);
+    }
+  }
+
+  private static final class StalledReply implements AutoCloseable {
+    private final ExecutorService requests = Executors.newVirtualThreadPerTaskExecutor();
+    private final CountDownLatch release = new CountDownLatch(1);
+    private final AtomicInteger started = new AtomicInteger();
+    private final HttpServer server;
+
+    private StalledReply() throws IOException {
+      server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+      server.setExecutor(requests);
+      server.createContext(
+          "/",
+          exchange -> {
+            try (exchange) {
+              exchange.getRequestBody().readAllBytes();
+              exchange.sendResponseHeaders(200, 10);
+              exchange.getResponseBody().write('{');
+              exchange.getResponseBody().flush();
+              started.incrementAndGet();
+              release.await();
+            } catch (InterruptedException failure) {
+              Thread.currentThread().interrupt();
+            }
+          });
+      server.start();
+    }
+
+    private AccountHttp client() {
+      var origin = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+      var endpoint = new AccountEndpoint(origin, origin, new byte[32], "synthetic");
+      var budget = Duration.ofSeconds(1);
+      return new AccountHttp(endpoint, Duration.ofSeconds(15), budget, budget);
+    }
+
+    @Override
+    public void close() {
+      release.countDown();
+      server.stop(0);
+      requests.close();
     }
   }
 

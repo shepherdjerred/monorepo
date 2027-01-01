@@ -4,6 +4,7 @@ import com.google.common.collect.ImmutableList;
 import com.shepherdjerred.thestorm.core.counters.GameCounter;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.players.PlayerVisibilityChangingEvent;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -24,7 +25,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 /**
  * Adds up how far players move, by world and way of moving, from vanilla's own movement statistics:
  * nothing runs when a player moves. Each online player is read every {@link #PERIOD}, on leaving a
- * world and on quitting. The last reading of each player is kept in memory only. Main thread only.
+ * world, on quitting and before changing staff visibility. Readings are kept in memory only. Main
+ * thread only.
  */
 public final class DistanceCounts implements Listener {
 
@@ -77,7 +79,9 @@ public final class DistanceCounts implements Listener {
 
   private final GameCounters counters;
   private final Server server;
-  private final Map<UUID, Map<Way, Long>> counted = new HashMap<>();
+  private final Map<UUID, Map<Way, Reading>> counted = new HashMap<>();
+
+  private record Reading(long centimetres, long remainder) {}
 
   public DistanceCounts(GameCounters counters, Server server) {
     this.counters = counters;
@@ -103,6 +107,12 @@ public final class DistanceCounts implements Listener {
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
+  void onVisibilityChange(PlayerVisibilityChangingEvent event) {
+    var player = event.player();
+    count(player, player.getWorld());
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
   void onQuit(PlayerQuitEvent event) {
     var player = event.getPlayer();
     count(player, player.getWorld());
@@ -111,39 +121,31 @@ public final class DistanceCounts implements Listener {
 
   private void start(Player player) {
     if (Humans.isHuman(player)) {
-      counted.put(player.getUniqueId(), read(player));
+      var reading = new EnumMap<Way, Reading>(Way.class);
+      for (var way : Way.values()) {
+        reading.put(way, new Reading(way.centimetres(player), 0));
+      }
+      counted.put(player.getUniqueId(), reading);
     }
   }
 
-  private static Map<Way, Long> read(Player player) {
-    var reading = new EnumMap<Way, Long>(Way.class);
-    for (var way : Way.values()) {
-      reading.put(way, way.centimetres(player));
-    }
-    return reading;
-  }
-
-  /**
-   * Moves the reading on by whole metres, so the rest is counted next time. What staff move in
-   * vanish is skipped, not saved up.
-   */
+  /** Keep only visible movement in the remainder carried into the next sample. */
   private void count(Player player, World world) {
     var last = counted.get(player.getUniqueId());
     if (last == null) {
       return;
     }
-    var now = read(player);
-    if (!GameCounters.countable(player)) {
-      counted.put(player.getUniqueId(), now);
-      return;
-    }
+    var countable = GameCounters.countable(player);
     for (var way : Way.values()) {
-      long before = Objects.requireNonNull(last.get(way));
-      var metres = (Objects.requireNonNull(now.get(way)) - before) / CENTIMETRES_PER_METRE;
+      var before = Objects.requireNonNull(last.get(way));
+      var now = way.centimetres(player);
+      var movement = countable ? Math.max(0, now - before.centimetres()) : 0;
+      var visible = before.remainder() + movement;
+      var metres = visible / CENTIMETRES_PER_METRE;
       if (metres > 0) {
         counters.add(GameCounter.DISTANCE_METRES, way.subkey(), world, metres);
-        last.put(way, before + metres * CENTIMETRES_PER_METRE);
       }
+      last.put(way, new Reading(now, visible % CENTIMETRES_PER_METRE));
     }
   }
 }

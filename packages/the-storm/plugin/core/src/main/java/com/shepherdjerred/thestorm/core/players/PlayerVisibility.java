@@ -27,6 +27,7 @@ public final class PlayerVisibility {
   }
 
   public static void set(Player player, boolean hidden) {
+    if (hidden(player) != hidden) new PlayerVisibilityChangingEvent(player).callEvent();
     restore(player.getUniqueId(), hidden);
     if (hidden) player.getPersistentDataContainer().set(KEY, PersistentDataType.BYTE, (byte) 1);
     else player.getPersistentDataContainer().remove(KEY);
