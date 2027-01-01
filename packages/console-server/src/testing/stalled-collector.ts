@@ -1,11 +1,14 @@
 import { context, propagation, trace } from "@opentelemetry/api";
 import { z } from "zod";
 
+// OTLP JSON omits the default enum value, STATUS_CODE_UNSET (0).
+const ERROR_STATUS = 2;
+const StatusCodeSchema = z.literal([0, 1, ERROR_STATUS]).default(0);
 const AttributeSchema = z.object({ key: z.string(), value: z.unknown() });
 const SpanSchema = z.object({
   name: z.string(),
   attributes: z.array(AttributeSchema),
-  status: z.object({ code: z.number() }),
+  status: z.object({ code: StatusCodeSchema }),
 });
 const ExportSchema = z.object({
   resourceSpans: z.array(
@@ -15,9 +18,6 @@ const ExportSchema = z.object({
     }),
   ),
 });
-
-/** `STATUS_CODE_ERROR` in OTLP. */
-const ERROR_STATUS = 2;
 
 /**
  * An OTLP collector that reads every export and never answers it, for a test

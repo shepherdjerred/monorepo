@@ -47,6 +47,9 @@ test("marks a failure as an error span, but not a refusal", async () => {
     await server.stop();
     await collector.stop();
   }
+  expect(collector.spanNames()).toEqual(
+    expect.arrayContaining(["GET /refused", "trpc.missing", "trpc.conflict"]),
+  );
   expect(collector.failedSpanNames().toSorted()).toEqual([
     "GET /failed",
     "trpc.unavailable",
