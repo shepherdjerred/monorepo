@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skylands.domain.isles;
 
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** A piece at one place in the world. */
@@ -32,6 +33,21 @@ final class Stamp {
   /** The blocks it covers, turned and in place. */
   Bounds bounds() {
     return bounds;
+  }
+
+  /** Its named cells, turned and in place. */
+  List<Piece.Named> named() {
+    return piece.named().stream()
+        .map(named -> {
+          var in = named.at();
+          return new Piece.Named(
+              named.name(),
+              new Spot(
+                  at.x() + Turn.x(in.x(), in.z(), turn),
+                  at.y() + in.y(),
+                  at.z() + Turn.z(in.x(), in.z(), turn)));
+        })
+        .toList();
   }
 
   private Bounds bounds(Piece.Box box) {
