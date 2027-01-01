@@ -642,6 +642,8 @@
         "tools/maps/lobby/annex.ts",
         // author-towers.py copies this into externally compiled build workspaces.
         "tools/skylands/towers/beacon.ts",
+        // The Skylands export tool is run by path.
+        "structures/skylands/tool.ts",
         "tools/captures/suite.ts",
         "tools/captures/regenerate.ts",
         "tools/captures/scenes/*.ts",
