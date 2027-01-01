@@ -720,6 +720,7 @@ describe("the list", () => {
     expect(list).toEqual({
       signedIn: true,
       startedWithDiscord: false,
+      signedInWith: "discord",
       methods: [
         { kind: "discord", name: "made_up", canUnlink: true },
         { kind: "minecraft", name: PLAYER, canUnlink: true },
@@ -774,6 +775,7 @@ describe("requests from elsewhere", () => {
       () => elsewhere.proveWithDiscord.mutate(),
       () => elsewhere.confirm.mutate({ previewId: id }),
       () => elsewhere.cancel.mutate(),
+      () => elsewhere.signOutEverywhere.mutate(),
     ])
       await expect(attempt()).rejects.toThrow();
     expect(browser.cookies).toEqual(cookies);

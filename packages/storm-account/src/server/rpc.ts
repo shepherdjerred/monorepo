@@ -180,6 +180,12 @@ export const connectedAccountRouter = rpc.mergeRouters(
         .mutation(({ ctx, input }) =>
           ctx.connections.confirm(ctx.exchange, input.previewId),
         ),
+      recent: rpc.procedure.query(({ ctx }) =>
+        ctx.connections.recentChanges(ctx.exchange),
+      ),
+      signOutEverywhere: rpc.procedure.mutation(({ ctx }) =>
+        ctx.connections.signOutEverywhere(ctx.exchange),
+      ),
       cancel: rpc.procedure.mutation(({ ctx }) => {
         ctx.connections.cancel(ctx.exchange);
       }),

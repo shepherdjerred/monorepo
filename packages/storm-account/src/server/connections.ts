@@ -2,7 +2,7 @@ import { reportServerError } from "@shepherdjerred/errors-config/server";
 import { TRPCError } from "@trpc/server";
 import type { Context, Hono } from "hono";
 import { deleteCookie, generateCookie, getCookie } from "hono/cookie";
-import type { AccountOverview } from "./accounts.ts";
+import type { AccountOverview, SignOutResult } from "./accounts.ts";
 import {
   ATTEMPT_COOKIE,
   Attempts,
@@ -30,6 +30,7 @@ import {
   type Discord,
 } from "./discord.ts";
 import type { IdentityKind, Proof } from "./identity.ts";
+import type { SignInChange } from "./identity-events.ts";
 import { notOpened } from "./login.ts";
 import type {
   AttachResult,
@@ -215,6 +216,41 @@ export class Connections {
       setPrivate(headers, SESSION_COOKIE, token, expiresAt - now);
     }
     return { status: result.status, signedIn: result.session !== null };
+  }
+
+  /** The account's latest changes, or none for a browser that isn't signed in. */
+  recentChanges({ cookies }: Exchange): SignInChange[] {
+    const session = this.#store.session(cookies.session, this.#now());
+    return session === null
+      ? []
+      : this.#store.accounts.events.recent(session.accountId);
+  }
+
+  /**
+   * Signs out this browser and the account's others. If this one no longer was,
+   * nobody is. The dead cookie then stays, so the page can still say why.
+   */
+  signOutEverywhere({ cookies, headers }: Exchange): {
+    status: SignOutResult;
+    ended: EndReason | null;
+  } {
+    const now = this.#now();
+    const status = this.#store.accounts.signOutEverywhere(cookies.session, now);
+    if (status === "not-signed-in")
+      return { status, ended: this.#store.endReason(cookies.session, now) };
+    setPrivate(headers, SESSION_COOKIE, "", 0);
+    setPrivate(headers, CHANGE_COOKIE, "", 0);
+    return { status, ended: null };
+  }
+
+  /** Whether this browser has a change under way. */
+  isChanging(c: Context): boolean {
+    return this.#store.pendingChanges.open(holderOf(c), this.#now());
+  }
+
+  /** Whether Discord can be used right now, so pages offer it only then. */
+  get hasDiscord(): boolean {
+    return this.#discord !== null;
   }
 
   /**
