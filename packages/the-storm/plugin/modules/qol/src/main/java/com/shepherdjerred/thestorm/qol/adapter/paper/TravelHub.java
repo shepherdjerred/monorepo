@@ -10,7 +10,9 @@ import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.core.world.WorldEntry;
 import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.qol.domain.QolCopy;
@@ -38,6 +40,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -336,8 +339,22 @@ final class TravelHub implements Listener {
       player.sendMessage(Messages.outOfSealed(QolCopy.travelErrorSealedOrigin(), exits, player));
       return;
     }
-    var world = loaded(context, destination.world());
+    var world = context.plugin().getServer().getWorld(destination.world());
+    if (world == null) {
+      player.sendMessage(Messages.error(closedWorld(player, destination)));
+      return;
+    }
     travel.warp(player, destination.label(), () -> spawnLanding(world));
+  }
+
+  /** Why a generated world that stays closed cannot be visited, in its owner's words. */
+  private String closedWorld(Player player, TravelDestination destination) {
+    return context
+        .services()
+        .require(WorldEntry.class)
+        .refusal(player.getName(), destination.world())
+        .map(refusal -> PlainTextComponentSerializer.plainText().serialize(refusal.message()))
+        .orElseThrow();
   }
 
   private CompletableFuture<Result<TeleportTravel.Landing, Component>> spawnLanding(World world) {
@@ -411,7 +428,9 @@ final class TravelHub implements Listener {
   private static void validate(ModuleContext context, TravelConfig config) {
     loaded(context, config.hubWorld());
     var worlds = context.services().require(WildWorlds.class);
+    var generated = GeneratedWorlds.from(context.services());
     for (var destination : config.destinations()) {
+      if (generated.isMissing(destination.world())) continue;
       loaded(context, destination.world());
       if (destination.random()) {
         var wild = worlds.named(destination.world());

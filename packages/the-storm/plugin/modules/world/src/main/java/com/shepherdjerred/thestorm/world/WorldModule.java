@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.world;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.core.world.WorldEntry;
 import com.shepherdjerred.thestorm.world.adapter.livemap.LiveMapBorders;
 import com.shepherdjerred.thestorm.world.adapter.paper.AmbientBarks;
@@ -39,7 +40,9 @@ public final class WorldModule implements StormModule {
   @Override
   public void enable(ModuleContext context) {
     var config = context.loadConfig("world.yml", WorldConfig.class);
-    var worlds = WorldPaper.install(context.plugin().getServer(), config);
+    var worlds =
+        WorldPaper.install(
+            context.plugin().getServer(), config, GeneratedWorlds.from(context.services()));
     var worldTime = new WorldTime(context.plugin().getServer(), worlds, context.services());
     context.scheduler().repeatOnMainThread(WorldTime.PERIOD, WorldTime.PERIOD, worldTime::sample);
     context

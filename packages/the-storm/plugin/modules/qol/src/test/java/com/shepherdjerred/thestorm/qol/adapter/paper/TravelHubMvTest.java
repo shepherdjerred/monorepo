@@ -15,7 +15,9 @@ import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.core.world.WorldEntry;
 import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.qol.domain.travel.TravelConfig;
@@ -148,6 +150,22 @@ final class TravelHubMvTest {
     assertThat(plain(toFighter.getValue())).isEqualTo("You can't travel out of this world.");
   }
 
+  @Test
+  void aGeneratedWorldThatStaysClosedTellsTheTravellerWhy() throws Exception {
+    var fixture = fixture(true);
+    var player = mock(Player.class);
+    when(player.getName()).thenReturn("alice");
+    var hub = mock(World.class);
+    when(hub.getName()).thenReturn("world");
+    when(player.getWorld()).thenReturn(hub);
+
+    dispatcher(registerCommands(fixture.hub)).execute("worlds skylands", source(player));
+
+    var said = ArgumentCaptor.forClass(Component.class);
+    verify(player).sendMessage(said.capture());
+    assertThat(plain(said.getValue())).isEqualTo("Under repair");
+  }
+
   private static String plain(Component component) {
     return PlainTextComponentSerializer.plainText().serialize(component);
   }
@@ -162,6 +180,10 @@ final class TravelHubMvTest {
       WorldExits exits) {}
 
   private static Fixture fixture() {
+    return fixture(false);
+  }
+
+  private static Fixture fixture(boolean closed) {
     var context = mock(ModuleContext.class);
     var plugin = mock(Plugin.class);
     var server = mock(Server.class);
@@ -178,7 +200,19 @@ final class TravelHubMvTest {
     when(server.getCommandMap()).thenReturn(commandMap);
     when(server.getWorld("world")).thenReturn(world);
     when(server.getWorld("frontier")).thenReturn(frontier);
-    when(server.getWorld("skylands")).thenReturn(mock(World.class));
+    if (closed) {
+      var generated = new GeneratedWorlds();
+      generated.missing("skylands");
+      services.provide(GeneratedWorlds.class, generated);
+      var entry = new WorldEntry();
+      entry.restrict(
+          "skylands",
+          _ -> Optional.of(new WorldEntry.Refusal(Component.text("Under repair"), true)));
+      services.provide(WorldEntry.class, entry);
+    } else {
+      var skylands = mock(World.class);
+      when(server.getWorld("skylands")).thenReturn(skylands);
+    }
     when(wildWorlds.named("frontier"))
         .thenReturn(Optional.of(new WildWorld("frontier", true, 0, 0)));
 
