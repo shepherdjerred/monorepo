@@ -8,17 +8,28 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { checkArchitecture } from "@shepherdjerred/architecture";
+import {
+  checkArchitecture,
+  defineArchitecture,
+} from "@shepherdjerred/architecture";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import architecture from "#architecture";
 
 /**
- * Proves Delivery's `check-architecture` gate can fail. Each case cruises a
- * throwaway package that uses Delivery's own definition and tsconfig and
- * reproduces the shape of the cycle this gate exists to prevent: an operation
- * module typing `this` as the assembled class that imports it.
+ * Proves Delivery's `check-architecture` gate can fail on a cycle. Each case
+ * cruises a 3-file throwaway package using Delivery's tsconfig and the
+ * `delivery-class-at-composition-roots` slice of Delivery's definition (the
+ * full definition's other layers/owners are verified by
+ * `src/architecture-boundaries.test.ts` and have no files in this minimal tree).
  */
 const deliveryRoot = path.resolve(import.meta.dirname, "..", "..");
+const cycleDefinition = defineArchitecture({
+  ...architecture,
+  boundaries: [],
+  owners: (architecture.owners ?? []).filter(
+    (owner) => owner.name === "delivery-class-at-composition-roots",
+  ),
+});
 let packageRoot = "";
 
 async function write(relativePath: string, contents: string): Promise<void> {
@@ -70,7 +81,7 @@ describe("Delivery architecture gate", () => {
 
     const result = await checkArchitecture({
       packageRoot,
-      definition: architecture,
+      definition: cycleDefinition,
     });
 
     expect(result.errorCount).toBeGreaterThan(0);
@@ -98,7 +109,7 @@ describe("Delivery architecture gate", () => {
 
     const result = await checkArchitecture({
       packageRoot,
-      definition: architecture,
+      definition: cycleDefinition,
     });
 
     expect(result.errorCount).toBe(0);
