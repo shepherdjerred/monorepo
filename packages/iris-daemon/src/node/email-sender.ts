@@ -99,8 +99,6 @@ async function resolveAllowedAttachmentRoots(
   const discoveredVaults = await discoverObsidianVaultRoots(homeDir);
   const rawRoots = [
     workspaceDir,
-    "/tmp",
-    "/private/tmp",
     ...getObsidianVaultPaths(discoveredVaults),
     ...extraRoots,
   ];
@@ -139,7 +137,7 @@ async function validateAttachments(
     }
     if (!allowedRoots.some((root) => isInsideRoot(real, root))) {
       throw new Error(
-        `Blocked attachment outside allowed workspace/tmp/Obsidian directories: "${rawAtt}"`,
+        `Blocked attachment outside the workspace, this chat, $TMPDIR and Obsidian: "${rawAtt}"`,
       );
     }
     attachments.push(real);

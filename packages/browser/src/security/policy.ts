@@ -152,6 +152,8 @@ export type NavigationPolicy = {
   readonly allowedDomains: readonly string[];
   readonly allowFileScheme: boolean;
   readonly blockedLoopbackPorts?: readonly number[] | undefined;
+  /** Host names and addresses that no page may load, redirect to or fetch. */
+  readonly blockedHosts?: readonly string[] | undefined;
 };
 
 export const DEFAULT_NAVIGATION_POLICY: NavigationPolicy = {
@@ -168,6 +170,14 @@ function domainMatches(hostname: string, pattern: string): boolean {
     return normalizedHost === suffix || normalizedHost.endsWith(`.${suffix}`);
   }
   return normalizedHost === normalizedPattern;
+}
+
+/** `name.*.ts.net` matches this machine on any tailnet, as in Chromium's rules. */
+function matchesHost(host: string, pattern: string): boolean {
+  const [start = "", end] = pattern.split("*");
+  return end === undefined
+    ? host === pattern
+    : host.startsWith(start) && host.endsWith(end);
 }
 
 function assertAllowedLoopbackPort(
@@ -223,6 +233,13 @@ export function assertAllowedNavigationUrl(
     throw new BrowserPolicyError(
       "FORBIDDEN",
       `Domain "${parsed.hostname}" is not in allowedDomains`,
+    );
+  }
+  const host = parsed.hostname.toLowerCase().replaceAll(/^\[|\]$|\.$/gu, "");
+  if (policy.blockedHosts?.some((entry) => matchesHost(host, entry)) === true) {
+    throw new BrowserPolicyError(
+      "FORBIDDEN",
+      `"${parsed.hostname}" is this machine's own site, which the browser may not open`,
     );
   }
   assertAllowedLoopbackPort(parsed, protocol, policy.blockedLoopbackPorts);

@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { blockedHostArgs } from "#engine/chromium.ts";
+import { ownHosts } from "#server/daemon-entry.ts";
 import {
   assertElementSemantics,
   type InspectedElement,
@@ -213,6 +215,53 @@ describe("secret-fill element semantics and select matching", () => {
         { value: "28", text: "2028" },
       ]),
     ).toBe("28");
+  });
+
+  test("blocks this machine's own names and addresses, in Chromium too", () => {
+    const blockedHosts = ownHosts("Iris-Host.local", {
+      lo0: [
+        {
+          address: "127.0.0.1",
+          netmask: "255.0.0.0",
+          family: "IPv4",
+          mac: "00:00:00:00:00:00",
+          internal: true,
+          cidr: "127.0.0.1/8",
+        },
+      ],
+      utun0: [
+        {
+          address: "100.64.0.5",
+          netmask: "255.255.255.255",
+          family: "IPv4",
+          mac: "00:00:00:00:00:00",
+          internal: false,
+          cidr: "100.64.0.5/32",
+        },
+      ],
+    });
+    const policy = {
+      allowedDomains: ["*"],
+      allowFileScheme: false,
+      blockedHosts,
+    };
+    for (const url of [
+      "https://iris-host/",
+      "https://IRIS-HOST.tailnet-1a49.ts.net:8443/",
+      "https://iris-host.tailnet-1a49.ts.net./",
+      "http://100.64.0.5/",
+    ]) {
+      expect(() => assertAllowedNavigationUrl(url, policy)).toThrow(
+        /own site/u,
+      );
+    }
+    expect(() =>
+      assertAllowedNavigationUrl("https://example.com/", policy),
+    ).not.toThrow();
+    expect(blockedHostArgs(["iris-host"], [8443])).toEqual([
+      "--host-resolver-rules=MAP iris-host ~NOTFOUND,MAP iris-host. ~NOTFOUND,MAP 127.0.0.1:8443 ~NOTFOUND,MAP localhost:8443 ~NOTFOUND,MAP [::1]:8443 ~NOTFOUND",
+    ]);
+    expect(blockedHostArgs([], [])).toEqual([]);
   });
 
   test("blocks loopback Iris/Vault SSRF ports when configured", () => {

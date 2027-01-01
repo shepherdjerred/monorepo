@@ -9,9 +9,9 @@ import {
 } from "#src/brain/bash-tool.ts";
 import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
 import { validateHostCliRequest } from "#src/node/broker-executors.ts";
+import { buildSeatbeltProfile } from "#src/node/sandbox/seatbelt-profile.ts";
 import {
   LocalJobsSeatbeltTarget,
-  buildSeatbeltProfile,
   resolveSeatbeltSessionDir,
   type ExecOptions,
   type ExecutionTarget,
@@ -22,66 +22,52 @@ import { useTempDirFactory } from "#src/test-helpers.ts";
 const makeTempDir = useTempDirFactory("iris-sec-test-");
 
 describe("hardened Seatbelt profile and broker-executors containment", () => {
-  it("generates inline deny-default-write Seatbelt profile blocking vault, browser sockets, loopback ports, and process-info", async () => {
+  it("denies by default and allows only this chat, the workspace, the proxy and the broker", async () => {
     const dir = await makeTempDir();
     const config = await loadDaemonConfig({ irisHome: dir });
-    const slugSessionDir = path.join(
-      config.chatsDir,
-      "topics",
-      "2026-12-29-stronglifts-520c",
+    const chat = path.join(config.chatsDir, "topics", "2026-12-29-lifts-520c");
+    const options = { sessionDir: chat, proxyPort: 45_678 };
+    const profile = await buildSeatbeltProfile(config, options);
+    const lines = profile.split("\n");
+    const writes = lines.filter((line) =>
+      line.startsWith("(allow file-read* file-write*"),
     );
-    const profile = await buildSeatbeltProfile(config, slugSessionDir);
-    const mcDir = path.join(os.homedir(), ".toolkit", "mc");
-    const browserDir = path.join(os.homedir(), ".toolkit", "browser");
-    const discordDir = path.join(os.homedir(), ".toolkit", "discord");
 
-    expect(profile).toContain("(deny file-write*)");
-    expect(profile).toContain(
-      '(deny file-read* (subpath "/var/lib/iris-vault"))',
-    );
-    expect(profile).toContain(
-      '(deny file-read* (subpath "/private/var/lib/iris-vault"))',
-    );
-    expect(profile).toContain(
-      '(deny network-outbound (remote unix-socket (subpath "/private/var/run/iris-vault")))',
-    );
-    expect(profile).toContain(
-      '(deny network-outbound (remote unix-socket (literal "/private/var/run/tailscaled.socket")))',
-    );
-    expect(profile).toContain(
-      '(deny network-outbound (remote ip "localhost:8445"))',
-    );
-    expect(profile).toContain("(deny process-info* (target others))");
-    expect(profile).toContain(
-      `(allow network-outbound (remote unix-socket (literal "${config.brokerSocketPath}")))`,
-    );
-    // Allows writes inside resolved topic slug dir and workspace
-    expect(profile).toContain(
-      `(allow file-write* (subpath "${config.workspaceDir}"))`,
-    );
-    expect(profile).toContain(
-      `(allow file-write* (subpath "${slugSessionDir}"))`,
-    );
-    // Keeps the session daemons strictly read+write+socket denied: a direct
-    // connection to any would skip the broker's approval.
-    for (const daemonDir of [browserDir, mcDir, discordDir]) {
-      expect(profile).not.toContain(
-        `(allow file-write* (subpath "${daemonDir}"))`,
-      );
-      expect(profile).toContain(`(deny file-read* (subpath "${daemonDir}"))`);
-      expect(profile).toContain(`(deny file-write* (subpath "${daemonDir}"))`);
-      expect(profile).toContain(
-        `(deny network-outbound (remote unix-socket (subpath "${daemonDir}")))`,
+    expect(lines[1]).toBe("(deny default)");
+    for (const folder of [chat, config.workspaceDir]) {
+      expect(writes).toContain(
+        `(allow file-read* file-write* (subpath "${folder}"))`,
       );
     }
-    expect(profile).not.toContain(".bun/bin");
-    expect(profile).not.toContain(".iris/app");
-
-    // Omitting sessionDir does not synthesize a broken topics/<id> subpath
-    const noSessionProfile = await buildSeatbeltProfile(config);
-    expect(noSessionProfile).not.toContain(
-      path.join(config.chatsDir, "topics"),
+    expect(profile).not.toMatch(
+      /allow file-write\*[^\n]*"\/(?:private\/)?tmp"/u,
     );
+    expect(lines.filter((line) => line.startsWith("(allow network"))).toEqual(
+      expect.arrayContaining([
+        '(allow network-outbound (remote ip "localhost:45678"))',
+      ]),
+    );
+    // The last matching rule wins, so the credentials' rules come after every
+    // rule that allows files.
+    const lastAllow = lines.findLastIndex((line) =>
+      line.startsWith("(allow file-"),
+    );
+    for (const name of ["mc", "browser", "discord"]) {
+      const folder = path.join(os.homedir(), ".toolkit", name);
+      expect(
+        lines.indexOf(`(deny file-read* file-write* (subpath "${folder}"))`),
+      ).toBeGreaterThan(lastAllow);
+    }
+    expect(
+      lines.indexOf(
+        `(deny file-read* file-write* (subpath "${config.secretsDir}"))`,
+      ),
+    ).toBeGreaterThan(lastAllow);
+
+    const withoutChat = await buildSeatbeltProfile(config, {
+      proxyPort: 45_678,
+    });
+    expect(withoutChat).not.toContain(path.join(config.chatsDir, "topics"));
   });
 
   it("resolves sessionDir only from explicit slug path or home fallback and passes slug dir from bash/script tools", async () => {
@@ -285,9 +271,10 @@ describe("broker-executors containment", () => {
       await validateHostCliRequest(
         {
           ...baseReq,
-          args: ["screenshot", "--tab", "t1", "-o", "/tmp/shot.png"],
+          args: ["screenshot", "--tab", "t1", "-o", "/chat/scratch/shot.png"],
         },
         workspace,
+        ["/chat"],
       ),
     ).toBeNull();
 
@@ -304,7 +291,16 @@ describe("broker-executors containment", () => {
       },
       workspace,
     );
-    expect(escaped).toMatch(/must stay inside Iris workspace or \/tmp/u);
+    expect(escaped).toMatch(/must stay inside the Iris workspace/u);
+
+    // Shared with every other program on the Mac.
+    expect(
+      await validateHostCliRequest(
+        { ...baseReq, args: ["screenshot", "-o", "/tmp/shot.png"] },
+        workspace,
+        ["/chat"],
+      ),
+    ).toMatch(/must stay inside the Iris workspace/u);
 
     const escapedFlagEq = await validateHostCliRequest(
       {
@@ -318,6 +314,6 @@ describe("broker-executors containment", () => {
       },
       workspace,
     );
-    expect(escapedFlagEq).toMatch(/must stay inside Iris workspace or \/tmp/u);
+    expect(escapedFlagEq).toMatch(/must stay inside the Iris workspace/u);
   });
 });

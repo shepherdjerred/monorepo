@@ -27,7 +27,7 @@ Before drawing pixels, write a small pure TypeScript/JS module (`sim-model.ts`) 
 
 ### 2. Author the Single Self-Contained HTML File
 
-Write `/tmp/viz-<slug>.html` (or inside your workspace) with:
+Write `$IRIS_SCRATCH/viz-<slug>.html` with:
 
 - Clear, minimal typography and generous padding (no cramped labels or overlapping text).
 - Direct manipulation where helpful (clickable/draggable parts, step pills, sliders, Play/Pause + Reset).
@@ -52,8 +52,8 @@ Never attach an unverified HTML visualization blind. Quickly verify it in `toolk
 1. Create an ephemeral browser session (`SES=$(toolkit browser session create --agent iris --viewport 1200x760)`).
 2. Open `file:///abs/path/to/viz-<slug>.html` (`TAB=$(toolkit browser open ... --session "$SES")`).
 3. Check `toolkit browser errors --tab "$TAB"` and `toolkit browser console --tab "$TAB"` — fix any JS/canvas errors until zero.
-4. Capture a screenshot in the default state AND after toggling a key control (`toolkit browser snap --tab "$TAB" -i`, `click`, `screenshot -o /tmp/viz-check.png`).
-5. Inspect `/tmp/viz-check.png` via `context.json` vision — verify labels don't overlap, canvas isn't blank or clipped, and controls are legible.
+4. Capture a screenshot in the default state AND after toggling a key control (`toolkit browser snap --tab "$TAB" -i`, `click`, `screenshot -o "$IRIS_SCRATCH/viz-check.png"`).
+5. Inspect `$IRIS_SCRATCH/viz-check.png` via `context.json` vision — verify labels don't overlap, canvas isn't blank or clipped, and controls are legible.
 6. Revoke the browser session (`toolkit browser session revoke "$SES"`).
 
 ### 4. Attach Inline

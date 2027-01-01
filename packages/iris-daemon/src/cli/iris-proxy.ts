@@ -2,7 +2,7 @@ import { HostCliToolSchema } from "@shepherdjerred/iris-protocol/approvals";
 import { invokeBrokerCli } from "#src/cli/broker-client.ts";
 
 const USAGE_TEXT =
-  "Usage: iris-proxy <browser|tracker|ha|mc|discord|storm-forum|facet|monarch|media|feeds|msgs|mail|cal|contacts> [args...]";
+  "Usage: iris-proxy <browser|tracker|ha|mc|discord|storm-forum|facet|monarch|finance|media|feeds|msgs|mail|cal|contacts> [args...]";
 
 const [rawTool, ...toolArgs] = process.argv.slice(2);
 if (rawTool === "-h" || rawTool === "--help" || rawTool === "help") {
@@ -19,7 +19,6 @@ if (!parsedTool.success) {
 await invokeBrokerCli((ctx) => ({
   action: "host_cli",
   sessionId: ctx.sessionId,
-  ...(ctx.toolCallId === undefined ? {} : { toolCallId: ctx.toolCallId }),
   idempotencyKey: ctx.idempotencyKey,
   tool: parsedTool.data,
   args: toolArgs,

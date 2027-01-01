@@ -45,7 +45,6 @@ if (tabId.length === 0 || reason.length === 0 || !kindParsed.success) {
 await invokeBrokerCli((ctx) => ({
   action: "vault_request",
   sessionId: ctx.sessionId,
-  ...(ctx.toolCallId === undefined ? {} : { toolCallId: ctx.toolCallId }),
   idempotencyKey: ctx.idempotencyKey,
   tabId,
   kind: kindParsed.data,

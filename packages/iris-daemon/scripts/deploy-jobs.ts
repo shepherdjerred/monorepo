@@ -15,6 +15,7 @@ import {
   signStandaloneBinary,
   writeBunEntitlements,
 } from "./sign-macos.ts";
+import { requireSandboxOk } from "./sandbox-health.ts";
 import { syncMcRuntime } from "./sync-mc-runtime.ts";
 import { spawnAndCapture } from "#src/node/spawn-capture.ts";
 
@@ -348,7 +349,7 @@ async function main(): Promise<void> {
     'cat > ~/.iris/app/bin/mail <<\'SH\'\n#!/bin/sh\nexec "${0%/*}/iris-proxy" mail "$@"\nSH',
     'cat > ~/.iris/app/bin/cal <<\'SH\'\n#!/bin/sh\nexec "${0%/*}/iris-proxy" cal "$@"\nSH',
     'cat > ~/.iris/app/bin/contacts <<\'SH\'\n#!/bin/sh\nexec "${0%/*}/iris-proxy" contacts "$@"\nSH',
-    `cat > ~/.iris/app/bin/toolkit <<'SH'\n#!/bin/sh\nif [ "\${1:-}" = "browser" ] || [ "\${1:-}" = "tracker" ] || [ "\${1:-}" = "ha" ] || [ "\${1:-}" = "monarch" ] || [ "\${1:-}" = "mc" ] || [ "\${1:-}" = "discord" ] || [ "\${1:-}" = "storm-forum" ]; then\n  tool="$1"\n  shift\n  exec "\${0%/*}/iris-proxy" "$tool" "$@"\nfi\nexec "${remoteHome}/.iris/app/toolkit" "$@"\nSH`,
+    `cat > ~/.iris/app/bin/toolkit <<'SH'\n#!/bin/sh\nif [ "\${1:-}" = "browser" ] || [ "\${1:-}" = "tracker" ] || [ "\${1:-}" = "ha" ] || [ "\${1:-}" = "monarch" ] || [ "\${1:-}" = "finance" ] || [ "\${1:-}" = "mc" ] || [ "\${1:-}" = "discord" ] || [ "\${1:-}" = "storm-forum" ]; then\n  tool="$1"\n  shift\n  exec "\${0%/*}/iris-proxy" "$tool" "$@"\nfi\nexec "${remoteHome}/.iris/app/toolkit" "$@"\nSH`,
     "chmod +x ~/.iris/app/install-iris-vault.sh ~/.iris/app/personal-data/msgs ~/.iris/app/personal-data/mail ~/.iris/app/personal-data/cal ~/.iris/app/personal-data/contacts ~/.iris/app/personal-data/facet ~/.iris/app/bin/iris-vault ~/.iris/app/bin/iris-browser ~/.iris/app/bin/facet ~/.iris/app/bin/ha ~/.iris/app/bin/mc ~/.iris/app/bin/discord ~/.iris/app/bin/storm-forum ~/.iris/app/bin/monarch ~/.iris/app/bin/media ~/.iris/app/bin/feeds ~/.iris/app/bin/msgs ~/.iris/app/bin/mail ~/.iris/app/bin/cal ~/.iris/app/bin/contacts ~/.iris/app/bin/toolkit",
     'UID_NUM="$(id -u)"',
     'if launchctl print "gui/${UID_NUM}/com.jerred.iris" >/dev/null 2>&1; then',
@@ -377,6 +378,7 @@ async function main(): Promise<void> {
   if (!health.includes('"ok":true')) {
     throw new Error(`Unexpected /healthz response: ${health}`);
   }
+  await requireSandboxOk(REMOTE_HOST, REMOTE_PORT, runOrThrow);
   process.stderr.write(`Deployed cleanly: ${health}\n`);
   process.stderr.write(
     describeUnpublishedPorts({

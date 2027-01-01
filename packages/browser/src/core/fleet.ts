@@ -217,7 +217,8 @@ export function createManagerRuntime(
 ): ManagerRuntime {
   const host = options.host ?? os.hostname();
   const startedMs = Date.now();
-  const adapter = options.adapter ?? new ChromiumAdapter();
+  const adapter =
+    options.adapter ?? new ChromiumAdapter(options.navigationPolicy);
   const events = new EventLog(host);
   const env = new BrowserEnvironment(
     adapter,

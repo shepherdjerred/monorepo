@@ -5,7 +5,7 @@ import type { IrisDaemonConfig } from "#src/config/paths.ts";
 import {
   buildReadDenySubpaths,
   resolvePathAliases,
-} from "#src/node/seatbelt-target.ts";
+} from "#src/node/sandbox/seatbelt-profile.ts";
 
 export const MAX_AGENT_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 export const MAX_USER_UPLOAD_BYTES = 50 * 1024 * 1024;

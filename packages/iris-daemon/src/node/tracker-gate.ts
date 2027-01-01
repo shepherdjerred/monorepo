@@ -141,14 +141,14 @@ async function validateFilePaths(
   extraAllowedRoots: readonly string[],
 ): Promise<string | null> {
   if (paths.length === 0) return null;
-  const rawRoots = [workspaceDir, ...extraAllowedRoots, "/tmp", "/private/tmp"];
+  const rawRoots = [workspaceDir, ...extraAllowedRoots];
   const allowedRoots = await Promise.all(
     rawRoots.map((root) => resolveSafePath(root, "/")),
   );
   for (const candidate of paths) {
     const resolved = await resolveSafePath(candidate, workspaceDir);
     if (!allowedRoots.some((root) => isInsideRoot(resolved, root))) {
-      return `Blocked: file path "${candidate}" must stay inside Iris workspace, active session, or /tmp.`;
+      return `Blocked: file path "${candidate}" must stay inside the Iris workspace, this chat, or $TMPDIR.`;
     }
   }
   return null;

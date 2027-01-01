@@ -1,3 +1,4 @@
+import type { SandboxState } from "#src/node/seatbelt-target.ts";
 import type {
   AttachmentInput,
   SessionMeta,
@@ -15,6 +16,7 @@ export type IrisRouterContext = {
   readonly runner: FreeHandGatewayRunner;
   readonly broker: ApprovalBroker;
   readonly getPhotonStatus?: () => PhotonStatusSnapshot;
+  readonly getSandboxState?: () => SandboxState;
 };
 
 export const irisTrpc = initTRPC.context<IrisRouterContext>().create();

@@ -2,7 +2,6 @@ import { chmod, rm } from "node:fs/promises";
 import os from "node:os";
 import {
   ApprovalRequestSchema,
-  BrokerRequestSchema,
   type ApprovalDecision,
   type ApprovalRequest,
   type BrokerRequest,
@@ -48,6 +47,9 @@ import {
   executeVaultBrokerRequest,
   listPendingVaultApprovals,
 } from "#src/node/vault-broker.ts";
+import { handleBrokerHttp } from "#src/node/broker-http.ts";
+import { ExecTokenRegistry } from "#src/node/sandbox/exec-tokens.ts";
+import { sandboxDirs } from "#src/node/sandbox/seatbelt-profile.ts";
 import type { FileSqliteSessionStore } from "#src/store/session-store.ts";
 
 const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000;
@@ -65,6 +67,7 @@ export class ApprovalBroker {
     | ((sessionId: string) => string | undefined)
     | undefined;
   private readonly isAutonomousCall: (toolCallId?: string) => boolean;
+  private readonly execTokens: ExecTokenRegistry;
   private readonly waiters = new Map<
     string,
     (decision: ApprovalDecision) => void
@@ -82,6 +85,7 @@ export class ApprovalBroker {
     readonly obsidianVaultRoots?: ObsidianVaultRoots;
     readonly getActiveMessageId?: (sessionId: string) => string | undefined;
     readonly isAutonomousCall?: (toolCallId?: string) => boolean;
+    readonly execTokens?: ExecTokenRegistry;
   }) {
     this.config = options.config;
     this.store = options.store;
@@ -91,6 +95,7 @@ export class ApprovalBroker {
       ((input) => defaultImessageExecutor(input, this.config.irisHome));
     this.executeEmail = options.executeEmail ?? defaultEmailExecutor;
     this.executeDelegate = options.executeDelegate;
+    this.execTokens = options.execTokens ?? new ExecTokenRegistry();
     this.obsidianVaultRootsOverride = options.obsidianVaultRoots;
     this.getActiveMessageId = options.getActiveMessageId;
     this.isAutonomousCall =
@@ -101,7 +106,16 @@ export class ApprovalBroker {
         defaultHostCliExecutor(req, this.config.workspaceDir, {
           irisHome: this.config.irisHome,
           secretsDir: this.config.secretsDir,
+          outputRoots: this.sandboxRoots(req.sessionId),
         }));
+  }
+
+  /** Folders besides the workspace that this chat's commands can write to. */
+  private sandboxRoots(sessionId: string): readonly string[] {
+    const { tmp } = sandboxDirs(this.config.irisHome);
+    return this.store.getSession(sessionId) === null
+      ? [tmp]
+      : [tmp, this.store.getSessionDir(sessionId)];
   }
 
   async start(): Promise<void> {
@@ -110,7 +124,9 @@ export class ApprovalBroker {
       unix: this.config.brokerSocketPath,
       fetch: async (request, server) => {
         server.timeout(request, 0);
-        return this.handleHttp(request);
+        return handleBrokerHttp(request, this.execTokens, (req) =>
+          this.handleBrokerRequest(req),
+        );
       },
     });
     await chmod(this.config.brokerSocketPath, 0o600);
@@ -264,9 +280,7 @@ export class ApprovalBroker {
         ? await this.resolveObsidianVaultRoots()
         : {};
     const extraRoots = [
-      ...(this.store.getSession(req.sessionId) === null
-        ? []
-        : [this.store.getSessionDir(req.sessionId)]),
+      ...this.sandboxRoots(req.sessionId),
       ...getObsidianVaultPaths(obsidianVaultRoots),
     ];
     const described = await resolveApprovalDescriptor(
@@ -332,14 +346,10 @@ export class ApprovalBroker {
     if (req.tool === "discord") return runGatedDiscordHostCli(shared);
     if (req.tool === "storm-forum") return runGatedForumHostCli(shared);
     if (req.tool !== "tracker") return this.executeHostCli(req);
-    const extraAllowedRoots =
-      this.store.getSession(req.sessionId) === null
-        ? []
-        : [this.store.getSessionDir(req.sessionId)];
     return runGatedTrackerHostCli({
       ...shared,
       workspaceDir: this.config.workspaceDir,
-      extraAllowedRoots,
+      extraAllowedRoots: this.sandboxRoots(req.sessionId),
     });
   }
 
@@ -363,34 +373,5 @@ export class ApprovalBroker {
         resolve(decision);
       });
     });
-  }
-
-  private async handleHttp(request: Request): Promise<Response> {
-    if (request.method !== "POST") {
-      return Response.json(
-        { ok: false, error: "Method not allowed" },
-        { status: 405 },
-      );
-    }
-    try {
-      const body: unknown = await request.json();
-      const parsed = BrokerRequestSchema.safeParse(body);
-      if (!parsed.success) {
-        return Response.json(
-          { ok: false, error: parsed.error.message },
-          { status: 400 },
-        );
-      }
-      const response = await this.handleBrokerRequest(parsed.data);
-      return Response.json(response, { status: response.ok ? 200 : 403 });
-    } catch (error) {
-      return Response.json(
-        {
-          ok: false,
-          error: error instanceof Error ? error.message : "Invalid request",
-        },
-        { status: 400 },
-      );
-    }
   }
 }

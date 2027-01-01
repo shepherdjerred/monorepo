@@ -22,7 +22,7 @@ Full interactive first-party stealth browser (`Chrome for Testing` + `uBlock Ori
 3. Inspect interactive elements and act:
    - `toolkit browser snap --tab "$TAB" -i`
    - `click` / `fill` / `type` / `press` / `wait`
-   - `toolkit browser screenshot --tab "$TAB" -o /tmp/page.png` (inspect via `context.json` images, or share in chat via `attach_file`; save recordings with `toolkit browser record save`)
+   - `toolkit browser screenshot --tab "$TAB" -o "$IRIS_SCRATCH/page.png"` (inspect via `context.json` images, or share in chat via `attach_file`; save recordings with `toolkit browser record save`)
 4. Always clean up when finished:
    `toolkit browser session revoke "$SES"`
 

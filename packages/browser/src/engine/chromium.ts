@@ -184,6 +184,27 @@ function isRunningInContainer(): boolean {
   return process.platform === "linux" && Bun.env["BROWSER_NO_SANDBOX"] === "1";
 }
 
+/**
+ * Makes Chromium itself fail these destinations. The navigation policy only
+ * sees the address a caller opens, not redirects or requests made by a page.
+ */
+export function blockedHostArgs(
+  hosts: readonly string[],
+  loopbackPorts: readonly number[],
+): string[] {
+  const patterns = [
+    ...hosts.flatMap((host) => [host, `${host}.`]),
+    ...["127.0.0.1", "localhost", "[::1]"].flatMap((host) =>
+      loopbackPorts.map((port) => `${host}:${String(port)}`),
+    ),
+  ];
+  return patterns.length === 0
+    ? []
+    : [
+        `--host-resolver-rules=${patterns.map((pattern) => `MAP ${pattern} ~NOTFOUND`).join(",")}`,
+      ];
+}
+
 function baseChromiumArgs(headlessNew: boolean): string[] {
   const args = [
     "--disable-blink-features=AutomationControlled",
@@ -216,6 +237,19 @@ export class ChromiumAdapter implements BrowserEngineAdapter {
   readonly supportsStealth = true;
 
   private cachedVersion: string | null = null;
+  private readonly blockedArgs: readonly string[];
+
+  constructor(
+    blocked: {
+      readonly blockedHosts?: readonly string[] | undefined;
+      readonly blockedLoopbackPorts?: readonly number[] | undefined;
+    } = {},
+  ) {
+    this.blockedArgs = blockedHostArgs(
+      blocked.blockedHosts ?? [],
+      blocked.blockedLoopbackPorts ?? [],
+    );
+  }
 
   detectBinary = async (
     browsersDir: string,
@@ -232,7 +266,7 @@ export class ChromiumAdapter implements BrowserEngineAdapter {
   launchSharedBrowser = async (
     options: PoolLaunchOptions,
   ): Promise<Browser> => {
-    const args = baseChromiumArgs(options.headless);
+    const args = [...baseChromiumArgs(options.headless), ...this.blockedArgs];
     return chromium.launch({
       ...OWNER_HANDLES_SIGNALS,
       ...(options.executablePath === undefined
@@ -270,7 +304,7 @@ export class ChromiumAdapter implements BrowserEngineAdapter {
     options: PersistentLaunchOptions,
   ): Promise<BrowserContext> => {
     const useHeadlessNew = options.headless && options.useXvfb !== true;
-    const args = baseChromiumArgs(useHeadlessNew);
+    const args = [...baseChromiumArgs(useHeadlessNew), ...this.blockedArgs];
     if (options.disableHttp2 === true) args.push("--disable-http2");
     if (options.extensionDirs.length > 0) {
       const joined = options.extensionDirs.join(",");

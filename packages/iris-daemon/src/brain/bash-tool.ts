@@ -1,5 +1,4 @@
-import { unlink, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { SessionMeta } from "@shepherdjerred/iris-protocol/sessions";
 import { z } from "zod";
@@ -10,9 +9,10 @@ import {
 } from "#src/brain/prompt-builder.ts";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
 import type { ExecResult } from "#src/node/exec-process.ts";
-import type {
-  ExecOptions,
-  ExecutionTarget,
+import {
+  scriptTmpDir,
+  type ExecOptions,
+  type ExecutionTarget,
 } from "#src/node/seatbelt-target.ts";
 import type { FileSqliteSessionStore } from "#src/store/session-store.ts";
 
@@ -81,10 +81,11 @@ export async function runScriptArgv(
     isDetached && options.scriptDirForDetached !== undefined
       ? path.join(options.scriptDirForDetached, `bg-${safeId}${ext}`)
       : path.join(
-          os.tmpdir(),
+          scriptTmpDir(options.target),
           `iris-${options.kind}-${crypto.randomUUID().slice(0, 8)}${ext}`,
         );
 
+  await mkdir(path.dirname(scriptPath), { recursive: true });
   await writeFile(scriptPath, options.code, "utf8");
   const argv =
     options.kind === "python"

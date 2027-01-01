@@ -202,6 +202,7 @@ export function createIrisApp(ctx: IrisRouterContext): Hono {
       service: "iris-daemon",
       host: ctx.config.hostName,
       fixtureMode: ctx.config.fixtureMode,
+      sandbox: ctx.getSandboxState?.() ?? "unchecked",
     }),
   );
 

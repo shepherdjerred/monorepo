@@ -112,7 +112,7 @@ describe("classifyTrackerCliArgs", () => {
       }
     }));
 
-  test("blocks spoofed actor/url flags and file paths outside workspace/tmp", () =>
+  test("blocks spoofed actor/url flags and file paths outside the workspace", () =>
     withWorkDir(async (workspaceDir) => {
       const spoofed = await classifyTrackerCliArgs(
         [
