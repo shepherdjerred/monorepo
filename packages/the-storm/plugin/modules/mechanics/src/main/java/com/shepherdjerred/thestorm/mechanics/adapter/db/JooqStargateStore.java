@@ -14,19 +14,24 @@ import com.shepherdjerred.thestorm.mechanics.domain.stargate.NetworkAccess;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateFrame;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateNetwork;
+import java.time.InstantSource;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.jooq.DSLContext;
+import org.jspecify.annotations.Nullable;
 
 /** SQLite persistence. Every write is committed by the database's single writer. */
 public final class JooqStargateStore implements StargateStore {
   private final StormDatabase database;
+  private final InstantSource time;
 
-  public JooqStargateStore(StormDatabase database) {
+  public JooqStargateStore(StormDatabase database, InstantSource time) {
     this.database = database;
+    this.time = time;
   }
 
   @Override
@@ -115,7 +120,7 @@ public final class JooqStargateStore implements StargateStore {
   public CompletableFuture<Void> createGate(Stargate gate) {
     return database
         .write(dsl -> {
-          insertGate(dsl, gate);
+          insertGate(dsl, gate, time.millis());
           return true;
         })
         .thenAccept(ignored -> {});
@@ -134,13 +139,13 @@ public final class JooqStargateStore implements StargateStore {
           row.setNameKey(key(network.name()));
           row.setKind("public");
           row.store();
-          insertGate(dsl, gate);
+          insertGate(dsl, gate, time.millis());
           return true;
         })
         .thenAccept(ignored -> {});
   }
 
-  private static void insertGate(org.jooq.DSLContext dsl, Stargate gate) {
+  private static void insertGate(DSLContext dsl, Stargate gate, @Nullable Long builtAt) {
     var row = dsl.newRecord(MECHANICS_STARGATE_GATE);
     row.setId(gate.id().toString());
     row.setNetworkId(gate.networkId().toString());
@@ -158,11 +163,30 @@ public final class JooqStargateStore implements StargateStore {
     row.setShape(gate.frame().shape().name());
     row.setFixedDestination(gate.fixedDestination());
     row.setAlwaysOpen(gate.alwaysOpen() ? 1 : 0);
+    row.setBuiltAt(builtAt);
     row.store();
   }
 
   @Override
   public CompletableFuture<Void> indexGate(StargateNetwork network, Stargate gate) {
+    return replaceGate(network, gate, JooqStargateStore::builtAt);
+  }
+
+  @Override
+  public CompletableFuture<Void> buildGate(StargateNetwork network, Stargate gate) {
+    return replaceGate(network, gate, (tx, id) -> time.millis());
+  }
+
+  /** The stored build time, so finding a gate's sign again neither sets nor loses it. */
+  private static @Nullable Long builtAt(DSLContext tx, UUID id) {
+    return tx.select(MECHANICS_STARGATE_GATE.BUILT_AT)
+        .from(MECHANICS_STARGATE_GATE)
+        .where(MECHANICS_STARGATE_GATE.ID.eq(id.toString()))
+        .fetchOne(MECHANICS_STARGATE_GATE.BUILT_AT);
+  }
+
+  private CompletableFuture<Void> replaceGate(
+      StargateNetwork network, Stargate gate, BuildTime buildTime) {
     return database
         .write(dsl -> {
           dsl.transaction(configuration -> {
@@ -180,14 +204,20 @@ public final class JooqStargateStore implements StargateStore {
                   .set(MECHANICS_STARGATE_NETWORK.KIND, "public")
                   .execute();
             }
+            var builtAt = buildTime.of(tx, gate.id());
             tx.deleteFrom(MECHANICS_STARGATE_GATE)
                 .where(MECHANICS_STARGATE_GATE.ID.eq(gate.id().toString()))
                 .execute();
-            insertGate(tx, gate);
+            insertGate(tx, gate, builtAt);
           });
           return true;
         })
         .thenAccept(ignored -> {});
+  }
+
+  @FunctionalInterface
+  private interface BuildTime {
+    @Nullable Long of(DSLContext tx, UUID gate);
   }
 
   @Override

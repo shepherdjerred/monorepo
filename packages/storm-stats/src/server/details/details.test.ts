@@ -36,6 +36,7 @@ beforeEach(() => {
 function send(
   events: readonly IngestEvent[],
   playerSnapshots: typeof POPULATED.playerSnapshots = [],
+  domainSnapshots: typeof POPULATED.domainSnapshots = null,
 ): IngestBatchAck {
   return ingestBatchInTransaction(db, {
     schemaVersion: 3,
@@ -45,7 +46,7 @@ function send(
     events: [...events],
     playerSnapshots,
     serverSnapshot: null,
-    domainSnapshots: null,
+    domainSnapshots,
   });
 }
 
@@ -481,7 +482,11 @@ function tablesWith(playerUuid: string): string[] {
 
 describe("player reset", () => {
   test("removes one player everywhere and refuses what was seen before it", () => {
-    send(POPULATED.events, POPULATED.playerSnapshots);
+    send(
+      POPULATED.events,
+      POPULATED.playerSnapshots,
+      POPULATED.domainSnapshots,
+    );
     expect(tablesWith(ALICE)).toEqual(playerTables().map(({ name }) => name));
     send([reset(ALICE, "2026-12-09T15:00:00.000Z")]);
     expect(tablesWith(ALICE)).toEqual([]);

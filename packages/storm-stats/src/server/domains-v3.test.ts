@@ -50,7 +50,7 @@ import {
   ShopMarketItemSnapshotSchema,
   ShopMarketSnapshotSchema,
   ShopMerchantSnapshotSchema,
-  StargateNetworkSnapshotSchema,
+  IngestStargateNetworkSchema,
   SurvivalArenaProgressSchema,
   TOWN_KINDS,
   TownSummarySnapshotSchema,
@@ -87,6 +87,7 @@ import {
   ArenaRunCompletedEventSchema,
   ArenaRunPlayerSchema,
 } from "@shepherdjerred/storm-stats/shared/ingest/arena-runs.ts";
+import { GateOwnerSchema } from "@shepherdjerred/storm-stats/shared/ingest/gate-owners.ts";
 import { PlayerProfileResponseSchema } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import {
   PROTECTION_ACTIONS,
@@ -265,8 +266,11 @@ test("schemaVersion 3 Zod schemas match contracts/ingest-v1.json 1-to-1", () => 
   expect(Object.keys(CreativePlotSnapshotSchema.shape)).toEqual(
     INGEST_CONTRACT.creativePlotFields,
   );
-  expect(Object.keys(StargateNetworkSnapshotSchema.shape)).toEqual(
+  expect(Object.keys(IngestStargateNetworkSchema.shape)).toEqual(
     INGEST_CONTRACT.stargateNetworkFields,
+  );
+  expect(Object.keys(GateOwnerSchema.shape)).toEqual(
+    INGEST_CONTRACT.gateOwnerFields,
   );
   expect(Object.keys(RwfBotSnapshotSchema.shape)).toEqual(
     INGEST_CONTRACT.rwfBotFields,

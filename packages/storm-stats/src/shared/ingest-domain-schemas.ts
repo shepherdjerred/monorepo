@@ -8,6 +8,7 @@ import {
   NonNegativeMsSchema,
   PlayerUuidSchema,
 } from "./contract.ts";
+import { GateOwnersSchema } from "./ingest/gate-owners.ts";
 import { SeasonalSnapshotSchema } from "./ingest/seasonal-schemas.ts";
 import {
   simulationCapFields,
@@ -354,6 +355,12 @@ export type StargateNetworkSnapshot = z.infer<
   typeof StargateNetworkSnapshotSchema
 >;
 
+/** What the game sends. The public schema above must not carry gate owners. */
+export const IngestStargateNetworkSchema = StargateNetworkSnapshotSchema.extend(
+  { gateOwners: GateOwnersSchema.optional() },
+);
+export type IngestStargateNetwork = z.infer<typeof IngestStargateNetworkSchema>;
+
 export const RwfBotSnapshotSchema = z.strictObject({
   personalityId: z.string().min(1).max(64),
   displayName: BoundedNameSchema,
@@ -385,7 +392,7 @@ export const DomainSnapshotsSchema = z.strictObject({
   capturedAt: IsoTimestampSchema,
   shopMarket: ShopMarketSnapshotSchema.nullable(),
   creativePlots: z.array(CreativePlotSnapshotSchema).max(500).nullable(),
-  stargateNetworks: z.array(StargateNetworkSnapshotSchema).max(200).nullable(),
+  stargateNetworks: z.array(IngestStargateNetworkSchema).max(200).nullable(),
   rwfBots: z.array(RwfBotSnapshotSchema).max(100).nullable(),
   rwfMaps: z.array(RwfMapSnapshotSchema).max(100).nullable(),
   seasonal: SeasonalSnapshotSchema.nullish(),

@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateFrame;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateNetwork;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -26,6 +27,8 @@ final class JooqStargateStoreTest {
   private static final UUID NETWORK = new UUID(0, 3);
   private static final UUID GATE = new UUID(0, 4);
   private static final UUID WORLD = new UUID(0, 5);
+  private Instant now = Instant.parse("2026-12-20T12:00:00Z");
+
   @TempDir Path directory;
   private StormDatabase database;
   private JooqStargateStore store;
@@ -34,7 +37,7 @@ final class JooqStargateStoreTest {
   void open() {
     database = StormDatabase.open(directory.resolve("test.db"));
     database.migrate("mechanics", getClass().getClassLoader());
-    store = new JooqStargateStore(database);
+    store = new JooqStargateStore(database, () -> now);
   }
 
   @AfterEach
@@ -62,7 +65,7 @@ final class JooqStargateStoreTest {
     database.close();
     database = StormDatabase.open(directory.resolve("test.db"));
     database.migrate("mechanics", getClass().getClassLoader());
-    store = new JooqStargateStore(database);
+    store = new JooqStargateStore(database, () -> now);
     assertThat(store.load().get().networks()).containsExactly(network);
     assertThat(store.load().get().gates()).containsExactly(gate);
     store.replaceInvitations(NETWORK, Set.of()).get();
@@ -79,9 +82,12 @@ final class JooqStargateStoreTest {
     try (var legacy = StormDatabase.open(directory.resolve("legacy.db"))) {
       for (var name :
           java.util.List.of(
-              "V1__stargates.sql", "V2__stargate_shape.sql", "V3__stargate_fixed.sql"))
-        applySql(legacy, name);
-      var previous = new JooqStargateStore(legacy);
+              "V1__stargates.sql",
+              "V2__stargate_shape.sql",
+              "V3__stargate_fixed.sql",
+              // Today's store writes this column. V4 rebuilds the table without it.
+              "V6__gate_build_times.sql")) applySql(legacy, name);
+      var previous = new JooqStargateStore(legacy, () -> now);
       var network =
           new StargateNetwork(NETWORK, "Friends", new NetworkAccess.Private(OWNER, Set.of(GUEST)));
       var old =
@@ -98,6 +104,7 @@ final class JooqStargateStoreTest {
       previous.createNetwork(network).get();
       previous.createGate(old).get();
       applySql(legacy, "V4__legacy_circle_controls.sql");
+      applySql(legacy, "V6__gate_build_times.sql");
       assertThat(previous.load().get().networks()).containsExactly(network);
       assertThat(previous.load().get().gates()).containsExactly(old);
       var restored =

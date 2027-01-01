@@ -58,6 +58,7 @@ export function registerIngestCapabilities(
         connectionDiagnostics: true,
         gameCounters: true,
         details: true,
+        gateOwners: true,
         arenaRunDetails: true,
         townVisits: true,
         sharedPlay: true,

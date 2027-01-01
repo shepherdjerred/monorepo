@@ -1263,7 +1263,6 @@
     "packages/storm-stats/src/server/queries/player-domains.ts": 459,
     "packages/storm-stats/src/server/queries/players.ts": 439,
     "packages/storm-stats/src/server/queries/staff.ts": 474,
-    "packages/storm-stats/src/server/schema-domains-ddl.ts": 401,
     "packages/storm-stats/src/server/schema.ts": 447,
     "packages/storm-stats/src/shared/contract.ts": 430,
     "packages/storm-theme/src/effects-sprites.ts": 427,

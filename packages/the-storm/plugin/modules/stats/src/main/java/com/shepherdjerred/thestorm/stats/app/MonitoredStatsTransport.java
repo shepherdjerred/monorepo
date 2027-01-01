@@ -71,6 +71,11 @@ public final class MonitoredStatsTransport implements StatsTransport {
   }
 
   @Override
+  public CompletableFuture<Boolean> supportsGateOwners() {
+    return delegate.supportsGateOwners();
+  }
+
+  @Override
   public void close() {
     closed = true;
     delegate.close();

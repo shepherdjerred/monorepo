@@ -137,8 +137,6 @@ final class IngestContractTest {
     assertRecordMatches(contract.required("shopMerchantFields"), StatsWire.ShopMerchant.class);
     assertRecordMatches(
         contract.required("creativePlotFields"), StatsWire.CreativePlotSnapshot.class);
-    assertRecordMatches(
-        contract.required("stargateNetworkFields"), StatsWire.StargateNetworkSnapshot.class);
     assertRecordMatches(contract.required("rwfBotFields"), StatsWire.RwfBotSnapshot.class);
     assertRecordMatches(contract.required("rwfMapFields"), StatsWire.RwfMapSnapshot.class);
     assertRecordMatches(contract.required("rwfMatchPlayerFields"), StatsWire.RwfMatchPlayer.class);
@@ -621,7 +619,7 @@ final class IngestContractTest {
     var creativePlot =
         new StatsWire.CreativePlotSnapshot(
             1, -2, id, "Alice", "Citadel", "Castle build", "PLAINS", 128, -256, 4.8, 5, 2);
-    var stargate = new StatsWire.StargateNetworkSnapshot("Central", "town", "Alice", "Spawn", 3);
+    var stargate = IngestSampleBatches.stargate();
     var rwfBot = new StatsWire.RwfBotSnapshot("vex", "Vex", 20, 11, 45, 38, 6, 4, 26.5, 4.2);
     var rwfMap = new StatsWire.RwfMapSnapshot("dust", 15, 8, 6, 1, 210_000L, 140, 18, 9);
     var domainSnapshots =

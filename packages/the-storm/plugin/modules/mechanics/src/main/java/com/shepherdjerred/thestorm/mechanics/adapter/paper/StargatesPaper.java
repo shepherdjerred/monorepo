@@ -80,7 +80,8 @@ public final class StargatesPaper {
   public static StargatesPaper start(
       ModuleContext context, StargateConfig config, @Nullable FlagsStargatesGate rollout) {
     var enabled = new AtomicBoolean(false);
-    var storage = new WorldStargateStore(context, new JooqStargateStore(context.database()));
+    var storage =
+        new WorldStargateStore(context, new JooqStargateStore(context.database(), context.time()));
     var book = new StargateBook(storage, context.scheduler().mainThread());
     storage.attach(book);
     var access =

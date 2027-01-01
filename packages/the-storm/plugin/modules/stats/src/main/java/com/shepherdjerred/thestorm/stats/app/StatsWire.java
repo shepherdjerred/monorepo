@@ -711,13 +711,6 @@ public final class StatsWire {
       int ratingCount,
       int trustedCount) {}
 
-  public record StargateNetworkSnapshot(
-      String name,
-      String kind,
-      @Nullable String ownerName,
-      @Nullable String townName,
-      int gateCount) {}
-
   public record RwfBotSnapshot(
       String personalityId,
       String displayName,
@@ -745,7 +738,7 @@ public final class StatsWire {
       String capturedAt,
       @Nullable ShopMarketSnapshot shopMarket,
       List<CreativePlotSnapshot> creativePlots,
-      List<StargateNetworkSnapshot> stargateNetworks,
+      List<GateWire.Network> stargateNetworks,
       List<RwfBotSnapshot> rwfBots,
       List<RwfMapSnapshot> rwfMaps,
       @Nullable Snapshot seasonal) {
