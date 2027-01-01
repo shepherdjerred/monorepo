@@ -1353,13 +1353,21 @@ marker on each LiveMap view of that world and redraws it whenever BlueMap starts
 The first listed world, `frontier`, is the default random-teleport landing.
 `/worlds` and the main-spawn hub (`travel.yml`) reach every survival world.
 
-The survival overworlds share one Nether. A player who enters it from a
-configured survival overworld by a portal or ender pearl leaves for that world.
-After any other arrival (a command, Stargate or arena return) they leave for the
-overworld they spent the most time in recently, or the first listed world if
-they have no history. The world module samples that time each minute outside
-arena fights; older time counts half after ten more hours of play. All of it is
-player data, so it survives disconnects and restarts.
+The survival overworlds share one Nether. A completed player trip into the
+Nether links the arrival portal to the source survival world. Each Nether
+portal keeps its own links across restarts. If a portal links to several
+worlds, a player or their pearl follows the player's preferred world when it
+is linked. Items and mobs prefer the original overworld when it is linked.
+The first linked world in configuration order is used when the preferred
+world has no link at that portal.
+
+A player's preferred world is the survival world they entered from by portal
+or ender pearl. After a command, Stargate or arena trip, it is the world they
+spent the most time in recently, or the first listed world if they have no
+history. The world module samples that time each minute outside arena fights.
+Older time counts half after ten more hours of play. An unlinked portal uses
+the player's preference or vanilla routing for other travellers. Use
+`/worlds` to return directly to the desired survival world if needed.
 
 A Nether portal exit searches for or creates a portal in the return world using
 Paper's normal coordinate scaling, so travelling across the Nether still moves
