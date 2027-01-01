@@ -90,7 +90,17 @@ owning package's Prisma CLI. It runs `prisma format --check` and
 Run `prisma format` in that package to fix formatting. CI still checks all
 schemas with `bun run check-prisma-schemas`.
 
-Prisma does not run a PostgreSQL migration in a transaction. Without one,
+How to write a PostgreSQL migration depends on what applies it in production:
+
+- **`@shepherdjerred/prisma-migrator`**, if the package depends on it in its
+  `package.json`. It also applies `incidents` and `security`, through
+  `alert-dashboard`.
+- **The Prisma CLI** (`prisma migrate deploy`) for Scout and Support.
+
+The `migrate:deploy` package script always uses the Prisma CLI, so it does not
+tell you which one production uses.
+
+**With the Prisma CLI**, a migration does not run in a transaction. Without one,
 `SET LOCAL lock_timeout` does nothing and a failure leaves the earlier
 statements applied. Open a transaction in each new migration:
 
@@ -105,12 +115,23 @@ COMMIT;
 `check-prisma-schemas` accepts exactly this form: a plain `BEGIN;` before every
 other statement, a plain `COMMIT;` after them, and no other transaction command.
 The other rules still apply inside it. `CREATE INDEX CONCURRENTLY` cannot run in
-a transaction, so give it a migration of its own without one. Never edit a
-migration that has been applied; its checksum would change.
+a transaction, so give it a migration of its own without one.
 
-If such a migration fails, nothing of it stays applied, but Prisma only reports
-"current transaction is aborted". The real error is in the PostgreSQL log. Later
-deploys still stop with P3009 until you run
+If a migration in this form fails, nothing of it stays applied, but the CLI only
+reports "current transaction is aborted". The real error is in the PostgreSQL
+log.
+
+**With prisma-migrator**, each migration already runs in a transaction, so
+`SET LOCAL` works and a failure leaves nothing applied. `BEGIN` and `COMMIT` are
+not needed. The error it reports is the real one.
+
+`CREATE INDEX CONCURRENTLY` always fails with prisma-migrator, even in a
+migration of its own: "cannot run inside a transaction block". Nothing catches
+this before the deploy: `check-prisma-schemas` has no rule for it, and
+`migrate:deploy` and the integration tests use the Prisma CLI, where it works.
+
+**With either**, never edit a migration that has been applied; its checksum
+would change. After a failed migration, later deploys stop until you run
 `prisma migrate resolve --rolled-back <migration>`.
 
 On Linux and macOS, changes to shell or fish files also run `bun run shfmt`.
