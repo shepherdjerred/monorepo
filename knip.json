@@ -486,12 +486,8 @@
         "src/*-stub.ts"
       ],
       "project": ["src/**/*.{ts,tsx,astro,css,mdx}"],
-      // astro-icon loads the icon sets by name; astro.config.mjs aliases resvg to a browser stub.
-      "ignoreDependencies": [
-        "@iconify-json/heroicons",
-        "@iconify-json/simple-icons",
-        "@resvg/resvg-js"
-      ]
+      // astro.config.mjs aliases resvg to a browser stub.
+      "ignoreDependencies": ["@resvg/resvg-js"]
     },
     "packages/scout-for-lol/packages/docs-site": {
       // check-architecture loads this config by filename from the package root.

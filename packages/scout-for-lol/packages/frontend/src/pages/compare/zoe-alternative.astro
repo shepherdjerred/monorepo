@@ -1,22 +1,23 @@
 ---
+import "#src/styles/public.css";
+import "#src/styles/public-pages.css";
+import "#src/styles/landing.css";
 import Layout from "#src/layouts/Layout.astro";
 import Navbar from "#src/components/layout/Navbar.astro";
 import Footer from "#src/components/layout/Footer.astro";
-import Hero from "#src/components/marketing/Hero.astro";
-import SectionHeader from "#src/components/layout/SectionHeader.astro";
-import FeatureGrid from "#src/components/marketing/FeatureGrid.astro";
-import FeatureCard from "#src/components/marketing/FeatureCard.astro";
-import ProcessStep from "#src/components/marketing/ProcessStep.astro";
-import FaqSection from "#src/components/marketing/FaqSection.astro";
-import CTA from "#src/components/marketing/CTA.astro";
+import {
+  LandingFeatures,
+  LandingHero,
+  LandingOffer,
+  LandingQuestions,
+  LandingShot,
+  LandingSteps,
+} from "#src/components/public/landing.tsx";
 import { buildFaqPageSchema } from "#src/lib/faq-schema.ts";
 import { getGeneratedScoutShowcaseAssetSrc } from "#src/data/scout-showcase.ts";
 import { loadShowcaseVariantManifest } from "#src/data/scout-showcase-variant-manifest.ts";
 import { showcaseSrcSet } from "#src/data/scout-showcase-variants.ts";
-import {
-  APP_LOGIN_URL,
-  GET_STARTED_CLICK_EVENT,
-} from "#src/lib/marketing-constants.ts";
+import { APP_LOGIN_URL } from "#src/lib/marketing-constants.ts";
 
 const postmatchImg = getGeneratedScoutShowcaseAssetSrc(
   "ranked-solo-1-postmatch",
@@ -106,6 +107,53 @@ const faqs = [
 ] as const;
 
 const faqSchema = buildFaqPageSchema(faqs);
+const features = [
+  {
+    title: "Automatic Friend Discovery",
+    description:
+      "Add one Riot ID and let Scout suggest frequent duo partners and teammates from recent games so onboarding takes a minute instead of an evening.",
+  },
+  {
+    title: "Clean Post-Match Visual Cards",
+    description:
+      "Every finished game becomes a high-resolution scoreboard card with builds, damage share, gold, ranks, and LP changes — readable at a glance on desktop or mobile.",
+  },
+  {
+    title: "Web + Discord Setup",
+    description:
+      "Use quick slash commands like /track in Discord or open the web dashboard to organize players, alt accounts, channels, and permissions without memorizing command syntax.",
+  },
+  {
+    title: "Queue Filters (Exclude ARAM)",
+    description:
+      "Keep your main channel focused on Ranked Solo/Duo, Ranked Flex, or Clash by filtering out ARAM — or route casual modes to their own channel.",
+  },
+  {
+    title: "Weekly Summaries & Competitions",
+    description:
+      "Schedule recurring weekly server digests and run climb competitions with automatic standings updates.",
+  },
+  {
+    title: "Explore AI Q&A & Riot Privacy Opt-Out",
+    description:
+      "Ask natural-language questions across your server’s match history with Explore and /scout ask, backed by built-in Riot privacy opt-out controls.",
+  },
+] as const;
+
+const steps = [
+  {
+    title: "Add Scout to a test channel",
+    text: "Sign in with Discord and add Scout without removing your existing bots. Point it at any channel you choose.",
+  },
+  {
+    title: "Import your squad automatically",
+    text: "Enter one Riot ID and accept the teammate suggestions Scout finds from recent matches.",
+  },
+  {
+    title: "Tune queues & recaps",
+    text: "Filter out ARAM if you only want Ranked/Clash, turn on weekly summaries, and try /scout ask on your first recorded games.",
+  },
+] as const;
 ---
 
 <Layout
@@ -113,49 +161,43 @@ const faqSchema = buildFaqPageSchema(faqs);
   description="Looking for a Zoe Discord bot alternative? Compare Scout’s automatic teammate discovery, visual post-match cards, queue filters, web setup, weekly recaps, and Explore AI Q&A."
   jsonLd={faqSchema}
 >
-  <div class="bg-scout-surface">
+  <div class="public-page">
     <Navbar />
-    <main id="main" tabindex="-1">
-      <Hero
-        title="A visual alternative to Zoe."
-        subtitle="Rendered post-match scoreboards, automatic friend discovery, queue filters, and a clean web dashboard — free for your server."
-        imageSrc={postmatchImg}
-        imageSrcSet={postmatchSrcSet}
-        showGradient={true}
-        size="home"
-        ctaButtons={[
-          {
-            text: "Try Scout Free",
-            href: APP_LOGIN_URL,
-            variant: "primary",
-            trackingEvent: GET_STARTED_CLICK_EVENT,
-            trackingLocation: "zoe_compare_hero",
-          },
-          {
-            text: "See all features",
-            href: "/league-of-legends-discord-bot/",
-            variant: "secondary",
-          },
-        ]}
-      />
+    <main id="main" tabindex="-1" class="public-main">
+      <div class="public-wrap">
+        <LandingHero
+          title="A visual alternative to Zoe."
+          lead="Rendered post-match scoreboards, automatic friend discovery, queue filters, and a clean web dashboard — free for your server."
+          actions={[
+            {
+              text: "Try Scout Free",
+              href: APP_LOGIN_URL,
+              location: "zoe_compare_hero",
+            },
+            {
+              text: "See all features",
+              href: "/league-of-legends-discord-bot/",
+            },
+          ]}
+        />
+        <LandingShot
+          picture={{
+            src: postmatchImg,
+            srcSet: postmatchSrcSet,
+            alt: "Scout match recap with player builds, ranks, and team stats",
+          }}
+        />
 
-      <!-- Side-by-side comparison table -->
-      <section
-        aria-labelledby="comparison-heading"
-        class="border-y border-scout-border bg-scout-raised py-20 sm:py-28"
-      >
-        <div class="mx-auto max-w-6xl px-6 lg:px-8">
-          <div class="mx-auto max-w-3xl text-center">
-            <p class="text-xs font-semibold uppercase tracking-wider text-scout-brand">
-              Honest Comparison
-            </p>
-            <h2
-              id="comparison-heading"
-              class="mt-2 text-pretty text-3xl font-semibold tracking-tight text-scout-ink sm:text-4xl"
-            >
+        <section
+          aria-labelledby="comparison-heading"
+          class="scout-soft-panel scout-soft-panel--panel"
+        >
+          <div class="landing-head">
+            <p class="landing-kicker">Honest Comparison</p>
+            <h2 id="comparison-heading" class="landing-heading">
               Scout for LoL vs Zoe at a glance
             </h2>
-            <p class="mt-4 text-base text-scout-subtle">
+            <p class="public-quiet">
               Both bots help League servers follow friends’ matches in Discord.
               The biggest difference is workflow and output: Scout pairs a fast
               web dashboard with rendered scoreboard cards, granular queue
@@ -167,176 +209,74 @@ const faqSchema = buildFaqPageSchema(faqs);
             tabindex="0"
             role="region"
             aria-labelledby="comparison-table-caption"
-            class="scout-compare-wrapper mt-12 rounded-xl border border-scout-border bg-scout-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-scout-focus"
+            class="scout-compare-wrapper"
           >
-            <table class="scout-compare-table w-full text-left text-sm">
+            <table class="scout-compare-table">
               <caption id="comparison-table-caption" class="sr-only">
                 Feature comparison between Scout for LoL and Zoe Discord bot
               </caption>
               <thead>
                 <tr>
-                  <th
-                    scope="col"
-                    class="border-b border-scout-border bg-scout-raised px-5 py-4 font-semibold text-scout-ink"
-                  >
-                    Capability
-                  </th>
-                  <th
-                    scope="col"
-                    class="border-b border-scout-border bg-scout-raised px-5 py-4 font-semibold text-scout-brand"
-                  >
+                  <th scope="col">Capability</th>
+                  <th scope="col" class="scout-compare-table__scout">
                     Scout for LoL
                   </th>
-                  <th
-                    scope="col"
-                    class="border-b border-scout-border bg-scout-raised px-5 py-4 font-semibold text-scout-ink"
-                  >
-                    Zoe (classic slash-command approach)
-                  </th>
+                  <th scope="col">Zoe (classic slash-command approach)</th>
                 </tr>
               </thead>
               <tbody>
                 {comparisonRows.map((row) => (
-                  <tr class="border-b border-scout-border last:border-b-0">
-                    <th
-                      scope="row"
-                      class="px-5 py-4 align-top font-semibold text-scout-ink"
-                    >
-                      {row.feature}
-                    </th>
-                    <td class="px-5 py-4 align-top text-scout-ink">
-                      {row.scout}
-                    </td>
-                    <td class="px-5 py-4 align-top text-scout-subtle">
-                      {row.zoe}
-                    </td>
+                  <tr>
+                    <th scope="row">{row.feature}</th>
+                    <td>{row.scout}</td>
+                    <td class="scout-compare-table__zoe">{row.zoe}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-          <p class="mt-4 text-center text-xs text-scout-subtle">
+          <p class="public-quiet scout-compare-note">
             Note: Third-party bots update over time. This table highlights
             Scout’s core design choices and typical differences rather than
             claiming an exhaustive audit of every Zoe command or tier.
           </p>
-        </div>
-      </section>
+        </section>
 
-      <!-- Concrete strengths -->
-      <section aria-labelledby="why-scout-heading" class="py-20 sm:py-28">
-        <div class="mx-auto max-w-7xl px-6 lg:px-8">
-          <SectionHeader
-            id="why-scout-heading"
-            badge="Where Scout Shines"
-            title="Built for servers that want cleaner recaps and less admin work"
-            subtitle="Everything below works out of the box across all 11 Riot regions — EUW, EUNE, NA, KR, BR, LAS, LAN, OCE, JP, SG, and RU."
-          />
-          <FeatureGrid>
-            <FeatureCard
-              icon="heroicons:user-plus"
-              title="Automatic Friend Discovery"
-              description="Add one Riot ID and let Scout suggest frequent duo partners and teammates from recent games so onboarding takes a minute instead of an evening."
-            />
-            <FeatureCard
-              icon="heroicons:photo"
-              title="Clean Post-Match Visual Cards"
-              description="Every finished game becomes a high-resolution scoreboard card with builds, damage share, gold, ranks, and LP changes — readable at a glance on desktop or mobile."
-            />
-            <FeatureCard
-              icon="heroicons:computer-desktop"
-              title="Web + Discord Setup"
-              description="Use quick slash commands like /track in Discord or open the web dashboard to organize players, alt accounts, channels, and permissions without memorizing command syntax."
-            />
-            <FeatureCard
-              icon="heroicons:funnel"
-              title="Queue Filters (Exclude ARAM)"
-              description="Keep your main channel focused on Ranked Solo/Duo, Ranked Flex, or Clash by filtering out ARAM — or route casual modes to their own channel."
-            />
-            <FeatureCard
-              icon="heroicons:calendar-days"
-              title="Weekly Summaries & Competitions"
-              description="Schedule recurring weekly server digests and run climb competitions with automatic standings updates."
-            />
-            <FeatureCard
-              icon="heroicons:sparkles"
-              title="Explore AI Q&A & Riot Privacy Opt-Out"
-              description="Ask natural-language questions across your server’s match history with Explore and /scout ask, backed by built-in Riot privacy opt-out controls."
-            />
-          </FeatureGrid>
-        </div>
-      </section>
-
-      <!-- Migration steps -->
-      <section
-        aria-labelledby="switch-steps-heading"
-        class="bg-scout-raised py-20 sm:py-28"
-      >
-        <div class="mx-auto max-w-7xl px-6 lg:px-8">
-          <div class="mx-auto max-w-2xl text-center">
-            <p class="text-xs font-semibold uppercase tracking-wider text-scout-brand">
-              Zero-Friction Switch
-            </p>
-            <h2
-              id="switch-steps-heading"
-              class="mt-2 text-pretty text-3xl font-semibold tracking-tight text-scout-ink sm:text-4xl"
-            >
-              Try Scout alongside Zoe with zero disruption
-            </h2>
-          </div>
-
-          <div class="mx-auto mt-16 max-w-5xl">
-            <div class="grid grid-cols-1 gap-x-8 gap-y-12 lg:grid-cols-3">
-              <ProcessStep number={1} title="Add Scout to a test channel">
-                <p class="text-scout-subtle">
-                  Sign in with Discord and add Scout without removing your
-                  existing bots. Point it at any channel you choose.
-                </p>
-              </ProcessStep>
-              <ProcessStep number={2} title="Import your squad automatically">
-                <p class="text-scout-subtle">
-                  Enter one Riot ID and accept the teammate suggestions Scout
-                  finds from recent matches.
-                </p>
-              </ProcessStep>
-              <ProcessStep number={3} title="Tune queues & recaps">
-                <p class="text-scout-subtle">
-                  Filter out ARAM if you only want Ranked/Clash, turn on weekly
-                  summaries, and try /scout ask on your first recorded games.
-                </p>
-              </ProcessStep>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <FaqSection
-        id="compare-faq-heading"
-        heading="Switching questions, answered"
-        faqs={faqs}
-        surface="surface"
-      />
-
-      <CTA
-        variant="indigo"
-        title="Ready to try Scout in your Discord server?"
-        description="Add Scout for free, find your friends automatically, and see your next match recap right in Discord."
-        buttons={[
-          {
-            text: "Get Started",
-            href: APP_LOGIN_URL,
-            variant: "primary",
-            trackingEvent: GET_STARTED_CLICK_EVENT,
-            trackingLocation: "zoe_compare_final_cta",
-          },
-          {
-            text: "Read the Getting Started guide",
-            href: "/getting-started/",
-            variant: "secondary",
-          },
-        ]}
-      />
+        <LandingFeatures
+          id="why-scout-heading"
+          kicker="Where Scout Shines"
+          title="Built for servers that want cleaner recaps and less admin work"
+          text="Everything below works out of the box across all 11 Riot regions — EUW, EUNE, NA, KR, BR, LAS, LAN, OCE, JP, SG, and RU."
+          features={features}
+        />
+        <LandingSteps
+          id="switch-steps-heading"
+          kicker="Zero-Friction Switch"
+          title="Try Scout alongside Zoe with zero disruption"
+          steps={steps}
+        />
+        <LandingQuestions
+          id="compare-faq-heading"
+          title="Switching questions, answered"
+          faqs={faqs}
+        />
+        <LandingOffer
+          title="Ready to try Scout in your Discord server?"
+          text="Add Scout for free, find your friends automatically, and see your next match recap right in Discord."
+          actions={[
+            {
+              text: "Get Started",
+              href: APP_LOGIN_URL,
+              location: "zoe_compare_final_cta",
+            },
+            {
+              text: "Read the Getting Started guide",
+              href: "/getting-started/",
+            },
+          ]}
+        />
+      </div>
     </main>
     <Footer />
   </div>
@@ -349,11 +289,43 @@ const faqSchema = buildFaqPageSchema(faqs);
     container-type: inline-size;
   }
 
+  .scout-compare-wrapper {
+    margin-block-start: 1.5rem;
+  }
+
   .scout-compare-table {
+    width: 100%;
     border-collapse: separate;
     border-spacing: 0;
+    font-size: 15px;
+    text-align: start;
     --label-2: "Scout for LoL";
     --label-3: "Zoe (classic slash-command approach)";
+  }
+
+  .scout-compare-table th,
+  .scout-compare-table td {
+    padding: 0.875rem 1rem;
+    border-block-end: 1px solid var(--scout-color-border);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .scout-compare-table thead th {
+    background: var(--scout-color-surface);
+  }
+
+  .scout-compare-table__scout {
+    color: var(--scout-color-primary);
+  }
+
+  .scout-compare-table__zoe {
+    color: var(--scout-color-text-muted);
+  }
+
+  .scout-compare-note {
+    font-size: 15px;
+    text-align: center;
   }
 
   .scout-compare-table thead {

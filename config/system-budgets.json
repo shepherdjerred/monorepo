@@ -746,16 +746,16 @@
     "packages/scout-for-lol/packages/frontend": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 6365,
-        "modules": 60,
-        "transitivePairs": 87,
-        "edgesPerModule": 1.08,
-        "exports": 237,
+        "sourceLines": 6568,
+        "modules": 59,
+        "transitivePairs": 91,
+        "edgesPerModule": 1.17,
+        "exports": 240,
         "entryPoints": 0,
         "versionedIds": 7,
         "workspaceDeps": 8
       },
-      "reason": "Requirement: the approved what's new, getting started and support screens of the Scout redesign. Existing module: Header.astro and InfoBox.astro drew these pages' headings and callouts and are not reused, because they are Astro-only markup in the old look that cannot hold the design-system panels and art; page-hero.tsx and Panel replace them, and the homepage's install panel is moved, not copied. Deleted in exchange: Header.astro and InfoBox.astro."
+      "reason": "Requirement: the approved league bot page and Zoe comparison of the Scout redesign. Existing module: the Astro marketing components (Hero, Card, CTA, FaqSection and the rest) did this job and are not reused, because they are the old look; one landing.tsx composes the design-system Panel, Fold and art for both pages. PageHero (what's new, support) is not reused for their hero: it is a title over the contour map, while these screens need the sky art, a lead and tracked actions; HomeHero carries the homepage's own copy. Deleted in exchange: twelve marketing and layout .astro components, colors.ts and utils.ts."
     },
     "packages/scout-for-lol/packages/report": {
       "mode": "growing",

@@ -1,0 +1,104 @@
+/* The landing pages and the legal pages. The frame is in public.css. */
+
+.landing-hero__title {
+  font: 700 48px/1.1 var(--scout-font-display);
+  text-wrap: balance;
+}
+
+.landing-hero__lead {
+  font-size: 19px;
+}
+
+.landing-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.landing-head {
+  max-width: 44rem;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.landing-kicker {
+  color: var(--scout-color-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.landing-heading {
+  font: 700 32px/1.2 var(--scout-font-display);
+  text-wrap: balance;
+}
+
+.landing-grid,
+.landing-pair {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.landing-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.landing-term {
+  font: 700 19px/1.25 var(--scout-font-display);
+}
+
+.landing-picture {
+  width: 100%;
+  height: auto;
+  border-radius: var(--scout-radius-large);
+}
+
+.landing-shot figcaption {
+  font-size: 15px;
+}
+
+.landing-regions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.landing-regions ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--scout-color-text-muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.landing-questions .scout-fold {
+  margin-top: 8px;
+}
+
+.landing-questions .scout-fold__body {
+  color: var(--scout-color-text-muted);
+}
+
+@media (max-width: 900px) {
+  .landing-grid,
+  .landing-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-hero__title {
+    font-size: 36px;
+  }
+
+  .landing-heading {
+    font-size: 26px;
+  }
+}
+
+.legal-wrap {
+  max-width: 880px;
+}
