@@ -11,7 +11,6 @@ duel:
     random: "Random"
   teams: "Red • {red}    Blue • {blue}"
   empty: "open"
-  fair: "matching Fair kits"
   fair_kit_only: "Choose Fair gear to select a preset kit."
   kit:
     sword: "Sword"
