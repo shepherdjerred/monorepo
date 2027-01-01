@@ -6,6 +6,7 @@ import type { AccountRouter } from "#account/server/rpc.ts";
 type Outputs = inferRouterOutputs<AccountRouter>;
 export type Session = NonNullable<Outputs["session"]>;
 export type Settings = Outputs["settings"];
+export type SaveResult = Outputs["saveSettings"][number];
 
 export const trpcClient = createTRPCClient({
   router: routerType<AccountRouter>(),

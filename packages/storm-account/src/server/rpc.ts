@@ -5,6 +5,11 @@ import { accepts, webCategories, webSettings } from "./catalog.ts";
 import type { ChangeQueue } from "./change-queue.ts";
 import type { Connections, Exchange } from "./connections.ts";
 
+/** Whether something broke. tRPC wraps that; our own refusals wrap nothing. */
+export function isUnexpected({ code, cause }: TRPCError): boolean {
+  return code === "INTERNAL_SERVER_ERROR" && cause !== undefined;
+}
+
 const rpc = initTRPC
   .context<{
     playerId: string | null;
@@ -12,7 +17,14 @@ const rpc = initTRPC
     connections: Connections;
     exchange: Exchange;
   }>()
-  .create({ isDev: false });
+  .create({
+    isDev: false,
+    // Its own words could name a table or a file. The server reports them.
+    errorFormatter: ({ shape, error }) =>
+      isUnexpected(error)
+        ? { ...shape, message: "Something went wrong. Try again." }
+        : shape,
+  });
 const signedIn = rpc.procedure.use(({ ctx, next }) => {
   if (ctx.playerId === null) throw new TRPCError({ code: "UNAUTHORIZED" });
   return next({ ctx: { ...ctx, playerId: ctx.playerId } });
@@ -26,6 +38,39 @@ const ConnectionInput = z.strictObject({
 function requirePlayer(session: string, requested: string): void {
   if (session !== requested) throw new TRPCError({ code: "UNAUTHORIZED" });
 }
+
+type RequestResult =
+  | { status: "sent"; id: string }
+  | { status: "refused"; code: "BAD_REQUEST" | "CONFLICT"; reason: string };
+
+/** Queues one change for the game, unless it can't be made. */
+function request(
+  queue: ChangeQueue,
+  playerId: string,
+  change: NewChange,
+): RequestResult {
+  const definition = webSettings.get(change.key);
+  if (definition === undefined || !accepts(definition, change.value))
+    return {
+      status: "refused",
+      code: "BAD_REQUEST",
+      reason: "Choose a valid value for this setting.",
+    };
+  const id = queue.store.enqueue(playerId, change);
+  return id === null
+    ? {
+        status: "refused",
+        code: "CONFLICT",
+        reason:
+          "This setting is unavailable. Check your settings in Minecraft.",
+      }
+    : { status: "sent", id };
+}
+
+/** What became of one change in a save. */
+type SaveResult =
+  | { key: string; status: "sent"; id: string }
+  | { key: string; status: "refused"; reason: string };
 
 export const accountRouter = rpc.router({
   session: rpc.procedure.query(({ ctx }) => {
@@ -51,23 +96,44 @@ export const accountRouter = rpc.router({
     .input(NewChange.extend({ playerId: PlayerId }))
     .mutation(({ ctx, input }) => {
       requirePlayer(ctx.playerId, input.playerId);
-      const definition = webSettings.get(input.key);
-      if (definition === undefined || !accepts(definition, input.value)) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Choose a valid value for this setting.",
-        });
-      }
-      const id = ctx.queue.store.enqueue(ctx.playerId, input);
-      if (id === null) {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message:
-            "This setting is unavailable. Check your settings in Minecraft.",
-        });
-      }
+      const result = request(ctx.queue, ctx.playerId, input);
+      if (result.status === "refused")
+        throw new TRPCError({ code: result.code, message: result.reason });
+      const { id } = result;
       ctx.queue.wake();
       return { id };
+    }),
+  /**
+   * Asks for several changes at once. A refused one says why, and the others
+   * still go to the game. If saving breaks, none of them does.
+   */
+  saveSettings: signedIn
+    .input(
+      z.strictObject({
+        playerId: PlayerId,
+        changes: z
+          .array(NewChange)
+          .min(1)
+          .max(webSettings.size)
+          .refine(
+            (changes) =>
+              new Set(changes.map(({ key }) => key)).size === changes.length,
+            "Change each setting once.",
+          ),
+      }),
+    )
+    .mutation(({ ctx, input }): SaveResult[] => {
+      requirePlayer(ctx.playerId, input.playerId);
+      const results = ctx.queue.store.together(() =>
+        input.changes.map((change): SaveResult => {
+          const result = request(ctx.queue, ctx.playerId, change);
+          return result.status === "sent"
+            ? { key: change.key, status: "sent", id: result.id }
+            : { key: change.key, status: "refused", reason: result.reason };
+        }),
+      );
+      ctx.queue.wake();
+      return results;
     }),
 });
 

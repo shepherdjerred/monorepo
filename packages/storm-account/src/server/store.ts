@@ -236,6 +236,11 @@ export class AccountStore {
     );
   }
 
+  /** Keeps everything `act` writes, or nothing if it throws. */
+  together<Result>(act: () => Result): Result {
+    return this.#db.transaction(act).immediate();
+  }
+
   enqueue(playerId: string, change: NewChange): string | null {
     return this.#db
       .transaction(() => {

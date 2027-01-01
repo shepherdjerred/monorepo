@@ -66,6 +66,21 @@
   cursor: pointer;
 }
 
+.accountPrimary {
+  color: var(--storm-button-primary-color);
+  background: var(--storm-button-primary-bg);
+  border-color: transparent;
+}
+
+.accountPrimary:hover {
+  background: var(--storm-button-primary-hover-bg);
+}
+
+.accountButton[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
 /* Sidebar */
 @media (width > 900px) {
   .stormSiteSidebar {

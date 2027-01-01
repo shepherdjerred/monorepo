@@ -52,6 +52,18 @@ take their styles from the current one.
 - `bun run test:browser` opens the redesigned pages in Chromium with made-up
   answers from the server.
 
+### Saving settings
+
+One Save sends every change in a single `saveSettings` call. The server answers
+for each setting, so a refused one does not stop the others. If saving itself
+breaks, nothing is saved. The page then reads the settings until Minecraft has
+answered.
+
+Minecraft holds some changes until the player joins, and does not say that it is
+doing so. The page therefore goes by time: after 10 seconds without an answer it
+adds that the change applies at the next join if the player is offline. Only an
+answer from Minecraft makes a change "Saved".
+
 ## Accounts
 
 An account holds at most one Minecraft player, one Discord user and one forum

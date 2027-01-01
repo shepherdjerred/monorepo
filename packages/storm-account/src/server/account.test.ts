@@ -92,7 +92,10 @@ beforeEach(() => {
     },
   });
 });
-afterEach(() => store.close());
+afterEach(() => {
+  vi.restoreAllMocks();
+  store.close();
+});
 
 function token(claims: Record<string, unknown> = {}): string {
   const payload = Buffer.from(
@@ -589,6 +592,80 @@ describe("Storm Account synchronization", () => {
     enabled = false;
     expect(await status(publicServer.request("/settings"))).toBe(503);
     expect(await status(internal(changesPath))).toBe(200);
+  });
+
+  test("saves several settings at once, and one refusal keeps the others", async () => {
+    expect(await status(internal(snapshotPath, "PUT", SNAPSHOT))).toBe(204);
+    const rpc = browser(cookieFrom(await login(token())));
+    const longPoll = internal(`${changesPath}?wait=2`);
+    const [sent, unavailable, unknown] = await rpc.saveSettings.mutate({
+      playerId: PLAYER,
+      changes: [
+        { key: KEY, value: false },
+        { key: "chat.channel.war", value: false },
+        { key: "chat.focus", value: "global" },
+      ],
+    });
+    expect(sent).toMatchObject({ key: KEY, status: "sent" });
+    expect(unavailable).toEqual({
+      key: "chat.channel.war",
+      status: "refused",
+      reason: "This setting is unavailable. Check your settings in Minecraft.",
+    });
+    expect(unknown).toEqual({
+      key: "chat.focus",
+      status: "refused",
+      reason: "Choose a valid value for this setting.",
+    });
+    const queued = await batch(longPoll);
+    expect(queued.map(({ key, value }) => ({ key, value }))).toEqual([
+      { key: KEY, value: false },
+    ]);
+
+    // Another player's settings, the same setting twice, and signed out.
+    const changes = [{ key: KEY, value: true }];
+    await expect(
+      rpc.saveSettings.mutate({ playerId: OTHER, changes }),
+    ).rejects.toMatchObject({ data: { code: "UNAUTHORIZED" } });
+    await expect(
+      rpc.saveSettings.mutate({
+        playerId: PLAYER,
+        changes: [...changes, ...changes],
+      }),
+    ).rejects.toMatchObject({ data: { code: "BAD_REQUEST" } });
+    await expect(
+      browser("").saveSettings.mutate({ playerId: PLAYER, changes }),
+    ).rejects.toMatchObject({ data: { code: "UNAUTHORIZED" } });
+  });
+
+  test("saves nothing when saving breaks, and keeps the reason to itself", async () => {
+    vi.spyOn(console, "error").mockReturnValue();
+    const other = "chat.channel.war";
+    store.replaceSnapshot(PLAYER, {
+      ...SNAPSHOT,
+      settings: {
+        ...SNAPSHOT.settings,
+        [other]: { status: "available", value: true },
+      },
+    });
+    const rpc = browser(cookieFrom(await login(token())));
+    const enqueue = store.enqueue.bind(store);
+    const failure = new Error("disk I/O error in table changes");
+    vi.spyOn(store, "enqueue").mockImplementation((player, change) => {
+      if (change.key === other) throw failure;
+      return enqueue(player, change);
+    });
+    await expect(
+      rpc.saveSettings.mutate({
+        playerId: PLAYER,
+        changes: [
+          { key: KEY, value: false },
+          { key: other, value: false },
+        ],
+      }),
+    ).rejects.toThrow("Something went wrong. Try again.");
+    expect(store.pending()).toEqual([]);
+    expect(reported.mock.calls).toEqual([[failure]]);
   });
 
   test("wakes a long poll and preserves a newer edit through older and duplicate acknowledgements", async () => {

@@ -17,7 +17,9 @@ import {
 import { useTRPC, type Session, type Settings } from "#account/web/trpc.ts";
 import { CategoryList } from "./category-list.tsx";
 import { matchingCategories } from "./filter.ts";
+import { SaveBar } from "./save-bar.tsx";
 import { SettingRow } from "./setting-row.tsx";
+import { useDrafts, usePlayerSettings } from "./use-save.ts";
 
 const SIGN_IN_PROBLEMS: Readonly<Record<string, string>> = {
   expired:
@@ -99,10 +101,13 @@ function SearchField({
 function SettingsList({
   settings,
   session,
+  save,
 }: {
   readonly settings: Settings;
   readonly session: Session;
+  readonly save: ReturnType<typeof usePlayerSettings>["save"];
 }) {
+  const drafts = useDrafts(settings, save, session.playerId);
   const [search, setSearch] = useState("");
   const categories = matchingCategories(settings.categories, search);
   const found = categories.flatMap((category) => category.settings).length;
@@ -112,7 +117,10 @@ function SettingsList({
         title="Player settings"
         action={<SearchField value={search} onChange={setSearch} />}
       >
-        <p>Your settings on The Storm.</p>
+        <p>
+          Change what you like, then save. We&apos;ll tell you once Minecraft
+          has them.
+        </p>
       </PageTitle>
       <p className="stormVisuallyHidden" role="status">
         {search.trim() === ""
@@ -124,25 +132,47 @@ function SettingsList({
           <p>No settings match “{search}”.</p>
         </Panel>
       ) : null}
-      {categories.map((category) => (
-        <Panel key={category.id} id={category.id} title={category.label} flush>
-          {category.settings.map((setting) => {
-            const current = settings.settings[setting.key];
-            return (
-              <SettingRow
-                key={setting.key}
-                setting={setting}
-                current={current}
-                value={
-                  current?.status === "available"
-                    ? current.value
-                    : setting.default
-                }
-              />
-            );
-          })}
-        </Panel>
-      ))}
+      <form
+        className="accountSettings"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (drafts.unsaved > 0 && !save.isPending) drafts.save();
+        }}
+      >
+        {categories.map((category) => (
+          <Panel
+            key={category.id}
+            id={category.id}
+            title={category.label}
+            flush
+          >
+            {category.settings.map((setting) => {
+              const current = settings.settings[setting.key];
+              return (
+                <SettingRow
+                  key={setting.key}
+                  setting={setting}
+                  unavailable={
+                    current?.status === "available"
+                      ? null
+                      : (current?.reason ?? "You can't change this right now.")
+                  }
+                  value={drafts.valueOf(setting.key) ?? setting.default}
+                  state={drafts.stateOf(setting.key)}
+                  onChange={(value) => {
+                    drafts.change(setting.key, value);
+                  }}
+                />
+              );
+            })}
+          </Panel>
+        ))}
+        <SaveBar
+          drafts={drafts}
+          saving={save.isPending}
+          failed={save.isError}
+        />
+      </form>
       <Sidebar>
         <SignedInBlock session={session} />
         {categories.length === 0 ? null : (
@@ -168,14 +198,12 @@ function NotSynced({ session }: { readonly session: Session }) {
 }
 
 function PlayerSettings({ session }: { readonly session: Session }) {
-  const trpc = useTRPC();
-  const query = useQuery(
-    trpc.settings.queryOptions(
-      { playerId: session.playerId },
-      { refetchInterval: 5000 },
-    ),
-  );
-  if (query.error?.data?.code === "UNAUTHORIZED") return <SignIn />;
+  const { query, save } = usePlayerSettings(session.playerId);
+  if (
+    query.error?.data?.code === "UNAUTHORIZED" ||
+    save.error?.data?.code === "UNAUTHORIZED"
+  )
+    return <SignIn />;
   return (
     <>
       <HeaderAccount name={session.playerName ?? "Signed in"} />
@@ -198,7 +226,7 @@ function PlayerSettings({ session }: { readonly session: Session }) {
               </Panel>
             )}
             {settings.synced ? (
-              <SettingsList settings={settings} session={session} />
+              <SettingsList settings={settings} session={session} save={save} />
             ) : (
               <NotSynced session={session} />
             )}
