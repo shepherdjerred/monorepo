@@ -1181,7 +1181,7 @@
     "packages/scout-for-lol/packages/backend/src/reports/duckdb/compile-plan.ts": 490,
     "packages/scout-for-lol/packages/backend/src/reports/duckdb/consumer/profile-lake-reads.ts": 447,
     "packages/scout-for-lol/packages/backend/src/reports/duckdb/facts-cte.ts": 415,
-    "packages/scout-for-lol/packages/backend/src/reports/duckdb/lake.ts": 495,
+    "packages/scout-for-lol/packages/backend/src/reports/duckdb/lake.ts": 484,
     "packages/scout-for-lol/packages/backend/src/reports/duckdb/relational-scoutql.ts": 469,
     "packages/scout-for-lol/packages/backend/src/reports/query/aggregate-eval.ts": 437,
     "packages/scout-for-lol/packages/backend/src/reports/schedule/scheduler.ts": 412,

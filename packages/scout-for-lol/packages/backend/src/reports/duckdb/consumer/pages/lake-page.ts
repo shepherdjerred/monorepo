@@ -7,6 +7,7 @@ import {
   withLakeQueryRetry,
   type LakeFiles,
 } from "#src/reports/duckdb/lake.ts";
+import type { PersonalGames } from "#src/reports/duckdb/lake/personal-games.ts";
 
 /**
  * One lake slot for one page request.
@@ -17,6 +18,9 @@ import {
  * slots, however many statements the page issues. Readers take the page and
  * never open their own connection; opening one inside a page would wait on the
  * very slot the page already holds.
+ *
+ * `personal` adds the viewer's own saved games. A page that leaves it out, as
+ * server and community pages must, reads the main store alone.
  */
 export type LakePage = {
   readonly files: LakeFiles;
@@ -26,6 +30,7 @@ export type LakePage = {
 export async function withLakePage<T>(
   lakeDir: string | undefined,
   read: (page: LakePage) => Promise<T>,
+  personal?: PersonalGames,
 ): Promise<T> {
   return await withLakeQueryRetry(
     lakeDir ?? resolveLakeDir(),
@@ -33,6 +38,8 @@ export async function withLakePage<T>(
       await withDuckDBConnection(
         async (session) => await read({ files, session }),
       ),
+    undefined,
+    personal,
   );
 }
 
@@ -43,13 +50,20 @@ export async function withLakePage<T>(
  * is `undefined` so each statement opens its own connection.
  */
 export async function inLakePage<T>(
-  options: { page?: LakePage | undefined; lakeDir?: string | undefined },
+  options: {
+    page?: LakePage | undefined;
+    lakeDir?: string | undefined;
+    /** Without a page: the viewer's own saved games. A page has its own. */
+    personal?: PersonalGames | undefined;
+  },
   query: (files: LakeFiles, session: DuckDBSession | undefined) => Promise<T>,
 ): Promise<T> {
   return options.page === undefined
     ? await withLakeQueryRetry(
         options.lakeDir ?? resolveLakeDir(),
         async (files) => await query(files, undefined),
+        undefined,
+        options.personal,
       )
     : await query(options.page.files, options.page.session);
 }

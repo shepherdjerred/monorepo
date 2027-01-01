@@ -1,4 +1,14 @@
 import type { CrawlLakeFiles } from "#src/reports/duckdb/lake/crawl-files.ts";
+import type { PersonalLakeTable } from "#src/report-lake/personal/personal-lake.ts";
+import type { PersonalGames } from "#src/reports/duckdb/lake/personal-games.ts";
+
+/** The personal store as one read sees it: its files, and what may come out. */
+export type PersonalLakeFiles = {
+  readonly tables: Readonly<Record<PersonalLakeTable, readonly string[]>>;
+  readonly games: PersonalGames;
+  /** SHA-256 of every erased player's PUUID. Their names never come out. */
+  readonly erased: readonly string[];
+};
 
 /** Paths captured together for one report-lake query attempt. */
 export type LakeFiles = {
@@ -33,4 +43,6 @@ export type LakeFiles = {
    * moment the erasure is recorded, before any file is rewritten.
    */
   crawlTombstones: readonly string[];
+  /** Games people saved for themselves; only for a read that passed its list. */
+  personal?: PersonalLakeFiles | undefined;
 };

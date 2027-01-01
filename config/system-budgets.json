@@ -704,16 +704,16 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 216823,
-        "modules": 1318,
-        "transitivePairs": 140053,
-        "edgesPerModule": 3.87,
-        "exports": 5478,
+        "sourceLines": 217539,
+        "modules": 1322,
+        "transitivePairs": 141987,
+        "edgesPerModule": 3.89,
+        "exports": 5495,
         "entryPoints": 3,
         "versionedIds": 16,
         "workspaceDeps": 17
       },
-      "reason": "1. Requirement: a person can ask Scout to save their own games for themselves only (4.1c), and other players in them can ask to be erased. 2. Existing modules: the main archive, its records and its lake are open to server pages, Explore and competitions, and nothing in them is ever deleted or cleaned, so league/personal and its store are separate on purpose; preserveRawJson, the crawl's erasure lock and hash, the Riot error types and the S3 client are reused. 3. Deleted in exchange: nothing, because no existing code did this."
+      "reason": "1. Requirement: a person's pages must show the games they saved for themselves beside the ones Scout already has, and nobody else may see them (4.1c). 2. Existing modules: the lake's one source builder, its page reader and its retry are extended, not copied, so the pairs grow mostly because every reader of the lake now reaches the small personal-games modules. 3. Deleted in exchange: nothing; the crawl's table list moved out of lake.ts to the module that uses it."
     },
     "packages/scout-for-lol/packages/data": {
       "mode": "growing",
