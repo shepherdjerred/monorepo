@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type SyntheticEvent } from "react";
+import { useState, type ReactNode } from "react";
 import {
   DataTable,
   Panel,
@@ -21,6 +21,7 @@ import {
   formatPercent,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { gamesHref, useShow } from "./address.ts";
+import { FindPlayer } from "./find-player.tsx";
 import { Pager } from "./pager.tsx";
 
 type View = "results" | "fighting" | "bombs";
@@ -113,43 +114,6 @@ const SORTS = [
   "arms",
 ] as const satisfies readonly BoardColumn[];
 
-function FindPlayer({ query }: { readonly query: MinigamesQuery }): ReactNode {
-  const show = useShow();
-  const [name, setName] = useState(query.player ?? "");
-  function submit(event: SyntheticEvent) {
-    event.preventDefault();
-    const player = name.trim();
-    show(
-      gamesHref("search-and-destroy", {
-        ...query,
-        board: "rwf",
-        player: player === "" ? undefined : player,
-        page: undefined,
-      }),
-    );
-  }
-  return (
-    <form className="gamesFind" role="search" onSubmit={submit}>
-      <label>
-        <span className="stormVisuallyHidden">Player name</span>
-        <input
-          type="search"
-          value={name}
-          maxLength={64}
-          placeholder="Player name"
-          autoComplete="off"
-          onChange={(event) => {
-            setName(event.currentTarget.value);
-          }}
-        />
-      </label>
-      <button type="submit" className="statsButton">
-        Find
-      </button>
-    </form>
-  );
-}
-
 export function PlayerBoard({
   board,
   query,
@@ -169,7 +133,11 @@ export function PlayerBoard({
   });
   return (
     <Panel title="Players" variant="minor">
-      <FindPlayer key={query.player ?? ""} query={own} />
+      <FindPlayer
+        key={query.player ?? ""}
+        section="search-and-destroy"
+        query={{ ...own, board: "rwf" }}
+      />
       <Tabs
         label="What to compare"
         items={[

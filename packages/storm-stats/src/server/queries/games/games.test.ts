@@ -1,9 +1,5 @@
-import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import type { z } from "zod";
 import { OWNER_PLAYER_UUID } from "@shepherdjerred/storm-stats/server/hygiene.ts";
-import { registerNextReads } from "@shepherdjerred/storm-stats/server/next/reads.ts";
-import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
 import { RwfMatchDetailResponseSchema } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import {
   BotsSchema,
@@ -14,6 +10,7 @@ import {
   PlayerLookupSchema,
   SearchAndDestroySchema,
 } from "@shepherdjerred/storm-stats/shared/next/games.ts";
+import { gamesHarness } from "./reads-harness.ts";
 
 const ada = "a0000000-0000-4000-8000-000000000001";
 const bex = "a0000000-0000-4000-8000-000000000002";
@@ -32,14 +29,7 @@ const PEOPLE = [
   { uuid: gone, name: "Cyd", wins: 7, kills: 77 },
 ];
 
-const store = StormStatsStore.open(":memory:");
-const app = new Hono();
-registerNextReads(app, {
-  store,
-  now: () => new Date("2026-03-09T12:00:00Z"),
-  viewer: "public",
-  enabled: () => Promise.resolve(true),
-});
+const { store, app, read } = gamesHarness("2026-03-09T12:00:00Z");
 
 function match(
   id: string,
@@ -146,12 +136,6 @@ beforeAll(() => {
 afterAll(() => {
   store.close();
 });
-
-async function read<T>(path: string, schema: z.ZodType<T>): Promise<T> {
-  const response = await app.request(path);
-  expect(response.status).toBe(200);
-  return schema.parse(await response.json());
-}
 
 const names = (rows: readonly { readonly name: string }[]) =>
   rows.map(({ name }) => name);

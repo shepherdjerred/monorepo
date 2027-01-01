@@ -1,20 +1,28 @@
 {
   "extends": ["//"],
   "tasks": {
-    // The game catalog test compares the committed copy with the server's own
+    // The game catalog tests compare the committed copies with the server's own
     // files, which live outside this package.
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/snd/kits.yml",
-        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/snd/maps/*/map.yml"
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/snd/maps/*/map.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena/*.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena/arenas/colosseum.yml",
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/domain/survival/SurvivalClass.java"
       ]
     },
     "test:ci": {
       "inputs": [
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/snd/kits.yml",
-        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/snd/maps/*/map.yml"
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/snd/maps/*/map.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena/*.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena/arenas/colosseum.yml",
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/domain/survival/SurvivalClass.java"
       ]
     }
   }

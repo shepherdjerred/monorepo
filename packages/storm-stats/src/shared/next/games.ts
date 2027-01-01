@@ -11,12 +11,14 @@ export const GAMES_API = {
   matches: "/api/v1/games/matches",
   match: "/api/v1/games/matches/:id",
   bots: "/api/v1/games/bots",
+  colosseum: "/api/v1/games/colosseum",
+  survival: "/api/v1/games/survival/:id",
 } as const;
 
 const count = z.number().int().nonnegative();
 const amount = z.number().nonnegative();
 
-const PlayerSchema = z.strictObject({
+export const PlayerSchema = z.strictObject({
   uuid: z.string(),
   name: z.string(),
   skinHash: z.string().nullable(),

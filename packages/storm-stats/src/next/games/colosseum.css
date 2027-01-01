@@ -1,0 +1,46 @@
+/* The Colosseum's bosses, each with a bar. */
+
+.gamesBosses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gamesBoss {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr) max-content;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--storm-border-color-light);
+}
+
+.gamesBossName,
+.gamesBossCounts {
+  display: grid;
+  min-width: 0;
+}
+
+.gamesBossCounts {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.gamesBossTrack {
+  height: 10px;
+  background: color-mix(in srgb, var(--storm-text-color) 12%, transparent);
+  border-radius: 3px;
+}
+
+.gamesBossTrack span {
+  display: block;
+  height: 100%;
+  background: var(--storm-accent);
+  border-radius: 3px;
+}
+
+@media (forced-colors: active) {
+  .gamesBossTrack {
+    forced-color-adjust: none;
+  }
+}
