@@ -1,5 +1,5 @@
-import { Client, Connection } from "@temporalio/client";
 import { Worker } from "@temporalio/worker";
+import { withTemporalOperatorClient } from "@shepherdjerred/script-kit/temporal-replay.ts";
 import { z } from "zod";
 import {
   controlPlaneHistory,
@@ -12,11 +12,7 @@ const execution = {
   workflowId: z.string().min(1).parse(workflowId),
   runId: z.uuid().parse(rawRunId),
 };
-const connection = await Connection.connect({
-  address: z.string().min(1).parse(globalThis.process.env["TEMPORAL_ADDRESS"]),
-});
-try {
-  const client = new Client({ connection, namespace: "prod" });
+await withTemporalOperatorClient({ namespace: "prod" }, async (client) => {
   const history = await controlPlaneHistory(client, execution);
   await Worker.runReplayHistory(
     {
@@ -29,6 +25,4 @@ try {
   process.stdout.write(
     `DELIVERY_CP_REPLAY_V1=${JSON.stringify({ runId: execution.runId, historySha256: controlPlaneHistoryFingerprint(history) })}\n`,
   );
-} finally {
-  await connection.close();
-}
+});

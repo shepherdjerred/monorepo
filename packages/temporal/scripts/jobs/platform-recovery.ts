@@ -1,5 +1,6 @@
-import { Connection } from "@temporalio/client";
 import { KubeConfig } from "@kubernetes/client-node";
+import { withTemporalClient } from "#scripts/temporal-client.ts";
+import { isolatedTemporalConnectionOptions } from "#lib/delivery/temporal-connection.ts";
 import path from "node:path";
 import { z } from "zod";
 import { PlatformRecoveryContextSchema } from "@shepherdjerred/delivery/contract";
@@ -99,115 +100,119 @@ export async function run(request: DeliveryJobRequest) {
   const kubernetes = new KubeConfig();
   kubernetes.loadFromCluster();
   const read = recoveryJobReader(kubernetes, "delivery-platform-jobs");
-  const connection = await Connection.connect({
-    address: "temporal-temporal-server-service.temporal.svc.cluster.local:7233",
-    connectTimeout: "10 seconds",
-  });
-  try {
-    if (failedApproval !== undefined) {
-      const evidence = await readApprovalWaitFailure(
+  const inClusterAddress = isolatedTemporalConnectionOptions().address;
+  return await withTemporalClient(
+    {
+      ...(inClusterAddress === undefined ? {} : { address: inClusterAddress }),
+      namespace: "prod",
+    },
+    async (_client, connection) => {
+      if (failedApproval !== undefined) {
+        const evidence = await readApprovalWaitFailure(
+          connection,
+          failedApproval.deploymentId,
+          failedApproval.runId,
+        );
+        await provePlatformNativeJobs(context, read, native.uid);
+        const current = await load();
+        if (
+          canonicalJson(requireFailedApprovalPlan(current)) !==
+          canonicalJson(failedApproval)
+        )
+          throw new Error(
+            "Failed approval quarantine changed before native inspection",
+          );
+        return await runTofuRecovery(current, "plan", native, {
+          fence: () => {
+            throw new Error("Approval-wait proof cannot apply");
+          },
+          approvalWaitFailure: evidence,
+        });
+      }
+      const fence = async () => {
+        const current = await load();
+        const sourceWorkflow = await closedPlatformWorkflow(
+          connection,
+          current.deployment.deployment.id,
+        );
+        const nativeJobs = await provePlatformNativeJobs(
+          current,
+          read,
+          native.uid,
+        );
+        await deliveryRequest(`${base}/admit-apply`, z.unknown(), {
+          expectedEnvironmentGeneration:
+            current.intent.expectedEnvironmentGeneration,
+          snapshotFingerprint: current.intent.snapshotFingerprint,
+          observedAt: new Date().toISOString(),
+          sourceWorkflow,
+          nativeJobs,
+          ...(current.intent.planFingerprint === null
+            ? {}
+            : { planFingerprint: current.intent.planFingerprint }),
+        });
+      };
+      // Even read-only recovery planning must not overlap a still executing original producer.
+      await closedPlatformWorkflow(
         connection,
-        failedApproval.deploymentId,
-        failedApproval.runId,
+        context.deployment.deployment.id,
       );
       await provePlatformNativeJobs(context, read, native.uid);
-      const current = await load();
-      if (
-        canonicalJson(requireFailedApprovalPlan(current)) !==
-        canonicalJson(failedApproval)
-      )
-        throw new Error(
-          "Failed approval quarantine changed before native inspection",
+      if (input.target === "tofu")
+        return await runTofuRecovery(context, input.action, native, { fence });
+      if (input.action === "plan")
+        throw new Error("Only OpenTofu has a recovery saved-plan action");
+      if (input.action === "apply") {
+        const selected = await controlPlaneRecoverySelection(
+          context,
+          native,
+          fence,
         );
-      return await runTofuRecovery(current, "plan", native, {
-        fence: () => {
-          throw new Error("Approval-wait proof cannot apply");
-        },
-        approvalWaitFailure: evidence,
-      });
-    }
-    const fence = async () => {
-      const current = await load();
-      const sourceWorkflow = await closedPlatformWorkflow(
-        connection,
-        current.deployment.deployment.id,
-      );
-      const nativeJobs = await provePlatformNativeJobs(
-        current,
-        read,
-        native.uid,
-      );
-      await deliveryRequest(`${base}/admit-apply`, z.unknown(), {
-        expectedEnvironmentGeneration:
-          current.intent.expectedEnvironmentGeneration,
-        snapshotFingerprint: current.intent.snapshotFingerprint,
-        observedAt: new Date().toISOString(),
-        sourceWorkflow,
-        nativeJobs,
-        ...(current.intent.planFingerprint === null
-          ? {}
-          : { planFingerprint: current.intent.planFingerprint }),
-      });
-    };
-    // Even read-only recovery planning must not overlap a still executing original producer.
-    await closedPlatformWorkflow(connection, context.deployment.deployment.id);
-    await provePlatformNativeJobs(context, read, native.uid);
-    if (input.target === "tofu")
-      return await runTofuRecovery(context, input.action, native, { fence });
-    if (input.action === "plan")
-      throw new Error("Only OpenTofu has a recovery saved-plan action");
-    if (input.action === "apply") {
-      const selected = await controlPlaneRecoverySelection(
-        context,
-        native,
-        fence,
-      );
-      await fence();
-      await controlPlaneCommand([
-        "bun",
-        "--no-install",
-        path.resolve(
-          import.meta.dirname,
-          "../../../homelab/scripts/argocd/argocd.ts",
-        ),
-        "sync-managed",
-        "delivery-control-plane",
-        "--revision",
-        selected.selection.revision,
-        "--request-id",
-        deliveryOperationId(
-          `${context.deployment.deployment.id}:control-plane`,
-        ),
-        "--timeout",
-        "1200",
-      ]);
-    }
-    return await inspectControlPlaneRecovery(context, {
-      read: argoApplicationRequest,
-      render: renderControlPlaneChart,
-      workloads: async () => {
-        const resources = await Promise.all(
-          (["Deployment", "StatefulSet"] as const).map(
-            async (kind) =>
-              await workerApplicationResources(
-                "delivery-control-plane",
-                kind,
-                argoApplicationRequest,
-              ),
+        await fence();
+        await controlPlaneCommand([
+          "bun",
+          "--no-install",
+          path.resolve(
+            import.meta.dirname,
+            "../../../homelab/scripts/argocd/argocd.ts",
           ),
-        );
-        return resources.flat();
-      },
-      pods: async () =>
-        await workerApplicationResources(
+          "sync-managed",
           "delivery-control-plane",
-          "Pod",
-          argoApplicationRequest,
-        ),
-    });
-  } finally {
-    await connection.close();
-  }
+          "--revision",
+          selected.selection.revision,
+          "--request-id",
+          deliveryOperationId(
+            `${context.deployment.deployment.id}:control-plane`,
+          ),
+          "--timeout",
+          "1200",
+        ]);
+      }
+      return await inspectControlPlaneRecovery(context, {
+        read: argoApplicationRequest,
+        render: renderControlPlaneChart,
+        workloads: async () => {
+          const resources = await Promise.all(
+            (["Deployment", "StatefulSet"] as const).map(
+              async (kind) =>
+                await workerApplicationResources(
+                  "delivery-control-plane",
+                  kind,
+                  argoApplicationRequest,
+                ),
+            ),
+          );
+          return resources.flat();
+        },
+        pods: async () =>
+          await workerApplicationResources(
+            "delivery-control-plane",
+            "Pod",
+            argoApplicationRequest,
+          ),
+      });
+    },
+  );
 }
 async function controlPlaneRecoverySelection(
   context: z.infer<typeof PlatformRecoveryContextSchema>,

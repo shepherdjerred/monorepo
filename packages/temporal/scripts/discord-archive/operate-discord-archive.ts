@@ -9,8 +9,8 @@ import {
   GUILD_KEYS,
   GuildKeySchema,
 } from "#shared/discord-archive/guild-profiles.ts";
+import { withTemporalClient } from "#scripts/temporal-client.ts";
 import {
-  connectOperatorClient,
   parseOperatorFlags,
   startOperatorWorkflow,
 } from "#scripts/glitter/operator-workflow-client.ts";
@@ -207,37 +207,38 @@ async function main(): Promise<void> {
   if (command === undefined) {
     usage();
   }
-  const client = await connectOperatorClient();
-  switch (command) {
-    case "inventory": {
-      await runInventory(client, argv);
+  await withTemporalClient({}, async (client) => {
+    switch (command) {
+      case "inventory": {
+        await runInventory(client, argv);
 
-      break;
-    }
-    case "canary": {
-      await runCanary(client, argv);
+        break;
+      }
+      case "canary": {
+        await runCanary(client, argv);
 
-      break;
-    }
-    case "backfill": {
-      await runBackfill(client, argv);
+        break;
+      }
+      case "backfill": {
+        await runBackfill(client, argv);
 
-      break;
-    }
-    case "daily": {
-      await runDaily(client, argv);
+        break;
+      }
+      case "daily": {
+        await runDaily(client, argv);
 
-      break;
-    }
-    case "publish-stats": {
-      await runPublishStats(client, argv);
+        break;
+      }
+      case "publish-stats": {
+        await runPublishStats(client, argv);
 
-      break;
+        break;
+      }
+      default: {
+        usage();
+      }
     }
-    default: {
-      usage();
-    }
-  }
+  });
 }
 
 await main();

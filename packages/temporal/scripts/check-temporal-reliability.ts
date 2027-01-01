@@ -2,6 +2,10 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { SCHEDULES } from "#schedules/schedule-definitions.ts";
 import {
+  findScriptClientFactoryViolations,
+  type ScriptClientFactoryViolation,
+} from "./check-temporal-reliability-clients.ts";
+import {
   findScheduleTimeoutViolations,
   findWorkflowProxyViolations,
   type ProxyReliabilityViolation,
@@ -33,6 +37,7 @@ export type ActivityReliabilityViolation = {
 
 export type ReliabilityViolation =
   | ActivityReliabilityViolation
+  | ScriptClientFactoryViolation
   | ProxyReliabilityViolation
   | ScheduleTimeoutViolation;
 
@@ -342,20 +347,27 @@ async function main(): Promise<void> {
   const workflowsRoot = fileURLToPath(
     new URL("../src/workflows", import.meta.url),
   );
+  const scriptsRoot = fileURLToPath(new URL(".", import.meta.url));
   const workflowsIndexFile = `${workflowsRoot}/index.ts`;
-  const [activityViolations, proxyViolations, scheduleViolations] =
-    await Promise.all([
-      findActivityReliabilityViolations([activitiesRoot]),
-      findWorkflowProxyViolations(workflowsRoot),
-      findScheduleTimeoutViolations({
-        schedules: SCHEDULES,
-        workflowsIndexFile,
-        workflowsRoot,
-        allowlistedWorkflowTypes: SCHEDULE_TIMEOUT_ALLOWLIST,
-      }),
-    ]);
+  const [
+    activityViolations,
+    scriptClientViolations,
+    proxyViolations,
+    scheduleViolations,
+  ] = await Promise.all([
+    findActivityReliabilityViolations([activitiesRoot]),
+    findScriptClientFactoryViolations([scriptsRoot]),
+    findWorkflowProxyViolations(workflowsRoot),
+    findScheduleTimeoutViolations({
+      schedules: SCHEDULES,
+      workflowsIndexFile,
+      workflowsRoot,
+      allowlistedWorkflowTypes: SCHEDULE_TIMEOUT_ALLOWLIST,
+    }),
+  ]);
   const violations: ReliabilityViolation[] = [
     ...activityViolations,
+    ...scriptClientViolations,
     ...proxyViolations,
     ...scheduleViolations,
   ];

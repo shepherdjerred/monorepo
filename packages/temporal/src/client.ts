@@ -15,9 +15,6 @@ type BoundedTemporalClientOptions = {
   connectTimeout?: ConnectionOptions["connectTimeout"];
 };
 
-const cachedClients = new Map<TemporalNamespace, Client>();
-const cachedVisibilityClients = new Map<TemporalNamespace, Client>();
-
 function buildWorkflowInterceptors(): Client["options"]["interceptors"] {
   const bootstrapMetadata = parseTemporalBootstrapMetadata(
     Bun.env["ENVIRONMENT"],
@@ -35,31 +32,6 @@ function buildWorkflowInterceptors(): Client["options"]["interceptors"] {
       ...(callGraphTracing ? [createTemporalClientTracingInterceptor()] : []),
     ],
   };
-}
-
-export async function createTemporalClient(
-  namespace: TemporalNamespace = parseTemporalNamespace(
-    Bun.env["TEMPORAL_NAMESPACE"],
-  ),
-): Promise<Client> {
-  const cachedClient = cachedClients.get(namespace);
-  if (cachedClient !== undefined) {
-    return cachedClient;
-  }
-
-  const address = Bun.env["TEMPORAL_ADDRESS"] ?? DEFAULT_ADDRESS;
-  const connection = await Connection.connect({
-    address,
-    connectTimeout: "10 seconds",
-    channelArgs: ISOLATED_CHANNEL_ARGS,
-  });
-  const client = new Client({
-    connection,
-    namespace,
-    interceptors: buildWorkflowInterceptors(),
-  });
-  cachedClients.set(namespace, client);
-  return client;
 }
 
 async function withIsolatedTemporalConnection<T>(
@@ -143,24 +115,4 @@ export async function withBoundedTemporalReadClient<T>(
     },
     operation,
   );
-}
-
-export async function createTemporalReadClient(
-  namespace: TemporalNamespace,
-  options: Pick<ConnectionOptions, "connectTimeout"> = {},
-): Promise<Client> {
-  const cachedClient = cachedVisibilityClients.get(namespace);
-  if (cachedClient !== undefined) {
-    return cachedClient;
-  }
-
-  const address = Bun.env["TEMPORAL_ADDRESS"] ?? DEFAULT_ADDRESS;
-  const connection = await Connection.connect({
-    address,
-    ...options,
-    channelArgs: ISOLATED_CHANNEL_ARGS,
-  });
-  const client = new Client({ connection, namespace });
-  cachedVisibilityClients.set(namespace, client);
-  return client;
 }
