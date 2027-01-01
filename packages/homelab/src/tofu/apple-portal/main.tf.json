@@ -24,10 +24,16 @@
       "id": "org.reactjs.native.example.TasksForObsidian.watchkitapp.widgets",
       "to": "apple_bundle_id_app_groups.facet_watch_widgets_app_groups"
     },
+    { "id": "M2AKKG234W", "to": "apple_push_key.push_key_iris" },
+    {
+      "id": "vaults/v64ocnykdqju4ui6j6pua56xw4/items/ucttrgl36y7eorzl37damfyjw4",
+      "to": "onepassword_item.push_key_iris_op"
+    },
     {
       "id": "98D77B20-0714-4B60-BFC4-79B4948CAE89/00b1e2a5-b2b1-4085-91e6-ef698243c42c",
       "to": "apple_xcode_cloud_webhook.facet_ios_xc_webhook"
-    }
+    },
+    { "id": "6854858729", "to": "apple_app.iris_ios_portal_app" }
   ],
   "provider": {
     "apple": [
@@ -45,7 +51,7 @@
       "iris_ios_portal_app": {
         "bundle_id": "red.sjer.iris",
         "lifecycle": { "prevent_destroy": true },
-        "name": "Iris",
+        "name": "Iris Mobile Companion",
         "platform": "IOS",
         "primary_locale": "en-US",
         "sku": "red.sjer.iris",
@@ -102,6 +108,7 @@
     },
     "onepassword_item": {
       "push_key_iris_op": {
+        "lifecycle": { "ignore_changes": ["section"], "prevent_destroy": true },
         "section": [
           {
             "field": [

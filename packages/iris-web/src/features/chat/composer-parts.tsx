@@ -281,6 +281,7 @@ export function ComposerControlsBar(p: {
   readonly voice: VoiceRecorderState;
   readonly onPickImage: () => void;
   readonly onUploadFiles: (files: readonly File[]) => void;
+  readonly onScanDocument?: (() => void) | undefined;
   readonly onSelectModel: (modelId: string) => void;
   readonly onSelectReasoningEffort: (effort: SessionReasoningEffort) => void;
   readonly onSelectResearchMode: (mode: ResearchMode) => void;
@@ -294,11 +295,12 @@ export function ComposerControlsBar(p: {
   return (
     <div className="iris-composer-bar">
       <div className="iris-composer-left">
-        {p.isMobile ? (
+        {p.isMobile || p.onScanDocument !== undefined ? (
           <MobileAttachControl
             acceptFiles={p.acceptFiles}
             disabled={p.uploading}
             onUploadFiles={p.onUploadFiles}
+            onScanDocument={p.onScanDocument}
           />
         ) : (
           <button

@@ -54,6 +54,9 @@ export class AppleStack extends HomelabStack {
     // Brim QuotaBar macOS app was retired after llm-gateway + Hub /llm
     // superseded it. Stop managing the protected Bundle ID without deleting it.
     forget(this, "apple_bundle_id.brim_quotabar");
+    // The original Iris binding pointed to Facet's tester ID. Keep the Facet
+    // tester, and adopt Iris's app-specific membership under a new address.
+    forget(this, "apple_beta_tester.iris_ios_tester_jerred");
 
     addOfficialTeamResources(this, APPLE_APPS, bundleIds);
 

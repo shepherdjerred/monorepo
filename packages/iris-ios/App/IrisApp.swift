@@ -22,9 +22,29 @@ struct IrisApp: App {
 
     private var app: some View {
         Shell(browser: delegate.browser)
-            .onChange(of: phase) { _, next in
+            .irisVoiceReview { sessionID in
+                delegate.browser.navigate(NotificationRoute(sessionID: sessionID))
+            }
+            .onOpenURL { url in
+                if let sessionID = IrisActivityAttributes.destination(from: url) {
+                    delegate.browser.navigate(NotificationRoute(sessionID: sessionID))
+                }
+            }
+            .onContinueUserActivity("red.sjer.iris.continue") { activity in
+                guard let id = activity.userInfo?["sessionId"] as? String,
+                    NotificationRoute.validSession(id)
+                else { return }
+                let reference = (activity.userInfo?["approvalRef"] as? String)
+                    .flatMap(UUID.init(uuidString:))
+                let route = NotificationRoute(
+                    sessionID: id, kind: reference == nil ? .done : .approval,
+                    approvalRef: reference)
+                Task { await delegate.open(route) }
+            }
+            .onChange(of: phase, initial: true) { _, next in
                 if next == .active, IrisServer.current.root == IrisServer.live.root {
                     Task { await delegate.notifications.onForeground() }
+                    Task { await delegate.browser.activities.refresh() }
                 }
             }
     }
@@ -60,6 +80,16 @@ private struct Shell: View {
             }
         }
         .onAppear { browser.start() }
+        .alert(
+            "Approval unavailable",
+            isPresented: Binding(
+                get: { browser.routeError != nil },
+                set: { presented in if !presented { browser.routeError = nil } })
+        ) {
+            Button("OK", role: .cancel) { browser.routeError = nil }
+        } message: {
+            Text(browser.routeError ?? "")
+        }
     }
 }
 

@@ -59,7 +59,6 @@ describe("apple OpenTofu stacks", () => {
     });
 
     const bundleIds = config.resource["apple_bundle_id"] ?? {};
-    expect(Object.keys(bundleIds)).toHaveLength(12);
     expect(Object.keys(bundleIds).toSorted()).toEqual(
       APPLE_APPS.bundleIds.map((b) => b.key).toSorted(),
     );
@@ -105,7 +104,7 @@ describe("apple OpenTofu stacks", () => {
     ]);
     expect(Object.keys(config.resource["apple_beta_tester"] ?? {})).toEqual([
       "facet_ios_tester_jerred",
-      ...(registered ? ["iris_ios_tester_jerred"] : []),
+      ...(registered ? ["iris_ios_tester_jerred_internal"] : []),
     ]);
     expect(
       Object.keys(config.resource["apple_age_rating_declaration"] ?? {}),

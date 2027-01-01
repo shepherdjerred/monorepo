@@ -57,12 +57,16 @@ final class ShareEditor {
         previous = draft
         do {
             try await client.send(draft, in: directory)
+            Self.feedback(.success)
+            UIAccessibility.post(notification: .announcement, argument: "Sent to Iris.")
             complete()
         } catch IrisError.rejected(409, let reason) {
             await prepare()
             if !needsRetry { message = "\(reason) Check the destination and try again." }
+            Self.feedback(.error)
         } catch {
             message = Self.describe(error)
+            Self.feedback(.error)
         }
     }
 
@@ -76,6 +80,11 @@ final class ShareEditor {
             return "Can’t reach Iris. Check your connection and make sure Tailscale is connected."
         }
         return failure.localizedDescription
+    }
+
+    private static func feedback(_ kind: UINotificationFeedbackGenerator.FeedbackType) {
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(kind)
     }
 }
 

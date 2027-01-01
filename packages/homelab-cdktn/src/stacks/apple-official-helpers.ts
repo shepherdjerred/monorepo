@@ -173,10 +173,7 @@ function addAppTestFlightResources(
   }
 
   for (const tester of app.betaTesters) {
-    const { key, importId, groupKeys, ...rest } = resolveTester(
-      app.appId,
-      tester,
-    );
+    const { key, importId, groupKeys, ...rest } = resolveTester(tester);
     const groupIds = groupKeys.map(
       (groupKey) => requireFromMap(betaGroups, groupKey, "betaGroup").id,
     );

@@ -2,10 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { StreamEvent } from "@shepherdjerred/iris-protocol/events";
-import type {
-  IrisMessage,
-  MessagePart,
-} from "@shepherdjerred/iris-protocol/messages";
+import type { IrisMessage } from "@shepherdjerred/iris-protocol/messages";
 import type { SessionMeta } from "@shepherdjerred/iris-protocol/sessions";
 import { z } from "zod";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
@@ -13,6 +10,7 @@ import type { ApnsClient } from "#src/node/apns.ts";
 import {
   buildInteractivePushPayload,
   DEFAULT_PUBLIC_ORIGIN,
+  extractMessageText,
   formatPushReplySnippet,
   PUSH_SNIPPET_MAX_LEN,
   serializeDeclarativeWebPushPayload,
@@ -264,14 +262,6 @@ function sessionUrl(sessionId: string): string {
   return sessionId === "home" ? "/" : `/c/${encodeURIComponent(sessionId)}`;
 }
 
-export function extractMessageText(parts: readonly MessagePart[]): string {
-  return parts
-    .filter((part) => part.type === "text")
-    .map((part) => part.text.trim())
-    .filter((text) => text !== "")
-    .join("\n");
-}
-
 export function extractLastAssistantText(
   messages: readonly IrisMessage[],
 ): string | null {
@@ -369,6 +359,9 @@ export function maybeDispatchPushForEvent(
       kind,
       sessionId: options.event.sessionId,
       badge,
+      ...(options.event.type === "approval_requested"
+        ? { approvalId: options.event.approvalId }
+        : {}),
     });
   }
   if (!web) return;

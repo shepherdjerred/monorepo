@@ -133,7 +133,7 @@ export function addPortalKeysAndIdentifiers(
     // key as an incidental effect of changing its display name.
     adoptOrProtect(resource, entry.importId);
     if (entry.onepasswordItemTitle !== undefined) {
-      onePasswordWrite(scope, `push_key_${entry.key}_op`, {
+      const item = onePasswordWrite(scope, `push_key_${entry.key}_op`, {
         title: entry.onepasswordItemTitle,
         section: "push_key",
         fields: {
@@ -141,6 +141,11 @@ export function addPortalKeysAndIdentifiers(
           private_key_pem: resource.privateKeyPem,
         },
       });
+      if (entry.vaultItemImportId !== undefined) {
+        adoptOrProtect(item, entry.vaultItemImportId);
+        // Apple cannot return the private material of an imported APNs key.
+        item.addOverride("lifecycle.ignore_changes", ["section"]);
+      }
     }
   }
 

@@ -35,11 +35,21 @@ struct IrisClient: Sendable {
     private let server = IrisServer.current
     private let delegate = DirectRequest()
 
-    private func request(_ path: String) -> URLRequest {
+    func request(_ path: String) -> URLRequest {
         var request = URLRequest(url: server.root.appending(path: "api/ios/\(path)"))
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 25
         return request
+    }
+
+    static func nativeData(for request: URLRequest) async throws -> (Data, URLResponse) {
+        try await session.data(for: request, delegate: DirectRequest())
+    }
+
+    static func nativeUpload(
+        for request: URLRequest, fromFile file: URL
+    ) async throws -> (Data, URLResponse) {
+        try await session.upload(for: request, fromFile: file, delegate: DirectRequest())
     }
 
     private struct Failure: Decodable { let error: String }
@@ -62,21 +72,56 @@ struct IrisClient: Sendable {
         return response.sessions
     }
 
-    func send(_ draft: ShareDraft, in directory: URL) async throws {
-        struct Receipt: Decodable { let sessionId: String }
-        let boundary = "iris-\(UUID())"
-        let body = directory.appending(path: boundary)
-        defer { ShareDraft.cleanUp(body) }
-        try draft.encode(to: body, boundary: boundary)
+    private func shareRequest(boundary: String) -> URLRequest {
         var upload = request("share")
         upload.httpMethod = "POST"
         upload.setValue(
             "multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        let result = try await Self.session.upload(for: upload, fromFile: body, delegate: delegate)
+        return upload
+    }
+
+    private func shareReceipt(_ result: (Data, URLResponse)) throws -> String {
+        struct Receipt: Decodable { let sessionId: String }
         let response: Receipt = try Self.decode(result)
         guard NotificationRoute.validSession(response.sessionId) else {
             throw IrisError.invalidResponse
         }
+        return response.sessionId
+    }
+
+    @discardableResult
+    func send(_ draft: ShareDraft, in directory: URL) async throws -> String {
+        let boundary = "iris-\(UUID())"
+        let body = directory.appending(path: boundary)
+        defer { ShareDraft.cleanUp(body) }
+        try draft.encode(to: body, boundary: boundary)
+        return try shareReceipt(
+            await Self.nativeUpload(for: shareRequest(boundary: boundary), fromFile: body))
+    }
+
+    @discardableResult
+    func sendText(_ draft: ShareDraft) async throws -> String {
+        let boundary = "iris-\(UUID())"
+        var upload = shareRequest(boundary: boundary)
+        upload.httpBody = try draft.encodeText(boundary: boundary)
+        return try shareReceipt(await Self.nativeData(for: upload))
+    }
+
+    struct ApprovalTarget: Decodable {
+        let sessionId: String
+        let approvalId: String?
+    }
+
+    func approval(_ reference: UUID) async throws -> ApprovalTarget {
+        let result = try await Self.nativeData(
+            for: request("approvals/\(reference.uuidString.lowercased())"))
+        let approval: ApprovalTarget = try Self.decode(result)
+        guard NotificationRoute.validSession(approval.sessionId),
+            approval.approvalId.map(NotificationRoute.validApproval) ?? true
+        else {
+            throw IrisError.invalidResponse
+        }
+        return approval
     }
 
     enum PushAction: String {

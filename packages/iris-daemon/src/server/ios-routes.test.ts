@@ -334,7 +334,187 @@ describe("Iris share races", () => {
   );
 });
 
+describe("Iris iOS request status and approval routes", () => {
+  test("returns only the completed assistant reply belonging to the accepted request", async () => {
+    const { ctx, app, close } = await server(await makeTempHome());
+    const timestamp = new Date().toISOString();
+    const shareId = crypto.randomUUID();
+    try {
+      ctx.store.ios.reserveShare(shareId, "fixture-digest", "home");
+      ctx.store.ios.acceptShare(shareId);
+      for (const [id, role, parentMessageId, value] of [
+        ["msg-user", "user", null, "Was the test backup successful?"],
+        ["msg-answer", "assistant", "msg-user", "The test backup passed."],
+        ["msg-other", "assistant", "msg-unrelated", "Unrelated answer."],
+      ] as const) {
+        const seq = ctx.store.nextSeq("home");
+        await ctx.store.appendEvent({
+          type: "message_created",
+          seq,
+          eventId: `event-${id}`,
+          sessionId: "home",
+          timestamp,
+          message: {
+            id,
+            sessionId: "home",
+            role,
+            source: role === "user" ? "ios" : "web",
+            parentMessageId,
+            status: "complete",
+            localKey: id,
+            seq,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+            ...(role === "user" ? { clientTempId: shareId } : {}),
+            parts: [{ type: "text", partId: id, text: value, state: "done" }],
+          },
+        });
+      }
+      const url = `/api/ios/requests/${shareId}`;
+      const unauthorized = await app.request(url);
+      expect(unauthorized.status).toBe(403);
+      const response = await app.request(url, { headers });
+      expect(await response.json()).toEqual({
+        sessionId: "home",
+        status: "done",
+        answer: "The test backup passed.",
+        updatedAt: timestamp,
+      });
+      const missing = await app.request(
+        `/api/ios/requests/${crypto.randomUUID()}`,
+        { headers },
+      );
+      expect(missing.status).toBe(404);
+    } finally {
+      await close();
+    }
+  });
+
+  test("resolves a stable opaque reference and identifies an already reviewed approval", async () => {
+    const { ctx, app, close } = await server(await makeTempHome());
+    const approval = {
+      id: "approval-demo",
+      sessionId: "home",
+      idempotencyKey: "demo",
+      kind: "obsidian_write",
+      status: "pending",
+      summary: "Update the example document",
+      scopeKey: "demo",
+      details: {},
+      createdAt: new Date().toISOString(),
+    } as const;
+    try {
+      ctx.store.approvals.saveApproval(approval);
+      const ref = ctx.store.ios.approvalRef("home", approval.id);
+      expect(ref).not.toBe(approval.id);
+      expect(ctx.store.ios.approvalRef("home", approval.id)).toBe(ref);
+      const url = `/api/ios/approvals/${ref}`;
+      const crossOrigin = await app.request(url, {
+        headers: { ...headers, Origin: "null" },
+      });
+      expect(crossOrigin.status).toBe(403);
+      const pending = await app.request(url, { headers });
+      expect(await pending.json()).toEqual({
+        sessionId: "home",
+        approvalId: approval.id,
+      });
+      ctx.store.approvals.saveApproval({ ...approval, status: "denied" });
+      const reviewed = await app.request(url, { headers });
+      expect(await reviewed.json()).toEqual({
+        sessionId: "home",
+        approvalId: null,
+      });
+    } finally {
+      await close();
+    }
+  });
+});
+
 describe("Iris iOS push routes", () => {
+  test("rejects malformed multipart and JSON as client errors", async () => {
+    const { app, close } = await server(await makeTempHome());
+    try {
+      const malformedForm = await app.request("/api/ios/share", {
+        method: "POST",
+        headers: {
+          ...headers,
+          "Content-Type": "multipart/form-data; boundary=fixture",
+        },
+        body: "missing multipart framing",
+      });
+      expect(malformedForm.status).toBe(400);
+      const malformedJson = await app.request("/api/ios/push/register", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: "missing JSON framing",
+      });
+      expect(malformedJson.status).toBe(400);
+    } finally {
+      await close();
+    }
+  });
+
+  test("registers a Live Activity for the exact run and catches up a finished run", async () => {
+    const { ctx, push, share, close } = await server(await makeTempHome());
+    try {
+      expect(await share({ text: "Check the example status" })).toMatchObject({
+        status: 200,
+      });
+      await vi.waitFor(() => {
+        expect(ctx.runner.getActiveRunInfo("home")).toBeNull();
+      });
+      const { messages } = await ctx.store.loadSessionState("home");
+      const assistant = messages.findLast(
+        (message) => message.role === "assistant",
+      );
+      if (assistant === undefined)
+        throw new Error("Fixture assistant reply missing");
+      const installationId = crypto.randomUUID();
+      const registration = {
+        installationId,
+        activityId: "activity-fixture",
+        sessionId: "home",
+        messageId: assistant.id,
+        token: "ab".repeat(32),
+        environment: "sandbox",
+      };
+      vi.spyOn(ctx.store.apns, "configured").mockResolvedValue(true);
+      const update = vi
+        .spyOn(ctx.store.apns, "updateActivity")
+        .mockResolvedValue(true);
+      expect(
+        await push("activity/register", {
+          ...registration,
+          messageId: "missing",
+        }),
+      ).toMatchObject({
+        status: 404,
+      });
+      expect(await push("activity/register", registration)).toMatchObject({
+        status: 200,
+      });
+      expect(update).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining(registration),
+        { status: "done", updatedAt: expect.any(String) },
+      );
+      expect(
+        await push("activity/unregister", {
+          installationId,
+          activityId: "stale",
+        }),
+      ).toMatchObject({
+        status: 200,
+      });
+      expect(ctx.store.ios.activities()).toHaveLength(1);
+      expect(await push("activity/unregister", registration)).toMatchObject({
+        status: 200,
+      });
+      expect(ctx.store.ios.activities()).toHaveLength(0);
+    } finally {
+      await close();
+    }
+  });
+
   test("validates credentials and tokens, rotates, tests only the target and unregisters", async () => {
     const { ctx, push, close } = await server(await makeTempHome());
     const target = { installationId: crypto.randomUUID() };
@@ -372,6 +552,12 @@ describe("Iris iOS push routes", () => {
       );
       send.mockResolvedValue(false);
       expect(await push("test", target)).toMatchObject({ status: 502 });
+      send.mockRejectedValueOnce(new Error("Internal provider details"));
+      const unavailable = await push("test", target);
+      expect(unavailable.status).toBe(502);
+      expect(await unavailable.json()).toEqual({
+        error: "Apple did not accept the notification.",
+      });
       expect(await push("unregister", target)).toMatchObject({ status: 200 });
       expect(await push("unregister", target)).toMatchObject({ status: 200 });
       expect(await push("test", target)).toMatchObject({ status: 404 });

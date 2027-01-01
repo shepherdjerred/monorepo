@@ -46,7 +46,6 @@ import {
   useVoiceRecorder,
   type VoiceRecorderState,
 } from "#src/features/chat/use-voice-recorder.ts";
-import { triggerHaptic } from "#src/features/mobile/haptics.ts";
 import {
   useIsCoarsePointer,
   useIsMobileViewport,
@@ -54,6 +53,15 @@ import {
 } from "#src/features/mobile/mobile-hooks.ts";
 import { useComposerKeyboardSwipeDismiss } from "#src/features/mobile/use-sheet-drag.ts";
 import { useLatestRef } from "#src/sync/use-latest-ref.ts";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  isIrisApp,
+  scanDocument,
+  supportsNativeAction,
+  triggerHaptic,
+} from "#src/sync/ios-bridge.ts";
+import { pushToast } from "#src/sync/toast-store.ts";
+import { announceStatus } from "#src/sync/announcer.ts";
 
 type EditorBoxProps = {
   readonly props: ComposerProps;
@@ -75,6 +83,28 @@ type EditorBoxProps = {
 
 function ComposerEditorBox(box: EditorBoxProps) {
   const { props, slash, uploads, textareaRef, isMobile, hasContent } = box;
+  const scanCapability = useQuery({
+    queryKey: ["iris-ios", "can-scan-document"],
+    queryFn: () => supportsNativeAction("canScanDocument"),
+    enabled: isIrisApp(),
+    staleTime: Infinity,
+  });
+  const scan = useMutation({
+    mutationFn: () => scanDocument(props.sessionId),
+    onSuccess: (attachment) => {
+      if (attachment === null) return;
+      uploads.setAttachments((previous) =>
+        mergeAttachments(previous, [attachment]),
+      );
+      announceStatus("Scanned document attached to the draft.");
+    },
+    onError: () => {
+      pushToast({
+        message: "Could not attach the scanned document.",
+        tone: "danger",
+      });
+    },
+  });
   const slashMenuId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mobile = useMobileComposerExpanded({
@@ -188,10 +218,17 @@ function ComposerEditorBox(box: EditorBoxProps) {
           researchMode={props.researchMode}
           isStreaming={props.isStreaming}
           hasContent={hasContent}
-          uploading={uploads.uploading}
+          uploading={uploads.uploading || scan.isPending}
           voice={box.voice}
           onPickImage={() => fileInputRef.current?.click()}
           onUploadFiles={(files) => void uploads.uploadFiles(files)}
+          onScanDocument={
+            scanCapability.data === true
+              ? () => {
+                  scan.mutate();
+                }
+              : undefined
+          }
           onSelectModel={props.onSelectModel}
           onSelectReasoningEffort={props.onSelectReasoningEffort}
           onSelectResearchMode={props.onSelectResearchMode}
@@ -203,7 +240,8 @@ function ComposerEditorBox(box: EditorBoxProps) {
             box.onDispatch(true);
           }}
           onSend={() => {
-            if (hasContent && !uploads.uploading) box.onDispatch(false);
+            if (hasContent && !uploads.uploading && !scan.isPending)
+              box.onDispatch(false);
           }}
         />
       </div>

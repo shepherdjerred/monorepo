@@ -37,6 +37,22 @@ struct ShareDraft: Equatable, Sendable {
         return nil
     }
 
+    private func fields(boundary: String) -> Data {
+        func field(_ name: String, _ content: String) -> String {
+            "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(content)\r\n"
+        }
+        var fields = field("shareId", shareID.uuidString) + field("destination", destination)
+        fields += field("text", text)
+        if let steerStreamID { fields += field("steerStreamId", steerStreamID) }
+        return Data(fields.utf8)
+    }
+
+    func encodeText(boundary: String) throws -> Data {
+        guard files.isEmpty else { throw IrisError.share("Expected a text-only message.") }
+        if let validation { throw IrisError.share(validation) }
+        return fields(boundary: boundary) + Data("--\(boundary)--\r\n".utf8)
+    }
+
     func encode(to url: URL, boundary: String) throws {
         if let validation { throw IrisError.share(validation) }
         try Data().write(to: url, options: .completeFileProtection)
@@ -45,15 +61,7 @@ struct ShareDraft: Equatable, Sendable {
         func write(_ string: String) throws {
             try output.write(contentsOf: Data(string.utf8))
         }
-        func field(_ name: String, _ content: String) throws {
-            try write(
-                "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(content)\r\n"
-            )
-        }
-        try field("shareId", shareID.uuidString)
-        try field("destination", destination)
-        try field("text", text)
-        if let steerStreamID { try field("steerStreamId", steerStreamID) }
+        try output.write(contentsOf: fields(boundary: boundary))
         for file in files {
             try Task.checkCancellation()
             try write(

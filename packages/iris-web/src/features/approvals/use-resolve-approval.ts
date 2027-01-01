@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { triggerHaptic } from "#src/features/mobile/haptics.ts";
 import { announceStatus } from "#src/sync/announcer.ts";
-import { isIrisApp } from "#src/sync/ios-bridge.ts";
+import { isIrisApp, triggerHaptic } from "#src/sync/ios-bridge.ts";
 import { useTRPC, useTRPCClient } from "#src/sync/trpc.ts";
 
 export type ApprovalActionDecision =

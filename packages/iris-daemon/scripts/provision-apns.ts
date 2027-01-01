@@ -5,6 +5,11 @@ import { spawnAndCapture } from "#src/node/spawn-capture.ts";
 
 const root = path.resolve(import.meta.dir, "../../..");
 const identifier = z.string().regex(/^[A-Z0-9]{10}$/u);
+const Platform = z.object({
+  onePassword: z.object({
+    vaultId: z.string().regex(/^[a-z0-9]+$/u),
+  }),
+});
 const Registry = z.object({
   teamId: identifier,
   pushKeys: z.array(
@@ -15,13 +20,17 @@ const Registry = z.object({
   ),
 });
 
-async function readField(item: string, field: "key_id" | "private_key_pem") {
+async function readField(
+  vaultId: string,
+  item: string,
+  field: "key_id" | "private_key_pem",
+) {
   const result = await spawnAndCapture(
     [
       "scripts/onepassword/with-service-account.sh",
       "op",
       "read",
-      `op://homelab/${item}/push_key/${field}`,
+      `op://${vaultId}/${item}/push_key/${field}`,
     ],
     { cwd: root },
   );
@@ -47,6 +56,12 @@ const install = [
 ].join("\n");
 
 async function main() {
+  const platform = Platform.parse(
+    await Bun.file(
+      path.join(root, "packages/homelab/src/platform-model.json"),
+    ).json(),
+  );
+  const { vaultId } = platform.onePassword;
   const registry = Registry.parse(
     await Bun.file(
       path.join(root, "packages/homelab/src/apple-apps.json"),
@@ -57,8 +72,8 @@ async function main() {
   )?.onepasswordItemTitle;
   if (item === undefined)
     throw new Error("Iris APNs key missing from Apple registry.");
-  const keyId = identifier.parse(await readField(item, "key_id"));
-  const privateKeyPem = await readField(item, "private_key_pem");
+  const keyId = identifier.parse(await readField(vaultId, item, "key_id"));
+  const privateKeyPem = await readField(vaultId, item, "private_key_pem");
   if (
     createPrivateKey(privateKeyPem).asymmetricKeyDetails?.namedCurve !==
     "prime256v1"

@@ -33,6 +33,7 @@ import {
   useQuietElapsed,
 } from "#src/features/chat/use-session-stream.ts";
 import { announceStatus } from "#src/sync/announcer.ts";
+import { IosRunControl } from "#src/features/mobile/ios-run-control.tsx";
 import { useIsCoarsePointer } from "#src/features/mobile/mobile-hooks.ts";
 import {
   useScreenWakeLock,
@@ -194,7 +195,7 @@ function ChatSurface(props: {
     onNavigateSession: props.onNavigateSession,
   });
   const { stream } = snapshot;
-  const activeStreamId = stream.activeStreamId;
+  const { activeStreamId, activeMessageId } = stream;
   const isCoarsePointer = useIsCoarsePointer();
   useScreenWakeLock(
     activeStreamId !== null ||
@@ -283,6 +284,7 @@ function ChatSurface(props: {
         question={stream.pendingQuestion}
         plan={stream.plan}
       />
+      <IosRunControl sessionId={session.id} messageId={activeMessageId} />
       <Composer
         sessionId={session.id}
         sessionKind={session.kind}

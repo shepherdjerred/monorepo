@@ -7,34 +7,73 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0305823170DBD9F0CDAC8C00 /* ActivityRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00486AD8F544E90AFF7C8B66 /* ActivityRegistration.swift */; };
 		042113434195BB9175E3EB64 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 899E3E43B35E7A88986EFE1C /* Notifications.swift */; };
 		11E0A39151B59C91ECE22CB7 /* ShareComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A249D784239765F4C5A41D /* ShareComposer.swift */; };
 		16709D06D9D11B0FFB9F40DE /* ShareDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 240A5DA958B6BA8D7252C2D5 /* ShareDraft.swift */; };
+		1B6CA56E9E57F853A02E40B8 /* WatchIrisState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 611FD184E25588A547DB95F3 /* WatchIrisState.swift */; };
 		1C99E27314C0D936FE83991B /* Browser.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB916FE87259102C77EE9494 /* Browser.swift */; };
 		23A6BCC7349DE395B84A7E71 /* IrisServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B433AE7F1C2DA7D1186043C1 /* IrisServer.swift */; };
 		244D5F7CFD24484EA6C4838C /* ShareComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A249D784239765F4C5A41D /* ShareComposer.swift */; };
 		2F476CD3241B7BA94552A34D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1C302CC4EED41F490F7C949 /* Assets.xcassets */; };
 		342D4B19AB3C75744CED04B4 /* IrisClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3158F55EBFAFA77F2B5660EF /* IrisClient.swift */; };
+		38D794B1D14173C4E0B9E3A2 /* RequestStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD7FAF6C57084BADA1BDFC1E /* RequestStatus.swift */; };
 		3935B3A454D67A017AEB74AC /* IrisServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B433AE7F1C2DA7D1186043C1 /* IrisServer.swift */; };
+		3D1EF58EA2BD4DBC674DC338 /* IrisWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = EE4014D49250C24C9EF81A08 /* IrisWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		41A53B9B317685B473D2803D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F0D99AE2984739527CE87A0E /* Assets.xcassets */; };
 		47B6494AFEFAA66863398E17 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CBAFA7FA894904EF134F27D1 /* PrivacyInfo.xcprivacy */; };
 		4C953EAC1BB8FD725D905B6D /* IrisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A73FAA34579E314E6785061 /* IrisTests.swift */; };
+		4E349CE89BF14CD0592BFC0C /* IrisWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06C2EE4CEC48B951BBBF4D44 /* IrisWatchApp.swift */; };
+		5010DD922970CF37D5CC94A9 /* ActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DB7DB9DDD4DD9E028459059 /* ActivityAttributes.swift */; };
+		55F1238316E7B95ADEFEDCFE /* VoiceReviewUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDE69FB9B19F6CA7DCA699A5 /* VoiceReviewUITests.swift */; };
+		64758689B62B30A45AF696DA /* WatchRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 466ED6C3272898D1C32DB74B /* WatchRelay.swift */; };
+		6C904445DF590A3D77E977A0 /* WatchRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F6027AE3554EAEDD360FCD6 /* WatchRequest.swift */; };
+		73FC94F55A04036112565ABF /* ActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DB7DB9DDD4DD9E028459059 /* ActivityAttributes.swift */; };
 		7BD09DD01E509C9C52E9F909 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E0972AD13A5701EDD4E363 /* Bridge.swift */; };
+		7EF2966435CD02C89962A1A6 /* WatchRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F6027AE3554EAEDD360FCD6 /* WatchRequest.swift */; };
+		838F1041795CEC37DA85BD96 /* IrisActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E7EE5A7DEC08F10EB916445 /* IrisActivityWidget.swift */; };
+		87831D667EA5508B3383F5DA /* WatchRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F6027AE3554EAEDD360FCD6 /* WatchRequest.swift */; };
 		8B69A2F78AE10A8318B526B3 /* IrisClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3158F55EBFAFA77F2B5660EF /* IrisClient.swift */; };
 		92499CA6828E4791B47F579E /* IrisClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3158F55EBFAFA77F2B5660EF /* IrisClient.swift */; };
 		9CC8EDC88B8E3B4EF62DEF28 /* SharedItems.swift in Sources */ = {isa = PBXBuildFile; fileRef = E357196A0A650B2F8FF09595 /* SharedItems.swift */; };
+		9F7AA8F4E58CE252F30901A9 /* ActivityTokenReceipt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AB68332915DB1C8AD8671FE /* ActivityTokenReceipt.swift */; };
 		A26DADA5ECECEB0D80339E9B /* ShareDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 240A5DA958B6BA8D7252C2D5 /* ShareDraft.swift */; };
 		A3B41290D9EB163C17D5DDAF /* IrisShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 79867D4F86A82B13B4E9EC1D /* IrisShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AA4C70367CB9631C9AD4BFCD /* IrisActivityWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 86A9FCDCC7294DC42FB4AEDA /* IrisActivityWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AB4F9D3450C1B76675719D79 /* IrisFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0678647A6982324A76D54815 /* IrisFixtures.swift */; };
 		B319CBC05D29C615E4229BD5 /* ShareComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A249D784239765F4C5A41D /* ShareComposer.swift */; };
 		C9856BC406D8E8F6D44E7935 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37FFEF4B294398FAA9EE4B2B /* ShareViewController.swift */; };
+		CA08B1D5215978AF9372789D /* DownloadPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 837312AFBA64BE51D49F8E39 /* DownloadPresentation.swift */; };
+		CF1B6939BB534D0EA5356C2A /* LiveActivities.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBCAC9AACE7BB75325B7D40A /* LiveActivities.swift */; };
+		D1625981AE079ABF8597D76B /* ActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E93D495DDDB3B606ADCF9569 /* ActivityTests.swift */; };
 		E05E91DC277BAC76655FC4CF /* IrisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10AEF31E8BBC05B9466DF100 /* IrisApp.swift */; };
 		E0C2B09AED2435E8454F67A6 /* ShareDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 240A5DA958B6BA8D7252C2D5 /* ShareDraft.swift */; };
+		E2A9A499DAC170D928B0385D /* DocumentScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BA3292E632EA00674A33222 /* DocumentScanner.swift */; };
+		E8B5AAC0F4759E548DFAEDC3 /* WatchConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFDA2F010402A9A5E5A85FB3 /* WatchConnection.swift */; };
+		F044EE21A08AD9E3E69CA8CB /* ActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DB7DB9DDD4DD9E028459059 /* ActivityAttributes.swift */; };
+		F2631A6EF66F1F18EF324224 /* VoiceReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24D2B41F6AF87A4C2B55DA60 /* VoiceReview.swift */; };
 		F4B6246E876E4506040D16DE /* IrisServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B433AE7F1C2DA7D1186043C1 /* IrisServer.swift */; };
+		F6933F9787C0FA8F5A7E5C8A /* VoiceIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C96FF97A4C8E26BDA47BFCC /* VoiceIntents.swift */; };
 		F7FFEAB8FF87FBF881448807 /* IrisUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A946BC4E564320C866127C /* IrisUITests.swift */; };
 		FB80D221DEF99D68B71B0C78 /* SharedItems.swift in Sources */ = {isa = PBXBuildFile; fileRef = E357196A0A650B2F8FF09595 /* SharedItems.swift */; };
+		FD3C2B15EC679411EF7DFD22 /* VoiceWatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5B819AF48F39F839BC8362F /* VoiceWatchTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		20D607AE54306651F312A50F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 231FCB8ADBE0C54741F35D8A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 37827230795E4EB4B6F1B005;
+			remoteInfo = IrisWatch;
+		};
+		32A51C5A9957A6BC2238B594 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 231FCB8ADBE0C54741F35D8A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D877B2E5E64E3EECC76998BE;
+			remoteInfo = IrisActivityWidget;
+		};
 		625D7D4316FE489369C29179 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 231FCB8ADBE0C54741F35D8A /* Project object */;
@@ -59,47 +98,94 @@
 			dstSubfolderSpec = 13;
 			files = (
 				A3B41290D9EB163C17D5DDAF /* IrisShareExtension.appex in Embed Foundation Extensions */,
+				AA4C70367CB9631C9AD4BFCD /* IrisActivityWidget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C73E82F223939A441CBB858D /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				3D1EF58EA2BD4DBC674DC338 /* IrisWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		00486AD8F544E90AFF7C8B66 /* ActivityRegistration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityRegistration.swift; sourceTree = "<group>"; };
 		0678647A6982324A76D54815 /* IrisFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IrisFixtures.swift; sourceTree = "<group>"; };
+		06C2EE4CEC48B951BBBF4D44 /* IrisWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IrisWatchApp.swift; sourceTree = "<group>"; };
 		10AEF31E8BBC05B9466DF100 /* IrisApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IrisApp.swift; sourceTree = "<group>"; };
 		240A5DA958B6BA8D7252C2D5 /* ShareDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareDraft.swift; sourceTree = "<group>"; };
+		24D2B41F6AF87A4C2B55DA60 /* VoiceReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceReview.swift; sourceTree = "<group>"; };
 		3158F55EBFAFA77F2B5660EF /* IrisClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IrisClient.swift; sourceTree = "<group>"; };
 		37FFEF4B294398FAA9EE4B2B /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		3C374D64F8EE553796AEBC99 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		466ED6C3272898D1C32DB74B /* WatchRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRelay.swift; sourceTree = "<group>"; };
 		4A73FAA34579E314E6785061 /* IrisTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IrisTests.swift; sourceTree = "<group>"; };
 		58A946BC4E564320C866127C /* IrisUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IrisUITests.swift; sourceTree = "<group>"; };
+		5AB68332915DB1C8AD8671FE /* ActivityTokenReceipt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityTokenReceipt.swift; sourceTree = "<group>"; };
 		5BA0BA3E14DC9DAE329DF7A1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		5BA3292E632EA00674A33222 /* DocumentScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentScanner.swift; sourceTree = "<group>"; };
+		5C96FF97A4C8E26BDA47BFCC /* VoiceIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceIntents.swift; sourceTree = "<group>"; };
 		5D03425AAB5D21547AC221D2 /* IrisUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = IrisUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5F6027AE3554EAEDD360FCD6 /* WatchRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRequest.swift; sourceTree = "<group>"; };
+		611FD184E25588A547DB95F3 /* WatchIrisState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchIrisState.swift; sourceTree = "<group>"; };
 		683966487EE13AB740937D7F /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
+		6E7EE5A7DEC08F10EB916445 /* IrisActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IrisActivityWidget.swift; sourceTree = "<group>"; };
 		79867D4F86A82B13B4E9EC1D /* IrisShareExtension.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = IrisShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7DB7DB9DDD4DD9E028459059 /* ActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityAttributes.swift; sourceTree = "<group>"; };
+		837312AFBA64BE51D49F8E39 /* DownloadPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadPresentation.swift; sourceTree = "<group>"; };
 		8646A4D90EA5D7F897967343 /* IrisTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = IrisTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		86A9FCDCC7294DC42FB4AEDA /* IrisActivityWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = IrisActivityWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		899E3E43B35E7A88986EFE1C /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
+		A5B819AF48F39F839BC8362F /* VoiceWatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceWatchTests.swift; sourceTree = "<group>"; };
+		A9D7F827BDCF879A3241A7FB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		AD7FAF6C57084BADA1BDFC1E /* RequestStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequestStatus.swift; sourceTree = "<group>"; };
 		B433AE7F1C2DA7D1186043C1 /* IrisServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IrisServer.swift; sourceTree = "<group>"; };
 		B6A249D784239765F4C5A41D /* ShareComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareComposer.swift; sourceTree = "<group>"; };
 		BFE6EAD9AA43BA005A1CB333 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		C0E0972AD13A5701EDD4E363 /* Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bridge.swift; sourceTree = "<group>"; };
 		CBAFA7FA894904EF134F27D1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		CFDA2F010402A9A5E5A85FB3 /* WatchConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchConnection.swift; sourceTree = "<group>"; };
 		DB916FE87259102C77EE9494 /* Browser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Browser.swift; sourceTree = "<group>"; };
+		DDE69FB9B19F6CA7DCA699A5 /* VoiceReviewUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceReviewUITests.swift; sourceTree = "<group>"; };
 		E0B30308D08E575D6B0B7371 /* Iris.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Iris.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E357196A0A650B2F8FF09595 /* SharedItems.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedItems.swift; sourceTree = "<group>"; };
+		E93D495DDDB3B606ADCF9569 /* ActivityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityTests.swift; sourceTree = "<group>"; };
+		EE4014D49250C24C9EF81A08 /* IrisWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IrisWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F0D99AE2984739527CE87A0E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F1C302CC4EED41F490F7C949 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FBCAC9AACE7BB75325B7D40A /* LiveActivities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivities.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		167EF4483576DE8B6159B8DA /* Voice */ = {
+			isa = PBXGroup;
+			children = (
+				5C96FF97A4C8E26BDA47BFCC /* VoiceIntents.swift */,
+				24D2B41F6AF87A4C2B55DA60 /* VoiceReview.swift */,
+				466ED6C3272898D1C32DB74B /* WatchRelay.swift */,
+			);
+			path = Voice;
+			sourceTree = "<group>";
+		};
 		1F94CDDECE10DBA2BC5859A9 = {
 			isa = PBXGroup;
 			children = (
+				F8471297F2FA252EF52925BF /* ActivityWidget */,
 				E5E6586B868C7F15668731CE /* App */,
 				E791387BB4806B00F43455AB /* iris-ios */,
 				DF53C305C73859D59B14660E /* Shared */,
 				D4CA5AFE985751508ACF75C1 /* ShareExtension */,
 				D56088AD17DFF59C7E4E7516 /* Tests */,
 				8B077BA875D54018E33DDDAC /* UITests */,
+				F392D5580CF0F282AE89DBCF /* Watch */,
 				D2070894243A80683C258643 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -108,8 +194,18 @@
 			isa = PBXGroup;
 			children = (
 				58A946BC4E564320C866127C /* IrisUITests.swift */,
+				DDE69FB9B19F6CA7DCA699A5 /* VoiceReviewUITests.swift */,
 			);
 			path = UITests;
+			sourceTree = "<group>";
+		};
+		A382A762032CB6F1305716C2 /* Files */ = {
+			isa = PBXGroup;
+			children = (
+				5BA3292E632EA00674A33222 /* DocumentScanner.swift */,
+				837312AFBA64BE51D49F8E39 /* DownloadPresentation.swift */,
+			);
+			path = Files;
 			sourceTree = "<group>";
 		};
 		AEE1A3AD377D321B11B6D22E /* fixtures */ = {
@@ -124,9 +220,11 @@
 			isa = PBXGroup;
 			children = (
 				E0B30308D08E575D6B0B7371 /* Iris.app */,
+				86A9FCDCC7294DC42FB4AEDA /* IrisActivityWidget.appex */,
 				79867D4F86A82B13B4E9EC1D /* IrisShareExtension.appex */,
 				8646A4D90EA5D7F897967343 /* IrisTests.xctest */,
 				5D03425AAB5D21547AC221D2 /* IrisUITests.xctest */,
+				EE4014D49250C24C9EF81A08 /* IrisWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -144,7 +242,9 @@
 		D56088AD17DFF59C7E4E7516 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				E93D495DDDB3B606ADCF9569 /* ActivityTests.swift */,
 				4A73FAA34579E314E6785061 /* IrisTests.swift */,
+				A5B819AF48F39F839BC8362F /* VoiceWatchTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -170,7 +270,11 @@
 				10AEF31E8BBC05B9466DF100 /* IrisApp.swift */,
 				899E3E43B35E7A88986EFE1C /* Notifications.swift */,
 				CBAFA7FA894904EF134F27D1 /* PrivacyInfo.xcprivacy */,
+				AD7FAF6C57084BADA1BDFC1E /* RequestStatus.swift */,
+				A382A762032CB6F1305716C2 /* Files */,
 				AEE1A3AD377D321B11B6D22E /* fixtures */,
+				EC69B67622FF865691470E61 /* LiveActivities */,
+				167EF4483576DE8B6159B8DA /* Voice */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -182,6 +286,39 @@
 			);
 			name = "iris-ios";
 			path = .;
+			sourceTree = "<group>";
+		};
+		EC69B67622FF865691470E61 /* LiveActivities */ = {
+			isa = PBXGroup;
+			children = (
+				7DB7DB9DDD4DD9E028459059 /* ActivityAttributes.swift */,
+				00486AD8F544E90AFF7C8B66 /* ActivityRegistration.swift */,
+				5AB68332915DB1C8AD8671FE /* ActivityTokenReceipt.swift */,
+				FBCAC9AACE7BB75325B7D40A /* LiveActivities.swift */,
+			);
+			path = LiveActivities;
+			sourceTree = "<group>";
+		};
+		F392D5580CF0F282AE89DBCF /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				F0D99AE2984739527CE87A0E /* Assets.xcassets */,
+				3C374D64F8EE553796AEBC99 /* Info.plist */,
+				06C2EE4CEC48B951BBBF4D44 /* IrisWatchApp.swift */,
+				CFDA2F010402A9A5E5A85FB3 /* WatchConnection.swift */,
+				611FD184E25588A547DB95F3 /* WatchIrisState.swift */,
+				5F6027AE3554EAEDD360FCD6 /* WatchRequest.swift */,
+			);
+			path = Watch;
+			sourceTree = "<group>";
+		};
+		F8471297F2FA252EF52925BF /* ActivityWidget */ = {
+			isa = PBXGroup;
+			children = (
+				A9D7F827BDCF879A3241A7FB /* Info.plist */,
+				6E7EE5A7DEC08F10EB916445 /* IrisActivityWidget.swift */,
+			);
+			path = ActivityWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -221,6 +358,41 @@
 			productReference = 8646A4D90EA5D7F897967343 /* IrisTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		37827230795E4EB4B6F1B005 /* IrisWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 476263C9E3344A03C0822E77 /* Build configuration list for PBXNativeTarget "IrisWatch" */;
+			buildPhases = (
+				1BC05FB031A08101E79F963C /* Sources */,
+				6D15E4FB152BDA625EB0DADB /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = IrisWatch;
+			packageProductDependencies = (
+			);
+			productName = IrisWatch;
+			productReference = EE4014D49250C24C9EF81A08 /* IrisWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D877B2E5E64E3EECC76998BE /* IrisActivityWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BCCCD4C3CA8265BBCB05E35E /* Build configuration list for PBXNativeTarget "IrisActivityWidget" */;
+			buildPhases = (
+				CF8D2922463BE9B08213AF6F /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = IrisActivityWidget;
+			packageProductDependencies = (
+			);
+			productName = IrisActivityWidget;
+			productReference = 86A9FCDCC7294DC42FB4AEDA /* IrisActivityWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		DA6B0FE32874865F8A6DAF74 /* Iris */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A7101607CB8AABFC691FB9FC /* Build configuration list for PBXNativeTarget "Iris" */;
@@ -228,11 +400,14 @@
 				38E6665FE1001B13C56AFF3D /* Sources */,
 				C584275E28E9A30EB0F38B91 /* Resources */,
 				0BE6D86ED1BF7D943EE07C75 /* Embed Foundation Extensions */,
+				C73E82F223939A441CBB858D /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				A8137C9A229DD93AFF185853 /* PBXTargetDependency */,
+				CFA060F5EA368D5EB50A0E5B /* PBXTargetDependency */,
+				4061EF8F5AE69943B7F4339A /* PBXTargetDependency */,
 			);
 			name = Iris;
 			packageProductDependencies = (
@@ -276,6 +451,14 @@
 						DevelopmentTeam = 63ZAG7X889;
 						ProvisioningStyle = Automatic;
 					};
+					37827230795E4EB4B6F1B005 = {
+						DevelopmentTeam = 63ZAG7X889;
+						ProvisioningStyle = Automatic;
+					};
+					D877B2E5E64E3EECC76998BE = {
+						DevelopmentTeam = 63ZAG7X889;
+						ProvisioningStyle = Automatic;
+					};
 					DA6B0FE32874865F8A6DAF74 = {
 						DevelopmentTeam = 63ZAG7X889;
 						ProvisioningStyle = Automatic;
@@ -303,6 +486,8 @@
 			targets = (
 				DA6B0FE32874865F8A6DAF74 /* Iris */,
 				22E8AC0A7E7D53196D5C29D7 /* IrisShareExtension */,
+				37827230795E4EB4B6F1B005 /* IrisWatch */,
+				D877B2E5E64E3EECC76998BE /* IrisActivityWidget */,
 				2D904A5F66C66CEBD334E4E1 /* IrisTests */,
 				F63AF79DEC25987DAB61D34C /* IrisUITests */,
 			);
@@ -310,6 +495,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		6D15E4FB152BDA625EB0DADB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				41A53B9B317685B473D2803D /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C584275E28E9A30EB0F38B91 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -322,16 +515,31 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		1BC05FB031A08101E79F963C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4E349CE89BF14CD0592BFC0C /* IrisWatchApp.swift in Sources */,
+				E8B5AAC0F4759E548DFAEDC3 /* WatchConnection.swift in Sources */,
+				1B6CA56E9E57F853A02E40B8 /* WatchIrisState.swift in Sources */,
+				87831D667EA5508B3383F5DA /* WatchRequest.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1C4C94F3F0669414ED36DAAE /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F044EE21A08AD9E3E69CA8CB /* ActivityAttributes.swift in Sources */,
+				D1625981AE079ABF8597D76B /* ActivityTests.swift in Sources */,
 				342D4B19AB3C75744CED04B4 /* IrisClient.swift in Sources */,
 				F4B6246E876E4506040D16DE /* IrisServer.swift in Sources */,
 				4C953EAC1BB8FD725D905B6D /* IrisTests.swift in Sources */,
 				11E0A39151B59C91ECE22CB7 /* ShareComposer.swift in Sources */,
 				A26DADA5ECECEB0D80339E9B /* ShareDraft.swift in Sources */,
 				FB80D221DEF99D68B71B0C78 /* SharedItems.swift in Sources */,
+				FD3C2B15EC679411EF7DFD22 /* VoiceWatchTests.swift in Sources */,
+				7EF2966435CD02C89962A1A6 /* WatchRequest.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -339,15 +547,26 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				73FC94F55A04036112565ABF /* ActivityAttributes.swift in Sources */,
+				0305823170DBD9F0CDAC8C00 /* ActivityRegistration.swift in Sources */,
+				9F7AA8F4E58CE252F30901A9 /* ActivityTokenReceipt.swift in Sources */,
 				7BD09DD01E509C9C52E9F909 /* Bridge.swift in Sources */,
 				1C99E27314C0D936FE83991B /* Browser.swift in Sources */,
+				E2A9A499DAC170D928B0385D /* DocumentScanner.swift in Sources */,
+				CA08B1D5215978AF9372789D /* DownloadPresentation.swift in Sources */,
 				E05E91DC277BAC76655FC4CF /* IrisApp.swift in Sources */,
 				8B69A2F78AE10A8318B526B3 /* IrisClient.swift in Sources */,
 				AB4F9D3450C1B76675719D79 /* IrisFixtures.swift in Sources */,
 				3935B3A454D67A017AEB74AC /* IrisServer.swift in Sources */,
+				CF1B6939BB534D0EA5356C2A /* LiveActivities.swift in Sources */,
 				042113434195BB9175E3EB64 /* Notifications.swift in Sources */,
+				38D794B1D14173C4E0B9E3A2 /* RequestStatus.swift in Sources */,
 				244D5F7CFD24484EA6C4838C /* ShareComposer.swift in Sources */,
 				E0C2B09AED2435E8454F67A6 /* ShareDraft.swift in Sources */,
+				F6933F9787C0FA8F5A7E5C8A /* VoiceIntents.swift in Sources */,
+				F2631A6EF66F1F18EF324224 /* VoiceReview.swift in Sources */,
+				64758689B62B30A45AF696DA /* WatchRelay.swift in Sources */,
+				6C904445DF590A3D77E977A0 /* WatchRequest.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -356,6 +575,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F7FFEAB8FF87FBF881448807 /* IrisUITests.swift in Sources */,
+				55F1238316E7B95ADEFEDCFE /* VoiceReviewUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -372,9 +592,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CF8D2922463BE9B08213AF6F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5010DD922970CF37D5CC94A9 /* ActivityAttributes.swift in Sources */,
+				838F1041795CEC37DA85BD96 /* IrisActivityWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		4061EF8F5AE69943B7F4339A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D877B2E5E64E3EECC76998BE /* IrisActivityWidget */;
+			targetProxy = 32A51C5A9957A6BC2238B594 /* PBXContainerItemProxy */;
+		};
 		44B154FBAA537315F7ADFF7B /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = DA6B0FE32874865F8A6DAF74 /* Iris */;
@@ -385,9 +619,31 @@
 			target = 22E8AC0A7E7D53196D5C29D7 /* IrisShareExtension */;
 			targetProxy = A85B87CF8F6F0F08DD54365F /* PBXContainerItemProxy */;
 		};
+		CFA060F5EA368D5EB50A0E5B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 37827230795E4EB4B6F1B005 /* IrisWatch */;
+			targetProxy = 20D607AE54306651F312A50F /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		1FE17B4D46F5DAACFC1F0E10 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = ActivityWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = red.sjer.iris.ActivityWidget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 		25A8D07312EC5450582D4C29 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -401,6 +657,18 @@
 				PRODUCT_BUNDLE_IDENTIFIER = red.sjer.iris.tests;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		2C0522D295CFDB740AFFCC47 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = Watch/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = red.sjer.iris.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
 			};
 			name = Debug;
 		};
@@ -474,7 +742,6 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
@@ -483,8 +750,26 @@
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 				SWIFT_VERSION = 6;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Release;
+		};
+		4E1C7A4AE86C2F684EECE2EC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = ActivityWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = red.sjer.iris.ActivityWidget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
 		};
 		5841E3DCF74260E0F7BA12D5 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -571,6 +856,18 @@
 			};
 			name = Debug;
 		};
+		9B5B5B73F6000033FC4F8A55 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = Watch/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = red.sjer.iris.watchkitapp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
 		A25F7751FB5B9DC497A64963 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -649,7 +946,6 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
@@ -658,6 +954,7 @@
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 				SWIFT_VERSION = 6;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Debug;
 		};
@@ -669,6 +966,15 @@
 			buildConfigurations = (
 				FF9378E27F3D76AA64B7635A /* Debug */,
 				41B0BFF19F1D5176EE351013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		476263C9E3344A03C0822E77 /* Build configuration list for PBXNativeTarget "IrisWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2C0522D295CFDB740AFFCC47 /* Debug */,
+				9B5B5B73F6000033FC4F8A55 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -687,6 +993,15 @@
 			buildConfigurations = (
 				892FB98440174E882F23C6B7 /* Debug */,
 				A25F7751FB5B9DC497A64963 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BCCCD4C3CA8265BBCB05E35E /* Build configuration list for PBXNativeTarget "IrisActivityWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E1C7A4AE86C2F684EECE2EC /* Debug */,
+				1FE17B4D46F5DAACFC1F0E10 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

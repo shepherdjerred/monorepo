@@ -5,6 +5,14 @@ import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { createShareHandler, MAX_SHARE_BYTES } from "#src/server/ios-share.ts";
 import type { IrisRouterContext } from "#src/server/router-helpers.ts";
+import {
+  approvalForMessage,
+  embeddedApprovalId,
+  mobileRequestTurn,
+  mobileRunAnswer,
+  mobileRunStatus,
+  mobileRunUpdatedAt,
+} from "#src/store/ios-run-state.ts";
 
 const Installation = z.object({ installationId: z.uuid().toLowerCase() });
 const Registration = Installation.extend({
@@ -15,6 +23,14 @@ const Registration = Installation.extend({
     .toLowerCase(),
   environment: z.enum(["sandbox", "production"]),
 });
+const RouteId = z.string().regex(/^[\w-]{1,128}$/u);
+const ActivityRegistration = Registration.extend({
+  activityId: RouteId,
+  sessionId: RouteId,
+  messageId: RouteId,
+});
+const ActivityInstallation = Installation.extend({ activityId: RouteId });
+const LiveActivityLifetimeMs = 8 * 60 * 60 * 1000;
 
 async function readJson(request: HonoRequest): Promise<unknown> {
   try {
@@ -27,8 +43,11 @@ async function readJson(request: HonoRequest): Promise<unknown> {
 }
 
 async function readShareForm(request: HonoRequest): Promise<FormData | null> {
-  const mediaType = request.header("Content-Type");
-  if (mediaType?.startsWith("multipart/form-data") !== true) return null;
+  if (
+    request.header("Content-Type")?.startsWith("multipart/form-data") !== true
+  ) {
+    return null;
+  }
   try {
     return await request.formData();
   } catch (error) {
@@ -41,6 +60,101 @@ async function readShareForm(request: HonoRequest): Promise<FormData | null> {
     }
     throw error;
   }
+}
+
+async function readIosRequest(ctx: IrisRouterContext, id: string) {
+  const { store, runner } = ctx;
+  const share = store.ios.getShare(id);
+  if (share?.accepted !== 1 || store.getSession(share.sessionId) === null) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Iris could not find that request.",
+    });
+  }
+  const { sessionId } = share;
+  const state = await store.loadSessionState(sessionId);
+  const { user, answer } = mobileRequestTurn(state.messages, id);
+  if (answer === undefined) {
+    // An accepted steer can still be queued while the current reply runs.
+    const queued = runner
+      .getQueuedSteers(sessionId)
+      .some((steer) => steer.id === id);
+    return {
+      sessionId,
+      status: queued ? "running" : "failed",
+      answer: null,
+      updatedAt: user?.updatedAt ?? new Date().toISOString(),
+    };
+  }
+  const approvals = store.approvals.listPendingApprovals();
+  const status = mobileRunStatus(
+    answer,
+    state,
+    approvals,
+    runner.getActiveRunInfo(sessionId)?.messageId !== answer.id,
+  );
+  const approval =
+    status === "needsYou" ? approvalForMessage(answer, approvals) : undefined;
+  const approvalId =
+    status === "needsYou"
+      ? (approval?.id ?? embeddedApprovalId(answer))
+      : undefined;
+  return {
+    sessionId,
+    status,
+    answer: status === "done" ? mobileRunAnswer(answer) : null,
+    updatedAt: mobileRunUpdatedAt(answer, state, status, approval),
+    ...(approvalId === undefined
+      ? {}
+      : {
+          approvalRef: store.ios.approvalRef(sessionId, approvalId),
+        }),
+  };
+}
+
+async function registerActivity(
+  ctx: IrisRouterContext,
+  input: z.infer<typeof ActivityRegistration>,
+) {
+  const { store, runner } = ctx;
+  const { sessionId, messageId } = input;
+  if (store.getSession(sessionId) === null) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Iris could not find that run.",
+    });
+  }
+  const before = await store.loadSessionState(sessionId);
+  if (
+    !before.messages.some(
+      (message) => message.id === messageId && message.role === "assistant",
+    )
+  ) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Iris could not find that run.",
+    });
+  }
+  const activity = await store.ios.registerActivity({
+    ...input,
+    expiresAt: Date.now() + LiveActivityLifetimeMs,
+  });
+  // Register first so an event occurring during this read can also reach the device.
+  const after = await store.loadSessionState(sessionId);
+  const message = after.messages.find((item) => item.id === activity.messageId);
+  const status =
+    message === undefined
+      ? "failed"
+      : mobileRunStatus(
+          message,
+          after,
+          store.approvals.listPendingApprovals(),
+          runner.getActiveRunInfo(sessionId)?.messageId !== activity.messageId,
+        );
+  await store.apns.updateActivity(activity, {
+    status,
+    updatedAt: new Date().toISOString(),
+  });
 }
 
 export function createIosRoutes(ctx: IrisRouterContext) {
@@ -102,6 +216,29 @@ export function createIosRoutes(ctx: IrisRouterContext) {
       return c.json({ sessionId: await share(form) });
     },
   );
+  app.get("/requests/:id", async (c) => {
+    const id = Installation.shape.installationId.safeParse(c.req.param("id"));
+    if (!id.success) return c.json({ error: "Invalid request ID." }, 400);
+    return c.json(await readIosRequest(ctx, id.data));
+  });
+  app.get("/approvals/:ref", async (c) => {
+    const ref = Installation.shape.installationId.safeParse(c.req.param("ref"));
+    if (!ref.success)
+      return c.json({ error: "Invalid approval reference." }, 400);
+    const route = store.ios.approvalRoute(ref.data);
+    if (route === null)
+      return c.json({ error: "Iris could not find that approval." }, 404);
+    const approvals = await ctx.broker.listPendingApprovals();
+    const pending = approvals.some(
+      (approval) =>
+        approval.id === route.approvalId &&
+        approval.sessionId === route.sessionId,
+    );
+    return c.json({
+      sessionId: route.sessionId,
+      approvalId: pending ? route.approvalId : null,
+    });
+  });
 
   app.use("/push/*", async (c, next) => {
     if (config.operatorLogins.length === 0) {
@@ -155,6 +292,25 @@ export function createIosRoutes(ctx: IrisRouterContext) {
     }
     if (!sent)
       return c.json({ error: "Apple did not accept the notification." }, 502);
+    return c.json({ ok: true });
+  });
+  app.post("/push/activity/register", async (c) => {
+    const input = ActivityRegistration.safeParse(await readJson(c.req));
+    if (!input.success)
+      return c.json({ error: "Invalid Live Activity registration." }, 400);
+    if (!(await store.apns.configured())) {
+      return c.json({ error: "Apple push is not configured." }, 503);
+    }
+    await registerActivity(ctx, input.data);
+    return c.json({ ok: true });
+  });
+  app.post("/push/activity/unregister", async (c) => {
+    const input = ActivityInstallation.safeParse(await readJson(c.req));
+    if (!input.success) return c.json({ error: "Invalid Live Activity." }, 400);
+    store.ios.unregisterActivity(
+      input.data.installationId,
+      input.data.activityId,
+    );
     return c.json({ ok: true });
   });
   return app;

@@ -65,28 +65,55 @@ struct NotificationRoute: Equatable, Sendable {
 
     let sessionID: String
     let kind: Kind
+    let approvalRef: UUID?
+    let approvalID: String?
+    let approvalResolved: Bool
 
     static func validSession(_ value: String) -> Bool {
         value.wholeMatch(of: /[a-zA-Z0-9_-]{1,128}/) != nil
+    }
+
+    static func validApproval(_ value: String) -> Bool {
+        value.wholeMatch(of: /[a-zA-Z0-9_-]{1,128}/) != nil
+    }
+
+    init(
+        sessionID: String, kind: Kind = .done, approvalRef: UUID? = nil,
+        approvalID: String? = nil, approvalResolved: Bool = false
+    ) {
+        self.sessionID = sessionID
+        self.kind = kind
+        self.approvalRef = approvalRef
+        self.approvalID = approvalID
+        self.approvalResolved = approvalResolved
     }
 
     init?(_ payload: [AnyHashable: Any]) {
         guard let id = payload["sessionId"] as? String, Self.validSession(id),
             let type = payload["kind"] as? String, let routeKind = Kind(rawValue: type)
         else { return nil }
-        sessionID = id
-        kind = routeKind
+        let reference = (payload["approvalRef"] as? String).flatMap(UUID.init(uuidString:))
+        self.init(
+            sessionID: id, kind: routeKind, approvalRef: routeKind == .approval ? reference : nil)
     }
 
     func url(on server: IrisServer) -> URL {
         let page = sessionID == "home" ? server.root : server.root.appending(path: "c/\(sessionID)")
-        return kind == .approval
-            ? page.appending(queryItems: [URLQueryItem(name: "irisApproval", value: "1")]) : page
+        if approvalResolved {
+            return page.appending(queryItems: [
+                URLQueryItem(name: "irisApproval", value: "resolved")
+            ])
+        }
+        guard kind == .approval else { return page }
+        var items = [URLQueryItem(name: "irisApproval", value: "1")]
+        if let approvalID { items.append(URLQueryItem(name: "irisApprovalId", value: approvalID)) }
+        return page.appending(queryItems: items)
     }
 }
 
 enum BridgeAction: String {
     case ready, haptic, pushStatus, enablePush, disablePush, openSettings, testPush
+    case canScanDocument, scanDocument, canFollowRun, followRun, stopFollowing
 
     init?(body: Any) {
         guard let message = body as? [String: Any],

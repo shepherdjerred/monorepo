@@ -15,6 +15,10 @@ function connectedRegistry() {
   const iris = {
     ...source,
     appId: "1234567890",
+    betaTesters: source.betaTesters.map((tester) => ({
+      ...tester,
+      importId: "1234567890/iris-tester-id",
+    })),
     betaGroups: source.betaGroups.map((group) => ({
       ...group,
       importId: "1234567890/group-id",
@@ -62,7 +66,7 @@ describe("Iris App Store Connect and Xcode Cloud", () => {
       has_access_to_all_builds: false,
     });
     expect(
-      resources?.["apple_beta_tester"]?.["iris_ios_tester_jerred"],
+      resources?.["apple_beta_tester"]?.["iris_ios_tester_jerred_internal"],
     ).toEqual({
       app_id: app.appId,
       email: "${apple_beta_tester.facet_ios_tester_jerred.email}",
@@ -70,8 +74,8 @@ describe("Iris App Store Connect and Xcode Cloud", () => {
       global_delete: false,
     });
     expect(config.import).toContainEqual({
-      to: "apple_beta_tester.iris_ios_tester_jerred",
-      id: expect.stringMatching(/^1234567890\/[^/]+$/u),
+      to: "apple_beta_tester.iris_ios_tester_jerred_internal",
+      id: "1234567890/iris-tester-id",
     });
     const payload =
       resources?.["apple_xcode_cloud_workflow"]?.[

@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { triggerHaptic } from "#src/features/mobile/haptics.ts";
 import {
   changePush,
   isIrisApp,
   observeAppNavigation,
   pushStatus,
+  scanDocument,
+  supportsNativeAction,
+  triggerHaptic,
 } from "#src/sync/ios-bridge.ts";
 
 function installBridge() {
@@ -76,6 +78,48 @@ describe("Iris iPhone bridge", () => {
     await expect(changePush("openSettings")).rejects.toThrow();
     postMessage.mockRejectedValueOnce(new Error("Offline"));
     await expect(changePush("testPush")).rejects.toThrow("Offline");
+  });
+
+  it("targets the exact approval and handles stale cold links", () => {
+    const { events } = installBridge();
+    vi.stubGlobal("location", {
+      search: "?irisApproval=1&irisApprovalId=approval-123",
+    });
+    const navigate = vi.fn();
+    const stop = observeAppNavigation(navigate, "home");
+    expect(navigate).toHaveBeenLastCalledWith("home", true, true, {
+      approvalId: "approval-123",
+    });
+    events.dispatchEvent(
+      new CustomEvent("iris:navigate", {
+        detail: {
+          sessionId: "topic-2",
+          kind: "approval",
+          approvalResolved: true,
+        },
+      }),
+    );
+    expect(navigate).toHaveBeenLastCalledWith("topic-2", false, false, {
+      resolved: true,
+    });
+    stop?.();
+  });
+
+  it("omits unsupported native actions and only accepts valid staged scans", async () => {
+    const { postMessage } = installBridge();
+    postMessage.mockRejectedValueOnce(new Error("Unknown command"));
+    await expect(supportsNativeAction("canScanDocument")).resolves.toBe(false);
+    const attachment = {
+      blobRef: "attachments/scan.pdf",
+      name: "Scan.pdf",
+      mediaType: "application/pdf",
+      sizeBytes: 12,
+    };
+    postMessage.mockResolvedValueOnce(attachment);
+    await expect(scanDocument("home")).resolves.toEqual(attachment);
+    postMessage.mockResolvedValueOnce(null);
+    await expect(scanDocument("home")).resolves.toBeNull();
+    await expect(scanDocument("home")).rejects.toThrow();
   });
 
   it("sends a single impact and respects reduced motion", () => {

@@ -11,14 +11,12 @@ import { adopt, protect } from "#src/state-migrations.ts";
 type AppEntry = AppleAppsRegistry["apps"][number];
 
 /** Reuse a team identity while importing only the destination app's memberships. */
-export function resolveTester(
-  appId: string,
-  tester: AppEntry["betaTesters"][number],
-) {
+export function resolveTester(tester: AppEntry["betaTesters"][number]) {
   if ("email" in tester) return tester;
   const { key, groupKeys, reuseFromApp } = tester;
+  const sourceKey = tester.sourceTesterKey ?? key;
   const source = APPLE_APPS.apps.find((app) => app.key === reuseFromApp);
-  const original = source?.betaTesters.find((t) => t.key === key);
+  const original = source?.betaTesters.find((t) => t.key === sourceKey);
   const testerId =
     original !== undefined && "email" in original
       ? appleResourceId(source?.appId, original.importId)
@@ -29,9 +27,9 @@ export function resolveTester(
   return {
     key,
     groupKeys,
-    email: `\${apple_beta_tester.${reuseFromApp}_tester_${key}.email}`,
+    email: `\${apple_beta_tester.${reuseFromApp}_tester_${sourceKey}.email}`,
     globalDelete: false,
-    importId: `${appId}/${testerId}`,
+    importId: tester.importId,
   };
 }
 

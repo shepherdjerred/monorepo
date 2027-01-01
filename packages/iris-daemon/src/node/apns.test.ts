@@ -200,9 +200,86 @@ describe("native APNs delivery", () => {
             alert: { title: "Iris", body: expect.any(String) },
             sound: "default",
             badge: 3,
+            ...(kind === "approval" ? { category: "IRIS_APPROVAL" } : {}),
           },
+          ...(kind === "approval" ? { approvalRef: expect.any(String) } : {}),
         });
       }
+    } finally {
+      store.close();
+    }
+  });
+});
+
+describe("APNs Live Activity delivery", () => {
+  test("sends generic content, ends a completed run, and keeps newer token registrations", async () => {
+    const post = vi.fn<ApnsPost>().mockResolvedValue({ status: 200 });
+    const { apns, store } = await fixture(post);
+    const activity = {
+      installationId: crypto.randomUUID(),
+      activityId: "activity-a",
+      sessionId: "topic-asked",
+      messageId: "msg-assistant",
+      token: "12".repeat(32),
+      environment: "sandbox",
+      expiresAt: Date.now() + 60_000,
+    } as const;
+    const updatedAt = new Date().toISOString();
+    try {
+      const first = await store.ios.registerActivity(activity);
+      let finishOld:
+        | ((result: { status: number; reason: string }) => void)
+        | undefined;
+      post.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finishOld = resolve;
+          }),
+      );
+      const old = apns.updateActivity(first, { status: "running", updatedAt });
+      await vi.waitFor(() => expect(post).toHaveBeenCalledOnce());
+      store.ios.advanceActivities(
+        activity.sessionId,
+        activity.messageId,
+        "msg-follow-up",
+      );
+      const rotated = await store.ios.registerActivity({
+        ...activity,
+        token: "23".repeat(32),
+        expiresAt: activity.expiresAt + 2000,
+      });
+      expect(rotated.expiresAt).toBe(first.expiresAt);
+      expect(rotated.messageId).toBe("msg-follow-up");
+      finishOld?.({ status: 410, reason: "Unregistered" });
+      expect(await old).toBe(false);
+      expect(store.ios.activities()).toEqual([rotated]);
+      expect(
+        await apns.updateActivity(rotated, { status: "needsYou", updatedAt }),
+      ).toBe(true);
+      expect(post.mock.calls[1]?.[1]).toMatchObject({
+        ":path": `/3/device/${rotated.token}`,
+        "apns-topic": "red.sjer.iris.push-type.liveactivity",
+        "apns-push-type": "liveactivity",
+      });
+      expect(JSON.parse(post.mock.calls[1]?.[2] ?? "")).toEqual({
+        aps: {
+          timestamp: expect.any(Number),
+          event: "update",
+          "content-state": { status: "needsYou", updatedAt },
+        },
+      });
+      expect(
+        await apns.updateActivity(rotated, { status: "done", updatedAt }),
+      ).toBe(true);
+      expect(JSON.parse(post.mock.calls[2]?.[2] ?? "")).toEqual({
+        aps: {
+          timestamp: expect.any(Number),
+          event: "end",
+          "content-state": { status: "done", updatedAt },
+          "dismissal-date": expect.any(Number),
+        },
+      });
+      expect(store.ios.activities()).toEqual([]);
     } finally {
       store.close();
     }
