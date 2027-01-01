@@ -16,6 +16,7 @@ import {
   writeBunEntitlements,
   SIGNED_CLI_NAMES,
 } from "./sign-macos.ts";
+import { stageGuard } from "./guard-release.ts";
 import { requireSandboxOk } from "./sandbox-health.ts";
 import { syncMcRuntime } from "./sync-mc-runtime.ts";
 import { spawnAndCapture } from "#src/node/spawn-capture.ts";
@@ -292,6 +293,7 @@ async function main(): Promise<void> {
     "--delete",
     "--exclude=iris-vault",
     "--exclude=iris-vault-sync",
+    "--exclude=iris-guard",
     `${path.join(DAEMON_DIR, "dist", "bin")}/`,
     `${REMOTE_HOST}:~/.iris/app/bin/`,
   ]);
@@ -305,6 +307,12 @@ async function main(): Promise<void> {
     ]);
   }
 
+  await stageGuard({
+    repoRoot: REPO_ROOT,
+    remoteHost: REMOTE_HOST,
+    remoteHome,
+    run: runOrThrow,
+  });
   const serveStatus = await readServeStatus();
   const resolvedPublicUrl =
     Bun.env["IRIS_PUBLIC_URL"] ??

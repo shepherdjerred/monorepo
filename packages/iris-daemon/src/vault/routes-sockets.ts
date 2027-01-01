@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { verifySecretToken } from "./crypto.ts";
 import { extractRegistrableDomain, isAllowedTransportUrl } from "./domain.ts";
 import { resolveLeaseField, slotsForApprovedItems } from "./resolve-field.ts";
+import { createGuardInstaller, type GuardInstaller } from "./guard-release.ts";
 import { createPermissionRoutes } from "./routes-permissions.ts";
 import { type VaultStore, VaultStoreError } from "./store.ts";
 import { type VaultRequestInput, VaultRequestInputSchema } from "./types.ts";
@@ -102,6 +103,7 @@ export function createRequestSocketApp(options: {
   readonly publicBaseUrl: string;
   /** Checks passkeys used on Iris's own page. */
   readonly webauthn: PasskeyCheckConfig;
+  readonly guard?: GuardInstaller;
   readonly allowInsecureLocalhost?: boolean | undefined;
 }): Hono {
   const app = new Hono();
@@ -123,6 +125,7 @@ export function createRequestSocketApp(options: {
     createPermissionRoutes({
       store: options.store,
       webauthn: options.webauthn,
+      guard: options.guard ?? createGuardInstaller(),
     }),
   );
 

@@ -53,6 +53,12 @@ import {
 } from "#src/node/permissions/vault-client.ts";
 import { TRACKER_GATE } from "#src/node/tracker-gate.ts";
 import { executeVaultBrokerRequest } from "#src/node/vault-broker.ts";
+import {
+  findGuard,
+  isGuardedTool,
+  runInGuard,
+  type GuardClient,
+} from "#src/guard/client.ts";
 import { handleBrokerHttp } from "#src/node/broker-http.ts";
 import { ExecTokenRegistry } from "#src/node/sandbox/exec-tokens.ts";
 import { sandboxDirs } from "#src/node/sandbox/seatbelt-profile.ts";
@@ -79,6 +85,7 @@ export class ApprovalBroker {
   readonly permissions: PermissionGate;
   private readonly isAutonomousCall: (toolCallId?: string) => boolean;
   private readonly execTokens: ExecTokenRegistry;
+  private readonly findGuard: () => Promise<GuardClient | null>;
   private server: ReturnType<typeof Bun.serve> | null = null;
 
   constructor(options: {
@@ -94,6 +101,7 @@ export class ApprovalBroker {
     readonly isAutonomousCall?: (toolCallId?: string) => boolean;
     readonly execTokens?: ExecTokenRegistry;
     readonly permissionVault?: PermissionVault;
+    readonly findGuard?: () => Promise<GuardClient | null>;
   }) {
     this.config = options.config;
     this.store = options.store;
@@ -110,6 +118,7 @@ export class ApprovalBroker {
       store: options.store,
       getActiveMessageId: options.getActiveMessageId,
     });
+    this.findGuard = options.findGuard ?? (() => findGuard(this.config));
     this.isAutonomousCall =
       options.isAutonomousCall ?? isAutonomousHeartbeatCall;
     this.executeHostCli =
@@ -170,6 +179,7 @@ export class ApprovalBroker {
         permissions: this.permissions,
         gates: GATES,
         context: this.gateContext(req.sessionId),
+        guard: await this.findGuard(),
       });
     }
     if (req.action === "vault_request") {
@@ -255,10 +265,23 @@ export class ApprovalBroker {
     };
   }
 
-  private handleHostCliRequest(req: HostCliRequest): Promise<BrokerResponse> {
+  private async handleHostCliRequest(
+    req: HostCliRequest,
+  ): Promise<BrokerResponse> {
     const gate = GATES[req.tool];
     if (gate === undefined) return this.executeHostCli(req);
     const isAutonomous = this.isAutonomousCall(req.toolCallId);
+    const guard = isGuardedTool(req.tool) ? await this.findGuard() : null;
+    if (guard !== null) {
+      return runInGuard({
+        guard,
+        req,
+        isAutonomous,
+        permissions: this.permissions,
+        workspaceDir: this.config.workspaceDir,
+        outputRoots: this.sandboxRoots(req.sessionId),
+      });
+    }
     return runGatedHostCli({
       req,
       gate,

@@ -9,6 +9,12 @@ import {
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { extractRegistrableDomain } from "./domain.ts";
+import {
+  describeGuardUpdate,
+  GUARD_UPDATE_SCOPE,
+  GuardReleaseInputSchema,
+  type GuardInstaller,
+} from "./guard-release.ts";
 import { VaultStoreError, type VaultStore } from "./store.ts";
 import type { StoredItem, StoredTask } from "./permission-rows.ts";
 import { isOnceOnly } from "./store-permissions.ts";
@@ -63,7 +69,12 @@ function describeTask(store: VaultStore, task: StoredTask): PermissionTask {
 function toStoredItem(
   item: z.infer<typeof CreateTaskInputSchema>["items"][number],
 ): StoredItem {
-  if (item.type === "action") return item;
+  if (item.type === "action") {
+    // The installer looks for this scope, so nothing else may be called by it.
+    return item.kind === "guard_update" || item.scopeKey === GUARD_UPDATE_SCOPE
+      ? describeGuardUpdate(item)
+      : item;
+  }
   const domain = extractRegistrableDomain(item.site);
   if (domain === null) {
     throw new VaultStoreError(400, `"${item.site}" is not a website`);
@@ -140,8 +151,9 @@ function sendError(c: Context, error: unknown): Response {
 export function createPermissionRoutes(options: {
   readonly store: VaultStore;
   readonly webauthn: PasskeyCheckConfig;
+  readonly guard: GuardInstaller;
 }): Hono {
-  const { store, webauthn } = options;
+  const { store, webauthn, guard } = options;
   const { permissions } = store;
   const app = new Hono();
   app.onError((error, c) => sendError(c, error));
@@ -240,6 +252,25 @@ export function createPermissionRoutes(options: {
               store.findActiveLoginGrant(item.domain, input.chatId) !== null),
         ),
     });
+  });
+
+  app.get("/guard", async (c) =>
+    c.json({ ok: true, sha256: await guard.current() }),
+  );
+
+  app.post("/guard", async (c) => {
+    const input = GuardReleaseInputSchema.parse(await c.req.json());
+    const approved = permissions.useForAction({
+      chatId: input.chatId,
+      scopeKey: GUARD_UPDATE_SCOPE,
+      fingerprint: input.sha256,
+      onceOnly: true,
+    });
+    if (approved === null) {
+      throw new VaultStoreError(403, "That version was not approved");
+    }
+    await guard.install(input.path, input.sha256);
+    return c.json({ ok: true });
   });
 
   // Turning something off only ever takes access away, so it needs no passkey.

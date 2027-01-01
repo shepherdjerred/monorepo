@@ -71,6 +71,11 @@ export type IrisDaemonConfig = {
   readonly artifactsToken: string;
   readonly kvmEmbedUrl: string;
   readonly vaultRequestSocketPath: string;
+  /** With a token here, the guard runs the tools whose credentials it holds. */
+  readonly guardTokenPath: string;
+  readonly guardSocketPath: string;
+  /** What the last deploy left for the vault to install, once approved. */
+  readonly guardReleasePath: string;
   readonly vaultBrokerTokenPath: string;
   readonly vaultPublicUrl: string;
   readonly irisPublicUrl: string;
@@ -225,6 +230,12 @@ export async function loadDaemonConfig(
     backupRecipient: getSetting("IRIS_BACKUP_AGE_RECIPIENT", ""),
     artifactsToken: getSetting("ARTIFACTS_ASSISTANT_TOKEN", ""),
     kvmEmbedUrl: getSetting("IRIS_KVM_EMBED_URL", ""),
+    guardTokenPath: path.join(secretsDir, "guard-token"),
+    guardSocketPath: getSetting(
+      "IRIS_GUARD_SOCK",
+      "/private/var/lib/iris-guard/run/guard.sock",
+    ),
+    guardReleasePath: path.join(irisHome, "app", "iris-guard.tar.staged"),
     vaultRequestSocketPath: getSetting(
       "IRIS_VAULT_REQUEST_SOCK",
       "/private/var/run/iris-vault/request.sock",

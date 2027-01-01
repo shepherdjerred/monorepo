@@ -16,6 +16,7 @@ import {
   type VaultSend,
 } from "#src/node/permissions/vault-client.ts";
 import { FileSqliteSessionStore } from "#src/store/session-store.ts";
+import type { GuardInstaller } from "#src/vault/guard-release.ts";
 import { createRequestSocketApp } from "#src/vault/routes-sockets.ts";
 import { VaultStore } from "#src/vault/store.ts";
 
@@ -26,10 +27,11 @@ const BROKER_TOKEN = "synthetic-broker-token";
  * memory. `approve` stands in for the passkey check, which the vault's tests
  * cover with real signatures.
  */
-export async function createTestVault(dir: string) {
+export async function createTestVault(dir: string, guard?: GuardInstaller) {
   const store = await VaultStore.open(":memory:", randomBytes(32));
   const app = createRequestSocketApp({
     store,
+    ...(guard === undefined ? {} : { guard }),
     brokerToken: BROKER_TOKEN,
     publicBaseUrl: "https://iris.example.com",
     webauthn: {
@@ -70,12 +72,13 @@ type BrokerOptions = Omit<
 export async function createTestBroker(
   irisHome: string,
   options: BrokerOptions = {},
+  guard?: GuardInstaller,
 ) {
   const config = await loadDaemonConfig({ irisHome, fixtureMode: true });
   await ensureIrisDirectories(config);
   const store = new FileSqliteSessionStore(config);
   await store.initialize();
-  const vault = await createTestVault(irisHome);
+  const vault = await createTestVault(irisHome, guard);
   const broker = new ApprovalBroker({
     config,
     store,
