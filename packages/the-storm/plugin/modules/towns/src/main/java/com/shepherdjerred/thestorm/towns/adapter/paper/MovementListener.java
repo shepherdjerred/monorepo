@@ -57,10 +57,17 @@ final class MovementListener implements Listener {
     var allowed =
         culprit.isPresent()
             ? guard.permits(culprit.get(), act.get(), land)
-            : Guard.flows(WorldEffect.PROJECTILE_IMPACT, guard.land(Origins.of(projectile)), land);
+            : Guard.flows(WorldEffect.PROJECTILE_IMPACT, guard.land(Origins.of(projectile)), land)
+                && !breaksPlace(act.get(), land);
     if (!allowed) {
       event.setCancelled(true);
     }
+  }
+
+  /** A skeleton's stray arrow rings a place's bell, but leaves its pots whole. */
+  private static boolean breaksPlace(
+      Act act, com.shepherdjerred.thestorm.towns.domain.land.Land land) {
+    return land.isPlace() && act.action() != Action.INTERACT;
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

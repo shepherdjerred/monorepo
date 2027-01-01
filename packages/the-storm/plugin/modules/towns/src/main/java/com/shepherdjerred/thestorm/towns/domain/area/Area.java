@@ -63,6 +63,8 @@ public record Area(Kind kind, String key, String name, Optional<String> tag) {
       case Land.Wilderness _ -> Optional.of(WILDERNESS);
       case Land.WorkLand _ -> Optional.empty();
       case Land.TownLand(var claim) -> Optional.of(town(towns.apply(claim.townId())));
+      // Skylands names its own places as players reach them.
+      case Land.RegionLand _ when land.isPlace() -> Optional.of(WILDERNESS);
       case Land.RegionLand(var region) ->
           Optional.of(
               new Area(

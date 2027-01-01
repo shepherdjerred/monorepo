@@ -82,8 +82,8 @@ public final class ProtectionEngine {
   /**
    * Whether {@code actor} may pick up an item lying on {@code land}. Someone else's death drop or
    * an NPC gift kept for someone else ({@code kept}) is reserved on protected land. Any other item
-   * on a town's claim is anyone's to pick up unless the claim keeps its items private; other land
-   * decides it as {@link #TAKE_KEPT_ITEM}.
+   * on a town's claim is anyone's to pick up unless the claim keeps its items private, and in a
+   * place it is always anyone's; other land decides it as {@link #TAKE_KEPT_ITEM}.
    */
   public Verdict decidePickup(Actor actor, Land land, boolean kept) {
     if (land instanceof Land.TownLand(var claim)) {
@@ -104,17 +104,18 @@ public final class ProtectionEngine {
           };
       return new Verdict.Deny(new Denial.ByRegion(name, Action.INTERACT_ENTITY));
     }
-    return decide(actor, TAKE_KEPT_ITEM, land);
+    return !kept && land.isPlace() ? Verdict.allow() : decide(actor, TAKE_KEPT_ITEM, land);
   }
 
   /**
    * True when anything, a mob nobody controls included, may pick up an item that is not {@code
-   * kept} from {@code land}: a town's claim that does not keep its items private.
+   * kept} from {@code land}: a place, or a town's claim that does not keep its items private.
    */
   public static boolean opensPickup(Land land, boolean kept) {
     return !kept
-        && land instanceof Land.TownLand(var claim)
-        && !claim.flags().has(ClaimFlag.PRIVATE_PICKUP);
+        && (land.isPlace()
+            || (land instanceof Land.TownLand(var claim)
+                && !claim.flags().has(ClaimFlag.PRIVATE_PICKUP)));
   }
 
   /**

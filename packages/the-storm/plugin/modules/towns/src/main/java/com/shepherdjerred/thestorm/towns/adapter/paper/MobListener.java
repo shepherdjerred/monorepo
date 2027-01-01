@@ -6,6 +6,8 @@ import com.shepherdjerred.thestorm.towns.domain.protection.Action;
 import com.shepherdjerred.thestorm.towns.domain.protection.Subject;
 import com.shepherdjerred.thestorm.towns.domain.world.Neighbourhood;
 import com.shepherdjerred.thestorm.towns.domain.world.WorldEffect;
+import org.bukkit.entity.AbstractVillager;
+import org.bukkit.entity.Animals;
 import org.bukkit.entity.EnderDragon;
 import org.bukkit.entity.Enderman;
 import org.bukkit.entity.Entity;
@@ -84,6 +86,11 @@ final class MobListener implements Listener {
           !Guard.flows(WorldEffect.FALLING_BLOCK, guard.land(Origins.of(entity)), land));
       return;
     }
+    if (land.isPlace()) {
+      // Villagers keep their fields and animals feed; lightning, boats and the rest change nothing.
+      event.setCancelled(!(entity instanceof Animals || entity instanceof AbstractVillager));
+      return;
+    }
     if (isGriefer(entity)) {
       event.setCancelled(!Guard.flows(WorldEffect.MOB_GRIEF, guard.land(entity), land));
     }
@@ -131,10 +138,15 @@ final class MobListener implements Listener {
       event.setCancelled(true);
       return;
     }
-    var culprit = guard.culprit(event.getEntity());
+    var land = guard.land(event.getBlock());
     var build = new Act(Action.BUILD, Subject.BLOCK);
-    if (culprit.isPresent()
-        && !guard.permitsQuietly(culprit.get(), build, guard.land(event.getBlock()))) {
+    // A snow golem answers to nobody, and leaves no snow in a place.
+    var allowed =
+        guard
+            .culprit(event.getEntity())
+            .map(culprit -> guard.permitsQuietly(culprit, build, land))
+            .orElseGet(() -> !land.isPlace());
+    if (!allowed) {
       event.setCancelled(true);
     }
   }

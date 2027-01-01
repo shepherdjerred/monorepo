@@ -35,7 +35,7 @@ final class SpawnRegionsTest {
     var config =
         ConfigFiles.load(
             Path.of("../../../server/owned/plugins/TheStorm/towns.yml"), TownsConfig.class);
-    var regions = new SpawnRegions(server, state, config);
+    var regions = new SpawnRegions(server, state, config, new PlaceRegions(List.of()));
     assertThat(regions).isNotNull();
   }
 
