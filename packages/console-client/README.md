@@ -131,3 +131,13 @@ a text area is never reloaded.
   jsdom test) behind the providers `wrap` adds and waits for its first
   navigation, so route components, search validation and not-found pages run
   as in the browser. It returns the container and `unmount`.
+
+## Vite
+
+`@shepherdjerred/console-client/vite`:
+
+- `createConsoleViteConfig(options)` returns the shared operator-console Vite
+  configuration (`@vitejs/plugin-react`, `dist/client` output with sourcemaps,
+  and a `127.0.0.1` dev server with optional `apiPort`/`apiTarget` +
+  `proxyRoutes` or custom `proxy`). Kept on a dedicated subpath so `vite` and
+  `@vitejs/plugin-react` never enter browser runtime bundles.

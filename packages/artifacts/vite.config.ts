@@ -1,6 +1,6 @@
+import { createConsoleViteConfig } from "@shepherdjerred/console-client/vite";
 import { THEME_BOOTSTRAP_INLINE_SCRIPT } from "@shepherdjerred/console-ui/theme.ts";
-import { defineConfig, type Plugin } from "vite";
-import react from "@vitejs/plugin-react";
+import type { Plugin } from "vite";
 
 /**
  * Replaces the formatted `<script>` theme bootstrap in `index.html` with the
@@ -23,12 +23,16 @@ function exactThemeBootstrapScript(): Plugin {
  * The app host serves `dist/client` (see `src/server/`). In development the
  * Vite server proxies the API to a running service on 7440.
  */
-export default defineConfig({
-  plugins: [react(), exactThemeBootstrapScript()],
+export default createConsoleViteConfig({
+  port: 7441,
+  apiPort: 7440,
+  proxyRoutes: ["/trpc", "/api", "/agent"],
+  plugins: [exactThemeBootstrapScript()],
+  // rehype-katex and Mermaid each declare an older KaTeX range. Bundle the one
+  // copy that also supplies katex.min.css: 0.18 renamed its internal classes.
+  dedupe: ["katex"],
+  worker: { format: "es" },
   build: {
-    outDir: "dist/client",
-    emptyOutDir: true,
-    sourcemap: true,
     rolldownOptions: {
       output: {
         codeSplitting: {
@@ -47,20 +51,5 @@ export default defineConfig({
         },
       },
     },
-  },
-  worker: { format: "es" },
-  // rehype-katex and Mermaid each declare an older KaTeX range. Bundle the one
-  // copy that also supplies katex.min.css: 0.18 renamed its internal classes.
-  resolve: { dedupe: ["katex"] },
-  server: {
-    host: "127.0.0.1",
-    port: 7441,
-    strictPort: true,
-    proxy: Object.fromEntries(
-      ["/trpc", "/api", "/agent"].map((route) => [
-        route,
-        "http://127.0.0.1:7440",
-      ]),
-    ),
   },
 });

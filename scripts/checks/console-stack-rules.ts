@@ -185,6 +185,7 @@ export const KIT_PROVIDES: Readonly<Record<string, readonly string[]>> = {
     "@trpc/client",
     "@trpc/server",
     "@trpc/tanstack-react-query",
+    "@vitejs/plugin-react",
   ],
 };
 
