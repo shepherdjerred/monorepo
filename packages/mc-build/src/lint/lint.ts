@@ -5,11 +5,12 @@ import {
   type BlockRegistry,
 } from "#src/registry/registry.ts";
 import {
+  hasRaisedUnderside,
   isGravity,
   isLeaves,
   isLog,
   isPassable,
-  supportOf,
+  supportCell,
 } from "./physics.ts";
 import { blockLightLevels } from "./block-light.ts";
 
@@ -42,13 +43,6 @@ export type LintOptions = {
   groundedAtBottom?: boolean;
   /** Added to reported positions (e.g. the region's world min). */
   origin?: Vec3;
-};
-
-const FACING_VECTOR: Record<string, Vec3> = {
-  north: { x: 0, y: 0, z: -1 },
-  south: { x: 0, y: 0, z: 1 },
-  east: { x: 1, y: 0, z: 0 },
-  west: { x: -1, y: 0, z: 0 },
 };
 
 const SAMPLE = 5;
@@ -205,24 +199,6 @@ function checkFloating(lint: LintGrid, groundedAtBottom: boolean): Finding[] {
   return findings;
 }
 
-function supportCell(cell: Cell, p: Vec3): Vec3 | null {
-  const support = supportOf(cell.id, cell.props);
-  const face = cell.props["face"];
-  const facing = FACING_VECTOR[cell.props["facing"] ?? ""];
-  if (support === null) {
-    return null;
-  }
-  if (support === "below" || (support === "face" && face === "floor")) {
-    return { x: p.x, y: p.y - 1, z: p.z };
-  }
-  if (support === "above" || (support === "face" && face === "ceiling")) {
-    return { x: p.x, y: p.y + 1, z: p.z };
-  }
-  return facing === undefined
-    ? null
-    : { x: p.x - facing.x, y: p.y, z: p.z - facing.z };
-}
-
 function checkSupport(lint: LintGrid): Finding[] {
   const findings: Finding[] = [];
   const falling = lint.where(
@@ -240,7 +216,16 @@ function checkSupport(lint: LintGrid): Finding[] {
   }
   const unattached = lint.where((cell, p) => {
     const need = supportCell(cell, p);
-    return need !== null && lint.solid(need.x, need.y, need.z) === false;
+    if (need === null) {
+      return false;
+    }
+    const holder = lint.at(need.x, need.y, need.z);
+    return (
+      lint.solid(need.x, need.y, need.z) === false ||
+      (need.y > p.y &&
+        holder !== null &&
+        hasRaisedUnderside(holder.id, holder.props))
+    );
   });
   if (unattached.length > 0) {
     const ids = new Set(

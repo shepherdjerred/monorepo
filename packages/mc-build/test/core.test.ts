@@ -137,6 +137,9 @@ describe("neighbor-derived state", () => {
       "up",
     ]);
     expect(neighborDerivedKeys("minecraft:iron_bars")).toHaveLength(5);
+    expect(
+      neighborDerivedKeys("minecraft:waxed_weathered_copper_bars"),
+    ).toHaveLength(5);
     expect(neighborDerivedKeys("minecraft:cobblestone_wall")).toHaveLength(5);
     expect(neighborDerivedKeys("minecraft:oak_fence")).toHaveLength(5);
     expect(neighborDerivedKeys("minecraft:oak_fence_gate")).toEqual([
