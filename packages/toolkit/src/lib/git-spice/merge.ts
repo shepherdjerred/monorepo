@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  GITHUB_API_URL,
+  githubRestFetch,
+} from "@shepherdjerred/ops-clients/github/api.ts";
+import {
   lookupExecutable,
   spawnPassthroughInvocation,
 } from "#lib/passthrough.ts";
@@ -12,7 +16,6 @@ import {
   type SpiceBranchMetadata,
 } from "./spice-state.ts";
 
-const DEFAULT_GITHUB_API = "https://api.github.com";
 const POLL_BACKOFF_MS = [200, 400, 800, 1000] as const;
 const GH_URL_RE =
   /^(?:(?:ssh:\/\/)?git@github\.com[:/]|https?:\/\/(?:[^@/\s]+@)?github\.com\/)([^/\s]+)\/([^/\s]+?)(?:\.git)?(?:\/.*)?$/;
@@ -107,16 +110,14 @@ function githubRequest(
   ep: string,
   b?: unknown,
 ) {
-  return a.fetchImpl(`${a.apiBase}${ep}`, {
+  return githubRestFetch({
+    path: ep,
     method,
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${a.token}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "shepherdjerred-toolkit",
-      ...(b === undefined ? {} : { "Content-Type": "application/json" }),
-    },
-    ...(b === undefined ? {} : { body: JSON.stringify(b) }),
+    token: a.token,
+    baseUrl: a.apiBase,
+    userAgent: "shepherdjerred-toolkit",
+    body: b,
+    fetch: a.fetchImpl,
   });
 }
 async function fetchGitHubJson<T>(
@@ -404,13 +405,10 @@ export async function buildGitHubApi(
     resolveToken(opts.githubToken, env, ctx.cwd),
     discoverRepoSlug(opts.githubRepo, env, runGit, ctx),
   ]);
-  if (token === null || repoSlug === null) {
-    return null;
-  }
+  if (token === null || repoSlug === null) return null;
   const raw = (opts.githubApiUrl ?? env["GITHUB_API_URL"] ?? "").trim();
-  const base = raw.length > 0 ? raw : DEFAULT_GITHUB_API;
   return {
-    apiBase: base.replace(/\/+$/, ""),
+    apiBase: (raw.length > 0 ? raw : GITHUB_API_URL).replace(/\/+$/, ""),
     repoSlug,
     token,
     fetchImpl: opts.fetchImpl ?? fetch,

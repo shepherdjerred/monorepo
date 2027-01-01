@@ -11,7 +11,9 @@ export type GraphqlRequest = {
   headers: Record<string, string>;
   query: string;
   variables?: Record<string, unknown>;
+  timeoutMs?: number;
   signal?: AbortSignal;
+  redirect?: "error" | "follow" | "manual";
 };
 
 /**
@@ -40,8 +42,14 @@ export async function postGraphql<T extends z.ZodType>(
           query: request.query,
           variables: request.variables ?? {},
         }),
+        ...(request.redirect === undefined
+          ? {}
+          : { redirect: request.redirect }),
       },
-      ...(request.signal ? { signal: request.signal } : {}),
+      ...(request.timeoutMs === undefined
+        ? {}
+        : { timeoutMs: request.timeoutMs }),
+      ...(request.signal === undefined ? {} : { signal: request.signal }),
     },
     envelope,
   );

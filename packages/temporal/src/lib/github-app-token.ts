@@ -1,4 +1,10 @@
 import { createPrivateKey } from "node:crypto";
+import { z } from "zod/v4";
+import {
+  GITHUB_API_URL,
+  githubRestFetch,
+} from "@shepherdjerred/ops-clients/github/api.ts";
+import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 
 export type GitHubAppEnv = {
   readonly GITHUB_APP_ID?: string;
@@ -27,9 +33,12 @@ export type GitHubAppTokenResult = {
   readonly expiresAt: Date;
 };
 
-const DEFAULT_GITHUB_API_URL = "https://api.github.com";
-const GITHUB_API_VERSION = "2022-11-28";
 const JWT_TTL_SECONDS = 9 * 60;
+const JsonRecordSchema = z.record(z.string(), z.unknown());
+
+function adaptFetchLike(fetchFn: FetchLike): Fetch {
+  return (url, init) => fetchFn(String(url), init ?? {});
+}
 
 function requiredEnv(env: GitHubAppEnv, key: keyof GitHubAppEnv): string {
   const value = env[key];
@@ -136,10 +145,11 @@ export async function createGitHubAppJwt(input: {
 }
 
 function requireRecord(value: unknown): Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+  const parsed = JsonRecordSchema.safeParse(value);
+  if (!parsed.success) {
     throw new Error("GitHub App token response must be an object");
   }
-  return Object.fromEntries(Object.entries(value));
+  return parsed.data;
 }
 
 function parseAccessTokenResponse(
@@ -229,31 +239,29 @@ export async function createGitHubAppInstallationToken(
   const appId = requireNumericEnv(env, "GITHUB_APP_ID");
   const installationId = requireNumericEnv(env, "GITHUB_APP_INSTALLATION_ID");
   const privateKey = requiredEnv(env, "GITHUB_APP_PRIVATE_KEY");
-  const apiBaseUrl = (env.GITHUB_API_URL ?? DEFAULT_GITHUB_API_URL).replace(
-    /\/+$/,
-    "",
-  );
+  const apiBaseUrl = env.GITHUB_API_URL ?? GITHUB_API_URL;
   const jwt = await createGitHubAppJwt({ appId, privateKey, now });
-  const url = `${apiBaseUrl}/app/installations/${installationId}/access_tokens`;
-  const init: RequestInit = {
-    method: "POST",
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${jwt}`,
-      "Content-Type": "application/json",
-      "X-GitHub-Api-Version": GITHUB_API_VERSION,
-    },
-    body: JSON.stringify({
-      permissions: deps.permissions,
-      repositories: deps.repositories,
-    }),
-  };
+  const adaptedFetch = adaptFetchLike(fetchFn);
 
   let lastError: Error | undefined;
   for (let attempt = 1; attempt <= TOKEN_MAX_ATTEMPTS; attempt += 1) {
-    const response = await fetchFn(url, init);
+    const response = await githubRestFetch({
+      path: `/app/installations/${installationId}/access_tokens`,
+      method: "POST",
+      token: jwt,
+      baseUrl: apiBaseUrl,
+      body: {
+        permissions: deps.permissions,
+        repositories: deps.repositories,
+      },
+      fetch: adaptedFetch,
+    });
     if (response.ok) {
-      return parseAccessTokenResponse(await response.json(), nowMs);
+      const payload = JsonRecordSchema.safeParse(await response.json());
+      return parseAccessTokenResponse(
+        payload.success ? payload.data : null,
+        nowMs,
+      );
     }
     const body = await response.text();
     lastError = new Error(
@@ -307,18 +315,14 @@ export async function resolveGitHubAppSlug(
   const now = deps.now ?? (() => Date.now());
   const appId = requireNumericEnv(env, "GITHUB_APP_ID");
   const privateKey = requiredEnv(env, "GITHUB_APP_PRIVATE_KEY");
-  const apiBaseUrl = (env.GITHUB_API_URL ?? DEFAULT_GITHUB_API_URL).replace(
-    /\/+$/,
-    "",
-  );
+  const apiBaseUrl = env.GITHUB_API_URL ?? GITHUB_API_URL;
   const jwt = await createGitHubAppJwt({ appId, privateKey, now });
-  const response = await fetchFn(`${apiBaseUrl}/app`, {
+  const response = await githubRestFetch({
+    path: "/app",
     method: "GET",
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${jwt}`,
-      "X-GitHub-Api-Version": GITHUB_API_VERSION,
-    },
+    token: jwt,
+    baseUrl: apiBaseUrl,
+    fetch: adaptFetchLike(fetchFn),
   });
   if (!response.ok) {
     const body = await response.text();
@@ -326,7 +330,8 @@ export async function resolveGitHubAppSlug(
       `GitHub App identity request failed with ${String(response.status)} ${response.statusText}: ${body}`,
     );
   }
-  return parseAppSlugResponse(await response.json());
+  const payload = JsonRecordSchema.safeParse(await response.json());
+  return parseAppSlugResponse(payload.success ? payload.data : null);
 }
 
 async function main(): Promise<void> {

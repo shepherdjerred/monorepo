@@ -2,13 +2,16 @@ import { createHash } from "node:crypto";
 import { zstdCompressSync } from "node:zlib";
 import { z } from "zod/v4";
 import {
+  githubRestFetch,
+  parseGitHubNextLink,
+} from "@shepherdjerred/ops-clients/github/api.ts";
+import {
   isExcludedRepository,
   type DiscoveredGitRepository,
   type GitBackupConfig,
 } from "#shared/reports/git-backup-report.ts";
 import { redactGitSecrets, type GitSubprocessHooks } from "./git-backup-git.ts";
 
-const GITHUB_API_BASE = "https://api.github.com";
 const GITHUB_PAGE_SIZE = 100;
 const GITHUB_TIMEOUT_MS = 30_000;
 
@@ -43,26 +46,6 @@ const GitHubIssueCommentSchema = z.looseObject({
   body: z.string().nullable().optional(),
 });
 
-function parseNextLinkHeader(linkHeader: string | null): string | undefined {
-  if (linkHeader === null || linkHeader === "") {
-    return undefined;
-  }
-  for (const segment of linkHeader.split(",")) {
-    const parts = segment.split(";").map((part) => part.trim());
-    const urlPart = parts[0];
-    const isNext = parts.slice(1).includes('rel="next"');
-    if (
-      isNext &&
-      urlPart !== undefined &&
-      urlPart.startsWith("<") &&
-      urlPart.endsWith(">")
-    ) {
-      return urlPart.slice(1, -1);
-    }
-  }
-  return undefined;
-}
-
 async function fetchPaginatedGitHubArray<T extends z.ZodType>(input: {
   readonly initialPath: string;
   readonly itemSchema: T;
@@ -74,31 +57,24 @@ async function fetchPaginatedGitHubArray<T extends z.ZodType>(input: {
 }): Promise<z.infer<T>[]> {
   const items: z.infer<T>[] = [];
   const PageArraySchema = z.array(input.itemSchema);
-  let nextUrl: string | undefined = `${GITHUB_API_BASE}${input.initialPath}`;
+  let nextPath: string | undefined = input.initialPath;
   let page = 0;
 
-  while (nextUrl !== undefined) {
+  while (nextPath !== undefined) {
     if (input.hooks.cancellationSignal?.aborted === true) {
       input.hooks.cancellationSignal.throwIfAborted();
     }
     page += 1;
     input.hooks.heartbeat({ step: input.stepLabel, page });
 
-    const response = await input.fetchImpl(nextUrl, {
+    const response = await githubRestFetch({
+      path: nextPath,
       method: "GET",
-      headers: {
-        Authorization: `Bearer ${input.token}`,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "temporal-git-backup/1.0",
-      },
-      signal:
-        input.hooks.cancellationSignal === undefined
-          ? AbortSignal.timeout(GITHUB_TIMEOUT_MS)
-          : AbortSignal.any([
-              input.hooks.cancellationSignal,
-              AbortSignal.timeout(GITHUB_TIMEOUT_MS),
-            ]),
+      token: input.token,
+      userAgent: "temporal-git-backup/1.0",
+      timeoutMs: GITHUB_TIMEOUT_MS,
+      signal: input.hooks.cancellationSignal,
+      fetch: (url, init) => input.fetchImpl(String(url), init ?? {}),
     });
 
     const bodyText = redactGitSecrets(await response.text(), input.secrets);
@@ -110,7 +86,7 @@ async function fetchPaginatedGitHubArray<T extends z.ZodType>(input: {
 
     const parsedPage = PageArraySchema.parse(JSON.parse(bodyText));
     items.push(...parsedPage);
-    nextUrl = parseNextLinkHeader(response.headers.get("link"));
+    nextPath = parseGitHubNextLink(response.headers.get("link"));
   }
 
   return items;

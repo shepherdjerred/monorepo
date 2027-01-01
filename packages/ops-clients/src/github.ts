@@ -1,12 +1,12 @@
 import { z } from "zod";
+import { UpstreamError, type Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import {
-  bearer,
-  fetchJson,
-  readTextWithByteLimit,
-  UpstreamError,
-  type Fetch,
-} from "@shepherdjerred/ops-clients/http.ts";
-import { postGraphql } from "@shepherdjerred/ops-clients/graphql.ts";
+  githubGraphql,
+  githubRawRepoFile,
+  githubRepoBasePath,
+  githubRestJson,
+  parseGitHubNextLink,
+} from "@shepherdjerred/ops-clients/github/api.ts";
 import { readMergeHistory } from "./github/merge-history.ts";
 import * as schemas from "@shepherdjerred/ops-clients/github-schemas.ts";
 
@@ -20,14 +20,10 @@ export type PullRequestBody = ReturnType<typeof schemas.toPullRequestBody>;
 export type CommitComparison = ReturnType<typeof schemas.toCommitComparison>;
 export type GitHubRepoInfo = ReturnType<typeof schemas.toGitHubRepoInfo>;
 
-const GITHUB_API_URL = "https://api.github.com";
-const GITHUB_GRAPHQL_URL = `${GITHUB_API_URL}/graphql`;
 const MAX_PAGES = 20;
 const RELEASES_PER_PAGE = 100;
 const DEFAULT_RETRY_DELAY_MS = 400;
 const DEFAULT_MAX_TAGS = 200;
-const DEFAULT_RAW_FILE_MAX_BYTES = 512 * 1024;
-const RAW_FILE_TIMEOUT_MS = 15_000;
 const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 export type AuthorKind = "user" | "bot";
@@ -52,9 +48,6 @@ type GitHubReleaseLookup = {
   maxPages?: number;
   pageSize?: number;
 };
-
-const repoBasePath = (owner: string, name: string) =>
-  `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => {
@@ -105,15 +98,13 @@ export class GitHubClient {
     schema: T,
     pagination?: { token: string; signal: AbortSignal },
   ): Promise<z.infer<T>> {
-    return await postGraphql(
-      this.#fetch,
+    return await githubGraphql(
       {
-        upstream: "github",
-        url: GITHUB_GRAPHQL_URL,
-        headers: bearer(pagination?.token ?? (await this.#token())),
-        ...(pagination === undefined ? {} : { signal: pagination.signal }),
+        token: pagination?.token ?? (await this.#token()),
         query,
         variables,
+        fetch: this.#fetch,
+        ...(pagination === undefined ? {} : { signal: pagination.signal }),
       },
       schema,
     );
@@ -124,26 +115,18 @@ export class GitHubClient {
     schema: T,
     captureHeaders?: (headers: Headers) => void,
   ): Promise<z.infer<T>> {
-    const token = await this.#token();
-    const request: Fetch =
-      captureHeaders === undefined
-        ? this.#fetch
-        : async (url, init) => {
-            const response = await this.#fetch(url, init);
-            captureHeaders(response.headers);
-            return response;
-          };
-    return await fetchJson(
-      request,
+    return await githubRestJson(
       {
-        upstream: "github",
-        url: `${GITHUB_API_URL}${path}`,
-        init: {
-          headers: {
-            accept: "application/vnd.github+json",
-            ...bearer(token),
-          },
-        },
+        path,
+        token: await this.#token(),
+        fetch: this.#fetch,
+        ...(captureHeaders === undefined
+          ? {}
+          : {
+              onResponse: (response) => {
+                captureHeaders(response.headers);
+              },
+            }),
       },
       schema,
     );
@@ -326,7 +309,7 @@ export class GitHubClient {
     );
     const PageSchema = z.array(schemas.RestReleaseSchema);
     const releases: GitHubReleaseNote[] = [];
-    const base = `${repoBasePath(input.owner, input.name)}/releases`;
+    const base = `${githubRepoBasePath(input.owner, input.name)}/releases`;
     for (let page = 1; page <= maxPages; page += 1) {
       const pagination = { link: "" };
       let items: z.infer<typeof PageSchema>;
@@ -354,7 +337,7 @@ export class GitHubClient {
           .filter((release) => !release.draft)
           .map((release) => schemas.toGitHubReleaseNote(release)),
       );
-      if (!/;\s*rel="next"(?:\s*[,;]|\s*$)/u.test(pagination.link)) {
+      if (parseGitHubNextLink(pagination.link) === undefined) {
         return { releases, complete: true };
       }
     }
@@ -367,7 +350,7 @@ export class GitHubClient {
     name: string;
     tag: string;
   }): Promise<GitHubReleaseNote | undefined> {
-    const path = `${repoBasePath(input.owner, input.name)}/releases/tags/${encodeURIComponent(input.tag)}`;
+    const path = `${githubRepoBasePath(input.owner, input.name)}/releases/tags/${encodeURIComponent(input.tag)}`;
     const release = await this.#restGetOrUndefined(
       path,
       schemas.RestReleaseSchema,
@@ -389,7 +372,7 @@ export class GitHubClient {
       input.prefix !== undefined && input.prefix !== ""
         ? `/${encodeURIComponent(input.prefix)}`
         : "";
-    const path = `${repoBasePath(input.owner, input.name)}/git/matching-refs/tags${suffix}`;
+    const path = `${githubRepoBasePath(input.owner, input.name)}/git/matching-refs/tags${suffix}`;
     const refs = await this.#restGetOrUndefined(
       path,
       z.array(schemas.RestGitRefSchema),
@@ -411,38 +394,17 @@ export class GitHubClient {
     ref?: string;
     maxBytes?: number;
   }): Promise<string | undefined> {
-    const encodedPath = input.path
-      .replace(/^\/+/u, "")
-      .split("/")
-      .map((segment) => encodeURIComponent(segment))
-      .join("/");
-    const refQuery =
-      input.ref !== undefined && input.ref !== ""
-        ? `?ref=${encodeURIComponent(input.ref)}`
-        : "";
-    const url = `${GITHUB_API_URL}${repoBasePath(input.owner, input.name)}/contents/${encodedPath}${refQuery}`;
-    const maxBytes = input.maxBytes ?? DEFAULT_RAW_FILE_MAX_BYTES;
-    return await this.#withTransientRetry(async () => {
-      const response = await this.#fetch(url, {
-        headers: {
-          accept: "application/vnd.github.raw+json",
-          ...bearer(await this.#token()),
-        },
-        signal: AbortSignal.timeout(RAW_FILE_TIMEOUT_MS),
-      });
-      if (!response.ok) {
-        await response.body?.cancel();
-        if (response.status === 404) {
-          return;
-        }
-        throw new UpstreamError(
-          "github",
-          `HTTP ${String(response.status)}`,
-          response.status,
-        );
-      }
-      return await readTextWithByteLimit(response, maxBytes);
-    });
+    return await this.#withTransientRetry(async () =>
+      githubRawRepoFile({
+        owner: input.owner,
+        name: input.name,
+        path: input.path,
+        ref: input.ref,
+        maxBytes: input.maxBytes,
+        token: await this.#token(),
+        fetch: this.#fetch,
+      }),
+    );
   }
 
   /** Read canonical repository metadata (follows transfers/renames), returning `undefined` on 404. */
@@ -450,7 +412,7 @@ export class GitHubClient {
     owner: string;
     name: string;
   }): Promise<GitHubRepoInfo | undefined> {
-    const path = repoBasePath(input.owner, input.name);
+    const path = githubRepoBasePath(input.owner, input.name);
     const data = await this.#restGetOrUndefined(
       path,
       schemas.RestRepoMetaSchema,
@@ -465,7 +427,7 @@ export class GitHubClient {
     base: string;
     head: string;
   }): Promise<CommitComparison> {
-    const path = `${repoBasePath(input.owner, input.name)}/compare/${encodeURIComponent(input.base)}...${encodeURIComponent(input.head)}`;
+    const path = `${githubRepoBasePath(input.owner, input.name)}/compare/${encodeURIComponent(input.base)}...${encodeURIComponent(input.head)}`;
     return schemas.toCommitComparison(
       await this.#restGet(path, schemas.RestCompareSchema),
     );

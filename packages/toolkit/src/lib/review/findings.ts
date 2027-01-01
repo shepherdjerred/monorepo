@@ -27,9 +27,11 @@ import {
 } from "@shepherdjerred/code-review/github-request";
 import { fetchHeadPushedAt } from "@shepherdjerred/code-review/head-pushed-at";
 import { markQodoFindingResolved } from "@shepherdjerred/code-review/qodo";
+import {
+  GITHUB_API_URL,
+  githubRestFetch,
+} from "@shepherdjerred/ops-clients/github/api.ts";
 import { z } from "zod";
-
-const GITHUB_API = "https://api.github.com";
 
 const PrHeadSchema = z.object({ head: z.object({ sha: z.string() }) });
 const CommentSchema = z.object({ id: z.number(), body: z.string() });
@@ -225,8 +227,8 @@ async function chipComment(input: {
   commentId: number;
   title: string;
 }): Promise<boolean> {
-  const url = `${GITHUB_API}/repos/${input.repo}/issues/comments/${String(input.commentId)}`;
-  const current = CommentSchema.parse(await getJson(url, input.token));
+  const url = `${GITHUB_API_URL}/repos/${input.repo}/issues/comments/${String(input.commentId)}`;
+  const current = await getJson(url, input.token, CommentSchema);
   const marked = markQodoFindingResolved(current.body, input.title);
   if (marked === null) {
     throw new Error(
@@ -275,7 +277,7 @@ async function threadIsResolved(
 ): Promise<boolean> {
   const payload = await sendJson(
     "POST",
-    `${GITHUB_API}/graphql`,
+    `${GITHUB_API_URL}/graphql`,
     {
       query: `
         query ($t: ID!) {
@@ -316,40 +318,39 @@ export async function fetchHeadSha(input: {
   token: string;
 }): Promise<string> {
   const payload = await getJson(
-    `${GITHUB_API}/repos/${input.repo}/pulls/${String(input.number)}`,
+    `${GITHUB_API_URL}/repos/${input.repo}/pulls/${String(input.number)}`,
     input.token,
+    PrHeadSchema,
   );
-  return PrHeadSchema.parse(payload).head.sha;
+  return payload.head.sha;
 }
 
-function headers(token: string): Record<string, string> {
-  return {
-    Accept: "application/vnd.github+json",
-    Authorization: `Bearer ${token}`,
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
-}
-
-async function getJson(url: string, token: string): Promise<unknown> {
+async function getJson<T extends z.ZodType>(
+  url: string,
+  token: string,
+  schema: T,
+): Promise<z.infer<T>> {
   const response = await githubGet(url, { token });
   if (!response.ok) {
     throw new Error(
       `GET ${url} failed: ${String(response.status)} ${response.statusText}`,
     );
   }
-  return response.json();
+  return schema.parse(await response.json());
 }
 
 async function sendJson(
-  method: string,
+  method: "POST" | "PATCH",
   url: string,
   body: unknown,
   token: string,
 ): Promise<unknown> {
-  const response = await fetch(url, {
+  const response = await githubRestFetch({
+    path: url,
     method,
-    headers: { ...headers(token), "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    token,
+    body,
+    timeoutMs: 30_000,
   });
   if (!response.ok) {
     throwIfRateLimited(response, await response.text(), new URL(url).pathname);
@@ -400,7 +401,7 @@ async function graphql(
   assertGraphQlOk(
     await sendJson(
       "POST",
-      `${GITHUB_API}/graphql`,
+      `${GITHUB_API_URL}/graphql`,
       { query, variables },
       token,
     ),
