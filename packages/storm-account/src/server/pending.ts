@@ -174,6 +174,45 @@ export class PendingChanges {
     });
   }
 
+  /**
+   * Whether this browser began connecting a forum user and proved that the
+   * account is theirs, so that only the forum's half is missing.
+   */
+  readyForForum(
+    holder: Holder,
+    signInKinds: ReadonlySet<IdentityKind>,
+    now: number,
+  ) {
+    const found = this.#find(holder, now);
+    if (found?.change.action !== "link" || found.change.kind !== "forum")
+      return null;
+    const { own } = this.#counting(found.change, found.session, now);
+    return own === null || !signInKinds.has(own.identity.kind)
+      ? null
+      : { own, session: found.session };
+  }
+
+  /**
+   * Uses that proof up and closes the change. The forum itself then says which
+   * forum user it is. Returns null if there is no such proof.
+   *
+   * The session gets a new token, which only this browser learns. A stolen copy
+   * of the old one could otherwise use what the link adds.
+   */
+  takeForForum(
+    holder: Holder,
+    signInKinds: ReadonlySet<IdentityKind>,
+    now: number,
+  ): FreshSession | null {
+    return this.#write(now, () => {
+      const ready = this.readyForForum(holder, signInKinds, now);
+      if (ready === null || holder.session === undefined) return null;
+      this.#sessions.spend(ready.own);
+      // The foreign key deletes the change too.
+      return this.#sessions.rotate(holder.session, ready.session);
+    });
+  }
+
   /** Whether this browser's open change proves the account's own Discord user. */
   provesOwnDiscord(holder: Holder, now: number): boolean {
     const own = this.#find(holder, now)?.change.own ?? null;

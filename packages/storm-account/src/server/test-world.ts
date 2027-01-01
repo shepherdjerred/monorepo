@@ -21,6 +21,7 @@ export const DISCORD_ID = "100000000000000001";
 export const PLAYER = "11111111-1111-4111-8111-111111111111";
 export const INTERNAL_TOKEN = "made-up-internal-token";
 export const FORUM_ORIGIN = "https://forum.example.com";
+export const FORUM_SECRET = "made-up-forum-client-secret-of-length";
 export const PASS_KEY = "made-up-forum-pass-key-of-enough-length";
 const HMAC_KEY = Buffer.alloc(32, 3);
 
@@ -135,6 +136,7 @@ export class World {
   build(
     secret: string | null = CLIENT_SECRET,
     passKey: string | null = PASS_KEY,
+    forumSecret: string | null = FORUM_SECRET,
   ) {
     return publicApp({
       queue: new ChangeQueue(this.store),
@@ -145,6 +147,7 @@ export class World {
       codes: this.codes,
       enabled: () => Promise.resolve(this.site),
       redesigned: () => Promise.resolve(this.redesigned),
+      ...(forumSecret === null ? {} : { forumClientSecret: forumSecret }),
       connections: {
         enabled: () => this.readFlag(),
         report: this.reported,
@@ -295,6 +298,17 @@ export class Browser {
   async proveForum(user: number) {
     const { url } = await this.rpc().forum.prove.mutate();
     return this.passFrom(url, user);
+  }
+
+  /** Confirms the change under way, and says what became of it. */
+  async confirmChange() {
+    const { connections } = this.rpc();
+    const view = await connections.pending.query();
+    const { status } = await connections.confirm.mutate({
+      previewId: view?.preview?.id ?? "",
+    });
+    this.world.clock += 1;
+    return status;
   }
 
   copy(): Browser {

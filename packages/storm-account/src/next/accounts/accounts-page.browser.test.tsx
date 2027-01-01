@@ -247,7 +247,7 @@ describe("a forum account", () => {
       let waiting: typeof removal | null = { ...removal, username };
       const confirmed = vi.fn(() => {
         waiting = null;
-        return { status: "removed" };
+        return { status: "removed", next: "https://forum.example/end" };
       });
       await openPage("/accounts?connect=forum-removal", {
         mode,
@@ -269,6 +269,12 @@ describe("a forum account", () => {
         .toBeVisible();
       expect(confirmed).toHaveBeenCalledWith({ id: "removal-1" });
       expect(button("Remove forum account").elements()).toEqual([]);
+      // It goes on by itself, and the link stays for someone who comes back.
+      expect(goTo).toHaveBeenCalledWith("https://forum.example/end");
+      await expect
+        .element(page.getByRole("link", { name: "Continue on the forum" }))
+        .toHaveAttribute("href", "https://forum.example/end");
+      await expectAccessible();
     },
   );
 
@@ -280,12 +286,14 @@ describe("a forum account", () => {
       .toBeVisible();
   });
 
-  test("says to start again when nothing is waiting", async () => {
+  test("says how to start when nothing is waiting", async () => {
     await openPage("/accounts?connect=forum-removal", {
       answers: { "forum.removal": () => null },
       connections: "minecraft discord",
     });
-    await expect.element(heading("Start again")).toBeVisible();
+    await expect
+      .element(heading("Show which forum account is yours"))
+      .toBeVisible();
     await expect.element(button("Remove my forum account")).toBeVisible();
   });
 });

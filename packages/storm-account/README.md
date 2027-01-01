@@ -12,18 +12,19 @@ From the workspace root, run `bun install --frozen-lockfile` and
 `bun run --cwd packages/storm-account start` with the bootstrap below. Use
 synthetic credentials and a separate SQLite path for local testing.
 
-| Bootstrap                                                                   | Purpose                                                                                                                               |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `STORM_ACCOUNT_PUBLIC_ORIGIN`                                               | The exact browser origin, with no trailing slash. Mutations and sign-out require this origin.                                         |
-| `STORM_ACCOUNT_LOGIN_HMAC_KEY`                                              | A 32-byte HMAC-SHA256 key encoded as unpadded Base64url. Share it with the issuing Minecraft plugin.                                  |
-| `STORM_ACCOUNT_INTERNAL_TOKEN`                                              | The internal bearer token shared with the Minecraft plugin.                                                                           |
-| `STORM_ACCOUNT_DATABASE_PATH`                                               | Writable database path. The image default is `/var/lib/storm-account/account.sqlite`.                                                 |
-| `STORM_ACCOUNT_CLIENT_ROOT`                                                 | Directory of the built client. Defaults to `dist/client` beside the bundled server; the image sets `/usr/share/storm-account/client`. |
-| `STORM_ACCOUNT_DISCORD_CLIENT_SECRET`                                       | Optional. The Discord application's client secret. Discord sign-in fails without it.                                                  |
-| `STORM_ACCOUNT_FORUM_PASS_KEY`                                              | Optional. At least 32 characters, the same as the forum's `STORM_FORUM_ACCOUNT_PASS_KEY`. Forum sign-in does not exist without it.    |
-| `STORM_ACCOUNT_FORUM_ORIGIN`                                                | The forum's exact origin, with no trailing slash. Defaults to `https://ts-mc.net`.                                                    |
-| `HOST`, `PORT`, `STORM_ACCOUNT_INTERNAL_PORT`, `STORM_ACCOUNT_METRICS_PORT` | Bind host and distinct public, internal, and metrics ports. Defaults are `0.0.0.0`, `7424`, `7425`, and `9464`.                       |
-| `FEATURE_FLAGS_MODE`, `FLAGS_URL`, `FLAGS_DEPLOYMENT`                       | Managed Flags bootstrap. The hosted service uses `FEATURE_FLAGS_MODE=flags` and `FLAGS_DEPLOYMENT=storm/prod`.                        |
+| Bootstrap                                                                   | Purpose                                                                                                                                                          |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STORM_ACCOUNT_PUBLIC_ORIGIN`                                               | The exact browser origin, with no trailing slash. Mutations and sign-out require this origin.                                                                    |
+| `STORM_ACCOUNT_LOGIN_HMAC_KEY`                                              | A 32-byte HMAC-SHA256 key encoded as unpadded Base64url. Share it with the issuing Minecraft plugin.                                                             |
+| `STORM_ACCOUNT_INTERNAL_TOKEN`                                              | The internal bearer token shared with the Minecraft plugin.                                                                                                      |
+| `STORM_ACCOUNT_DATABASE_PATH`                                               | Writable database path. The image default is `/var/lib/storm-account/account.sqlite`.                                                                            |
+| `STORM_ACCOUNT_CLIENT_ROOT`                                                 | Directory of the built client. Defaults to `dist/client` beside the bundled server; the image sets `/usr/share/storm-account/client`.                            |
+| `STORM_ACCOUNT_DISCORD_CLIENT_SECRET`                                       | Optional. The Discord application's client secret. Discord sign-in fails without it.                                                                             |
+| `STORM_ACCOUNT_FORUM_PASS_KEY`                                              | Optional. At least 32 characters, the same as the forum's `STORM_FORUM_ACCOUNT_PASS_KEY`. Forum sign-in does not exist without it.                               |
+| `STORM_ACCOUNT_FORUM_CLIENT_SECRET`                                         | Optional. At least 32 characters, the same as the forum's `STORM_FORUM_ACCOUNT_CLIENT_SECRET`. Without it, nobody can sign in to the forum with a Storm account. |
+| `STORM_ACCOUNT_FORUM_ORIGIN`                                                | The forum's exact origin, with no trailing slash. Defaults to `https://ts-mc.net`.                                                                               |
+| `HOST`, `PORT`, `STORM_ACCOUNT_INTERNAL_PORT`, `STORM_ACCOUNT_METRICS_PORT` | Bind host and distinct public, internal, and metrics ports. Defaults are `0.0.0.0`, `7424`, `7425`, and `9464`.                                                  |
+| `FEATURE_FLAGS_MODE`, `FLAGS_URL`, `FLAGS_DEPLOYMENT`                       | Managed Flags bootstrap. The hosted service uses `FEATURE_FLAGS_MODE=flags` and `FLAGS_DEPLOYMENT=storm/prod`.                                                   |
 
 Use TLS for the hosted public origin and expose only the public port through
 ingress. Keep the internal listener cluster-only in addition to its bearer
@@ -308,6 +309,11 @@ sessions that began with the forum are refused. The code is in
   for, such as for a ban, still refuses it, and so does the forum user leaving
   that account. The code is in
   [`forum-removal.ts`](src/server/trips/forum-removal.ts).
+- **After a removal the browser goes on to the forum**, to
+  `<forum>/storm-sign-out-others/`, because a thief's open forum session would
+  survive it. The address carries nothing, and the forum acts only on the member who
+  is logged in there. Whoever is affected should remove the link first, end those
+  sessions next, and then change the forum password.
 - **The username** is what the member chose, so it is untrusted: at most 50
   characters, without invisible ones or piled-up marks. The page shows it on a
   line of its own beside the forum user's number. A name with nothing to see leads
@@ -322,6 +328,60 @@ sessions that began with the forum are refused. The code is in
   address and could record it. The forum's own web server logs the state but not
   the pass. A recorded pass is useless: it works once, within a minute, and only in
   the browser with the cookie.
+
+## Signing in to the forum with a Storm account
+
+The same flags and pass key turn this on, and it also needs
+`STORM_ACCOUNT_FORUM_CLIENT_SECRET`. Without any of them no `/oauth` route exists.
+It is OAuth2 for one client, `storm-forum`, and one return address,
+`<forum>/connected_account.php`. The code is in [`oauth/`](src/server/oauth).
+
+1. `GET /oauth/authorize` shows which account this browser is signed in to and
+   asks. The answer is a form post from this origin, about the account that was
+   shown. Only this page's form may also lead to the forum. A wrong client or
+   address gets a page and never a redirect.
+2. `POST /oauth/token` takes the client secret and the code. A code works once,
+   and a second use ends the token it gave. PKCE (S256) is optional, and checked
+   when it is used.
+3. `GET /oauth/userinfo` gives `sub`, `username` (the player's name, or null) and
+   `forum_user_id` (a number, or null). Never anything from Discord.
+4. `POST /oauth/forum-link` is the forum's own report that an account's `sub` now
+   belongs to a forum user, signed like the pass but for its own purpose. It gets
+   204, also when repeated, 400 if invalid, 409 if refused and 429 if there are too
+   many for that `sub`. The forum sends it before every sign-in with a link and
+   signs in only on a 204, so an old answer it kept cannot outlive the link. While
+   this site is down, members sign in there with their forum password.
+
+- **`sub` stands for the account on the forum.** It is random, and kept in
+  `forum_subjects`. Any unlink or merge deletes it, and the next sign-in makes a
+  new one. The forum would otherwise still sign in the member it knew by the old
+  one, because `forum_user_id` is null after an unlink.
+- **An account's first forum user needs a new proof** with Minecraft or Discord,
+  as every other way to sign in does. Otherwise a stolen session could add someone
+  else's forum user, who could then sign in to the account. The page opens the same
+  change as `forum.startLink` does, so `/connect` in the game proves it. Having
+  just signed in is not enough. "Continue" uses the proof up and gives this browser
+  a new session token, so a stolen copy of the old one stops working. The forum may then
+  report one link for that `sub`, within thirty minutes of asking for `userinfo`, and
+  only while that session lasts. Without that a report is refused as `not-proven`. A trip that
+  began before the old forum user left has no proof, so its token stops working.
+  A token gives only one `sub`, so it cannot serve a second link.
+- **A new link ends the account's other sessions** and refuses its older links and
+  proofs, as connecting Discord does. They could otherwise continue to the forum as
+  that member.
+- **A session that began with the forum is refused**, so a forum login alone never
+  starts another one. The forum gives no pass to a session from here either.
+- **Codes and tokens** last a minute, are hashed in memory, and end with the
+  session they came from. An account has one at a time, and a new code ends the
+  last, so nobody can push out everyone else's. A restart cancels them. That relies on one replica.
+- **A report never moves or merges anyone.** It only links a forum user that no
+  account holds to an account that has none. It counts as
+  `storm_account_forum_links_total`, and a refusal is logged by reason, without IDs.
+- **`/accounts/forum/remove`** is where the forum sends members who want their
+  forum user off a Storm account.
+- **To try both halves together**, run `bun run build:client` and then
+  `bun scripts/local-forum-run.ts` with the two shared secrets in the environment.
+  It has made-up players and keeps nothing.
 
 ## Connecting sign-in methods
 

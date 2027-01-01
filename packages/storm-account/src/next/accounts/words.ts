@@ -78,6 +78,10 @@ export const START_PROBLEMS: ReadonlyMap<string, Message> = new Map(
   }),
 );
 
+/** Forum members who joined with their Storm account may have no password. */
+const FORUM_PASSWORD =
+  "To use the forum after this, you may need your forum password. If you never set one, reset it there by email.";
+
 const MINECRAFT_STAYS =
   "Browsers signed in from Minecraft stay signed in. To sign those out too, sign in from Minecraft first.";
 
@@ -189,6 +193,9 @@ export function explain(
           `${listOf(theirs)} already ${theirs.length === 1 ? "has" : "have"} an account of ${theirs.length === 1 ? "its" : "their"} own.`,
           `The two become one account with ${listOf([...yours, ...theirs])}. Any of them signs you in.`,
           "Every other browser signed in to either account will be signed out.",
+          ...([...yours, ...theirs].some((method) => method.kind === "forum")
+            ? [FORUM_PASSWORD]
+            : []),
         ],
         confirm: "Merge accounts",
       };
@@ -201,6 +208,7 @@ export function explain(
           signedInWith === kind
             ? "Every browser signed in to your account will be signed out, including this one."
             : "Every other browser signed in to your account will be signed out.",
+          ...(kind === "forum" ? [FORUM_PASSWORD] : []),
         ],
         confirm: `Remove ${name}`,
       };
@@ -233,7 +241,7 @@ export function explainRemoval({ outcome }: ForumRemoval): {
         lines: [
           "It is taken off the Storm account it is connected to. Everything else on that account stays.",
           "Browsers that signed in to Storm with the forum are signed out. The next time you sign in with the forum, you get a new, empty Storm account.",
-          "If someone else may know your forum password, change it on the forum first. They could do this again.",
+          "If someone else may know your forum password, remove this first. The forum then lets you sign out your other browsers there. Change your forum password after that.",
         ],
       };
     case "not-connected":
@@ -256,7 +264,7 @@ export function removalOutcome(status: string): Message {
     case "removed":
       return {
         title: "Your forum account is removed",
-        text: "It is no longer on that Storm account.",
+        text: "Next, sign out your other browsers on the forum, or they stay signed in there. Then change your forum password.",
         good: true,
       };
     case "changed":

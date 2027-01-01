@@ -130,6 +130,9 @@ async function start(
     clientRoot: env.STORM_ACCOUNT_CLIENT_ROOT,
     enabled: siteOn,
     redesigned: () => behavior.value("redesigned"),
+    ...(env.STORM_ACCOUNT_FORUM_CLIENT_SECRET === undefined
+      ? {}
+      : { forumClientSecret: env.STORM_ACCOUNT_FORUM_CLIENT_SECRET }),
     connections: {
       enabled: () => behavior.value("connections"),
       discord:

@@ -12,6 +12,7 @@ import { themedShell } from "./site/shell.ts";
 import { currentShell, type Shell } from "./pages.ts";
 import { addCodeRoutes } from "./codes/routes.ts";
 import type { Codes } from "./codes/codes.ts";
+import { addOAuthRoutes } from "./oauth/routes.ts";
 import { addLoginRoutes } from "./login.ts";
 import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
 import {
@@ -35,6 +36,8 @@ export type PublicOptions = {
   /** Whether people get the redesigned site. */
   redesigned: () => Promise<boolean>;
   connections: ConnectionOptions;
+  /** Lets the forum sign people in with their Storm account, once set. */
+  forumClientSecret?: string;
   /** Shared with the internal listener, where the game asks for them. */
   codes: Codes;
   now?: () => number;
@@ -91,6 +94,21 @@ export function publicApp(options: PublicOptions) {
   if (metrics !== undefined) {
     attachRequestMetrics(app, metrics, "public");
   }
+  const { forum } = options.connections;
+  if (forum !== undefined)
+    // Registered first, so it runs last. Browsers hold the redirect that answers a
+    // form to this rule too, so this page's form must also reach the forum.
+    app.use("/oauth/authorize", async (c, next) => {
+      await next();
+      const policy = c.res.headers.get("Content-Security-Policy") ?? "";
+      c.header(
+        "Content-Security-Policy",
+        policy.replace(
+          "form-action 'self'",
+          `form-action 'self' ${forum.site.origin}`,
+        ),
+      );
+    });
   app.use(
     "*",
     secureHeaders({
@@ -164,6 +182,25 @@ export function publicApp(options: PublicOptions) {
   addLoginRoutes(app, { ...shared, loginKey });
   addCodeRoutes(app, { ...shared, codes, connections });
   connections.addRoutes(app);
+  const forumOn = async () => {
+    const switches = await connections.switches();
+    return switches.forum;
+  };
+  if (forum !== undefined && options.forumClientSecret !== undefined)
+    addOAuthRoutes(app, {
+      ...shared,
+      forum: forum.site,
+      connections,
+      clientSecret: options.forumClientSecret,
+      enabled: forumOn,
+      ...(metrics === undefined
+        ? {}
+        : {
+            countLink: (outcome) => {
+              metrics.forumLinksTotal.inc({ outcome });
+            },
+          }),
+    });
 
   app.post("/logout", (c) => {
     if (c.req.header("Origin") !== origin) return c.text("Forbidden", 403);
@@ -236,6 +273,12 @@ export function publicApp(options: PublicOptions) {
   app.get("/accounts", async (c) =>
     (await redesigned()) && (await connections.enabled())
       ? redesignedPage(c, true)
+      : c.notFound(),
+  );
+  // Where the forum sends members who want their forum user off an account.
+  app.get("/accounts/forum/remove", async (c) =>
+    (await redesigned()) && (await forumOn())
+      ? c.redirect("/accounts?connect=forum-removal", 303)
       : c.notFound(),
   );
   addClientFiles(app, clientRoot);

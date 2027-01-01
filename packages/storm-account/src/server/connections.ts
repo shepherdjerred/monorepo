@@ -129,7 +129,7 @@ export class Connections {
   }
 
   /** The kinds that can sign in right now. */
-  async #signInKinds(): Promise<ReadonlySet<IdentityKind>> {
+  async signInKinds(): Promise<ReadonlySet<IdentityKind>> {
     const { connected, forum } = await this.switches();
     const kinds = new Set<IdentityKind>(["minecraft"]);
     if (connected && this.#discord !== null) kinds.add("discord");
@@ -139,7 +139,7 @@ export class Connections {
 
   /** The account's methods, or why this browser is no longer signed in. */
   async overview({ cookies }: Exchange): Promise<Overview> {
-    const signInKinds = await this.#signInKinds();
+    const signInKinds = await this.signInKinds();
     const now = this.#now();
     const session = this.#store.session(cookies.session, now);
     return session === null
@@ -187,7 +187,7 @@ export class Connections {
     const result = this.#store.pendingChanges.start(
       cookies.session,
       { action, kind },
-      await this.#signInKinds(),
+      await this.signInKinds(),
       this.#now(),
     );
     if (result.status === "started")
@@ -222,7 +222,7 @@ export class Connections {
     { cookies, headers }: Exchange,
     previewId: string,
   ): Promise<{ status: ConfirmResult["status"]; signedIn: boolean }> {
-    const signInKinds = await this.#signInKinds();
+    const signInKinds = await this.signInKinds();
     const now = this.#now();
     const result = this.#store.pendingChanges.confirm(
       cookies,
@@ -276,7 +276,7 @@ export class Connections {
   }
 
   async forumRemoval({ cookies }: Exchange): Promise<RemovalView | null> {
-    const signInKinds = await this.#signInKinds();
+    const signInKinds = await this.signInKinds();
     return this.#store.forumRemoval.view(
       cookies.removal,
       signInKinds,
@@ -284,19 +284,18 @@ export class Connections {
     );
   }
 
+  /** `next` is where the forum ends sessions that this removal cannot. */
   async confirmForumRemoval(
     { cookies, headers }: Exchange,
     id: string,
-  ): Promise<{ status: RemovalResult }> {
-    const signInKinds = await this.#signInKinds();
-    const status = this.#store.forumRemoval.confirm(
-      cookies.removal,
-      id,
-      signInKinds,
-      this.#now(),
-    );
-    if (status === "removed") setPrivate(headers, REMOVAL_COOKIE, "", 0);
-    return { status };
+  ): Promise<{ status: RemovalResult; next: string | null }> {
+    const signInKinds = await this.signInKinds();
+    const { forumRemoval } = this.#store;
+    const now = this.#now();
+    const status = forumRemoval.confirm(cookies.removal, id, signInKinds, now);
+    if (status !== "removed") return { status, next: null };
+    setPrivate(headers, REMOVAL_COOKIE, "", 0);
+    return { status, next: this.#forum?.site.endSessionsUrl ?? null };
   }
 
   cancelForumRemoval({ headers }: Exchange): void {

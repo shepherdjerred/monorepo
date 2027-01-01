@@ -33,6 +33,9 @@ export const Bootstrap = z.object({
   // The same value as the forum's STORM_FORUM_ACCOUNT_PASS_KEY. Absent until the
   // deployment supplies it, and forum sign-in does not exist without it.
   STORM_ACCOUNT_FORUM_PASS_KEY: z.string().min(32).optional(),
+  // The same value as the forum's STORM_FORUM_ACCOUNT_CLIENT_SECRET. Without it,
+  // nobody can sign in to the forum with a Storm account.
+  STORM_ACCOUNT_FORUM_CLIENT_SECRET: z.string().min(32).optional(),
   FEATURE_FLAGS_MODE: z.enum(["disabled", "flags"]).default("disabled"),
 });
 
