@@ -76,14 +76,7 @@ function renderSnapshotOutput(
     params.result.visualization !== undefined
   ) {
     return {
-      content: formatTextReport(
-        params.title,
-        render,
-        params.result,
-        params.playerDiscordIds === undefined
-          ? {}
-          : { playerDiscordIds: params.playerDiscordIds },
-      ),
+      content: formatTextReport(params.title, render, params.result, params),
       image: {
         filename: "report-table-sparklines.png",
         data: visualizationSnapshotToImage({
@@ -133,14 +126,7 @@ function renderTextOutput(
   render: Exclude<ReportRenderSpec, ChartRender>,
 ): RenderedReportOutput {
   return {
-    content: formatTextReport(
-      params.title,
-      render,
-      params.result,
-      params.playerDiscordIds === undefined
-        ? {}
-        : { playerDiscordIds: params.playerDiscordIds },
-    ),
+    content: formatTextReport(params.title, render, params.result, params),
     image: null,
   };
 }
@@ -222,6 +208,27 @@ function isDimensionOutput(
   );
 }
 
+/**
+ * The count of games to put beside a row's values: none when one of its own
+ * columns already states that count, as in the web table. A games column
+ * that counts only some of them does not.
+ */
+function gamesBesideValues(
+  result: ReportQueryResult,
+  row: ReportResultRow,
+  rowIndex: number,
+): number | undefined {
+  const games = result.evidence?.[rowIndex]?.games;
+  const stated = planResultColumns(result.plan, result.columns).some(
+    (column) =>
+      ["games", "game count"].includes(column.label.toLowerCase()) &&
+      row.values.some(
+        ({ column: key, value }) => key === column.key && value === games,
+      ),
+  );
+  return stated ? undefined : games;
+}
+
 function formatTable(
   result: ReportQueryResult,
   formatLabel: (row: ReportResultRow) => string,
@@ -231,8 +238,9 @@ function formatTable(
   const header = columns.map((column) => column.label).join(" | ");
   const separator = columns.map(() => "---").join(" | ");
   const body = result.rows
-    .map((row, rowIndex) =>
-      columns
+    .map((row, rowIndex) => {
+      const games = gamesBesideValues(result, row, rowIndex);
+      return columns
         .map((column) => {
           if (column.key === "label") {
             return formatLabel(row);
@@ -240,18 +248,13 @@ function formatTable(
           const value = row.values.find(
             (entry) => entry.column === column.key,
           )?.value;
-          return formatReportValue(
-            column,
-            value,
-            result.evidence?.[rowIndex]?.games,
-            {
-              perMatch,
-              isDimension: isDimensionOutput(result.plan, column.key),
-            },
-          );
+          return formatReportValue(column, value, games, {
+            perMatch,
+            isDimension: isDimensionOutput(result.plan, column.key),
+          });
         })
-        .join(" | "),
-    )
+        .join(" | ");
+    })
     .join("\n");
   return `\`\`\`\n${header}\n${separator}\n${body}\n\`\`\``;
 }
@@ -263,7 +266,7 @@ function formatValues(
 ): string {
   const columns = planResultColumns(result.plan, result.columns);
   const perMatch = isPerMatchReport(result.plan);
-  const games = result.evidence?.[rowIndex]?.games;
+  const games = gamesBesideValues(result, row, rowIndex);
   return row.values
     .map((value) => {
       const column = columns.find((entry) => entry.key === value.column);
