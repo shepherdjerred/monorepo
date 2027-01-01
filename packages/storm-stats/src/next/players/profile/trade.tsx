@@ -61,8 +61,10 @@ function Trade({
       />
       <ProfileTable
         title="Creative plots"
-        headers={["Plot", "Biome", "Rating", "Trusted", "LiveMap"]}
-        numbers={["Trusted"]}
+        columns={{
+          headers: ["Plot", "Biome", "Rating", "Trusted", "LiveMap"],
+          numbers: ["Trusted"],
+        }}
         empty="No Creative plots claimed."
         rows={economy.creativePlots.map((plot) => ({
           key: `${String(plot.plotX)}:${String(plot.plotZ)}`,

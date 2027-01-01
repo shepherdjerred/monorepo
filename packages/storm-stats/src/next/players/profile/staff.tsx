@@ -39,8 +39,10 @@ function Records({
       </Panel>
       <ProfileTable
         title="Join addresses"
-        headers={["Address", "Sessions", "Last used"]}
-        numbers={["Sessions"]}
+        columns={{
+          headers: ["Address", "Sessions", "Last used"],
+          numbers: ["Sessions"],
+        }}
         empty="No join addresses recorded."
         rows={records.joinAddresses.map((entry) => ({
           key: entry.joinAddress,
@@ -53,8 +55,10 @@ function Records({
       />
       <ProfileTable
         title="Countries"
-        headers={["Country", "Sessions", "Last seen"]}
-        numbers={["Sessions"]}
+        columns={{
+          headers: ["Country", "Sessions", "Last seen"],
+          numbers: ["Sessions"],
+        }}
         empty="No countries recorded."
         rows={records.geolocations.map((place) => ({
           key: place.countryCode,
@@ -67,7 +71,7 @@ function Records({
       />
       <ProfileTable
         title="Client brands"
-        headers={["Client", "Platform and version", "Last seen"]}
+        columns={{ headers: ["Client", "Platform and version", "Last seen"] }}
         empty="No client brands recorded."
         rows={records.clientBrands.map((client) => ({
           key: `${client.brand}-${client.platform}-${client.clientVersion}`,
@@ -80,7 +84,7 @@ function Records({
       />
       <ProfileTable
         title="Refused logins"
-        headers={["When", "Category", "Reason", "Address"]}
+        columns={{ headers: ["When", "Category", "Reason", "Address"] }}
         empty="No refused logins recorded."
         rows={records.bounces.map((bounce) => ({
           key: bounce.eventId,

@@ -52,6 +52,11 @@ public final class JooqTownsStore extends JooqLand implements TownRoles {
 
   private final InstantSource time;
 
+  /** For callers from before member join times. Goes away in the next batch. */
+  public JooqTownsStore(StormDatabase database) {
+    this(database, InstantSource.system());
+  }
+
   public JooqTownsStore(StormDatabase database, InstantSource time) {
     this.database = database;
     this.time = time;
@@ -221,12 +226,7 @@ public final class JooqTownsStore extends JooqLand implements TownRoles {
   @Override
   public CompletableFuture<Void> saveTown(Town town) {
     return reportRoles(
-        write(dsl -> {
-          var id = town.id().toString();
-          var before = JooqMemberJoins.read(dsl, id).keySet();
-          saveTown(dsl, town);
-          JooqMemberJoins.stampNewcomers(dsl, id, before, time.instant());
-        }));
+        write(dsl -> JooqMemberJoins.stamping(dsl, town, time, () -> saveTown(dsl, town))));
   }
 
   /** Leaving releases land permissions. Ownership and explicit lock grants stay with the player. */

@@ -60,8 +60,10 @@ function SearchAndDestroy({ data }: { readonly data: PlayerPageGames }) {
       )}
       <ProfileTable
         title="Recent matches"
-        headers={["Map", "Result", "Kit", "K / D / A", "Length", "When"]}
-        numbers={["K / D / A", "Length"]}
+        columns={{
+          headers: ["Map", "Result", "Kit", "K / D / A", "Length", "When"],
+          numbers: ["K / D / A", "Length"],
+        }}
         empty="No Search and Destroy matches recorded."
         rows={data.minigames.recentRwfMatches.map((match) => ({
           key: match.matchId,
@@ -79,8 +81,10 @@ function SearchAndDestroy({ data }: { readonly data: PlayerPageGames }) {
         <>
           <ProfileTable
             title="Kits"
-            headers={["Kit", "Wins / losses", "K / D / A", "Best streak"]}
-            numbers={["Wins / losses", "K / D / A", "Best streak"]}
+            columns={{
+              headers: ["Kit", "Wins / losses", "K / D / A", "Best streak"],
+              numbers: ["Wins / losses", "K / D / A", "Best streak"],
+            }}
             empty="No kits played."
             rows={detail.kitStats.map((kit) => ({
               key: kit.kit,
@@ -94,8 +98,10 @@ function SearchAndDestroy({ data }: { readonly data: PlayerPageGames }) {
           />
           <ProfileTable
             title="Bot bonds"
-            headers={["Bot", "Level", "Won together", "Against"]}
-            numbers={["Level", "Won together", "Against"]}
+            columns={{
+              headers: ["Bot", "Level", "Won together", "Against"],
+              numbers: ["Level", "Won together", "Against"],
+            }}
             empty="No bonds with bots yet."
             rows={detail.topBonds.map((bond) => ({
               key: bond.personalityId,
@@ -137,8 +143,10 @@ function MobArenas({ data }: { readonly data: PlayerPageGames }) {
       )}
       <ProfileTable
         title="Recent arena runs"
-        headers={["Arena", "Waves", "Class", "K / D", "When"]}
-        numbers={["Waves", "K / D"]}
+        columns={{
+          headers: ["Arena", "Waves", "Class", "K / D", "When"],
+          numbers: ["Waves", "K / D"],
+        }}
         empty="No arena runs recorded."
         rows={recentArenaRuns.map((run) => ({
           key: run.runId,
