@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.skills.adapter.paper;
 import com.shepherdjerred.thestorm.core.counters.GameCounter;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.core.world.ArenaSessions.Duel;
 import com.shepherdjerred.thestorm.skills.domain.AbilityRules;
 import com.shepherdjerred.thestorm.skills.domain.ActiveAbility;
 import com.shepherdjerred.thestorm.skills.domain.OffHandUse;
@@ -67,18 +68,18 @@ public final class AbilityManager implements Listener {
           Material.SOUL_CAMPFIRE);
 
   private record ArmedState(
-      Skill skill, ActiveAbility ability, Instant expiresAt, Cancellable timeout) {}
+      Skill skill, Instant expiresAt, Cancellable timeout, Optional<Duel> life) {}
 
-  private record TimeSpan(Instant start, Instant end) {}
+  private record ActiveWindow(Instant start, Instant end, Optional<Duel> life) {}
 
   private record RunningAbility(
-      ActiveAbility ability, TimeSpan span, @Nullable BossBar bossBar, Cancellable ticker) {}
+      ActiveAbility ability, ActiveWindow span, @Nullable BossBar bossBar, Cancellable ticker) {}
 
   private final SkillRuntime runtime;
   private final GameCounters counters;
   private final Map<UUID, ArmedState> armed = new HashMap<>();
   private final Map<UUID, Map<Skill, RunningAbility>> active = new HashMap<>();
-  private final Map<UUID, Map<Skill, Instant>> cooldowns = new HashMap<>();
+  private final AbilityCooldowns cooldowns;
   private final Map<UUID, Instant> lastCooldownNotice = new HashMap<>();
 
   public AbilityManager(SkillRuntime runtime) {
@@ -87,13 +88,14 @@ public final class AbilityManager implements Listener {
     counters.declare(
         GameCounter.SKILL_ABILITIES, AbilityRules.all().stream().map(ActiveAbility::id).toList());
     runtime.addQuitHook(this::teardown);
+    this.cooldowns = new AbilityCooldowns(runtime);
   }
 
   @EventHandler(priority = EventPriority.NORMAL)
   void onInteract(PlayerInteractEvent event) {
     if (event.getHand() != EquipmentSlot.HAND
         || !isRightClick(event.getAction())
-        || !runtime.survival(event.getPlayer())) {
+        || !canReady(event.getPlayer())) {
       return;
     }
     var clicked = event.getClickedBlock();
@@ -116,7 +118,7 @@ public final class AbilityManager implements Listener {
 
   @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
   void onInteractEntity(PlayerInteractEntityEvent event) {
-    if (event.getHand() != EquipmentSlot.HAND || !runtime.survival(event.getPlayer())) {
+    if (event.getHand() != EquipmentSlot.HAND || !canReady(event.getPlayer())) {
       return;
     }
     var player = event.getPlayer();
@@ -136,7 +138,7 @@ public final class AbilityManager implements Listener {
 
   /** Arms {@code skill}'s effective active ability for a 3-second window. */
   public boolean arm(Player player, Skill skill) {
-    if (!runtime.survival(player) || !skillsEnabled(player)) {
+    if (!canActivate(player, skill)) {
       return false;
     }
     if (runtime.inArena(player)
@@ -165,7 +167,7 @@ public final class AbilityManager implements Listener {
             .runOnMainThreadLater(
                 Duration.ofSeconds(ARMED_WINDOW_SECONDS),
                 () -> expireArmed(player, skill, expiresAt));
-    armed.put(id, new ArmedState(skill, ability, expiresAt, timeout));
+    armed.put(id, new ArmedState(skill, expiresAt, timeout, runtime.arenas.duel(id)));
     var readyText =
         Component.text(
             SkillsCopy.abilityReadied(ability.name(), ARMED_WINDOW_SECONDS), NamedTextColor.GOLD);
@@ -183,7 +185,7 @@ public final class AbilityManager implements Listener {
     }
     var now = runtime.context().time().instant();
     disarm(id);
-    if (now.isAfter(state.expiresAt())) {
+    if (!state.life().equals(runtime.arenas.duel(id)) || now.isAfter(state.expiresAt())) {
       return Optional.empty();
     }
     return activate(player, skill);
@@ -193,7 +195,7 @@ public final class AbilityManager implements Listener {
    * Directly activates {@code skill}'s effective active ability (used by triggers and commands).
    */
   public Optional<ActiveAbility> activate(Player player, Skill skill) {
-    if (!runtime.survival(player) || !skillsEnabled(player)) {
+    if (!canActivate(player, skill)) {
       return Optional.empty();
     }
     var id = player.getUniqueId();
@@ -213,9 +215,10 @@ public final class AbilityManager implements Listener {
     int cooldownSeconds = adjustedCooldownSeconds(id, level);
     var now = runtime.context().time().instant();
     var endsAt = now.plusSeconds(durationSeconds);
-    cooldowns
-        .computeIfAbsent(id, _ -> new EnumMap<>(Skill.class))
-        .put(skill, now.plusSeconds(cooldownSeconds));
+    var life = runtime.arenas.duel(id);
+    cooldowns.start(id, skill, now.plusSeconds(cooldownSeconds));
+    var previous = active.getOrDefault(id, Map.of()).get(skill);
+    if (previous != null) stopRunning(player, skill, previous);
     var bossBar = createBossBar(player, ability, durationSeconds);
     var ticker =
         runtime
@@ -225,14 +228,20 @@ public final class AbilityManager implements Listener {
                 Duration.ofSeconds(1), Duration.ofSeconds(1), () -> tickRunning(player, skill));
     active
         .computeIfAbsent(id, _ -> new EnumMap<>(Skill.class))
-        .put(skill, new RunningAbility(ability, new TimeSpan(now, endsAt), bossBar, ticker));
-    AbilityEffects.apply(player, ability, durationSeconds);
+        .put(
+            skill,
+            new RunningAbility(ability, new ActiveWindow(now, endsAt, life), bossBar, ticker));
+    AbilityEffects.apply(
+        player,
+        ability,
+        durationSeconds,
+        ally -> runtime.arenas.duel(ally.getUniqueId()).isEmpty());
     var activeText =
         Component.text(
             SkillsCopy.abilityActivated(ability.name(), durationSeconds), NamedTextColor.GREEN);
     runtime.hud().showAbilityCue(player, activeText, Duration.ofSeconds(3));
     runtime.fx().onAbilityActivate(player);
-    if (GameCounters.countable(player)) {
+    if (life.isEmpty() && GameCounters.countable(player)) {
       counters.add(GameCounter.SKILL_ABILITIES, ability.id(), player.getWorld());
     }
     return Optional.of(ability);
@@ -248,7 +257,8 @@ public final class AbilityManager implements Listener {
     if (running == null) {
       return Optional.empty();
     }
-    if (!runtime.context().time().instant().isBefore(running.span().end())) {
+    if (!running.span().life().equals(runtime.arenas.duel(playerId))
+        || !runtime.context().time().instant().isBefore(running.span().end())) {
       return Optional.empty();
     }
     return Optional.of(running.ability());
@@ -258,23 +268,12 @@ public final class AbilityManager implements Listener {
     var state = armed.get(playerId);
     return state != null
         && state.skill() == skill
+        && state.life().equals(runtime.arenas.duel(playerId))
         && !runtime.context().time().instant().isAfter(state.expiresAt());
   }
 
   public long remainingCooldownSeconds(UUID playerId, Skill skill) {
-    var map = cooldowns.get(playerId);
-    if (map == null) {
-      return 0;
-    }
-    var endsAt = map.get(skill);
-    if (endsAt == null) {
-      return 0;
-    }
-    var now = runtime.context().time().instant();
-    if (!now.isBefore(endsAt)) {
-      return 0;
-    }
-    return Math.max(1L, Duration.between(now, endsAt).toSeconds());
+    return cooldowns.remainingSeconds(playerId, skill);
   }
 
   /**
@@ -295,7 +294,8 @@ public final class AbilityManager implements Listener {
       if (running.bossBar() != null) {
         runtime.context().hud().bossBars().hide(player, running.bossBar());
       }
-      if (now.isBefore(running.span().end())) {
+      if (running.span().life().equals(runtime.arenas.duel(id))
+          && now.isBefore(running.span().end())) {
         AbilityEffects.clear(
             player,
             running.ability(),
@@ -329,6 +329,7 @@ public final class AbilityManager implements Listener {
   }
 
   private Optional<Skill> resolveAxeSkill(Player player, @Nullable Block clickedBlock) {
+    if (runtime.arenas.duelSkills(player.getUniqueId())) return Optional.of(Skill.AXES);
     if (clickedBlock != null
         && (Tag.LOGS.isTagged(clickedBlock.getType())
             || Tag.LEAVES.isTagged(clickedBlock.getType()))) {
@@ -390,7 +391,9 @@ public final class AbilityManager implements Listener {
     if (running == null) {
       return;
     }
-    if (!player.isOnline() || !runtime.survival(player)) {
+    if (!player.isOnline()
+        || !running.span().life().equals(runtime.arenas.duel(id))
+        || !canActivate(player, skill)) {
       stopRunning(player, skill, running);
       return;
     }
@@ -469,8 +472,16 @@ public final class AbilityManager implements Listener {
     }
   }
 
-  private boolean skillsEnabled(Player player) {
-    return runtime.preferences(player.getUniqueId()).skillsEnabled();
+  private boolean canReady(Player player) {
+    return runtime.survival(player) || runtime.arenas.duelSkills(player.getUniqueId());
+  }
+
+  private boolean canActivate(Player player, Skill skill) {
+    if (runtime.survival(player)) return runtime.preferences(player.getUniqueId()).skillsEnabled();
+    return switch (skill) {
+      case SWORDS, AXES, ARCHERY, UNARMED -> runtime.arenas.duelSkills(player.getUniqueId());
+      default -> false;
+    };
   }
 
   private boolean triggerMatches(Player player) {

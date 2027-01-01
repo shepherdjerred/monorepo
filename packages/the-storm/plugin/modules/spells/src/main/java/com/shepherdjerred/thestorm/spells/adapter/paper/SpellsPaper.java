@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.ArenaSessions;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
+import com.shepherdjerred.thestorm.core.world.DuelReadiness;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Spells;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Toolbox;
@@ -88,7 +89,8 @@ public final class SpellsPaper {
     var async = new Async(context.scheduler(), context.logger());
     var state = new SpellState();
     var protection = hooks.protection();
-    var guard = new Guard(protection);
+    var duels = new DuelMagic(context.services());
+    var guard = new Guard(protection, duels);
     var say = new Say(config.label(), context.hud().actionBars());
     var waypoints = new Waypoints(store, async);
     var targets = new Targets(immune(config));
@@ -113,7 +115,7 @@ public final class SpellsPaper {
             context.services().require(SealedWorlds.class));
     var lasting = new Lasting(lastingParts);
     // Spells batch 4
-    var allies = new Allies(context.services().find(TownMembership.class));
+    var allies = new Allies(context.services().find(TownMembership.class), duels);
     var summons = new Summons(lastingParts, allies);
     var flight =
         new SpellFlight(
@@ -176,9 +178,20 @@ public final class SpellsPaper {
             state,
             config.spells(),
             new Binder.Wiring(new Binder.Storage(store, async), focusSupport));
+    context
+        .services()
+        .provide(
+            DuelReadiness.class,
+            player ->
+                flow.pending(player)
+                    || binder.pending(player)
+                    || flight.aloft(player)
+                    || lasting.modifiers().active(player)
+                    || !state.buffs().active(player, context.time().instant()).isEmpty());
     var plugins = server.getPluginManager();
     plugins.registerEvents(new CastListener(items, state, flow, say), context.plugin());
-    plugins.registerEvents(new DiscoveryListener(items, say, context.random()), context.plugin());
+    plugins.registerEvents(
+        new DiscoveryListener(items, say, context.random(), duels), context.plugin());
     plugins.registerEvents(harm, context.plugin());
     plugins.registerEvents(
         new SpellEffectsListener(

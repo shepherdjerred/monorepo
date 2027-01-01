@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.persistence.PersistentDataType;
 
 /**
  * Reagents in a player's inventory (hotbar and backpack). Only plain stacks count: a renamed,
@@ -21,6 +22,11 @@ final class Reagents {
 
   /** The plain stacks of the materials {@code cost} names. */
   static List<ReagentPlan.Stack> stacks(PlayerInventory inventory, ReagentCost cost) {
+    return stacks(inventory, cost, false);
+  }
+
+  static List<ReagentPlan.Stack> stacks(
+      PlayerInventory inventory, ReagentCost cost, boolean copied) {
     var stacks = new ArrayList<ReagentPlan.Stack>();
     for (var slot = 0; slot < STORAGE_SLOTS; slot++) {
       var item = inventory.getItem(slot);
@@ -28,28 +34,34 @@ final class Reagents {
         continue;
       }
       var material = item.getType().name();
-      if (cost.amounts().containsKey(material) && isPlain(item)) {
+      if (cost.amounts().containsKey(material) && isPlain(item, copied)) {
         stacks.add(new ReagentPlan.Stack(slot, material, item.getAmount()));
       }
     }
     return stacks;
   }
 
-  private static boolean isPlain(ItemStack item) {
-    return item.isSimilar(ItemStack.of(item.getType()));
+  private static boolean isPlain(ItemStack item, boolean copied) {
+    var plain = ItemStack.of(item.getType());
+    if (copied) {
+      // Match only the arena's copy of a vanilla stack. Never strip its tag or spend a real stack.
+      plain.editPersistentDataContainer(
+          pdc -> pdc.set(DuelMagic.ARENA_ITEM, PersistentDataType.BOOLEAN, true));
+    }
+    return item.isSimilar(plain);
   }
 
   /** Removes {@code cost} from {@code inventory}; the caller has checked it can pay. */
   static void take(PlayerInventory inventory, ReagentCost cost) {
-    reserve(inventory, cost);
+    reserve(inventory, cost, false);
   }
 
   /** Reserves a focus's payment before an asynchronous effect can change the inventory. */
-  static List<ItemStack> reserve(PlayerInventory inventory, ReagentCost cost) {
+  static List<ItemStack> reserve(PlayerInventory inventory, ReagentCost cost, boolean copied) {
     var reserved = new ArrayList<ItemStack>();
-    for (var take : ReagentPlan.takes(cost, stacks(inventory, cost))) {
+    for (var take : ReagentPlan.takes(cost, stacks(inventory, cost, copied))) {
       var item = inventory.getItem(take.slot());
-      if (item == null || !isPlain(item) || item.getAmount() < take.amount()) {
+      if (item == null || !isPlain(item, copied) || item.getAmount() < take.amount()) {
         throw new IllegalStateException("reagent slot " + take.slot() + " changed mid-cast");
       }
       reserved.add(item.asQuantity(take.amount()));

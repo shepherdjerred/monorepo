@@ -18,6 +18,7 @@ refusal:
   stale_focus: "This focus has faded; bind the spell again."
   inventory_full: "Make room in your inventory first."
   sealed_world: "Magic does not work in this world."
+  duel: "That spell or target is unavailable in this duel."
   sealed_destination: "Your Mark lies in a world closed to magic."
   # ---- Spells batch 2
   too_weak: "You are too weak to give any health."

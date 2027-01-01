@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.lasting.HeldModifiers;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.attribute.Attribute;
@@ -64,12 +65,16 @@ public final class AttributeTimers {
         parts.time().instant());
   }
 
+  boolean active(UUID player) {
+    return held.holders().contains(player);
+  }
+
   /** Removes the modifiers that ran out and those held in sealed worlds. */
   void tick(Instant now) {
     held.expire(now).forEach(this::remove);
     for (var holder : held.holders()) {
       var entity = parts.server().getEntity(holder);
-      if (entity != null && parts.sealed().isSealed(entity.getWorld())) {
+      if (entity != null && parts.excluded(entity)) {
         held.release(holder, now).forEach(this::remove);
       }
     }

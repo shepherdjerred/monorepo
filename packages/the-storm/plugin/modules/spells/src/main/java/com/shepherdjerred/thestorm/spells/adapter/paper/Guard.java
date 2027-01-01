@@ -1,10 +1,12 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.HarmTarget;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.spells.domain.Screening;
+import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,14 +35,29 @@ import org.bukkit.entity.Player;
 public final class Guard {
 
   private final Protection protection;
+  private final DuelMagic duels;
 
   public Guard(Protection protection) {
+    this(protection, new DuelMagic(new Services()));
+  }
+
+  Guard(Protection protection, DuelMagic duels) {
     this.protection = protection;
+    this.duels = duels;
+  }
+
+  DuelMagic duels() {
+    return duels;
   }
 
   /** Why {@code caster} may not do {@code action} at {@code where}, or empty when allowed. */
   public Optional<Component> denial(Player caster, ProtectedAction action, Location where) {
+    if (duels.participating(caster.getUniqueId())) return duelDenial();
     return reason(protection.check(caster.getUniqueId(), action, where));
+  }
+
+  private static Optional<Component> duelDenial() {
+    return Optional.of(Component.text(SpellsCopy.refusalDuel()));
   }
 
   /** Why {@code caster}'s spell may not affect {@code target}, or empty when allowed. */
@@ -54,6 +71,11 @@ public final class Guard {
    * Ward) may not affect {@code target}.
    */
   public Optional<Component> harmDenial(UUID caster, Location casterAt, LivingEntity target) {
+    if (duels.participating(caster) || duels.participating(target.getUniqueId())) {
+      return target instanceof Player && duels.permits(caster, target.getUniqueId(), false)
+          ? Optional.empty()
+          : duelDenial();
+    }
     var victimAt = target.getLocation();
     if (isHostile(target)) {
       return reason(protection.check(caster, ProtectedAction.BUILD, victimAt));

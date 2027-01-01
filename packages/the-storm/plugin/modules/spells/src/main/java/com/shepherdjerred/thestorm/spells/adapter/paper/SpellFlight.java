@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.spells.domain.geometry.Vec3;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
@@ -110,7 +111,11 @@ public final class SpellFlight implements Listener {
 
   /** True while a spell holds {@code player} aloft. */
   public boolean aloft(Player player) {
-    return soars.of(player.getUniqueId()).isPresent();
+    return aloft(player.getUniqueId());
+  }
+
+  boolean aloft(UUID player) {
+    return soars.of(player).isPresent();
   }
 
   /**

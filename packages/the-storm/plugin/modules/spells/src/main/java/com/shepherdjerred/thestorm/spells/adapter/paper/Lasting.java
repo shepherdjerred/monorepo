@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import java.time.Instant;
 import java.time.InstantSource;
 import org.bukkit.Server;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
@@ -28,6 +29,11 @@ public final class Lasting {
       SpellState state,
       SealedWorlds sealed) {
 
+    boolean excluded(Entity entity) {
+      return sealed.isSealed(entity.getWorld())
+          || guard.duels().participating(entity.getUniqueId());
+    }
+
     /**
      * True while {@code caster} may keep an ongoing spell going: online and alive, not silenced,
      * and not in a sealed world.
@@ -35,7 +41,7 @@ public final class Lasting {
     boolean mayKeepCasting(Player caster, Instant now) {
       return caster.isOnline()
           && !caster.isDead()
-          && !sealed.isSealed(caster.getWorld())
+          && !excluded(caster)
           && !state.silences().running(caster.getUniqueId(), now);
     }
   }

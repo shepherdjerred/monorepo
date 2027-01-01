@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.skills.domain.ActiveAbility;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
 import org.bukkit.potion.PotionEffect;
@@ -62,7 +63,8 @@ final class AbilityEffects {
 
   private AbilityEffects() {}
 
-  static void apply(Player player, ActiveAbility ability, int durationSeconds) {
+  static void apply(
+      Player player, ActiveAbility ability, int durationSeconds, Predicate<Player> acceptsFeast) {
     int ticks = durationSeconds * 20;
     for (var effect : SELF_EFFECTS.getOrDefault(ability.id(), List.of())) {
       player.addPotionEffect(effect.create(ticks));
@@ -78,7 +80,7 @@ final class AbilityEffects {
           player.setVelocity(loc.getDirection().multiply(1.1).setY(0.25));
         }
       }
-      case "grand_feast" -> buffNearbyAllies(player, ticks);
+      case "grand_feast" -> buffNearbyAllies(player, ticks, acceptsFeast);
       default -> {
         // Self-buff actives are covered by SELF_EFFECTS; passive-boost actives (vein_pulse,
         // tree_feller, serrated_strikes, skull_splitter, etc.) are queried by listeners via
@@ -112,12 +114,12 @@ final class AbilityEffects {
     }
   }
 
-  private static void buffNearbyAllies(Player player, int ticks) {
+  private static void buffNearbyAllies(Player player, int ticks, Predicate<Player> acceptsFeast) {
     player.addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, 40, 0, false, false));
     player.addPotionEffect(
         new PotionEffect(PotionEffectType.REGENERATION, Math.min(ticks, 160), 0, false, false));
     for (var entity : player.getNearbyEntities(FEAST_RADIUS, FEAST_RADIUS, FEAST_RADIUS)) {
-      if (entity instanceof Player ally) {
+      if (entity instanceof Player ally && acceptsFeast.test(ally)) {
         ally.addPotionEffect(new PotionEffect(PotionEffectType.SATURATION, 40, 0, false, false));
         ally.addPotionEffect(
             new PotionEffect(PotionEffectType.REGENERATION, Math.min(ticks, 160), 0, false, false));

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.spells.domain.ally.Allegiance;
 import com.shepherdjerred.thestorm.towns.app.TownMembership;
@@ -22,9 +23,15 @@ import org.bukkit.entity.Tameable;
 public final class Allies {
 
   private final Optional<TownMembership> towns;
+  private final DuelMagic duels;
 
   public Allies(Optional<TownMembership> towns) {
+    this(towns, new DuelMagic(new Services()));
+  }
+
+  Allies(Optional<TownMembership> towns, DuelMagic duels) {
     this.towns = towns;
+    this.duels = duels;
   }
 
   /**
@@ -40,7 +47,7 @@ public final class Allies {
             centre, radius, entity -> entity.getLocation().distance(centre) <= radius)
         .stream()
         .filter(entity -> entity.equals(caster) || eligible(entity))
-        .filter(entity -> Allegiance.isAlly(caster.getUniqueId(), casterTown, candidate(entity)))
+        .filter(entity -> allied(caster, casterTown, entity))
         .sorted(
             Comparator.comparing((LivingEntity entity) -> !entity.equals(caster))
                 .thenComparingDouble(entity -> entity.getLocation().distanceSquared(centre)))
@@ -74,9 +81,15 @@ public final class Allies {
 
   /** True when {@code entity} is {@code caster} or one of their allies, wherever it stands. */
   public boolean includes(Player caster, LivingEntity entity) {
-    return entity.equals(caster)
-        || (eligible(entity)
-            && Allegiance.isAlly(
-                caster.getUniqueId(), town(caster.getUniqueId()), candidate(entity)));
+    return (entity.equals(caster) || eligible(entity))
+        && allied(caster, town(caster.getUniqueId()), entity);
+  }
+
+  private boolean allied(Player caster, Optional<UUID> town, LivingEntity entity) {
+    var id = caster.getUniqueId();
+    if (duels.participating(id) || duels.participating(entity.getUniqueId())) {
+      return entity instanceof Player && duels.permits(id, entity.getUniqueId(), true);
+    }
+    return Allegiance.isAlly(id, town, candidate(entity));
   }
 }

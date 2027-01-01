@@ -30,9 +30,7 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Strictly PvE-only combat progression and perks for Swords, Axes, Archery, Unarmed, and Taming.
- */
+/** PvE combat progression. Weapon perks also apply in consenting, skills-enabled duels. */
 final class CombatListener implements Listener {
 
   private static final Set<String> FARMED_SPAWNS =
@@ -62,6 +60,14 @@ final class CombatListener implements Listener {
     }
     if (event.getEntity() instanceof Player defender) {
       handleDefensivePerks(event, defender);
+      var attacker = resolvePlayerAttacker(event);
+      if (!event.isCancelled()
+          && attacker != null
+          && weaponHit(event)
+          && runtime.arenas.duelOpponent(attacker, defender)) {
+        SkillActivities.combat(event, attacker.getInventory().getItemInMainHand())
+            .ifPresent(skill -> applyPlayerCombat(event, attacker, defender, skill));
+      }
       return;
     }
     if (event.getEntity() instanceof Tameable pet && pet.getOwner() instanceof Player owner) {
@@ -295,14 +301,24 @@ final class CombatListener implements Listener {
     }
   }
 
+  private static boolean weaponHit(EntityDamageByEntityEvent event) {
+    return switch (event.getCause()) {
+      case ENTITY_ATTACK, ENTITY_SWEEP_ATTACK, PROJECTILE -> true;
+      default -> false;
+    };
+  }
+
   private void handleDefensivePerks(EntityDamageByEntityEvent event, Player defender) {
-    if (!runtime.survival(defender)) {
+    var attacker = resolvePlayerAttacker(event);
+    var duel =
+        attacker != null && weaponHit(event) && runtime.arenas.duelOpponent(defender, attacker);
+    if (!duel && !runtime.survival(defender)) {
       return;
     }
     var id = defender.getUniqueId();
     var mainHand = defender.getInventory().getItemInMainHand().getType();
     if (event.getDamager() instanceof Arrow arrow
-        && !(arrow.getShooter() instanceof Player)
+        && (duel || !(arrow.getShooter() instanceof Player))
         && mainHand.isAir()
         && runtime.isPerkActive(id, Skill.UNARMED, "unarmed_arrow_deflect")
         && runtime.context().random().nextDouble()
@@ -324,16 +340,20 @@ final class CombatListener implements Listener {
     }
     boolean inArena = runtime.inArena(attacker);
     for (var entity : primary.getNearbyEntities(AOE_RADIUS, AOE_RADIUS, AOE_RADIUS)) {
-      if (entity instanceof LivingEntity nearby
-          && !nearby.equals(primary)
-          && !(nearby instanceof Player)
-          && !ineligibleMob(nearby, inArena)) {
+      if (!(entity instanceof LivingEntity nearby) || nearby.equals(primary)) continue;
+      boolean eligible =
+          primary instanceof Player
+              ? nearby instanceof Player other && runtime.arenas.duelOpponent(attacker, other)
+              : !(nearby instanceof Player) && !ineligibleMob(nearby, inArena);
+      if (eligible) {
         dealGuardedDamage(nearby, splashDamage, attacker);
       }
     }
   }
 
   private void scheduleBleed(LivingEntity victim, Player source, int ticks) {
+    var sourceLife = runtime.arenas.duel(source.getUniqueId());
+    var victimLife = runtime.arenas.duel(victim.getUniqueId());
     var remaining = new AtomicInteger(ticks);
     var holder = new com.shepherdjerred.thestorm.core.schedule.Cancellable[1];
     holder[0] =
@@ -344,7 +364,13 @@ final class CombatListener implements Listener {
                 Duration.ofSeconds(1),
                 Duration.ofSeconds(1),
                 () -> {
-                  if (!victim.isValid() || victim.isDead() || remaining.decrementAndGet() < 0) {
+                  if (!victim.isValid()
+                      || victim.isDead()
+                      || remaining.decrementAndGet() < 0
+                      || !sourceLife.equals(runtime.arenas.duel(source.getUniqueId()))
+                      || !victimLife.equals(runtime.arenas.duel(victim.getUniqueId()))
+                      || (victim instanceof Player other
+                          && !runtime.arenas.duelOpponent(source, other))) {
                     if (holder[0] != null) {
                       holder[0].cancel();
                     }

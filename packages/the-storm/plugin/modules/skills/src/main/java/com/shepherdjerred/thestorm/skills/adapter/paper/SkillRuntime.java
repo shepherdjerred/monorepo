@@ -31,7 +31,6 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.kyori.adventure.text.Component;
-import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -124,7 +123,7 @@ public final class SkillRuntime implements Listener {
   private final SkillFx fx;
   private BlockBreakGuard blockBreakGuard;
   private StormItemGuard stormItemGuard;
-  private Predicate<UUID> arenaParticipant = _ -> false;
+  final SkillArenas arenas;
   private TreasureMaterializer treasureMaterializer = TreasureMaterializer.defaults();
 
   public SkillRuntime(ModuleContext context, Stores stores, SkillsConfig config, Hooks hooks) {
@@ -132,6 +131,7 @@ public final class SkillRuntime implements Listener {
     this.stores = stores;
     this.config = config;
     this.hooks = hooks;
+    this.arenas = new SkillArenas(this);
     this.hud = new SkillHud(context.hud().actionBars(), this::preferences);
     this.fx = new SkillFx(context.hud(), this::preferences);
     this.blockBreakGuard = hooks.blockBreakGuard();
@@ -179,7 +179,7 @@ public final class SkillRuntime implements Listener {
   }
 
   public void setArenaParticipant(Predicate<UUID> arenaParticipant) {
-    this.arenaParticipant = arenaParticipant;
+    arenas.setParticipant(arenaParticipant);
   }
 
   public TreasureMaterializer treasureMaterializer() {
@@ -190,15 +190,13 @@ public final class SkillRuntime implements Listener {
     this.treasureMaterializer = treasureMaterializer;
   }
 
-  /** Whether {@code player} earns skill progress: survival mode, outside any sealed world. */
+  /** Only ordinary survival play earns skill progress. */
   public boolean survival(Player player) {
-    return player.getGameMode() == GameMode.SURVIVAL && !hooks.sealed().isSealed(player.getWorld());
+    return arenas.survival(player);
   }
 
-  /** Whether {@code player} is currently participating in an active Mob Arena (never sealed). */
   public boolean inArena(Player player) {
-    return !hooks.sealed().isSealed(player.getWorld())
-        && arenaParticipant.test(player.getUniqueId());
+    return arenas.inArena(player);
   }
 
   public boolean isSealed(World world) {

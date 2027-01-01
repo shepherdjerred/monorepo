@@ -71,7 +71,7 @@ final class BuffHooksListener implements Listener {
   }
 
   private boolean cannotAttack(Entity shooter) {
-    return !parts.sealed().isSealed(shooter.getWorld())
+    return !parts.excluded(shooter)
         && buffs().harmless(shooter.getUniqueId(), parts.time().instant());
   }
 
@@ -149,8 +149,7 @@ final class BuffHooksListener implements Listener {
 
   /** Hits no buff may touch: in a sealed world, or from the void, /kill or the world border. */
   private boolean ignored(EntityDamageEvent event) {
-    return Unblockable.bypasses(event.getCause())
-        || parts.sealed().isSealed(event.getEntity().getWorld());
+    return Unblockable.bypasses(event.getCause()) || parts.excluded(event.getEntity());
   }
 
   /** True while no lightning is landing, for tests. */

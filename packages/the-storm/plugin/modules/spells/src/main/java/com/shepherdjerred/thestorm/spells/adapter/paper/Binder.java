@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -97,6 +98,10 @@ final class Binder {
     }
     say.info(player, SpellsCopy.commandBindProgress());
     return true;
+  }
+
+  boolean pending(UUID player) {
+    return pending.stream().anyMatch(key -> key.player().equals(player));
   }
 
   /** Gives {@code player} a fresh focus for {@code spell}, replacing any earlier one. */

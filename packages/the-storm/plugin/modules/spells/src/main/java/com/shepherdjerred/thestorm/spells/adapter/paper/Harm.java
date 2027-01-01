@@ -187,12 +187,15 @@ public final class Harm implements Listener {
       target.setFreezeTicks(Math.max(target.getFreezeTicks(), blow.freezeTicks()));
     }
     blow.extras().forEach(extra -> extra.accept(target));
-    spell.ifPresent(kind -> hits.landed(caster, kind.id()));
+    if (!guard.duels().participating(caster.getUniqueId())) {
+      spell.ifPresent(kind -> hits.landed(caster, kind.id()));
+    }
     return true;
   }
 
   /** Ends {@code caster}'s Stealth: they just acted on a creature. */
   public void breakStealth(Player caster) {
+    if (guard.duels().participating(caster.getUniqueId())) return;
     if (state.stealth().stop(caster.getUniqueId(), time.instant())) {
       caster.removePotionEffect(PotionEffectType.INVISIBILITY);
       say.actionBar(caster, Component.text(SpellsCopy.castStealthBreaks()));

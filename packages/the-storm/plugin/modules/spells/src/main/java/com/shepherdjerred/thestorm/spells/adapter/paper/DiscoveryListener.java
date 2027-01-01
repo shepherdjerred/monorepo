@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.module.Services;
 import java.util.List;
 import java.util.random.RandomGenerator;
 import org.bukkit.entity.Monster;
@@ -14,11 +15,17 @@ final class DiscoveryListener implements Listener {
   private final SpellItems items;
   private final Say say;
   private final RandomGenerator random;
+  private final DuelMagic duels;
 
   DiscoveryListener(SpellItems items, Say say, RandomGenerator random) {
+    this(items, say, random, new DuelMagic(new Services()));
+  }
+
+  DiscoveryListener(SpellItems items, Say say, RandomGenerator random, DuelMagic duels) {
     this.items = items;
     this.say = say;
     this.random = random;
+    this.duels = duels;
   }
 
   @EventHandler(ignoreCancelled = true)
@@ -44,6 +51,7 @@ final class DiscoveryListener implements Listener {
     }
     event.setCancelled(true);
     var player = event.getPlayer();
+    if (duels.participating(player.getUniqueId()) || DuelMagic.copied(event.getItem())) return;
     if (!items.discoverableSpellIds().contains(book.spell().id())
         || Access.learned(player, book.spell())) {
       say.info(player, "You already know this spell or cannot learn it right now.");

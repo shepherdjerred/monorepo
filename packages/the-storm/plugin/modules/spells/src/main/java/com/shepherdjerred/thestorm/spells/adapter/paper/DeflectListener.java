@@ -34,7 +34,7 @@ final class DeflectListener implements Listener {
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onHit(ProjectileHitEvent event) {
     if (!(event.getHitEntity() instanceof LivingEntity holder)
-        || parts.sealed().isSealed(holder.getWorld())
+        || parts.excluded(holder)
         || !parts.state().buffs().deflects(holder.getUniqueId(), parts.time().instant())) {
       return;
     }
