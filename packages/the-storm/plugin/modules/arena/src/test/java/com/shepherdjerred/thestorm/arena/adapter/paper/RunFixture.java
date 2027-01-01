@@ -86,6 +86,7 @@ final class RunFixture implements AutoCloseable {
         .when(snapshots)
         .capture(any(), anyString(), any());
     when(world.context()).thenReturn(context);
+    when(world.wolves()).thenReturn(mock(ArenaWolves.class));
     when(world.chunksReady()).thenReturn(true);
     when(world.isWaveMob(any())).thenAnswer(call -> mobs.contains(call.getArgument(0)));
     var _ = hub.subscribe(finished::add);
