@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { ensureInsightSchema } from "@shepherdjerred/storm-stats/server/ingest/insights.ts";
-import { loadEconomyHistory, publicFlows } from "./economy-history.ts";
+import { loadEconomyHistory, publicFlows } from "./queries/economy-history.ts";
 
 const NOW = "2026-12-26T12:00:00.000Z";
 const PREV = "2026-11-12T12:00:00.000Z";

@@ -14,9 +14,9 @@ import {
   openSeededTestApps,
   requestJson,
 } from "@shepherdjerred/storm-stats/server/test-harness.ts";
-import { buildPlayerApiUrl } from "./api-urls.ts";
-import { PlayerIdentityLink } from "./components/brand.tsx";
-import { PlayerProfileView } from "./views/player-profile-view.tsx";
+import { buildPlayerApiUrl } from "./client/api-urls.ts";
+import { PlayerIdentityLink } from "./client/components/brand.tsx";
+import { PlayerProfileView } from "./client/views/player-profile-view.tsx";
 
 const UUID = "57040000-0000-4000-8000-000000000002";
 

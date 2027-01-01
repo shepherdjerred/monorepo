@@ -17,7 +17,10 @@ import {
   openSeededTestApps,
   requestJson,
 } from "@shepherdjerred/storm-stats/server/test-harness.ts";
-import { queryServerHealth, queryServerHealthSample } from "./server-health.ts";
+import {
+  queryServerHealth,
+  queryServerHealthSample,
+} from "./queries/server-health.ts";
 
 const time = "2026-11-22T20:00:00.000Z";
 const start = "2026-11-22T19:59:00.000Z";

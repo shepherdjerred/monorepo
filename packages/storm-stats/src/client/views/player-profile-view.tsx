@@ -47,7 +47,7 @@ import {
   renderQueryGate,
 } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { PlayerAvatar } from "@shepherdjerred/storm-stats/web/player-head.tsx";
-import { PlayerOverviewTab } from "./player-overview.tsx";
+import { PlayerCombatPanel, PlayerOverviewTab } from "./player-overview.tsx";
 import {
   SearchableTabPanel,
   TabListBar,
@@ -58,7 +58,6 @@ import {
   PlayerMinigamesPanel,
   PlayerSurvivalPanel,
 } from "./player-domain-panels.tsx";
-import { PlayerCombatPanel } from "@shepherdjerred/storm-stats/client/components/combat-feed-table.tsx";
 import {
   formatStormTierBadge,
   kpi,

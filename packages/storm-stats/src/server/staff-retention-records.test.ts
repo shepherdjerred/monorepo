@@ -19,7 +19,7 @@ import {
   STAFF_RETENTION_DELETE_ROWS,
   runStaffRetentionPage,
   staffRetentionCutoffDay,
-} from "./records.ts";
+} from "./staff-records/records.ts";
 import { SkinTextureService } from "@shepherdjerred/storm-stats/server/skin-textures.ts";
 import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
 
@@ -421,7 +421,7 @@ test("an expired record says so; an unknown one is still not found", async () =>
 });
 
 test("only this module names the staff_records table", async () => {
-  const root = path.join(import.meta.dirname, "..", "..");
+  const root = path.join(import.meta.dirname, "..");
   const names = await readdir(root, { recursive: true });
   const files = names.filter(
     (name) => /\.tsx?$/u.test(name) && !/\.test\.tsx?$/u.test(name),

@@ -4,13 +4,13 @@ import { economySections } from "@shepherdjerred/storm-stats/next/economy/sectio
 import { gamesSections } from "@shepherdjerred/storm-stats/next/games/sections.ts";
 import { profileSections } from "@shepherdjerred/storm-stats/next/players/sections.ts";
 import { serverSections } from "@shepherdjerred/storm-stats/next/server/sections.ts";
-import { matchNextPage } from "./pages.ts";
+import { matchNextPage } from "./shared/next/pages.ts";
 import {
   OLD_PAGES,
   OLD_PROFILE_TABS,
   newAddress,
   serverRedirect,
-} from "./redirects.ts";
+} from "./shared/next/redirects.ts";
 
 const SITE = "https://stats.example";
 
