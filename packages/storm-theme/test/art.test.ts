@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import art from "#data/scripts/icon-art.json";
 import {
@@ -14,7 +15,7 @@ const exists = (file: string) => Bun.file(new URL(file, assets)).exists();
 async function pngNames(directory: string): Promise<string[]> {
   const glob = new Bun.Glob("*.png");
   const files = await Array.fromAsync(
-    glob.scan(new URL(directory, assets).pathname),
+    glob.scan(fileURLToPath(new URL(directory, assets))),
   );
   return files.map((file) => file.slice(0, -".png".length)).toSorted();
 }
