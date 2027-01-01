@@ -108,10 +108,11 @@ retry controls only for repeatable storage work. DM audit content is redacted.
 Explore attachment deletion uses its own outbox in the Scout database. Deleting
 an attachment records its object key in the same transaction, including when a
 conversation deletion cascades. The existing recovery Schedule drains that
-outbox with durable retry times. During rolling releases it also transfers
-pending Explore deletions from `SupportJob` and records the transfer on the old
-rows. Keep the transfer until all legacy producers have stopped and their
-pending Explore deletes are gone.
+outbox with durable retry times. A PostgreSQL function transfers pending
+Explore deletions from `SupportJob` while recording their acknowledgement on
+the old rows. Keep the bridge while rollback can restore an old producer. The
+same activity call can continue after a later schema release retires the old
+table and replaces the transfer function.
 
 After Scout's case cutover, the Activity worker can claim approved private
 replies from first-party Support using a stage-specific
