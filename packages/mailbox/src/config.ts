@@ -1,6 +1,10 @@
 import { defineConfig } from "@shepherdjerred/config";
+import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { FeatureFlagModeSchema } from "@shepherdjerred/feature-flags/config/schema.ts";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { z } from "zod";
+
+const logger = createLogger({ service: "mailbox", module: "config" });
 
 function blankToUndefined<T extends z.ZodType>(schema: T) {
   return z.preprocess(
@@ -38,14 +42,49 @@ export function loadBootstrap(
   return BootstrapSchema.parse(source);
 }
 
-export const createBehaviorConfig = () =>
-  defineConfig({
-    sources: {},
+export function readMailboxEnv(): Readonly<Record<string, string | undefined>> {
+  return Bun.env;
+}
+
+export type MailboxBehaviorConfig = {
+  readonly telemetryEnabled: () => Promise<boolean>;
+  readonly syncEnabled: () => Promise<boolean>;
+};
+
+export function createBehaviorConfig(useFlags = false): MailboxBehaviorConfig {
+  const cfg = defineConfig({
     definition: {
       telemetryEnabled: {
         default: true,
         schema: z.boolean(),
         sources: ["default"],
       },
+      syncEnabled: {
+        default: false,
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        names: { flag: "mailbox-sync-enabled" },
+      },
+    },
+    sources: useFlags
+      ? {
+          flag: createFlagConfigSource({
+            targetingKey: "mailbox-poller",
+            kinds: {
+              syncEnabled: "boolean",
+            },
+          }),
+        }
+      : {},
+    hooks: {
+      onSourceError: (key, source) => {
+        logger.warn("mailbox_config_source_error", { key, source });
+      },
     },
   });
+
+  return {
+    telemetryEnabled: () => cfg.value("telemetryEnabled"),
+    syncEnabled: () => cfg.value("syncEnabled"),
+  };
+}

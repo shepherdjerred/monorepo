@@ -1,16 +1,18 @@
 import path from "node:path";
 import { runWithServerErrors } from "@shepherdjerred/errors-config/server";
 import { verifyConsoleSpaSmoke } from "@shepherdjerred/console-server";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   assertMigrationsPresent,
   resolveMigrationsDir,
   runCliPrismaMigrations,
 } from "@shepherdjerred/prisma-migrator";
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
 import {
   type Bootstrap,
   createBehaviorConfig,
   loadBootstrap,
+  loadGatewayCredentials,
+  resolveClientRoot,
 } from "./config.ts";
 import { SimpleFinAdapter } from "./connectors/adapters/simplefin.ts";
 import { SnapTradeAdapter } from "./connectors/adapters/snaptrade.ts";
@@ -25,6 +27,7 @@ import type { SourceId } from "./server/ledger/source-health.ts";
 import { createPrismaFinanceStore } from "./server/prisma-store.ts";
 
 const SMOKE_DATABASE_URL = "postgresql://smoke:smoke@127.0.0.1:15432/finance";
+const logger = createLogger({ service: "finance" });
 
 function resolveFinanceMigrationsDir(): string {
   return resolveMigrationsDir(
@@ -87,9 +90,7 @@ function configureSources(config: Bootstrap): {
 
 /** Without the gateway's settings grooming runs on rules and history alone. */
 function configureModel(): Pick<CreateHandlerOptions, "startModelRun"> {
-  const credentials = providerCredentialsFromEnv(Bun.env, {
-    caller: "finance",
-  });
+  const credentials = loadGatewayCredentials();
   if (credentials.gateway === undefined) return {};
   const behavior = createBehaviorConfig();
   return {
@@ -106,7 +107,7 @@ function configureModel(): Pick<CreateHandlerOptions, "startModelRun"> {
 async function runFinanceMain(): Promise<void> {
   await runWithServerErrors(() => {
     const config = loadBootstrap();
-    const clientRoot = Bun.env["FINANCE_CLIENT_ROOT"]?.trim();
+    const clientRoot = config.FINANCE_CLIENT_ROOT?.trim();
     initializeObservability(config);
     const { connectorRegistry, sources } = configureSources(config);
     const store = createPrismaFinanceStore(config.DATABASE_URL, sources);
@@ -115,13 +116,23 @@ async function runFinanceMain(): Promise<void> {
       ...(clientRoot !== undefined && clientRoot.length > 0
         ? { clientRoot }
         : {}),
+      ...(config.WALLETFEED_HMAC_SECRET === undefined
+        ? {}
+        : { walletFeedSecret: config.WALLETFEED_HMAC_SECRET }),
+      ...(config.FINANCE_INTERNAL_TOKEN === undefined
+        ? {}
+        : { internalToken: config.FINANCE_INTERNAL_TOKEN }),
       connectorRegistry,
       ...configureModel(),
     });
+    let shutdownPromise: Promise<void> | undefined;
     const shutdown = () => {
-      void (async () => {
+      if (shutdownPromise !== undefined) return;
+      shutdownPromise = (async () => {
         try {
           await server.stop();
+        } catch (error) {
+          logger.error("finance_shutdown_failed", { error });
         } finally {
           await store.disconnect();
           await shutdownObservability();
@@ -135,11 +146,7 @@ async function runFinanceMain(): Promise<void> {
 }
 
 if (process.argv.includes("--smoke")) {
-  const clientRoot = Bun.env["FINANCE_CLIENT_ROOT"]?.trim();
-  await runFinanceSmoke(
-    resolveFinanceMigrationsDir(),
-    clientRoot !== undefined && clientRoot.length > 0 ? clientRoot : undefined,
-  );
+  await runFinanceSmoke(resolveFinanceMigrationsDir(), resolveClientRoot());
 } else if (process.argv.includes("--migrate")) {
   await runCliPrismaMigrations({
     serviceName: "finance",

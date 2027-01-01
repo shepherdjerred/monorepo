@@ -1,5 +1,6 @@
 import tls from "node:tls";
 import type { Duplex } from "node:stream";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   buildSenderSearchCommands,
   type ArchiveImapSession,
@@ -30,6 +31,7 @@ import type {
   RawTransportMessage,
 } from "./types.ts";
 
+const logger = createLogger({ service: "mailbox", module: "tls-imap-driver" });
 const DEFAULT_COMMAND_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_MESSAGES_PER_FETCH = 50;
 
@@ -287,8 +289,8 @@ export class TlsImapSession implements ImapSessionDriver, ArchiveImapSession {
     if (this.closed) return;
     try {
       await this.sendCommand("LOGOUT");
-    } catch {
-      // Best-effort logout during teardown.
+    } catch (error) {
+      logger.debug("imap_logout_failed_during_disconnect", { error });
     } finally {
       this.closed = true;
       this.socket.destroy();

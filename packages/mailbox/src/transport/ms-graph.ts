@@ -1,3 +1,4 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import type { z } from "zod";
 import { MS_GRAPH_REQUIRED_SCOPES } from "./ms-graph-auth.ts";
 import {
@@ -26,6 +27,7 @@ import type {
   RawTransportMessage,
 } from "./types.ts";
 
+const logger = createLogger({ service: "mailbox", module: "ms-graph" });
 const MAX_GRAPH_DELTA_PAGES = 20;
 
 export type MicrosoftGraphTransportOptions = {
@@ -62,11 +64,12 @@ export class MicrosoftGraphTransport implements MailboxTransport {
     this.sleep = options.sleep ?? sleepAbortable;
   }
 
-  private async requestJsonUrl(
+  private async requestJsonUrl<T>(
     account: AccountConnectionConfig,
     url: string,
+    schema: z.ZodType<T>,
     init?: RequestInit,
-  ): Promise<unknown> {
+  ): Promise<T> {
     const token = requireOAuthToken(account);
     const headers = new Headers(init?.headers);
     headers.set("authorization", `Bearer ${token}`);
@@ -82,23 +85,27 @@ export class MicrosoftGraphTransport implements MailboxTransport {
         `Microsoft Graph ${init?.method ?? "GET"} ${url} failed with ${String(response.status)}`,
       );
     }
-    return response.json();
+    return schema.parse(await response.json());
   }
 
-  private async requestJson(
+  private async requestJson<T>(
     account: AccountConnectionConfig,
     path: string,
+    schema: z.ZodType<T>,
     init?: RequestInit,
-  ): Promise<unknown> {
-    return this.requestJsonUrl(account, `${this.baseUrl}${path}`, init);
+  ): Promise<T> {
+    return this.requestJsonUrl(account, `${this.baseUrl}${path}`, schema, init);
   }
 
   private async resolveFolderId(
     account: AccountConnectionConfig,
     folderPath: string,
   ): Promise<string | undefined> {
-    const raw = await this.requestJson(account, "/me/mailFolders?$top=100");
-    const parsed = GraphFolderListSchema.parse(raw);
+    const parsed = await this.requestJson(
+      account,
+      "/me/mailFolders?$top=100",
+      GraphFolderListSchema,
+    );
     const normalized = folderPath.trim().toLowerCase();
     const match = parsed.value.find(
       (folder) =>
@@ -129,8 +136,11 @@ export class MicrosoftGraphTransport implements MailboxTransport {
   async listFolders(
     account: AccountConnectionConfig,
   ): Promise<readonly FolderInfo[]> {
-    const raw = await this.requestJson(account, "/me/mailFolders?$top=100");
-    const parsed = GraphFolderListSchema.parse(raw);
+    const parsed = await this.requestJson(
+      account,
+      "/me/mailFolders?$top=100",
+      GraphFolderListSchema,
+    );
     return parsed.value.map((folder) => ({
       path: folder.displayName,
       delimiter: "/",
@@ -152,8 +162,8 @@ export class MicrosoftGraphTransport implements MailboxTransport {
     let pages = 0;
 
     while (nextUrl !== undefined && pages < MAX_GRAPH_DELTA_PAGES) {
-      const rawDelta = await this.requestJsonUrl(account, nextUrl);
-      const parsed = GraphDeltaResponseSchema.parse(rawDelta);
+      const parsed: z.infer<typeof GraphDeltaResponseSchema> =
+        await this.requestJsonUrl(account, nextUrl, GraphDeltaResponseSchema);
       for (const item of parsed.value) {
         if (item["@removed"] === undefined) {
           items.push(item);
@@ -251,17 +261,21 @@ export class MicrosoftGraphTransport implements MailboxTransport {
     onEvent: (event: IdleEvent) => void | Promise<void>,
   ): Promise<IdleHandle> {
     const abortController = new AbortController();
-    void (async () => {
-      while (await this.sleep(this.pollIntervalMs, abortController.signal)) {
-        await onEvent({ folderPath, reason: "poll" });
+    const pollTask = (async () => {
+      try {
+        while (await this.sleep(this.pollIntervalMs, abortController.signal)) {
+          await onEvent({ folderPath, reason: "poll" });
+        }
+      } catch (error) {
+        logger.warn("ms_graph_poll_loop_failed", { folderPath, error });
       }
     })();
 
     return Promise.resolve({
       getMode: () => "short_poll" as const,
-      stop: () => {
+      stop: async () => {
         abortController.abort();
-        return Promise.resolve();
+        await pollTask;
       },
     });
   }
@@ -274,7 +288,7 @@ export class MicrosoftGraphTransport implements MailboxTransport {
     if (existing !== undefined) {
       return;
     }
-    await this.requestJson(account, "/me/mailFolders", {
+    await this.requestJson(account, "/me/mailFolders", GraphFolderSchema, {
       method: "POST",
       body: JSON.stringify({ displayName: folderPath }),
     });
@@ -294,24 +308,26 @@ export class MicrosoftGraphTransport implements MailboxTransport {
       request.targetFolder,
     );
     if (destinationId === undefined) {
-      const created = GraphFolderSchema.parse(
-        await this.requestJson(account, "/me/mailFolders", {
+      const created = await this.requestJson(
+        account,
+        "/me/mailFolders",
+        GraphFolderSchema,
+        {
           method: "POST",
           body: JSON.stringify({ displayName: request.targetFolder }),
-        }),
+        },
       );
       destinationId = created.id;
     }
 
-    const moved = GraphMoveResponseSchema.parse(
-      await this.requestJson(
-        account,
-        `/me/messages/${encodeURIComponent(request.providerMessageId)}/move`,
-        {
-          method: "POST",
-          body: JSON.stringify({ destinationId }),
-        },
-      ),
+    const moved = await this.requestJson(
+      account,
+      `/me/messages/${encodeURIComponent(request.providerMessageId)}/move`,
+      GraphMoveResponseSchema,
+      {
+        method: "POST",
+        body: JSON.stringify({ destinationId }),
+      },
     );
 
     return {

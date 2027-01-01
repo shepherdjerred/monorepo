@@ -1,7 +1,6 @@
 import {
   flushServerErrors,
   initServerErrorReporting,
-  reportServerError,
   resolveErrorsDsn,
 } from "@shepherdjerred/errors-config/server";
 import {
@@ -23,10 +22,6 @@ export function initializeObservability(cfg: Bootstrap): void {
     endpoint: cfg.OTEL_EXPORTER_OTLP_ENDPOINT,
   });
 }
-
-export const reportError = (err: unknown): void => {
-  reportServerError(err);
-};
 
 export async function shutdownObservability(): Promise<void> {
   const active = otelTracing;

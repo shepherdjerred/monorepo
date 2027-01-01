@@ -1,10 +1,13 @@
-import { isEnabled } from "@shepherdjerred/feature-flags";
 import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import type {
   MailboxAuthMode as PrismaMailboxAuthMode,
   MailboxProvider as PrismaMailboxProvider,
   MailboxTransportKey as PrismaMailboxTransportKey,
 } from "#generated/prisma/client.ts";
+import {
+  createBehaviorConfig,
+  readMailboxEnv,
+} from "@shepherdjerred/mailbox/config.ts";
 import { ImapIdleTransport } from "@shepherdjerred/mailbox/transport/imap-idle.ts";
 import { MicrosoftGraphTransport } from "@shepherdjerred/mailbox/transport/ms-graph.ts";
 import { connectTlsImapSession } from "@shepherdjerred/mailbox/transport/tls-imap-driver.ts";
@@ -59,7 +62,7 @@ export type AccountUpsertPrismaClient = {
 };
 
 export function resolveLiveAccountsFromEnv(
-  env: Readonly<Record<string, string | undefined>> = Bun.env,
+  env: Readonly<Record<string, string | undefined>> = readMailboxEnv(),
 ): readonly AccountConnectionConfig[] {
   return resolveLiveTargetsFromEnv(env).map((target) => target.account);
 }
@@ -88,15 +91,7 @@ export type StartMailboxLivePollerOptions = {
 };
 
 async function defaultCheckSyncEnabled(): Promise<boolean> {
-  try {
-    const result = await isEnabled("mailbox-sync-enabled", {
-      targetingKey: "mailbox-poller",
-      default: false,
-    });
-    return result.value;
-  } catch {
-    return false;
-  }
+  return createBehaviorConfig(true).syncEnabled();
 }
 
 type SyncLiveTargetDeps = {
@@ -191,7 +186,7 @@ async function syncLiveTarget(
 export function startMailboxLivePoller(
   options: StartMailboxLivePollerOptions,
 ): LivePollerHandle {
-  const targets = resolveLiveTargetsFromEnv(options.env ?? Bun.env, {
+  const targets = resolveLiveTargetsFromEnv(options.env ?? readMailboxEnv(), {
     fetchImpl: options.fetchImpl,
     tokenUrl: options.tokenUrl,
     now: options.now,
@@ -295,20 +290,19 @@ export function startMailboxLivePoller(
   const intervalMs = options.intervalMs ?? DEFAULT_POLL_INTERVAL_MS;
 
   let stopped = false;
-  let inFlight = false;
+  let activeCycle: Promise<void> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const isStopped = () => stopped;
 
   const scheduleNext = (delayMs: number) => {
     if (isStopped()) return;
     timer = setTimeout(() => {
-      void runPollCycle();
+      activeCycle ??= runPollCycle();
     }, delayMs);
   };
 
   const runPollCycle = async () => {
-    if (inFlight || isStopped()) return;
-    inFlight = true;
+    if (isStopped()) return;
     try {
       const enabled = await checkEnabled();
       if (!enabled) return;
@@ -332,8 +326,10 @@ export function startMailboxLivePoller(
           });
         }
       }
+    } catch (error) {
+      logger.error("mailbox_poller_cycle_failed", { error });
     } finally {
-      inFlight = false;
+      activeCycle = undefined;
       scheduleNext(intervalMs);
     }
   };

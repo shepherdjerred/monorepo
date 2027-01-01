@@ -15,7 +15,11 @@ import {
   bootstrapFinanceConsumerToken,
 } from "./auth/bootstrap.ts";
 import { PrismaConsumerTokenStore } from "./auth/prisma-token-store.ts";
-import { loadBootstrap } from "./config.ts";
+import {
+  createBehaviorConfig,
+  loadBootstrap,
+  readMailboxEnv,
+} from "./config.ts";
 import {
   initializeObservability,
   shutdownObservability,
@@ -47,6 +51,7 @@ async function runMailboxSmoke(migrationsDir: string): Promise<void> {
   try {
     const health = await fetch(
       `http://127.0.0.1:${String(httpServer.port)}/healthz`,
+      { signal: AbortSignal.timeout(5000) },
     );
     if (!health.ok) {
       throw new Error(
@@ -95,6 +100,7 @@ async function bootMailbox(): Promise<void> {
     S3_REGION: cfg.S3_REGION,
     AWS_REGION: cfg.AWS_REGION,
   });
+  const behavior = createBehaviorConfig(cfg.FEATURE_FLAGS_MODE === "flags");
   const livePoller =
     prisma === undefined || dbStore === undefined
       ? undefined
@@ -103,6 +109,8 @@ async function bootMailbox(): Promise<void> {
           store: dbStore,
           objectStore,
           eventHub,
+          env: readMailboxEnv(),
+          checkSyncEnabled: behavior.syncEnabled,
         });
   const httpServer = startServer(
     cfg.PORT,
@@ -122,11 +130,15 @@ async function bootMailbox(): Promise<void> {
             : { executeMarkAsSpam: livePoller.executeMarkAsSpam }),
         },
   );
+  let shutdownPromise: Promise<void> | undefined;
   const stopAll = () => {
-    void (async () => {
+    if (shutdownPromise !== undefined) return;
+    shutdownPromise = (async () => {
       livePoller?.stop();
       try {
         await httpServer.stop();
+      } catch (error) {
+        logger.error("mailbox_shutdown_failed", { error });
       } finally {
         await shutdownFeatureFlags();
         await dbStore?.disconnect();

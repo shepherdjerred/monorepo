@@ -1,6 +1,6 @@
 import type { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports/registry.ts";
 import { ConnectorAuthError } from "@shepherdjerred/finance/connectors/ports/types.ts";
-import { reportError } from "@shepherdjerred/finance/observability.ts";
+import { reportServerError } from "@shepherdjerred/errors-config/server";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Counter } from "prom-client";
@@ -74,29 +74,27 @@ async function syncSource(
     const kind =
       error instanceof ConnectorAuthError ? "needs_login" : "failing";
     const message = error instanceof Error ? error.message : String(error);
-    reportError(error);
+    reportServerError(error);
     await state.store.recordSourceFailure(connector, { kind, message });
     return { ...nothing, status: kind, detail: message };
   }
 }
 
 async function handleConnectorSync(c: Context, state: InternalRouteState) {
-  const parsedJson = parseOptionalJsonBody(await c.req.text());
-  if (!parsedJson.ok) {
+  const parsedBody = parseOptionalJsonBody(
+    await c.req.text(),
+    ConnectorSyncRequestSchema,
+  );
+  if (!parsedBody.ok) {
     state.requestsTotal.inc({
       path: "/internal/connectors/sync",
       status: "400",
     });
-    return c.json({ error: "Invalid JSON payload" }, 400);
-  }
-  const parsedBody = ConnectorSyncRequestSchema.safeParse(parsedJson.data);
-  if (!parsedBody.success) {
-    state.requestsTotal.inc({
-      path: "/internal/connectors/sync",
-      status: "400",
-    });
+    if (parsedBody.kind === "json") {
+      return c.json({ error: "Invalid JSON payload" }, 400);
+    }
     return c.json(
-      { error: "Validation failed", issues: parsedBody.error.issues },
+      { error: "Validation failed", issues: parsedBody.issues },
       400,
     );
   }

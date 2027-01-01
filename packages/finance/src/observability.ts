@@ -20,10 +20,6 @@ export function initializeObservability(config: Bootstrap): void {
   });
 }
 
-export function reportError(error: unknown): void {
-  bugsink.reportServerError(error);
-}
-
 export async function shutdownObservability(): Promise<void> {
   const active = financeTelemetry;
   financeTelemetry = undefined;

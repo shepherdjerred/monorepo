@@ -29,15 +29,30 @@ export function verifyInternalBearerToken(
   return constantTimeEqual(expectedToken, provided);
 }
 
-export function parseOptionalJsonBody(
+export function parseOptionalJsonBody<T>(
   rawText: string,
-): { readonly ok: true; readonly data: unknown } | { readonly ok: false } {
+  schema: z.ZodType<T>,
+):
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly kind: "json" }
+  | {
+      readonly ok: false;
+      readonly kind: "validation";
+      readonly issues: readonly z.core.$ZodIssue[];
+    } {
+  let raw: unknown;
   if (rawText.trim().length === 0) {
-    return { ok: true, data: {} };
+    raw = {};
+  } else {
+    try {
+      raw = JSON.parse(rawText);
+    } catch {
+      return { ok: false, kind: "json" };
+    }
   }
-  try {
-    return { ok: true, data: JSON.parse(rawText) as unknown };
-  } catch {
-    return { ok: false };
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, kind: "validation", issues: parsed.error.issues };
   }
+  return { ok: true, data: parsed.data };
 }
