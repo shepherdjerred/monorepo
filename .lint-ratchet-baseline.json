@@ -995,7 +995,7 @@
     "packages/temporal/src/activities/scout/season-refresh/proposal.ts": 2,
     "packages/temporal/src/activities/streambot.ts": 2,
     "packages/temporal/src/activities/support/github-delivery.ts": 1,
-    "packages/temporal/src/client.ts": 9,
+    "packages/temporal/src/client.ts": 6,
     "packages/temporal/src/event-bridge/github-webhook.ts": 3,
     "packages/temporal/src/event-bridge/index.ts": 5,
     "packages/temporal/src/event-bridge/sleep-webhook.ts": 2,

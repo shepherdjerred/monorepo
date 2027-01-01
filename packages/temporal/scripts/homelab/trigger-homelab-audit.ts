@@ -21,12 +21,12 @@
  *   --date=YYYY-MM-DD   override the audit date (default: today UTC)
  *   --no-wait           start the workflow and exit; don't tail it
  */
-import { Client, Connection } from "@temporalio/client";
+import {
+  DEFAULT_TEMPORAL_ADDRESS,
+  withTemporalClient,
+} from "#scripts/temporal-client.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
-
-const DEFAULT_TEMPORAL_ADDRESS =
-  "temporal-server.temporal.svc.cluster.local:7233";
 
 type Args = { date: string; wait: boolean };
 
@@ -50,8 +50,6 @@ async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   const address = Bun.env["TEMPORAL_ADDRESS"] ?? DEFAULT_TEMPORAL_ADDRESS;
   const namespace = parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]);
-  const connection = await Connection.connect({ address });
-  const client = new Client({ connection, namespace });
   const workflowId = `homelab-audit-trigger-${args.date}-${crypto.randomUUID().slice(0, 8)}`;
 
   console.warn(
@@ -65,45 +63,47 @@ async function main(): Promise<void> {
     }),
   );
 
-  const handle = await client.workflow.start("runHomelabAuditWorkflow", {
-    args: [{ date: args.date }],
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    workflowId,
-    workflowExecutionTimeout: "60 minutes",
+  await withTemporalClient({ namespace }, async (client) => {
+    const handle = await client.workflow.start("runHomelabAuditWorkflow", {
+      args: [{ date: args.date }],
+      taskQueue: TASK_QUEUES.WORKFLOWS,
+      workflowId,
+      workflowExecutionTimeout: "60 minutes",
+    });
+
+    console.warn(
+      JSON.stringify({
+        level: "info",
+        msg: "Workflow started",
+        workflowId: handle.workflowId,
+        runId: handle.firstExecutionRunId,
+        namespace,
+      }),
+    );
+
+    if (!args.wait) {
+      return;
+    }
+
+    console.warn(
+      JSON.stringify({
+        level: "info",
+        msg: "Waiting for workflow to complete (this can take 25–45 min)...",
+      }),
+    );
+    const startMs = Date.now();
+    await handle.result();
+    const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+    console.warn(
+      JSON.stringify({
+        level: "info",
+        msg: "Workflow completed",
+        workflowId: handle.workflowId,
+        runId: handle.firstExecutionRunId,
+        elapsedSec,
+      }),
+    );
   });
-
-  console.warn(
-    JSON.stringify({
-      level: "info",
-      msg: "Workflow started",
-      workflowId: handle.workflowId,
-      runId: handle.firstExecutionRunId,
-      namespace,
-    }),
-  );
-
-  if (!args.wait) {
-    return;
-  }
-
-  console.warn(
-    JSON.stringify({
-      level: "info",
-      msg: "Waiting for workflow to complete (this can take 25–45 min)...",
-    }),
-  );
-  const startMs = Date.now();
-  await handle.result();
-  const elapsedSec = Math.round((Date.now() - startMs) / 1000);
-  console.warn(
-    JSON.stringify({
-      level: "info",
-      msg: "Workflow completed",
-      workflowId: handle.workflowId,
-      runId: handle.firstExecutionRunId,
-      elapsedSec,
-    }),
-  );
 }
 
 void (async (): Promise<void> => {

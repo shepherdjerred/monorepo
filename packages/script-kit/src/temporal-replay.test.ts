@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { Connection } from "@temporalio/client";
 import { z } from "zod";
 import {
+  ISOLATED_TEMPORAL_CHANNEL_ARGS,
   TemporalReplayNamespaceSchema,
   mapWithConcurrency,
   replayTemporalHistoryBatch,
   temporalOperatorConnectionOptions,
   parseTemporalReplayTargets,
+  withTemporalOperatorClient,
   type TemporalReplayBatch,
 } from "./temporal-replay.ts";
 
@@ -122,6 +125,81 @@ describe("Temporal replay connection", () => {
       ).toThrow("TEMPORAL_ADDRESS is required");
     },
   );
+
+  it("falls back to defaultAddress when provided and TEMPORAL_ADDRESS is unset", () => {
+    expect(
+      temporalOperatorConnectionOptions(
+        {},
+        { defaultAddress: "temporal.default:7233" },
+      ),
+    ).toEqual({ address: "temporal.default:7233" });
+  });
+
+  it("withTemporalOperatorClient isolates subchannels and closes on success, connect failure, or operation failure", async () => {
+    const ensureConnected = vi
+      .spyOn(Connection.prototype, "ensureConnected")
+      .mockResolvedValue(undefined);
+    const close = vi
+      .spyOn(Connection.prototype, "close")
+      .mockResolvedValue(undefined);
+    const lazySpy = vi.spyOn(Connection, "lazy");
+    try {
+      const ok = await withTemporalOperatorClient(
+        {
+          environment: {
+            TEMPORAL_ADDRESS: "temporal.example:443",
+            TEMPORAL_TLS: "true",
+            TEMPORAL_API_KEY: "test-key",
+          },
+          namespace: "prod",
+        },
+        async (client) => {
+          expect(client.options.namespace).toBe("prod");
+          return "ok";
+        },
+      );
+      expect(ok).toBe("ok");
+      expect(lazySpy).toHaveBeenLastCalledWith({
+        address: "temporal.example:443",
+        tls: true,
+        apiKey: "test-key",
+        channelArgs: ISOLATED_TEMPORAL_CHANNEL_ARGS,
+      });
+      expect(ensureConnected).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
+
+      ensureConnected.mockRejectedValueOnce(new Error("connect failed"));
+      await expect(
+        withTemporalOperatorClient(
+          {
+            environment: {},
+            defaultAddress: "127.0.0.1:7233",
+            namespace: "dev",
+          },
+          async () => "unreachable",
+        ),
+      ).rejects.toThrow("connect failed");
+      expect(close).toHaveBeenCalledTimes(2);
+
+      await expect(
+        withTemporalOperatorClient(
+          {
+            environment: {},
+            defaultAddress: "127.0.0.1:7233",
+            namespace: "dev",
+          },
+          async () => {
+            throw new Error("op failed");
+          },
+        ),
+      ).rejects.toThrow("op failed");
+      expect(close).toHaveBeenCalledTimes(3);
+    } finally {
+      lazySpy.mockRestore();
+      ensureConnected.mockRestore();
+      close.mockRestore();
+    }
+  });
 });
 
 describe("Temporal replay concurrency", () => {

@@ -2,7 +2,6 @@ import type https from "node:https";
 import { z } from "zod";
 import { TEMPORAL_IN_CLUSTER_ADDRESS } from "@shepherdjerred/toolkit/lib/credential-commands.ts";
 import { resolveCredentials } from "@shepherdjerred/toolkit/lib/credentials.ts";
-import { Connection } from "@temporalio/client";
 import {
   KubeConfig,
   ResponseContext,
@@ -12,6 +11,7 @@ import {
   type ApiConstructor,
   type ApiType,
 } from "@kubernetes/client-node";
+import { connectIsolatedTemporal } from "#scripts/temporal-client.ts";
 import { temporalConnectionOptions } from "#lib/temporal-connection.ts";
 import { requiredEnvironment } from "#scripts/cli-arguments.ts";
 
@@ -159,7 +159,7 @@ export async function openOperatorRecovery(context: "admin@torvalds") {
   kubernetes.loadFromDefault();
   kubernetes.setCurrentContext(context);
   configureOperatorKubeConfig(kubernetes);
-  const connection = await Connection.connect(
+  const connection = await connectIsolatedTemporal(
     temporalConnectionOptions({
       environment: Bun.env,
       defaultAddress: requiredEnvironment(Bun.env, "TEMPORAL_ADDRESS"),

@@ -33,10 +33,19 @@ export function parseTemporalReplayTargets(
   return targets;
 }
 
+export const ISOLATED_TEMPORAL_CHANNEL_ARGS = {
+  "grpc.use_local_subchannel_pool": 1,
+} as const;
+
 export function temporalOperatorConnectionOptions(
   environment: Readonly<Record<string, string | undefined>>,
+  options?: { readonly defaultAddress?: string },
 ): ConnectionOptions {
-  const address = environment["TEMPORAL_ADDRESS"];
+  const configuredAddress = environment["TEMPORAL_ADDRESS"];
+  const address =
+    configuredAddress !== undefined && configuredAddress.length > 0
+      ? configuredAddress
+      : options?.defaultAddress;
   if (address === undefined || address.length === 0) {
     throw new Error("TEMPORAL_ADDRESS is required for live history replay");
   }
@@ -53,6 +62,52 @@ export function temporalOperatorConnectionOptions(
     ...(tls === "true" ? { tls: true } : {}),
     ...(apiKey === undefined ? {} : { apiKey }),
   };
+}
+
+export type TemporalOperatorClientOptions = {
+  readonly environment?: Readonly<Record<string, string | undefined>>;
+  readonly defaultAddress?: string;
+  readonly namespace: string;
+  readonly connectTimeout?: ConnectionOptions["connectTimeout"];
+};
+
+function defaultEnvironment(): Readonly<Record<string, string | undefined>> {
+  return globalThis.process.env;
+}
+
+/**
+ * Run `operation` against a short-lived Temporal `Client` using an isolated
+ * gRPC subchannel pool and guaranteed `connection.close()` cleanup.
+ * Compatible with both Bun and Node (`--experimental-strip-types`).
+ */
+export async function withTemporalOperatorClient<T>(
+  options: TemporalOperatorClientOptions,
+  operation: (client: Client, connection: Connection) => Promise<T>,
+): Promise<T> {
+  const environment = options.environment ?? defaultEnvironment();
+  const connectionOptions = temporalOperatorConnectionOptions(
+    environment,
+    options.defaultAddress === undefined
+      ? undefined
+      : { defaultAddress: options.defaultAddress },
+  );
+  const connection = Connection.lazy({
+    ...connectionOptions,
+    ...(options.connectTimeout === undefined
+      ? {}
+      : { connectTimeout: options.connectTimeout }),
+    channelArgs: {
+      ...ISOLATED_TEMPORAL_CHANNEL_ARGS,
+      ...connectionOptions.channelArgs,
+    },
+  });
+  try {
+    await connection.ensureConnected();
+    const client = new Client({ connection, namespace: options.namespace });
+    return await operation(client, connection);
+  } finally {
+    await connection.close();
+  }
 }
 
 /** History fetches overlap; replay itself stays one sequential worker. */
@@ -178,61 +233,55 @@ export async function replayTemporalHistories(input: {
   if (input.workflowIds.length === 0) {
     throw new Error(input.emptyMessage);
   }
-  const environment = input.environment ?? Bun.env;
+  const environment = input.environment ?? defaultEnvironment();
   const namespace = TemporalReplayNamespaceSchema.parse(
     environment["TEMPORAL_NAMESPACE"],
   );
-  const connection = await Connection.connect(
-    temporalOperatorConnectionOptions(environment),
-  );
-  try {
-    const client = new Client({
-      connection,
-      namespace,
-    });
-    const fetchStarted = performance.now();
-    const histories = await mapWithConcurrency(
-      input.workflowIds,
-      HISTORY_FETCH_CONCURRENCY,
-      async (target): Promise<TemporalReplayHistory> => {
-        const { workflowId, runId } =
-          typeof target === "string"
-            ? { workflowId: target, runId: undefined }
-            : target;
-        return {
-          workflowId,
-          runId,
-          history: await client.workflow
-            .getHandle(workflowId, runId)
-            .fetchHistory(),
-        };
-      },
-    );
-    const replayStarted = performance.now();
-    console.warn(
-      JSON.stringify({
-        kind: "temporal-replay-phase",
-        phase: "fetch-histories",
-        histories: histories.length,
-        durationMs: Math.round(replayStarted - fetchStarted),
-      }),
-    );
-    try {
-      await replayTemporalHistoryBatch({
-        histories,
-        workflowsPath: input.workflowsPath,
-      });
-    } finally {
+  await withTemporalOperatorClient(
+    { environment, namespace },
+    async (client) => {
+      const fetchStarted = performance.now();
+      const histories = await mapWithConcurrency(
+        input.workflowIds,
+        HISTORY_FETCH_CONCURRENCY,
+        async (target): Promise<TemporalReplayHistory> => {
+          const { workflowId, runId } =
+            typeof target === "string"
+              ? { workflowId: target, runId: undefined }
+              : target;
+          return {
+            workflowId,
+            runId,
+            history: await client.workflow
+              .getHandle(workflowId, runId)
+              .fetchHistory(),
+          };
+        },
+      );
+      const replayStarted = performance.now();
       console.warn(
         JSON.stringify({
           kind: "temporal-replay-phase",
-          phase: "replay-histories",
+          phase: "fetch-histories",
           histories: histories.length,
-          durationMs: Math.round(performance.now() - replayStarted),
+          durationMs: Math.round(replayStarted - fetchStarted),
         }),
       );
-    }
-  } finally {
-    await connection.close();
-  }
+      try {
+        await replayTemporalHistoryBatch({
+          histories,
+          workflowsPath: input.workflowsPath,
+        });
+      } finally {
+        console.warn(
+          JSON.stringify({
+            kind: "temporal-replay-phase",
+            phase: "replay-histories",
+            histories: histories.length,
+            durationMs: Math.round(performance.now() - replayStarted),
+          }),
+        );
+      }
+    },
+  );
 }

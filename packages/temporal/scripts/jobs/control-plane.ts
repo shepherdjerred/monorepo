@@ -13,7 +13,7 @@ import { argoApplicationRequest } from "#lib/delivery/argo-client.ts";
 import { admitPlatformNativeJob } from "#lib/delivery/platform/native-job.ts";
 import { verifyControlPlaneImageCompatibility } from "#lib/delivery/platform/control-plane-image.ts";
 import type { DeliveryJobRequest } from "#shared/delivery-job.ts";
-import { createTemporalReadClient } from "#client";
+import { withTemporalClient } from "#scripts/temporal-client.ts";
 import {
   deliveryWorkflowId,
   DeploymentDetailSchema,
@@ -86,149 +86,150 @@ export async function run(request: DeliveryJobRequest) {
     );
   const native = await admitPlatformNativeJob(request);
   await verifyControlPlaneImageCompatibility(snapshot, controlPlaneCommand);
-  const temporal = await createTemporalReadClient("prod");
-  const workflowId = deliveryWorkflowId(request.deploymentId);
-  const own = await temporal.workflow.getHandle(workflowId).describe();
-  const execution = {
-    deploymentId: request.deploymentId,
-    workflowId,
-    runId: own.runId,
-  };
-  const nativeFence = async () => {
-    const current = await admitPlatformNativeJob(request);
-    if (canonicalJson(current) !== canonicalJson(native))
-      throw new Error("Control-plane Job native UID/fingerprint changed");
-  };
-  const fence = async () => {
-    await nativeFence();
-    await requireControlPlaneQueueQuiescence(temporal, execution);
-  };
-  const barrier = deliveryDispatchBarrierEffects(
-    request.deploymentId,
-    native,
-    nativeFence,
-  );
-  let journal: DispatchBarrier | undefined;
-  let replay:
-    | Awaited<ReturnType<typeof replayControlPlaneCandidate>>
-    | undefined;
-  try {
-    return await runControlPlaneUpgrade(
-      frozen,
-      {
-        quiesce: async () => {
-          journal = await pauseDeliveryDispatch(barrier);
-        },
-        assertQuiescent: async () => {
-          if (journal === undefined)
-            throw new Error(
-              "Control-plane replacement lacks its owned dispatch barrier",
-            );
-          await assertDeliveryDispatchPaused(barrier, journal);
-          if (replay === undefined)
-            throw new Error("Missing exact-history replay receipt");
-          await requireFreshControlPlaneReplay(temporal, execution, replay);
-        },
-        replay: async () => {
-          await requireControlPlaneQueueQuiescence(temporal, execution);
-          replay = await replayControlPlaneCandidate(snapshot, execution);
-          await deliveryRequest(
-            `deployments/${encodeURIComponent(request.deploymentId)}/stages`,
-            z.unknown(),
-            {
-              key: "control-plane",
-              status: "running",
-              operationId: native.name,
-              message: JSON.stringify(native),
-              evidence: [
-                {
-                  kind: "preflight",
-                  operationId: native.uid,
-                  summary: JSON.stringify({
-                    adapter: "control-plane-history-replay/v1",
-                    ...replay,
-                    workflowId,
-                    imageArtifactId: snapshot.nextArtifact.id,
-                    imageDigest: snapshot.nextArtifact.digest,
-                    imageSourceRevision: snapshot.nextArtifact.sourceRevision,
-                  }),
-                },
-              ],
-            },
-          );
-        },
-        fence,
-        render: async (input) =>
-          await renderWorkerChart(input, controlPlaneCommand),
-        read: argoApplicationRequest,
-        workloads: async () => {
-          const resources = await Promise.all([
-            workerApplicationResources(
-              "delivery-control-plane",
-              "Deployment",
-              argoApplicationRequest,
-            ),
-            workerApplicationResources(
-              "delivery-control-plane",
-              "StatefulSet",
-              argoApplicationRequest,
-            ),
-          ]);
-          return resources.flat();
-        },
-        pods: async () =>
-          await workerApplicationResources(
-            "delivery-control-plane",
-            "Pod",
-            argoApplicationRequest,
-          ),
-        async patch(application, patch) {
-          await argoApplicationRequest(application, {
-            patch: JSON.stringify(patch),
-            patchType: "json",
-          });
-        },
-        async sync(selection, operationId) {
-          await controlPlaneCommand([
-            "bun",
-            "--no-install",
-            path.resolve(
-              import.meta.dirname,
-              "../../../homelab/scripts/argocd/argocd.ts",
-            ),
-            "sync-managed",
-            selection.application,
-            "--revision",
-            selection.revision,
-            "--request-id",
-            operationId,
-            "--timeout",
-            "1200",
-          ]);
-        },
-      },
-      native.uid,
+  return await withTemporalClient({ namespace: "prod" }, async (temporal) => {
+    const workflowId = deliveryWorkflowId(request.deploymentId);
+    const own = await temporal.workflow.getHandle(workflowId).describe();
+    const execution = {
+      deploymentId: request.deploymentId,
+      workflowId,
+      runId: own.runId,
+    };
+    const nativeFence = async () => {
+      const current = await admitPlatformNativeJob(request);
+      if (canonicalJson(current) !== canonicalJson(native))
+        throw new Error("Control-plane Job native UID/fingerprint changed");
+    };
+    const fence = async () => {
+      await nativeFence();
+      await requireControlPlaneQueueQuiescence(temporal, execution);
+    };
+    const barrier = deliveryDispatchBarrierEffects(
+      request.deploymentId,
+      native,
+      nativeFence,
     );
-  } catch (error) {
-    const { prior } = controlPlaneSelections(frozen);
-    const current = await argoApplicationRequest("delivery-control-plane");
-    let priorStillSelected = false;
+    let journal: DispatchBarrier | undefined;
+    let replay:
+      | Awaited<ReturnType<typeof replayControlPlaneCandidate>>
+      | undefined;
     try {
-      requireExactControlPlaneSource(current, prior.selection);
-      deliverySelectionPatch(current, prior.selection);
-      priorStillSelected = true;
-    } catch {
-      /* A changed or ambiguous source keeps quarantine ownership. */
-    }
-    if (priorStillSelected) {
-      const detail = await deliveryRequest(
-        `deployments/${encodeURIComponent(request.deploymentId)}`,
-        DeploymentDetailSchema,
+      return await runControlPlaneUpgrade(
+        frozen,
+        {
+          quiesce: async () => {
+            journal = await pauseDeliveryDispatch(barrier);
+          },
+          assertQuiescent: async () => {
+            if (journal === undefined)
+              throw new Error(
+                "Control-plane replacement lacks its owned dispatch barrier",
+              );
+            await assertDeliveryDispatchPaused(barrier, journal);
+            if (replay === undefined)
+              throw new Error("Missing exact-history replay receipt");
+            await requireFreshControlPlaneReplay(temporal, execution, replay);
+          },
+          replay: async () => {
+            await requireControlPlaneQueueQuiescence(temporal, execution);
+            replay = await replayControlPlaneCandidate(snapshot, execution);
+            await deliveryRequest(
+              `deployments/${encodeURIComponent(request.deploymentId)}/stages`,
+              z.unknown(),
+              {
+                key: "control-plane",
+                status: "running",
+                operationId: native.name,
+                message: JSON.stringify(native),
+                evidence: [
+                  {
+                    kind: "preflight",
+                    operationId: native.uid,
+                    summary: JSON.stringify({
+                      adapter: "control-plane-history-replay/v1",
+                      ...replay,
+                      workflowId,
+                      imageArtifactId: snapshot.nextArtifact.id,
+                      imageDigest: snapshot.nextArtifact.digest,
+                      imageSourceRevision: snapshot.nextArtifact.sourceRevision,
+                    }),
+                  },
+                ],
+              },
+            );
+          },
+          fence,
+          render: async (input) =>
+            await renderWorkerChart(input, controlPlaneCommand),
+          read: argoApplicationRequest,
+          workloads: async () => {
+            const resources = await Promise.all([
+              workerApplicationResources(
+                "delivery-control-plane",
+                "Deployment",
+                argoApplicationRequest,
+              ),
+              workerApplicationResources(
+                "delivery-control-plane",
+                "StatefulSet",
+                argoApplicationRequest,
+              ),
+            ]);
+            return resources.flat();
+          },
+          pods: async () =>
+            await workerApplicationResources(
+              "delivery-control-plane",
+              "Pod",
+              argoApplicationRequest,
+            ),
+          async patch(application, patch) {
+            await argoApplicationRequest(application, {
+              patch: JSON.stringify(patch),
+              patchType: "json",
+            });
+          },
+          async sync(selection, operationId) {
+            await controlPlaneCommand([
+              "bun",
+              "--no-install",
+              path.resolve(
+                import.meta.dirname,
+                "../../../homelab/scripts/argocd/argocd.ts",
+              ),
+              "sync-managed",
+              selection.application,
+              "--revision",
+              selection.revision,
+              "--request-id",
+              operationId,
+              "--timeout",
+              "1200",
+            ]);
+          },
+        },
+        native.uid,
       );
-      const recorded = recordedDispatchBarrier(detail);
-      if (recorded !== undefined)
-        await restoreDeliveryDispatch(barrier, recorded);
+    } catch (error) {
+      const { prior } = controlPlaneSelections(frozen);
+      const current = await argoApplicationRequest("delivery-control-plane");
+      let priorStillSelected = false;
+      try {
+        requireExactControlPlaneSource(current, prior.selection);
+        deliverySelectionPatch(current, prior.selection);
+        priorStillSelected = true;
+      } catch {
+        /* A changed or ambiguous source keeps quarantine ownership. */
+      }
+      if (priorStillSelected) {
+        const detail = await deliveryRequest(
+          `deployments/${encodeURIComponent(request.deploymentId)}`,
+          DeploymentDetailSchema,
+        );
+        const recorded = recordedDispatchBarrier(detail);
+        if (recorded !== undefined)
+          await restoreDeliveryDispatch(barrier, recorded);
+      }
+      throw error;
     }
-    throw error;
-  }
+  });
 }

@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { findActivityReliabilityViolations } from "./check-temporal-reliability.ts";
+import { findScriptClientFactoryViolations } from "./check-temporal-reliability-clients.ts";
 import {
   findScheduleTimeoutViolations,
   findWorkflowProxyViolations,
@@ -452,5 +453,63 @@ describe("findWorkflowProxyViolations", () => {
     expect(violations.map((v) => v.rule)).toEqual([
       "proxy-missing-heartbeat-timeout",
     ]);
+  });
+});
+
+describe("findScriptClientFactoryViolations", () => {
+  test("rejects ad-hoc Connection.connect, Connection.lazy, and new Client in scripts (named and namespace imports)", async () => {
+    const root = await createTempFixture({
+      "bad-named.ts": [
+        'import { Client, Connection } from "@temporalio/client";',
+        "export async function run() {",
+        '  const c1 = await Connection.connect({ address: "localhost:7233" });',
+        '  const c2 = Connection.lazy({ address: "localhost:7233" });',
+        '  return new Client({ connection: c1 ?? c2, namespace: "prod" });',
+        "}",
+      ].join("\n"),
+      "bad-namespace.ts": [
+        'import * as temporal from "@temporalio/client";',
+        "export async function run() {",
+        '  const connection = await temporal.Connection.connect({ address: "localhost:7233" });',
+        '  return new temporal.Client({ connection, namespace: "prod" });',
+        "}",
+      ].join("\n"),
+    });
+    const violations = await findScriptClientFactoryViolations([root]);
+    expect(violations.map((v) => v.rule)).toEqual([
+      "script-ad-hoc-temporal-client",
+      "script-ad-hoc-temporal-client",
+      "script-ad-hoc-temporal-client",
+      "script-ad-hoc-temporal-client",
+      "script-ad-hoc-temporal-client",
+    ]);
+  });
+
+  test("allows canonical client helpers, non-Temporal Client classes, and test files", async () => {
+    const root = await createTempFixture({
+      "good-script.ts": [
+        'import type { Client } from "@temporalio/client";',
+        'import { withTemporalClient } from "#client";',
+        'import { withTemporalOperatorClient } from "@shepherdjerred/script-kit/temporal-replay.ts";',
+        'import { connectIsolatedTemporal, createTemporalClientForConnection } from "#lib/temporal-connection.ts";',
+        "export async function run(useClient: (c: Client) => void) {",
+        '  await withTemporalClient({ namespace: "prod" }, async (c) => useClient(c));',
+        '  await withTemporalOperatorClient({ namespace: "prod" }, async (c) => useClient(c));',
+        '  const conn = await connectIsolatedTemporal({ address: "localhost:7233" });',
+        '  useClient(createTemporalClientForConnection(conn, "prod"));',
+        "}",
+      ].join("\n"),
+      "good-pg.ts": [
+        'import { Client } from "pg";',
+        'export const pg = new Client({ connectionString: "postgres://localhost/db" });',
+      ].join("\n"),
+      "sample.test.ts": [
+        'import { Client, Connection } from "@temporalio/client";',
+        'export const make = async () => new Client({ connection: await Connection.connect({ address: "localhost:7233" }) });',
+      ].join("\n"),
+    });
+    await expect(findScriptClientFactoryViolations([root])).resolves.toEqual(
+      [],
+    );
   });
 });

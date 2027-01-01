@@ -1,12 +1,10 @@
 import { parseArgs } from "node:util";
 import {
-  Client,
-  Connection,
   WorkflowIdConflictPolicy,
   WorkflowIdReusePolicy,
 } from "@temporalio/client";
 import { z } from "zod";
-import { temporalOperatorConnectionOptions } from "@shepherdjerred/script-kit/temporal-replay.ts";
+import { withTemporalOperatorClient } from "@shepherdjerred/script-kit/temporal-replay.ts";
 import {
   SCOUT_WORKFLOW_NAMES,
   ScoutQueueCanaryProbeResultSchema,
@@ -86,75 +84,80 @@ const buildId = options["build-id"];
 if ((deploymentName === undefined) !== (buildId === undefined)) {
   throw new Error("--deployment-name and --build-id must be supplied together");
 }
-const connection = await Connection.connect(
-  temporalOperatorConnectionOptions({
-    ...process.env,
-    TEMPORAL_ADDRESS: options.address,
-  }),
-);
-try {
-  const client = new Client({ connection, namespace });
-  const handle = await client.workflow.start(SCOUT_WORKFLOW_NAMES.queueCanary, {
-    workflowId: scoutQueueCanaryWorkflowId(options.stage, canaryId),
-    workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
-    workflowIdConflictPolicy: WorkflowIdConflictPolicy.USE_EXISTING,
-    taskQueue: scoutTaskQueues(options.stage).workflow,
-    args: [
+await withTemporalOperatorClient(
+  {
+    environment: {
+      ...process.env,
+      TEMPORAL_ADDRESS: options.address,
+    },
+    namespace,
+  },
+  async (client) => {
+    const handle = await client.workflow.start(
+      SCOUT_WORKFLOW_NAMES.queueCanary,
       {
-        stage: options.stage,
-        canaryId,
-        backgroundJobKinds: ScoutActiveBackgroundJobKindSchema.options,
-        includeGateway: options.gateway,
-      },
-    ],
-    ...(deploymentName === undefined || buildId === undefined
-      ? {}
-      : {
-          versioningOverride: {
-            pinnedTo: { deploymentName, buildId },
+        workflowId: scoutQueueCanaryWorkflowId(options.stage, canaryId),
+        workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
+        workflowIdConflictPolicy: WorkflowIdConflictPolicy.USE_EXISTING,
+        taskQueue: scoutTaskQueues(options.stage).workflow,
+        args: [
+          {
+            stage: options.stage,
+            canaryId,
+            backgroundJobKinds: ScoutActiveBackgroundJobKindSchema.options,
+            includeGateway: options.gateway,
           },
-        }),
-  });
-  let rawResults: unknown;
-  try {
-    rawResults = await resultWithTimeout(handle.result(), CANARY_TIMEOUT_MS);
-  } catch (error: unknown) {
-    if (error instanceof CanaryTimeoutError) {
-      await handle.cancel();
-    }
-    throw error;
-  }
-  const results = z
-    .array(ScoutQueueCanaryProbeResultSchema)
-    .length(options.gateway ? 5 : 4)
-    .parse(rawResults);
-  const capabilities = z
-    .array(z.object({ backgroundJobKinds: z.array(z.string()) }))
-    .length(options.gateway ? 5 : 4)
-    .parse(rawResults);
-  const expectedKinds = [...ScoutActiveBackgroundJobKindSchema.options].sort();
-  for (const result of capabilities) {
-    if (
-      JSON.stringify([...result.backgroundJobKinds].sort()) !==
-      JSON.stringify(expectedKinds)
-    ) {
-      throw new Error(
-        "Candidate Workflow does not support every declared Scout background job kind",
-      );
-    }
-  }
-  console.log(
-    JSON.stringify(
-      {
-        workflowId: handle.workflowId,
-        runId: handle.firstExecutionRunId,
-        namespace,
-        results,
+        ],
+        ...(deploymentName === undefined || buildId === undefined
+          ? {}
+          : {
+              versioningOverride: {
+                pinnedTo: { deploymentName, buildId },
+              },
+            }),
       },
-      null,
-      2,
-    ),
-  );
-} finally {
-  await connection.close();
-}
+    );
+    let rawResults: unknown;
+    try {
+      rawResults = await resultWithTimeout(handle.result(), CANARY_TIMEOUT_MS);
+    } catch (error: unknown) {
+      if (error instanceof CanaryTimeoutError) {
+        await handle.cancel();
+      }
+      throw error;
+    }
+    const results = z
+      .array(ScoutQueueCanaryProbeResultSchema)
+      .length(options.gateway ? 5 : 4)
+      .parse(rawResults);
+    const capabilities = z
+      .array(z.object({ backgroundJobKinds: z.array(z.string()) }))
+      .length(options.gateway ? 5 : 4)
+      .parse(rawResults);
+    const expectedKinds = [
+      ...ScoutActiveBackgroundJobKindSchema.options,
+    ].sort();
+    for (const result of capabilities) {
+      if (
+        JSON.stringify([...result.backgroundJobKinds].sort()) !==
+        JSON.stringify(expectedKinds)
+      ) {
+        throw new Error(
+          "Candidate Workflow does not support every declared Scout background job kind",
+        );
+      }
+    }
+    console.log(
+      JSON.stringify(
+        {
+          workflowId: handle.workflowId,
+          runId: handle.firstExecutionRunId,
+          namespace,
+          results,
+        },
+        null,
+        2,
+      ),
+    );
+  },
+);

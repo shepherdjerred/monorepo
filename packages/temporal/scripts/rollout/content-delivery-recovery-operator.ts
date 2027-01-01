@@ -1,4 +1,5 @@
-import { Client, type Connection } from "@temporalio/client";
+import type { Connection } from "@temporalio/client";
+import { createTemporalClientForConnection } from "#scripts/temporal-client.ts";
 import type { ForumStepAcknowledgement } from "@shepherdjerred/ops-model/forum-recovery.ts";
 import type { KubeConfig } from "@kubernetes/client-node";
 import { z } from "zod";
@@ -187,10 +188,7 @@ export async function recoverContentWithOperator(
   const load = async () =>
     await deliveryRequest(base, ContentRecoveryContextSchema);
   const read = contentNativeReader(runtime.kubernetes);
-  const client = new Client({
-    connection: runtime.connection,
-    namespace: "prod",
-  });
+  const client = createTemporalClientForConnection(runtime.connection, "prod");
   const paused = async (current: ContentRecoveryContext) => {
     await requirePausedDeliverySchedules(client.schedule);
     for await (const open of client.workflow.list({

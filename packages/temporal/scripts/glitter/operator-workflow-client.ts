@@ -1,15 +1,10 @@
-import { Client, Connection } from "@temporalio/client";
-import { temporalConnectionOptions } from "#lib/temporal-connection.ts";
+import type { Client } from "@temporalio/client";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 
 /**
  * Shared plumbing for the operator CLIs that start central workflows
  * (`discord-archive:operate`, `glitter:operate`).
  */
-
-const DEFAULT_TEMPORAL_ADDRESS =
-  "temporal-server.temporal.svc.cluster.local:7233";
 
 /** Parses `--name=value` arguments; anything else calls `usage`. */
 export function parseOperatorFlags(
@@ -25,17 +20,6 @@ export function parseOperatorFlags(
     parsed[match[1]] = match[2];
   }
   return parsed;
-}
-
-export async function connectOperatorClient(): Promise<Client> {
-  const connection = await Connection.connect(
-    temporalConnectionOptions({
-      environment: Bun.env,
-      defaultAddress: DEFAULT_TEMPORAL_ADDRESS,
-    }),
-  );
-  const namespace = parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]);
-  return new Client({ connection, namespace });
 }
 
 export async function startOperatorWorkflow(input: {

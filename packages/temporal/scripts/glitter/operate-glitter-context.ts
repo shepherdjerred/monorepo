@@ -2,8 +2,8 @@ import type { Client } from "@temporalio/client";
 import { z } from "zod/v4";
 import { GlitterContextAuditResultSchema } from "#activities/glitter/context/audit/glitter-context-audit-schema.ts";
 import { GlitterCorpusSnapshotPinSchema } from "#activities/glitter/context/refresh/glitter-context-refresh-corpus.ts";
+import { withTemporalClient } from "#scripts/temporal-client.ts";
 import {
-  connectOperatorClient,
   parseOperatorFlags,
   startOperatorWorkflow,
 } from "#scripts/glitter/operator-workflow-client.ts";
@@ -190,22 +190,23 @@ async function main(): Promise<void> {
   if (command === undefined) {
     usage();
   }
-  const client = await connectOperatorClient();
-  switch (command) {
-    case "context-refresh": {
-      await runContextRefresh(client, argv);
+  await withTemporalClient({}, async (client) => {
+    switch (command) {
+      case "context-refresh": {
+        await runContextRefresh(client, argv);
 
-      break;
-    }
-    case "context-audit": {
-      await runContextAudit(client, argv);
+        break;
+      }
+      case "context-audit": {
+        await runContextAudit(client, argv);
 
-      break;
+        break;
+      }
+      default: {
+        usage();
+      }
     }
-    default: {
-      usage();
-    }
-  }
+  });
 }
 
 await main();
