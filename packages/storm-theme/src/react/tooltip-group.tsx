@@ -1,7 +1,7 @@
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import {
-  useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -138,7 +138,8 @@ export function TooltipGroup({
     if (root.current !== null) setTabStop(root.current);
     if (active !== null && !active.isConnected) show(null);
   });
-  useEffect(() => {
+  // Before paint, so the marks never show without their tab stop.
+  useLayoutEffect(() => {
     const element = root.current;
     if (element === null) return;
     onMarksChanged();

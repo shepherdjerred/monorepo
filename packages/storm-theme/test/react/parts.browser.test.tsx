@@ -1,5 +1,12 @@
-import type { ReactNode } from "react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { useLayoutEffect, type ReactNode } from "react";
+import {
+  afterEach,
+  beforeEach,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import "#src/styles.css";
@@ -206,8 +213,9 @@ test("DataTable sorts from its headers and announces it", async () => {
     .toHaveTextContent("Saltmarsh");
 });
 
-test("DataTable is a tab stop only while it scrolls, and has an empty state", async () => {
-  await render(
+/** One table wider than its box and one that fits. */
+function WideAndNarrow() {
+  return (
     <div style={{ width: 200 }}>
       <DataTable
         caption="Wide"
@@ -224,8 +232,38 @@ test("DataTable is a tab stop only while it scrolls, and has an empty state", as
         rowKey={() => "none"}
         columns={[{ key: "a", header: "A", cell: () => null }]}
       />
-    </div>,
+    </div>
   );
+}
+
+/** A resize observer that has not reported yet. */
+class SilentObserver {
+  readonly observed: Element[] = [];
+  observe(element: Element): void {
+    this.observed.push(element);
+  }
+  disconnect(): void {
+    this.observed.length = 0;
+  }
+}
+
+/** The table region's tab stop as it is now, without waiting for one. */
+function tabStop(name: string): string | null {
+  return page.getByRole("region", { name }).element().getAttribute("tabindex");
+}
+
+test("DataTable has its tab stop before its resize observer reports", async () => {
+  vi.stubGlobal("ResizeObserver", SilentObserver);
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  await render(<WideAndNarrow />);
+  expect(tabStop("Wide")).toBe("0");
+  expect(tabStop("Narrow")).toBeNull();
+});
+
+test("DataTable is a tab stop only while it scrolls, and has an empty state", async () => {
+  await render(<WideAndNarrow />);
   await expect
     .element(page.getByRole("region", { name: "Wide" }))
     .toHaveAttribute("tabindex", "0");
@@ -324,6 +362,33 @@ test("Tooltip can name an icon button", async () => {
     .element(page.getByRole("button", { name: "Zoom in" }))
     .toBeVisible();
   await expectAccessible();
+});
+
+/** Runs `read` after its children are in the page and before it is painted. */
+function BeforePaint({
+  read,
+  children,
+}: {
+  readonly read: () => void;
+  readonly children: ReactNode;
+}) {
+  useLayoutEffect(read, [read]);
+  return children;
+}
+
+test("chart marks have their one tab stop before the first paint", async () => {
+  const stops: number[] = [];
+  const read = () => {
+    stops.push(
+      document.querySelectorAll('[data-storm-mark][tabindex="0"]').length,
+    );
+  };
+  await render(
+    <BeforePaint read={read}>
+      <HoursChart />
+    </BeforePaint>,
+  );
+  expect(stops[0]).toBe(1);
 });
 
 test("chart marks are one tab stop read with the arrow keys", async () => {

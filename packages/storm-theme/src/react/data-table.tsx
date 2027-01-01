@@ -38,9 +38,12 @@ export type DataTableProps<Row> = {
 function useOverflow() {
   const [overflows, setOverflows] = useState(false);
   const ref = useCallback((element: HTMLDivElement) => {
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       setOverflows(element.scrollWidth > element.clientWidth + 1);
-    });
+    };
+    // Now, so the first paint has the tab stop; the observer reports later.
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
     for (const child of element.children) observer.observe(child);
     return () => {
