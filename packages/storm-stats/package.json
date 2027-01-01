@@ -20,6 +20,7 @@
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture && html-validate --max-warnings 0 index.html next.html \"src/rendering/chrome/*.html\" && stylelint --max-warnings 0 \"src/{next,web}/**/*.css\""
   },
@@ -52,6 +53,7 @@
     "@types/bun": "1.5.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "fast-check": "catalog:",
     "html-validate": "catalog:",
     "stylelint": "catalog:",
     "stylelint-config-recommended": "catalog:",

@@ -6,28 +6,28 @@ import type { PipelineStatus } from "#shared/hub/hub-contract.ts";
  * CI lane that emits them (packages/woodpecker-config-extension); a new lane
  * shows under "other" until it is placed here.
  */
-const WORKFLOW_STAGES: Record<string, CiStage> = {
-  images: "build",
-  "helm-push": "build",
-  sites: "build",
-  "scout-site-archives": "build",
-  "resume-build": "build",
-  "alert-dashboard-sqlite": "build",
-  verify: "test",
-  "playwright-e2e": "test",
-  "playwright-apps-e2e": "test",
-  "playwright-media-e2e": "test",
-  "docker-e2e": "test",
-  semgrep: "test",
-  trivy: "test",
-  "tofu-validate": "test",
-  "delivery-publish": "publish",
-  publish: "publish",
-  "release-please": "publish",
-};
+const WORKFLOW_STAGES: ReadonlyMap<string, CiStage> = new Map([
+  ["images", "build"],
+  ["helm-push", "build"],
+  ["sites", "build"],
+  ["scout-site-archives", "build"],
+  ["resume-build", "build"],
+  ["alert-dashboard-sqlite", "build"],
+  ["verify", "test"],
+  ["playwright-e2e", "test"],
+  ["playwright-apps-e2e", "test"],
+  ["playwright-media-e2e", "test"],
+  ["docker-e2e", "test"],
+  ["semgrep", "test"],
+  ["trivy", "test"],
+  ["tofu-validate", "test"],
+  ["delivery-publish", "publish"],
+  ["publish", "publish"],
+  ["release-please", "publish"],
+]);
 
 export function ciStage(workflow: string): CiStage {
-  return WORKFLOW_STAGES[workflow] ?? "other";
+  return WORKFLOW_STAGES.get(workflow) ?? "other";
 }
 
 /** Woodpecker v3 states (`server/model/const.go`) in the hub vocabulary. */

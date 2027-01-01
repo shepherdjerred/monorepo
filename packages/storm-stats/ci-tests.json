@@ -5,6 +5,12 @@
     {
       "runner": "vitest",
       "args": ["src"]
+    },
+    {
+      "runner": "vitest",
+      "name": "property",
+      "tier": "extended",
+      "args": ["--dir", "src", ".property.test.ts"]
     }
   ]
 }
