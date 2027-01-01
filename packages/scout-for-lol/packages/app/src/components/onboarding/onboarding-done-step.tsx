@@ -171,28 +171,29 @@ function WhileYouWait(props: {
         While you wait
       </h2>
       <RowList aria-labelledby={headingId}>
-        {SUGGESTED.map(({ extra, exampleId, label, detail, action, icon }) =>
-          exampleId === undefined || detail === undefined ? null : (
+        {SUGGESTED.map((suggestion) => {
+          const { extra, exampleId, detail } = suggestion;
+          return exampleId === undefined || detail === undefined ? null : (
             <SentenceRow
               key={extra}
-              leading={<RowIcon>{icon}</RowIcon>}
-              sentence={<b>{label}</b>}
+              leading={<RowIcon>{suggestion.icon}</RowIcon>}
+              sentence={<b>{suggestion.label}</b>}
               detail={detail}
               trailing={
                 <button
                   type="button"
                   className={chipVariants({ variant: "default" })}
-                  aria-label={label}
+                  aria-label={suggestion.label}
                   onClick={() => {
                     props.onPick(extra, exampleId);
                   }}
                 >
-                  {action}
+                  {suggestion.action}
                 </button>
               }
             />
-          ),
-        )}
+          );
+        })}
       </RowList>
     </section>
   );
