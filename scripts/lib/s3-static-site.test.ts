@@ -1,9 +1,11 @@
 import { afterEach, expect, test } from "vitest";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import {
+  assertS3ObjectsMatchSource,
+  assertStaticSiteComplete,
   forceMutableUploadCommand,
   isMissingS3Object,
   mutableSitePruneCommand,
@@ -182,3 +184,50 @@ test("recognizes only missing-object S3 diagnostics as repairable drift", () => 
   expect(isMissingS3Object("fatal error: Access Denied")).toBe(false);
   expect(isMissingS3Object("fatal error: 404 upstream gateway")).toBe(false);
 });
+
+test("a release missing an entrypoint is refused before it is synced", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "static-site-entry-"));
+  temporaryDirectories.push(directory);
+  await Bun.write(`${directory}/index.html`, "home");
+
+  await expect(
+    assertStaticSiteComplete(directory, "site", ["index.html"]),
+  ).resolves.toBeUndefined();
+  await expect(assertStaticSiteComplete(directory, "site")).rejects.toThrow(
+    "app/index.html is missing",
+  );
+});
+
+test.each([
+  { served: { "index.html": "home", "app.js": "new" }, differs: undefined },
+  { served: { "index.html": "home", "app.js": "old" }, differs: "app.js" },
+  { served: { "app.js": "new" }, differs: "index.html" },
+])(
+  "release certification names the first served file that differs ($differs)",
+  async ({ served, differs }) => {
+    const directory = await mkdtemp(path.join(tmpdir(), "static-site-served-"));
+    temporaryDirectories.push(directory);
+    await Bun.write(`${directory}/source/index.html`, "home");
+    await Bun.write(`${directory}/source/app.js`, "new");
+    for (const [file, text] of Object.entries(served))
+      await Bun.write(`${directory}/bucket/${file}`, text);
+    // A stand-in `aws s3 sync <bucket> <destination>` on PATH.
+    await Bun.write(`${directory}/aws`, '#!/bin/sh\ncp -R "$BUCKET" "$4"\n');
+    await chmod(`${directory}/aws`, 0o755);
+
+    const certified = assertS3ObjectsMatchSource({
+      sourceDir: `${directory}/source`,
+      bucket: "site",
+      paths: ["index.html", "app.js"],
+      scratchDir: directory,
+      endpoint: "https://s3.example.test",
+      env: {
+        PATH: `${directory}:/usr/bin:/bin`,
+        BUCKET: `${directory}/bucket`,
+      },
+    });
+    await (differs === undefined
+      ? expect(certified).resolves.toBeUndefined()
+      : expect(certified).rejects.toThrow(`s3://site/${differs} differs`));
+  },
+);
