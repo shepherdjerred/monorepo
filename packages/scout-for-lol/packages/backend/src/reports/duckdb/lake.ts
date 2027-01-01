@@ -17,20 +17,16 @@ import {
 } from "@scout-for-lol/data/model/reports/timeline-lake-columns.ts";
 import { duckDbColumnsSpec } from "#src/report-lake/schema.ts";
 import { retryLakeQuery } from "#src/reports/duckdb/lake/query-retry.ts";
-import type { LakeFiles as CapturedLakeFiles } from "#src/reports/duckdb/lake/files.ts";
+import type {
+  LakeFiles as CapturedLakeFiles,
+  PersonalGamesReader,
+} from "#src/reports/duckdb/lake/files.ts";
 import { resolveLakeFiles as resolveCapturedLakeFiles } from "#src/reports/duckdb/lake/resolve-files.ts";
 import { columnList } from "#src/reports/duckdb/lake/column-list.ts";
 import {
   withPopulation,
   type SourceOptions,
 } from "#src/reports/duckdb/lake/crawl-union.ts";
-import {
-  CRAWL_MATCH_LAKE_COLUMNS,
-  CRAWL_MATCH_TEAM_BAN_LAKE_COLUMNS,
-  CRAWL_MATCH_TEAM_LAKE_COLUMNS,
-  CRAWL_TIMELINE_EVENT_LAKE_COLUMNS,
-  CRAWL_TIMELINE_EVENT_PARTICIPANT_LAKE_COLUMNS,
-} from "#src/report-lake/crawl/crawl-lake-schema.ts";
 
 /**
  * Lake file resolution and relation-SQL builders for the DuckDB report
@@ -89,8 +85,19 @@ export async function withLakeQueryRetry<T>(
     ScoutRuntimeCapabilities,
     "reportLakeAccess"
   > = configuration.runtimeCapabilities,
+  personal?: PersonalGamesReader,
 ): Promise<T> {
-  return await retryLakeQuery(lakeDir, query, capabilities, resolveLakeFiles);
+  return await retryLakeQuery(
+    lakeDir,
+    query,
+    capabilities,
+    personal === undefined
+      ? resolveLakeFiles
+      : async (dir, access) => ({
+          ...(await resolveLakeFiles(dir, access)),
+          personal: await personal(dir),
+        }),
+  );
 }
 
 type UnionSourceInput = {
@@ -271,7 +278,7 @@ function participantSource(
       dedupe: "matches",
       predicate,
     }),
-    crawl: { files: files.crawl.matches, columns: CRAWL_MATCH_LAKE_COLUMNS },
+    table: "matches",
     columns,
     predicate,
     options,
@@ -438,10 +445,7 @@ export function buildMatchTeamsSource(
       dedupe: "match-teams",
       predicate,
     }),
-    crawl: {
-      files: files.crawl.matchTeams,
-      columns: CRAWL_MATCH_TEAM_LAKE_COLUMNS,
-    },
+    table: "match_teams",
     columns: MATCH_TEAM_LAKE_COLUMNS,
     predicate,
     options,
@@ -462,10 +466,7 @@ export function buildMatchTeamBansSource(
       dedupe: "match-team-bans",
       predicate,
     }),
-    crawl: {
-      files: files.crawl.matchTeamBans,
-      columns: CRAWL_MATCH_TEAM_BAN_LAKE_COLUMNS,
-    },
+    table: "match_team_bans",
     columns: MATCH_TEAM_BAN_LAKE_COLUMNS,
     predicate,
     options,
@@ -505,10 +506,7 @@ export function buildTimelineEventsSource(
       dedupe: "timeline-events",
       predicate,
     }),
-    crawl: {
-      files: files.crawl.timelineEvents,
-      columns: CRAWL_TIMELINE_EVENT_LAKE_COLUMNS,
-    },
+    table: "timeline_events",
     columns: TIMELINE_EVENT_LAKE_COLUMNS,
     predicate,
     options,
@@ -529,10 +527,7 @@ export function buildTimelineEventParticipantsSource(
       dedupe: "timeline-event-participants",
       predicate,
     }),
-    crawl: {
-      files: files.crawl.timelineEventParticipants,
-      columns: CRAWL_TIMELINE_EVENT_PARTICIPANT_LAKE_COLUMNS,
-    },
+    table: "timeline_event_participants",
     columns: TIMELINE_EVENT_PARTICIPANT_LAKE_COLUMNS,
     predicate,
     options,

@@ -1,4 +1,11 @@
 import type { DuckDbColumnType } from "@scout-for-lol/data";
+import {
+  CRAWL_MATCH_LAKE_COLUMNS,
+  CRAWL_MATCH_TEAM_BAN_LAKE_COLUMNS,
+  CRAWL_MATCH_TEAM_LAKE_COLUMNS,
+  CRAWL_TIMELINE_EVENT_LAKE_COLUMNS,
+  CRAWL_TIMELINE_EVENT_PARTICIPANT_LAKE_COLUMNS,
+} from "#src/report-lake/crawl/crawl-lake-schema.ts";
 import { duckDbColumnsSpec } from "#src/report-lake/schema.ts";
 import {
   crawlFilePaths,
@@ -48,6 +55,29 @@ export type SourceOptions = {
   /** Add the `provenance` column ('tracked' | 'crawl'). */
   provenance?: boolean | undefined;
 };
+
+type Columns = Readonly<Record<string, DuckDbColumnType>>;
+
+/** The tables the crawl has too, and where. */
+const CRAWL_TABLES = {
+  matches: { files: "matches", columns: CRAWL_MATCH_LAKE_COLUMNS },
+  match_teams: { files: "matchTeams", columns: CRAWL_MATCH_TEAM_LAKE_COLUMNS },
+  match_team_bans: {
+    files: "matchTeamBans",
+    columns: CRAWL_MATCH_TEAM_BAN_LAKE_COLUMNS,
+  },
+  timeline_events: {
+    files: "timelineEvents",
+    columns: CRAWL_TIMELINE_EVENT_LAKE_COLUMNS,
+  },
+  timeline_event_participants: {
+    files: "timelineEventParticipants",
+    columns: CRAWL_TIMELINE_EVENT_PARTICIPANT_LAKE_COLUMNS,
+  },
+} as const satisfies Record<
+  string,
+  { files: keyof LakeFiles["crawl"]; columns: Columns }
+>;
 
 /** Every tracked match id, parquet and staging, for the crawl anti-join. */
 function trackedMatchKeys(files: LakeFiles): SqlFragment | undefined {
@@ -135,34 +165,48 @@ function crawlBranch(input: {
  * The tracked source for `options.population`, with the crawl branch and
  * `provenance` added as the options ask. Returns `tracked` unchanged for a
  * tracked read that does not ask for `provenance`.
+ *
+ * A read that passed a person's own games also gets those the main store
+ * lacks (`personal-union.ts`). They never mix with the crawl: one is for its
+ * owner only, and the other is open to everyone.
  */
 export function withPopulation(input: {
   files: LakeFiles;
   tracked: SqlFragment | undefined;
-  crawl: {
-    files: readonly CrawlFile[];
-    columns: Readonly<Record<string, DuckDbColumnType>>;
-  };
+  table: keyof typeof CRAWL_TABLES;
   columns: Readonly<Record<string, DuckDbColumnType>>;
   predicate: SqlFragment;
   options: SourceOptions;
 }): SqlFragment | undefined {
   const all = includesCrawl(input.options.population);
-  if (!all && input.options.provenance !== true) return input.tracked;
+  const { personal } = input.files;
+  if (all && personal !== undefined) {
+    throw new Error("A read of someone's saved games can't read the crawl too");
+  }
+  const tracked =
+    personal === undefined
+      ? input.tracked
+      : personal.addTo({
+          ...input,
+          trackedMatchIds: trackedMatchKeys(input.files),
+        });
+  if (!all && input.options.provenance !== true) return tracked;
+  const crawl = CRAWL_TABLES[input.table];
+  const crawlFiles = input.files.crawl[crawl.files];
   const branches: SqlFragment[] = [];
-  if (input.tracked !== undefined) {
+  if (tracked !== undefined) {
     branches.push({
-      sql: `SELECT *, 'tracked' AS provenance FROM (${input.tracked.sql})`,
-      params: input.tracked.params,
+      sql: `SELECT *, 'tracked' AS provenance FROM (${tracked.sql})`,
+      params: tracked.params,
     });
   }
-  if (all && input.crawl.files.length > 0) {
+  if (all && crawlFiles.length > 0) {
     branches.push(
       crawlBranch({
         files: input.files,
-        crawlFiles: input.crawl.files,
+        crawlFiles,
         columns: input.columns,
-        crawlColumns: input.crawl.columns,
+        crawlColumns: crawl.columns,
         predicate: input.predicate,
       }),
     );
