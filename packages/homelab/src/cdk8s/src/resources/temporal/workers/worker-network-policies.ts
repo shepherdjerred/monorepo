@@ -96,6 +96,7 @@ function endpointEgress(endpoint: {
 // `central-workflows` uses `temporal-central-workflows-netpol`.
 const FLAGS_CONSUMER_COMPONENTS = [
   "gateway",
+  "agent-worker",
   "home-worker",
   "reports-worker",
   "infra-worker",

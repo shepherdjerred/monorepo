@@ -141,6 +141,7 @@ describe("Temporal feature-flag boundary", () => {
         operator: "In",
         values: [
           "gateway",
+          "agent-worker",
           "home-worker",
           "reports-worker",
           "infra-worker",
