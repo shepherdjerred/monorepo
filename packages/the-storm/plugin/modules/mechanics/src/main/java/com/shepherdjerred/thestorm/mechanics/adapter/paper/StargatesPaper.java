@@ -7,13 +7,14 @@ import com.shepherdjerred.thestorm.mechanics.adapter.db.JooqStargateStore;
 import com.shepherdjerred.thestorm.mechanics.adapter.remote.FlagsStargatesGate;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
+import com.shepherdjerred.thestorm.mechanics.app.StargateRegistry;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateConfig;
 import com.shepherdjerred.thestorm.towns.app.TownMembership;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
 
@@ -144,33 +145,31 @@ public final class StargatesPaper {
     var liveMap =
         LiveMapPoints.start(
             context,
-            "thestorm-stargates",
-            MechanicsCopy.stargateMapLabel(),
+            LiveMapPoints.Layer.current("thestorm-stargates", MechanicsCopy.stargateMapLabel()),
+            LiveMapPoints.Layer.old("stargates", MechanicsCopy.stargateMapLabelOld()),
             () -> publicPoints(context, book, enabled.get()));
     return new StargatesPaper(portals, serverHub, rollout, enabled, liveMap);
   }
 
-  private static List<LiveMapPoints.Point> publicPoints(
+  private static LiveMapPoints.Places publicPoints(
       ModuleContext context, StargateBook book, boolean enabled) {
-    if (!enabled || !book.ready()) return List.of();
-    var registry = book.registry();
+    if (!enabled || !book.ready()) return new LiveMapPoints.Places(List.of(), List.of());
     var server = context.plugin().getServer();
-    var points = new ArrayList<LiveMapPoints.Point>();
-    for (var gate : registry.publicGates()) {
-      var world = server.getWorld(gate.worldId());
-      if (world != null) {
-        var sign = gate.sign();
-        points.add(
-            new LiveMapPoints.Point(
-                gate.id().toString(),
-                world.getName(),
-                sign.x() + 0.5,
-                sign.y() + 0.5,
-                sign.z() + 0.5,
-                gate.name()));
-      }
-    }
-    return points;
+    return LiveMapPoints.Places.split(
+        book.registry().publicGates(),
+        StargateRegistry::fromOlderMap,
+        gate ->
+            Optional.ofNullable(server.getWorld(gate.worldId()))
+                .map(world -> {
+                  var sign = gate.sign();
+                  return new LiveMapPoints.Point(
+                      gate.id().toString(),
+                      world.getName(),
+                      sign.x() + 0.5,
+                      sign.y() + 0.5,
+                      sign.z() + 0.5,
+                      gate.name());
+                }));
   }
 
   public void stop() {

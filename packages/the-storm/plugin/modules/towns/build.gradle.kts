@@ -25,6 +25,8 @@ dependencies {
   implementation(project(":shops"))
   // BlueMap is on the server; towns draw their claims on the web map.
   compileOnly(libs.findLibrary("bluemap-api").get())
+  testImplementation(libs.findLibrary("bluemap-api").get())
+  testImplementation(libs.findLibrary("mockito").get())
   compileOnly(libs.findLibrary("worldedit-bukkit").get())
   testImplementation(libs.findLibrary("worldedit-bukkit").get())
 }

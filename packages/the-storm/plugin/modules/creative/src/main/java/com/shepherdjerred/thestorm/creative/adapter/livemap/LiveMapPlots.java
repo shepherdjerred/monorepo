@@ -1,8 +1,10 @@
 package com.shepherdjerred.thestorm.creative.adapter.livemap;
 
 import com.flowpowered.math.vector.Vector2d;
+import com.shepherdjerred.thestorm.core.livemap.OldPlaces;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
+import com.shepherdjerred.thestorm.creative.domain.PlotId;
 import com.shepherdjerred.thestorm.creative.domain.PlotMarker;
 import de.bluecolored.bluemap.api.BlueMapAPI;
 import de.bluecolored.bluemap.api.BlueMapMap;
@@ -12,17 +14,19 @@ import de.bluecolored.bluemap.api.math.Color;
 import de.bluecolored.bluemap.api.math.Shape;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.bukkit.World;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A "Plots" marker set on the creative world's maps only. Survival maps are never asked for this
- * set. Empty cells are not passed in. Labels appear on interaction, not continuously on the map.
+ * "Plots" and "Old plots" marker sets on the creative world's maps only. Survival maps are never
+ * asked for these sets. Empty cells are not passed in. Labels appear on interaction, not
+ * continuously on the map.
  */
 public final class LiveMapPlots {
 
   private static final String SET_ID = "thestorm-plots";
-  private static final String SET_LABEL = CreativeCopy.mapSetLabel();
+  private static final String OLD_SET_ID = OldPlaces.PREFIX + "plots";
   private static final float MARKER_Y = 64;
   private static final Color LINE = new Color(0x4D, 0xCC, 0xC4, 1f);
   private static final Color FILL = new Color(0x4D, 0xCC, 0xC4, 0.25f);
@@ -49,32 +53,38 @@ public final class LiveMapPlots {
     }
   }
 
-  public void draw(List<PlotMarker> markers) {
-    BlueMapAPI.getInstance().ifPresent(api -> draw(api, markers));
+  /** Draws each plot in the old set when {@code old} says so, and in the current set otherwise. */
+  public void draw(List<PlotMarker> markers, Predicate<PlotId> old) {
+    BlueMapAPI.getInstance().ifPresent(api -> draw(api, markers, old));
   }
 
-  private void draw(BlueMapAPI api, List<PlotMarker> markers) {
+  private void draw(BlueMapAPI api, List<PlotMarker> markers, Predicate<PlotId> old) {
+    var current = MarkerSet.builder().label(CreativeCopy.mapSetLabel()).toggleable(true).build();
+    var older =
+        MarkerSet.builder()
+            .label(CreativeCopy.mapSetLabelOld())
+            .toggleable(true)
+            .defaultHidden(OldPlaces.hiddenByDefault())
+            .build();
+    for (var marker : markers) {
+      var id = marker.id().x() + "_" + marker.id().z();
+      (old.test(marker.id()) ? older : current).put(id, shape(marker));
+    }
     api.getWorld(world)
         .ifPresent(blue -> {
           for (var map : blue.getMaps()) {
-            replace(map, markers);
+            map.getMarkerSets().put(SET_ID, current);
+            replaceOld(map, older);
           }
         });
   }
 
-  private static void replace(BlueMapMap map, List<PlotMarker> markers) {
-    var set = markers(map);
-    set.getMarkers().clear();
-    for (var marker : markers) {
-      var id = marker.id().x() + "_" + marker.id().z();
-      set.put(id, shape(marker));
+  private static void replaceOld(BlueMapMap map, MarkerSet older) {
+    if (older.getMarkers().isEmpty()) {
+      map.getMarkerSets().remove(OLD_SET_ID);
+    } else {
+      map.getMarkerSets().put(OLD_SET_ID, older);
     }
-  }
-
-  private static MarkerSet markers(BlueMapMap map) {
-    return map.getMarkerSets()
-        .computeIfAbsent(
-            SET_ID, id -> MarkerSet.builder().label(SET_LABEL).toggleable(true).build());
   }
 
   private static ShapeMarker shape(PlotMarker marker) {

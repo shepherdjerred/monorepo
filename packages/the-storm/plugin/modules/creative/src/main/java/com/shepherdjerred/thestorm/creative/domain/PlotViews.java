@@ -11,6 +11,19 @@ public final class PlotViews {
 
   private PlotViews() {}
 
+  /**
+   * Whether {@code view} is a plot kept from an older map: one staff hold because nobody is
+   * identified as its owner, or one its owner in the catalog still holds from back then. Claiming
+   * it again, or assigning it to someone else, makes it current.
+   */
+  public static boolean fromOlderMap(PlotView view, Optional<RecoveredPlot> catalog) {
+    if (view.staffHeld()) {
+      return true;
+    }
+    var catalogOwner = catalog.flatMap(RecoveredPlot::ownerId);
+    return catalogOwner.isPresent() && catalogOwner.equals(view.owner()) && !view.countsTowardCap();
+  }
+
   public static PlotView resolve(
       PlotId id, Optional<RecoveredPlot> catalog, Optional<StoredClaim> stored) {
     var catalogOwner = catalog.flatMap(RecoveredPlot::ownerId);

@@ -6,6 +6,11 @@ public enum ParcelKind {
   PERMANENT_SHOP,
   RENTAL_SHOP;
 
+  /** Rentals are let in the current world; every other holding was built before it. */
+  public boolean fromOlderMap() {
+    return this != RENTAL_SHOP;
+  }
+
   public boolean isShop() {
     return this == PERMANENT_SHOP || this == RENTAL_SHOP;
   }
