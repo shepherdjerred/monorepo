@@ -9,6 +9,10 @@
  */
 
 import { githubGet } from "@shepherdjerred/code-review/github-request";
+import {
+  GITHUB_API_URL,
+  parseGitHubNextLink,
+} from "@shepherdjerred/ops-clients/github/api.ts";
 import { z } from "zod";
 import { sanitizeText } from "#lib/ci/redaction.ts";
 import { requiredCredentialsFor } from "#lib/credential-commands.ts";
@@ -17,8 +21,6 @@ import {
   buildPassthroughInvocation,
   lookupExecutable,
 } from "#lib/passthrough.ts";
-
-const GITHUB_API = "https://api.github.com";
 
 /**
  * Status context posted by Temporal's PR code-review workflow.
@@ -62,12 +64,7 @@ export type GateStatus = {
 
 /** The `rel="next"` URL of a GitHub `Link` header, or null on the last page. */
 export function nextPageUrl(link: string | null): string | null {
-  if (link === null) return null;
-  for (const part of link.split(",")) {
-    const match = /<([^>]+)>\s*;\s*rel="next"/u.exec(part);
-    if (match?.[1] !== undefined) return match[1];
-  }
-  return null;
+  return parseGitHubNextLink(link) ?? null;
 }
 
 /**
@@ -87,7 +84,7 @@ export async function gateStatusFor(input: {
 }): Promise<GateStatus | null> {
   const context = input.context ?? CODE_REVIEW_GATE_CONTEXT;
   let url: string | null =
-    `${GITHUB_API}/repos/${input.repo}/commits/${input.ref}/status?per_page=100`;
+    `${GITHUB_API_URL}/repos/${input.repo}/commits/${input.ref}/status?per_page=100`;
   while (url !== null) {
     const response = await githubGet(url, { token: input.token });
     if (!response.ok) {

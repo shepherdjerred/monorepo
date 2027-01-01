@@ -1,5 +1,10 @@
 import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
+import {
+  GITHUB_API_URL,
+  githubApiHeaders,
+  githubRestFetch,
+} from "@shepherdjerred/ops-clients/github/api.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import type {
   DependencyChange,
@@ -56,20 +61,33 @@ export type ReleaseNotesResult = {
   missing: MissingReleaseNote[];
 };
 
-async function fetchWithTimeout(
-  url: string,
-  init: RequestInit = {},
-): Promise<Response> {
-  return fetch(url, { ...init, signal: AbortSignal.timeout(10_000) });
+function failedAttempt(
+  source: ReleaseNoteAttempt["source"],
+  url: string | undefined,
+  error: unknown,
+): { attempt: ReleaseNoteAttempt; note: undefined } {
+  return {
+    attempt: {
+      source,
+      url,
+      outcome: "failed",
+      detail: error instanceof Error ? error.message : String(error),
+    },
+    note: undefined,
+  };
 }
 
 async function mergedPrAttempt(
   change: DependencyChange,
   headers: Record<string, string>,
 ): Promise<{ attempt: ReleaseNoteAttempt; note: ReleaseNote | undefined }> {
-  const url = `https://api.github.com/repos/${REPO_SLUG}/commits/${change.commitSha}/pulls`;
+  const url = `${GITHUB_API_URL}/repos/${REPO_SLUG}/commits/${change.commitSha}/pulls`;
   try {
-    const response = await fetchWithTimeout(url, { headers });
+    const response = await githubRestFetch({
+      path: url,
+      headers,
+      timeoutMs: 10_000,
+    });
     if (!response.ok) {
       return {
         attempt: {
@@ -112,15 +130,7 @@ async function mergedPrAttempt(
       },
     };
   } catch (error) {
-    return {
-      attempt: {
-        source: "merged-pr",
-        url,
-        outcome: "failed",
-        detail: error instanceof Error ? error.message : String(error),
-      },
-      note: undefined,
-    };
+    return failedAttempt("merged-pr", url, error);
   }
 }
 
@@ -146,9 +156,13 @@ async function githubReleaseAttempt(
     version.startsWith("v") ? version.slice(1) : `v${version}`,
   ];
   for (const tag of tags) {
-    const url = `https://api.github.com/repos/${repository}/releases/tags/${encodeURIComponent(tag)}`;
+    const url = `${GITHUB_API_URL}/repos/${repository}/releases/tags/${encodeURIComponent(tag)}`;
     try {
-      const response = await fetchWithTimeout(url, { headers });
+      const response = await githubRestFetch({
+        path: url,
+        headers,
+        timeoutMs: 10_000,
+      });
       if (!response.ok) continue;
       const release = GithubReleaseSchema.parse(await response.json());
       const notes = dependencyNoteText(release.body);
@@ -170,15 +184,7 @@ async function githubReleaseAttempt(
         };
       }
     } catch (error) {
-      return {
-        attempt: {
-          source: "github-release",
-          url,
-          outcome: "failed",
-          detail: error instanceof Error ? error.message : String(error),
-        },
-        note: undefined,
-      };
+      return failedAttempt("github-release", url, error);
     }
   }
   return {
@@ -211,7 +217,7 @@ async function helmIndexAttempt(
     };
   }
   try {
-    const response = await fetchWithTimeout(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!response.ok) {
       return {
         attempt: {
@@ -259,15 +265,7 @@ async function helmIndexAttempt(
           },
         };
   } catch (error) {
-    return {
-      attempt: {
-        source: "helm-index",
-        url,
-        outcome: "failed",
-        detail: error instanceof Error ? error.message : String(error),
-      },
-      note: undefined,
-    };
+    return failedAttempt("helm-index", url, error);
   }
 }
 
@@ -363,11 +361,7 @@ export async function fetchDependencyReleaseNotes(
 ): Promise<ReleaseNotesResult> {
   if (changes.length === 0) return { notes: [], missing: [] };
   const { token } = await createGitHubAppInstallationToken();
-  const headers = {
-    Accept: "application/vnd.github+json",
-    Authorization: `Bearer ${token}`,
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
+  const headers = githubApiHeaders(token);
   const notes: ReleaseNote[] = [];
   const missing: MissingReleaseNote[] = [];
   for (const [index, change] of changes.entries()) {

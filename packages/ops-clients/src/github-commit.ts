@@ -1,8 +1,6 @@
 import { z } from "zod";
-import { bearer, type Fetch } from "@shepherdjerred/ops-clients/http.ts";
-import { postGraphql } from "@shepherdjerred/ops-clients/graphql.ts";
-
-const GITHUB_GRAPHQL_URL = "https://api.github.com/graphql";
+import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
+import { githubGraphql } from "@shepherdjerred/ops-clients/github/api.ts";
 
 const COMMIT_CONTEXT = `
 query CommitContext($owner: String!, $name: String!, $oid: GitObjectID!) {
@@ -77,14 +75,12 @@ export async function fetchCommitContext(options: {
   token: string;
   fetch?: Fetch;
 }): Promise<CommitContext> {
-  const data = await postGraphql(
-    options.fetch ?? fetch,
+  const data = await githubGraphql(
     {
-      upstream: "github",
-      url: GITHUB_GRAPHQL_URL,
-      headers: bearer(options.token),
+      token: options.token,
       query: COMMIT_CONTEXT,
       variables: { owner: options.owner, name: options.name, oid: options.oid },
+      fetch: options.fetch,
     },
     CommitContextSchema,
   );

@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { githubRestFetch } from "@shepherdjerred/ops-clients/github/api.ts";
 import type {
   DependencyChange,
   ReleaseNote,
@@ -65,13 +66,14 @@ export async function internalBuildAttempt(
       previous === undefined
         ? `${SOURCE}/commit/${revision}`
         : `${SOURCE}/compare/${previous}...${revision}`;
-    const apiUrl =
+    const apiPath =
       previous === undefined
-        ? `https://api.github.com/repos/shepherdjerred/monorepo/commits/${revision}`
-        : `https://api.github.com/repos/shepherdjerred/monorepo/compare/${previous}...${revision}`;
-    const response = await fetch(apiUrl, {
+        ? `/repos/shepherdjerred/monorepo/commits/${revision}`
+        : `/repos/shepherdjerred/monorepo/compare/${previous}...${revision}`;
+    const response = await githubRestFetch({
+      path: apiPath,
       headers,
-      signal: AbortSignal.timeout(10_000),
+      timeoutMs: 10_000,
     });
     if (!response.ok)
       throw new Error(

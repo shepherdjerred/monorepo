@@ -1,4 +1,5 @@
-import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
+import { githubRawRepoFile } from "@shepherdjerred/ops-clients/github/api.ts";
+import { UpstreamError, type Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import { z } from "zod";
 import { parseRepoUrlToOwnerRepo } from "./registry-resolver.ts";
 import {
@@ -280,16 +281,21 @@ async function fetchRepoRawFile(input: {
   readonly token: string;
   readonly fetchImpl: Fetch;
 }): Promise<string | undefined> {
-  const url = `https://api.github.com/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.name)}/contents/${input.path}?ref=${encodeURIComponent(input.ref)}`;
-  const response = await input.fetchImpl(url, {
-    headers: {
-      Accept: "application/vnd.github.raw+json",
-      Authorization: `Bearer ${input.token}`,
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-    signal: AbortSignal.timeout(15_000),
-  });
-  return response.ok ? await response.text() : undefined;
+  try {
+    return await githubRawRepoFile({
+      owner: input.owner,
+      name: input.name,
+      path: input.path,
+      ref: input.ref,
+      token: input.token,
+      fetch: input.fetchImpl,
+    });
+  } catch (error) {
+    if (error instanceof UpstreamError) {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 export async function fetchMainRepoManifests(input: {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { githubGraphql } from "@shepherdjerred/ops-clients/github/api.ts";
 import {
   isProviderAuthor,
   PROVIDERS,
@@ -56,6 +57,20 @@ export function providerFor(author: string | null): string | null {
   );
 }
 
+const ReviewThreadsResponseSchema = z.object({
+  repository: z.object({
+    pullRequest: z.object({
+      reviewThreads: z.object({
+        pageInfo: z.object({
+          hasNextPage: z.boolean(),
+          endCursor: z.string().nullable(),
+        }),
+        nodes: z.array(ThreadSchema),
+      }),
+    }),
+  }),
+});
+
 export async function threadsFor(
   github: GitHubClient,
   number: number,
@@ -64,47 +79,19 @@ export async function threadsFor(
   const threads: Thread[] = [];
   let cursor: string | null = null;
   for (;;) {
-    const response = await fetch("https://api.github.com/graphql", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${github.token}`,
-        "Content-Type": "application/json",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(30_000),
-      body: JSON.stringify({
-        query:
-          "query($owner:String!,$name:String!,$number:Int!,$cursor:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$cursor){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated path line comments(first:1){nodes{databaseId body url author{login}}}}}}}}",
-        variables: { owner, name, number, cursor },
-      }),
-    });
-    if (!response.ok)
-      throw new Error(
-        `GitHub review threads failed (${String(response.status)})`,
+    const data: z.infer<typeof ReviewThreadsResponseSchema> =
+      await githubGraphql(
+        {
+          token: github.token,
+          query:
+            "query($owner:String!,$name:String!,$number:Int!,$cursor:String){repository(owner:$owner,name:$name){pullRequest(number:$number){reviewThreads(first:100,after:$cursor){pageInfo{hasNextPage endCursor} nodes{id isResolved isOutdated path line comments(first:1){nodes{databaseId body url author{login}}}}}}}}",
+          variables: { owner, name, number, cursor },
+          timeoutMs: 30_000,
+          redirect: "error",
+        },
+        ReviewThreadsResponseSchema,
       );
-    const result = z
-      .object({
-        errors: z.array(z.unknown()).optional(),
-        data: z
-          .object({
-            repository: z.object({
-              pullRequest: z.object({
-                reviewThreads: z.object({
-                  pageInfo: z.object({
-                    hasNextPage: z.boolean(),
-                    endCursor: z.string().nullable(),
-                  }),
-                  nodes: z.array(ThreadSchema),
-                }),
-              }),
-            }),
-          })
-          .optional(),
-      })
-      .parse(await response.json());
-    if (result.errors !== undefined || result.data === undefined)
-      throw new Error("GitHub did not return review threads");
-    const connection = result.data.repository.pullRequest.reviewThreads;
+    const connection = data.repository.pullRequest.reviewThreads;
     threads.push(...connection.nodes);
     if (!connection.pageInfo.hasNextPage) return threads;
     if (connection.pageInfo.endCursor === null)
