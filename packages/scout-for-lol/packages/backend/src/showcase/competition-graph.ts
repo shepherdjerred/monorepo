@@ -12,6 +12,7 @@ import type { PlayerAnonymizer } from "#src/showcase/anonymize.ts";
 import type { ShowcaseEntry } from "#src/showcase/manifest.ts";
 import { readS3Json } from "#src/showcase/s3.ts";
 import {
+  encodeShowcaseWebp,
   safeFileName,
   type GenerateEntryContext,
   type GeneratedImage,
@@ -146,10 +147,10 @@ export async function generateCompetitionGraph(
           snapshots,
           anonymizePlayer: ctx.anonymizePlayer,
         });
-  const bytes = await competitionChartToImage(props);
+  const pngBytes = await competitionChartToImage(props);
   return {
-    fileName: safeFileName(entry.id, "png"),
-    bytes,
+    fileName: safeFileName(entry.id, "webp"),
+    bytes: await encodeShowcaseWebp(pngBytes),
     sourceKeys: entry.snapshotKeys,
   };
 }

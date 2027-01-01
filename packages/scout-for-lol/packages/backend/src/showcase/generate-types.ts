@@ -1,4 +1,5 @@
 import type { S3Client } from "@aws-sdk/client-s3";
+import sharp from "sharp";
 import type { PlayerAnonymizer } from "./anonymize.ts";
 
 /** Shared context for generating a single showcase entry's image. */
@@ -21,6 +22,18 @@ export type GeneratedImage = {
   bytes: Uint8Array;
   sourceKeys: string[];
 };
+
+export const SHOWCASE_WEBP_OPTIONS = {
+  quality: 85,
+  effort: 6,
+} as const;
+
+export async function encodeShowcaseWebp(
+  bytes: Uint8Array,
+): Promise<Uint8Array> {
+  const encoded = await sharp(bytes).webp(SHOWCASE_WEBP_OPTIONS).toBuffer();
+  return new Uint8Array(encoded.buffer, encoded.byteOffset, encoded.byteLength);
+}
 
 export function safeFileName(id: string, extension: "png" | "webp"): string {
   const normalized = id.replaceAll(/[^a-z0-9-]/g, "-");

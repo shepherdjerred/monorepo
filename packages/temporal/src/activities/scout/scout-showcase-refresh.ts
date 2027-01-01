@@ -29,11 +29,11 @@ const MAIN_BRANCH = "main";
 const SCOUT_ROOT = "packages/scout-for-lol";
 const BACKEND_ROOT = `${SCOUT_ROOT}/packages/backend`;
 const MANIFEST_PATH = `${SCOUT_ROOT}/showcase/marketing-showcase.manifest.json`;
-const PNG_OUT_DIR = `${SCOUT_ROOT}/packages/frontend/public/generated/scout-showcase`;
+const SHOWCASE_OUT_DIR = `${SCOUT_ROOT}/packages/frontend/public/generated/scout-showcase`;
 export const SHOWCASE_ASSET_INDEX_PATH = `${SCOUT_ROOT}/packages/frontend/src/data/generated/scout-showcase-assets.json`;
 const BUCKET = "scout-prod";
 // The ONLY paths this job is allowed to stage.
-const GENERATED_PATHS = [PNG_OUT_DIR, SHOWCASE_ASSET_INDEX_PATH];
+const GENERATED_PATHS = [SHOWCASE_OUT_DIR, SHOWCASE_ASSET_INDEX_PATH];
 
 const ShowcasePrListSchema = z.array(
   OpenPrListItemSchema.extend({
@@ -172,7 +172,7 @@ export type ScoutShowcaseRefreshActivities =
 
 export const scoutShowcaseRefreshActivities = {
   /**
-   * Regenerate the committed marketing showcase assets (PNGs + asset index)
+   * Regenerate the committed marketing showcase assets (WebP images + asset index)
    * from the curated manifest against the scout-prod bucket and, if they
    * drifted beyond visual noise and the generatedAt timestamp — and the exact
    * diff has not already been opened or declined — open a PR. Deterministic
@@ -225,7 +225,7 @@ export const scoutShowcaseRefreshActivities = {
                 "--manifest",
                 `${repoDir}/${MANIFEST_PATH}`,
                 "--out",
-                `${repoDir}/${PNG_OUT_DIR}`,
+                `${repoDir}/${SHOWCASE_OUT_DIR}`,
                 "--asset-index",
                 `${repoDir}/${SHOWCASE_ASSET_INDEX_PATH}`,
                 "--bucket",
@@ -323,7 +323,7 @@ export const scoutShowcaseRefreshActivities = {
               "Automated marketing-showcase refresh from Temporal",
               "(`scout-showcase-refresh-weekly`).",
               "",
-              "Regenerated the committed showcase PNGs + asset index from the",
+              "Regenerated the committed showcase WebP assets + asset index from the",
               "curated manifest against the scout-prod bucket — usually after a",
               "report-renderer change or a manifest re-curation. Review the image",
               "diffs visually before merging.",
