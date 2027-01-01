@@ -31,10 +31,10 @@ import {
  * Legacy media web/API ports exposed via Tailscale Ingress (and probed by
  * blackbox-exporter): Bazarr (6767), Tautulli (8181), Plex (32400), Radarr
  * (7878), Seerr (5055), qBittorrent/Streambot Web (8080), Sonarr (8989),
- * Prowlarr (9696), Maintainerr (6246).
+ * Prowlarr (9696). Maintainerr has dedicated ingress rules.
  */
 const MEDIA_TAILSCALE_PORTS = [
-  6767, 8181, 32_400, 7878, 5055, 8080, 8989, 9696, 6246,
+  6767, 8181, 32_400, 7878, 5055, 8080, 8989, 9696,
 ] as const;
 
 /** Public media endpoints routed through Cloudflare Tunnel (Plex, Seerr, Streambot Web). */
@@ -116,6 +116,9 @@ export async function createMediaChart(app: App) {
       podSelector: {
         matchExpressions: [
           { key: MEDIA_APPLICATION_LABEL, operator: "DoesNotExist" },
+          // Ingress policies add together. Keep the shared namespace grant
+          // away from the proxy-only and worker-only listeners.
+          { key: "app", operator: "NotIn", values: ["maintainerr"] },
           {
             key: "cluster-name",
             operator: "NotIn",

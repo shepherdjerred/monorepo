@@ -599,6 +599,15 @@
         {
           "name": "chart:media",
           "producer": "first-party"
+        },
+        {
+          "name": "image:caddy-s3proxy",
+          "producer": "reference",
+          "source": {
+            "service": "static-site-proxy",
+            "component": "image:caddy-s3proxy",
+            "mode": "pinned"
+          }
         }
       ],
       "ops": {
@@ -3877,7 +3886,7 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "streambot/prod/11",
+      "recipeRevisionId": "streambot/prod/12",
       "configurationRevisionId": "streambot/prod/1"
     },
     {

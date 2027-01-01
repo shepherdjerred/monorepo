@@ -11,6 +11,10 @@ export const THIRD_PARTY_CONTAINERS: ReadonlyMap<string, string> = new Map([
   ["arcade/arcade-edge/caddy", "Caddy"],
   ["buildkitd/buildkitd/buildkitd", "BuildKit"],
   [
+    "media/media-maintainerr/authenticated-gateway",
+    "Caddy in front of the Maintainerr UI and API",
+  ],
+  [
     "prometheus/nvme-metrics-collector/nvme-metrics-collector",
     "nvme-cli shell textfile collector",
   ],

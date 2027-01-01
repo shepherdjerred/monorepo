@@ -183,23 +183,31 @@ export function probePortsNotAdmitted(fleet: Fleet): string[] {
   return fleet.backendProbes.flatMap((probe) => {
     const sources = probeSources(fleet, probe);
     const closed = new Set<string>();
-    for (const { pods, port } of servicePortTargets(fleet, probe)) {
-      const destination = pods ?? podsLabelled(probe.namespace);
-      const policies = policiesSelecting(fleet, "Ingress", destination);
-      if (policies.length === 0) continue;
-      for (const source of sources) {
+    for (const source of sources) {
+      // A header-trusting gateway may give the prober its own listener.
+      // Independently prove both paths against their actual Service targets.
+      const servicePort =
+        source.name === "prometheus"
+          ? (probe.probePort ?? probe.port)
+          : probe.port;
+      for (const { pods, port } of servicePortTargets(fleet, {
+        ...probe,
+        port: servicePort,
+      })) {
+        const destination = pods ?? podsLabelled(probe.namespace);
+        const policies = policiesSelecting(fleet, "Ingress", destination);
+        if (policies.length === 0) continue;
         const connection = {
           peer: source.pods,
           port: { protocol: "TCP", port, endPort: undefined },
           destination,
         };
         if (!policiesAllow(policies, "Ingress", connection))
-          closed.add(source.name);
+          closed.add(
+            `${probe.namespace}/${probe.serviceName}:${String(servicePort)} from ${source.name}`,
+          );
       }
     }
-    return [...closed].map(
-      (source) =>
-        `${probe.namespace}/${probe.serviceName}:${String(probe.port)} from ${source}`,
-    );
+    return [...closed];
   });
 }

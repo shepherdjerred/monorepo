@@ -1,5 +1,5 @@
 {
-  "id": "streambot/prod/11",
+  "id": "streambot/prod/12",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -28,6 +28,10 @@
     },
     "chartComponent": "chart:media",
     "artifactParameters": {
+      "delivery.dependencies.caddy-s3proxy": {
+        "component": "image:caddy-s3proxy",
+        "format": "reference"
+      },
       "delivery.images.streambot": {
         "component": "image:streambot",
         "format": "reference"
