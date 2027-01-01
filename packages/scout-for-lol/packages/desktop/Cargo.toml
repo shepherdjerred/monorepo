@@ -27,7 +27,7 @@ chrono = { version = "0.4.42", default-features = false, features = [
   "serde",
 ] }
 directories = "6.0.0"
-eframe = { version = "0.37.0", default-features = false, features = [
+eframe = { version = "0.38.0", default-features = false, features = [
   "accesskit",
   "default_fonts",
   "glow",
@@ -35,7 +35,7 @@ eframe = { version = "0.37.0", default-features = false, features = [
   "wayland",
   "x11",
 ] }
-egui = "0.37.0"
+egui = "0.38.0"
 fastrand = "2.5.0"
 flate2 = "1.1.11"
 futures-util = "0.3.31"
