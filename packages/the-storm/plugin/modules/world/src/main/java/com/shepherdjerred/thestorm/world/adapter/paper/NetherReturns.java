@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.world.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.world.NetherOrigins;
+import com.shepherdjerred.thestorm.core.world.WorldEntry;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
 import com.shepherdjerred.thestorm.world.domain.WorldCopy;
 import io.papermc.paper.event.entity.EntityPortalReadyEvent;
@@ -35,15 +36,17 @@ public final class NetherReturns implements Listener {
   private static final NamespacedKey OVERWORLD = NamespacedKey.minecraft("overworld");
   private final WildWorlds worlds;
   private final WorldTime time;
+  private final WorldEntry entry;
 
   /** The survival overworld each player's latest vanilla teleport started in. */
   private final Map<UUID, Crossing> crossings = new HashMap<>();
 
   private record Crossing(String world, TeleportCause cause) {}
 
-  public NetherReturns(WildWorlds worlds, WorldTime time) {
+  public NetherReturns(WildWorlds worlds, WorldTime time, WorldEntry entry) {
     this.worlds = worlds;
     this.time = time;
+    this.entry = entry;
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -119,6 +122,7 @@ public final class NetherReturns implements Listener {
             .map(world -> world.name())
             .filter(linked::contains)
             .filter(name -> entity.getServer().getWorld(name) != null)
+            .filter(name -> admits(traveller, name))
             .toList();
     if (!destination.isEmpty()) {
       var selected = destination.contains(preferred) ? preferred : destination.getFirst();
@@ -133,7 +137,13 @@ public final class NetherReturns implements Listener {
       traveller.sendMessage(Component.text(WorldCopy.netherReturnUnavailable()));
       return;
     }
-    event.setTargetWorld(playerWorld.orElseThrow());
+    // A world this player may no longer enter leaves the portal's own overworld in place.
+    var world = playerWorld.orElseThrow();
+    if (admits(traveller, world.getName())) event.setTargetWorld(world);
+  }
+
+  private boolean admits(@Nullable Player traveller, String world) {
+    return traveller == null || entry.refusal(traveller.getName(), world).isEmpty();
   }
 
   private String returnWorld(Player player) {

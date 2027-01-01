@@ -1,0 +1,5 @@
+# Human-visible copy for the skylands module.
+label: "Skylands"
+
+entry:
+  rebuilding: "Skylands is being rebuilt. It will open again soon."

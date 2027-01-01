@@ -85,7 +85,7 @@ definitions:
   achievement_archivist_name: "Archivist"
   achievement_archivist_hint: "Collect all 20 field notes"
   achievement_explorer_name: "Explorer"
-  achievement_explorer_hint: "Visit all four survival worlds"
+  achievement_explorer_hint: "Visit all three open survival worlds"
   achievement_wayfarer_name: "Wayfarer"
   achievement_wayfarer_hint: "Complete 50 Stargate journeys"
   achievement_barterer_name: "Barterer"

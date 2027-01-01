@@ -29,7 +29,7 @@ Round border, radius 12,000 blocks: the edge of the restored map.
 
 ## Skylands
 
-Floating islands above the void, with modern biomes. Reach its spawn from `/worlds`, or find a random spot with `/rtp skylands`. Falling off an island is a long way down.
+Skylands is closed while it is being rebuilt. The World Gate and `/worlds` still list it, and it will open again soon.
 
 ![A grassy Skylands island beside smaller islands floating over the void.](/media/skylands/original.webp)
 

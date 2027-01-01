@@ -296,6 +296,13 @@ export const flagValueSchemas = {
   "delivery-artifact-retention-max-delete-bytes": variantNumber(
     z.number().int().min(1).max(1_000_000_000_000),
   ),
+  // Who may enter Skylands (`the-storm/plugin/modules/skylands`).
+  "the-storm-skylands-access": variantJson(
+    z.strictObject({
+      open: z.boolean(),
+      players: z.array(z.string().trim().min(1)),
+    }),
+  ),
   "the-storm-promotion-settings": variantJson(PromotionSettingsSchema),
   "the-storm-reddit-outreach-settings": variantJson(
     RedditOutreachSettingsSchema,

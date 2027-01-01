@@ -9,6 +9,24 @@ export function isCredentiallessFlagsRequest(request: Request): boolean {
   return request.headers.get("authorization") === null;
 }
 
+/** The deployment's variant flags: Skylands is open to every test player. */
+export async function flagsSnapshot(): Promise<Response> {
+  return Response.json(
+    {
+      deployment: "minecraft/tsmc",
+      revision: 1,
+      flags: [
+        {
+          type: "variant",
+          key: "the-storm-skylands-access",
+          value: JSON.stringify({ open: true, players: [] }),
+        },
+      ],
+    },
+    { headers: { ETag: '"1"' } },
+  );
+}
+
 /** Enable the server-scoped Stargate flag only in disposable acceptance servers. */
 export function stargatesEvaluation(
   body: unknown,

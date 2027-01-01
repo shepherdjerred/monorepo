@@ -5,7 +5,7 @@
       "id": "minecraft:filled_map"
     },
     "title": "Explorer",
-    "description": "Visit all four survival worlds.",
+    "description": "Visit all three open survival worlds.",
     "frame": "task",
     "show_toast": true,
     "announce_to_chat": true

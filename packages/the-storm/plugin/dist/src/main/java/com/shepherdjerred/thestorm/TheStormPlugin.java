@@ -64,6 +64,7 @@ public final class TheStormPlugin extends JavaPlugin {
   private @Nullable Hud hud;
   private @Nullable StormErrors errors;
   private com.shepherdjerred.thestorm.core.expansion.@Nullable ManagedGameplay gameplay;
+  private com.shepherdjerred.thestorm.core.flags.@Nullable FlagSnapshots flagSnapshots;
 
   /**
    * Enables The Storm or stops the server. Once modules replace third-party plugins (land
@@ -140,6 +141,9 @@ public final class TheStormPlugin extends JavaPlugin {
     services.provide(ChunkTickets.class, new ChunkTickets(this));
     services.provide(SealedWorlds.class, new SealedWorlds());
     services.provide(WorldExits.class, new WorldExits());
+    services.provide(
+        com.shepherdjerred.thestorm.core.world.WorldEntry.class,
+        new com.shepherdjerred.thestorm.core.world.WorldEntry());
     var metrics = new com.shepherdjerred.thestorm.core.metrics.GameMetrics();
     services.provide(com.shepherdjerred.thestorm.core.metrics.GameMetrics.class, metrics);
     services.provide(
@@ -210,6 +214,12 @@ public final class TheStormPlugin extends JavaPlugin {
         com.shepherdjerred.thestorm.core.expansion.ManagedGameplay.remote(
             requiredEnvironment("FLAGS_URL"), requiredEnvironment("FLAGS_DEPLOYMENT"), metrics);
     gameplay = rollout;
+    var snapshots =
+        new com.shepherdjerred.thestorm.core.flags.FlagSnapshots(
+            java.net.URI.create(requiredEnvironment("FLAGS_URL")),
+            requiredEnvironment("FLAGS_DEPLOYMENT"));
+    flagSnapshots = snapshots;
+    services.provide(com.shepherdjerred.thestorm.core.flags.FlagSnapshots.class, snapshots);
     services.provide(com.shepherdjerred.thestorm.core.expansion.ManagedGameplay.class, rollout);
     services.provide(
         com.shepherdjerred.thestorm.core.expansion.ExpansionSettings.class,
@@ -253,6 +263,10 @@ public final class TheStormPlugin extends JavaPlugin {
     if (gameplay != null) {
       gameplay.close();
       gameplay = null;
+    }
+    if (flagSnapshots != null) {
+      flagSnapshots.close();
+      flagSnapshots = null;
     }
     if (compute != null) {
       compute.close();

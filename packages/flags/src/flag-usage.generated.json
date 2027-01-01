@@ -2967,6 +2967,20 @@
         "count": 1
       }
     ],
+    "the-storm-skylands-access": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/skylands/src/main/java/com/shepherdjerred/thestorm/skylands/adapter/remote/FlagsSkylandsAccess.java",
+        "kind": "java",
+        "count": 1
+      },
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/scripts/check-managed-flags.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
     "the-storm-skylands-launch-enabled": [
       {
         "package": "@shepherdjerred/the-storm",

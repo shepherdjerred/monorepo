@@ -4,6 +4,7 @@ import { BeginnerFlags } from "./beginner-flags.ts";
 import { moderate } from "./brain/moderation.ts";
 import {
   expansionEvaluation,
+  flagsSnapshot,
   isCredentiallessFlagsRequest,
   type RwfFeature,
   rwfFeatureFlags,
@@ -360,6 +361,8 @@ export function startFakeBrain(token: string, port = 0): FakeBrain {
   const beginners = new BeginnerFlags();
   const testControls: typeof controls = {
     ...controls,
+    "/v1/__control/analytics": async () => Response.json(state.analytics),
+    "/v1/deployments/minecraft/tsmc/snapshot": flagsSnapshot,
     "/v1/__control/beginners": (request: Request) => beginners.control(request),
   };
   const server = Bun.serve({
@@ -376,12 +379,6 @@ export function startFakeBrain(token: string, port = 0): FakeBrain {
           .parse(await request.json());
         state.analytics.push(...batch.batch);
         return Response.json({ status: 1 });
-      }
-      if (
-        url.pathname === "/v1/__control/analytics" &&
-        request.method === "GET"
-      ) {
-        return Response.json(state.analytics);
       }
       if (url.pathname === "/v1/evaluate" && request.method === "POST") {
         return (

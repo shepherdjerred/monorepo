@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.world;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.world.WorldEntry;
 import com.shepherdjerred.thestorm.world.adapter.livemap.LiveMapBorders;
 import com.shepherdjerred.thestorm.world.adapter.paper.AmbientBarks;
 import com.shepherdjerred.thestorm.world.adapter.paper.EmptyServerArrival;
@@ -45,7 +46,9 @@ public final class WorldModule implements StormModule {
         .plugin()
         .getServer()
         .getPluginManager()
-        .registerEvents(new NetherReturns(worlds, worldTime), context.plugin());
+        .registerEvents(
+            new NetherReturns(worlds, worldTime, context.services().require(WorldEntry.class)),
+            context.plugin());
     context
         .plugin()
         .getServer()
