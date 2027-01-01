@@ -1,7 +1,7 @@
 {
   "schema": "ci-image-pin-state/v1",
-  "buildNumber": 1032028,
-  "sourceCommit": "711f47a5593047f37924b31e7a0b4ce8af6bc935",
-  "sourceFingerprint": "sha256:0eb07dc71a220730be07f9308c3251419b6fc30985305e831b630b64bdcecdab",
-  "digest": "sha256:9fd68a5bd096f21771d2d4baf069d6baad86ed5e9a2d605b76d2fe21a3ae535f"
+  "buildNumber": 1034592,
+  "sourceCommit": "4683dbb13b0fb8abbd2715d531c3a35bf6a21e63",
+  "sourceFingerprint": "sha256:9b2772285b2cbce53d2975d91506c63c1f550087c32810841fd81180dbdf4c06",
+  "digest": "sha256:b0e1b204e1dcd4532db12c643666a101b4896106da6ce553cfb68edd1938d38b"
 }
