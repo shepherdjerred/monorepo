@@ -26,10 +26,10 @@ junit.xml
 !packages/data/src/tips/generated/
 !packages/frontend/public/generated/
 !packages/frontend/public/generated/scout-showcase/
-!packages/frontend/public/generated/scout-showcase/*.png
+!packages/frontend/public/generated/scout-showcase/*.webp
 !packages/frontend/src/data/generated/
 !packages/frontend/src/data/generated/scout-showcase-assets.json
-# Derived from the committed showcase PNGs by
+# Derived from the committed showcase WebP assets by
 # packages/frontend/scripts/optimize-showcase-images.ts on every dev/build.
 packages/frontend/public/generated/scout-showcase/optimized/
 packages/frontend/src/data/generated/scout-showcase-variants.json
