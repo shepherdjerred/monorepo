@@ -140,6 +140,9 @@ test("sorting, paging and searching are kept in the address", async () => {
   await userEvent.fill(page.getByLabelText("Name"), "zed");
   await expect.poll(() => router.state.location.href).toBe("/players?q=zed");
   await expect.element(page.getByText("No players match.")).toBeVisible();
+  await userEvent.click(page.getByText("Show everyone"));
+  await expect.poll(() => router.state.location.href).toBe("/players");
+  await expect.element(page.getByLabelText("Name")).toHaveValue("");
 });
 
 test("a recent session opens to its details", async () => {

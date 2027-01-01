@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, type ReactNode } from "react";
 import { Select } from "@shepherdjerred/storm-theme/react";
 import {
   ACTIVITY_GROUPS,
@@ -21,8 +21,6 @@ function NameSearch({
   readonly value: string;
   readonly onSearch: (text: string) => void;
 }): ReactNode {
-  // The typed text stands until the address changes under it.
-  const [draft, setDraft] = useState({ from: value, text: value });
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Stable, so it runs when the box appears and leaves, not on each render.
   const input = useCallback((element: HTMLInputElement) => {
@@ -31,14 +29,25 @@ function NameSearch({
       clearTimeout(timer.current);
     };
   }, []);
+  // The box keeps what was typed until the address says otherwise.
+  const follow = useCallback(
+    (form: HTMLFormElement | null) => {
+      const box = form?.elements.namedItem("q");
+      if (box instanceof HTMLInputElement && box.value.trim() !== value)
+        box.value = value;
+    },
+    [value],
+  );
   return (
     <form
+      ref={follow}
       className="playersField"
       action="/players"
       onSubmit={(event) => {
         event.preventDefault();
         clearTimeout(timer.current);
-        onSearch(draft.text);
+        const box = event.currentTarget.elements.namedItem("q");
+        if (box instanceof HTMLInputElement) onSearch(box.value);
       }}
     >
       <label htmlFor={SEARCH_INPUT_ID}>Name</label>
@@ -51,10 +60,9 @@ function NameSearch({
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        value={draft.from === value ? draft.text : value}
+        defaultValue={value}
         onChange={(event) => {
           const text = event.currentTarget.value;
-          setDraft({ from: value, text });
           clearTimeout(timer.current);
           timer.current = setTimeout(() => {
             onSearch(text);
