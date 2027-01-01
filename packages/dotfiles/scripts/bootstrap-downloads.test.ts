@@ -156,7 +156,7 @@ describe("bootstrap download checksum contracts", () => {
     expect(macosInstall).toMatch(/HOMEBREW_INSTALL_SHA256="[a-f0-9]{64}"/u);
     expect(macosInstall).toMatch(/woodpecker_cli_sha256="[a-f0-9]{64}"/u);
     expect(macosInstall).toMatch(/FISHER_SHA256="[a-f0-9]{64}"/u);
-    expect(windowsInstall).toMatch(/\$FISHER_SHA256="[a-f0-9]{64}"/u);
+    expect(windowsInstall).toMatch(/\$FISHER_SHA256\s*=\s*"[a-f0-9]{64}"/u);
     expect(macCiBootstrap).toMatch(/HOMEBREW_INSTALL_SHA256="[a-f0-9]{64}"/u);
     expect(macCiBootstrap).toMatch(/WOODPECKER_AGENT_SHA256="[a-f0-9]{64}"/u);
   });

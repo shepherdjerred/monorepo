@@ -83,7 +83,8 @@ test("Windows dotfiles expose Claude and Gemini skill and guidance adapter symli
 
 test("Windows winget shim script keeps ~/.local/bin before WinGet Links and mirrors portable CLIs", async () => {
   const template = await Bun.file(wingetShimTemplate).text();
-  expect(template).toContain(String.raw`Microsoft\WinGet\Links`);
+  expect(template).toContain("@($agentBin, $localBin) + @($filtered)");
+  expect(template).toContain(String.raw`Microsoft\WinGet\Packages`);
   for (const snippet of [
     "twpayne.chezmoi_*",
     "chezmoi.exe",
