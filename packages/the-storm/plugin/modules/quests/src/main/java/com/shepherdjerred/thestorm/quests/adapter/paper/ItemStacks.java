@@ -141,6 +141,8 @@ final class ItemStacks {
     if (!stack.getType().name().equals(match.material())) {
       return false;
     }
-    return !match.hasComponents() || match.matches(facts(stack));
+    return match.hasComponents()
+        ? match.matches(facts(stack))
+        : stack.isSimilar(ItemStack.of(stack.getType()));
   }
 }
