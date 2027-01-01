@@ -11,6 +11,7 @@ import {
   tallyProfileLane,
 } from "#src/lib/player-profile/profile-lane.ts";
 import { withLakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
+import { readLaneResultsOnPage } from "#src/reports/duckdb/consumer/pages/lane-results-page-reads.ts";
 import { laneStanding } from "#src/reports/lanes/ahead-at-15.ts";
 import {
   VIEWER_MAIN,
@@ -86,6 +87,20 @@ describe("readProfileLane", () => {
     const empty = { status: "available", games: 0, ahead: 0 };
     expect(await read([VIEWER_MAIN], [])).toEqual(empty);
     expect(await read([], [1])).toEqual(empty);
+  });
+
+  test("refuses a column it does not know, even one the types let through", async () => {
+    const column = ["1=1", "champion_id"].join(" OR ");
+    await expect(
+      withLakePage(
+        lakeDir,
+        async (page) =>
+          await readLaneResultsOnPage(page, {
+            anyOf: { puuid: [VIEWER_MAIN] },
+            equals: { [column]: 1 },
+          }),
+      ),
+    ).rejects.toThrow("Unknown lane filter column: 1=1 OR champion_id");
   });
 });
 

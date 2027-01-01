@@ -26,38 +26,76 @@ export type LaneResultsRead =
   | { status: "available"; rows: LaneResultReadRow[] };
 
 /**
+ * Every column a filter may name. These are the only names written into the
+ * SQL, and the filter type is built from them.
+ */
+const ANY_OF_COLUMNS = ["puuid", "match_id"] as const;
+const EQUALS_COLUMNS = ["champion_id", "opponent_champion_id", "role"] as const;
+
+type ListValues = {
+  puuid: readonly LeaguePuuid[];
+  match_id: readonly RiotMatchId[];
+};
+type EqualsValues = {
+  champion_id: number;
+  opponent_champion_id: number;
+  role: Lane;
+};
+
+/**
  * Which rows a read wants. It is data, not SQL: every condition narrows, so an
  * empty list can only mean no rows.
  */
 export type LaneResultsFilter = {
-  /** Each named column must hold one of its values. */
-  anyOf: {
-    puuid: readonly LeaguePuuid[];
-    match_id?: readonly RiotMatchId[];
-  };
+  /** Each named column must hold one of its values. Always bounded by PUUID. */
+  anyOf: Pick<ListValues, "puuid"> &
+    Partial<Pick<ListValues, (typeof ANY_OF_COLUMNS)[number]>>;
   /** Each named column must equal its value. */
-  equals?: {
-    champion_id?: number;
-    opponent_champion_id?: number;
-    role?: Lane;
-  };
+  equals?: Partial<Pick<EqualsValues, (typeof EQUALS_COLUMNS)[number]>>;
 };
+
+/**
+ * The columns `conditions` names, in their fixed order. A key outside the list
+ * or holding `undefined` throws: leaving it out would widen the read.
+ */
+function namedColumns<Column extends string>(
+  conditions: Partial<Record<Column, unknown>>,
+  allowed: readonly Column[],
+): Column[] {
+  const unknown = Object.keys(conditions).filter(
+    (key) => !allowed.some((column) => column === key),
+  );
+  if (unknown.length > 0) {
+    throw new Error(`Unknown lane filter column: ${unknown.join(", ")}`);
+  }
+  return allowed.filter((column) => Object.hasOwn(conditions, column));
+}
+
+function required<T>(value: T | undefined, column: string): T {
+  if (value === undefined) {
+    throw new Error(`Lane filter column ${column} has no value`);
+  }
+  return value;
+}
 
 /** The filter as `AND`ed conditions, or `undefined` when no row can match. */
 function predicateOf(filter: LaneResultsFilter): SqlFragment | undefined {
   const conditions: string[] = [];
   const params: BoundParam[] = [];
-  for (const [column, values] of Object.entries(filter.anyOf)) {
+  let matchesNothing = false;
+  for (const column of namedColumns(filter.anyOf, ANY_OF_COLUMNS)) {
+    const values = required(filter.anyOf[column], column);
     // DuckDB cannot bind an empty list, and nothing is in one.
-    if (values.length === 0) return undefined;
+    matchesNothing ||= values.length === 0;
     conditions.push(`${column} IN (SELECT unnest(?))`);
     params.push(listParam([...values]));
   }
-  for (const [column, value] of Object.entries(filter.equals ?? {})) {
+  const equals = filter.equals ?? {};
+  for (const column of namedColumns(equals, EQUALS_COLUMNS)) {
     conditions.push(`${column} = ?`);
-    params.push(scalarParam(value));
+    params.push(scalarParam(required(equals[column], column)));
   }
-  return { sql: conditions.join(" AND "), params };
+  return matchesNothing ? undefined : { sql: conditions.join(" AND "), params };
 }
 
 /**
