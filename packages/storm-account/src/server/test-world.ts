@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { createTRPCClient, httpLink, routerType } from "@trpc/client";
-import { vi } from "vitest";
+import { tmpdir } from "node:os";
+import { afterAll, beforeAll, vi } from "vitest";
 import { z } from "zod";
 import { LOGIN_TTL_SECONDS, SESSION_COOKIE } from "./auth.ts";
 import { ChangeQueue } from "./change-queue.ts";
@@ -39,6 +40,20 @@ export function signedLink(
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
   const signature = createHmac("sha256", HMAC_KEY).update(payload);
   return `${path}?t=${payload}.${signature.digest("base64url")}`;
+}
+
+/** Writes a made-up build for the tests in this file, and returns its folder. */
+export function builtClient(files: Record<string, string>): string {
+  const root = `${tmpdir()}/storm-account-${crypto.randomUUID()}/client`;
+  beforeAll(async () => {
+    for (const [name, text] of Object.entries(files))
+      await Bun.write(`${root}/${name}`, text);
+  });
+  afterAll(async () => {
+    for (const name of Object.keys(files))
+      await Bun.file(`${root}/${name}`).delete();
+  });
+  return root;
 }
 
 /** The public site, a clock, and a pretend Discord. */

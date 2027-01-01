@@ -42,8 +42,12 @@ The site is being redesigned, so the build holds two pages:
   `storm-account-redesign-enabled` is on.
 
 `src/web` holds what both use. `src/client` is deleted once the redesigned site
-is live. The pages the server writes itself, such as "Switch account?", still
-take their styles from the current one.
+is live.
+
+The server writes "Sign in as X?" and the code pages itself, in the look the flag
+asks for. The redesigned frame is `page.html`. These pages load no script, because
+an address can hold a sign-in link that still works. The server therefore applies
+the saved appearance from its cookie, and the stylesheet holds every theme.
 
 - The first colours and scenery go in a stylesheet at build time, because the
   Content Security Policy refuses inline styles and scripts.

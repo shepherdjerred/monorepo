@@ -31,9 +31,8 @@ function cssProperty(name: string): string {
   return `--storm-${name.replaceAll(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
 }
 
-/** First-paint palette until the browser adapter applies saved preferences. */
-export function initialPaletteCss(now: Date): string {
-  const theme = themeOn(now);
+/** A theme's colours and scenery, for the mode that `color-scheme` picks. */
+function paletteOf(theme: StormTheme): string {
   const dark = new Map(Object.entries(theme.palettes.dark));
   const scenery = themeCatalog.scenery[theme.scenery];
   if (scenery === undefined) throw new Error("Missing Storm scenery");
@@ -49,7 +48,30 @@ export function initialPaletteCss(now: Date): string {
     `--storm-scenery-mobile: url("/storm/${scenery.mobile}");`,
     `--storm-decoration: ${theme.decoration === null ? "none" : `url("/storm/${theme.decoration}")`};`,
   );
-  return `:root { color-scheme: light dark; ${declarations.join(" ")} }`;
+  return declarations.join(" ");
+}
+
+/** First-paint palette until the browser adapter applies saved preferences. */
+export function initialPaletteCss(now: Date): string {
+  return `:root { color-scheme: light dark; ${paletteOf(themeOn(now))} }`;
+}
+
+/**
+ * Every theme's palette, for a page that runs no script. Its server names the
+ * theme in `data-storm-theme` and the mode in `data-storm-appearance`.
+ */
+export function allPalettesCss(): string {
+  return [
+    ":root { color-scheme: light dark; }",
+    ...["light", "dark"].map(
+      (mode) =>
+        `:root[data-storm-appearance="${mode}"] { color-scheme: ${mode}; }`,
+    ),
+    ...themeCatalog.themes.map(
+      (theme) =>
+        `:root[data-storm-theme="${theme.id}"] { ${paletteOf(theme)} }`,
+    ),
+  ].join("\n");
 }
 
 export function replaceMarker(

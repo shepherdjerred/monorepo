@@ -66,10 +66,16 @@ export function SignIn({
       </PageTitle>
       {shown === null ? null : <Notice message={shown} />}
       <Panel title="Sign in from Minecraft">
-        <p>
-          Join The Storm, type <code>/settings web</code>, and open the link it
-          gives you.
-        </p>
+        <div className="accountStack">
+          <p>
+            Join The Storm, type <code>/settings web</code>, and open the link
+            it gives you.
+          </p>
+          <p>
+            On Bedrock Edition it gives you a code instead.{" "}
+            <a href="/code">Enter the code</a>
+          </p>
+        </div>
       </Panel>
       {browser.ways()?.has("discord") === true ? (
         <Panel title="Sign in with Discord">

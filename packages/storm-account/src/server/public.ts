@@ -8,6 +8,8 @@ import { secureHeaders } from "hono/secure-headers";
 import { SESSION_COOKIE, SESSION_OPTIONS, nowSeconds } from "./auth.ts";
 import type { ChangeQueue } from "./change-queue.ts";
 import { addClientFiles, clientPage } from "./site/client-files.ts";
+import { themedShell } from "./site/shell.ts";
+import { currentShell, type Shell } from "./pages.ts";
 import { addCodeRoutes } from "./codes/routes.ts";
 import type { Codes } from "./codes/codes.ts";
 import { addLoginRoutes } from "./login.ts";
@@ -125,12 +127,29 @@ export function publicApp(options: PublicOptions) {
     return c.text("Storm Account could not complete this request.", 500);
   });
 
+  /** The frame of the pages without a script, in the look people have now. */
+  const shellFor = async (c: Context): Promise<Shell | null> => {
+    const themed = await redesigned();
+    const connected = await connections.enabled();
+    const built = await clientPage(
+      clientRoot,
+      themed ? "page.html" : "index.html",
+    );
+    if (built === null) return null;
+    return themed
+      ? themedShell(built, {
+          cookie: c.req.header("Cookie") ?? "",
+          now: new Date(now() * 1000),
+          connected,
+        })
+      : currentShell(built);
+  };
+
   const shared = {
     store: queue.store,
     origin,
     now,
-    // Pages without a script take their styles from the current client.
-    settingsPage: async () => clientPage(clientRoot, "index.html"),
+    shellFor,
     sessionOf: async (c: Context) =>
       connections.sessionOf(c, await connections.enabled()),
   };

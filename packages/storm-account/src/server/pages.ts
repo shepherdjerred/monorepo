@@ -3,26 +3,28 @@ import { html } from "hono/html";
 
 type Html = ReturnType<typeof html>;
 
-/** A small page in the site's own style. It loads no script. */
-export function page(
-  settingsPage: string,
-  { title, body }: { title: string; body: Html },
-): Html {
-  return html`<!doctype html>
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>${title} | The Storm</title>
-        <link rel="stylesheet" href="${stylesheetOf(settingsPage)}" />
-      </head>
-      <body>
-        <header class="masthead">
-          <a href="https://ts-mc.net/">The Storm</a>
-        </header>
-        <main>${body}</main>
-      </body>
-    </html>`;
+/** The frame around a small page. No frame loads a script. */
+export type Shell = (page: { title: string; body: Html }) => Html;
+
+/** The current site's frame, which takes its styles from the built page. */
+export function currentShell(settingsPage: string): Shell {
+  const stylesheet = stylesheetOf(settingsPage);
+  return ({ title, body }) =>
+    html`<!doctype html>
+      <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <title>${title} | The Storm</title>
+          <link rel="stylesheet" href="${stylesheet}" />
+        </head>
+        <body>
+          <header class="masthead">
+            <a href="https://ts-mc.net/">The Storm</a>
+          </header>
+          <main>${body}</main>
+        </body>
+      </html>`;
 }
 
 /** The built settings page's stylesheet, whose name changes with its content. */
@@ -56,18 +58,20 @@ const TROUBLE = {
 
 /** Where people type a code. Both kinds have one, so neither fits the other. */
 export function codePage(
-  settingsPage: string,
+  shell: Shell,
   action: "/code" | "/connect/code",
   trouble?: keyof typeof TROUBLE,
 ): Html {
   const signingIn = action === "/code";
-  return page(settingsPage, {
+  return shell({
     title: "Enter your code",
     body: html`<h1>Enter your code</h1>
       ${
         trouble === undefined
           ? ""
-          : html`<p class="notice" role="alert">${TROUBLE[trouble]}</p>`
+          : html`<p class="notice" role="alert" id="trouble">
+              ${TROUBLE[trouble]}
+            </p>`
       }
       <form method="post" action="${action}" class="code">
         <label for="code">
@@ -82,8 +86,13 @@ export function codePage(
           autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"
+          enterkeyhint="go"
+          autofocus
+          ${trouble === undefined ? "" : html`aria-invalid="true" aria-describedby="trouble"`}
         />
-        <button type="submit">Continue</button>
+        <button type="submit" class="accountButton accountPrimary">
+          Continue
+        </button>
       </form>
       <p>
         Only type a code that you asked for in Minecraft yourself. Never tell it
@@ -94,10 +103,10 @@ export function codePage(
 
 /** Asked before any code signs someone in. Its answer carries no code. */
 export function codeQuestion(
-  settingsPage: string,
+  shell: Shell,
   { to, from }: { to: string; from: string | null },
 ): Html {
-  return page(settingsPage, {
+  return shell({
     title: "Sign in",
     body: html`<h1>Sign in as ${to}?</h1>
       <div class="notice">
@@ -109,10 +118,14 @@ export function codeQuestion(
       </div>
       <div class="choices">
         <form method="post" action="/code/confirm">
-          <button type="submit">Sign in as ${to}</button>
+          <button type="submit" class="accountButton accountPrimary">
+            Sign in as ${to}
+          </button>
         </form>
         <form method="post" action="/code/cancel">
-          <button type="submit" class="quiet">Do not sign in</button>
+          <button type="submit" class="quiet accountButton">
+            Do not sign in
+          </button>
         </form>
       </div>`,
   });

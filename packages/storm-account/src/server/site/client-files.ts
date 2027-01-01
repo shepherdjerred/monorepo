@@ -7,7 +7,7 @@ const HOUR = "public, max-age=3600";
 /** Reads a built page. Null if the build is missing. */
 export async function clientPage(
   clientRoot: string,
-  name: "index.html" | "next.html",
+  name: "index.html" | "next.html" | "page.html",
 ): Promise<string | null> {
   const file = Bun.file(path.resolve(clientRoot, name));
   return (await file.exists()) ? file.text() : null;

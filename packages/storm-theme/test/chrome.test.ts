@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { themeCatalog } from "#src/catalog.ts";
 import {
+  allPalettesCss,
   initialPaletteCss,
   renderSiteChrome,
 } from "#src/chrome/site-chrome.ts";
@@ -36,6 +38,20 @@ describe("shared site chrome", () => {
     expect(() => renderSiteChrome("<html></html>", CHRISTMAS, site)).toThrow(
       "missing <!-- storm:head -->",
     );
+  });
+
+  test("paints every theme for a page without a script", () => {
+    const css = allPalettesCss();
+    expect(css).toContain(
+      ':root[data-storm-appearance="dark"] { color-scheme: dark; }',
+    );
+    for (const { id } of themeCatalog.themes)
+      expect(css).toMatch(
+        new RegExp(
+          `\\[data-storm-theme="${id}"\\] \\{ --storm-chrome-bg: light-dark\\(`,
+          "u",
+        ),
+      );
   });
 
   test("paints both modes of the season's palette", () => {
