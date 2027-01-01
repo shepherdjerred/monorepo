@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Panel } from "@shepherdjerred/storm-theme/react";
 import type { PlayerPageHeader } from "@shepherdjerred/storm-stats/shared/next/players-profile.ts";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
-import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 export function FindPlayer(): ReactNode {
   const navigate = useNavigate();

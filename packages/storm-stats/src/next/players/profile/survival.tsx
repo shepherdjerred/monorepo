@@ -9,7 +9,7 @@ import {
   formatDurationMs,
   formatInt,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { FactsPanel, ProfileRead, type Fact } from "./parts.tsx";
 
 const TICK_MS = 50;

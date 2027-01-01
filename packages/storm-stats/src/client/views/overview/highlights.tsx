@@ -3,7 +3,7 @@ import type { ServerOverviewHighlights } from "@shepherdjerred/storm-stats/share
 import {
   formatCompact,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
 
 export function ServerHighlightsGrid({

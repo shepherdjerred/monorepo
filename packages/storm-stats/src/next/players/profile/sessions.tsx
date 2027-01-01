@@ -21,7 +21,7 @@ import {
   formatDurationMs,
   formatInt,
   formatPlatform,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { Pagination } from "@shepherdjerred/storm-stats/next/players/pagination.tsx";
 import { SessionList } from "@shepherdjerred/storm-stats/next/players/recent-sessions.tsx";
 import { FactsPanel } from "./parts.tsx";

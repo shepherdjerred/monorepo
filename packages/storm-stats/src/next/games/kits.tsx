@@ -23,7 +23,7 @@ import {
   formatDecimal,
   formatInt,
   formatPercent,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { stored } from "./format.ts";
 
 const number = (

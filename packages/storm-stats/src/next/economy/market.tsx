@@ -14,7 +14,7 @@ import type { EconomyMarketResponse } from "@shepherdjerred/storm-stats/shared/n
 import {
   formatCount,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatPrice, SHOP_KINDS } from "./format.ts";
 
 type Item = EconomyMarketResponse["items"][number];

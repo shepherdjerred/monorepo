@@ -7,7 +7,7 @@ import {
   WORLD_BUCKETS,
   WORLD_LABELS,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 /** A world's name for players; one the site doesn't know keeps its own. */
 export function worldName(world: string): string {

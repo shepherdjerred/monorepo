@@ -7,7 +7,7 @@ import {
   type EconomyMarketResponse,
 } from "@shepherdjerred/storm-stats/shared/next/economy.ts";
 import { inWords } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
-import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatPrice, SHOP_KINDS } from "./format.ts";
 
 type Line = EconomyMarketResponse["prices"][number];

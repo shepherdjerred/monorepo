@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { activityGroupLabel } from "@shepherdjerred/storm-stats/web/format.ts";
+import { activityGroupLabel } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
 import { ACTIVITY_GROUPS } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { ExploreQuerySchema } from "@shepherdjerred/storm-stats/shared/explore.ts";

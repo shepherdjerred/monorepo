@@ -10,7 +10,7 @@ import {
   formatDecimal,
   formatInt,
   formatPing,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import "@shepherdjerred/storm-stats/client/styles/server-health-connections.css";
 
 const periodTime = new Intl.DateTimeFormat("en-US", {

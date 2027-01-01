@@ -20,7 +20,7 @@ import {
   type EconomyWealthResponse,
 } from "@shepherdjerred/storm-stats/shared/next/economy.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { inRange, totals } from "./flow-data.ts";
 import { FlowPanels, periodName, useFlowFilters } from "./flows.tsx";
 import { Market } from "./market.tsx";

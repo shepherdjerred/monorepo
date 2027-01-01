@@ -20,7 +20,7 @@ import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatDecimal,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatClock, stored } from "./format.ts";
 import { PlayerCount } from "./match-parts.tsx";
 

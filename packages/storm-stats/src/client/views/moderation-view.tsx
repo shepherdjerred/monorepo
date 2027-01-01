@@ -16,7 +16,7 @@ import {
   fetchForum,
   useForumViewer,
 } from "@shepherdjerred/storm-stats/web/forum.ts";
-import { formatDateTime } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatDateTime } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { ChunkEvidence } from "./moderation-evidence.tsx";
 
 /** The viewer the last settled access check allowed; a check in flight keeps it. */

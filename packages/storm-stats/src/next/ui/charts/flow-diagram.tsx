@@ -1,7 +1,7 @@
 /** The drawing of a money flow, at a measured width. */
 import type { ReactNode } from "react";
 import { tooltipMark } from "@shepherdjerred/storm-theme/react";
-import { formatCompact } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCompact } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import type { FlowAmount, layoutFlow } from "./flow-layout.ts";
 
 const NODE = 12;

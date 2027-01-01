@@ -6,7 +6,7 @@ import {
   formatCalendarDayLabel,
   formatInt,
   formatPercent,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { navigate } from "@shepherdjerred/storm-stats/client/router.ts";
 import {
   ExploreQuerySchema,

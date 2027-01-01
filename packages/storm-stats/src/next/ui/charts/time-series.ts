@@ -1,6 +1,6 @@
 /** Series over days or weeks, lined up on one calendar for a chart. */
 import type { ChartColor } from "./palette.ts";
-import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 export type TimeSeries = {
   readonly name: string;

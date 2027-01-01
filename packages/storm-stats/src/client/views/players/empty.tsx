@@ -2,7 +2,7 @@ import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.
 import {
   activityGroupLabel,
   formatPlatform,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import type { PlayersRouteQuery } from "@shepherdjerred/storm-stats/client/router.ts";
 
 function activeFilterLabels(query: PlayersRouteQuery): readonly string[] {

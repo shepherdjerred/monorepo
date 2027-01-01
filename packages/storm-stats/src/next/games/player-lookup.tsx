@@ -16,7 +16,7 @@ import {
   formatCount,
   formatDecimal,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatClock } from "./format.ts";
 
 function Lookup({ player }: { readonly player: GamePlayer }): ReactNode {

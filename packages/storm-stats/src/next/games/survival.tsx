@@ -24,7 +24,7 @@ import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import { PlayerLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { apiAddress, gamesHref } from "./address.ts";
 import { FindPlayer } from "./find-player.tsx";
 import { FloorPlan } from "./floor-plan.tsx";

@@ -2,7 +2,7 @@ import {
   formatDecimal,
   formatInt,
   formatPacificDay,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 const HOUR_MS = 3_600_000;
 

@@ -16,7 +16,7 @@ import {
   type TownDetail,
 } from "@shepherdjerred/storm-stats/shared/next/towns.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
-import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { worldName } from "./data.ts";
 import { MapLink } from "./map-link.tsx";
 import { townsNav } from "./side-nav.tsx";

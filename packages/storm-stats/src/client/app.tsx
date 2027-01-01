@@ -17,7 +17,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { LiveAnnouncerProvider } from "./live-announcer.tsx";
 import {
   buildRouteHref,

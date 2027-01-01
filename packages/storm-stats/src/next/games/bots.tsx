@@ -13,7 +13,7 @@ import {
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 const number = (
   header: string,

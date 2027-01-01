@@ -14,7 +14,7 @@ import type { EconomyWealthResponse } from "@shepherdjerred/storm-stats/shared/n
 import {
   formatInt,
   formatPercent,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 const PARTS = [
   { key: "richest", label: "Richest player" },

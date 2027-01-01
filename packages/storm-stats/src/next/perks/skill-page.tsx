@@ -4,7 +4,7 @@ import {
   PERK_PICTURES,
   perkPicture,
 } from "@shepherdjerred/storm-stats/shared/next/perks/pictures.ts";
-import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import type { ReactNode } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
 import { BarList, Panel } from "@shepherdjerred/storm-theme/react";

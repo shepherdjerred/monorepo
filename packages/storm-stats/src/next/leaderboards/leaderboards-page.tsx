@@ -18,7 +18,7 @@ import {
 import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
-import { formatTitleIdentifier } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatTitleIdentifier } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { boardHref, useBoardAddress } from "./address.ts";
 import { Board } from "./board.tsx";
 import { BOARDS, BOARD_GROUPS } from "./boards.ts";

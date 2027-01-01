@@ -5,7 +5,7 @@ import type {
   PlanZone,
   SurvivalArena,
 } from "@shepherdjerred/storm-stats/shared/next/games/arena-schema.ts";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 const MARKERS: Readonly<
   Record<MarkerKind, { readonly letter: string; readonly label: string }>

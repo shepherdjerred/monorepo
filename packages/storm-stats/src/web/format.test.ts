@@ -29,7 +29,7 @@ import {
   formatTrackLevel,
   formatWorldLabel,
   formatWorldMode,
-} from "./format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { buildAvatarDescriptor } from "./player-head.tsx";
 import { formatMinecraftTime, formatMoonPhase } from "./format-minecraft.ts";
 

@@ -21,7 +21,7 @@ import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.ts
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { EmptyState } from "@shepherdjerred/storm-stats/next/ui/states.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
-import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { directoryColumns } from "./directory-columns.tsx";
 import { DirectoryFilters } from "./filters.tsx";
 import { Pagination } from "./pagination.tsx";

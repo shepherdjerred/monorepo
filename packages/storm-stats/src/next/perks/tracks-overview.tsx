@@ -1,4 +1,4 @@
-import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { iconFile } from "@shepherdjerred/storm-theme/art";
 import {
   BarList,

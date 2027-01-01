@@ -12,7 +12,7 @@ import {
   formatInt,
   formatTitleIdentifier,
   formatTrackLevel,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { ProfileRead, ProfileTable } from "./parts.tsx";
 
 /** The game's own names in its order, then any it has added since. */

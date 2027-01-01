@@ -12,7 +12,7 @@ import {
   formatPlatform,
   formatRelativeTime,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { PlayerAvatar } from "@shepherdjerred/storm-stats/web/player-head.tsx";
 
 function presence(player: PlayerPageHeader): string {

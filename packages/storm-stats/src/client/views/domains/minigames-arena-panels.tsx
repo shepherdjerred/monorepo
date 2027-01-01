@@ -7,7 +7,7 @@ import {
   formatInt,
   formatRelativeTime,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { ResponsiveTable } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 import { KpiCard } from "./domain-shared.tsx";
 import {

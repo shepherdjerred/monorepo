@@ -25,7 +25,7 @@ import {
   formatInt,
   formatPercent,
   formatRelativeTime,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatMoonPhase } from "@shepherdjerred/storm-stats/web/format-minecraft.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { HealthTimeline } from "./server-health-timeline.tsx";

@@ -3,7 +3,7 @@ import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import { PlayerLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import type { TownsResponse } from "@shepherdjerred/storm-stats/shared/next/towns.ts";
-import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 export function CreativePlots({
   owners,

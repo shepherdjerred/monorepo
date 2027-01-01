@@ -15,7 +15,7 @@ import type { Settlement } from "@shepherdjerred/storm-stats/shared/next/towns.t
 import {
   formatCalendarDayLabel,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import {
   filtered,
   filtersAddress,

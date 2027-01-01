@@ -14,7 +14,7 @@ import { axisTicks } from "@shepherdjerred/storm-stats/next/ui/charts/scale.ts";
 import {
   formatCount,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatClock } from "./format.ts";
 
 const LEFT = 36;

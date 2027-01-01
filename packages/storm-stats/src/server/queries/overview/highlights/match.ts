@@ -1,4 +1,4 @@
-import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import type { Database } from "bun:sqlite";
 import { inWords } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import { daysAgo } from "@shepherdjerred/storm-stats/server/queries/overview/days.ts";
