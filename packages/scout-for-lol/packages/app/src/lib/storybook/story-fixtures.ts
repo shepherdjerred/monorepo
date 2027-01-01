@@ -183,3 +183,76 @@ export function winRateByPatchChart(input: {
     trends: input.trends ?? [],
   });
 }
+
+/**
+ * A ranked list of shares as an answer stores it: the rows shown, and the
+ * chart snapshot that carries the counts behind each one.
+ */
+export function rankedRateResult(input: {
+  rows: readonly { name: string; won: number; games: number }[];
+  label?: string;
+}): { preview: ReportAiPreviewSummary; visualization: VisualizationSnapshot } {
+  const at = "2026-08-14T12:00:30.000Z";
+  return {
+    preview: ReportAiPreviewSummarySchema.parse({
+      columns: [
+        { key: "label", label: "Player", format: "text" },
+        { key: "rate", label: input.label ?? "Win Rate", format: "percent" },
+        { key: "games", label: "Games", format: "integer" },
+      ],
+      rows: input.rows.map((row) => ({
+        label: row.name,
+        games: row.games,
+        values: [
+          { column: "rate", value: row.won / row.games },
+          { column: "games", value: row.games },
+        ],
+      })),
+      visualizationRows: [],
+      rowsReturned: input.rows.length,
+      rowsScanned: 148,
+      renderKind: "LEADERBOARD",
+    }),
+    visualization: VisualizationSnapshotSchema.parse({
+      version: 1,
+      generatedAt: at,
+      kind: "LEADERBOARD",
+      title: null,
+      temporal: null,
+      bucket: null,
+      display: {
+        theme: null,
+        palette: null,
+        smooth: false,
+        stack: "none",
+        rollingWindow: null,
+        cumulative: false,
+        sparkline: false,
+        options: null,
+      },
+      series: [
+        {
+          id: "All:rate",
+          label: "rate",
+          metric: "rate",
+          displayKind: "percent",
+          additive: false,
+          points: input.rows.map((row) => ({
+            key: row.name,
+            label: row.name,
+            start: at,
+            end: at,
+            value: row.won / row.games,
+            evidence: {
+              games: row.games,
+              sampleSize: row.games,
+              successes: row.won,
+            },
+          })),
+        },
+      ],
+      annotations: [],
+      trends: [],
+    }),
+  };
+}

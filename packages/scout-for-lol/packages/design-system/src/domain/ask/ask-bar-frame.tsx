@@ -9,7 +9,11 @@ export type AskBarFrameProps = ComponentProps<"form"> & {
    * frame, which never clips.
    */
   children: ReactNode;
-  /** What sits at the end of the field's row: usually one `AskSendButton`. */
+  /**
+   * What sits at the end of the field's row: usually one `AskSendButton`. Give
+   * any other button in the frame `data-focus-ring-container`: the frame's ring
+   * is the field's, so each button shows its own.
+   */
   actions: ReactNode;
   /** Above the field, inside the frame: attached images and their notices. */
   attachments?: ReactNode;
@@ -34,6 +38,7 @@ export function AskBarFrame({
   return (
     <form
       {...props}
+      data-focus-ring-container
       className={cn("scout-ask__bar", className)}
       data-disabled-bar={disabled ? "true" : undefined}
       data-invalid={invalid ? "true" : undefined}
@@ -65,6 +70,7 @@ export function AskSendButton({
       <button
         key="stop"
         type="button"
+        data-focus-ring-container
         className="scout-ask__send"
         aria-label="Stop"
         disabled={disabled}
@@ -78,6 +84,7 @@ export function AskSendButton({
     <button
       key="send"
       type="submit"
+      data-focus-ring-container
       className="scout-ask__send"
       aria-label="Send"
       disabled={disabled}

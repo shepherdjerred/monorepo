@@ -85,7 +85,7 @@ export function InteractiveVisualization(props: {
   return (
     <div
       ref={containerRef}
-      className="w-full rounded-md border border-border"
+      className="w-full rounded-2xl shadow-[var(--scout-ring)]"
       style={{ height: props.heightPx ?? (props.compact === true ? 180 : 480) }}
       role="img"
       aria-label={props.snapshot.title ?? "Interactive Scout visualization"}

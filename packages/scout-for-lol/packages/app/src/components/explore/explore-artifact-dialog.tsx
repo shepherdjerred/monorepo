@@ -13,9 +13,9 @@ import { ExploreVisualResult } from "#src/components/explore/explore-visual-resu
 /**
  * A turn's table or chart at more than chat width.
  *
- * The transcript is `max-w-3xl` — right for prose, wrong for a twenty-column
+ * The transcript is chat width — right for prose, wrong for a twenty-column
  * result — and everything an Explore answer produces was boxed into it. This
- * is the escape hatch, opened from the turn's action bar.
+ * is the escape hatch, opened from the reply's menu.
  *
  * A `Dialog` rather than the design system's `Sheet`: the sheet is hardcoded
  * left-anchored at `min(22rem, 88vw)` with no side prop, so a wide right-hand
@@ -50,7 +50,7 @@ export function ExploreArtifactDialog(props: {
     >
       {/* `width`, not just `max-width`: `.scout-dialog` sets an explicit
           `width: min(100vw - 2rem, 34rem)`, so raising only the maximum left
-          this dialog *narrower* than the `max-w-3xl` transcript it exists to
+          this dialog *narrower* than the transcript it exists to
           escape. */}
       <DialogContent className="!w-[min(96vw,80rem)] !max-w-[min(96vw,80rem)]">
         <DialogHeader>
@@ -64,6 +64,7 @@ export function ExploreArtifactDialog(props: {
             <ExploreVisualResult
               preview={artifact.preview}
               visualization={artifact.visualization}
+              expanded
             />
           </div>
         )}

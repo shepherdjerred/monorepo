@@ -12,6 +12,9 @@ import {
   SummonerSpellIcon,
 } from "@scout-for-lol/design-system/assets";
 
+/** A quiet outline in the text colour. */
+export const FRAME = "rounded-2xl shadow-[var(--scout-ring)]";
+
 // Accepts both the AI preview rows (non-null values) and the live tRPC preview
 // rows, whose values are nullable when a column is absent for a row.
 export type PreviewRow = {

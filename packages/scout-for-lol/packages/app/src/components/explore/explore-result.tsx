@@ -80,11 +80,11 @@ export function SingleRowResult(props: {
   }
 
   return (
-    <dl className="flex flex-wrap gap-6 rounded-md border p-4">
+    <dl className="flex flex-wrap gap-x-10 gap-y-5">
       {figures.map((figure) => (
         <div key={figure.key} className="min-w-24">
-          <dt className="text-xs text-muted-foreground">{figure.label}</dt>
-          <dd className="flex items-center gap-2 text-2xl font-semibold tabular-nums">
+          <dt className="text-[0.9375rem] text-scout-subtle">{figure.label}</dt>
+          <dd className="flex items-center gap-2 font-display text-4xl font-bold tabular-nums">
             {figure.asset === undefined ? null : (
               <ReportAssetIcon kind={figure.asset} value={figure.value} />
             )}

@@ -33,6 +33,8 @@
   box-shadow: var(--scout-ring);
 }
 
+/* The field has no edge of its own, so the bar carries its ring. A button inside
+   carries its own, and says so with `data-focus-ring-container`. */
 .scout-ask__bar:has(.scout-ask__field :is(input, textarea):focus) {
   outline: 3px solid var(--scout-color-focus);
   outline-offset: 2px;

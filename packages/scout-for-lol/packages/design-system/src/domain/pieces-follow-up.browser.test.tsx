@@ -6,6 +6,7 @@ import { AskBar } from "./ask/ask-bar.tsx";
 import { WarningBanner } from "./page/warning-banner.tsx";
 import { ProgressBar } from "./profile/progress-bar.tsx";
 import { FaceStack } from "./rows/face-stack.tsx";
+import { SentenceRow } from "./rows/sentence-row.tsx";
 import "#styles/index.css";
 
 afterEach(async () => {
@@ -59,6 +60,59 @@ describe("AskBarFrame", () => {
     if (frame === null) throw new Error("No frame");
     expect(getComputedStyle(frame).overflow).toBe("visible");
     expect(getComputedStyle(frame).position).toBe("relative");
+  });
+});
+
+function ring(element: Element | null): string {
+  if (element === null) throw new Error("Nothing to measure");
+  const style = getComputedStyle(element);
+  return `${style.outlineStyle} ${style.outlineWidth}`;
+}
+
+describe("focus rings", () => {
+  test("the bar rings for its field, and Send keeps its own ring", async () => {
+    const screen = await render(<AskBar label="Ask" onSubmit={vi.fn()} />);
+    const frame = document.querySelector(".scout-ask__bar");
+    expect(ring(frame)).toContain("none");
+    await userEvent.tab();
+    await expect.element(screen.getByRole("textbox")).toHaveFocus();
+    expect(ring(frame)).toBe("solid 3px");
+    await userEvent.tab();
+    const send = screen.getByRole("button", { name: "Send" });
+    await expect.element(send).toHaveFocus();
+    expect(ring(send.element())).toBe("solid 3px");
+    expect(ring(frame)).toContain("none");
+  });
+
+  test("a row that is a link or a button rings as a whole", async () => {
+    const onPress = vi.fn();
+    await render(
+      <>
+        <SentenceRow sentence="Our best five" href="#best" />
+        <SentenceRow
+          sentence="Start a competition"
+          detail="Highest win rate"
+          onPress={onPress}
+        />
+        <SentenceRow
+          sentence="Unlinked"
+          trailing={<button type="button">Watch</button>}
+        />
+      </>,
+    );
+    const rings = () =>
+      [...document.querySelectorAll(".scout-sentence-row")].map((row) =>
+        ring(row).startsWith("solid"),
+      );
+    await userEvent.tab();
+    expect(rings()).toEqual([true, false, false]);
+    await userEvent.tab();
+    expect(rings()).toEqual([false, true, false]);
+    await userEvent.keyboard("{Enter}");
+    expect(onPress).toHaveBeenCalledOnce();
+    await userEvent.tab();
+    expect(rings()).toEqual([false, false, false]);
+    expect(ring(document.activeElement)).toBe("solid 3px");
   });
 });
 
