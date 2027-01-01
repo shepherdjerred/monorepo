@@ -118,6 +118,13 @@
         "url": "https://xcode-cloud-webhook.sjer.red/hook/${var.xcode_cloud_webhook_token}"
       }
     },
+    "apple_xcode_cloud_workflow_extra": {
+      "iris_ios_xc_internal_test_and_archive": {
+        "patch_json": "{\"macos_version\":{\"build\":\"latest:stable\",\"name\":\"Latest Release\"},\"post_actions\":[{\"deployment_config\":{\"archive_action_id\":\"7606c945-7283-4370-b324-192d7e6a13ce\",\"testflight_deployment_ids\":{\"beta_group_ids\":[\"9df1f699-c6bd-46e0-b1c1-480ed5e36af1\"],\"beta_tester_ids\":[]}},\"id\":\"C416469A-4A77-48AB-A0E2-6C690C9BD015\",\"name\":\"TestFlight Internal Testing - iOS\",\"type\":\"testFlight_internal\"}],\"xcode_version\":{\"build\":\"latest:stable\",\"name\":\"Latest Release\"}}",
+        "product_id": "5af2f716-3a8d-41f7-90cc-304b8b181c9b",
+        "workflow_id": "33EC692B-48C3-46C3-A747-D604C6C67784"
+      }
+    },
     "onepassword_item": {
       "push_key_iris_op": {
         "lifecycle": { "ignore_changes": ["section"], "prevent_destroy": true },

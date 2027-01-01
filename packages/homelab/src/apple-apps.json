@@ -407,11 +407,12 @@
             "importId": "33EC692B-48C3-46C3-A747-D604C6C67784",
             "internalTesting": {
               "groupKey": "development",
-              "postActionId": "C416469A-4A77-48AB-A0E2-6C690C9BD015"
+              "postActionId": "C416469A-4A77-48AB-A0E2-6C690C9BD015",
+              "archiveActionId": "7606c945-7283-4370-b324-192d7e6a13ce"
             },
             "payload": {
               "name": "Iris iOS",
-              "isEnabled": false,
+              "isEnabled": true,
               "clean": true,
               "containerFilePath": "packages/iris-ios/Iris.xcodeproj",
               "branchStartCondition": {
