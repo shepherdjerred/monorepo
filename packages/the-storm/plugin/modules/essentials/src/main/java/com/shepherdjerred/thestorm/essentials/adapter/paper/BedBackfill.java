@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.essentials.adapter.files.SavedRespawn;
 import com.shepherdjerred.thestorm.essentials.app.HomeSignals;
@@ -39,6 +40,7 @@ final class BedBackfill implements Cancellable {
    * @param beds in-memory respawn spots
    * @param savedRespawns off-main-thread file reading
    * @param sealed worlds whose respawns are not survival beds
+   * @param generated worlds that may have been replaced since the respawn was saved
    * @param signals told when a bed home is inserted
    */
   record Sources(
@@ -47,6 +49,7 @@ final class BedBackfill implements Cancellable {
       BedHomes beds,
       CompletableFuture<SavedRespawn.Scan> savedRespawns,
       SealedWorlds sealed,
+      GeneratedWorlds generated,
       HomeSignals signals) {}
 
   BedBackfill(Sources sources) {
@@ -117,7 +120,7 @@ final class BedBackfill implements Cancellable {
             .runtime()
             .logger()
             .info(
-                "Backfilled {} bed homes from player data; {} already had one, {} were in an unloaded or sealed world",
+                "Backfilled {} bed homes from player data; {} already had one, {} were in an unloaded, sealed or replaced world",
                 saved,
                 already,
                 unavailable);
@@ -127,7 +130,7 @@ final class BedBackfill implements Cancellable {
     var found = pending.get(cursor);
     cursor++;
     var world = world(found.spot().dimension());
-    if (world == null || sources.sealed().isSealed(world)) {
+    if (world == null || unusable(world)) {
       unavailable++;
       schedule(this::advance);
       return;
@@ -152,6 +155,10 @@ final class BedBackfill implements Cancellable {
               schedule(this::advance);
             },
             failure -> schedule(this::advance));
+  }
+
+  private boolean unusable(World world) {
+    return sources.sealed().isSealed(world) || sources.generated().isReplacement(world.getName());
   }
 
   private @Nullable World world(String dimension) {

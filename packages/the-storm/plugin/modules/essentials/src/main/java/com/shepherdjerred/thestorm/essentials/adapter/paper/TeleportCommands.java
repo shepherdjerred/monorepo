@@ -414,9 +414,7 @@ final class TeleportCommands {
         .ifPresentOrElse(
             location ->
                 flow.start(Ticket.self(player, kind, Destination.fixed(location, description))),
-            () ->
-                Say.error(
-                    player, Say.TELEPORT, EssentialsCopy.teleportWorldNotLoaded(position.world())));
+            () -> ClosedWorlds.tell(places.sharing().services(), player, position.world()));
   }
 
   private List<String> warpNames() {
