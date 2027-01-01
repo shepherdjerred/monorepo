@@ -43,6 +43,7 @@ export const forgeHighlight: HighlightSource = (db, now) => {
         href: "/adventure#shards",
         action: "Storm Shards",
         player,
+        backdrop: { kind: "world", world: "world", fromAbove: false },
       },
     };
   }

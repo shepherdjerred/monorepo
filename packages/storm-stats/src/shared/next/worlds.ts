@@ -12,7 +12,7 @@ export const WORLD_IDS = [
   "creative",
 ] as const;
 export type WorldId = (typeof WORLD_IDS)[number];
-const WorldIdSchema = z.enum(WORLD_IDS);
+export const WorldIdSchema = z.enum(WORLD_IDS);
 
 /** The same address the site's pages are at, under the API. */
 export const WORLDS_API_PATH = "/api/v1/worlds";

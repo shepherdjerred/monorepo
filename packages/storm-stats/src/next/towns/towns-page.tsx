@@ -13,6 +13,7 @@ import {
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { Directory } from "./directory.tsx";
 import { Breakdown, LandShares } from "./land.tsx";
+import { TownCards, WherePeopleLive } from "./pictures.tsx";
 import { CreativePlots } from "./plots.tsx";
 import { townsNav } from "./side-nav.tsx";
 import { MostVisited } from "./visits.tsx";
@@ -38,6 +39,8 @@ function AllTowns({ data }: { readonly data: TownsResponse }) {
     <div ref={scrollToPart} className="statsRegion">
       {data.towns.length === 0 ? null : (
         <>
+          <WherePeopleLive towns={data.towns} />
+          <TownCards towns={data.towns} />
           <LandShares towns={data.towns} />
           <Breakdown towns={data.towns} />
           <MostVisited mostVisited={data.mostVisited} />

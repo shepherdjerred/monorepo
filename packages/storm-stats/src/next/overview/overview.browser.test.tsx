@@ -13,6 +13,8 @@ import {
 } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
 import { HIGHLIGHTS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
 import * as sample from "./fixtures.ts";
+import { MAP_PICTURES_API_PATH } from "@shepherdjerred/storm-stats/shared/map-pictures.ts";
+import { pictureOf } from "@shepherdjerred/storm-stats/next/maps/fixtures.ts";
 
 const ANSWERS = {
   [HIGHLIGHTS_API_PATH]: { body: sample.highlights },
@@ -166,4 +168,27 @@ test("with every read missing the page still has its heading", async () => {
   await expect.element(overviewHeading()).toBeVisible();
   await expect.element(region("Find a player")).toBeVisible();
   await expectAccessible();
+});
+
+const slidePictures = () =>
+  [...document.querySelectorAll(".stormSlide")].map((slide) =>
+    slide.querySelector("img")?.getAttribute("src"),
+  );
+
+test("every slide has a picture, with or without one from above", async () => {
+  await openSite("/", { answers: ANSWERS });
+  await expect.element(region("Highlights")).toBeVisible();
+  const count = sample.highlights.highlights.length;
+  await expect.poll(() => slidePictures().filter(Boolean).length).toBe(count);
+});
+
+test("a town's slide shows the town once it has a picture", async () => {
+  const picture = pictureOf("town-1", "Exampleton");
+  await openSite("/", {
+    answers: {
+      ...ANSWERS,
+      [MAP_PICTURES_API_PATH]: { body: { pictures: [picture] } },
+    },
+  });
+  await expect.poll(slidePictures).toContain(picture.url);
 });

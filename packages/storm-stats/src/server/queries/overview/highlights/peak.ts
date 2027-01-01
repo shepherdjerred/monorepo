@@ -22,6 +22,7 @@ export const peakHighlight: HighlightSource = (db) => {
       href: "/server#activity",
       action: "Server and trends",
       player: null,
+      backdrop: { kind: "world", world: "frontier", fromAbove: true },
     },
   };
 };

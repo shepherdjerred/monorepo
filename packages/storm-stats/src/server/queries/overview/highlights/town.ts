@@ -13,6 +13,8 @@ import { loadTownsDirectory } from "@shepherdjerred/storm-stats/server/queries/e
 import { daysAgo } from "@shepherdjerred/storm-stats/server/queries/overview/days.ts";
 import { playerLookup } from "@shepherdjerred/storm-stats/server/queries/overview/people.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
+import type { Backdrop } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
+import { WorldIdSchema } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
 import type { HighlightSource } from "./candidate.ts";
 
 const NEW_FOR_DAYS = 14;
@@ -32,6 +34,15 @@ function ownerOf(db: Database, town: TownSummarySnapshot) {
     )
     .get(town.ownerName.toLowerCase());
   return row === null ? null : playerLookup(db)(row.uuid);
+}
+
+function townBackdrop(town: TownSummarySnapshot): Backdrop {
+  const world = WorldIdSchema.safeParse(town.homeWorld);
+  return {
+    kind: "town",
+    name: town.name,
+    world: world.success ? world.data : null,
+  };
 }
 
 const townHref = (name: string) => `/towns/${encodeURIComponent(name)}`;
@@ -60,6 +71,7 @@ export const newTownHighlight: HighlightSource = (db, now) => {
       href: townHref(town.name),
       action: "Visit the town page",
       player: owner,
+      backdrop: townBackdrop(town),
     },
   };
 };
@@ -82,6 +94,7 @@ export const biggestTownHighlight: HighlightSource = (db) => {
       href: townHref(town.name),
       action: "Visit the town page",
       player: ownerOf(db, town),
+      backdrop: townBackdrop(town),
     },
   };
 };
