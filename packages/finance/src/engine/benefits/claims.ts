@@ -65,13 +65,15 @@ function plausible(open: Charge[], credit: Evidence) {
 function postCredit(
   credit: Evidence,
   charges: Charge[],
-  fallback: Bucket,
+  fallback: Bucket | null,
 ): Posting {
   const open = candidates(charges, credit);
   const first = plausible(open, credit);
   if (first === null)
     return { credit, bucket: null, remaining: credit.amount, shares: [] };
   const bucket = first?.bucket ?? fallback;
+  if (bucket === null)
+    return { credit, bucket, remaining: credit.amount, shares: [] };
   const posting: Posting = {
     credit,
     bucket,
@@ -206,6 +208,27 @@ function finalize(bucket: Bucket, ctx: ClaimContext) {
   } else if (period.end < ctx.today) period.status = "Expired";
 }
 
+/** Cash can post after the final term. Never manufacture an allowance for its date. */
+function reconcileOutsideTerms(
+  e: Evidence,
+  charges: Charge[],
+  postings: Posting[],
+) {
+  if (e.role === "reversal") {
+    reverse(e, postings);
+    if (e.linkedId === undefined) return;
+  } else if (e.role === "credit" || e.role === "reward") {
+    const posting = postCredit(e, charges, null);
+    if (posting.bucket === null) return;
+    postings.push(posting);
+  } else return;
+  e.reason =
+    e.role === "reversal"
+      ? "Reversal of a credit for an earlier allowance"
+      : "Credit for a purchase within the earlier benefit terms";
+  delete e.status;
+}
+
 function apply(matches: Match[], buckets: Bucket[], ctx: ClaimContext) {
   const charges: Charge[] = [];
   const postings: Posting[] = [];
@@ -229,7 +252,10 @@ function apply(matches: Match[], buckets: Bucket[], ctx: ClaimContext) {
     else charges.push({ ...match, bucket, paid: 0 });
   }
   for (const match of matches) {
-    if (match.historic) continue;
+    if (match.historic) {
+      reconcileOutsideTerms(match.evidence, charges, postings);
+      continue;
+    }
     const bucket = locate(match);
     const { evidence: e } = match;
     switch (e.role) {

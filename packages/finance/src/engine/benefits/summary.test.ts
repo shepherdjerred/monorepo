@@ -409,3 +409,58 @@ test("compare the last two annual fees across years without inflating this year'
     lastFee: { id: "old" },
   });
 });
+
+test("credits and reversals after the last term settle only the original allowance", () => {
+  const product = {
+    ...base.product,
+    perks: [{ ...perk, until: "2030-03-31" }],
+  };
+  const input = { ...base, product, entries: [purchase, credit] };
+  const result = summarize(input);
+  expect(result.credits).toBe(5000);
+  expect(result.perks[0]?.periods).toMatchObject([
+    {
+      end: "2030-03-31",
+      used: 5000,
+      pending: 0,
+      received: 0,
+      status: "Reimbursed",
+    },
+  ]);
+  const reversal = { ...credit, date: "2030-04-04", id: "undo", amount: -5000 };
+  const reversed = summarize({
+    ...input,
+    entries: [...input.entries, reversal],
+  });
+  expect(reversed.credits).toBe(0);
+  expect(reversed.perks[0]?.periods).toMatchObject([
+    { used: 0, pending: 5000 },
+  ]);
+  expect(reversed.perks[0]?.evidence.at(-1)?.linkedId).toBe(credit.id);
+  const orphan = summarize({ ...input, entries: [credit] });
+  expect(orphan.perks[0]?.periods).toMatchObject([{ used: 0 }]);
+  expect(orphan.perks[0]?.evidence[0]?.status).toBe("Needs verification");
+});
+
+test("an explicit credit link survives the expiry of the purchase terms", () => {
+  const result = summarize({
+    ...base,
+    product: { ...base.product, perks: [{ ...perk, until: "2030-03-31" }] },
+    entries: [purchase, row("refund", "2030-04-05", 5000, "Refund")],
+    decisions: [
+      {
+        id: "link",
+        perkId: perk.id,
+        action: "link",
+        transactionId: purchase.id,
+        creditId: "refund",
+      },
+    ],
+  });
+  expect(result.perks[0]).toMatchObject({
+    used: 5000,
+    pending: 0,
+    received: 5000,
+    status: "Reimbursed",
+  });
+});
