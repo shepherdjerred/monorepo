@@ -1,15 +1,18 @@
-/** Crooked tower house: stone below, a lurching timber storey, a bent hat of a roof. */
+/** Crooked tower house: stone below, a lurching timber storey, a bent hat of a roof and a clock in its brow. */
 import type { BuildContext } from "@shepherdjerred/mc-build/dsl/context.ts";
 import { cellsIn } from "@shepherdjerred/mc-build/components/solids/index.ts";
-import { garden, gallows, path, plants, turf, woodpile } from "./yard.ts";
+import { clockRooms } from "./tower-clocks.ts";
+import { door, lamp, path, plants, roundel, turf, woodpile } from "./yard.ts";
 
 export function tower(ctx: BuildContext): void {
   turf(ctx);
   groundFloor(ctx);
   upperFloor(ctx);
   hat(ctx);
+  clockDormer(ctx);
   lean(ctx);
-  rooms(ctx);
+  clockRooms(ctx);
+  sundial(ctx);
 
   path(ctx, [
     [0, 2],
@@ -20,18 +23,15 @@ export function tower(ctx: BuildContext): void {
     [1, 6],
     [-1, 3],
   ]);
-  garden(ctx, { x: 3, z: 3, w: 3, d: 2 });
   plants(ctx, [
-    [-2, 4, "fern"],
     [-3, 3, "poppy"],
     [5, 1, "oxeye_daisy"],
     [5, 0, "short_grass"],
     [-1, 5, "short_grass"],
-    [3, 5, "poppy"],
     [-5, 3, "short_grass"],
     [5, -4, "fern"],
+    [3, 2, "fern"],
   ]);
-  gallows(ctx, -5, 5, 1);
 }
 
 /** Ground floor: 7x7 rubble, x -3..3, z -5..1. */
@@ -57,16 +57,7 @@ function groundFloor(ctx: BuildContext): void {
     [2, 2, "back"],
   ] as const)
     ctx.set(x, 0, z, mat.stairs("cobblestone_stairs", { ascend }));
-  for (const [y, half] of [
-    [0, "lower"],
-    [1, "upper"],
-  ] as const)
-    ctx.set(
-      0,
-      y,
-      1,
-      mat.block("spruce_door", { facing: "north", half, hinge: "right" }),
-    );
+  door(ctx, [0, 1], "right");
   ctx.set(0, 2, 1, mat.axis("dark_oak_log", "x"));
   for (const x of [-1, 0, 1])
     ctx.set(x, 2, 2, mat.stairs("dark_oak_stairs", { ascend: "back" }));
@@ -91,7 +82,7 @@ function upperFloor(ctx: BuildContext): void {
     ...fp,
     y: 4,
     h: 5,
-    frame: "dark_oak_log",
+    frame: "stripped_spruce_log",
     infill: mat.noise(
       [
         ["calcite", 6],
@@ -100,7 +91,7 @@ function upperFloor(ctx: BuildContext): void {
       { scale: 3 },
     ),
     postsAt: {
-      front: [0, 2, 5, 7],
+      front: [0, 7],
       back: [0, 3, 7],
       left: [0, 4, 7],
       right: [0, 4, 7],
@@ -116,29 +107,10 @@ function upperFloor(ctx: BuildContext): void {
   ] as const)
     if (ctx.get(x, 3, z) === ctx.KEEP)
       ctx.set(x, 3, z, mat.stairs("dark_oak_stairs", { ascend, half: "top" }));
-  craft.window(up.faces.front, {
-    at: 3,
-    w: 2,
-    h: 2,
-    y: 2,
-    shutters: "spruce_trapdoor",
-  });
-  craft.window(up.faces.right, {
-    at: 2,
-    w: 1,
-    h: 2,
-    y: 2,
-    shutters: "spruce_trapdoor",
-  });
+  // The Skywrights' mark, looking out over the yard.
+  roundel(ctx, { axis: "x", plane: 4, at: -1, y: 6 });
   craft.window(up.faces.left, { at: 2, w: 1, h: 2, y: 2 });
   craft.window(up.faces.back, { at: 5, w: 1, h: 2, y: 2 });
-  for (const x of [0, 1])
-    ctx.set(
-      x,
-      5,
-      2,
-      mat.stairs("spruce_stairs", { ascend: "back", half: "top" }),
-    );
   ctx.fill({ x: -1, y: 4, z: -3, w: 4, h: 1, d: 4 }, "spruce_planks");
 }
 
@@ -208,27 +180,71 @@ function hat(ctx: BuildContext): void {
   for (const [i, ring] of RINGS.entries()) roofCourse(ctx, ring, i);
   // The tip flops over and carries a lantern.
   ctx.set(2, 18, -2, mat.axis("dark_oak_log", "x"));
-  ctx.set(3, 17, -2, "lantern[hanging=true]");
   ctx.set(3, 18, -2, mat.axis("dark_oak_log", "x"));
-  // A little dormer eye in the front slope.
-  for (const x of [0, 1]) {
-    ctx.set(x, 10, 1, "glass_pane");
-    ctx.set(
-      x,
-      11,
-      1,
-      mat.stairs("spruce_stairs", { ascend: x === 0 ? "right" : "left" }),
-    );
-    ctx.set(
-      x,
-      11,
-      0,
-      mat.stairs("spruce_stairs", { ascend: x === 0 ? "right" : "left" }),
-    );
-  }
-  for (const x of [-1, 2]) ctx.set(x, 10, 1, "dark_oak_planks");
+  lamp(ctx, [3, 17, -2], true);
 }
 
+/** Half width of the clock's stepped surround at each row above its foot. */
+const FACE = [1, 2, 2, 2, 1] as const;
+
+/**
+ * A clock as broad as the brow of the house, standing one block proud and up
+ * through the eave under its own little gable.
+ */
+function clockDormer(ctx: BuildContext): void {
+  const { mat } = ctx;
+  for (const [row, half] of FACE.entries())
+    for (let dx = -half; dx <= half; dx += 1) {
+      const [x, y] = [1 + dx, 5 + row];
+      const ring = Math.hypot(dx, row - 2) > 1.5;
+      ctx.set(x, y, 2, "smooth_quartz");
+      ctx.set(x, y, 3, ring ? "waxed_cut_copper" : ctx.AIR);
+    }
+  // The hands, three o'clock and always wrong.
+  ctx.set(1, 7, 3, "dark_oak_fence");
+  ctx.set(1, 8, 3, "dark_oak_fence");
+  ctx.set(2, 7, 3, "dark_oak_fence");
+  for (let z = 1; z <= 3; z += 1) {
+    for (const [x, y, ascend] of [
+      [-2, 9, "right"],
+      [-1, 10, "right"],
+      [0, 11, "right"],
+      [2, 11, "left"],
+      [3, 10, "left"],
+      [4, 9, "left"],
+    ] as const)
+      ctx.set(x, y, z, mat.stairs("dark_oak_stairs", { ascend }));
+    ctx.set(1, 11, z, "dark_oak_planks");
+  }
+  for (const x of [-1, 3]) ctx.set(x, 9, 2, "dark_oak_planks");
+  for (const x of [0, 1, 2]) ctx.set(x, 10, 2, "stripped_spruce_wood[axis=x]");
+}
+
+/** A sundial in the grass: twelve stones, a slanting post and its plinth. */
+function sundial(ctx: BuildContext): void {
+  const { mat } = ctx;
+  const [x0, z0] = [-4, 4];
+  for (const [dx, dz] of [
+    [0, -2],
+    [1, -1],
+    [2, 0],
+    [1, 1],
+    [0, 2],
+    [-1, 1],
+    [-2, 0],
+    [-1, -1],
+  ] as const)
+    if (Math.hypot(x0 + dx, z0 + dz) < 7.6)
+      ctx.set(
+        x0 + dx,
+        -1,
+        z0 + dz,
+        dx === 0 || dz === 0 ? "waxed_cut_copper" : "polished_andesite",
+      );
+  ctx.set(x0, -1, z0, "chiseled_stone_bricks");
+  ctx.set(x0, 0, z0, "stone_brick_wall");
+  ctx.set(x0, 1, z0, mat.block("waxed_lightning_rod", { facing: "up" }));
+}
 /** Wood store on the left, and the chimney that gives the house its limp. */
 function lean(ctx: BuildContext): void {
   const { mat } = ctx;
@@ -263,36 +279,4 @@ function lean(ctx: BuildContext): void {
       for (const dx of [0, 1]) ctx.set(x + dx, y, z, brick);
   ctx.set(-2, 16, -6, "cobblestone_wall");
   ctx.set(-1, 16, -6, "campfire[lit=true,signal_fire=false]");
-}
-
-function rooms(ctx: BuildContext): void {
-  const { mat } = ctx;
-  // Below: hearth, table, stores. The ladder is in the back right corner.
-  ctx.set(-1, 0, -5, "campfire[lit=true]");
-  ctx.set(-1, 1, -5, ctx.AIR);
-  ctx.set(-2, 0, -4, "barrel[facing=up]");
-  ctx.set(-2, 1, -4, "potted_brown_mushroom");
-  ctx.set(
-    -2,
-    0,
-    0,
-    mat.block("spruce_stairs", { facing: "west", half: "top" }),
-  );
-  ctx.set(-2, 1, 0, "candle[candles=2,lit=true]");
-  ctx.set(-2, 0, -1, mat.stairs("spruce_stairs", { ascend: "back" }));
-  ctx.set(2, 0, 0, "crafting_table");
-  ctx.set(2, 0, -2, mat.block("chest", { facing: "west" }));
-  ctx.set(-1, 3, -2, "lantern[hanging=true]");
-  // Above: bed under the slope, books, a stool at the window.
-  for (let y = 5; y <= 8; y += 1)
-    for (let x = -1; x <= 2; x += 1)
-      for (let z = -3; z <= 0; z += 1) ctx.set(x, y, z, ctx.AIR);
-  for (let y = 0; y <= 5; y += 1)
-    ctx.set(2, y, -3, mat.block("ladder", { facing: "west" }));
-  ctx.set(-1, 5, -3, mat.block("brown_bed", { part: "head", facing: "north" }));
-  ctx.set(-1, 5, -2, mat.block("brown_bed", { part: "foot", facing: "north" }));
-  ctx.set(-1, 5, 0, "bookshelf");
-  ctx.set(-1, 6, 0, "bookshelf");
-  ctx.set(-1, 7, 0, "lantern[hanging=false]");
-  ctx.set(1, 5, 0, mat.stairs("spruce_stairs", { ascend: "front" }));
 }

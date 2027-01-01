@@ -1,4 +1,4 @@
-/** Ground, garden and woodpile pieces shared by the three huts. */
+/** Ground, planting and fittings shared by the three huts. */
 import type { BuildContext } from "@shepherdjerred/mc-build/dsl/context.ts";
 
 /** Turf for the whole plot, rounded at the corners, with soil under it. */
@@ -9,26 +9,6 @@ export function turf(ctx: BuildContext): void {
       ctx.set(x, -1, z, "grass_block");
       ctx.set(x, -2, z, "dirt");
       ctx.set(x, -3, z, "dirt");
-    }
-}
-
-/** A bed of ripe-ish vegetables behind a low edge of logs. */
-export function garden(
-  ctx: BuildContext,
-  bed: { x: number; z: number; w: number; d: number },
-): void {
-  const { x: x0, z: z0, w, d } = bed;
-  const crops = [
-    (age: number) => `carrots[age=${age.toString()}]`,
-    (age: number) => `potatoes[age=${age.toString()}]`,
-    (age: number) => `beetroots[age=${Math.min(3, age >> 1).toString()}]`,
-  ];
-  for (let x = x0; x < x0 + w; x += 1)
-    for (let z = z0; z < z0 + d; z += 1) {
-      ctx.set(x, -1, z, "farmland");
-      const crop = crops[(w > d ? z - z0 : x - x0) % crops.length];
-      if (crop !== undefined)
-        ctx.set(x, 0, z, crop(3 + Math.floor(ctx.rng() * 5)));
     }
 }
 
@@ -58,14 +38,65 @@ export function plants(
   for (const [x, z, id] of list) ctx.set(x, 0, z, ctx.mat.block(id));
 }
 
-/** A lantern hung from a leaning fence-post gallows. */
-export function gallows(
+/** The Skywrights' lantern, hung under a full block or stood on one. */
+export function lamp(
   ctx: BuildContext,
-  x: number,
-  z: number,
-  dx: number,
+  [x, y, z]: readonly [x: number, y: number, z: number],
+  hanging: boolean,
 ): void {
-  for (let y = 0; y <= 2; y += 1) ctx.set(x, y, z, "spruce_fence");
-  ctx.set(x + dx, 2, z, "spruce_fence");
-  ctx.set(x + dx, 1, z, "lantern[hanging=true]");
+  ctx.set(
+    x,
+    y,
+    z,
+    ctx.mat.block("waxed_copper_lantern", { hanging: hanging.toString() }),
+  );
+}
+
+/** A front door, both halves. */
+export function door(
+  ctx: BuildContext,
+  [x, z]: readonly [x: number, z: number],
+  hinge: "left" | "right",
+): void {
+  for (const [y, half] of [
+    [0, "lower"],
+    [1, "upper"],
+  ] as const)
+    ctx.set(
+      x,
+      y,
+      z,
+      ctx.mat.block("spruce_door", { facing: "north", half, hinge }),
+    );
+}
+
+/**
+ * The mark of every Skylands building: a small round copper porthole, three
+ * blocks across, its corners rounded off with stairs.
+ */
+export function roundel(
+  ctx: BuildContext,
+  spec: { axis: "x" | "z"; plane: number; at: number; y: number },
+): void {
+  const { axis, plane, at, y } = spec;
+  const put = (a: number, b: number, block: string): void => {
+    if (axis === "z") ctx.set(at + a, y + b, plane, block);
+    else ctx.set(plane, y + b, at + a, block);
+  };
+  put(0, 0, "glass_pane");
+  for (const side of [-1, 1]) {
+    put(side, 0, "waxed_cut_copper");
+    put(0, side, "waxed_cut_copper");
+  }
+  // Each corner stair climbs towards the middle of the window.
+  const [low, high] =
+    axis === "z" ? (["right", "left"] as const) : (["front", "back"] as const);
+  for (const [b, half] of [
+    [-1, "top"],
+    [1, "bottom"],
+  ] as const) {
+    const corner = "waxed_cut_copper_stairs";
+    put(-1, b, ctx.mat.stairs(corner, { ascend: low, half }));
+    put(1, b, ctx.mat.stairs(corner, { ascend: high, half }));
+  }
 }

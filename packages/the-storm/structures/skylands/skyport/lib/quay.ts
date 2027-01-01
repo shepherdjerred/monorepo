@@ -5,7 +5,7 @@ import {
   fitSolid,
 } from "@shepherdjerred/mc-build/components/solids/index.ts";
 import { brace, strut, swag } from "./kit.ts";
-import { empty, inward, type Style } from "./style.ts";
+import { empty, type Style } from "./style.ts";
 
 /** Seaward edge of the quay per column: a bastion at each pier root. */
 function edge(x: number): number {
@@ -47,7 +47,6 @@ export function quay(ctx: BuildContext, s: Style): void {
   }
   // Sea-wall buttresses, in pairs beside each pier and along the blank runs.
   for (const x of [-22, -11, -7, 12, 17, 22]) buttress(ctx, s, x);
-  chainRail(ctx);
   for (const [x, z] of LAMPS) lampPost(ctx, s, [x, z], x > 0 ? -1 : 1);
 }
 
@@ -80,23 +79,7 @@ function buttress(ctx: BuildContext, s: Style, x: number): void {
   }
   ctx.set(x, -1, z0, "chiseled_tuff_bricks");
   ctx.set(x, 0, z0, "polished_andesite");
-  ctx.set(x, 1, z0, "stone_brick_wall");
-}
-
-/** Chains between short stone bollards keep walkers off the edge. */
-function chainRail(ctx: BuildContext): void {
-  for (let x = -22; x <= 22; x += 1) {
-    const z = edge(x);
-    const pierRoot = (x >= -18 && x <= -14) || (x >= 0 && x <= 6);
-    if (pierRoot || !empty(ctx, x, 0, z) || !onQuay(x, z)) continue;
-    const bollard = x % 3 === 0 || [-20, -12, -3, 9, -19, -13].includes(x);
-    ctx.set(
-      x,
-      0,
-      z,
-      bollard ? "stone_brick_wall" : ctx.mat.axis("iron_chain", "x"),
-    );
-  }
+  ctx.set(x, 1, z0, "waxed_oxidized_cut_copper_slab");
 }
 
 /** Compass rose in the market square and a pale way from the pier to the gate. */
@@ -104,12 +87,21 @@ function paving(ctx: BuildContext, x: number, z: number): string {
   const dx = Math.abs(x + 13);
   const dz = Math.abs(z + 7);
   if (Math.hypot(dx, dz) < 4.6) return compass(dx, dz);
+  if (Math.abs(x - 3) + dz <= 1)
+    return x === 3 && dz === 0 ? "waxed_chiseled_copper" : "waxed_cut_copper";
+  if (x >= 6 && x <= 15 && dz <= 1) return counterWay(ctx, x, z);
   if (x >= 1 && x <= 5 && z > -13)
     return x === 1 || x === 5 ? "polished_tuff" : way(ctx, x, z);
   const n = ctx.noise(x, z, { scale: 4, salt: 11 });
   if (n > 0.64) return "andesite";
   if (n < 0.34) return "tuff_bricks";
   return "stone_bricks";
+}
+
+/** A copper-studded way turning off the main one to the Skywright's counter. */
+function counterWay(ctx: BuildContext, x: number, z: number): string {
+  if (z !== -7) return "polished_tuff";
+  return x % 3 === 0 ? "waxed_cut_copper" : way(ctx, x, z);
 }
 
 function compass(dx: number, dz: number): string {
@@ -133,11 +125,11 @@ export function lampPost(
   arm: number,
 ): void {
   ctx.set(x, 0, z, "polished_andesite");
-  for (let y = 1; y <= 5; y += 1) ctx.set(x, y, z, "spruce_fence");
+  ctx.set(x, 1, z, ctx.mat.axis(s.frame, "y"));
+  for (let y = 2; y <= 5; y += 1) ctx.set(x, y, z, "spruce_fence");
   ctx.set(x, 6, z, "waxed_cut_copper_slab");
   ctx.set(x + arm, 5, z, "spruce_fence");
-  ctx.set(x + arm, 4, z, ctx.mat.axis(s.copper.chain, "y"));
-  s.hang(x + arm, 3, z);
+  s.hang(x + arm, 4, z);
 }
 
 type Pier = {
@@ -147,8 +139,6 @@ type Pier = {
   head: { x0: number; x1: number; z0: number };
   /** Struts as [foot z, foot y, top z]. */
   struts: readonly (readonly [number, number, number])[];
-  /** Open stretches in the chain rail: [side, z0, z1]. */
-  gaps: readonly (readonly ["left" | "right", number, number])[];
 };
 
 function onPier(p: Pier, x: number, z: number): boolean {
@@ -163,7 +153,6 @@ function pier(ctx: BuildContext, s: Style, p: Pier): void {
   joists(ctx, s, p);
   trusses(ctx, s, p);
   for (const shoe of p.struts) footing(ctx, s, p, shoe);
-  railing(ctx, s, p);
 }
 
 function deck(ctx: BuildContext, s: Style, p: Pier): void {
@@ -251,40 +240,7 @@ function footing(ctx: BuildContext, s: Style, p: Pier, [fz, fy]: Strut): void {
   });
 }
 
-/** Whether a side of the pier is left open at `z` for a gangway or a crane. */
-function isGap(p: Pier, side: "left" | "right", z: number): boolean {
-  return p.gaps.some(([g, a, b]) => g === side && z >= a && z <= b);
-}
-
-/** Mooring posts with a chain rail. */
-function railing(ctx: BuildContext, s: Style, p: Pier): void {
-  for (let z = 4; z <= p.end; z += 1) {
-    const { x0, x1 } = z >= p.head.z0 ? p.head : p;
-    const post = z % 4 === 0 || z === p.end || z === p.head.z0;
-    const kind = post ? "post" : "z";
-    if (!isGap(p, "left", z) && empty(ctx, x0, 0, z))
-      rail(ctx, s, [x0, z], kind);
-    if (!isGap(p, "right", z) && empty(ctx, x1, 0, z))
-      rail(ctx, s, [x1, z], kind);
-  }
-  for (let x = p.head.x0 + 1; x < p.head.x1; x += 1)
-    rail(ctx, s, [x, p.end], (x - p.head.x0) % 4 === 0 ? "post" : "x");
-}
-
-/** A copper-capped mooring post, or a chain running along an axis. */
-function rail(
-  ctx: BuildContext,
-  s: Style,
-  [x, z]: readonly [number, number],
-  kind: "post" | "x" | "z",
-): void {
-  if (kind === "post") {
-    ctx.set(x, 0, z, ctx.mat.axis(s.frame, "y"));
-    ctx.set(x, 1, z, "waxed_oxidized_cut_copper_slab");
-  } else ctx.set(x, 0, z, ctx.mat.axis("iron_chain", kind));
-}
-
-export const MAIN_PIER: Pier = {
+const MAIN_PIER: Pier = {
   x0: 0,
   x1: 6,
   end: 30,
@@ -293,17 +249,18 @@ export const MAIN_PIER: Pier = {
     [-4, -15, 11],
     [-7, -24, 22],
   ],
-  gaps: [["right", 24, 28]],
 };
 
-export const CRANE_PIER: Pier = {
+const CRANE_PIER: Pier = {
   x0: -18,
   x1: -14,
   end: 15,
   head: { x0: -20, x1: -12, z0: 7 },
   struts: [[-4, -16, 10]],
-  gaps: [["left", 9, 12]],
 };
+
+export const onPiers = (x: number, z: number): boolean =>
+  onPier(MAIN_PIER, x, z) || onPier(CRANE_PIER, x, z);
 
 export function piers(ctx: BuildContext, s: Style): void {
   pier(ctx, s, MAIN_PIER);
@@ -318,14 +275,16 @@ function gate(ctx: BuildContext, s: Style): void {
   crossbeam(ctx, s);
 }
 
-/** One gate mast on its plinth; `inner` is the deck edge its stay runs over. */
+/** One gate mast; `inner` is the deck edge its stay runs over. */
 function mast(
   ctx: BuildContext,
   s: Style,
   { x, inner }: { x: number; inner: number },
 ): void {
   const { mat } = ctx;
-  plinth(ctx, s, x);
+  // A single footing: anything wider hides the Skywright from the pier.
+  ctx.set(x, -1, 2, "chiseled_tuff_bricks");
+  ctx.set(x, 0, 2, "chiseled_tuff_bricks");
   for (let y = 1; y <= 13; y += 1) ctx.set(x, y, 2, mat.axis(s.dark, "y"));
   ctx.set(x, 7, 2, "waxed_cut_copper");
   ctx.set(x, 14, 2, "waxed_cut_copper");
@@ -339,25 +298,6 @@ function mast(
   });
   for (let y = 0; y <= 1; y += 1) ctx.set(inner, y, 20, mat.axis(s.frame, "y"));
   ctx.set(inner, 12, 2, mat.axis(s.beam, "x"));
-}
-
-/** Stone base of a mast, its top course cut to stairs, clear of the walkway. */
-function plinth(ctx: BuildContext, s: Style, mastX: number): void {
-  for (const [dx, y, dz] of cellsIn([-1, -1, -1, 1, 1, 1])) {
-    const x = mastX + dx;
-    const corner = dx !== 0 && dz !== 0;
-    const walkway = x >= 1 && x <= 5;
-    if (walkway || (y === 1 && corner)) continue;
-    const step = y === 1 && dx + dz !== 0;
-    ctx.set(
-      x,
-      y,
-      2 + dz,
-      step
-        ? ctx.mat.stairs(s.stoneStairs, { ascend: inward(dx, dz) })
-        : s.masonry,
-    );
-  }
 }
 
 /** The crossbeam curls up at the ends like every Skywright keel. */

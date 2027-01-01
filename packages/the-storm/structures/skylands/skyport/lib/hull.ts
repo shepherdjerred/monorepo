@@ -5,48 +5,20 @@ import {
   fitSolid,
   type Kit,
 } from "@shepherdjerred/mc-build/components/solids/index.ts";
-import { copperDoor } from "./kit.ts";
+import { cabin, cabinSide } from "./cabin.ts";
 import { drive } from "./drive.ts";
 import { ENV } from "./envelope.ts";
+import { hold } from "./hold.ts";
+import {
+  BOW,
+  breadth,
+  CABIN,
+  hollow,
+  inHull,
+  sheer,
+  STERN,
+} from "./hull-shape.ts";
 import { empty, type Style } from "./style.ts";
-
-const STERN = -19;
-const BOW = 20;
-const DEPTH = 7.5;
-const CABIN = { from: -18, to: -8 };
-
-/** Top of the bulwark: swept up fore and aft. */
-function sheer(z: number): number {
-  if (z < CABIN.to + 0.9) return 6;
-  return 1 + 4 * Math.max(0, z / BOW) ** 2.2;
-}
-
-/** Half breadth of the hull at a height; negative outside it. */
-function breadth(y: number, z: number): number {
-  const top = sheer(z);
-  if (y > top) return -1;
-  // The stem rakes forward and the stern post aft as they rise.
-  const rise = (y + DEPTH) / (top + DEPTH);
-  if (rise <= 0) return -1;
-  const bow = BOW - 7 * (1 - rise) ** 1.6;
-  const stern = STERN + 4 * (1 - rise) ** 1.4;
-  if (z > bow || z < stern) return -1;
-  const mid = -2;
-  const t = z > mid ? (z - mid) / (bow - mid) : (mid - z) / (mid - stern);
-  const plan = z > mid ? 1 - t ** 2.5 : 1 - 0.42 * t ** 2.2;
-  return 5.6 * plan * rise ** 0.42;
-}
-
-/** Cabin sides and transom: posts, glass, and a sill of calcite. */
-function cabinSide(s: Style, x: number, y: number, z: number): Kit {
-  const transom = z <= STERN + 1;
-  const post = transom ? x % 2 === 0 && x !== 0 : (z - CABIN.to) % 3 === 0;
-  if (post) return { full: "spruce_log[axis=y]" };
-  return y === 3 && !transom ? { full: "calcite" } : { full: s.glass };
-}
-
-const inHull = (x: number, y: number, z: number): boolean =>
-  Math.abs(x - 0.5) < breadth(y, z);
 
 // Where the sheer steps, the next frame is lower; that is not a wall.
 const along = (x: number, y: number, z: number): boolean =>
@@ -63,12 +35,11 @@ const inShell = (x: number, y: number, z: number): boolean =>
     along(x, y, z - 1.2)
   );
 
-/** An empty cell inside the hull. */
-const hollow = (ctx: BuildContext, x: number, y: number, z: number): boolean =>
-  inHull(x + 0.5, y + 0.5, z + 0.5) && empty(ctx, x, y, z);
-
 const CREAM: Kit = { full: "smooth_quartz" };
 const TEAL: Kit = { full: "waxed_oxidized_cut_copper" };
+
+/** Planes of the hull's frames. */
+const FRAMES = new Set([-12, -7, -2, 7, 11]);
 
 /** Planking by height: an oak rail, teal and cream strakes, then spruce to oak. */
 function strake(s: Style, x: number, y: number, z: number): Kit {
@@ -81,7 +52,8 @@ function strake(s: Style, x: number, y: number, z: number): Kit {
   if (y >= line) return rail;
   if (y === line - 1) return TEAL;
   if (y === line - 2) return CREAM;
-  if (y < -5) return s.oak;
+  // Frames show as dark bands from below, where the pier looks up at her.
+  if (y < -5 || FRAMES.has(z)) return s.oak;
   return y < -3 ? s.spruce : { full: s.spruce.full };
 }
 
@@ -93,9 +65,11 @@ export function hull(ctx: BuildContext, s: Style): void {
   });
   floors(ctx);
   keel(ctx, s);
+  bulwarkRail(ctx);
   decks(ctx, s);
   cabin(ctx, s);
   hold(ctx, s);
+  waterways(ctx);
   drive(ctx, s);
   rudder(ctx, s);
   gangway(ctx, s);
@@ -113,6 +87,29 @@ function floors(ctx: BuildContext): void {
     }
 }
 
+/** Deck planks over the inner edge of the cream strake, seen from on board. */
+function waterways(ctx: BuildContext): void {
+  for (const [x, y, z] of cellsIn([-6, -1, CABIN.to + 1, 6, 0, BOW])) {
+    if (!ctx.get(x, y, z).includes("smooth_quartz")) continue;
+    const outboard = !empty(ctx, x + Math.sign(x), y, z);
+    if (outboard && empty(ctx, x, y + 1, z)) ctx.set(x, y, z, "spruce_planks");
+  }
+}
+
+/** A fence on the bulwark wherever it is low. Call before furnishing decks. */
+function bulwarkRail(ctx: BuildContext): void {
+  for (const [x, y, z] of cellsIn([-6, 1, CABIN.to + 1, 6, 2, 17])) {
+    const deck = z < 12 ? 0 : 1;
+    if (y <= deck) continue;
+    if (Math.abs(x) < 3 || !empty(ctx, x, y, z)) continue;
+    // Beside the cabin ladders a fence would be a step over the side.
+    if (z === CABIN.to + 1 && Math.abs(x) < 5) continue;
+    const strakeBelow =
+      !empty(ctx, x, y - 1, z) && !ctx.get(x, y - 1, z).includes("fence");
+    if (strakeBelow) ctx.set(x, y, z, "spruce_fence");
+  }
+}
+
 /** The foremost cell of the hull on the centre line at a height, if any. */
 function stemAt(y: number): number | null {
   for (let z = BOW + 2; z >= 10; z -= 1)
@@ -123,7 +120,14 @@ function stemAt(y: number): number | null {
 /** Keel, stem and a raking bowsprit with a copper prow. */
 function keel(ctx: BuildContext, s: Style): void {
   const { mat } = ctx;
-  for (let z = -15; z <= 13; z += 1) ctx.set(0, -8, z, mat.axis(s.dark, "z"));
+  // The keel is shod in copper, bright where a frame crosses it.
+  for (let z = -15; z <= 13; z += 1)
+    ctx.set(
+      0,
+      -8,
+      z,
+      FRAMES.has(z) ? "waxed_copper_block" : "waxed_cut_copper",
+    );
   for (let y = -8; y <= 6; y += 1) {
     const z = stemAt(y);
     if (z === null) continue;
@@ -206,102 +210,6 @@ function hatch(ctx: BuildContext): void {
   for (const x of [-1, 0]) ctx.set(x, 0, 6, "spruce_fence");
 }
 
-/** Captain's cabin under the quarterdeck, glazed across the stern. */
-function cabin(ctx: BuildContext, s: Style): void {
-  quarterdeck(ctx);
-  bulkhead(ctx, s);
-  // Helm.
-  ctx.set(0, 5, -11, ctx.mat.axis(s.dark, "y"));
-  ctx.set(
-    0,
-    6,
-    -11,
-    ctx.mat.block("grindstone", { face: "floor", facing: "south" }),
-  );
-  s.stand(2, 5, -9);
-  cabinFittings(ctx, s);
-}
-
-/** The cabin's roof deck, and the room under it cleared of hull. */
-function quarterdeck(ctx: BuildContext): void {
-  for (const [x, , z] of cellsIn([-6, 0, STERN, 6, 0, CABIN.to])) {
-    if (!inHull(x + 0.5, 4.5, z + 0.5)) continue;
-    // The hull closes itself off at the break of the deck; open it up again.
-    const room = z > STERN + 1 && Math.abs(x) < breadth(1.5, z + 0.5) - 1.3;
-    if (room) for (let y = 0; y <= 5; y += 1) ctx.set(x, y, z, ctx.AIR);
-    if (room || empty(ctx, x, 4, z)) ctx.set(x, 4, z, "spruce_planks");
-  }
-}
-
-/** Forward bulkhead, with the door in the middle and ladders either side. */
-function bulkhead(ctx: BuildContext, s: Style): void {
-  const { mat } = ctx;
-  const panel = (x: number, y: number): string => {
-    if (y === 5) return "spruce_fence";
-    if (y === 4) return mat.axis(s.frame, "x");
-    if (Math.abs(x) % 2 === 1) return mat.axis(s.frame, "y");
-    return y === 0 || y === 3 ? "calcite" : s.glass;
-  };
-  for (const [x, y, z] of cellsIn([-5, 0, CABIN.to, 5, 5, CABIN.to]))
-    ctx.set(x, y, z, panel(x, y));
-  copperDoor(ctx, [0, 0, CABIN.to], "north");
-  ctx.set(0, 2, CABIN.to, "calcite");
-  for (const x of [-3, 3]) {
-    for (let y = 0; y <= 4; y += 1)
-      ctx.set(x, y, CABIN.to + 1, mat.block("ladder", { facing: "south" }));
-    ctx.set(x, 5, CABIN.to, ctx.AIR);
-  }
-}
-
-/** Inside: bed, desk, charts, a stove of lanterns. */
-function cabinFittings(ctx: BuildContext, s: Style): void {
-  const { mat } = ctx;
-  ctx.set(
-    -3,
-    0,
-    -16,
-    mat.block("orange_bed", { part: "head", facing: "north" }),
-  );
-  ctx.set(
-    -3,
-    0,
-    -15,
-    mat.block("orange_bed", { part: "foot", facing: "north" }),
-  );
-  for (const x of [-1, 0, 1])
-    ctx.set(
-      x,
-      0,
-      -14,
-      mat.stairs("dark_oak_stairs", { ascend: "front", half: "top" }),
-    );
-  ctx.set(0, 0, -15, mat.stairs("spruce_stairs", { ascend: "back" }));
-  ctx.set(1, 1, -14, "candle[candles=3,lit=true]");
-  ctx.set(3, 0, -12, "cartography_table");
-  ctx.set(3, 0, -13, mat.block("chest", { facing: "west" }));
-  ctx.set(-3, 0, -11, "bookshelf");
-  ctx.set(-3, 1, -11, "bookshelf");
-  s.hang(0, 3, -12);
-}
-
-function hold(ctx: BuildContext, s: Style): void {
-  const { mat } = ctx;
-  for (const z of [-10, -3, 8]) s.hang(0, -2, z);
-  for (const [x, y, z, state] of [
-    [2, -4, -8, "barrel[facing=up]"],
-    [3, -4, -8, "barrel[facing=up]"],
-    [3, -3, -8, "barrel[facing=up]"],
-    [-3, -4, -7, "barrel[facing=south]"],
-    [-3, -4, -6, "barrel[facing=up]"],
-    [3, -4, -2, "hay_block"],
-    [3, -4, -1, "hay_block"],
-    [-3, -4, -1, "chest[facing=east]"],
-    [-3, -4, 1, "barrel[facing=east]"],
-    [2, -4, 9, "barrel[facing=up]"],
-  ] as const)
-    if (inHull(x + 0.5, y + 0.5, z + 0.5)) ctx.set(x, y, z, mat.block(state));
-}
-
 /** Rudder behind the stern post. */
 function rudder(ctx: BuildContext, s: Style): void {
   for (const [x, y, z] of cellsIn([0, -6, -23, 0, 1, -15])) {
@@ -344,19 +252,43 @@ function gangway(ctx: BuildContext, s: Style): void {
     ctx.set(side - 3, -3, z, "spruce_planks");
     ctx.set(side - 4, -3, z, "spruce_planks");
   }
+  gangwayRail(ctx, s, -3);
+  gangwayRail(ctx, s, 1);
   // Mooring chains reach the pier head's posts.
   for (const z of [-4, 2])
     for (let x = side + 1; x >= side - 4; x -= 1)
-      if (empty(ctx, x, -2, z)) ctx.set(x, -2, z, mat.axis("iron_chain", "x"));
+      if (empty(ctx, x, -2, z) && !inHull(x + 0.5, -1.5, z + 0.5))
+        ctx.set(x, -2, z, mat.axis("iron_chain", "x"));
   for (const z of [-3, 1]) {
     for (let y = 0; y <= 2; y += 1) ctx.set(-5, y, z, mat.axis(s.beam, "y"));
     s.stand(-5, 3, z);
   }
 }
 
+/** A stringer stepping down beside the gangway, railed down to two bollards. */
+function gangwayRail(ctx: BuildContext, s: Style, z: number): void {
+  const { mat } = ctx;
+  const bollard = [
+    mat.axis(s.frame, "y"),
+    mat.axis(s.frame, "y"),
+    "waxed_oxidized_cut_copper_slab",
+  ] as const;
+  for (const [x, y, rail] of [
+    [-6, -1, ["spruce_fence"]],
+    [-7, -1, ["spruce_fence"]],
+    [-8, -2, ["spruce_fence", "spruce_fence"]],
+    [-9, -3, [mat.axis(s.frame, "y"), "spruce_fence"]],
+    [-10, -3, bollard],
+  ] as const) {
+    ctx.set(x, y, z, mat.axis(s.beam, "x"));
+    for (const [i, block] of rail.entries()) ctx.set(x, y + 1 + i, z, block);
+  }
+}
+
 /** One chain from the first free cell above the rail up to the envelope. */
 function shroud(ctx: BuildContext, chain: string, x: number, z: number): void {
-  let y = 0;
+  // Aft, the rail is the quarterdeck's, over the cabin's roof.
+  let y = z <= CABIN.to ? 5 : 0;
   while (!empty(ctx, x, y, z) && y < 8) y += 1;
   for (; y < ENV.y && empty(ctx, x, y, z); y += 1)
     ctx.set(x, y, z, ctx.mat.axis(chain, "y"));
@@ -367,7 +299,8 @@ export function rigging(ctx: BuildContext, s: Style): void {
   const { mat } = ctx;
   const chain = s.copper.chain;
   for (const z of [-15, -12, -9, 2, 5, 8, 11, 14]) {
-    const x = Math.max(2, Math.floor(breadth(0.5, z + 0.5) - 0.3));
+    const rail = z <= CABIN.to ? 5.5 : 0.5;
+    const x = Math.max(2, Math.floor(breadth(rail, z + 0.5) - 0.3));
     shroud(ctx, chain, -x, z);
     shroud(ctx, chain, x, z);
   }

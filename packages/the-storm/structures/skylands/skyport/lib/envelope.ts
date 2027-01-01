@@ -4,7 +4,7 @@ import { cellsIn } from "@shepherdjerred/mc-build/components/solids/index.ts";
 
 export const ENV = { y: 16, from: -23, to: 26, rx: 8.2, ry: 7.6 };
 
-/** Radius factor along the ship: full amidships, blunt bow, drawn-out tail. */
+/** Radius factor along the ship: full amidships, tapering to a point at both ends. */
 export function girth(z: number): number {
   const widest = 4;
   const t =
@@ -12,7 +12,7 @@ export function girth(z: number): number {
       ? (z - widest) / (ENV.to + 0.5 - widest)
       : (widest - z) / (widest - ENV.from + 0.5);
   if (t >= 1) return 0;
-  return z >= widest ? Math.sqrt(1 - t ** 2.3) : (1 - t ** 2) ** 0.72;
+  return z >= widest ? (1 - t ** 2) ** 0.82 : (1 - t ** 2) ** 0.72;
 }
 
 /** Scaled distance from the envelope's axis: 1 on the surface. */

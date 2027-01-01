@@ -1,7 +1,8 @@
 /** The harbour hall: stone plinth, two timbered storeys and an upturned hull. */
 import type { BuildContext } from "@shepherdjerred/mc-build/dsl/context.ts";
 import type { WallFace } from "@shepherdjerred/mc-build/dsl/craft/walls.ts";
-import { chimney, interior } from "./hall-interior.ts";
+import { interior } from "./hall-interior.ts";
+import { chimney, hearth } from "./hearth.ts";
 import { cellsIn } from "@shepherdjerred/mc-build/components/solids/index.ts";
 import { hullRoof, porthole } from "./kit.ts";
 import { OPPOSITE, type Style } from "./style.ts";
@@ -32,8 +33,10 @@ export function hall(ctx: BuildContext, s: Style): void {
   upperStorey(ctx, s);
   oriel(ctx, s);
   roof(ctx, s);
+  orielGable(ctx, s);
   interior(ctx, s);
   chimney(ctx, s);
+  hearth(ctx, s);
 }
 
 /** Plinth, one block proud, with a terrace along the front and steps up to it. */
@@ -234,6 +237,16 @@ function oriel(ctx: BuildContext, s: Style): void {
     if (u < 8 && y + 0.5 - 12 < 8 * (1 - (u / 8) ** 1.7))
       ctx.set(x, y, z, ctx.KEEP);
   }
+}
+
+/** Takes the hall's eave back out of the bay's front and closes its gable. */
+function orielGable(ctx: BuildContext, s: Style): void {
+  ctx.fill({ x: -16, y: 12, z: -12, w: 7, h: 2, d: 1 }, ctx.KEEP);
+  ctx.fill({ x: -16, y: 13, z: -13, w: 7, h: 1, d: 1 }, s.plaster);
+  ctx.fill(
+    { x: -16, y: 12, z: -13, w: 7, h: 1, d: 1 },
+    ctx.mat.axis(s.beam, "x"),
+  );
 }
 
 /** A corner of the bay. */

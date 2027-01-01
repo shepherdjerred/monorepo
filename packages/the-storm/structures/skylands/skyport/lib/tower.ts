@@ -21,10 +21,11 @@ export function tower(ctx: BuildContext, s: Style): void {
   base(ctx, s);
   shaft(ctx, s);
   spiralStair(ctx);
-  lanternChain(ctx, s);
+  newel(ctx, s);
   slits(ctx, s);
   gallery(ctx, s);
   quayDoor(ctx, s);
+  rear(ctx, s);
   // Passage to the hall.
   ctx.clear({ x: -8, y: 2, z: CZ, w: 5, h: 3, d: 1 });
   for (let x = -8; x <= -4; x += 1) ctx.set(x, FLOOR, CZ, "spruce_planks");
@@ -81,7 +82,7 @@ const ROUND = [
 ];
 const CLIMB = ["right", "front", "left", "back"] as const;
 
-/** Spiral stair round an open well: each side climbs three, corners rest. */
+/** Spiral stair round a caged well: each side climbs three, corners rest. */
 function spiralStair(ctx: BuildContext): void {
   let y = FLOOR;
   for (let step = 1; step <= 32; step += 1) {
@@ -101,17 +102,71 @@ function spiralStair(ctx: BuildContext): void {
         }),
       );
     }
-    const rx = Math.max(-1, Math.min(1, dx));
-    const rz = Math.max(-1, Math.min(1, dz));
-    if (step > 3) put(ctx, [rx, y + 1, rz], "spruce_fence");
+    if (step > 3 && step <= 3 + ROUND.length)
+      cage(ctx, [dx, FLOOR + 1 + 3 * Math.floor(step / 4), dz]);
   }
 }
 
-/** A chain of lanterns down the well. */
-function lanternChain(ctx: BuildContext, s: Style): void {
-  for (let y = GALLERY - 1; y >= 5; y -= 1)
-    if (y % 5 === 0) s.hang(CX, y, CZ);
-    else put(ctx, [0, y, 0], ctx.mat.axis(s.copper.chain, "y"));
+/** Bars from the foot of a flight and all the way up, so nobody falls down the well. */
+function cage(
+  ctx: BuildContext,
+  [dx, from, dz]: readonly [dx: number, y: number, dz: number],
+): void {
+  const rx = Math.max(-1, Math.min(1, dx));
+  const rz = Math.max(-1, Math.min(1, dz));
+  for (let y = from; y < GALLERY; y += 1) put(ctx, [rx, y, rz], "iron_bars");
+}
+
+/** The newel: one mast up the middle of the cage, lit by copper bulbs. */
+function newel(ctx: BuildContext, s: Style): void {
+  for (let y = FLOOR + 1; y < GALLERY; y += 1)
+    put(
+      ctx,
+      [0, y, 0],
+      y % 5 === 0
+        ? ctx.mat.block("waxed_copper_bulb", { lit: "true" })
+        : ctx.mat.axis(s.dark, "y"),
+    );
+}
+
+/** The side away from the quay: two buttresses, a barred slit, a wood store. */
+function rear(ctx: BuildContext, s: Style): void {
+  const { mat } = ctx;
+  for (const dx of [-3, 3]) {
+    for (let y = -4; y <= 3; y += 1) put(ctx, [dx, y, -6], s.stone);
+    put(ctx, [dx, 4, -6], mat.stairs(s.stoneStairs, { ascend: "front" }));
+    for (let y = -4; y <= 0; y += 1) put(ctx, [dx, y, -7], s.stone);
+    put(ctx, [dx, 1, -7], mat.stairs(s.stoneStairs, { ascend: "front" }));
+  }
+  // The slit runs right through the wall, so the stair's light shows in it.
+  for (const y of [4, 5]) {
+    put(ctx, [0, y, -5], ctx.AIR);
+    put(ctx, [0, y, -4], "iron_bars");
+    put(ctx, [0, y, -3], "iron_bars");
+  }
+  put(ctx, [0, 3, -5], "waxed_cut_copper");
+  put(ctx, [0, 6, -5], "waxed_cut_copper");
+  const eave = mat.stairs("waxed_oxidized_cut_copper_stairs", {
+    ascend: "front",
+  });
+  for (let dx = -2; dx <= 2; dx += 1) {
+    put(ctx, [dx, 3, -6], eave);
+    put(ctx, [dx, 2, -7], eave);
+  }
+  for (const dx of [-2, 2])
+    for (const y of [0, 1]) put(ctx, [dx, y, -7], mat.axis(s.beam, "y"));
+  for (const [dx, y] of [
+    [-2, 0],
+    [-1, 0],
+    [0, 0],
+    [-2, 1],
+    [-1, 1],
+  ] as const)
+    put(ctx, [dx, y, -6], mat.axis(s.frame, "z"));
+  put(ctx, [1, 0, -6], mat.block("barrel", { facing: "up" }));
+  put(ctx, [2, 0, -6], mat.block("barrel", { facing: "north" }));
+  put(ctx, [2, 1, -6], mat.block("barrel", { facing: "up" }));
+  s.hang(CX + 1, 2, CZ - 6);
 }
 
 /** Slit windows follow the climb. */

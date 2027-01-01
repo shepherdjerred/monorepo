@@ -1,8 +1,11 @@
 /**
- * A recluse's hut. Mount `plot`, footprint within 13x13, front at +z.
+ * A recluse's hut. Mount `plot`, front at +z. Footprint within
+ * 13x13, except the boat, which is 17 long: x -8 to 8, z -6 to 6.
  *
- * Three massings by seed: 0 a crooked tower house, 1 a wrecked skiff turned
- * keel-up on a stone footing, 2 a turf burrow with a tree on its back.
+ * Three hermits by seed, each with one obsession: 0 a clockmaker in a crooked
+ * tower house, 1 a navigator and their charts under a wrecked skiff turned
+ * keel-up, 2 a beekeeper in a turf burrow with a tree on its back. The chest is
+ * hidden: behind a hatch in the roof, under a loose board, up the chimney.
  * Seeds 1, 2 and 3 give 2, 0 and 1; seeds 4, 5 and 6 give 0, 1 and 2.
  */
 import { cellsIn } from "@shepherdjerred/mc-build/components/solids/index.ts";

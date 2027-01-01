@@ -9,6 +9,7 @@
 import type { BuildProgram } from "@shepherdjerred/mc-build/dsl/context.ts";
 import { envelope, fins } from "./lib/envelope.ts";
 import { hull, rigging } from "./lib/hull.ts";
+import { nightLights } from "./lib/lights.ts";
 import { createStyle } from "./lib/style.ts";
 
 const airship = ((ctx) => {
@@ -17,6 +18,7 @@ const airship = ((ctx) => {
   fins(ctx);
   hull(ctx, s);
   rigging(ctx, s);
+  nightLights(ctx, [-13, -9, -27, 13, 28, 29]);
 }) satisfies BuildProgram;
 
 export default airship;

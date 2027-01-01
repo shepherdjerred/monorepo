@@ -46,6 +46,9 @@ function loftStair(ctx: BuildContext): void {
     if (i < 5) ctx.clear({ x, y: 7, z: -23, w: 1, h: 1, d: 1 });
   }
   for (let x = -17; x <= -13; x += 1) ctx.set(x, 8, -22, "spruce_fence");
+  for (let x = -17; x <= -14; x += 1) ctx.set(x, 8, -24, "spruce_fence");
+  // Full posts at the stairhead leave no ledge to edge along outside the rail.
+  for (const z of [-24, -22]) ctx.set(-13, 8, z, mat.axis("spruce_log", "y"));
   ctx.set(-18, 8, -23, "spruce_fence");
   ctx.set(-18, 8, -22, "spruce_fence");
 }
@@ -146,27 +149,4 @@ function trusses(ctx: BuildContext, s: Style): void {
     ctx.set(x, 11, -20, mat.axis("iron_chain", "y"));
     s.hang(x, 10, -20);
   }
-}
-
-/** Whether a cell is part of the stack, which narrows as it climbs. */
-function inStack(x: number, y: number, z: number): boolean {
-  if (z === -24 && y > 16) return false;
-  return y <= 6 || x !== -22 || z === -23;
-}
-
-export function chimney(ctx: BuildContext, s: Style): void {
-  const { mat } = ctx;
-  for (const [x, y, z] of cellsIn([-22, -4, -24, -21, 20, -22]))
-    if (inStack(x, y, z)) ctx.set(x, y, z, y > 17 ? "tuff_bricks" : s.stone);
-  ctx.set(-22, 7, -24, mat.stairs(s.stoneStairs, { ascend: "right" }));
-  ctx.set(-22, 7, -22, mat.stairs(s.stoneStairs, { ascend: "right" }));
-  for (const z of [-23, -22]) {
-    ctx.set(-21, 21, z, "tuff_brick_wall");
-    ctx.set(-22, 21, z, z === -23 ? "tuff_brick_wall" : ctx.KEEP);
-  }
-  // Hearth in the hall.
-  ctx.set(-18, 2, -23, ctx.KEEP);
-  ctx.set(-19, 2, -23, "campfire[lit=true]");
-  ctx.set(-19, 3, -23, ctx.AIR);
-  ctx.set(-19, 4, -23, mat.axis(s.beam, "z"));
 }

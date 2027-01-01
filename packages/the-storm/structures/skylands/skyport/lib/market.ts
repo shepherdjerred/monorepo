@@ -47,9 +47,10 @@ function stall(ctx: BuildContext, s: Style, spec: Stall): void {
   for (const u of [0, STALL_WIDTH - 1])
     for (const v of [0, 2])
       for (let y = 0; y < 4; y += 1)
-        put(u, v, y, y === 0 ? "spruce_log[axis=y]" : "spruce_fence");
+        put(u, v, y, y < 2 ? "spruce_log[axis=y]" : "spruce_fence");
   canopy(ctx, put, spec);
   wares(ctx, put, spec);
+  put(2, 1, 4, "smooth_quartz");
   put(2, 1, 3, ctx.mat.block(s.lamp, { hanging: "true" }));
 }
 
@@ -247,19 +248,12 @@ export function clutter(ctx: BuildContext, s: Style): void {
     [-13, 0, 10, "west"],
     [-13, 1, 10, "up"],
     [-13, 0, 13, "up"],
-    [7, 0, 23, "up"],
-    [-2, 0, 23, "up"],
-    [-2, 0, 24, "east"],
+    [1, 0, 27, "up"],
+    [1, 0, 28, "east"],
   ] as const)
     ctx.set(x, y, z, mat.block("barrel", { facing }));
-  for (const [x, z] of [
-    [0, 8],
-    [6, 14],
-    [0, 20],
-  ] as const)
-    ctx.set(x, 0, z, mat.axis(s.frame, "y"));
-  lampPost(ctx, s, [0, 8], 1);
-  lampPost(ctx, s, [6, 16], -1);
+  lampPost(ctx, s, [0, 20], 1);
+  lampPost(ctx, s, [6, 20], -1);
   shelter(ctx, s);
   // Planters by the hall and yard.
   planter(ctx, [-18, -12], "flowering_azalea");
@@ -267,7 +261,7 @@ export function clutter(ctx: BuildContext, s: Style): void {
   planter(ctx, [7, -14], "flowering_azalea");
   planter(ctx, [3, -26], "azalea");
   lampPost(ctx, s, [7, -25], -1);
-  lampPost(ctx, s, [7, -7], -1);
+  lampPost(ctx, s, [7, -18], -1);
   lampPost(ctx, s, [0, -9], 1);
   for (const x of [-16, -10, -5]) s.stand(x, 0, -27);
 }
@@ -325,5 +319,6 @@ function shelter(ctx: BuildContext, s: Style): void {
   }
   for (let z = 26; z <= 28; z += 1)
     ctx.set(-2, 0, z, mat.stairs("spruce_stairs", { ascend: "left" }));
+  ctx.set(-1, 4, 27, "waxed_oxidized_cut_copper");
   s.hang(-1, 3, 27);
 }

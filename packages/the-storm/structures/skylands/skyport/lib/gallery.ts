@@ -3,6 +3,7 @@ import type { BuildContext } from "@shepherdjerred/mc-build/dsl/context.ts";
 import type { Material } from "@shepherdjerred/mc-build/dsl/types.ts";
 import { copperDoor } from "./kit.ts";
 import { CX, CZ, GALLERY, octagon, octagonCells, put } from "./octagon.ts";
+import { lookout } from "./lookout.ts";
 import { inward, type Style } from "./style.ts";
 
 /** Head of the lantern room's walls. */
@@ -18,6 +19,7 @@ export function gallery(ctx: BuildContext, s: Style): void {
   for (const i of HELM.keys()) helmRing(ctx, s, i);
   needle(ctx, s);
   signalYard(ctx, s);
+  lookout(ctx, s);
 }
 
 /** Whether the next cell out from a deck cell, on either axis, is off it. */
@@ -25,6 +27,15 @@ function isRim(dx: number, dz: number): boolean {
   return (
     !octagon(Math.sign(dx) * (Math.abs(dx) + 1), dz, 6) ||
     !octagon(dx, Math.sign(dz) * (Math.abs(dz) + 1), 6)
+  );
+}
+
+/** A cell where the rail turns a corner; without it the turn has a gap. */
+function isRailCorner(dx: number, dz: number): boolean {
+  return !octagon(
+    Math.sign(dx) * (Math.abs(dx) + 1),
+    Math.sign(dz) * (Math.abs(dz) + 1),
+    6,
   );
 }
 
@@ -44,7 +55,10 @@ function deck(ctx: BuildContext, s: Style): void {
       const axis = Math.abs(dx) > Math.abs(dz) ? "z" : "x";
       put(ctx, [dx, GALLERY, dz], mat.axis(s.beam, axis));
       put(ctx, [dx, GALLERY + 1, dz], "spruce_fence");
-    } else if (!stairhead) put(ctx, [dx, GALLERY, dz], "spruce_planks");
+      continue;
+    }
+    if (!stairhead) put(ctx, [dx, GALLERY, dz], "spruce_planks");
+    if (isRailCorner(dx, dz)) put(ctx, [dx, GALLERY + 1, dz], "spruce_fence");
   }
   for (const [dx, dz] of [
     [6, 3],
@@ -103,13 +117,16 @@ function helmRing(ctx: BuildContext, s: Style, i: number): void {
     if (dx === 0 && dz === 0) continue;
     if (r > 2 && octagon(dx, dz, hollow)) continue;
     const slope = next < r && !octagon(dx, dz, r - 1);
-    const shingle = s.copper.roof.stairs(CX + dx, y, CZ + dz);
+    // Four dark ribs tie the spire to the ribbed roofs below.
+    const ribbed = dx === 0 || dz === 0;
+    const shingle = ribbed
+      ? "dark_oak_stairs"
+      : s.copper.roof.stairs(CX + dx, y, CZ + dz);
+    const course = ribbed ? "dark_oak_planks" : s.copper.roof.full;
     put(
       ctx,
       [dx, y, dz],
-      slope
-        ? ctx.mat.stairs(shingle, { ascend: inward(dx, dz) })
-        : s.copper.roof.full,
+      slope ? ctx.mat.stairs(shingle, { ascend: inward(dx, dz) }) : course,
     );
   }
 }

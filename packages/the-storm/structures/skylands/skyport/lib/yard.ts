@@ -5,7 +5,7 @@ import {
   fitSolid,
   type Kit,
 } from "@shepherdjerred/mc-build/components/solids/index.ts";
-import { brace, hullRoof, porthole } from "./kit.ts";
+import { brace, hullRoof, porthole, wood } from "./kit.ts";
 import type { Style } from "./style.ts";
 
 const X0 = 8;
@@ -164,7 +164,6 @@ function counter(ctx: BuildContext, s: Style): void {
       -10,
       copper ? "waxed_oxidized_cut_copper" : mat.axis(s.beam, "y"),
     );
-    ctx.set(x, 1, -10, "dark_oak_slab[type=bottom]");
   }
   for (const x of [11, 19]) {
     ctx.set(x, 0, -10, mat.axis(s.dark, "y"));
@@ -217,9 +216,11 @@ function skiffHalf(z: number, y: number): number {
 function skiff(ctx: BuildContext, s: Style): void {
   const { mat } = ctx;
   const { z0, z1 } = SKIFF;
+  // Pale new wood, so the boat stands out from the spruce shed round it.
+  const pale = wood(ctx, "birch");
   const planking = (y: number): Kit => {
     if (y >= 5) return { full: s.oak.full };
-    return y >= 3 ? { full: s.spruce.full } : s.spruce;
+    return y >= 3 ? { full: pale.full } : pale;
   };
   fitSolid(ctx, {
     bounds: [MID - 4, 1, z0, MID + 4, 7, z1],
