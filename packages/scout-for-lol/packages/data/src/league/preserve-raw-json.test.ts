@@ -1,7 +1,11 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { preserveRawJson } from "./preserve-raw-json.ts";
-import { RawMatchSchema } from "./raw-match.schema.ts";
+import { preserveRawJson, withoutUnknownFields } from "./preserve-raw-json.ts";
+import {
+  RawInfoSchema,
+  RawMatchSchema,
+  RawMetadataSchema,
+} from "./raw-match.schema.ts";
 import { RawTimelineSchema } from "./raw-timeline.schema.ts";
 
 test("validates known fields while retaining nested future fields, missing values and nulls", () => {
@@ -62,4 +66,25 @@ test("timeline preserves future events, nested damage, frame stats, empty arrays
     },
   };
   expect(RawTimelineSchema.parse(raw)).toEqual(raw);
+});
+
+test("drops unknown fields at every depth and refuses a broken known one", async () => {
+  const known = await Bun.file(
+    `${import.meta.dir}/../../../../testdata/rift.json`,
+  ).json();
+  const schema = z.strictObject({
+    metadata: RawMetadataSchema,
+    info: RawInfoSchema,
+  });
+  const raw = structuredClone(known);
+  raw.extra = "name";
+  raw.info.extra = "name";
+  raw.info.teams[0].extra = "name";
+  raw.info.participants[0].extra = { deep: "name" };
+  raw.info.participants[1].perks.extra = "name";
+  raw.info.participants[1].challenges.extra = "name";
+  expect(withoutUnknownFields(schema, raw)).toEqual(known);
+
+  raw.info.participants[0].kills = "broken";
+  expect(() => withoutUnknownFields(schema, raw)).toThrow();
 });
