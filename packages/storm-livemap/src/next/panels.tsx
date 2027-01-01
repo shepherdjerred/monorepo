@@ -4,7 +4,7 @@ import type { OnlinePlayer } from "#src/engine/livemap-contract.ts";
 import { getStormWorldName } from "#src/worlds/storm-worlds.ts";
 
 /** One of the stack of panels on the right, which opens and closes. */
-function DockPanel({
+export function DockPanel({
   title,
   startsOpen = false,
   children,
@@ -178,6 +178,11 @@ export function AboutPanel({
             {engineVersion === null ? "BlueMap" : `BlueMap ${engineVersion}`}
           </a>
           .
+        </p>
+        <p className="lmText">
+          <a className="lmLink" href="https://docs.ts-mc.net/survival/livemap/">
+            LiveMap guide
+          </a>
         </p>
         <p className="lmText">
           This is a preview of the new LiveMap.{" "}

@@ -144,7 +144,7 @@ describe("Storm LiveMap Concept C UI", () => {
           initialIpMatches={[
             {
               uuid: "11111111-1111-4111-8111-111111111111",
-              name: "XiguaJerred",
+              name: "MossyOtter",
             },
           ]}
         />,
@@ -153,7 +153,7 @@ describe("Storm LiveMap Concept C UI", () => {
     });
 
     const banner = document.querySelector(".c-locate-banner");
-    expect(banner?.textContent).toContain("Centered on XiguaJerred");
+    expect(banner?.textContent).toContain("Centered on MossyOtter");
     expect(banner?.textContent).toContain("Follow Live");
     expect(banner?.textContent).toContain("Not me");
     expect(banner?.textContent.toLowerCase()).not.toContain("network");
@@ -167,9 +167,9 @@ describe("Storm LiveMap Concept C UI", () => {
       await Promise.resolve();
     });
 
-    expect(engine.getSnapshot().followingPlayerName).toBe("XiguaJerred");
+    expect(engine.getSnapshot().followingPlayerName).toBe("MossyOtter");
     expect(document.querySelector(".c-locate-banner")?.textContent).toContain(
-      "Following XiguaJerred",
+      "Following MossyOtter",
     );
 
     act(() => {
@@ -187,7 +187,7 @@ describe("Storm LiveMap Concept C UI", () => {
           initialIpMatches={[
             {
               uuid: "11111111-1111-4111-8111-111111111111",
-              name: "XiguaJerred",
+              name: "MossyOtter",
             },
             {
               uuid: "22222222-2222-4222-8222-222222222222",
@@ -201,7 +201,7 @@ describe("Storm LiveMap Concept C UI", () => {
 
     const banner = document.querySelector(".c-locate-banner");
     expect(banner?.textContent).toContain("Choose your player:");
-    expect(banner?.textContent).toContain("XiguaJerred");
+    expect(banner?.textContent).toContain("MossyOtter");
     expect(banner?.textContent).toContain("AlexBuilder");
 
     // Choosing AlexBuilder switches world to frontier and follows
@@ -309,7 +309,7 @@ describe("Storm LiveMap follow survives auto-locate", () => {
           initialIpMatches={[
             {
               uuid: "11111111-1111-4111-8111-111111111111",
-              name: "XiguaJerred",
+              name: "MossyOtter",
             },
           ]}
         />,
@@ -317,24 +317,24 @@ describe("Storm LiveMap follow survives auto-locate", () => {
       await Promise.resolve();
     });
     expect(document.querySelector(".c-locate-banner")?.textContent).toContain(
-      "Centered on XiguaJerred",
+      "Centered on MossyOtter",
     );
 
     await act(async () => {
       findButton("Follow Live")?.click();
       await Promise.resolve();
     });
-    expect(engine.getSnapshot().followingPlayerName).toBe("XiguaJerred");
+    expect(engine.getSnapshot().followingPlayerName).toBe("MossyOtter");
 
     // The forum session resolves the same player through a higher tier.
     await act(async () => {
-      dispatchViewerLoaded("ForumName", "XiguaJerred");
+      dispatchViewerLoaded("ForumName", "MossyOtter");
       await Promise.resolve();
     });
 
-    expect(engine.getSnapshot().followingPlayerName).toBe("XiguaJerred");
+    expect(engine.getSnapshot().followingPlayerName).toBe("MossyOtter");
     expect(document.querySelector(".c-locate-banner")?.textContent).toContain(
-      "Following XiguaJerred",
+      "Following MossyOtter",
     );
   });
 
@@ -363,7 +363,7 @@ describe("Storm LiveMap follow survives auto-locate", () => {
 
     // Signing in later identifies the viewer as a different online player.
     await act(async () => {
-      dispatchViewerLoaded("ForumName", "XiguaJerred");
+      dispatchViewerLoaded("ForumName", "MossyOtter");
       await Promise.resolve();
     });
 
@@ -380,7 +380,7 @@ describe("Storm LiveMap follow survives auto-locate", () => {
     });
     const originalPose = engine.getCameraPose();
     await act(async () => {
-      dispatchViewerLoaded("XiguaJerred", null);
+      dispatchViewerLoaded("MossyOtter", null);
       await Promise.resolve();
     });
     expect(engine.getSnapshot().followingPlayerName).toBeNull();

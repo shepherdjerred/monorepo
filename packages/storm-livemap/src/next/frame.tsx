@@ -1,6 +1,10 @@
 import { useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
-import type { LiveMapEngine } from "#src/engine/livemap-contract.ts";
+import type {
+  LiveMapEngine,
+  MapSummary,
+  ViewMode,
+} from "#src/engine/livemap-contract.ts";
 import {
   useLiveMapActions,
   useLiveMapShortcuts,
@@ -9,6 +13,8 @@ import {
   useWorldPlayers,
   type ReadPlayersIn,
 } from "#src/engine/use-world-players.ts";
+import { DisplayPanel } from "#src/next/display-panel.tsx";
+import { LayersPanel, PLAYER_SET_ID } from "#src/next/layers-panel.tsx";
 import { MapSearch } from "#src/next/map-search.tsx";
 import { AboutPanel, PlayersPanel } from "#src/next/panels.tsx";
 import { Coordinates, StatusBanner, Toast } from "#src/next/status.tsx";
@@ -18,6 +24,26 @@ import { getStormWorldName } from "#src/worlds/storm-worlds.ts";
 
 /** Below this the panels sit under the map's tools, so they start closed. */
 const NARROW = "(width <= 800px)";
+
+/** Flying takes a keyboard and a mouse, which only-touch devices lack. */
+const POINTS_PRECISELY = "(any-pointer: fine)";
+
+function usableViews(map: MapSummary | undefined): readonly ViewMode[] {
+  const views: ViewMode[] = [];
+  if (map?.flatView !== false) {
+    views.push("flat");
+  }
+  if (map?.perspectiveView !== false) {
+    views.push("perspective");
+  }
+  if (
+    map?.freeFlightView !== false &&
+    globalThis.matchMedia(POINTS_PRECISELY).matches
+  ) {
+    views.push("free");
+  }
+  return views;
+}
 
 /**
  * The shared menu and the world bar take their own rows above the map.
@@ -52,6 +78,8 @@ export function Frame({
   useLiveMapShortcuts({ searchInputRef: searchRef, onEscape: leaveSearch });
   const actions = useLiveMapActions({ engine, onNeedsIdentity: askForName });
   const { snapshot, autoLocate, activeMap } = actions;
+  const views = usableViews(activeMap);
+  const startsOpen = !globalThis.matchMedia(NARROW).matches;
   const { players, counts } = useWorldPlayers(readPlayersIn, snapshot);
 
   return (
@@ -60,7 +88,9 @@ export function Frame({
         <MapSearch
           inputRef={searchRef}
           players={players}
-          markerSets={snapshot.markerSets}
+          markerSets={snapshot.markerSets.filter(
+            ({ id }) => id !== PLAYER_SET_ID,
+          )}
           defaultY={activeMap?.startPos.y ?? 65}
           onSelect={actions.selectSearchResult}
         />,
@@ -76,7 +106,7 @@ export function Frame({
       <main className="lmStage" data-mock-preview={mockPreview}>
         <h1 className="stormVisuallyHidden">LiveMap</h1>
         <Tools
-          activeMap={activeMap}
+          views={views}
           viewMode={snapshot.viewMode}
           isFullscreen={actions.isFullscreen}
           onZoomIn={actions.zoomIn}
@@ -112,10 +142,23 @@ export function Frame({
             followingPlayerUuid={snapshot.followingPlayerUuid}
             rememberedName={autoLocate.rememberedIdentity?.name ?? ""}
             nameInputRef={nameRef}
-            startsOpen={!globalThis.matchMedia(NARROW).matches}
+            startsOpen={startsOpen}
             onFollowPlayer={actions.followPlayer}
             onStopFollowing={actions.stopFollowing}
             onRememberPlayer={autoLocate.rememberPlayer}
+          />
+          <LayersPanel
+            layers={snapshot.markerSets}
+            startsOpen={startsOpen}
+            onToggleLayer={engine.toggleMarkerSet}
+            onGoTo={actions.flyToMarker}
+          />
+          <DisplayPanel
+            engine={engine}
+            renderSettings={snapshot.renderSettings}
+            controlsSettings={snapshot.controlsSettings}
+            canFly={views.includes("free")}
+            onReset={actions.resetAllSettings}
           />
           <AboutPanel engineVersion={snapshot.engineVersion} />
         </aside>

@@ -10,20 +10,27 @@ import "@shepherdjerred/storm-theme/site.css";
 import "@shepherdjerred/storm-theme/react.css";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 import { MockLiveMapEngine } from "#src/engine/mock-engine.ts";
-import { readMockPlayersIn } from "#src/engine/mock-fixtures.ts";
+import {
+  DEFAULT_MOCK_MAPS,
+  DEFAULT_MOCK_PLAYERS,
+  readMockPlayersIn,
+} from "#src/engine/mock-fixtures.ts";
 import { readPlayersIn } from "#src/engine/use-world-players.ts";
+import { LayersPanel, PLAYER_SET_ID } from "#src/next/layers-panel.tsx";
 import { NextApp } from "#src/next/app.tsx";
 import { applyStormPaletteTokens } from "#src/theme/storm-theme-bridge.ts";
 import "#src/styles/map-container.css";
 import "#src/styles/tokens.css";
 import "#src/styles/livemap-markers.css";
 import "#src/next/styles/frame.css";
+import "#src/next/styles/panels.css";
 import "#src/next/styles/search.css";
 
 let root: Root | undefined;
 
 /** The page's own markup: the map, then the theme root with the interface. */
 function mount({
+  engine = new MockLiveMapEngine(),
   readPlayers = readMockPlayersIn,
   webGlSupported = true,
 } = {}): void {
@@ -43,7 +50,7 @@ function mount({
   flushSync(() => {
     root?.render(
       <NextApp
-        engine={new MockLiveMapEngine()}
+        engine={engine}
         searchSlot={searchSlot}
         webGlSupported={webGlSupported}
         readPlayers={readPlayers}
@@ -59,6 +66,10 @@ function box(selector: string): DOMRect {
   }
   return element.getBoundingClientRect();
 }
+
+const searchBox = () =>
+  page.getByRole("combobox", { name: "Search towns, players or coordinates" });
+const results = () => page.getByRole("listbox");
 
 const frontier = () => page.getByRole("button", { name: /^Frontier/u });
 
@@ -163,12 +174,14 @@ describe("the next design's frame", () => {
       still.textContent = "* { transition: none !important; }";
       document.body.append(still);
       mount();
+      await userEvent.click(page.getByText("Display"));
+      await userEvent.click(page.getByRole("button", { name: "Towns 3" }));
       for (const { id } of themeCatalog.themes) {
         applyStormPaletteTokens(id, mode, mode);
         await expectAccessible();
       }
-      await userEvent.fill(page.getByRole("combobox"), "spawn");
-      await expect.element(page.getByRole("option")).toBeVisible();
+      await userEvent.fill(searchBox(), "spawn");
+      await expect.element(results().getByRole("option")).toBeVisible();
       await expectAccessible();
 
       root?.unmount();
@@ -185,14 +198,12 @@ describe("the next design's frame", () => {
 describe("search", () => {
   test("opens with a slash and follows the chosen player", async () => {
     mount();
-    const search = page.getByRole("combobox", {
-      name: "Search towns, players or coordinates",
-    });
+    const search = searchBox();
     await userEvent.keyboard("/");
     await expect.element(search).toHaveFocus();
     await userEvent.fill(search, "builder");
     await expect
-      .element(page.getByRole("option"))
+      .element(results().getByRole("option"))
       .toHaveTextContent("PlayerAlexBuilderFrontier");
     await userEvent.keyboard("{Enter}");
     await expect
@@ -206,19 +217,19 @@ describe("search", () => {
 
   test("moves through the results and goes to the clicked one", async () => {
     mount();
-    await userEvent.fill(page.getByRole("combobox"), "co");
+    await userEvent.fill(searchBox(), "co");
     await userEvent.keyboard("{ArrowDown}");
     await expect
-      .element(page.getByRole("option", { selected: true }))
+      .element(results().getByRole("option", { selected: true }))
       .toBeVisible();
-    await userEvent.fill(page.getByRole("combobox"), "120, -340");
-    await userEvent.click(page.getByRole("option"));
+    await userEvent.fill(searchBox(), "120, -340");
+    await userEvent.click(results().getByRole("option"));
     await expect.element(page.getByText("X 120  Y 69  Z -340")).toBeVisible();
   });
 
   test("says when nothing matches", async () => {
     mount();
-    await userEvent.fill(page.getByRole("combobox"), "zzz");
+    await userEvent.fill(searchBox(), "zzz");
     await expect
       .element(page.getByText("Nothing found for “zzz” in this world."))
       .toBeVisible();
@@ -288,4 +299,152 @@ describe("players in other worlds", () => {
     await expect(readPlayersIn("world_nether", signal)).rejects.toThrow("503");
     fetchFile.mockRestore();
   });
+});
+
+describe("layers", () => {
+  test("hides a layer and goes to a place in it", async () => {
+    const engine = new MockLiveMapEngine();
+    mount({ engine });
+    const shown = page.getByRole("checkbox", { name: "Show Towns" });
+    await expect.element(shown).toBeChecked();
+    await userEvent.click(shown);
+    await expect.element(shown).not.toBeChecked();
+    expect(
+      engine.getSnapshot().markerSets.find(({ id }) => id === "towns")?.visible,
+    ).toBe(false);
+
+    await userEvent.click(page.getByRole("button", { name: "Towns 3" }));
+    await userEvent.click(
+      page.getByRole("button", { name: "Colosseum -120, 185" }),
+    );
+    expect(engine.getCameraPose()).toMatchObject({ x: -120, z: 185 });
+  });
+
+  test("filters a long list", async () => {
+    mount();
+    const place = {
+      setId: "towns",
+      position: { x: 1, y: 2, z: 3 },
+      listed: true,
+    };
+    const markers = ["Ash", "Birch", "Cedar", "Dell", "Elm", "Fern"].map(
+      (label) => ({ ...place, id: label, label }),
+    );
+    const layer = {
+      id: "towns",
+      label: "Woods",
+      visible: true,
+      toggleable: true,
+    };
+    flushSync(() => {
+      root?.render(
+        <LayersPanel
+          layers={[
+            { ...layer, count: markers.length, markers },
+            { ...layer, id: PLAYER_SET_ID, label: "Player", count: 4, markers },
+          ]}
+          startsOpen
+          onToggleLayer={vi.fn()}
+          onGoTo={vi.fn()}
+        />,
+      );
+    });
+    const heads = page.getByRole("listitem").filter({ hasText: "Player" });
+    await expect.element(heads).toHaveTextContent("Player heads");
+    await expect.element(heads.getByRole("button")).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: "Woods 6" }));
+    const filter = page.getByLabelText("Filter Woods");
+    await userEvent.fill(filter, "ce");
+    await expect
+      .element(page.getByRole("button", { name: "Cedar 1, 3" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Ash 1, 3" }))
+      .not.toBeInTheDocument();
+    await userEvent.fill(filter, "zz");
+    await expect.element(page.getByText("Nothing found.")).toBeVisible();
+  });
+
+  test("offers no list for a layer without places", async () => {
+    mount();
+    await expect
+      .element(page.getByRole("checkbox", { name: "Show World border" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "World border 1" }))
+      .not.toBeInTheDocument();
+  });
+});
+
+const openDisplay = async () => {
+  await userEvent.click(page.getByText("Display"));
+};
+
+describe("display", () => {
+  test("changes the map's settings and resets them", async () => {
+    const engine = new MockLiveMapEngine();
+    mount({ engine });
+    await openDisplay();
+    await userEvent.click(page.getByRole("button", { name: "Dusk" }));
+    await userEvent.click(page.getByRole("button", { name: "Crisp" }));
+    await userEvent.click(page.getByLabelText("Chunk borders"));
+    await userEvent.fill(
+      page.getByRole("slider", { name: "Sharp terrain" }),
+      "300",
+    );
+    expect(engine.getSnapshot().renderSettings).toMatchObject({
+      sunlight: 0.6,
+      superSampling: 2,
+      chunkBorders: true,
+      hiresDistance: 300,
+    });
+    await userEvent.click(
+      page.getByRole("button", { name: "Reset map settings" }),
+    );
+    expect(engine.getSnapshot().renderSettings.superSampling).toBe(1);
+  });
+
+  test("changes the season", async () => {
+    mount();
+    await openDisplay();
+    await userEvent.selectOptions(
+      page.getByRole("combobox", { name: "Season" }),
+      "spring",
+    );
+    await vi.waitFor(() => {
+      expect(document.documentElement.dataset["stormTheme"]).toBe("spring");
+    });
+  });
+
+  test("leaves out flying where the world doesn't allow it", async () => {
+    const maps = DEFAULT_MOCK_MAPS.map((map) => ({
+      ...map,
+      freeFlightView: false,
+    }));
+    mount({ engine: new MockLiveMapEngine({ maps }) });
+    await openDisplay();
+    await expect
+      .element(page.getByLabelText("Copy pictures to clipboard"))
+      .toBeVisible();
+    for (const name of ["Fly mouse speed", "Invert mouse when flying"]) {
+      await expect.element(page.getByLabelText(name)).not.toBeInTheDocument();
+    }
+    await expect
+      .element(page.getByRole("button", { name: "Fly" }))
+      .not.toBeInTheDocument();
+  });
+});
+
+test("shows the initial of a player whose head can't load", async () => {
+  const [player] = DEFAULT_MOCK_PLAYERS;
+  if (player === undefined) {
+    throw new Error("Missing mock player");
+  }
+  mount({
+    engine: new MockLiveMapEngine({
+      players: [{ ...player, headUrl: "/missing-head.png" }],
+    }),
+  });
+  await expect.element(page.getByText("M", { exact: true })).toBeVisible();
+  expect(document.querySelector(".lmHead img")).toBeNull();
 });

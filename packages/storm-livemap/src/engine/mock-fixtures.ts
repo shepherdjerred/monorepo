@@ -73,7 +73,7 @@ export const DEFAULT_MOCK_MAPS: readonly MapSummary[] = [
 export const DEFAULT_MOCK_PLAYERS: readonly OnlinePlayer[] = [
   {
     uuid: "11111111-1111-4111-8111-111111111111",
-    name: "XiguaJerred",
+    name: "MossyOtter",
     foreign: false,
     mapId: "world",
     position: { x: 68, y: 69, z: 66 },
@@ -202,16 +202,16 @@ export function createDefaultMarkerSets(mapId: string): MarkerSetSummary[] {
       ],
     },
     {
-      id: "world-border",
-      label: "World Border",
+      id: "thestorm-border",
+      label: "World border",
       visible: true,
       toggleable: true,
       count: 1,
       markers: [
         {
           id: "border-ring",
-          setId: "world-border",
-          label: "World Border",
+          setId: "thestorm-border",
+          label: "World border",
           position: { x: 0, y: 65, z: 0 },
           listed: false,
         },
