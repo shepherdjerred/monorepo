@@ -77,6 +77,7 @@ export const VERIFY_TASKS = [
   "check:talos",
   "lint:helm",
   "check:kubeconform",
+  "check:kube-linter",
   "check:1password",
   "check:ios-native-deps",
   "lint:swift",

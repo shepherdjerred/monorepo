@@ -38,6 +38,13 @@ import {
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { httpProbes } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/kubelet-probes.ts";
 
+// Reserve measured p95 working set (2.7Gi over 7d, 2026-10-31); 7d max
+// reached 14.9Gi and 16Gi OOM-killed Plex, so the 20Gi limit has headroom.
+const PLEX_MAIN_RESOURCES = {
+  cpu: { request: Cpu.millis(100) },
+  memory: { request: Size.mebibytes(2816), limit: Size.gibibytes(20) },
+};
+
 export function createPlexDeployment(
   chart: Chart,
   claims: {
@@ -76,12 +83,7 @@ export function createPlexDeployment(
 
   deployment.addContainer(
     withCommonProps({
-      resources: {
-        // Reserve the measured p95 working set (2.7Gi over 7d, 2026-10-31);
-        // share spare RAM for transcoding bursts. The 7d max reached 14.9Gi
-        // and the 16Gi limit OOM-killed Plex, so the limit has headroom.
-        memory: { request: Size.mebibytes(2816), limit: Size.gibibytes(20) },
-      },
+      resources: PLEX_MAIN_RESOURCES,
       image: `plexinc/pms-docker:${versions["plexinc/pms-docker"]}`,
       envVariables: {
         // Comma-separated list of URLs Plex advertises to clients as Direct

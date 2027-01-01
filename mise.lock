@@ -1169,6 +1169,29 @@ url = "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-windows-amd64.
 url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/453012788"
 provenance = "github-attestations"
 
+[[tools.kube-linter]]
+version = "0.8.3"
+backend = "aqua:stackrox/kube-linter"
+specifiers = ["0.8.3"]
+
+[tools.kube-linter."platforms.linux-arm64"]
+checksum = "sha256:9c39d35252e0dcafb16b26197b9e93ba578e44eb402c3c6660fc94e08f94094f"
+url = "https://github.com/stackrox/kube-linter/releases/download/v0.8.3/kube-linter-linux_arm64"
+url_api = "https://api.github.com/repos/stackrox/kube-linter/releases/assets/370825094"
+provenance = "cosign"
+
+[tools.kube-linter."platforms.linux-x64"]
+checksum = "sha256:618d299a3e2839c8ca9d86fce0db617be0fba41f0fecbbbfb7fbf1c04299fae1"
+url = "https://github.com/stackrox/kube-linter/releases/download/v0.8.3/kube-linter-linux"
+url_api = "https://api.github.com/repos/stackrox/kube-linter/releases/assets/370825076"
+provenance = "cosign"
+
+[tools.kube-linter."platforms.macos-arm64"]
+checksum = "sha256:662277a6a267ba2cb1371b56539a371872ef142b196fa0d87195e4213773cdf8"
+url = "https://github.com/stackrox/kube-linter/releases/download/v0.8.3/kube-linter-darwin_arm64"
+url_api = "https://api.github.com/repos/stackrox/kube-linter/releases/assets/370825074"
+provenance = "cosign"
+
 [[tools.kubeconform]]
 version = "0.8.0"
 backend = "aqua:yannh/kubeconform"

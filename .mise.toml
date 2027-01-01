@@ -82,6 +82,9 @@ opentofu = "1.13.13"
 # Kubernetes schema validation of the cdk8s synth output (packages/homelab
 # check:kubeconform). Fetches upstream JSON schemas at validation time.
 kubeconform = "0.8.0"
+# Kubernetes security & best-practice linting of the cdk8s synth output
+# (packages/homelab check:kube-linter).
+kube-linter = "0.8.3"
 # Execute monitoring-rule regression cases with Prometheus's real evaluator.
 "aqua:prometheus/prometheus" = "3.17.0"
 argocd = "3.6.7"

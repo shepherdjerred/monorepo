@@ -14,10 +14,8 @@ export const BEST_EFFORT_CONTAINER_ALLOWLIST: ReadonlySet<string> = new Set();
 /**
  * Containers with one intentionally omitted scheduling dimension.
  *
- * Plex reserves memory because that is its node-pressure risk, while retaining
- * its established request-free CPU burst policy. This is distinct from the
- * fully BestEffort containers above and is checked independently in synthesis.
+ * Distinct from the fully BestEffort containers above and checked independently
+ * in synthesis. Enforced both ways by src/misc/container-resources.test.ts.
  */
-export const PARTIAL_REQUEST_CONTAINER_ALLOWLIST: ReadonlySet<string> = new Set(
-  ["media-plex/main"],
-);
+export const PARTIAL_REQUEST_CONTAINER_ALLOWLIST: ReadonlySet<string> =
+  new Set();

@@ -119,7 +119,10 @@ const AUDITED_PERSISTENT_RESERVATIONS = new Map<string, ContainerResources>([
   ],
   [
     "media-plex/main",
-    { requests: { memory: "2816Mi" }, limits: { memory: "20480Mi" } },
+    {
+      requests: { cpu: "100m", memory: "2816Mi" },
+      limits: { memory: "20480Mi" },
+    },
   ],
   ["media-plex/plex-exporter", { requests: { cpu: "10m", memory: "32Mi" } }],
   [

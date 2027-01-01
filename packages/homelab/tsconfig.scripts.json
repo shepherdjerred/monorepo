@@ -92,6 +92,8 @@
     "scripts/tofu/tofu-external-files.ts",
     "scripts/tofu/tofu-external-files.test.ts",
     "scripts/check-kubeconform.ts",
+    "scripts/check-kube-linter.ts",
+    "scripts/check-kube-linter.test.ts",
     "scripts/check-docker-images.ts",
     "scripts/check-docker-images.test.ts",
     "scripts/smoke-images.ts",
