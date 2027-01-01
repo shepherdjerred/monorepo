@@ -19,6 +19,7 @@ import {
   ProductSchema,
   QueueFilterSchema,
   StateSchema,
+  type DeliveryState,
 } from "@shepherdjerred/ops-model/support/contract.ts";
 
 export const PRODUCT_IDS = ProductSchema.options;
@@ -32,6 +33,14 @@ export const PRODUCTS = {
 } as const;
 
 export const STATES = StateSchema.options;
+
+export const DELIVERY_LABELS: Readonly<Record<DeliveryState, string>> = {
+  pending: "Queued",
+  sending: "Sending",
+  delivered: "Delivered",
+  failed: "Delivery failed",
+  unknown: "Delivery unknown",
+};
 
 export const VIEW_IDS = [
   ...STATES,

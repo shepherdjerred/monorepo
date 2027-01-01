@@ -3,7 +3,7 @@ import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { createTRPCClient, routerType } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
 import { createRoot } from "react-dom/client";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, test } from "vitest";
 import "@shepherdjerred/console-ui/styles/index.css";
 import "./inbox.css";
@@ -19,6 +19,7 @@ import { createConsoleQueryClient } from "@shepherdjerred/console-client";
 import type { AppRouter } from "@shepherdjerred/support/router";
 import {
   ApproveSchema,
+  CaseRefSchema,
   CreateSchema,
   DraftFromCodeSchema,
   type CaseDetail,
@@ -76,6 +77,15 @@ const publicCase: CaseDetail = {
   context: { category: "Notifications" },
 };
 
+const linkedCase = {
+  ...publicCase,
+  id: "SUP-51",
+  title: "Separate Scout support request",
+  messages: [],
+  draft: null,
+  hasDraft: false,
+} satisfies CaseDetail;
+
 let cleanup: (() => void) | undefined;
 afterEach(() => {
   cleanup?.();
@@ -109,7 +119,23 @@ async function mount(route = "/?case=SUP-23", initial = publicCase) {
                 case "list":
                   return { items: [record], nextCursor: null };
                 case "get":
-                  return record;
+                  return CaseRefSchema.parse(op.input).id === linkedCase.id
+                    ? linkedCase
+                    : record;
+                case "trackerFollowups":
+                  return {
+                    items: [record, linkedCase].map((item) => ({
+                      id: item.id,
+                      product: item.product,
+                      environment: item.environment,
+                      channel: item.channel,
+                      state: item.state,
+                      dueAt: item.dueAt,
+                      deliveryProblem: item.deliveryProblem,
+                      lastReply: null,
+                    })),
+                    nextCursor: null,
+                  };
                 case "codeDraftsAvailable":
                   return true;
                 case "draftFromCode": {
@@ -225,6 +251,35 @@ async function mount(route = "/?case=SUP-23", initial = publicCase) {
     },
   };
 }
+
+test("reviews Tracker-linked cases on mobile and opens only the chosen reply", async () => {
+  await setViewport(VIEWPORTS.mobile);
+  const { approvals } = await mount();
+  const trigger = page.getByRole("button", { name: "Review linked cases" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Follow-ups for AI-301" });
+  await expect
+    .element(dialog.getByRole("link", { name: "Review SUP-23" }))
+    .toBeVisible();
+  await expect
+    .element(dialog.getByRole("link", { name: "Review SUP-51" }))
+    .toBeVisible();
+  await expect
+    .element(dialog.getByText("Private operator-only note."))
+    .not.toBeInTheDocument();
+  expectNoHorizontalOverflow();
+  await expectNoAxeViolations();
+
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(trigger).toHaveFocus();
+  await trigger.click();
+  await dialog.getByRole("link", { name: "Review SUP-51" }).click();
+  await expect
+    .element(page.getByRole("heading", { name: linkedCase.title }))
+    .toBeVisible();
+  expect(approvals).toEqual([]);
+});
 
 test("generates a draft from a separate product question and opens it for editing", async () => {
   await setViewport(VIEWPORTS.desktop);

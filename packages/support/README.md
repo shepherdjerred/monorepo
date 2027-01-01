@@ -8,6 +8,10 @@ The API schemas and wire types live in `@shepherdjerred/ops-model/support/contra
 
 Open the queue by product or by the next action. An agent can claim, classify and draft from Toolkit. Inspect the source revision and edit the reply before approving it. A Support case ID can link to an existing Tracker issue. Agent suggestions wait for an operator to confirm the link.
 
+Choose **Review linked cases** on a case with a confirmed Tracker link to see
+the other cases that share the issue, their follow-up times and the latest
+reply delivery. Verify the release and open each case to review its reply.
+
 When code drafting is configured, an operator can choose **Draft from code**
 in the reply composer and write a general product question in their own words.
 Leave customer names, messages, links, and attachments out of the question.

@@ -11,6 +11,7 @@ import {
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import { KIND_LABELS, ReadableOptions } from "./case-form.tsx";
 import { STATES, VIEWS } from "./inbox-model.ts";
+import { TrackerFollowups } from "./tracker-followups.tsx";
 import type { CaseActions } from "./case-actions.ts";
 
 const PRIORITY_LABELS = { low: "Low", normal: "Normal", high: "High" } as const;
@@ -186,9 +187,11 @@ function FollowUpEditor({
 export function CaseControls({
   record,
   actions,
+  scope,
 }: {
   readonly record: CaseDetail;
   readonly actions: CaseActions;
+  readonly scope: string;
 }): React.JSX.Element {
   const [editor, setEditor] = useState<"tracker" | "followUp">();
   const followUp =
@@ -306,12 +309,19 @@ export function CaseControls({
             : "Edit Tracker link"}
         </Button>
         {record.trackerId !== null && (
-          <Chip
-            {...(trackerLink === undefined ? {} : { href: trackerLink })}
-            external
-          >
-            {record.trackerId}
-          </Chip>
+          <>
+            <Chip
+              {...(trackerLink === undefined ? {} : { href: trackerLink })}
+              external
+            >
+              {record.trackerId}
+            </Chip>
+            <TrackerFollowups
+              key={record.trackerId}
+              scope={scope}
+              trackerId={record.trackerId}
+            />
+          </>
         )}
         {record.suggestedTrackerId !== null && (
           <Chip>Suggested {record.suggestedTrackerId}</Chip>
