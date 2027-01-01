@@ -37,9 +37,9 @@ test("analytics in-image smoke runs the compiled AOT binary", () => {
   });
 });
 
-test("agents in-image smoke runs the compiled AOT binary", () => {
+test("agents in-image smoke runs the image's runtime checks", () => {
   expect(imageSmokeCommand("agents")).toEqual({
-    command: "hc --version && /usr/local/bin/agents --smoke",
+    command: "/usr/local/bin/agents-smoke",
     env: {},
   });
 });

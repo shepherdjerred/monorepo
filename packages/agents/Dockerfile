@@ -72,10 +72,24 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
     bash /tmp/apt-snapshot.sh && apt-get update -qq \
  && apt-get install -y -qq --no-install-recommends ca-certificates curl netcat-openbsd openssh-client \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --gid 1000 agents \
+ && useradd --uid 1000 --gid agents --home-dir /tmp --no-create-home --shell /usr/sbin/nologin agents
 COPY --from=native-tools /usr/local/bin/hc /usr/local/bin/hc
 COPY --from=build /out/agents /usr/local/bin/agents
 COPY --from=build /app/packages/agents/prisma/migrations/ /usr/share/agents/prisma/migrations/
+RUN <<'BUILD'
+cat > /usr/local/bin/agents-smoke <<'SMOKE'
+#!/bin/sh
+set -eu
+getent passwd "$(id -u)" >/dev/null
+# Check OpenSSH user lookup without opening a connection.
+ssh -G -F /dev/null localhost >/dev/null
+hc --version
+exec /usr/local/bin/agents --smoke
+SMOKE
+chmod 0755 /usr/local/bin/agents-smoke
+BUILD
 # The Bugsink release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
 ENV VERSION=${VERSION} \
@@ -88,6 +102,6 @@ USER 1000:1000
 CMD ["/usr/local/bin/agents"]
 
 FROM runtime AS smoke
-RUN hc --version && /usr/local/bin/agents --smoke
+RUN /usr/local/bin/agents-smoke
 
 FROM runtime AS image
