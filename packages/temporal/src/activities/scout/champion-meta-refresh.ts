@@ -1,5 +1,6 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { z } from "zod/v4";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 import { installScoutWorkspace } from "#activities/bot-clone.ts";
@@ -175,102 +176,108 @@ export const championMetaActivities = {
     const start = Date.now();
     const tempDir = `/tmp/scout-champion-meta-${crypto.randomUUID()}`;
     const repoDir = `${tempDir}/monorepo`;
-    const heartbeat = setInterval(() => {
-      Context.current().heartbeat({
-        phase: "refreshChampionMeta",
-        elapsedMs: Date.now() - start,
-      });
-    }, 10_000);
-
-    try {
-      const { token: githubToken } = await createGitHubAppInstallationToken();
-      const gitEnv = await cloneMainForGeneratedRefresh({
-        tempDir,
-        repoDir,
-        githubToken,
-      });
-      await installScoutWorkspace(repoDir);
-
-      // Absolute output path: `bun run --filter` would resolve a relative one
-      // against the filtered package, not the repo root.
-      try {
-        await runCommand(
-          [
-            "bun",
-            "run",
-            "refresh-champion-meta",
-            "--origin",
-            config.metaOrigin,
-            "--output",
-            `${repoDir}/${CHAMPION_META_SNAPSHOT_PATH}`,
-            "--snapshot-dir",
-            `${repoDir}/${CHAMPION_META_SNAPSHOT_V2_DIRECTORY}`,
-          ],
-          { cwd: `${repoDir}/${FRONTEND_ROOT}` },
-        );
-      } catch (error) {
-        refuseRetryOfGuard(error);
-      }
-
-      // The split snapshot is compact JSON the generator writes byte-for-byte
-      // and oxfmt ignores (`**/generated/**`), so only the single file goes
-      // through the formatting gates.
-      let files = await changedSnapshotFiles(repoDir);
-      await discardFormattingOnlyChanges({
-        repoDir,
-        changedFiles: singleFilePaths(files),
-        component: "scout-champion-meta-refresh",
-      });
-      files = await changedSnapshotFiles(repoDir);
-      if (files.length === 0) return SKIPPED_NO_DIFF;
-
-      await runScoutGeneratedPreflight({
-        repoDir,
-        changedFiles: singleFilePaths(files),
-        runCommand,
-      });
-      files = await changedSnapshotFiles(repoDir);
-      if (files.length === 0) return SKIPPED_NO_DIFF;
-
-      const contentHash = await championMetaContentHash(repoDir);
-      const body = [
-        "## Why",
-        "Keep the Scout champion pages aligned with the champion meta the Scout API currently serves.",
-        "",
-        "## What",
-        "",
-        `Content hash: ${contentHash}`,
-        `Source: ${config.metaOrigin}/api/meta/v1`,
-        `Changed files: ${files.length.toString()}, the single file and the split snapshot below \`champion-meta/\` (an index and one file per champion).`,
-        "Regenerated `champion-meta.snapshot.json` and the split snapshot from the meta API; minimum samples are those the API enforces. The refresh fails rather than open a PR over the size budget or over 2,500 changed files (AI-1031).",
-        "",
-        "## Verification",
-        "Ran the snapshot generator and generated-file preflight. Full CI and automated review must pass before merge. Live page acceptance has not run.",
-      ].join("\n");
-      const published = await publishGeneratedRefresh({
-        producer: "scout-champion-meta",
-        repoDir,
-        githubToken,
-        gitEnv,
-        branch: championMetaBranchName(contentHash),
-        title: championMetaPrTitle(),
-        body,
-        files: [
-          CHAMPION_META_SNAPSHOT_PATH,
-          CHAMPION_META_SNAPSHOT_V2_DIRECTORY,
-        ],
-        changedFiles: summarizeChangedFiles(files),
-        onAutoMergeFailure: (prUrl) => (error: unknown) => {
-          jsonLog("warning", "Champion-meta PR auto-merge setup failed", {
-            prUrl,
-            error: error instanceof Error ? error.message : String(error),
+    return await withActivityHeartbeat(
+      {
+        intervalMs: 10_000,
+        heartbeat: () => {
+          Context.current().heartbeat({
+            phase: "refreshChampionMeta",
+            elapsedMs: Date.now() - start,
           });
         },
-      });
-      return { ...published, contentHash };
-    } finally {
-      clearInterval(heartbeat);
-      await Bun.$`rm -rf ${tempDir}`.quiet();
-    }
+      },
+      async () => {
+        try {
+          const { token: githubToken } =
+            await createGitHubAppInstallationToken();
+          const gitEnv = await cloneMainForGeneratedRefresh({
+            tempDir,
+            repoDir,
+            githubToken,
+          });
+          await installScoutWorkspace(repoDir);
+
+          // Absolute output path: `bun run --filter` would resolve a relative one
+          // against the filtered package, not the repo root.
+          try {
+            await runCommand(
+              [
+                "bun",
+                "run",
+                "refresh-champion-meta",
+                "--origin",
+                config.metaOrigin,
+                "--output",
+                `${repoDir}/${CHAMPION_META_SNAPSHOT_PATH}`,
+                "--snapshot-dir",
+                `${repoDir}/${CHAMPION_META_SNAPSHOT_V2_DIRECTORY}`,
+              ],
+              { cwd: `${repoDir}/${FRONTEND_ROOT}` },
+            );
+          } catch (error) {
+            refuseRetryOfGuard(error);
+          }
+
+          // The split snapshot is compact JSON the generator writes byte-for-byte
+          // and oxfmt ignores (`**/generated/**`), so only the single file goes
+          // through the formatting gates.
+          let files = await changedSnapshotFiles(repoDir);
+          await discardFormattingOnlyChanges({
+            repoDir,
+            changedFiles: singleFilePaths(files),
+            component: "scout-champion-meta-refresh",
+          });
+          files = await changedSnapshotFiles(repoDir);
+          if (files.length === 0) return SKIPPED_NO_DIFF;
+
+          await runScoutGeneratedPreflight({
+            repoDir,
+            changedFiles: singleFilePaths(files),
+            runCommand,
+          });
+          files = await changedSnapshotFiles(repoDir);
+          if (files.length === 0) return SKIPPED_NO_DIFF;
+
+          const contentHash = await championMetaContentHash(repoDir);
+          const body = [
+            "## Why",
+            "Keep the Scout champion pages aligned with the champion meta the Scout API currently serves.",
+            "",
+            "## What",
+            "",
+            `Content hash: ${contentHash}`,
+            `Source: ${config.metaOrigin}/api/meta/v1`,
+            `Changed files: ${files.length.toString()}, the single file and the split snapshot below \`champion-meta/\` (an index and one file per champion).`,
+            "Regenerated `champion-meta.snapshot.json` and the split snapshot from the meta API; minimum samples are those the API enforces. The refresh fails rather than open a PR over the size budget or over 2,500 changed files (AI-1031).",
+            "",
+            "## Verification",
+            "Ran the snapshot generator and generated-file preflight. Full CI and automated review must pass before merge. Live page acceptance has not run.",
+          ].join("\n");
+          const published = await publishGeneratedRefresh({
+            producer: "scout-champion-meta",
+            repoDir,
+            githubToken,
+            gitEnv,
+            branch: championMetaBranchName(contentHash),
+            title: championMetaPrTitle(),
+            body,
+            files: [
+              CHAMPION_META_SNAPSHOT_PATH,
+              CHAMPION_META_SNAPSHOT_V2_DIRECTORY,
+            ],
+            changedFiles: summarizeChangedFiles(files),
+            onAutoMergeFailure: (prUrl) => (error: unknown) => {
+              jsonLog("warning", "Champion-meta PR auto-merge setup failed", {
+                prUrl,
+                error: error instanceof Error ? error.message : String(error),
+              });
+            },
+          });
+          return { ...published, contentHash };
+        } finally {
+          await Bun.$`rm -rf ${tempDir}`.quiet();
+        }
+      },
+    );
   },
 };

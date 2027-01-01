@@ -1,4 +1,5 @@
 import { Context } from "@temporalio/activity";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import {
   isRenovateUpdateEligible,
   type RankedRenovateUpdate,
@@ -442,6 +443,12 @@ async function prepareBundle<E extends ProposedBundleEvidence>(
   };
 }
 
+const BUNDLE_HEARTBEAT = {
+  intervalMs: HEARTBEAT_INTERVAL_MS,
+  immediate: true,
+  heartbeat: defaultHeartbeat,
+} as const;
+
 async function withBundleActivity<T>(
   deps: BundleDependencies,
   run: (signal: AbortSignal) => Promise<T>,
@@ -450,12 +457,9 @@ async function withBundleActivity<T>(
     CALL_SITE,
     deps.signal,
   );
-  defaultHeartbeat();
-  const heartbeat = setInterval(defaultHeartbeat, HEARTBEAT_INTERVAL_MS);
   try {
-    return await run(signal);
+    return await withActivityHeartbeat(BUNDLE_HEARTBEAT, () => run(signal));
   } finally {
-    clearInterval(heartbeat);
     dispose();
   }
 }
@@ -473,8 +477,7 @@ export async function executeRenovateBundle(
     });
     if (bundle === undefined) return result;
     signal.throwIfAborted();
-    const publication = await publish({ ...bundle, signal });
-    return { ...result, publication };
+    return { ...result, publication: await publish({ ...bundle, signal }) };
   });
 }
 
@@ -482,19 +485,14 @@ export async function proposeRenovateBundle(
   input: RenovateBundleInput,
   deps: BundleDependencies = {},
 ) {
-  return withBundleActivity(deps, async (signal) => {
-    const { bundle, result } = await prepareBundle(input, {
+  const createWorkspace =
+    deps.createWorkspace ??
+    ((slug: string) => createScratchWorkspace(slug, providerSubprocessUid()));
+  return withBundleActivity(deps, async (signal) =>
+    prepareBundle(input, {
       signal,
-      deps: {
-        ...deps,
-        // Bubblewrap 0.12 opens bind-mount ancestors for reading. The Codex
-        // launcher uses the provider UID as its group and clears other groups.
-        createWorkspace:
-          deps.createWorkspace ??
-          ((slug) => createScratchWorkspace(slug, providerSubprocessUid())),
-      },
+      deps: { ...deps, createWorkspace },
       prepare: inspectProposedRenovateBundle,
-    });
-    return { bundle, result };
-  });
+    }),
+  );
 }

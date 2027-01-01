@@ -1,5 +1,6 @@
 import { Context } from "@temporalio/activity";
 import { simpleGit } from "simple-git";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import {
   findOpenGeneratedPrUrl,
@@ -108,91 +109,97 @@ export const homelabCrdImportsRefreshActivities = {
     // Heartbeat every 10s while the long subprocesses (clone, bun install,
     // the two cdk8s imports) run. Pairs with the activity's heartbeatTimeout
     // in workflows/homelab-crd-imports-refresh.ts.
-    const heartbeat = setInterval(() => {
-      Context.current().heartbeat({
-        phase: "refreshHomelabCrdImports",
-        elapsedMs: Date.now() - start,
-      });
-    }, 10_000);
+    return await withActivityHeartbeat(
+      {
+        intervalMs: 10_000,
+        heartbeat: () => {
+          Context.current().heartbeat({
+            phase: "refreshHomelabCrdImports",
+            elapsedMs: Date.now() - start,
+          });
+        },
+      },
+      async () => {
+        try {
+          const { token: githubToken } =
+            await createGitHubAppInstallationToken();
+          const branch = await findCrdImportsRefreshBranch(githubToken);
+          await runCommand(["mkdir", "-p", tempDir], { cwd: "/tmp" });
+          await simpleGit().clone(REPO_URL, repoDir, [
+            "--branch",
+            MAIN_BRANCH,
+            "--single-branch",
+            "--depth",
+            "1",
+          ]);
 
-    try {
-      const { token: githubToken } = await createGitHubAppInstallationToken();
-      const branch = await findCrdImportsRefreshBranch(githubToken);
-      await runCommand(["mkdir", "-p", tempDir], { cwd: "/tmp" });
-      await simpleGit().clone(REPO_URL, repoDir, [
-        "--branch",
-        MAIN_BRANCH,
-        "--single-branch",
-        "--depth",
-        "1",
-      ]);
+          // Hook-free root install only — update-imports needs nothing built,
+          // just the cdk8s-cli bin from the workspace install.
+          await rootInstallWithoutHooks(repoDir);
+          await runCommand(["bun", "run", "update-imports"], {
+            cwd: `${repoDir}/${CDK8S_ROOT}`,
+          });
 
-      // Hook-free root install only — update-imports needs nothing built,
-      // just the cdk8s-cli bin from the workspace install.
-      await rootInstallWithoutHooks(repoDir);
-      await runCommand(["bun", "run", "update-imports"], {
-        cwd: `${repoDir}/${CDK8S_ROOT}`,
-      });
+          let files = await changedFilesInPaths(repoDir, [GENERATED_PATH]);
+          await discardFormattingOnlyChanges({
+            repoDir,
+            changedFiles: files,
+            component: "homelab-crd-imports-refresh",
+          });
+          files = await changedFilesInPaths(repoDir, [GENERATED_PATH]);
+          if (files.length === 0) {
+            return {
+              changedFiles: [],
+              branchName: undefined,
+              commitHash: undefined,
+              prUrl: undefined,
+              outcome: "no-diff",
+            };
+          }
 
-      let files = await changedFilesInPaths(repoDir, [GENERATED_PATH]);
-      await discardFormattingOnlyChanges({
-        repoDir,
-        changedFiles: files,
-        component: "homelab-crd-imports-refresh",
-      });
-      files = await changedFilesInPaths(repoDir, [GENERATED_PATH]);
-      if (files.length === 0) {
-        return {
-          changedFiles: [],
-          branchName: undefined,
-          commitHash: undefined,
-          prUrl: undefined,
-          outcome: "no-diff",
-        };
-      }
+          const title = TITLE;
+          const body = [
+            "## Why",
+            "Keep cdk8s bindings aligned with CRDs deployed in the homelab.",
+            "",
+            "## What",
+            "Regenerated `packages/homelab/src/cdk8s/generated/imports` from the",
+            "live cluster's CRDs and cdk8s-cli's pinned k8s schema. The committed",
+            "imports had drifted (usually an operator chart bump that ArgoCD",
+            "synced after a Renovate merge).",
+            "",
+            `Changed files: ${String(files.length)}`,
+            "",
+            ...files.slice(0, 30).map((f) => `- ${f}`),
+            files.length > 30 ? `- …and ${String(files.length - 30)} more` : "",
+            "",
+            "## Verification",
+            "Ran the pinned import generator against the live cluster and discarded formatting-only changes. Full verification and automated review must pass before merge. No cluster resources are changed by this PR.",
+          ].join("\n");
 
-      const title = TITLE;
-      const body = [
-        "## Why",
-        "Keep cdk8s bindings aligned with CRDs deployed in the homelab.",
-        "",
-        "## What",
-        "Regenerated `packages/homelab/src/cdk8s/generated/imports` from the",
-        "live cluster's CRDs and cdk8s-cli's pinned k8s schema. The committed",
-        "imports had drifted (usually an operator chart bump that ArgoCD",
-        "synced after a Renovate merge).",
-        "",
-        `Changed files: ${String(files.length)}`,
-        "",
-        ...files.slice(0, 30).map((f) => `- ${f}`),
-        files.length > 30 ? `- …and ${String(files.length - 30)} more` : "",
-        "",
-        "## Verification",
-        "Ran the pinned import generator against the live cluster and discarded formatting-only changes. Full verification and automated review must pass before merge. No cluster resources are changed by this PR.",
-      ].join("\n");
+          const { commitHash, prUrl } = await openSeasonRefreshPr({
+            repoDir,
+            tempDir,
+            branch,
+            title,
+            body,
+            files: [GENERATED_PATH],
+            ghToken: githubToken,
+            repoSlug: REPO_SLUG,
+            mainBranch: MAIN_BRANCH,
+          });
 
-      const { commitHash, prUrl } = await openSeasonRefreshPr({
-        repoDir,
-        tempDir,
-        branch,
-        title,
-        body,
-        files: [GENERATED_PATH],
-        ghToken: githubToken,
-        repoSlug: REPO_SLUG,
-        mainBranch: MAIN_BRANCH,
-      });
-
-      return {
-        changedFiles: files,
-        branchName: branch,
-        commitHash,
-        prUrl,
-        outcome: "pr-created",
-      };
-    } finally {
-      clearInterval(heartbeat);
-      await cleanupBotCloneTempDir(tempDir);
-    }
+          return {
+            changedFiles: files,
+            branchName: branch,
+            commitHash,
+            prUrl,
+            outcome: "pr-created",
+          };
+        } finally {
+          await cleanupBotCloneTempDir(tempDir);
+        }
+      },
+    );
   },
 };

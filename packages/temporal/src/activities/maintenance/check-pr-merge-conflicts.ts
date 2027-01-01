@@ -1,5 +1,6 @@
 import { setTimeout as pause } from "node:timers/promises";
 import { Context } from "@temporalio/activity";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { pullRequestTarget } from "#lib/pull-request-target.ts";
 import { captureActivityException } from "#observability/activity-errors.ts";
 import {
@@ -417,16 +418,15 @@ export const checkPrMergeConflictsActivities = {
     input: CheckPrMergeConflictsInput,
   ): Promise<CheckPrMergeConflictsResult> {
     const start = Date.now();
-    const heartbeat = setInterval(() => {
+    const heartbeat = () => {
       Context.current().heartbeat({
         phase: "runCheckPrMergeConflicts",
         elapsedMs: Date.now() - start,
       });
-    }, HEARTBEAT_INTERVAL_MS);
-    try {
-      return await runCheckPrMergeConflictsImpl(input, {});
-    } finally {
-      clearInterval(heartbeat);
-    }
+    };
+    return await withActivityHeartbeat(
+      { intervalMs: HEARTBEAT_INTERVAL_MS, heartbeat },
+      () => runCheckPrMergeConflictsImpl(input, {}),
+    );
   },
 };

@@ -3,6 +3,7 @@ import { tmpdir, homedir } from "node:os";
 import path from "node:path";
 import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { runCodexAgentTurn } from "#lib/agent-runner/codex.ts";
 import type { AgentTurnUsage } from "#lib/agent-runner/contract.ts";
 import {
@@ -289,124 +290,123 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
       }
     },
   });
-  const heartbeat = setInterval(() => {
-    context.heartbeat({ targetId: input.target.id });
-  }, 15_000);
   const progress = localProgressHeartbeat(input);
   const credentialWorkload =
     input.replyAssignment === undefined ? "storm-promotion" : "reddit-outreach";
   let draft: unknown;
+  const heartbeat = () => {
+    context.heartbeat({ targetId: input.target.id });
+  };
   try {
-    await chmod(socket, 0o660);
-    if (uid !== undefined) await chown(socket, 0, uid);
-    const content = await assignmentContent(input);
-    const previous = await input.store.read(
-      `context/${input.target.id}.json`,
-      PromotionTaskResultSchema,
-    );
-    const files = promotionTaskFiles({
-      ...input,
-      content,
-      previous: previous?.value ?? null,
-    });
-    Object.assign(files, await transport.contextFiles());
-    files["maintenance.md"] = await promotionMaintenanceContext();
-    for (const [name, body] of Object.entries(files))
-      await Bun.write(path.join(workdir, name), body);
-    const env = {
-      ...envForProvider("codex", workdir),
-      PROMOTION_SOCKET: socket,
-    };
-    progress.start();
-    await progress.report("Executing assignment");
-    const outcome = await runCodexAgentTurn({
-      service: "temporal",
-      callSite: "storm-promotion",
-      prompt: promotionPrompt({
-        ...input,
-        content,
-      }),
-      model: config.model,
-      maxTurns: config.maxSteps,
-      turnBudgetKind: "tool-steps",
-      cwd: workdir,
-      env,
-      auth: codexApiAuth(credentialWorkload),
-      signal,
-      sandboxPolicy: {
-        sandboxMode: "workspace-write",
-        networkAccessEnabled: true,
-        webSearchMode: "disabled",
-      },
-      scopedPermissions: {
-        denyReadPaths: [
-          path.join(homedir(), "Library/Application Support/MailMate"),
-        ],
-        unixSockets: [socket],
-      },
-      ...promotionLinuxSandboxHelper(uid),
-      outputSchema: z.toJSONSchema(
-        input.mode === "preview"
-          ? PromotionPreviewDraftSchema
-          : PromotionTaskDraftSchema,
-        {
-          target: "draft-7",
-        },
-      ),
-      requireFinalText: true,
-      skipGitRepoCheck: true,
-      redactTokens: redact,
-      beforeEvent: () => {
-        context.heartbeat({ targetId: input.target.id });
-        return Promise.resolve(true);
-      },
-      onEvent: (event) => {
-        context.heartbeat({
-          targetId: input.target.id,
-          phase: event.type,
-          elapsedMs: event.elapsedMs,
+    return await withActivityHeartbeat(
+      { intervalMs: 15_000, heartbeat },
+      async () => {
+        await chmod(socket, 0o660);
+        if (uid !== undefined) await chown(socket, 0, uid);
+        const content = await assignmentContent(input);
+        const previous = await input.store.read(
+          `context/${input.target.id}.json`,
+          PromotionTaskResultSchema,
+        );
+        const files = promotionTaskFiles({
+          ...input,
+          content,
+          previous: previous?.value ?? null,
         });
+        Object.assign(files, await transport.contextFiles());
+        files["maintenance.md"] = await promotionMaintenanceContext();
+        for (const [name, body] of Object.entries(files))
+          await Bun.write(path.join(workdir, name), body);
+        const env = {
+          ...envForProvider("codex", workdir),
+          PROMOTION_SOCKET: socket,
+        };
+        progress.start();
+        await progress.report("Executing assignment");
+        const DraftSchema =
+          input.mode === "preview"
+            ? PromotionPreviewDraftSchema
+            : PromotionTaskDraftSchema;
+        const outcome = await runCodexAgentTurn({
+          service: "temporal",
+          callSite: "storm-promotion",
+          prompt: promotionPrompt({ ...input, content }),
+          model: config.model,
+          maxTurns: config.maxSteps,
+          turnBudgetKind: "tool-steps",
+          cwd: workdir,
+          env,
+          auth: codexApiAuth(credentialWorkload),
+          signal,
+          sandboxPolicy: {
+            sandboxMode: "workspace-write",
+            networkAccessEnabled: true,
+            webSearchMode: "disabled",
+          },
+          scopedPermissions: {
+            denyReadPaths: [
+              path.join(homedir(), "Library/Application Support/MailMate"),
+            ],
+            unixSockets: [socket],
+          },
+          ...promotionLinuxSandboxHelper(uid),
+          outputSchema: z.toJSONSchema(DraftSchema, { target: "draft-7" }),
+          requireFinalText: true,
+          skipGitRepoCheck: true,
+          redactTokens: redact,
+          beforeEvent: () => {
+            heartbeat();
+            return Promise.resolve(true);
+          },
+          onEvent: (event) => {
+            context.heartbeat({
+              targetId: input.target.id,
+              phase: event.type,
+              elapsedMs: event.elapsedMs,
+            });
+          },
+        });
+        await input.local?.recordUsage(outcome.usage);
+        await input.recordUsage?.(outcome.usage);
+        progress.assertHealthy();
+        if (outcome.finalText === undefined)
+          throw new Error("Promotion agent omitted structured result");
+        draft = JSON.parse(outcome.finalText) as unknown;
+        const result = transport.journal.resolveDraft(draft);
+        transport.journal.normalizeNativeCooldown(result);
+        progress.stop();
+        await progress.report("Verifying result");
+        await transport.validateResult(result);
+        await transport.journal.finish(result);
+        if (
+          !(await input.store.put(
+            `context/${input.target.id}.json`,
+            result,
+            previous?.etag,
+          ))
+        )
+          throw new Error("Concurrent promotion context update");
+        await recordPromotionExecutionHealth({
+          ...input,
+          targetId: input.target.id,
+          outcome: promotionExecutionOutcome(result),
+        });
+        return {
+          result,
+          usage: outcome.usage,
+          browserTrace,
+          ...(input.mode === "preview"
+            ? {
+                observations: redactPayloadStrings(
+                  transport.journal.observations,
+                  (text) => redactSecrets(text, redact),
+                ),
+              }
+            : {}),
+          ...transport.audit(),
+        };
       },
-    });
-    await input.local?.recordUsage(outcome.usage);
-    await input.recordUsage?.(outcome.usage);
-    progress.assertHealthy();
-    if (outcome.finalText === undefined)
-      throw new Error("Promotion agent omitted structured result");
-    draft = JSON.parse(outcome.finalText) as unknown;
-    const result = transport.journal.resolveDraft(draft);
-    transport.journal.normalizeNativeCooldown(result);
-    progress.stop();
-    await progress.report("Verifying result");
-    await transport.validateResult(result);
-    await transport.journal.finish(result);
-    if (
-      !(await input.store.put(
-        `context/${input.target.id}.json`,
-        result,
-        previous?.etag,
-      ))
-    )
-      throw new Error("Concurrent promotion context update");
-    await recordPromotionExecutionHealth({
-      ...input,
-      targetId: input.target.id,
-      outcome: promotionExecutionOutcome(result),
-    });
-    return {
-      result,
-      usage: outcome.usage,
-      browserTrace,
-      ...(input.mode === "preview"
-        ? {
-            observations: redactPayloadStrings(
-              transport.journal.observations,
-              (text) => redactSecrets(text, redact),
-            ),
-          }
-        : {}),
-      ...transport.audit(),
-    };
+    );
   } catch (error: unknown) {
     return await failPromotionAgent({
       error,
@@ -427,7 +427,6 @@ export async function runPromotionAgent(input: PromotionAgentInput) {
     });
   } finally {
     completion.abort();
-    clearInterval(heartbeat);
     progress.stop();
     await cleanupPromotionResources(
       [

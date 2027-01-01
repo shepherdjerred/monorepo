@@ -1,5 +1,6 @@
 import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import {
   DATA_DRAGON_ASSET_MANIFEST_PATH,
@@ -13,6 +14,7 @@ import {
   type GitStatusEntry,
 } from "./data-dragon-diff.ts";
 import {
+  checkExistingOpenDataDragonPr,
   jsonLog,
   noDiffResult,
   logAutoMergeFailure,
@@ -35,7 +37,6 @@ import type {
 import {
   createDataDragonPr,
   ensureGeneratedPrAutoMerge,
-  getOpenDataDragonPrState,
 } from "./data-dragon-pr.ts";
 import {
   fetchGeneratedRemoteBranch,
@@ -215,275 +216,232 @@ export const dataDragonActivities = {
     // Heartbeat every 10s while the long subprocesses (bun install, bun run
     // update-data-dragon, gh pr create, ...) run. Pairs with the activity's
     // heartbeatTimeout: "60 seconds" in workflows/data-dragon.ts.
-    const heartbeat = setInterval(() => {
+    const heartbeat = () => {
       Context.current().heartbeat({
         phase: "updateDataDragon",
         elapsedMs: Date.now() - start,
       });
-    }, 10_000);
-
+    };
     try {
-      const tokenResult = await createGitHubAppInstallationToken();
-      const githubToken = tokenResult.token;
+      return await withActivityHeartbeat(
+        { intervalMs: 10_000, heartbeat },
+        async () => {
+          const { token: githubToken } =
+            await createGitHubAppInstallationToken();
+          const { skipped, existingPrState } =
+            await checkExistingOpenDataDragonPr({
+              repoSlug: REPO_SLUG,
+              input,
+              githubToken,
+              start,
+            });
+          if (skipped !== undefined) return skipped;
 
-      // An Activity retry may follow a successful PR creation. Find the
-      // bot's existing PR before spending time on a clone or install.
-      const { prUrl: existingPrUrl, state: existingPrState } =
-        await getOpenDataDragonPrState({
-          repoSlug: REPO_SLUG,
-          latestVersion: input.latestVersion,
-          token: githubToken,
-        });
-      const existingPrNeedsRefresh =
-        existingPrState !== undefined &&
-        existingPrState.mergeBaseRefOid !== existingPrState.mainRefOid;
-      if (existingPrUrl !== undefined && !existingPrNeedsRefresh) {
-        // Retry any interrupted submission using the same frozen PR head.
-        const autoMergeConfigured = await ensureGeneratedPrAutoMerge({
-          repoSlug: REPO_SLUG,
-          prUrl: existingPrUrl,
-          headSha: existingPrState.headRefOid,
-          token: githubToken,
-          onFailure: logAutoMergeFailure(input, existingPrUrl, {
-            reason: "pr-already-open",
-          }),
-        });
-        const durationSeconds = (Date.now() - start) / 1000;
-        recordRun({
-          mode: input.mode,
-          outcome: "skipped",
-          reason: "pr-already-open",
-          currentVersion: input.currentVersion,
-          latestVersion: input.latestVersion,
-          durationSeconds,
-        });
-        jsonLog("info", "Data Dragon update skipped; PR already open", {
-          ...input,
-          prUrl: existingPrUrl,
-          durationSeconds,
-        });
-        return {
-          ...input,
-          changedFiles: [],
-          branchName: undefined,
-          commitHash: undefined,
-          prUrl: existingPrUrl,
-          outcome: "skipped",
-          reason: "pr-already-open",
-          autoMergeConfigured,
-        };
-      }
-      if (existingPrNeedsRefresh) {
-        jsonLog(
-          "warning",
-          "Refreshing stale Data Dragon PR from current main",
-          {
+          jsonLog("info", "Starting Data Dragon update", input);
+          const gitEnv = await cloneMainForGeneratedRefresh({
+            tempDir,
+            repoDir,
+            githubToken,
+          });
+
+          const branch =
+            existingPrState?.headRefName ?? branchName(input.latestVersion);
+          // A prior attempt can push successfully and die before PR creation.
+          // Discover the branch independently of the PR, including that retry case.
+          const expectedRemoteSha = await fetchGeneratedRemoteBranch({
+            repoDir,
+            branch,
+            gitEnv,
+          });
+
+          // Installs the root workspace once without hooks, then builds the shared
+          // producers Scout imports. Without the llm-models build, the updater's
+          // snapshot-refresh `bun run test` dies with `Cannot find module
+          // '@shepherdjerred/llm-models'`.
+          await installScoutWorkspace(repoDir);
+          await runDataDragonUpdater(repoDir, input.latestVersion);
+          let changes = await changedFiles(repoDir);
+          const files = changes.map((change) => change.path);
+          const durationSeconds = (Date.now() - start) / 1000;
+
+          if (files.length === 0) {
+            return noDiffResult(
+              input,
+              durationSeconds,
+              "Data Dragon update produced no diff",
+            );
+          }
+
+          const formattingOnlyFiles = await discardFormattingOnlyChanges({
+            repoDir,
+            changedFiles: files,
+            component: "scout-data-dragon-update",
+          });
+          changes = await changedFiles(repoDir);
+          if (changes.length === 0) {
+            return noDiffResult(
+              input,
+              durationSeconds,
+              "Data Dragon update skipped formatting-only diff",
+              {
+                reason: "formatting-only-diff",
+                formattingOnlyFiles,
+              },
+            );
+          }
+
+          const remainingFiles = changes.map((change) => change.path);
+          const assetManifestSha256Only = await isAssetManifestSha256OnlyInRepo(
+            repoDir,
+            changes,
+          );
+          const diffOptions = { assetManifestSha256Only };
+
+          if (!shouldCreateDataDragonPr(changes, diffOptions)) {
+            recordRun({
+              mode: input.mode,
+              outcome: "success",
+              reason: "image-only-diff",
+              currentVersion: input.currentVersion,
+              latestVersion: input.latestVersion,
+              changedFiles: remainingFiles.length,
+              durationSeconds,
+            });
+            jsonLog("info", "Data Dragon update skipped image-only diff", {
+              ...input,
+              changedFiles: remainingFiles.length,
+              assetManifestSha256Only,
+              durationSeconds,
+            });
+            return {
+              ...input,
+              changedFiles: remainingFiles,
+              branchName: undefined,
+              commitHash: undefined,
+              prUrl: undefined,
+              outcome: "skipped",
+              reason: "image-only-diff",
+            };
+          }
+
+          const nonSuppressibleChanges = nonSuppressibleDataDragonPrChanges(
+            changes,
+            diffOptions,
+          );
+          jsonLog("info", "Data Dragon update includes non-image changes", {
             ...input,
-            prUrl: existingPrUrl,
-          },
-        );
-      }
+            changedFiles: remainingFiles.length,
+            nonSuppressibleFiles: nonSuppressibleChanges.length,
+            nonSuppressibleExamples: nonSuppressibleChanges.slice(0, 20),
+          });
 
-      jsonLog("info", "Starting Data Dragon update", input);
-      const gitEnv = await cloneMainForGeneratedRefresh({
-        tempDir,
-        repoDir,
-        githubToken,
-      });
+          await runScoutGeneratedPreflight({
+            repoDir,
+            changedFiles: remainingFiles,
+            runCommand,
+          });
+          changes = await changedFiles(repoDir);
+          const formattedFiles = changes.map((change) => change.path);
 
-      const branch =
-        existingPrState?.headRefName ?? branchName(input.latestVersion);
-      // A prior attempt can push successfully and die before PR creation.
-      // Discover the branch independently of the PR, including that retry case.
-      const expectedRemoteSha = await fetchGeneratedRemoteBranch({
-        repoDir,
-        branch,
-        gitEnv,
-      });
+          const title = dataDragonPrTitle(input.latestVersion);
+          const body = [
+            "## Why",
+            "Keep Scout's game data aligned with the published Data Dragon version.",
+            "",
+            "## What",
+            "",
+            `Current version: ${input.currentVersion}`,
+            `Latest version: ${input.latestVersion}`,
+            `Mode: ${input.mode}`,
+            `Changed files: ${String(formattedFiles.length)}`,
+            "",
+            "## Verification",
+            "Ran the Data Dragon updater and generated-file preflight; staged only allowlisted output. Full CI and automated review must pass before merge. Live report acceptance has not run.",
+          ].join("\n");
 
-      // Installs the root workspace once without hooks, then builds the shared
-      // producers Scout imports. Without the llm-models build, the updater's
-      // snapshot-refresh `bun run test` dies with `Cannot find module
-      // '@shepherdjerred/llm-models'`.
-      await installScoutWorkspace(repoDir);
-      await runDataDragonUpdater(repoDir, input.latestVersion);
-      let changes = await changedFiles(repoDir);
-      const files = changes.map((change) => change.path);
-      const durationSeconds = (Date.now() - start) / 1000;
+          await runCommand(["git", "config", "user.email", "ci@sjer.red"], {
+            cwd: repoDir,
+          });
+          await runCommand(["git", "config", "user.name", "CI Bot"], {
+            cwd: repoDir,
+          });
+          await runCommand(["git", "checkout", "-B", branch], { cwd: repoDir });
+          await runCommand(
+            ["git", "add", "--", ...DATA_DRAGON_GENERATED_PATHS],
+            {
+              cwd: repoDir,
+            },
+          );
+          // Defense-in-depth, consistent with openSeasonRefreshPr: no agentic
+          // step runs before this commit today, but disarm anyway so this
+          // activity stays safe if one is ever added.
+          await disarmGitHooks(repoDir);
+          await runCommand(["git", "commit", "-m", title], { cwd: repoDir });
+          const commitHash = await pushOwnedGeneratedCommit({
+            repoDir,
+            branch,
+            gitEnv,
+            expectedRemoteSha,
+          });
+          // `recovered` means a concurrent retry attempt already opened this
+          // version's PR on the same deterministic branch — GitHub refused our
+          // duplicate create for that head, so we finish auto-merge on the existing
+          // PR rather than double-creating. See createDataDragonPr.
+          const { url: prUrl, recovered } = await createDataDragonPr({
+            repoSlug: REPO_SLUG,
+            repoDir,
+            branch,
+            base: MAIN_BRANCH,
+            title,
+            body,
+            version: input.latestVersion,
+            token: githubToken,
+          });
+          const autoMergeConfigured = await ensureGeneratedPrAutoMerge({
+            repoSlug: REPO_SLUG,
+            prUrl,
+            headSha: commitHash,
+            token: githubToken,
+            onFailure: logAutoMergeFailure(input, prUrl, { branch }),
+          });
 
-      if (files.length === 0) {
-        return noDiffResult(
-          input,
-          durationSeconds,
-          "Data Dragon update produced no diff",
-        );
-      }
+          recordRun({
+            mode: input.mode,
+            outcome: recovered ? "skipped" : "success",
+            reason: recovered ? "pr-already-open" : "pr-created",
+            currentVersion: input.currentVersion,
+            latestVersion: input.latestVersion,
+            changedFiles: formattedFiles.length,
+            durationSeconds,
+            prCreated: !recovered,
+          });
+          jsonLog(
+            "info",
+            recovered
+              ? "Data Dragon PR already open; recovered at create"
+              : "Data Dragon update PR created",
+            {
+              ...input,
+              branch,
+              prUrl,
+              commitHash,
+              changedFiles: formattedFiles.length,
+              durationSeconds,
+            },
+          );
 
-      const formattingOnlyFiles = await discardFormattingOnlyChanges({
-        repoDir,
-        changedFiles: files,
-        component: "scout-data-dragon-update",
-      });
-      changes = await changedFiles(repoDir);
-      if (changes.length === 0) {
-        return noDiffResult(
-          input,
-          durationSeconds,
-          "Data Dragon update skipped formatting-only diff",
-          {
-            reason: "formatting-only-diff",
-            formattingOnlyFiles,
-          },
-        );
-      }
-
-      const remainingFiles = changes.map((change) => change.path);
-      const assetManifestSha256Only = await isAssetManifestSha256OnlyInRepo(
-        repoDir,
-        changes,
-      );
-      const diffOptions = { assetManifestSha256Only };
-
-      if (!shouldCreateDataDragonPr(changes, diffOptions)) {
-        recordRun({
-          mode: input.mode,
-          outcome: "success",
-          reason: "image-only-diff",
-          currentVersion: input.currentVersion,
-          latestVersion: input.latestVersion,
-          changedFiles: remainingFiles.length,
-          durationSeconds,
-        });
-        jsonLog("info", "Data Dragon update skipped image-only diff", {
-          ...input,
-          changedFiles: remainingFiles.length,
-          assetManifestSha256Only,
-          durationSeconds,
-        });
-        return {
-          ...input,
-          changedFiles: remainingFiles,
-          branchName: undefined,
-          commitHash: undefined,
-          prUrl: undefined,
-          outcome: "skipped",
-          reason: "image-only-diff",
-        };
-      }
-
-      const nonSuppressibleChanges = nonSuppressibleDataDragonPrChanges(
-        changes,
-        diffOptions,
-      );
-      jsonLog("info", "Data Dragon update includes non-image changes", {
-        ...input,
-        changedFiles: remainingFiles.length,
-        nonSuppressibleFiles: nonSuppressibleChanges.length,
-        nonSuppressibleExamples: nonSuppressibleChanges.slice(0, 20),
-      });
-
-      await runScoutGeneratedPreflight({
-        repoDir,
-        changedFiles: remainingFiles,
-        runCommand,
-      });
-      changes = await changedFiles(repoDir);
-      const formattedFiles = changes.map((change) => change.path);
-
-      const title = dataDragonPrTitle(input.latestVersion);
-      const body = [
-        "## Why",
-        "Keep Scout's game data aligned with the published Data Dragon version.",
-        "",
-        "## What",
-        "",
-        `Current version: ${input.currentVersion}`,
-        `Latest version: ${input.latestVersion}`,
-        `Mode: ${input.mode}`,
-        `Changed files: ${String(formattedFiles.length)}`,
-        "",
-        "## Verification",
-        "Ran the Data Dragon updater and generated-file preflight; staged only allowlisted output. Full CI and automated review must pass before merge. Live report acceptance has not run.",
-      ].join("\n");
-
-      await runCommand(["git", "config", "user.email", "ci@sjer.red"], {
-        cwd: repoDir,
-      });
-      await runCommand(["git", "config", "user.name", "CI Bot"], {
-        cwd: repoDir,
-      });
-      await runCommand(["git", "checkout", "-B", branch], { cwd: repoDir });
-      await runCommand(["git", "add", "--", ...DATA_DRAGON_GENERATED_PATHS], {
-        cwd: repoDir,
-      });
-      // Defense-in-depth, consistent with openSeasonRefreshPr: no agentic
-      // step runs before this commit today, but disarm anyway so this
-      // activity stays safe if one is ever added.
-      await disarmGitHooks(repoDir);
-      await runCommand(["git", "commit", "-m", title], { cwd: repoDir });
-      const commitHash = await pushOwnedGeneratedCommit({
-        repoDir,
-        branch,
-        gitEnv,
-        expectedRemoteSha,
-      });
-      // `recovered` means a concurrent retry attempt already opened this
-      // version's PR on the same deterministic branch — GitHub refused our
-      // duplicate create for that head, so we finish auto-merge on the existing
-      // PR rather than double-creating. See createDataDragonPr.
-      const { url: prUrl, recovered } = await createDataDragonPr({
-        repoSlug: REPO_SLUG,
-        repoDir,
-        branch,
-        base: MAIN_BRANCH,
-        title,
-        body,
-        version: input.latestVersion,
-        token: githubToken,
-      });
-      const autoMergeConfigured = await ensureGeneratedPrAutoMerge({
-        repoSlug: REPO_SLUG,
-        prUrl,
-        headSha: commitHash,
-        token: githubToken,
-        onFailure: logAutoMergeFailure(input, prUrl, { branch }),
-      });
-
-      recordRun({
-        mode: input.mode,
-        outcome: recovered ? "skipped" : "success",
-        reason: recovered ? "pr-already-open" : "pr-created",
-        currentVersion: input.currentVersion,
-        latestVersion: input.latestVersion,
-        changedFiles: formattedFiles.length,
-        durationSeconds,
-        prCreated: !recovered,
-      });
-      jsonLog(
-        "info",
-        recovered
-          ? "Data Dragon PR already open; recovered at create"
-          : "Data Dragon update PR created",
-        {
-          ...input,
-          branch,
-          prUrl,
-          commitHash,
-          changedFiles: formattedFiles.length,
-          durationSeconds,
+          return {
+            ...input,
+            changedFiles: formattedFiles,
+            branchName: branch,
+            commitHash,
+            prUrl,
+            outcome: recovered ? "skipped" : "success",
+            reason: recovered ? "pr-already-open" : "pr-created",
+            autoMergeConfigured,
+          };
         },
       );
-
-      return {
-        ...input,
-        changedFiles: formattedFiles,
-        branchName: branch,
-        commitHash,
-        prUrl,
-        outcome: recovered ? "skipped" : "success",
-        reason: recovered ? "pr-already-open" : "pr-created",
-        autoMergeConfigured,
-      };
     } catch (error) {
       const durationSeconds = (Date.now() - start) / 1000;
       const attempt = Context.current().info.attempt;
@@ -503,7 +461,6 @@ export const dataDragonActivities = {
       });
       throw error;
     } finally {
-      clearInterval(heartbeat);
       await Bun.$`rm -rf ${tempDir}`.quiet();
     }
   },

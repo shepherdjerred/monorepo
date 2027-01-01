@@ -1,4 +1,5 @@
 import { Context } from "@temporalio/activity";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import type {
   RedditOutreachCoverage,
   RedditOutreachMetrics,
@@ -139,27 +140,21 @@ export async function sweepRedditOutreach(
     context.cancellationSignal,
     AbortSignal.timeout(OUTREACH_SWEEP_BUDGET_MS),
   ]);
-  const beat = setInterval(() => {
+  const sweep = { settings, config, store, signal, summary, posts };
+  const heartbeat = () => {
     context.heartbeat({
       phase: "reddit-outreach",
       inspected: summary.inspected,
     });
-  }, 15_000);
+  };
   try {
-    await runRedditOutreachSweep({
-      settings,
-      config,
-      store,
-      signal,
-      summary,
-      posts,
-    });
+    await withActivityHeartbeat({ intervalMs: 15_000, heartbeat }, () =>
+      runRedditOutreachSweep(sweep),
+    );
   } catch (error) {
     if (error instanceof RedditDatasetStorageError)
       context.log.error(error.message, { occurrenceId: summary.occurrenceId });
     await recordSweepStop(store, summary, signal, error);
-  } finally {
-    clearInterval(beat);
   }
   finishSweepTiming(summary, started);
   await recordSweep(store, summary, [...posts.values()]);

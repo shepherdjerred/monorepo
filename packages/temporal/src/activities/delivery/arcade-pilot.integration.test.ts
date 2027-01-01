@@ -28,7 +28,10 @@ import { verifyDelivery } from "./execute.ts";
 // inspection execute their real implementations. This is not live Arcade proof.
 vi.mock("@temporalio/activity", () => ({
   Context: {
-    current: () => ({ cancellationSignal: new AbortController().signal }),
+    current: () => ({
+      cancellationSignal: new AbortController().signal,
+      heartbeat: vi.fn(),
+    }),
   },
 }));
 

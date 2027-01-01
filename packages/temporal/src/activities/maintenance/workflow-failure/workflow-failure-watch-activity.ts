@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/bun";
 import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { withBoundedTemporalReadClient } from "#client";
 import {
   createAlertmanagerPoster,
@@ -257,26 +258,29 @@ export const workflowFailureWatchActivities = {
         ),
       });
     };
-    sendHeartbeat();
-    const heartbeat = setInterval(sendHeartbeat, HEARTBEAT_INTERVAL_MS);
-    try {
-      return await runPollWorkflowFailuresImpl({
-        checkpoints,
-        workflowTaskCheckpoints,
-        hasHeartbeatWorkflowTaskCheckpoints,
-        lookbackSince,
-        onCheckpoint: (namespace, nextCheckpoint) => {
-          checkpoints[namespace] = nextCheckpoint;
-          lookbackSince = nextCheckpoint.cursor?.lookbackSince ?? lookbackSince;
-          sendHeartbeat();
-        },
-        onWorkflowTaskCheckpoint: (namespace, nextCheckpoint) => {
-          workflowTaskCheckpoints[namespace] = nextCheckpoint;
-          sendHeartbeat();
-        },
-      });
-    } finally {
-      clearInterval(heartbeat);
-    }
+    return await withActivityHeartbeat(
+      {
+        intervalMs: HEARTBEAT_INTERVAL_MS,
+        immediate: true,
+        heartbeat: sendHeartbeat,
+      },
+      () =>
+        runPollWorkflowFailuresImpl({
+          checkpoints,
+          workflowTaskCheckpoints,
+          hasHeartbeatWorkflowTaskCheckpoints,
+          lookbackSince,
+          onCheckpoint: (namespace, nextCheckpoint) => {
+            checkpoints[namespace] = nextCheckpoint;
+            lookbackSince =
+              nextCheckpoint.cursor?.lookbackSince ?? lookbackSince;
+            sendHeartbeat();
+          },
+          onWorkflowTaskCheckpoint: (namespace, nextCheckpoint) => {
+            workflowTaskCheckpoints[namespace] = nextCheckpoint;
+            sendHeartbeat();
+          },
+        }),
+    );
   },
 };

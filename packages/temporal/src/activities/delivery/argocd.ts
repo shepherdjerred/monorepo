@@ -1,5 +1,6 @@
 import { Context } from "@temporalio/activity";
 import { z } from "zod";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { argoApplicationRequest } from "#lib/delivery/argo-client.ts";
 import { effectSignal } from "#lib/delivery/model/effect-signal.ts";
 import {
@@ -147,25 +148,33 @@ export async function runGuardedArgoCommand(
     process.kill("SIGKILL");
   };
   signal.addEventListener("abort", cancel, { once: true });
-  const heartbeat = setInterval(() => {
-    context.heartbeat(details);
-  }, 10_000);
-  const output = stderrTail(process.stderr);
-  try {
-    if (signal.aborted) cancel();
-    const exitCode = await process.exited;
-    const stderr = await output;
-    const explanation = redactSecrets(stderr.trim(), [Bun.env["ARGOCD_TOKEN"]]);
-    if (exitCode !== 0)
-      throw new GuardedArgoCommandError(
-        args[0] ?? "command",
-        exitCode,
-        explanation,
-      );
-  } finally {
-    clearInterval(heartbeat);
-    signal.removeEventListener("abort", cancel);
-  }
+  await withActivityHeartbeat(
+    {
+      intervalMs: 10_000,
+      heartbeat: () => {
+        context.heartbeat(details);
+      },
+    },
+    async () => {
+      const output = stderrTail(process.stderr);
+      try {
+        if (signal.aborted) cancel();
+        const exitCode = await process.exited;
+        const stderr = await output;
+        const explanation = redactSecrets(stderr.trim(), [
+          Bun.env["ARGOCD_TOKEN"],
+        ]);
+        if (exitCode !== 0)
+          throw new GuardedArgoCommandError(
+            args[0] ?? "command",
+            exitCode,
+            explanation,
+          );
+      } finally {
+        signal.removeEventListener("abort", cancel);
+      }
+    },
+  );
 }
 
 export function verifyArgoRelease(

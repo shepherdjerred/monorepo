@@ -1,6 +1,7 @@
 import { Context } from "@temporalio/activity";
 import { simpleGit } from "simple-git";
 import { z } from "zod";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { createAlertmanagerPoster } from "#lib/alertmanager.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import {
@@ -279,36 +280,39 @@ export const llmCatalogRefreshActivities = {
   async refreshLlmCatalog(): Promise<LlmCatalogRefreshResult> {
     const activity = Context.current();
     const start = Date.now();
-    const heartbeat = setInterval(() => {
-      activity.heartbeat({
-        phase: "refreshLlmCatalog",
-        elapsedMs: Date.now() - start,
-      });
-    }, 10_000);
-    try {
-      // Both proposals start from main, with fresh checkouts. Finish pricing
-      // before allocating the second clone on the single-slot worker, and
-      // attempt the version phase even when the pricing phase fails.
-      const [pricing] = await Promise.allSettled([
-        pricingRefresh.refreshLlmCatalog(),
-      ]);
-      activity.cancellationSignal.throwIfAborted();
-      const [versions] = await Promise.allSettled([
-        proposeModelVersions(activity.cancellationSignal),
-      ]);
-      if (pricing.status === "rejected" && versions.status === "rejected") {
-        activity.log.error("Model version proposal failed", {
-          message:
-            versions.reason instanceof Error
-              ? versions.reason.message
-              : "Unknown error",
-        });
-      }
-      if (pricing.status === "rejected") throw pricing.reason;
-      if (versions.status === "rejected") throw versions.reason;
-      return { ...pricing.value, modelVersions: versions.value };
-    } finally {
-      clearInterval(heartbeat);
-    }
+    return await withActivityHeartbeat(
+      {
+        intervalMs: 10_000,
+        heartbeat: () => {
+          activity.heartbeat({
+            phase: "refreshLlmCatalog",
+            elapsedMs: Date.now() - start,
+          });
+        },
+      },
+      async () => {
+        // Both proposals start from main, with fresh checkouts. Finish pricing
+        // before allocating the second clone on the single-slot worker, and
+        // attempt the version phase even when the pricing phase fails.
+        const [pricing] = await Promise.allSettled([
+          pricingRefresh.refreshLlmCatalog(),
+        ]);
+        activity.cancellationSignal.throwIfAborted();
+        const [versions] = await Promise.allSettled([
+          proposeModelVersions(activity.cancellationSignal),
+        ]);
+        if (pricing.status === "rejected" && versions.status === "rejected") {
+          activity.log.error("Model version proposal failed", {
+            message:
+              versions.reason instanceof Error
+                ? versions.reason.message
+                : "Unknown error",
+          });
+        }
+        if (pricing.status === "rejected") throw pricing.reason;
+        if (versions.status === "rejected") throw versions.reason;
+        return { ...pricing.value, modelVersions: versions.value };
+      },
+    );
   },
 };

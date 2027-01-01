@@ -1,4 +1,5 @@
 import { Context } from "@temporalio/activity";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import { runCommand } from "./data-dragon/data-dragon-shell.ts";
 import {
@@ -52,95 +53,97 @@ export const pokeemeraldDataRefreshActivities = {
     // Heartbeat every 10s while the subprocesses (clone, bun install, the
     // generator fetches) run. Pairs with the activity's heartbeatTimeout in
     // workflows/dpp-pokeemerald-data-refresh.ts.
-    const heartbeat = setInterval(() => {
-      Context.current().heartbeat({
-        phase: "refreshPokeemeraldData",
-        elapsedMs: Date.now() - start,
-      });
-    }, 10_000);
-
-    try {
-      const { token: githubToken } = await createGitHubAppInstallationToken();
-      return await withTemporaryMonorepoClone(
-        {
-          prefix: "dpp-data-refresh-",
-          repoUrl: REPO_URL,
-          branch: MAIN_BRANCH,
+    return await withActivityHeartbeat(
+      {
+        intervalMs: 10_000,
+        heartbeat: () => {
+          Context.current().heartbeat({
+            phase: "refreshPokeemeraldData",
+            elapsedMs: Date.now() - start,
+          });
         },
-        async ({ tempDir, repoDir }) => {
-          // Hook-free root install — the generators only need the workspace's
-          // pinned prettier on PATH via bunx.
-          await rootInstallWithoutHooks(repoDir);
-          await runCommand(["bun", "scripts/generate-species-data.ts"], {
-            cwd: `${repoDir}/${DPP_ROOT}`,
-          });
-          await runCommand(["bun", "scripts/generate-map-names.ts"], {
-            cwd: `${repoDir}/${DPP_ROOT}`,
-          });
-          await runCommand(["bun", "scripts/generate-battle-data.ts"], {
-            cwd: `${repoDir}/${DPP_ROOT}`,
-          });
-          await runCommand(["bun", "scripts/generate-knowledge.ts"], {
-            cwd: `${repoDir}/${DPP_ROOT}`,
-          });
+      },
+      async () => {
+        const { token: githubToken } = await createGitHubAppInstallationToken();
+        return await withTemporaryMonorepoClone(
+          {
+            prefix: "dpp-data-refresh-",
+            repoUrl: REPO_URL,
+            branch: MAIN_BRANCH,
+          },
+          async ({ tempDir, repoDir }) => {
+            // Hook-free root install — the generators only need the workspace's
+            // pinned prettier on PATH via bunx.
+            await rootInstallWithoutHooks(repoDir);
+            await runCommand(["bun", "scripts/generate-species-data.ts"], {
+              cwd: `${repoDir}/${DPP_ROOT}`,
+            });
+            await runCommand(["bun", "scripts/generate-map-names.ts"], {
+              cwd: `${repoDir}/${DPP_ROOT}`,
+            });
+            await runCommand(["bun", "scripts/generate-battle-data.ts"], {
+              cwd: `${repoDir}/${DPP_ROOT}`,
+            });
+            await runCommand(["bun", "scripts/generate-knowledge.ts"], {
+              cwd: `${repoDir}/${DPP_ROOT}`,
+            });
 
-          let files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
-          await discardFormattingOnlyChanges({
-            repoDir,
-            changedFiles: files,
-            component: "dpp-pokeemerald-data-refresh",
-          });
-          files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
-          if (files.length === 0) {
+            let files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
+            await discardFormattingOnlyChanges({
+              repoDir,
+              changedFiles: files,
+              component: "dpp-pokeemerald-data-refresh",
+            });
+            files = await changedFilesInPaths(repoDir, GENERATED_PATHS);
+            if (files.length === 0) {
+              return {
+                changedFiles: [],
+                branchName: undefined,
+                commitHash: undefined,
+                prUrl: undefined,
+                outcome: "no-diff",
+              };
+            }
+
+            const branch = `chore/dpp-pokeemerald-data-refresh-${id.slice(0, 8)}`;
+            const title =
+              "chore(discord-plays-pokemon): refresh data and knowledge";
+            const body = [
+              "Automated Pokemon data and knowledge refresh from Temporal",
+              "(`dpp-pokeemerald-data-daily`).",
+              "",
+              "Regenerated the committed species, map, battle, and knowledge data",
+              "from pinned upstream sources. This is usually the follow-up to a",
+              "merged source-pin bump (hosted Renovate cannot run the generators",
+              "itself).",
+              "",
+              `Changed files: ${String(files.length)}`,
+              "",
+              ...files.map((f) => `- ${f}`),
+            ].join("\n");
+
+            const { commitHash, prUrl } = await openSeasonRefreshPr({
+              repoDir,
+              tempDir,
+              branch,
+              title,
+              body,
+              files: GENERATED_PATHS,
+              ghToken: githubToken,
+              repoSlug: REPO_SLUG,
+              mainBranch: MAIN_BRANCH,
+            });
+
             return {
-              changedFiles: [],
-              branchName: undefined,
-              commitHash: undefined,
-              prUrl: undefined,
-              outcome: "no-diff",
+              changedFiles: files,
+              branchName: branch,
+              commitHash,
+              prUrl,
+              outcome: "pr-created",
             };
-          }
-
-          const branch = `chore/dpp-pokeemerald-data-refresh-${id.slice(0, 8)}`;
-          const title =
-            "chore(discord-plays-pokemon): refresh data and knowledge";
-          const body = [
-            "Automated Pokemon data and knowledge refresh from Temporal",
-            "(`dpp-pokeemerald-data-daily`).",
-            "",
-            "Regenerated the committed species, map, battle, and knowledge data",
-            "from pinned upstream sources. This is usually the follow-up to a",
-            "merged source-pin bump (hosted Renovate cannot run the generators",
-            "itself).",
-            "",
-            `Changed files: ${String(files.length)}`,
-            "",
-            ...files.map((f) => `- ${f}`),
-          ].join("\n");
-
-          const { commitHash, prUrl } = await openSeasonRefreshPr({
-            repoDir,
-            tempDir,
-            branch,
-            title,
-            body,
-            files: GENERATED_PATHS,
-            ghToken: githubToken,
-            repoSlug: REPO_SLUG,
-            mainBranch: MAIN_BRANCH,
-          });
-
-          return {
-            changedFiles: files,
-            branchName: branch,
-            commitHash,
-            prUrl,
-            outcome: "pr-created",
-          };
-        },
-      );
-    } finally {
-      clearInterval(heartbeat);
-    }
+          },
+        );
+      },
+    );
   },
 };
