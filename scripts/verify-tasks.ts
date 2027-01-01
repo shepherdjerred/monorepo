@@ -33,6 +33,8 @@ export const VERIFY_TASKS = [
   "shellcheck",
   "shfmt",
   "check-shell-strict-mode",
+  "psscriptanalyzer",
+  "check-powershell-strict-mode",
   "check-chezmoi-templates",
   "hadolint",
   "golangci-fmt",

@@ -85,10 +85,12 @@ export type StrictModeResult = {
 export function evaluate(
   sources: ReadonlyMap<string, string>,
   exemptions: Readonly<Record<string, string>>,
+  problemOf: (source: string) => string | undefined = strictModeProblem,
+  scriptKind = "shell",
 ): StrictModeResult {
   const failures: string[] = [];
   for (const [file, source] of sources) {
-    const problem = strictModeProblem(source);
+    const problem = problemOf(source);
     const exempt = exemptions[file] !== undefined;
     if (problem !== undefined && !exempt) failures.push(`${file}: ${problem}`);
     if (problem === undefined && exempt) {
@@ -100,11 +102,52 @@ export function evaluate(
   for (const file of Object.keys(exemptions)) {
     if (!sources.has(file)) {
       failures.push(
-        `${file}: exempted but not a tracked shell script; remove the entry`,
+        `${file}: exempted but not a tracked ${scriptKind} script; remove the entry`,
       );
     }
   }
   return { failures, checked: sources.size };
+}
+
+export async function runStrictModeGate(config: {
+  readonly name: string;
+  readonly scriptKind: string;
+  readonly files: readonly string[];
+  readonly exemptionsFile: string;
+  readonly problemOf: (source: string) => string | undefined;
+  readonly hint: string;
+}): Promise<void> {
+  if (config.files.length === 0) {
+    throw new Error(`${config.name}: no ${config.scriptKind} scripts found`);
+  }
+  const sources = new Map(
+    await Promise.all(
+      config.files.map(
+        async (file) =>
+          [file, await Bun.file(path.join(ROOT, file)).text()] as const,
+      ),
+    ),
+  );
+  const exemptions = ExemptionsSchema.parse(
+    await Bun.file(config.exemptionsFile).json(),
+  );
+  const { failures, checked } = evaluate(
+    sources,
+    exemptions,
+    config.problemOf,
+    config.scriptKind,
+  );
+  const exempt = Object.keys(exemptions).length;
+  if (failures.length > 0) {
+    for (const failure of failures) console.error(`FAIL ${failure}`);
+    console.error(
+      `\n${config.name}: FAIL (${failures.length.toString()} of ${checked.toString()} scripts). ${config.hint}`,
+    );
+    process.exit(1);
+  }
+  console.log(
+    `${config.name}: OK (${checked.toString()} scripts, ${exempt.toString()} exempt)`,
+  );
 }
 
 /** Read every tracked `.sh` file and the exemptions, and evaluate them. */

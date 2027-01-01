@@ -1,3 +1,4 @@
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -87,6 +88,7 @@ function Merge-JsonObject {
 }
 
 function Remove-JsonKeyPath {
+    [CmdletBinding(SupportsShouldProcess)]
     param(
         [Parameter(Mandatory)][System.Text.Json.Nodes.JsonObject]$Current,
         [Parameter(Mandatory)][string]$KeyPath
@@ -99,7 +101,7 @@ function Remove-JsonKeyPath {
         }
         $node = $node[$parts[$i]]
     }
-    if ($node -is [System.Text.Json.Nodes.JsonObject]) {
+    if ($node -is [System.Text.Json.Nodes.JsonObject] -and $PSCmdlet.ShouldProcess($KeyPath, 'Remove JSON key')) {
         [void]$node.Remove($parts[$parts.Length - 1])
     }
 }

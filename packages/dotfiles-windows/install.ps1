@@ -1,6 +1,7 @@
 # Bootstrap a Windows PC from packages/dotfiles-windows. Safe to re-run.
 # Run from PowerShell after cloning the monorepo to ~/Git/monorepo, or set
 # DOTFILES_LOCAL_PATH to another checkout of this directory.
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 function Invoke-Native([scriptblock]$Command) {
@@ -33,14 +34,14 @@ $env:SHELL = "$msys\usr\bin\fish.exe"
 # chezmoi creates symlinks (~/.claude/CLAUDE.md, ~/.codex/AGENTS.md), which
 # non-elevated processes may only do with Developer Mode on.
 $devMode = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
-if ((Get-ItemProperty $devMode -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense -ne 1) {
+if ((Get-ItemPropertyValue -Path $devMode -Name 'AllowDevelopmentWithoutDevLicense' -ErrorAction SilentlyContinue) -ne 1) {
     $p = Start-Process reg.exe -Verb RunAs -Wait -PassThru -ArgumentList 'add', 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock', '/v', 'AllowDevelopmentWithoutDevLicense', '/t', 'REG_DWORD', '/d', '1', '/f'
     if ($p.ExitCode -ne 0) { throw "Enabling Developer Mode failed with exit code $($p.ExitCode)" }
 }
 
 # Remove the legacy 260-character MAX_PATH cap for Bun, Git, and Node tooling on Windows.
 $fileSystemKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem'
-if ((Get-ItemProperty $fileSystemKey -ErrorAction SilentlyContinue).LongPathsEnabled -ne 1) {
+if ((Get-ItemPropertyValue -Path $fileSystemKey -Name 'LongPathsEnabled' -ErrorAction SilentlyContinue) -ne 1) {
     $p = Start-Process reg.exe -Verb RunAs -Wait -PassThru -ArgumentList 'add', 'HKLM\SYSTEM\CurrentControlSet\Control\FileSystem', '/v', 'LongPathsEnabled', '/t', 'REG_DWORD', '/d', '1', '/f'
     if ($p.ExitCode -ne 0) { throw "Enabling Windows long paths failed with exit code $($p.ExitCode)" }
 }
@@ -50,7 +51,7 @@ if ((Get-ItemProperty $fileSystemKey -ErrorAction SilentlyContinue).LongPathsEna
 # inherit that policy and fail with Win32 Error 448 (ERROR_UNTRUSTED_MOUNT_POINT)
 # when traversing user-owned NTFS symlinks such as Bun's isolated node_modules.
 $sshdIfeo = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\sshd.exe'
-$sshdMitigation = (Get-ItemProperty $sshdIfeo -Name 'MitigationOptions' -ErrorAction SilentlyContinue).MitigationOptions
+$sshdMitigation = Get-ItemPropertyValue -Path $sshdIfeo -Name 'MitigationOptions' -ErrorAction SilentlyContinue
 if ($null -ne $sshdMitigation -and $sshdMitigation.Length -gt 18 -and (($sshdMitigation[18] -band 0x10) -ne 0)) {
     $updatedMitigation = [byte[]]$sshdMitigation.Clone()
     $updatedMitigation[18] = [byte]($updatedMitigation[18] -band (-bnot 0x10))
@@ -86,8 +87,8 @@ if ($toolkitCmd) {
 }
 
 # fish_plugins pins the same commit, so `fisher update` keeps what this installs.
-$FISHER_COMMIT="8531fd88e71c97d1019307d2cfe808f6410ca179"
-$FISHER_SHA256="3400180d25fe069ccb792efff76f7560a1e2faac5fcae943ce54a0d62ce33c36"
+$FISHER_COMMIT = "8531fd88e71c97d1019307d2cfe808f6410ca179"
+$FISHER_SHA256 = "3400180d25fe069ccb792efff76f7560a1e2faac5fcae943ce54a0d62ce33c36"
 & "$msys\usr\bin\fish.exe" -lc 'type -q fisher'
 if ($LASTEXITCODE -ne 0) {
     $fisherTemp = Join-Path ([System.IO.Path]::GetTempPath()) ("fisher-" + [System.Guid]::NewGuid().ToString('N') + ".fish")

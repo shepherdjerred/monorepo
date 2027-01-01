@@ -25,10 +25,10 @@ $manifestKey = $prefix + 'manifest.json'
 $objectKey = $prefix + '22222222222222222222222222222222.age'
 $objectBytes = [Text.Encoding]::UTF8.GetBytes("age-encryption.org/v1`nsynthetic test payload")
 $entry = @{
-    key = $objectKey
+    key       = $objectKey
     versionId = '4_ztest-object'
-    bytes = $objectBytes.Length
-    sha256 = Get-FixtureSha256 $objectBytes
+    bytes     = $objectBytes.Length
+    sha256    = Get-FixtureSha256 $objectBytes
 }
 $manifest = @{ schemaVersion = 1; objects = @($entry) }
 $manifestBytes = [Text.Encoding]::UTF8.GetBytes(($manifest | ConvertTo-Json -Depth 5))
@@ -45,12 +45,12 @@ $download = {
     }
 }.GetNewClosure()
 $parameters = @{
-    Destination = [IO.Path]::Combine($scratch, 'valid')
-    ManifestKey = $manifestKey
+    Destination     = [IO.Path]::Combine($scratch, 'valid')
+    ManifestKey     = $manifestKey
     ManifestVersion = '4_ztest-manifest'
-    ManifestSha256 = $manifestHash
-    Download = $download
-    FreeBytes = { 10GB }
+    ManifestSha256  = $manifestHash
+    Download        = $download
+    FreeBytes       = { 10GB }
 }
 $published = Receive-HomelabRecoverySet @parameters
 if ($published.State -ne 'Published' -or -not [IO.Directory]::Exists($published.Path)) {

@@ -3,6 +3,7 @@
 # Client UI; RiotClientServices, Vanguard and the game are left alone.
 param([switch]$Scheduled)
 
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $taskHostProcess = $null

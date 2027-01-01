@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'This entry point requires a Windows NTFS volume.' }
 
 $volumes = @(Get-Volume -UniqueId $VolumeUniqueId |
-    Where-Object { $_.UniqueId -eq $VolumeUniqueId })
+        Where-Object { $_.UniqueId -eq $VolumeUniqueId })
 if ($volumes.Count -ne 1) { throw 'The configured recovery volume is absent or ambiguous.' }
 $volume = $volumes[0]
 $volumeRoot = $volume.Path
@@ -39,11 +39,12 @@ $s3Options = @(
     '--endpoint-url', 'https://s3.us-west-004.backblazeb2.com',
     '--output', 'json', '--no-cli-pager', '--no-cli-auto-prompt'
 )
+$bucketName = $Bucket
 $download = {
     param([string] $Key, [string] $Version, [string] $Path, [long] $MaxBytes)
 
     $PSNativeCommandUseErrorActionPreference = $false
-    $objectOptions = @('--bucket', $Bucket, '--key', $Key, '--version-id', $Version)
+    $objectOptions = @('--bucket', $bucketName, '--key', $Key, '--version-id', $Version)
     $headJson = & $awsBinary s3api head-object @s3Options @objectOptions 2>$null
     if ($LASTEXITCODE -ne 0) { throw "Backblaze version lookup failed with exit code $LASTEXITCODE." }
     $head = ($headJson -join "`n") | ConvertFrom-Json
@@ -58,7 +59,7 @@ $download = {
 
 $freeBytes = {
     $sameVolume = @(Get-Volume -UniqueId $VolumeUniqueId |
-        Where-Object { $_.UniqueId -eq $VolumeUniqueId -and $_.Path -eq $volumeRoot })
+            Where-Object { $_.UniqueId -eq $VolumeUniqueId -and $_.Path -eq $volumeRoot })
     if ($sameVolume.Count -ne 1 -or $sameVolume[0].HealthStatus -ne 'Healthy') {
         throw 'The configured recovery volume is unavailable.'
     }

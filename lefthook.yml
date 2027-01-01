@@ -51,6 +51,12 @@ pre-commit:
                 - name: check-suppressions
                   run: bun scripts/checks/check-suppressions.ts
 
+                - name: check-powershell-strict-mode
+                  glob: "**/*.{ps1,psm1}"
+                  exclude:
+                    - "sandbox/**"
+                  run: bun scripts/checks/powershell/check-powershell-strict-mode.ts
+
                 - name: check-config-suppressions
                   run: bun scripts/checks/config-suppressions/index.ts
 

@@ -1,5 +1,6 @@
 param([Parameter(Mandatory)][string]$Theme)
 
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $path = Join-Path $HOME '.config/muse/settings.json'
 if (-not (Test-Path -LiteralPath $path)) { return }

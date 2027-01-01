@@ -6,6 +6,7 @@
 # Bun's isolated node_modules tree.
 # Runs on every apply (idempotent): exits silently when already clear, repairs
 # automatically when elevated, and warns without a UAC prompt when unelevated.
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $ifeoPath = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\sshd.exe'

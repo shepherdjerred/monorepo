@@ -148,6 +148,7 @@ const EXTENSIONS: ReadonlyMap<string, FileType> = new Map([
   ["prisma", "prisma"],
   ["props", "msbuild"],
   ["ps1", "powershell"],
+  ["psd1", "powershell"],
   ["psm1", "powershell"],
   ["py", "python"],
   ["pyi", "python"],

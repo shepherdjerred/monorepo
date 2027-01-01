@@ -882,9 +882,10 @@ describe("owners", () => {
       pyright: "x",
       "check-prisma-schemas": "x",
       "golangci-fmt": "x",
+      psscriptanalyzer: "x",
       "swift-format": "x",
     };
     expect(unwiredRootTools(scripts, Object.keys(scripts))).toEqual([]);
-    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(12);
+    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(14);
   });
 });

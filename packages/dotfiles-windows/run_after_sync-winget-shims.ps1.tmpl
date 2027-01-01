@@ -3,12 +3,12 @@
 # `hc exec -- pwsh -NoProfile -Command '<tool> ...'` avoids WinGet's 0-byte
 # NTFS symlink ERROR_NO_ASSOCIATION failure.
 # Runs on every apply (idempotent) so WinGet upgrades refresh ~/.local/bin.
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $agentBin = [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' '.local\share\agent-bin'))
 $localBin = [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' '.local\bin'))
 $localAppData = if ($env:LOCALAPPDATA) { [System.IO.Path]::GetFullPath($env:LOCALAPPDATA) } else { [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir | replace "'" "''" }}' 'AppData\Local')) }
-$wingetLinks = Join-Path $localAppData 'Microsoft\WinGet\Links'
 
 New-Item -ItemType Directory -Path $agentBin -Force | Out-Null
 New-Item -ItemType Directory -Path $localBin -Force | Out-Null

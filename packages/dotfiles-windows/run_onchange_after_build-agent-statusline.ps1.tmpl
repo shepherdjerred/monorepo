@@ -2,6 +2,7 @@
 # Source hash: {{ include "agent-statusline/main.go" | sha256sum }}
 # Module hash: {{ include "agent-statusline/go.mod" | sha256sum }}
 # Build flags: -trimpath -ldflags=-s -w
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $SourceDir = '{{ .chezmoi.sourceDir | replace "'" "''" }}'

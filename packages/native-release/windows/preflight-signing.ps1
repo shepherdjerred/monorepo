@@ -1,3 +1,4 @@
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'PowerShell 7 is required' }
 $metadata = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'artifact-signing.json') -Raw | ConvertFrom-Json
