@@ -1,3 +1,4 @@
+import { BenefitReminder } from "@shepherdjerred/finance/client/benefits/overview.tsx";
 import {
   daysBetween,
   dollars,
@@ -78,6 +79,7 @@ function MonthBody({
       aria-busy={isChanging}
     >
       <Story month={month} today={today} />
+      {today.startsWith(month.month) ? <BenefitReminder /> : null}
       {month.bridge === null ? null : (
         <Bridge month={month} bridge={month.bridge} today={today} />
       )}

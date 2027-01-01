@@ -21,6 +21,7 @@ type Outputs = inferRouterOutputs<AppRouter>;
 
 import { ACCOUNT, BILLS, OVERVIEW, SOURCES, TODAY } from "./fake-accounts.ts";
 import { createFakeScores } from "./fake-scores.ts";
+import { createFakeBenefits } from "./fake-benefits.ts";
 import { trendsOf } from "./fake-trends.ts";
 
 const CATEGORIES = ["Books", "Eating out", "Groceries", "Pets"];
@@ -205,6 +206,7 @@ export function createFakeApi(): FakeApi {
       .filter((row) => !hidden.has(row.id));
 
   const answers: Readonly<Record<string, (input: never) => unknown>> = {
+    ...createFakeBenefits(),
     "months.list": () => MONTHS,
     "months.get": ({ month }: Inputs["months"]["get"]) => monthOf(month),
     "months.rows": ({ month }: Inputs["months"]["rows"]) => ({

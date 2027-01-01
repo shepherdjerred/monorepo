@@ -1,3 +1,4 @@
+import { AccountPrices } from "@shepherdjerred/finance/client/benefits/overview.tsx";
 import { CreditSection } from "@shepherdjerred/finance/client/credit/credit-section.tsx";
 import {
   dayOf,
@@ -163,6 +164,7 @@ export function AccountsPage() {
             <div>
               <Fixes sources={sources} uncounted={overview.uncounted} />
               <CreditSection scores={scores} />
+              <AccountPrices />
               <Connections sources={sources} today={overview.today} />
             </div>
           </div>

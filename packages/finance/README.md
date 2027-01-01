@@ -28,6 +28,7 @@ data: tests use an in-memory database (`src/server/testing`).
 | `/review?view=new` | Everything new since the last look, also what was filed automatically |
 | `/trends`          | Net worth, income, spending, categories and credit scores over years  |
 | `/accounts`        | Balances, card limits, credit scores, and connections that need a fix |
+| `/benefits`        | Account costs, benefit periods, purchases and posted reimbursements   |
 | `/bills`           | Regular payments still to come and already paid this month            |
 | `/transactions`    | Search and filters over everything, including hidden transactions     |
 | `/rules`           | Rules and hints                                                       |
@@ -134,6 +135,27 @@ Moves between accounts are only checked for repeats.
 - "I have seen these" stores the moment in `audit_events` as `review_seen`, with
   the rows from the last few minutes before it. A sync that was still being saved
   then can add rows dated earlier, and those still show.
+
+## Benefits and account costs
+
+Open an account to check its published price, latest charge and estimated renewal.
+Use **Product settings** to correct the product, start date, anniversary or waiver.
+A waived fee changes the projection. An actual charge stays in the report until
+you exclude it or the issuer posts a refund.
+
+**Benefits** groups allowances by account. Choose a year, or select one account
+and its membership year when the anniversary is known. The cash comparison uses
+the posting dates of credits and fees. A late reimbursement can count toward an
+earlier allowance. Purchases, manual uses, rewards, interest and unused allowances
+do not increase the statement credit total.
+
+Open a benefit to check its terms, record enrollment, see why a transaction
+matched, link a purchase and credit, or record a use without a transaction.
+Saved changes can be undone. Finance recomputes matches from posted ledger rows
+and linked receipt subjects on read. Hidden transactions, split children and
+excluded accounts are omitted. The versioned rules live in `src/engine/benefits`.
+Private settings and decisions live in `BenefitProfile` and changes are audited.
+They never change categorization, balances, cash flow or issuer enrollment.
 
 ## Card limits
 

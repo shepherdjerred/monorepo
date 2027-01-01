@@ -27,7 +27,7 @@ async function open(
   await render(
     <App queryClient={queryClient} router={router} trpcClient={api.client} />,
   );
-  return { api, history };
+  return { api, history, queryClient };
 }
 
 const heading = (name: string | RegExp) =>
@@ -52,6 +52,7 @@ describe("every page", () => {
     ["/trends?range=All", "Up $1,050 since July 2028"],
     ["/trends?range=6M&category=Pets", "Up $300 since October 2029"],
     ["/bills", "$40 of bills left in April"],
+    ["/benefits", "Benefits"],
     ["/accounts", "$1,150 across 2 accounts"],
     ["/transactions", "Transactions"],
     ["/rules", "Rules for sorting"],
@@ -67,6 +68,7 @@ describe("every page", () => {
   for (const [name, url, control] of [
     ["a transaction", "/review?tx=odd", "Pets"],
     ["a card", "/accounts?account=card", "Save limit"],
+    ["a benefit", "/benefits?owner=card&benefit=books", "Save enrollment date"],
     ["adding scores", "/accounts?score=new", "Save scores"],
     ["correcting a score", "/accounts?score=c", "Delete this score"],
   ] as const) {
@@ -77,6 +79,106 @@ describe("every page", () => {
       await assertResponsiveAndAccessible();
     }, 20_000);
   }
+});
+
+describe("benefits", () => {
+  test("opens the purchase period from a transaction and returns to the same sheet", async () => {
+    const { history } = await open("/transactions?tx=books");
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByRole("link", {
+        name: /^Book credit · purchase · Needs verification/u,
+      })
+      .click();
+    await expect.element(button("Save enrollment date")).toBeVisible();
+    expect(history.location.pathname).toBe("/benefits");
+    expect(history.location.search).toContain("year=2030");
+    expect(history.location.search).toContain("period=2030-04-17");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(dialog.getByText("EXAMPLE BOOKS 0001")).toBeVisible();
+    expect(history.location.href).toBe("/transactions?tx=books");
+  });
+
+  test("a benefit lookup failure leaves transaction controls available", async () => {
+    const { api } = await open("/transactions?tx=books", (fake) => {
+      fake.fail("benefits.overview");
+    });
+    await expect.element(button("Retry benefits")).toBeVisible();
+    await expect.element(button("Split into items")).toBeVisible();
+    api.fail(null);
+    await button("Retry benefits").click();
+    await expect
+      .element(
+        page
+          .getByRole("dialog")
+          .getByRole("link", { name: /^Book credit · purchase/u }),
+      )
+      .toBeVisible();
+  });
+
+  test("keeps the last totals visible if a refresh fails", async () => {
+    const { api, queryClient } = await open("/benefits");
+    const total = page.getByText("$25.00", { exact: true }).first();
+    await expect.element(total).toBeVisible();
+    api.fail("benefits.overview");
+    await queryClient.invalidateQueries();
+    await expect
+      .element(page.getByText(/Finance could not check for changes/u))
+      .toBeVisible();
+    await expect.element(total).toBeVisible();
+  });
+
+  test("opens evidence and returns to the filtered allowance by keyboard", async () => {
+    const { history } = await open(
+      "/benefits?in=card&status=Needs%20verification",
+    );
+    const link = page.getByRole("link", { name: /^Book credit/u });
+    await expect.element(link).toBeVisible();
+    link.element().focus();
+    await userEvent.keyboard("{Enter}");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("link", { name: /^Example Books/u }).click();
+    await expect.element(dialog.getByText("EXAMPLE BOOKS 0001")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(button("Save enrollment date")).toBeVisible();
+    await dialog
+      .getByRole("combobox", { name: "Monthly allowance" })
+      .selectOptions("2030-03-01");
+    await expect
+      .element(dialog.getByText("$25.00 posted · $0.00 potential"))
+      .toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(history.location.search).toContain("in=card");
+    await expect
+      .element(page.getByRole("combobox", { name: "Status" }))
+      .toHaveValue("Needs verification");
+  });
+
+  test("records use in cents and allows undo", async () => {
+    const { api } = await open("/benefits?owner=card&benefit=books");
+    await page.getByText("Record a use", { exact: true }).click();
+    await page.getByLabelText(/Amount in dollars/u).fill("4.75");
+    await button("Record use").click();
+    await button(/^Undo use/u).click();
+    await expect
+      .poll(() => api.edits)
+      .toEqual([
+        [
+          "benefits.decide",
+          {
+            accountId: "card",
+            decision: {
+              perkId: "books",
+              action: "use",
+              date: "2030-04-18",
+              amount: 475,
+            },
+          },
+        ],
+        ["benefits.undo", { accountId: "card", id: "change" }],
+      ]);
+  });
 });
 
 describe("month", () => {

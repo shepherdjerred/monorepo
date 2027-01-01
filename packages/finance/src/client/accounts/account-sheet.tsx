@@ -1,3 +1,4 @@
+import { AccountBenefitsSection } from "@shepherdjerred/finance/client/benefits/account.tsx";
 import { Digits } from "@shepherdjerred/finance/client/shell/digits.tsx";
 import {
   cents,
@@ -136,6 +137,7 @@ function Body({ account }: { readonly account: AccountDetail }) {
           <LimitForm account={account} card={account.card} />
         </>
       )}
+      <AccountBenefitsSection id={account.id} />
       <History account={account} />
       {account.origin === "synced" && !account.isOld ? null : (
         <BalanceForm account={account} />
