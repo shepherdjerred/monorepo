@@ -22,6 +22,8 @@ export async function sendBrokerRequest(
       [EXEC_TOKEN_HEADER]: Bun.env["IRIS_EXEC_TOKEN"] ?? "",
     },
     body: JSON.stringify(requestBody),
+    // The reply can wait on a person for 10 minutes; Bun gives up after 5.
+    timeout: false,
   });
 
   return BrokerResponseSchema.parse(await res.json());
