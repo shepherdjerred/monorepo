@@ -7,7 +7,7 @@ const LAKE_QUERY_SNAPSHOT_ATTEMPTS = 3;
 
 function snapshotPaths(files: LakeFiles): string[] {
   // Tombstones are hashes, not paths.
-  const { crawl, crawlTombstones: _tombstones, ...tracked } = files;
+  const { crawl, crawlTombstones: _tombstones, personal, ...tracked } = files;
   return [
     ...Object.values(tracked).flatMap((value) =>
       typeof value === "string" ? [value] : Array.isArray(value) ? value : [],
@@ -15,6 +15,7 @@ function snapshotPaths(files: LakeFiles): string[] {
     ...Object.values(crawl)
       .flat()
       .map((file) => file.path),
+    ...(personal?.paths ?? []),
   ];
 }
 

@@ -16,8 +16,8 @@ import {
  * It holds only what the owner's pages show: no raw documents, no timelines
  * and no account or competition tables.
  */
-export function resolvePersonalLakeDir(): string {
-  return path.join(resolveLakeDir(), "personal");
+export function personalLakeDir(lakeDir = resolveLakeDir()): string {
+  return path.join(lakeDir, "personal");
 }
 
 export const PERSONAL_LAKE_TABLES = [
