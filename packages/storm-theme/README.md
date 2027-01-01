@@ -26,8 +26,9 @@ particles while still syncing palettes, logos, and preferences.
 navigation, sidebar blocks, footer, compact drawer, and the `.stormSkipLink`
 skip link. Its values and breakpoints are measured from the forum's rendered
 chrome: the tab row gives way to the menu button and drawer at 650px, and the
-sidebar drops below the content at 900px. `livemap` is a full-bleed WebGL canvas
-and stays out of `site.css`'s scenery and page-frame rules.
+sidebar drops below the content at 900px. `livemap` is a full-bleed WebGL canvas:
+its current design loads only `styles.css`, and its preview adds `site.css` for
+the header and hides the scenery itself.
 
 `startSiteHeader` from `./site-header` wires the shared header: the split tab
 menus (the caret button toggles its panel; Escape, an outside click, or focus
@@ -66,6 +67,12 @@ every theme's, for a page that runs no script. The server of such a page reads t
 saved choice with `savedPreferences`. The site must serve
 this package's `assets` at `/storm/`. A site with `sync: "local"` keeps its own
 appearance cookie, and starts from the forum's until someone chooses there.
+
+`mountAppHeader` from `./chrome` is for a page that fills the window, such as
+LiveMap. It builds the same header in the browser without the masthead, marked
+`data-storm-masthead="none"`, which folds into the drawer at 960px. It moves the
+page's `[data-storm-account]` into it, and returns the place for the page's own
+search.
 
 Footer appearance triggers show the saved choice in the forum's style-chooser
 format ("The Storm · System · Follow calendar") through a

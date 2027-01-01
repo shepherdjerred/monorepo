@@ -22,7 +22,7 @@ const TabSchema = z
     /** XenForo route the forum's managed tab links through. */
     forumRoute: z.string().min(1).optional(),
     /** Standalone surface this tab is the home of. */
-    surface: z.enum(["docs", "stats"]).optional(),
+    surface: z.enum(["docs", "stats", "livemap"]).optional(),
     /** XenForo's own entry; the forum's configuration manages the others. */
     native: z.literal(true).optional(),
     /** Folds into "More" on narrower desktops, as the forum's scroller clips it. */
@@ -44,7 +44,7 @@ export const NavigationSchema = z
         code: "custom",
         message: "Navigation ids must be unique",
       });
-    for (const surface of ["docs", "stats"] as const)
+    for (const surface of ["docs", "stats", "livemap"] as const)
       if (value.tabs.filter((tab) => tab.surface === surface).length !== 1)
         context.addIssue({
           code: "custom",
@@ -67,12 +67,12 @@ export type SiteSection = {
   readonly href: string;
 };
 
-export type SiteNavigationOptions = {
+type SiteNavigationOptions = {
   /**
    * Surface rendering the chrome; its tab links to "/" and is current.
    * `account` has no tab, so nothing is.
    */
-  surface: "docs" | "stats" | "account";
+  surface: "docs" | "stats" | "livemap" | "account";
   /** Forum origin that forum-relative paths resolve against. */
   forum: string;
   /** Omit the forum's own menus while the forum is not live. */

@@ -1,4 +1,4 @@
-export type SiteHeaderOptions = {
+type SiteHeaderOptions = {
   /** Page sidebar moved into the compact drawer while it is open. */
   sidebar: HTMLElement | null;
   /** Receives the navigation height below the masthead whenever the header resizes. */
@@ -6,7 +6,9 @@ export type SiteHeaderOptions = {
 };
 
 /** The forum swaps its tab row for the menu button at this width. */
-export const compactNavigationQuery = "(max-width: 650px)";
+const compactQuery = "(max-width: 650px)";
+/** Without a masthead the logo and search are in the row too, so sooner. */
+const compactQueryWithoutMasthead = "(max-width: 960px)";
 
 /**
  * Wires a standalone surface's `.stormSiteHeader`: the sticky navigation
@@ -20,10 +22,11 @@ export function startSiteHeader(
 ): void {
   const html = document.documentElement;
   const masthead = header.querySelector<HTMLElement>(".stormSiteTop");
-  if (!masthead) throw new Error("Missing Storm masthead");
+  if (!masthead && header.dataset["stormMasthead"] !== "none")
+    throw new Error("Missing Storm masthead");
   new ResizeObserver(() => {
     // The header's 3px top border scrolls away with the masthead.
-    const mastheadHeight = masthead.getBoundingClientRect().height + 3;
+    const mastheadHeight = (masthead?.getBoundingClientRect().height ?? 0) + 3;
     const navigationHeight =
       header.getBoundingClientRect().height - mastheadHeight;
     html.style.setProperty(
@@ -39,16 +42,17 @@ export function startSiteHeader(
   // Only the navigation row sticks; it casts the forum's shadow once the
   // masthead has scrolled away above it. A stuck masthead ends exactly at the
   // viewport edge, which still counts as intersecting without the 1px inset.
-  new IntersectionObserver(
-    ([entry]) => {
-      if (entry === undefined) return;
-      header.toggleAttribute(
-        "data-storm-stuck",
-        !entry.isIntersecting && entry.boundingClientRect.top < 0,
-      );
-    },
-    { rootMargin: "-1px 0px 0px 0px" },
-  ).observe(masthead);
+  if (masthead)
+    new IntersectionObserver(
+      ([entry]) => {
+        if (entry === undefined) return;
+        header.toggleAttribute(
+          "data-storm-stuck",
+          !entry.isIntersecting && entry.boundingClientRect.top < 0,
+        );
+      },
+      { rootMargin: "-1px 0px 0px 0px" },
+    ).observe(masthead);
   startMenus(header);
   startDrawer(header, options.sidebar);
 }
@@ -157,7 +161,11 @@ function startDrawer(header: HTMLElement, sidebar: HTMLElement | null): void {
   }
   const sidebarPosition = document.createComment("Site sidebar");
   if (sidebar) sidebar.before(sidebarPosition);
-  const compact = matchMedia(compactNavigationQuery);
+  const compact = matchMedia(
+    header.dataset["stormMasthead"] === "none"
+      ? compactQueryWithoutMasthead
+      : compactQuery,
+  );
   const restoreSidebar = () => {
     if (drawer.open) return;
     if (sidebar) sidebarPosition.after(sidebar);

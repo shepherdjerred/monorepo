@@ -28,7 +28,7 @@
     "generate": "bun scripts/generate.ts && bun scripts/render-brand.ts && bun scripts/generate-icons.ts",
     "build": "bun scripts/generate.ts --check && bun scripts/render-brand.ts --check && bun scripts/generate-icons.ts --check && bun --no-install build src/browser.ts --target browser --minify --outdir dist",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture && html-validate --max-warnings 0 \"src/chrome/*.html\" && stylelint --max-warnings 0 \"src/react/**/*.css\"",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && html-validate --max-warnings 0 \"src/chrome/*.html\" && stylelint --max-warnings 0 \"src/{app-header,react/**/*}.css\"",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"

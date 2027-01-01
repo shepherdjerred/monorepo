@@ -1,0 +1,55 @@
+/* A page that fills the window has no masthead (see mountAppHeader): its
+   navigation row carries the logo and the page's own search. */
+.stormSiteHeader[data-storm-masthead="none"] .stormSiteNavInner {
+  justify-content: start;
+  gap: 14px;
+  min-height: 44px;
+  max-width: none;
+  padding-inline: 14px;
+}
+.stormSiteHeader[data-storm-masthead="none"] .stormSiteSmallLogo {
+  display: block !important;
+  flex: 0 0 100px;
+  align-self: center;
+}
+.stormSiteHeader[data-storm-masthead="none"] .stormSiteSmallLogo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 0 2px #fff);
+}
+.stormSiteHeader[data-storm-masthead="none"] .stormSiteActions {
+  flex: 1;
+  justify-content: end;
+  min-width: 0;
+}
+.stormSiteHeader[data-storm-masthead="none"] .stormSiteDiscovery {
+  align-self: center;
+  background: none;
+  border: 0;
+}
+
+/* The logo and search share the row, so it folds sooner without a masthead. */
+@media (max-width: 1180px) {
+  .stormSiteHeader[data-storm-masthead="none"] .stormSiteSecondary {
+    display: none;
+  }
+  .stormSiteHeader[data-storm-masthead="none"] .stormSiteMore {
+    display: flex !important;
+  }
+}
+/* Matches startSiteHeader. The drawer lists the account links. */
+@media (max-width: 960px) {
+  .stormSiteHeader[data-storm-masthead="none"]
+    :is(.stormSiteNav, [data-storm-account]) {
+    display: none !important;
+  }
+  .stormSiteHeader[data-storm-masthead="none"] .stormSiteMenuToggle {
+    display: flex !important;
+    margin: 0;
+  }
+  .stormSiteHeader[data-storm-masthead="none"] .stormSiteNavInner {
+    align-items: center;
+    padding-inline: 4px 10px;
+  }
+}

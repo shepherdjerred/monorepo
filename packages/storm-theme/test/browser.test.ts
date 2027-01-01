@@ -274,7 +274,7 @@ describe("livemap surface", () => {
     );
   });
 
-  it("has no livemap rules in site.css, which livemap does not load", async () => {
+  it("has no livemap rules in site.css, which other sites load", async () => {
     const css = await Bun.file(
       new URL("../src/site.css", import.meta.url),
     ).text();

@@ -3,6 +3,7 @@
    own XenForo chrome. Load after styles.css. Values in this file are measured
    from the forum's rendered chrome; breakpoints follow the forum's 900px and
    650px steps. */
+@import "./app-header.css";
 html[data-storm-surface] {
   background: var(--storm-chrome-bg);
   /* XenForo's darkened chrome shades and off-canvas overlays. The forum
@@ -806,6 +807,20 @@ html[data-storm-surface] .stormAppearanceMenu button:focus-visible {
 }
 
 /* Compact navigation drawer */
+.stormSiteMenuToggle {
+  flex: 0 0 47px;
+  align-items: center;
+  justify-content: center;
+  width: 47px;
+  height: 40px;
+  padding: 0;
+  margin-right: 5px;
+  border: 0;
+  border-radius: 3px;
+  color: var(--storm-text-color);
+  background: var(--storm-content-alt-bg);
+  cursor: pointer;
+}
 .stormSiteMenuToggle,
 .stormSiteSmallLogo,
 .stormSiteQuickNew,
@@ -1062,21 +1077,6 @@ html[data-storm-menu-open] {
   .stormSiteSidebar {
     display: none;
   }
-  .stormSiteMenuToggle {
-    flex: 0 0 47px;
-    display: flex !important;
-    align-items: center;
-    justify-content: center;
-    width: 47px;
-    height: 40px;
-    padding: 0;
-    margin-right: 5px;
-    border: 0;
-    border-radius: 3px;
-    color: var(--storm-text-color);
-    background: var(--storm-content-alt-bg);
-    cursor: pointer;
-  }
   html[data-storm-surface] .stormSiteMain {
     padding: 12px;
   }
@@ -1117,7 +1117,7 @@ html[data-storm-menu-open] {
     width: 100%;
     height: auto;
   }
-  .stormSiteQuickNew {
+  :is(.stormSiteMenuToggle, .stormSiteQuickNew) {
     display: flex !important;
   }
   .stormSiteActions {
