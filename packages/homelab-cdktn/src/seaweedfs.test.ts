@@ -326,6 +326,7 @@ describe("seaweedfs", () => {
     expect(stack.import).toEqual([
       { id: "apple-sdks", to: "aws_s3_bucket.apple_sdks" },
       { id: "stocks-sjer-red", to: "aws_s3_bucket.stocks_sjer_red" },
+      { id: "mailbox-raw", to: "aws_s3_bucket.mailbox_raw" },
       { id: "ci-handoff", to: "aws_s3_bucket.ci_handoff" },
     ]);
     expect(stack.removed).toEqual([
