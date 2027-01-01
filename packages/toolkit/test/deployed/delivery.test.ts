@@ -141,6 +141,47 @@ describe("PostgreSQL release evidence", () => {
   });
 });
 
+test("deliveryEvidence falls back to acceptedVersionSetRevisionId when desired is null", async () => {
+  boundary.overview.mockResolvedValueOnce({
+    environments: [
+      {
+        id: "minecraft/tsmc",
+        application: "tsmc",
+        desiredVersionSetRevisionId: null,
+        observedVersionSetRevisionId: "version:observed",
+        acceptedVersionSetRevisionId: "version:accepted",
+        observedAt: null,
+        activeDeploymentId: null,
+      },
+    ],
+    versionSets: [
+      {
+        id: "version:accepted",
+        components: {
+          "image:tsmc": {
+            kind: "image",
+            digest: "sha256:accepted",
+            runtimeDigests: [],
+            sourceRevision: "a".repeat(40),
+          },
+        },
+      },
+    ],
+  });
+  const { deliveryEvidence } = await import("#lib/deployed/delivery.ts");
+  const overview = await boundary.overview();
+  const result = await deliveryEvidence(
+    overview,
+    { application: "tsmc" },
+    "a".repeat(40),
+    () => Promise.resolve(true),
+  );
+  expect(result).not.toBeNull();
+  expect(result?.accepted).toBe("version:accepted");
+  expect(result?.artifacts).toHaveLength(1);
+  expect(result?.artifacts[0]?.digest).toBe("sha256:accepted");
+});
+
 describe("deployed command without cluster evidence", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -231,47 +272,6 @@ describe("deployed command without cluster evidence", () => {
     }
   });
 
-  test("deliveryEvidence falls back to acceptedVersionSetRevisionId when desired is null", async () => {
-    boundary.overview.mockResolvedValueOnce({
-      environments: [
-        {
-          id: "minecraft/tsmc",
-          application: "tsmc",
-          desiredVersionSetRevisionId: null,
-          observedVersionSetRevisionId: "version:observed",
-          acceptedVersionSetRevisionId: "version:accepted",
-          observedAt: null,
-          activeDeploymentId: null,
-        },
-      ],
-      versionSets: [
-        {
-          id: "version:accepted",
-          components: {
-            "image:tsmc": {
-              kind: "image",
-              digest: "sha256:accepted",
-              runtimeDigests: [],
-              sourceRevision: "a".repeat(40),
-            },
-          },
-        },
-      ],
-    });
-    const { deliveryEvidence } = await import("#lib/deployed/delivery.ts");
-    const overview = await boundary.overview();
-    const result = await deliveryEvidence(
-      overview,
-      "tsmc",
-      "a".repeat(40),
-      () => Promise.resolve(true),
-    );
-    expect(result).not.toBeNull();
-    expect(result?.accepted).toBe("version:accepted");
-    expect(result?.artifacts).toHaveLength(1);
-    expect(result?.artifacts[0]?.digest).toBe("sha256:accepted");
-  });
-
   test.each([
     {
       selector: "static-sites",
@@ -285,9 +285,16 @@ describe("deployed command without cluster evidence", () => {
       environmentId: "redlib/prod",
       component: "image:redlib",
     },
+    {
+      selector: "minecraft/tsmc",
+      argoApp: "minecraft-tsmc",
+      application: "minecraft-tsmc-companion",
+      environmentId: "minecraft/tsmc",
+      component: "image:the-storm-server",
+    },
   ])(
     "normalizes v1 deliveryDelegations for $selector to $environmentId",
-    async ({ selector, argoApp, environmentId, component }) => {
+    async ({ selector, argoApp, application, environmentId, component }) => {
       boundary.argo.mockResolvedValue({
         ok: true,
         status: {
@@ -303,7 +310,7 @@ describe("deployed command without cluster evidence", () => {
         environments: [
           {
             id: environmentId,
-            application: argoApp,
+            application: application ?? argoApp,
             desiredVersionSetRevisionId: "version:2",
             observedVersionSetRevisionId: "version:2",
             acceptedVersionSetRevisionId: "version:2",
