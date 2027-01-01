@@ -4,6 +4,7 @@ import {
   AppHeader,
   AppWorkspaceFrame,
   GlobalFooter,
+  MarketingHeader,
 } from "@scout-for-lol/design-system/layout";
 import {
   ContractMismatchBanner,
@@ -113,20 +114,30 @@ export function RootLayout() {
     };
   }, [location.pathname]);
 
+  // Someone signing in is still on the public site, so keeps its navigation.
+  const header =
+    username === undefined && location.pathname === "/login" ? (
+      <MarketingHeader
+        showSessionCta={false}
+        origins={{ marketing: marketingOrigin, docs: docsOrigin }}
+        extraLinks={[
+          { label: "Champions", href: "/champions/", match: "prefix" },
+        ]}
+      />
+    ) : (
+      <AppHeader
+        accountMenu={
+          username === undefined ? undefined : <UserMenu username={username} />
+        }
+        mobileNavigation={navigation}
+        origins={{ marketing: marketingOrigin, docs: docsOrigin }}
+      />
+    );
+
   return (
     <ExploreRunsProvider>
       <AppWorkspaceFrame
-        header={
-          <AppHeader
-            accountMenu={
-              username === undefined ? undefined : (
-                <UserMenu username={username} />
-              )
-            }
-            mobileNavigation={navigation}
-            origins={{ marketing: marketingOrigin, docs: docsOrigin }}
-          />
-        }
+        header={header}
         notice={
           <>
             <ContractMismatchBanner />

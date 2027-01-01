@@ -31,7 +31,7 @@
     "build": "bun run scripts/optimize-showcase-images.ts && astro build && bun run scripts/emit-shared-assets.ts && bun ../../../../scripts/checks/check-built-internal-links.ts scout-for-lol/frontend",
     "dev": "bun scripts/dev.ts",
     "format": "oxfmt --check .",
-    "lint": "astro check && oxlint-run -c ../../oxlint.config.ts . --max-warnings=0 && check-architecture",
+    "lint": "astro check && oxlint-run -c ../../oxlint.config.ts . --max-warnings=0 && check-architecture && stylelint --max-warnings 0 \"src/styles/{home,public}.css\"",
     "preview": "astro preview",
     "refresh-champion-meta": "bun run scripts/refresh-champion-meta.ts",
     "test": "bun --no-install --bun vitest --config ../../../../vitest.config.ts run",
@@ -53,7 +53,9 @@
     "typescript": "^6.0.3",
     "tsrs": "catalog:",
     "vitest": "5.1.2",
-    "@vitest/coverage-istanbul": "5.1.2"
+    "@vitest/coverage-istanbul": "5.1.2",
+    "stylelint": "catalog:",
+    "stylelint-config-recommended": "catalog:"
   },
   "description": "Web frontend for Scout for League of Legends",
   "keywords": [
@@ -76,5 +78,10 @@
     "#architecture/*": "./architecture/*",
     "#scripts/*": "./scripts/*",
     "#src/*": "./src/*"
+  },
+  "stylelint": {
+    "extends": [
+      "stylelint-config-recommended"
+    ]
   }
 }

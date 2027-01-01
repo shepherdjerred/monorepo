@@ -1231,7 +1231,7 @@
     "packages/scout-for-lol/packages/data/src/tips/wiki.ts": 421,
     "packages/scout-for-lol/packages/design-audit/src/page-checks.ts": 495,
     "packages/scout-for-lol/packages/design-system/src/domain/tooltips/entity-tooltip-bodies.tsx": 427,
-    "packages/scout-for-lol/packages/design-system/src/layout/index.tsx": 468,
+    "packages/scout-for-lol/packages/design-system/src/layout/index.tsx": 464,
     "packages/scout-for-lol/packages/docs-site/scripts/render-sample-data.ts": 434,
     "packages/scout-for-lol/packages/domain/src/notifications/intent-transitions.ts": 421,
     "packages/scout-for-lol/packages/frontend/src/components/report-ui/app.tsx": 416,

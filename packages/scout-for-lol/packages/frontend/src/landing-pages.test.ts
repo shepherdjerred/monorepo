@@ -1,9 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { buildFaqPageSchema } from "#src/lib/faq-schema.ts";
 
-const homepage = await Bun.file(
-  new URL("pages/index.astro", import.meta.url),
-).text();
 const discordBotPage = await Bun.file(
   new URL("pages/league-of-legends-discord-bot.astro", import.meta.url),
 ).text();
@@ -37,13 +34,6 @@ describe("SEO and AI-search landing pages", () => {
         },
       ],
     });
-  });
-
-  test("homepage surfaces global Riot region support cleanly", () => {
-    expect(homepage).toContain(
-      "EUW · EUNE · NA · KR · BR · LATAM · OCE · JP · SG",
-    );
-    expect(homepage).toContain("all 11 Riot regions");
   });
 
   test("footer links cleanly to the new landing pages", () => {

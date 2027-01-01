@@ -746,16 +746,16 @@
     "packages/scout-for-lol/packages/frontend": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 5725,
-        "modules": 51,
-        "transitivePairs": 67,
-        "edgesPerModule": 0.96,
-        "exports": 216,
+        "sourceLines": 6039,
+        "modules": 56,
+        "transitivePairs": 74,
+        "edgesPerModule": 1,
+        "exports": 230,
         "entryPoints": 0,
         "versionedIds": 7,
         "workspaceDeps": 8
       },
-      "reason": null
+      "reason": "Requirement: the approved homepage and sign-in screens of the Scout redesign. Existing module: the homepage's Astro marketing components (cards, previews, banner) did this job and are not reused, because they are the old look and cannot compose the React design-system panels and art; Panel, ArtStage, the rows and portraits come from design-system, and only page sections are new, one module each to stay under the file caps. Deleted in exchange: ConsumerExperiencePreviews.astro, WhatsNewBanner.astro and consumer-previews.ts."
     },
     "packages/scout-for-lol/packages/report": {
       "mode": "growing",

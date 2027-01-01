@@ -38,8 +38,6 @@ export const APP_LOGIN_URL = surfaceHref(
   APP_ORIGIN,
   "/app/login?returnTo=/app/",
 );
-export const APP_EXPLORE_URL = surfaceHref(APP_ORIGIN, "/app/explore");
-export const APP_PLAYERS_URL = surfaceHref(APP_ORIGIN, "/app/players");
 
 /** The same-origin Starlight documentation site shipped with the Scout release. */
 export const DOCS_URL = surfaceHref(DOCS_ORIGIN, "/docs/");

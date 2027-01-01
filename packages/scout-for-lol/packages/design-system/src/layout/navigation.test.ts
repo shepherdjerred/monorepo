@@ -33,11 +33,11 @@ describe("global navigation", () => {
 
   test("always returns the correct trailing session CTA", () => {
     expect(globalNavbarCta(false)).toEqual({
-      label: "Get Started",
+      label: "Sign in",
       href: "/app/login?returnTo=/app/",
     });
     expect(globalNavbarCta(undefined)).toEqual({
-      label: "Get Started",
+      label: "Sign in",
       href: "/app/login?returnTo=/app/",
     });
     expect(globalNavbarCta(true)).toEqual({
