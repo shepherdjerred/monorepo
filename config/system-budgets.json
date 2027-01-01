@@ -970,7 +970,7 @@
     "packages/storm-stats": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 70055,
+        "sourceLines": 70056,
         "modules": 505,
         "transitivePairs": 11927,
         "edgesPerModule": 4.49,
