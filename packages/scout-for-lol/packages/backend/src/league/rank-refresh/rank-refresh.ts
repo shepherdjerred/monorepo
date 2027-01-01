@@ -1,7 +1,7 @@
 import type { LeaguePuuid, Ranks, Region } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { extractHttpStatus } from "#src/league/api/client/errors.ts";
-import type { RiotPriority } from "#src/league/api/client/rate-budget.ts";
+import type { RiotPriority } from "#src/league/api/client/rate-budget-scope.ts";
 import { upsertCurrentRankSnapshot } from "./current-rank-snapshot.ts";
 import {
   RANK_REFRESH_BATCH_SIZE,

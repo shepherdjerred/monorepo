@@ -8,7 +8,8 @@ import {
   riotApiMethodRateLimitCount,
 } from "#src/metrics/riot-rate-limit.ts";
 import { RiotHttpError, RiotTransportError } from "./errors.ts";
-import type { RiotBudgetMode, RiotPriority } from "./rate-budget.ts";
+import type { RiotBudgetMode } from "./rate-budget.ts";
+import type { RiotPriority } from "./rate-budget-scope.ts";
 import { RateLimiter } from "./rate-limiter.ts";
 
 type Waiter = {

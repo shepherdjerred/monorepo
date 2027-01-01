@@ -157,6 +157,10 @@ const METHOD_TEMPLATES: readonly { pattern: RegExp; key: string }[] = [
     key: "/riot/account/v1/accounts/by-riot-id/{gameName}/{tagLine}",
   },
   {
+    pattern: /^\/riot\/account\/v1\/region\/by-game\/lol\/by-puuid\/[^/]+$/,
+    key: "/riot/account/v1/region/by-game/lol/by-puuid/{puuid}",
+  },
+  {
     pattern: /^\/lol\/match\/v5\/matches\/by-puuid\/[^/]+\/ids$/,
     key: "/lol/match/v5/matches/by-puuid/{puuid}/ids",
   },

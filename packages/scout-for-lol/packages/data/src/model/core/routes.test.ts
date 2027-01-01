@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
+  PlatformRouteSchema,
+  platformRouteToRegion,
   platformToAccountRegionalRoute,
   platformToRegionalRoute,
   regionToPlatformRoute,
@@ -28,7 +30,15 @@ describe("regionToPlatformRoute", () => {
   test("maps every declared region to its platform route", () => {
     for (const region of RegionSchema.options) {
       expect(regionToPlatformRoute(region)).toBe(expected[region]);
+      expect(platformRouteToRegion(regionToPlatformRoute(region))).toBe(region);
     }
+  });
+
+  test("only ME1, which Scout does not support, has no region", () => {
+    const withoutRegion = PlatformRouteSchema.options.filter(
+      (platform) => platformRouteToRegion(platform) === undefined,
+    );
+    expect(withoutRegion).toEqual(["ME1"]);
   });
 });
 

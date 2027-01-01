@@ -8,6 +8,7 @@ import {
   type RiotTagLine,
   type EpochSeconds,
   type RawAccount,
+  RawAccountRegionSchema,
   RawAccountSchema,
   RawChampionMasteryListSchema,
   type RawChampionMastery,
@@ -124,6 +125,17 @@ export class RiotClient {
       const url = `https://${region.toLowerCase()}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`;
       const data = await this.fetchJson(url, requestOptions);
       return RawAccountSchema.parse(data);
+    },
+
+    /** The platform this account plays League on; any regional host answers. */
+    leaguePlatformByPuuid: async (
+      puuid: LeaguePuuid,
+      regionalRoute: AccountRegionalRoute = "AMERICAS",
+      requestOptions: RateLimitedRequestOptions = {},
+    ): Promise<PlatformRoute> => {
+      const url = `https://${regionalRoute.toLowerCase()}.api.riotgames.com/riot/account/v1/region/by-game/lol/by-puuid/${encodeURIComponent(puuid)}`;
+      const data = await this.fetchJson(url, requestOptions);
+      return RawAccountRegionSchema.parse(data).region;
     },
   };
 

@@ -16,7 +16,7 @@ import {
   regionToPlatformRoute,
 } from "@scout-for-lol/data";
 import { riotClient } from "#src/league/api/api.ts";
-import type { RiotPriority } from "#src/league/api/client/rate-budget.ts";
+import type { RiotPriority } from "#src/league/api/client/rate-budget-scope.ts";
 import { extractHttpStatus } from "#src/league/api/client/errors.ts";
 import { callRiotOrThrow } from "#src/league/api/riot-call.ts";
 import { getRank } from "#src/league/model/rank.ts";

@@ -5,11 +5,8 @@ import {
   ROUTE,
   Simulation,
 } from "#src/testing/riot/rate-simulation.ts";
-import {
-  DEFAULT_RIOT_BUDGET_CONFIG,
-  RiotBudgetLedger,
-  type RiotPriority,
-} from "./rate-budget.ts";
+import { DEFAULT_RIOT_BUDGET_CONFIG, RiotBudgetLedger } from "./rate-budget.ts";
+import type { RiotPriority } from "./rate-budget-scope.ts";
 import { RateLimiter } from "./rate-limiter.ts";
 
 /**

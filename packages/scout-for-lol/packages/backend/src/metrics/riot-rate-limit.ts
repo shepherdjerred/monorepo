@@ -106,3 +106,27 @@ export const riotApiAppWindowCrawlShareRatio = new Gauge({
   labelNames: ["route", "window_seconds"] as const,
   registers: [registry],
 });
+
+/**
+ * The same for `personal` (players' own saved games): exact, and reported only
+ * by pods it runs in.
+ */
+export const riotApiAppWindowPersonalShareRatio = new Gauge({
+  name: "riot_api_app_window_personal_share_ratio",
+  help: "Personal-games share of the Riot app window as a fraction of the limit",
+  labelNames: ["route", "window_seconds"] as const,
+  registers: [registry],
+});
+
+/**
+ * How long Riot took to answer one request attempt (or to fail it), without
+ * the time it waited in the limiter. `method` is the templated endpoint from
+ * the fixed allow-list, so its `_count` is also calls per endpoint and class.
+ */
+export const riotApiRequestDurationSeconds = new Histogram({
+  name: "riot_api_request_duration_seconds",
+  help: "Time Riot took to answer a request attempt, by priority and endpoint",
+  labelNames: ["priority", "method"] as const,
+  buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 15],
+  registers: [registry],
+});
