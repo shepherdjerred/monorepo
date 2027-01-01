@@ -55,6 +55,7 @@ public final class Explanations {
       case ClaimProblem.Busy() -> BUSY;
       case ClaimProblem.InvalidRadius(var maximum) -> TownsCopy.expansionRadius(maximum);
       case ClaimProblem.ChangedPreview() -> TownsCopy.expansionExpired();
+      case ClaimProblem.NoOwnedHolding(var name) -> TownsCopy.adminLandNoHolding(name);
       case ClaimProblem.OutpostOnly() -> TownsCopy.expansionOutpostOnly();
       case ClaimProblem.NoSlot() -> TownsCopy.expansionNoSlot();
       case ClaimProblem.PublicRoute() -> TownsCopy.expansionPublicRoute();

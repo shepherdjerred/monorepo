@@ -130,7 +130,7 @@ public final class LandService {
         });
   }
 
-  private void publish(Town town, ClaimPlan plan) {
+  void publish(Town town, ClaimPlan plan) {
     if (!town.isCamp()) settling.state().land().anchor(town.id(), plan.center());
     plan.additions().forEach(settling.state()::addClaim);
     settling.state().replaceTown(town);

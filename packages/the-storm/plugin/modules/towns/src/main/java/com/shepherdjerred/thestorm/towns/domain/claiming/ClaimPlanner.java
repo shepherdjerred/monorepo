@@ -21,12 +21,23 @@ public final class ClaimPlanner {
 
   public Result<ClaimPlan, List<ClaimProblem>> preview(
       ClaimAttempt attempt, int radius, Optional<ClaimPlan.Slot> outpost) {
+    return preview(attempt, radius, outpost, false);
+  }
+
+  /** Staff may waive spacing and attachment for an ordinary claim, never take existing land. */
+  public Result<ClaimPlan, List<ClaimProblem>> staff(
+      ClaimAttempt attempt, int radius, boolean override) {
+    return preview(attempt, radius, Optional.empty(), override);
+  }
+
+  private Result<ClaimPlan, List<ClaimProblem>> preview(
+      ClaimAttempt attempt, int radius, Optional<ClaimPlan.Slot> outpost, boolean override) {
     int maximum = policy.expansion().maxRadius();
     if (radius < 0 || radius > maximum)
       return Result.err(List.of(new ClaimProblem.InvalidRadius(maximum)));
     var problem = new ClaimPermissionRule().check(attempt);
     if (problem.isPresent()) return Result.err(List.of(problem.orElseThrow()));
-    return candidates(attempt, radius).flatMap(area -> plan(attempt, area, outpost));
+    return candidates(attempt, radius).flatMap(area -> plan(attempt, area, outpost, override));
   }
 
   private Result<ClaimSpacing.Area, List<ClaimProblem>> candidates(
@@ -55,7 +66,10 @@ public final class ClaimPlanner {
   private record Site(boolean attached, boolean founding, boolean outpost) {}
 
   private Result<ClaimPlan, List<ClaimProblem>> plan(
-      ClaimAttempt attempt, ClaimSpacing.Area area, Optional<ClaimPlan.Slot> outpost) {
+      ClaimAttempt attempt,
+      ClaimSpacing.Area area,
+      Optional<ClaimPlan.Slot> outpost,
+      boolean override) {
     var town = attempt.town();
     var map = attempt.map();
     var added = area.added();
@@ -79,17 +93,21 @@ public final class ClaimPlanner {
           || core.filter(added::contains).isPresent()) {
         return Result.err(List.of(new ClaimProblem.OutpostOnly()));
       }
-    } else if (!founding && !attached && core.filter(added::contains).isEmpty()) {
+    } else if (!override && !founding && !attached && core.filter(added::contains).isEmpty()) {
       return Result.err(List.of(new ClaimProblem.NotAdjacent()));
     }
-    return price(attempt, area, outpost, owned);
+    return price(attempt, area, outpost, override);
   }
 
   private Result<ClaimPlan, List<ClaimProblem>> price(
-      ClaimAttempt attempt, ClaimSpacing.Area area, Optional<ClaimPlan.Slot> outpost, int owned) {
+      ClaimAttempt attempt,
+      ClaimSpacing.Area area,
+      Optional<ClaimPlan.Slot> outpost,
+      boolean override) {
     var town = attempt.town();
     var map = attempt.map();
     var added = area.added();
+    int owned = map.claimCount(town.id());
     int allowance = limits.maxClaims(town);
     if (owned + added.size() > allowance) {
       if (town.isCamp()) {
@@ -104,7 +122,7 @@ public final class ClaimPlanner {
       return Result.err(List.of(new ClaimProblem.LimitReached(allowance, 0)));
     }
     var nearest = ClaimSpacing.nearest(policy, map, town.id(), area);
-    if (nearest.isPresent() && nearest.orElseThrow().blocked()) {
+    if (!override && nearest.isPresent() && nearest.orElseThrow().blocked()) {
       var other = nearest.orElseThrow();
       return Result.err(
           List.of(new ClaimProblem.TooCloseToTown(other.town(), other.minimum() - 1)));

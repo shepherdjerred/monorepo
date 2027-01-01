@@ -52,6 +52,9 @@ public sealed interface ClaimProblem {
 
   record ChangedPreview() implements ClaimProblem {}
 
+  /** Staff land work needs an existing camp or a town with an assigned mayor. */
+  record NoOwnedHolding(String name) implements ClaimProblem {}
+
   record OutpostOnly() implements ClaimProblem {}
 
   record NoSlot() implements ClaimProblem {}

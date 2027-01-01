@@ -42,6 +42,7 @@ public final class TownService {
   private final TownsState state;
   private final GuestService guests;
   private final LandService land;
+  private final StaffLandService staffLand;
   private java.util.function.BiConsumer<UUID, UUID> shared = (actor, other) -> {};
 
   public void onShared(java.util.function.BiConsumer<UUID, UUID> listener) {
@@ -56,10 +57,15 @@ public final class TownService {
     this.levels = levels;
     this.guests = new GuestService(settling);
     this.land = new LandService(this, claiming);
+    this.staffLand = new StaffLandService(this, claiming);
   }
 
   public LandService land() {
     return land;
+  }
+
+  public StaffLandService staffLand() {
+    return staffLand;
   }
 
   /** Guest passes and alliances. */
