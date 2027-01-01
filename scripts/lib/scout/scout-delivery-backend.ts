@@ -102,7 +102,7 @@ const ScoutInboxMarkerSchema = z.strictObject({
   epoch: z.literal(SCOUT_SUPPORT_INBOX_EPOCH),
 });
 
-async function readScoutInboxMarker(sourceRevision: string): Promise<unknown> {
+async function readScoutInboxMarker(sourceRevision: string): Promise<string> {
   const options = { capture: true, echoCapturedStdout: false };
   const present = await runAllowExit(
     ["git", "rev-parse", "--quiet", "--verify", `${sourceRevision}^{commit}`],
@@ -121,7 +121,7 @@ async function readScoutInboxMarker(sourceRevision: string): Promise<unknown> {
     ["git", "show", `${sourceRevision}:${SCOUT_INBOX_MARKER}`],
     options,
   );
-  return JSON.parse(stdout) as unknown;
+  return stdout;
 }
 
 export async function requireScoutArchiveBackendEpoch(
@@ -133,7 +133,7 @@ export async function requireScoutArchiveBackendEpoch(
     image.provenance === "current-build"
       ? image.sourceRevision
       : image.artifact.sourceRevision;
-  ScoutInboxMarkerSchema.parse(await readMarker(sourceRevision));
+  ScoutInboxMarkerSchema.parse(JSON.parse(await readMarker(sourceRevision)));
 }
 
 export function scoutArchiveRequirements(

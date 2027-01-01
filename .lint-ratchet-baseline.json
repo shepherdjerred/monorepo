@@ -2082,7 +2082,6 @@
     "scripts/misc/new-service.ts": 1,
     "scripts/release/publish-launcher.ts": 3,
     "scripts/release/publish-npm.ts": 2,
-    "scripts/release/publish-scout-site-archives.ts": 1,
     "scripts/release/resolve-scout-delivery-backend.ts": 1,
     "scripts/release/windows-cross-compiler.ts": 2,
     "scripts/tools/dependency-sweep/index.ts": 1,

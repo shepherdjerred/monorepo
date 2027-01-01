@@ -64,7 +64,7 @@ test("certifies a freshly built backend from its own exact source revision", asy
   await expect(
     requireScoutArchiveBackendEpoch(image, async (source) => {
       expect(source).toBe(compatibleSource);
-      return { epoch: SCOUT_SUPPORT_INBOX_EPOCH };
+      return JSON.stringify({ epoch: SCOUT_SUPPORT_INBOX_EPOCH });
     }),
   ).resolves.toBeUndefined();
 });
@@ -88,7 +88,7 @@ test("refuses an older retained backend even when the new archive comes from a c
   await expect(
     requireScoutArchiveBackendEpoch(image, async (source) => {
       expect(source).toBe(oldSource);
-      return {};
+      return "{}";
     }),
   ).rejects.toThrow(/epoch/u);
 });
