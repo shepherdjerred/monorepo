@@ -57,7 +57,7 @@ commands:
       - syntax: "/settings reset <setting>"
         does: "Restore a setting to its default."
       - syntax: "/settings web"
-        does: "Get a private link to sign in to your settings on Storm Account."
+        does: "Get a private link to sign in to your settings on Storm Account, or a code on Bedrock Edition."
     guide:
       - "Click a setting to change it, or right-click to restore its default."
       - "Existing commands such as /msgtoggle and /tptoggle change the same settings."

@@ -48,6 +48,64 @@ final class AccountHttpTest {
     }
   }
 
+  @Test
+  void aCodeIsReadAndNeverPrinted() throws Exception {
+    var paths = new ArrayList<String>();
+    var server = server(paths, 200, "{\"version\":1,\"code\":\"H7K-3QX-9WM\",\"expiresAt\":300}");
+    try (var http = client(server)) {
+      var code = http.code("made-up-link").get(10, TimeUnit.SECONDS).orElseThrow();
+      assertThat(code.text()).isEqualTo("H7K-3QX-9WM");
+      assertThat(code.toString()).doesNotContain("H7K");
+    } finally {
+      server.stop(0);
+    }
+    assertThat(paths).containsExactly("/internal/v1/codes");
+  }
+
+  @Test
+  void noFailureRepeatsALinkOrACode() throws Exception {
+    for (var status : List.of(200, 400, 409, 503)) {
+      var server = server(new ArrayList<>(), status, "{\"code\": H7K-3QX-9WM made-up-link");
+      try (var http = client(server)) {
+        var asked = http.code("made-up-link");
+        assertThatThrownBy(() -> asked.get(10, TimeUnit.SECONDS))
+            .satisfies(failure -> {
+              for (Throwable at = failure; at != null; at = at.getCause()) {
+                assertThat(at.toString()).doesNotContain("H7K", "made-up-link");
+              }
+            });
+      } finally {
+        server.stop(0);
+      }
+    }
+  }
+
+  @Test
+  void askingTooOftenGivesNoCode() throws Exception {
+    var server = server(new ArrayList<>(), 429, "{}");
+    try (var http = client(server)) {
+      assertThat(http.code("made-up-link").get(10, TimeUnit.SECONDS)).isEmpty();
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void droppingCodesReportsARefusal() throws Exception {
+    var accepting = server(new ArrayList<>(), 204, "");
+    try (var http = client(accepting)) {
+      assertThat(http.dropCodes()).succeedsWithin(10, TimeUnit.SECONDS);
+    } finally {
+      accepting.stop(0);
+    }
+    var refusing = server(new ArrayList<>(), 500, "{}");
+    try (var http = client(refusing)) {
+      assertThat(http.dropCodes()).failsWithin(10, TimeUnit.SECONDS);
+    } finally {
+      refusing.stop(0);
+    }
+  }
+
   private static AccountHttp client(HttpServer server) {
     var origin = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
     return new AccountHttp(new AccountEndpoint(origin, origin, new byte[32], "synthetic"));

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
+import com.shepherdjerred.thestorm.core.players.DelegatedCommand;
 import com.shepherdjerred.thestorm.core.settings.domain.SettingValue;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.kyori.adventure.text.Component;
@@ -79,6 +80,22 @@ final class SettingsCommandTest {
 
     player.addAttachment(fixture.plugin, "thestorm.test.spy", true);
     assertThat(suggest("settings chat.", source)).contains("chat.spy");
+  }
+
+  @Test
+  void staffCannotGetAPlayersLinkOrCodeWithSudo() throws CommandSyntaxException {
+    var player = fixture.server.addPlayer();
+    DelegatedCommand.run(() -> {
+      try {
+        run(player, "settings web");
+      } catch (CommandSyntaxException failure) {
+        throw new IllegalStateException(failure);
+      }
+    });
+    assertThat(player.nextComponentMessage()).isNull();
+
+    run(player, "settings web");
+    assertThat(next(player)).startsWith("[Settings]: Storm Account is unavailable");
   }
 
   @Test

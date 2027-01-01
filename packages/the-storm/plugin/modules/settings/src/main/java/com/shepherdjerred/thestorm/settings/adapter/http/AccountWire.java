@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -14,6 +15,7 @@ import tools.jackson.databind.node.ObjectNode;
 public final class AccountWire {
 
   public static final int PAGE_SIZE = 50;
+  private static final String CODE = "[0-9A-Z]{3}(?:-[0-9A-Z]{3}){2}";
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private AccountWire() {}
@@ -69,6 +71,34 @@ public final class AccountWire {
       node.put("reason", shortReason(reason));
       return JSON.writeValueAsString(node);
     }
+  }
+
+  /** A code to type on the website. Printing it says nothing. */
+  public record Code(String text) {
+    @Override
+    public String toString() {
+      return "Storm Account code";
+    }
+  }
+
+  static String codeRequest(String link) {
+    return JSON.writeValueAsString(JSON.createObjectNode().put("link", link));
+  }
+
+  static Code code(String body) {
+    try {
+      var root = JSON.readTree(body);
+      var text = root.path("code").asString();
+      if (root.path("version").asInt() == 1 && text.matches(CODE)) return new Code(text);
+    } catch (JacksonException _) {
+      // The parser's own message can quote the code.
+      throw invalidCode();
+    }
+    throw invalidCode();
+  }
+
+  private static IllegalArgumentException invalidCode() {
+    return new IllegalArgumentException("Invalid Storm Account code reply");
   }
 
   public static List<Change> changes(String body) {

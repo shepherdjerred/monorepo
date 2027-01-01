@@ -25,6 +25,9 @@ function SignIn() {
         Run <code>/settings web</code> in Minecraft and open the link it gives
         you.
       </p>
+      <p>
+        If the game gives you a code instead, <a href="/code">enter it here</a>.
+      </p>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.settings.adapter.http;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,6 +40,18 @@ final class AccountLoginTest {
                 claims.playerId(), claims.nonce(), Instant.ofEpochSecond(claims.issuedAt())));
     assertThat(link.getPath()).isEqualTo("/login");
     assertThat(link.getQuery()).isEqualTo("t=%s.%s", vector.signingInput(), vector.signature());
+  }
+
+  @Test
+  void aLinkForACodeLastsFiveMinutesAndIsNotAnAddress() {
+    var origin = URI.create("http://localhost:7424");
+    var signer = new AccountLogin(new AccountEndpoint(origin, origin, new byte[32], "synthetic"));
+    var player = new UUID(0, 42);
+    var link = signer.forCode(player, new UUID(1, 2), Instant.ofEpochSecond(1_000));
+    var payload =
+        new String(Base64.getUrlDecoder().decode(link.substring(0, link.indexOf('.'))), UTF_8);
+    var claims = JsonMapper.builder().build().readValue(payload, Claims.class);
+    assertThat(claims).isEqualTo(new Claims(1, player, new UUID(1, 2), 1_000, 1_300));
   }
 
   private record LoginVector(

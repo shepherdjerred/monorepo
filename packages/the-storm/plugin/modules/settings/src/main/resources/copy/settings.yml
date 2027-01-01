@@ -66,6 +66,9 @@ reply:
 web:
   open: "Open Storm Account"
   expiry: "This private link works once and expires in 10 minutes."
+  code_warning: "This code signs you in to your settings as {player}. Anyone you tell this code can get into your account. Staff will never ask for it."
+  code: "Go to {page} and type {code}. It works once and expires in 5 minutes."
+  code_wait: "Wait a few seconds before you ask for another code."
   unavailable: "Storm Account is unavailable right now. You can still use /settings here."
   disabled_setting: "This setting is unavailable on Storm Account."
   invalid_value: "This value is no longer valid for the setting."

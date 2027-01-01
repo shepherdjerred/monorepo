@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.settings.adapter.http.AccountHttp;
 import com.shepherdjerred.thestorm.settings.adapter.http.AccountLogin;
 import com.shepherdjerred.thestorm.settings.adapter.http.AccountPoller;
 import com.shepherdjerred.thestorm.settings.domain.SettingsCopy;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
@@ -31,12 +32,16 @@ import org.bukkit.event.player.PlayerQuitEvent;
 public final class WebSettings implements Listener, AutoCloseable {
 
   private static final UUID SYSTEM_ACTOR = new UUID(0L, 0L);
+  private static final Duration SWITCH_CHECK = Duration.ofSeconds(5);
   private final ModuleContext context;
   private final ManagedGameplay gameplay;
   private final AccountLogin login;
   private final AccountHttp http;
   private final AccountSnapshots snapshots;
   private final AccountPoller poller;
+  private final SignInCodes codes;
+  private final Cancellable switchCheck;
+  private final String codePage;
   private final Cancellable committed;
   private boolean closed;
 
@@ -63,7 +68,27 @@ public final class WebSettings implements Listener, AutoCloseable {
                 context,
                 DependencyHealth.Dependency.STORM_ACCOUNT_POLL,
                 DependencyHealth.Tolerance.TRANSIENT));
+    this.codePage = endpoint.codePage();
+    this.codes =
+        new SignInCodes(
+            new SignInCodes.Service(http::code, http::dropCodes),
+            context.time(),
+            context.scheduler().mainThread(),
+            context.logger());
+    this.switchCheck =
+        context.scheduler().repeatOnMainThread(Duration.ZERO, SWITCH_CHECK, this::checkSwitch);
     context.plugin().getServer().getPluginManager().registerEvents(this, context.plugin());
+  }
+
+  /** The service cannot read this flag, so codes given out must be cancelled from here. */
+  private void checkSwitch() {
+    var _ =
+        enabled()
+            .whenCompleteAsync(
+                (allowed, failure) -> {
+                  if (!closed && failure == null) codes.switched(allowed);
+                },
+                context.scheduler().mainThread());
   }
 
   private CompletableFuture<Boolean> enabled() {
@@ -103,6 +128,10 @@ public final class WebSettings implements Listener, AutoCloseable {
                     return;
                   }
                   snapshots.changed(player.getUniqueId());
+                  if (StormMenu.bedrock(player)) {
+                    sendCode(player);
+                    return;
+                  }
                   var uri =
                       login.link(player.getUniqueId(), randomUUID(), context.time().instant());
                   player.sendMessage(
@@ -115,6 +144,28 @@ public final class WebSettings implements Listener, AutoCloseable {
                 context.scheduler().mainThread());
   }
 
+  /** Bedrock Edition cannot open a link from chat. */
+  private void sendCode(Player player) {
+    var link = login.forCode(player.getUniqueId(), randomUUID(), context.time().instant());
+    var _ =
+        codes
+            .ask(player.getUniqueId(), link)
+            .thenAccept(answer -> {
+              if (closed || !player.isOnline()) return;
+              switch (answer) {
+                case SignInCodes.Given(var code) ->
+                    SignInCodes.lines(player.getName(), codePage, code).stream()
+                        .map(line -> HouseStyle.info(PlayerSettings.LABEL, Component.text(line)))
+                        .forEach(player::sendMessage);
+                case SignInCodes.Wait _ ->
+                    player.sendMessage(
+                        HouseStyle.error(
+                            PlayerSettings.LABEL, Component.text(SettingsCopy.webCodeWait())));
+                case SignInCodes.Unavailable _ -> unavailable(player);
+              }
+            });
+  }
+
   static void unavailable(Player player) {
     player.sendMessage(
         HouseStyle.error(PlayerSettings.LABEL, Component.text(SettingsCopy.webUnavailable())));
@@ -125,6 +176,7 @@ public final class WebSettings implements Listener, AutoCloseable {
     closed = true;
     HandlerList.unregisterAll(this);
     committed.cancel();
+    switchCheck.cancel();
     snapshots.close();
     poller.stop();
     http.close();
