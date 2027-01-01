@@ -12,6 +12,7 @@ import {
 import {
   askForPass,
   type Cases,
+  change,
   confirmLink,
   enrolTwoStep,
   events,
@@ -21,8 +22,12 @@ import {
   password,
   refused,
   shown,
+  startMail,
+  takeMail,
 } from "./account-signin-fixture.ts";
 import { linkCases } from "./account-signin-links.ts";
+import { passkeyCases } from "./account-signin-passkeys.ts";
+import { safetyCases } from "./account-signin-safety.ts";
 import { staffCases } from "./account-signin-staff.ts";
 
 /**
@@ -84,6 +89,7 @@ const cases: Cases = {
     const { user } = await shown("Newcomer");
     assert.equal(user?.user_state, "email_confirm");
     assert.deepEqual(await linksOf("Newcomer"), ["sub-Newcomer"]);
+    assert.doesNotMatch(await takeMail(), /^Subject: A Storm account/mu);
     const pass = await askForPass(browser);
     assert.equal(pass.status, 403, "An unconfirmed member was given a pass");
   },
@@ -138,6 +144,7 @@ const cases: Cases = {
     const member = new Browser(password);
     await member.logIn("Plain");
     await fixture("unlink", "Plain");
+    await change("sub-Plain", { unlink: "1" });
     const page = await member.arrive("sub-Spare");
     const confirm = (value: string) => confirmLink(member, page, value);
     await confirm("wrong");
@@ -147,28 +154,29 @@ const cases: Cases = {
     assert.deepEqual(await linksOf("Plain"), [], "Linked as staff");
     await fixture("flag", "Plain", "is_moderator", "0");
     await confirm(password);
+    assert.deepEqual(await linksOf("Plain"), [], "Used a refused answer again");
+    await confirmLink(member, await member.arrive("sub-Spare"));
     assert.deepEqual(await linksOf("Plain"), ["sub-Spare"]);
   },
 
   "6. A wrong, missing or borrowed state fails": async () => {
-    for (const change of ["wrong", "missing", "borrowed"] as const) {
+    for (const state of ["wrong", "missing", "borrowed"] as const) {
       const browser = new Browser(password);
       const response = await browser.follow(
         await browser.press("sub-Member"),
         1,
       );
       const callback = new URL(z.string().parse(browser.next(response)));
-      if (change === "wrong")
-        callback.searchParams.set("state", "a".repeat(32));
-      if (change === "missing") callback.searchParams.delete("state");
-      const visitor = change === "borrowed" ? new Browser(password) : browser;
+      if (state === "wrong") callback.searchParams.set("state", "a".repeat(32));
+      if (state === "missing") callback.searchParams.delete("state");
+      const visitor = state === "borrowed" ? new Browser(password) : browser;
       await events();
       await visitor.open(callback.href);
-      assert.equal(await visitor.viewer(), undefined, change);
+      assert.equal(await visitor.viewer(), undefined, state);
       const seen = await events();
       assert.ok(
         !seen.some((event) => "token" in event),
-        `The forum spent a code with a ${change} state`,
+        `The forum spent a code with a ${state} state`,
       );
     }
   },
@@ -203,14 +211,27 @@ const cases: Cases = {
 };
 
 // The staff and link cases change who may sign in, so the plain ones come first.
-const all = { ...cases, ...staffCases, ...linkCases };
+const all = {
+  ...cases,
+  ...staffCases,
+  ...linkCases,
+  ...passkeyCases,
+  ...safetyCases,
+};
 const members = [
   "Member TwoStep Banned Admin Moderator Badge HiddenMod Plain",
-  "Promoted1 Promoted2 Promoted3 Promoted4 Promoted5",
+  "Promoted1 Promoted2 Promoted3 Promoted4 Promoted5 Promoted6",
   "PromptStorm PromptTyped PromptMixed Passwordless Hashed",
-  "Reported Silent Refused Unlinked Named Merged Deleted",
+  "Reported Silent Refused Unlinked Named Merged Deleted Linked Owner Changer Kept",
+  "Keyed KeyedTwoStep Keyless Bare SwitchStorm SwitchTyped Ended",
 ].join(" ");
-await fixture("setup", ...members.split(" "));
+await startMail();
+const ids = z
+  .record(z.string(), z.number())
+  .parse(await fixture("setup", ...members.split(" ")));
+// The account site knows these links too, as after any report it accepted.
+for (const [name, id] of Object.entries(ids))
+  await change(`sub-${name}`, { member: String(id) });
 let failures = 0;
 for (const [name, check] of Object.entries(all)) {
   try {

@@ -15,10 +15,15 @@ export const refused = "Staff must sign in with their forum password.";
 
 const container = z.string().parse(Bun.argv[2]);
 
-async function inContainer(args: string[], environment: string[] = []) {
+export async function inContainer(
+  args: string[],
+  environment: string[] = [],
+  flags: string[] = [],
+) {
   const { out, err, code } = await capture([
     "docker",
     "exec",
+    ...flags,
     ...environment.flatMap((entry) => ["-e", entry]),
     "-w",
     "/app/forum",
@@ -88,6 +93,49 @@ export const change = async (name: string, options: Record<string, string>) => {
     .object({ sub: z.string(), member: z.number().nullable() })
     .parse(await response.json());
 };
+
+/** Runs a command as root in the forum's container. */
+const asRoot = async (script: string) =>
+  inContainer(["sh", "-c", script], [], ["-u", "0"]);
+/** Starts a mail server that keeps what the forum sends. */
+export async function startMail() {
+  await inContainer(
+    ["php", "/opt/storm-forum/test/mail-fixture.php"],
+    [],
+    ["-d", "-u", "0"],
+  );
+}
+const takeFile = async (file: string) =>
+  asRoot(`if [ -f ${file} ]; then cat ${file}; rm ${file}; fi`);
+/** What the forum has sent since the last call, after its queued jobs have run. */
+export async function takeMail() {
+  await inContainer(["php", "cmd.php", "xf:run-jobs"]);
+  return takeFile("/tmp/storm-forum/mail.txt");
+}
+/** What the add-on has recorded for the error importer since the last call. */
+export const takeErrors = async () =>
+  takeFile("/var/lib/storm-forum/addon-errors.ndjson");
+
+async function untilForumAnswers(running: boolean) {
+  for (let attempt = 0; attempt < 2000; attempt++) {
+    const { status } = await fetch(`${forum}/login/`);
+    if (status < 500 === running) return;
+  }
+  throw new Error(`PHP did not ${running ? "start" : "stop"}`);
+}
+/** Starts PHP again with other settings, as a new release would. */
+export async function restartForum(...settings: string[]) {
+  await asRoot(
+    "for p in /proc/[0-9]*; do if grep -qa '^php-fpm: master' $p/cmdline; then kill -QUIT ${p#/proc/}; fi; done",
+  );
+  await untilForumAnswers(false);
+  await inContainer(
+    ["php-fpm", "--fpm-config", "/opt/storm-forum/runtime/fpm.conf"],
+    settings,
+    ["-d"],
+  );
+  await untilForumAnswers(true);
+}
 
 export async function exists(name: string) {
   const { user } = await shown(name);

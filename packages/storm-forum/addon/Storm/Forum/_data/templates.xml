@@ -218,7 +218,36 @@
 .p-nav-inner[data-storm-nav-more] .p-nav-scroller .p-nav-list::after {display:none;}
 .stormNavMore-tab {font-weight:bold;}
   ]]></template>
-  <template type="public" title="connected_account_associated_storm_account" version_id="4011870" version_string="4.1.18"><![CDATA[
-<div>Your Storm account is linked.</div>
+  <template type="public" title="connected_account_associated_storm_account" version_id="4011970" version_string="4.1.19"><![CDATA[
+<style>form[action$="/connected-accounts/storm_account/disassociate"] {display:none;}</style>
+<div>Your Storm account is linked. If it no longer signs you in, connect it again with your forum password.</div>
+<xf:form action="{{ link('register/connected-accounts', {'provider_id': 'storm_account'}, {'setup': 1}) }}">
+  <xf:button type="submit">Connect it again</xf:button>
+</xf:form>
+<xf:callback class="Storm\Forum\Service\AccountPages" method="getRemovalHelp"></xf:callback>
 ]]></template>
+  <template type="email" title="storm_account_linked" version_id="4011970" version_string="4.1.19"><![CDATA[
+<mail:subject>A Storm account now signs in to your forum account</mail:subject>
+
+<p>{$xf.toUser.username}, a Storm account was just connected to your account on {$xf.options.boardTitle}. Whoever owns it can sign in as you.</p>
+<p>If you did this, there is nothing to do.</p>
+<xf:callback class="Storm\Forum\Service\AccountPages" method="getRecoverySteps"></xf:callback>
+]]></template>
+  <template type="public" title="storm_sign_out_others" version_id="4011970" version_string="4.1.19"><![CDATA[
+<xf:title>Sign out your other browsers</xf:title>
+<xf:head option="metaNoindex"><meta name="robots" content="noindex" /></xf:head>
+<xf:if is="$done">
+  <div class="blockMessage">
+    <p>Your other browsers are signed out of the forum. This one stays signed in.</p>
+    <p>Next, <a href="{{ link('account/security') }}">change your forum password</a> and delete every passkey you do not recognise.</p>
+  </div>
+<xf:else />
+  <xf:form action="{{ link('storm-sign-out-others') }}" class="block">
+    <div class="block-container">
+      <div class="block-body"><div class="block-row">You are logged in as <strong>{$xf.visitor.username}</strong>. This signs that account out of the forum everywhere except in this browser.</div></div>
+      <xf:submitrow submit="Sign out my other browsers" />
+    </div>
+  </xf:form>
+</xf:if>
+  ]]></template>
 </templates>

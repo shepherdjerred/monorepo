@@ -498,9 +498,51 @@ the account site's origin in the `form-action` of `runtime/nginx.conf`. Without
 that origin, Chrome and Safari block the redirects.
 
 While it is on, staff are guests on the public forum unless their session, or the
-"Stay logged in" that started it, began with their forum password. Passkeys,
-Storm accounts and a "Stay logged in" from before it was turned on do not count,
-so staff log in with their password once. The same rule decides who gets a pass.
+"Stay logged in" that started it, began with their forum password or a passkey.
+Emailed login links, Storm accounts and a "Stay logged in" from before it was
+turned on do not count, so staff log in once more. The same rule decides who gets
+a pass. Being able to see a staff forum, or other people's threads in a private
+one, counts as staff.
+
+**Turning it off** is safe: from the first Storm sign-in the staff check stays on
+for good, because sessions outlive the switch. Without the client secret "Stay
+logged in" no longer counts, so staff log in again for each browser session.
+
+**An older image has no such check.** Before one serves a page, turn sign-in off
+and then end every session. Do it again after restoring a database backup, which
+brings its sessions back:
+
+```bash
+kubectl --context admin@torvalds -n FORUM_NAMESPACE exec deploy/storm-forum-web -c php -- php -r 'require "/app/forum/src/XF.php"; XF::start("/app/forum"); $db = XF::setupApp("XF\Cli\App")->db(); $db->query("DELETE FROM xf_session"); $db->query("DELETE FROM xf_user_remember");'
+```
+
+**Before promoting someone,** ask them to open "Password and security" and delete
+every passkey they do not recognise. A passkey counts like the password, and a new
+password does not end it.
+
+**If someone else got into an account,** the order matters: remove the link, then
+change the password, then delete unknown passkeys. While the link is there its
+owner can sign in again after every password change. Links end on the account site
+at `/accounts/forum/remove`, which sends the member to `/storm-sign-out-others/`
+here to end their other sessions. The forum points there from the connected
+accounts page, the security page and its emails.
+
+**Keep `storm:configure` under maintenance,** as the release job does. The staff
+check needs every staff forum that `config/forum.json` names. If one is missing
+from the configured forums, every page fails with a 500 for logged-in members.
+
+A new link always takes the forum password, and the member is told by an email
+that is queued with the link. XenForo lets a member who has no forum password add a
+passkey without confirming anything, so the add-on makes them request one first.
+
+Every sign-in through a link asks the account site again, because XenForo keeps its
+first answer in the session. If it does not confirm exactly that link, or does not
+answer, nobody is signed in, so Storm sign-in to the forum stops while the account
+site is down or limits reports. Forum passwords keep working. A link whose report
+was lost takes the forum password once more.
+
+A link report that the account site does not accept is recorded for the error
+importer. Only 400 and 409 undo a new link.
 
 Homelab charts and ArgoCD applications consume static stage policy at
 `packages/homelab/src/cdk8s/src/resources/storm-forum/releases.json`: storage,

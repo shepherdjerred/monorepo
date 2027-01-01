@@ -49,4 +49,12 @@
     <find><![CDATA[~<xf:username user="\$user" rich="true" defaultname="\{\$fallbackName\}"[^>]*?/>~]]></find>
     <replace><![CDATA[$0<xf:if is="$user.storm_minecraft_player"><xf:macro id="storm_minecraft_identity::player" arg-player="{$user.storm_minecraft_player}" /></xf:if>]]></replace>
   </modification>
+  <modification type="public" template="account_security" modification_key="storm_account_security" description="Point to the Storm account link, which a new password does not end" execution_order="10" enabled="1" action="preg_replace">
+    <find><![CDATA[~\z~]]></find>
+    <replace><![CDATA[<xf:callback class="Storm\Forum\Service\AccountPages" method="getRecoverySteps"></xf:callback>]]></replace>
+  </modification>
+  <modification type="email" template="password_changed" modification_key="storm_account_password_mail" description="Point to the Storm account link, which a new password does not end" execution_order="10" enabled="1" action="preg_replace">
+    <find><![CDATA[~\z~]]></find>
+    <replace><![CDATA[<xf:callback class="Storm\Forum\Service\AccountPages" method="getRecoverySteps"></xf:callback>]]></replace>
+  </modification>
 </template_modifications>

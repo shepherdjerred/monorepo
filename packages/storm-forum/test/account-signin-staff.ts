@@ -52,7 +52,14 @@ const promotions: Record<string, (name: string) => Promise<unknown>> = {
     });
   },
   "a permission in one forum, written to the database": (name) =>
-    fixture("forum-permission", name, "deleteAnyThread"),
+    fixture("forum-permission", name, "forum", "deleteAnyThread", "general"),
+  "a group's view of the staff forum, written to the database": async (
+    name,
+  ) => {
+    const group = String(await fixture("new-group", "Readers"));
+    await fixture("group", name, group);
+    await fixture("forum-permission", group, "general", "viewNode", "staff");
+  },
   "a flag on the member": (name) => fixture("flag", name, "is_moderator"),
 };
 
@@ -120,16 +127,40 @@ async function forgeStay(name: string) {
   return browser.viewer();
 }
 
+/** Whether an ordinary member would be staff with one more permission in a forum. */
+const withIt = (...grant: string[]) =>
+  fixture("staff-with", ...grant, "Member");
+
 export const staffCases: Cases = {
   ...Object.fromEntries(
     Object.entries(promotions).map(([way, promote], index) => [
-      `8${"abcde".charAt(index)}. Promotion by ${way} ends Storm sign-ins only`,
+      `8${"abcdef".charAt(index)}. Promotion by ${way} ends Storm sign-ins only`,
       async () => {
         const name = `Promoted${String(index + 1)}`;
         await checkPromotion(name, () => promote(name));
       },
     ]),
   ),
+
+  "8g. Seeing a private forum is staff access, whoever gave it": async () => {
+    for (const holder of ["Member", "2"]) {
+      for (const node of ["staff", "recovery"]) {
+        for (const [group, permission] of [
+          ["general", "viewNode"],
+          ["forum", "viewOthers"],
+        ] as const) {
+          const grant = [holder, group, permission, node];
+          assert.equal(await withIt(...grant), true, grant.join(" "));
+        }
+      }
+      for (const permission of ["viewOthers", "postThread"]) {
+        const grant = [holder, "forum", permission, "general"];
+        assert.equal(await withIt(...grant), false, grant.join(" "));
+      }
+      const post = [holder, "forum", "postThread", "recovery"];
+      assert.equal(await withIt(...post), false, post.join(" "));
+    }
+  },
 
   "9. Promotion while the two-step page is open": async () => {
     for (const [name, viaStorm] of [
@@ -182,8 +213,9 @@ export const staffCases: Cases = {
         },
       );
     }
+    // Off, but used before: staff without a proven session stay guests.
     assert.deepEqual(await fixtureWithOrigin("", "public", "Moderator"), {
-      visitor: "Moderator",
+      visitor: "",
       origin: null,
     });
     for (const page of ["/api/", "/job.php"]) {

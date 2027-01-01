@@ -74,6 +74,21 @@ final class Listener
         }, __FILE__, __LINE__);
     }
 
+    /** @param string $action */
+    public static function accountPages(\XF\Mvc\Controller $controller, $action, \XF\Mvc\ParameterBag $params): void
+    {
+        ErrorBoundary::run(__METHOD__, static function () use ($controller, $action, $params): void {
+            $provider = is_string($params->provider_id) ? $params->provider_id : '';
+            if (!$controller instanceof \XF\Pub\Controller\AccountController) {
+                return;
+            }
+            $refusal = \Storm\Forum\Service\AccountPages::refusal($action, $provider);
+            if ($refusal !== null) {
+                throw $controller->exception($controller->error($refusal, 403));
+            }
+        }, __FILE__, __LINE__);
+    }
+
     private static function credential(string $name): string
     {
         $value = getenv($name);

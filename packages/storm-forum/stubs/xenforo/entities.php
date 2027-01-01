@@ -186,6 +186,7 @@ class Thread extends Entity
  * @property string $user_state
  * @property string $username
  * @property UserAuth $Auth
+ * @property UserProfile|null $Profile
  */
 class User extends Entity
 {
@@ -229,6 +230,14 @@ class UserGroup extends Entity {}
 
 /** @property array<mixed> $user_criteria */
 class UserGroupPromotion extends Entity {}
+
+/**
+ * Sources: OpenXBL/OpenXBL-XenForo (MIT) for the links, the local database for the date.
+ *
+ * @property array<string, mixed> $connected_accounts
+ * @property int $password_date
+ */
+class UserProfile extends Entity {}
 
 class Widget extends Entity {}
 
