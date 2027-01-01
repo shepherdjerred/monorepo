@@ -105,6 +105,20 @@ final class ArchitectureTest {
                   + " from the caller instead of reading the system clock or unseeded randomness");
 
   @ArchTest
+  static final ArchRule NO_STANDARD_STREAMS_IN_DOMAIN_OR_APP =
+      noClasses()
+          .that()
+          .resideInAnyPackage("..domain..", "..app..")
+          .should()
+          .accessField(System.class, "out")
+          .orShould()
+          .accessField(System.class, "err")
+          .allowEmptyShould(true)
+          .because(
+              "domain and app layers must never write directly to System.out or System.err; report"
+                  + " outcomes through return values or structured loggers");
+
+  @ArchTest
   static final ArchRule CITIZENS_STAYS_IN_ITS_ADAPTERS =
       noClasses()
           .that()

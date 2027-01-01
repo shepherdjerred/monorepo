@@ -75,10 +75,23 @@ tasks.withType<JavaCompile>().configureEach {
     disableWarningsInGeneratedCode = true
     excludedPaths = ".*/build/generated/.*"
     error("NullAway")
+    error("SystemExitOutsideMain")
+    error("CatchAndPrintStackTrace")
+    error("ReturnsNullCollection")
+    error("MutablePublicArray")
+    error("WildcardImport")
+    error("RedundantOverride")
+    error("RedundantThrows")
+    error("UnnecessaryAnonymousClass")
+    error("MultipleTopLevelClasses")
+    error("StringCaseLocaleUsage")
+    error("EqualsUsingHashCode")
+    error("SelfAssertion")
     option("NullAway:OnlyNullMarked", "true")
     option("NullAway:JSpecifyMode", "true")
     option("NullAway:CheckOptionalEmptiness", "true")
     option("NullAway:AssertsEnabled", "true")
+    option("NullAway:HandleTestAssertionLibraries", "true")
   }
 }
 

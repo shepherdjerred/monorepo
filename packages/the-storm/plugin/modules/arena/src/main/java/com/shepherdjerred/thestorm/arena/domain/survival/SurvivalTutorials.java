@@ -1,6 +1,33 @@
 package com.shepherdjerred.thestorm.arena.domain.survival;
 
-import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.*;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.AUGMENTATION;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.BANKING;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.BOON;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.BOONS;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.BOSS;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.BOSS_MECHANICS;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.BOX;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.CAST;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.CLASSES;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.COMBAT;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.CRAFTING;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.DEFENSES;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.DROP;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.ENCHANTING;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.ENCOUNTER;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.ENCOUNTERS;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.ENTRY;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.EQUIPMENT;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.EQUIPMENT_EFFECTS;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.GATHERING;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.NODE_UPGRADES;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.PICKUPS;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.PLANE;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.POWER;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.RARITY;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.REVIVAL;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.ROUTES;
+import static com.shepherdjerred.thestorm.arena.domain.survival.TutorialKey.Topic.SPECIALIZATIONS;
 
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import java.util.ArrayList;

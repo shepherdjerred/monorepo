@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.team;
 
-import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.*;
+import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.RED;
+import static com.shepherdjerred.thestorm.sndbots.domain.Fixtures.combatant;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
