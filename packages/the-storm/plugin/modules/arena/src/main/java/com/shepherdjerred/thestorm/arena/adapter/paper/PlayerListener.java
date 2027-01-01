@@ -72,7 +72,8 @@ final class PlayerListener implements Listener {
   @EventHandler(priority = EventPriority.LOWEST)
   void clearDrops(PlayerDeathEvent event) {
     if (!com.shepherdjerred.thestorm.core.players.Humans.isHuman(event.getEntity())) return;
-    if (arenas.of(event.getPlayer().getUniqueId()).isPresent()) {
+    var id = event.getPlayer().getUniqueId();
+    if (arenas.of(id).isPresent() || (arenas.dueling(id) && snapshots.holds(id))) {
       event.getDrops().clear();
       event.setDroppedExp(0);
       event.setShouldDropExperience(false);
@@ -150,6 +151,7 @@ final class PlayerListener implements Listener {
   @EventHandler(priority = EventPriority.HIGH)
   void onInteract(PlayerInteractEvent event) {
     var id = event.getPlayer().getUniqueId();
+    if (arenas.dueling(id)) return;
     if (arenas.joining(id)) {
       event.setCancelled(true);
       return;

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 import com.shepherdjerred.thestorm.arena.app.store.RewardStore;
 import com.shepherdjerred.thestorm.arena.domain.game.Notice;
 import com.shepherdjerred.thestorm.arena.domain.game.NoticeKind;
+import com.shepherdjerred.thestorm.core.snapshot.ItemData;
 import com.shepherdjerred.thestorm.core.snapshot.RestoreMarker;
 import com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData;
 import com.shepherdjerred.thestorm.core.snapshot.SnapshotBook;
@@ -123,12 +124,16 @@ final class Snapshots {
     keeper.capture(player, arena, done);
   }
 
+  void captureFrozen(Player player, String arena, Consumer<Optional<ItemData>> done) {
+    keeper.captureFrozen(player, arena, done);
+  }
+
   /**
    * A snapshot finished storing after its player left the arena. It remains in the database until a
    * later login proves that the restored player data reached disk.
    */
   void forget(UUID player) {
-    keeper.forget(player);
+    runtime.logger().debug("Keeping snapshot of {} until player data confirms restore", player);
   }
 
   /**

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.domain.arena.ArenaDefinition;
 import com.shepherdjerred.thestorm.arena.domain.geometry.ChunkPos;
+import com.shepherdjerred.thestorm.arena.domain.geometry.Cuboid;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -10,7 +11,8 @@ import org.bukkit.World;
 /** Asynchronously preloads and pins an arena's chunks until cancelled or released. */
 final class ArenaPreloader {
 
-  private final ArenaDefinition definition;
+  private final String id;
+  private final Cuboid region;
   private final World world;
   private final PaperContext context;
   private final ChunkKeeper chunks;
@@ -21,9 +23,15 @@ final class ArenaPreloader {
   private int preloadGeneration;
   private CompletableFuture<Void> preloadCompletion = CompletableFuture.completedFuture(null);
 
-  ArenaPreloader(
-      ArenaDefinition definition, World world, PaperContext context, ChunkKeeper chunks) {
-    this.definition = definition;
+  record Site(String id, Cuboid region) {}
+
+  ArenaPreloader(ArenaDefinition arena, World world, PaperContext context, ChunkKeeper chunks) {
+    this(new Site(arena.id(), arena.region()), world, context, chunks);
+  }
+
+  ArenaPreloader(Site site, World world, PaperContext context, ChunkKeeper chunks) {
+    this.id = site.id();
+    this.region = site.region();
     this.world = world;
     this.context = context;
     this.chunks = chunks;
@@ -37,7 +45,7 @@ final class ArenaPreloader {
     preloadCompletion = new CompletableFuture<>();
     var generation = ++preloadGeneration;
     var loads =
-        definition.region().chunks().stream()
+        region.chunks().stream()
             .map(chunk ->
                 world
                     .getChunkAtAsync(chunk.x(), chunk.z(), false)
@@ -61,7 +69,7 @@ final class ArenaPreloader {
                   }
                   preloading = false;
                   if (failure != null) {
-                    context.logger().error("Could not preload arena {}", definition.id(), failure);
+                    context.logger().error("Could not preload arena {}", id, failure);
                     preloadFailed = true;
                     releaseChunks();
                     preloadCompletion.completeExceptionally(failure);
@@ -90,7 +98,7 @@ final class ArenaPreloader {
     preloadGeneration++;
     if (!preloadCompletion.isDone()) {
       preloadCompletion.completeExceptionally(
-          new IllegalStateException("arena " + definition.id() + " preload cancelled"));
+          new IllegalStateException("arena " + id + " preload cancelled"));
     }
     preloading = false;
     preloadFailed = false;

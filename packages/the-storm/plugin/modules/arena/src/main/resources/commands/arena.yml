@@ -1,5 +1,30 @@
-# Command catalog for the arena module: Mob Arena, survival arena maps and their staff provisioning tools.
+# Command catalog for the arena module: duels, Mob Arena and survival arena maps.
 commands:
+  - name: duel
+    category: games
+    page: games
+    audience: player
+    summary: "Host or join a 1v1 or 2v2 duel."
+    usage:
+      - syntax: "/duel [arena]"
+        does: "Browse open lobbies and free arenas or return to your duel. Arenas are the-pit, copper-gulch and fort-ember."
+      - syntax: "/duel host <1v1|2v2> <fair|byo> [public|private] [arena|random]"
+        does: "Host on Red with matching iron kits or copies of your gear. Defaults to public at Copper Gulch. Random picks a free arena."
+      - syntax: "/duel status [arena]"
+        does: "Check teams, rules and readiness in your duel or at Copper Gulch by default."
+      - syntax: "/duel invite <player>"
+        does: "Invite an online player. Only the host can invite people."
+      - syntax: "/duel join <red|blue> [arena]"
+        does: "Join a team at the chosen arena, defaulting to Copper Gulch, or switch sides in your duel. Private duels need an invitation."
+      - syntax: "/duel set <setting> <value>"
+        does: "Change size, gear, visibility, wins (1–3), lives (1–5), minutes (1–10), respawn (0–10 seconds), friendlyfire or regen. BYO also allows skills and spells."
+      - syntax: "/duel ready"
+        does: "Accept the rules. Everyone must be ready, including the host. Team and rule changes reset readiness."
+      - syntax: "/duel unready"
+        does: "Withdraw your ready check before the match starts."
+      - syntax: "/duel leave"
+        does: "Leave the lobby or forfeit the match and get your belongings back."
+
   - name: arena
     aliases: [ma, mobarena]
     category: games

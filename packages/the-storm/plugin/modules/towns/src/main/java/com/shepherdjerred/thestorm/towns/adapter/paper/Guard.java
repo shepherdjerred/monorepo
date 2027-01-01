@@ -1,7 +1,9 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.towns.app.ArenaRegions;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
+import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
@@ -12,6 +14,7 @@ import com.shepherdjerred.thestorm.towns.domain.protection.Subject;
 import com.shepherdjerred.thestorm.towns.domain.protection.TrustLevel;
 import com.shepherdjerred.thestorm.towns.domain.protection.Verdict;
 import com.shepherdjerred.thestorm.towns.domain.protection.Victim;
+import com.shepherdjerred.thestorm.towns.domain.region.RegionProfile;
 import com.shepherdjerred.thestorm.towns.domain.world.WorldEffect;
 import com.shepherdjerred.thestorm.towns.domain.world.WorldRules;
 import java.util.List;
@@ -38,6 +41,7 @@ final class Guard {
   private final Notices notices;
   private final Culprits culprits;
   private final SealedWorlds sealed;
+  private final ArenaRegions arenas;
 
   /**
    * What the guard consults.
@@ -51,7 +55,8 @@ final class Guard {
       Culprits culprits,
       SealedWorlds sealed) {}
 
-  Guard(Parts parts) {
+  Guard(Parts parts, ArenaRegions arenas) {
+    this.arenas = arenas;
     this.state = parts.state();
     this.engine = parts.engine();
     this.notices = parts.notices();
@@ -254,13 +259,41 @@ final class Guard {
     if (isSealed(victim.getWorld())) {
       return true;
     }
+    var from = land(attacker.from());
+    var to = land(victim);
+    if (victim instanceof Player player && arenaFight(attacker, player, from, to)) {
+      return true;
+    }
     var verdict =
-        engine.decideHarm(
-            attacker.actor(),
-            land(attacker.from()),
-            EntityKinds.victim(victim, attacker.id()),
-            land(victim));
+        engine.decideHarm(attacker.actor(), from, EntityKinds.victim(victim, attacker.id()), to);
     return tell ? tell(attacker, verdict) : verdict.isAllowed();
+  }
+
+  boolean arenaFight(Culprit attacker, Player victim) {
+    return arenaFight(attacker, victim, land(attacker.from()), land(victim));
+  }
+
+  /** Check both the source and its owner, since a pet or lingering effect can be elsewhere. */
+  private boolean arenaFight(Culprit attacker, Player victim, Land from, Land to) {
+    var player = attacker.online();
+    return from.underlyingLand() instanceof Land.RegionLand(var region)
+        && arenaSurface(from)
+        && from.equals(to)
+        && player != null
+        && player.isOnline()
+        && from.equals(land(player))
+        && arenas.opponents(region, attacker.id(), victim.getUniqueId());
+  }
+
+  /** Only the server's editor-free Spawn overlay may cover the same registered arena. */
+  private static boolean arenaSurface(Land land) {
+    return land instanceof Land.RegionLand
+        || (land instanceof Land.HeritageLand(var site, var editors, _)
+            && site.kind() == HeritageSite.Kind.SERVER
+            && site.id().equals("spawn")
+            && site.profile() == RegionProfile.SAFE
+            && site.editors().isEmpty()
+            && editors.isEmpty());
   }
 
   /**

@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.arena.testing.FakeWallets;
 import com.shepherdjerred.thestorm.arena.testing.Samples;
 import com.shepherdjerred.thestorm.core.commands.CatalogCommands;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
+import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
@@ -22,6 +23,9 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.PaperGameAnnouncements
 import com.shepherdjerred.thestorm.messages.adapter.paper.PreferenceStore;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
+import com.shepherdjerred.thestorm.towns.app.ArenaRegions;
+import com.shepherdjerred.thestorm.towns.domain.TownsConfig;
+import com.shepherdjerred.thestorm.towns.domain.region.RegionIndex;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -94,8 +98,8 @@ public final class ArenaHarness implements AutoCloseable {
 
   /** MockBukkit has no async chunk API; complete its chunk load without changing arena code. */
   private static final class ArenaWorldMock extends WorldMock {
-    ArenaWorldMock() {
-      super(new WorldCreator("world"));
+    ArenaWorldMock(String name) {
+      super(new WorldCreator(name));
     }
 
     @Override
@@ -108,6 +112,8 @@ public final class ArenaHarness implements AutoCloseable {
 
   final ServerMock server;
   final World world;
+  final RegionIndex regions =
+      new RegionIndex(ConfigFiles.load(SHIPPED.resolve("towns.yml"), TownsConfig.class).regions());
   final StormDatabase database;
   final FakeClock clock = new FakeClock(Samples.T0);
   final FakeWallets wallets = new FakeWallets();
@@ -122,12 +128,13 @@ public final class ArenaHarness implements AutoCloseable {
     this.server = server;
     this.world = world;
     this.database = database;
+    seedCourts(world, new ArenaRegions(regions));
   }
 
   /** Starts a server and database; {@link #enable} starts the module. */
   static ArenaHarness prepare(Path directory) {
     var server = MockBukkit.mock();
-    var world = new ArenaWorldMock();
+    var world = new ArenaWorldMock("world");
     server.addWorld(world);
     copyShipped(directory);
     for (var chest :
@@ -138,6 +145,23 @@ public final class ArenaHarness implements AutoCloseable {
     var database = StormDatabase.open(directory.resolve("t.db"));
     database.migrate("arena", ArenaHarness.class.getClassLoader());
     return new ArenaHarness(server, world, database);
+  }
+
+  private static void seedCourts(World world, ArenaRegions courts) {
+    for (var id : List.of("the-pit", "copper-gulch", "fort-ember")) {
+      var region = courts.require(id);
+      var x = (region.min().x() + region.max().x()) / 2;
+      var z = (region.min().z() + region.max().z()) / 2;
+      var y = region.min().y() + 6;
+      world.getBlockAt(x, y, z).setType(Material.GOLD_BLOCK);
+      for (var sx : List.of(x - 6, x + 6))
+        for (var sz : List.of(region.min().z() + 3, region.max().z() - 3))
+          world.getBlockAt(sx, y + 5, sz).setType(Material.DARK_OAK_LOG);
+      for (var sz : List.of(z - 3, z, z + 3)) {
+        world.getBlockAt(region.min().x() + 8, y, sz).setType(Material.RED_CONCRETE);
+        world.getBlockAt(region.max().x() - 8, y, sz).setType(Material.BLUE_CONCRETE);
+      }
+    }
   }
 
   /** Enables the arena module as the plugin's only module. */
@@ -152,8 +176,13 @@ public final class ArenaHarness implements AutoCloseable {
     services.provide(PublicGameDirectory.class, new PublicGameDirectory());
     services.provide(SavedPlayerData.class, saved);
     services.provide(SealedWorlds.class, new SealedWorlds());
+    services.provide(ArenaRegions.class, new ArenaRegions(regions));
     enabling =
         plugin -> {
+          services.provide(
+              com.shepherdjerred.thestorm.core.hud.Hud.class,
+              new com.shepherdjerred.thestorm.core.hud.Hud(
+                  plugin, new PaperScheduler(plugin), clock, database));
           if (announceGames) {
             services.provide(
                 GameAnnouncements.class,

@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
+import com.shepherdjerred.thestorm.towns.domain.region.RegionProfile;
 import java.util.Objects;
 import java.util.Set;
 import org.bukkit.Location;
@@ -281,6 +282,8 @@ final class SpawnComfort implements Listener {
     }
     return state.landAt(world.getName(), at.getBlockX(), at.getBlockY(), at.getBlockZ())
             instanceof Land.HeritageLand heritage
-        && spawnSites.contains(heritage.site().id());
+        && spawnSites.contains(heritage.site().id())
+        && !(heritage.underlyingLand() instanceof Land.RegionLand(var region)
+            && region.profile() == RegionProfile.ARENA);
   }
 }

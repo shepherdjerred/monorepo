@@ -68,7 +68,7 @@ final class WorldListener implements Listener {
    * blocks anywhere, and nobody changes blocks in an arena while a game runs there.
    */
   private boolean guarded(Location location, UUID player) {
-    return arenas.of(player).isPresent() || protectedMap(location);
+    return arenas.arenaOf(player).isPresent() || protectedMap(location);
   }
 
   private boolean protectedMap(Location location) {

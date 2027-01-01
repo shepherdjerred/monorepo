@@ -4,10 +4,6 @@
       "clones": 1,
       "tokens": 113
     },
-    "packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/snapshot/SnapshotKeeper.java|packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/PaperContext.java": {
-      "clones": 1,
-      "tokens": 80
-    },
     "packages/the-storm/plugin/core/src/test/java/com/shepherdjerred/thestorm/core/analytics/AnalyticsRuntimeTest.java|packages/the-storm/plugin/core/src/test/java/com/shepherdjerred/thestorm/core/analytics/AnalyticsRuntimeTest.java": {
       "clones": 1,
       "tokens": 74
@@ -122,7 +118,7 @@
     },
     "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/PaperContext.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/PaperContext.java": {
       "clones": 2,
-      "tokens": 264
+      "tokens": 179
     },
     "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/SurvivalMenus.java|packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/PlotWorld.java": {
       "clones": 1,

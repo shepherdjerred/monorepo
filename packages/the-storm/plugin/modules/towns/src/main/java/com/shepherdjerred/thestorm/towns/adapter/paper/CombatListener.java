@@ -65,23 +65,17 @@ final class CombatListener implements Listener {
     if (scriptedDamage(event) || isArenaEntity(victim)) {
       return;
     }
-    if (victim instanceof Player && guard.land(victim).preventsPlayerDamage()) {
-      event.setCancelled(true);
+    var culprit = attacker(event);
+    if (victim instanceof Player player && guard.land(victim).preventsPlayerDamage()) {
+      if (culprit.filter(found -> guard.arenaFight(found, player)).isEmpty()) {
+        event.setCancelled(true);
+      }
       return;
     }
     if (unownedHeritageDamage(event)) {
       event.setCancelled(true);
       return;
     }
-    // The damage source names the player behind it; the damager is the same player for events
-    // built without a full source.
-    var culprit =
-        guard
-            .culprit(source)
-            .or(() ->
-                event instanceof EntityDamageByEntityEvent byEntity
-                    ? guard.culprit(byEntity.getDamager())
-                    : Optional.empty());
     if (culprit.isPresent()) {
       if (!guard.permitsHarm(culprit.get(), victim, true)) {
         event.setCancelled(true);
@@ -152,18 +146,22 @@ final class CombatListener implements Listener {
         || guard.isSealed(victim.getWorld())) {
       return;
     }
-    var attacker =
-        guard
-            .culprit(event.getDamageSource())
-            .or(() ->
-                event instanceof EntityDamageByEntityEvent hit
-                    ? guard.culprit(hit.getDamager())
-                    : Optional.empty());
-    attacker.ifPresent(found -> {
-      if (!found.id().equals(victim.getUniqueId())) {
-        pvp.recordFight(found.id(), victim.getUniqueId());
-      }
-    });
+    attacker(event)
+        .ifPresent(found -> {
+          if (!found.id().equals(victim.getUniqueId()) && !guard.arenaFight(found, victim)) {
+            pvp.recordFight(found.id(), victim.getUniqueId());
+          }
+        });
+  }
+
+  /** Some events identify the player through the damager alone. */
+  private Optional<Culprit> attacker(EntityDamageEvent event) {
+    return guard
+        .culprit(event.getDamageSource())
+        .or(() ->
+            event instanceof EntityDamageByEntityEvent hit
+                ? guard.culprit(hit.getDamager())
+                : Optional.empty());
   }
 
   /**
@@ -263,8 +261,14 @@ final class CombatListener implements Listener {
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onKnockback(EntityKnockbackEvent event) {
     var victim = event.getEntity();
-    if (victim instanceof Player && guard.land(victim).preventsPlayerDamage()) {
-      event.setCancelled(true);
+    if (victim instanceof Player player && guard.land(victim).preventsPlayerDamage()) {
+      if (!(event instanceof EntityPushedByEntityAttackEvent pushed)
+          || guard
+              .culprit(pushed.getPushedBy())
+              .filter(found -> guard.arenaFight(found, player))
+              .isEmpty()) {
+        event.setCancelled(true);
+      }
       return;
     }
     if (event instanceof EntityPushedByEntityAttackEvent pushed) {

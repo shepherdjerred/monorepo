@@ -14,6 +14,10 @@ dependencies {
 // The content tests parse the arena config and content the server ships.
 tasks.test {
   inputs
+      .file(rootProject.file("../server/owned/plugins/TheStorm/towns.yml"))
+      .withPropertyName("shippedTowns")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+  inputs
       .file(rootProject.file("../server/owned/plugins/TheStorm/arena.yml"))
       .withPropertyName("shippedConfig")
       .withPathSensitivity(PathSensitivity.RELATIVE)

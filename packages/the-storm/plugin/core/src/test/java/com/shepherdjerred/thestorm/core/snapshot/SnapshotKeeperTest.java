@@ -5,13 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.bukkit.GameMode;
@@ -39,7 +35,7 @@ final class SnapshotKeeperTest {
   /** Longer than every confirmation retry together. */
   private static final Duration ALL_RETRIES = Duration.ofSeconds(20);
 
-  private final MemoryStore store = new MemoryStore();
+  private final MemorySnapshotStore store = new MemorySnapshotStore();
   private final MemorySavedData saved = new MemorySavedData();
   private ServerMock server;
   private Plugin plugin;
@@ -259,6 +255,38 @@ final class SnapshotKeeperTest {
   }
 
   @Test
+  void frozenCaptureKeepsTheOriginalsUntilDurableAndGivesIndependentCopies() {
+    var alice = alice();
+    var savedKit = new AtomicReference<@Nullable ItemData>();
+    keeper.captureFrozen(alice, "duel", result -> savedKit.set(result.orElseThrow()));
+    assertThat(swords(alice)).isOne();
+    assertThat(savedKit.get()).isNull();
+    main.settle();
+    var bytes = Objects.requireNonNull(savedKit.get());
+    alice.getInventory().clear();
+    var copy = ItemStack.deserializeItemsFromBytes(bytes.bytes());
+    assertThat(copy[0].getType()).isEqualTo(Material.DIAMOND_SWORD);
+    copy[0].setAmount(0);
+    assertThat(keeper.restore(alice)).isEqualTo(SnapshotKeeper.Outcome.RESTORED);
+    assertThat(swords(alice)).isOne();
+    assertThat(alice.getLevel()).isEqualTo(7);
+  }
+
+  @Test
+  void failedFrozenCaptureLeavesTheOriginalInventoryAndNoUsableKit() {
+    var alice = alice();
+    store.failSaves = true;
+    var stored = new AtomicReference<@Nullable Boolean>();
+    keeper.captureFrozen(alice, "duel", result -> stored.set(result.isPresent()));
+    assertThat(swords(alice)).isOne();
+    main.settle();
+    assertThat(stored.get()).isFalse();
+    assertThat(swords(alice)).isOne();
+    assertThat(keeper.holds(alice.getUniqueId())).isFalse();
+    assertThat(keeper.refusal(alice.getUniqueId())).isEmpty();
+  }
+
+  @Test
   void aFailedStorePutsThePlayerBackFromMemory() {
     var alice = alice();
     alice.setAllowFlight(true);
@@ -441,63 +469,5 @@ final class SnapshotKeeperTest {
     again.settle();
     assertThat(third.recover(alice, true)).isEqualTo(SnapshotKeeper.Outcome.NOTHING);
     assertThat(swords(alice)).isEqualTo(1);
-  }
-
-  /** Rows keyed by player, with the restored mark kept beside them. */
-  private static final class MemoryStore implements SnapshotStore {
-
-    final Map<UUID, Snapshot> rows = new HashMap<>();
-    final Map<UUID, Instant> restoredAt = new HashMap<>();
-    boolean failSaves;
-    boolean holdMarks;
-    boolean holdDeletes;
-
-    @Override
-    public CompletableFuture<Void> save(Snapshot snapshot) {
-      if (failSaves) {
-        return CompletableFuture.failedFuture(new IllegalStateException("disk full"));
-      }
-      rows.put(snapshot.player(), snapshot);
-      restoredAt.remove(snapshot.player());
-      return CompletableFuture.completedFuture(null);
-    }
-
-    @Override
-    public CompletableFuture<Boolean> markRestored(UUID player, Instant at) {
-      if (holdMarks) {
-        return new CompletableFuture<>();
-      }
-      if (!rows.containsKey(player) || restoredAt.containsKey(player)) {
-        return CompletableFuture.completedFuture(false);
-      }
-      restoredAt.put(player, at);
-      return CompletableFuture.completedFuture(true);
-    }
-
-    @Override
-    public CompletableFuture<Void> deleteRestored(UUID player) {
-      if (holdDeletes) {
-        return new CompletableFuture<>();
-      }
-      if (restoredAt.containsKey(player)) {
-        rows.remove(player);
-      }
-      return CompletableFuture.completedFuture(null);
-    }
-
-    @Override
-    public CompletableFuture<List<Snapshot>> loadAll() {
-      return CompletableFuture.completedFuture(unrestored());
-    }
-
-    List<Snapshot> unrestored() {
-      var unrestored = new ArrayList<Snapshot>();
-      rows.forEach((player, snapshot) -> {
-        if (!restoredAt.containsKey(player)) {
-          unrestored.add(snapshot);
-        }
-      });
-      return unrestored;
-    }
   }
 }
