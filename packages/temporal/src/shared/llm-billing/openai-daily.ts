@@ -101,6 +101,7 @@ export function openAiDaily(
         : ("active" as const),
       is_complete: false as const,
       billed_usd: 0,
+      cost_observed: false,
       reported_credit_usd: 0,
       incentive_observed: false,
       byModel: new Map<string, number>(),
@@ -124,7 +125,10 @@ export function openAiDaily(
     const row = getDay(startTime, result.project_id);
     const amount = result.amount.value;
     if (amount < 0) row.reported_credit_usd -= amount;
-    else row.billed_usd += amount;
+    else {
+      row.billed_usd += amount;
+      row.cost_observed = true;
+    }
   }
   for (const { startTime, result } of usage) {
     const row = getDay(startTime, result.project_id);

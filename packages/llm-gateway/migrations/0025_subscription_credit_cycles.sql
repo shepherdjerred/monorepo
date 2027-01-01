@@ -19,6 +19,7 @@ ADD COLUMN purchased_grants JSONB CHECK (
 );
 
 ALTER TABLE provider_billed_daily
+ADD COLUMN cost_observed BOOLEAN NOT NULL DEFAULT TRUE,
 ADD COLUMN incentivized_by_model JSONB NOT NULL DEFAULT '{}'::JSONB,
 ADD COLUMN incentivized_unclassified_tokens BIGINT NOT NULL DEFAULT 0,
 ADD COLUMN reported_credit_usd DOUBLE PRECISION NOT NULL DEFAULT 0,

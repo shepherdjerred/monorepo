@@ -111,6 +111,7 @@ pub(crate) struct BilledDay {
     /// Cost after the provider's discounts and free daily tokens, before included or prepaid
     /// credit. The gateway applies the credit, so an amount net of it would count it twice.
     billed_usd: f64,
+    cost_observed: Option<bool>,
     /// Whether the provider has counted the whole day. Until then the gateway's own cost stands,
     /// because part of a day would look like a cheap one. A later correction replaces the bill.
     is_complete: bool,
@@ -401,17 +402,18 @@ impl Finance {
                account_status, billed_usd, is_complete, standard_input_tokens, \
                cached_input_tokens, output_tokens, incentivized_flagship_tokens, \
                incentivized_mini_tokens, incentivized_savings_usd, incentivized_unclassified_tokens, \
-               reported_credit_usd, incentive_observed, savings_estimated, incentivized_by_model) \
+               reported_credit_usd, incentive_observed, savings_estimated, incentivized_by_model, cost_observed) \
              SELECT DISTINCT ON (day, account_id) day, $1, account_id, account_name, \
                account_status, billed_usd, is_complete, standard_input_tokens, \
                cached_input_tokens, output_tokens, incentivized_flagship_tokens, \
                incentivized_mini_tokens, incentivized_savings_usd, incentivized_unclassified_tokens, \
-               reported_credit_usd, incentive_observed, savings_estimated, incentivized_by_model \
+               reported_credit_usd, incentive_observed, savings_estimated, incentivized_by_model, COALESCE(cost_observed, TRUE) \
              FROM jsonb_populate_recordset(NULL::provider_billed_daily, $2) \
              ON CONFLICT (provider, day, account_id) DO UPDATE SET \
                account_name = EXCLUDED.account_name, \
                account_status = EXCLUDED.account_status, \
-               billed_usd = EXCLUDED.billed_usd, \
+               billed_usd = CASE WHEN EXCLUDED.cost_observed THEN EXCLUDED.billed_usd ELSE provider_billed_daily.billed_usd END, \
+               cost_observed = provider_billed_daily.cost_observed OR EXCLUDED.cost_observed, \
                is_complete = EXCLUDED.is_complete, \
                standard_input_tokens = EXCLUDED.standard_input_tokens, \
                cached_input_tokens = EXCLUDED.cached_input_tokens, \

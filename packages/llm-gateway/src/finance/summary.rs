@@ -100,7 +100,7 @@ struct RecordedDay {
 
 #[derive(Debug, Clone, Copy, Default)]
 struct Bill {
-    billed_usd: f64,
+    billed_usd: Option<f64>,
     is_complete: bool,
     savings_usd: f64,
     flagship_tokens: i64,
@@ -131,7 +131,7 @@ impl Days {
             .filter(|(day, bill)| {
                 bill.is_complete || (**day < today && matches!(provider, "openai" | "anthropic"))
             })
-            .map(|(day, bill)| (*day, bill.billed_usd));
+            .filter_map(|(day, bill)| bill.billed_usd.map(|cost| (*day, cost)));
         recorded.chain(billed).collect()
     }
 
@@ -156,7 +156,7 @@ impl Days {
                     day: *day,
                     provider: provider.to_owned(),
                     gateway_api_usd: own.api_usd,
-                    provider_billed_usd: bill.map(|bill| bill.billed_usd),
+                    provider_billed_usd: bill.and_then(|bill| bill.billed_usd),
                     is_complete: bill.is_some(),
                     included_credit_applied_usd: applied - purchased,
                     purchased_credit_applied_usd: purchased,
@@ -200,7 +200,7 @@ impl Position {
 }
 
 type RecordedRow = (String, NaiveDate, f64, f64, f64, f64);
-type BilledRow = (String, NaiveDate, f64, bool, f64, i64, i64, bool);
+type BilledRow = (String, NaiveDate, Option<f64>, bool, f64, i64, i64, bool);
 
 impl Finance {
     /// The days of `span` per provider. Their sums are the figures in [`Finance::summary`].
@@ -301,10 +301,11 @@ impl Finance {
         })
         .await?;
         let billed = sqlx::query_as(
-            "SELECT provider, day, SUM(billed_usd)::float8, BOOL_AND(is_complete), \
+            "SELECT provider, day, CASE WHEN BOOL_AND(cost_observed) THEN SUM(billed_usd)::float8 END, \
+                    BOOL_AND(is_complete AND cost_observed), \
                     SUM(incentivized_savings_usd)::float8, \
                     SUM(incentivized_flagship_tokens)::bigint, SUM(incentivized_mini_tokens)::bigint, \
-                    BOOL_OR(savings_estimated) \
+                    COALESCE(BOOL_AND(savings_estimated) FILTER (WHERE incentive_observed),FALSE) \
              FROM provider_billed_daily WHERE day >= $1 AND day <= $2 GROUP BY 1, 2",
         )
         .bind(from)
@@ -386,14 +387,18 @@ fn position(
     for (day, bill) in days.complete_bills().filter(|(day, _)| span.contains(*day)) {
         let own = days.recorded.get(&day).copied().unwrap_or_default();
         position.complimentary_savings_usd += bill.savings_usd;
-        *position.reconciliation_delta_usd.get_or_insert(0.0) += bill.billed_usd - own.api_usd;
+        if let Some(cost) = bill.billed_usd {
+            *position.reconciliation_delta_usd.get_or_insert(0.0) += cost - own.api_usd;
+        }
     }
     for (_, bill) in days
         .billed
         .iter()
         .filter(|(day, bill)| span.contains(**day) && !bill.is_complete)
     {
-        *position.provider_reported_usd.get_or_insert(0.0) += bill.billed_usd;
+        if let Some(cost) = bill.billed_usd {
+            *position.provider_reported_usd.get_or_insert(0.0) += cost;
+        }
         if bill.savings_estimated {
             position.complimentary_savings_usd += bill.savings_usd;
         }

@@ -14,7 +14,8 @@ WITH latest AS (
  WHERE account_id='organization' AND observed_at <= $1
  ORDER BY provider, observed_at DESC
 ), daily AS (
- SELECT provider, day, sum(billed_usd) AS cost, max(updated_at) AS refreshed,
+ SELECT provider, day, CASE WHEN bool_and(cost_observed) THEN sum(billed_usd) END AS cost,
+   max(updated_at) FILTER (WHERE cost_observed) AS refreshed,
    sum(incentivized_flagship_tokens) AS flagship,
    sum(incentivized_mini_tokens) AS mini,
    sum(incentivized_unclassified_tokens) AS other,
@@ -55,13 +56,13 @@ CROSS JOIN LATERAL (
 ) anchor
 CROSS JOIN LATERAL (
  SELECT max(refreshed) AS refreshed,
-   CASE WHEN count(*) FILTER (WHERE day BETWEEN prev.first_day AND checked_day-1)
+   CASE WHEN count(cost) FILTER (WHERE day BETWEEN prev.first_day AND checked_day-1)
         = checked_day-prev.first_day
      THEN coalesce(sum(cost) FILTER (WHERE day BETWEEN prev.first_day AND checked_day-1),0)
        + s.observation_day_cost_usd - prev.observation_day_cost_usd END AS between_checks,
-   CASE WHEN count(*) FILTER (WHERE day BETWEEN $2::date-7 AND $2::date-1)=7
+   CASE WHEN count(cost) FILTER (WHERE day BETWEEN $2::date-7 AND $2::date-1)=7
      THEN avg(cost) FILTER (WHERE day BETWEEN $2::date-7 AND $2::date-1) END AS pace,
-   CASE WHEN count(*) FILTER (WHERE day >= anchor.start_day) = $2::date-anchor.start_day+1
+   CASE WHEN count(cost) FILTER (WHERE day >= anchor.start_day) = $2::date-anchor.start_day+1
      THEN greatest(0, sum(cost) FILTER (WHERE day >= anchor.start_day)
        - coalesce(s.observation_day_cost_usd,0)) END AS debit
  FROM daily WHERE provider=p.provider
@@ -216,6 +217,19 @@ mod tests {
         assert_eq!(row.observation.daily_spend_usd, Some(4.0));
         assert!(row.at_risk);
         assert_eq!(json!(row)["complimentary"]["mini_tokens"], 100);
+        let partial = serde_json::from_value(json!({"provider":"openai", "rows":[{
+            "day":now.date_naive()-Duration::days(1), "account_id":"late",
+            "account_name":"Late", "account_status":"active", "billed_usd":0.0,
+            "cost_observed":false,"is_complete":false,"incentive_observed":true
+        }]}))?;
+        finance.record_billing(&partial).await?;
+        let result = finance.runway(now + Duration::seconds(1)).await?;
+        let row = result
+            .iter()
+            .find(|r| r.observation.provider == "openai")
+            .ok_or("missing provider")?;
+        assert!(row.stale);
+        assert_eq!(row.observation.daily_spend_usd, None);
         let later = now + Duration::seconds(2);
         let revised = serde_json::from_value(json!({
             "provider":"openai", "account_id":"organization", "observed_at":later,

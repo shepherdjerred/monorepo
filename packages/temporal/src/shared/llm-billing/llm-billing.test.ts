@@ -917,6 +917,7 @@ test("separates credits and historical free usage from billed charges and curren
   expect(result.daily).toMatchObject([
     {
       billed_usd: 5,
+      cost_observed: true,
       reported_credit_usd: 3,
       incentivized_by_model: { "gpt-5.6-sol": 110, "gpt-5.6-luna": 110 },
       incentive_observed: true,
@@ -926,6 +927,7 @@ test("separates credits and historical free usage from billed charges and curren
     },
     {
       billed_usd: 0,
+      cost_observed: false,
       incentivized_unclassified_tokens: 110,
       savings_estimated: false,
     },

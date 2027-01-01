@@ -178,7 +178,7 @@ impl Finance {
                  included_usd, purchased_usd, grant_usd, grant_date, auto_reload, purchased_grants,
                  observation_day_cost_usd)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                (SELECT sum(billed_usd) FROM provider_billed_daily
+                (SELECT CASE WHEN bool_and(cost_observed) THEN sum(billed_usd) END FROM provider_billed_daily
                  WHERE provider = $2 AND day = $15))
              ON CONFLICT (provider, account_id, observed_at) DO NOTHING",
         )
