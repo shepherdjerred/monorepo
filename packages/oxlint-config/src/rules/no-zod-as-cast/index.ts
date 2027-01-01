@@ -54,7 +54,10 @@ function unwrapSubject(node: TSESTree.Expression): TSESTree.Expression {
     if (cur.type === T.AwaitExpression) cur = cur.argument;
     else if (
       cur.type === T.ChainExpression ||
-      cur.type === T.TSNonNullExpression
+      cur.type === T.TSNonNullExpression ||
+      cur.type === T.TSAsExpression ||
+      cur.type === T.TSSatisfiesExpression ||
+      cur.type === T.TSTypeAssertion
     )
       cur = cur.expression;
     else if (cur.type === T.MemberExpression && prop(cur) === "data")
@@ -146,7 +149,7 @@ export const noZodAsCast = createRule<[], Msg>({
         if (
           node.callee.type !== T.MemberExpression ||
           node.callee.object.type !== T.Identifier ||
-          (node.callee.object.name !== "z" && node.callee.object.name !== "zod")
+          !ROOTS.has(node.callee.object.name)
         )
           return;
         const m = prop(node.callee);

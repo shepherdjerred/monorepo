@@ -41,6 +41,7 @@ new RuleTester().run("no-zod-as-cast", noZodAsCast, {
   invalid: [
     bad("const S = z.custom<Foo>();", "uncheckedZodCustom"),
     bad("const S = zod.custom<Foo>();", "uncheckedZodCustom"),
+    bad("const S = Zod.custom<Foo>();", "uncheckedZodCustom"),
     bad("const S = z.custom<Foo>(undefined);", "uncheckedZodCustom"),
     bad("const S = z.custom<Foo>(null);", "uncheckedZodCustom"),
     bad("const S = z.custom<Foo>(() => true);", "uncheckedZodCustom"),
@@ -55,7 +56,16 @@ new RuleTester().run("no-zod-as-cast", noZodAsCast, {
     ),
     bad("const S = z.any();", "zodAny"),
     bad("const S = zod.any();", "zodAny"),
+    bad("const S = Zod.any();", "zodAny"),
     bad("const x = UserSchema.parse(raw) as Admin;", "zodParseAsCast"),
+    bad(
+      "const x = (UserSchema.parse(raw) as unknown) as Admin;",
+      "zodParseAsCast",
+    ),
+    bad(
+      "const x = (UserSchema.parse(raw) satisfies User) as Admin;",
+      "zodParseAsCast",
+    ),
     bad(
       "const x = (await UserSchema.parseAsync(raw)) as Admin;",
       "zodParseAsCast",
