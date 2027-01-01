@@ -17,6 +17,13 @@ export class MemoryPersonalObjects implements PersonalObjectStore {
     this.files.set(object.objectKey, object.bytes);
   }
 
+  async read(
+    objectKey: string,
+    _abortSignal?: AbortSignal,
+  ): Promise<Uint8Array | null> {
+    return await Promise.resolve(this.files.get(objectKey) ?? null);
+  }
+
   async delete(objectKey: string): Promise<void> {
     await this.beforeDelete?.(objectKey);
     this.files.delete(objectKey);
