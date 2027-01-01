@@ -15,6 +15,32 @@ const announcement = {
 const channel = "123456789012345678";
 const messageId = "987654321098765432";
 
+it("plans the shipped Winter Vigil across New Year with its December occurrence year", async () => {
+  const { planStormSeasonalAnnouncements } =
+    stormSeasonalAnnouncementActivities;
+  await expect(
+    planStormSeasonalAnnouncements("2026-12-24"),
+  ).resolves.toMatchObject([
+    { eventId: "winter_vigil", kind: "start", year: 2026 },
+  ]);
+  await expect(
+    planStormSeasonalAnnouncements("2027-01-01"),
+  ).resolves.toMatchObject([
+    { eventId: "winter_vigil", kind: "lastDay", year: 2026, forum: null },
+  ]);
+});
+
+it("rejects an invalid seasonal date without retrying", async () => {
+  await expect(
+    stormSeasonalAnnouncementActivities.planStormSeasonalAnnouncements(
+      "2026-12-32",
+    ),
+  ).rejects.toMatchObject({
+    type: "InvalidSeasonalCalendarInput",
+    nonRetryable: true,
+  });
+});
+
 it("rejects publication preparation outside the production namespace", async () => {
   const environment = new MockActivityEnvironment({ namespace: "beta" });
   await expect(

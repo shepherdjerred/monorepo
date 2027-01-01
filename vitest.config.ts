@@ -400,12 +400,12 @@ function createVitestConfig(
         enforce: "pre",
         async load(id: string) {
           if (
-            !id.endsWith(".txt") &&
-            !id.includes("/asciinema-player/dist/bundle/asciinema-player.")
+            id.endsWith(".txt") ||
+            id.endsWith("/server/owned/plugins/TheStorm/seasonal.yml") ||
+            id.includes("/asciinema-player/dist/bundle/asciinema-player.")
           ) {
-            return;
+            return `export default ${JSON.stringify(await readFile(id, "utf8"))};`;
           }
-          return `export default ${JSON.stringify(await readFile(id, "utf8"))};`;
         },
       },
     ],

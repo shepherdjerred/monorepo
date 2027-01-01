@@ -29,6 +29,7 @@ import {
   requireWorkerDeployment,
 } from "./shared/infra/temporal-bootstrap.ts";
 import { getWorkerRoleContract } from "./worker-config.ts";
+import { infraActivities as infra } from "./activities/index.ts";
 import { closeMediaActivityRuntimes } from "./activities/media.ts";
 import { parseTemporalBootstrapMetadata } from "./shared/execution-metadata.ts";
 import { ExecutionMetadataClientInterceptor } from "./lib/execution-metadata-client-interceptor.ts";
@@ -202,12 +203,15 @@ async function runSmoke(): Promise<void> {
   const total = getWorkerRoleContract("all").workers.length;
   if (total === 0 || !control.runsGateway)
     throw new Error("Temporal worker role contracts failed to initialize");
+  // Exercise the bundled calendar without preparing or publishing any notices.
+  const due = await infra.planStormSeasonalAnnouncements("2027-01-01");
   if (process.argv.includes("--check-codex-launcher")) {
     await access(await codexLauncherPath(), constants.X_OK);
     jsonLog("info", "Temporal worker Codex launcher smoke passed");
   }
   jsonLog("info", "Temporal worker AOT smoke passed", {
     controlRunsGateway: control.runsGateway,
+    seasonalAnnouncements: due.length,
     totalWorkers: total,
   });
 }

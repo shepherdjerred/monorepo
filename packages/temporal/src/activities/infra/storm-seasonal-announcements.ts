@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import discordInvites from "@shepherdjerred/the-storm/promotion/discord-invites.json" with { type: "json" };
+import calendarText from "@shepherdjerred/the-storm/server/owned/plugins/TheStorm/seasonal.yml" with { type: "text" };
 import { z } from "zod";
 import {
   StormSeasonalCalendar,
@@ -53,12 +54,10 @@ export async function planStormSeasonalAnnouncements(day: string) {
       "InvalidSeasonalCalendarInput",
     );
   }
-  const source = new URL(
-    import.meta
-      .resolve("@shepherdjerred/the-storm/server/owned/plugins/TheStorm/seasonal.yml"),
+  const calendar = await StormSeasonalCalendar.parseAsync(
+    Bun.YAML.parse(calendarText),
   );
-  const yaml = Bun.YAML.parse(await Bun.file(source).text());
-  return dueAnnouncements(StormSeasonalCalendar.parse(yaml), date.data);
+  return dueAnnouncements(calendar, date.data);
 }
 
 function discordDestination() {
