@@ -361,7 +361,9 @@
         "packages/dotfiles/install_macos.sh",
         "packages/dotfiles-windows/install.ps1"
       ],
-      "matchStrings": ["FISHER_COMMIT=\"(?<currentDigest>[a-f0-9]{40})\""],
+      "matchStrings": [
+        "FISHER_COMMIT\\s*=\\s*\"(?<currentDigest>[a-f0-9]{40})\""
+      ],
       "datasourceTemplate": "git-refs",
       "depNameTemplate": "jorgebucaran/fisher",
       "packageNameTemplate": "https://github.com/jorgebucaran/fisher",
