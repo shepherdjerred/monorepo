@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import { INGEST_CONTRACT } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { publicFlows } from "@shepherdjerred/storm-stats/server/queries/economy-history.ts";
 import { initializeSchema } from "@shepherdjerred/storm-stats/server/schema.ts";
-import { ingestBatchInTransaction } from "./batch.ts";
+import { ingestBatchInTransaction } from "@shepherdjerred/storm-stats/server/ingest/batch.ts";
 
 let db: Database;
 beforeEach(() => {
