@@ -6,6 +6,7 @@ pub mod cursor;
 pub mod grok;
 pub mod muse;
 mod readable;
+pub(crate) mod responses;
 
 use crate::catalog::{ModelCatalog, PricedCost};
 use crate::tls::strip_port;

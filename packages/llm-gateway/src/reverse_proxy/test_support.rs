@@ -180,24 +180,32 @@ impl Gateway {
 
     /// Wait for the next recorded turn and take it.
     pub(super) async fn turn(&self) -> Result<CapturedTurn, BoxError> {
-        for _ in 0..200 {
-            if let Some(turn) = self.telemetry.turns.lock().await.pop() {
-                return Ok(turn);
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                let notified = self.telemetry.turn_notify.notified();
+                if let Some(turn) = self.telemetry.turns.lock().await.pop() {
+                    return turn;
+                }
+                notified.await;
             }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        Err("no turn was recorded".into())
+        })
+        .await
+        .map_err(|_| "no turn was recorded".into())
     }
 
     /// Wait for the latest spend event.
     pub(super) async fn spend(&self) -> Result<SpendEventRecord, BoxError> {
-        for _ in 0..200 {
-            if let Some(event) = self.store.state.read().await.spend_events.last().cloned() {
-                return Ok(event);
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                let notified = self.store.spend_notify.notified();
+                if let Some(event) = self.store.state.read().await.spend_events.last().cloned() {
+                    return event;
+                }
+                notified.await;
             }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-        Err("no spend event was recorded".into())
+        })
+        .await
+        .map_err(|_| "no spend event was recorded".into())
     }
 
     pub(super) async fn alias(&self, alias: &str, model: &str) -> Result<(), GatewayError> {

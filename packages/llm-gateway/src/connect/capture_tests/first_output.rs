@@ -3,16 +3,18 @@
 use super::super::test_support::*;
 use super::super::*;
 use super::{TestResult, gzip, headers, padding};
-use crate::connect::capture::CaptureBudget;
+use crate::connect::capture::{BodyCapture, CaptureBudget, Captured};
 use crate::tls::INTERCEPTED_HOSTS;
 use crate::types::CapturedTurn;
+use chrono::Utc;
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use http_body_util::StreamBody;
 use hyper::body::Frame;
 use serde_json::{Value, json};
-use std::io::Write;
+use std::io::{self, Write};
 use std::time::Duration;
+use tokio::io::AsyncReadExt;
 use tokio::sync::mpsc;
 
 const HOST: &str = "api.anthropic.com";

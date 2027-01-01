@@ -1,11 +1,73 @@
+use super::headers::copy_filtered_request_headers;
 use super::test_support::*;
 use super::*;
 use crate::tls::INTERCEPTED_HOSTS;
 use crate::types::Provider;
-use http::HeaderMap;
+use futures_util::{SinkExt, StreamExt};
+use http::{HeaderMap, Method, Version};
 use std::sync::Mutex;
+use tokio::io::AsyncReadExt;
 use tokio_tungstenite::client_async_tls_with_config;
+use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+
+struct TestProxy {
+    addr: SocketAddr,
+    ca: Arc<CertAuthority>,
+    mock: Arc<MockSinkAndStore>,
+    shutdown: watch::Sender<bool>,
+}
+
+async fn spawn_test_proxy(
+    host: &str,
+    upstream_addr: SocketAddr,
+    upstream_client_cfg: Option<Arc<rustls::ClientConfig>>,
+) -> Result<TestProxy, Box<dyn std::error::Error>> {
+    let (_, _, ca) = CertAuthority::generate_ephemeral_ca(&INTERCEPTED_HOSTS)?;
+    let ca = Arc::new(ca);
+    let mock = Arc::new(MockSinkAndStore::default());
+    let mut overrides = HashMap::new();
+    overrides.insert(host.to_owned(), upstream_addr);
+
+    let mut state = ConnectProxyState::new(Arc::clone(&ca), mock.clone(), mock.clone())?
+        .with_upstream_overrides(overrides);
+    if let Some(cfg) = upstream_client_cfg {
+        state = state.with_upstream_client_config(cfg);
+    }
+
+    let proxy_listener = TcpListener::bind("127.0.0.1:0").await?;
+    let addr = proxy_listener.local_addr()?;
+    let (shutdown, rx) = watch::channel(false);
+    let state = Arc::new(state);
+    tokio::spawn(async move {
+        let _ = ConnectProxy::serve(proxy_listener, state, rx).await;
+    });
+    Ok(TestProxy {
+        addr,
+        ca,
+        mock,
+        shutdown,
+    })
+}
+
+async fn open_connect_tunnel(
+    proxy_addr: SocketAddr,
+    host: &str,
+    gateway_host: Option<&str>,
+) -> Result<TcpStream, Box<dyn std::error::Error>> {
+    let mut tcp = TcpStream::connect(proxy_addr).await?;
+    let extra = gateway_host
+        .map(|h| format!("X-Gateway-Host: {h}\r\n"))
+        .unwrap_or_default();
+    let req = format!("CONNECT {host}:443 HTTP/1.1\r\nHost: {host}:443\r\n{extra}\r\n");
+    tcp.write_all(req.as_bytes()).await?;
+    let mut resp_buf = [0_u8; 128];
+    let n = tcp.read(&mut resp_buf).await?;
+    assert!(
+        std::str::from_utf8(&resp_buf[..n])?.starts_with("HTTP/1.1 200 Connection Established")
+    );
+    Ok(tcp)
+}
 
 #[tokio::test]
 async fn blind_tunnels_non_intercepted_host_without_mitm() -> Result<(), Box<dyn std::error::Error>>
@@ -21,39 +83,16 @@ async fn blind_tunnels_non_intercepted_host_without_mitm() -> Result<(), Box<dyn
         }
     });
 
-    let (_, _, ca) = CertAuthority::generate_ephemeral_ca(&INTERCEPTED_HOSTS)?;
-    let mock = Arc::new(MockSinkAndStore::default());
-    let mut overrides = HashMap::new();
-    overrides.insert("example.com".to_owned(), echo_addr);
-    let state = Arc::new(
-        ConnectProxyState::new(Arc::new(ca), mock.clone(), mock.clone())?
-            .with_upstream_overrides(overrides),
-    );
-
-    let proxy_listener = TcpListener::bind("127.0.0.1:0").await?;
-    let proxy_addr = proxy_listener.local_addr()?;
-    let (tx, rx) = watch::channel(false);
-    tokio::spawn(async move {
-        let _ = ConnectProxy::serve(proxy_listener, state, rx).await;
-    });
-
-    let mut client = TcpStream::connect(proxy_addr).await?;
-    client
-        .write_all(b"CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n")
-        .await?;
-
-    let mut resp_buf = [0_u8; 128];
-    let n = client.read(&mut resp_buf).await?;
-    let head = std::str::from_utf8(&resp_buf[..n])?;
-    assert!(head.starts_with("HTTP/1.1 200 Connection Established"));
+    let proxy = spawn_test_proxy("example.com", echo_addr, None).await?;
+    let mut client = open_connect_tunnel(proxy.addr, "example.com", None).await?;
 
     client.write_all(b"ping-no-mitm").await?;
     let mut echo_buf = [0_u8; 64];
     let m = client.read(&mut echo_buf).await?;
     assert_eq!(&echo_buf[..m], b"ping-no-mitm");
-    assert!(mock.turns.lock().await.is_empty());
+    assert!(proxy.mock.turns.lock().await.is_empty());
 
-    let _ = tx.send(true);
+    let _ = proxy.shutdown.send(true);
     Ok(())
 }
 
@@ -90,36 +129,9 @@ async fn intercepts_claude_sse_through_connect_proxy() -> Result<(), Box<dyn std
         }
     });
 
-    let (_, _, ca) = CertAuthority::generate_ephemeral_ca(&INTERCEPTED_HOSTS)?;
-    let ca = Arc::new(ca);
-    let client_trust_proxy = client_config_trusting_ca(&ca)?;
-    let mock = Arc::new(MockSinkAndStore::default());
-    let mut overrides = HashMap::new();
-    overrides.insert("api.anthropic.com".to_owned(), up_addr);
-
-    let state = Arc::new(
-        ConnectProxyState::new(Arc::clone(&ca), mock.clone(), mock.clone())?
-            .with_upstream_overrides(overrides)
-            .with_upstream_client_config(up_client_cfg),
-    );
-
-    let proxy_listener = TcpListener::bind("127.0.0.1:0").await?;
-    let proxy_addr = proxy_listener.local_addr()?;
-    let (tx, rx) = watch::channel(false);
-    tokio::spawn(async move {
-        let _ = ConnectProxy::serve(proxy_listener, state, rx).await;
-    });
-
-    let mut tcp = TcpStream::connect(proxy_addr).await?;
-    tcp.write_all(
-        b"CONNECT api.anthropic.com:443 HTTP/1.1\r\nHost: api.anthropic.com:443\r\nX-Gateway-Host: test-box\r\n\r\n",
-    )
-    .await?;
-    let mut resp_buf = [0_u8; 128];
-    let n = tcp.read(&mut resp_buf).await?;
-    assert!(
-        std::str::from_utf8(&resp_buf[..n])?.starts_with("HTTP/1.1 200 Connection Established")
-    );
+    let proxy = spawn_test_proxy("api.anthropic.com", up_addr, Some(up_client_cfg)).await?;
+    let client_trust_proxy = client_config_trusting_ca(&proxy.ca)?;
+    let tcp = open_connect_tunnel(proxy.addr, "api.anthropic.com", Some("test-box")).await?;
 
     let connector = TlsConnector::from(client_trust_proxy);
     let sni = ServerName::try_from("api.anthropic.com".to_owned())?;
@@ -144,15 +156,9 @@ async fn intercepts_claude_sse_through_connect_proxy() -> Result<(), Box<dyn std
     let body_bytes = resp.into_body().collect().await?.to_bytes();
     assert!(std::str::from_utf8(&body_bytes)?.contains("message_delta"));
 
-    // Allow spawned telemetry emission task to complete
-    for _ in 0..20 {
-        if !mock.turns.lock().await.is_empty() && !mock.quotas.lock().await.is_empty() {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(15)).await;
-    }
+    proxy.mock.wait_for_turn_and_quota().await?;
 
-    let turns = mock.turns.lock().await;
+    let turns = proxy.mock.turns.lock().await;
     assert_eq!(turns.len(), 1);
     assert_eq!(turns[0].provider, Provider::Anthropic);
     assert_eq!(turns[0].caller.host, "test-box");
@@ -160,11 +166,11 @@ async fn intercepts_claude_sse_through_connect_proxy() -> Result<(), Box<dyn std
     assert_eq!(turns[0].usage.input_tokens, 100);
     assert_eq!(turns[0].usage.output_tokens, 40);
 
-    let quotas = mock.quotas.lock().await;
+    let quotas = proxy.mock.quotas.lock().await;
     assert_eq!(quotas.len(), 1);
     assert!((quotas[0].windows[0].used_percent - 25.0).abs() < 1e-6);
 
-    let _ = tx.send(true);
+    let _ = proxy.shutdown.send(true);
     Ok(())
 }
 
@@ -195,36 +201,9 @@ async fn intercepts_codex_websocket_through_connect_proxy() -> Result<(), Box<dy
         }
     });
 
-    let (_, _, ca) = CertAuthority::generate_ephemeral_ca(&INTERCEPTED_HOSTS)?;
-    let ca = Arc::new(ca);
-    let client_trust_proxy = client_config_trusting_ca(&ca)?;
-    let mock = Arc::new(MockSinkAndStore::default());
-    let mut overrides = HashMap::new();
-    overrides.insert("chatgpt.com".to_owned(), up_addr);
-
-    let state = Arc::new(
-        ConnectProxyState::new(Arc::clone(&ca), mock.clone(), mock.clone())?
-            .with_upstream_overrides(overrides)
-            .with_upstream_client_config(up_client_cfg),
-    );
-
-    let proxy_listener = TcpListener::bind("127.0.0.1:0").await?;
-    let proxy_addr = proxy_listener.local_addr()?;
-    let (tx, rx) = watch::channel(false);
-    tokio::spawn(async move {
-        let _ = ConnectProxy::serve(proxy_listener, state, rx).await;
-    });
-
-    let mut tcp = TcpStream::connect(proxy_addr).await?;
-    tcp.write_all(
-        b"CONNECT chatgpt.com:443 HTTP/1.1\r\nHost: chatgpt.com:443\r\nX-Gateway-Host: ws-box\r\n\r\n",
-    )
-    .await?;
-    let mut resp_buf = [0_u8; 128];
-    let n = tcp.read(&mut resp_buf).await?;
-    assert!(
-        std::str::from_utf8(&resp_buf[..n])?.starts_with("HTTP/1.1 200 Connection Established")
-    );
+    let proxy = spawn_test_proxy("chatgpt.com", up_addr, Some(up_client_cfg)).await?;
+    let client_trust_proxy = client_config_trusting_ca(&proxy.ca)?;
+    let tcp = open_connect_tunnel(proxy.addr, "chatgpt.com", Some("ws-box")).await?;
 
     let mut ws_req = "wss://chatgpt.com/backend-api/codex/responses".into_client_request()?;
     ws_req
@@ -254,14 +233,9 @@ async fn intercepts_codex_websocket_through_connect_proxy() -> Result<(), Box<dy
     }
     assert_eq!(received, 2);
 
-    for _ in 0..20 {
-        if !mock.turns.lock().await.is_empty() && !mock.quotas.lock().await.is_empty() {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(15)).await;
-    }
+    proxy.mock.wait_for_turn_and_quota().await?;
 
-    let turns = mock.turns.lock().await;
+    let turns = proxy.mock.turns.lock().await;
     assert_eq!(turns.len(), 1);
     assert_eq!(turns[0].provider, Provider::Openai);
     assert_eq!(turns[0].caller.host, "ws-box");
@@ -271,11 +245,11 @@ async fn intercepts_codex_websocket_through_connect_proxy() -> Result<(), Box<dy
     assert_eq!(turns[0].usage.output_tokens, 200);
     assert_eq!(turns[0].usage.reasoning_tokens, 50);
 
-    let quotas = mock.quotas.lock().await;
+    let quotas = proxy.mock.quotas.lock().await;
     assert_eq!(quotas.len(), 1);
     assert_eq!(quotas[0].plan_tier.as_deref(), Some("pro"));
 
-    let _ = tx.send(true);
+    let _ = proxy.shutdown.send(true);
     Ok(())
 }
 
@@ -337,36 +311,11 @@ async fn intercepts_http2_requests_with_scheme_authority_and_grpc_te_trailers()
         }
     });
 
-    let (_, _, ca) = CertAuthority::generate_ephemeral_ca(&INTERCEPTED_HOSTS)?;
-    let ca = Arc::new(ca);
-    let mut client_trust_proxy = (*client_config_trusting_ca(&ca)?).clone();
+    let proxy = spawn_test_proxy("chatgpt.com", up_addr, Some(up_client_cfg)).await?;
+    let mut client_trust_proxy = (*client_config_trusting_ca(&proxy.ca)?).clone();
     client_trust_proxy.alpn_protocols = vec![b"h2".to_vec()];
     let client_trust_proxy = Arc::new(client_trust_proxy);
-
-    let mock = Arc::new(MockSinkAndStore::default());
-    let mut overrides = HashMap::new();
-    overrides.insert("chatgpt.com".to_owned(), up_addr);
-    let state = Arc::new(
-        ConnectProxyState::new(Arc::clone(&ca), mock.clone(), mock.clone())?
-            .with_upstream_overrides(overrides)
-            .with_upstream_client_config(up_client_cfg),
-    );
-
-    let proxy_listener = TcpListener::bind("127.0.0.1:0").await?;
-    let proxy_addr = proxy_listener.local_addr()?;
-    let (tx, rx) = watch::channel(false);
-    tokio::spawn(async move {
-        let _ = ConnectProxy::serve(proxy_listener, state, rx).await;
-    });
-
-    let mut tcp = TcpStream::connect(proxy_addr).await?;
-    tcp.write_all(b"CONNECT chatgpt.com:443 HTTP/1.1\r\nHost: chatgpt.com:443\r\n\r\n")
-        .await?;
-    let mut resp_buf = [0_u8; 128];
-    let n = tcp.read(&mut resp_buf).await?;
-    assert!(
-        std::str::from_utf8(&resp_buf[..n])?.starts_with("HTTP/1.1 200 Connection Established")
-    );
+    let tcp = open_connect_tunnel(proxy.addr, "chatgpt.com", None).await?;
 
     let tls = TlsConnector::from(client_trust_proxy)
         .connect(ServerName::try_from("chatgpt.com".to_owned())?, tcp)
@@ -403,7 +352,7 @@ async fn intercepts_http2_requests_with_scheme_authority_and_grpc_te_trailers()
         Some("chatgpt.com")
     );
 
-    let _ = tx.send(true);
+    let _ = proxy.shutdown.send(true);
     Ok(())
 }
 

@@ -1,30 +1,18 @@
-use axum::Router;
-use llm_gateway::admin::{AdminState, router as admin_router};
 use llm_gateway::auth::generate_virtual_key;
-use llm_gateway::catalog::ModelCatalog;
-use llm_gateway::config::{GatewayConfig, UpstreamKeys};
 use llm_gateway::db::MemoryStore;
-use llm_gateway::metrics::TelemetryPipeline;
-use llm_gateway::policy::PolicyEngine;
-use llm_gateway::reverse_proxy::{ReverseProxyState, router as reverse_proxy_router};
 use llm_gateway::types::{
     BillingMode, CreateVirtualKeyInput, GatewayStore, ModelAlias, Provider, QuotaSnapshot,
-    QuotaWindow, RecordedProvider, TelemetrySink, TraceArchiveRow,
+    QuotaWindow, RecordedProvider, TraceArchiveRow,
 };
 use serde_json::json;
-use std::path::PathBuf;
 use std::sync::Arc;
-use tokio::net::TcpListener;
 
-fn load_repo_catalog() -> Result<Arc<ModelCatalog>, Box<dyn std::error::Error>> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json");
-    Ok(Arc::new(ModelCatalog::from_file(&path)?))
-}
+mod common;
 
 #[tokio::test]
 async fn retired_provider_history_remains_readable_while_writes_and_routes_fail()
 -> Result<(), Box<dyn std::error::Error>> {
-    let catalog = load_repo_catalog()?;
+    let catalog = common::load_repo_catalog()?;
     let store = Arc::new(MemoryStore::new());
     let (plaintext_key, key_prefix, key_hash) = generate_virtual_key();
     store
@@ -73,43 +61,10 @@ async fn retired_provider_history_remains_readable_while_writes_and_routes_fail(
         })
         .await?;
 
-    let mut config = GatewayConfig::from_env()?;
-    config.admin_token = Some("test-admin-secret".to_owned());
-    config.upstream_keys = UpstreamKeys {
-        openai: Some("sk-test-upstream-openai".to_owned()),
-        anthropic: None,
-        google: None,
-        groq: None,
-    };
-    let config = Arc::new(config);
-
-    let telemetry = Arc::new(TelemetryPipeline::from_config(&config, store.clone())?);
-    let telemetry_sink: Arc<dyn TelemetrySink> = telemetry.clone();
-    let policy = Arc::new(PolicyEngine::new(store.clone()));
-
-    let proxy_state = Arc::new(ReverseProxyState::new(
-        config.clone(),
-        store.clone(),
-        policy,
-        catalog.clone(),
-        telemetry_sink,
-    )?);
-    let admin_state = Arc::new(AdminState::new(
-        config,
-        store.clone(),
-        store.clone(),
-        catalog,
-    ));
-
-    let app = Router::new()
-        .merge(admin_router(admin_state))
-        .merge(reverse_proxy_router(proxy_state));
-
-    let gw_listener = TcpListener::bind("127.0.0.1:0").await?;
-    let gw_addr = gw_listener.local_addr()?;
-    tokio::spawn(async move {
-        let _ = axum::serve(gw_listener, app).await;
-    });
+    let config = common::build_test_config(None)?;
+    let gw = common::spawn_gateway(config, store.clone(), catalog, true, false).await?;
+    let gw_addr = gw.addr;
+    let telemetry = gw.telemetry;
 
     let client = reqwest::Client::new();
     let retired = client

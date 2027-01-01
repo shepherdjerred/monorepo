@@ -60,17 +60,9 @@
       "clones": 1,
       "tokens": 70
     },
-    "packages/llm-gateway/src/admin_usage.rs|packages/llm-gateway/src/admin/tests.rs": {
-      "clones": 1,
-      "tokens": 101
-    },
-    "packages/llm-gateway/src/admin/tests.rs|packages/llm-gateway/src/admin/tests.rs": {
-      "clones": 2,
-      "tokens": 244
-    },
     "packages/llm-gateway/src/connect/tests.rs|packages/llm-gateway/src/connect/tests.rs": {
-      "clones": 6,
-      "tokens": 650
+      "clones": 1,
+      "tokens": 75
     },
     "packages/llm-gateway/src/db_usage.rs|packages/llm-gateway/src/reports/mod.rs": {
       "clones": 1,
@@ -92,22 +84,6 @@
       "clones": 1,
       "tokens": 78
     },
-    "packages/llm-gateway/src/parsers/codex.rs|packages/llm-gateway/src/parsers/grok.rs": {
-      "clones": 2,
-      "tokens": 208
-    },
-    "packages/llm-gateway/src/parsers/codex.rs|packages/llm-gateway/src/parsers/muse.rs": {
-      "clones": 3,
-      "tokens": 322
-    },
-    "packages/llm-gateway/src/parsers/grok.rs|packages/llm-gateway/src/parsers/muse.rs": {
-      "clones": 2,
-      "tokens": 226
-    },
-    "packages/llm-gateway/src/parsers/muse.rs|packages/llm-gateway/src/parsers/muse.rs": {
-      "clones": 1,
-      "tokens": 73
-    },
     "packages/llm-gateway/src/policy/tests.rs|packages/llm-gateway/src/reverse_proxy/tests.rs": {
       "clones": 1,
       "tokens": 88
@@ -119,18 +95,6 @@
     "packages/llm-gateway/src/reverse_proxy/limit_tests.rs|packages/llm-gateway/src/reverse_proxy/routing_tests.rs": {
       "clones": 1,
       "tokens": 90
-    },
-    "packages/llm-gateway/src/reverse_proxy/tests.rs|packages/llm-gateway/src/reverse_proxy/tests.rs": {
-      "clones": 4,
-      "tokens": 357
-    },
-    "packages/llm-gateway/tests/e2e_gateway.rs|packages/llm-gateway/tests/e2e_realtime.rs": {
-      "clones": 1,
-      "tokens": 102
-    },
-    "packages/llm-gateway/tests/e2e_gateway.rs|packages/llm-gateway/tests/retired_provider_history.rs": {
-      "clones": 3,
-      "tokens": 332
     },
     "packages/scout-for-lol/packages/desktop/build-support/release_version.rs|packages/scout-for-lol/packages/desktop/build-support/release_version.rs": {
       "clones": 1,

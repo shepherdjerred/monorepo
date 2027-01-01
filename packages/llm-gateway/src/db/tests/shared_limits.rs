@@ -3,6 +3,7 @@
 use super::*;
 use crate::anthropic_batch::ledger::{BatchLedger, BatchReservation, BatchReservationItem};
 use crate::anthropic_batch::test_store::IsolatedSchema;
+use crate::types::VirtualKeyRecord;
 use crate::types::limits::{LimitStore, RateOutcome};
 use crate::types::{CallerContext, RejectionReason};
 use chrono::Duration;

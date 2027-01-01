@@ -1,49 +1,42 @@
 pub use crate::attribution::{ProxyCallerIdentity, extract_caller_identity_from_proxy_auth};
 use crate::catalog::ModelCatalog;
 use crate::lifecycle::Lifecycle;
-use crate::parsers::{HttpExchange, parse_http_exchange, reads_bodies};
 use crate::tls::{CertAuthority, strip_port};
 use crate::types::{GatewayError, GatewayStore, TelemetrySink};
 use bytes::Bytes;
-use capture::{BodyCapture, Captured, TeeBody};
-use chrono::{DateTime, Utc};
-use futures_util::{SinkExt, StreamExt};
-use headers::copy_filtered_request_headers;
-use http::{HeaderMap, Method, Request, Response, StatusCode, Version, header};
+use http::{HeaderMap, Request, Response, StatusCode, header};
 use http_body_util::{BodyExt, Empty, Full, combinators::BoxBody};
+use http_proxy::handle_http_request;
 use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder as AutoServerBuilder;
 pub use interception::Passthroughs;
-use recording::{Recording, WsSession, finish_request, record, record_ws_turn};
+use protocol::{PrefixedStream, read_connect_head};
+use recording::Recording;
 use rustls::RootCertStore;
 use rustls::pki_types::ServerName;
 use std::collections::HashMap;
 use std::convert::Infallible;
-use std::io;
 use std::net::SocketAddr;
-use std::pin::Pin;
 use std::sync::Arc;
-use std::task::{Context, Poll};
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
+use tokio::io::AsyncWriteExt;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio_rustls::{TlsAcceptor, TlsConnector};
-use tokio_tungstenite::WebSocketStream;
-use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::tungstenite::protocol::Role;
-use ws_turn::{ServerSignal, WsTurn};
+use ws_proxy::{handle_websocket_upgrade, is_websocket_upgrade};
 
 mod capture;
 mod headers;
+mod http_proxy;
 mod interception;
+mod protocol;
 mod recording;
+mod ws_proxy;
 mod ws_turn;
 
 /// Decoded bytes kept of one body.
 const DEFAULT_MAX_CAPTURE_BYTES: usize = 8 * 1024 * 1024;
-const MAX_CONNECT_HEAD_BYTES: usize = 16 * 1024;
 
 /// Shared runtime state for [`ConnectProxy`].
 pub struct ConnectProxyState {
@@ -174,53 +167,6 @@ impl ConnectProxy {
     }
 }
 
-struct ConnectRequest {
-    bare_host: String,
-    port: u16,
-    caller_identity: ProxyCallerIdentity,
-}
-
-struct PrefixedStream {
-    prefix: Bytes,
-    cursor: usize,
-    inner: TcpStream,
-}
-
-impl AsyncRead for PrefixedStream {
-    fn poll_read(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        buf: &mut ReadBuf<'_>,
-    ) -> Poll<io::Result<()>> {
-        if self.cursor < self.prefix.len() {
-            let remaining = &self.prefix[self.cursor..];
-            let to_copy = remaining.len().min(buf.remaining());
-            buf.put_slice(&remaining[..to_copy]);
-            self.cursor += to_copy;
-            return Poll::Ready(Ok(()));
-        }
-        Pin::new(&mut self.inner).poll_read(cx, buf)
-    }
-}
-
-impl AsyncWrite for PrefixedStream {
-    fn poll_write(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        buf: &[u8],
-    ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.inner).poll_write(cx, buf)
-    }
-
-    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.inner).poll_flush(cx)
-    }
-
-    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.inner).poll_shutdown(cx)
-    }
-}
-
 async fn handle_client_connection(
     mut stream: TcpStream,
     state: Arc<ConnectProxyState>,
@@ -287,135 +233,12 @@ async fn handle_client_connection(
     Ok(())
 }
 
-async fn read_connect_head(
-    stream: &mut TcpStream,
-) -> Result<(ConnectRequest, Bytes), GatewayError> {
-    let mut buf = Vec::with_capacity(1024);
-    let mut tmp = [0_u8; 1024];
-
-    let header_end = loop {
-        if let Some(pos) = find_double_crlf(&buf) {
-            break pos;
-        }
-        if buf.len() >= MAX_CONNECT_HEAD_BYTES {
-            return Err(GatewayError::BadRequest(
-                "CONNECT request header too large".to_owned(),
-            ));
-        }
-        let n = stream
-            .read(&mut tmp)
-            .await
-            .map_err(|err| GatewayError::BadRequest(format!("CONNECT read failed: {err}")))?;
-        if n == 0 {
-            return Err(GatewayError::BadRequest(
-                "EOF before CONNECT headers completed".to_owned(),
-            ));
-        }
-        buf.extend_from_slice(&tmp[..n]);
-    };
-
-    let head_bytes = &buf[..header_end];
-    let leftover = Bytes::copy_from_slice(&buf[header_end..]);
-    let head_str = std::str::from_utf8(head_bytes)
-        .map_err(|_| GatewayError::BadRequest("non-UTF8 CONNECT header".to_owned()))?;
-
-    let mut lines = head_str.split("\r\n");
-    let request_line = lines
-        .next()
-        .ok_or_else(|| GatewayError::BadRequest("empty CONNECT request".to_owned()))?;
-    let mut parts = request_line.split_whitespace();
-    let method = parts.next().unwrap_or("");
-    let authority = parts.next().unwrap_or("");
-    let _version = parts.next().unwrap_or("");
-
-    if !method.eq_ignore_ascii_case("CONNECT") || authority.is_empty() {
-        return Err(GatewayError::BadRequest(format!(
-            "expected CONNECT request, got '{request_line}'"
-        )));
-    }
-
-    let (bare_host, port) = parse_authority(authority)?;
-
-    let mut gateway_host: Option<String> = None;
-    let mut proxy_auth_identity: Option<ProxyCallerIdentity> = None;
-    for line in lines {
-        if line.is_empty() {
-            continue;
-        }
-        if let Some((name, val)) = line.split_once(':') {
-            let trimmed_name = name.trim();
-            let trimmed_val = val.trim();
-            if trimmed_name.eq_ignore_ascii_case("x-gateway-host") && !trimmed_val.is_empty() {
-                gateway_host = Some(trimmed_val.to_owned());
-            } else if trimmed_name.eq_ignore_ascii_case("proxy-authorization")
-                && let Some(identity) = extract_caller_identity_from_proxy_auth(trimmed_val)
-            {
-                proxy_auth_identity = Some(identity);
-            }
-        }
-    }
-
-    let mut caller_identity = proxy_auth_identity.unwrap_or(ProxyCallerIdentity {
-        host: "unknown".to_owned(),
-        launch_id: None,
-        hc_terminal: None,
-        agent_key: None,
-    });
-    if let Some(gw_host) = gateway_host {
-        caller_identity.host = gw_host;
-    }
-
-    Ok((
-        ConnectRequest {
-            bare_host,
-            port,
-            caller_identity,
-        },
-        leftover,
-    ))
-}
-
-fn find_double_crlf(buf: &[u8]) -> Option<usize> {
-    buf.windows(4)
-        .position(|w| w == b"\r\n\r\n")
-        .map(|pos| pos + 4)
-}
-
-fn parse_authority(authority: &str) -> Result<(String, u16), GatewayError> {
-    let trimmed = authority.trim();
-    if let Some(rest) = trimmed.strip_prefix('[') {
-        if let Some(end) = rest.find(']') {
-            let host = rest[..end].to_ascii_lowercase();
-            let after = &rest[end + 1..];
-            let port = if let Some(p) = after.strip_prefix(':') {
-                p.parse::<u16>()
-                    .map_err(|_| GatewayError::BadRequest(format!("invalid port in {authority}")))?
-            } else {
-                443
-            };
-            return Ok((host, port));
-        }
-        return Err(GatewayError::BadRequest(format!(
-            "invalid bracketed authority: {authority}"
-        )));
-    }
-
-    if let Some((h, p)) = trimmed.rsplit_once(':') {
-        let port = p
-            .parse::<u16>()
-            .map_err(|_| GatewayError::BadRequest(format!("invalid port in {authority}")))?;
-        Ok((h.to_ascii_lowercase(), port))
-    } else {
-        Ok((trimmed.to_ascii_lowercase(), 443))
-    }
-}
-
-struct InterceptContext {
-    state: Arc<ConnectProxyState>,
-    bare_host: String,
-    port: u16,
-    caller_identity: ProxyCallerIdentity,
-    client_alpn: Option<Vec<u8>>,
+pub(super) struct InterceptContext {
+    pub(super) state: Arc<ConnectProxyState>,
+    pub(super) bare_host: String,
+    pub(super) port: u16,
+    pub(super) caller_identity: ProxyCallerIdentity,
+    pub(super) client_alpn: Option<Vec<u8>>,
 }
 
 async fn connect_upstream_tcp(
@@ -434,7 +257,7 @@ async fn connect_upstream_tcp(
     }
 }
 
-async fn connect_upstream_tls(
+pub(super) async fn connect_upstream_tls(
     state: &ConnectProxyState,
     bare_host: &str,
     port: u16,
@@ -452,9 +275,9 @@ async fn connect_upstream_tls(
         .map_err(|err| GatewayError::Tls(format!("upstream TLS handshake failed: {err}")))
 }
 
-type ProxyResponse = Response<BoxBody<Bytes, hyper::Error>>;
+pub(super) type ProxyResponse = Response<BoxBody<Bytes, hyper::Error>>;
 
-fn error_response(status: StatusCode, msg: &str) -> ProxyResponse {
+pub(super) fn error_response(status: StatusCode, msg: &str) -> ProxyResponse {
     let body = Full::new(Bytes::from(msg.to_owned()))
         .map_err(|never| match never {})
         .boxed();
@@ -481,418 +304,7 @@ async fn proxy_intercepted_request(
     handle_http_request(req, ctx).await
 }
 
-fn is_websocket_upgrade(req: &Request<Incoming>) -> bool {
-    if req.method() != Method::GET {
-        return false;
-    }
-    let has_conn_upgrade = req
-        .headers()
-        .get_all(header::CONNECTION)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .any(|v| {
-            v.split(',')
-                .any(|tok| tok.trim().eq_ignore_ascii_case("upgrade"))
-        });
-    let has_ws_upgrade = req
-        .headers()
-        .get(header::UPGRADE)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.trim().eq_ignore_ascii_case("websocket"));
-    has_conn_upgrade && has_ws_upgrade
-}
-
-async fn handle_websocket_upgrade(
-    mut req: Request<Incoming>,
-    ctx: Arc<InterceptContext>,
-) -> ProxyResponse {
-    let started_at = Utc::now();
-    let path = req
-        .uri()
-        .path_and_query()
-        .map(|pq| pq.as_str().to_owned())
-        .unwrap_or_else(|| "/".to_owned());
-    let handshake_headers = header_map_to_hashmap(req.headers());
-
-    let upstream_tls = match connect_upstream_tls(
-        &ctx.state,
-        &ctx.bare_host,
-        ctx.port,
-        vec![b"http/1.1".to_vec()],
-    )
-    .await
-    {
-        Ok(s) => s,
-        Err(err) => return error_response(StatusCode::BAD_GATEWAY, &err.to_string()),
-    };
-
-    let (mut sender, conn) =
-        match hyper::client::conn::http1::handshake(TokioIo::new(upstream_tls)).await {
-            Ok(pair) => pair,
-            Err(err) => {
-                return error_response(
-                    StatusCode::BAD_GATEWAY,
-                    &format!("upstream WS handshake failed: {err}"),
-                );
-            }
-        };
-    tokio::spawn(async move {
-        if let Err(err) = conn.with_upgrades().await {
-            tracing::debug!(error = %err, "upstream WS http1 conn ended");
-        }
-    });
-
-    let mut up_builder = Request::builder()
-        .method(req.method().clone())
-        .uri(path.as_str())
-        .version(Version::HTTP_11);
-    for (name, val) in req.headers() {
-        // Strip Sec-WebSocket-Extensions so permessage-deflate is not negotiated and text frames stay readable.
-        if name
-            .as_str()
-            .eq_ignore_ascii_case("sec-websocket-extensions")
-        {
-            continue;
-        }
-        up_builder = up_builder.header(name, val);
-    }
-    let up_req = match up_builder.body(Empty::<Bytes>::new()) {
-        Ok(r) => r,
-        Err(err) => {
-            return error_response(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &format!("failed to build upstream WS request: {err}"),
-            );
-        }
-    };
-
-    let mut up_resp = match sender.send_request(up_req).await {
-        Ok(r) => r,
-        Err(err) => {
-            return error_response(
-                StatusCode::BAD_GATEWAY,
-                &format!("upstream WS request failed: {err}"),
-            );
-        }
-    };
-
-    if up_resp.status() != StatusCode::SWITCHING_PROTOCOLS {
-        let status = up_resp.status();
-        let headers = up_resp.headers().clone();
-        let body = up_resp.into_body().boxed();
-        let mut out = Response::new(body);
-        *out.status_mut() = status;
-        *out.headers_mut() = headers;
-        return out;
-    }
-
-    let mut client_resp_builder = Response::builder().status(StatusCode::SWITCHING_PROTOCOLS);
-    for (name, val) in up_resp.headers() {
-        client_resp_builder = client_resp_builder.header(name, val);
-    }
-    let client_resp = match client_resp_builder.body(
-        Empty::<Bytes>::new()
-            .map_err(|never| match never {})
-            .boxed(),
-    ) {
-        Ok(r) => r,
-        Err(err) => {
-            return error_response(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &format!("failed to build 101 response: {err}"),
-            );
-        }
-    };
-
-    let client_upgrade = hyper::upgrade::on(&mut req);
-    let upstream_upgrade = hyper::upgrade::on(&mut up_resp);
-    let ctx_ws = Arc::clone(&ctx);
-
-    ctx.state.lifecycle.spawn(async move {
-        let Ok(client_up) = client_upgrade.await else {
-            return;
-        };
-        let Ok(upstream_up) = upstream_upgrade.await else {
-            return;
-        };
-
-        let client_ws =
-            WebSocketStream::from_raw_socket(TokioIo::new(client_up), Role::Server, None).await;
-        let upstream_ws =
-            WebSocketStream::from_raw_socket(TokioIo::new(upstream_up), Role::Client, None).await;
-
-        relay_websocket_frames(
-            client_ws,
-            upstream_ws,
-            ctx_ws,
-            path,
-            handshake_headers,
-            started_at,
-        )
-        .await;
-    });
-
-    client_resp
-}
-
-async fn relay_websocket_frames<C, U>(
-    mut client_ws: WebSocketStream<C>,
-    mut upstream_ws: WebSocketStream<U>,
-    ctx: Arc<InterceptContext>,
-    path: String,
-    handshake_headers: HashMap<String, String>,
-    started_at: DateTime<Utc>,
-) where
-    C: AsyncRead + AsyncWrite + Unpin + Send,
-    U: AsyncRead + AsyncWrite + Unpin + Send,
-{
-    let mut turn = WsTurn::new(started_at);
-    let session = Arc::new(WsSession {
-        state: Arc::clone(&ctx.state),
-        caller: ctx.caller_identity.clone(),
-        host: ctx.bare_host.clone(),
-        path,
-        handshake_headers,
-    });
-
-    loop {
-        tokio::select! {
-            // The client connects again, to a process that stays.
-            () = ctx.state.lifecycle.closing(), if !turn.in_progress() => {
-                let _ = client_ws.close(None).await;
-                let _ = upstream_ws.close(None).await;
-                break;
-            }
-            msg_opt = client_ws.next() => {
-                let Some(Ok(msg)) = msg_opt else { break };
-                if let Message::Text(ref txt) = msg {
-                    turn.observe_client(txt.as_str(), Utc::now());
-                }
-                let is_close = matches!(msg, Message::Close(_));
-                if upstream_ws.send(msg).await.is_err() || is_close {
-                    break;
-                }
-            }
-            msg_opt = upstream_ws.next() => {
-                let Some(Ok(msg)) = msg_opt else { break };
-                let received_at = Utc::now();
-                let signal = match &msg {
-                    Message::Text(txt) => turn
-                        .observe_server(txt.as_str(), received_at)
-                        .map(|signal| (signal, txt.clone())),
-                    _ => None,
-                };
-                let is_close = matches!(msg, Message::Close(_));
-                let send_err = client_ws.send(msg).await.is_err();
-
-                if let Some((signal, text)) = signal {
-                    record_ws_turn(&session, &turn, text.as_str(), received_at);
-                    if signal == ServerSignal::Completed {
-                        turn = WsTurn::new(Utc::now());
-                    }
-                }
-
-                if send_err || is_close {
-                    break;
-                }
-            }
-        }
-    }
-}
-
-async fn handle_http_request(req: Request<Incoming>, ctx: Arc<InterceptContext>) -> ProxyResponse {
-    let started_at = Utc::now();
-    let method_str = req.method().as_str().to_owned();
-    let path = req
-        .uri()
-        .path_and_query()
-        .map_or_else(|| "/".to_owned(), |pq| pq.as_str().to_owned());
-    let req_headers_map = header_map_to_hashmap(req.headers());
-
-    let alpn = match ctx.client_alpn.as_deref() {
-        Some(b"h2") => vec![b"h2".to_vec(), b"http/1.1".to_vec()],
-        _ => vec![b"http/1.1".to_vec()],
-    };
-
-    let upstream_tls = match connect_upstream_tls(&ctx.state, &ctx.bare_host, ctx.port, alpn).await
-    {
-        Ok(s) => s,
-        Err(err) => return error_response(StatusCode::BAD_GATEWAY, &err.to_string()),
-    };
-
-    let negotiated_h2 = upstream_tls.get_ref().1.alpn_protocol() == Some(b"h2");
-
-    let (parts, req_incoming) = req.into_parts();
-    let capture = |headers: &HashMap<String, String>| {
-        if reads_bodies(&ctx.bare_host) {
-            let state = &ctx.state;
-            BodyCapture::new(headers, state.max_capture_bytes, &state.recording.captured)
-        } else {
-            BodyCapture::off()
-        }
-    };
-    let req_capture = capture(&req_headers_map);
-    let req_tee = TeeBody::new(req_incoming, Arc::clone(&req_capture), None);
-
-    let target_uri_str = if negotiated_h2 {
-        let authority = if ctx.port == 443 {
-            if ctx.bare_host.contains(':') {
-                format!("[{}]", ctx.bare_host)
-            } else {
-                ctx.bare_host.clone()
-            }
-        } else if ctx.bare_host.contains(':') {
-            format!("[{}]:{}", ctx.bare_host, ctx.port)
-        } else {
-            format!("{}:{}", ctx.bare_host, ctx.port)
-        };
-        let normalized_path = if path.starts_with('/') {
-            path.clone()
-        } else {
-            format!("/{path}")
-        };
-        format!("https://{authority}{normalized_path}")
-    } else {
-        path.clone()
-    };
-    let target_uri: http::Uri = match target_uri_str.parse() {
-        Ok(u) => u,
-        Err(err) => {
-            return error_response(
-                StatusCode::BAD_REQUEST,
-                &format!("invalid request URI '{target_uri_str}': {err}"),
-            );
-        }
-    };
-
-    let mut out_req = Request::new(req_tee);
-    *out_req.method_mut() = parts.method;
-    *out_req.uri_mut() = target_uri;
-    *out_req.version_mut() = if negotiated_h2 {
-        Version::HTTP_2
-    } else {
-        Version::HTTP_11
-    };
-
-    copy_filtered_request_headers(
-        &parts.headers,
-        out_req.headers_mut(),
-        negotiated_h2,
-        &ctx.bare_host,
-        ctx.port,
-    );
-
-    let upstream_resp = if negotiated_h2 {
-        match hyper::client::conn::http2::handshake(
-            TokioExecutor::new(),
-            TokioIo::new(upstream_tls),
-        )
-        .await
-        {
-            Ok((mut sender, conn)) => {
-                tokio::spawn(async move {
-                    if let Err(err) = conn.await {
-                        tracing::debug!(error = %err, "upstream h2 conn ended");
-                    }
-                });
-                sender.send_request(out_req).await
-            }
-            Err(err) => {
-                return error_response(
-                    StatusCode::BAD_GATEWAY,
-                    &format!("upstream h2 handshake failed: {err}"),
-                );
-            }
-        }
-    } else {
-        match hyper::client::conn::http1::handshake(TokioIo::new(upstream_tls)).await {
-            Ok((mut sender, conn)) => {
-                tokio::spawn(async move {
-                    if let Err(err) = conn.await {
-                        tracing::debug!(error = %err, "upstream h1 conn ended");
-                    }
-                });
-                sender.send_request(out_req).await
-            }
-            Err(err) => {
-                return error_response(
-                    StatusCode::BAD_GATEWAY,
-                    &format!("upstream h1 handshake failed: {err}"),
-                );
-            }
-        }
-    };
-
-    let resp = match upstream_resp {
-        Ok(r) => r,
-        Err(err) => {
-            return error_response(
-                StatusCode::BAD_GATEWAY,
-                &format!("upstream request failed: {err}"),
-            );
-        }
-    };
-
-    let status = resp.status();
-    let resp_headers = resp.headers().clone();
-    let resp_headers_map = header_map_to_hashmap(&resp_headers);
-
-    let resp_capture = capture(&resp_headers_map);
-    let client_h2 = ctx.client_alpn.as_deref() == Some(b"h2");
-
-    let on_complete = Box::new(move |response: Captured| {
-        let ended_at = Utc::now();
-        let request = finish_request(&ctx.state, &req_capture, &response);
-
-        let lifecycle = ctx.state.lifecycle.clone();
-        lifecycle.spawn(async move {
-            let parsing = Arc::clone(&ctx);
-            let parse = move || {
-                let mut parsed = parse_http_exchange(&HttpExchange {
-                    host: &parsing.bare_host,
-                    method: &method_str,
-                    path: &path,
-                    status_code: status.as_u16(),
-                    request_headers: &req_headers_map,
-                    response_headers: &resp_headers_map,
-                    request_body: &request.bytes,
-                    response_body: &response.bytes,
-                    caller_host: &parsing.caller_identity.host,
-                    started_at,
-                    ended_at,
-                });
-                response.set_ttft(&mut parsed, started_at);
-                parsed
-            };
-            record(&ctx.state, &ctx.caller_identity, parse).await;
-        });
-    });
-
-    let resp_tee = TeeBody::new(resp.into_body(), resp_capture, Some(on_complete));
-
-    let mut client_resp = Response::new(resp_tee.boxed());
-    *client_resp.status_mut() = status;
-    copy_filtered_response_headers(&resp_headers, client_resp.headers_mut(), client_h2);
-    client_resp
-}
-
-fn copy_filtered_response_headers(src: &HeaderMap, dst: &mut HeaderMap, client_h2: bool) {
-    for (name, val) in src {
-        let lower = name.as_str().to_ascii_lowercase();
-        if matches!(
-            lower.as_str(),
-            "connection" | "keep-alive" | "transfer-encoding" | "proxy-connection"
-        ) {
-            continue;
-        }
-        if client_h2 && lower == "upgrade" {
-            continue;
-        }
-        dst.append(name.clone(), val.clone());
-    }
-}
-
-fn header_map_to_hashmap(headers: &HeaderMap) -> HashMap<String, String> {
+pub(super) fn header_map_to_hashmap(headers: &HeaderMap) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for (name, val) in headers {
         if let Ok(s) = val.to_str() {

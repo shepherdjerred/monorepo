@@ -3,9 +3,12 @@
 use super::test_support::*;
 use super::*;
 use crate::lifecycle::DRAIN_LIMIT;
+use futures_util::{SinkExt, StreamExt};
 use std::time::{Duration, Instant};
-use tokio_tungstenite::client_async_tls_with_config;
+use tokio::io::AsyncReadExt;
+use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+use tokio_tungstenite::{WebSocketStream, client_async_tls_with_config};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

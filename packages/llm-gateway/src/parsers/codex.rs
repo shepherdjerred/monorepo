@@ -1,7 +1,7 @@
+use crate::parsers::responses::{ResponsesHttpSpec, parse_responses_http};
 use crate::parsers::{
     HttpExchange, ParsedExchange, SubscriptionTurnInput, WsDirection, WsExchange,
-    build_subscription_turn, header_ci, is_sse_response, parse_json_or_null, parse_sse_json_events,
-    parse_timestamp_value, sse_events_to_json_array, strip_query,
+    build_subscription_turn, header_ci, parse_timestamp_value, strip_query,
 };
 use crate::types::{NormalizedUsage, Provider, QuotaSnapshot, QuotaWindow};
 use chrono::{DateTime, Utc};
@@ -108,88 +108,29 @@ pub fn parse_http(exchange: &HttpExchange<'_>) -> ParsedExchange {
         return parsed;
     }
 
-    let req_bytes = exchange.request_body;
-    let req_json = parse_json_or_null(req_bytes);
-    let req_model = req_json
-        .get("model")
-        .and_then(|v| v.as_str())
-        .map(str::to_owned);
-
-    let resp_bytes = exchange.response_body;
-    let mut response_model: Option<String> = None;
-    let mut usage = NormalizedUsage::default();
-
-    let resp_json = if is_sse_response(exchange.response_headers, resp_bytes) {
-        let events = parse_sse_json_events(resp_bytes);
-        for (ev_name, payload) in &events {
-            let kind = payload
-                .get("type")
-                .and_then(|v| v.as_str())
-                .or(ev_name.as_deref());
-            match kind {
-                Some("codex.rate_limits" | "rate_limits.updated") => {
-                    if let Some(q) =
-                        parse_codex_rate_limits(payload, exchange.caller_host, exchange.ended_at)
-                    {
-                        parsed.quotas.push(q);
-                    }
-                }
-                Some(
-                    "response.completed"
-                    | "response.done"
-                    | "response.incomplete"
-                    | "response.failed",
-                ) => {
-                    if let Some(resp) = payload.get("response") {
-                        if let Some(m) = resp.get("model").and_then(|v| v.as_str()) {
-                            response_model = Some(m.to_owned());
-                        }
-                        if let Some(u) = resp.get("usage") {
-                            usage = extract_responses_usage(u, resp);
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-        sse_events_to_json_array(events)
-    } else {
-        let json = parse_json_or_null(resp_bytes);
-        if let Some(m) = json.get("model").and_then(|v| v.as_str()) {
-            response_model = Some(m.to_owned());
-        }
-        if let Some(u) = json.get("usage") {
-            usage = extract_responses_usage(u, &json);
-        }
-        json
-    };
-
     let session_id = header_ci(exchange.request_headers, "thread-id")
         .or_else(|| header_ci(exchange.request_headers, "session-id"))
         .map(str::to_owned);
 
-    let model = req_model
-        .or_else(|| response_model.clone())
-        .unwrap_or_else(|| "unknown".to_owned());
-
-    parsed.turn = Some(build_subscription_turn(SubscriptionTurnInput {
-        provider: Provider::Openai,
-        caller_name: SOURCE_CLI,
-        caller_host: exchange.caller_host,
-        session_id,
-        model,
-        response_model,
-        operation: "responses",
-        endpoint: path,
-        status_code: exchange.status_code,
-        usage,
-        request_headers: exchange.request_headers,
-        response_headers: exchange.response_headers,
-        request_body: req_json,
-        response_body: resp_json,
-        started_at: exchange.started_at,
-        ended_at: exchange.ended_at,
-    }));
+    parsed.turn = Some(parse_responses_http(
+        exchange,
+        ResponsesHttpSpec {
+            provider: Provider::Openai,
+            source_cli: SOURCE_CLI,
+            endpoint: path,
+            session_id,
+            include_incomplete_and_failed: true,
+        },
+        extract_responses_usage,
+        |kind, payload| {
+            if matches!(kind, Some("codex.rate_limits" | "rate_limits.updated"))
+                && let Some(q) =
+                    parse_codex_rate_limits(payload, exchange.caller_host, exchange.ended_at)
+            {
+                parsed.quotas.push(q);
+            }
+        },
+    ));
 
     parsed
 }

@@ -1,7 +1,7 @@
+use crate::parsers::responses::{ResponsesHttpSpec, parse_responses_http};
 use crate::parsers::{
-    HttpExchange, ParsedExchange, SubscriptionTurnInput, build_subscription_turn,
-    codex::extract_responses_usage, header_ci, is_sse_response, parse_json_or_null,
-    parse_sse_json_events, parse_timestamp_str, sse_events_to_json_array, strip_query,
+    HttpExchange, ParsedExchange, codex::extract_responses_usage, header_ci, parse_json_or_null,
+    parse_timestamp_str, strip_query,
 };
 use crate::types::{
     GROK_USAGE_SOURCE_CLI, GatewayError, NormalizedUsage, Provider, QuotaSnapshot, QuotaWindow,
@@ -57,73 +57,22 @@ pub fn parse_http(exchange: &HttpExchange<'_>) -> ParsedExchange {
     }
 
     if exchange.method.eq_ignore_ascii_case("POST") && path == "/v1/responses" {
-        let req_bytes = exchange.request_body;
-        let req_json = parse_json_or_null(req_bytes);
-        let req_model = req_json
-            .get("model")
-            .and_then(|v| v.as_str())
-            .map(str::to_owned);
-
-        let resp_bytes = exchange.response_body;
-        let mut response_model: Option<String> = None;
-        let mut usage = NormalizedUsage::default();
-
-        let resp_json = if is_sse_response(exchange.response_headers, resp_bytes) {
-            let events = parse_sse_json_events(resp_bytes);
-            for (ev_name, payload) in &events {
-                let kind = payload
-                    .get("type")
-                    .and_then(|v| v.as_str())
-                    .or(ev_name.as_deref());
-                if matches!(kind, Some("response.completed" | "response.done"))
-                    && let Some(resp) = payload.get("response")
-                {
-                    if let Some(m) = resp.get("model").and_then(|v| v.as_str()) {
-                        response_model = Some(m.to_owned());
-                    }
-                    if let Some(u) = resp.get("usage") {
-                        usage = extract_grok_usage(u, resp);
-                    }
-                }
-            }
-            sse_events_to_json_array(events)
-        } else {
-            let json = parse_json_or_null(resp_bytes);
-            if let Some(m) = json.get("model").and_then(|v| v.as_str()) {
-                response_model = Some(m.to_owned());
-            }
-            if let Some(u) = json.get("usage") {
-                usage = extract_grok_usage(u, &json);
-            }
-            json
-        };
-
         let session_id = header_ci(exchange.request_headers, "x-grok-session-id")
             .or_else(|| header_ci(exchange.request_headers, "x-session-id"))
             .map(str::to_owned);
 
-        let model = req_model
-            .or_else(|| response_model.clone())
-            .unwrap_or_else(|| "unknown".to_owned());
-
-        parsed.turn = Some(build_subscription_turn(SubscriptionTurnInput {
-            provider: Provider::Xai,
-            caller_name: SOURCE_CLI,
-            caller_host: exchange.caller_host,
-            session_id,
-            model,
-            response_model,
-            operation: "responses",
-            endpoint: path,
-            status_code: exchange.status_code,
-            usage,
-            request_headers: exchange.request_headers,
-            response_headers: exchange.response_headers,
-            request_body: req_json,
-            response_body: resp_json,
-            started_at: exchange.started_at,
-            ended_at: exchange.ended_at,
-        }));
+        parsed.turn = Some(parse_responses_http(
+            exchange,
+            ResponsesHttpSpec {
+                provider: Provider::Xai,
+                source_cli: SOURCE_CLI,
+                endpoint: path,
+                session_id,
+                include_incomplete_and_failed: false,
+            },
+            extract_grok_usage,
+            |_, _| {},
+        ));
     }
 
     parsed
