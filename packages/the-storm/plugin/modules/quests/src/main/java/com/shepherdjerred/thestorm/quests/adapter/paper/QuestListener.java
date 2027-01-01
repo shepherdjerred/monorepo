@@ -8,7 +8,6 @@ import com.shepherdjerred.thestorm.quests.domain.engine.CraftCount;
 import com.shepherdjerred.thestorm.quests.domain.engine.KillCredit;
 import com.shepherdjerred.thestorm.quests.domain.engine.PartyActivity;
 import com.shepherdjerred.thestorm.quests.domain.engine.PickupCredit;
-import com.shepherdjerred.thestorm.quests.domain.engine.PlacedBlocks;
 import com.shepherdjerred.thestorm.quests.domain.engine.QuestEvent;
 import java.time.InstantSource;
 import java.util.ArrayList;
@@ -17,8 +16,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
-import org.bukkit.Location;
-import org.bukkit.block.Block;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -46,9 +43,6 @@ import org.bukkit.inventory.ItemStack;
  */
 final class QuestListener implements Listener {
 
-  /** How many player-placed blocks are remembered so breaking them does not count. */
-  static final int PLACED_MEMORY = 4096;
-
   record Wiring(
       QuestService service,
       QuestContent content,
@@ -67,10 +61,10 @@ final class QuestListener implements Listener {
   private final InstantSource time;
   private final GameMetrics.Counter events;
   private final ComponentLogger logger;
-  private final PlacedBlocks placed = new PlacedBlocks(PLACED_MEMORY);
+  private final PlacedBlockEvents placed;
   private final PartyActivity activity = new PartyActivity();
 
-  QuestListener(Wiring wiring) {
+  QuestListener(Wiring wiring, PlacedBlockEvents placed) {
     this.service = wiring.service();
     this.content = wiring.content();
     this.sidebars = wiring.sidebars();
@@ -79,6 +73,7 @@ final class QuestListener implements Listener {
     this.time = wiring.time();
     this.events = wiring.events();
     this.logger = wiring.logger();
+    this.placed = placed;
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -215,27 +210,35 @@ final class QuestListener implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onBreak(BlockBreakEvent event) {
-    if (!presence.takesPart(event.getPlayer())) {
-      return;
+    var player = event.getPlayer();
+    var block = event.getBlock();
+    var eligible = presence.takesPart(player);
+    if (eligible) {
+      activity.acted(player.getUniqueId(), time.instant());
     }
-    count("mined", event.getPlayer(), "credited");
-    activity.acted(event.getPlayer().getUniqueId(), time.instant());
-    if (placed.broken(position(event.getBlock()))) {
-      service.event(
-          event.getPlayer().getUniqueId(),
-          new QuestEvent.Mined(event.getBlock().getType().name()),
-          List.of());
-    }
+    var material = block.getType().name();
+    var world = block.getWorld().getName();
+    var id = player.getUniqueId();
+    placed.broken(
+        block,
+        eligible,
+        mined -> {
+          events.increment("mined", world, mined ? "credited" : "rejected_placed");
+          if (mined) {
+            service.event(id, new QuestEvent.Mined(material), List.of());
+          }
+        });
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onPlace(BlockPlaceEvent event) {
-    if (!presence.takesPart(event.getPlayer())) {
+    var eligible = presence.takesPart(event.getPlayer());
+    placed.placed(event, eligible);
+    if (!eligible) {
       return;
     }
     count("placed", event.getPlayer(), "credited");
     activity.acted(event.getPlayer().getUniqueId(), time.instant());
-    placed.placed(position(event.getBlockPlaced()));
     service.event(
         event.getPlayer().getUniqueId(),
         new QuestEvent.Placed(event.getBlockPlaced().getType().name()),
@@ -288,11 +291,5 @@ final class QuestListener implements Listener {
       }
     }
     return room;
-  }
-
-  private static PlacedBlocks.Position position(Block block) {
-    Location at = block.getLocation();
-    return new PlacedBlocks.Position(
-        block.getWorld().getKey().asString(), at.getBlockX(), at.getBlockY(), at.getBlockZ());
   }
 }

@@ -282,23 +282,4 @@ final class RulesTest {
     assertThat(CraftCount.of(true, 1, List.of(), 64)).isZero();
     assertThat(CraftCount.of(true, 4, List.of(3), 0)).isZero();
   }
-
-  @Test
-  void placedBlocksDoNotCountWhenBroken() {
-    var placed = new PlacedBlocks(2);
-    var a = new PlacedBlocks.Position("w", 0, 64, 0);
-    var b = new PlacedBlocks.Position("w", 1, 64, 0);
-    var c = new PlacedBlocks.Position("w", 2, 64, 0);
-    assertThat(placed.broken(a)).isTrue();
-    placed.placed(a);
-    assertThat(placed.broken(a)).isFalse();
-    assertThat(placed.broken(a)).isTrue();
-    placed.placed(a);
-    placed.placed(b);
-    placed.placed(c);
-    // Only the two most recent are remembered.
-    assertThat(placed.broken(a)).isTrue();
-    assertThat(placed.broken(c)).isFalse();
-    assertThatThrownBy(() -> new PlacedBlocks(0)).isInstanceOf(IllegalArgumentException.class);
-  }
 }

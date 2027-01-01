@@ -100,6 +100,7 @@ final class QuestServiceTest {
         new QuestsConfig.Budget(25, 100),
         new QuestsConfig.Party(24, 60),
         new QuestsConfig.BoardSettings("board", 1, 0),
+        new QuestsConfig.PlacedBlockSettings(4096, 2_592_000),
         40,
         300,
         8,
@@ -193,7 +194,6 @@ final class QuestServiceTest {
     pending.complete(PlayerQuests.empty(ALICE));
     joining.join();
     assertThat(service.state(ALICE)).isEmpty();
-
     world.join(ALICE);
     service.join(ALICE).join();
     assertThat(state(ALICE).discoveries()).containsEntry("old-iron", WEDNESDAY);

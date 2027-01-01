@@ -83,7 +83,7 @@ final class QuestsMigrationTest {
                           .orderBy(field("installed_rank"))
                           .fetch(field("version", String.class)))
                   .join())
-          .containsExactly("1", "2", "3", "4");
+          .containsExactly("1", "2", "3", "4", "5");
     }
   }
 }

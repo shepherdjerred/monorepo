@@ -45,12 +45,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.simulate.entity.PlayerSimulation;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
-/**
- * The Paper side on MockBukkit: players load their quests on join, NPC dialogue and actions accept
- * and hand in, listeners turn kills, mining and movement into progress with party credit, markers
- * follow, and {@code /quests} works. Dialogs and the scoreboard sidebar use Paper APIs MockBukkit
- * lacks; those require real-server acceptance.
- */
+/** MockBukkit coverage for quest gameplay, NPC interactions and commands. */
 final class QuestsPaperTest {
 
   @TempDir Path directory;
@@ -379,15 +374,25 @@ final class QuestsPaperTest {
   }
 
   @Test
-  void placedBlocksDoNotCountAsMined() throws InterruptedException {
+  void onlyUntrackedBlocksInOrdinaryWorldsCountAsMined() throws InterruptedException {
     var alice = join("alice");
     plugin().service().accept(alice.getUniqueId(), "dig", "captain");
     await("dig accepted", () -> state(alice).active("dig").isPresent());
     var at = new Location(world, 5, 64, 5);
     new PlayerSimulation(alice).simulateBlockPlace(Material.STONE, at);
     new PlayerSimulation(alice).simulateBlockBreak(at.getBlock());
+    var borrowed = server.addSimpleWorld("borrowed");
+    plugin().sealed.seal(borrowed);
+    var excluded = new Location(borrowed, 5, 64, 5);
+    alice.teleport(excluded);
+    excluded.getBlock().setType(Material.STONE);
+    new PlayerSimulation(alice).simulateBlockBreak(excluded.getBlock());
+    // Drain any quest writes from both excluded breaks before checking the active quest.
+    var _ = plugin().service().top().join();
+    server.getScheduler().performOneTick();
     assertThat(state(alice).active("dig")).isPresent();
-    var natural = new Location(world, 6, 64, 5);
+    var natural = new Location(server.addSimpleWorld("ordinary"), 6, 64, 5);
+    alice.teleport(natural);
     natural.getBlock().setType(Material.STONE);
     new PlayerSimulation(alice).simulateBlockBreak(natural.getBlock());
     await("dig completed", () -> state(alice).completion("dig").isPresent());
