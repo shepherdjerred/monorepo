@@ -12,6 +12,7 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.Orientable;
 import org.bukkit.entity.Entity;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.BoundingBox;
 
 /** Survival worlds that have successfully arrived at a particular Nether portal. */
 final class NetherPortalLinks {
@@ -54,12 +55,19 @@ final class NetherPortalLinks {
     for (int x = floor(bounds.getMinX()); x <= floor(bounds.getMaxX()); x++) {
       for (int z = floor(bounds.getMinZ()); z <= floor(bounds.getMaxZ()); z++) {
         if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
-        for (int y = floor(bounds.getMinY()); y <= floor(bounds.getMaxY()); y++) {
-          if (y < world.getMinHeight() || y >= world.getMaxHeight()) continue;
-          var block = world.getBlockAt(x, y, z);
-          if (block.getType() == Material.NETHER_PORTAL) return Optional.of(anchor(block));
-        }
+        var portal = portalInColumn(world, x, z, bounds);
+        if (portal.isPresent()) return portal;
       }
+    }
+    return Optional.empty();
+  }
+
+  private static Optional<Block> portalInColumn(World world, int x, int z, BoundingBox bounds) {
+    var bottom = Math.max(world.getMinHeight(), floor(bounds.getMinY()));
+    var top = Math.min(world.getMaxHeight() - 1, floor(bounds.getMaxY()));
+    for (int y = bottom; y <= top; y++) {
+      var block = world.getBlockAt(x, y, z);
+      if (block.getType() == Material.NETHER_PORTAL) return Optional.of(anchor(block));
     }
     return Optional.empty();
   }
