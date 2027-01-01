@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skylands.adapter.paper;
 
+import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsConfig;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -10,7 +11,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
-import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.plugin.Plugin;
 
 /** Startup lifecycle for the skylands world, which this module alone creates and loads. */
@@ -18,21 +18,24 @@ public final class SkylandsWorlds {
 
   private SkylandsWorlds() {}
 
+  /** A world that loaded, and what stands where in it when its format knows. */
+  public record Opened(World world, Optional<SkylandsPlaces> places) {}
+
   /**
    * Creates or loads the world, or leaves it absent. A fault in this one world must not stop the
    * server, so it is logged and the world stays closed until the next start.
    *
    * @param terrain prepares the generator; its faults count as the world's
    */
-  public static Optional<World> open(
+  public static Optional<Opened> open(
       Plugin plugin, SkylandsConfig config, Supplier<SkylandsTerrain> terrain) {
     // Runs here and now. The future only catches what the work throws, whatever it is.
     return CompletableFuture.supplyAsync(() -> install(plugin, config, terrain), Runnable::run)
-        .handle((world, fault) -> {
-          if (fault == null) return Optional.of(world);
+        .handle((opened, fault) -> {
+          if (fault == null) return Optional.of(opened);
           plugin.getComponentLogger().error("Skylands stays closed: it could not be loaded", fault);
           unload(plugin.getServer(), config.world());
-          return Optional.<World>empty();
+          return Optional.<Opened>empty();
         })
         .getNow(Optional.empty());
   }
@@ -50,7 +53,7 @@ public final class SkylandsWorlds {
    * saved generation identity first. Nothing else (Multiverse or bukkit.yml) may load this world
    * before the module.
    */
-  private static World install(
+  private static Opened install(
       Plugin plugin, SkylandsConfig config, Supplier<SkylandsTerrain> source) {
     var server = plugin.getServer();
     if (!server.isPrimaryThread()) {
@@ -67,12 +70,13 @@ public final class SkylandsWorlds {
     }
     // The terrain registers its structure policy before WorldCreator can generate chunks.
     var terrain = source.get();
-    var world = create(server, config, terrain.generator());
+    var world = create(server, config, terrain);
     placeSpawn(world, terrain.spawn().apply(world));
-    return world;
+    return new Opened(world, terrain.places());
   }
 
-  private static World create(Server server, SkylandsConfig config, ChunkGenerator generator) {
+  private static World create(Server server, SkylandsConfig config, SkylandsTerrain terrain) {
+    var generator = terrain.generator();
     var key = NamespacedKey.minecraft(config.world());
     var world =
         server.createWorld(
@@ -80,7 +84,7 @@ public final class SkylandsWorlds {
                 .environment(World.Environment.NORMAL)
                 .seed(config.seed())
                 .generator(generator)
-                .generateStructures(true));
+                .generateStructures(terrain.vanillaStructures()));
     if (world == null) {
       throw new IllegalStateException("Paper could not create or load the skylands world " + key);
     }

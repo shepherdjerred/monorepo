@@ -1,7 +1,11 @@
 package com.shepherdjerred.thestorm.skylands.adapter.paper;
 
+import com.shepherdjerred.thestorm.skylands.adapter.paper.isles.IslesGenerator;
+import com.shepherdjerred.thestorm.skylands.app.IslesPlaces;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsAssets;
+import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsConfig;
+import java.util.Optional;
 import java.util.function.Function;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -13,8 +17,14 @@ import org.bukkit.plugin.Plugin;
  *
  * @param generator makes the world's chunks
  * @param spawn the arrival in a world this generator made
+ * @param vanillaStructures whether Paper adds its own structures, such as mineshafts
+ * @param places what stands where, for a format that knows
  */
-public record SkylandsTerrain(ChunkGenerator generator, Function<World, Location> spawn) {
+public record SkylandsTerrain(
+    ChunkGenerator generator,
+    Function<World, Location> spawn,
+    boolean vanillaStructures,
+    Optional<SkylandsPlaces> places) {
 
   /** Prepares the terrain {@code config} names. Must run before the world is created. */
   public static SkylandsTerrain of(Plugin plugin, SkylandsConfig config, SkylandsAssets assets) {
@@ -22,11 +32,13 @@ public record SkylandsTerrain(ChunkGenerator generator, Function<World, Location
       case LAYERED -> {
         var generator =
             LayeredSkylandsGenerator.create(plugin, config.world(), config.seed(), assets);
-        yield new SkylandsTerrain(generator, generator::spawnLocation);
+        yield new SkylandsTerrain(generator, generator::spawnLocation, true, Optional.empty());
       }
-      // IslesGenerator.create(plugin, config.seed()) and its spawn(World) go here.
-      case ISLES ->
-          throw new IllegalStateException("this build has no generator for " + config.format());
+      case ISLES -> {
+        var generator = IslesGenerator.create(plugin, config.seed());
+        var places = IslesPlaces.of(generator.isles());
+        yield new SkylandsTerrain(generator, generator::spawn, false, Optional.of(places));
+      }
     };
   }
 }

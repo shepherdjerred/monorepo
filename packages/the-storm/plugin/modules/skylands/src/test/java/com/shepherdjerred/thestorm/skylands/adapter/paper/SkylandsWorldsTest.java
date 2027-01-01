@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.skylands.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsConfig;
+import java.util.Optional;
 import org.bukkit.generator.ChunkGenerator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,7 +50,9 @@ final class SkylandsWorldsTest {
             new ChunkGenerator() {},
             world -> {
               throw new IllegalStateException("no arrival in " + world.getName());
-            });
+            },
+            false,
+            Optional.empty());
 
     assertThat(SkylandsWorlds.open(plugin, CONFIG, () -> terrain)).isEmpty();
     assertThat(server.getWorld("skylands")).isNull();
