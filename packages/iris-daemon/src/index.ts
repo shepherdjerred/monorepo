@@ -5,6 +5,7 @@ import { PhotonBridge } from "#src/channels/photon/photon-bridge.ts";
 import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
 import { ApprovalBroker } from "#src/node/approval-broker.ts";
 import { createPermissionVault } from "#src/node/permissions/vault-client.ts";
+import { updateGuardInBackground } from "#src/guard/update.ts";
 import { guardSandbox } from "#src/node/sandbox/escape-check.ts";
 import { LocalJobsSeatbeltTarget } from "#src/node/seatbelt-target.ts";
 import { createIrisApp } from "#src/server/app.ts";
@@ -56,6 +57,7 @@ async function main(): Promise<void> {
     },
   });
   await broker.start();
+  const guardUpdate = updateGuardInBackground(config, broker.permissions);
   const sandboxGuard = guardSandbox({ config, store, target });
 
   const photonBridge = new PhotonBridge({ config, store, runner, broker });
@@ -104,7 +106,7 @@ async function main(): Promise<void> {
     void shutdown();
   });
 
-  await sandboxGuard;
+  await Promise.all([sandboxGuard, guardUpdate]);
 }
 
 await main();

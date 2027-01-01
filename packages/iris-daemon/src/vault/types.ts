@@ -204,6 +204,9 @@ export type VaultPaths = {
   readonly webSocketPath: string;
   readonly requestSocketPath: string;
   readonly fillSocketPath: string;
+  /** The guard's way in. Only its own user can open it. */
+  readonly guardSocketPath: string;
+  readonly guardStateDir: string;
 };
 
 export function defaultVaultPaths(
@@ -221,5 +224,7 @@ export function defaultVaultPaths(
     webSocketPath: path.join(runDir, "web.sock"),
     requestSocketPath: path.join(runDir, "request.sock"),
     fillSocketPath: path.join(runDir, "fill.sock"),
+    guardSocketPath: path.join(runDir, "guard.sock"),
+    guardStateDir: "/private/var/lib/iris-guard",
   };
 }

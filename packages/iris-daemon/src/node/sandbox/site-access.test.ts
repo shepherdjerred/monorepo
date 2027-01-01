@@ -60,6 +60,7 @@ async function setUp() {
       isAutonomous: false,
       permissions: broker.permissions,
       gates: {},
+      guard: null,
       context: {
         workspaceDir: "/",
         extraAllowedRoots: [],

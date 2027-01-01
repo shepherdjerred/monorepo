@@ -1,4 +1,4 @@
-import { chmod, chown, mkdir, rm } from "node:fs/promises";
+import { chmod, chown, mkdir, rm, stat } from "node:fs/promises";
 import { ensureFileToken, ensureMasterKey } from "./crypto.ts";
 import { createVaultWebApp } from "./routes-api.ts";
 import {
@@ -67,6 +67,17 @@ function irisOrigins(rpID: string, irisUrl: string): string[] {
   return [...new Set([`https://${rpID}`, new URL(irisUrl).origin])];
 }
 
+/** The user the guard runs as, or null while it isn't installed. */
+async function findGuardUid(stateDir: string): Promise<number | null> {
+  if (process.getuid?.() !== 0) return null;
+  try {
+    const { uid } = await stat(stateDir);
+    return uid === 0 ? null : uid;
+  } catch {
+    return null;
+  }
+}
+
 export async function startVaultServer(
   options: VaultServerOptions = {},
 ): Promise<RunningVaultServer> {
@@ -116,6 +127,7 @@ export async function startVaultServer(
     rm(paths.webSocketPath, { force: true }),
     rm(paths.requestSocketPath, { force: true }),
     rm(paths.fillSocketPath, { force: true }),
+    rm(paths.guardSocketPath, { force: true }),
   ]);
 
   const webServer = Bun.serve({
@@ -132,6 +144,18 @@ export async function startVaultServer(
       return requestApp.fetch(req);
     },
   });
+  const guardUid = await findGuardUid(paths.guardStateDir);
+  const guardServer =
+    guardUid === null
+      ? null
+      : Bun.serve({
+          unix: paths.guardSocketPath,
+          fetch: (req) => requestApp.fetch(req),
+        });
+  if (guardUid !== null) {
+    await chmod(paths.guardSocketPath, 0o600);
+    await chown(paths.guardSocketPath, guardUid, 0);
+  }
   const fillServer = Bun.serve({
     unix: paths.fillSocketPath,
     fetch: (req, srv) => {
@@ -166,12 +190,14 @@ export async function startVaultServer(
         webServer.stop(true),
         requestServer.stop(true),
         fillServer.stop(true),
+        guardServer?.stop(true),
       ]);
       store.close();
       await Promise.all([
         rm(paths.webSocketPath, { force: true }),
         rm(paths.requestSocketPath, { force: true }),
         rm(paths.fillSocketPath, { force: true }),
+        rm(paths.guardSocketPath, { force: true }),
       ]);
     },
   };

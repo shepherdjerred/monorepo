@@ -15,6 +15,8 @@ import { z } from "zod";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
 
 const REQUEST_TIMEOUT_MS = 5000;
+/** Copying and unpacking a few hundred megabytes. */
+const INSTALL_TIMEOUT_MS = 2 * 60 * 1000;
 const WAIT_TIMEOUT_MS = 10 * 60 * 1000;
 
 /**
@@ -41,6 +43,16 @@ export type PermissionVault = {
   readonly checkCovered: (
     input: Pick<CreateTaskInput, "chatId" | "items">,
   ) => Promise<boolean[]>;
+  /** The installed guard's SHA-256, or null when there is none. */
+  readonly readGuardVersion: () => Promise<string | null>;
+  /** Installs a guard release whose SHA-256 was just approved. */
+  readonly installGuard: (input: GuardReleaseInput) => Promise<void>;
+};
+
+export type GuardReleaseInput = {
+  readonly chatId: string;
+  readonly sha256: string;
+  readonly path: string;
 };
 
 export type VaultSend = (
@@ -69,6 +81,7 @@ const PermissionsReplySchema = z.object({
   permissions: z.array(PermissionSchema),
 });
 const CoveredReplySchema = z.object({ covered: z.array(z.boolean()) });
+const GuardReplySchema = z.object({ sha256: z.string().nullable() });
 const DoneReplySchema = z.object({ ok: z.literal(true) });
 const VaultErrorSchema = z.object({ error: z.string().min(1) });
 
@@ -177,6 +190,16 @@ export function createPermissionVault(
         { body: input },
       );
       return covered;
+    },
+    readGuardVersion: async () => {
+      const { sha256 } = await call("/guard", GuardReplySchema);
+      return sha256;
+    },
+    installGuard: async (input) => {
+      await call("/guard", DoneReplySchema, {
+        body: input,
+        timeoutMs: INSTALL_TIMEOUT_MS,
+      });
     },
   };
 }

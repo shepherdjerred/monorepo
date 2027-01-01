@@ -336,6 +336,11 @@
       "source": "packages/iris-daemon/scripts/install-iris-vault.sh",
       "disposition": "retain",
       "reason": "Root-only macOS LaunchDaemon installer runs via sudo on jobs where root has no Bun runtime; drives system install, chown, launchctl, and tailscale directly."
+    },
+    {
+      "source": "packages/iris-daemon/scripts/install-iris-guard.sh",
+      "disposition": "retain",
+      "reason": "Root-only macOS LaunchDaemon installer runs via sudo on jobs where root has no Bun runtime; creates the guard's user and moves credentials with dscl, chown and launchctl directly."
     }
   ]
 }

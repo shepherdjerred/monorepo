@@ -127,6 +127,7 @@ async function verifySignedAppBundle(
 /** The commands Iris's shell can run that talk to the daemon. */
 export const SIGNED_CLI_NAMES = [
   "iris-approve",
+  "iris-guard",
   "iris-cred",
   "iris-send",
   "iris-ask",

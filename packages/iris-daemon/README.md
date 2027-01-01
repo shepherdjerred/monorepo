@@ -39,6 +39,31 @@ home network and this Mac's own sites never do. Once lasts for one command.
 Known limits: a command can send anything it can read to the public internet, and
 `<(...)` fails with Apple's own tools.
 
+## The guard holds the other credentials
+
+`iris-guard` (`src/guard/`) runs as its own macOS user, `_irisguard`, and holds
+the Minecraft, Discord, forum and Home Assistant credentials. Iris's daemon sends
+it a command; the guard judges it with the same gates and asks the vault itself
+whether it was approved. So even code that gets out of the sandbox can't read
+those credentials or approve its own commands.
+
+It runs only the subcommands in `src/guard/policy.ts`. Never add one that loads
+code or a scene from a path, such as `mc playtest`: a file Iris wrote would run
+with the guard's credentials. Each command runs in an empty folder, and the daemon
+saves what it downloads.
+
+Until the guard is installed, Iris runs these tools itself with its own copy.
+
+| Task                   | Command on `jobs`                                                       |
+| ---------------------- | ----------------------------------------------------------------------- |
+| Install, once          | `sudo bash ~/.iris/app/install-iris-guard.sh`                           |
+| Replace one credential | `sudo bash ~/.iris/app/install-iris-guard.sh set DISCORD_ME_USER_TOKEN` |
+| Update                 | Deploy, then approve "Update the Iris guard" in Iris                    |
+
+The installer moves the credentials out of `~/.iris/secrets` only after the guard
+is healthy. A deploy stages a new guard only when its code changed, and the vault
+installs it only after a passkey approves its exact SHA-256.
+
 ## Approvals in the vault
 
 `iris-vault` runs as root and stores what Iris asks for and what you allowed
@@ -75,7 +100,8 @@ approval.
 
 `mc` runs `toolkit mc --target live` through the approval broker. Reads run
 immediately, and `src/node/gates/mc-scope.ts` sorts changes into moderation, messages,
-everyday commands, and everything else, which asks every time. The broker passes `MC_BRIDGE_TOKEN` from `~/.iris/secrets/env` to `mc` alone, points it
+everyday commands, and everything else, which asks every time. Until the guard
+holds the credentials, the broker passes `MC_BRIDGE_TOKEN` from `~/.iris/secrets/env` to `mc` alone, points it
 at the daemon bundle in `~/.iris/app/mc-runtime`, and gives it the scoped
 `~/.iris/secrets/mc-harness.kubeconfig`. Seatbelt denies the sandbox those secrets
 and the daemon's socket in `~/.toolkit/mc`.

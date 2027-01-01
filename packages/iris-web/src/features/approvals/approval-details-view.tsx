@@ -259,6 +259,7 @@ const CARD_BY_KIND: Readonly<
   vault_card: renderGeneric,
   vault_identity: renderGeneric,
   site_access: renderGeneric,
+  guard_update: renderGeneric,
 };
 
 export function ApprovalDetailsView({

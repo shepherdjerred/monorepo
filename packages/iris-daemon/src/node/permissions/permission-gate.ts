@@ -40,7 +40,7 @@ const DECISION_BY_DURATION: Readonly<
   always: "always_allow",
 };
 
-function decisionFor(permission: Permission): ApprovalDecision {
+export function decisionFor(permission: Permission): ApprovalDecision {
   if (permission.chatId !== null) return "approve_chat";
   return permission.expiresAt === null ? "always_allow" : "approve_30d";
 }

@@ -158,7 +158,7 @@ const TOOLKIT_SECRET_KEYS: ReadonlyMap<string, readonly string[]> = new Map<
   ["tracker", []],
   ["finance", []],
   ["mc", MC_SECRET_KEYS],
-  ["discord", ["DISCORD_STORM_BOT_TOKEN"]],
+  ["discord", ["DISCORD_STORM_BOT_TOKEN", "DISCORD_ME_USER_TOKEN"]],
   ["ha", ["HA_URL", "HA_TOKEN"]],
   ["storm-forum", ["STORM_FORUM_API_KEY"]],
 ]);

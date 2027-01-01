@@ -5,6 +5,7 @@ import type {
 } from "@shepherdjerred/iris-protocol/approvals";
 import type { TaskItem } from "@shepherdjerred/iris-protocol/permissions";
 import type { GateContext, HostCliGate } from "#src/node/gates/gate-helpers.ts";
+import { isGuardedTool, type GuardClient } from "#src/guard/client.ts";
 import { toActionItem } from "#src/node/permissions/action-item.ts";
 import type { PermissionGate } from "#src/node/permissions/permission-gate.ts";
 import {
@@ -32,11 +33,28 @@ type Collected =
 async function describeCommand(
   req: TaskRequest,
   item: Extract<TaskRequest["items"][number], { type: "command" }>,
-  gates: TaskGates,
-  context: GateContext,
+  options: {
+    readonly gates: TaskGates;
+    readonly context: GateContext;
+    readonly guard: GuardClient | null;
+  },
 ): Promise<Collected> {
+  const { gates, context, guard } = options;
   const gate = gates[item.tool];
   if (gate === undefined) return { items: [] };
+  if (guard !== null && isGuardedTool(item.tool)) {
+    const reply = await guard.send(
+      "describe",
+      { ...item, sessionId: req.sessionId },
+      false,
+    );
+    if (reply.outcome === "refused") return { refusal: reply.reason };
+    if (reply.outcome !== "needs_approval") return { items: [] };
+    const reason = item.reason ?? reply.item.reason;
+    return {
+      items: [{ ...reply.item, ...(reason === undefined ? {} : { reason }) }],
+    };
+  }
   const command: BrokerRequest = {
     action: "host_cli",
     sessionId: req.sessionId,
@@ -85,10 +103,11 @@ export async function requestTaskApproval(options: {
   readonly permissions: PermissionGate;
   readonly gates: TaskGates;
   readonly context: GateContext;
+  readonly guard: GuardClient | null;
   readonly decideSite?: (host: string, port: number) => Promise<EgressDecision>;
 }): Promise<BrokerResponse> {
   const decideSite = options.decideSite ?? decideEgress;
-  const { req, permissions, context } = options;
+  const { req, permissions } = options;
   if (options.isAutonomous) {
     return refuse(
       "Denied: autonomous heartbeat runs cannot ask for a task's approval. Ask Jerred in an interactive chat.",
@@ -102,7 +121,7 @@ export async function requestTaskApproval(options: {
         ? { items: [item] }
         : item.type === "site"
           ? collectSite(await decideSite(item.host, 443), item.reason)
-          : await describeCommand(req, item, options.gates, context);
+          : await describeCommand(req, item, options);
     if ("refusal" in collected) return refuse(collected.refusal);
     items.push(...collected.items);
   }

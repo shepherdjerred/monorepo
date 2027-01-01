@@ -12,6 +12,7 @@ export const ApprovalKindSchema = z.enum([
   "discord_write",
   "forum_write",
   "site_access",
+  "guard_update",
   "vault_login",
   "vault_card",
   "vault_identity",

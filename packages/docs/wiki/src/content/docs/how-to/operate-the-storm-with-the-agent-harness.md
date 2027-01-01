@@ -156,6 +156,16 @@ that contains the `mc-harness-remote-token-anchor` Secret.
 5. Ask Iris to run `mc live status`. It must report `usable` without asking for
    approval.
 
+If `iris-guard` is installed on `jobs`, it holds both credentials and Iris has
+neither. Skip step 4 and hand them over instead. The installer moves the new
+kubeconfig into the guard, and the second command asks for the bridge token
+without showing it:
+
+```bash
+ssh -t jobs "sudo bash ~/.iris/app/install-iris-guard.sh"
+ssh -t jobs "sudo bash ~/.iris/app/install-iris-guard.sh set MC_BRIDGE_TOKEN"
+```
+
 To revoke access before the token expires, delete the Secret it is bound to:
 
 ```bash
