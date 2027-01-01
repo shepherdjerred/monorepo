@@ -20,7 +20,12 @@ export type EgressProxy = {
   readonly stop: () => Promise<void>;
 };
 
-type Decide = (host: string, port: number) => Promise<EgressDecision>;
+/** `token` is the one the command was started with, when it sent it. */
+type Decide = (
+  host: string,
+  port: number,
+  token: string | null,
+) => Promise<EgressDecision>;
 
 type ProxyRequest = {
   readonly host: string;
@@ -70,6 +75,16 @@ export function parseProxyRequest(head: string): ProxyRequest | null {
   };
 }
 
+/** Programs take the token from the proxy address, as its password. */
+export function readProxyToken(head: string): string | null {
+  const encoded = /^proxy-authorization: *basic +(?<value>\S+) *$/imu.exec(head)
+    ?.groups?.["value"];
+  if (encoded === undefined) return null;
+  const pair = Buffer.from(encoded, "base64").toString("utf8");
+  const colon = pair.indexOf(":");
+  return colon === -1 ? null : pair.slice(colon + 1);
+}
+
 function connectTo(address: string, port: number): Promise<Socket> {
   return new Promise<Socket>((resolve, reject) => {
     const socket = connect({ host: address, port });
@@ -110,7 +125,11 @@ async function serve(
     respond(client, "400 Bad Request", "unsupported proxy request");
     return;
   }
-  const decision = await decide(request.host, request.port);
+  const decision = await decide(
+    request.host,
+    request.port,
+    readProxyToken(head),
+  );
   if (!decision.ok) {
     respond(client, "403 Forbidden", decision.reason);
     return;
@@ -184,7 +203,7 @@ function acceptClient(
 }
 
 export async function startEgressProxy(
-  decide: Decide = decideEgress,
+  decide: Decide = (host, port) => decideEgress(host, port),
 ): Promise<EgressProxy> {
   const clients = new Set<Socket>();
   const serving = new WeakMap<Socket, Promise<void>>();

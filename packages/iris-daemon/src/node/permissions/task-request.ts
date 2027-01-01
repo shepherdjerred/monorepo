@@ -7,6 +7,11 @@ import type { TaskItem } from "@shepherdjerred/iris-protocol/permissions";
 import type { GateContext, HostCliGate } from "#src/node/gates/gate-helpers.ts";
 import { toActionItem } from "#src/node/permissions/action-item.ts";
 import type { PermissionGate } from "#src/node/permissions/permission-gate.ts";
+import {
+  decideEgress,
+  type EgressDecision,
+} from "#src/node/sandbox/egress-policy.ts";
+import { describeSite } from "#src/node/sandbox/site-access.ts";
 
 type TaskGates = Readonly<Partial<Record<HostCliTool, HostCliGate>>>;
 type TaskRequest = Extract<BrokerRequest, { action: "approve_task" }>;
@@ -58,6 +63,17 @@ async function describeCommand(
   };
 }
 
+/** Only homelab sites can be asked for. The public internet is already open. */
+function collectSite(
+  decision: EgressDecision,
+  reason: string | undefined,
+): Collected {
+  if (decision.ok) return { items: [] };
+  return decision.site === undefined
+    ? { refusal: decision.reason }
+    : { items: [describeSite(decision.site.host, reason)] };
+}
+
 /**
  * Asks once for everything a task needs. Each command goes through the same
  * gate as when it runs, so the list shows what will happen, and running
@@ -69,7 +85,9 @@ export async function requestTaskApproval(options: {
   readonly permissions: PermissionGate;
   readonly gates: TaskGates;
   readonly context: GateContext;
+  readonly decideSite?: (host: string, port: number) => Promise<EgressDecision>;
 }): Promise<BrokerResponse> {
+  const decideSite = options.decideSite ?? decideEgress;
   const { req, permissions, context } = options;
   if (options.isAutonomous) {
     return refuse(
@@ -82,7 +100,9 @@ export async function requestTaskApproval(options: {
     const collected: Collected =
       item.type === "fill"
         ? { items: [item] }
-        : await describeCommand(req, item, options.gates, context);
+        : item.type === "site"
+          ? collectSite(await decideSite(item.host, 443), item.reason)
+          : await describeCommand(req, item, options.gates, context);
     if ("refusal" in collected) return refuse(collected.refusal);
     items.push(...collected.items);
   }

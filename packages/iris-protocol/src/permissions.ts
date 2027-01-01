@@ -122,6 +122,8 @@ export const PermissionSchema = z.object({
   /** Null when it lasts until it is turned off. */
   expiresAt: z.iso.datetime().nullable(),
   lastUsedAt: z.iso.datetime().nullable(),
+  /** Already used up by the time anyone is handed one. */
+  singleUse: z.boolean(),
 });
 export type Permission = z.infer<typeof PermissionSchema>;
 

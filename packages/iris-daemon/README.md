@@ -31,6 +31,11 @@ Tailscale login, so `~/.iris/secrets/env` holds `FEEDS_ASSISTANT_TOKEN` and
 `ARTIFACTS_ASSISTANT_TOKEN`. Commands can see only the Artifacts one, which
 publishes and answers comments as Iris.
 
+A command can reach another homelab site only after you approve that site for its
+chat (`src/node/sandbox/site-access.ts`). The proxy knows the chat from the
+command's token. Only HTTPS to another machine on the tailnet qualifies: SSH, the
+home network and this Mac's own sites never do. Once lasts for one command.
+
 Known limits: a command can send anything it can read to the public internet, and
 `<(...)` fails with Apple's own tools.
 

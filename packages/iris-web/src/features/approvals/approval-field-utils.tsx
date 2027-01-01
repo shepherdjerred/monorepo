@@ -6,6 +6,7 @@ import {
   CreditCard,
   FileText,
   Gamepad2,
+  Globe,
   Home,
   KeyRound,
   Mail,
@@ -258,6 +259,7 @@ export function ApprovalKindIcon({
   if (kind === "tracker_write") {
     return <ClipboardList size={size} aria-hidden="true" />;
   }
+  if (kind === "site_access") return <Globe size={size} aria-hidden="true" />;
   if (kind === "ha_call") return <Home size={size} aria-hidden="true" />;
   return <ShieldAlert size={size} aria-hidden="true" />;
 }

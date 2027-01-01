@@ -1,5 +1,6 @@
 import type { ActionItem } from "@shepherdjerred/iris-protocol/permissions";
 import { ExternalLink, KeyRound, PanelRightOpen } from "lucide-react";
+import type { ReactNode } from "react";
 import {
   ApprovalDiffView,
   parseDiffLines,
@@ -227,6 +228,39 @@ function TrackerWriteDetails({
   );
 }
 
+type CardProps = { readonly item: ActionItem; readonly compact: boolean };
+
+function renderGeneric({ item }: CardProps) {
+  return <GenericDetailsCard details={item.details} />;
+}
+
+const CARD_BY_KIND: Readonly<
+  Record<ActionItem["kind"], (props: CardProps) => ReactNode>
+> = {
+  mc_command: ({ item }) => <McCommandCard item={item} />,
+  discord_write: (props) => <DiscordWriteCard {...props} />,
+  forum_write: ({ item, compact }) => (
+    <ForumWriteCard details={item.details} compact={compact} />
+  ),
+  send_imessage: (props) => <IMessageCard {...props} />,
+  send_email: ({ item, compact }) => (
+    <EmailSendDetails details={item.details} compact={compact} />
+  ),
+  obsidian_write: ({ item, compact }) => (
+    <ObsidianWriteDetails details={item.details} compact={compact} />
+  ),
+  ha_call: ({ item }) => <HaCallCard item={item} />,
+  credential_exec: ({ item }) => <CredentialExecCard item={item} />,
+  tracker_write: ({ item, compact }) => (
+    <TrackerWriteDetails details={item.details} compact={compact} />
+  ),
+  credential_browser_fill: renderGeneric,
+  vault_login: renderGeneric,
+  vault_card: renderGeneric,
+  vault_identity: renderGeneric,
+  site_access: renderGeneric,
+};
+
 export function ApprovalDetailsView({
   item,
   compact = false,
@@ -234,31 +268,7 @@ export function ApprovalDetailsView({
   readonly item: ActionItem;
   readonly compact?: boolean;
 }) {
-  switch (item.kind) {
-    case "mc_command":
-      return <McCommandCard item={item} />;
-    case "discord_write":
-      return <DiscordWriteCard item={item} compact={compact} />;
-    case "forum_write":
-      return <ForumWriteCard details={item.details} compact={compact} />;
-    case "send_imessage":
-      return <IMessageCard item={item} compact={compact} />;
-    case "send_email":
-      return <EmailSendDetails details={item.details} compact={compact} />;
-    case "obsidian_write":
-      return <ObsidianWriteDetails details={item.details} compact={compact} />;
-    case "ha_call":
-      return <HaCallCard item={item} />;
-    case "credential_exec":
-      return <CredentialExecCard item={item} />;
-    case "tracker_write":
-      return <TrackerWriteDetails details={item.details} compact={compact} />;
-    case "credential_browser_fill":
-    case "vault_login":
-    case "vault_card":
-    case "vault_identity":
-      return <GenericDetailsCard details={item.details} />;
-  }
+  return CARD_BY_KIND[item.kind]({ item, compact });
 }
 
 export function VaultSummaryCard({
