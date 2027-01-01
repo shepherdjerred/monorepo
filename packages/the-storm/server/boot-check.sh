@@ -23,7 +23,35 @@
 #   boot (offline) must run only the new entry.
 #
 #   boot-check.sh <image> [log-dir]
+#   boot-check.sh --verify-enabled-modules <config.yml> <paper-log>
 set -euo pipefail
+
+verify_enabled_modules() {
+  bun -e '
+    const [config, log] = process.argv.slice(1);
+    const { modules } = Bun.YAML.parse(await Bun.file(config).text());
+    if (typeof modules !== "object" || modules === null || Array.isArray(modules)
+        || Object.keys(modules).length === 0
+        || Object.values(modules).some((enabled) => typeof enabled !== "boolean")) {
+      throw new Error("Expected a non-empty modules map of booleans");
+    }
+    const expected = Object.keys(modules).filter((key) => modules[key]).sort();
+    const lines = [...(await Bun.file(log).text()).matchAll(/Enabled modules: \[([^\]\r\n]*)\]/gu)];
+    if (lines.length !== 1) {
+      throw new Error("Expected one enabled-modules report in " + log + ", got " + lines.length);
+    }
+    const actual = lines[0][1].split(",").map((name) => name.trim()).filter(Boolean).sort();
+    if (actual.join(",") !== expected.join(",")) {
+      throw new Error("Expected modules [" + expected.join(", ") + "]; got [" + actual.join(", ") + "]");
+    }
+    console.log("Verified " + expected.length + " enabled Storm modules against " + config);
+  ' -- "$1" "$2"
+}
+
+if [[ $1 == --verify-enabled-modules ]]; then
+  verify_enabled_modules "$2" "$3"
+  exit
+fi
 
 image=$1
 logs=${2:-$(mktemp -d)}
@@ -39,8 +67,7 @@ fixtures_jar=$repo/packages/the-storm/plugin/dist/build/libs/TheStormFixtures.ja
 manifest=$(docker run --rm --entrypoint cat "$image" /opt/the-storm/plugins.json)
 mapfile -t plugins < <(jq -r '.plugins[].name' <<<"$manifest")
 plugins+=(TheStorm MCBridge)
-# The modules owned/plugins/TheStorm/config.yml enables: all 37 registered.
-enabled_modules=(advancements agent arena chat creative discord economy essentials friends mail mechanics messages mobs npcs qol quests reset returning snd sndbots safety seasonal settings shards shops skills skylands skytravel spells stargates stats tickets titles towns tracks voice world)
+owned_config=$repo/packages/the-storm/server/owned/plugins/TheStorm/config.yml
 # Non-secret fixture: MCBridge disables itself without a token of >= 32 chars.
 bridge_token=storm-boot-check-bridge-fixture-token
 
@@ -121,14 +148,9 @@ boot() { # label [docker run args...]
     fail "$label: a plugin disabled itself during startup"
   fi
   echo "[$label] all ${#plugins[@]} plugins enabled"
-  grep -q 'Enabled modules:' "$log" || fail "$label: Storm modules did not start"
   # The exact enabled set, not a count: a production module swapped for a
   # scaffold, or a disabled one switched on, must fail here.
-  local enabled expected
-  enabled=$(sed -n 's/.*Enabled modules: \[\(.*\)\].*/\1/p' "$log" | tr -d ' ' | tr ',' '\n' | sort | tr '\n' ' ')
-  expected=$(printf '%s\n' "${enabled_modules[@]}" | sort | tr '\n' ' ')
-  [[ "$enabled" == "$expected" ]] \
-    || fail "$label: expected all ${#enabled_modules[@]} Storm modules enabled: $expected; got: $enabled"
+  verify_enabled_modules "$owned_config" "$log"
   if grep -E 'Could not prepare arenas|Could not validate shard altars|Spawn preparation failed' "$log"; then
     fail "$label: required world fixtures failed"
   fi

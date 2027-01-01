@@ -25,11 +25,12 @@ dependencies {
 // The shipped-content tests read the repository-owned server files; declaring them as inputs
 // makes a content change rerun the tests instead of reusing a cached result.
 tasks.test {
-  // The rwf bots' nav.sndnav artifacts are fetched build output, not content these tests read.
+  // The SnD bots' nav.sndnav artifacts are fetched build output. These tests read
+  // the owned config and quest content without consuming the generated nav meshes.
   inputs
       .files(
           fileTree(layout.projectDirectory.dir("../../../server/owned/plugins/TheStorm")) {
-            exclude("rwf/**/nav.sndnav")
+            exclude("snd/**/nav.sndnav")
           },
       )
       .withPathSensitivity(PathSensitivity.RELATIVE)
