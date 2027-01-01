@@ -497,7 +497,7 @@ mod tests {
         assert_eq!(
             landed.changes_since(Some(&loading)),
             [SupervisorMessage::ChatImages {
-                images: landed.images.clone()
+                images: landed.images
             }]
         );
     }
@@ -521,7 +521,7 @@ mod tests {
         assert_eq!(
             reconnecting.changes_since(Some(&ready)),
             [SupervisorMessage::ChatStatus {
-                status: reconnecting.status.clone()
+                status: reconnecting.status
             }]
         );
     }

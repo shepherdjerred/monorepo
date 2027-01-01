@@ -103,7 +103,7 @@ fn options_response() -> Response {
                 HeaderValue::from_static("OPTIONS, GET, HEAD, PUT, MKCOL, PROPFIND"),
             ),
             (
-                axum::http::HeaderName::from_static("dav"),
+                http::HeaderName::from_static("dav"),
                 HeaderValue::from_static("1"),
             ),
         ],

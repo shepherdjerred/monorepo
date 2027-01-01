@@ -126,12 +126,13 @@ fn io_guidance(
 
 /// Technical details for Copy error details and support bundles.
 fn details(error: &Error) -> String {
+    use std::fmt::Write as _;
     let mut text = error.to_string();
     if let Some(io) = error.io() {
         if let Some(code) = io.raw_os_error() {
-            text.push_str(&format!(" [os error {code}, {:?}]", io.kind()));
+            let _ = write!(text, " [os error {code}, {:?}]", io.kind());
         } else {
-            text.push_str(&format!(" [{:?}]", io.kind()));
+            let _ = write!(text, " [{:?}]", io.kind());
         }
     }
     text

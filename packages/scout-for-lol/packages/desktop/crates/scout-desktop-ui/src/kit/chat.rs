@@ -493,7 +493,7 @@ impl RenderOnce for Row {
 #[derive(IntoElement)]
 pub struct Transcript {
     list: Entity<MessageScrollerState>,
-    rows: Rc<Vec<TranscriptRow>>,
+    rows: Rc<[TranscriptRow]>,
     handler: ControlHandler,
 }
 
@@ -503,7 +503,7 @@ impl Transcript {
     pub fn new(state: &TranscriptState, rows: Vec<TranscriptRow>, handler: ControlHandler) -> Self {
         Self {
             list: state.list.clone(),
-            rows: Rc::new(rows),
+            rows: Rc::from(rows),
             handler,
         }
     }

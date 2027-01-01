@@ -195,8 +195,7 @@ pub fn wait_success(child: &mut Child, cancel: &Cancellation, label: &str) -> Re
             if !status.success() {
                 let code = status
                     .code()
-                    .map(|code| format!(" (exit code {code})"))
-                    .unwrap_or_default();
+                    .map_or_default(|code| format!(" (exit code {code})"));
                 return Err(Error::Invalid(format!(
                     "{label} did not finish successfully{code}. Try again or save a support bundle from Help."
                 )));

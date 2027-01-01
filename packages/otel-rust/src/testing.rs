@@ -60,6 +60,7 @@ impl Collector {
                     unanswered.push(stream);
                 }
             }
+            drop(unanswered);
         });
         Ok(Self { addr, requests })
     }

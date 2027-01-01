@@ -295,7 +295,7 @@ mod tests {
             response_body: sse_body.as_bytes(),
             caller_host: "desktop",
             started_at: t0,
-            ended_at: t0 + chrono::Duration::milliseconds(310),
+            ended_at: t0 + Duration::milliseconds(310),
         };
 
         let parsed = parse_http_exchange(&ex);

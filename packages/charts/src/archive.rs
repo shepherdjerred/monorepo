@@ -359,15 +359,17 @@ pub fn build_chart_tgz(
 ) -> Result<Vec<u8>, AppError> {
     use flate2::Compression;
     use flate2::write::GzEncoder;
+    use std::fmt::Write as _;
     use tar::Builder;
 
     let mut chart_yaml = format!(
         "apiVersion: v2\nname: {name}\nversion: {version}\nappVersion: {app_version}\ndescription: {description}\n"
     );
     if let Some(fp) = content_fingerprint {
-        chart_yaml.push_str(&format!(
-            "annotations:\n  \"{CONTENT_FINGERPRINT_ANNOTATION}\": \"{fp}\"\n"
-        ));
+        let _ = writeln!(
+            chart_yaml,
+            "annotations:\n  \"{CONTENT_FINGERPRINT_ANNOTATION}\": \"{fp}\""
+        );
     }
 
     let encoder = GzEncoder::new(Vec::new(), Compression::default());

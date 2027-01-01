@@ -19,8 +19,7 @@ pub(super) fn copy_filtered_request_headers(
         if lower == "accept-encoding" {
             if val
                 .to_str()
-                .ok()
-                .is_some_and(|v| v.to_ascii_lowercase().contains("gzip"))
+                .is_ok_and(|v| v.to_ascii_lowercase().contains("gzip"))
             {
                 client_accepts_gzip = true;
             }
@@ -30,8 +29,7 @@ pub(super) fn copy_filtered_request_headers(
             if lower == "te" {
                 let is_trailers = val
                     .to_str()
-                    .ok()
-                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("trailers"));
+                    .is_ok_and(|v| v.trim().eq_ignore_ascii_case("trailers"));
                 if !is_trailers {
                     continue;
                 }

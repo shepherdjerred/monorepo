@@ -177,7 +177,25 @@ function lintRoots(
   for (const [file, manifest] of manifests) {
     if (declaredLints(manifest)?.kind === "table") roots.add(dirOf(file));
   }
-  for (const dir of clippyPackages) roots.add(dir);
+  for (const dir of clippyPackages) {
+    const direct = path.posix.join(dir, "Cargo.toml");
+    if (manifests.has(direct)) {
+      roots.add(dir);
+      continue;
+    }
+    const nested = [...manifests].filter(([file]) =>
+      isInside(dirOf(file), dir),
+    );
+    if (nested.length === 0) {
+      roots.add(dir);
+      continue;
+    }
+    for (const [file, manifest] of nested) {
+      if (declaredLints(manifest)?.kind !== "member") {
+        roots.add(dirOf(file));
+      }
+    }
+  }
   return roots;
 }
 

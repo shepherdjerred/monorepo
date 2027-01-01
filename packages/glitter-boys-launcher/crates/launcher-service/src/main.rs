@@ -80,7 +80,7 @@ impl Metrics {
         };
         let key = format!(
             "game=\"{}\",operation=\"{}\",failure=\"{}\",step=\"{}\",io_kind=\"{}\",os_error=\"{os_error}\"",
-            event.game.map(|g| g.id()).unwrap_or("launcher"),
+            event.game.map_or("launcher", |g| g.id()),
             label(&event.operation),
             label(&event.failure),
             label(&event.step),
@@ -112,7 +112,7 @@ impl Metrics {
             .unwrap_or_else(|| "unknown".into());
         let key = format!(
             "game=\"{}\",operation=\"{operation}\",outcome=\"{outcome}\",release=\"{version}\"",
-            event.game.map(|g| g.id()).unwrap_or("launcher")
+            event.game.map_or("launcher", |g| g.id())
         );
         let m = self.series.entry(key).or_default();
         m.count += 1;
@@ -207,7 +207,7 @@ fn bugsink_event(event: &Event) -> serde_json::Value {
             os_error.clone().unwrap_or_else(|| "none".into()),
         ],
         "tags": {
-            "game": event.game.map(|g| g.id()).unwrap_or("launcher"),
+            "game": event.game.map_or("launcher", |g| g.id()),
             "operation": event.operation,
             "failure": event.failure,
             "step": event.step,

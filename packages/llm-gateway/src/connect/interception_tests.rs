@@ -18,7 +18,7 @@ type ByteBody = BoxBody<Bytes, hyper::Error>;
 const HOST: &str = "api2.cursor.sh";
 
 struct Session {
-    proxy: std::net::SocketAddr,
+    proxy: SocketAddr,
     mock: Arc<MockSinkAndStore>,
     gateway_ca: Arc<CertAuthority>,
     upstream_ca: Arc<CertAuthority>,

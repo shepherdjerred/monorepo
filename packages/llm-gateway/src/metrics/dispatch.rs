@@ -50,10 +50,10 @@ impl TelemetrySink for TelemetryPipeline {
 
     async fn record_quota(&self, snapshot: QuotaSnapshot) {
         self.metrics.record_quota(&snapshot);
-        if let Err(err) = self
+        let send_result = self
             .sender
-            .try_send((TelemetryEvent::Quota(snapshot), None))
-        {
+            .try_send((TelemetryEvent::Quota(snapshot), None));
+        if let Err(err) = send_result {
             tracing::warn!(error = %err, "telemetry queue full or closed; dropping quota event");
         }
     }

@@ -192,7 +192,10 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_caller_who_gives_up_counts_only_after_a_long_wait() {
         let breaker = CircuitBreaker::default();
-        for (waited, opens) in [(PATIENCE - Duration::from_secs(1), false), (PATIENCE, true)] {
+        for (waited, opens) in [
+            (PATIENCE.saturating_sub(Duration::from_secs(1)), false),
+            (PATIENCE, true),
+        ] {
             for _ in 0..FAILURES_TO_OPEN {
                 let request = breaker.watch(target("a"));
                 tokio::time::advance(waited).await;
@@ -221,7 +224,7 @@ mod tests {
             let Some(status) = status else {
                 return std::future::pending().await;
             };
-            let mut answer = axum::http::Response::new("");
+            let mut answer = http::Response::new("");
             *answer.status_mut() = StatusCode::from_u16(status).unwrap_or_default();
             Ok(reqwest::Response::from(answer))
         };

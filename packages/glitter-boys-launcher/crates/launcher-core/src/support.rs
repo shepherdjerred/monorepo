@@ -217,12 +217,13 @@ impl<W: Write + Seek> Bundle<W> {
             return Ok(());
         }
         let limit = ENTRY_LIMIT.min(BUNDLE_LIMIT - self.written);
-        let mut prefix = String::new();
-        if length > limit {
+        let prefix = if length > limit {
             file.seek(SeekFrom::Start(length - limit))?;
             self.truncated.push(name.to_owned());
-            prefix = format!("<truncated: kept the last {limit} of {length} bytes>\n");
-        }
+            format!("<truncated: kept the last {limit} of {length} bytes>\n")
+        } else {
+            String::new()
+        };
         let mut bytes = Vec::new();
         file.take(limit).read_to_end(&mut bytes)?;
         self.text(name, &(prefix + &String::from_utf8_lossy(&bytes)))
@@ -352,22 +353,19 @@ fn add_everything<W: Write + Seek>(bundle: &mut Bundle<W>, input: &BundleInput<'
         (logs.clone(), "logs"),
         (logs.join("processes"), "logs/processes"),
     ] {
-        let mut files: Vec<_> = fs::read_dir(&directory)
-            .map(|entries| {
-                entries
-                    .flatten()
-                    .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
-                    .map(|e| e.path())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let mut files: Vec<_> = fs::read_dir(&directory).map_or_default(|entries| {
+            entries
+                .flatten()
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+                .map(|e| e.path())
+                .collect()
+        });
         // Newest first, so a size limit drops the oldest logs.
         files.sort_by_key(|p| std::cmp::Reverse(fs::metadata(p).and_then(|m| m.modified()).ok()));
         for file in files {
             let name = file
                 .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|n| n.to_string_lossy().into_owned());
             bundle.file(&format!("{prefix}/{name}"), &file)?;
         }
     }
@@ -406,45 +404,40 @@ fn iw4x_files(folder: &Path) -> Vec<PathBuf> {
     // Contents are read only from real folders inside the game folder: a link or junction
     // could point anywhere, including at private files.
     let plain = |directory: &Path| {
-        directory
-            .strip_prefix(folder)
-            .map(|relative| {
-                std::iter::once(folder.to_path_buf())
-                    .chain(
-                        relative
-                            .ancestors()
-                            .filter(|a| !a.as_os_str().is_empty())
-                            .map(|a| folder.join(a)),
-                    )
-                    .all(|path| {
-                        fs::symlink_metadata(&path)
-                            .is_ok_and(|m| m.is_dir() && !crate::storage::redirected(&m))
-                    })
-            })
-            .unwrap_or(false)
+        directory.strip_prefix(folder).is_ok_and(|relative| {
+            std::iter::once(folder.to_path_buf())
+                .chain(
+                    relative
+                        .ancestors()
+                        .filter(|a| !a.as_os_str().is_empty())
+                        .map(|a| folder.join(a)),
+                )
+                .all(|path| {
+                    fs::symlink_metadata(&path)
+                        .is_ok_and(|m| m.is_dir() && !crate::storage::redirected(&m))
+                })
+        })
     };
     let small_files = |directory: PathBuf| -> Vec<(PathBuf, String, SystemTime)> {
         if !plain(&directory) {
             return Vec::new();
         }
-        fs::read_dir(directory)
-            .map(|entries| {
-                entries
-                    .flatten()
-                    .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
-                    .filter_map(|e| {
-                        let metadata = e.metadata().ok()?;
-                        (metadata.len() <= IW4X_FILE_LIMIT).then(|| {
-                            (
-                                e.path(),
-                                e.file_name().to_string_lossy().to_lowercase(),
-                                metadata.modified().unwrap_or(UNIX_EPOCH),
-                            )
-                        })
+        fs::read_dir(directory).map_or_default(|entries| {
+            entries
+                .flatten()
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+                .filter_map(|e| {
+                    let metadata = e.metadata().ok()?;
+                    (metadata.len() <= IW4X_FILE_LIMIT).then(|| {
+                        (
+                            e.path(),
+                            e.file_name().to_string_lossy().to_lowercase(),
+                            metadata.modified().unwrap_or(UNIX_EPOCH),
+                        )
                     })
-                    .collect()
-            })
-            .unwrap_or_default()
+                })
+                .collect()
+        })
     };
     let mut files: Vec<PathBuf> = small_files(folder.to_path_buf())
         .into_iter()
@@ -516,8 +509,7 @@ fn walk(root: &Path, directory: &Path, depth: usize, out: &mut String, count: &m
             .modified()
             .ok()
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map(|d| d.as_secs().to_string())
-            .unwrap_or_else(|| "?".into());
+            .map_or_else(|| "?".into(), |d| d.as_secs().to_string());
         let kind = if crate::storage::redirected(&metadata) {
             "link"
         } else if metadata.is_dir() {
@@ -587,7 +579,7 @@ fn summary(input: &BundleInput<'_>, install_root: Option<&Path>) -> serde_json::
             "install": if install_root.is_some() { "managed" } else { "portable" },
             "install_root": install_root.map(|p| p.display().to_string()),
             "exe": std::env::current_exe().ok().map(|p| p.display().to_string()),
-            "created_unix": SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
+            "created_unix": SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()),
         },
         "os": {
             "name": sysinfo::System::long_os_version().ok(),

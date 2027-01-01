@@ -60,6 +60,10 @@ pre-commit:
                 - name: check-config-suppressions
                   run: bun scripts/checks/config-suppressions/index.ts
 
+                - name: check-rust-lints
+                  glob: "{**/Cargo.toml,clippy.toml,scripts/checks/rust/**,**/package.json}"
+                  run: bun scripts/checks/rust/check-rust-lints.ts
+
                 - name: cap-ratchet
                   glob: "{packages/**/*.{ts,tsx},scripts/**/*.{ts,tsx},ci/**/*.{ts,tsx},vitest.config.ts,.cap-baseline.json}"
                   run: bun scripts/tools/cap-ratchet.ts

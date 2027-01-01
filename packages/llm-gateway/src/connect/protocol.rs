@@ -124,7 +124,7 @@ pub(super) async fn read_connect_head(
         }
     }
 
-    let mut caller_identity = proxy_auth_identity.unwrap_or(ProxyCallerIdentity {
+    let mut caller_identity = proxy_auth_identity.unwrap_or_else(|| ProxyCallerIdentity {
         host: "unknown".to_owned(),
         launch_id: None,
         hc_terminal: None,

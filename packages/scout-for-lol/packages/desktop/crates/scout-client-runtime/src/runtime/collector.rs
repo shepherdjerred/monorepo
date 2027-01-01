@@ -285,7 +285,7 @@ trait LocalCollector {
     fn collect(
         &mut self,
         context: &mut ObservationTickContext<'_>,
-    ) -> impl std::future::Future<Output = Result<(), String>>;
+    ) -> impl Future<Output = Result<(), String>>;
 }
 
 struct LcuCollector;
@@ -294,7 +294,7 @@ impl LocalCollector for LcuCollector {
     fn collect(
         &mut self,
         context: &mut ObservationTickContext<'_>,
-    ) -> impl std::future::Future<Output = Result<(), String>> {
+    ) -> impl Future<Output = Result<(), String>> {
         collect_once(
             context.state,
             context.outbox,
@@ -340,7 +340,7 @@ async fn collect_and_upload_with(
         match context.outbox.sequence_is_synchronized() {
             Ok(synchronized) => synchronized,
             Err(error) => {
-                tick_error.get_or_insert(error.to_string());
+                tick_error.get_or_insert_with(|| error.to_string());
                 false
             }
         }

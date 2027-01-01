@@ -345,7 +345,7 @@ impl Dispatch<'_> {
             || inbound.bytes(),
             |request| {
                 let own = Some(&request.body).filter(|body| !body.is_null());
-                own.or(inbound.json())
+                own.or_else(|| inbound.json())
                     .map(Value::to_string)
                     .unwrap_or_default()
                     .into()

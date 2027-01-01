@@ -223,8 +223,8 @@ impl GatewayMetrics {
         let dims = TurnDimensionLabels {
             provider: provider.clone(),
             model: model.clone(),
-            billing_mode: billing_mode.clone(),
-            caller: caller.clone(),
+            billing_mode,
+            caller,
         };
 
         let duration_secs = (turn.duration_ms as f64) / 1000.0;

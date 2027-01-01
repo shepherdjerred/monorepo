@@ -35,7 +35,7 @@ impl RecordingTelemetry {
         &self,
         count: usize,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        tokio::time::timeout(std::time::Duration::from_secs(2), async {
+        tokio::time::timeout(Duration::from_secs(2), async {
             loop {
                 let notified = self.turn_notify.notified();
                 if self.turns.lock().await.len() >= count {

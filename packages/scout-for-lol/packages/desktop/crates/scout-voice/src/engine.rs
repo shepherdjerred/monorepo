@@ -211,7 +211,7 @@ pub fn run<K, V, W, M>(
             Err(TryRecvError::Disconnected) => return,
             Err(TryRecvError::Empty) => {}
         }
-        let Some(open) = input.as_mut() else {
+        if input.is_none() {
             // Report the open device before blocking on its first chunk.
             match open_input(&mut microphone) {
                 Ok(opened) => input = Some(opened),
@@ -220,6 +220,9 @@ pub fn run<K, V, W, M>(
                     rest(&mut pipeline);
                 }
             }
+            continue;
+        }
+        let Some(open) = input.as_mut() else {
             continue;
         };
         let heard = match open.input.next_chunk() {

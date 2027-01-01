@@ -13,9 +13,9 @@ use scout_client_runtime::instance::InstanceLock;
 #[cfg(unix)]
 use scout_client_runtime::instance::InstanceLockError;
 use scout_client_runtime::runtime::{GameflowPhase, PhaseReceiver, RuntimeState, StateReceiver};
-use scout_desktop_ipc::{ChatCommand, PROTOCOL_VERSION};
 #[cfg(unix)]
-use scout_desktop_ipc::{ChatTurn, SupervisorMessage};
+use scout_desktop_ipc::SupervisorMessage;
+use scout_desktop_ipc::{ChatCommand, ChatTurn, PROTOCOL_VERSION};
 use scout_explore_client::app_turns::CoachInput;
 use scout_explore_client::relay::{ChatRelay, DetachedRelay, RelayCommand};
 use tokio::sync::{mpsc, watch};
@@ -1230,7 +1230,7 @@ async fn a_select_turn_waits_for_the_players_turn_and_goes_when_it_ends() -> Tes
         ..
     } = ChatRelay::detached_coach();
     let running = scout_desktop_ipc::ChatParts {
-        turn: Some(scout_desktop_ipc::ChatTurn::default()),
+        turn: Some(ChatTurn::default()),
         ..scout_desktop_ipc::ChatParts::default()
     };
     parts.send_replace(running);

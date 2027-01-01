@@ -165,8 +165,7 @@ pub struct Reporter {
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs())
 }
 /// Structured JSON text logs, rotated daily and kept for a week.
 fn initialize_logging(logs: &Path) -> Result<()> {

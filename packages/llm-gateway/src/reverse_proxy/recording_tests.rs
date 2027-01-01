@@ -316,7 +316,7 @@ async fn realtime_alias_to_another_provider_is_refused() -> TestResult {
 async fn realtime_alias_reaches_the_upstream_as_the_resolved_model() -> TestResult {
     let app = Router::new().route(
         "/v1/realtime",
-        get(|uri: axum::http::Uri, ws: WebSocketUpgrade| async move {
+        get(|uri: http::Uri, ws: WebSocketUpgrade| async move {
             let query = uri.query().unwrap_or_default().to_owned();
             ws.on_upgrade(move |mut socket| async move {
                 let _ = socket.send(AxumWsMessage::Text(query.into())).await;

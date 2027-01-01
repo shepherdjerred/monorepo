@@ -91,11 +91,11 @@ impl Updater for FakeUpdater {
         self.checks.fetch_add(1, Ordering::SeqCst);
         // A real updater awaits the network; yield like one.
         tokio::task::yield_now().await;
-        if let Some(status) = *self
+        let fail_status = *self
             .fail_check
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-        {
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(status) = fail_status {
             return Err(UpdateError::Status(status));
         }
         Ok(self

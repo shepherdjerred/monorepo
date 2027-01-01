@@ -192,7 +192,7 @@ enum Key {
 struct Running {
     key: Key,
     cancel: Cancellation,
-    started: std::time::Instant,
+    started: Instant,
     bytes: u64,
     meter: Arc<Mutex<Meter>>,
 }
@@ -524,7 +524,6 @@ impl Engine {
                 self.admitted = [false; 4];
                 self.save()?;
             }
-            Command::Clear => {}
             Command::Play(game, mode)
                 if self.pending_play.is_none()
                     && !self
@@ -541,7 +540,7 @@ impl Engine {
                 self.status(game, Phase::Launching, None);
                 self.pending_play = Some((game, mode));
             }
-            Command::Play(_, _) => {}
+            Command::Clear | Command::Play(_, _) => {}
             Command::Shutdown => {
                 self.stopping = true;
                 self.stop_all();
@@ -1097,7 +1096,7 @@ impl Engine {
             Running {
                 key,
                 cancel,
-                started: std::time::Instant::now(),
+                started: Instant::now(),
                 bytes,
                 meter,
             },

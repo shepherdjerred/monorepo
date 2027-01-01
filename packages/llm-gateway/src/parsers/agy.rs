@@ -319,8 +319,7 @@ fn resolve_agy_pool(hint: Option<&str>, item: &serde_json::Value) -> Option<&'st
     let named = explicit.and_then(classify_agy_pool);
     match (hinted, named) {
         (Some(pool), Some(other)) if pool != other => None,
-        (Some(pool), _) => Some(pool),
-        (None, Some(pool)) => Some(pool),
+        (Some(pool), _) | (None, Some(pool)) => Some(pool),
         (None, None) => None,
     }
 }

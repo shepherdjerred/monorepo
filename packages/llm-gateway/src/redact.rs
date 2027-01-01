@@ -191,7 +191,7 @@ mod tests {
             }
         });
 
-        let redacted = redact_json(input.clone(), &[]);
+        let redacted = redact_json(input, &[]);
         assert_eq!(redacted["Authorization"], "[REDACTED]");
         assert_eq!(redacted["x-api-key"], "[REDACTED]");
         assert_eq!(redacted["Set-Cookie"], "[REDACTED]");

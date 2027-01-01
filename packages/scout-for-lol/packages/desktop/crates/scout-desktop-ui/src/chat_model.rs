@@ -689,7 +689,7 @@ fn rows(parts: &ChatParts) -> Vec<TranscriptRow> {
     let turn_running = parts.turn.is_some() || parts.composer.switching;
     // The coach panel holds its answer's chips; the transcript row does not
     // repeat them.
-    let panelled = coach_panel(parts).and(parts.coach.map(|coach| coach.message_id));
+    let panelled = coach_panel(parts).and_then(|_| parts.coach.map(|coach| coach.message_id));
     let mut rows: Vec<TranscriptRow> = parts
         .transcript
         .iter()
@@ -1490,7 +1490,7 @@ mod tests {
             .and_then(|transcript| transcript.messages.first_mut())
             .ok_or("question")?;
         question.attachments = vec![scout_desktop_ipc::ChatAttachment {
-            id: uuid::Uuid::from_u128(9),
+            id: Uuid::from_u128(9),
             media_type: "image/png".to_owned(),
             thumbnail: None,
         }];

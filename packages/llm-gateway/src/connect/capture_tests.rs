@@ -293,11 +293,13 @@ fn a_body_of_large_accounting_fields_has_a_fixed_limit() -> TestResult {
     ];
     let root = object(&[&shared[..], &["x_groq", "duration", "rate_limits"]].concat());
     let nested = object(&shared);
+    use std::fmt::Write as _;
     let mut events = String::new();
     for kind in 0..20 {
-        events.push_str(&format!(
+        let _ = write!(
+            events,
             "data: {{\"type\":\"{kind}\",{root},\"response\":{{{nested}}},\"message\":{{{nested}}}}}\n\n"
-        ));
+        );
     }
     let (most, _) = peak("text/event-stream", &gzip(events.as_bytes())?);
     assert!(most < 12 * 1024 * 1024, "{most} bytes");

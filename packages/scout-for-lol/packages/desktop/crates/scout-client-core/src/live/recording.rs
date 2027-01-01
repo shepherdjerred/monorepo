@@ -595,14 +595,11 @@ impl LiveRecorder {
         snapshot: &LiveSnapshot,
         now: DateTime<Utc>,
     ) -> Result<Option<RecordedGame>, RecordingError> {
-        let mut finished = None;
-        if self
+        let restarted = self
             .active
             .as_ref()
-            .is_some_and(|game| snapshot.game.game_time_secs < game.last_game_time_secs)
-        {
-            finished = self.end_game(now)?;
-        }
+            .is_some_and(|game| snapshot.game.game_time_secs < game.last_game_time_secs);
+        let finished = if restarted { self.end_game(now)? } else { None };
         let trigger = match &self.active {
             None => Some(SampleTrigger::Interval),
             Some(game) if snapshot.event_count > game.last_event_count => {
