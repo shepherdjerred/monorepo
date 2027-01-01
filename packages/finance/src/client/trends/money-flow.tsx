@@ -88,6 +88,14 @@ function MonthTable({
                   <>
                     <td>
                       <Digits>{dollars(money.income)}</Digits>
+                      {withSales &&
+                      month.figures !== null &&
+                      month.figures.equitySale > 0 ? (
+                        <small className="soft" style={{ display: "block" }}>
+                          {dollars(month.figures.income)} pay +{" "}
+                          {dollars(month.figures.equitySale)} RSUs
+                        </small>
+                      ) : null}
                     </td>
                     <td>
                       <Digits>{dollars(money.spending)}</Digits>

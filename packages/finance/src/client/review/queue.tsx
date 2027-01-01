@@ -260,7 +260,7 @@ export function Queue({
     <>
       <h1>
         {items.length === 0
-          ? "Everything is checked"
+          ? "Nothing needs attention"
           : `${plural(items.length, "transaction")} to check`}
       </h1>
       <p className="sub">

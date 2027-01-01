@@ -15,7 +15,7 @@ const TYPING_PAUSE_MS = 250;
 
 const SHOW_LABELS: Readonly<Record<(typeof SHOW_OPTIONS)[number], string>> = {
   all: "Everything",
-  review: "Waiting to be sorted",
+  review: "Review history",
   splits: "Split into items",
   hidden: "Hidden",
 };

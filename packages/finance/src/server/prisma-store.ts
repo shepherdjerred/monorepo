@@ -1,3 +1,4 @@
+import { createCorrections } from "./transactions/corrections.ts";
 import { PrismaClient } from "#generated/prisma/client.ts";
 import { createBenefitStore } from "./benefits/store.ts";
 import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/ports/types.ts";
@@ -88,6 +89,7 @@ export class PrismaFinanceStore {
   readonly trends: TrendReports;
   readonly credit: CreditScoreStore;
   readonly accounts: AccountReports;
+  readonly corrections: ReturnType<typeof createCorrections>;
   readonly transactions: TransactionReads;
   readonly recent: RecentActivity;
   readonly edits: TransactionEdits;
@@ -114,7 +116,8 @@ export class PrismaFinanceStore {
     this.bills = createBillReports(prisma, today);
     this.benefits = createBenefitStore(prisma, today);
     this.accounts = createAccountReports(prisma, this.clock);
-    this.transactions = createTransactionReads(prisma);
+    this.corrections = createCorrections(prisma, this.clock);
+    this.transactions = createTransactionReads(prisma, today);
     this.recent = createRecentActivity(prisma, this.clock);
     this.edits = createTransactionEdits(prisma, this.clock);
     this.accountAdmin = createAccountAdmin(prisma, this.clock);

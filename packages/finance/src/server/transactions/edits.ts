@@ -1,5 +1,6 @@
 /** What a person changes about transactions. Every edit is audited. */
 
+import { AUTO_REVIEWER } from "@shepherdjerred/finance/server/grooming/apply.ts";
 import type { Prisma } from "#generated/prisma/client.ts";
 import { absCents, sumCents } from "@shepherdjerred/finance/engine/money.ts";
 import { resolveCategoryId } from "@shepherdjerred/finance/server/ledger/categories.ts";
@@ -38,7 +39,10 @@ export type TransactionEdits = {
     readonly category: string;
   }) => Promise<EditResult>;
   /** Files those of the given rows that nothing is unusual about. */
-  readonly acceptUsual: (ids: readonly string[]) => Promise<EditResult>;
+  readonly acceptUsual: (
+    ids: readonly string[],
+    automatic?: boolean,
+  ) => Promise<EditResult>;
   /** A hidden transaction counts nowhere until it is shown again. */
   readonly setHidden: (input: {
     readonly id: string;
@@ -298,13 +302,17 @@ export function createTransactionEdits(
         fileRow(tx, row, { category, now: clock(), reviewer: ACTOR }),
       ),
 
-    acceptUsual: (ids) =>
+    acceptUsual: (ids, automatic = false) =>
       edit(async (tx) => {
         const held = await lockTransactions(tx, ids);
         // Judged again, and only now that nobody else can change them.
         const queue = await loadQueue(tx);
         const usual = queue.filter(
-          (entry) => held.has(entry.row.id) && isUsual(entry),
+          (entry) =>
+            held.has(entry.row.id) &&
+            isUsual(entry) &&
+            (!automatic ||
+              (!entry.row.pending && entry.suggestion?.isMatch === true)),
         );
         for (const { row, suggestion } of usual) {
           const now = clock();
@@ -313,7 +321,11 @@ export function createTransactionEdits(
             : fileRow(tx, row, {
                 category: suggestion.category,
                 now,
-                reviewer: suggestion.isMatch ? BULK_REVIEWER : GUESS_REVIEWER,
+                reviewer: automatic
+                  ? AUTO_REVIEWER
+                  : suggestion.isMatch
+                    ? BULK_REVIEWER
+                    : GUESS_REVIEWER,
               }));
         }
         return usual.map(({ row }) => row);

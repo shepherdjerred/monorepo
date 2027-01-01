@@ -22,7 +22,7 @@ export type SummaryInput = {
   membership: boolean;
 };
 
-function feeEvidence(
+export function feeEvidence(
   entry: Entry,
   product: Product,
   decisions: Decision[],

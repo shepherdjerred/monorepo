@@ -169,7 +169,7 @@ export function classifyCadenceFromIntervals(
   return { cadence: matchedWindow.cadence, confidenceBps };
 }
 
-function normalizeMerchantKey(name: string): string {
+export function normalizeMerchantKey(name: string): string {
   return name.trim().toLowerCase().replaceAll(/\s+/g, " ");
 }
 

@@ -65,9 +65,19 @@ export const transactionsRouter = t.router({
 });
 
 export const reviewRouter = t.router({
-  count: t.procedure.query(({ ctx }) => ctx.store.transactions.waitingCount()),
+  corrections: t.procedure.query(({ ctx }) => ctx.store.corrections.latest()),
+  undoCorrections: t.procedure
+    .input(IdSchema)
+    .mutation(({ ctx, input }) => ctx.store.corrections.undo(input.id)),
+  applyCorrections: t.procedure.mutation(({ ctx }) =>
+    ctx.store.corrections.apply(),
+  ),
+  count: t.procedure.query(async ({ ctx }) => {
+    const items = await ctx.store.transactions.actionable();
+    return items.length;
+  }),
 
-  list: t.procedure.query(({ ctx }) => ctx.store.transactions.queue()),
+  list: t.procedure.query(({ ctx }) => ctx.store.transactions.actionable()),
 
   acceptUsual: t.procedure
     .input(z.object({ ids: z.array(z.string().min(1)).min(1).max(1000) }))

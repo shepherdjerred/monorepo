@@ -73,6 +73,8 @@ export type TransactionReads = {
   readonly list: (filter: TransactionFilter) => Promise<TransactionPage>;
   readonly get: (id: string) => Promise<TransactionDetail | null>;
   readonly waitingCount: () => Promise<number>;
+  readonly routine: () => Promise<string[]>;
+  readonly actionable: () => Promise<readonly ReviewItem[]>;
   readonly queue: () => Promise<readonly ReviewItem[]>;
 };
 
@@ -163,6 +165,7 @@ function toDetail(
 
 export function createTransactionReads(
   prisma: FinancePrismaClient,
+  today: () => Date,
 ): TransactionReads {
   return {
     async list(filter) {
@@ -201,6 +204,32 @@ export function createTransactionReads(
     },
 
     waitingCount: () => prisma.transaction.count({ where: AWAITING_REVIEW }),
+
+    async routine() {
+      const start = new Date(today());
+      start.setUTCDate(start.getUTCDate() - 29);
+      const items = await loadQueue(prisma);
+      return items
+        .filter(
+          (item) =>
+            item.row.date >= start &&
+            !item.row.pending &&
+            item.suggestion?.isMatch === true &&
+            isUsual(item),
+        )
+        .map((item) => item.row.id);
+    },
+    async actionable() {
+      const start = new Date(today());
+      start.setUTCDate(start.getUTCDate() - 29);
+      const since = formatFullDate(start);
+      const items = await this.queue();
+      return items.filter(
+        ({ transaction, isUsual: usual }) =>
+          transaction.flagged ||
+          (!transaction.pending && transaction.date >= since && !usual),
+      );
+    },
 
     async queue() {
       const items = await loadQueue(prisma);

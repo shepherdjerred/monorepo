@@ -2,7 +2,10 @@ import {
   identify,
   products,
 } from "@shepherdjerred/finance/engine/benefits/catalog.ts";
-import { summarize } from "@shepherdjerred/finance/engine/benefits/summary.ts";
+import {
+  feeEvidence,
+  summarize,
+} from "@shepherdjerred/finance/engine/benefits/summary.ts";
 import type {
   BenefitAccount,
   Entry,
@@ -165,22 +168,12 @@ function transferCharges(
   }
 }
 
-export async function report(
+async function loadOwners(
   db: FinancePrismaClient,
   day: Date,
-  wanted?: number,
-  membership = false,
-): Promise<Overview> {
-  const today = formatFullDate(day);
-  const current = day.getUTCFullYear();
-  const year = wanted ?? current;
-  if (year > current)
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "Choose a year with posted transactions.",
-    });
-  // Include the multi-year travel application window and delayed reimbursements.
-  const gte = new Date(Date.UTC(year - 5, 0, 1));
+  year: number,
+  { gte, withReceipts }: { gte: Date; withReceipts: boolean },
+) {
   const lte = new Date(Math.min(day.getTime(), Date.UTC(year + 2, 0, 1)));
   const where = {
     isHidden: false,
@@ -211,7 +204,7 @@ export async function report(
     db.benefitProfile.findMany(),
     db.transaction.findMany(ledgerQuery),
     db.transaction.findFirst({ where, orderBy: { date: "asc" } }),
-    db.financeEmailRef.findMany(receiptQuery),
+    withReceipts ? db.financeEmailRef.findMany(receiptQuery) : [],
   ]);
   const receipts = new Map<string, string>();
   for (const email of emails) {
@@ -260,6 +253,62 @@ export async function report(
       return { account, profile, product, entries: own };
     });
   attachMemberships(owners, entries);
+
+  return { owners, first };
+}
+
+/** Reuse fee matching, waivers and shared membership allocation in Bills. */
+export async function billFees(
+  db: FinancePrismaClient,
+  day: Date,
+  start: Date,
+) {
+  const year = day.getUTCFullYear();
+  const { owners } = await loadOwners(db, day, year, {
+    gte: start,
+    withReceipts: false,
+  });
+  return owners.flatMap(({ account, product, profile, entries }) => {
+    if (
+      product.fee === undefined &&
+      !profile.decisions.some((d) => d.perkId === "fee")
+    )
+      return [];
+    const item = summarize({
+      account,
+      product: { ...product, perks: [] },
+      ...profile,
+      entries,
+      today: formatFullDate(day),
+      year,
+      membership: false,
+    });
+    const fees = entries.filter(
+      (e) => feeEvidence(e, product, profile.decisions) !== null,
+    );
+    return [{ item, fees }];
+  });
+}
+
+export async function report(
+  db: FinancePrismaClient,
+  day: Date,
+  wanted?: number,
+  membership = false,
+): Promise<Overview> {
+  const today = formatFullDate(day);
+  const current = day.getUTCFullYear();
+  const year = wanted ?? current;
+  if (year > current)
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Choose a year with posted transactions.",
+    });
+  // Include the multi-year travel application window and delayed reimbursements.
+  const { owners, first } = await loadOwners(db, day, year, {
+    gte: new Date(Date.UTC(year - 5, 0, 1)),
+    withReceipts: true,
+  });
   const summaries = owners.map(
     ({ account, product, entries: own, profile }) => {
       const item = summarize({

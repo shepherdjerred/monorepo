@@ -10,8 +10,12 @@ import { money } from "./summary.ts";
 export function useBenefitEdits(accountId: string, perkId: string) {
   const client = useQueryClient();
   const trpc = useTRPC();
-  const onSuccess = async () =>
-    client.invalidateQueries({ queryKey: trpc.benefits.pathKey() });
+  const onSuccess = async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: trpc.benefits.pathKey() }),
+      client.invalidateQueries({ queryKey: trpc.bills.pathKey() }),
+    ]);
+  };
   const decide = useMutation(
     trpc.benefits.decide.mutationOptions({ onSuccess }),
   );

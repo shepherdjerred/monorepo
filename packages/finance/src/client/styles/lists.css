@@ -1,3 +1,11 @@
+.breakdown {
+  display: flex;
+  justify-content: space-between;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
 .rows {
   border-top: 1px solid var(--line);
 }

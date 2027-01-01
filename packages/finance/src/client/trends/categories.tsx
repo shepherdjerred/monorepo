@@ -182,6 +182,24 @@ export function CategoryTrends({
           {note === null ? null : (
             <p className="soft">Shaded months are incomplete.</p>
           )}
+          {shown.name === "Rent" ? (
+            <p className="soft">
+              By month owed. Transactions show the original payment date.
+            </p>
+          ) : null}
+          {shown.breakdown === undefined ? null : (
+            <section>
+              <h3>AI spending in this range</h3>
+              <dl>
+                {shown.breakdown.map(({ label, amount }) => (
+                  <div className="breakdown" key={label}>
+                    <dt>{label}</dt>
+                    <dd>{dollars(amount)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
           <CategoryTable category={shown} trends={trends} />
         </div>
         <div>

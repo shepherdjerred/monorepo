@@ -1,5 +1,6 @@
 /** Ledger rows with their meaning for cash flow. */
 
+import { rentMonth } from "./spending.ts";
 import type {
   AccountType as PrismaAccountType,
   Category as PrismaCategory,
@@ -41,6 +42,10 @@ export type LedgerFlow = {
   readonly transactionId: string;
   readonly accountId: string;
   readonly accountName: string;
+  readonly pending?: boolean;
+  readonly receiptSubjects?: readonly string[];
+  readonly originalStatement?: string | null;
+  readonly reportingMonth?: string;
   readonly date: string; // YYYY-MM-DD
   readonly amountCents: bigint;
   readonly categoryId: string | null;
@@ -68,6 +73,15 @@ export function flowOf(
   if (row.account === null || row.account === undefined) {
     throw new Error(`Transaction ${row.id} has no account`);
   }
+  // A normal brokerage sale just converts an investment into cash. Count
+  // only employee-plan proceeds, never their later transfer to checking.
+  if (
+    row.flowOverride === null &&
+    row.account.type === "investment" &&
+    /^(?:sell|stock sale)$/iu.test(row.category?.name ?? "") &&
+    !/\b(?:pins|pinterest|rsu|restricted stock)\b/iu.test(row.merchantName)
+  )
+    return "transfer";
   return classifyFlow({
     amountCents: row.amountCents,
     categoryName: row.category?.name ?? null,
@@ -96,18 +110,29 @@ export async function loadLedgerFlows(
         ? {}
         : { date: { gte: range.start, lte: range.end } }),
     },
-    include: { account: true, category: true },
+    include: {
+      account: true,
+      category: true,
+      emailRefs: { select: { subject: true } },
+    },
   });
   return rows.map((row) => {
     if (row.account === null || row.account === undefined) {
       throw new Error(`Transaction ${row.id} has no account`);
     }
+    const date = formatFullDate(row.date);
     return {
+      receiptSubjects: row.emailRefs?.map((email) => email.subject) ?? [],
+      pending: row.pending,
+      originalStatement: row.originalStatement,
+      ...(row.category?.name === "Rent" && row.amountCents < 0n
+        ? { reportingMonth: rentMonth(row) }
+        : {}),
       id: row.id,
       transactionId: row.parentTransactionId ?? row.id,
       accountId: row.accountId,
       accountName: row.account.name,
-      date: formatFullDate(row.date),
+      date,
       amountCents: row.amountCents,
       categoryId: row.categoryId,
       categoryName: row.category?.name ?? UNCATEGORIZED,

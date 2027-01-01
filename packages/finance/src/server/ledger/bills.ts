@@ -1,3 +1,7 @@
+import type { Bill, BillsMonth, Plan, Schedule } from "./bill-types.ts";
+import { billFees } from "@shepherdjerred/finance/server/benefits/report.ts";
+import { detectBills, merchantKey, paymentsOf } from "./bills-detection.ts";
+import { manualBills, feeBills, LATE_DAYS } from "./bills-schedules.ts";
 /** Regular payments this month, found from how often each merchant charges. */
 
 import { sumCents } from "@shepherdjerred/finance/engine/money.ts";
@@ -8,11 +12,9 @@ import {
 import {
   addCadenceToDate,
   type DetectedRecurringSeries,
-  detectRecurringSeries,
   diffDays,
   findPriceChange,
   hasSteadyPrice,
-  type RecurringCadence,
   type RecurringCharge,
 } from "@shepherdjerred/finance/engine/recurring.ts";
 import {
@@ -24,62 +26,23 @@ import {
 import type { FinancePrismaClient } from "@shepherdjerred/finance/server/prisma-store-types.ts";
 import { type LedgerFlow, loadLedgerFlows } from "./flows.ts";
 
-/** Days a charge may run late before its series counts as ended. */
-const LATE_DAYS = 10;
 /** A price change older than this is no longer news. */
 const PRICE_NEWS_DAYS = 100;
-const HISTORY_MONTHS = 13;
 /** A yearly bill needs the two charges before the one that is due. */
 const YEARLY_HISTORY_MONTHS = 25;
 
-export type BillStatus = "due" | "late" | "paid";
-
-export type Bill = {
-  readonly id: string;
-  readonly merchant: string;
-  readonly account: string;
-  readonly category: string;
-  readonly cadence: RecurringCadence;
-  readonly status: BillStatus;
-  /** When it was paid, or when it is expected. */
-  readonly date: string; // YYYY-MM-DD
-  /** Positive dollars. */
-  readonly amount: number;
-  /** The bill changes each time, so an unpaid amount is a guess. */
-  readonly isEstimate: boolean;
-  readonly priceChange: {
-    readonly from: number;
-    readonly to: number;
-    readonly since: string;
-  } | null;
-  /** The transaction that paid it. */
-  readonly transactionId: string | null;
+export type BillReports = {
+  readonly get: () => Promise<BillsMonth>;
+  readonly save: (data: Schedule) => Promise<void>;
 };
 
-export type BillsMonth = {
-  readonly today: string;
-  readonly month: string;
-  /** Soonest first. */
-  readonly due: readonly Bill[];
-  /** Latest first. */
-  readonly paid: readonly Bill[];
-  /** Regular bills with nothing due this month, by next date. */
-  readonly later: readonly Bill[];
-  readonly dueTotal: number;
-  readonly paidTotal: number;
+const annualFactor = {
+  weekly: 52,
+  biweekly: 26,
+  monthly: 12,
+  quarterly: 4,
+  annual: 1,
 };
-
-export type BillReports = { readonly get: () => Promise<BillsMonth> };
-
-/** A shop visited every week is a habit; a bill at that pace has one price. */
-function isBill(series: DetectedRecurringSeries): boolean {
-  const isFrequent =
-    series.cadence === "weekly" || series.cadence === "biweekly";
-  return (
-    series.expectedAmountCents < 0n &&
-    (!isFrequent || hasSteadyPrice(series.charges))
-  );
-}
 
 function expectedDates(
   series: DetectedRecurringSeries,
@@ -131,7 +94,6 @@ function toBills(
         transactionId: row.transactionId,
       };
     });
-  if (diffDays(series.nextDueDate, today) > LATE_DAYS) return paid;
 
   const expected = (date: string): Bill => ({
     ...shared,
@@ -155,60 +117,110 @@ function total(rows: readonly Bill[]): number {
   );
 }
 
+function summary(now: string, plans: Plan[], rows: Bill[]): BillsMonth {
+  const month = now.slice(0, 7);
+  const bills = rows.toSorted((a, b) => a.date.localeCompare(b.date));
+  const end = lastDayOfMonth(month);
+  const due = bills.filter(
+    (bill) => bill.status !== "paid" && bill.date <= end,
+  );
+  const paid = bills.filter((bill) => bill.status === "paid").toReversed();
+  const active = plans.filter((p) => p.active && !p.possible);
+  return {
+    today: now,
+    month,
+    due,
+    paid,
+    later: bills.filter((bill) => bill.status !== "paid" && bill.date > end),
+    dueTotal: total(due),
+    paidTotal: total(paid),
+    plans: plans.toSorted((a, b) => a.name.localeCompare(b.name)),
+    annualTotal: centsToDollars(
+      sumCents(
+        active.map(
+          (p) => dollarsToCents(p.amount) * BigInt(annualFactor[p.cadence]),
+        ),
+      ),
+    ),
+  };
+}
+
 export function createBillReports(
   prisma: FinancePrismaClient,
   today: () => Date,
 ): BillReports {
   return {
-    async get() {
-      const now = formatFullDate(today());
-      const month = formatMonthKey(today());
-      const flows = await loadLedgerFlows(prisma, {
-        start: new Date(
-          `${shiftYearMonth(month, -YEARLY_HISTORY_MONTHS)}-01T00:00:00.000Z`,
-        ),
-        end: today(),
+    async save(schedule) {
+      const { id, name, amount, cadence, nextDueDate, active } = schedule;
+      const key = id ?? merchantKey(name);
+      const data = {
+        name,
+        expectedAmountCents: dollarsToCents(amount),
+        cadence,
+        nextDueDate: new Date(nextDueDate + "T00:00:00Z"),
+        isActive: active,
+        isAutoDetected: false,
+      };
+      await prisma.$transaction(async (tx) => {
+        await tx.recurringSeries.upsert({
+          where: { id: key },
+          create: { id: key, ...data },
+          update: data,
+        });
+        await tx.auditEvent.create({
+          data: {
+            actor: "workbench",
+            entityId: key,
+            entityType: "bill",
+            action: "bills.save",
+            after: { name, amount, cadence, nextDueDate, active },
+          },
+        });
       });
-      const payments = flows.filter(
-        (flow) => flow.flow === "spending" || flow.flow === "debt_payment",
+    },
+    async get() {
+      const day = today();
+      const now = formatFullDate(day);
+      const month = formatMonthKey(day);
+      const start = new Date(
+        shiftYearMonth(month, -YEARLY_HISTORY_MONTHS) + "-01T00:00:00Z",
       );
-      const byId = new Map(payments.map((row) => [row.id, row]));
+      const [flows, fees, saved] = await Promise.all([
+        loadLedgerFlows(prisma, { start, end: day }),
+        billFees(prisma, day, start),
+        prisma.recurringSeries.findMany(),
+      ]);
+      const payments = paymentsOf(
+        flows,
+        new Set(fees.flatMap(({ fees: charges }) => charges.map((p) => p.id))),
+      );
+      const { plans, bills } = feeBills(fees, now, saved);
+      const rest = manualBills(saved, payments, now, { bills, plans });
+      const byId = new Map(rest.map((row) => [row.id, row]));
       const rowOf = (charge: RecurringCharge | undefined): LedgerFlow => {
         const row = byId.get(charge?.id ?? "");
-        if (row === undefined) {
+        if (row === undefined)
           throw new Error("A charge must come from a transaction");
-        }
         return row;
       };
-      // Only yearly bills look back further: an old price of a monthly one
-      // says nothing about the next.
-      const recentStart = `${shiftYearMonth(month, -HISTORY_MONTHS)}-01`;
-      const recent = payments.filter((row) => row.date >= recentStart);
-      const bills = [
-        ...detectRecurringSeries(recent).filter(
-          (series) => series.cadence !== "annual",
-        ),
-        ...detectRecurringSeries(payments).filter(
-          (series) => series.cadence === "annual",
-        ),
-      ]
-        .filter((series) => isBill(series))
-        .flatMap((series) => toBills(series, rowOf, now))
-        .toSorted((a, b) => a.date.localeCompare(b.date));
-
-      const end = lastDayOfMonth(month);
-      const unpaid = bills.filter((bill) => bill.status !== "paid");
-      const due = unpaid.filter((bill) => bill.date <= end);
-      const paid = bills.filter((bill) => bill.status === "paid").toReversed();
-      return {
-        today: now,
-        month,
-        due,
-        paid,
-        later: unpaid.filter((bill) => bill.date > end),
-        dueTotal: total(due),
-        paidTotal: total(paid),
-      };
+      for (const { id, series, possible } of detectBills(rest, month)) {
+        if (diffDays(series.nextDueDate, now) > LATE_DAYS) continue;
+        plans.push({
+          id,
+          name: series.merchantName,
+          amount: centsToDollars(-series.lastAmountCents),
+          cadence: series.cadence,
+          nextDueDate: series.nextDueDate,
+          variable: !hasSteadyPrice(series.charges),
+          active: true,
+          possible,
+        });
+        if (!possible)
+          bills.push(
+            ...toBills({ ...series, normalizedMerchant: id }, rowOf, now),
+          );
+      }
+      return summary(now, plans, bills);
     },
   };
 }

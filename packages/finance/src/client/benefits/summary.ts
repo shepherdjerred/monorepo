@@ -32,6 +32,22 @@ export function priceText(item: AccountBenefits) {
   return `${money(item.price)}/${item.billing}`;
 }
 
+export function setupLabel(id: string) {
+  if (id === "uber-cash") return "Receiving monthly Uber Cash";
+  if (id === "birthday") return "Birthday on file";
+  return "Enrolled";
+}
+
+export function setupStatus(item: AccountBenefits, perk: PerkSummary) {
+  if (item.settings.dismissed?.includes(perk.id) === true) return "Hidden";
+  if (
+    item.settings.confirmed?.includes(perk.id) === true ||
+    item.settings.enrollments?.[perk.id] !== undefined
+  )
+    return setupLabel(perk.id);
+  return null;
+}
+
 export function target(
   item: AccountBenefits,
   perk: PerkSummary,
@@ -96,10 +112,7 @@ function deadlines(
     detail: target(item, perk),
     status: perk.status,
   };
-  if (
-    perk.enrollment === true &&
-    item.settings.enrollments?.[perk.id] === undefined
-  ) {
+  if (perk.enrollment === true && setupStatus(item, perk) === null) {
     return [{ ...base, title: "Check enrollment", priority: 3 }];
   }
   if (perk.remaining !== null && perk.remaining > 0 && soon(perk.end, today)) {
@@ -135,6 +148,7 @@ export function reminders(
       });
     }
     for (const perk of item.perks) {
+      if (item.settings.dismissed?.includes(perk.id) === true) continue;
       rows.push(...purchaseChecks(item, perk));
       if (current && !account.closed)
         rows.push(...deadlines(item, perk, today));

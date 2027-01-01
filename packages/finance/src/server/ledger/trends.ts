@@ -1,5 +1,6 @@
 /** Years of money, month by month, without passing off holes as zeros. */
 
+import { aiKind } from "./spending.ts";
 import {
   ledgerCoverage,
   type LedgerCoverage,
@@ -37,6 +38,7 @@ export type TrendMonth = Omit<MonthSummary, "change"> & {
 export type TrendCategory = {
   readonly name: string;
   /** Per complete month in range. Null when there is none. */
+  readonly breakdown?: readonly { label: string; amount: number }[];
   readonly average: number | null;
   /** In step with `months`; null where nothing was recorded. */
   readonly byMonth: readonly (number | null)[];
@@ -127,7 +129,25 @@ function toCategories(
   months: readonly string[],
   complete: readonly string[],
 ): readonly TrendCategory[] {
-  const all = spentByCategory(flowsIn(byMonth, months));
+  const inRange = flowsIn(byMonth, months);
+  const all = spentByCategory(inRange);
+  const ai = Map.groupBy(
+    inRange.filter(
+      (row) => row.flow === "spending" && row.categoryName === "AI",
+    ),
+    (row) =>
+      aiKind(
+        [
+          row.merchantName,
+          row.originalStatement,
+          ...(row.receiptSubjects ?? []),
+        ].join(" "),
+      ),
+  );
+  const breakdown = [...ai].map(([label, rows]) => ({
+    label,
+    amount: centsToDollars(-sumCents(rows.map((r) => r.amountCents))),
+  }));
   const inComplete = spentByCategory(flowsIn(byMonth, complete));
   const monthly = months.map((month) => {
     const flows = byMonth.get(month);
@@ -141,6 +161,7 @@ function toCategories(
     )
     .map(([name]) => ({
       name,
+      ...(name === "AI" ? { breakdown } : {}),
       average:
         complete.length === 0
           ? null
@@ -247,9 +268,12 @@ export function createTrendReports(
           (flow.flow === "income" ||
             flow.flow === "equity_sale" ||
             flow.flow === "spending") &&
-          flow.date.slice(0, 7) <= list.currentMonth,
+          (flow.reportingMonth ?? flow.date.slice(0, 7)) <= list.currentMonth,
       );
-      const byMonth = Map.groupBy(flows, (flow) => flow.date.slice(0, 7));
+      const byMonth = Map.groupBy(
+        flows,
+        (flow) => flow.reportingMonth ?? flow.date.slice(0, 7),
+      );
       const allMonths = list.months.map(({ month }) => month);
       const { of, ...coverage } = ledgerCoverage(flows, allMonths);
       const full = { of, ...coverage };
