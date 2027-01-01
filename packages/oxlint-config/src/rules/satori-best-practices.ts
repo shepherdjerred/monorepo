@@ -1,5 +1,5 @@
 import {
-  AST_NODE_TYPES,
+  AST_NODE_TYPES as T,
   ESLintUtils,
   type TSESTree,
 } from "@typescript-eslint/utils";
@@ -20,85 +20,64 @@ type MessageIds =
   | "noHtmlElements"
   | "elementWithoutDisplay";
 
+const UNSUPPORTED_ELEMENTS = new Set(
+  "input form textarea select option script style link meta base title noscript".split(
+    " ",
+  ),
+);
+const VALID_DISPLAYS = new Set(["flex", "contents", "none"]);
+
 function getStyleDisplayValue(node: TSESTree.JSXElement): string | null {
   const styleAttr = node.openingElement.attributes.find(
     (attr) =>
-      attr.type === AST_NODE_TYPES.JSXAttribute &&
-      attr.name.type === AST_NODE_TYPES.JSXIdentifier &&
+      attr.type === T.JSXAttribute &&
+      attr.name.type === T.JSXIdentifier &&
       attr.name.name === "style",
   );
-
-  if (styleAttr?.type !== AST_NODE_TYPES.JSXAttribute || !styleAttr.value) {
+  if (
+    styleAttr?.type !== T.JSXAttribute ||
+    styleAttr.value?.type !== T.JSXExpressionContainer ||
+    styleAttr.value.expression.type !== T.ObjectExpression
+  ) {
     return null;
   }
-
-  // Handle inline style object: style={{ display: 'flex' }}
-  if (
-    styleAttr.value.type === AST_NODE_TYPES.JSXExpressionContainer &&
-    styleAttr.value.expression.type === AST_NODE_TYPES.ObjectExpression
-  ) {
-    const displayProp = styleAttr.value.expression.properties.find(
-      (prop) =>
-        prop.type === AST_NODE_TYPES.Property &&
-        ((prop.key.type === AST_NODE_TYPES.Identifier &&
-          prop.key.name === "display") ||
-          (prop.key.type === AST_NODE_TYPES.Literal &&
-            prop.key.value === "display")),
-    );
-
-    if (
-      displayProp?.type === AST_NODE_TYPES.Property &&
-      displayProp.value.type === AST_NODE_TYPES.Literal
-    ) {
-      return String(displayProp.value.value);
-    }
-  }
-
-  return null;
+  const displayProp = styleAttr.value.expression.properties.find(
+    (prop) =>
+      prop.type === T.Property &&
+      ((prop.key.type === T.Identifier && prop.key.name === "display") ||
+        (prop.key.type === T.Literal && prop.key.value === "display")),
+  );
+  return displayProp?.type === T.Property &&
+    displayProp.value.type === T.Literal
+    ? String(displayProp.value.value)
+    : null;
 }
 
 function countJSXElementChildren(node: TSESTree.JSXElement): number {
-  // Count only JSX elements (not text or expressions mixed with text)
-  // Expressions mixed with text are inline and don't need layout control
-  // Only *multiple JSX elements* need display: flex
-  let elementCount = 0;
-
+  let count = 0;
   for (const child of node.children) {
-    if (
-      child.type === AST_NODE_TYPES.JSXElement ||
-      child.type === AST_NODE_TYPES.JSXFragment
-    ) {
-      elementCount++;
-    }
+    if (child.type === T.JSXElement || child.type === T.JSXFragment) count++;
   }
-
-  // Only count pure elements that are siblings
-  // If there's text or expressions mixed in, this is inline content, not layout
-  return elementCount;
+  return count;
 }
 
 function isLikelyHookCall(node: TSESTree.CallExpression): boolean {
-  // Check if this looks like a React hook (starts with 'use' and is PascalCase or lowercase like useState)
-  if (node.callee.type === AST_NODE_TYPES.Identifier) {
-    const name = node.callee.name;
-    // React hooks follow the pattern of 'use' prefix
+  if (node.callee.type === T.Identifier) {
+    const { name } = node.callee;
     return (
       name.startsWith("use") &&
       (name.charAt(3).toUpperCase() === name.charAt(3) || name === "use")
     );
   }
-
-  // Also check for useXxx patterns from the callee
   if (
-    node.callee.type === AST_NODE_TYPES.MemberExpression &&
-    node.callee.property.type === AST_NODE_TYPES.Identifier
+    node.callee.type === T.MemberExpression &&
+    node.callee.property.type === T.Identifier
   ) {
-    const name = node.callee.property.name;
+    const { name } = node.callee.property;
     return (
       name.startsWith("use") && name.charAt(3).toUpperCase() === name.charAt(3)
     );
   }
-
   return false;
 }
 
@@ -145,187 +124,85 @@ export const satoriBestPractices = createRule<Options, MessageIds>({
     defaultOptions: [{ satoriPaths: ["packages/report"] }],
   },
   create(context) {
-    const options = context.options[0] ?? {};
-    const satoriPaths = options.satoriPaths ?? ["packages/report"];
+    const satoriPaths = context.options[0]?.satoriPaths ?? ["packages/report"];
+    const isSatori = (): boolean =>
+      satoriPaths.some((p) => context.filename.includes(p));
 
-    // Satori-unsupported elements that should never be used
-    const unsupportedElements = new Set([
-      "input",
-      "form",
-      "textarea",
-      "select",
-      "option",
-      "script",
-      "style",
-      "link",
-      "meta",
-      "base",
-      "title",
-      "noscript",
-    ]);
-
-    function isSatoriComponent(): boolean {
-      const filePath = context.filename;
-      return satoriPaths.some((path) => filePath.includes(path));
+    function checkAttrs(
+      attrs: readonly (TSESTree.JSXAttribute | TSESTree.JSXSpreadAttribute)[],
+      parentTag: string | null,
+    ): void {
+      for (const attr of attrs) {
+        if (attr.type !== T.JSXAttribute || attr.name.type !== T.JSXIdentifier)
+          continue;
+        const { name } = attr.name;
+        if (name === "className") {
+          context.report({ node: attr, messageId: "noClassNames" });
+        } else if (name.startsWith("on")) {
+          context.report({ node: attr, messageId: "noEventHandlers" });
+        } else if (
+          name === "src" &&
+          parentTag === "img" &&
+          attr.value?.type === T.Literal &&
+          /^(?:https?:)?\/\//u.test(String(attr.value.value))
+        ) {
+          context.report({ node: attr, messageId: "noExternalImages" });
+        }
+      }
     }
 
-    function checkJSXElement(node: TSESTree.JSXElement) {
-      if (!isSatoriComponent()) {
-        return;
-      }
-
-      // Check for unsupported HTML elements
-      if (node.openingElement.name.type === AST_NODE_TYPES.JSXIdentifier) {
-        const tagName = node.openingElement.name.name.toLowerCase();
-        if (unsupportedElements.has(tagName)) {
-          context.report({
-            node: node.openingElement.name,
-            messageId: "noHtmlElements",
-          });
-        }
-
-        // Check for elements with multiple children without explicit display property
-        // Satori requires all container elements to have display: flex, contents, or none
-        const childCount = countJSXElementChildren(node);
-        if (childCount > 1) {
-          const display = getStyleDisplayValue(node);
-          const validDisplays = new Set(["flex", "contents", "none"]);
-
-          if (display === null || !validDisplays.has(display)) {
-            context.report({
-              node: node.openingElement.name,
-              messageId: "elementWithoutDisplay",
-            });
-          }
+    function checkChildren(children: readonly TSESTree.JSXChild[]): void {
+      for (const child of children) {
+        if (
+          (child.type === T.JSXExpressionContainer &&
+            child.expression.type === T.CallExpression &&
+            isLikelyHookCall(child.expression)) ||
+          child.type === T.JSXSpreadChild
+        ) {
+          context.report({ node: child, messageId: "noDynamicJsx" });
         }
       }
-
-      // Check for className attribute
-      node.openingElement.attributes.forEach((attr) => {
-        if (
-          attr.type === AST_NODE_TYPES.JSXAttribute &&
-          attr.name.type === AST_NODE_TYPES.JSXIdentifier &&
-          attr.name.name === "className"
-        ) {
-          context.report({
-            node: attr,
-            messageId: "noClassNames",
-          });
-        }
-
-        // Check for event handlers
-        if (
-          attr.type === AST_NODE_TYPES.JSXAttribute &&
-          attr.name.type === AST_NODE_TYPES.JSXIdentifier &&
-          (attr.name.name.startsWith("on") ||
-            ["onClick", "onChange", "onSubmit", "onFocus", "onBlur"].includes(
-              attr.name.name,
-            ))
-        ) {
-          context.report({
-            node: attr,
-            messageId: "noEventHandlers",
-          });
-        }
-
-        // Check for image src attributes (warn about external URLs)
-        if (
-          attr.type === AST_NODE_TYPES.JSXAttribute &&
-          attr.name.type === AST_NODE_TYPES.JSXIdentifier &&
-          attr.name.name === "src"
-        ) {
-          const parentTag =
-            node.openingElement.name.type === AST_NODE_TYPES.JSXIdentifier
-              ? node.openingElement.name.name
-              : null;
-
-          if (
-            parentTag === "img" &&
-            attr.value?.type === AST_NODE_TYPES.Literal
-          ) {
-            const srcValue = String(attr.value.value);
-            // Warn about external URLs (http://, https://, //) but allow data URLs and variables
-            if (
-              srcValue.startsWith("http://") ||
-              srcValue.startsWith("https://") ||
-              srcValue.startsWith("//")
-            ) {
-              context.report({
-                node: attr,
-                messageId: "noExternalImages",
-              });
-            }
-          }
-        }
-      });
-    }
-
-    function checkJSXChild(node: TSESTree.JSXElement) {
-      if (!isSatoriComponent()) {
-        return;
-      }
-
-      // Check for dynamic expressions in JSX children
-      node.children.forEach((child) => {
-        if (child.type === AST_NODE_TYPES.JSXExpressionContainer) {
-          const expression = child.expression;
-
-          // Conditional expressions (ternary, logical) are okay - they're pure and deterministic
-          if (
-            expression.type === AST_NODE_TYPES.ConditionalExpression ||
-            expression.type === AST_NODE_TYPES.LogicalExpression
-          ) {
-            // These are okay for conditional rendering
-            return;
-          }
-
-          // Check for function calls - but only if they look like hooks
-          if (
-            expression.type === AST_NODE_TYPES.CallExpression &&
-            isLikelyHookCall(expression)
-          ) {
-            context.report({
-              node: child,
-              messageId: "noDynamicJsx",
-            });
-          }
-          // Other function calls (like ts-pattern's match(), utility functions, etc.) are okay
-        }
-
-        // Check for spread children
-        if (child.type === AST_NODE_TYPES.JSXSpreadChild) {
-          context.report({
-            node: child,
-            messageId: "noDynamicJsx",
-          });
-        }
-      });
     }
 
     return {
       JSXElement(node) {
-        checkJSXElement(node);
-        checkJSXChild(node);
+        if (!isSatori()) return;
+        const parentTag =
+          node.openingElement.name.type === T.JSXIdentifier
+            ? node.openingElement.name.name
+            : null;
+        if (parentTag !== null) {
+          if (UNSUPPORTED_ELEMENTS.has(parentTag.toLowerCase())) {
+            context.report({
+              node: node.openingElement.name,
+              messageId: "noHtmlElements",
+            });
+          }
+          if (countJSXElementChildren(node) > 1) {
+            const display = getStyleDisplayValue(node);
+            if (display === null || !VALID_DISPLAYS.has(display)) {
+              context.report({
+                node: node.openingElement.name,
+                messageId: "elementWithoutDisplay",
+              });
+            }
+          }
+        }
+        checkAttrs(node.openingElement.attributes, parentTag);
+        checkChildren(node.children);
       },
       ImportDeclaration(node) {
-        // Check for CSS/style imports in Satori files
         if (
           node.source.value.endsWith(".css") ||
           node.source.value.endsWith(".scss") ||
           node.source.value.includes(".module.")
         ) {
-          // Only report if this file uses satori
-          const sourceCode = context.sourceCode;
-          const text = sourceCode.getText();
-
+          const text = context.sourceCode.getText();
           if (
             text.includes('import satori from "satori"') ||
             text.includes("from 'satori'")
           ) {
-            context.report({
-              node,
-              messageId: "noImportedStyles",
-            });
+            context.report({ node, messageId: "noImportedStyles" });
           }
         }
       },

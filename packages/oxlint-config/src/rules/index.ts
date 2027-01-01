@@ -29,6 +29,8 @@ import { noDirectEnvAccess } from "./no-direct-env-access/index.js";
 import { requireZodAtJsonBoundary } from "./require-zod-at-json-boundary/rule.js";
 import { noSwallowedCatch } from "./no-swallowed-catch/index.js";
 import { noBareVoidCall } from "./no-bare-void-call/index.js";
+import { noZodAsCast } from "./no-zod-as-cast/index.js";
+import { maxEffectiveParams } from "./max-effective-params/index.js";
 
 /**
  * Custom Oxlint JS plugin containing all pure-AST custom rules.
@@ -71,5 +73,7 @@ export const customRulesPlugin = {
     "require-zod-at-json-boundary": requireZodAtJsonBoundary,
     "no-swallowed-catch": noSwallowedCatch,
     "no-bare-void-call": noBareVoidCall,
+    "no-zod-as-cast": noZodAsCast,
+    "max-effective-params": maxEffectiveParams,
   },
 };

@@ -134,6 +134,11 @@ const SEEDED_MARKUP: readonly [rule: string, markup: string][] = [
 const SEEDED_SOURCES: readonly [rule: string, file: string, source: string][] =
   [
     [
+      "custom-rules/max-effective-params",
+      "src/server/params.ts",
+      "export function compute({ a, b, c, d, e, f }: Record<string, number>): number {\n  return a + b + c + d + e + f;\n}\n",
+    ],
+    [
       "custom-rules/no-bare-void-call",
       "src/server/worker.ts",
       "export function kick(run: () => Promise<void>): void {\n  void run();\n}\n",
@@ -157,6 +162,11 @@ const SEEDED_SOURCES: readonly [rule: string, file: string, source: string][] =
       "custom-rules/no-swallowed-catch",
       "src/server/swallow.ts",
       "export function run(work: () => void): void {\n  try { work(); } catch { /* ignore */ }\n}\n",
+    ],
+    [
+      "custom-rules/no-zod-as-cast",
+      "src/server/zod-cast.ts",
+      'import { z } from "zod";\nexport const CastSchema = z.custom<string>();\n',
     ],
     [
       "custom-rules/require-fetch-signal",
@@ -380,7 +390,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 9 rules, expected 15/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 11 rules, expected 17/u);
   });
 
   test("a plugin without a probation rule fails the probe", async () => {
