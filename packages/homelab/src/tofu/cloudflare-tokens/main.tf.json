@@ -56,10 +56,7 @@
       "state": { "enforced": true, "method": "method.aes_gcm.encrypted" }
     },
     "required_providers": {
-      "cloudflare": {
-        "source": "cloudflare/cloudflare",
-        "version": "~> 5.29.0"
-      }
+      "cloudflare": { "source": "cloudflare/cloudflare", "version": "5.29.0" }
     },
     "required_version": ">= 1.11.0"
   },

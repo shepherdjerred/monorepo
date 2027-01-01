@@ -10,7 +10,7 @@ import { IssueLabel } from "#generated/providers/github/issue-label/index.ts";
 import { Repository } from "#generated/providers/github/repository/index.ts";
 import { RepositoryRuleset } from "#generated/providers/github/repository-ruleset/index.ts";
 import { RepositoryWebhook } from "#generated/providers/github/repository-webhook/index.ts";
-import { HomelabStack } from "#src/homelab-stack.ts";
+import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
 
 const TOKEN_PREFIXES = ["github_pat_", "ghp_", "ghs_", "ghu_"];
 const adminRecovery = {
@@ -24,7 +24,11 @@ export class GithubStack extends HomelabStack {
   constructor(scope: Construct, release: MergeRelease = MERGE_RELEASE) {
     super(scope, "github", {
       requiredVersion: ">= 1.6.0",
-      providerConstraints: { github: "~> 6.12" },
+      providerConstraints: {
+        github: pinnedProviderVersion(
+          "registry.opentofu.org/integrations/github",
+        ),
+      },
     });
 
     const token = new TerraformVariable(this, "github_token", {

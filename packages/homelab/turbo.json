@@ -116,6 +116,19 @@
         "!src/cdk8s/node_modules/**",
         "!src/cdk8s/dist/**"
       ]
+    },
+    // Trivy misconfiguration scanning of synthesized cdk8s manifests and
+    // homelab Dockerfiles. Ordered after the synth so it reads the final dist/.
+    "check:trivy-misconfig": {
+      "dependsOn": ["@homelab/cdk8s#build"],
+      "inputs": [
+        "$TURBO_ROOT$/scripts/checks/iac/check-trivy-misconfig.ts",
+        "$TURBO_ROOT$/scripts/checks/iac/check-trivy-misconfig-baseline.json",
+        "images/**",
+        "src/cdk8s/**",
+        "!src/cdk8s/node_modules/**",
+        "!src/cdk8s/dist/**"
+      ]
     }
   }
 }

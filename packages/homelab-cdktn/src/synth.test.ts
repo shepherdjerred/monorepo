@@ -99,7 +99,7 @@ describe("synthesized OpenTofu configuration", () => {
     ).toMatchObject({ lifecycle: { ignore_changes: "all" } });
     // The lock file records this constraint; a different one rewrites it.
     expect(github.terraform.required_providers["github"]?.version).toBe(
-      "~> 6.12",
+      "6.13.0",
     );
     expect(github.terraform.encryption).toBeUndefined();
   });
@@ -220,7 +220,7 @@ describe("tailscale", () => {
     // The lock file records this constraint; a different one rewrites it.
     expect(tailscale.terraform.required_providers["tailscale"]).toEqual({
       source: "tailscale/tailscale",
-      version: "~> 0.17",
+      version: "0.30.0",
     });
     expect(tailscale.import).toBeUndefined();
     expect(tailscale.moved).toBeUndefined();
@@ -278,9 +278,9 @@ describe("arr", () => {
     expect(arr.removed).toBeUndefined();
     expect(arr.terraform.encryption).toBeUndefined();
     expect(arr.terraform.required_providers).toEqual({
-      prowlarr: { source: "devopsarr/prowlarr", version: "~> 3.0" },
-      radarr: { source: "devopsarr/radarr", version: "~> 2.0" },
-      sonarr: { source: "devopsarr/sonarr", version: "~> 3.0" },
+      prowlarr: { source: "devopsarr/prowlarr", version: "3.2.2" },
+      radarr: { source: "devopsarr/radarr", version: "2.6.0" },
+      sonarr: { source: "devopsarr/sonarr", version: "3.6.0" },
     });
 
     // Every input is sensitive, and the local the resources index is built

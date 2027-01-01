@@ -145,8 +145,8 @@ describe("openai", () => {
     const { terraform, provider, resource } = openai();
     expect(terraform.required_version).toBe(">= 1.9.0");
     expect(terraform.required_providers).toEqual({
-      openai: { source: "openai/openai", version: "~> 1.1" },
-      openaikeys: { source: "jianyuan/openai", version: "~> 0.7" },
+      openai: { source: "openai/openai", version: "1.10.0" },
+      openaikeys: { source: "jianyuan/openai", version: "0.7.1" },
     });
     expect(provider).toEqual({ openai: [{}], openaikeys: [{}] });
     expect(

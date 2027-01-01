@@ -3,7 +3,7 @@
 
 provider "registry.opentofu.org/1password/onepassword" {
   version     = "3.4.1"
-  constraints = "~> 3.0"
+  constraints = "3.4.1"
   hashes = [
     "h1:433BvJ0IjMSCKiUQCG2d0u4cPAeRHved8cF/85E42jM=",
     "h1:IKVx5aNZL6x/a/sPG6ZQAILVnEYjs1i34NqtlOGAiao=",

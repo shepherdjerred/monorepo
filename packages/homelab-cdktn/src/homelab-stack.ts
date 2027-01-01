@@ -47,10 +47,10 @@ export type HomelabStackOptions = {
   /** OpenTofu `required_version` constraint of the root module. */
   readonly requiredVersion: string;
   /**
-   * Version constraint per provider local name, exactly as recorded in the
-   * stack's `.terraform.lock.hcl`. Generated bindings would otherwise pin
-   * the exact generated version, which rewrites the lock file's
-   * `constraints` and fails `tofu init -lockfile=readonly`.
+   * Exact provider version constraint per local name, supplied via
+   * `pinnedProviderVersion("<registry>/<namespace>/<type>")` so every stack's
+   * `main.tf.json` and `.terraform.lock.hcl` advance in lockstep with
+   * `packages/homelab/src/tofu/provider-versions.json`.
    */
   readonly providerConstraints: Readonly<Record<string, string>>;
 };

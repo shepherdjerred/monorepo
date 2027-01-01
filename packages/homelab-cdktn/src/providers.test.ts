@@ -1,5 +1,6 @@
 import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { z } from "zod";
 import {
   loadProviderPins,
   lockedProviders,
@@ -61,6 +62,50 @@ describe("provider pins", () => {
         expect(requirePin(pins, address).bindings, `${stack}: ${address}`).toBe(
           true,
         );
+    }
+  });
+
+  test("every synthesized stack uses exact pinnedProviderVersion constraints matching provider-versions.json and its lock file", async () => {
+    const pins = await loadProviderPins();
+    const RequiredProvidersSchema = z.object({
+      terraform: z.object({
+        required_providers: z.record(
+          z.string(),
+          z.object({ source: z.string(), version: z.string() }),
+        ),
+      }),
+    });
+    for (const stack of SYNTHESIZED_STACKS) {
+      const config = RequiredProvidersSchema.parse(
+        await Bun.file(path.join(TOFU_ROOT, stack, "main.tf.json")).json(),
+      );
+      for (const [name, { source, version }] of Object.entries(
+        config.terraform.required_providers,
+      )) {
+        const address = source.includes(".")
+          ? source
+          : `registry.opentofu.org/${source}`;
+        const pin = requirePin(pins, address);
+        expect(
+          version,
+          `${stack}.${name} (${address}) must use exact pinnedProviderVersion`,
+        ).toBe(pin.version);
+      }
+
+      const lockFile = Bun.file(
+        path.join(TOFU_ROOT, stack, ".terraform.lock.hcl"),
+      );
+      if (!(await lockFile.exists())) continue;
+      const lockText = await lockFile.text();
+      for (const match of lockText.matchAll(
+        /^provider "(?<address>[^"]+)" \{\n\s*version\s*=\s*"(?<version>[^"]+)"\n\s*constraints\s*=\s*"(?<constraints>[^"]+)"/gmu,
+      )) {
+        const { address, version, constraints } = match.groups ?? {};
+        expect(
+          constraints,
+          `${stack}/.terraform.lock.hcl ${address ?? "unknown"} constraints must equal exact pinned version`,
+        ).toBe(version);
+      }
     }
   });
 

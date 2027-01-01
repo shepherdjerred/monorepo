@@ -121,8 +121,8 @@ test("argocd authenticates as the tofu-argocd account and keeps its lock constra
   expect(variable["argocd_auth_token"]?.sensitive).toBe(true);
   // The lock file records these constraints; a different one rewrites it.
   expect(terraform.required_providers).toEqual({
-    argocd: { source: "argoproj-labs/argocd", version: "~> 7.0" },
-    onepassword: { source: "1password/onepassword", version: "~> 3.0" },
+    argocd: { source: "argoproj-labs/argocd", version: "7.18.0" },
+    onepassword: { source: "1password/onepassword", version: "3.4.1" },
   });
   expect(terraform.required_version).toBe(">= 1.6.0");
   expect(terraform).not.toHaveProperty("encryption");

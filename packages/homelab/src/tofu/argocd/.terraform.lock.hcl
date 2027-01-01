@@ -3,7 +3,7 @@
 
 provider "registry.opentofu.org/1password/onepassword" {
   version     = "3.4.1"
-  constraints = "~> 3.0"
+  constraints = "3.4.1"
   hashes = [
     "h1:433BvJ0IjMSCKiUQCG2d0u4cPAeRHved8cF/85E42jM=",
     "h1:IKVx5aNZL6x/a/sPG6ZQAILVnEYjs1i34NqtlOGAiao=",
@@ -25,7 +25,7 @@ provider "registry.opentofu.org/1password/onepassword" {
 
 provider "registry.opentofu.org/argoproj-labs/argocd" {
   version     = "7.18.0"
-  constraints = "~> 7.0"
+  constraints = "7.18.0"
   hashes = [
     "h1:0UV7DbR1sO81sgUImZv4szttIxJ8UdraQzcO8XSS480=",
     "h1:89T//eq4JtvnDxOSSKv7p196fuNktvgV8U17cHQwhDE=",

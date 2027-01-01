@@ -24,7 +24,13 @@ import { ProjectServiceAccount } from "#generated/providers/openaikeys/project-s
 import { OpenaikeysProvider } from "#generated/providers/openaikeys/provider/index.ts";
 import { HomelabStack } from "#src/homelab-stack.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
-import { each, optional, PROJECT_ID, GROUP_ID } from "./openai-helpers.ts";
+import {
+  each,
+  openaiStackHelpers,
+  optional,
+  PROJECT_ID,
+  GROUP_ID,
+} from "./openai-helpers.ts";
 import {
   addOpenAiKeySpendLimits,
   openAiLegacySpendLimitImport,
@@ -44,17 +50,10 @@ import {
  */
 export class OpenaiStack extends HomelabStack {
   constructor(scope: Construct) {
-    super(scope, "openai", {
-      requiredVersion: ">= 1.9.0",
-      providerConstraints: { openai: "~> 1.1", openaikeys: "~> 0.7" },
-    });
+    super(scope, "openai", openaiStackHelpers.stackOptions);
 
     const map = (id: string, description: string, type: string) =>
-      new TerraformVariable(this, id, {
-        description,
-        type: `map(object({ ${type} }))`,
-        default: {},
-      });
+      openaiStackHelpers.mapVariable(this, id, description, type);
 
     const projects = map(
       "openai_projects",

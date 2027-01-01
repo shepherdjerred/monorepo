@@ -403,7 +403,7 @@
       }
     },
     "required_providers": {
-      "aws": { "source": "hashicorp/aws", "version": "~> 6.55" }
+      "aws": { "source": "hashicorp/aws", "version": "6.74.0" }
     },
     "required_version": ">= 1.6.0"
   },

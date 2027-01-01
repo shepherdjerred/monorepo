@@ -11,7 +11,7 @@ import { RootFolder as RadarrRootFolder } from "#generated/providers/radarr/root
 import { DownloadClient as SonarrDownloadClient } from "#generated/providers/sonarr/download-client/index.ts";
 import { SonarrProvider } from "#generated/providers/sonarr/provider/index.ts";
 import { RootFolder as SonarrRootFolder } from "#generated/providers/sonarr/root-folder/index.ts";
-import { HomelabStack } from "#src/homelab-stack.ts";
+import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
 
 /**
  * Per-secret variables (one CI secret / 1Password field each), in the order
@@ -131,9 +131,11 @@ export class ArrStack extends HomelabStack {
     super(scope, "arr", {
       requiredVersion: ">= 1.6.0",
       providerConstraints: {
-        radarr: "~> 2.0",
-        sonarr: "~> 3.0",
-        prowlarr: "~> 3.0",
+        radarr: pinnedProviderVersion("registry.opentofu.org/devopsarr/radarr"),
+        sonarr: pinnedProviderVersion("registry.opentofu.org/devopsarr/sonarr"),
+        prowlarr: pinnedProviderVersion(
+          "registry.opentofu.org/devopsarr/prowlarr",
+        ),
       },
     });
 

@@ -29,7 +29,9 @@ export class AnthropicFederationStack extends HomelabStack {
         anthropic: pinnedProviderVersion(
           "registry.terraform.io/ippontech/anthropic",
         ),
-        onepassword: "~> 3.0",
+        onepassword: pinnedProviderVersion(
+          "registry.opentofu.org/1password/onepassword",
+        ),
       },
     });
     encryptStateAndPlans(this, {
