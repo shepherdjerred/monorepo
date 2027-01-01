@@ -27,6 +27,17 @@ $link = static function (int $userId, string $key) use ($app, $provider): void {
     $link->bulkSet(['user_id' => $userId, 'provider' => $provider, 'provider_key' => $key]);
     $link->save();
 };
+// A permission in one forum, for a member or a group. Nothing in the forum's own code runs for this one.
+$grant = static function () use ($db, $find, $argument): bool {
+    $holder = $argument(1);
+    $db->query(
+        "INSERT INTO xf_permission_entry_content (content_type, content_id, user_group_id, user_id, permission_group_id, permission_id, permission_value, permission_value_int)
+            SELECT 'node', node_id, ?, ?, ?, ?, 'content_allow', 0 FROM xf_node WHERE node_name = ?
+            ON DUPLICATE KEY UPDATE permission_value = 'content_allow'",
+        [ctype_digit($holder) ? (int) $holder : 0, ctype_digit($holder) ? 0 : $find($holder)->user_id, $argument(2), $argument(3), $argument(4)],
+    );
+    return true;
+};
 /** @var array<string, callable(): mixed> $commands */
 $commands = [
     'setup' => static function () use ($app, $provider, $link, $arguments): array {
@@ -65,6 +76,15 @@ $commands = [
             ->addUserGroupChange($find($argument(1))->user_id, 'fixture-staff', [(int) $argument(2)]);
         return true;
     },
+    // Passkeys need the forum to be on https.
+    'board-url' => static function () use ($app, $argument): bool {
+        $app->repository('XF:Option')->updateOption('boardUrl', $argument(1));
+        return true;
+    },
+    'refusal' => static fn(): ?string => XF::asVisitor(
+        $find($argument(1)),
+        static fn(): ?string => Storm\Forum\Service\AccountPages::refusal($argument(2), ''),
+    ),
     'new-group' => static function () use ($app, $argument): int {
         $group = $app->em()->create('XF:UserGroup');
         $group->bulkSet(['title' => $argument(1)]);
@@ -84,14 +104,16 @@ $commands = [
         $key = (is_string($stored) ? $stored : '') . getenv('STORM_FORUM_ACCOUNT_CLIENT_SECRET');
         return $expires . '.' . hash_hmac('sha256', "storm-forum-password-login {$userId} {$expires}", $key);
     },
-    // Nothing in the forum's own code runs for this one.
-    'forum-permission' => static function () use ($db, $find, $argument): bool {
-        $db->query(
-            "INSERT INTO xf_permission_entry_content (content_type, content_id, user_group_id, user_id, permission_group_id, permission_id, permission_value, permission_value_int)
-                SELECT 'node', MIN(node_id), 0, ?, 'forum', ?, 'content_allow', 0 FROM xf_forum",
-            [$find($argument(1))->user_id, $argument(2)],
-        );
-        return true;
+    'forum-permission' => $grant,
+    // Whether the member would be staff with that permission. Changes nothing.
+    'staff-with' => static function () use ($db, $find, $argument, $grant): bool {
+        $db->beginTransaction();
+        try {
+            $grant();
+            return Storm\Forum\Service\AccountSignIn::isStaff($find($argument(5)));
+        } finally {
+            $db->rollback();
+        }
     },
     'contexts' => static function () use ($find, $argument): array {
         $visitor = $find($argument(1));
@@ -119,6 +141,19 @@ $commands = [
     'link' => static function () use ($find, $link, $argument): bool {
         $link((int) $find($argument(1))->user_id, $argument(2));
         return true;
+    },
+    // Moves the time of the account site's answer back in every session, by this many seconds.
+    'age-answer' => static function () use ($db, $argument): int {
+        $changed = 0;
+        foreach ($db->fetchAll("SELECT session_id, session_data FROM xf_session WHERE session_data LIKE '%stormAnswered%'") as $row) {
+            [$id, $data] = [$row['session_id'] ?? null, $row['session_data'] ?? null];
+            if (!is_string($id) || !is_string($data)) {
+                continue;
+            }
+            $aged = preg_replace_callback('/(stormAnswered";i:)(\d{10})/', static fn(array $match): string => $match[1] . ((int) $match[2] - (int) $argument(1)), $data);
+            $changed += $db->update('xf_session', ['session_data' => $aged], 'session_id = ?', $id);
+        }
+        return $changed;
     },
     'unlink' => static function () use ($app, $find, $argument): bool {
         foreach ($app->finder('XF:UserConnectedAccount')->where('user_id', $find($argument(1))->user_id)->fetch() as $link) {

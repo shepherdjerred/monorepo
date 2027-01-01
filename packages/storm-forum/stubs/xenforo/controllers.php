@@ -6,6 +6,8 @@ namespace XF\Pub\Controller {
         protected function assertRegistrationRequired(): void {}
     }
 
+    class AccountController extends AbstractController {}
+
     class MemberController extends AbstractController
     {
         /** @return \XF\Mvc\Reply\AbstractReply */
@@ -19,6 +21,12 @@ namespace XF\Pub\Controller {
     {
         /** @return \XF\Mvc\Reply\AbstractReply */
         public function actionStyle() {}
+    }
+
+    class RegisterController extends AbstractController
+    {
+        /** @return \XF\Mvc\Reply\AbstractReply */
+        public function actionConnectedAccount(\XF\Mvc\ParameterBag $params) {}
     }
 
     class ThreadController extends AbstractController

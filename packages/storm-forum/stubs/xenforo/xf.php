@@ -56,6 +56,12 @@ final class XF
     /** @return mixed */
     public static function config(string $key) {}
 
+    /** Runs after the page's own work. Source: lw-addons/XenForo2-SelfAccountDelete (MIT), as are mailer() and XF\Mail\Mail. */
+    public static function runLater(callable $action): void {}
+
+    /** @return \XF\Mail\Mailer */
+    public static function mailer() {}
+
     public static function triggerRunOnce(bool $rethrow = false): void {}
 
     public static function updateTime(): void {}

@@ -8,6 +8,8 @@ import { z } from "zod";
  */
 const origin = "http://127.0.0.1:18797";
 const forum = "http://127.0.0.1:18796";
+/** What the forum calls itself while the passkey cases run. */
+const secureForum = "https://127.0.0.1:18796";
 const secretOf = (name: string) => {
   const value = Bun.env[name];
   if (value === undefined || value === "") throw new Error(`Missing ${name}`);
@@ -18,7 +20,7 @@ const passKey = secretOf("STORM_FORUM_ACCOUNT_PASS_KEY");
 const random = () => randomBytes(32).toString("base64url");
 
 const PassSchema = z.object({
-  iss: z.literal(forum),
+  iss: z.literal([forum, secureForum]),
   aud: z.literal(origin),
   purpose: z.literal("storm-account-login"),
   state: z.string(),
@@ -48,8 +50,11 @@ const accountNamed = (name: string) => {
   accounts.set(name, created);
   return created;
 };
+const SILENT = -1;
+/** Answers, but without saying whose account it is. */
+const BROKEN = -2;
 /** Set by a test to make the next exchange or report fail. */
-const failures = { grant: false, report: 0 };
+const failures = { grant: false, info: 0, report: 0 };
 const codes = new Map<
   string,
   { account: string; redirect: string; expires: number }
@@ -76,7 +81,10 @@ function authorize(request: Request, url: URL) {
   const target = query.get("redirect_uri") ?? "";
   events.push({ authorize: Object.fromEntries(query) });
   if (query.get("client_id") !== "storm-forum") return refuse("client");
-  if (target !== `${forum}/connected_account.php`) return refuse("redirect");
+  const callbacks = [forum, secureForum].map(
+    (site) => `${site}/connected_account.php`,
+  );
+  if (!callbacks.includes(target)) return refuse("redirect");
   if (query.get("response_type") !== "code") return refuse("response type");
   const state = query.get("state") ?? "";
   if (state.length < 32) return refuse("state");
@@ -138,6 +146,9 @@ function userinfo(request: Request) {
   const grant = tokens.get(value);
   if (scheme !== "Bearer" || grant === undefined || grant.expires < Date.now())
     return refuse("token", 401);
+  if (failures.info === BROKEN) return Response.json({ username: "Broken" });
+  if (failures.info === SILENT) return Promise.race<Response>([]);
+  if (failures.info !== 0) return refuse("as told", failures.info);
   const { sub, username, member } = accountNamed(grant.account);
   return Response.json({ sub, username, forum_user_id: member });
 }
@@ -174,6 +185,8 @@ async function receiveReport(request: Request) {
   nonces.add(report.data.nonce);
   const { sub, forum_user_id: member } = report.data;
   events.push({ report: { sub, member } });
+  // Never answers, as when the site hangs.
+  if (failures.report === SILENT) return Promise.race<Response>([]);
   if (failures.report !== 0) return refuse("as told", failures.report);
   const account = [...accounts.values()].find((entry) => entry.sub === sub);
   const taken = [...accounts.values()].some(
@@ -197,6 +210,7 @@ function change(query: URLSearchParams) {
   if (member !== null) account.member = Number(member);
   if (query.has("unnamed")) account.username = null;
   if (query.has("fail-grant")) failures.grant = true;
+  failures.info = Number(query.get("fail-info") ?? 0);
   failures.report = Number(query.get("fail-report") ?? 0);
   return Response.json(account);
 }

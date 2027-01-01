@@ -9,7 +9,10 @@
 //   https://github.com/7Cav/xenforo-keycloak-sso/blob/3b28fa35855fe3f2ab8ee051a4477004e20e3ed7/src/addons/Cav7/Keycloak/ConnectedAccount/Provider/Keycloak.php
 // - Login::completeLogin(): litespeedtech/lscache-xf2 (GPL-3.0)
 // - Login::logoutVisitor(): lw-addons/XenForo2-SelfAccountDelete (MIT)
+// - Mail and its methods: lw-addons/XenForo2-SelfAccountDelete (MIT)
 // - Session, get() and set(): OpenXBL/OpenXBL-XenForo (MIT)
+// - Session::changeUser(): litespeedtech/lscache-xf2 (GPL-3.0)
+// - GuzzleException: the open-source HTTP library (guzzle/guzzle) that XenForo bundles
 
 namespace XF\ConnectedAccount\Provider {
     abstract class AbstractProvider
@@ -73,6 +76,9 @@ namespace XF\Session {
         public function get(string $key) {}
 
         public function set(string $key, mixed $value): void {}
+
+        /** @return \XF\Session\Session */
+        public function changeUser(\XF\Entity\User $user) {}
     }
 }
 
@@ -80,12 +86,20 @@ namespace OAuth\Common\Consumer {
     interface CredentialsInterface {}
 }
 
+namespace GuzzleHttp\Exception {
+    interface GuzzleException extends \Throwable {}
+}
+
+namespace OAuth\Common\Exception {
+    class Exception extends \Exception {}
+}
+
 namespace OAuth\Common\Http\Client {
     interface ClientInterface {}
 }
 
 namespace OAuth\Common\Http\Exception {
-    class TokenResponseException extends \Exception {}
+    class TokenResponseException extends \OAuth\Common\Exception\Exception {}
 }
 
 namespace OAuth\Common\Http\Uri {
@@ -109,6 +123,15 @@ namespace OAuth\OAuth2\Service {
     abstract class AbstractService
     {
         public const AUTHORIZATION_METHOD_HEADER_BEARER = 1;
+
+        /**
+         * @param string|\OAuth\Common\Http\Uri\UriInterface $path
+         * @param string $method
+         * @param array<string, string>|null $body
+         * @param array<string, string> $extraHeaders
+         * @return string
+         */
+        public function request($path, $method = 'GET', $body = null, array $extraHeaders = []) {}
 
         /** @var \OAuth\Common\Http\Uri\UriInterface|null */
         protected $baseApiUri;
@@ -149,5 +172,37 @@ namespace OAuth\OAuth2\Token {
         public function setAccessToken(string $accessToken): void {}
 
         public function setLifetime(int $lifetime): void {}
+    }
+}
+
+namespace XF\Mail {
+    class Mail
+    {
+        /** @return $this */
+        public function setToUser(\XF\Entity\User $user) {}
+
+        /** @return $this */
+        public function setTemplate(string $name) {}
+
+        public function send(): mixed {}
+    }
+}
+
+// Source: lw-addons/XenForo2-SelfAccountDelete (MIT); $data: Xon/XenForo2-PasswordTools (MIT).
+
+namespace XF\Job {
+    abstract class AbstractJob
+    {
+        /** @var array<string, mixed> */
+        protected $data;
+
+        /**
+         * @param float $maxRunTime
+         * @return JobResult
+         */
+        abstract public function run($maxRunTime);
+
+        /** @return JobResult */
+        public function complete() {}
     }
 }

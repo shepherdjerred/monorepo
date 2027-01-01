@@ -4,4 +4,5 @@
   <listener event_id="mailer_transport_setup" execute_order="10" callback_class="Storm\Forum\Listener" callback_method="mailTransport" active="1" hint="" description="Require authenticated STARTTLS before sending mail."/>
   <listener event_id="app_setup" execute_order="10" callback_class="Storm\Forum\Listener" callback_method="appSetup" active="1" hint="" description="Inject runtime credentials without writing them to the options table."/>
   <listener event_id="visitor_setup" execute_order="10" callback_class="Storm\Forum\Listener" callback_method="visitorSetup" active="1" hint="" description="Treat staff as guests unless the session began with their forum password."/>
+  <listener event_id="controller_pre_dispatch" execute_order="10" callback_class="Storm\Forum\Listener" callback_method="accountPages" active="1" hint="" description="Keep Storm account links on the account site, and passkeys behind a forum password."/>
 </code_event_listeners>

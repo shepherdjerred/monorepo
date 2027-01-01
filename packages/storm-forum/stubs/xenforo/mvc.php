@@ -52,6 +52,14 @@ namespace XF\Mvc {
         public function isPost() {}
 
         /**
+         * Source: lw-addons/XenForo2-SelfAccountDelete (MIT).
+         *
+         * @param 'XF:Login' $name
+         * @return \XF\ControllerPlugin\Login
+         */
+        public function plugin(string $name) {}
+
+        /**
          * @param array<string, mixed> $parameters
          * @return string
          */
@@ -96,6 +104,7 @@ namespace XF\Mvc {
      * Route parameters are magic properties, null when the route has none.
      *
      * @property int|string|null $page
+     * @property int|string|null $provider_id
      * @property int|string|null $thread_id
      * @property int|string|null $user_id
      */
@@ -216,6 +225,9 @@ namespace XF\Mvc\Entity {
 
         /** @return Structure */
         public static function getStructure(Structure $structure) {}
+
+        /** @return void */
+        protected function _preSave() {}
 
         /** @return void */
         protected function _postSave() {}

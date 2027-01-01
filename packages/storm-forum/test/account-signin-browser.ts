@@ -22,16 +22,21 @@ export const field = (html: string, name: string) => {
 export class Browser {
   url = "";
   readonly cookies = new Map<string, string>();
-  constructor(private readonly password: string) {}
+  /** A secure browser reaches the forum as if through its https proxy. */
+  constructor(
+    private readonly password: string,
+    private readonly secure = false,
+  ) {}
 
   async step(url: string, form?: Record<string, string>) {
-    this.url = url;
-    const response = await fetch(url, {
+    this.url = this.secure ? url.replace(/^https:/u, "http:") : url;
+    const response = await fetch(this.url, {
       method: form === undefined ? "GET" : "POST",
       redirect: "manual",
       headers: {
         cookie: [...this.cookies].map((pair) => pair.join("=")).join("; "),
         "user-agent": "Mozilla/5.0 (fixture)",
+        ...(this.secure ? { "x-forwarded-proto": "https" } : {}),
       },
       ...(form === undefined ? {} : { body: new URLSearchParams(form) }),
     });

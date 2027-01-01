@@ -22,6 +22,8 @@ namespace Storm\Forum\Pub\Controller {
 
     class XFCP_Misc extends \XF\Pub\Controller\MiscController {}
 
+    class XFCP_Register extends \XF\Pub\Controller\RegisterController {}
+
     class XFCP_Thread extends \XF\Pub\Controller\ThreadController {}
 }
 

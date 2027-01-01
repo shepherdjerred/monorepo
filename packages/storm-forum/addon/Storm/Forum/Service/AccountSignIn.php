@@ -16,11 +16,27 @@ final class AccountSignIn
     public const PASS_SECONDS = 60;
     public const STAFF_REFUSAL = 'Staff must sign in with their forum password.';
 
+    /** Set at the first Storm sign-in and never cleared, in XenForo's registry. */
+    private const USED = 'stormAccountUsed';
+
+    private const CONNECT_FIRST = 'Log in with your forum password, then connect your Storm account on your "Connected accounts" page. You only need to do this once.';
+    public const START_AGAIN = 'That took too long. Start again with the Storm account button. Nothing has been created or connected.';
+    private const MEANWHILE = ' Try again in a few minutes, or log in with your forum password. If you never set one, request one by email from the login page.';
+    public const NO_ANSWER = 'The Storm account site did not answer, so you are not logged in.' . self::MEANWHILE;
+    private const NOT_CONFIRMED = 'The Storm account site did not confirm this link, so you are not logged in.' . self::MEANWHILE;
+    private const PASSWORD_FIRST = 'Request a forum password under "Password and security" before you connect a Storm account.';
+
+    /** The account site has exactly this link. */
+    private const ACCEPTED = 204;
+
+    /** The account site says this link must not exist. */
+    private const REFUSED = [400, 409];
+
     /** XenForo's own administrator and moderator groups, which Configuration.php manages. */
     private const STAFF_GROUPS = [3, 4];
 
     /** The first add-on version that carries the session check. Older data must not enable sign-in. */
-    private const MINIMUM_VERSION = 4011870;
+    private const MINIMUM_VERSION = 4011970;
 
     private static bool $read = false;
     private static ?string $origin = null;
@@ -43,9 +59,30 @@ final class AccountSignIn
         return self::origin() ?? throw new \LogicException('Storm account sign-in is not configured');
     }
 
+    /**
+     * Whether any session may have come from a Storm account.
+     *
+     * Those sessions outlive the sign-in, so this stays true after it is switched off.
+     */
+    public static function everUsed(): bool
+    {
+        return self::origin() !== null || (bool) \XF::app()->registry()->get(self::USED);
+    }
+
     public static function clientSecret(): string
     {
         return self::key('STORM_FORUM_ACCOUNT_CLIENT_SECRET');
+    }
+
+    public static function hasClientSecret(): bool
+    {
+        return self::bootstrap('STORM_FORUM_ACCOUNT_CLIENT_SECRET') !== null;
+    }
+
+    /** Where a member takes their forum user off a Storm account, even a stranger's. Needs a forum password login. */
+    public static function removalUrl(): string
+    {
+        return self::requireOrigin() . '/accounts/forum/remove';
     }
 
     /**
@@ -54,6 +91,7 @@ final class AccountSignIn
      * `is_staff` is only a badge an administrator can hide, and a permission can be
      * given to one member, to a group or in one forum without setting any flag.
      * XenForo marks which permissions are for moderators, so this reads that mark.
+     * Seeing a staff forum, or other people's threads in a private one, counts too.
      */
     public static function isStaff(\XF\Entity\User $user): bool
     {
@@ -75,6 +113,11 @@ final class AccountSignIn
                 AND (shown.is_moderator = 1 OR permission.permission_id = 'stormViewStaffStats')";
             array_push($values, $user->user_id, ...$groups);
         }
+        $nodes = self::staffNodes();
+        $nodeMarks = implode(',', array_fill(0, count($nodes), '?'));
+        $entries[] = "SELECT 1 FROM xf_permission_entry_content WHERE content_type = 'node' AND content_id IN ({$nodeMarks})
+            AND (user_id = ? OR user_group_id IN ({$marks})) AND permission_id IN ('viewNode', 'viewOthers') AND permission_value = 'content_allow'";
+        array_push($values, ...$nodes, ...[$user->user_id, ...$groups]);
         foreach (['xf_admin', 'xf_moderator', 'xf_moderator_content'] as $table) {
             $entries[] = "SELECT 1 FROM {$table} WHERE user_id = ?";
             $values[] = $user->user_id;
@@ -83,12 +126,50 @@ final class AccountSignIn
     }
 
     /**
-     * Checks everyone a Storm account could sign in as, and links the member the
-     * account site names. Throws a message for the visitor when it refuses.
+     * The forums that hold what only staff may read.
      *
-     * @param int|null $memberId the forum member the account site has on record
+     * @return non-empty-list<int>
+     */
+    private static function staffNodes(): array
+    {
+        $map = \XF::app()->registry()->get('stormForumMap');
+        $definitions = RequiredFile::jsonArray('/opt/storm-forum/config/forum.json')['nodes'] ?? null;
+        $nodes = [];
+        foreach (is_array($definitions) ? $definitions : [] as $definition) {
+            if (!is_array($definition) || !in_array($definition['access'] ?? null, ['author-staff', 'staff'], true)) {
+                continue;
+            }
+            $key = is_string($definition['key'] ?? null) ? $definition['key'] : '';
+            $nodes[] = HistoryRecords::id(is_array($map) ? $map["node:{$key}"] ?? null : null)
+                ?? throw new \RuntimeException("Staff forum is not configured: {$key}");
+        }
+        return $nodes === [] ? throw new \RuntimeException('No staff forum is configured') : $nodes;
+    }
+
+    /**
+     * Checks everyone a Storm account could sign in as. Throws a message for the
+     * visitor when it refuses.
+     *
+     * It never links anyone. A new link takes the forum password, which XenForo asks
+     * a member who is logged in for, so a stolen forum login cannot leave a way back in.
+     *
+     * XenForo keeps the account site's answer in the session for as long as that
+     * lasts, so the answer alone proves nothing: the link may have been removed
+     * since. Every sign-in through a link asks the account site again.
+     *
+     * @param int|null $memberId the forum member the account site had on record when it answered
      */
     public static function admit(string $subject, ?int $memberId): void
+    {
+        try {
+            self::check($subject, $memberId);
+        } catch (\XF\PrintableException $refusal) {
+            AccountSession::forgetAnswer();
+            throw $refusal;
+        }
+    }
+
+    private static function check(string $subject, ?int $memberId): void
     {
         self::requireOrigin();
         $links = \XF::app()->finder('XF:UserConnectedAccount')
@@ -111,39 +192,110 @@ final class AccountSignIn
                 throw new \XF\PrintableException(self::STAFF_REFUSAL);
             }
         }
+        $registry = \XF::app()->registry();
+        if ((bool) $registry->get(self::USED) === false) {
+            $registry->set(self::USED, true);
+        }
         AccountSession::beginStormSignIn();
-        if ($memberId === null) {
-            foreach ($owners as $userId) {
-                self::report($subject, $userId);
+        if ($owners === [] ? !AccountSession::canStillLink() : !AccountSession::justAnswered()) {
+            throw new \XF\PrintableException(self::START_AGAIN);
+        }
+        if ($visitors !== [] && $owners === [] && AccountSession::storedPassword($visitor->user_id) === null) {
+            throw new \XF\PrintableException(self::PASSWORD_FIRST);
+        }
+        if ($memberId !== null) {
+            if (array_diff([...$visitors, ...$owners], $named) !== []) {
+                throw new \XF\PrintableException('This Storm account is linked to a different forum account.');
             }
-            return;
+            if ($owners === [] && $visitors === []) {
+                throw new \XF\PrintableException(self::CONNECT_FIRST);
+            }
         }
-        $strangers = array_diff([...$visitors, ...$owners], $named);
-        if ($strangers !== []) {
-            throw new \XF\PrintableException('This Storm account is linked to a different forum account.');
-        }
-        if ($owners === []) {
-            self::link($subject, $memberId);
+        foreach ($owners as $userId) {
+            // The account site never heard of this link, so its owner could not have seen or removed it there.
+            // Someone who joined with Storm has no password to confirm it with, and nobody else could have made it.
+            if ($memberId === null && AccountSession::storedPassword($userId) !== null) {
+                throw new \XF\PrintableException(self::CONNECT_FIRST);
+            }
+            if (self::report($subject, $userId) !== self::ACCEPTED) {
+                throw new \XF\PrintableException(self::NOT_CONFIRMED);
+            }
         }
     }
 
     /**
-     * Tells the account site which member a Storm account is linked to.
-     *
-     * The same report twice is safe, and one that fails here is sent again at the
-     * next sign-in. Only a refusal stops the link.
+     * Tells the account site about a new link. Runs once the link is saved, so a slow account site cannot hold the database.
      */
-    public static function report(string $subject, int $userId): void
+    public static function announce(string $subject, int $userId): void
     {
-        $key = "{$subject} {$userId}";
-        $status = self::$reported[$key] ??= self::send(self::sign([
+        $link = self::findLink($subject, $userId);
+        $user = \XF::app()->find('XF:User', $userId);
+        if ($link === null || $user === null) {
+            return;
+        }
+        if (in_array(self::report($subject, $userId), self::REFUSED, true)) {
+            $link->delete();
+            // XenForo still has the link in memory here, so it leaves its copy on the profile.
+            $profile = $user->Profile;
+            if ($profile !== null) {
+                $profile->connected_accounts = array_diff_key($profile->connected_accounts, [self::PROVIDER_ID => '']);
+                $profile->save();
+            }
+            return;
+        }
+    }
+
+    /**
+     * Queues the email about a new link together with the link, so it cannot be lost
+     * if this page dies. The job sends nothing if the link is gone again by then.
+     */
+    public static function queueNotice(string $subject, int $userId): void
+    {
+        $user = \XF::app()->find('XF:User', $userId);
+        // Someone who is still joining has just chosen this, and may have typed a stranger's address.
+        if ($user === null || in_array($user->user_state, ['email_confirm', 'moderated'], true)) {
+            return;
+        }
+        \XF::app()->jobManager()->enqueueUnique("stormAccountLinked{$userId}", 'Storm\Forum:AccountLinked', ['subject' => $subject, 'user' => $userId], false);
+    }
+
+    public static function sendNotice(string $subject, int $userId): void
+    {
+        $user = \XF::app()->find('XF:User', $userId);
+        if ($user === null || self::findLink($subject, $userId) === null) {
+            return;
+        }
+        $mail = \XF::mailer()->newMail();
+        $mail->setToUser($user);
+        $mail->setTemplate('storm_account_linked');
+        $mail->send();
+    }
+
+    private static function findLink(string $subject, int $userId): ?\XF\Entity\UserConnectedAccount
+    {
+        return \XF::app()->finder('XF:UserConnectedAccount')
+            ->where('provider', self::PROVIDER_ID)
+            ->where('provider_key', $subject)
+            ->where('user_id', $userId)
+            ->fetchOne();
+    }
+
+    /**
+     * Asks the account site to record this link, or to confirm it still has it.
+     * The same report twice is safe. Returns the HTTP status, or 0 without an answer.
+     */
+    private static function report(string $subject, int $userId): int
+    {
+        $status = self::$reported["{$subject} {$userId}"] ??= self::send(self::sign([
             'purpose' => 'storm-account-forum-link',
             'sub' => $subject,
             'forum_user_id' => $userId,
         ]));
-        if ($status === 400 || $status === 409) {
-            throw new \XF\PrintableException('The Storm account site refused this link. Unlink the other account first.');
+        if ($status !== self::ACCEPTED) {
+            $answer = $status === 0 ? 'no answer' : "HTTP {$status}";
+            ErrorBoundary::record(__METHOD__, new \RuntimeException("The Storm account site did not accept a link report: {$answer}"), __FILE__, __LINE__);
         }
+        return $status;
     }
 
     /** A pass proves one thing to one site: who is signed in to the forum in this browser. */
@@ -193,10 +345,12 @@ final class AccountSignIn
         return $answered ? (int) $match[1] : 0;
     }
 
-    /** The account site has already seen this member prove who they are, so this takes its word for the link. */
-    private static function link(string $subject, int $userId): void
+    /**
+     * Forgets links from before the account site replaced the subject. A live one
+     * costs the member their forum password once to make again.
+     */
+    public static function dropLinks(int $userId): void
     {
-        // The account site replaces the subject when a link ends, so an older one here is dead.
         $old = \XF::app()->finder('XF:UserConnectedAccount')
             ->where('provider', self::PROVIDER_ID)
             ->where('user_id', $userId)
@@ -204,10 +358,6 @@ final class AccountSignIn
         foreach ($old as $link) {
             $link->delete();
         }
-        self::$reported["{$subject} {$userId}"] = 204;
-        $link = \XF::app()->em()->create('XF:UserConnectedAccount');
-        $link->bulkSet(['user_id' => $userId, 'provider' => self::PROVIDER_ID, 'provider_key' => $subject]);
-        $link->save();
     }
 
     private static function forumUrl(): string
@@ -224,8 +374,9 @@ final class AccountSignIn
             return null;
         }
         $local = '#\Ahttp://127\.0\.0\.1:\d+\z#';
+        $localForum = '#\Ahttps?://127\.0\.0\.1:\d+\z#';
         $exact = preg_match('#\Ahttps://[a-z0-9-]+(?:\.[a-z0-9-]+)+\z#', $origin) === 1
-            || (preg_match($local, $origin) === 1 && preg_match($local, self::forumUrl()) === 1);
+            || (preg_match($local, $origin) === 1 && preg_match($localForum, self::forumUrl()) === 1);
         if (!$exact) {
             return null;
         }

@@ -164,6 +164,12 @@ namespace XF\Http {
 
         public function exists(string $key): bool {}
 
+        /**
+         * @param 'str' $type
+         * @return string
+         */
+        public function filter(string $key, $type) {}
+
         /** @return mixed */
         public function getCookie(string $name) {}
 
@@ -194,7 +200,7 @@ namespace XF\Job {
     class Manager
     {
         /** @param array<string, mixed> $params */
-        public function enqueueUnique(string $key, string $class, array $params = [], bool $manual = false): void {}
+        public function enqueueUnique(string $key, string $class, array $params = [], bool $manual = true): void {}
 
         /** @return array<int, mixed> */
         public function getManualEnqueued() {}
@@ -218,6 +224,9 @@ namespace XF\Job {
 namespace XF\Mail {
     class Mailer
     {
+        /** @return Mail */
+        public function newMail() {}
+
         /** @return \Symfony\Component\Mailer\Transport\TransportInterface */
         public function getDefaultTransport() {}
     }
