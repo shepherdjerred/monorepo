@@ -14,6 +14,7 @@
     "./testing": "./src/testing/service.ts"
   },
   "imports": {
+    "#architecture": "./architecture.config.ts",
     "#generated/*": "./generated/*",
     "#*": "./src/*"
   },
@@ -22,7 +23,7 @@
     "build": "vite build && bun scripts/build-assets.ts && bun build src/index.ts --target bun --outdir dist",
     "start": "bun src/index.ts",
     "migrate:deploy": "prisma migrate deploy",
-    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/shared src/domain src/application src/bridge src/server src/client --testTimeout 30000 --hookTimeout 30000",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/architecture-boundaries.test.ts src/shared src/domain src/application src/bridge src/server src/client --testTimeout 30000 --hookTimeout 30000",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
