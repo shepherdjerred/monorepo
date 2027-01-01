@@ -8,7 +8,13 @@ import {
   expect,
   test,
 } from "vitest";
-import { Browser, DISCORD_ID, TIME, World } from "./test-world.ts";
+import {
+  Browser,
+  DISCORD_ID,
+  FORUM_ORIGIN,
+  TIME,
+  World,
+} from "./test-world.ts";
 
 const root = `${tmpdir()}/storm-account-pages-${crypto.randomUUID()}`;
 const page = Bun.file(`${root}/next.html`);
@@ -66,6 +72,11 @@ describe("the page", () => {
   test("is there only while both flags are on", async () => {
     expect(await load("/accounts")).toEqual({
       status: 200,
+      text: `<html data-connections="minecraft discord forum" data-forum-sign-out="${FORUM_ORIGIN}/storm-sign-out-others/" lang="en">redesigned</html>`,
+    });
+    world.forumFlag = false;
+    expect(await load("/accounts")).toEqual({
+      status: 200,
       text: '<html data-connections="minecraft discord" lang="en">redesigned</html>',
     });
     world.flag = false;
@@ -82,7 +93,7 @@ describe("the page", () => {
   test("offers no Discord without its secret", async () => {
     world.app = world.build(null);
     const { text } = await load("/settings");
-    expect(text).toContain('data-connections="minecraft"');
+    expect(text).toContain('data-connections="minecraft forum"');
   });
 
   test("gets the result of a change, and settings the result of a sign-in", async () => {

@@ -11,11 +11,23 @@ export const KIND_NAMES: Readonly<Record<Kind, string>> = {
   forum: "Forum",
 };
 
+export function signedInText(kind: Kind): string {
+  return `Signed in with ${kind === "forum" ? "the forum" : KIND_NAMES[kind]}`;
+}
+
+/** As part of a sentence, where "Forum" alone would read like a name. */
+export function accountText(kind: Kind): string {
+  return kind === "forum" ? "your forum account" : KIND_NAMES[kind];
+}
+
+const capitalized = (text: string) =>
+  `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
 /** "Discord made_up", or only "Discord" where the name isn't shown. */
 export function nameOf({ kind, name }: Method): string {
   // A forum username is stranger's text, so it is shown apart. See `ForumUser`.
   return name === null || kind === "forum"
-    ? KIND_NAMES[kind]
+    ? accountText(kind)
     : `${KIND_NAMES[kind]} ${name}`;
 }
 
@@ -54,6 +66,11 @@ export const CONNECT_RESULTS: ReadonlyMap<string, Message> = new Map(
     },
   }),
 );
+
+export const FORUM_OFF: Message = {
+  title: "The forum can't be used right now",
+  text: "Nothing has changed. Try again later.",
+};
 
 /** It ran out, or another tab finished or cancelled it. The server can't say which. */
 export const LAPSED: Message = {
@@ -134,7 +151,7 @@ export const SIGNED_OUT = {
 
 /** What became of a confirmed change. */
 export function outcomeOf(status: string, kind: Kind): Message {
-  const name = KIND_NAMES[kind];
+  const name = capitalized(accountText(kind));
   switch (status) {
     case "linked":
       return {
@@ -151,7 +168,10 @@ export function outcomeOf(status: string, kind: Kind): Message {
     case "unlinked":
       return {
         title: `${name} is removed`,
-        text: "It can't be used to sign in to your account any more.",
+        text:
+          kind === "forum"
+            ? "It can't be used to sign in to your account any more. If someone else used it, sign out your other browsers on the forum next. Then change your forum password."
+            : "It can't be used to sign in to your account any more.",
         good: true,
       };
     case "last-sign-in":
@@ -175,7 +195,7 @@ export function explain(
   kind: Kind,
   signedInWith: Kind,
 ): { title: string; lines: string[]; confirm: string | null } {
-  const name = KIND_NAMES[kind];
+  const name = accountText(kind);
   switch (outcome) {
     case "link":
       return {
@@ -190,7 +210,7 @@ export function explain(
       return {
         title: "Merge two accounts?",
         lines: [
-          `${listOf(theirs)} already ${theirs.length === 1 ? "has" : "have"} an account of ${theirs.length === 1 ? "its" : "their"} own.`,
+          `${capitalized(listOf(theirs))} already ${theirs.length === 1 ? "has" : "have"} an account of ${theirs.length === 1 ? "its" : "their"} own.`,
           `The two become one account with ${listOf([...yours, ...theirs])}. Any of them signs you in.`,
           "Every other browser signed in to either account will be signed out.",
           ...([...yours, ...theirs].some((method) => method.kind === "forum")
@@ -204,7 +224,7 @@ export function explain(
       return {
         title: `Remove ${listOf(removed)}?`,
         lines: [
-          `It can't be used to sign in to your account any more. ${listOf(yours.filter((method) => method.kind !== kind))} stays.`,
+          `It can't be used to sign in to your account any more. ${capitalized(listOf(yours.filter((method) => method.kind !== kind)))} stays.`,
           signedInWith === kind
             ? "Every browser signed in to your account will be signed out, including this one."
             : "Every other browser signed in to your account will be signed out.",
@@ -215,7 +235,9 @@ export function explain(
     }
     case "kind-conflict": {
       const both = new Intl.ListFormat("en").format(
-        conflicts.map((conflict) => KIND_NAMES[conflict]),
+        conflicts.map((conflict) =>
+          conflict === "forum" ? "a forum account" : KIND_NAMES[conflict],
+        ),
       );
       return {
         title: "These accounts can't be merged",

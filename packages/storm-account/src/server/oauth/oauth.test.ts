@@ -303,6 +303,19 @@ describe("asking before the browser goes back to the forum", () => {
     expect(await answer.text()).toContain("Continue to The Storm Forum?");
   });
 
+  test("sends its form once, with a script that is gone while it is off", async () => {
+    const browser = await world.player();
+    await prove(browser);
+    const page = await open(browser);
+    const path = /<script src="([^"]+)" defer>/u.exec(await page.text())?.[1];
+    const script = await server().send(path ?? "");
+    expect(script.headers.get("Content-Type")).toContain("text/javascript");
+    expect(await script.text()).toContain("preventDefault");
+    world.forumFlag = false;
+    const gone = await server().send(path ?? "");
+    expect(gone.status).toBe(404);
+  });
+
   test("does not open inside another page", async () => {
     const browser = await world.player();
     const response = await browser.send(`/oauth/authorize?${encode(REQUEST)}`, {

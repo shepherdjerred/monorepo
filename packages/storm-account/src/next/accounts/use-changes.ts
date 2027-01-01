@@ -6,10 +6,16 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { LOGIN_PROBLEMS } from "#account/next/frame/sign-in.tsx";
-import type { Way } from "#account/next/frame/browser.ts";
+import { browser, type Way } from "#account/next/frame/browser.ts";
 import type { Message } from "#account/next/frame/notice.tsx";
 import { trpcClient, useTRPC } from "#account/web/trpc.ts";
-import { CONNECT_RESULTS, LAPSED, START_PROBLEMS, outcomeOf } from "./words.ts";
+import {
+  CONNECT_RESULTS,
+  FORUM_OFF,
+  LAPSED,
+  START_PROBLEMS,
+  outcomeOf,
+} from "./words.ts";
 
 const FAILED: Message = {
   title: "That didn't work",
@@ -25,22 +31,32 @@ export type Action = { action: "link" | "unlink"; kind: Way };
 export function useChanges(result: URLSearchParams) {
   const trpc = useTRPC();
   const client = useQueryClient();
-  const [message, setMessage] = useState<Message | null>(
-    () =>
-      CONNECT_RESULTS.get(result.get("connect") ?? "") ??
+  const [message, setMessage] = useState<Message | null>(() => {
+    const connect = result.get("connect") ?? "";
+    // Anyone can open such an address by hand, also while the forum is off.
+    if (
+      ["forum", "forum-removal"].includes(connect) &&
+      browser.ways()?.has("forum") !== true
+    )
+      return FORUM_OFF;
+    return (
+      CONNECT_RESULTS.get(connect) ??
       LOGIN_PROBLEMS.get(result.get("login") ?? "") ??
-      null,
-  );
+      null
+    );
+  });
   const [different, setDifferent] = useState(
     result.get("connect") === "different",
   );
   const [forumNotEnough, setForumNotEnough] = useState(
-    result.get("connect") === "forum",
+    message !== FORUM_OFF && result.get("connect") === "forum",
   );
+  const [forumRemoved, setForumRemoved] = useState(false);
   const say = (next: Message | null) => {
     setMessage(next);
     setDifferent(false);
     setForumNotEnough(false);
+    setForumRemoved(false);
   };
   const options = trpc.connections.pending.queryOptions();
   const pending = useQuery({
@@ -86,11 +102,19 @@ export function useChanges(result: URLSearchParams) {
       onSuccess: onStarted,
     }),
   );
+  // The forum has procedures of its own, because it has a switch of its own.
+  const linkForum = useMutation(
+    trpc.forum.startLink.mutationOptions({ ...settle, onSuccess: onStarted }),
+  );
+  const unlinkForum = useMutation(
+    trpc.forum.startUnlink.mutationOptions({ ...settle, onSuccess: onStarted }),
+  );
   const confirm = useMutation(
     trpc.connections.confirm.mutationOptions({
       ...settle,
       onSuccess: ({ status }) => {
         if (change !== null) say(outcomeOf(status, change.kind));
+        setForumRemoved(status === "unlinked" && change?.kind === "forum");
         if (status !== "changed") close();
       },
     }),
@@ -106,15 +130,22 @@ export function useChanges(result: URLSearchParams) {
   );
 
   const start = ({ action, kind }: Action) => {
-    (action === "link" ? link : unlink).mutate({ kind });
+    if (kind === "forum")
+      (action === "link" ? linkForum : unlinkForum).mutate();
+    else (action === "link" ? link : unlink).mutate({ kind });
   };
   return {
     pending,
     change,
     message,
     forumNotEnough,
+    forumRemoved,
+    /** Where to go after removing a forum user, to sign out browsers there. */
+    forumNext: forumRemoved ? browser.forumSignOut() : null,
     say,
-    busy: [link, unlink, confirm, cancel].some(({ isPending }) => isPending),
+    busy: [link, unlink, linkForum, unlinkForum, confirm, cancel].some(
+      ({ isPending }) => isPending,
+    ),
     start,
     confirm: (previewId: string) => {
       confirm.mutate({ previewId });
@@ -124,10 +155,9 @@ export function useChanges(result: URLSearchParams) {
     },
     /** Begins the same change afresh, after proof of a different account. */
     startOver:
-      different && change !== null && change.kind !== "forum"
+      different && change !== null
         ? () => {
-            const { action, kind } = change;
-            if (kind !== "forum") start({ action, kind });
+            start(change);
           }
         : null,
   };

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Panel } from "@shepherdjerred/storm-theme/react";
 import type { Overview } from "#account/web/trpc.ts";
 import { browser } from "./browser.ts";
 import { InGameBlock, PagesBlock, Sidebar } from "./chrome-parts.tsx";
-import { DiscordButton } from "./discord-button.tsx";
+import { DiscordButton, ForumButton } from "./trip-button.tsx";
 import { Notice, type Message } from "./notice.tsx";
 import { PageTitle } from "./states.tsx";
 
@@ -50,10 +50,13 @@ export function SignIn({
   title,
   ended = null,
   message = null,
+  action = null,
 }: {
   readonly title: string;
   readonly ended?: Ended;
   readonly message?: Message | null;
+  /** What to do about the message. */
+  readonly action?: ReactNode;
 }) {
   const [problem] = useState(() =>
     LOGIN_PROBLEMS.get(new URLSearchParams(location.search).get("login") ?? ""),
@@ -64,7 +67,7 @@ export function SignIn({
       <PageTitle title={title}>
         <p>Sign in to continue.</p>
       </PageTitle>
-      {shown === null ? null : <Notice message={shown} />}
+      {shown === null ? null : <Notice message={shown} action={action} />}
       <Panel title="Sign in from Minecraft">
         <div className="accountStack">
           <p>
@@ -87,6 +90,21 @@ export function SignIn({
             <DiscordButton purpose="sign-in">
               Sign in with Discord
             </DiscordButton>
+          </div>
+        </Panel>
+      ) : null}
+      {browser.ways()?.has("forum") === true ? (
+        <Panel title="Sign in with the forum">
+          <div className="accountStack">
+            <p>
+              Use the forum account you connected to your player. A forum
+              account that isn&apos;t connected yet gets a new, empty account.
+            </p>
+            <ForumButton purpose="sign-in">Sign in with the forum</ForumButton>
+            <p>
+              Did someone else connect your forum account?{" "}
+              <a href="/accounts?connect=forum-removal">Remove it</a>
+            </p>
           </div>
         </Panel>
       ) : null}

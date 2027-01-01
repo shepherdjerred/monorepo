@@ -76,6 +76,11 @@
   background: var(--storm-button-primary-hover-bg);
 }
 
+/* A link that looks like a button, so its shape already shows what it is. */
+#root a.accountButton {
+  text-decoration: none;
+}
+
 .accountButton[aria-disabled="true"] {
   cursor: default;
   opacity: 0.5;

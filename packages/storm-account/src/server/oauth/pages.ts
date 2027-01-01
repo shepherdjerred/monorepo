@@ -1,5 +1,33 @@
+import type { Hono } from "hono";
 import { html } from "hono/html";
 import type { Shell } from "#account/server/pages.ts";
+
+const SUBMIT_ONCE = "/oauth/submit-once.js";
+
+/**
+ * Pressing "Continue" twice would send the second form with a session that the
+ * first one replaced, and could sign the person out. Without this script the page
+ * still works. Coming back to the page makes the button work again.
+ *
+ * Only the page that asks about the forum may load it. Other pages the server
+ * writes run no script, because their address can hold a sign-in link that still
+ * works. This one's address never does, and the script reads and sends nothing.
+ */
+export function addSubmitOnce(app: Hono): void {
+  app.get(SUBMIT_ONCE, (c) => {
+    c.header("Content-Type", "text/javascript; charset=utf-8");
+    return c.body(`"use strict";
+let sent = false;
+addEventListener("submit", (event) => {
+  if (sent) event.preventDefault();
+  sent = true;
+});
+addEventListener("pageshow", () => {
+  sent = false;
+});
+`);
+  });
+}
 
 const accountList = (account: string[]) =>
   html`<ul>
@@ -19,7 +47,8 @@ export function continuePage(
 ) {
   return shell({
     title: "Continue to the forum",
-    body: html`<h1>Continue to The Storm Forum?</h1>
+    body: html`<script src="${SUBMIT_ONCE}" defer></script>
+      <h1>Continue to The Storm Forum?</h1>
       <div class="notice">
         <p>This browser is signed in to the Storm account with:</p>
         ${accountList(account)}

@@ -296,6 +296,10 @@ sessions that began with the forum are refused. The code is in
 4. It redirects to an address without the pass. A sign-in starts a session of at
    most 12 hours and never links.
 
+- **The pages** offer it only when `data-connections` on the page names the forum,
+  which the server writes while all of the above is on. Signed out, people can sign
+  in with the forum or remove a link that someone else made. On `/accounts` they can
+  connect or remove a forum user.
 - `forum.startLink` and `forum.startUnlink` open a change, and `forum.prove` adds
   the forum user to it. The rest is as in the next section.
 - **Removing a forum user without a session.** Someone with a stolen forum login can

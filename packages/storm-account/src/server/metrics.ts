@@ -19,6 +19,7 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/accounts/forum/remove",
   "/oauth/authorize",
   "/oauth/authorize/prove",
+  "/oauth/submit-once.js",
   "/oauth/token",
   "/oauth/userinfo",
   "/oauth/forum-link",
