@@ -34,6 +34,30 @@ export function reportRunHref(id: string): string {
   return `/reports/runs/${encodeURIComponent(id)}`;
 }
 
+export function countQuietHeartbeats(
+  reports: readonly StoredReportRun[],
+  digests: readonly StoredDigestRun[],
+  sinceNs: bigint,
+): number {
+  return (
+    reports.filter(
+      (run) =>
+        run.completedAtNs >= sinceNs &&
+        run.deliveryStatus === "skipped" &&
+        run.execution === "complete" &&
+        run.verdict === "clear" &&
+        run.skipReason === "unchanged",
+    ).length +
+    digests.filter(
+      (digest) =>
+        (digest.sentAtNs ?? digest.createdAtNs) >= sinceNs &&
+        digest.status === "skipped" &&
+        digest.skipReason === "unchanged-clear" &&
+        digestRunToVerdict(digest) === "clear",
+    ).length
+  );
+}
+
 export function digestRunHref(kind: DigestKind, periodKey: string): string {
   return `/reports/digests/${encodeURIComponent(kind)}/${encodeURIComponent(periodKey)}`;
 }
