@@ -3,6 +3,7 @@ import {
   tierToOrdinal,
   type PersonId,
   type Rank,
+  championNameToDisplayName,
 } from "@scout-for-lol/data";
 import type { FriendRowRank } from "@scout-for-lol/design-system/domain/rows/friend-row";
 import {
@@ -203,7 +204,7 @@ export function awardLines(awards: ServerAwards): AwardLine[] {
     lines.push({
       key: "play",
       title: "Play of the week",
-      detail: `${playOfTheWeek.player.alias}'s ${multiKillName(playOfTheWeek.multiKill)} as ${playOfTheWeek.championName}`,
+      detail: `${playOfTheWeek.player.alias}'s ${multiKillName(playOfTheWeek.multiKill)} as ${championNameToDisplayName(playOfTheWeek.championName)}`,
       who: { champion: playOfTheWeek.championId },
       to: matchPath(playOfTheWeek.player.playerId, playOfTheWeek.matchId),
     });

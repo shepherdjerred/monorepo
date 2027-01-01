@@ -1,4 +1,7 @@
-import { LOW_SAMPLE_GAME_THRESHOLD } from "@scout-for-lol/data";
+import {
+  LOW_SAMPLE_GAME_THRESHOLD,
+  championNameToDisplayName,
+} from "@scout-for-lol/data";
 import type { GameResult } from "@scout-for-lol/design-system/domain/profile/result-strip";
 import type { RouterOutputs } from "#src/lib/query/trpc.ts";
 import {
@@ -235,7 +238,7 @@ export type ChampionRow = {
 export function championRows(data: CompareData): ChampionRow[] {
   return data.champions.map((champion) => ({
     championId: champion.championId,
-    name: champion.championName,
+    name: championNameToDisplayName(champion.championName),
     bars: [
       championBar(data.left, "left", champion.left),
       championBar(data.right, "right", champion.right),

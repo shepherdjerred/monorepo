@@ -5,6 +5,7 @@ import {
   type Rank,
   type RiotMatchId,
   type PersonId,
+  championNameToDisplayName,
 } from "@scout-for-lol/data";
 import type { GameResult } from "@scout-for-lol/design-system/domain/profile/result-strip";
 import { tallyDots } from "#src/lib/format/tally-dots.ts";
@@ -127,7 +128,7 @@ export function heroAbout(summary: PlayerSummary): HeroAbout {
       .slice(0, HERO_CHAMPIONS)
       .map((entry) => ({
         championId: entry.championId,
-        name: entry.championName,
+        name: championNameToDisplayName(entry.championName),
       })),
   };
 }
@@ -152,7 +153,7 @@ export type BestChampion = {
 export function bestChampions(summary: PlayerSummary): BestChampion[] {
   return summary.championPool.toSorted(byGames).map((entry) => ({
     championId: entry.championId,
-    name: entry.championName,
+    name: championNameToDisplayName(entry.championName),
     games: entry.games,
     winRate: entry.winRate * 100,
     lowSample: entry.lowSample,
@@ -225,7 +226,7 @@ export function stickers(summary: PlayerSummary): PlayerSticker[] {
     ? []
     : [
         {
-          title: `${kill} as ${latest.championName}`,
+          title: `${kill} as ${championNameToDisplayName(latest.championName)}`,
           championId: latest.championId,
           matchId: latest.matchId,
           atMs: latest.gameCreationMs,

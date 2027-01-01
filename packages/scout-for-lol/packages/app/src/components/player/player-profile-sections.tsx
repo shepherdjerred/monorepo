@@ -6,6 +6,7 @@ import {
   type Rank,
   type RiotMatchId,
   type PersonId,
+  championNameToDisplayName,
 } from "@scout-for-lol/data";
 import { SCOUT_RANKS } from "@scout-for-lol/design-system/assets";
 import { Link } from "react-router";
@@ -257,10 +258,6 @@ type MatchEntry = {
   };
 };
 
-function matchAccountLabel(account: MatchEntry["account"]): string {
-  return formatRiotId(account, regionName(account.region));
-}
-
 function LeaguePointsBadge(props: { delta: number | null }) {
   if (props.delta === null) return null;
   const positive = props.delta >= 0;
@@ -332,7 +329,7 @@ export function MatchHistoryList(props: {
               {formatRelative(entry.gameCreationMs)}
             </p>
             <p className="mt-1 text-xs text-scout-subtle">
-              {matchAccountLabel(entry.account)}
+              {formatRiotId(entry.account, regionName(entry.account.region))}
             </p>
           </div>
           <div className="min-w-28">
@@ -359,7 +356,7 @@ export function MatchHistoryList(props: {
           {props.playerId !== undefined && (
             <Link
               className="ml-auto rounded-md border border-current px-3 py-2 text-sm font-medium text-scout-ink hover:bg-muted"
-              aria-label={`View match: ${entry.championName} on ${new Date(entry.gameCreationMs).toLocaleDateString()}`}
+              aria-label={`View match: ${championNameToDisplayName(entry.championName)} on ${new Date(entry.gameCreationMs).toLocaleDateString()}`}
               to={`/players/${props.playerId.toString()}/matches/${encodeURIComponent(entry.matchId)}${props.profileSearch}`}
             >
               View match →

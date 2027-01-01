@@ -2,6 +2,7 @@ import {
   EXPLORE_LOADOUT_BUILD_PATH_MAX_EVENTS,
   exploreLoadoutCardKey,
   type ExploreLoadoutCard,
+  championNameToDisplayName,
 } from "@scout-for-lol/data";
 import { Badge } from "@scout-for-lol/design-system/components/badge";
 import {
@@ -373,8 +374,7 @@ function SkillOrder(props: { card: ExploreLoadoutCard }) {
   );
 }
 
-function ExploreLoadoutCardView(props: { card: ExploreLoadoutCard }) {
-  const { card } = props;
+function ExploreLoadoutCardView({ card }: { card: ExploreLoadoutCard }) {
   const compact = card.size === "S";
   return (
     <Card className="border-scout-border bg-scout-surface">
@@ -384,13 +384,13 @@ function ExploreLoadoutCardView(props: { card: ExploreLoadoutCard }) {
         <div className="flex items-center gap-3">
           <ChampionPortrait
             champion={card.championId}
-            alt={card.championName}
+            alt={championNameToDisplayName(card.championName)}
             optional
             className={`${compact ? "size-8" : "size-10"} rounded-full border border-scout-border`}
           />
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium text-scout-ink">
-              {card.championName} loadout
+              {championNameToDisplayName(card.championName)} loadout
             </p>
             <p
               className={`${compact ? "text-[10px]" : "text-xs"} truncate text-scout-subtle`}
