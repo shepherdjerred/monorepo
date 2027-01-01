@@ -1,4 +1,4 @@
-import type { ApprovalRequest } from "@shepherdjerred/iris-protocol/approvals";
+import type { ActionItem } from "@shepherdjerred/iris-protocol/permissions";
 import { ExternalLink, KeyRound, PanelRightOpen } from "lucide-react";
 import {
   ApprovalDiffView,
@@ -20,7 +20,6 @@ import {
   HaCallCard,
   IMessageCard,
   McCommandCard,
-  VaultRequestCard,
 } from "#src/features/approvals/approval-kind-cards.tsx";
 import { ForumWriteCard } from "#src/features/approvals/forum-write-card.tsx";
 import { buildVaultDeepLink } from "#src/features/approvals/vault-links.ts";
@@ -184,7 +183,6 @@ function TrackerWriteDetails({
   const labels = readStringList(details, "labels");
   const bodyPreview = readString(details, "bodyPreview");
   const truncated = details["truncated"] === true;
-  const destructive = details["destructive"] === true;
 
   return (
     <div className="iris-approval-card-body">
@@ -192,9 +190,6 @@ function TrackerWriteDetails({
         <span className="iris-approval-code-chip">
           {team} · {operation}
         </span>
-        {destructive ? (
-          <span className="iris-approval-tag">Once only</span>
-        ) : null}
         {project === "" ? null : (
           <span className="iris-approval-scope">{project}</span>
         )}
@@ -232,23 +227,11 @@ function TrackerWriteDetails({
   );
 }
 
-export function formatRuleExpiry(
-  expiresAt: string | undefined,
-  nowMs: number,
-): string | null {
-  if (expiresAt === undefined) return null;
-  if (nowMs <= 0) return "Timed";
-  const diffMs = Date.parse(expiresAt) - nowMs;
-  if (!Number.isFinite(diffMs) || diffMs <= 0) return "Expiring";
-  const mins = Math.ceil(diffMs / 60_000);
-  return mins <= 1 ? "Expires in <1m" : `Expires in ${String(mins)}m`;
-}
-
 export function ApprovalDetailsView({
   item,
   compact = false,
 }: {
-  readonly item: ApprovalRequest;
+  readonly item: ActionItem;
   readonly compact?: boolean;
 }) {
   switch (item.kind) {
@@ -274,8 +257,6 @@ export function ApprovalDetailsView({
     case "vault_login":
     case "vault_card":
     case "vault_identity":
-      return <VaultRequestCard item={item} />;
-    default:
       return <GenericDetailsCard details={item.details} />;
   }
 }

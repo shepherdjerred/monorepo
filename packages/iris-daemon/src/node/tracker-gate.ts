@@ -1,17 +1,28 @@
 import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import type {
-  ApprovalDecision,
-  BrokerRequest,
-  BrokerResponse,
-} from "@shepherdjerred/iris-protocol/approvals";
-import type { ApprovalDescriptor } from "#src/node/broker-actions.ts";
+  CliGateOutcome,
+  HostCliGate,
+} from "#src/node/gates/gate-helpers.ts";
 import {
   allFlags,
   classifyTopLevelTrackerCommand,
   firstFlag,
   type ParsedTrackerCli,
 } from "#src/node/tracker-gate-classify.ts";
+
+/** Each of these touches one thing, and Tracker keeps what was there before. */
+const EASILY_UNDONE = new Set([
+  "issue create",
+  "issue update",
+  "issue attach",
+  "issue relate",
+  "issue vote",
+  "issue comment add",
+  "issue comment update",
+  "view create",
+  "label create",
+]);
 
 const MAX_PREVIEW_CHARS = 800;
 
@@ -36,15 +47,6 @@ const BOOLEAN_FLAGS = new Set([
 ]);
 
 const FILE_VALUE_FLAGS = new Set(["--description-file", "--body-file"]);
-
-export type TrackerGateOutcome =
-  | { readonly ok: false; readonly error: string }
-  | { readonly ok: true; readonly needsApproval: false }
-  | {
-      readonly ok: true;
-      readonly needsApproval: true;
-      readonly descriptor: ApprovalDescriptor;
-    };
 
 function pushFlagValue(
   flags: Map<string, string[]>,
@@ -179,18 +181,8 @@ async function readBodyPreview(
   return { bodyPreview: "", truncated: false };
 }
 
-export async function classifyTrackerCliArgs(
-  args: readonly string[],
-  options: {
-    readonly workspaceDir: string;
-    readonly extraAllowedRoots?: readonly string[];
-  },
-): Promise<TrackerGateOutcome> {
-  const parsed = parseCliTokens(args);
-  if (parsed.blockedReason !== null) {
-    return { ok: false, error: parsed.blockedReason };
-  }
-
+/** Every file the command would read. */
+function collectFilePaths(parsed: ReturnType<typeof parseCliTokens>): string[] {
   const filePaths: string[] = [];
   for (const flag of FILE_VALUE_FLAGS) {
     const vals = parsed.flags.get(flag);
@@ -200,30 +192,46 @@ export async function classifyTrackerCliArgs(
   if (cmd.toLowerCase() === "issue" && action.toLowerCase() === "attach") {
     filePaths.push(...attachFiles);
   }
+  return filePaths;
+}
+
+export async function classifyTrackerCliArgs(
+  args: readonly string[],
+  options: {
+    readonly workspaceDir: string;
+    readonly extraAllowedRoots?: readonly string[];
+  },
+): Promise<CliGateOutcome> {
+  const parsed = parseCliTokens(args);
+  if (parsed.blockedReason !== null) {
+    return { decision: "deny", reason: parsed.blockedReason };
+  }
+
   const pathErr = await validateFilePaths(
-    filePaths,
+    collectFilePaths(parsed),
     options.workspaceDir,
     options.extraAllowedRoots ?? [],
   );
-  if (pathErr !== null) return { ok: false, error: pathErr };
+  if (pathErr !== null) return { decision: "deny", reason: pathErr };
 
   const plan = classifyTopLevelTrackerCommand(parsed);
-  if (plan === "read") return { ok: true, needsApproval: false };
+  if (plan === "read") return { decision: "allow" };
+  if (EASILY_UNDONE.has(plan.operation)) {
+    return { decision: "allow", blockedOnHeartbeat: true };
+  }
 
   const { bodyPreview, truncated } = await readBodyPreview(
     parsed,
     options.workspaceDir,
   );
-  const scopeKey = plan.destructive
-    ? `tracker:${plan.team}:delete`
-    : `tracker:${plan.team}`;
 
   return {
-    ok: true,
-    needsApproval: true,
+    decision: "require_approval",
     descriptor: {
       kind: "tracker_write",
-      scopeKey,
+      scopeKey: `tracker:${plan.team}:${plan.operation}`,
+      scopeLabel: `Tracker ${plan.operation} in ${plan.team}`,
+      onceOnly: plan.destructive || plan.operation.startsWith("api "),
       summary: plan.summary,
       details: {
         operation: plan.operation,
@@ -235,7 +243,6 @@ export async function classifyTrackerCliArgs(
         labels: allFlags(parsed, "--label", "--add-label"),
         bodyPreview,
         truncated,
-        allowTimedGrant: !plan.destructive,
         destructive: plan.destructive,
         args: [...args],
       },
@@ -243,51 +250,9 @@ export async function classifyTrackerCliArgs(
   };
 }
 
-export async function runGatedTrackerHostCli(options: {
-  readonly req: Extract<BrokerRequest, { action: "host_cli" }>;
-  readonly workspaceDir: string;
-  readonly extraAllowedRoots: readonly string[];
-  readonly isAutonomous: boolean;
-  readonly requestApproval: (
-    approvalId: string,
-    descriptor: ApprovalDescriptor,
-  ) => Promise<ApprovalDecision>;
-  readonly execute: (
-    req: Extract<BrokerRequest, { action: "host_cli" }>,
-  ) => Promise<BrokerResponse>;
-}): Promise<BrokerResponse> {
-  const classified = await classifyTrackerCliArgs(options.req.args, {
-    workspaceDir: options.workspaceDir,
-    extraAllowedRoots: options.extraAllowedRoots,
-  });
-  if (!classified.ok) {
-    return {
-      ok: false,
-      exitCode: 1,
-      stderr: `${classified.error}\n`,
-      error: classified.error,
-    };
-  }
-  if (!classified.needsApproval) return options.execute(options.req);
-  if (options.isAutonomous) {
-    const msg =
-      "Denied: autonomous heartbeat runs cannot mutate Tracker SJ issues. Ask Jerred in an interactive chat.";
-    return { ok: false, exitCode: 1, stderr: `${msg}\n`, error: msg };
-  }
-  const approvalId = `apr-${crypto.randomUUID().slice(0, 8)}`;
-  const decision = await options.requestApproval(
-    approvalId,
-    classified.descriptor,
-  );
-  if (decision === "deny" || decision === "expired") {
-    return {
-      ok: false,
-      approvalId,
-      decision,
-      exitCode: 1,
-      error: `Request ${decision} by operator`,
-    };
-  }
-  const result = await options.execute(options.req);
-  return { ...result, approvalId, decision };
-}
+export const TRACKER_GATE: HostCliGate = {
+  label: "The Tracker change",
+  autonomousError:
+    "Denied: autonomous heartbeat runs cannot mutate Tracker SJ issues. Ask Jerred in an interactive chat.",
+  classify: (req, context) => classifyTrackerCliArgs(req.args, context),
+};

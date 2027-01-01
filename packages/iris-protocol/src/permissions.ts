@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApprovalKindSchema } from "#src/approvals.ts";
+import { ApprovalKindSchema } from "#src/approval-kinds.ts";
 
 /**
  * What Iris asks for and what an approval grants. The vault stores both and
@@ -132,3 +132,18 @@ export const UsePermissionInputSchema = z.object({
   onceOnly: z.boolean(),
 });
 export type UsePermissionInput = z.infer<typeof UsePermissionInputSchema>;
+
+/** What a passkey signs, passed through the daemon to the vault untouched. */
+export const VerifyTaskInputSchema = z.object({
+  taskId: z.string().min(1).max(100),
+  choice: TaskChoiceSchema,
+  challengeId: z.string().min(1),
+  response: z.looseObject({ id: z.string().min(1) }),
+});
+export type VerifyTaskInput = z.infer<typeof VerifyTaskInputSchema>;
+
+export const TaskChallengeSchema = z.object({
+  challengeId: z.string().min(1),
+  options: z.record(z.string(), z.unknown()),
+});
+export type TaskChallenge = z.infer<typeof TaskChallengeSchema>;

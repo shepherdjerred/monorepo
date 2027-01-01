@@ -344,11 +344,8 @@
   }
 }
 
-/* 8. Approval pager/error & Dismissible voice error banner */
-.iris-approval-dock-badge {
-  flex-wrap: wrap;
-}
-:is(.iris-approval-pager, .iris-approval-dock-pager) {
+/* 8. Approval pager & Dismissible voice error banner */
+.iris-approval-dock-pager {
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
@@ -364,7 +361,6 @@
   font: 450 0.76rem var(--font-sans);
   color: var(--fg-muted);
 }
-.iris-approval-error,
 .iris-voice-error-banner,
 .iris-error-banner-dismissible {
   display: flex;
@@ -384,9 +380,6 @@
   & .iris-icon-btn {
     color: inherit;
   }
-}
-:is(.iris-approval-error, .iris-approval-dock-error) {
-  margin-top: 0.45rem;
 }
 
 /* 9. Mobile Bottom Sheets (Settings, Context & Usage, Approvals) */

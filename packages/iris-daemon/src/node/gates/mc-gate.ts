@@ -1,18 +1,12 @@
-import type {
-  ApprovalDecision,
-  ApprovalRisk,
-  BrokerRequest,
-  BrokerResponse,
-} from "@shepherdjerred/iris-protocol/approvals";
+import type { ApprovalRisk } from "@shepherdjerred/iris-protocol/approvals";
 import { classifyCommand } from "@shepherdjerred/mc-build/core/console-command.ts";
-import type { ApprovalDescriptor } from "#src/node/broker-actions.ts";
-import type { HostCliExecutor } from "#src/node/broker-executors.ts";
 import {
   extractCliPositionals,
   extractFlagValue,
-  runGatedHostCli,
   type CliGateOutcome,
+  type HostCliGate,
 } from "#src/node/gates/gate-helpers.ts";
+import { scopeForMcCommand } from "#src/node/gates/mc-scope.ts";
 
 const BLOCKED_SANDBOX_FLAGS = new Set(["--bridge-token", "--rcon-password"]);
 
@@ -283,42 +277,35 @@ export function classifyMcCliArgs(args: readonly string[]): CliGateOutcome {
   );
   const risk = classifyMcRisk(subcommand, action, commandText, args);
   const reason = extractFlagValue(args, "--reason");
+  const scope = scopeForMcCommand({
+    isConsole: CONSOLE_SUBCOMMANDS.has(subcommand),
+    head: extractConsoleCommandHead(commandText),
+    subcommand,
+    commandText,
+    hasOverride: overwritesHostFile || args.includes("--confirm-dangerous"),
+  });
 
   return {
     decision: "require_approval",
     descriptor: {
       kind: "mc_command",
-      scopeKey: "mc:live",
+      ...scope,
+      ...(reason === undefined ? {} : { reason }),
       risk,
       summary,
       details: {
         target: "live",
         subcommand,
         commandText,
-        ...(reason === undefined ? {} : { reason }),
         args: [...args],
-        risk,
-        preferredGrant: "approve_chat",
-        allowTimedGrant: true,
       },
     },
   };
 }
 
-export function runGatedMcHostCli(options: {
-  readonly req: Extract<BrokerRequest, { action: "host_cli" }>;
-  readonly isAutonomous: boolean;
-  readonly requestApproval: (
-    approvalId: string,
-    descriptor: ApprovalDescriptor,
-  ) => Promise<ApprovalDecision>;
-  readonly execute: HostCliExecutor;
-}): Promise<BrokerResponse> {
-  return runGatedHostCli({
-    ...options,
-    classify: classifyMcCliArgs,
-    autonomousError:
-      "Denied: autonomous heartbeat runs cannot execute live TSMC mutations. Ask Jerred in an interactive chat.",
-    rejectionLabel: "Live TSMC command",
-  });
-}
+export const MC_GATE: HostCliGate = {
+  label: "The live TSMC command",
+  autonomousError:
+    "Denied: autonomous heartbeat runs cannot execute live TSMC mutations. Ask Jerred in an interactive chat.",
+  classify: (req) => classifyMcCliArgs(req.args),
+};

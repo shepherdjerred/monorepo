@@ -190,7 +190,9 @@ export async function prepareSendEmailDescriptor(
 ): Promise<{
   readonly kind: "send_email";
   readonly scopeKey: string;
+  readonly scopeLabel: string;
   readonly summary: string;
+  readonly onceOnly: boolean;
   readonly details: Record<string, unknown>;
 }> {
   const validated = await validateEmailRequest(
@@ -199,14 +201,22 @@ export async function prepareSendEmailDescriptor(
     os.homedir(),
     extraAllowedRoots,
   );
-  const recipientsKey = [...validated.to]
-    .map((addr) => addr.toLowerCase())
+  // Everyone who gets it: approving Alex must not also cover a hidden Bcc.
+  const recipientsKey = [
+    ...new Set(
+      [...validated.to, ...validated.cc, ...validated.bcc].map((addr) =>
+        addr.toLowerCase(),
+      ),
+    ),
+  ]
     .sort()
-    .join(",");
+    .join(", ");
   const prefix = req.dryRun ? "Dry-run email" : "Send email";
   return {
     kind: "send_email",
     scopeKey: `email:${recipientsKey}`,
+    scopeLabel: `Email to ${recipientsKey}`,
+    onceOnly: false,
     summary: `${prefix} to ${validated.to.join(", ")} — ${validated.subject}`,
     details: {
       ...(validated.from === undefined ? {} : { from: validated.from }),

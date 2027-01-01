@@ -2,7 +2,6 @@ import { Database } from "bun:sqlite";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { ApprovalRequestSchema } from "@shepherdjerred/iris-protocol/approvals";
 import { StreamEventSchema } from "@shepherdjerred/iris-protocol/events";
 import {
   IrisMessageSchema,
@@ -14,6 +13,7 @@ import { describe, expect, test, vi } from "vitest";
 import { FreeHandGatewayRunner } from "#src/brain/agent-runner.ts";
 import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
 import { ApprovalBroker } from "#src/node/approval-broker.ts";
+import { createTestVault } from "#src/node/gates/gate.test-support.ts";
 import { LocalJobsSeatbeltTarget } from "#src/node/seatbelt-target.ts";
 import { createIrisApp } from "#src/server/app.ts";
 import { irisTrpc } from "#src/server/router-helpers.ts";
@@ -96,6 +96,8 @@ async function withSearchContext<T>(
     readonly runner: FreeHandGatewayRunner;
     readonly app: ReturnType<typeof createIrisApp>;
     readonly caller: ReturnType<typeof makeCaller>;
+    readonly broker: ApprovalBroker;
+    readonly irisHome: string;
   }) => Promise<T>,
 ): Promise<T> {
   const dir = await mkdtemp(path.join(os.tmpdir(), "iris-search-suite-"));
@@ -122,6 +124,8 @@ async function withSearchContext<T>(
       runner,
       app: createIrisApp(routerCtx),
       caller: makeCaller(routerCtx),
+      broker,
+      irisHome: dir,
     });
   } finally {
     store.close();
@@ -293,31 +297,30 @@ describe("sessions.search and live sessions.list", () => {
   test("enriches sessions.list with live activeStreamId and pendingApprovalCount", async () => {
     await withSearchContext(
       { fixtureMode: true },
-      async ({ store, runner, caller }) => {
+      async ({ store, runner, caller, broker, irisHome }) => {
         const topicA = await store.createTopic({ ...TOPIC, title: "Run" });
         const topicB = await store.createTopic({ ...TOPIC, title: "Idle" });
         const spy = vi
           .spyOn(runner, "getActiveStreamId")
           .mockImplementation((id) => (id === topicA.id ? "stream-42" : null));
-        for (const [id, sessionId, status] of [
-          ["apr-1", topicA.id, "pending"],
-          ["apr-2", topicA.id, "pending"],
-          ["apr-3", topicA.id, "approved"],
-          ["apr-4", "home", "pending"],
-        ] as const) {
-          store.approvals.saveApproval(
-            ApprovalRequestSchema.parse({
-              id,
-              sessionId,
-              idempotencyKey: `key-${id}`,
-              kind: "credential_exec",
-              status,
-              summary: id,
-              scopeKey: "op://vault/test",
-              details: {},
-              createdAt: TS,
-            }),
-          );
+        const vault = await createTestVault(irisHome);
+        vi.spyOn(broker.permissions, "listPendingTasks").mockImplementation(
+          () => vault.client.listPendingTasks(),
+        );
+        for (const chatId of [topicA.id, topicA.id, topicB.id, "home"]) {
+          const task = await vault.client.createTask({
+            chatId,
+            title: "Synthetic",
+            items: [
+              {
+                type: "fill",
+                kind: "card",
+                site: "https://example.com",
+                includeIdentity: false,
+              },
+            ],
+          });
+          if (chatId === topicB.id) vault.deny(task);
         }
         try {
           const sessions = await caller.sessions.list();

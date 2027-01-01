@@ -1,4 +1,4 @@
-import type { ApprovalRequest } from "@shepherdjerred/iris-protocol/approvals";
+import type { ActionItem } from "@shepherdjerred/iris-protocol/permissions";
 import {
   ApprovalKvList,
   collectKvRows,
@@ -7,9 +7,7 @@ import {
   readString,
   readStringList,
   type DetailRecord,
-  type KvRow,
 } from "#src/features/approvals/approval-field-utils.tsx";
-import { safeHttpsUrl } from "#src/features/approvals/vault-links.ts";
 
 const HA_SKIP_KEYS = new Set([
   "subcommand",
@@ -20,11 +18,9 @@ const HA_SKIP_KEYS = new Set([
   "entity_id",
   "args",
   "commandText",
-  "allowTimedGrant",
   "risk",
 ]);
 const FALLBACK_SKIP_KEYS = new Set([
-  "allowTimedGrant",
   "risk",
   "truncated",
   "diffTruncated",
@@ -50,15 +46,13 @@ function resolveMcCommandText(
   return args.length > 0 ? `toolkit mc ${args.join(" ")}` : "";
 }
 
-export function McCommandCard({ item }: { readonly item: ApprovalRequest }) {
+export function McCommandCard({ item }: { readonly item: ActionItem }) {
   const { details, scopeKey } = item;
   const args = readStringList(details, "args");
   const serverLabel = formatMcTargetLabel(details, scopeKey);
   const firstPositional = args.find((token) => !token.startsWith("-")) ?? "";
   const subcommand = readString(details, "subcommand") || firstPositional;
   const commandText = resolveMcCommandText(details, args);
-  const reason =
-    readString(details, "reason") || extractFlagValue(args, ["--reason"]);
 
   return (
     <div className="iris-approval-card-body">
@@ -73,7 +67,6 @@ export function McCommandCard({ item }: { readonly item: ApprovalRequest }) {
           <pre className="iris-approval-cmd">{commandText}</pre>
         </div>
       )}
-      {reason === "" ? null : <p className="iris-approval-hint">{reason}</p>}
     </div>
   );
 }
@@ -150,7 +143,7 @@ export function DiscordWriteCard({
   item,
   compact,
 }: {
-  readonly item: ApprovalRequest;
+  readonly item: ActionItem;
   readonly compact: boolean;
 }) {
   const { details, scopeKey } = item;
@@ -187,9 +180,6 @@ export function DiscordWriteCard({
               <span className="iris-approval-tag">{identity}</span>
             )}
           </span>
-          {details["allowTimedGrant"] === true ? null : (
-            <span className="iris-approval-tag">Once only</span>
-          )}
         </div>
         {messagePreview === "" ? null : (
           <ExpandablePreview
@@ -211,7 +201,7 @@ export function IMessageCard({
   item,
   compact,
 }: {
-  readonly item: ApprovalRequest;
+  readonly item: ActionItem;
   readonly compact: boolean;
 }) {
   const { details, scopeKey } = item;
@@ -270,7 +260,7 @@ function resolveHaActionBadge(details: DetailRecord): string {
   return subcommand || "Home Assistant";
 }
 
-export function HaCallCard({ item }: { readonly item: ApprovalRequest }) {
+export function HaCallCard({ item }: { readonly item: ActionItem }) {
   const { details } = item;
   const args = readStringList(details, "args");
   const badge = resolveHaActionBadge(details);
@@ -303,11 +293,7 @@ export function HaCallCard({ item }: { readonly item: ApprovalRequest }) {
   );
 }
 
-export function CredentialExecCard({
-  item,
-}: {
-  readonly item: ApprovalRequest;
-}) {
+export function CredentialExecCard({ item }: { readonly item: ActionItem }) {
   const { details } = item;
   const itemRef = readString(details, "itemRef");
   const envVar = readString(details, "envVar");
@@ -339,48 +325,6 @@ export function CredentialExecCard({
       <ApprovalKvList
         rows={cwd === "" ? [] : [{ label: "Directory", value: cwd }]}
       />
-    </div>
-  );
-}
-
-function readPasskeyOrigin(url: string | undefined): string {
-  const safe = safeHttpsUrl(url);
-  if (safe === null) return "";
-  try {
-    return new URL(safe).host;
-  } catch {
-    return "";
-  }
-}
-
-export function VaultRequestCard({ item }: { readonly item: ApprovalRequest }) {
-  const { details, externalApprovalUrl } = item;
-  const domain = readString(details, "domain");
-  const topUrl = readString(details, "topUrl");
-  const origin = readPasskeyOrigin(externalApprovalUrl);
-  const pairs: readonly (readonly [string, string])[] = [
-    ["Domain", domain],
-    ["Item", readString(details, "title")],
-    ["Hint", readString(details, "hint")],
-    ["Reason", readString(details, "reason")],
-    ["Page", topUrl === domain ? "" : topUrl],
-  ];
-  const rows: KvRow[] = [];
-  for (const [label, value] of pairs) {
-    if (value !== "") rows.push({ label, value });
-  }
-
-  return (
-    <div className="iris-approval-card-body">
-      <div className="iris-approval-meta-row">
-        <span className="iris-approval-tag">
-          {origin === "" ? "Passkey protected" : `Passkey · ${origin}`}
-        </span>
-        {details["includeIdentity"] === true ? (
-          <span className="iris-approval-tag">Includes identity</span>
-        ) : null}
-      </div>
-      <ApprovalKvList rows={rows} />
     </div>
   );
 }

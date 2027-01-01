@@ -1,12 +1,12 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, test } from "vitest";
-import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
-import { ApprovalBroker } from "#src/node/approval-broker.ts";
-import { waitForPendingApprovals } from "#src/node/gates/gate.test-support.ts";
+import { describe, expect, test, vi } from "vitest";
+import {
+  createTestBroker,
+  waitForTask,
+} from "#src/node/gates/gate.test-support.ts";
 import { classifyTrackerCliArgs } from "#src/node/tracker-gate.ts";
-import { FileSqliteSessionStore } from "#src/store/session-store.ts";
 
 async function withWorkDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
   const dir = await mkdtemp(path.join(os.tmpdir(), "iris-tracker-gate-"));
@@ -40,75 +40,65 @@ describe("classifyTrackerCliArgs", () => {
 
       for (const args of instantCommands) {
         const outcome = await classifyTrackerCliArgs(args, { workspaceDir });
-        expect(outcome, args.join(" ")).toEqual({
-          ok: true,
-          needsApproval: false,
-        });
+        expect(outcome, args.join(" ")).toEqual({ decision: "allow" });
       }
     }));
 
-  test("gates SJ mutations with preview and timed grant support", () =>
+  test("leaves easily undone SJ changes alone, except on heartbeats", () =>
+    withWorkDir(async (workspaceDir) => {
+      for (const args of [
+        ["issue", "create", "--team", "SJ", "--title", "Search and Destroy"],
+        ["issue", "update", "SJ-2", "--state", "Done"],
+        ["issue", "comment", "add", "SJ-2", "--body", "done"],
+        ["issue", "comment", "update", "c-1234", "--body", "fix typo"],
+      ]) {
+        expect(
+          await classifyTrackerCliArgs(args, { workspaceDir }),
+          args.join(" "),
+        ).toEqual({ decision: "allow", blockedOnHeartbeat: true });
+      }
+    }));
+
+  test("asks for changes to many issues, with a preview", () =>
     withWorkDir(async (workspaceDir) => {
       const draftPath = path.join(workspaceDir, "desc.md");
-      await writeFile(draftPath, "Detailed issue body for SnD mode", "utf8");
-
-      const createRes = await classifyTrackerCliArgs(
-        [
-          "issue",
-          "create",
-          "--team",
-          "SJ",
-          "--title",
-          "Add Search and Destroy mode",
-          "--project",
-          "the-storm",
-          "--label",
-          "gameplay",
-          "--description-file",
-          draftPath,
-        ],
-        { workspaceDir },
-      );
-      expect(createRes.ok).toBe(true);
-      if (!createRes.ok || !createRes.needsApproval) {
-        throw new Error("Expected approval descriptor");
-      }
-      expect(createRes.descriptor.kind).toBe("tracker_write");
-      expect(createRes.descriptor.scopeKey).toBe("tracker:SJ");
-      expect(createRes.descriptor.details["allowTimedGrant"]).toBe(true);
-      expect(createRes.descriptor.details["bodyPreview"]).toBe(
-        "Detailed issue body for SnD mode",
-      );
-      expect(createRes.descriptor.details["project"]).toBe("the-storm");
-
-      const mixedBulk = await classifyTrackerCliArgs(
-        ["issue", "bulk-update", "AI-1", "SJ-2", "--state", "Backlog"],
-        { workspaceDir },
-      );
-      expect(mixedBulk.ok && mixedBulk.needsApproval).toBe(true);
-
-      const uuidComment = await classifyTrackerCliArgs(
-        ["issue", "comment", "update", "c-1234", "--body", "fix typo"],
-        { workspaceDir },
-      );
-      expect(uuidComment.ok && uuidComment.needsApproval).toBe(true);
+      await writeFile(draftPath, "Detailed body", "utf8");
+      expect(
+        await classifyTrackerCliArgs(
+          [
+            "issue",
+            "bulk-update",
+            "AI-1",
+            "SJ-2",
+            "--description-file",
+            draftPath,
+          ],
+          { workspaceDir },
+        ),
+      ).toMatchObject({
+        decision: "require_approval",
+        descriptor: {
+          kind: "tracker_write",
+          scopeKey: "tracker:SJ:issue bulk-update",
+          onceOnly: false,
+          details: { bodyPreview: "Detailed body" },
+        },
+      });
     }));
 
-  test("requires Approve Once (no timed grant) for SJ/UUID/view deletes", () =>
+  test("asks every time to delete, or for a raw API change", () =>
     withWorkDir(async (workspaceDir) => {
       for (const args of [
         ["issue", "delete", "SJ-400", "--expected-revision", "3"],
         ["issue", "comment", "delete", "comment-uuid-1"],
         ["view", "delete", "view-uuid-1"],
         ["api", "issues.delete", "--mutation", "--input-json", "{}"],
-      ] as const) {
-        const res = await classifyTrackerCliArgs(args, { workspaceDir });
-        expect(res.ok).toBe(true);
-        if (!res.ok || !res.needsApproval) {
-          throw new Error("Expected delete gate");
-        }
-        expect(res.descriptor.scopeKey).toBe("tracker:SJ:delete");
-        expect(res.descriptor.details["allowTimedGrant"]).toBe(false);
+        ["api", "issues.update", "--mutation", "--input-json", "{}"],
+      ]) {
+        expect(
+          await classifyTrackerCliArgs(args, { workspaceDir }),
+          args.join(" "),
+        ).toMatchObject({ descriptor: { onceOnly: true } });
       }
     }));
 
@@ -127,7 +117,7 @@ describe("classifyTrackerCliArgs", () => {
         ],
         { workspaceDir },
       );
-      expect(spoofed.ok).toBe(false);
+      expect(spoofed.decision).toBe("deny");
 
       const escapeDesc = await classifyTrackerCliArgs(
         [
@@ -142,135 +132,47 @@ describe("classifyTrackerCliArgs", () => {
         ],
         { workspaceDir },
       );
-      expect(escapeDesc.ok).toBe(false);
+      expect(escapeDesc.decision).toBe("deny");
 
       const escapeAttach = await classifyTrackerCliArgs(
         ["issue", "attach", "AI-1", "/etc/hosts"],
         { workspaceDir },
       );
-      expect(escapeAttach.ok).toBe(false);
+      expect(escapeAttach.decision).toBe("deny");
     }));
 });
 
-describe("ApprovalBroker timed 10m grants & Tracker SJ gating", () => {
-  test("approve_10m allows burst SJ writes, deletes stay single-use, heartbeats fail fast", () =>
+describe("ApprovalBroker Tracker gating", () => {
+  test("writes SJ issues freely in a chat and never on a heartbeat", () =>
     withWorkDir(async (irisHome) => {
-      const config = await loadDaemonConfig({ irisHome, fixtureMode: true });
-      await ensureIrisDirectories(config);
-      const store = new FileSqliteSessionStore(config);
-      await store.initialize();
-
-      let executedCount = 0;
-      let autonomous = false;
-      const broker = new ApprovalBroker({
-        config,
-        store,
+      let autonomous = true;
+      const executeHostCli = vi.fn(() =>
+        Promise.resolve({ ok: true, exitCode: 0, stdout: "", stderr: "" }),
+      );
+      const { store, broker, vault } = await createTestBroker(irisHome, {
         isAutonomousCall: () => autonomous,
-        executeHostCli: async (req) => {
-          executedCount += 1;
-          return {
-            ok: true,
-            exitCode: 0,
-            stdout: `executed ${req.args.join(" ")}\n`,
-            stderr: "",
-          };
-        },
+        executeHostCli,
       });
-
-      try {
-        autonomous = true;
-        const hbBlocked = await broker.handleBrokerRequest({
+      const run = (...args: string[]) =>
+        broker.handleBrokerRequest({
           action: "host_cli",
           sessionId: "home",
-          idempotencyKey: "k-hb",
+          idempotencyKey: crypto.randomUUID(),
           tool: "tracker",
-          args: [
-            "issue",
-            "create",
-            "--team",
-            "SJ",
-            "--title",
-            "Heartbeat write",
-          ],
+          args,
         });
-        expect(hbBlocked.ok).toBe(false);
-        expect(hbBlocked.error).toContain("autonomous heartbeat");
-        expect(executedCount).toBe(0);
+      const create = ["issue", "create", "--team", "SJ", "--title", "Fair"];
 
-        autonomous = false;
-        const firstPromise = broker.handleBrokerRequest({
-          action: "host_cli",
-          sessionId: "home",
-          idempotencyKey: "k-1",
-          tool: "tracker",
-          args: [
-            "issue",
-            "create",
-            "--team",
-            "SJ",
-            "--title",
-            "First SJ issue",
-          ],
-        });
+      const blocked = await run(...create);
+      expect(blocked.error).toContain("autonomous heartbeat");
+      expect(executeHostCli).not.toHaveBeenCalled();
 
-        const pending = await waitForPendingApprovals(broker);
-        expect(pending).toHaveLength(1);
-        const firstApproval = pending[0];
-        expect(firstApproval?.kind).toBe("tracker_write");
-        await broker.resolveApproval(firstApproval?.id ?? "", "approve_10m");
-
-        const firstRes = await firstPromise;
-        expect(firstRes.ok).toBe(true);
-        expect(firstRes.decision).toBe("approve_10m");
-        expect(executedCount).toBe(1);
-
-        const secondRes = await broker.handleBrokerRequest({
-          action: "host_cli",
-          sessionId: "home",
-          idempotencyKey: "k-2",
-          tool: "tracker",
-          args: [
-            "issue",
-            "create",
-            "--team",
-            "SJ",
-            "--title",
-            "Second SJ issue",
-          ],
-        });
-        expect(secondRes.ok).toBe(true);
-        expect(secondRes.decision).toBe("approve_10m");
-        expect(executedCount).toBe(2);
-
-        const rules = store.approvals.listPolicyRules();
-        expect(rules).toHaveLength(1);
-        expect(rules[0]?.expiresAt).toBeDefined();
-        const futureIso = new Date(Date.now() + 11 * 60 * 1000).toISOString();
-        expect(
-          store.approvals.findPolicyRule(
-            "tracker_write",
-            "tracker:SJ",
-            "home",
-            futureIso,
-          ),
-        ).toBeNull();
-        expect(store.approvals.listPolicyRules(futureIso)).toHaveLength(0);
-
-        const delPromise = broker.handleBrokerRequest({
-          action: "host_cli",
-          sessionId: "home",
-          idempotencyKey: "k-del",
-          tool: "tracker",
-          args: ["issue", "delete", "SJ-50", "--expected-revision", "1"],
-        });
-        const delPending = await waitForPendingApprovals(broker);
-        expect(delPending).toHaveLength(1);
-        await broker.resolveApproval(delPending[0]?.id ?? "", "approve_10m");
-        const delRes = await delPromise;
-        expect(delRes.ok).toBe(true);
-        expect(store.approvals.listPolicyRules()).toHaveLength(0);
-      } finally {
-        store.close();
-      }
+      autonomous = false;
+      expect(await run(...create)).toMatchObject({ ok: true });
+      const deletion = run("issue", "delete", "SJ-50");
+      vault.deny(await waitForTask(broker));
+      expect(await deletion).toMatchObject({ ok: false, decision: "deny" });
+      expect(executeHostCli).toHaveBeenCalledTimes(1);
+      store.close();
     }));
 });

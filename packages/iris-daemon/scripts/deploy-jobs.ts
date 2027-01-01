@@ -14,6 +14,7 @@ import {
   resolveSigningIdentity,
   signStandaloneBinary,
   writeBunEntitlements,
+  SIGNED_CLI_NAMES,
 } from "./sign-macos.ts";
 import { requireSandboxOk } from "./sandbox-health.ts";
 import { syncMcRuntime } from "./sync-mc-runtime.ts";
@@ -168,17 +169,6 @@ async function reportVaultUpgradeStatus(
     );
   }
 }
-
-const SIGNED_CLI_NAMES = [
-  "iris-cred",
-  "iris-send",
-  "iris-ask",
-  "iris-proxy",
-  "iris-heartbeat",
-  "iris-obsidian",
-  "iris-sync-apps",
-  "iris-vault-req",
-] as const;
 
 async function signAllArtifacts(): Promise<{
   readonly daemonAppDir: string;

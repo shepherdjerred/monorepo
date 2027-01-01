@@ -29,7 +29,7 @@ export function useIosNavigation(
   const app = useLatestRef({ activeSessionId, navigate, ui });
   return useCallback(
     (shell) => {
-      if (shell === null || !isIrisApp()) return;
+      if (shell === null) return;
       function refresh(sessionId: string) {
         const pending = [
           client.invalidateQueries({ queryKey: trpc.sessions.list.queryKey() }),
@@ -51,7 +51,7 @@ export function useIosNavigation(
       function resume() {
         if (!document.hidden) refresh(app.current.activeSessionId);
       }
-      document.addEventListener("visibilitychange", resume);
+      if (isIrisApp()) document.addEventListener("visibilitychange", resume);
       const stop = observeAppNavigation((id, approval, replace, target) => {
         const current = app.current;
         current.ui.setSidebarOpen(false);

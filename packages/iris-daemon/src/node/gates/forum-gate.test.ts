@@ -7,7 +7,7 @@ import { classifyForumCliArgs } from "#src/node/gates/forum-gate.ts";
 import {
   cleanupTempDirs,
   createGateBrokerHarness,
-  waitForPendingApprovals,
+  waitForTask,
 } from "#src/node/gates/gate.test-support.ts";
 
 const tempDirs: string[] = [];
@@ -96,7 +96,7 @@ describe("classifyForumCliArgs", () => {
 
 describe("ApprovalBroker forum gating", () => {
   it("shows the forum, title and full text once, then posts freely in that chat", async () => {
-    const { store, broker, executeHostCli } = await makeHarness();
+    const { store, broker, executeHostCli, vault } = await makeHarness();
     const topic = await store.createTopic({
       title: "Announcements",
       modelId: "gpt-6-luna",
@@ -113,33 +113,28 @@ describe("ApprovalBroker forum gating", () => {
       MESSAGE,
     ];
     const first = broker.handleBrokerRequest(forumRequest(topic.id, postArgs));
-    const pending = await waitForPendingApprovals(broker);
-    expect(pending[0]).toMatchObject({
+    const task = await waitForTask(broker);
+    expect(task.items[0]).toMatchObject({
       kind: "forum_write",
       scopeKey: "forum:write",
-      risk: "high",
       details: {
+        risk: "high",
         action: "post",
         forumId: "7",
         forumTitle: "News",
         title: "Harvest fair",
         message: MESSAGE,
-        preferredGrant: "approve_chat",
       },
     });
     expect(executeHostCli).toHaveBeenCalledTimes(1);
 
-    await broker.resolveApproval(pending[0]?.id ?? "", "approve_chat");
+    vault.approve(task, "chat");
     expect(await first).toMatchObject({ ok: true, decision: "approve_chat" });
     expect(executeHostCli).toHaveBeenLastCalledWith(
       expect.objectContaining({ args: postArgs }),
     );
-    expect(store.approvals.listPolicyRules()).toMatchObject([
-      {
-        label: "Allow forum posts in this chat",
-        scopeKey: "forum:write",
-        sessionId: topic.id,
-      },
+    expect(await vault.client.listPermissions()).toMatchObject([
+      { label: "Posting to The Storm's forum", chatId: topic.id },
     ]);
 
     const reply = await broker.handleBrokerRequest(
@@ -151,19 +146,21 @@ describe("ApprovalBroker forum gating", () => {
     const elsewhere = broker.handleBrokerRequest(
       forumRequest("home", ["edit", "91", "--message", "Fixed"]),
     );
-    const other = await waitForPendingApprovals(broker);
-    expect(other[0]?.details).toMatchObject({
-      postId: "91",
-      threadTitle: "Weekly builds",
-      postAuthor: "Alex",
+    const other = await waitForTask(broker);
+    expect(other.items[0]).toMatchObject({
+      details: {
+        postId: "91",
+        threadTitle: "Weekly builds",
+        postAuthor: "Alex",
+      },
     });
-    await broker.resolveApproval(other[0]?.id ?? "", "deny");
+    vault.deny(other);
     expect(await elsewhere).toMatchObject({ ok: false, decision: "deny" });
     store.close();
   });
 
   it("does not ask when the target cannot be read", async () => {
-    const { store, broker, executeHostCli } = await makeHarness();
+    const { store, broker, executeHostCli, vault } = await makeHarness();
     const unknown = await broker.handleBrokerRequest(
       forumRequest("home", [
         "post",
@@ -186,23 +183,33 @@ describe("ApprovalBroker forum gating", () => {
     const missing = await broker.handleBrokerRequest(
       forumRequest("home", ["reply", "999", "--message", "m"]),
     );
-    expect(missing).toMatchObject({ ok: false, exitCode: 2 });
+    expect(missing).toMatchObject({ ok: false });
     expect(missing.stderr).toContain("XenForo HTTP 404");
-    expect(await broker.listPendingApprovals()).toEqual([]);
+    expect(await vault.client.listPendingTasks()).toEqual([]);
     store.close();
   });
 
   it("denies heartbeat writes even with a standing grant and allows reads", async () => {
-    const { store, broker, executeHostCli } = await makeHarness({
+    const { store, broker, executeHostCli, vault } = await makeHarness({
       isAutonomous: true,
     });
-    store.approvals.savePolicyRule({
-      id: "rule-forum",
-      kind: "forum_write",
-      scopeKey: "forum:write",
-      label: "Synthetic standing grant",
-      createdAt: new Date().toISOString(),
+    const task = await vault.client.createTask({
+      chatId: "home",
+      title: "Synthetic standing approval",
+      items: [
+        {
+          type: "action",
+          kind: "forum_write",
+          scopeKey: "forum:write",
+          scopeLabel: "Forum",
+          label: "Forum",
+          fingerprint: "0".repeat(64),
+          onceOnly: false,
+          details: {},
+        },
+      ],
     });
+    vault.approve(task, "always");
     for (const args of [
       ["post", "--forum", "7", "--title", "t", "--message", "m"],
       ["reply", "41", "--message", "m"],
@@ -211,7 +218,10 @@ describe("ApprovalBroker forum gating", () => {
       const res = await broker.handleBrokerRequest(forumRequest("home", args));
       expect(res.error).toContain("autonomous heartbeat");
     }
-    expect(executeHostCli).not.toHaveBeenCalled();
+    const ran = executeHostCli.mock.calls.map(([req]) => req.args[0]);
+    expect(ran).not.toContain("post");
+    expect(ran).not.toContain("reply");
+    expect(ran).not.toContain("edit");
     const read = await broker.handleBrokerRequest(
       forumRequest("home", ["read", "41"]),
     );

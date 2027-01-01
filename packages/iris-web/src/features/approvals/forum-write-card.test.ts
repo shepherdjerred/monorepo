@@ -1,23 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import {
-  formatApprovalScope,
-  getGrantButtons,
-} from "#src/features/approvals/approval-meta.ts";
 import { ForumWriteCard } from "#src/features/approvals/forum-write-card.tsx";
 
 function render(details: Record<string, unknown>): string {
   return renderToStaticMarkup(
     createElement(ForumWriteCard, { details, compact: false }),
   );
-}
-
-function decisions(sessionId: string): string[] {
-  return getGrantButtons(
-    { kind: "forum_write", sessionId, details: {} },
-    { includeAlwaysAllow: true },
-  ).map((button) => button.decision);
 }
 
 describe("forum_write approvals", () => {
@@ -53,17 +42,5 @@ describe("forum_write approvals", () => {
         message: "Fixed",
       }),
     ).toContain("Weekly builds (post 91 by Alex)");
-  });
-
-  test("offers a chat grant in topic chats and never always-allow", () => {
-    expect(decisions("topic-news")).toEqual([
-      "approve_10m",
-      "approve_once",
-      "approve_chat",
-    ]);
-    expect(decisions("home")).toEqual(["approve_10m", "approve_once"]);
-    expect(formatApprovalScope("forum_write", "forum:write")).toBe(
-      "The Storm forum",
-    );
   });
 });

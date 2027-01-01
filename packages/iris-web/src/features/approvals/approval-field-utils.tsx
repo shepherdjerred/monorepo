@@ -1,13 +1,15 @@
-import type { ApprovalKind } from "@shepherdjerred/iris-protocol/approvals";
+import type { Permission } from "@shepherdjerred/iris-protocol/permissions";
 import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  CreditCard,
   FileText,
   Gamepad2,
   Home,
   KeyRound,
   Mail,
+  MapPin,
   MessageCircle,
   MessageSquare,
   ShieldAlert,
@@ -232,18 +234,14 @@ export function ExpandablePreview({
 
 export function ApprovalKindIcon({
   kind,
-  isVault,
   size = 14,
 }: {
-  readonly kind: ApprovalKind;
-  readonly isVault: boolean;
+  readonly kind: Permission["kind"];
   readonly size?: number;
 }) {
-  if (
-    isVault ||
-    kind === "credential_exec" ||
-    kind === "credential_browser_fill"
-  ) {
+  if (kind === "card") return <CreditCard size={size} aria-hidden="true" />;
+  if (kind === "identity") return <MapPin size={size} aria-hidden="true" />;
+  if (kind === "login" || kind === "credential_exec") {
     return <KeyRound size={size} aria-hidden="true" />;
   }
   if (kind === "mc_command") return <Gamepad2 size={size} aria-hidden="true" />;

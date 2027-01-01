@@ -32,8 +32,8 @@ Invoke `storm-forum` (or `toolkit storm-forum`) by bare command name so it route
 ## Approval
 
 - Reads run immediately.
-- The first `post`, `reply` or `edit` in a chat pauses for Jerred's approval (pass `timeoutMs: 600000`). He sees the forum or thread, the title and the full text. **Allow in chat** covers later forum writes in the same chat. The Home chat has no chat-wide grant, so he approves each write or allows 10 minutes.
-- After that grant nothing else stops a post. Show Jerred the final text in chat before each new announcement.
+- `post`, `reply` and `edit` pause for Jerred's approval (pass `timeoutMs: 600000`) unless he already allowed forum posts for longer. He sees the forum or thread, the title and the full text.
+- A longer approval lets every later post through without asking. Show Jerred the final text in chat before each new announcement.
 - Heartbeats can read the forum but every write is denied.
 
 ## Announcement format

@@ -43,13 +43,28 @@ actions, logins and cards. One passkey approval covers the list and nothing else
 
 Cards, addresses and actions marked `onceOnly` always use **Once**. The passkey
 signs the exact task and choice, and the vault checks the signature itself. The
-daemon passes the answer along but cannot approve anything.
+daemon passes the answer along but cannot approve anything. Without a vault, or with
+one too old for tasks, everything that needs approval is refused.
+
+`iris-approve` asks for a whole task before Iris starts it. A command that runs
+without it asks by itself. Either way the daemon hashes the exact command and the
+files it names, so a changed command asks again.
+
+| Never asks                                 | Asks                                                    | Asks every time (`onceOnly`)                                             |
+| ------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Reads, research and everyday home controls | TSMC moderation and messages, Discord, forum            | Cards and addresses                                                      |
+| New notes and additions to notes           | Website logins, and iMessage or email per recipient     | TSMC console, permissions, WorldEdit and restores                        |
+| Tracker changes that are easy to undo      | Replacing a note (a copy goes to `~/.iris/note-copies`) | Locks, alarms and doors, deleting Tracker issues, 1Password in a command |
+
+Each gate decides this in `classify`: `src/node/gates/`, `src/node/ha-gate.ts` and
+`src/node/tracker-gate.ts`. Heartbeat runs can't ask and can't use an earlier
+approval.
 
 ## Live Minecraft access
 
 `mc` runs `toolkit mc --target live` through the approval broker. Reads run
-immediately, and every change to the server asks once per chat (`mc:live`). The
-broker passes `MC_BRIDGE_TOKEN` from `~/.iris/secrets/env` to `mc` alone, points it
+immediately, and `src/node/gates/mc-scope.ts` sorts changes into moderation, messages,
+everyday commands, and everything else, which asks every time. The broker passes `MC_BRIDGE_TOKEN` from `~/.iris/secrets/env` to `mc` alone, points it
 at the daemon bundle in `~/.iris/app/mc-runtime`, and gives it the scoped
 `~/.iris/secrets/mc-harness.kubeconfig`. Seatbelt denies the sandbox those secrets
 and the daemon's socket in `~/.toolkit/mc`.

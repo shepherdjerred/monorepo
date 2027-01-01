@@ -1,10 +1,14 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { FreeHandGatewayRunner } from "#src/brain/agent-runner.ts";
 import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
 import { ApprovalBroker } from "#src/node/approval-broker.ts";
 import { buildRequestDescriptor } from "#src/node/broker-executors.ts";
+import {
+  createTestBroker,
+  waitForTask,
+} from "#src/node/gates/gate.test-support.ts";
 import { LocalJobsSeatbeltTarget } from "#src/node/seatbelt-target.ts";
 import { createIrisApp } from "#src/server/app.ts";
 import { createFixtureStore, useTempDirFactory } from "#src/test-helpers.ts";
@@ -99,13 +103,10 @@ describe("LocalJobsSeatbeltTarget", () => {
 
 describe("ApprovalBroker & Hono/SSE API", () => {
   it("denies unapproved requests, injects secrets on approval, and redacts echoed secret", async () => {
-    const { config, store } = await createFixtureStore(await makeTempHome());
-
-    const broker = new ApprovalBroker({
-      config,
-      store,
-      resolveSecret: () => Promise.resolve("TOP_SECRET_999"),
-    });
+    const { config, store, broker, vault } = await createTestBroker(
+      await makeTempHome(),
+      { resolveSecret: () => Promise.resolve("TOP_SECRET_999") },
+    );
 
     const pendingPromise = broker.handleBrokerRequest({
       action: "credential_exec",
@@ -116,17 +117,14 @@ describe("ApprovalBroker & Hono/SSE API", () => {
       command: ["/bin/sh", "-c", 'echo "got=$MY_TOKEN"'],
     });
 
-    await vi.waitFor(() => {
-      expect(store.approvals.listPendingApprovals()).toHaveLength(1);
+    const task = await waitForTask(broker);
+    expect(task.durations).toEqual(["once"]);
+    expect(task.items[0]).toMatchObject({
+      details: {
+        risk: "high",
+        commandLine: '/bin/sh -c echo "got=$MY_TOKEN"',
+      },
     });
-    const pending = store.approvals.listPendingApprovals();
-    const first = pending[0];
-    expect(first).toBeDefined();
-    if (first === undefined) return;
-    expect(first.risk).toBe("high");
-    expect(first.details["commandLine"]).toBe(
-      '/bin/sh -c echo "got=$MY_TOKEN"',
-    );
 
     const longBody = "m".repeat(2100);
     const imsgLive = buildRequestDescriptor({
@@ -153,7 +151,7 @@ describe("ApprovalBroker & Hono/SSE API", () => {
     expect(imsgDry.details["truncated"]).toBe(false);
     expect(imsgDry.details["bodyPreview"]).toBe("test");
 
-    await broker.resolveApproval(first.id, "approve_once");
+    vault.approve(task);
     const response = await pendingPromise;
     expect(response.ok).toBe(true);
     expect(response.stdout).toContain("got=[REDACTED]");
@@ -208,87 +206,6 @@ describe("ApprovalBroker & Hono/SSE API", () => {
     expect(receivedSeqs).toEqual(seqs);
     const replayed = await store.readEventsAfter("home", 0);
     expect(replayed.map((e) => e.seq)).toEqual(seqs);
-    store.close();
-  });
-
-  it("scopes approve_chat credential rules to a single chat and deletes them with the topic", async () => {
-    const { config, store } = await createFixtureStore(await makeTempHome());
-
-    const topicA = await store.createTopic({
-      title: "Chat A",
-      modelId: "gpt-6-luna",
-      modelTier: "fast",
-      ephemeral: false,
-    });
-    const topicB = await store.createTopic({
-      title: "Chat B",
-      modelId: "gpt-6-luna",
-      modelTier: "fast",
-      ephemeral: false,
-    });
-
-    const broker = new ApprovalBroker({
-      config,
-      store,
-      resolveSecret: () => Promise.resolve("CHAT_SCOPED_SECRET"),
-    });
-
-    const firstA = broker.handleBrokerRequest({
-      action: "credential_exec",
-      sessionId: topicA.id,
-      idempotencyKey: "k-a1",
-      itemRef: "op://vault/api/key",
-      envVar: "API_KEY",
-      command: ["/bin/sh", "-c", 'echo "ok=$API_KEY"'],
-    });
-    await vi.waitFor(() => {
-      expect(store.approvals.listPendingApprovals()).toHaveLength(1);
-    });
-    const pendingA = store.approvals.listPendingApprovals();
-    const reqA = pendingA[0];
-    if (reqA === undefined) throw new Error("Expected pending approval");
-
-    await broker.resolveApproval(reqA.id, "approve_chat");
-    const resA1 = await firstA;
-    expect(resA1.ok).toBe(true);
-    expect(resA1.decision).toBe("approve_chat");
-
-    // Second request in the same chat auto-approves without prompting.
-    const resA2 = await broker.handleBrokerRequest({
-      action: "credential_exec",
-      sessionId: topicA.id,
-      idempotencyKey: "k-a2",
-      itemRef: "op://vault/api/key",
-      envVar: "API_KEY",
-      command: ["/bin/sh", "-c", "echo second-ok"],
-    });
-    expect(resA2.ok).toBe(true);
-    expect(resA2.decision).toBe("approve_chat");
-
-    // Different chat STILL requires approval and is not covered by Chat A's rule.
-    const firstB = broker.handleBrokerRequest({
-      action: "credential_exec",
-      sessionId: topicB.id,
-      idempotencyKey: "k-b1",
-      itemRef: "op://vault/api/key",
-      envVar: "API_KEY",
-      command: ["/bin/sh", "-c", "echo b-ok"],
-    });
-    await vi.waitFor(() => {
-      expect(store.approvals.listPendingApprovals()).toHaveLength(1);
-    });
-    const pendingB = store.approvals.listPendingApprovals();
-    expect(pendingB[0]?.sessionId).toBe(topicB.id);
-    if (pendingB[0] !== undefined) {
-      await broker.resolveApproval(pendingB[0].id, "deny");
-    }
-    const resB = await firstB;
-    expect(resB.ok).toBe(false);
-    expect(resB.decision).toBe("deny");
-
-    // Deleting Topic A removes its chat-scoped credential rules.
-    await store.deleteTopic(topicA.id);
-    expect(store.approvals.listPolicyRules()).toHaveLength(0);
     store.close();
   });
 });

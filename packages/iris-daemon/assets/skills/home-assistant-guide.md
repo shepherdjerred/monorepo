@@ -29,7 +29,7 @@ Invoke `ha` or `toolkit ha` by bare command name on `PATH` so it routes through 
 - **Executes immediately (no approval prompt):**
   - All read-only subcommands (`status`, `states`/`ls`/`list`, `state`/`get`, `services`, `history`, `logbook`, `template`, `automations list`/`ls`, `--help`) and any `--dry-run` call.
   - Everyday room and comfort controls on `ha call <domain.service>` (non-destructive services only): `light`, `climate`, `switch`, `fan`, `media_player`, `scene`, `input_boolean`, `input_number`, `input_select`, `input_text`, `input_datetime`, `input_button`, `notify`, `vacuum`, `humidifier`, `water_heater`, `number`, `select`, `button`, `timer`, `counter`, `tts`, `todo`, `shopping_list`, `remote`.
-- **Pauses for Jerred's approval (pass `timeoutMs: 600000`):**
+- **Pauses for Jerred's approval (pass `timeoutMs: 600000`).** He can allow one blind, script, automation or event for longer. Locks, alarms, garage doors, gates, doors and destructive services ask every time:
   - Sensitive domains such as `lock`, `alarm_control_panel`, `cover`, `script`, `automation`, `homeassistant`, `camera`, `siren`, `valve`, and any domain outside the everyday list above.
   - Destructive services on any domain (`reload`, `restart`, `stop`, `shutdown`, `delete`, `remove`, `reset`, `erase`).
   - Mutating automation commands (`ha automations enable|disable|trigger|...`) and custom events (`ha fire ...`).

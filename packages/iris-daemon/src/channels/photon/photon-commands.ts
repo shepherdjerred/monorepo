@@ -71,7 +71,7 @@ async function handleStatusCommand(options: {
   readonly broker: ApprovalBroker;
 }): Promise<PhotonCommandResult> {
   const meta = options.store.getSession(options.currentSessionId);
-  const pending = await options.broker.listPendingApprovals();
+  const pending = await options.broker.permissions.listPendingTasks();
   const base = options.irisPublicUrl.replace(/\/+$/u, "");
   const chatUrl =
     options.currentSessionId === "home"

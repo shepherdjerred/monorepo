@@ -1,4 +1,4 @@
-import type { ApprovalRequest } from "@shepherdjerred/iris-protocol/approvals";
+import type { PermissionTask } from "@shepherdjerred/iris-protocol/permissions";
 import type { SessionMeta } from "@shepherdjerred/iris-protocol/sessions";
 
 export function labelForSession(
@@ -17,7 +17,7 @@ const Missing = {
 };
 
 export function selectPendingApproval(
-  items: readonly ApprovalRequest[] | undefined,
+  items: readonly PermissionTask[] | undefined,
   target: string | null,
   status: keyof typeof Missing,
 ) {

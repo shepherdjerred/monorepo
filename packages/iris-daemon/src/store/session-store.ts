@@ -12,7 +12,7 @@ import {
   extractLastAssistantText,
   maybeDispatchPushForEvent,
 } from "#src/node/web-push.ts";
-import { ApprovalSqliteStore } from "#src/store/approval-store.ts";
+import { ApprovalLog } from "#src/store/approval-log.ts";
 import {
   publishMobileActivities,
   publishMobileRunEvent,
@@ -57,7 +57,7 @@ export class FileSqliteSessionStore {
   private readonly stateCache = new SessionStateCache();
   private readonly ensuredDirs = new Set<string>();
   private readonly lastMetaFlushAt = new Map<string, number>();
-  readonly approvals: ApprovalSqliteStore;
+  readonly approvals: ApprovalLog;
   readonly ios: IosSqliteStore;
   readonly apns: ApnsClient;
   readonly library: LibrarySqliteIndex;
@@ -68,7 +68,7 @@ export class FileSqliteSessionStore {
   constructor(config: IrisDaemonConfig) {
     this.config = config;
     this.db = new Database(config.indexDbPath);
-    this.approvals = new ApprovalSqliteStore(this.db, config.approvalsDir);
+    this.approvals = new ApprovalLog(config.approvalsDir);
     this.ios = new IosSqliteStore(this.db, config.secretsDir);
     this.apns = new ApnsClient(this.ios, config.secretsDir);
     this.library = new LibrarySqliteIndex(this.db);
@@ -78,7 +78,6 @@ export class FileSqliteSessionStore {
     this.db.run(
       "PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, kind TEXT NOT NULL, slug TEXT NOT NULL, meta_json TEXT NOT NULL, updated_at TEXT NOT NULL);",
     );
-    this.approvals.initTables();
     this.library.initTables();
     this.photon.initTables();
     this.push.initTables();
@@ -182,7 +181,6 @@ export class FileSqliteSessionStore {
       throw new Error("Refusing to delete path outside topics directory");
     }
     this.db.query("DELETE FROM sessions WHERE id = ?").run(sessionId);
-    this.approvals.deleteSessionRules(sessionId);
     this.search.deleteSession(sessionId);
     this.library.deleteSession(sessionId);
     this.seqCounters.delete(sessionId);
@@ -332,7 +330,7 @@ export class FileSqliteSessionStore {
       getLastAssistantSnippet: (id) =>
         extractLastAssistantText(this.stateCache.peek(id)?.messages ?? []),
       countPendingBadge: () =>
-        this.approvals.listPendingApprovals().length +
+        this.approvals.pendingCount +
         this.listSessions().reduce((acc, s) => acc + s.unreadCount, 0),
       event,
     });

@@ -1,8 +1,6 @@
 import os from "node:os";
 import path from "node:path";
 import type {
-  ApprovalRequest,
-  ApprovalRisk,
   BrokerRequest,
   BrokerResponse,
 } from "@shepherdjerred/iris-protocol/approvals";
@@ -10,6 +8,7 @@ import { readIrisSecretsEnv } from "#src/config/paths.ts";
 import { runFeedsCli, type FeedsFetchFn } from "#src/node/feeds-cli.ts";
 import { findOutputOutsideRoots } from "#src/node/gates/output-paths.ts";
 import { runMediaCli } from "#src/node/media-cli.ts";
+import type { ApprovalDescriptor } from "#src/node/permissions/action-item.ts";
 import { MC_SECRET_KEYS, mcHostEnv } from "#src/node/gates/mc-host-env.ts";
 import {
   buildFilteredHostEnvBase,
@@ -38,7 +37,7 @@ export type HostCliExecutor = (
 
 export type ApprovalBrokerRequest = Exclude<
   BrokerRequest,
-  { action: "delegate_ask" | "host_cli" | "vault_request" }
+  { action: "delegate_ask" | "host_cli" | "vault_request" | "approve_task" }
 >;
 
 export type SyncApprovalBrokerRequest = Exclude<
@@ -318,18 +317,17 @@ export async function defaultHostCliExecutor(
   };
 }
 
-export function buildRequestDescriptor(req: SyncApprovalBrokerRequest): {
-  readonly kind: ApprovalRequest["kind"];
-  readonly scopeKey: string;
-  readonly summary: string;
-  readonly risk: ApprovalRisk;
-  readonly details: Record<string, unknown>;
-} {
+export function buildRequestDescriptor(
+  req: SyncApprovalBrokerRequest,
+): ApprovalDescriptor {
   if (req.action === "credential_exec") {
     const cmdHead = req.command[0] ?? "cmd";
     return {
       kind: "credential_exec",
       scopeKey: `${req.itemRef}:${cmdHead}`,
+      scopeLabel: `1Password item ${req.itemRef} for ${cmdHead}`,
+      // The command runs outside the sandbox and can be anything.
+      onceOnly: true,
       summary: `Inject 1Password item ${req.itemRef} as ${req.envVar} into ${cmdHead}`,
       risk: "high",
       details: {
@@ -342,14 +340,15 @@ export function buildRequestDescriptor(req: SyncApprovalBrokerRequest): {
     };
   }
 
-  const risk: ApprovalRisk = req.dryRun ? "low" : "high";
   return {
     kind: "send_imessage",
     scopeKey: `imessage:${req.to}`,
+    scopeLabel: `iMessages to ${req.to}`,
+    onceOnly: false,
     summary: req.dryRun
       ? `Dry-run iMessage to ${req.to}`
       : `Send iMessage to ${req.to}`,
-    risk,
+    risk: req.dryRun ? "low" : "high",
     details: {
       to: req.to,
       body: req.body,
