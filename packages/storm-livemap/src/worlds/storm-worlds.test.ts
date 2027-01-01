@@ -96,7 +96,7 @@ describe("coordinate & unified search", () => {
     const players: OnlinePlayer[] = [
       {
         uuid: "u-1",
-        name: "XiguaJerred",
+        name: "MossyOtter",
         foreign: false,
         mapId: "world",
         position: { x: 68, y: 69, z: 66 },
@@ -136,13 +136,13 @@ describe("coordinate & unified search", () => {
     });
 
     const playerHits = searchLiveMap({
-      query: "xigua",
+      query: "mossy",
       players,
       markerSets,
     });
     expect(playerHits[0]).toMatchObject({
       kind: "player",
-      label: "XiguaJerred",
+      label: "MossyOtter",
     });
 
     const markerHits = searchLiveMap({

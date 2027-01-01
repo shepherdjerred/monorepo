@@ -8,6 +8,7 @@ import { NextApp } from "#src/next/app.tsx";
 import "#src/styles/tokens.css";
 import "#src/styles/livemap-markers.css";
 import "#src/next/styles/frame.css";
+import "#src/next/styles/panels.css";
 import "#src/next/styles/search.css";
 
 function pageElement(selector: string): HTMLElement {

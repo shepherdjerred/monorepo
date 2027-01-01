@@ -11,7 +11,7 @@ import {
   Plus,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { MapSummary, ViewMode } from "#src/engine/livemap-contract.ts";
+import type { ViewMode } from "#src/engine/livemap-contract.ts";
 
 function Tool({
   label,
@@ -32,18 +32,14 @@ function Tool({
   );
 }
 
-const VIEWS: readonly {
-  readonly mode: ViewMode;
-  readonly label: string;
-  readonly offered: (map: MapSummary) => boolean;
-}[] = [
-  { mode: "flat", label: "2D", offered: (map) => map.flatView },
-  { mode: "perspective", label: "3D", offered: (map) => map.perspectiveView },
-  { mode: "free", label: "Fly", offered: (map) => map.freeFlightView },
+const VIEWS: readonly { readonly mode: ViewMode; readonly label: string }[] = [
+  { mode: "flat", label: "2D" },
+  { mode: "perspective", label: "3D" },
+  { mode: "free", label: "Fly" },
 ];
 
 export function Tools({
-  activeMap,
+  views,
   viewMode,
   isFullscreen,
   onZoomIn,
@@ -56,7 +52,8 @@ export function Tools({
   onCopyPermalink,
   onToggleFullscreen,
 }: {
-  readonly activeMap: MapSummary | undefined;
+  /** The views this world and device can use. */
+  readonly views: readonly ViewMode[];
   readonly viewMode: ViewMode;
   readonly isFullscreen: boolean;
   readonly onZoomIn: () => void;
@@ -91,21 +88,21 @@ export function Tools({
         </Tool>
       </div>
       <div className="lmToolGroup" role="group" aria-label="View">
-        {VIEWS.filter(
-          ({ offered }) => activeMap === undefined || offered(activeMap),
-        ).map(({ mode, label }) => (
-          <button
-            key={mode}
-            type="button"
-            className="lmTool"
-            aria-pressed={viewMode === mode}
-            onClick={() => {
-              onSetViewMode(mode);
-            }}
-          >
-            {label}
-          </button>
-        ))}
+        {VIEWS.filter(({ mode }) => views.includes(mode)).map(
+          ({ mode, label }) => (
+            <button
+              key={mode}
+              type="button"
+              className="lmTool"
+              aria-pressed={viewMode === mode}
+              onClick={() => {
+                onSetViewMode(mode);
+              }}
+            >
+              {label}
+            </button>
+          ),
+        )}
       </div>
       <div className="lmToolGroup" role="group" aria-label="Share">
         <Tool label="Take a picture" onClick={onScreenshot}>

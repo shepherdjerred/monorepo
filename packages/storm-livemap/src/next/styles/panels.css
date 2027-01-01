@@ -1,0 +1,158 @@
+/* Layers */
+.lmLayers,
+.lmPlaces {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lmLayer + .lmLayer {
+  border-top: 1px solid var(--storm-border-color-light);
+}
+.lmLayerRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+}
+.lmLayerShown {
+  width: 16px;
+  height: 16px;
+}
+.lmLayerName {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 12px 7px 4px;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: start;
+}
+.lmLayerName[aria-expanded] {
+  cursor: pointer;
+}
+.lmLayerName[aria-expanded]:hover {
+  background: var(--storm-content-highlight-bg);
+}
+.lmStage .lmLayerName:focus-visible {
+  outline-offset: -2px;
+}
+.lmSwatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--storm-text-color-muted);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 3px;
+}
+.lmChevron {
+  flex: none;
+  margin-left: auto;
+}
+.lmLayerName[aria-expanded="true"] .lmChevron {
+  rotate: 90deg;
+}
+.lmLayerPlaces {
+  max-height: 220px;
+  padding: 2px 12px 9px 33px;
+  overflow: auto;
+}
+.lmPlace {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  width: 100%;
+  padding: 4px 0;
+  color: var(--storm-link-color);
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.lmPlace:hover {
+  color: var(--storm-link-hover-color);
+  text-decoration: underline;
+}
+.lmPlace .lmMuted {
+  flex: none;
+}
+
+/* Display */
+.lmDisplay {
+  display: grid;
+  gap: 8px;
+  justify-items: stretch;
+}
+.lmDisplayHeading {
+  margin: 6px 0 0;
+  color: var(--storm-minor-heading-text-color);
+  font: inherit;
+  font-style: italic;
+}
+.lmDisplayHeading:first-child {
+  margin-top: 0;
+}
+.lmDisplay > .lmButton {
+  justify-self: start;
+}
+.lmDisplay > .lmText:empty {
+  display: none;
+}
+.lmChoices {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--storm-border-color);
+  border-radius: 4px;
+}
+.lmChoice {
+  flex: 1;
+  padding: 6px 4px;
+  color: var(--storm-text-color);
+  background: var(--storm-content-alt-bg);
+  border: 0;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.lmChoice + .lmChoice {
+  border-left: 1px solid var(--storm-border-color);
+}
+.lmChoice:hover {
+  background: var(--storm-content-highlight-bg);
+}
+.lmChoice[aria-pressed="true"] {
+  color: var(--storm-button-primary-color);
+  background: var(--storm-button-primary-bg);
+  font-weight: bold;
+}
+.lmStage .lmChoice:focus-visible {
+  outline-offset: -2px;
+}
+.lmStage .lmChoice[aria-pressed="true"]:focus-visible {
+  outline-color: currentColor;
+}
+.lmSliderText {
+  display: flex;
+  justify-content: space-between;
+}
+.lmRange {
+  width: 100%;
+  margin: 3px 0 0;
+}
+.lmCheck {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.lmRange,
+.lmCheck > :first-child,
+.lmLayerShown {
+  flex: none;
+  margin-inline: 0;
+  accent-color: var(--storm-control-color);
+}
