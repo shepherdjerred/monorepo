@@ -473,7 +473,7 @@ npcs:
   reynold:
     name: Reynold · General Supplies
     description: Tools, torches, and everyday staples
-    skin: vanilla:wide/steve
+    skin: reynold
     home:
       world: minecraft:overworld
       x: -11.5
@@ -491,7 +491,7 @@ npcs:
   justy:
     name: Justy · Seeds & Gear
     description: Farm seeds, saplings, and field gear
-    skin: vanilla:slim/alex
+    skin: justy
     home:
       world: minecraft:overworld
       x: 15.5
@@ -509,7 +509,7 @@ npcs:
   vesper:
     name: Vesper · Storm Curiosities
     description: Rare trims, discs, and oddities from the storm
-    skin: vanilla:slim/zuri
+    skin: vesper
     home:
       world: minecraft:overworld
       x: 6.5
@@ -527,7 +527,7 @@ npcs:
   sable:
     name: Sable · Mounts & Travel
     description: Saddles, leads, boats, and road provisions
-    skin: vanilla:wide/noor
+    skin: sable
     home:
       world: minecraft:overworld
       x: 8.5
@@ -545,7 +545,7 @@ npcs:
   malachi:
     name: Malachi · Town Baker
     description: Bakes fresh loaves in the west bakery
-    skin: vanilla:wide/ari
+    skin: malachi
     home:
       world: minecraft:overworld
       x: -79.5
@@ -563,7 +563,7 @@ npcs:
   bram:
     name: Bram · Town Butcher
     description: Smokes cuts by the tavern road
-    skin: vanilla:wide/makena
+    skin: bram
     home:
       world: minecraft:overworld
       x: -13.5
@@ -581,7 +581,7 @@ npcs:
   corvin:
     name: Corvin · Harbor Master
     description: Keeps the northern piers and fishing boats
-    skin: vanilla:wide/kai
+    skin: corvin
     home:
       world: minecraft:overworld
       x: -55.5
@@ -599,7 +599,7 @@ npcs:
   mira:
     name: Mira · Plot Steward
     description: Oversees player shop plots across the bridge
-    skin: vanilla:slim/sunny
+    skin: mira
     home:
       world: minecraft:overworld
       x: 81.5
@@ -617,7 +617,7 @@ npcs:
   cassian:
     name: Cassian · Arena & SnD Herald
     description: Announces Colosseum, Survival Arena, and SnD
-    skin: vanilla:wide/efe
+    skin: cassian
     home:
       world: minecraft:overworld
       x: 154.5
@@ -635,7 +635,7 @@ npcs:
   orion:
     name: Orion · Creative Architect
     description: Guides builders to the Creative Plot World
-    skin: vanilla:wide/steve
+    skin: orion
     home:
       world: minecraft:overworld
       x: 16.5
@@ -653,7 +653,7 @@ npcs:
   rowan:
     name: Rowan · Woodsman
     description: Cuts oak timber in the western woods
-    skin: vanilla:wide/kai
+    skin: rowan
     home:
       world: minecraft:overworld
       x: -104.5
@@ -671,7 +671,7 @@ npcs:
   pip:
     name: Pip · Market Runner
     description: Carries notices between the plaza and shops
-    skin: vanilla:slim/alex
+    skin: pip
     home:
       world: minecraft:overworld
       x: 16.5
@@ -689,7 +689,7 @@ npcs:
   hale:
     name: Hale · Wheat Harvester
     description: Works the eastern wheat terraces
-    skin: vanilla:wide/efe
+    skin: hale
     home:
       world: minecraft:overworld
       x: 54.5
@@ -707,7 +707,7 @@ npcs:
   bryn:
     name: Bryn · Timber Cutter
     description: Fells timber north of the bakery
-    skin: vanilla:wide/zuri
+    skin: bryn
     home:
       world: minecraft:overworld
       x: -91.5
@@ -725,7 +725,7 @@ npcs:
   cole:
     name: Cole · Ore Hauler
     description: Hauls ore carts up from the South Mines
-    skin: vanilla:wide/makena
+    skin: cole
     home:
       world: minecraft:overworld
       x: -27.5
@@ -743,7 +743,7 @@ npcs:
   finn:
     name: Finn · Bay Fisherman
     description: Casts lines from his oak skiff in the bay
-    skin: vanilla:wide/ari
+    skin: finn
     home:
       world: minecraft:overworld
       x: -42.5
@@ -761,7 +761,7 @@ npcs:
   nora:
     name: Nora · River Boatman
     description: Ferries cargo along the eastern river
-    skin: vanilla:slim/sunny
+    skin: nora
     home:
       world: minecraft:overworld
       x: 47.5

@@ -322,7 +322,7 @@ npcs:
   marcus:
     name: Marcus · Rail Foreman
     description: Building the mine rail
-    skin: vanilla:wide/kai
+    skin: marcus
     home:
       {
         world: minecraft:overworld,
@@ -342,7 +342,7 @@ npcs:
   martha:
     name: Martha · Farmer
     description: Tends the wheat fields
-    skin: vanilla:slim/alex
+    skin: martha
     home:
       {
         world: minecraft:overworld,
@@ -362,7 +362,7 @@ npcs:
   mason:
     name: Mason · Refugee
     description: Lost his home to the storm
-    skin: vanilla:wide/steve
+    skin: mason
     home:
       {
         world: minecraft:overworld,
@@ -382,7 +382,7 @@ npcs:
   stanley:
     name: Stanley · Tavern Regular
     description: Having a bad day
-    skin: vanilla:wide/efe
+    skin: stanley
     home:
       {
         world: minecraft:overworld,
@@ -402,7 +402,7 @@ npcs:
   bridge-hobo:
     name: Bridge Hobo
     description: Lives under the north bridge
-    skin: vanilla:wide/noor
+    skin: bridge-hobo
     home:
       {
         world: minecraft:overworld,
@@ -422,7 +422,7 @@ npcs:
   walter:
     name: Walter · Wizard
     description: Building a study by the tower
-    skin: vanilla:wide/ari
+    skin: walter
     home:
       {
         world: minecraft:overworld,
@@ -442,7 +442,7 @@ npcs:
   addison:
     name: Addison · Lodger
     description: Upstairs at the tavern
-    skin: vanilla:slim/sunny
+    skin: addison
     home:
       {
         world: minecraft:overworld,
@@ -462,7 +462,7 @@ npcs:
   iovita:
     name: Iovita · Herbalist
     description: Brews behind the tavern
-    skin: vanilla:slim/zuri
+    skin: iovita
     home:
       {
         world: minecraft:overworld,
@@ -482,7 +482,7 @@ npcs:
   guard-captain:
     name: The Guard Captain
     description: Commands the Storm Watch
-    skin: vanilla:wide/steve
+    skin: guard-captain
     home:
       {
         world: minecraft:overworld,
@@ -502,7 +502,7 @@ npcs:
   edgar:
     name: Edgar · Townsfolk
     description: Keeps a cold hearth
-    skin: vanilla:wide/makena
+    skin: edgar
     home:
       {
         world: minecraft:overworld,
@@ -522,7 +522,7 @@ npcs:
   alger:
     name: Alger · Warp Keeper
     description: Watches the old warp shrine
-    skin: vanilla:wide/kai
+    skin: alger
     home:
       {
         world: minecraft:overworld,
@@ -542,7 +542,7 @@ npcs:
   cade:
     name: Cade · Townsfolk
     description: Loves cheese a little too much
-    skin: vanilla:wide/efe
+    skin: cade
     home:
       {
         world: minecraft:overworld,
@@ -562,7 +562,7 @@ npcs:
   oswin:
     name: Oswin · Townsfolk
     description: Brings bread home every day
-    skin: vanilla:wide/noor
+    skin: oswin
     home:
       {
         world: minecraft:overworld,
@@ -582,7 +582,7 @@ npcs:
   fergus:
     name: Fergus · Down on His Luck
     description: A single parent, he says
-    skin: vanilla:wide/ari
+    skin: fergus
     home:
       {
         world: minecraft:overworld,
@@ -602,7 +602,7 @@ npcs:
   dorran:
     name: Dorran · Mine Foreman
     description: Runs the South Mines
-    skin: vanilla:wide/makena
+    skin: dorran
     home:
       {
         world: minecraft:overworld,
@@ -622,7 +622,7 @@ npcs:
   lenox:
     name: Lenox · Townsfolk
     description: Worried about the winter
-    skin: vanilla:wide/zuri
+    skin: lenox
     home:
       {
         world: minecraft:overworld,
@@ -642,7 +642,7 @@ npcs:
   leight:
     name: Leight · Alchemist
     description: Turns iron into gold, he claims
-    skin: vanilla:wide/steve
+    skin: leight
     home:
       {
         world: minecraft:overworld,
@@ -662,7 +662,7 @@ npcs:
   winston:
     name: Winston · Inventor
     description: Watches the station's rail machinery
-    skin: vanilla:wide/efe
+    skin: winston
     home:
       {
         world: minecraft:overworld,
@@ -682,7 +682,7 @@ npcs:
   bobert:
     name: Bobert · Outside the Bakery
     description: Has a sweet tooth
-    skin: vanilla:wide/kai
+    skin: bobert
     home:
       {
         world: minecraft:overworld,
@@ -702,7 +702,7 @@ npcs:
   anna:
     name: Anna · Daily Rewards
     description: Thanks you for logging in
-    skin: vanilla:slim/alex
+    skin: anna
     home:
       {
         world: minecraft:overworld,
@@ -722,7 +722,7 @@ npcs:
   quest-board:
     name: Tamsin · Quest Board
     description: Daily and weekly work
-    skin: vanilla:slim/sunny
+    skin: quest-board
     home:
       {
         world: minecraft:overworld,

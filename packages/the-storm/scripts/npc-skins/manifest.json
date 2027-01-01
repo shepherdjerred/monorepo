@@ -1,0 +1,368 @@
+{
+  "stan": {
+    "model": "wide",
+    "skinSha256": "4b559c96b25ce85a7095364daa3e03e900d50283611dba664e52af8062499c58",
+    "mineskinUuid": "0ecaa79df93b4dea85f498c51368b015",
+    "textureUrl": "https://textures.minecraft.net/texture/cdfc696e6847bc5cd947e2385f8eb5901603d4483115603ac41453115776211d"
+  },
+  "darren": {
+    "model": "wide",
+    "skinSha256": "558f9e668dbe21223daf633c119af30083e84b2d37bcb1fd73c060a3f989f980",
+    "mineskinUuid": "4898930aacee4fde9c14e1fafbabe88c",
+    "textureUrl": "https://textures.minecraft.net/texture/3707d7b8a13c26be39a2137ea4a6b8b09f10ef5cf8d232f8ff2e20473083862b"
+  },
+  "lynn": {
+    "model": "slim",
+    "skinSha256": "931ab6a608e34561835aeed46a9fa4468322ebab303dbefe0fe2370545a746d2",
+    "mineskinUuid": "58b7e9d7fa334e1480910c9cbbbcc2c6",
+    "textureUrl": "https://textures.minecraft.net/texture/ee0a42995ab8d309831114056b32b3061f33646e1844a79ee507b799cc4da845"
+  },
+  "aldric": {
+    "model": "wide",
+    "skinSha256": "34cd16daa921271db99437989b74f8975b58d4dc45fe166179fbabcf0d32f636",
+    "mineskinUuid": "a7c81f97399743bb88e6b4ba86a28779",
+    "textureUrl": "https://textures.minecraft.net/texture/6906dc87bf2a2773ee8252984e2523f74e13b2cbf843ed7f629d11dde41b7810"
+  },
+  "braxton": {
+    "model": "wide",
+    "skinSha256": "03678acef6331e5b23d518a494fd3620e6138a3a8769e8e1995d4a8e09505e5d",
+    "mineskinUuid": "65748d7f5b944c40b56baa394fc5eba5",
+    "textureUrl": "https://textures.minecraft.net/texture/37ae38b0434eedf6a3edba4bd1a325c78a7ea08bf27253baa58afd6574c398a7"
+  },
+  "nat": {
+    "model": "slim",
+    "skinSha256": "9d617e18d85469696436ce20bd069a3f9788d0dde6a7a0bc9e086eb58d928e18",
+    "mineskinUuid": "78369cb71a2b4398a9b94a1c44a56bc6",
+    "textureUrl": "https://textures.minecraft.net/texture/d17451a7bd48a0caa8a44f083e61ede35ae8a6b461ec4fb2bace5198156ef41a"
+  },
+  "thomas": {
+    "model": "wide",
+    "skinSha256": "b6d4449cb53d1f37000a496b7ef0f3e569dd1a949142b750e9bc3cd87029bcc3",
+    "mineskinUuid": "42693cfcba2546dbbd4e9e6d7c68508c",
+    "textureUrl": "https://textures.minecraft.net/texture/d466f762d02a169e4338f7e98b70e56c1aa15e421c00dae2387b630bffd77ba4"
+  },
+  "anna": {
+    "model": "slim",
+    "skinSha256": "42f6685e4f0d786b4fefe3352d3e272cd1a58604ff1cd0409e8b9eff1d32cbae",
+    "mineskinUuid": "20f0b9a9ff46481685d46651bcb0af1c",
+    "textureUrl": "https://textures.minecraft.net/texture/aca9091c1fecd605339579b16d9d503a935f2860fbe92a83cd3a59dca5b3bff4"
+  },
+  "quest-board": {
+    "model": "slim",
+    "skinSha256": "b49eaaf08beb67c73bf3d6186d3a50aa02947dba2cdf435d2ca2f0c61fdae331",
+    "mineskinUuid": "341695d8d3234723ab1ba35f7a7cfd3a",
+    "textureUrl": "https://textures.minecraft.net/texture/4e44bcd715434b33bda1f232bfb084b94368d8a0ddb8fe8e5a40ffbb1feb7546"
+  },
+  "reynold": {
+    "model": "wide",
+    "skinSha256": "7eec9955915398c5739843999de14b1b6a6ef9437473f68ea84ff74460661596",
+    "mineskinUuid": "65ce2760f6234b0fb667f3e2425644ba",
+    "textureUrl": "https://textures.minecraft.net/texture/5304ba44b96fbd6ed219729893e1e69d1f2055beb1e0de61d66533b62cdaf1e5"
+  },
+  "justy": {
+    "model": "slim",
+    "skinSha256": "88856cba108f8805205aeab9a35955c21e82d8ab099ab456453a1d8fae17f213",
+    "mineskinUuid": "8c2aa4a3db584c02af2e25c63dc7f658",
+    "textureUrl": "https://textures.minecraft.net/texture/aedb6bce956470f1614ae2906b266833d851cb9725170c55d3f28d686cc24d2f"
+  },
+  "vesper": {
+    "model": "slim",
+    "skinSha256": "f1735c8813e64459e2cdd22a4abb3ed94dfde73e8767a0a14678361bfd69afc4",
+    "mineskinUuid": "454c7a3be7f64717bb43a83b1686e39c",
+    "textureUrl": "https://textures.minecraft.net/texture/ad29d661132349b7b2eb414f15d755d6b7388a14af09d40eb00bdd0e2fcd5483"
+  },
+  "sable": {
+    "model": "wide",
+    "skinSha256": "d2e231ce7ee78dce1b80a970a12181827e7738ab064691d4a2220d06e1f0fe2f",
+    "mineskinUuid": "27d376cffe1448ffb66adac9e751716c",
+    "textureUrl": "https://textures.minecraft.net/texture/4ab1cf61c224d9f8e7495de20b3c032b4acd6ff85eeeff73ec803928834a7600"
+  },
+  "malachi": {
+    "model": "wide",
+    "skinSha256": "86ca3e8d56552a74c3b9d58912ae8b11530f389e487605105da3bfe7501a69b1",
+    "mineskinUuid": "e1f0eb5a84e7461396bccffd5c0ec5a7",
+    "textureUrl": "https://textures.minecraft.net/texture/94b37fb9fa9e9986a86fff6c2acfe31f4d041768dfa546ad42d73255fa09876"
+  },
+  "bram": {
+    "model": "wide",
+    "skinSha256": "e1a71f5325f1556c7eb2c7092eb18b23d006562a4e3aaf4751fa2f0437a3db33",
+    "mineskinUuid": "7be4691df37041c89670935af25af0c2",
+    "textureUrl": "https://textures.minecraft.net/texture/e92b2f6705187f74c6bb79f1e186c4811c2e1006b5b446d84e3fc1447c3b1399"
+  },
+  "corvin": {
+    "model": "wide",
+    "skinSha256": "99dc46cca7d551de5b48592f5f5c9eadad4907de381935a7ae8a5af73ebd354b",
+    "mineskinUuid": "b24fce10c2094e218143e61194469053",
+    "textureUrl": "https://textures.minecraft.net/texture/bbb464e9e2671d030c517bf2319a2dedcf277af922de52bcd87dcaff01d84b76"
+  },
+  "mira": {
+    "model": "slim",
+    "skinSha256": "1505e04d3c7044b51acfd006beb1b23c3a2f06e8e4af8c5098a3ddba7cb452ff",
+    "mineskinUuid": "53dcdc775b814551a3f6bf412fc4cf52",
+    "textureUrl": "https://textures.minecraft.net/texture/743dc0e5e71748ecb79e64a4c730762a11699fb4eb6687888f044c9dd95e2ca3"
+  },
+  "cassian": {
+    "model": "wide",
+    "skinSha256": "a089ae1d32327189dd7a36e56fcd5c04c211fdb78bd1ec02c3b725f681b0af2c",
+    "mineskinUuid": "30992dadb92445469c8305d8f4644b70",
+    "textureUrl": "https://textures.minecraft.net/texture/5a3e87800d270b4fc786a1b0515e3cf815708cf0ddb13b2cc86bef6a68f10915"
+  },
+  "orion": {
+    "model": "wide",
+    "skinSha256": "3a612a5016f2f778ba0b972966a8070482fa195316b6d2a3bda27aa19c349b41",
+    "mineskinUuid": "984bfae152d447238ad73aa2341ff092",
+    "textureUrl": "https://textures.minecraft.net/texture/8e23fab749cc41462538bb84ac7a0363332f3563ea0c906f1929572a8db38e8a"
+  },
+  "pip": {
+    "model": "slim",
+    "skinSha256": "7a6aecc6c6b53b30a45184148b4d35b3954f8943d1462cc0743fd1b21807ce22",
+    "mineskinUuid": "1d3eee0e2daa4ba0a9a26c1cb71e8930",
+    "textureUrl": "https://textures.minecraft.net/texture/cd9e118752a530f90d86bd85f83ef7e59ddfdae0e4fcdea0871c2fa9d77d7f1b"
+  },
+  "martha": {
+    "model": "slim",
+    "skinSha256": "3a655f28de8ea7ce2e5547e53d70be5c38423791373cbf00a82413abdb14dc2d",
+    "mineskinUuid": "e751c70a44b54f598d52975a27a5956c",
+    "textureUrl": "https://textures.minecraft.net/texture/4e9c3c76a491d80f9afdf6e43e283420e37a80f36c4ea75ce693b2d4278e2b85"
+  },
+  "hale": {
+    "model": "wide",
+    "skinSha256": "8e5a5070eb0a8a39727aee51ed9ed1f3e0f8659b820286496736fbdcff4fd424",
+    "mineskinUuid": "8614a9621dd140d1acd736a6348b3d7e",
+    "textureUrl": "https://textures.minecraft.net/texture/e768915cfa0bddf9f39ae4a4c92d3762635dc874e07d0ff42fcdcf38b4522d96"
+  },
+  "rowan": {
+    "model": "wide",
+    "skinSha256": "1f4a0dfbf774c24d69cb744e57df2ce35a03b6b9806ff61b19f186a2e389ffcf",
+    "mineskinUuid": "d2141fa444214b69b153399f1a95fd49",
+    "textureUrl": "https://textures.minecraft.net/texture/309b3978201042df466d739c24ea5743ec50e40d375a9c2c64bc5fe6358ff34b"
+  },
+  "bryn": {
+    "model": "slim",
+    "skinSha256": "3204434e80deba30b71789a1b6496b78e8114a3660d78c60c23bf8e7d5fe83a2",
+    "mineskinUuid": "fa4b606c676b4782b16d67cd9c1d7e75",
+    "textureUrl": "https://textures.minecraft.net/texture/76bbd051b13bf69fb3e5fec4cb5966377c015cd6d711eca09eac7038d943b3f8"
+  },
+  "cole": {
+    "model": "wide",
+    "skinSha256": "29caa7acaf15d5df0cba6f17d5566813988d65174384ef1b03ca7b466a0bed00",
+    "mineskinUuid": "b6654fd72fc94dabb18e0c2b82becd54",
+    "textureUrl": "https://textures.minecraft.net/texture/4377f947b0a66194574abda29d7aa4410e16cbf1c288d17ae002538eaba4c280"
+  },
+  "dorran": {
+    "model": "wide",
+    "skinSha256": "1b4ac60c17cdd5d4a79f7573da7fc57794fc0f4531abf6f2d1718be9e0f8fd9a",
+    "mineskinUuid": "931ce31437b34825acf124be5e71e16c",
+    "textureUrl": "https://textures.minecraft.net/texture/ef72e9ac1fce9c8b3a428b401f193d8cc5bfb19b5e344c1e6a51a993146d789a"
+  },
+  "marcus": {
+    "model": "wide",
+    "skinSha256": "4f8187f56ffe9ccaa854ae8069df5fa855926cca85cce3cb53c9e10427ffd294",
+    "mineskinUuid": "d98ed6ece41044499c9a791897c73929",
+    "textureUrl": "https://textures.minecraft.net/texture/f92258b81e47076f6c32187109605af62f174e876083fc53c9d4f69c64b89db9"
+  },
+  "finn": {
+    "model": "wide",
+    "skinSha256": "eead8b06785a27238550e0b326d8ba6e4d8a22c891478f05ee885c624e2454f5",
+    "mineskinUuid": "1d6c301d926443da8481f8dbe7bf4528",
+    "textureUrl": "https://textures.minecraft.net/texture/438dacbf55d548d75a8cc3804e86713ca9f4b39e61718a804a94d1c13c52adb1"
+  },
+  "nora": {
+    "model": "slim",
+    "skinSha256": "fc632befa6b50a2f4d01e9cef9b44ba0ecb3fdb1735e20203db3e0c9829af36a",
+    "mineskinUuid": "8edf4c897d0349efbece8ec51279c95c",
+    "textureUrl": "https://textures.minecraft.net/texture/fe1ecc68a183f8339cae8a3a551895d58a231272b7f0948e3ae5c683b6a81854"
+  },
+  "winston": {
+    "model": "wide",
+    "skinSha256": "4e6f5e6d681a5bbec85aad461361a6f5339e878ec648de1e07091362ee0e22ef",
+    "mineskinUuid": "631e9c06e2a2469ca7b85df47e800471",
+    "textureUrl": "https://textures.minecraft.net/texture/f4cf0798afe8961981e368fefe7a4ca5d9fc6fcf493b06afcedfa5754df2837c"
+  },
+  "mason": {
+    "model": "wide",
+    "skinSha256": "d8cffc9382aee7895cfb8b4c0fd4365aeefcc778ca5a208ea376ac652b37172b",
+    "mineskinUuid": "eaba397c7e8f4b619e13c6a043e44ce1",
+    "textureUrl": "https://textures.minecraft.net/texture/3456116e05c28b143fe36d5d29d5d6eebea1b227085798844333e07b57c401b2"
+  },
+  "stanley": {
+    "model": "wide",
+    "skinSha256": "8bd3737f8034437cfcbe9029841805c848b6aa09fa73b56014cd97b36ed02934",
+    "mineskinUuid": "57f2fbf907754443a1c7f2c7232698c2",
+    "textureUrl": "https://textures.minecraft.net/texture/1ce0ca72da0b7e9bd8cfa51fed4108b00b4c1e137f8b65ffb77e42986bf2de99"
+  },
+  "bridge-hobo": {
+    "model": "wide",
+    "skinSha256": "2ecbcc2c62eb04d542882aadb78a5b45415e5b11ef6032c0c02c55d8defba6f5",
+    "mineskinUuid": "053b0cbc6c59481e891dddf6a5fc181e",
+    "textureUrl": "https://textures.minecraft.net/texture/e91ef514d305e713abb2f1181d84a65bf3506c599c5566c1dda64bf0fee8d936"
+  },
+  "walter": {
+    "model": "wide",
+    "skinSha256": "2c1d30cd705c702cb0571ad6dc0598d70658899f421fe3a1e67ff83c5d0113a0",
+    "mineskinUuid": "edc91276708d4cb8b02560e46216780f",
+    "textureUrl": "https://textures.minecraft.net/texture/80105937b847edbe82c62911d70fe67fc65575fae640ce960cb21476e1a02f69"
+  },
+  "addison": {
+    "model": "slim",
+    "skinSha256": "20c676b48c2e2ca8a0e2342a85b2872c25a3c321fcd6526f821a6a7b8ccd0f41",
+    "mineskinUuid": "6a99664fdf6b4925b7c19113ef72b6ba",
+    "textureUrl": "https://textures.minecraft.net/texture/f27e70343f8c864545c7fff8fb951e692e206ce80cd4fa2dac11feec27292ead"
+  },
+  "iovita": {
+    "model": "slim",
+    "skinSha256": "5f286b308ef60717ce69b73a49c9f4269afad48845ad80385f6780b1911547e9",
+    "mineskinUuid": "fb6ba6bc6d0f493f80308fa3036be27b",
+    "textureUrl": "https://textures.minecraft.net/texture/a437c805e7e0b3c8a51342a8b0417af57e16f886aacb008129d1571d04379a7a"
+  },
+  "edgar": {
+    "model": "wide",
+    "skinSha256": "7f298fbb01d65a9418385785288bba7fef0b13f91f4457592a5c92ebed592d43",
+    "mineskinUuid": "cf52d4a6223c4401bea31779dc8da59d",
+    "textureUrl": "https://textures.minecraft.net/texture/ffd51a950799b9bfd3a31cc49dd9d17e13a680c5f4f1c80b982224277d2910ed"
+  },
+  "alger": {
+    "model": "wide",
+    "skinSha256": "c693136c0769515cd79789d1b0ca79ca22e82c7c42deb3ff8f1d391ce5a1de2e",
+    "mineskinUuid": "43873b9ece2b44baaa701557a51a3451",
+    "textureUrl": "https://textures.minecraft.net/texture/1588cef4d260deb3f28ebec679bdfce696a1aef9cee9bd757c16392fe5f7848f"
+  },
+  "cade": {
+    "model": "wide",
+    "skinSha256": "dafc7bcd342bb61ce81a8cb8a7b6763eb95ba6943f79c772451dd9e55ad5e6f0",
+    "mineskinUuid": "f6a9775facf84597bacf489f8b788dec",
+    "textureUrl": "https://textures.minecraft.net/texture/91e49d7843f9ea6cb671c9b51ab32979e9b96279760066c4837862e5f7c043e8"
+  },
+  "oswin": {
+    "model": "wide",
+    "skinSha256": "4da1a8d38439903f6d0522ad25343f72d23d7b58e776cd2304e224814a312e8e",
+    "mineskinUuid": "85ab887cbe8e46bb94247dac85cfaa75",
+    "textureUrl": "https://textures.minecraft.net/texture/a5cf55b0894e8518634627812b6979531a73fa98c6c5eee56743280f2c2bdf59"
+  },
+  "fergus": {
+    "model": "wide",
+    "skinSha256": "a72f34ff9c2f74cba06d0b70800d0ccb2130e132c438052146815813f1c8c02c",
+    "mineskinUuid": "3cb0a47701ad48cd9815538f29b82164",
+    "textureUrl": "https://textures.minecraft.net/texture/1d12387baec216f6734d93c2a3f1420e4834ad8c543e8a4cd981e91c080bde95"
+  },
+  "lenox": {
+    "model": "wide",
+    "skinSha256": "9ddae3720560a66023299a7074dde0b5d34abb377e13b509cfbab74ab3f21ad8",
+    "mineskinUuid": "702d6b78db944e888b6024c640d33441",
+    "textureUrl": "https://textures.minecraft.net/texture/ea7b75af2cf8f9c7d08df61d1ed1cfd16aabceec486a596e819c86abcdb896db"
+  },
+  "leight": {
+    "model": "wide",
+    "skinSha256": "5ca64d8b89a991b6b5b7ba59883d80d77db0751620ed651828a9f9eeeaa8eba6",
+    "mineskinUuid": "582889117a264bb3a75f818676efaa44",
+    "textureUrl": "https://textures.minecraft.net/texture/247cdfdce35d925394a3ba1ccec73ab74f6a9a3c29775f0cb4963eedca8c194d"
+  },
+  "bobert": {
+    "model": "wide",
+    "skinSha256": "8a4a4bab6025c982e1a7258efaa22e762e2ff5be4a16d944c9c889901bec06cf",
+    "mineskinUuid": "63e9af95d8984b2bbb022e486858e166",
+    "textureUrl": "https://textures.minecraft.net/texture/376b29152be2aa0e6bf931ca4f2f4a3f468fcb347eff3be729cebe5d77027f3a"
+  },
+  "guard-captain": {
+    "model": "wide",
+    "skinSha256": "14ab19383b1cf401762bee421e13feb85c4715500faa179065b0a773c829dcb5",
+    "mineskinUuid": "bab10f33af8d4489aa16f9348e737135",
+    "textureUrl": "https://textures.minecraft.net/texture/26bc260ecdb039faaf8a5235700e122d7b60081fcf8f06da0e4a6c5de24c9460"
+  },
+  "east-guard": {
+    "model": "wide",
+    "skinSha256": "d7ade87a77f6492b407b4adb6e6f899ff851cfe1612a47979f168b6dd1062549",
+    "mineskinUuid": "ea6988c5c5334286a3973e6299052a30",
+    "textureUrl": "https://textures.minecraft.net/texture/b90d9e0705ad600731786ccd1db0ea985e323abc1df9412d91443caff73b3acf"
+  },
+  "west-guard": {
+    "model": "wide",
+    "skinSha256": "65a4a90251261ec801ee99af5771fdedb6bce97ffea2fb6e6765e67cdb10b3cd",
+    "mineskinUuid": "892f423f32ae4896a0cc968bf5b02ad1",
+    "textureUrl": "https://textures.minecraft.net/texture/f6f722abc5b3f57ac7e61862ee5d20171409ca3bdbafc39915b93e76742f9bfa"
+  },
+  "market-guard": {
+    "model": "wide",
+    "skinSha256": "db0d7dd4dfeabb2f5aaff243a54af2f53d519b9948b1b0bed809896d35408983",
+    "mineskinUuid": "2c85c4f2d0334c858868b306e6588ce9",
+    "textureUrl": "https://textures.minecraft.net/texture/a49f1edfdcf8a4602bd3c8d3223067f608dcf950d7632f70a75740d3c9a5504a"
+  },
+  "tavern-guard": {
+    "model": "slim",
+    "skinSha256": "fec9f7783a1774ce4f972e94db0a2823956d29a497a767b90e6175481daeeb65",
+    "mineskinUuid": "09ef54629f584137902966c42cf00919",
+    "textureUrl": "https://textures.minecraft.net/texture/518fd8ed0801717adac154a3d1d6913f26c4c5e7779cc49ba3f24149e6d1891d"
+  },
+  "windmill-guard": {
+    "model": "wide",
+    "skinSha256": "68adf136cff89653bcabe06dbff09b79d95a28909389ecfc0bc1fe646fafbb2b",
+    "mineskinUuid": "92cc37812424485e94040293dab71541",
+    "textureUrl": "https://textures.minecraft.net/texture/21a9238e5a393f6c0de4bf667b759d38fed8716ed67a2eb8f21147cb90e1c3a8"
+  },
+  "north-guard": {
+    "model": "wide",
+    "skinSha256": "b3493158f35c5d2bfd300d326e2df779a00a9e462efa9da1dd8aad7ccbd93fe1",
+    "mineskinUuid": "b74ec37245bc4108ad7689385f8e99e6",
+    "textureUrl": "https://textures.minecraft.net/texture/74569530c78345903e04ccf905ff7ef965ff957cd186fa01de1ea9bdc36671eb"
+  },
+  "southeast-guard": {
+    "model": "slim",
+    "skinSha256": "a82af3047c7ea48ba716440c8840832f3b8eefec1c16dcf5af4d4e1c33f755c1",
+    "mineskinUuid": "4939c4a25c2d484db44f8773ac51ac48",
+    "textureUrl": "https://textures.minecraft.net/texture/368d07d23c89d1963f072a248afc0044d8186696307a779f5b08145c914846ce"
+  },
+  "gate-guard": {
+    "model": "wide",
+    "skinSha256": "aac62b63b04acc6a4e10966572aab729cbcb6574777e1636a4cbc08ea4136b53",
+    "mineskinUuid": "c2e6155a147e4bf8b2df05334a31122f",
+    "textureUrl": "https://textures.minecraft.net/texture/4e9239ccc3f598b4cd409c648af3dbb8ee21eb74d392f96c29ef1b1450f85fa"
+  },
+  "shop-guard": {
+    "model": "slim",
+    "skinSha256": "2c7b6e96fe876cbb77a42b38fea4d22728eab9a3fba0d253e11c32326d3b72cf",
+    "mineskinUuid": "8c94262d92734c7aa918d1378214691e",
+    "textureUrl": "https://textures.minecraft.net/texture/ca807c4ca664a992a0a05411145abdde9df538a0860c93e6a0073426a11746b9"
+  },
+  "harbor-guard": {
+    "model": "wide",
+    "skinSha256": "47b3137a3cd9b1c156103494890fbfb7f8036fba42c110ecb64a71e954ffebf2",
+    "mineskinUuid": "9c91ed1a2db54ee19903d27a7aab47b1",
+    "textureUrl": "https://textures.minecraft.net/texture/abf33f2499c3bd421c9b5eebb99f5915eb319df881db9b1bea9adbb71b156391"
+  },
+  "shop-outrider": {
+    "model": "slim",
+    "skinSha256": "51645e2640aec89699022372fb5bd3c5b8cc108d0c7c8cd51827b04f93aa57eb",
+    "mineskinUuid": "6c0d3e89716e4a799a30f2468600ecb5",
+    "textureUrl": "https://textures.minecraft.net/texture/203d4472ef6868a1d9f1685ec75f366c08b097bdddc2f0a304ca42da17edfd15"
+  },
+  "west-outrider": {
+    "model": "wide",
+    "skinSha256": "a95258d05af5c69d939564c719224f20edcba977b833fbc9db9dce98e1d9343a",
+    "mineskinUuid": "84f4a6e87b334f22aa3d014b73f07ee1",
+    "textureUrl": "https://textures.minecraft.net/texture/89a57c709a13fa885a1531356b75b8e6ff38ba32e5f3f51135d5741425fbe489"
+  },
+  "east-outrider": {
+    "model": "wide",
+    "skinSha256": "2738e200cd679d7870c041c7bfc926ee18c2bb189a4a3dcf870c923739dcd4db",
+    "mineskinUuid": "ac07d932cf77458bad97d16605fcff27",
+    "textureUrl": "https://textures.minecraft.net/texture/8df3b185d5c1db82ed1a64460435cf3451cbd124be3590a59bc45110adb1054e"
+  },
+  "seasonal-chick-keeper": {
+    "model": "slim",
+    "skinSha256": "e44617a87772c1b5fcc038992706d67fd648ec144da321751400ebb784ce7f4d",
+    "mineskinUuid": "6c0c29d1f61a4c7caaf0fb23a2266f9e",
+    "textureUrl": "https://textures.minecraft.net/texture/d2351b0fe3c732c11913b769db4ffbac0c7965be891f277a7d58b8007134f946"
+  },
+  "seasonal-beekeeper": {
+    "model": "wide",
+    "skinSha256": "3db7a049c7919aab3c2cef2e0abef396c1dce7019f30078641d15a1b2c39bd41",
+    "mineskinUuid": "35a7fda3762847cf8f9fc33c1f619837",
+    "textureUrl": "https://textures.minecraft.net/texture/edb3925ab41a5e2ae456d245eb56a002b08bb479f16f35bdeffa62948e1b7539"
+  },
+  "winter-vigil": {
+    "model": "wide",
+    "skinSha256": "9d35077944edd707e33a13fa0a29d544111983b7239f2e871d11d34523dc7425",
+    "mineskinUuid": "6deabb685b3f439d8f0a3c6d00b381b6",
+    "textureUrl": "https://textures.minecraft.net/texture/d1dcde384d029adc5322b54cada347ba2cceb19a432ff157db9adfde6d7e520c"
+  }
+}

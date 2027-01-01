@@ -193,7 +193,7 @@ final class NpcsPaperTest {
 
     @Override
     public Set<String> eventIds() {
-      return Set.of("winter_vigil", "heartstorm");
+      return Set.of("winter_vigil", "heartstorm", "thaw_festival", "bloomstorm");
     }
 
     @Override
@@ -234,14 +234,14 @@ final class NpcsPaperTest {
 
   @Test
   void theShippedVigilDialogueOpensTheCatalogFromTheKeepersLocation() throws IOException {
-    var source = NpcsTestPlugin.SHIPPED_CONFIG.resolveSibling("npcs/winter-vigil.yml");
-    var content = Files.createDirectories(directory.resolve("npcs")).resolve("winter-vigil.yml");
-    // MockBukkit cannot apply a vanilla skin patch to a mannequin.
+    var source = NpcsTestPlugin.SHIPPED_CONFIG.resolveSibling("npcs/seasonal.yml");
+    var content = Files.createDirectories(directory.resolve("npcs")).resolve("seasonal.yml");
+    // The signed skins live in skins.yml, which this test does not load.
     Files.writeString(
         content,
         Files.readString(source)
             .replace("minecraft:overworld", worldKey())
-            .replaceFirst("skin: vanilla:[^\\r\\n]+", "skin: none"));
+            .replaceAll("skin: [^\\r\\n]+", "skin: none"));
     enable();
     var catalog = "winter-vigil";
     assertThat(present(catalog)).isFalse();

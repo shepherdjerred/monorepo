@@ -1180,16 +1180,16 @@
     "packages/the-storm": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 50996,
-        "modules": 361,
-        "transitivePairs": 3885,
-        "edgesPerModule": 2.6,
-        "exports": 991,
+        "sourceLines": 54065,
+        "modules": 376,
+        "transitivePairs": 4047,
+        "edgesPerModule": 2.65,
+        "exports": 1060,
         "entryPoints": 10,
         "versionedIds": 0,
         "workspaceDeps": 4
       },
-      "reason": "Adds the ./changelogs export and single tools/changelogs/cli.ts entrypoint for the single-source updates.json release catalog, weekly audit/check gates, and Discord/ts-mc.net publishing. No existing module owns a multi-channel Storm changelog catalog or release gates (changelogs/2026-12-11 only held static ad-hoc text files, and Temporal's draftStormNews only scraped raw Git commits without live-release verification). Nothing was deleted because the 2026-12-11 archive is kept as historical reference."
+      "reason": "Adds scripts/npc-skins, which draws and signs the 61 NPC skins: a pixel canvas, shared faces, clothes and materials, and the cast that uses them. The exports are those shared drawing helpers. It reuses the bot skins' PNG encoder and MineSkin signer. The bot skin drawing was not reused because it has no overlay layer or slim arms, and nothing was deleted because the bots still use it."
     },
     "packages/the-storm:non-ts": {
       "mode": "growing",
