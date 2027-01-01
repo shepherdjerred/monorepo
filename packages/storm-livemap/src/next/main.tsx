@@ -1,15 +1,24 @@
+import "@shepherdjerred/storm-theme/styles.css";
+import "@shepherdjerred/storm-theme/site.css";
 import "@shepherdjerred/storm-theme/react.css";
+import { mountAppHeader } from "@shepherdjerred/storm-theme/chrome";
 import { keepMapSized } from "#src/engine/map-size.ts";
 import { mountApp } from "#src/mount-app.tsx";
 import { NextApp } from "#src/next/app.tsx";
 import "#src/styles/tokens.css";
 import "#src/styles/livemap-markers.css";
 import "#src/next/styles/frame.css";
+import "#src/next/styles/search.css";
 
-const mapContainer = document.querySelector<HTMLElement>("#map-container");
-if (mapContainer === null) {
-  throw new Error("storm-livemap page is missing #map-container");
+function pageElement(selector: string): HTMLElement {
+  const element = document.querySelector<HTMLElement>(selector);
+  if (element === null) {
+    throw new Error(`storm-livemap page is missing ${selector}`);
+  }
+  return element;
 }
-keepMapSized(mapContainer);
 
-mountApp((map) => <NextApp {...map} />);
+keepMapSized(pageElement("#map-container"));
+const searchSlot = mountAppHeader(pageElement("#storm-theme-root"), new Date());
+
+mountApp((map) => <NextApp {...map} searchSlot={searchSlot} />);
