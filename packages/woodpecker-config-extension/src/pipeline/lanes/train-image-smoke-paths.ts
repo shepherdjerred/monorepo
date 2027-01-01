@@ -87,6 +87,7 @@ export const TRAIN_IMAGE_SMOKE_INCLUDE: readonly string[] = [
   "packages/ops-model/**",
   "packages/orange/**",
   "packages/otel-rust/**",
+  "packages/otel-ts/**",
   "packages/oxlint-config/**",
   "packages/prisma-migrator/**",
   "packages/release-tools/**",

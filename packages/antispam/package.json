@@ -24,12 +24,6 @@
     "lint": "oxlint-run . --max-warnings=0 && check-architecture && uv tool run --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/0002_native_spam_corpus_reporting"
   },
   "dependencies": {
-    "@opentelemetry/context-async-hooks": "^3.1.1",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
-    "@opentelemetry/resources": "^3.1.1",
-    "@opentelemetry/sdk-node": "^0.301.2",
-    "@opentelemetry/sdk-trace": "^3.1.1",
-    "@opentelemetry/semantic-conventions": "^1.45.0",
     "@prisma/adapter-pg": "catalog:",
     "@prisma/client": "catalog:",
     "@sentry/bun": "^11.18.0",
@@ -38,6 +32,7 @@
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/llm-runtime": "workspace:*",
+    "@shepherdjerred/otel-ts": "workspace:*",
     "@shepherdjerred/prisma-migrator": "workspace:*",
     "@trpc/server": "catalog:",
     "prisma": "catalog:",

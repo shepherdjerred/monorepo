@@ -384,6 +384,7 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/ops-clients", workloadClass: "library" },
   { workspace: "packages/ops-model", workloadClass: "library" },
   { workspace: "packages/otel-rust", workloadClass: "library" },
+  { workspace: "packages/otel-ts", workloadClass: "library" },
   { workspace: "packages/oxlint-config", workloadClass: "library" },
   { workspace: "packages/prisma-migrator", workloadClass: "library" },
   { workspace: "packages/release-tools", workloadClass: "library" },

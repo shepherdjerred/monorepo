@@ -5,12 +5,10 @@ import {
   SpanStatusCode,
   trace,
 } from "@opentelemetry/api";
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
-import { resourceFromAttributes } from "@opentelemetry/resources";
-import { NodeSDK } from "@opentelemetry/sdk-node";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
-import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
+import {
+  initOtelTracing,
+  type OtelTracingHandle,
+} from "@shepherdjerred/otel-ts";
 import { collectDefaultMetrics, Counter, Gauge, Registry } from "prom-client";
 import type { Bootstrap } from "#infrastructure/config.ts";
 import type { MetricsSnapshot } from "#infrastructure/repository-types.ts";
@@ -164,31 +162,19 @@ export function createErrorsMetrics(
   };
 }
 
-let sdk: NodeSDK | undefined;
+let tracing: OtelTracingHandle | undefined;
 let tracingActive = false;
 
 export function initializeTelemetry(
   config: Pick<Bootstrap, "OTEL_EXPORTER_OTLP_ENDPOINT">,
   telemetryEnabled: boolean,
 ): void {
-  tracingActive = false;
-  if (!telemetryEnabled || config.OTEL_EXPORTER_OTLP_ENDPOINT === undefined) {
-    return;
-  }
-
-  sdk = new NodeSDK({
-    resource: resourceFromAttributes({ [ATTR_SERVICE_NAME]: SERVICE_NAME }),
-    spanProcessors: [
-      new BatchSpanProcessor({
-        exporter: new OTLPTraceExporter({
-          url: `${config.OTEL_EXPORTER_OTLP_ENDPOINT.replace(/\/$/u, "")}/v1/traces`,
-        }),
-      }),
-    ],
-    contextManager: new AsyncLocalStorageContextManager(),
+  tracing = initOtelTracing({
+    serviceName: SERVICE_NAME,
+    enabled: telemetryEnabled,
+    endpoint: config.OTEL_EXPORTER_OTLP_ENDPOINT,
   });
-  sdk.start();
-  tracingActive = true;
+  tracingActive = tracing.enabled;
 }
 
 export async function traceRequest<T>(
@@ -228,9 +214,8 @@ export async function traceRequest<T>(
 }
 
 export async function shutdownTelemetry(): Promise<void> {
-  if (sdk !== undefined) {
-    await sdk.shutdown();
-  }
-  sdk = undefined;
+  const active = tracing;
+  tracing = undefined;
   tracingActive = false;
+  await active?.shutdown();
 }

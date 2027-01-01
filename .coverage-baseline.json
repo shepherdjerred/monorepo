@@ -320,6 +320,10 @@
       "lines": 78.9,
       "functions": 79
     },
+    "@shepherdjerred/otel-ts": {
+      "lines": 100,
+      "functions": 100
+    },
     "@shepherdjerred/oxlint-config": {
       "lines": 87.9,
       "functions": 92.7

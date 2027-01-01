@@ -25,13 +25,14 @@ import {
 /** Packages that define how tracing starts; what they contain is no use of it. */
 const TRACING_KITS = [
   "packages/errors-config/",
+  "packages/otel-ts/",
   "packages/console-server/",
   "packages/discord-plays-core/",
 ] as const;
 
 /** A call that starts tracing, not the declaration of a function that does. */
 const STARTS_TRACING =
-  /(?<!function )\b(?:initServerTracing|initConsoleTracing|createConsoleServer|initializeGameObservability)\(|\bnew NodeSDK\(|\b(?:opentelemetry_otlp|tracing_opentelemetry)::|\bOtlpTraceExporter::from_config\(|\bHttpTracer::(?:from_env|start)\(/u;
+  /(?<!function )\b(?:initServerTracing|initOtelTracing|initConsoleTracing|createConsoleServer|initializeGameObservability)\(|\bnew NodeSDK\(|\b(?:opentelemetry_otlp|tracing_opentelemetry)::|\bOtlpTraceExporter::from_config\(|\bHttpTracer::(?:from_env|start)\(/u;
 
 /** `tracing: { enabled: false }`, which turns the console kit's tracing off. */
 const TURNS_TRACING_OFF = /\btracing:\s*\{[^}]*\benabled:\s*false\b/u;
