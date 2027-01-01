@@ -795,3 +795,88 @@ describe("profanity policy sent to the Decisions API", () => {
     });
   });
 });
+
+describe("moderation HTTP 429 backoff", () => {
+  test("retries transient HTTP 429 responses with bounded backoff and succeeds", async () => {
+    const delays: number[] = [];
+    const fetcher = vi
+      .fn<(_url: string, _init: RequestInit) => Promise<Response>>()
+      .mockResolvedValueOnce(
+        Response.json({ error: { message: "rate limited" } }, { status: 429 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ error: { message: "rate limited" } }, { status: 429 }),
+      )
+      .mockResolvedValueOnce(provider());
+
+    const moderate = createModeration({
+      credentials: FIXTURE_CREDENTIALS,
+      contextModel: "fixture",
+      fetcher,
+      contextual: clean,
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    });
+
+    const result = await moderate(request);
+    expect(result.response.decision).toBe("allow");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(delays).toEqual([250, 750]);
+  });
+
+  test("throws after exhausting bounded retries on sustained transient HTTP 429", async () => {
+    const delays: number[] = [];
+    const fetcher = vi.fn(async () =>
+      Response.json({ error: { message: "rate limited" } }, { status: 429 }),
+    );
+
+    const moderate = createModeration({
+      credentials: FIXTURE_CREDENTIALS,
+      contextModel: "fixture",
+      fetcher,
+      contextual: clean,
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    });
+
+    await expect(moderate(request)).rejects.toThrow(
+      "Moderation returned HTTP 429",
+    );
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(delays).toEqual([250, 750]);
+  });
+
+  test("fails fast without retrying on gateway budget_exceeded HTTP 429", async () => {
+    const delays: number[] = [];
+    const fetcher = vi.fn(async () =>
+      Response.json(
+        {
+          error: {
+            code: "budget_exceeded",
+            message:
+              "budget exceeded: monthly budget hard limit ($200.0000) reached for provider 'openai' (spent $278.4354)",
+          },
+        },
+        { status: 429 },
+      ),
+    );
+
+    const moderate = createModeration({
+      credentials: FIXTURE_CREDENTIALS,
+      contextModel: "fixture",
+      fetcher,
+      contextual: clean,
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+    });
+
+    await expect(moderate(request)).rejects.toThrow(
+      /LLM gateway budget exceeded/u,
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(delays).toEqual([]);
+  });
+});

@@ -1253,7 +1253,7 @@
     "packages/security/src/client/surface-page.tsx": 417,
     "packages/security/src/shared/contract.ts": 733,
     "packages/starlight-karma-bot/src/karma/commands.ts": 427,
-    "packages/storm-brain/src/moderation.ts": 417,
+    "packages/storm-brain/src/moderation.ts": 405,
     "packages/storm-forum/scripts/enrich-history.ts": 441,
     "packages/storm-livemap/src/engine/livemap-bridge.ts": 488,
     "packages/storm-stats/src/client/components/charts-line.tsx": 425,
