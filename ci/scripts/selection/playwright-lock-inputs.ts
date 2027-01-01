@@ -23,7 +23,7 @@ function snapshot(text: string) {
     return null;
   const { workspaces, packages, ...settings } = raw;
   if (
-    settings["lockfileVersion"] !== 2 ||
+    (settings["lockfileVersion"] !== 2 && settings["lockfileVersion"] !== 3) ||
     settings["configVersion"] !== 1 ||
     !isRecord(workspaces) ||
     !isRecord(packages)

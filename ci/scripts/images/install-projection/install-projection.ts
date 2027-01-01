@@ -393,7 +393,10 @@ export function projectInstallInputs(input: {
     ...[...keep].map((key) => keyName(key)),
     ...[...ids].map((id) => idName(id)),
   ]);
-  const keepOverride = (name: string): boolean => names.has(name);
+  // Bun v3 also keys overrides by name@range. Keep each matching package's
+  // rules in both inputs, including those for scoped package names.
+  const keepOverride = (name: string): boolean =>
+    names.has(name) || (name.lastIndexOf("@") > 0 && names.has(idName(name)));
   // Patches are keyed by the exact `name@version` they apply to.
   const keepPatch = (key: string): boolean => ids.has(key);
 

@@ -32,6 +32,12 @@ function fixture(major: number, other: object = {}, extra: object = {}) {
 
 const before = JSON.stringify(fixture(10));
 const after = JSON.stringify(fixture(11));
+const v3Lock = (major: number, pin: string) =>
+  JSON.stringify({
+    ...fixture(major),
+    lockfileVersion: 3,
+    overrides: { "markdown-it@15.0.3": { ".": pin } },
+  });
 const updated = (overrides: object) =>
   JSON.stringify({ ...fixture(11), ...overrides });
 
@@ -166,6 +172,15 @@ describe("privateLockOwner", () => {
   test("includes installed optional peers and root dependencies", () => {
     expect(privateLockOwner(optionalPeer(10), optionalPeer(11))).toBeNull();
     expect(privateLockOwner(withRoot(10), withRoot(11))).toBeNull();
+  });
+
+  test("v3 requires identical version-qualified overrides", () => {
+    expect(
+      privateLockOwner(v3Lock(10, "15.3.0"), v3Lock(11, "15.3.0")),
+    ).toEqual(owner);
+    expect(
+      privateLockOwner(v3Lock(10, "15.0.3"), v3Lock(11, "15.3.0")),
+    ).toBeNull();
   });
 
   test("rejects unknown owners and structural or shared changes", () => {

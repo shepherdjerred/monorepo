@@ -22,9 +22,9 @@
       "removalCondition": "All transitive consumers resolve cross-spawn >=7.1.0 in bun.lock without an override."
     },
     "dompurify": {
-      "reason": "Pins transitive dompurify (e.g. via mermaid) to >=3.5.0 to clear XSS vulnerability scan findings.",
-      "ownerOrIssue": "PR #4648, #5267 (platform/security)",
-      "removalCondition": "Upstream consumers (including mermaid) require dompurify >=3.5.0 and bun.lock resolves no vulnerable version."
+      "reason": "Prevent quadratic sanitization of disallowed elements with many children in Mermaid and other consumers.",
+      "ownerOrIssue": "AI-2955 / GHSA-hj5m-49xm-fr7v",
+      "removalCondition": "All consumers resolve dompurify >=3.5.3 without an override."
     },
     "effect": {
       "reason": "Pins transitive effect to 3.22.5 to clear security advisories and keep a single effect runtime across consumers.",
@@ -42,9 +42,19 @@
       "removalCondition": "All transitive consumers resolve js-yaml >=5.5.0 cleanly in bun.lock without an override."
     },
     "linkify-it": {
-      "reason": "Pins transitive linkify-it to 6.1.0 to clear ReDoS advisories in older linkify-it ranges used by markdown-it.",
-      "ownerOrIssue": "PR #1611, #1762 (platform/security)",
-      "removalCondition": "markdown-it and all other consumers resolve linkify-it >=6.1.0 natively without an override."
+      "reason": "Prevent excessive backtracking when Markdown contains adversarial hostnames.",
+      "ownerOrIssue": "AI-2954 / GHSA-x9jh-v8j6-qjhm",
+      "removalCondition": "All consumers resolve linkify-it >=6.1.2 without an override."
+    },
+    "markdown-it@15.0.3": {
+      "reason": "Keep markdownlint-cli2 on a patched 15.x parser despite its exact upstream pin.",
+      "ownerOrIssue": "AI-2954 (platform/security)",
+      "removalCondition": "markdownlint-cli2 resolves markdown-it >=15.3.0 without an override."
+    },
+    "markdown-it@^14.3.0": {
+      "reason": "Keep TypeDoc on the patched 14.x release matching the linkify-it compatibility patch.",
+      "ownerOrIssue": "AI-2954 (platform/security)",
+      "removalCondition": "TypeDoc requires a patched markdown-it release compatible with linkify-it 6 without a local patch."
     },
     "mysql2": {
       "reason": "Prisma 7.10.1 pins mysql2 3.24.4 exactly; this override advances mysql2 to 3.27.0 for security and robustness fixes.",

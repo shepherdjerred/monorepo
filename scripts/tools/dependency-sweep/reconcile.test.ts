@@ -379,6 +379,19 @@ test("npm aliases check the upstream name and integrity, plus workspace declarat
   expect(mismatch.rows[0]?.errors?.[0]).toContain("workspace declaration");
 });
 
+test("v3 scoped overrides preserve workspace resolution checks", async () => {
+  const files = bunFiles({ "astro-mermaid": ["astro-mermaid@2.2.1"] });
+  files["bun.lock"] = files["bun.lock"].replace(
+    '"lockfileVersion":1',
+    '"lockfileVersion":3,"overrides":{"markdown-it@15.0.3":{".":"15.3.0"}}',
+  );
+  const current = await reconcile(snapshot(candidate), tree(files));
+  expect(current.counts.applied).toBe(1);
+  files["bun.lock"] = files["bun.lock"].replace("2.2.1", "2.2.0");
+  const stale = await reconcile(snapshot(candidate), tree(files));
+  expect(stale.counts.unresolved).toBe(1);
+});
+
 test.each(["catalog", "overrides"])(
   "root %s must reach every resolution",
   async (key) => {

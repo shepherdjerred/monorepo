@@ -31,6 +31,23 @@ const occurrence = {
 };
 
 describe("Bun installed-version evidence", () => {
+  test("reads v3 workspace resolutions with a version-qualified override", () => {
+    const resolve = bunInstalledVersionResolver(
+      JSON.stringify({
+        lockfileVersion: 3,
+        overrides: { "markdown-it@15.0.3": { ".": "15.3.0" } },
+        workspaces: {
+          "packages/app": {
+            name: "@example/app",
+            dependencies: { "@example/sdk": "^1.0.0" },
+          },
+        },
+        packages: { "@example/sdk": ["@example/sdk@1.4.2", "", {}] },
+      }),
+    );
+    expect(resolve(occurrence)).toBe("1.4.2");
+  });
+
   test("uses the matching lock occurrence and resolves explicit aliases", () => {
     expect(resolveInstalled(occurrence)).toBe("1.5.3");
     expect(resolveInstalled({ ...occurrence, filePath: "package.json" })).toBe(

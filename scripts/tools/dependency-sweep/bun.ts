@@ -22,13 +22,24 @@ const Manifest = z.object({
 });
 type Manifest = z.infer<typeof Manifest>;
 const Lock = Manifest.extend({
-  lockfileVersion: z.union([z.literal(1), z.literal(2)]),
+  lockfileVersion: z.literal([1, 2, 3]),
+  // Bun v3 serializes version-qualified overrides as { ".": version }.
+  overrides: z
+    .record(
+      z.string(),
+      z.union([z.string(), z.strictObject({ ".": z.string() })]),
+    )
+    .optional(),
   workspaces: z.record(z.string(), Manifest),
   packages: z.record(z.string(), z.tuple([z.string()]).rest(z.unknown())),
 });
 type Lock = z.infer<typeof Lock>;
 
-function catalogRange(source: Manifest, name: string, spec: string) {
+function catalogRange(
+  source: Pick<Manifest, "catalog" | "catalogs">,
+  name: string,
+  spec: string,
+) {
   const key = spec.slice("catalog:".length);
   return (key === "" ? source.catalog : source.catalogs?.[key])?.[name];
 }
