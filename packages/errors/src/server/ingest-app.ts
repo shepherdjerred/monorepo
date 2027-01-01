@@ -1,4 +1,5 @@
 import { constantTimeEqual } from "@shepherdjerred/console-server";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { Hono, type Context } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import type { NormalizedSentryEvent } from "#domain/envelope-normalize.ts";
@@ -378,15 +379,13 @@ export function createIngestApp(deps: IngestAppDeps): Hono {
 
   app.all("*", (c) => c.json({ error: "not_found" }, 404));
 
+  const logger = createLogger({ service: "errors", module: "ingest" });
   app.onError((error, c) => {
     runtime.metrics.ingestEventsTotal.inc({ status: "error" });
-    console.error(
-      JSON.stringify({
-        message: "errors_ingest_request_failed",
-        path: c.req.path,
-        error: error.message,
-      }),
-    );
+    logger.error("errors_ingest_request_failed", {
+      path: c.req.path,
+      error,
+    });
     return c.json({ error: "internal_server_error" }, 500);
   });
 

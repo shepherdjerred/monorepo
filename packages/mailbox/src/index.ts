@@ -1,4 +1,5 @@
 import path from "node:path";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { runWithServerErrors } from "@shepherdjerred/errors-config/server";
 import {
   initFeatureFlags,
@@ -61,12 +62,14 @@ async function runMailboxSmoke(migrationsDir: string): Promise<void> {
   );
 }
 
+const logger = createLogger({ service: "mailbox" });
+
 async function bootMailbox(): Promise<void> {
   const cfg = loadBootstrap();
   initializeObservability(cfg);
   await initFeatureFlags({
     onInitializationFailure: (message) => {
-      console.error(`[mailbox] feature flags init warning: ${message}`);
+      logger.warn("mailbox_feature_flags_init_failed", { detail: message });
     },
   });
   const prisma =

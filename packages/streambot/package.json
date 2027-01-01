@@ -85,6 +85,7 @@
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/llm-runtime": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
+    "@shepherdjerred/otel-ts": "workspace:*",
     "@shepherdjerred/text": "workspace:*",
     "@shepherdjerred/voice-assistant": "workspace:*",
     "@tanstack/react-query": "catalog:",

@@ -3,6 +3,7 @@ import type { LlmCategorizerRun } from "@shepherdjerred/finance/enrichment/llm/c
 import type { ModelSpend } from "@shepherdjerred/finance/enrichment/llm/run-limits.ts";
 import type { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports/registry.ts";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { Counter, Gauge, Registry } from "prom-client";
@@ -225,6 +226,8 @@ export function createHandler(options: CreateHandlerOptions): ServerHandle {
   return { handle, register, app, store };
 }
 
+const logger = createLogger({ service: "finance" });
+
 export function startServer(
   port: number,
   hostname: string,
@@ -233,6 +236,6 @@ export function startServer(
   const { handle } = createHandler(options);
   // A grooming batch waits on the model for minutes; the caller has a timeout.
   const server = Bun.serve({ port, hostname, fetch: handle, idleTimeout: 0 });
-  console.warn(`finance listening on :${String(server.port)}`);
+  logger.info("finance_listening", { port: server.port });
   return server;
 }

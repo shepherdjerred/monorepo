@@ -1,3 +1,4 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
@@ -21,11 +22,12 @@ import {
 } from "#infrastructure/observability.ts";
 import { createApp } from "./app.ts";
 
+const logger = createLogger({ service: "tracker" });
 const config = BootstrapSchema.parse(Bun.env);
 const clientRoot = Bun.env["TRACKER_CLIENT_ROOT"]?.trim();
 await initFeatureFlags({
   onInitializationFailure: (message) => {
-    console.warn(message);
+    logger.warn("tracker_feature_flags_init_failed", { detail: message });
   },
 });
 const behavior = behaviorConfig(config.ENVIRONMENT);
@@ -73,7 +75,7 @@ const server = Bun.serve({
   port: config.PORT,
   fetch: app.fetch,
 });
-console.warn(`Tracker listening on ${String(server.port)}`);
+logger.info("tracker_listening", { port: server.port });
 async function shutdown() {
   // Ends open event streams, which would otherwise hold the graceful stop.
   await changes.stop();

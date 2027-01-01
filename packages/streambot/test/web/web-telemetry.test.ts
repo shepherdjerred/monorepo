@@ -83,7 +83,7 @@ function logs(message: string): Entry[] {
     .flatMap((chunk) => chunk.split("\n"))
     .filter((line) => line.startsWith("{"))
     .map((line): Entry => JSON.parse(line))
-    .filter((entry) => entry["message"] === message);
+    .filter((entry) => entry["msg"] === message);
 }
 
 /**
@@ -268,7 +268,7 @@ test("request, command and login log lines have a closed shape and aborts are no
       outcome: "ok",
       code: "ok",
       duration_ms: expect.any(Number),
-      traceId,
+      trace_id: traceId,
     }),
   );
   expect(logs("web command")).toContainEqual(
@@ -474,13 +474,14 @@ test("search is counted, traced and logged with closed labels, one line per grou
         "duration_ms",
         "kind",
         "level",
-        "message",
         "module",
+        "msg",
         "outcome",
         "provider",
         "results",
+        "service",
         "timestamp",
-        ...("traceId" in entry ? ["spanId", "traceId"] : []),
+        ...("trace_id" in entry ? ["span_id", "trace_id"] : []),
       ].toSorted(),
     );
 

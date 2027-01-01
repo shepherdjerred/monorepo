@@ -1,4 +1,5 @@
 import path from "node:path";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { runWithServerErrors } from "@shepherdjerred/errors-config/server";
 import { verifyConsoleSpaSmoke } from "@shepherdjerred/console-server";
 import {
@@ -29,6 +30,7 @@ import {
 } from "./store/repository.ts";
 import type { MailboxClientPort } from "./mailbox/client.ts";
 
+const logger = createLogger({ service: "antispam" });
 const SSE_INITIAL_BACKOFF_MS = 2000;
 const SSE_MAX_BACKOFF_MS = 60_000;
 
@@ -79,15 +81,10 @@ function startLiveMailboxSseLoop(params: {
       } catch (error) {
         if (isAborted()) break;
         attempt = Math.min(attempt + 1, 6);
-        const message = error instanceof Error ? error.message : String(error);
-        console.warn(
-          JSON.stringify({
-            message: "antispam_mailbox_sse_disconnected",
-            service: "antispam",
-            error: message,
-            retryInMs: backoffMs,
-          }),
-        );
+        logger.warn("antispam_mailbox_sse_disconnected", {
+          error,
+          retryInMs: backoffMs,
+        });
       }
       if (!(await sleepAbortable(backoffMs, signal))) {
         break;
@@ -138,14 +135,7 @@ async function syncAccountsSafe(processor: AntispamProcessor): Promise<void> {
   try {
     await processor.syncAccounts();
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.warn(
-      JSON.stringify({
-        message: "antispam_initial_account_sync_failed",
-        service: "antispam",
-        error: message,
-      }),
-    );
+    logger.warn("antispam_initial_account_sync_failed", { error });
   }
 }
 
@@ -163,13 +153,7 @@ async function runAntispamMain(): Promise<void> {
       await initFeatureFlags({
         environment: Bun.env,
         onInitializationFailure: (message) => {
-          console.warn(
-            JSON.stringify({
-              message: "antispam_flags_init_failed",
-              service: "antispam",
-              error: message,
-            }),
-          );
+          logger.warn("antispam_flags_init_failed", { error: message });
         },
       });
     }

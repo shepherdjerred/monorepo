@@ -1,4 +1,5 @@
 import { defineConfig } from "@shepherdjerred/config";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import {
   flagValueKind,
@@ -6,6 +7,8 @@ import {
 } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { z } from "zod";
+
+const logger = createLogger({ service: "tracker", module: "config" });
 
 const optionalNonEmpty = <S extends z.ZodType>(schema: S) =>
   z.preprocess(
@@ -81,14 +84,11 @@ export function behaviorConfig(stage: string) {
     },
     hooks: {
       onSourceError: (key, source, message) => {
-        console.warn(
-          JSON.stringify({
-            message: "config_source_error",
-            key,
-            source,
-            error: message,
-          }),
-        );
+        logger.warn("config_source_error", {
+          key,
+          source,
+          error: message,
+        });
       },
     },
   });

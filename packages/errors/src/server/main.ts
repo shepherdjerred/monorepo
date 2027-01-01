@@ -1,3 +1,4 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
@@ -36,18 +37,14 @@ if (rawDbUrl === undefined || rawDbUrl.trim().length === 0) {
   );
 }
 
+const logger = createLogger({ service: "errors" });
 const config = BootstrapSchema.parse(effectiveEnv);
 const flagsDisabled = config.FEATURE_FLAGS_MODE === "disabled";
 
 await initFeatureFlags({
   environment: effectiveEnv,
   onInitializationFailure: (message) => {
-    console.warn(
-      JSON.stringify({
-        message: "errors_feature_flags_init_failed",
-        detail: message,
-      }),
-    );
+    logger.warn("errors_feature_flags_init_failed", { detail: message });
   },
 });
 
@@ -60,12 +57,9 @@ const onCanonicalProjectConflicts = (
 ) => {
   metrics.canonicalProjectConflicts.set(conflicts.length);
   if (conflicts.length > 0) {
-    console.error(
-      JSON.stringify({
-        message: "errors_canonical_projects_quarantined",
-        projects: conflicts.map(({ id, slug }) => ({ id, slug })),
-      }),
-    );
+    logger.error("errors_canonical_projects_quarantined", {
+      projects: conflicts.map(({ id, slug }) => ({ id, slug })),
+    });
   }
 };
 const repo = createPrismaErrorsRepository(createDatabase(config.DATABASE_URL), {
@@ -117,12 +111,7 @@ function triggerOutboxFlush(): void {
           behavior.value("emailNotificationsEnabled"),
       });
     } catch (error) {
-      console.warn(
-        JSON.stringify({
-          message: "errors_outbox_flush_failed",
-          error: error instanceof Error ? error.message : "unknown",
-        }),
-      );
+      logger.warn("errors_outbox_flush_failed", { error });
     } finally {
       outboxFlushInFlight = false;
       if (pendingReflush) {
@@ -136,12 +125,7 @@ function triggerOutboxFlush(): void {
 // Verify the canonical DSNs before listening; conflicting IDs are quarantined
 // while unaffected projects remain available and an independent alert fires.
 const seededCount = await repo.seedCanonicalProjects();
-console.warn(
-  JSON.stringify({
-    message: "errors_canonical_projects_seeded",
-    inserted: seededCount,
-  }),
-);
+logger.info("errors_canonical_projects_seeded", { inserted: seededCount });
 triggerOutboxFlush();
 
 const ingestServer =
@@ -189,11 +173,8 @@ const adminServer = createAdminServer({
 // Listens, and drains then closes everything above on SIGTERM or SIGINT.
 const adminListener = adminServer.start();
 
-console.warn(
-  JSON.stringify({
-    message: "errors_started",
-    host: config.HOST,
-    port: adminListener.port,
-    ingestPort: ingestServer?.port ?? null,
-  }),
-);
+logger.info("errors_started", {
+  host: config.HOST,
+  port: adminListener.port,
+  ingestPort: ingestServer?.port ?? null,
+});

@@ -2478,6 +2478,7 @@
       "name": "@shepherdjerred/otel-ts",
       "version": "1.0.0",
       "dependencies": {
+        "@opentelemetry/api": "^1.10.0",
         "@opentelemetry/context-async-hooks": "^3.1.1",
         "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
         "@opentelemetry/resources": "^3.1.1",
@@ -3459,6 +3460,7 @@
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/llm-runtime": "workspace:*",
         "@shepherdjerred/loaded": "workspace:*",
+        "@shepherdjerred/otel-ts": "workspace:*",
         "@shepherdjerred/text": "workspace:*",
         "@shepherdjerred/voice-assistant": "workspace:*",
         "@tanstack/react-query": "catalog:",

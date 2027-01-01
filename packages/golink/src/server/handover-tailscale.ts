@@ -1,3 +1,4 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   reconcileTailscaleHostnameHandover,
   resolveInClusterCoordinates,
@@ -11,9 +12,8 @@ const result = await reconcileTailscaleHostnameHandover({
   ...cluster,
 });
 
-console.warn(
-  JSON.stringify({
-    message: "golink_tailscale_handover_completed",
-    ...result,
-  }),
-);
+const logger = createLogger({
+  service: "golink",
+  module: "handover-tailscale",
+});
+logger.info("golink_tailscale_handover_completed", result);

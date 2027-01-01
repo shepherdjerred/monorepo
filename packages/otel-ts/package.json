@@ -3,18 +3,20 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Shared OpenTelemetry NodeSDK trace bootstrap for first-party TypeScript services",
+  "description": "Shared OpenTelemetry NodeSDK trace bootstrap and OTel-correlated structured JSON logger for first-party TypeScript services",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./logger": "./src/logger.ts"
   },
   "scripts": {
-    "build": "bun --no-install build src/index.ts --outdir dist --target bun",
+    "build": "bun --no-install build src/index.ts src/logger.ts --outdir dist --target bun",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
     "@opentelemetry/resources": "^3.1.1",

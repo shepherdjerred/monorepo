@@ -1,4 +1,5 @@
 import path from "node:path";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import {
   createConsoleServer,
   machineToken,
@@ -97,6 +98,8 @@ export function createAdminServer(deps: AdminAppDeps): ConsoleServer {
     onOutboxQueued: deps.onOutboxQueued,
   });
 
+  const logger = createLogger({ service: "errors", module: "admin" });
+
   return createConsoleServer({
     name: "errors",
     port: deps.port ?? DEFAULT_PORT,
@@ -112,12 +115,7 @@ export function createAdminServer(deps: AdminAppDeps): ConsoleServer {
         } catch (error) {
           metrics.metricsSnapshotRefreshErrorsTotal.inc();
           metrics.metricsSnapshotStale.set(1);
-          console.warn(
-            JSON.stringify({
-              message: "errors_metrics_snapshot_refresh_failed",
-              error: error instanceof Error ? error.message : String(error),
-            }),
-          );
+          logger.warn("errors_metrics_snapshot_refresh_failed", { error });
         }
       },
     },

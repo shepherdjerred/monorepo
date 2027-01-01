@@ -1,3 +1,4 @@
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { runWithServerErrors } from "@shepherdjerred/errors-config/server";
 import { runPrismaMigrations } from "@shepherdjerred/prisma-migrator";
 import { resolveGolinkMigrationsDir, runGolinkSmoke } from "./smoke.ts";
@@ -17,17 +18,15 @@ if (process.argv.includes("--smoke")) {
   if (connectionString === undefined || connectionString.length === 0) {
     throw new Error("DATABASE_URL is required for --migrate");
   }
+  const logger = createLogger({ service: "golink", module: "migrate" });
   const result = await runPrismaMigrations({
     connectionString,
     migrationsDir: resolveGolinkMigrationsDir(),
   });
-  console.warn(
-    JSON.stringify({
-      message: "golink_migrations_completed",
-      applied: result.applied,
-      alreadyApplied: result.alreadyApplied,
-    }),
-  );
+  logger.info("golink_migrations_completed", {
+    applied: result.applied,
+    alreadyApplied: result.alreadyApplied,
+  });
 } else if (process.argv.includes("--handover-tailscale")) {
   await import("./handover-tailscale.ts");
 } else {

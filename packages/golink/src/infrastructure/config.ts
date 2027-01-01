@@ -1,9 +1,12 @@
 import { defineConfig } from "@shepherdjerred/config";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { FeatureFlagModeSchema } from "@shepherdjerred/feature-flags/config/schema.ts";
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { z } from "zod";
 import { UpsertManualLinkInputSchema } from "#shared/contract.ts";
+
+const logger = createLogger({ service: "golink", module: "config" });
 
 function emptyStringToUndefined(value: unknown): unknown {
   return value === "" ? undefined : value;
@@ -102,14 +105,11 @@ export function behaviorConfig(stage: string, disabled = false) {
         },
     hooks: {
       onSourceError: (key, source, message) => {
-        console.warn(
-          JSON.stringify({
-            message: "golink_config_source_error",
-            key,
-            source,
-            error: message,
-          }),
-        );
+        logger.warn("golink_config_source_error", {
+          key,
+          source,
+          error: message,
+        });
       },
     },
   });

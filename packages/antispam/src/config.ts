@@ -1,4 +1,5 @@
 import { defineConfig } from "@shepherdjerred/config";
+import { createLogger } from "@shepherdjerred/otel-ts/logger";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { FeatureFlagModeSchema } from "@shepherdjerred/feature-flags/config/schema.ts";
 import {
@@ -11,6 +12,8 @@ import {
   DEFAULT_TIER2_MODEL,
 } from "./engine/stage2-classifier.ts";
 import type { PipelineRuntimeFlags } from "./engine/types.ts";
+
+const logger = createLogger({ service: "antispam", module: "config" });
 
 function emptyStringToUndefined(value: unknown): unknown {
   return value === "" ? undefined : value;
@@ -137,13 +140,7 @@ export function createBehaviorConfig(useFlags = false): AntispamBehaviorConfig {
       : {},
     hooks: {
       onSourceError: (key, source) => {
-        console.warn(
-          JSON.stringify({
-            message: "antispam_config_source_error",
-            key,
-            source,
-          }),
-        );
+        logger.warn("antispam_config_source_error", { key, source });
       },
     },
   });
