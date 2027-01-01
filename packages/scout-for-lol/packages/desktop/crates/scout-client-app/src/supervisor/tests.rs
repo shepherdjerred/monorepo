@@ -13,9 +13,9 @@ use scout_client_runtime::instance::InstanceLock;
 #[cfg(unix)]
 use scout_client_runtime::instance::InstanceLockError;
 use scout_client_runtime::runtime::{GameflowPhase, PhaseReceiver, RuntimeState, StateReceiver};
-use scout_desktop_ipc::{ChatCommand, ChatTurn, PROTOCOL_VERSION};
 #[cfg(unix)]
 use scout_desktop_ipc::SupervisorMessage;
+use scout_desktop_ipc::{ChatCommand, ChatTurn, PROTOCOL_VERSION};
 use scout_explore_client::app_turns::CoachInput;
 use scout_explore_client::relay::{ChatRelay, DetachedRelay, RelayCommand};
 use tokio::sync::{mpsc, watch};
