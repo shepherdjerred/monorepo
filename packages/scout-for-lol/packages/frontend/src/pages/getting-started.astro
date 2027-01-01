@@ -1,72 +1,21 @@
 ---
+import "#src/styles/public.css";
+import "#src/styles/public-pages.css";
 import Layout from "#src/layouts/Layout.astro";
 import Navbar from "#src/components/layout/Navbar.astro";
 import Footer from "#src/components/layout/Footer.astro";
-import {
-  APP_LOGIN_URL,
-  DOCS_URL,
-  GET_STARTED_CLICK_EVENT,
-} from "#src/lib/marketing-constants.ts";
+import { GettingStarted } from "#src/components/public/getting-started.tsx";
 ---
 
 <Layout
   title="Getting Started · Scout for LoL"
   description="Install Scout and configure League match notifications from the web dashboard."
 >
-  <div class="bg-scout-surface">
+  <div class="public-page">
     <Navbar activePage="getting-started" />
-    <main id="main" tabindex="-1">
-      <div class="relative px-6 lg:px-8">
-        <div class="mx-auto max-w-3xl py-12 sm:py-20">
-          <p class="text-sm font-semibold uppercase tracking-wide text-scout-brand">
-            Getting started
-          </p>
-          <h1 class="mt-4 text-4xl font-bold tracking-tight text-scout-ink sm:text-6xl">
-            Set up Scout in minutes.
-          </h1>
-          <p class="mt-6 text-lg leading-8 text-scout-subtle">
-            Sign in, add Scout to your Discord server, and choose the players
-            and channels you want to watch.
-          </p>
-          <ol class="mt-8 space-y-5 text-scout-ink">
-            <li>
-              <h2 class="text-lg font-semibold">1. Add Scout to your server</h2>
-              <p class="text-scout-subtle">
-                Sign in with Discord, choose Manage, and select your server.
-              </p>
-            </li>
-            <li>
-              <h2 class="text-lg font-semibold">2. Add a player</h2>
-              <p class="text-scout-subtle">
-                Enter their Riot ID and region. Add their other accounts to the
-                same player.
-              </p>
-            </li>
-            <li>
-              <h2 class="text-lg font-semibold">3. Choose a channel</h2>
-              <p class="text-scout-subtle">
-                Create a subscription for match notifications. Scout will post
-                when that player plays.
-              </p>
-            </li>
-          </ol>
-          <div class="mt-10 flex flex-wrap gap-4">
-            <a
-              href={APP_LOGIN_URL}
-              data-scout-conversion={GET_STARTED_CLICK_EVENT}
-              data-scout-cta-location="getting-started"
-              class="rounded-md bg-scout-brand px-5 py-3 font-semibold text-scout-brand-ink shadow-sm hover:bg-scout-brand"
-            >
-              Open the dashboard
-            </a>
-            <a
-              href={DOCS_URL}
-              class="rounded-md border border-scout-border px-5 py-3 font-semibold text-scout-ink hover:bg-scout-raised"
-            >
-              Read the documentation
-            </a>
-          </div>
-        </div>
+    <main id="main" tabindex="-1" class="public-main">
+      <div class="public-wrap">
+        <GettingStarted />
       </div>
     </main>
     <Footer />

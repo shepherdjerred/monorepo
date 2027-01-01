@@ -4,6 +4,8 @@ export type ChangelogEntry = {
   date: string;
   banner: ReactNode;
   text: ReactNode;
+  /** The League patch a data refresh brought, such as "26.24". */
+  patch?: string | undefined;
   formatted: {
     year: number;
     month: number;
@@ -31,114 +33,17 @@ type ChangelogSectionProps = {
   className?: string;
 };
 
-const colorClasses: Record<
-  ColorScheme,
-  {
-    border: string;
-    bg: string;
-    titleText: string;
-    bodyText: string;
-    dot: string;
-    arrow: string;
-  }
-> = {
-  yellow: {
-    border: "border-scout-warning ",
-    bg: "bg-scout-warning ",
-    titleText: "text-scout-warning-ink ",
-    bodyText: "text-scout-warning-ink ",
-    dot: "bg-scout-warning ",
-    arrow: "text-scout-warning-ink ",
-  },
-  indigo: {
-    border: "border-scout-brand ",
-    bg: "bg-scout-raised ",
-    titleText: "text-scout-brand ",
-    bodyText: "text-scout-ink ",
-    dot: "bg-scout-brand ",
-    arrow: "text-scout-brand ",
-  },
-  blue: {
-    border: "border-scout-brand ",
-    bg: "bg-scout-raised ",
-    titleText: "text-scout-brand ",
-    bodyText: "text-scout-ink ",
-    dot: "bg-scout-brand ",
-    arrow: "text-scout-brand ",
-  },
-  purple: {
-    border: "border-scout-accent ",
-    bg: "bg-scout-accent ",
-    titleText: "text-scout-accent-ink ",
-    bodyText: "text-scout-accent-ink ",
-    dot: "bg-scout-accent ",
-    arrow: "text-scout-accent-ink ",
-  },
-  green: {
-    border: "border-scout-success-fill ",
-    bg: "bg-scout-success-fill ",
-    titleText: "text-scout-success-ink ",
-    bodyText: "text-scout-success-ink ",
-    dot: "bg-scout-success-fill ",
-    arrow: "text-scout-success-ink ",
-  },
-  red: {
-    border: "border-scout-danger-fill ",
-    bg: "bg-scout-danger-fill ",
-    titleText: "text-scout-danger-ink ",
-    bodyText: "text-scout-danger-ink ",
-    dot: "bg-scout-danger-fill ",
-    arrow: "text-scout-danger-ink ",
-  },
-  pink: {
-    border: "border-scout-accent ",
-    bg: "bg-scout-accent ",
-    titleText: "text-scout-accent-ink ",
-    bodyText: "text-scout-accent-ink ",
-    dot: "bg-scout-accent ",
-    arrow: "text-scout-accent-ink ",
-  },
-  teal: {
-    border: "border-scout-accent ",
-    bg: "bg-scout-accent ",
-    titleText: "text-scout-accent-ink ",
-    bodyText: "text-scout-accent-ink ",
-    dot: "bg-scout-accent ",
-    arrow: "text-scout-accent-ink ",
-  },
-};
-
 export function ChangelogSection({
   title,
-  color,
   items,
   className = "",
 }: ChangelogSectionProps) {
-  const colors = colorClasses[color];
-
   return (
-    <section
-      className={`border-l-4 ${colors.border} ${colors.bg} rounded-r-lg p-4 ${className}`}
-    >
-      <h3
-        className={`text-lg font-bold ${colors.titleText} mb-3 flex items-center gap-2`}
-      >
-        <span
-          className={`inline-block w-2 h-2 ${colors.dot} rounded-full`}
-        ></span>
-        {title}
-      </h3>
-      <ul className="space-y-2 list-none pl-4">
+    <section className={`news-section ${className}`}>
+      <h3>{title}</h3>
+      <ul>
         {items.map((item) => (
-          <li
-            key={item}
-            className={`${colors.bodyText} flex items-start gap-3`}
-          >
-            <span className={`${colors.arrow} font-bold text-lg leading-none`}>
-              →
-            </span>
-            <span>{item}</span>
-          </li>
+          <li key={item}>{item}</li>
         ))}
       </ul>
     </section>
@@ -194,7 +99,10 @@ export function buildChangelogEntry(
   if (input.sections.length === 0) {
     throw new Error("Changelog entry must have at least one section");
   }
+  // `update-changelog` writes this banner for every patch refresh.
+  const patch = /^Updated for League patch (\d+\.\d+)$/.exec(input.banner);
   return {
+    patch: patch?.[1],
     date: input.date,
     banner: <>{input.banner}</>,
     text: (
@@ -213,10 +121,9 @@ export function buildChangelogEntry(
             href={input.link.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-6 inline-flex items-center gap-1 font-semibold text-scout-brand hover:underline "
+            className="news-link"
           >
             {input.link.label}
-            <span aria-hidden="true">→</span>
           </a>
         )}
       </>

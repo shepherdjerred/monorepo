@@ -6,7 +6,7 @@ export const legacyChangelogEntries: ChangelogEntry[] = [
     banner: (
       <>
         <strong>Lane-sorted prematch</strong>, Arena teams of 3, and scheduled{" "}
-        scheduled report posts
+        report posts
       </>
     ),
     text: (

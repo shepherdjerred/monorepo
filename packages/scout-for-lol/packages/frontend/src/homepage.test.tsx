@@ -4,8 +4,8 @@ import { describe, expect, test } from "vitest";
 import { HomeActivity } from "#src/components/home/home-activity.tsx";
 import { HomeChampions } from "#src/components/home/home-champions.tsx";
 import { HomeHero } from "#src/components/home/home-hero.tsx";
-import { HomeInstall } from "#src/components/home/home-install.tsx";
 import { HomeProof } from "#src/components/home/home-proof.tsx";
+import { InstallBand } from "#src/components/public/install-band.tsx";
 import {
   EXAMPLE_DUOS,
   EXAMPLE_LADDER,
@@ -44,7 +44,7 @@ describe("homepage", () => {
 
   test("tracks the two primary calls to action and sends them to sign in", () => {
     const hero = render(<HomeHero />);
-    const install = render(<HomeInstall />);
+    const install = render(<InstallBand location="home_final_cta" />);
     expect(hero).toContain(`href="${APP_LOGIN_URL}"`);
     // "Add to Discord" keeps the placement it had, so its history continues.
     expect(hero).toMatch(
