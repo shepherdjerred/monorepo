@@ -56,12 +56,6 @@ import {
   supportGitHubBridgeCredentials,
 } from "./github-credentials.ts";
 
-/**
- * Activation gate. While it is false the chart publishes an inactive marker
- * and the root renders no Argo Application, so nothing deploys. Activating the
- * service is a reviewed change of its own: run `toolkit service activate support`.
- */
-export const SUPPORT_ACTIVE = true;
 const ingressName = "support-ingress";
 const ingressIdentityDir = "/var/run/support-ingress";
 const scoutRuntimePeers = ["scout-beta", "scout-prod"].flatMap((namespace) =>
@@ -75,10 +69,8 @@ export const SUPPORT_ENDPOINT = { ...SUPPORT_SERVICE_ENDPOINT };
 const feedbackService = "support-bsk-feedback";
 const feedbackPort = 7491;
 
-export function supportAdapterEgress(enabled: boolean = SUPPORT_ACTIVE) {
-  return enabled
-    ? [{ to: [SUPPORT_ENDPOINT.peer()], ports: [SUPPORT_ENDPOINT.tcp()] }]
-    : [];
+export function supportAdapterEgress() {
+  return [{ to: [SUPPORT_ENDPOINT.peer()], ports: [SUPPORT_ENDPOINT.tcp()] }];
 }
 
 function supportPassword(chart: Chart, name: string, itemId: string): EnvValue {

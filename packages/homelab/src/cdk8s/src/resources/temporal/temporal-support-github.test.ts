@@ -55,7 +55,7 @@ test("GitHub Support uses separate ingress and reply credentials and permits bot
   expect(JSON.stringify(server.spec)).toContain('"support-github-worker"');
   const support = z
     .array(z.looseObject({ kind: z.string() }))
-    .parse(createSupportChart(new App(), true, true).toJson());
+    .parse(createSupportChart(new App(), true).toJson());
   const supportDeployment = JSON.stringify(
     support.find((resource) => resource.kind === "Deployment"),
   );

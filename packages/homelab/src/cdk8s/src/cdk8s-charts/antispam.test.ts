@@ -2,7 +2,6 @@ import { beforeEach, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
 import { createAntispamChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/antispam.ts";
-import { ANTISPAM_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/antispam/index.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 
 const LabelSelectorSchema = z.object({
@@ -68,23 +67,10 @@ const NetworkPolicySpecSchema = z.object({
 
 beforeEach(resetProbeRegistry);
 
-test("ANTISPAM_ACTIVE is true once activated", () => {
-  expect(ANTISPAM_ACTIVE).toBe(true);
-});
-
-test("a prepared service renders only its activation marker", () => {
-  const resources = createAntispamChart(new App(), false).toJson();
-  expect(resources).toHaveLength(1);
-  expect(resources[0]).toMatchObject({
-    kind: "ConfigMap",
-    data: { active: "false" },
-  });
-});
-
 test("an activated service renders its workload with strict security and network policies", () => {
   const manifests = z
     .array(RenderedResourceSchema)
-    .parse(createAntispamChart(new App(), true).toJson());
+    .parse(createAntispamChart(new App()).toJson());
   const kinds = manifests.map((manifest) => manifest.kind);
   expect(kinds).toEqual(
     expect.arrayContaining([

@@ -9,16 +9,10 @@ const Manifest = z.looseObject({ kind: z.string() });
 
 beforeEach(resetProbeRegistry);
 
-test("a prepared service renders only its activation marker", () => {
-  expect(createSupportChart(new App(), false).toJson()).toEqual([
-    expect.objectContaining({ kind: "ConfigMap", data: { active: "false" } }),
-  ]);
-});
-
 test("an activated service renders its workload", () => {
   const kinds = z
     .array(Manifest)
-    .parse(createSupportChart(new App(), true).toJson())
+    .parse(createSupportChart(new App()).toJson())
     .map((manifest) => manifest.kind);
   expect(kinds).toEqual(
     expect.arrayContaining([
@@ -33,7 +27,7 @@ test("an activated service renders its workload", () => {
 });
 
 test("projects separate production survival passwords into Support", () => {
-  const resources = createSupportChart(new App(), true).toJson();
+  const resources = createSupportChart(new App()).toJson();
   const item = z.object({
     kind: z.literal("OnePasswordItem"),
     metadata: z.object({ name: z.string(), namespace: z.literal("support") }),
@@ -95,7 +89,7 @@ test("projects separate production survival passwords into Support", () => {
 });
 
 test("routes the Better Skill Capped feedback hostname to Support", () => {
-  expect(createSupportChart(new App(), true).toJson()).toEqual(
+  expect(createSupportChart(new App()).toJson()).toEqual(
     expect.arrayContaining([
       expect.objectContaining({
         kind: "Service",
@@ -142,7 +136,7 @@ test("routes the Better Skill Capped feedback hostname to Support", () => {
 });
 
 test("Support admits only the Paper workload from the Minecraft namespace", () => {
-  expect(createSupportChart(new App(), true).toJson()).toContainEqual(
+  expect(createSupportChart(new App()).toJson()).toContainEqual(
     expect.objectContaining({
       kind: "NetworkPolicy",
       metadata: expect.objectContaining({ name: "support-app-netpol" }),
@@ -175,7 +169,7 @@ test("Support admits only the Paper workload from the Minecraft namespace", () =
 test("gives Support a read-only image checkout and its dedicated Gateway credential", () => {
   const resources = z
     .array(Manifest)
-    .parse(createSupportChart(new App(), true).toJson());
+    .parse(createSupportChart(new App()).toJson());
   expect(resources.find(({ kind }) => kind === "Deployment")).toMatchObject({
     spec: {
       template: {

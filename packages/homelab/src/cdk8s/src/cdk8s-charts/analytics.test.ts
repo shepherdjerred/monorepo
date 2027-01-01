@@ -30,7 +30,7 @@ const Policy = z.looseObject({
 });
 
 test("only the tailnet, probes and Temporal workers reach the console listener", () => {
-  const rules = createAnalyticsChart(new App(), true)
+  const rules = createAnalyticsChart(new App())
     .toJson()
     .flatMap((manifest: unknown) => {
       const policy = Policy.safeParse(manifest);
@@ -134,19 +134,10 @@ test("only the tailnet, probes and Temporal workers reach the console listener",
   `);
 });
 
-test("a prepared service renders only its activation marker", () => {
-  const resources = createAnalyticsChart(new App(), false).toJson();
-  expect(resources).toHaveLength(1);
-  expect(resources[0]).toMatchObject({
-    kind: "ConfigMap",
-    data: { active: "false" },
-  });
-});
-
 test("an activated service renders its dual-listener workload and PostgreSQL cluster", () => {
   const manifests = z
     .array(Manifest)
-    .parse(createAnalyticsChart(new App(), true).toJson());
+    .parse(createAnalyticsChart(new App()).toJson());
   const kinds = manifests.map((manifest) => manifest.kind);
   expect(kinds).toEqual(
     expect.arrayContaining([

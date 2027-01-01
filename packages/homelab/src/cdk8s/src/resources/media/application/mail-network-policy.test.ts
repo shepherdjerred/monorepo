@@ -64,7 +64,7 @@ function synthesizeMediaAndMail(): ManifestDoc[] {
       tokenSecret: Secret.fromSecretName(media, "plex-token", "plex-secret"),
     },
   });
-  createMailChart(app, true);
+  createMailChart(app);
   return parseAllDocuments(app.synthYaml()).map((document) =>
     ManifestDocSchema.parse(document.toJSON()),
   );

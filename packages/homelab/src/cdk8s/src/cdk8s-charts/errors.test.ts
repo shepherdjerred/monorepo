@@ -8,19 +8,10 @@ const Manifest = z.looseObject({ kind: z.string() });
 
 beforeEach(resetProbeRegistry);
 
-test("a prepared service renders only its activation marker", () => {
-  const resources = createErrorsChart(new App(), false).toJson();
-  expect(resources).toHaveLength(1);
-  expect(resources[0]).toMatchObject({
-    kind: "ConfigMap",
-    data: { active: "false" },
-  });
-});
-
 test("an activated service renders its workload", () => {
   const kinds = z
     .array(Manifest)
-    .parse(createErrorsChart(new App(), true).toJson())
+    .parse(createErrorsChart(new App()).toJson())
     .map((manifest) => manifest.kind);
   expect(kinds).toEqual(
     expect.arrayContaining([

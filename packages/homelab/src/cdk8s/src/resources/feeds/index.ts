@@ -37,8 +37,6 @@ import {
   FEEDS_TAILSCALE_INGRESS,
 } from "./ingress.ts";
 
-export const FEEDS_ACTIVE = true;
-
 const FEEDS_HTTP_PORT = FEEDS_ENDPOINT.port;
 const FEEDS_READER_PORT = 7431;
 const FEEDS_ITEM_ID = "hs2u3hto2k2e77sdjceh6pkuru";

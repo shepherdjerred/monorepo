@@ -37,8 +37,6 @@ import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepas
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
-export const STORM_STATS_ACTIVE = true;
-
 const STORM_STATS_PUBLIC_PORT = 7420;
 const STORM_STATS_ADMIN_PORT = 7421;
 const STORM_STATS_OWNER_PORT = 7423;

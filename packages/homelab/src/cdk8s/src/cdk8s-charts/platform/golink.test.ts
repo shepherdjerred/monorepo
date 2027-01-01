@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
 import { createGolinkChart } from "./golink.ts";
-import { GOLINK_FIRST_PARTY_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/golink/index.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 import { ContainerEnvSchema } from "@shepherdjerred/homelab/cdk8s/src/testing/container-env-schema.ts";
 import { podTemplateSchema } from "@shepherdjerred/homelab/cdk8s/src/testing/pod-template-schema.ts";
@@ -65,7 +64,6 @@ beforeEach(resetProbeRegistry);
 
 describe("createGolinkChart", () => {
   test("renders FirstPartyWebService, PostgreSQL, Tailscale handover + sidecar, RBAC, and NetworkPolicies", () => {
-    expect(GOLINK_FIRST_PARTY_ACTIVE).toBe(true);
     const rendered = synthManifests(
       createGolinkChart(new App(), { image: PINNED_GOLINK_IMAGE }),
     );

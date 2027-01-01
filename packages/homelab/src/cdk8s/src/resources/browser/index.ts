@@ -28,17 +28,6 @@ import {
   createBrowserNetworkPolicies,
 } from "./network-policy.ts";
 
-/**
- * Activation gate. While it is false the chart publishes an inactive marker
- * and the root renders no Argo Application, so nothing deploys. Activating the
- * service is a reviewed change of its own: run `toolkit service activate browser`.
- */
-export const BROWSER_ACTIVE = true;
-
-export function isBrowserActive(): boolean {
-  return BROWSER_ACTIVE;
-}
-
 /** 1Password item in Homelab (Kubernetes) holding scoped BROWSER_TOKEN_* values. */
 export const BROWSER_VAULT_ITEM = "browser";
 

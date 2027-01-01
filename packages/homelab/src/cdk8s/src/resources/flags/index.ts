@@ -46,8 +46,6 @@ import {
   STORM_ACCOUNT_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
-export const FLAGS_ACTIVE = true;
-
 const FLAGS_HTTP_PORT = FLAGS_MANAGEMENT_ENDPOINT.port;
 const FLAGS_EVALUATION_PORT = FLAGS_EVALUATION_ENDPOINT.port;
 const FLAGS_ITEM_ID = "dzcroze2qcoibfz3illceozbea";

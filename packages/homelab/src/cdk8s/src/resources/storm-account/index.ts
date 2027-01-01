@@ -32,7 +32,6 @@ import {
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
-export const STORM_ACCOUNT_ACTIVE = true;
 export const STORM_ACCOUNT_PUBLIC_PORT = 7424;
 export const STORM_ACCOUNT_METRICS_PORT = 9464;
 

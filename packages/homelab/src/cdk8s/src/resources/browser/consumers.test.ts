@@ -77,9 +77,7 @@ beforeAll(async () => {
     z.array(Manifest).parse(chart.toJson()),
   );
   resetProbeRegistry();
-  browser = z
-    .array(Manifest)
-    .parse(createBrowserChart(new App(), true).toJson());
+  browser = z.array(Manifest).parse(createBrowserChart(new App()).toJson());
 }, 120_000);
 
 function find(from: readonly Resource[], kind: string, name: string): Resource {

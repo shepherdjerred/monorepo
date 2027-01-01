@@ -8,7 +8,6 @@ import {
   GOLINK_ENDPOINT,
   TRACKER_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
 
 function pinterestAdsSyncEnv(chart: Chart): Record<string, EnvValue> {
   const item = onePasswordSecret(
@@ -72,12 +71,8 @@ export function opsSnapshotEnv(
       key: "ANALYTICS_INTERNAL_TOKEN",
     }),
     ...pinterestAdsSyncEnv(chart),
-    ...(experimentsHubConfig.active
-      ? {
-          EXPERIMENTS_INTERNAL_URL: EnvValue.fromValue(
-            EXPERIMENTS_INTERNAL_ENDPOINT.url,
-          ),
-        }
-      : {}),
+    EXPERIMENTS_INTERNAL_URL: EnvValue.fromValue(
+      EXPERIMENTS_INTERNAL_ENDPOINT.url,
+    ),
   };
 }

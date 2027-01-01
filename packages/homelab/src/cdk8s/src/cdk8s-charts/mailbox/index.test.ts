@@ -2,10 +2,7 @@ import { App } from "cdk8s";
 import { beforeEach, expect, test } from "vitest";
 import { z } from "zod";
 import { createMailboxChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/mailbox/index.ts";
-import {
-  expectActivationMarkerOnly,
-  renderedKinds,
-} from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/prepared-chart-assertions.ts";
+import { renderedKinds } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/prepared-chart-assertions.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 
 const MailboxManifest = z.looseObject({
@@ -14,10 +11,6 @@ const MailboxManifest = z.looseObject({
 });
 
 beforeEach(resetProbeRegistry);
-
-test("a prepared mailbox chart renders only its activation marker", () => {
-  expectActivationMarkerOnly(createMailboxChart(new App(), false).toJson());
-});
 
 test("an activated mailbox chart renders workload, Mailbox-Automation credentials, IMAPS/HTTPS egress, and finance ingress", () => {
   const raw = createMailboxChart(new App()).toJson();

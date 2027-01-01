@@ -109,10 +109,7 @@ function synthesizeDeployment(): z.infer<typeof DeploymentSchema> {
 }
 
 const preparedRelease: MergeRelease = { stage: "prepared" };
-function synthesizeManifestsWithAgents(
-  agentsEnabled: boolean,
-  merge: MergeRelease = preparedRelease,
-) {
+function synthesizeManifests(merge: MergeRelease = preparedRelease) {
   resetProbeRegistry();
   const chart = new Chart(new App(), "alert-dashboard", {
     namespace: "alert-dashboard",
@@ -143,7 +140,6 @@ function synthesizeManifestsWithAgents(
       security: securityDatabase,
     },
     {
-      agentsEnabled,
       merge,
     },
   );
@@ -155,10 +151,9 @@ function synthesizeManifestsWithAgents(
 }
 
 test("Merge provisions only its module database and auth field, with migration before Hub startup", () => {
-  const prepared = synthesizeManifestsWithAgents(true);
+  const prepared = synthesizeManifests();
   expect(JSON.stringify(prepared.manifests)).not.toContain("MERGE_");
-  const { manifests, pod } = synthesizeManifestsWithAgents(
-    true,
+  const { manifests, pod } = synthesizeManifests(
     fixtureMergeRelease("provisioned"),
   );
   const text = JSON.stringify(manifests);
@@ -193,7 +188,7 @@ test("Merge provisions only its module database and auth field, with migration b
 });
 
 test("Agents uses a projected token and read-only ingress observation after activation", () => {
-  const { manifests, pod } = synthesizeManifestsWithAgents(true);
+  const { manifests, pod } = synthesizeManifests();
   expect(pod).toMatchObject({
     automountServiceAccountToken: false,
     serviceAccountName: "hub-experiments-ingress-observer",
@@ -272,16 +267,6 @@ test("Agents uses a projected token and read-only ingress observation after acti
       }),
     ]),
   );
-  resetProbeRegistry();
-});
-
-test("the Hub deployment omits Agents credentials when agentsEnabled is false", () => {
-  const { pod } = synthesizeManifestsWithAgents(false);
-  expect(
-    pod.containers[0]?.env?.some(
-      ({ name }) => name.startsWith("AGENTS_") || name.startsWith("BRIM_"),
-    ),
-  ).toBe(false);
   resetProbeRegistry();
 });
 

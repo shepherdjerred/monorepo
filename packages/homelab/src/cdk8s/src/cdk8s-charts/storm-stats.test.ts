@@ -28,19 +28,10 @@ const EgressSchema = z.object({
 
 beforeEach(resetProbeRegistry);
 
-test("a prepared service renders only its activation marker", () => {
-  const resources = createStormStatsChart(new App(), false).toJson();
-  expect(resources).toHaveLength(1);
-  expect(resources[0]).toMatchObject({
-    kind: "ConfigMap",
-    data: { active: "false" },
-  });
-});
-
 test("an activated service renders its multi-port workload, PVC, and network policy", () => {
   const manifests = z
     .array(ManifestSchema)
-    .parse(createStormStatsChart(new App(), true).toJson());
+    .parse(createStormStatsChart(new App()).toJson());
   const kinds = manifests.map((manifest) => manifest.kind);
   expect(kinds).toEqual(
     expect.arrayContaining([

@@ -34,14 +34,6 @@ import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepas
 import { CI_TEST_ENGINE_INGEST_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/ci-credential-items.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
-/**
- * Activation gate. While it is false the chart publishes an inactive marker
- * and the root renders no Argo Application, so nothing deploys. Activating the
- * service is a reviewed change of its own: see the wiki how-to "Add a hosted
- * service".
- */
-export const TEST_ENGINE_ACTIVE = true;
-
 const TEST_ENGINE_PORT = TEST_ENGINE_ENDPOINT.port;
 const TEST_ENGINE_UID = 1000;
 

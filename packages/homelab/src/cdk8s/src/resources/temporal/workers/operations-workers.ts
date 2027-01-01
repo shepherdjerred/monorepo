@@ -40,7 +40,6 @@ import {
   SUPPORT_ENDPOINT,
   TEST_ENGINE_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 
 function s3Env(secret: ISecret): Record<string, EnvValue> {
   return {
@@ -132,11 +131,7 @@ function producerEnvironment(
   };
 }
 
-function agentsClientEnv(
-  secret: ISecret,
-  enabled: boolean,
-): Record<string, EnvValue> {
-  if (!enabled) return {};
+function agentsClientEnv(secret: ISecret): Record<string, EnvValue> {
   return {
     AGENTS_API_URL: EnvValue.fromValue(AGENTS_ENDPOINT.url),
     AGENTS_SCHEDULER_TOKEN: EnvValue.fromSecretValue({
@@ -188,7 +183,6 @@ function createInfraKubeconfig(chart: Chart): ConfigMap {
 export function createTemporalOperationsWorkers(
   chart: Chart,
   props: TemporalOperationsWorkerProps,
-  agentsEnabled = AGENTS_ACTIVE,
 ) {
   const kubeconfig = createInfraKubeconfig(chart);
   const infraDeployment = createTemporalDomainWorker(chart, {
@@ -228,8 +222,8 @@ export function createTemporalOperationsWorkers(
         secret: props.stormDiscordSecret,
         key: "DISCORD_BOT_TOKEN",
       }),
-      ...agentsClientEnv(props.secret, agentsEnabled),
-      ...(agentsEnabled ? deliveryReadEnv(props.secret) : {}),
+      ...agentsClientEnv(props.secret),
+      ...deliveryReadEnv(props.secret),
       ...infraServiceAccess(chart),
       // The mining-reset queue's Red Warfare recording archive.
       ...rwfArchiveEnv(props.secret),
@@ -356,7 +350,7 @@ export function createTemporalOperationsWorkers(
         key: "FLAGS_MACHINE_TOKEN",
       }),
       ...repoWorkerServiceEnv(props),
-      ...agentsClientEnv(props.secret, agentsEnabled),
+      ...agentsClientEnv(props.secret),
       ...seaweedfsS3.bucketEnv("GIT_BACKUP_S3_BUCKET", "temporal"),
       GIT_BACKUP_GITHUB_TOKEN_FILE: EnvValue.fromValue(
         "/run/secrets/git-backup/password",

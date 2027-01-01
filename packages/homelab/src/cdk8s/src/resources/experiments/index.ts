@@ -30,21 +30,7 @@ import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/sr
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 
-/**
- * Activation gate. While it is false the chart publishes an inactive marker
- * and the root renders no Argo Application, so nothing deploys. Activating the
- * service is a reviewed change of its own: see the wiki how-to "Add a hosted
- * service".
- */
-export const EXPERIMENTS_ACTIVE = true;
-// Connect Hub and Ops Snapshot in the release after the service answers ready.
-export const experimentsHubConfig: Readonly<{
-  active: boolean;
-  authItem: string;
-}> = {
-  active: true,
-  authItem: "experiments-hub-auth",
-};
+export const EXPERIMENTS_HUB_AUTH_ITEM = "experiments-hub-auth";
 export const EXPERIMENTS_OPERATOR_LOGIN = "shepherdjerred@gmail.com";
 
 const PORT = 7407;
@@ -78,7 +64,7 @@ export function createExperimentsDeployment(
       const hub = onePasswordSecret(
         chart,
         "experiments-hub-auth",
-        experimentsHubConfig.authItem,
+        EXPERIMENTS_HUB_AUTH_ITEM,
       );
       const machineSecret = Secret.fromSecretName(
         chart,
@@ -175,25 +161,21 @@ export function createExperimentsDeployment(
           },
           prometheusIngressRule([PORT]),
           blackboxProbeIngressRule(PORT),
-          ...(experimentsHubConfig.active
-            ? [
-                {
-                  from: [
-                    {
-                      ...nsPeer("alert-dashboard"),
-                      podSelector: { matchLabels: { app: "alert-dashboard" } },
-                    },
-                    {
-                      ...nsPeer("temporal"),
-                      podSelector: {
-                        matchLabels: { component: "infra-worker" },
-                      },
-                    },
-                  ],
-                  ports: [EXPERIMENTS_INTERNAL_ENDPOINT.tcp()],
+          {
+            from: [
+              {
+                ...nsPeer("alert-dashboard"),
+                podSelector: { matchLabels: { app: "alert-dashboard" } },
+              },
+              {
+                ...nsPeer("temporal"),
+                podSelector: {
+                  matchLabels: { component: "infra-worker" },
                 },
-              ]
-            : []),
+              },
+            ],
+            ports: [EXPERIMENTS_INTERNAL_ENDPOINT.tcp()],
+          },
         ],
         egress: [
           dnsEgressRule(),

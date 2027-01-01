@@ -2,20 +2,15 @@ import type { App } from "cdk8s";
 import { Chart } from "cdk8s";
 import { Namespace } from "cdk8s-plus-31";
 import { PostgresqlSpecUsers } from "@shepherdjerred/homelab/cdk8s/generated/imports/acid.zalan.do";
-import { closeActivationGate } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/activation.ts";
 import { singleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
-import {
-  TEST_ENGINE_ACTIVE,
-  createTestEngineDeployment,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/test-engine/index.ts";
+import { createTestEngineDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/test-engine/index.ts";
 
 /** First-party Test Engine ops console and PostgreSQL database. */
-export function createTestEngineChart(app: App, active = TEST_ENGINE_ACTIVE) {
+export function createTestEngineChart(app: App) {
   const chart = new Chart(app, "test-engine", {
     namespace: "test-engine",
     disableResourceNameHashes: true,
   });
-  if (!active) return closeActivationGate(chart);
   new Namespace(chart, "test-engine-namespace", {
     metadata: { name: "test-engine" },
   });

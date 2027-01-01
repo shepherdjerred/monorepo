@@ -36,9 +36,6 @@ import { llmGatewayServerTokens } from "@shepherdjerred/homelab/cdk8s/src/misc/l
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
-/** Activation gate for llm-gateway chart and Argo Application. */
-export const LLM_GATEWAY_ACTIVE = true;
-
 /**
  * 1Password item in Homelab (Kubernetes) holding ca.pem and ca-key.pem. The key signs certificates
  * that workstations trust, so only this Deployment may mount the item.

@@ -38,8 +38,6 @@ import {
   MAIL_SMTP_TLS_MOUNT_PATH,
 } from "./mail-smtp.ts";
 
-export const MAIL_ACTIVE = true;
-
 /**
  * A stopping pod finishes the message it is sending: one killed mid-send is
  * requeued and sent twice. An upstream that stalls costs up to 15 s to connect,

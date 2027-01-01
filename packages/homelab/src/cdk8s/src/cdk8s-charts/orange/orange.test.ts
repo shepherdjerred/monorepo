@@ -57,19 +57,10 @@ const DeploymentManifest = z.looseObject({
 
 beforeEach(resetProbeRegistry);
 
-test("a prepared service renders only its activation marker", () => {
-  const resources = createOrangeChart(new App(), false).toJson();
-  expect(resources).toHaveLength(1);
-  expect(resources[0]).toMatchObject({
-    kind: "ConfigMap",
-    data: { active: "false" },
-  });
-});
-
 test("an activated service renders its workload, internal service, and metrics monitor", () => {
   const manifests = z
     .array(Manifest)
-    .parse(createOrangeChart(new App(), true).toJson());
+    .parse(createOrangeChart(new App()).toJson());
   const kinds = manifests.map((manifest) => manifest.kind);
   expect(kinds).toEqual(
     expect.arrayContaining([

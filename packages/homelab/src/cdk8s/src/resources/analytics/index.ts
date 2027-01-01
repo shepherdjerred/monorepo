@@ -43,14 +43,6 @@ import {
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
-/**
- * Activation gate. While it is false the chart publishes an inactive marker
- * and the root renders no Argo Application, so nothing deploys. Activating the
- * service is a reviewed change of its own: see the wiki how-to "Add a hosted
- * service".
- */
-export const ANALYTICS_ACTIVE = true;
-
 const ANALYTICS_UID = 1000;
 const ANALYTICS_INTERNAL_AUTH_ITEM = "analytics-internal-auth";
 

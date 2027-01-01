@@ -2,7 +2,6 @@ import { beforeEach, expect, test } from "vitest";
 import { App } from "cdk8s";
 import { z } from "zod";
 import { createFinanceChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/finance/index.ts";
-import { expectActivationMarkerOnly } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/prepared-chart-assertions.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 
 const Manifest = z.looseObject({
@@ -11,10 +10,6 @@ const Manifest = z.looseObject({
 });
 
 beforeEach(resetProbeRegistry);
-
-test("a prepared service renders only its activation marker", () => {
-  expectActivationMarkerOnly(createFinanceChart(new App(), false).toJson());
-});
 
 test("an activated finance chart renders web/Postgres/Ingress/Finances-Automation", () => {
   const manifests = z

@@ -10,18 +10,11 @@ import {
 } from "cdk8s-plus-31";
 import { httpProbes } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/kubelet-probes.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import {
-  SUPPORT_ACTIVE,
-  SUPPORT_ENDPOINT,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
+import { SUPPORT_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
 
 export const STREAMBOT_WEB_PUBLIC_ORIGIN = "https://streambot.sjer.red";
 
-function supportEnv(
-  chart: Chart,
-  active: boolean = SUPPORT_ACTIVE,
-): Record<string, EnvValue> {
-  if (!active) return {};
+function supportEnv(chart: Chart): Record<string, EnvValue> {
   const item = onePasswordSecret(
     chart,
     "streambot-support",

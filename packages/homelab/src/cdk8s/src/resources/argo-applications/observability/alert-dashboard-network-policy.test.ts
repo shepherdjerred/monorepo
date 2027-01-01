@@ -147,7 +147,7 @@ describe("alert dashboard network paths", () => {
 
   it("allows primary and fallback delivery into mail", () => {
     const app = new App({ outdir: ".test-synth-alert-dashboard-mail" });
-    createMailChart(app, true);
+    createMailChart(app);
     const mail = findPolicy(app.synthYaml(), "mail-app-netpol");
     const dashboard = findPolicy(
       synthesize(

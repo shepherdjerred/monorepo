@@ -45,8 +45,6 @@ import {
   GOLINK_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
-export const GOLINK_FIRST_PARTY_ACTIVE = true;
-
 const GOLINK_HTTP_PORT = GOLINK_ENDPOINT.port;
 const GOLINK_UID = 1000;
 

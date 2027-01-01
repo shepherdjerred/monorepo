@@ -2,20 +2,14 @@ import type { App } from "cdk8s";
 import { Chart } from "cdk8s";
 import { Namespace } from "cdk8s-plus-31";
 import { PostgresqlSpecUsers } from "@shepherdjerred/homelab/cdk8s/generated/imports/acid.zalan.do";
-import { closeActivationGate } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/activation.ts";
 import { singleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
-import {
-  FLAGS_ACTIVE,
-  createFlagsDeployment,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/flags/index.ts";
+import { createFlagsDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/flags/index.ts";
 
-/** Prepared service: the chart is published inactive until its gate opens. */
-export function createFlagsChart(app: App, active = FLAGS_ACTIVE) {
+export function createFlagsChart(app: App) {
   const chart = new Chart(app, "flags", {
     namespace: "flags",
     disableResourceNameHashes: true,
   });
-  if (!active) return closeActivationGate(chart);
   new Namespace(chart, "flags-namespace", { metadata: { name: "flags" } });
   // Flags serves from its own PostgreSQL cluster.
   const database = singleAppDatabase(chart, {

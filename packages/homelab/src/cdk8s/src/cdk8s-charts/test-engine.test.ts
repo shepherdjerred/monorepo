@@ -8,20 +8,10 @@ const Manifest = z.looseObject({ kind: z.string() });
 
 beforeEach(resetProbeRegistry);
 
-test("inactive test-engine chart emits only the prepared ConfigMap marker", () => {
-  const rendered = createTestEngineChart(new App(), false).toJson();
-  expect(rendered).toEqual([
-    expect.objectContaining({
-      kind: "ConfigMap",
-      data: { active: "false" },
-    }),
-  ]);
-});
-
 test("an activated service renders its workload with a valid Postgres database name", () => {
   const rendered = z
     .array(Manifest)
-    .parse(createTestEngineChart(new App(), true).toJson());
+    .parse(createTestEngineChart(new App()).toJson());
   const kinds = rendered.map((manifest) => manifest.kind);
   expect(kinds).toEqual(
     expect.arrayContaining([

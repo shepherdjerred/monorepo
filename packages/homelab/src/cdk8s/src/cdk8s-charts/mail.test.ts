@@ -31,7 +31,7 @@ const RenderedObjectSchema = z.looseObject({
 function renderActiveMailByKind() {
   const parsed = z
     .array(RenderedObjectSchema)
-    .parse(createMailChart(new App(), true).toJson());
+    .parse(createMailChart(new App()).toJson());
   return {
     all: parsed,
     one: (kind: string, name?: string) =>
@@ -153,16 +153,6 @@ describe("createMailChart PostgreSQL wiring", () => {
 describe("createMailChart", () => {
   beforeEach(() => {
     resetProbeRegistry();
-  });
-
-  it("emits only the inactive ConfigMap marker when disabled", () => {
-    const inactive = createMailChart(new App(), false).toJson();
-    expect(inactive).toEqual([
-      expect.objectContaining({
-        kind: "ConfigMap",
-        data: { active: "false" },
-      }),
-    ]);
   });
 
   it("renders 1Password credentials, STARTTLS leaf certificate, ports, caller ingress, and Fastmail :587 + Postgres :5432 egress", () => {
