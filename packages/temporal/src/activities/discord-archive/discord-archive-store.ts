@@ -2,8 +2,9 @@ import {
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
-  S3Client,
+  type S3Client,
 } from "@aws-sdk/client-s3";
+import { createS3Client } from "@shepherdjerred/ops-clients/s3/client.ts";
 import type { GuildProfile } from "#shared/discord-archive/guild-profile-registry.ts";
 import { sha256 } from "#shared/discord-archive/discord-archive-projection.ts";
 import { parseS3ErrorShape } from "#shared/infra/s3.ts";
@@ -60,7 +61,7 @@ function createStore(input: {
     name: input.name,
     guild: input.guild,
     bucket: input.bucket,
-    client: new S3Client({
+    client: createS3Client({
       endpoint: input.endpoint,
       region: input.region,
       forcePathStyle: input.forcePathStyle,

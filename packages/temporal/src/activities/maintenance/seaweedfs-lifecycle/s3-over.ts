@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import { S3Client } from "@aws-sdk/client-s3";
+import { createS3Client } from "@shepherdjerred/ops-clients/s3/client.ts";
 
 type Request = {
   method: string;
@@ -23,7 +23,7 @@ type Seen = {
  */
 export function s3Over(respond: (seen: Seen) => Reply) {
   const requests: Seen[] = [];
-  const client = new S3Client({
+  const client = createS3Client({
     endpoint: "http://seaweedfs.test:8333",
     region: "us-east-1",
     forcePathStyle: true,

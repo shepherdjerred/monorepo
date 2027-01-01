@@ -3,13 +3,14 @@ import {
   GetObjectCommand,
   NoSuchKey,
   PutObjectCommand,
-  S3Client,
+  type S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
 import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
+import { createS3Client } from "@shepherdjerred/ops-clients/s3/client.ts";
 import { SCOUT_QUEUE_WINDOWS_LOOKBACK_DAYS } from "#shared/scout-queue-windows-lookback.ts";
 import {
   installScoutWorkspace,
@@ -102,7 +103,7 @@ function warningStateStore(
   bucket: string;
 } {
   return {
-    client: new S3Client({ endpoint, region, forcePathStyle: true }),
+    client: createS3Client({ endpoint, region, forcePathStyle: true }),
     bucket: Bun.env["REPORT_RECEIPT_BUCKET"] ?? "llm-archive",
   };
 }

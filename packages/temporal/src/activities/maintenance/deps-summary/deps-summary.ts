@@ -2,13 +2,14 @@ import {
   GetObjectCommand,
   NoSuchKey,
   PutObjectCommand,
-  S3Client,
+  type S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { Context } from "@temporalio/activity";
 import { rm } from "node:fs/promises";
 import { simpleGit, type SimpleGit } from "simple-git";
 import { z } from "zod/v4";
+import { createSeaweedS3ClientFromEnv } from "@shepherdjerred/ops-clients/s3/client.ts";
 import {
   fetchDependencyReleaseNotes,
   synthesizeDependencyChanges,
@@ -74,27 +75,10 @@ export type DependencyCollectionResult = {
 
 type StateStore = { client: S3Client; bucket: string };
 
-function requiredEnv(name: string): string {
-  const value = Bun.env[name];
-  if (value === undefined || value === "") {
-    throw new Error(`${name} is required for dependency report state`);
-  }
-  return value;
-}
-
 function stateStore(): StateStore {
-  const accessKeyId = requiredEnv("AWS_ACCESS_KEY_ID");
-  const secretAccessKey = requiredEnv("AWS_SECRET_ACCESS_KEY");
-  const sessionToken = Bun.env["AWS_SESSION_TOKEN"];
   return {
-    client: new S3Client({
-      endpoint: requiredEnv("S3_ENDPOINT"),
-      region: Bun.env["S3_REGION"] ?? "us-east-1",
-      forcePathStyle: (Bun.env["S3_FORCE_PATH_STYLE"] ?? "true") === "true",
-      credentials:
-        sessionToken === undefined || sessionToken === ""
-          ? { accessKeyId, secretAccessKey }
-          : { accessKeyId, secretAccessKey, sessionToken },
+    client: createSeaweedS3ClientFromEnv(Bun.env, {
+      purpose: "dependency report state",
     }),
     bucket: Bun.env["REPORT_RECEIPT_BUCKET"] ?? "llm-archive",
   };

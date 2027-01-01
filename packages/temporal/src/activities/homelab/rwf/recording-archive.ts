@@ -7,9 +7,9 @@ import {
   NoSuchKey,
   NotFound,
   PutObjectCommand,
-  S3Client,
 } from "@aws-sdk/client-s3";
 import { rwfRecordingArchiveConfig } from "#config/rwf-recording-archive.ts";
+import { createS3Client } from "@shepherdjerred/ops-clients/s3/client.ts";
 import {
   decodeMarkers,
   encodeMarker,
@@ -267,7 +267,7 @@ function requiredEnv(name: string): string {
 /** The production store: an S3-compatible bucket (SeaweedFS in the homelab). */
 export function s3ArchiveStore(): ArchiveStore {
   const bucket = requiredEnv("RWF_ARCHIVE_S3_BUCKET");
-  const client = new S3Client({
+  const client = createS3Client({
     endpoint: requiredEnv("RWF_ARCHIVE_S3_ENDPOINT"),
     region: Bun.env["RWF_ARCHIVE_S3_REGION"] ?? "us-east-1",
     forcePathStyle: true,
