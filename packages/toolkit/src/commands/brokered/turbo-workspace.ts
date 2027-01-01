@@ -94,8 +94,10 @@ async function searchRootsForTurboPackage(
     if (isolatedNodeModules !== nodeModules) {
       roots.unshift(isolatedNodeModules);
     }
-  } catch {
-    // Ignore broken symlink and continue checking standard node_modules.
+  } catch (error) {
+    // A missing isolated package still permits the standard node_modules layout.
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
+      throw error;
   }
   return roots;
 }

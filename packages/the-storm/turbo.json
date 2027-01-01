@@ -7,6 +7,7 @@
     // the tool digest. Only the combined test suite needs both lint results.
     // The TS tools keep ^build for mc-harness and mc-build.
     "build": {
+      "env": ["VERIFY_GRADLE_SHA256"],
       "dependsOn": ["build:plugin", "build:client"],
       "inputs": ["package.json"],
       "outputs": []
