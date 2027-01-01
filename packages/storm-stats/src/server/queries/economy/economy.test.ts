@@ -181,7 +181,7 @@ test("wealth ranks named people who have played, and counts every crystal", asyn
     "Alice",
     "Bob",
   ]);
-  expect(body.players).toHaveLength(7);
+  expect(body.players).toHaveLength(10);
   expect(body.towns).toEqual([{ name: "Sampleton", crystals: 800 }]);
   expect(body.homes).toEqual({ town: 1, camp: 1, none: 28 });
 });

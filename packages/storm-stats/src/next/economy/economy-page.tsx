@@ -66,7 +66,7 @@ function TopNumbers({
       tiles.push({
         key: "chests",
         value: formatInt(market.chestShops),
-        label: "chest shops opened in 2026",
+        label: "chest shops opened since 2026",
       });
   }
   if (tiles.length === 0) return null;

@@ -8,7 +8,7 @@ import { playedSinceRecordsBegan } from "@shepherdjerred/storm-stats/server/next
 import { loadSkinHashLookup } from "@shepherdjerred/storm-stats/server/queries/skin-hashes.ts";
 import { parsePlayerHomeKind } from "@shepherdjerred/storm-stats/server/player-activity.ts";
 
-const PLAYERS_LISTED = 7;
+const PLAYERS_LISTED = 10;
 const TOP_TEN = 10;
 const RICHEST_GROUP = 30;
 const TOWNS_LISTED = 10;
