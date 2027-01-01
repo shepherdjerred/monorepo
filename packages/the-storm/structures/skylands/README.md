@@ -39,9 +39,33 @@ how the piece is mounted:
 - Nothing that falls, burns or flows out on its own. Leaves are `persistent=true`.
 - Blocks must survive in a vanilla world: connected, supported, correct states.
 
+## Design rules
+
+These come from reviews of the first three structures.
+
+- **Route:** the main route crosses every important room. A stair never serves
+  two floors in a row without making the player cross the room between them.
+- **No shortcut to the reward:** the last room has no opening a glider can enter.
+- **Rails stop a walking player.** One horizontal chain is lower than a step, so
+  it does not. Fences, walls and bars must connect to each other.
+- **Rooms:** a room's job is obvious from its doorway. No two rooms in a structure
+  share floor, ceiling and lighting. Each has one large focal piece, one trace of
+  who was there, and deliberate empty space.
+- **Outside:** the main mass differs in brightness from the land behind it at 150
+  blocks. Every side has one feature and one change of depth. Save the brightest
+  block for the focal point. Sky shows between separate masses seen face-on.
+- **Shared mark:** every structure carries one round waxed copper porthole.
+- **Supports:** nothing hangs under a top slab or an upside-down stair.
+- **Ground:** grass and dirt below `y = 0` give way to the local ground, and small
+  plants are dropped where they could not grow. Keep the door side open.
+- **Light:** no floor or safe roof at block light 0. Use `light` blocks on roofs.
+
 ## Before committing
 
 Structures follow the repository's normal lint, type and format rules. Split a
 program into named helpers as you write it, and keep functions short. When you
 only tidy code, rebuild every seed and compare the `.sky` files: they must stay
 byte-identical, and moving an `rng` or `noise` call changes them.
+
+Run `bun scripts/tools/cap-ratchet.ts` from the repository root as well. It is
+stricter than lint: complexity 15, nesting depth 3, and 400 lines per file.
