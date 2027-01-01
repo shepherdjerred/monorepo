@@ -34,6 +34,7 @@ export const VERIFY_TASKS = [
   "check-yaml-lint",
   "check-css-lint",
   "check-js-lint",
+  "check-html-lint",
   "shellcheck",
   "shfmt",
   "check-shell-strict-mode",

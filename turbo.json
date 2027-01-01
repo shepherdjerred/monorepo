@@ -651,6 +651,19 @@
         "!**/node_modules/**"
       ]
     },
+    "//#check-html-lint": {
+      "inputs": [
+        "scripts/checks/html/**",
+        "scripts/checks/lib/file-content-check.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "**/*.{html,astro}",
+        "!sandbox/**",
+        "!packages/scout-for-lol/packages/data/patch-notes-archive/**",
+        "!**/node_modules/**"
+      ]
+    },
     // Selects shell by name and shebang over `git ls-files`, so like the other
     // tree scanners it never caches and hashes only its own files (see
     // //#check-language-coverage).

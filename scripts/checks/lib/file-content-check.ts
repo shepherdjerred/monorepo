@@ -54,10 +54,15 @@ export async function runCliFileCheck(
   return { exitCode: await proc.exited, stderr };
 }
 
+export type FileValidator = (
+  content: string,
+  filePath: string,
+) => Promise<string | undefined> | string | undefined;
+
 /** Run `validate` across `files` in parallel and return sorted failure messages. */
 export async function checkFileContents(
   files: readonly string[],
-  validate: (content: string) => string | undefined,
+  validate: FileValidator,
   rootDir = REPO_ROOT,
 ): Promise<FileCheckResult> {
   const failures: string[] = [];
@@ -65,7 +70,7 @@ export async function checkFileContents(
     files.map(async (file) => {
       const fullPath = path.isAbsolute(file) ? file : path.join(rootDir, file);
       const content = await Bun.file(fullPath).text();
-      const problem = validate(content);
+      const problem = await validate(content, file);
       if (problem !== undefined) {
         failures.push(`${file}: ${problem}`);
       }
@@ -80,7 +85,7 @@ export async function checkRepositoryFiles(options: {
   readonly name: string;
   readonly label: string;
   readonly isCandidate: (filePath: string) => boolean;
-  readonly validate: (content: string) => string | undefined;
+  readonly validate: FileValidator;
   readonly trackedFiles?: readonly string[] | undefined;
   readonly rootDir?: string | undefined;
 }): Promise<FileCheckResult> {
