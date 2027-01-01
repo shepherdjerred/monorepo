@@ -36,12 +36,11 @@ public final class RestoreCommands {
   }
 
   public void registerPermission() {
-    context
-        .plugin()
-        .getServer()
-        .getPluginManager()
-        .addPermission(
-            new Permission(PERMISSION, MailCopy.restorePermission(), PermissionDefault.OP));
+    var manager = context.plugin().getServer().getPluginManager();
+    if (manager.getPermission(PERMISSION) == null) {
+      manager.addPermission(
+          new Permission(PERMISSION, MailCopy.restorePermission(), PermissionDefault.OP));
+    }
   }
 
   public void register(CommandRegistrar commands) {
