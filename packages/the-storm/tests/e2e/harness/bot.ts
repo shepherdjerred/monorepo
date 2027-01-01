@@ -26,6 +26,7 @@ export async function connectBot(options: BotOptions): Promise<Bot> {
     hideErrors: true,
   });
   const timeoutMs = options.timeoutMs ?? 20_000;
+  separatePositionUpdates(bot);
   // Arrival messages may precede the spawn packet that resolves connectBot.
   if (options.onMessage !== undefined) bot.on("messagestr", options.onMessage);
   options.prepare?.(bot);
@@ -72,6 +73,27 @@ export async function connectBot(options: BotOptions): Promise<Bot> {
     bot.on("end", onEnd);
   });
   return bot;
+}
+
+/** Mineflayer's teleport replies run outside its physics tick. Paper 26.3
+ * rejects a second position update before the next client tick-end packet.
+ * Close the previous frame when the client sends two positions back to back.
+ */
+function separatePositionUpdates(bot: Bot): void {
+  const client = bot._client;
+  const write = client.write.bind(client);
+  let positionSent = false;
+  client.on("start_configuration", () => {
+    positionSent = false;
+  });
+  client.write = (name: string, packet: unknown) => {
+    if (name === "tick_end") positionSent = false;
+    if (name === "position" || name === "position_look") {
+      if (positionSent) write("tick_end", {});
+      positionSent = true;
+    }
+    write(name, packet);
+  };
 }
 
 export async function disconnectBot(bot: Bot): Promise<void> {

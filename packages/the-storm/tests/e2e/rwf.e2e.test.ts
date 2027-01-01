@@ -53,6 +53,7 @@ import {
 } from "./harness/rwf-match.ts";
 import { stormDataFile } from "./harness/storm-data.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
+import { newcomerSpawn } from "./harness/spawn.ts";
 
 /**
  * Red Warfare Search and Destroy on the real server, humans only (rwfbots is
@@ -196,11 +197,24 @@ async function startMatch(
   return teams;
 }
 
+async function returnPoint(bot: Bot): Promise<Vec3> {
+  // Starter kit delivery and the newcomer teleport both finish after login.
+  // Wait for both before the match snapshots the player's life outside SnD.
+  await waitUntil(`${bot.username} arrives with the starter kit`, () => {
+    const position = bot.entity.position;
+    return (
+      position.x === newcomerSpawn.x &&
+      position.z === newcomerSpawn.z &&
+      count(bot, "iron_sword") === 1
+    );
+  });
+  return bot.entity.position.clone();
+}
+
 /** Back where they stood, with what they held, and nothing of the match. */
 function expectRestored(bot: Bot, home: Vec3): void {
   expect(count(bot, "diamond")).toBe(3);
   expect(count(bot, "blaze_powder")).toBe(0);
-  // First-join supplies now include one iron sword; the RWF kit is removed.
   expect(count(bot, "iron_sword")).toBe(1);
   expect(armor(bot)).toEqual([undefined, undefined, undefined, undefined]);
   expect(bot.entity.position.distanceTo(home)).toBeLessThan(1);
@@ -594,8 +608,8 @@ describe("Search and Destroy with humans only", () => {
       const b = human(secondBot);
       await giveDiamonds(rcon, bot);
       await giveDiamonds(rcon, secondBot);
-      const home = bot.entity.position.clone();
-      const homeB = secondBot.entity.position.clone();
+      const home = await returnPoint(bot);
+      const homeB = await returnPoint(secondBot);
       const shown = screen(bot);
 
       await join(a);
@@ -702,8 +716,8 @@ describe("Search and Destroy with humans only", () => {
       await waitForLobby(rcon);
       const a = human(bot);
       const b = human(secondBot);
-      const home = bot.entity.position.clone();
-      const homeB = secondBot.entity.position.clone();
+      const home = await returnPoint(bot);
+      const homeB = await returnPoint(secondBot);
       const [teamA, teamB] = await startMatch(rcon, a, b);
       const live = await status(rcon);
       expect(live.phase).toBe("Live");
@@ -903,7 +917,7 @@ describe("Search and Destroy without enough humans", () => {
       try {
         const first = human(online);
         await giveDiamonds(rcon, online);
-        const home = online.entity.position.clone();
+        const home = await returnPoint(online);
         await join(first);
         await first.log.until(/The game will begin in /u);
         // With rwfbots off nobody fills the other team: standings decide the
@@ -1004,8 +1018,8 @@ describe("Watching Search and Destroy", () => {
       const player = human(secondBot);
       await giveDiamonds(rcon, bot);
       await giveDiamonds(rcon, secondBot);
-      const home = bot.entity.position.clone();
-      const homeB = secondBot.entity.position.clone();
+      const home = await returnPoint(bot);
+      const homeB = await returnPoint(secondBot);
 
       bot.chat("/snd spectate");
       await watcher.log.until(/You are watching Search and Destroy\./u);
@@ -1119,8 +1133,8 @@ describe("Healing in Search and Destroy", () => {
       await waitForLobby(rcon);
       const a = human(bot);
       const b = human(secondBot);
-      const home = bot.entity.position.clone();
-      const homeB = secondBot.entity.position.clone();
+      const home = await returnPoint(bot);
+      const homeB = await returnPoint(secondBot);
       const [teamA, teamB] = await startMatch(rcon, a, b);
       await expectKitted(rcon, bot);
       // Regeneration is paused so every health change is the food's own.
