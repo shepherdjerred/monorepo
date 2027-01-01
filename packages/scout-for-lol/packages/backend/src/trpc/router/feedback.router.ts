@@ -25,7 +25,7 @@ import {
 } from "#src/support/screenshots.ts";
 import { wakeSupportJobs } from "#src/support/jobs.ts";
 import {
-  scoutSupportIntakeMode,
+  requireScoutSupportIntake,
   scoutSupportHistoryMode,
   submitScoutSupportMessage,
 } from "#src/support/intake.ts";
@@ -205,14 +205,14 @@ export const feedbackRouter = router({
           code: "PRECONDITION_FAILED",
           message: "Screenshot uploads are not available yet.",
         });
-      if ((await scoutSupportIntakeMode()) === "central")
+      if ((await requireScoutSupportIntake()) === "central")
         return await uploadCentralScreenshot(ctx.user.discordId, input);
       return await uploadScreenshot(ctx.user.discordId, input);
     }),
   retryScreenshot: discordMutationProcedure
     .input(z.object({ id: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
-      if ((await scoutSupportIntakeMode()) === "central")
+      if ((await requireScoutSupportIntake()) === "central")
         return await retryCentralScreenshot(ctx.user.discordId, input.id);
       const file = await prisma.supportAttachment.findFirst({
         where: {
@@ -248,7 +248,7 @@ export const feedbackRouter = router({
   removeScreenshot: discordMutationProcedure
     .input(z.object({ id: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
-      if ((await scoutSupportIntakeMode()) === "central")
+      if ((await requireScoutSupportIntake()) === "central")
         return await removeCentralScreenshot(ctx.user.discordId, input.id);
       const result = await prisma.$transaction(async (tx) => {
         await lockSupportSender(tx, ctx.user.discordId);

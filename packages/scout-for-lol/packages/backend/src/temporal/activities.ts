@@ -1,3 +1,4 @@
+import { resolveEnvironment } from "#src/configuration.ts";
 import { PermanentImportError } from "#src/league/initial-history/errors.ts";
 import { createScoutBackgroundActivities } from "#src/temporal/background-activities.ts";
 import { runBackgroundJobByKind } from "#src/temporal/background-jobs.ts";
@@ -14,7 +15,6 @@ import {
 } from "./activity-runtime.ts";
 import type { ScoutTemporalActivityGroups } from "./connected-runtime.ts";
 async function drainScoutSupportJobs(): Promise<void> {
-  const { drainSupportJobs } = await import("#src/support/jobs.ts");
   const { collectUnsentExploreAttachments } =
     await import("#src/explore/attachments/cleanup.ts");
   const { drainExploreAttachmentDeletions } =
@@ -23,7 +23,10 @@ async function drainScoutSupportJobs(): Promise<void> {
   const { cancellationSignal } = Context.current();
   await collectUnsentExploreAttachments(prisma);
   await drainExploreAttachmentDeletions(prisma, cancellationSignal);
-  await drainSupportJobs();
+  if (resolveEnvironment() === "dev") {
+    const { drainSupportJobs } = await import("#src/support/jobs.ts");
+    await drainSupportJobs();
+  }
 
   const { scoutLegacySupportFrozen } =
     await import("#src/support/sender-throttle.ts");

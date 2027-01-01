@@ -183,7 +183,44 @@ test("central intake waits for Support readiness and the legacy writer fence", a
   }
 });
 
-test("the default still records feedback through the legacy inbox", async () => {
+test.each(["beta", "prod"] as const)(
+  "disabled hosted intake pauses new submissions on %s and keeps frozen history central",
+  async (stage) => {
+    vi.stubEnv("ENVIRONMENT", stage);
+    addFlagOverride(intakeFlag, false, {});
+    const upstream = vi.fn();
+    vi.stubGlobal("fetch", upstream);
+    const input = {
+      ...baseMessage,
+      source: "WEB" as const,
+      submissionId: retryId,
+    };
+    await expect(scoutSupportIntakeMode()).resolves.toBe("paused");
+    await expect(scoutSupportHistoryMode(db)).rejects.toMatchObject({
+      code: "SERVICE_UNAVAILABLE",
+    });
+    await db.$queryRaw`SELECT scout_set_legacy_support_write_freeze(TRUE)`;
+    try {
+      await expect(scoutSupportHistoryMode(db)).resolves.toBe("central");
+      await expect(
+        submitScoutSupportMessage(input, { db }),
+      ).rejects.toMatchObject({
+        code: "SERVICE_UNAVAILABLE",
+        message: "Scout Support intake is paused. Please try again later.",
+      });
+      await expect(
+        submitScoutSupportMessage(input, { db, mode: "legacy" }),
+      ).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+      expect(upstream).not.toHaveBeenCalled();
+      expect(await db.feedback.count()).toBe(0);
+      expect(await db.supportJob.count()).toBe(0);
+    } finally {
+      await db.$queryRaw`SELECT scout_set_legacy_support_write_freeze(FALSE)`;
+    }
+  },
+);
+
+test("standalone development still records feedback through the local inbox", async () => {
   const result = await submitScoutSupportMessage(
     {
       ...baseMessage,

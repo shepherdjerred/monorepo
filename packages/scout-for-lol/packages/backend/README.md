@@ -149,11 +149,13 @@ legacy report-action delivered/opened/submitted counts; delivery is not an
 impression. Analytics never carry support text, attachment URLs, or screenshot
 bytes.
 
-`scout_support_central_intake_enabled` selects the first-party Support writer
-for signed-in web submissions, private modals, and bot DMs. It defaults to the
-legacy inbox. Central intake requires the legacy database fence to be frozen,
-the workload's stage-scoped `SCOUT_SUPPORT_INTAKE_TOKEN`, and an available
-Support intake status. Scout sends the client's stable submission ID and the
+`scout_support_central_intake_enabled` enables signed-in web submissions,
+private modals, and bot DMs through first-party Support. Turning it off pauses
+hosted intake. Requester history and erasure remain on Support once the legacy
+database fence is frozen. Central intake requires that fence, the workload's
+stage-scoped `SCOUT_SUPPORT_INTAKE_TOKEN`, and an available Support intake
+status. The standalone development runtime still supports the local inbox.
+Scout sends the client's stable submission ID and the
 verified Discord requester to Support. Support owns replay, mute and sender
 limits. It also owns screenshot drafts and authorizes private image reads.
 Scout keeps the bytes in its existing stage-specific bucket. Its activity worker
