@@ -40,6 +40,10 @@ import {
   requireCreationEnabled,
   type CreationConfirmer,
 } from "#src/explore/creation/confirm.ts";
+import {
+  creationIntentFacts,
+  loadPreparedEntrants,
+} from "#src/explore/creation/facts.ts";
 import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { assertChannelInGuild } from "#src/trpc/guild-guard.ts";
 import { resolveGuildPermissions } from "#src/trpc/guild-permission.ts";
@@ -207,6 +211,10 @@ const creationIntentStatus = discordProcedure
       guildId: loaded.guildId,
       expiresAt: intent.expiresAt.toISOString(),
       editable: editableIntentFields(loaded.payload),
+      facts: creationIntentFacts(
+        loaded.payload,
+        await loadPreparedEntrants(loaded.guildId, loaded.payload),
+      ),
       result:
         intent.resultJson === null
           ? null

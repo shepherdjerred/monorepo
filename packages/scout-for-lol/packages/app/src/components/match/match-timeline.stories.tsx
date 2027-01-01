@@ -21,11 +21,13 @@ type Coverage =
   RouterOutputs["consumerMatch"]["detail"]["timeline"]["coverage"];
 type TimelineEvent = RouterOutputs["consumerMatch"]["events"]["rows"][number];
 type TimelineFrame = RouterOutputs["consumerMatch"]["frames"]["rows"][number];
-type ChartPoint =
-  RouterOutputs["consumerMatch"]["chartSeries"]["points"][number];
 
 const PLAYER_ID = 42;
 const MATCH_ID = RiotMatchIdSchema.parse("NA1_4912837465");
+
+const PLAYERS = "Aatrox,Vi,Ahri,Jinx,Thresh,Wukong,Lee Sin,Azir,Ezreal,Nautilus"
+  .split(",")
+  .map((name, index) => ({ id: index + 1, name }));
 
 const COVERAGE: Coverage = {
   coverage_state: "complete",
@@ -90,6 +92,16 @@ const KEY_EVENTS: TimelineEvent[] = [
     bounty: 400,
     position_x: 7412,
     position_y: 7980,
+  }),
+  emptyEvent({
+    event_id: "evt-item",
+    frame_index: 6,
+    event_index: 4,
+    frame_timestamp_ms: 360_000,
+    event_timestamp_ms: 372_410,
+    event_type: "ITEM_PURCHASED",
+    participant_id: 4,
+    item_id: 3031,
   }),
   emptyEvent({
     event_id: "evt-infernal",
@@ -233,18 +245,6 @@ const FRAMES: TimelineFrame[] = [
   }),
 ];
 
-const CHART_POINTS: ChartPoint[] = [0, 5, 10, 15, 20, 25, 30, 34].map(
-  (minute) => ({
-    timestampMs: minute * 60_000,
-    teamGold: [
-      { teamId: 100, gold: 2500 + minute * 1900 },
-      { teamId: 200, gold: 2500 + minute * 1620 },
-    ],
-    selectedGold: 500 + minute * 410,
-    selectedXp: 140 + minute * 620,
-  }),
-);
-
 const seedTimeline: StorySeed = (trpc, queryClient) => {
   const input = { playerId: PLAYER_ID, matchId: MATCH_ID };
   queryClient.setQueryData(
@@ -260,10 +260,6 @@ const seedTimeline: StorySeed = (trpc, queryClient) => {
       nextCursor: null,
       rows: FRAMES,
     },
-  );
-  queryClient.setQueryData(
-    trpc.consumerMatch.chartSeries.queryOptions(input).queryKey,
-    { goldLead: null, points: CHART_POINTS },
   );
 };
 
@@ -298,12 +294,20 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** For the stories that draw one piece of the timeline themselves. */
+const PIECE_ARGS: Story["args"] = {
+  source: { kind: "explore" },
+  matchId: MATCH_ID,
+  coverage: null,
+  players: [],
+};
+
 export const Retained: Story = {
   args: {
     source: { kind: "consumer", playerId: PLAYER_ID },
     matchId: MATCH_ID,
     coverage: COVERAGE,
-    participantIds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    players: PLAYERS,
   },
   parameters: { seedQueries: [seedTimeline] },
 };
@@ -313,7 +317,7 @@ export const NotCaptured: Story = {
     source: { kind: "consumer", playerId: PLAYER_ID },
     matchId: MATCH_ID,
     coverage: null,
-    participantIds: [],
+    players: [],
   },
 };
 
@@ -322,20 +326,16 @@ export const Loading: Story = {
     source: { kind: "consumer", playerId: PLAYER_ID },
     matchId: MATCH_ID,
     coverage: COVERAGE,
-    participantIds: [1, 2, 3, 4, 5],
+    players: PLAYERS,
   },
 };
 
 export const FrameTable: Story = {
-  args: {
-    source: { kind: "explore" },
-    matchId: MATCH_ID,
-    coverage: null,
-    participantIds: [],
-  },
+  args: PIECE_ARGS,
   render: () => (
     <TimelineFrameTable
       rows={FRAMES}
+      players={PLAYERS}
       error={false}
       pending={false}
       page={0}
@@ -347,15 +347,11 @@ export const FrameTable: Story = {
 };
 
 export const FrameTableError: Story = {
-  args: {
-    source: { kind: "explore" },
-    matchId: MATCH_ID,
-    coverage: null,
-    participantIds: [],
-  },
+  args: PIECE_ARGS,
   render: () => (
     <TimelineFrameTable
       rows={[]}
+      players={[]}
       error
       pending={false}
       page={0}
@@ -367,12 +363,7 @@ export const FrameTableError: Story = {
 };
 
 export const Pagination: Story = {
-  args: {
-    source: { kind: "explore" },
-    matchId: MATCH_ID,
-    coverage: null,
-    participantIds: [],
-  },
+  args: PIECE_ARGS,
   render: () => (
     <div className="space-y-6">
       <TimelinePagination
@@ -401,11 +392,6 @@ export const Pagination: Story = {
 };
 
 export const ChampionPicker: Story = {
-  args: {
-    source: { kind: "explore" },
-    matchId: MATCH_ID,
-    coverage: null,
-    participantIds: [],
-  },
+  args: PIECE_ARGS,
   render: () => <ChampionComboboxExample />,
 };

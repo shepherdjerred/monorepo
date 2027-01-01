@@ -17,7 +17,7 @@ function card(size: "S" | "M" | "L") {
       matchId,
       gameCreationMs: 1_788_627_280_000,
       gameDurationSeconds: 1728,
-      queue: "Ranked Solo",
+      queue: "solo",
       queueId: 420,
       gameMode: "CLASSIC",
       gameType: "MATCHED_GAME",
@@ -87,6 +87,8 @@ describe("ExploreMatchCards", () => {
       </MemoryRouter>,
     );
     expect(markup).toContain("91 – 88");
+    expect(markup).toContain("Blue team · Victory");
+    expect(markup).toContain("Summoner’s Rift");
     expect(markup).toContain("Patch 16.17.1");
     expect(markup).toContain("Blue#NA1");
     expect(markup).toContain("View match details");

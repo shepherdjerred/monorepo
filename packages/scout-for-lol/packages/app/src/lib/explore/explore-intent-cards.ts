@@ -176,75 +176,58 @@ export function createdEntityLink(created: CreatedEntity): {
   }
 }
 
-const CREATION_CONFIRM_LABEL: Record<CreationIntentKind, string> = {
-  report: "Create this report",
-  subscription: "Track this player",
-  competition: "Start this competition",
-  report_update: "Update this report",
-  subscription_update: "Update player feeds",
+type CreationWords = {
+  readonly confirm: string;
+  readonly confirming: string;
+  readonly waiting: string;
+  readonly done: string;
 };
 
-const CREATION_CREATED_HEADING: Record<CreationIntentKind, string> = {
-  report: "Report created",
-  subscription: "Player tracked",
-  competition: "Competition created",
-  report_update: "Report updated",
-  subscription_update: "Feeds updated",
+const CREATED = { waiting: "Not created", done: "Created" };
+const UPDATE_WORDS: CreationWords = {
+  confirm: "Update it",
+  confirming: "Updating…",
+  waiting: "Not updated",
+  done: "Updated",
 };
 
-const CREATION_FAILED_HEADING: Record<CreationIntentKind, string> = {
-  report: "Report was not created",
-  subscription: "Player was not tracked",
-  competition: "Competition was not created",
-  report_update: "Report was not updated",
-  subscription_update: "Feeds were not updated",
+/** What confirming each kind is called, before, during and after. */
+export const CREATION_WORDS: Record<CreationIntentKind, CreationWords> = {
+  report: { ...CREATED, confirm: "Create it", confirming: "Creating…" },
+  subscription: {
+    confirm: "Track them",
+    confirming: "Adding…",
+    waiting: "Not tracked",
+    done: "Tracked",
+  },
+  competition: {
+    confirm: "Start it",
+    confirming: "Starting…",
+    waiting: "Not started",
+    done: "Created",
+  },
+  report_update: UPDATE_WORDS,
+  subscription_update: UPDATE_WORDS,
 };
 
-/**
- * The fine print under a creation card, which must agree with its state.
- *
- * It once said "Nothing has been created yet" on every card, confirmed ones
- * included, so a person who had just created a report read that it did not
- * exist.
- */
-export function creationCardNote(
-  state: ConfirmationCardState,
-  kind?: CreationIntentKind,
-): string | null {
-  const isUpdate = kind === "report_update" || kind === "subscription_update";
-  switch (state) {
-    case "pending":
-    case "confirming":
-      return isUpdate
-        ? "Nothing has been changed yet. Scout checks your permissions again when you confirm."
-        : "Nothing has been created yet. Scout checks your permissions again when you confirm.";
-    case "expired":
-      return isUpdate
-        ? "Nothing was changed. Ask Scout to prepare it again."
-        : "Nothing was created. Ask Scout to prepare it again.";
-    case "failed":
-      return isUpdate ? "Nothing was changed." : "Nothing was created.";
-    case "confirmed":
-      return null;
-  }
-}
-
-export function creationCardHeading(
+/** Where a prepared creation stands, in the fewest words. */
+export function creationStatus(
   kind: CreationIntentKind,
   state: ConfirmationCardState,
 ): string {
-  switch (state) {
-    case "confirmed":
-      return CREATION_CREATED_HEADING[kind];
-    case "failed":
-      return CREATION_FAILED_HEADING[kind];
-    case "expired":
-      return "This confirmation expired";
-    case "pending":
-    case "confirming":
-      return CREATION_CONFIRM_LABEL[kind];
-  }
+  const words = CREATION_WORDS[kind];
+  if (state === "confirmed") return words.done;
+  return state === "expired" ? `Expired · ${words.waiting}` : words.waiting;
 }
+
+/** What a card is called until its facts arrive. */
+export const CREATION_NAME: Record<CreationIntentKind, string> = {
+  report: "New report",
+  subscription: "New player",
+  competition: "New competition",
+  report_update: "Report changes",
+  subscription_update: "Player feeds",
+};
 
 const CREATION_CONFIRMED_EVENT: Record<
   CreationIntentKind,

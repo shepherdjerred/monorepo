@@ -4,20 +4,13 @@ import {
   ExploreTraceEntrySchema,
   type ExploreTraceEntry,
 } from "@scout-for-lol/data";
-import type {
-  CreationConfirmationOutcome,
-  IntentConfirmationOutcome,
-} from "#src/lib/intent-confirmation.ts";
+import type { CreationConfirmationOutcome } from "#src/lib/intent-confirmation.ts";
 import type {
   CreationIntentCardData,
   DareDraftCardData,
   DareIntentCardData,
 } from "#src/lib/explore/explore-intent-cards.ts";
 import { ExploreIntentCards } from "./explore-intent-cards.tsx";
-import {
-  ConfirmationOutcomeMessage,
-  ExploreConfirmationCard,
-} from "./explore-confirmation-card.tsx";
 import { CreationConfirmationView } from "./explore-creation-intent-card.tsx";
 import {
   ExploreDareDraftCard,
@@ -104,13 +97,6 @@ const REFUSED_OUTCOME: CreationConfirmationOutcome = {
   status: "failed",
   message: "This server already has the maximum number of scheduled reports.",
   reason: "limit_reached",
-};
-
-const FUNDED_OUTCOME: IntentConfirmationOutcome = {
-  status: "confirmed",
-  message: "funded",
-  retryable: false,
-  deliveryWarning: null,
 };
 
 function trace(entries: readonly unknown[]): ExploreTraceEntry[] {
@@ -215,27 +201,6 @@ export const ConfirmationShellStates: Story = {
         errorMessage={null}
         onConfirm={noop}
       />
-      <ExploreConfirmationCard
-        state="confirming"
-        heading="Confirm fund"
-        expiresInMs={2 * 60_000 + 14_000}
-      >
-        <p className="text-sm text-scout-subtle">Dare #42, revision 3.</p>
-      </ExploreConfirmationCard>
-      <ExploreConfirmationCard
-        state="confirmed"
-        heading="Action confirmed"
-        expiresInMs={0}
-        footer={
-          <ConfirmationOutcomeMessage
-            status={FUNDED_OUTCOME.status}
-            message={FUNDED_OUTCOME.message}
-            capitalize
-          />
-        }
-      >
-        <p className="text-sm text-scout-subtle">Dare #42, revision 3.</p>
-      </ExploreConfirmationCard>
     </div>
   ),
 };

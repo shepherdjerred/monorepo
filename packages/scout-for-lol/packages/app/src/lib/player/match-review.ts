@@ -35,6 +35,11 @@ export function matchMapLabel(mapId: number): string {
         : "";
 }
 
+/** "28m 48s". */
+export function matchLength(seconds: number): string {
+  return `${Math.floor(seconds / 60).toString()}m ${(seconds % 60).toString()}s`;
+}
+
 /** Match-header facts; a record that states no time or patch says so. */
 export function matchFacts(match: {
   gameCreationMs: number | null;

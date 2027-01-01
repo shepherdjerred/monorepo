@@ -4,7 +4,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@scout-for-lol/design-system/components/card";
-import { formatPosition } from "#src/components/player/player-profile-sections.tsx";
+import { formatPosition } from "#src/lib/player/position.ts";
 
 type Form = {
   games: number;

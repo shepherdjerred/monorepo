@@ -790,6 +790,12 @@ describe("explore.confirmCreationIntent — single use", () => {
   });
 });
 
+async function statusOf(payload: ConfirmationIntentPayload) {
+  return await caller().explore.creationIntentStatus({
+    intentId: await mintIntent(payload),
+  });
+}
+
 describe("explore.creationIntentStatus", () => {
   test("reports pending, then consumed with the stored outcome", async () => {
     await grant({ resource: "reports", action: "create" });
@@ -865,6 +871,78 @@ describe("explore.creationIntentStatus", () => {
       channelId: CHANNEL,
       includeAllTrackedPlayers: true,
     });
+  });
+
+  test("describes each prepared creation, without internal identifiers", async () => {
+    const competition = await statusOf(competitionPayload());
+    expect(competition.facts).toMatchObject({
+      kind: "competition",
+      criteria: { type: "MOST_GAMES_PLAYED", queues: ["flex"] },
+      visibility: "INVITE_ONLY",
+      players: { names: [], missing: 0 },
+      standings: null,
+    });
+
+    const subscription = await statusOf(subscriptionPayload("facts"));
+    expect(subscription.facts).toEqual({
+      kind: "subscription",
+      alias: "Prepared",
+      riotId: "Prepared#NA1",
+      region: "AMERICA_NORTH",
+      joinsExistingPlayer: null,
+      queues: [],
+    });
+    expect(JSON.stringify(subscription)).not.toContain(testPuuid("facts"));
+
+    const report = await statusOf(reportPayload());
+    expect(report.facts).toMatchObject({ kind: "report", isEnabled: true });
+    expect(JSON.stringify(report)).not.toContain(QUERY_TEXT);
+  });
+
+  test("names who would be in it, and never a player of another server", async () => {
+    const now = new Date();
+    const track = async (alias: string, serverId: DiscordGuildId) =>
+      await db.player.create({
+        data: {
+          alias,
+          serverId,
+          creatorDiscordId: ACTOR,
+          createdTime: now,
+          updatedTime: now,
+        },
+      });
+    const first = await track("RiverQuartz", GUILD);
+    const second = await track("TidalWren", GUILD);
+    const elsewhere = await track("Elsewhere", OTHER_GUILD);
+    const deleted = await track("Oakheart", GUILD);
+    await db.player.delete({ where: { id: deleted.id } });
+
+    const status = await statusOf(
+      ConfirmationIntentPayloadSchema.parse({
+        ...competitionPayload(),
+        initialPlayerIds: [second.id, first.id, elsewhere.id, deleted.id],
+      }),
+    );
+
+    // Stored order. The other server's player reads as the deleted one does.
+    expect(status.facts).toMatchObject({
+      players: { names: ["TidalWren", "RiverQuartz"], missing: 2 },
+    });
+    expect(JSON.stringify(status)).not.toContain("Elsewhere");
+    expect(JSON.stringify(status)).not.toContain("initialPlayerIds");
+  });
+
+  test("tells nobody else what was prepared, in the server or out of it", async () => {
+    const intentId = await mintIntent(competitionPayload());
+    await expect(
+      caller(STRANGER).explore.creationIntentStatus({ intentId }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    // The owner loses sight of it too once they leave the server.
+    trpc.setMembership([{ guildId: OTHER_GUILD, asAdmin: false }]);
+    await expect(
+      caller().explore.creationIntentStatus({ intentId }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
 

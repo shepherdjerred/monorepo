@@ -1,4 +1,5 @@
 import { getChampionImageUrl } from "@scout-for-lol/data";
+import { PILL_SELECT } from "#src/components/friendly-classes.ts";
 import type { NumberedMatchTeam } from "./match-scoreboard.tsx";
 import {
   matchClock,
@@ -18,7 +19,7 @@ export function ComparePlayer(props: {
       <span>Compare player</span>
       <select
         name="comparePlayer"
-        className="w-full rounded border bg-background p-2"
+        className={`w-full ${PILL_SELECT}`}
         value={props.selectedId ?? ""}
         onChange={(event) => {
           props.onSelect(Number(event.target.value));
@@ -71,13 +72,15 @@ export function GoldChart(props: {
     )
     .join(" ");
   return (
-    <div className="rounded-lg border p-3">
+    <div className="rounded-3xl bg-scout-surface p-4">
       <div className="flex justify-between text-xs text-scout-subtle">
         <span>Blue advantage</span>
         <span>{scale.toLocaleString()} gold</span>
       </div>
       <svg
         viewBox="0 0 1000 180"
+        // Fills the panel, so the marker lines up with the slider under it.
+        preserveAspectRatio="none"
         className="h-40 w-full"
         role="img"
         aria-label="Gold advantage over time. Values are available below and with the match time slider."
@@ -89,12 +92,14 @@ export function GoldChart(props: {
           y2="90"
           stroke="currentColor"
           opacity="0.3"
+          vectorEffect="non-scaling-stroke"
         />
         <path
           d={path}
           fill="none"
           stroke="var(--scout-color-text)"
-          strokeWidth="3"
+          strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
         />
         <line
           x1={Math.min(props.time / maxTime, 1) * 1000}
@@ -103,6 +108,7 @@ export function GoldChart(props: {
           y2="180"
           stroke="var(--scout-color-text)"
           strokeDasharray="5 5"
+          vectorEffect="non-scaling-stroke"
         />
       </svg>
       <div className="flex justify-between text-xs text-scout-subtle">

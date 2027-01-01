@@ -5,11 +5,7 @@ import {
   championNameToDisplayName,
 } from "@scout-for-lol/data";
 import { Badge } from "@scout-for-lol/design-system/components/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-} from "@scout-for-lol/design-system/components/card";
+import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import {
   ChampionPortrait,
   ItemIcon,
@@ -48,7 +44,7 @@ function RuneImage(props: {
         role="img"
         aria-label={label}
         title={label}
-        className="inline-flex min-h-7 min-w-12 items-center justify-center rounded border border-amber-500/60 bg-scout-surface px-1 text-center text-[9px] leading-tight text-scout-ink"
+        className="inline-flex min-h-7 min-w-12 items-center justify-center rounded border border-scout-border bg-scout-surface px-1 text-center text-[9px] leading-tight text-scout-ink"
       >
         ID {props.id.toString()}
       </span>
@@ -72,9 +68,7 @@ function FinalBuild(props: { card: ExploreLoadoutCard; compact?: boolean }) {
     <section className={compact ? "space-y-1" : "space-y-2"}>
       <h4
         className={
-          compact
-            ? "sr-only"
-            : "text-xs font-semibold uppercase tracking-wide text-scout-subtle"
+          compact ? "sr-only" : "text-sm font-semibold text-scout-subtle"
         }
       >
         Final build
@@ -108,7 +102,7 @@ function FinalBuild(props: { card: ExploreLoadoutCard; compact?: boolean }) {
                 />
               ) : item.name === null ? (
                 <span
-                  className={`${iconSize} flex items-center justify-center rounded border border-amber-500/60 bg-scout-surface px-0.5 text-center text-[8px] leading-tight text-scout-ink`}
+                  className={`${iconSize} flex items-center justify-center rounded border border-scout-border bg-scout-surface px-0.5 text-center text-[8px] leading-tight text-scout-ink`}
                   aria-label={`Unknown item ID ${item.itemId.toString()}`}
                 >
                   ID {item.itemId.toString()}
@@ -138,9 +132,7 @@ function Spells(props: { card: ExploreLoadoutCard; compact?: boolean }) {
     <section className={compact ? "space-y-1" : "space-y-2"}>
       <h4
         className={
-          compact
-            ? "sr-only"
-            : "text-xs font-semibold uppercase tracking-wide text-scout-subtle"
+          compact ? "sr-only" : "text-sm font-semibold text-scout-subtle"
         }
       >
         Summoner spells
@@ -173,9 +165,7 @@ function RunePage(props: { card: ExploreLoadoutCard }) {
   const { runePage } = props.card;
   return (
     <section className="space-y-2" aria-label="Rune page">
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-scout-subtle">
-        Rune page
-      </h4>
+      <h4 className="text-sm font-semibold text-scout-subtle">Rune page</h4>
       <div className="flex flex-wrap items-center gap-2">
         {runePage.primaryTree !== null && (
           <RuneImage
@@ -193,7 +183,7 @@ function RunePage(props: { card: ExploreLoadoutCard }) {
             assetKey={runePage.keystone.assetKey}
             name={runePage.keystone.name}
             known={runePage.keystone.known}
-            className="size-9 rounded-full border border-amber-400/70"
+            className="size-9 rounded-full border border-scout-border"
           />
         )}
         {runePage.primaryRunes.map((rune) => (
@@ -227,13 +217,6 @@ function RunePage(props: { card: ExploreLoadoutCard }) {
           />
         ))}
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {runePage.shards.map((shard) => (
-          <Badge key={shard.slot} variant="outline" className="text-[10px]">
-            {shard.slot}: {shard.id ?? "not recorded"}
-          </Badge>
-        ))}
-      </div>
     </section>
   );
 }
@@ -242,9 +225,7 @@ function BuildPath(props: { card: ExploreLoadoutCard }) {
   if (!props.card.buildPathRecorded) {
     return (
       <section className="space-y-2" aria-label="Build path">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-scout-subtle">
-          Build path
-        </h4>
+        <h4 className="text-sm font-semibold text-scout-subtle">Build path</h4>
         <p className="text-xs text-scout-subtle">
           Timeline data is not recorded for this match. The row above is the
           final inventory.
@@ -255,9 +236,7 @@ function BuildPath(props: { card: ExploreLoadoutCard }) {
   if (props.card.buildPath.length === 0) {
     return (
       <section className="space-y-2" aria-label="Build path">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-scout-subtle">
-          Build path
-        </h4>
+        <h4 className="text-sm font-semibold text-scout-subtle">Build path</h4>
         <p className="text-xs text-scout-subtle">
           No item purchases were recorded in the timeline.
         </p>
@@ -271,9 +250,7 @@ function BuildPath(props: { card: ExploreLoadoutCard }) {
   );
   return (
     <section className="space-y-2" aria-label="Build path">
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-scout-subtle">
-        Build path
-      </h4>
+      <h4 className="text-sm font-semibold text-scout-subtle">Build path</h4>
       {props.card.buildPathTruncated && (
         <p className="text-xs text-scout-subtle">
           Showing the most recent {EXPLORE_LOADOUT_BUILD_PATH_MAX_EVENTS}{" "}
@@ -295,7 +272,7 @@ function BuildPath(props: { card: ExploreLoadoutCard }) {
                 >
                   {event.name === null ? (
                     <span
-                      className={`size-7 flex items-center justify-center rounded border border-amber-500/60 bg-scout-surface px-0.5 text-center text-[8px] leading-tight text-scout-ink ${event.kind === "sold" ? "opacity-50" : ""}`}
+                      className={`size-7 flex items-center justify-center rounded border border-scout-border bg-scout-surface px-0.5 text-center text-[8px] leading-tight text-scout-ink ${event.kind === "sold" ? "opacity-50" : ""}`}
                       aria-label={`Unknown item ID ${event.itemId.toString()}`}
                     >
                       ID {event.itemId.toString()}
@@ -326,9 +303,7 @@ function SkillOrder(props: { card: ExploreLoadoutCard }) {
   if (props.card.skillOrder.length === 0) {
     return (
       <section className="space-y-2" aria-label="Skill order">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-scout-subtle">
-          Skill order
-        </h4>
+        <h4 className="text-sm font-semibold text-scout-subtle">Skill order</h4>
         <p className="text-xs text-scout-subtle">
           Skill order is not recorded in the available timeline.
         </p>
@@ -340,9 +315,7 @@ function SkillOrder(props: { card: ExploreLoadoutCard }) {
   );
   return (
     <section className="space-y-2" aria-label="Skill order">
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-scout-subtle">
-        Skill order
-      </h4>
+      <h4 className="text-sm font-semibold text-scout-subtle">Skill order</h4>
       <ol className="grid grid-cols-9 gap-1.5 sm:grid-cols-[repeat(18,minmax(0,1fr))]">
         {Array.from({ length: 18 }, (_, index) => {
           const level = index + 1;
@@ -377,32 +350,22 @@ function SkillOrder(props: { card: ExploreLoadoutCard }) {
 function ExploreLoadoutCardView({ card }: { card: ExploreLoadoutCard }) {
   const compact = card.size === "S";
   return (
-    <Card className="border-scout-border bg-scout-surface">
-      <CardHeader
-        className={compact ? "space-y-1 px-3 py-2" : "space-y-2 pb-3"}
-      >
-        <div className="flex items-center gap-3">
-          <ChampionPortrait
-            champion={card.championId}
-            alt={championNameToDisplayName(card.championName)}
-            optional
-            className={`${compact ? "size-8" : "size-10"} rounded-full border border-scout-border`}
-          />
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-medium text-scout-ink">
-              {championNameToDisplayName(card.championName)} loadout
-            </p>
-            <p
-              className={`${compact ? "text-[10px]" : "text-xs"} truncate text-scout-subtle`}
-            >
-              {card.matchId}
-            </p>
-          </div>
-          <Badge variant="outline">{card.size}</Badge>
+    <Panel className="neutral-lines space-y-4 !px-5 !py-5 sm:!px-6">
+      <div className="flex items-center gap-3">
+        <ChampionPortrait
+          champion={card.championId}
+          alt={championNameToDisplayName(card.championName)}
+          optional
+          className={`${compact ? "size-8" : "size-10"} rounded-full border border-scout-border`}
+        />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate font-display text-xl leading-tight font-bold">
+            {championNameToDisplayName(card.championName)} loadout
+          </h3>
         </div>
-      </CardHeader>
+      </div>
       {compact ? (
-        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 pb-3 pt-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <FinalBuild card={card} compact />
           <Spells card={card} compact />
           {card.runePage.keystone !== null && (
@@ -412,13 +375,13 @@ function ExploreLoadoutCardView({ card }: { card: ExploreLoadoutCard }) {
                 assetKey={card.runePage.keystone.assetKey}
                 name={card.runePage.keystone.name}
                 known={card.runePage.keystone.known}
-                className="size-7 rounded-full border border-amber-400/70"
+                className="size-7 rounded-full border border-scout-border"
               />
             </section>
           )}
-        </CardContent>
+        </div>
       ) : (
-        <CardContent className="space-y-4 pt-0">
+        <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
             <FinalBuild card={card} />
             <div className="grid gap-4 sm:grid-cols-2">
@@ -428,9 +391,9 @@ function ExploreLoadoutCardView({ card }: { card: ExploreLoadoutCard }) {
           </div>
           <BuildPath card={card} />
           <SkillOrder card={card} />
-        </CardContent>
+        </div>
       )}
-    </Card>
+    </Panel>
   );
 }
 

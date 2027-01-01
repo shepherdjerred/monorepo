@@ -1,15 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
-  ExploreMatchCardSchema,
   ExploreLoadoutCardSchema,
   ExploreTraceEntrySchema,
   ReportAiPreviewSummarySchema,
-  type ExploreMatchCard,
   type ExploreLoadoutCard,
   type ExploreTraceEntry,
   type ReportAiPreviewSummary,
   type VisualizationSnapshot,
-  type RiotMatchId,
   RiotMatchIdSchema,
 } from "@scout-for-lol/data";
 import {
@@ -18,6 +15,7 @@ import {
   winRateByPatchChart,
 } from "#src/lib/storybook/story-fixtures.ts";
 import { SingleRowResult } from "./explore-result.tsx";
+import { matchCard } from "./page/explore-match.fixture.ts";
 import { ExploreMatchCards } from "./explore-match-cards.tsx";
 import { ExploreLoadoutCards } from "./explore-loadout-cards.tsx";
 import { ExploreVisualResult } from "./explore-visual-result.tsx";
@@ -101,78 +99,6 @@ const LINE_CHART: VisualizationSnapshot = winRateByPatchChart({
     },
   ],
 });
-
-function matchCard(
-  size: "S" | "M" | "L",
-  matchId: RiotMatchId,
-): ExploreMatchCard {
-  return ExploreMatchCardSchema.parse({
-    size,
-    match: {
-      matchId,
-      gameCreationMs: 1_788_627_280_000,
-      gameDurationSeconds: 1728,
-      queue: "Ranked Solo",
-      queueId: 420,
-      gameMode: "CLASSIC",
-      gameType: "MATCHED_GAME",
-      gameVersion: "16.17.1",
-      mapId: 11,
-      teams: [
-        {
-          teamId: 100,
-          win: true,
-          kills: 41,
-          objectives: { turrets: 8, inhibitors: 1, barons: 1, dragons: 3 },
-          participants: [
-            {
-              participantId: 1,
-              riotId: { gameName: "Hide on bush", tagLine: "KR1" },
-              championId: 103,
-              championName: "Ahri",
-              position: "MIDDLE",
-              kills: 12,
-              deaths: 4,
-              assists: 10,
-              creepScore: 210,
-              goldEarned: 14_000,
-              visionScore: 22,
-              damageToChampions: 24_000,
-              killParticipation: 0.54,
-              damageShare: 0.31,
-              objectives: { turrets: 2, inhibitors: 0, barons: 0, dragons: 0 },
-            },
-          ],
-        },
-        {
-          teamId: 200,
-          win: false,
-          kills: 28,
-          objectives: { turrets: 3, inhibitors: 0, barons: 0, dragons: 1 },
-          participants: [
-            {
-              participantId: 6,
-              riotId: { gameName: "Chovy", tagLine: "KR2" },
-              championId: 157,
-              championName: "Yasuo",
-              position: "MIDDLE",
-              kills: 11,
-              deaths: 8,
-              assists: 8,
-              creepScore: 194,
-              goldEarned: 13_200,
-              visionScore: 18,
-              damageToChampions: 22_000,
-              killParticipation: 0.48,
-              damageShare: 0.27,
-              objectives: { turrets: 1, inhibitors: 0, barons: 0, dragons: 0 },
-            },
-          ],
-        },
-      ],
-    },
-  });
-}
 
 function loadoutCard(size: "S" | "L"): ExploreLoadoutCard {
   return ExploreLoadoutCardSchema.parse({

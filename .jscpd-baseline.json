@@ -832,10 +832,6 @@
       "clones": 1,
       "tokens": 65
     },
-    "packages/scout-for-lol/packages/app/src/components/explore/explore-match-cards.tsx|packages/scout-for-lol/packages/app/src/components/explore/explore-match-cards.tsx": {
-      "clones": 1,
-      "tokens": 69
-    },
     "packages/scout-for-lol/packages/app/src/components/match/match-review-timeline.tsx|packages/scout-for-lol/packages/app/src/components/match/match-review-timeline.tsx": {
       "clones": 1,
       "tokens": 66

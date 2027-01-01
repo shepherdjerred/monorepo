@@ -11,7 +11,7 @@ import {
   MatchScoreboards,
   RolePairedMatchScoreboard,
 } from "#src/components/match/match-scoreboard.tsx";
-import { retainedEventFields } from "#src/components/match/match-timeline.tsx";
+import { timelineEventFields } from "#src/components/match/timeline-event-fields.ts";
 import { FRAME_COLUMNS } from "#src/components/match/timeline-frame-table.tsx";
 import { ChampionPoolTable } from "#src/components/player/champion-pool-table.tsx";
 import {
@@ -194,18 +194,40 @@ describe("champion comparison and match timeline", () => {
     expect(html).toContain("/players/4?queue=solo");
   });
 
-  test("keeps unknown event fields and enumerates every frame field", () => {
-    expect(
-      retainedEventFields({
+  test("shows every recorded event field by name, and no ids", () => {
+    const fields = timelineEventFields(
+      {
         event_id: "event",
         event_type: "NEW_RIOT_EVENT",
         event_timestamp_ms: 100,
-        gold_gain: 42,
+        killer_id: 0,
+        victim_id: 8,
+        killer_team_id: 100,
+        item_id: 3031,
+        after_id: 0,
+        unfamiliar_id: 77,
+        gold_gain: 1042,
         monster_type: null,
-      }),
-    ).toContainEqual(["gold gain", "42"]);
+        tower_type: "OUTER_TURRET",
+      },
+      [{ id: 8, name: "Azir" }],
+    );
+    expect(fields).toEqual([
+      ["Killer", "Not a player"],
+      ["Victim", "Azir"],
+      ["Killer’s team", "Blue team"],
+      ["Item", "Infinity Edge"],
+      ["Gold gain", "1,042"],
+      ["Tower type", "Outer turret"],
+    ]);
+  });
+
+  test("lists every frame field except the ids", () => {
     expect(FRAME_COLUMNS).toContain("total_damage_done_to_champions");
-    expect(FRAME_COLUMNS).toHaveLength(28);
+    expect(FRAME_COLUMNS).toHaveLength(26);
+    expect(
+      FRAME_COLUMNS.filter((column) => /puuid|_id$/u.test(column)),
+    ).toEqual([]);
   });
 
   test("renders both team scoreboards and marks the launching player", () => {

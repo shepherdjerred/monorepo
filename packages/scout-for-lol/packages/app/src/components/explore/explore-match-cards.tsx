@@ -1,211 +1,185 @@
-import { Link } from "react-router";
+import type { ReactNode } from "react";
 import type {
   ExploreMatchCard,
   ExploreMatchSnapshot,
 } from "@scout-for-lol/data";
-import { Badge } from "@scout-for-lol/design-system/components/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-} from "@scout-for-lol/design-system/components/card";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { ChampionIcon } from "#src/components/match/champion-icon.tsx";
 import { MatchObjectivesSummary } from "#src/components/match/match-objectives-summary.tsx";
+import { queueName } from "#src/components/match-story/match-model.ts";
+import { useSpaLink } from "#src/hooks/use-spa-link.ts";
 import { formatRiotId } from "#src/lib/format/riot-id-format.ts";
-import { matchFacts } from "#src/lib/player/match-review.ts";
+import {
+  matchFacts,
+  matchLength,
+  matchMapLabel,
+  teamName,
+} from "#src/lib/player/match-review.ts";
 
-function duration(seconds: number): string {
-  return `${Math.floor(seconds / 60).toString()}m ${(seconds % 60).toString()}s`;
-}
+type Team = ExploreMatchSnapshot["teams"][number];
 
 function matchLabel(match: ExploreMatchSnapshot): string {
-  return match.queue ?? `Queue ${match.queueId.toString()}`;
+  return match.queue === null
+    ? `Queue ${match.queueId.toString()}`
+    : queueName(match.queue);
 }
 
-function teamScore(match: ExploreMatchSnapshot): string {
-  return match.teams.map((team) => team.kills.toLocaleString()).join(" – ");
-}
-
-function TeamChampions(props: {
-  team: ExploreMatchSnapshot["teams"][number];
-  decorative?: boolean | undefined;
-}) {
+function TeamChampions(props: { team: Team }) {
   return (
     <div
-      className="flex flex-wrap gap-1"
+      className="flex flex-wrap gap-1.5"
       // A plain div has no role that can carry a name; `group` is what lets the
       // label below be announced.
       role="group"
-      aria-label={`Team ${props.team.teamId.toString()} champions`}
+      aria-label={`${teamName(props.team.teamId)} champions`}
     >
       {props.team.participants.map((participant, index) => (
         <ChampionIcon
           key={participant.participantId ?? `slot:${index.toString()}`}
           championName={participant.championName}
-          {...(props.decorative === undefined
-            ? {}
-            : { decorative: props.decorative })}
-          className="size-7"
+          className="size-8 rounded-full"
         />
       ))}
     </div>
   );
 }
 
-function MatchHeader(props: { match: ExploreMatchSnapshot }) {
-  const { match } = props;
+function TeamPlayers(props: { team: Team }) {
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
-      <p className="font-medium text-scout-ink">{matchLabel(match)}</p>
-      <p className="text-xs text-scout-subtle">
-        {matchFacts(match).when} · {duration(match.gameDurationSeconds)}
-      </p>
+    <ul className="space-y-2.5">
+      {props.team.participants.map((participant, index) => (
+        <li
+          key={participant.participantId ?? `slot:${index.toString()}`}
+          className="flex items-center gap-2.5"
+        >
+          <ChampionIcon
+            championName={participant.championName}
+            className="rounded-full"
+            decorative
+          />
+          <span className="min-w-0 flex-1 truncate font-semibold">
+            {formatRiotId(participant.riotId, "Unknown Riot ID")}
+          </span>
+          <span className="tabular-nums text-scout-subtle">
+            {participant.kills.toString()} / {participant.deaths.toString()} /{" "}
+            {participant.assists.toString()}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The queue, when it was and the score, above whatever the size shows. */
+function MatchPanel(props: {
+  match: ExploreMatchSnapshot;
+  /** The patch and the map too. */
+  full: boolean;
+  children: ReactNode;
+}) {
+  const { match } = props;
+  const facts = matchFacts(match);
+  const shown = [
+    facts.when,
+    matchLength(match.gameDurationSeconds),
+    ...(props.full ? [facts.patch, matchMapLabel(match.mapId)] : []),
+  ].filter((fact) => fact !== "");
+  return (
+    <Panel className="neutral-lines space-y-4 !px-5 !py-5 sm:!px-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="min-w-0 font-display text-xl leading-tight font-bold">
+          {matchLabel(match)}
+        </h3>
+        <p className="font-display text-xl font-bold tabular-nums">
+          {match.teams.map((team) => team.kills.toLocaleString()).join(" – ")}
+        </p>
+        <p className="w-full text-[0.9375rem] text-scout-subtle">
+          {shown.join(" · ")}
+        </p>
+      </div>
+      {props.children}
+    </Panel>
+  );
+}
+
+function TeamHeading(props: { team: Team }) {
+  const { team } = props;
+  return (
+    <h4 className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <span className="font-semibold">
+        {teamName(team.teamId)} · {team.win ? "Victory" : "Defeat"}
+      </span>
+      <span className="text-[0.9375rem] tabular-nums text-scout-subtle">
+        {team.kills.toLocaleString()} kills
+      </span>
+    </h4>
+  );
+}
+
+function MatchTeams(props: {
+  match: ExploreMatchSnapshot;
+  children: (team: Team) => ReactNode;
+}) {
+  return (
+    <div className="grid gap-x-8 gap-y-5 border-t border-scout-border pt-4 sm:grid-cols-2">
+      {props.match.teams.map((team) => (
+        <div key={team.teamId} className="min-w-0 space-y-3">
+          <TeamHeading team={team} />
+          {props.children(team)}
+        </div>
+      ))}
     </div>
   );
 }
 
-function CompactMatchCard(props: { card: ExploreMatchCard }) {
-  const { match } = props.card;
-  return (
-    <Card className="border-scout-border bg-scout-surface">
-      <CardContent className="flex flex-wrap items-center gap-3 p-3">
-        <MatchHeader match={match} />
-        <div className="text-sm font-semibold tabular-nums text-scout-ink">
-          {teamScore(match)}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {match.teams.map((team) => (
-            <TeamChampions key={team.teamId} team={team} decorative />
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+function MatchLink(props: { match: ExploreMatchSnapshot }) {
+  const link = useSpaLink(
+    `/explore/matches/${encodeURIComponent(props.match.matchId)}`,
   );
+  return <Chip {...link}>View match details</Chip>;
 }
 
-function MediumMatchCard(props: { card: ExploreMatchCard }) {
-  const { match } = props.card;
-  return (
-    <Card className="border-scout-border bg-scout-surface">
-      <CardHeader className="space-y-2 pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <MatchHeader match={match} />
-          <div className="text-lg font-semibold tabular-nums text-scout-ink">
-            {teamScore(match)}
-          </div>
-        </div>
-        <p className="text-xs text-scout-subtle">
-          {matchFacts(match).patch} · Map {match.mapId.toString()} ·{" "}
-          {match.matchId}
-        </p>
-      </CardHeader>
-      <CardContent className="grid gap-3 pt-0 sm:grid-cols-2">
-        {match.teams.map((team) => (
-          <section
-            key={team.teamId}
-            className="space-y-2 rounded-md border border-scout-border p-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-medium">
-                Team {team.teamId.toString()}
-              </p>
-              <Badge variant={team.win ? "default" : "outline"}>
-                {team.win ? "Victory" : "Defeat"} ·{" "}
-                {team.kills.toLocaleString()} kills
-              </Badge>
-            </div>
-            <TeamChampions team={team} />
-          </section>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
-function LargeMatchCard(props: { card: ExploreMatchCard }) {
-  const { match } = props.card;
-  return (
-    <Card className="border-scout-border bg-scout-surface">
-      <CardHeader className="space-y-2">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <MatchHeader match={match} />
-          <div className="text-xl font-semibold tabular-nums text-scout-ink">
-            {teamScore(match)}
-          </div>
-        </div>
-        <p className="text-xs text-scout-subtle">
-          {matchFacts(match).patch} · Map {match.mapId.toString()} ·{" "}
-          {match.matchId}
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-3 lg:grid-cols-2">
-          {match.teams.map((team) => (
-            <section
-              key={team.teamId}
-              className="space-y-3 rounded-md border border-scout-border p-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <p className="font-medium">Team {team.teamId.toString()}</p>
-                  <Badge variant={team.win ? "default" : "outline"}>
-                    {team.win ? "Victory" : "Defeat"}
-                  </Badge>
-                </div>
-                <p className="text-sm font-semibold tabular-nums">
-                  {team.kills.toLocaleString()} kills
-                </p>
-              </div>
-              <ul className="space-y-2">
-                {team.participants.map((participant, index) => (
-                  <li
-                    key={
-                      participant.participantId ?? `slot:${index.toString()}`
-                    }
-                    className="flex items-center gap-2 text-sm"
-                  >
-                    <ChampionIcon
-                      championName={participant.championName}
-                      decorative
-                    />
-                    <span className="min-w-0 flex-1 truncate font-medium">
-                      {formatRiotId(participant.riotId, "Unknown Riot ID")}
-                    </span>
-                    <span className="tabular-nums text-scout-subtle">
-                      {participant.kills.toString()} /{" "}
-                      {participant.deaths.toString()} /{" "}
-                      {participant.assists.toString()}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-xs text-scout-subtle">
-                <MatchObjectivesSummary objectives={team.objectives} />
-              </p>
-            </section>
-          ))}
-        </div>
-        <Button asChild size="sm" variant="outline">
-          <Link to={`/explore/matches/${encodeURIComponent(match.matchId)}`}>
-            View match details
-          </Link>
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
-function ExploreMatchCard(props: { card: ExploreMatchCard }) {
-  switch (props.card.size) {
+function ExploreMatchCardView(props: { card: ExploreMatchCard }) {
+  const { match, size } = props.card;
+  switch (size) {
     case "S": {
-      return <CompactMatchCard card={props.card} />;
+      return (
+        <MatchPanel match={match} full={false}>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {match.teams.map((team) => (
+              <TeamChampions key={team.teamId} team={team} />
+            ))}
+          </div>
+        </MatchPanel>
+      );
     }
     case "M": {
-      return <MediumMatchCard card={props.card} />;
+      return (
+        <MatchPanel match={match} full>
+          <MatchTeams match={match}>
+            {(team) => <TeamChampions team={team} />}
+          </MatchTeams>
+          <MatchLink match={match} />
+        </MatchPanel>
+      );
     }
     case "L": {
-      return <LargeMatchCard card={props.card} />;
+      return (
+        <MatchPanel match={match} full>
+          <MatchTeams match={match}>
+            {(team) => (
+              <>
+                <TeamPlayers team={team} />
+                <p className="text-[0.9375rem] text-scout-subtle">
+                  <MatchObjectivesSummary objectives={team.objectives} />
+                </p>
+              </>
+            )}
+          </MatchTeams>
+          <MatchLink match={match} />
+        </MatchPanel>
+      );
     }
   }
 }
@@ -215,7 +189,7 @@ export function ExploreMatchCards(props: { cards: ExploreMatchCard[] }) {
   return (
     <div className="space-y-3" role="group" aria-label="Match cards">
       {props.cards.map((card) => (
-        <ExploreMatchCard key={card.match.matchId} card={card} />
+        <ExploreMatchCardView key={card.match.matchId} card={card} />
       ))}
     </div>
   );

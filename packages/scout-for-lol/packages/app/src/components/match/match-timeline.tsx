@@ -7,6 +7,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@scout-for-lol/design-system/components/card";
+import {
+  PILL_SELECT,
+  SECTION_HEADING,
+} from "#src/components/friendly-classes.ts";
+import {
+  sentenceCase,
+  timelineEventFields,
+  timelineEventTitle,
+  type TimelinePlayer,
+} from "#src/components/match/timeline-event-fields.ts";
 import { TimelineFrameTable } from "#src/components/match/timeline-frame-table.tsx";
 import {
   TimelinePagination,
@@ -77,32 +87,11 @@ const EVENT_TYPES = [
   "GAME_END",
 ];
 
-function eventTitle(event: TimelineEvent): string {
-  const minute = Math.floor(event.event_timestamp_ms / 60_000);
-  const seconds = Math.floor((event.event_timestamp_ms % 60_000) / 1000);
-  return `${minute.toString()}:${seconds.toString().padStart(2, "0")} · ${event.event_type.replaceAll("_", " ")}`;
-}
-
-export function retainedEventFields(event: object): [string, string][] {
-  return Object.entries(event)
-    .filter(
-      ([key, value]) =>
-        value !== null &&
-        ![
-          "event_id",
-          "event_type",
-          "event_timestamp_ms",
-          "frame_timestamp_ms",
-        ].includes(key),
-    )
-    .map(([key, value]) => [key.replaceAll("_", " "), String(value)]);
-}
-
 type MatchTimelineProps = {
   source: { kind: "consumer"; playerId: PersonId } | { kind: "explore" };
   matchId: RiotMatchId;
   coverage: Coverage;
-  participantIds: number[];
+  players: readonly TimelinePlayer[];
 };
 
 export function MatchTimeline(props: MatchTimelineProps) {
@@ -191,13 +180,13 @@ function MatchTimelineContent(
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-4 rounded-lg border bg-card p-4">
+      <div className="flex flex-wrap gap-4">
         <label className="space-y-1 text-sm font-medium">
           <span className="block">Event type</span>
           <select
             name="eventType"
             value={eventType}
-            className="h-9 rounded-md border border-input bg-background px-3"
+            className={PILL_SELECT}
             onChange={(event) => {
               setEventType(event.currentTarget.value || undefined);
               resetPages();
@@ -206,17 +195,17 @@ function MatchTimelineContent(
             <option value="">All event types</option>
             {EVENT_TYPES.map((type) => (
               <option key={type} value={type}>
-                {type.replaceAll("_", " ")}
+                {sentenceCase(type)}
               </option>
             ))}
           </select>
         </label>
         <label className="space-y-1 text-sm font-medium">
-          <span className="block">Participant</span>
+          <span className="block">Player</span>
           <select
             name="participant"
             value={participantId?.toString() ?? ""}
-            className="h-9 rounded-md border border-input bg-background px-3"
+            className={PILL_SELECT}
             onChange={(event) => {
               setParticipantId(
                 event.currentTarget.value === ""
@@ -227,37 +216,38 @@ function MatchTimelineContent(
             }}
           >
             <option value="">Everyone</option>
-            {props.participantIds.map((id) => (
-              <option key={id} value={id}>
-                Participant {id.toString()}
+            {props.players.map((player) => (
+              <option key={player.id} value={player.id}>
+                {player.name}
               </option>
             ))}
           </select>
         </label>
       </div>
 
-      <section className="space-y-3">
-        <h3 className="text-xl font-semibold">Event explorer</h3>
-        <p className="text-sm text-scout-subtle">
-          Every retained event is available in chronological 100-row pages.
-          Unfamiliar Riot types show all non-null retained fields.
-        </p>
+      <section className="grid min-w-0 gap-3">
+        <h3 className={SECTION_HEADING}>Events</h3>
         {props.data.events.isError ? (
           <p className="text-sm text-scout-danger">Events did not load.</p>
         ) : (
           <div className="space-y-2">
             {(props.data.events.data?.rows ?? []).map((event) => (
-              <details key={event.event_id} className="rounded-md border p-3">
+              <details
+                key={event.event_id}
+                className="rounded-2xl border border-scout-border bg-scout-surface px-4 py-3"
+              >
                 <summary className="cursor-pointer text-sm font-medium">
-                  {eventTitle(event)}
+                  {timelineEventTitle(event)}
                 </summary>
                 <dl className="mt-3 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                  {retainedEventFields(event).map(([label, value]) => (
-                    <div key={label}>
-                      <dt className="text-scout-subtle">{label}</dt>
-                      <dd>{value}</dd>
-                    </div>
-                  ))}
+                  {timelineEventFields(event, props.players).map(
+                    ([label, value]) => (
+                      <div key={label}>
+                        <dt className="text-scout-subtle">{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ),
+                  )}
                 </dl>
               </details>
             ))}
@@ -280,13 +270,11 @@ function MatchTimelineContent(
         )}
       </section>
 
-      <section className="space-y-3">
-        <h3 className="text-xl font-semibold">Frame table</h3>
-        <p className="text-sm text-scout-subtle">
-          Every retained frame field is shown in chronological 100-row pages.
-        </p>
+      <section className="grid min-w-0 gap-3">
+        <h3 className={SECTION_HEADING}>Minute by minute</h3>
         <TimelineFrameTable
           rows={props.data.frames.data?.rows ?? []}
+          players={props.players}
           error={props.data.frames.isError}
           pending={props.data.frames.isFetching}
           page={framePage}

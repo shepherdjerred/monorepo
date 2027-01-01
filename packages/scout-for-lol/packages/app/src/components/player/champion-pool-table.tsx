@@ -1,3 +1,4 @@
+import { formatPosition } from "#src/lib/player/position.ts";
 import { useState } from "react";
 import { Link } from "react-router";
 import { championNameToDisplayName } from "@scout-for-lol/data";
@@ -12,10 +13,7 @@ import {
   TableRow,
 } from "@scout-for-lol/design-system/components/table";
 import { ChampionIcon } from "#src/components/match/champion-icon.tsx";
-import {
-  formatPercent,
-  formatPosition,
-} from "#src/components/player/player-profile-sections.tsx";
+import { formatPercent } from "#src/components/player/player-profile-sections.tsx";
 
 export type ChampionRow = {
   championId: number;

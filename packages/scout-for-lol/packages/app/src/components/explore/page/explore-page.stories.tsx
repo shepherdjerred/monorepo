@@ -20,6 +20,11 @@ import {
   type ExplorePendingTurn,
 } from "#src/lib/explore/explore-turn-state.ts";
 import { ExploreComposer } from "#src/components/explore/explore-composer.tsx";
+import {
+  MAKING_EXPIRES_AT,
+  MAKING_INTENT_ID,
+  seedMaking,
+} from "./explore-making.fixture.ts";
 import { ExploreLanding } from "./explore-landing.tsx";
 import { ExploreShareRow } from "#src/components/explore/explore-share.tsx";
 import { ExploreThread } from "./explore-thread.tsx";
@@ -332,6 +337,44 @@ export const OldAnswerWithoutCounts: Story = {
     ],
   },
   parameters: THREAD_PARAMETERS,
+};
+
+/** Something Scout prepared, waiting for the reader to start it. */
+export const MakingSomething: Story = {
+  args: {
+    ...THREAD_ARGS,
+    messages: [
+      question(
+        DUO.id,
+        "Make a competition for January. Most Ahri wins, ranked only. Post the standings every Sunday.",
+      ),
+      answer({
+        content: "Ready when you are.",
+        queryText: "SELECT player, wins FROM matches",
+        trace: [
+          traceStep({
+            toolName: "prepare_competition",
+            status: "succeeded",
+            rawOutput: {
+              kind: "creation_confirmation_required",
+              message: "Nothing has been created yet.",
+              intent: {
+                intentId: MAKING_INTENT_ID,
+                kind: "competition",
+                guildId: STORY_GUILD_ID,
+                expiresAt: MAKING_EXPIRES_AT,
+                summary: "Invite-only competition in Rift Study Group.",
+              },
+            },
+          }),
+        ],
+      }),
+    ],
+  },
+  parameters: {
+    ...THREAD_PARAMETERS,
+    seedQueries: [seedChats, seedAbilities, seedMaking],
+  },
 };
 
 export const Failed: Story = {
