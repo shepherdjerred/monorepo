@@ -22,13 +22,11 @@ import {
 import {
   latestRanks,
   resolveConsumerPlayerPuuids,
-  resolveGuildPuuids,
   type ResolvedPlayerProfile,
 } from "#src/lib/player-profile/profile-resolution.ts";
 import {
   decorateHistoryRows,
   readHistoryLakeContext,
-  type PlayerProfileInput,
 } from "#src/lib/player-profile/queries.ts";
 import {
   readProfileLane,
@@ -43,16 +41,12 @@ import {
 } from "#src/reports/duckdb/lake-reads.ts";
 import { STANDARD_COMMUNITY_QUEUES } from "#src/reports/lanes/standard-rift.ts";
 import type { CommunityPlayer } from "#src/trpc/router/consumer/community-insights.ts";
-import type { z } from "zod";
 
 /**
  * Below this many games a rate is noise, so the UI labels it rather than
  * printing a confident number. The domain owns the shared threshold.
  */
 const MIN_GAMES_FOR_RATE = LOW_SAMPLE_GAME_THRESHOLD;
-
-/** Games summarised for "recent form". */
-const RECENT_FORM_GAMES = 20;
 
 const DAY_MS = 86_400_000;
 
@@ -316,21 +310,6 @@ async function profileSummaryForPlayer(
           }),
   };
   return { summary, extras };
-}
-
-export async function getPlayerProfileSummary(
-  input: z.infer<typeof PlayerProfileInput>,
-) {
-  const player = await resolveGuildPuuids(input);
-  const { summary } = await profileSummaryForPlayer(player, {
-    games: RECENT_FORM_GAMES,
-    championGames: "all",
-    ...(input.queue === undefined ? {} : { queue: input.queue }),
-  });
-  return {
-    discordId: player.discordId,
-    ...summary,
-  };
 }
 
 /**

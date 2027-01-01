@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   getActiveServerIds: vi.fn(),
   readArchivedCanonicalMatch: vi.fn(),
   readSelectedCanonicalMatch: vi.fn(),
-  resolveLocalCanonicalMatch: vi.fn(),
   readLocalCanonicalCandidates: vi.fn(),
   selectLocalCanonicalMatch: vi.fn(),
   storedRawArchiveDescriptor: vi.fn(),

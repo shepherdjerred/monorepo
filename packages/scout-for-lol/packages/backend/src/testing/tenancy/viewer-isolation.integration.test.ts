@@ -181,7 +181,6 @@ async function everyPage(caller: Caller): Promise<string> {
     caller.consumerPlayer.roster(),
     caller.consumerPlayer.search({ query: PRIVATE_ALIAS }),
     caller.consumerPlayer.search({ query: FRIEND_ALIAS }),
-    caller.consumerPlayer.multisearch({ riotIds: "Friend#NA1" }),
     caller.consumerPlayer.profileSummary({ playerId: "me" }),
     caller.consumerPlayer.matchHistory({ playerId: "me", limit: 20 }),
     caller.consumerPlayer.rankHistory({ playerId: "me" }),
@@ -293,6 +292,9 @@ describe("someone who left the server", () => {
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
       await expect(
         ava().consumerPlayer.matchHistory({ playerId, limit: 20 }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(
+        ava().consumerPlayer.rankHistory({ playerId }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     }
   });
@@ -466,7 +468,6 @@ describe("when Discord is down", () => {
     const reads = [
       await caller.consumerPlayer.roster(),
       await caller.consumerPlayer.search({ query: FRIEND_ALIAS }),
-      await caller.consumerPlayer.multisearch({ riotIds: "Friend#NA1" }),
       await caller.consumerChampion.index({}),
       await caller.consumerChampion.compare({ championId: 103 }),
       await caller.consumerLive.games({}),

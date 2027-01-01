@@ -67,8 +67,6 @@ export async function getGuildServerPage(input: {
   const insights = buildCommunityInsights({
     players,
     rows,
-    allTimeAccounts: [],
-    standardOnly: true,
   });
   return {
     guild: { id: input.guild.id, name: input.guild.name },

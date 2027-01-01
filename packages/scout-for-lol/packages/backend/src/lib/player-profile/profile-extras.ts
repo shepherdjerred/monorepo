@@ -157,8 +157,6 @@ export function buildPlaysWith(input: {
   const insights = buildCommunityInsights({
     players: input.players,
     rows: input.rows,
-    allTimeAccounts: [],
-    standardOnly: true,
   });
   const friends = insights.recentlyPlayedWith
     .filter(

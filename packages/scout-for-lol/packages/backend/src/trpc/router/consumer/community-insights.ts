@@ -1,5 +1,4 @@
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
-import { isArenaQueueOrMode } from "@scout-for-lol/data";
 import type { GuildMatchRow } from "#src/reports/duckdb/community/community-lake.ts";
 import type { MatchOwner } from "#src/trpc/router/consumer/match-owner.ts";
 import { isStandardRiftGame } from "#src/reports/lanes/standard-rift.ts";
@@ -130,25 +129,16 @@ function pairKey(firstId: number, secondId: number): string {
 
 type OwnedRow = { row: GuildMatchRow; player: CommunityPlayer };
 
-function sameMatchTeam(left: GuildMatchRow, right: GuildMatchRow): boolean {
-  const arena = isArenaQueueOrMode(left.queue_id, left.game_mode);
-  if (arena !== isArenaQueueOrMode(right.queue_id, right.game_mode)) {
-    throw new Error(`Match ${left.match_id} has inconsistent Arena context`);
-  }
-  if (!arena) return left.team_id === right.team_id;
-  if (left.player_subteam_id === null || right.player_subteam_id === null) {
-    throw new Error(`Arena match ${left.match_id} is missing a player subteam`);
-  }
-  return left.player_subteam_id === right.player_subteam_id;
-}
-
 function addPair(
   pairs: Map<string, Pair>,
   left: OwnedRow,
   right: OwnedRow,
   match: Match,
 ) {
-  if (!sameMatchTeam(left.row, right.row) || left.player.id === right.player.id)
+  if (
+    left.row.team_id !== right.row.team_id ||
+    left.player.id === right.player.id
+  )
     return;
   const firstId = Math.min(left.player.id, right.player.id);
   const secondId = Math.max(left.player.id, right.player.id);
@@ -186,36 +176,14 @@ function addPairs(
 
 type InsightsState = {
   together: Map<string, Relation>;
-  rivals: Map<string, Relation>;
   pairs: Map<string, Pair>;
-  rowsByPuuid: Map<string, GuildMatchRow[]>;
   coverage: Map<
     string,
     { playerId: number; role: string; champion: string; games: number }
   >;
-  forms: Map<
-    number,
-    { games: number; wins: number; roles: Map<string, number> }
-  >;
 };
 
-function addForm(state: InsightsState, owned: OwnedRow, standard: boolean) {
-  const form = state.forms.get(owned.player.id) ?? {
-    games: 0,
-    wins: 0,
-    roles: new Map<string, number>(),
-  };
-  if (standard && form.games < 20) {
-    form.games++;
-    if (owned.row.win) form.wins++;
-    const role = owned.row.team_position.toUpperCase();
-    form.roles.set(role, (form.roles.get(role) ?? 0) + 1);
-  }
-  state.forms.set(owned.player.id, form);
-}
-
-function addCoverage(state: InsightsState, owned: OwnedRow, standard: boolean) {
-  if (!standard) return;
+function addCoverage(state: InsightsState, owned: OwnedRow) {
   const role = owned.row.team_position.toUpperCase();
   if (!["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"].includes(role)) return;
   const key = `${owned.player.id.toString()}:${role}:${owned.row.champion_name}`;
@@ -236,9 +204,8 @@ function addRelationships(
   playerByPuuid: Map<string, CommunityPlayer>,
 ) {
   const seenTogether = new Set<string>();
-  const seenRivals = new Set<string>();
   for (const other of match.rows) {
-    // A bot or an unresolved player is nobody to be teammates or rivals with.
+    // A bot or an unresolved player is nobody to be teammates with.
     if (other.puuid === null) continue;
     const otherPlayer = playerByPuuid.get(other.puuid);
     if (other.puuid === owned.row.puuid || otherPlayer?.id === owned.player.id)
@@ -247,30 +214,17 @@ function addRelationships(
       otherPlayer === undefined
         ? `puuid:${other.puuid}`
         : `player:${otherPlayer.id.toString()}`;
-    const teammates = sameMatchTeam(other, owned.row);
-    if (teammates && !seenTogether.has(key)) {
-      addRelation({
-        target: state.together,
-        playerId: owned.player.id,
-        key,
-        other,
-        otherPlayer,
-        win: owned.row.win,
-        match,
-      });
-      seenTogether.add(key);
-    } else if (!teammates && !seenRivals.has(key)) {
-      addRelation({
-        target: state.rivals,
-        playerId: owned.player.id,
-        key,
-        other,
-        otherPlayer,
-        win: owned.row.win,
-        match,
-      });
-      seenRivals.add(key);
-    }
+    if (other.team_id !== owned.row.team_id || seenTogether.has(key)) continue;
+    addRelation({
+      target: state.together,
+      playerId: owned.player.id,
+      key,
+      other,
+      otherPlayer,
+      win: owned.row.win,
+      match,
+    });
+    seenTogether.add(key);
   }
 }
 
@@ -290,105 +244,38 @@ function processMatch(
     ).values(),
   ];
   addPairs(state.pairs, uniqueGuildRows, match);
-  const standard = isStandardFiveVsFive(match);
   for (const owned of uniqueGuildRows) {
-    addForm(state, owned, standard);
     addRelationships(state, owned, match, playerByPuuid);
   }
-  for (const owned of guildRows) {
-    const puuid = owned.row.puuid;
-    if (puuid === null) continue;
-    const entries = state.rowsByPuuid.get(puuid) ?? [];
-    entries.push(owned.row);
-    state.rowsByPuuid.set(puuid, entries);
-    addCoverage(state, owned, standard);
-  }
+  for (const owned of guildRows) addCoverage(state, owned);
 }
 
-function accountForms(options: {
-  players: CommunityPlayer[];
-  allTimeAccounts: {
-    puuid: LeaguePuuid;
-    games: number;
-    last_match_ms: number;
-  }[];
-  rowsByPuuid: Map<string, GuildMatchRow[]>;
-}) {
-  const allTimeByPuuid = new Map(
-    options.allTimeAccounts.map((account) => [account.puuid, account] as const),
-  );
-  return options.players.flatMap((player) => {
-    const main = player.accounts.toSorted((left, right) => {
-      const leftCount = allTimeByPuuid.get(left.puuid);
-      const rightCount = allTimeByPuuid.get(right.puuid);
-      return (
-        (rightCount?.games ?? 0) - (leftCount?.games ?? 0) ||
-        (rightCount?.last_match_ms ?? 0) - (leftCount?.last_match_ms ?? 0) ||
-        left.id - right.id
-      );
-    })[0];
-    return player.accounts.map((account) => {
-      const games = options.rowsByPuuid.get(account.puuid) ?? [];
-      const kills = games.reduce((sum, row) => sum + row.kills, 0);
-      const deaths = games.reduce((sum, row) => sum + row.deaths, 0);
-      const assists = games.reduce((sum, row) => sum + row.assists, 0);
-      const minutes = games.reduce((sum, row) => sum + row.time_played / 60, 0);
-      return {
-        playerId: player.id,
-        accountId: account.id,
-        riotId: `${account.riotGameName ?? "Unknown"}#${account.riotTagLine ?? "?"}`,
-        region: account.region,
-        isMain:
-          main?.id === account.id &&
-          (allTimeByPuuid.get(main.puuid)?.games ?? 0) > 0,
-        games: games.length,
-        wins: games.filter((row) => row.win).length,
-        kda: deaths === 0 ? kills + assists : (kills + assists) / deaths,
-        csPerMinute:
-          minutes > 0
-            ? games.reduce((sum, row) => sum + row.creep_score, 0) / minutes
-            : 0,
-        lastMatchMs: games[0]?.game_creation_ms ?? null,
-      };
-    });
-  });
-}
-
+/**
+ * Who plays with whom and who plays what, over the group's standard five
+ * versus five games.
+ */
 export function buildCommunityInsights(options: {
   players: CommunityPlayer[];
   rows: GuildMatchRow[];
-  allTimeAccounts: {
-    puuid: LeaguePuuid;
-    games: number;
-    last_match_ms: number;
-  }[];
-  standardOnly: boolean;
 }) {
   const playerByPuuid = new Map(
     options.players.flatMap((player) =>
       player.accounts.map((account) => [account.puuid, player] as const),
     ),
   );
-  const matches = groupMatches(options.rows).filter(
-    (match) => !options.standardOnly || isStandardFiveVsFive(match),
+  const matches = groupMatches(options.rows).filter((match) =>
+    isStandardFiveVsFive(match),
   );
   const state: InsightsState = {
     together: new Map(),
-    rivals: new Map(),
     pairs: new Map(),
-    rowsByPuuid: new Map(),
     coverage: new Map(),
-    forms: new Map(),
   };
   for (const match of matches) {
     processMatch(state, match, playerByPuuid);
   }
   return {
-    matchCount: matches.length,
     recentlyPlayedWith: [...state.together.values()].toSorted(byPlayer),
-    rivalries: [...state.rivals.values()]
-      .filter((rival) => rival.guildPlayerId !== null || rival.games >= 2)
-      .toSorted(byPlayer),
     pairs: [...state.pairs.values()].toSorted(
       (left, right) => right.games - left.games || left.firstId - right.firstId,
     ),
@@ -398,25 +285,6 @@ export function buildCommunityInsights(options: {
         left.role.localeCompare(right.role) ||
         right.games - left.games,
     ),
-    accountForms: accountForms({
-      players: options.players,
-      allTimeAccounts: options.allTimeAccounts,
-      rowsByPuuid: state.rowsByPuuid,
-    }),
-    forms: options.players.map((player) => {
-      const form = state.forms.get(player.id) ?? {
-        games: 0,
-        wins: 0,
-        roles: new Map<string, number>(),
-      };
-      return {
-        playerId: player.id,
-        games: form.games,
-        wins: form.wins,
-        strength: (form.wins + 5) / (form.games + 10),
-        roles: Object.fromEntries(form.roles),
-      };
-    }),
   };
 }
 

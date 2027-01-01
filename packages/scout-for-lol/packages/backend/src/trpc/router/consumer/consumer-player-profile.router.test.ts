@@ -2,7 +2,7 @@ import {
   RiotMatchIdSchema,
   type RiotMatchId,
 } from "@scout-for-lol/domain/identity/brands.ts";
-import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
@@ -10,27 +10,52 @@ import {
   type LeaguePuuid,
 } from "@scout-for-lol/data";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
-import { resolveLakeDir } from "#src/report-lake/paths.ts";
 import {
-  resetTestLake,
-  writeTestLake,
-} from "#src/testing/report-lake/test-report-lake.ts";
-import { testPuuid } from "#src/testing/test-ids.ts";
+  configureConsumerProfileFeatureTest,
+  registerConsumerProfileFeatureTestLifecycle,
+} from "#src/testing/consumer-profile-feature-test.ts";
+import type { ViewerScope } from "#src/lib/viewer/scope.ts";
+import { writeTestLake } from "#src/testing/report-lake/test-report-lake.ts";
+import { testPuuid, testScoutUserId } from "#src/testing/test-ids.ts";
+
+const guildId = DiscordGuildIdSchema.parse("100000000000000021");
+const profileFeature = configureConsumerProfileFeatureTest([guildId]);
 
 // Offline tRPC harness: real router, no Discord OAuth. See
 // src/testing/test-trpc-caller.ts. Must be created before appRouter is imported.
-const trpc = await createOfflineTrpcHarness("trpc-player-profile-test");
+const trpc = await createOfflineTrpcHarness(
+  "trpc-consumer-player-profile-test",
+);
 const { prisma: testPrisma } = trpc;
-const { getPlayerRankHistory } =
+const { getConsumerPlayerRankHistory } =
   await import("#src/lib/player-profile/rank-history.ts");
 
-const guildId = DiscordGuildIdSchema.parse("100000000000000021");
-const otherGuildId = DiscordGuildIdSchema.parse("100000000000000022");
 const actorDiscordId = DiscordAccountIdSchema.parse("300000000000000021");
-const lakeDir = resolveLakeDir();
+const { lakeDir } = profileFeature;
 
 const MAIN = testPuuid("router-main");
 const SMURF = testPuuid("router-smurf");
+/** Someone on the server, for the read that takes its own clock. */
+const viewer: ViewerScope = {
+  accountId: testScoutUserId(actorDiscordId),
+  discordId: actorDiscordId,
+  discordUsername: "viewer",
+  ownAccounts: [],
+  friends: [],
+  servers: {
+    state: "known",
+    guilds: [
+      {
+        id: guildId,
+        name: "test-guild",
+        icon: null,
+        owner: false,
+        permissions: "0",
+      },
+    ],
+  },
+  audience: "server",
+};
 const gameCreatedAt = new Date(Date.UTC(2026, 4, 17, 12, 0, 0));
 
 async function seedPlayer(options: {
@@ -91,29 +116,29 @@ function matchFact(options: {
   };
 }
 
-beforeEach(async () => {
-  await testPrisma.currentRankSnapshot.deleteMany();
-  await testPrisma.matchRankHistory.deleteMany();
-  await testPrisma.account.deleteMany({
-    where: { serverId: { in: [guildId, otherGuildId] } },
-  });
-  await testPrisma.player.deleteMany({
-    where: { serverId: { in: [guildId, otherGuildId] } },
-  });
-  await resetTestLake(lakeDir);
-});
-
-afterAll(async () => {
-  await testPrisma.$disconnect();
+registerConsumerProfileFeatureTestLifecycle({
+  feature: profileFeature,
+  prepare: async () => {
+    profileFeature.enable(guildId);
+    trpc.setMembership([{ guildId, asAdmin: false }]);
+    await testPrisma.currentRankSnapshot.deleteMany();
+    await testPrisma.matchRankHistory.deleteMany();
+    await testPrisma.account.deleteMany({ where: { serverId: guildId } });
+    await testPrisma.player.deleteMany({ where: { serverId: guildId } });
+    await profileFeature.resetLake();
+  },
+  cleanup: async () => {
+    await testPrisma.$disconnect();
+  },
 });
 
 function goldTwo(lp: number, wins: number): string {
   return JSON.stringify({ tier: "gold", division: 2, lp, wins, losses: 5 });
 }
 
-describe("player.profileSummary", () => {
+describe("consumerPlayer.profileSummary", () => {
   test("aggregates every account of one player into one profile", async () => {
-    await seedPlayer({
+    const player = await seedPlayer({
       serverId: guildId,
       alias: "Smurfer",
       puuids: [MAIN, SMURF],
@@ -142,7 +167,7 @@ describe("player.profileSummary", () => {
 
     const summary = await trpc
       .authedCaller()
-      .player.profileSummary({ guildId, alias: "Smurfer" });
+      .consumerPlayer.profileSummary({ playerId: player.id });
 
     expect(summary.accountCount).toBe(2);
     expect(summary.recentForm?.games).toBe(2);
@@ -156,7 +181,11 @@ describe("player.profileSummary", () => {
   });
 
   test("uses the newest value between imported current rank and live rank history", async () => {
-    await seedPlayer({ serverId: guildId, alias: "Ranked", puuids: [MAIN] });
+    const player = await seedPlayer({
+      serverId: guildId,
+      alias: "Ranked",
+      puuids: [MAIN],
+    });
     await testPrisma.matchRankHistory.create({
       data: {
         matchId: RiotMatchIdSchema.parse("NA1_9100000080"),
@@ -189,7 +218,7 @@ describe("player.profileSummary", () => {
 
     const imported = await trpc
       .authedCaller()
-      .player.profileSummary({ guildId, alias: "Ranked" });
+      .consumerPlayer.profileSummary({ playerId: player.id });
     expect(imported.ranks.solo).toMatchObject({ tier: "gold", lp: 55 });
     expect(imported.ranks.flex).toBeUndefined();
 
@@ -211,7 +240,7 @@ describe("player.profileSummary", () => {
 
     const live = await trpc
       .authedCaller()
-      .player.profileSummary({ guildId, alias: "Ranked" });
+      .consumerPlayer.profileSummary({ playerId: player.id });
     expect(live.ranks.solo).toMatchObject({ tier: "platinum", lp: 10 });
 
     await testPrisma.matchRankHistory.create({
@@ -225,7 +254,7 @@ describe("player.profileSummary", () => {
     });
     const afterUnavailableLookup = await trpc
       .authedCaller()
-      .player.profileSummary({ guildId, alias: "Ranked" });
+      .consumerPlayer.profileSummary({ playerId: player.id });
     expect(afterUnavailableLookup.ranks.solo).toMatchObject({
       tier: "platinum",
       lp: 10,
@@ -233,7 +262,7 @@ describe("player.profileSummary", () => {
   });
 
   test("selects imported current ranks independently across accounts", async () => {
-    await seedPlayer({
+    const player = await seedPlayer({
       serverId: guildId,
       alias: "MultiRanked",
       puuids: [MAIN, SMURF],
@@ -269,41 +298,22 @@ describe("player.profileSummary", () => {
 
     const summary = await trpc
       .authedCaller()
-      .player.profileSummary({ guildId, alias: "MultiRanked" });
+      .consumerPlayer.profileSummary({ playerId: player.id });
 
     expect(summary.ranks.solo).toMatchObject({ tier: "diamond", lp: 20 });
     expect(summary.ranks.flex).toMatchObject({ tier: "gold", lp: 40 });
   });
-
-  test("refuses a player belonging to another guild", async () => {
-    await seedPlayer({
-      serverId: otherGuildId,
-      alias: "Stranger",
-      puuids: [MAIN],
-    });
-
-    // Alias lookup is keyed by (serverId, alias); a guild must not reach
-    // another server's player, which is what keeps its puuids — and therefore
-    // its whole match history — out of this guild's reads.
-    await expect(
-      trpc.authedCaller().player.profileSummary({ guildId, alias: "Stranger" }),
-    ).rejects.toThrow(/not found/i);
-  });
-
-  test("rejects an anonymous caller", async () => {
-    await seedPlayer({ serverId: guildId, alias: "Solo", puuids: [MAIN] });
-
-    await expect(
-      trpc.anonCaller().player.profileSummary({ guildId, alias: "Solo" }),
-    ).rejects.toThrow();
-  });
 });
 
-describe("player.rankHistory", () => {
+describe("consumerPlayer.rankHistory", () => {
   const now = new Date("2026-09-20T12:00:00-07:00");
 
   test("uses match end time, skips null rankAfter, and appends a newer snapshot", async () => {
-    await seedPlayer({ serverId: guildId, alias: "Climber", puuids: [MAIN] });
+    const player = await seedPlayer({
+      serverId: guildId,
+      alias: "Climber",
+      puuids: [MAIN],
+    });
     await testPrisma.matchRankHistory.create({
       data: {
         matchId: RiotMatchIdSchema.parse("NA1_9100000060"),
@@ -361,8 +371,8 @@ describe("player.rankHistory", () => {
       },
     });
 
-    const history = await getPlayerRankHistory(
-      { guildId, alias: "Climber" },
+    const history = await getConsumerPlayerRankHistory(
+      { playerId: player.id, viewer },
       now,
     );
     expect(
@@ -379,7 +389,11 @@ describe("player.rankHistory", () => {
   });
 
   test("does not let an older current snapshot rewrite the last match", async () => {
-    await seedPlayer({ serverId: guildId, alias: "Stale", puuids: [MAIN] });
+    const player = await seedPlayer({
+      serverId: guildId,
+      alias: "Stale",
+      puuids: [MAIN],
+    });
     await testPrisma.matchRankHistory.create({
       data: {
         matchId: RiotMatchIdSchema.parse("NA1_9100000020"),
@@ -411,8 +425,8 @@ describe("player.rankHistory", () => {
       },
     });
 
-    const history = await getPlayerRankHistory(
-      { guildId, alias: "Stale" },
+    const history = await getConsumerPlayerRankHistory(
+      { playerId: player.id, viewer },
       now,
     );
     expect(history.queues.flex.series[0]?.points).toHaveLength(1);
@@ -423,7 +437,11 @@ describe("player.rankHistory", () => {
   });
 
   test("does not invent live rank history from an imported current snapshot", async () => {
-    await seedPlayer({ serverId: guildId, alias: "Imported", puuids: [MAIN] });
+    const player = await seedPlayer({
+      serverId: guildId,
+      alias: "Imported",
+      puuids: [MAIN],
+    });
     await testPrisma.currentRankSnapshot.create({
       data: {
         puuid: MAIN,
@@ -439,34 +457,22 @@ describe("player.rankHistory", () => {
       },
     });
 
-    const history = await getPlayerRankHistory(
-      { guildId, alias: "Imported" },
+    const history = await getConsumerPlayerRankHistory(
+      { playerId: player.id, viewer },
       now,
     );
     expect(history.queues.solo.series).toEqual([]);
     expect(history.queues.solo.previous).toEqual([]);
   });
-
-  test("refuses another guild's player and an anonymous caller", async () => {
-    await seedPlayer({
-      serverId: otherGuildId,
-      alias: "Stranger",
-      puuids: [MAIN],
-    });
-    await expect(
-      trpc.authedCaller().player.rankHistory({ guildId, alias: "Stranger" }),
-    ).rejects.toThrow(/not found/i);
-
-    await seedPlayer({ serverId: guildId, alias: "Solo", puuids: [SMURF] });
-    await expect(
-      trpc.anonCaller().player.rankHistory({ guildId, alias: "Solo" }),
-    ).rejects.toThrow();
-  });
 });
 
-describe("player.matchHistory", () => {
+describe("consumerPlayer.matchHistory", () => {
   test("computes kill participation against the whole team", async () => {
-    await seedPlayer({ serverId: guildId, alias: "Solo", puuids: [MAIN] });
+    const player = await seedPlayer({
+      serverId: guildId,
+      alias: "Solo",
+      puuids: [MAIN],
+    });
     await writeTestLake(lakeDir, {
       serverId: guildId,
       matchFacts: [
@@ -500,9 +506,11 @@ describe("player.matchHistory", () => {
       ],
     });
 
-    const history = await trpc
-      .authedCaller()
-      .player.matchHistory({ guildId, alias: "Solo", limit: 20 });
+    const history = await trpc.authedCaller().consumerPlayer.matchHistory({
+      playerId: player.id,
+      limit: 20,
+      games: "all",
+    });
 
     const entry = history.entries[0];
     if (entry === undefined) throw new Error("expected one entry");
@@ -513,7 +521,11 @@ describe("player.matchHistory", () => {
   });
 
   test("reports the LP change for a game", async () => {
-    await seedPlayer({ serverId: guildId, alias: "Solo", puuids: [MAIN] });
+    const player = await seedPlayer({
+      serverId: guildId,
+      alias: "Solo",
+      puuids: [MAIN],
+    });
     await writeTestLake(lakeDir, {
       serverId: guildId,
       matchFacts: [
@@ -548,15 +560,21 @@ describe("player.matchHistory", () => {
       ],
     });
 
-    const history = await trpc
-      .authedCaller()
-      .player.matchHistory({ guildId, alias: "Solo", limit: 20 });
+    const history = await trpc.authedCaller().consumerPlayer.matchHistory({
+      playerId: player.id,
+      limit: 20,
+      games: "all",
+    });
 
     expect(history.entries[0]?.leaguePointsDelta).toBe(22);
   });
 
   test("leaves LP null when the game has no rank snapshot", async () => {
-    await seedPlayer({ serverId: guildId, alias: "Solo", puuids: [MAIN] });
+    const player = await seedPlayer({
+      serverId: guildId,
+      alias: "Solo",
+      puuids: [MAIN],
+    });
     await writeTestLake(lakeDir, {
       serverId: guildId,
       matchFacts: [
@@ -571,15 +589,21 @@ describe("player.matchHistory", () => {
       ],
     });
 
-    const history = await trpc
-      .authedCaller()
-      .player.matchHistory({ guildId, alias: "Solo", limit: 20 });
+    const history = await trpc.authedCaller().consumerPlayer.matchHistory({
+      playerId: player.id,
+      limit: 20,
+      games: "all",
+    });
 
     expect(history.entries[0]?.leaguePointsDelta).toBeNull();
   });
 
   test("returns a cursor only when another page exists", async () => {
-    await seedPlayer({ serverId: guildId, alias: "Solo", puuids: [MAIN] });
+    const player = await seedPlayer({
+      serverId: guildId,
+      alias: "Solo",
+      puuids: [MAIN],
+    });
     await writeTestLake(lakeDir, {
       serverId: guildId,
       matchFacts: [0, 1, 2].map((index) => ({
@@ -595,16 +619,21 @@ describe("player.matchHistory", () => {
       })),
     });
 
-    const firstPage = await trpc
-      .authedCaller()
-      .player.matchHistory({ guildId, alias: "Solo", limit: 2 });
+    const firstPage = await trpc.authedCaller().consumerPlayer.matchHistory({
+      playerId: player.id,
+      limit: 2,
+      games: "all",
+    });
     expect(firstPage.entries).toHaveLength(2);
     const cursor = firstPage.nextCursor;
     if (cursor === null) throw new Error("expected a next cursor");
 
-    const secondPage = await trpc
-      .authedCaller()
-      .player.matchHistory({ guildId, alias: "Solo", limit: 2, cursor });
+    const secondPage = await trpc.authedCaller().consumerPlayer.matchHistory({
+      playerId: player.id,
+      limit: 2,
+      games: "all",
+      cursor,
+    });
     expect(secondPage.entries).toHaveLength(1);
     expect(secondPage.nextCursor).toBeNull();
   });

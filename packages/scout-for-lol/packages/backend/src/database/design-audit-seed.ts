@@ -30,7 +30,7 @@ import {
 } from "#src/database/design-audit-story-fixture.ts";
 import { seedDesignAuditPlayerProfile } from "#src/database/design-audit-player-fixture.ts";
 import { deriveTestLaneResults } from "#src/testing/report-lake/test-lane-results.ts";
-import { designAuditTooltipAhriGames } from "#src/database/design-audit-tooltip-fixture.ts";
+import { designAuditRecentAhriGames } from "#src/database/design-audit-recent-ahri-fixture.ts";
 import { withPlayerPageFixture } from "#src/database/design-audit-player-page-fixture.ts";
 import {
   designAuditMatchFixtures,
@@ -312,7 +312,6 @@ export async function seedDesignAuditDatabase(
         review,
         {
           timelineFrames: champions.timelineFrames,
-          timelineEvents: champions.timelineEvents,
         },
         story,
       ]),
@@ -323,7 +322,7 @@ export async function seedDesignAuditDatabase(
         ...playerCompare.matchFacts,
         ...story.matchFacts,
         ...homeFacts,
-        ...designAuditTooltipAhriGames({ friends, now: new Date() }),
+        ...designAuditRecentAhriGames({ friends, now: new Date() }),
         ...designAuditHistoryFixtures({
           playerId: player.id,
           playerAlias,

@@ -14,11 +14,8 @@ import type { ViewerScope } from "#src/lib/viewer/scope.ts";
 import { prisma } from "#src/database/index.ts";
 import {
   resolveConsumerPlayerPuuids,
-  resolveGuildPuuids,
   type ProfileAccount,
 } from "#src/lib/player-profile/profile-resolution.ts";
-import type { PlayerLookupInput } from "#src/lib/player-admin/shared.ts";
-import type { z } from "zod";
 
 function accountLabel(account: ProfileAccount): string {
   if (account.riotGameName === null || account.riotGameName.length === 0) {
@@ -162,14 +159,6 @@ async function rankHistoryForAccounts(
       observations,
     }),
   );
-}
-
-export async function getPlayerRankHistory(
-  input: z.infer<typeof PlayerLookupInput>,
-  now: Date = new Date(),
-): Promise<PlayerRankHistory> {
-  const player = await resolveGuildPuuids(input);
-  return rankHistoryForAccounts(player.accounts, now);
 }
 
 export async function getConsumerPlayerRankHistory(

@@ -1,11 +1,8 @@
-import { describe, expect, test, vi } from "vitest";
-import { ArtifactDescriptorSchema } from "@scout-for-lol/domain/artifacts/descriptors.ts";
+import { describe, expect, test } from "vitest";
 import {
   RiotMatchIdSchema,
   type RiotMatchId,
 } from "@scout-for-lol/domain/identity/brands.ts";
-import { recordReceipt } from "#src/database/durable/receipt-repository.ts";
-import { rawArchiveReceiptRecord } from "#src/report-lake/durable-receipts.ts";
 import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
@@ -20,21 +17,12 @@ import {
   addFlagOverride,
   resetFlagOverrides,
 } from "#src/configuration/flags.ts";
-import type * as SeedModule from "#src/testing/consumer-player-seed.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import { seedConsumerPlayer } from "#src/testing/consumer-player-seed.ts";
 import { testPuuid } from "#src/testing/test-ids.ts";
+import { readGuildMatchRows } from "#src/reports/duckdb/community/community-lake.ts";
+import { withLakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { writeTestLake } from "#src/testing/report-lake/test-report-lake.ts";
-
-// The live view reads each captured game's roster from its archived spectator
-// snapshot; the object store is not part of this suite.
-const archivedSnapshots = vi.hoisted(() => new Map<string, object>());
-vi.mock("#src/report-lake/receipted-archive.ts", async () => {
-  const { stubArchivedPrematchSnapshots } = await vi.importActual<
-    typeof SeedModule
-  >("#src/testing/consumer-player-seed.ts");
-  return await stubArchivedPrematchSnapshots(archivedSnapshots);
-});
 
 const guildId = DiscordGuildIdSchema.parse("100000000000000041");
 const otherGuildId = DiscordGuildIdSchema.parse("100000000000000042");
@@ -95,7 +83,6 @@ registerConsumerProfileFeatureTestLifecycle({
     trpc.setMembership([{ guildId, asAdmin: false }]);
     await testPrisma.currentRankSnapshot.deleteMany();
     await testPrisma.matchRankHistory.deleteMany();
-    await testPrisma.matchProcessingReceipt.deleteMany();
     await testPrisma.account.deleteMany({
       where: { serverId: { in: [guildId, otherGuildId] } },
     });
@@ -108,61 +95,6 @@ registerConsumerProfileFeatureTestLifecycle({
     resetFlagOverrides("challenge_runs_enabled");
     await testPrisma.$disconnect();
   },
-});
-
-describe("consumer guild community authorization", () => {
-  test("scopes overview and recent game observations to the selected enabled guild", async () => {
-    enableProfiles(guildId);
-    const visible = await seedPlayer({
-      serverId: guildId,
-      alias: "Guild Player",
-      puuids: [MAIN],
-    });
-    await seedPlayer({
-      serverId: otherGuildId,
-      alias: "Other Player",
-      puuids: [OTHER],
-    });
-    trpc.setMembership([
-      { guildId, asAdmin: false },
-      { guildId: otherGuildId, asAdmin: false },
-    ]);
-    const overview = await trpc
-      .authedCaller()
-      .consumerGuild.overview({ guildId });
-    expect(overview.players).toEqual([
-      { id: visible.id, alias: "Guild Player" },
-    ]);
-    await expect(
-      trpc.authedCaller().consumerGuild.overview({ guildId: otherGuildId }),
-    ).rejects.toThrow("Guild was not found");
-    // A game V2 captured a minute ago, with one player from each guild in it.
-    const liveMatchId = RiotMatchIdSchema.parse("NA1_123");
-    await recordReceipt(
-      testPrisma,
-      rawArchiveReceiptRecord({
-        matchId: liveMatchId,
-        artifact: ArtifactDescriptorSchema.parse({
-          kind: "prematch",
-          key: "prematch/2026/09/20/123/spectator-data.json",
-          digest: "f".repeat(64),
-          bytes: 4096,
-          contentType: "application/json",
-          capturedAt: new Date(Date.now() - 60_000).toISOString(),
-        }),
-      }),
-    );
-    archivedSnapshots.set(liveMatchId, {
-      gameId: 123,
-      participants: [{ puuid: MAIN }, { puuid: OTHER }, { puuid: null }],
-    });
-    const live = await trpc.authedCaller().consumerGuild.live({ guildId });
-    expect(live).toHaveLength(1);
-    expect(live[0]?.gameId).toBe("123");
-    expect(live[0]?.players).toEqual([
-      { playerId: visible.id, alias: "Guild Player" },
-    ]);
-  });
 });
 
 describe("consumer player challenge runs", () => {
@@ -251,37 +183,6 @@ describe("consumerPlayer.status", () => {
 });
 
 describe("consumerPlayer search and direct lookup", () => {
-  test("lobby lookup matches cached Riot IDs exactly within current guild access", async () => {
-    enableProfiles(guildId);
-    const visible = await seedPlayer({
-      serverId: guildId,
-      alias: "Visible",
-      puuids: [MAIN],
-    });
-    await seedPlayer({
-      serverId: otherGuildId,
-      alias: "Hidden",
-      puuids: [OTHER],
-    });
-    trpc.setMembership([
-      { guildId, asAdmin: false },
-      { guildId: otherGuildId, asAdmin: false },
-    ]);
-    const result = await trpc.authedCaller().consumerPlayer.multisearch({
-      riotIds: "visible riot 0#na1\nHidden Riot 0#NA1\nMissing#NA1",
-    });
-    expect(result.rows[0]?.matches.map((match) => match.playerId)).toEqual([
-      visible.id,
-    ]);
-    expect(result.rows[1]?.matches).toEqual([]);
-    expect(result.rows[2]?.matches).toEqual([]);
-    await expect(
-      trpc
-        .authedCaller()
-        .consumerPlayer.multisearch({ riotIds: "not-a-riot-id" }),
-    ).rejects.toThrow();
-  });
-
   test("searches aliases and Riot IDs only in enabled shared guilds", async () => {
     enableProfiles(guildId);
     const visible = await seedPlayer({
@@ -758,18 +659,18 @@ describe("consumer readers over partial Mayhem records", () => {
     ]);
   });
 
-  test("the guild overview reads the records' rosters inside a date window", async () => {
-    const player = await seedMayhemPlayer();
-    const overview = await trpc.authedCaller().consumerGuild.overview({
-      guildId,
-      windowDays: 30,
-      queuePreset: "all",
-    });
-    expect(overview.insights.matchCount).toBe(3);
-    const form = overview.insights.accountForms.find(
-      (entry) => entry.playerId === player.id,
+  test("a date window on the whole group's games keeps the records' rosters", async () => {
+    await seedMayhemPlayer();
+    const rows = await withLakePage(
+      lakeDir,
+      async (page) =>
+        await readGuildMatchRows(page, {
+          puuids: [MAIN],
+          afterMs: now - 30 * 86_400_000,
+        }),
     );
-    expect(form?.games).toBe(3);
-    expect(form?.csPerMinute).toBe(3);
+    expect(new Set(rows.map((row) => row.match_id))).toEqual(
+      new Set([historyId, endOfGameId, completeId]),
+    );
   });
 });

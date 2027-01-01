@@ -24,13 +24,6 @@ import {
   updateAccount,
 } from "#src/lib/player-admin/account-mutations.ts";
 import {
-  PlayerMatchHistoryInput,
-  PlayerProfileInput,
-  getPlayerMatchHistory,
-} from "#src/lib/player-profile/queries.ts";
-import { getPlayerProfileSummary } from "#src/lib/player-profile/profile-summary.ts";
-import { getPlayerRankHistory } from "#src/lib/player-profile/rank-history.ts";
-import {
   SuggestTeammatesInputSchema,
   suggestTeammates,
 } from "#src/lib/teammates/suggest.ts";
@@ -58,22 +51,6 @@ export const playerRouter = router({
   getPlayer: guildProcedure("players", "read")
     .input(PlayerLookupInput)
     .query(async ({ ctx, input }) => getPlayer(input, ctx.permissions)),
-
-  // Profile reads reuse players:read rather than introducing a `matches`
-  // resource: roles are presets over per-permission grant rows and VIEWER is a
-  // hardcoded list, so a new resource would leave every existing viewer grant
-  // without it and silently downgrade those grants to "custom".
-  profileSummary: guildProcedure("players", "read")
-    .input(PlayerProfileInput)
-    .query(async ({ input }) => getPlayerProfileSummary(input)),
-
-  rankHistory: guildProcedure("players", "read")
-    .input(PlayerLookupInput)
-    .query(async ({ input }) => getPlayerRankHistory(input)),
-
-  matchHistory: guildProcedure("players", "read")
-    .input(PlayerMatchHistoryInput)
-    .query(async ({ input }) => getPlayerMatchHistory(input)),
 
   // First-time setup helper: frequent teammates for a tracked alias. Gated
   // on subscriptions:create — the same permission the suggestion exists to

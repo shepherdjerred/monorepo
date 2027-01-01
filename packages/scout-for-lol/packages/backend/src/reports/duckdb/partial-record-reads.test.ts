@@ -7,10 +7,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import {
-  fetchGuildAccountCounts,
-  fetchGuildMatchRows,
-} from "#src/reports/duckdb/community/community-lake.ts";
+import { readGuildMatchRows } from "#src/reports/duckdb/community/community-lake.ts";
 import { readHistoryRosters } from "#src/reports/duckdb/community/history-roster.ts";
 import { withLakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { fetchMatchLoadoutRows } from "#src/reports/duckdb/consumer/match-loadout-lake-reads.ts";
@@ -114,11 +111,14 @@ describe("lake reads over partial records", () => {
   });
 
   test("guild reads keep an end-of-game record's unnumbered roster", async () => {
-    const rows = await fetchGuildMatchRows({
-      puuids: [OWNER],
-      afterMs: endOfGameStart.getTime(),
+    const rows = await withLakePage(
       lakeDir,
-    });
+      async (page) =>
+        await readGuildMatchRows(page, {
+          puuids: [OWNER],
+          afterMs: endOfGameStart.getTime(),
+        }),
+    );
     expect(
       rows.map((row) => [
         row.match_id,
@@ -129,10 +129,6 @@ describe("lake reads over partial records", () => {
     ).toEqual([
       [endOfGameId, endOfGameStart.getTime(), null, "Annie"],
       [endOfGameId, endOfGameStart.getTime(), null, "Ashe"],
-    ]);
-    const counts = await fetchGuildAccountCounts({ puuids: [OWNER], lakeDir });
-    expect(counts).toEqual([
-      { puuid: OWNER, games: 2, last_match_ms: endOfGameStart.getTime() },
     ]);
   });
 

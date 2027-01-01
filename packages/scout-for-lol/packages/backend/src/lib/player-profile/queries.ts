@@ -1,11 +1,6 @@
-import {
-  RiotMatchIdSchema,
-  type RiotMatchId,
-} from "@scout-for-lol/domain/identity/brands.ts";
-import { z } from "zod";
+import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import {
   isArenaQueueOrMode,
-  QueueTypeSchema,
   type MatchLoadout,
   type PersonRef,
   type PlayerProfileGameWindow,
@@ -16,10 +11,8 @@ import { prisma } from "#src/database/index.ts";
 import { lpChangesOfRecords } from "#src/league/model/lp-changes.ts";
 import { matchLoadoutFromLakeRow } from "#src/report-lake/loadout.ts";
 import { arenaAugmentsFromLakeRow } from "#src/report-lake/arena.ts";
-import { PlayerLookupInput } from "#src/lib/player-admin/shared.ts";
 import {
   resolveConsumerPlayerPuuids,
-  resolveGuildPuuids,
   type ProfileAccount,
   type ResolvedPlayerProfile,
 } from "#src/lib/player-profile/profile-resolution.ts";
@@ -38,31 +31,11 @@ import { readHistoryRosters } from "#src/reports/duckdb/community/history-roster
 /**
  * Read models for the player profile surface.
  *
- * Authorization note: `resolveGuildPuuids` and `resolveConsumerPlayerPuuids`
- * are the only ways into the lake here. The matches parquet carries no
- * `server_id`, so the puuid list these queries pass down IS the boundary: one
- * server's accounts from `getPlayerOrThrow`, or one person from the viewer's
- * own scope. Never source puuids any other way.
+ * Authorization note: `resolveConsumerPlayerPuuids` is the only way into the
+ * lake here. The matches parquet carries no `server_id`, so the puuid list
+ * these queries pass down IS the boundary: one person from the viewer's own
+ * scope. Never source puuids any other way.
  */
-
-/** Games summarised for "recent form"; also the default history page size. */
-const RECENT_FORM_GAMES = 20;
-
-const MatchHistoryCursorSchema = z.object({
-  gameCreationMs: z.number().int(),
-  matchId: RiotMatchIdSchema,
-  consumed: z.number().int().nonnegative().optional(),
-});
-
-export const PlayerProfileInput = PlayerLookupInput.extend({
-  queue: QueueTypeSchema.optional(),
-});
-
-export const PlayerMatchHistoryInput = PlayerLookupInput.extend({
-  limit: z.number().int().min(1).max(50).default(RECENT_FORM_GAMES),
-  cursor: MatchHistoryCursorSchema.optional(),
-  queue: QueueTypeSchema.optional(),
-});
 
 export type MatchHistoryEntry = {
   matchId: RiotMatchId;
@@ -297,21 +270,6 @@ async function matchHistoryForPlayer(
             consumed: consumed + page.length,
           },
   };
-}
-
-export async function getPlayerMatchHistory(
-  input: z.infer<typeof PlayerMatchHistoryInput>,
-): Promise<{
-  entries: MatchHistoryEntry[];
-  nextCursor: MatchHistoryCursor | null;
-}> {
-  const player = await resolveGuildPuuids(input);
-  return matchHistoryForPlayer(player, {
-    limit: input.limit,
-    games: "all",
-    ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
-    ...(input.queue === undefined ? {} : { queue: input.queue }),
-  });
 }
 
 export async function getConsumerPlayerMatchHistory(input: {
