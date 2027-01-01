@@ -354,16 +354,16 @@
     "packages/finance": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 30627,
-        "modules": 203,
-        "transitivePairs": 5917,
-        "edgesPerModule": 3.78,
-        "exports": 826,
+        "sourceLines": 34246,
+        "modules": 222,
+        "transitivePairs": 7255,
+        "edgesPerModule": 3.82,
+        "exports": 855,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 11
       },
-      "reason": "1. Requirement: replace Monarch Money's grooming, including its parsers for payslips, brokerage, Venmo, insurance, warehouse and loan files, which say what a paycheck withheld and what a loan payment paid off. 2. Existing module: packages/monarch holds the old parsers and classifier but is tied to Monarch's API and is being removed; the parsers here extend Finance's own enrichment. 3. Deleted in exchange: four unused connector adapters in this stack, and packages/monarch (12,315 lines) at the end of it. The redesign adds modules, pairs and one workspace dependency: 1. Requirement: the month bridge, Review, Bills and Accounts pages Jerred chose, each in small files. 2. Existing module: the old workbench client was one screen built around budgets, and console-ui supplies the browser test helpers. 3. Deleted in exchange: that client, budgets, the cash-flow diagram and the demo store, for about 4,200 fewer lines. Trends, surprises, card limits and credit scores add more: 1. Requirement: the tasks Jerred ranked first, which are balances and limits, net worth, trends over years, and spotting anything surprising. 2. Existing module: each builds on the month reports, recurring series and review queue already here. 3. Deleted in exchange: the accept-matches and send-back-to-review paths they replace."
+      "reason": "The Benefits dashboard needs a single account and period calculation shared by Accounts, the current month, and both transaction and benefit sheets. Finance's recurring-series engine already estimates billing dates and is reused for renewals. It cannot assign a credit posted in a later period to an earlier purchase allowance or store enrollment and matching decisions. The new catalog, reconciliation logic and typed views supply that behavior. Nothing is removed because no existing screen tracks reimbursements, and the existing bills and transaction review workflows still serve separate purposes. The new views reuse Finance's ledger queries, sheet navigation and row components without adding a workspace dependency."
     },
     "packages/flags": {
       "mode": "growing",

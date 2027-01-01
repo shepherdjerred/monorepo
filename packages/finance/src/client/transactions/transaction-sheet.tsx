@@ -1,3 +1,4 @@
+import { TransactionBenefits } from "@shepherdjerred/finance/client/benefits/transaction-benefits.tsx";
 import {
   categoryLabel,
   dayOf,
@@ -256,6 +257,9 @@ function Body({ item }: { readonly item: TransactionDetail }) {
         </>
       )}
       <Facts item={item} />
+      {item.hidden || item.pending ? null : (
+        <TransactionBenefits id={item.id} date={item.date} />
+      )}
       {item.status === "review" ? null : <FiledBy item={item} />}
       {item.hidden ? null : <Category item={item} />}
       {item.hidden ? null : <Items item={item} />}

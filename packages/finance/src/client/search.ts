@@ -28,6 +28,9 @@ export type DetailSearch = {
   readonly group?: string | undefined;
   /** A credit score's id, or `NEW_SCORE` to add some. */
   readonly score?: string | undefined;
+  readonly benefit?: string | undefined;
+  readonly owner?: string | undefined;
+  readonly period?: string | undefined;
 };
 
 export const NEW_SCORE = "new";
@@ -39,6 +42,9 @@ export const NO_DETAIL: DetailSearch = {
   figure: undefined,
   group: undefined,
   score: undefined,
+  benefit: undefined,
+  owner: undefined,
+  period: undefined,
 };
 
 export const SHOW_OPTIONS = ["all", "review", "splits", "hidden"] as const;
@@ -66,6 +72,27 @@ export function readDetail(search: Search): DetailSearch {
     figure: FIGURES.find((figure) => figure === search["figure"]),
     group: readText(search["group"]),
     score: readText(search["score"]),
+    benefit: readText(search["benefit"]),
+    owner: readText(search["owner"]),
+    period: readText(search["period"]),
+  };
+}
+
+export type BenefitsSearch = {
+  readonly in?: string | undefined;
+  readonly status?: string | undefined;
+  readonly year?: number | undefined;
+  readonly membership?: boolean | undefined;
+};
+
+export function readBenefitsSearch(search: Search): BenefitsSearch {
+  const year = readText(search["year"]);
+  return {
+    in: readText(search["in"]),
+    status: readText(search["status"]),
+    year:
+      year !== undefined && /^20\d{2}$/u.test(year) ? Number(year) : undefined,
+    membership: search["membership"] === true ? true : undefined,
   };
 }
 

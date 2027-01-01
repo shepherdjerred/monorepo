@@ -7,6 +7,7 @@ import {
 import { MonthPage } from "./month/month-page.tsx";
 import {
   readDetail,
+  readBenefitsSearch,
   readReviewSearch,
   readTransactionSearch,
   readTrendsSearch,
@@ -69,6 +70,16 @@ const accountsRoute = createRoute({
     (code) => <code.AccountsPage />,
   ),
 });
+const benefitsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/benefits",
+  validateSearch: readBenefitsSearch,
+  component: pageOf(
+    "benefits",
+    () => import("./benefits/benefits-page.tsx"),
+    (code) => <code.BenefitsPage />,
+  ),
+});
 const transactionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/transactions",
@@ -96,6 +107,7 @@ const routeTree = rootRoute.addChildren([
   trendsRoute,
   billsRoute,
   accountsRoute,
+  benefitsRoute,
   transactionsRoute,
   rulesRoute,
 ]);
