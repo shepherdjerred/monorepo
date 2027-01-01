@@ -80,6 +80,9 @@ final class StaffLandCommandsTest extends AegisServer {
   }
 
   private List<Claim> storedClaims() throws Exception {
-    return new JooqTownsStore(plugin.database(), InstantSource.system()).loadAll().get(10, TimeUnit.SECONDS).claims();
+    return new JooqTownsStore(plugin.database(), InstantSource.system())
+        .loadAll()
+        .get(10, TimeUnit.SECONDS)
+        .claims();
   }
 }
