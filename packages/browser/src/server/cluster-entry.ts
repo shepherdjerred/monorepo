@@ -3,7 +3,11 @@ import {
   reportConsoleError,
   runWithConsoleErrorReporting,
 } from "@shepherdjerred/console-server";
-import type { ScopeName } from "#contract/schemas.ts";
+import {
+  loadClusterBootstrapConfig,
+  loadClusterTokens,
+  setDisplayEnv,
+} from "#config";
 import { BrowserManager } from "#core/manager.ts";
 import { clearProfileLocks } from "#core/profile-locks.ts";
 import { EXTENSIONS_MANIFEST_REL } from "#protocol/paths.ts";
@@ -11,30 +15,7 @@ import { createBearerScopeResolver, createBrowserApp } from "./app.ts";
 import { readClusterRuntimeSettings } from "./cluster-flags.ts";
 import { startVirtualDisplay } from "./virtual-display.ts";
 
-const SCOPE_ENV_VARS: readonly (readonly [string, ScopeName])[] = [
-  ["BROWSER_TOKEN_STREAMBOT", "streambot"],
-  ["BROWSER_TOKEN_TEMPORAL", "temporal"],
-  ["BROWSER_TOKEN_MEDIA", "media"],
-  ["BROWSER_TOKEN_BAZARR", "bazarr"],
-  ["BROWSER_TOKEN_HUB", "hub"],
-  ["BROWSER_TOKEN_DEVICE", "device"],
-  ["BROWSER_TOKEN_LOCAL", "local"],
-];
-
 const REAP_MIN_INTERVAL_MS = 60_000;
-
-export function loadClusterTokens(
-  env: Readonly<Record<string, string | undefined>> = Bun.env,
-): Map<string, ScopeName> {
-  const map = new Map<string, ScopeName>();
-  for (const [envName, scope] of SCOPE_ENV_VARS) {
-    const value = env[envName]?.trim();
-    if (value !== undefined && value.length > 0) {
-      map.set(value, scope);
-    }
-  }
-  return map;
-}
 
 async function reapExpiredSessions(manager: BrowserManager): Promise<void> {
   try {
@@ -45,25 +26,26 @@ async function reapExpiredSessions(manager: BrowserManager): Promise<void> {
 }
 
 export async function startClusterServer(): Promise<void> {
-  const port = Number(Bun.env["PORT"] ?? "7490");
-  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-    throw new Error(`Invalid PORT: ${String(Bun.env["PORT"])}`);
-  }
-  const bind = Bun.env["HOST"] ?? Bun.env["BROWSER_BIND"] ?? "0.0.0.0";
-  const dataDir = Bun.env["BROWSER_DATA_DIR"] ?? "/data";
-  const extensionsDir =
-    Bun.env["BROWSER_EXTENSIONS_DIR"] ?? "/opt/browser-extensions";
-  const browsersDir = Bun.env["BROWSER_BINARIES_DIR"] ?? "/ms-playwright";
-  const manifestPath =
-    Bun.env["BROWSER_EXTENSIONS_MANIFEST"] ??
-    path.resolve(
-      import.meta.dirname,
-      "..",
-      "..",
-      "..",
-      "..",
-      EXTENSIONS_MANIFEST_REL,
-    );
+  const defaultManifestPath = path.resolve(
+    import.meta.dirname,
+    "..",
+    "..",
+    "..",
+    "..",
+    EXTENSIONS_MANIFEST_REL,
+  );
+  const bootstrap = loadClusterBootstrapConfig({ defaultManifestPath });
+  const {
+    port,
+    bind,
+    dataDir,
+    extensionsDir,
+    browsersDir,
+    manifestPath,
+    flagsDisabled,
+    environment,
+    hostName,
+  } = bootstrap;
 
   const tokens = loadClusterTokens();
   if (tokens.size === 0) {
@@ -72,14 +54,13 @@ export async function startClusterServer(): Promise<void> {
     );
   }
 
-  const flagsDisabled = Bun.env["FEATURE_FLAGS_MODE"] === "disabled";
   const settings = await readClusterRuntimeSettings({
-    stage: Bun.env["ENVIRONMENT"] ?? "production",
+    stage: environment,
     disabled: flagsDisabled,
   });
   // Headed Chromium inherits DISPLAY from this process.
   const virtualDisplay = await startVirtualDisplay();
-  Bun.env["DISPLAY"] = virtualDisplay.display;
+  setDisplayEnv(virtualDisplay.display);
   // The volume has one writer and no browser runs yet, so every lock is stale.
   const profilesDir = path.join(dataDir, "profiles");
   const cleared = await clearProfileLocks(profilesDir);
@@ -89,7 +70,7 @@ export async function startClusterServer(): Promise<void> {
     );
   }
   const manager = new BrowserManager({
-    host: Bun.env["BROWSER_HOST_NAME"] ?? "cluster-browser",
+    host: hostName,
     hostKind: "cluster",
     profilesDir,
     extensionsDir,

@@ -42,20 +42,10 @@ export const CARD_OR_TOTP_FIELDS = new Set<SecretField>([
 const SEMANTIC_FIELD_RE =
   /card|cc|pan|cvv|cvc|csc|security|exp|month|year|otp|totp|2fa|code|pin|verif|token|auth/iu;
 
-const MONTH_NAMES = [
-  "january",
-  "february",
-  "march",
-  "april",
-  "may",
-  "june",
-  "july",
-  "august",
-  "september",
-  "october",
-  "november",
-  "december",
-] as const;
+const MONTH_NAMES =
+  "january february march april may june july august september october november december".split(
+    " ",
+  );
 
 const RawBrowserInspectSchema = z.object({
   ...CommonInspectFields,
@@ -288,8 +278,17 @@ export function assertElementSemantics(options: {
   assertFieldSpecificSemantics(field, el);
 }
 
+type InspectableElementHandle = {
+  evaluate: (
+    fn: (node: unknown) => unknown,
+    arg?: unknown,
+    opts?: unknown,
+    isolated?: boolean,
+  ) => Promise<unknown>;
+};
+
 export async function inspectElementIsolated(
-  handle: ElementHandle,
+  handle: ElementHandle | InspectableElementHandle,
 ): Promise<InspectedElement> {
   const [basics, formBasics, rawSubmitActions, selectOptions]: [
     unknown,

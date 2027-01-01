@@ -1,6 +1,7 @@
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { type ProcessEnv, readProcessEnv } from "#config";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -16,7 +17,7 @@ export const BrowserDirectorySchema = z
   );
 
 export function resolveBrowserDirectory(
-  env: Readonly<Record<string, string | undefined>> = Bun.env,
+  env: ProcessEnv = readProcessEnv(),
   homeDir: string = os.homedir(),
 ): string {
   const override = env["TOOLKIT_BROWSER_DIRECTORY"];
@@ -42,7 +43,7 @@ export type BrowserPaths = {
 };
 
 export function resolveBrowserPaths(
-  env: Readonly<Record<string, string | undefined>> = Bun.env,
+  env: ProcessEnv = readProcessEnv(),
   homeDir: string = os.homedir(),
 ): BrowserPaths {
   const rootDir = resolveBrowserDirectory(env, homeDir);

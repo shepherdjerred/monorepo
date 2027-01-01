@@ -6,6 +6,7 @@
  */
 export const layers = [
   "client",
+  "config",
   "contract",
   "core",
   "engine",

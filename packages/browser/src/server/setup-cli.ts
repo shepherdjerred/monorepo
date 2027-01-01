@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildSubprocessEnv, loadSetupEnvConfig } from "#config";
 import { findOwnedChrome } from "#engine/chromium.ts";
 import {
   installExtensionsFromManifest,
@@ -39,16 +40,16 @@ async function runPatchrightInstall(
  */
 async function installOwnedBrowser(browsersDir: string): Promise<void> {
   await mkdir(browsersDir, { recursive: true });
-  await runPatchrightInstall(["chromium", "--no-shell"], {
-    ...Bun.env,
-    PLAYWRIGHT_BROWSERS_PATH: browsersDir,
-  });
+  await runPatchrightInstall(
+    ["chromium", "--no-shell"],
+    buildSubprocessEnv({ PLAYWRIGHT_BROWSERS_PATH: browsersDir }),
+  );
   // Video recording looks for ffmpeg in Playwright's own cache. That cache is
   // shared, so an install there must not clean up other tools' browsers.
-  await runPatchrightInstall(["ffmpeg"], {
-    ...Bun.env,
-    PLAYWRIGHT_SKIP_BROWSER_GC: "1",
-  });
+  await runPatchrightInstall(
+    ["ffmpeg"],
+    buildSubprocessEnv({ PLAYWRIGHT_SKIP_BROWSER_GC: "1" }),
+  );
 }
 
 /**
@@ -85,15 +86,14 @@ export async function runBrowserSetup(options: {
     process.stdout.write(`chromium: ${browser}\n`);
   }
 
+  const setupEnv = loadSetupEnvConfig();
   const manifest = await loadExtensionManifest(manifestPath);
   const statuses = await installExtensionsFromManifest({
     extensionsRoot: extensionsDir,
     manifest,
-    antiCaptchaApiKey:
-      options.antiCaptchaApiKey ?? Bun.env["ANTI_CAPTCHA_API_KEY"],
+    antiCaptchaApiKey: options.antiCaptchaApiKey ?? setupEnv.antiCaptchaApiKey,
     requireAntiCaptchaKey:
-      options.requireAntiCaptchaKey ??
-      Bun.env["BROWSER_REQUIRE_ANTI_CAPTCHA"] === "1",
+      options.requireAntiCaptchaKey ?? setupEnv.requireAntiCaptchaKey,
   });
   for (const status of statuses) {
     process.stdout.write(`${status.id}@${status.version}: ${status.path}\n`);

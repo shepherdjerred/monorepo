@@ -1,5 +1,6 @@
 import os from "node:os";
 import type { Browser } from "patchright-core";
+import { readDisplayEnv } from "#config";
 import type {
   BrowserEvent,
   DaemonStatus,
@@ -249,8 +250,7 @@ export function createManagerRuntime(
     navigationPolicy: options.navigationPolicy ?? DEFAULT_NAVIGATION_POLICY,
     capabilityOverrides: options.capabilityOverrides,
     secretFill: options.secretFill,
-    xvfbDisplay:
-      options.xvfbDisplay ?? (useXvfb ? (Bun.env["DISPLAY"] ?? null) : null),
+    xvfbDisplay: options.xvfbDisplay ?? (useXvfb ? readDisplayEnv() : null),
     onActivity: options.onActivity,
     tabs,
     events,

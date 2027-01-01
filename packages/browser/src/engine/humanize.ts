@@ -1,12 +1,21 @@
 import type { Locator, Page } from "patchright-core";
 
+type HumanizePage = {
+  readonly mouse: Pick<Page["mouse"], "move" | "click">;
+};
+
+type HumanizeLocator = Pick<
+  Locator,
+  "scrollIntoViewIfNeeded" | "boundingBox" | "click" | "pressSequentially"
+>;
+
 function randomBetween(min: number, max: number): number {
   return min + Math.random() * (max - min);
 }
 
 /** Moves the pointer to an exact point in several uneven steps. */
 export async function approachPoint(
-  page: Page,
+  page: HumanizePage,
   point: { readonly x: number; readonly y: number },
 ): Promise<void> {
   await page.mouse.move(
@@ -35,8 +44,8 @@ export function typingDelayMs(): number {
  * stealth profiles.
  */
 export async function humanizedClick(
-  page: Page,
-  locator: Locator,
+  page: HumanizePage,
+  locator: HumanizeLocator,
   timeoutMs: number,
 ): Promise<void> {
   await locator.scrollIntoViewIfNeeded({ timeout: timeoutMs });
@@ -59,7 +68,7 @@ export async function humanizedClick(
 }
 
 export async function humanizedType(
-  locator: Locator,
+  locator: Pick<Locator, "click" | "pressSequentially">,
   text: string,
   timeoutMs: number,
 ): Promise<void> {
