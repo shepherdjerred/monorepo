@@ -2,14 +2,18 @@ package com.shepherdjerred.thestorm.discord.adapter.discord;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.utils.messages.MessageCreateBuilder;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.helpers.NOPLogger;
 
 final class JdaBridgeTest {
@@ -54,6 +58,32 @@ final class JdaBridgeTest {
                 }
               });
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void stopWaitsForDiscordEvenAfterCancellingPendingRequests(boolean lateLogin) {
+    var calls = new ArrayList<String>();
+    var client =
+        JDA.class.cast(
+            Proxy.newProxyInstance(
+                JDA.class.getClassLoader(),
+                new Class<?>[] {JDA.class},
+                (proxy, method, arguments) -> {
+                  calls.add(method.getName());
+                  return switch (method.getName()) {
+                    case "shutdown", "shutdownNow" -> null;
+                    case "awaitShutdown" -> calls.contains("shutdownNow");
+                    default -> throw new AssertionError(method);
+                  };
+                }));
+    var bridge = new JdaBridge(NOPLogger.NOP_LOGGER, new FakeTransport());
+    if (lateLogin) bridge.stop("Server stopping");
+    bridge.attach(client);
+    bridge.stop("Server stopping");
+    bridge.stop("Server stopping");
+
+    assertThat(calls).containsExactly("shutdown", "awaitShutdown", "shutdownNow", "awaitShutdown");
   }
 
   @Test

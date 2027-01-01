@@ -46,9 +46,6 @@ public final class JdaBridge implements DiscordGateway {
   /** How long stop waits for the goodbye post. */
   static final Duration GOODBYE_WAIT = Duration.ofSeconds(3);
 
-  /** How long stop then waits for JDA to close before cutting it. */
-  static final Duration CLOSE_WAIT = Duration.ofSeconds(2);
-
   static final int MAX_TRACKED_MESSAGES = 256;
 
   interface SentMessage {
@@ -116,6 +113,7 @@ public final class JdaBridge implements DiscordGateway {
   private final TrackedTransport transport;
   private volatile @Nullable TextChannel channel;
   private volatile boolean stopped;
+  private @Nullable Thread loginThread;
 
   public JdaBridge(Logger logger) {
     this.logger = logger;
@@ -171,36 +169,49 @@ public final class JdaBridge implements DiscordGateway {
 
   /** Logs in on a virtual thread so the server never waits on Discord. */
   public void start(DiscordCredentials credentials, DiscordRelay relay, Handlers handlers) {
-    Thread.ofVirtual()
-        .name("storm-discord-login")
-        .start(() -> {
-          try {
-            var client =
-                JDABuilder.createLight(
-                        credentials.token(),
-                        GatewayIntent.GUILD_MESSAGES,
-                        GatewayIntent.DIRECT_MESSAGES,
-                        GatewayIntent.MESSAGE_CONTENT)
-                    .setActivity(Activity.customStatus(relay.status()))
-                    .addEventListeners(
-                        new JdaListener(
-                            this,
-                            relay,
-                            new JdaListener.Handlers(
-                                handlers.commands(),
-                                handlers.links(),
-                                handlers.hostPresence(),
-                                handlers.roles()),
-                            credentials.channelId()))
-                    .build();
-            jda.set(client);
-            if (stopped) {
-              client.shutdownNow();
-            }
-          } catch (RuntimeException e) {
-            logger.error("Discord login failed; the bridge is offline", e);
-          }
-        });
+    synchronized (lifecycle) {
+      loginThread =
+          Thread.ofVirtual()
+              .name("storm-discord-login")
+              .start(() -> login(credentials, relay, handlers));
+    }
+  }
+
+  private void login(DiscordCredentials credentials, DiscordRelay relay, Handlers handlers) {
+    try {
+      var client =
+          JDABuilder.createLight(
+                  credentials.token(),
+                  GatewayIntent.GUILD_MESSAGES,
+                  GatewayIntent.DIRECT_MESSAGES,
+                  GatewayIntent.MESSAGE_CONTENT)
+              .setEnableShutdownHook(false)
+              .setActivity(Activity.customStatus(relay.status()))
+              .addEventListeners(
+                  new JdaListener(
+                      this,
+                      relay,
+                      new JdaListener.Handlers(
+                          handlers.commands(),
+                          handlers.links(),
+                          handlers.hostPresence(),
+                          handlers.roles()),
+                      credentials.channelId()))
+              .build();
+      attach(client);
+    } catch (RuntimeException e) {
+      logger.error("Discord login failed; the bridge is offline", e);
+    }
+  }
+
+  void attach(JDA client) {
+    synchronized (lifecycle) {
+      if (!stopped) {
+        jda.set(client);
+        return;
+      }
+    }
+    JdaShutdown.disconnect(client, logger);
   }
 
   /**
@@ -410,45 +421,35 @@ public final class JdaBridge implements DiscordGateway {
     }
   }
 
-  /** Queues {@code goodbye} and disconnects off the Paper thread. */
+  /** Finishes the Discord disconnect before Paper closes the plugin classloader. */
   public void stop(String goodbye) {
     @Nullable TextChannel target;
+    @Nullable JDA client;
+    @Nullable Thread starting;
     synchronized (lifecycle) {
       stopped = true;
       target = channel;
       channel = null;
+      client = jda.getAndSet(null);
+      starting = loginThread;
+      loginThread = null;
     }
-    var client = jda.getAndSet(null);
-    if (target == null && client == null) {
-      return;
+    try {
+      if (target != null) postGoodbye(target, goodbye);
+    } finally {
+      if (client != null) JdaShutdown.disconnect(client, logger);
+      else if (starting != null) JdaShutdown.awaitLoginClose(starting, logger);
     }
-    Thread.ofVirtual()
-        .name("storm-discord-shutdown")
-        .start(() -> disconnect(target, client, goodbye));
   }
 
-  private void disconnect(@Nullable TextChannel target, @Nullable JDA client, String goodbye) {
-    if (target != null) {
-      try {
-        quietMessage(target.sendMessage(goodbye))
-            .submit()
-            .get(GOODBYE_WAIT.toMillis(), TimeUnit.MILLISECONDS);
-      } catch (ExecutionException | TimeoutException e) {
-        logger.warn("Posting the stop message to Discord failed", e);
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-      }
-    }
-    if (client == null) {
-      return;
-    }
-    client.shutdown();
+  private void postGoodbye(TextChannel target, String goodbye) {
     try {
-      if (!client.awaitShutdown(CLOSE_WAIT)) {
-        client.shutdownNow();
-      }
+      quietMessage(target.sendMessage(goodbye))
+          .submit()
+          .get(GOODBYE_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+    } catch (ExecutionException | TimeoutException e) {
+      logger.warn("Posting the stop message to Discord failed", e);
     } catch (InterruptedException e) {
-      client.shutdownNow();
       Thread.currentThread().interrupt();
     }
   }
