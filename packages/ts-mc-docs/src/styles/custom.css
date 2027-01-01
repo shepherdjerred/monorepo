@@ -33,6 +33,18 @@ html[data-storm-surface="docs"] {
   --sl-content-width: 100%;
   --sl-content-pad-x: 0px;
   --sl-content-pad-y: 0px;
+  /* Article body: the forum's page layout and BB-code components. Colours the
+     Storm palette does not carry are the forum's stock XenForo values, except
+     where text needs a darker shade to reach 4.5:1 (marked "AA"). */
+  --storm-docs-attention: light-dark(#f2930d, #d48311);
+  /* AA: the forum's #f2930d title text is 2.2:1 on the light title strip. */
+  --storm-docs-attention-text: light-dark(#a35f05, #d48311);
+  --storm-docs-block-border: light-dark(#ccc, #525252);
+  --storm-docs-block-title-bg: light-dark(
+    color-mix(in srgb, var(--storm-content-alt-bg), #fff 35%),
+    color-mix(in srgb, var(--storm-content-alt-bg), #000 15%)
+  );
+  --storm-docs-panel-shadow: 0 2px 10px #00000017;
 }
 .stormSiteHeader button[data-open-modal] {
   width: auto;
@@ -50,20 +62,6 @@ html[data-storm-surface="docs"] {
 .stormSiteHeader button[data-open-modal] svg {
   width: 18px;
   height: 18px;
-}
-/* Article body: the forum's page layout and BB-code components. Colours the
-   Storm palette does not carry are the forum's stock XenForo values, except
-   where text needs a darker shade to reach 4.5:1 (marked "AA"). */
-html[data-storm-surface="docs"] {
-  --storm-docs-attention: light-dark(#f2930d, #d48311);
-  /* AA: the forum's #f2930d title text is 2.2:1 on the light title strip. */
-  --storm-docs-attention-text: light-dark(#a35f05, #d48311);
-  --storm-docs-block-border: light-dark(#ccc, #525252);
-  --storm-docs-block-title-bg: light-dark(
-    color-mix(in srgb, var(--storm-content-alt-bg), #fff 35%),
-    color-mix(in srgb, var(--storm-content-alt-bg), #000 15%)
-  );
-  --storm-docs-panel-shadow: 0 2px 10px #00000017;
 }
 
 /* The column holds the breadcrumbs, then the title panel (.p-body-header),
@@ -157,7 +155,7 @@ html[data-storm-surface="docs"] .stormSiteMain {
 .stormDocsArticle .sl-markdown-content code:not(.expressive-code *) {
   margin: 0;
   padding: 0;
-  font-family: monospace, monospace;
+  font-family: monospace;
   font-size: inherit;
   background: none;
 }

@@ -50,7 +50,7 @@
 
 .service-scaffold-file-path {
   font-family: var(--ui-font-mono);
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .service-scaffold-file-purpose {

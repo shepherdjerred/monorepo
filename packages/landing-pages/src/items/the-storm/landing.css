@@ -175,9 +175,6 @@ code {
   grid-area: photo;
   aspect-ratio: 16 / 9;
 }
-.connect {
-  grid-area: connect;
-}
 .hero .ctas {
   grid-area: ctas;
 }
@@ -185,6 +182,7 @@ code {
 /* Address card */
 
 .connect {
+  grid-area: connect;
   padding: clamp(1.25rem, 4vw, 2rem);
   border: 1.5px solid var(--rule);
   border-radius: var(--radius);

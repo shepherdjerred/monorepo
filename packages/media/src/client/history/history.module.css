@@ -92,6 +92,7 @@
   }
   .bar {
     height: 8px;
+    grid-column: 1 / -1;
   }
   .position::-webkit-progress-bar,
   .bar::-webkit-progress-bar {
@@ -231,9 +232,6 @@
   .barTime {
     margin-inline-start: var(--space-2);
     color: var(--text-muted);
-  }
-  .bar {
-    grid-column: 1 / -1;
   }
 
   /* Plays: a row each. The columns follow the list's own width. */

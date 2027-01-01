@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 * {
-  border-color: theme(colors.gray.200);
+  border-color: var(--color-gray-200);
 }
 
 .dark * {
-  border-color: theme(colors.gray.700);
+  border-color: var(--color-gray-700);
 }
 
 body {

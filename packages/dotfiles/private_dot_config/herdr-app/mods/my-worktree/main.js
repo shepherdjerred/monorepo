@@ -1572,7 +1572,7 @@ export default class Worktree extends View {
       );
   }
 
-  render(cx) {
+  render(_cx) {
     const t = theme();
     if (this.opening) return this.renderOpen(t);
     const remove = props()?.action === "remove";

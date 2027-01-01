@@ -18,6 +18,7 @@
 /* ---- Areas ---- */
 .areas-table .area-name {
   font-weight: 600;
+  white-space: nowrap;
 }
 @layer ui.app {
   .areas-table .area-name a {
@@ -264,7 +265,4 @@
   .areas-table :is(th, td):nth-child(3) {
     padding-right: 14px;
   }
-}
-.areas-table .area-name {
-  white-space: nowrap;
 }

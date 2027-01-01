@@ -440,8 +440,6 @@
     background: #1b2e23;
     color: #86cfa0;
   }
-  background: light-dark(#e4efe6, #1b2e23);
-  color: light-dark(#1f5c3a, #86cfa0);
 }
 .iris-hb-outcome:is([data-outcome="unchanged"], [data-outcome="never"]) {
   background: var(--iris-viz-slate-soft);

@@ -1,6 +1,7 @@
 @import "@scout-for-lol/design-system/styles.css";
 
 :root {
+  --sl-main-pad: 0;
   --sl-font: var(--scout-font-body);
   --sl-font-system: var(--scout-font-body);
   --sl-font-mono: var(--scout-font-mono);
@@ -152,8 +153,4 @@ body {
       75rem
     );
   }
-}
-
-:root {
-  --sl-main-pad: 0;
 }

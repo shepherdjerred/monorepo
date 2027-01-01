@@ -40,6 +40,8 @@
     "shellcheck": "bun scripts/tools/shellcheck.ts",
     "check-xml-wellformed": "bun scripts/checks/xml/check-xml-wellformed.ts",
     "check-yaml-lint": "bun scripts/checks/yaml/check-yaml-lint.ts",
+    "check-css-lint": "bun scripts/checks/css/check-css-lint.ts",
+    "check-js-lint": "bun scripts/checks/js/check-js-lint.ts",
     "shfmt": "bun scripts/tools/shfmt.ts",
     "check-shell-strict-mode": "bun scripts/checks/shell/check-shell-strict-mode.ts",
     "psscriptanalyzer": "bun scripts/tools/psscriptanalyzer.ts",

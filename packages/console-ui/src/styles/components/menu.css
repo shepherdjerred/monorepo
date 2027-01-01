@@ -9,6 +9,8 @@
   }
   .ui-menu {
     min-width: 212px;
+    max-width: min(360px, calc(100vw - 2 * var(--ui-space-2)));
+    max-height: min(420px, var(--available-height, 420px));
     padding: var(--ui-space-1);
     border: 1px solid var(--ui-line);
     border-radius: var(--ui-radius-md);
@@ -16,6 +18,8 @@
     color: var(--ui-ink);
     box-shadow: var(--ui-shadow-menu);
     outline: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .ui-menu-group + .ui-menu-group {
     margin-top: var(--ui-space-1);
@@ -30,10 +34,19 @@
   .ui-menu-item {
     display: flex;
     align-items: center;
+    gap: var(--ui-space-2);
+    width: 100%;
     height: var(--ui-nav-row);
     padding: 0 var(--ui-space-2);
+    border: 0;
     border-radius: var(--ui-radius-sm);
+    background: transparent;
+    color: var(--ui-ink);
+    font-size: var(--ui-text-md);
     font-weight: var(--ui-weight-medium);
+    text-align: left;
+    text-decoration: none;
+    cursor: default;
     outline: 0;
   }
   .ui-menu-item[data-highlighted] {
@@ -48,23 +61,6 @@
    * muted description), then a shortcut hint, check or chevron at the end.
    * `Select` and `Combobox` lists use the same rows.
    */
-  .ui-menu {
-    max-width: min(360px, calc(100vw - 2 * var(--ui-space-2)));
-    max-height: min(420px, var(--available-height, 420px));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .ui-menu-item {
-    gap: var(--ui-space-2);
-    width: 100%;
-    border: 0;
-    background: transparent;
-    color: var(--ui-ink);
-    font-size: var(--ui-text-md);
-    text-align: left;
-    text-decoration: none;
-    cursor: default;
-  }
   .ui-menu-item[data-highlighted],
   .ui-menu-item[data-popup-open] {
     background: var(--ui-hover);

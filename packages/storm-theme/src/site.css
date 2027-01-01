@@ -6,35 +6,39 @@
 @import "./app-header.css";
 html[data-storm-surface] {
   background: var(--storm-chrome-bg);
-  /* XenForo's darkened chrome shades and off-canvas overlays. The forum
-     derives them with LESS darken(); relative colours reproduce that, and
-     browsers without them keep the light-mode color-mix() approximation. */
+  /* startSiteHeader publishes the sticky navigation height. */
+  scroll-padding-top: calc(var(--storm-nav-height, 0px) + 12px);
+  /* Darkened chrome shades: color-mix fallback, relative hsl() where supported. */
   --storm-masthead-border-color: color-mix(
     in srgb,
     var(--storm-chrome-bg),
     #000 35%
-  );
-  --storm-masthead-border-color: hsl(
-    from var(--storm-chrome-bg) h s calc(l - 10)
   );
   --storm-masthead-shadow-color: color-mix(
     in srgb,
     var(--storm-chrome-bg),
     #000 53%
   );
-  --storm-masthead-shadow-color: hsl(
-    from var(--storm-chrome-bg) h s calc(l - 15)
-  );
   --storm-sub-nav-border-color: color-mix(
     in srgb,
     var(--storm-sub-nav-bg),
     #000 42%
   );
-  --storm-sub-nav-border-color: hsl(
-    from var(--storm-sub-nav-bg) h s calc(l - 14)
-  );
   --storm-overlay-bg: light-dark(#14141426, #141414d9);
   --storm-overlay-border-color: light-dark(#14141440, #141414f2);
+}
+@supports (color: hsl(from white h s l)) {
+  html[data-storm-surface] {
+    --storm-masthead-border-color: hsl(
+      from var(--storm-chrome-bg) h s calc(l - 10)
+    );
+    --storm-masthead-shadow-color: hsl(
+      from var(--storm-chrome-bg) h s calc(l - 15)
+    );
+    --storm-sub-nav-border-color: hsl(
+      from var(--storm-sub-nav-bg) h s calc(l - 14)
+    );
+  }
 }
 html[data-storm-surface] body {
   font-family: "Trebuchet MS", Helvetica, Arial, sans-serif;
@@ -60,10 +64,6 @@ html[data-storm-surface] body::before {
 }
 html[data-storm-surface] a:hover {
   color: var(--storm-link-hover-color);
-}
-html[data-storm-surface] {
-  /* startSiteHeader publishes the sticky navigation height. */
-  scroll-padding-top: calc(var(--storm-nav-height, 0px) + 12px);
 }
 html[data-storm-surface] :focus-visible {
   outline: 2px solid var(--storm-focus-color);

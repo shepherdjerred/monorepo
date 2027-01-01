@@ -1530,7 +1530,7 @@ export default class Agents extends View {
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          open ? this.folded.add(a.address) : this.folded.delete(a.address);
+          this.folded[open ? "add" : "delete"](a.address);
           cx.notify();
         })
         .child(
@@ -1694,9 +1694,9 @@ export default class Agents extends View {
             .when(subs.length > 0, (el) =>
               el.on_click((_e, cx) => {
                 cx.stop_propagation();
-                this.folded.has(a.address)
-                  ? this.folded.delete(a.address)
-                  : this.folded.add(a.address);
+                this.folded[this.folded.has(a.address) ? "delete" : "add"](
+                  a.address,
+                );
                 cx.notify();
               }),
             )
@@ -1951,7 +1951,7 @@ export default class Agents extends View {
         .cursor_pointer()
         .hover((s) => s.text_color(t.foreground))
         .on_click((_e, cx) => {
-          open ? this.folded.add(g.id) : this.folded.delete(g.id);
+          this.folded[open ? "add" : "delete"](g.id);
           cx.notify();
         })
         .child(

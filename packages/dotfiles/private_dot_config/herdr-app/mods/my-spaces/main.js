@@ -383,7 +383,7 @@ export default class Spaces extends View {
       seenIds.add(id);
       this.retrying.delete(id);
     }
-    for (const id of [...this.retrying.keys()]) {
+    for (const id of this.retrying.keys()) {
       if (!seenIds.has(id)) this.retrying.delete(id);
     }
     jobs.sort((a, b) => {
@@ -1108,7 +1108,7 @@ export default class Spaces extends View {
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .on_click((_e, cx) => {
-          folded ? this.folded.delete(m) : this.folded.add(m);
+          this.folded[folded ? "delete" : "add"](m);
           localStorage.setItem(
             "machines.folded",
             JSON.stringify([...this.folded]),

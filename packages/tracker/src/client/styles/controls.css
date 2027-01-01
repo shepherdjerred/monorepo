@@ -134,32 +134,28 @@
   border-color: var(--ui-accent);
   background: var(--accent-soft);
 }
+/* The view toolbar: search, the one Filter control, its chips, display. */
 .toolbar-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 28px;
   padding: 0 9px;
-  border: 1px solid transparent;
+  border: 1px solid var(--ui-line);
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
-  color: var(--ui-ink);
+  color: var(--ui-muted);
   font-size: 12.5px;
   font-weight: 500;
   white-space: nowrap;
-}
-.toolbar-button:hover {
-  background: var(--ui-hover);
-}
-/* The view toolbar: search, the one Filter control, its chips, display. */
-.toolbar-button {
-  border-color: var(--ui-line);
-  color: var(--ui-muted);
 
   & kbd {
     font-size: 11px;
   }
+}
+.toolbar-button:hover {
+  background: var(--ui-hover);
 }
 .toolbar-button[data-popup-open] {
   background: var(--ui-hover);
@@ -271,17 +267,16 @@
   font-size: var(--ui-text-md);
   font-weight: var(--ui-weight-medium);
   text-align: left;
-}
-.property-value:hover:not(:disabled) {
-  background: var(--ui-hover);
-}
-.property-value {
+
   & > svg {
     width: 15px;
     height: 15px;
     flex: none;
     color: var(--ui-muted);
   }
+}
+.property-value:hover:not(:disabled) {
+  background: var(--ui-hover);
 }
 .property-text {
   min-width: 0;

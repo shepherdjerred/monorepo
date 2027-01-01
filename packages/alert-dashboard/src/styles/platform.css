@@ -26,6 +26,11 @@
 /* A card on its own is a block under a hairline; in a grid the grid draws it. */
 .platform-node-card,
 .platform-meter-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: var(--ui-space-4) var(--ui-gutter);
   border-bottom: 1px solid var(--ui-line);
 }
 
@@ -51,15 +56,6 @@
       -1px 0 0 var(--ui-line),
       0 -1px 0 var(--ui-line);
   }
-}
-
-.platform-node-card,
-.platform-meter-card {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  min-width: 0;
-  padding: var(--ui-space-4) var(--ui-gutter);
 }
 
 .platform-card-head {

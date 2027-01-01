@@ -166,7 +166,7 @@
 .pt-kv-v {
   margin: 0;
   color: var(--ui-ink);
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .pt-signal-item {
   display: flex;

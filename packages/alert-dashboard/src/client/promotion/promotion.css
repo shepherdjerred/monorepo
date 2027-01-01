@@ -439,7 +439,7 @@
       width: 1px;
       height: 1px;
       overflow: hidden;
-      clip: rect(0, 0, 0, 0);
+      clip-path: inset(50%);
     }
     .p-table-wrap tbody tr {
       padding: 10px 14px;

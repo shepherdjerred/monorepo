@@ -452,7 +452,7 @@ body {
 }
 .row-titletext {
   font-weight: 500;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .row-meta {
   color: var(--text-dim);
@@ -470,7 +470,7 @@ body {
   font-family: var(--mono);
   font-size: 12px;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
   max-height: 320px;
   overflow: auto;
 }
