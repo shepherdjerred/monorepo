@@ -7,6 +7,7 @@ import {
   personalTestName,
   personalTestPlayer,
 } from "#src/testing/personal/personal-match.ts";
+import { MemoryPersonalObjects } from "#src/testing/personal/memory-personal-objects.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import {
   testAccountId,
@@ -14,10 +15,6 @@ import {
   testScoutUserId,
 } from "#src/testing/test-ids.ts";
 import { decodePersonalMatch } from "./personal-match-document.ts";
-import type {
-  PersonalObject,
-  PersonalObjectStore,
-} from "./personal-object-store.ts";
 import {
   savePersonalMatch,
   type PersonalClaim,
@@ -31,20 +28,7 @@ const ANA = { puuid: personalTestPlayer(0), claimId: "ana-pass" };
 const BEN = { puuid: personalTestPlayer(1), claimId: "ben-pass" };
 const CY = 3;
 
-/** The bucket, with a step to run while a file is being written. */
-class MemoryObjects implements PersonalObjectStore {
-  readonly files = new Map<string, Uint8Array>();
-  duringPut: (() => Promise<void>) | undefined;
-
-  async put(object: PersonalObject): Promise<void> {
-    const during = this.duringPut;
-    this.duringPut = undefined;
-    await during?.();
-    this.files.set(object.objectKey, object.bytes);
-  }
-}
-
-let objects = new MemoryObjects();
+let objects = new MemoryPersonalObjects();
 
 async function startSaving(claim: PersonalClaim, discord: string) {
   const account = testAccountId(discord);
@@ -134,7 +118,7 @@ beforeEach(async () => {
   await prisma.personalObjectDeletion.deleteMany();
   await prisma.erasedPuuid.deleteMany();
   await prisma.user.deleteMany();
-  objects = new MemoryObjects();
+  objects = new MemoryPersonalObjects();
   await startSaving(ANA, "7201");
 });
 
