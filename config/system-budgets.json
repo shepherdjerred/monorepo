@@ -886,16 +886,16 @@
     "packages/support": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 9333,
-        "modules": 52,
-        "transitivePairs": 576,
-        "edgesPerModule": 2.38,
-        "exports": 153,
+        "sourceLines": 10745,
+        "modules": 61,
+        "transitivePairs": 697,
+        "edgesPerModule": 2.3,
+        "exports": 169,
         "entryPoints": 1,
         "versionedIds": 1,
         "workspaceDeps": 14
       },
-      "reason": "Moving the Minecraft ticket writer to Support requires native ticket filing, revision-checked staff updates, agent triage, and server-scoped erasure. These procedures reuse Support cases, messages, and transaction primitives. The generic adapter cannot express SQLite ticket incarnations, staff triage, or moderation decision ownership. The legacy writer is required through receipt and link reconciliation, so this change retains it."
+      "reason": "1. Requirement: screen reports and linked Scout screenshots across products while preserving the Tracker completion cue and Scout reply permission checks. 2. Existing modules: extend the Support case store and operator console for exact content verdicts, a credential-scoped Scout image reader and explicit reveal. The product-specific Scout channel cannot own checks for other products. 3. Deleted in exchange: the console shares its channel and delivery labels. Legacy behavior stays available through live parity checks. This row records the exact combined case console and moderation metrics."
     },
     "packages/tasknotes-server": {
       "mode": "growing",

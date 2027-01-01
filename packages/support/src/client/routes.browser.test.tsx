@@ -4,7 +4,7 @@ import { createTRPCClient, routerType } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
 import { createRoot } from "react-dom/client";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import "@shepherdjerred/console-ui/styles/index.css";
 import "./inbox.css";
 import {
@@ -91,6 +91,64 @@ let cleanup: (() => void) | undefined;
 afterEach(() => {
   cleanup?.();
   cleanup = undefined;
+  vi.restoreAllMocks();
+});
+
+test("only fetches a flagged screenshot after the operator chooses to reveal it", async () => {
+  const attachment = "6a787680-dc29-46fe-a31c-434ff9e9a1db";
+  const url = `/api/support-content/SUP-23/scout-image%3A${attachment}`;
+  const requests: string[] = [];
+  const originalFetch = globalThis.fetch;
+  const canvas = new OffscreenCanvas(320, 120);
+  const drawing = canvas.getContext("2d");
+  if (drawing === null)
+    throw new Error("Browser fixture cannot draw screenshots");
+  drawing.fillStyle = "#172640";
+  drawing.fillRect(0, 0, 320, 120);
+  drawing.fillStyle = "#ffffff";
+  drawing.font = "16px sans-serif";
+  drawing.fillText("Scout screenshot fixture", 20, 40);
+  drawing.fillStyle = "#76deb2";
+  drawing.fillRect(20, 62, 150, 16);
+  const screenshot = await canvas.convertToBlob();
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (input !== url) return originalFetch(input, init);
+    requests.push(init?.method ?? "GET");
+    return new Response(screenshot, {
+      headers: { "Content-Type": "image/png" },
+    });
+  });
+  await mount("/?case=SUP-23", {
+    ...publicCase,
+    messages: publicCase.messages.map((message) =>
+      message.kind === "inbound"
+        ? {
+            ...message,
+            body: "",
+            attachments: [
+              { id: attachment, moderation: "flagged" },
+              { id: crypto.randomUUID(), moderation: "archive-unavailable" },
+            ],
+          }
+        : message,
+    ),
+  });
+  const reveal = page.getByRole("button", { name: "Click to view" });
+  await expect.element(reveal).toBeVisible();
+  await expect.element(page.getByText("Image unavailable")).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Retry check" }))
+    .not.toBeInTheDocument();
+  expect(requests).toEqual([]);
+  await reveal.click();
+  await expect
+    .element(page.getByRole("img", { name: "Support screenshot" }))
+    .toBeVisible();
+  expect(requests).toEqual(["POST"]);
+  await page.getByRole("button", { name: "Hide content" }).click();
+  await expect
+    .element(page.getByRole("img", { name: "Support screenshot" }))
+    .not.toBeInTheDocument();
 });
 
 async function mount(

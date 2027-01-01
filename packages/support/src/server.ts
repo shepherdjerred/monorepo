@@ -5,6 +5,7 @@ import {
   machineToken,
   tailscaleIdentity,
   type ConsoleServer,
+  type ConsoleEnv,
   type MachineCredential,
   type TrustedProxies,
 } from "@shepherdjerred/console-server";
@@ -13,6 +14,9 @@ import { missingScoutCredentials } from "./access.ts";
 import type { CodeDraftGenerator } from "./code-drafts/generate.ts";
 import { appRouter } from "./router.ts";
 import type { SupportStore } from "./store/index.ts";
+import type { Hono } from "hono";
+
+export const SUPPORT_BROWSER_ORIGIN = "https://support.tailnet-1a49.ts.net";
 
 export type AppOptions = {
   readonly store: SupportStore;
@@ -28,6 +32,7 @@ export type AppOptions = {
   readonly credentials?: readonly MachineCredential[];
   readonly ready?: Readonly<Record<string, () => Promise<boolean>>>;
   readonly onShutdown?: () => Promise<void>;
+  readonly moderationRoutes?: (app: Hono<ConsoleEnv>) => void;
 };
 
 export function createApp(options: AppOptions): ConsoleServer {
@@ -36,8 +41,7 @@ export function createApp(options: AppOptions): ConsoleServer {
     trustedProxies: options.trustedProxies ?? LOOPBACK_PROXIES,
     required: true,
     operatorLogins: ["shepherdjerred@gmail.com"],
-    publicOrigin:
-      options.browserOrigin ?? "https://support.tailnet-1a49.ts.net",
+    publicOrigin: options.browserOrigin ?? SUPPORT_BROWSER_ORIGIN,
   });
   return createConsoleServer({
     name: "support",
@@ -64,6 +68,7 @@ export function createApp(options: AppOptions): ConsoleServer {
       }),
     },
     middleware: (app) => {
+      options.moderationRoutes?.(app);
       app.use("/trpc/*", async (c, next) => {
         await next();
         c.header("Cache-Control", "private, no-store");

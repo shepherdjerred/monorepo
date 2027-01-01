@@ -1,5 +1,10 @@
 import type { Prisma } from "#prisma/client.ts";
 import {
+  contentState,
+  maskSummary,
+  textFingerprint,
+} from "./moderation-projection.ts";
+import {
   caseId,
   ChannelSchema,
   DeliveryStateSchema,
@@ -16,6 +21,10 @@ import {
   type Principal,
   type RequesterCase,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import type {
+  ScoutImageReviewState,
+  SupportContentState,
+} from "@shepherdjerred/ops-model/support/moderation.ts";
 
 export const caseSummarySelect = {
   number: true,
@@ -126,8 +135,12 @@ const destinations = {
 
 export const operatorDetail = {
   draft: true,
+  moderation: true,
   messages: {
-    include: { delivery: { select: { state: true } } },
+    include: {
+      delivery: { select: { state: true } },
+      scoutAttachments: { select: { id: true, digest: true, state: true } },
+    },
     orderBy: { sequence: "asc" },
   },
 } satisfies Prisma.SupportCaseInclude;
@@ -135,18 +148,42 @@ type DetailRow = Prisma.SupportCaseGetPayload<{
   include: typeof operatorDetail;
 }>;
 
-export function detail(row: DetailRow): CaseDetail {
-  const summary = summarize(row);
+function attachmentState(
+  file: DetailRow["messages"][number]["scoutAttachments"][number],
+  check: ReadonlyMap<string, DetailRow["moderation"][number]>,
+): ScoutImageReviewState {
+  if (file.state === "FAILED") return "archive-unavailable";
+  if (file.digest === null || file.state !== "STORED") return "pending";
+  return contentState(check.get(`scout-image:${file.id}`), file.digest);
+}
+
+export function detail(row: DetailRow, moderated: boolean): CaseDetail {
+  const summary = moderated
+    ? maskSummary(summarize(row), row.moderation)
+    : summarize(row);
   const { channel, product } = summary;
+  const check = new Map(
+    row.moderation.map((entry) => [entry.sourceKey, entry]),
+  );
+  const state = (key: string, text: string) =>
+    contentState(check.get(key), textFingerprint(text));
   const context: Record<string, string> = {};
+  const contextModeration: Record<string, SupportContentState> = {};
   for (const [key, value] of Object.entries(
     productContexts[product].parse(row.context),
   )) {
-    if (value !== undefined) context[key] = value;
+    if (value === undefined) continue;
+    const verdict =
+      moderated && key !== "diagnosticRef"
+        ? state(`context:${key}`, value)
+        : "cleared";
+    if (verdict === "cleared") context[key] = value;
+    else contextModeration[key] = verdict;
   }
   return {
     ...summary,
     context,
+    ...(moderated ? { contextModeration } : {}),
     destination:
       row.requesterId === null
         ? null
@@ -158,15 +195,30 @@ export function detail(row: DetailRow): CaseDetail {
             public: channel === "github-issue",
           },
     messages: row.messages.map(
-      ({ id, kind, author, body, createdAt, delivery }) => {
+      ({ id, kind, author, body, createdAt, delivery, scoutAttachments }) => {
         if (kind !== "inbound" && kind !== "note" && kind !== "reply") {
           throw new Error("Unexpected Support message kind");
         }
+        const inbound = moderated && kind === "inbound";
+        const moderation =
+          inbound && body !== "" ? state(`message:${id}`, body) : "cleared";
+        const authorModeration = inbound
+          ? state(`author:${id}`, author)
+          : "cleared";
         return {
           id,
           kind,
-          author,
-          body,
+          author: authorModeration === "cleared" ? author : "Requester",
+          body: moderation === "cleared" ? body : "",
+          ...(inbound ? { moderation, authorModeration } : {}),
+          ...(!moderated || scoutAttachments.length === 0
+            ? {}
+            : {
+                attachments: scoutAttachments.map((file) => ({
+                  id: file.id,
+                  moderation: attachmentState(file, check),
+                })),
+              }),
           createdAt: createdAt.toISOString(),
           delivery:
             delivery === null

@@ -35,6 +35,7 @@ import {
   GOLINK_ENDPOINT,
   MAIL_API_ENDPOINT,
   MAIL_SMTP_ENDPOINT,
+  SUPPORT_ENDPOINT,
   TEST_ENGINE_ENDPOINT,
   TRACKER_ENDPOINT,
   EXPERIMENTS_INTERNAL_ENDPOINT,
@@ -176,6 +177,12 @@ function createSharedComponentEgressPolicies(chart: Chart): void {
     "temporal-workers-seaweedfs-netpol",
     SEAWEEDFS_CONSUMER_COMPONENTS,
     [seaweedfsEgress()],
+  );
+  createComponentEgressPolicy(
+    chart,
+    "temporal-support-moderation-egress",
+    ["infra-worker"],
+    [endpointEgress(SUPPORT_ENDPOINT)],
   );
 }
 

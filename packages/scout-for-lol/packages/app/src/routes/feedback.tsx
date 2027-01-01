@@ -73,6 +73,10 @@ export function Feedback() {
         conversation with Scout&apos;s human support team, not an AI chat.
         Replies are always available here, even if Discord DMs are blocked.
       </p>
+      <p className="text-scout-subtle">
+        OpenAI may check submitted text and screenshots for harmful content
+        before support staff view them.
+      </p>
       {conversation == null ? (
         muted && <p className="text-sm">This conversation is muted.</p>
       ) : (

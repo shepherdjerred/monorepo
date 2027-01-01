@@ -8,6 +8,7 @@ import { adapterScope, agentScope, hubScope } from "./access.ts";
 import { loadBootstrap, machineCredentials } from "./config.ts";
 import { createDatabaseAdapter } from "./db.ts";
 import { createApp } from "./server.ts";
+import { installModerationRoutes } from "./router/moderation.ts";
 import { SupportStore } from "./store/index.ts";
 
 const origin = "https://support.tailnet-1a49.ts.net";
@@ -32,6 +33,15 @@ const db = new PrismaClient({
 });
 const server = createApp({
   store: new SupportStore(db),
+  moderationRoutes: (app) => {
+    installModerationRoutes(app, {
+      db,
+      origin,
+      enabled: () => Promise.resolve(true),
+      classify: undefined,
+      readImage: () => Promise.reject(new Error("Image access was denied")),
+    });
+  },
   repliesEnabled: () => Promise.resolve(false),
   codeDrafts: () =>
     Promise.reject(new Error("The disabled flag must block model access")),
@@ -82,6 +92,32 @@ const server = createApp({
       }),
     ),
   ],
+});
+
+test("the moderation reveal rejects untrusted origins without reading content", async () => {
+  const response = await server.fetch(
+    new Request(`${origin}/api/support-content/SUP-1/title`, {
+      method: "POST",
+      headers: {
+        "Tailscale-User-Login": login,
+        Origin: "https://unexpected.invalid",
+      },
+    }),
+    "127.0.0.1",
+  );
+  expect(response.status).toBe(403);
+});
+
+test("moderation content responses are private and cannot be cached", async () => {
+  const response = await server.fetch(
+    new Request(`${origin}/api/support-content/invalid/title`, {
+      method: "POST",
+      headers: { "Tailscale-User-Login": login, Origin: origin },
+    }),
+    "127.0.0.1",
+  );
+  expect(response.status).toBe(404);
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
 });
 
 test("the operator listener never mounts the public feedback form", async () => {

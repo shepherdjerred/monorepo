@@ -46,6 +46,19 @@ function digestOf(token: string): Buffer {
   );
 }
 
+function matchesDigest(presented: Buffer, expected: Buffer): boolean {
+  return (
+    expected.length === presented.length && timingSafeEqual(expected, presented)
+  );
+}
+
+export function machineCredentialMatches(
+  presented: string,
+  expected: string,
+): boolean {
+  return matchesDigest(digestOf(presented), digestOf(expected));
+}
+
 /**
  * The credential an `Authorization` header presents, or `null`.
  *
@@ -62,10 +75,10 @@ export function authenticateOperationsMachine(
   const presented = digestOf(authorization.slice("Bearer ".length));
   let matched: OperationsMachineCredential | null = null;
   for (const credential of credentials) {
-    const expected = Buffer.from(credential.tokenDigest, "hex");
-    const equal =
-      expected.length === presented.length &&
-      timingSafeEqual(expected, presented);
+    const equal = matchesDigest(
+      presented,
+      Buffer.from(credential.tokenDigest, "hex"),
+    );
     if (equal && matched === null) matched = credential;
   }
   return matched;

@@ -1,5 +1,6 @@
-import type { Prisma } from "#prisma/client.ts";
+import type { Prisma, PrismaClient } from "#prisma/client.ts";
 import type { ConsoleIdentity } from "@shepherdjerred/console-server";
+import { clearedSummaryMatches, maskSummary } from "./moderation-projection.ts";
 import {
   CaseEventTypeSchema,
   caseId,
@@ -81,10 +82,12 @@ import {
 import type { TsmcStaffWriteSchema } from "./tsmc-snapshot.ts";
 import { trackerFollowups } from "./tracker-followups.ts";
 
-function searchScope(
+async function searchScope(
+  db: PrismaClient,
   actor: Principal,
   search: string | undefined,
-): Prisma.SupportCaseWhereInput {
+  moderated: boolean,
+): Promise<Prisma.SupportCaseWhereInput> {
   if (search === undefined) return {};
   const ref = CaseIdSchema.safeParse(search.toUpperCase());
   if (ref.success) return { number: caseNumber(ref.data) };
@@ -92,16 +95,13 @@ function searchScope(
     contains: search.replaceAll(/[\\%_]/gu, String.raw`\$&`),
     mode: "insensitive",
   } as const;
-  return actor.role === "operator"
-    ? {
-        OR: [
-          { trackerId: term },
-          { title: term },
-          { requester: term },
-          { owner: term },
-        ],
-      }
-    : { OR: [{ trackerId: term }, { owner: term }] };
+  const metadata = [{ trackerId: term }, { owner: term }];
+  if (actor.role === "agent") return { OR: metadata };
+  if (moderated) {
+    const matching = await clearedSummaryMatches(db, search);
+    return { OR: [...metadata, { number: { in: matching } }] };
+  }
+  return { OR: [...metadata, { title: term }, { requester: term }] };
 }
 
 function queueScope(
@@ -121,6 +121,13 @@ function queueScope(
 }
 
 export class SupportStore extends CaseWrites {
+  constructor(
+    db: ConstructorParameters<typeof CaseWrites>[0],
+    private readonly moderationEnabled: () => Promise<boolean> = () =>
+      Promise.resolve(false),
+  ) {
+    super(db);
+  }
   readonly scoutNotifications = {
     claim: (environment: Environment) =>
       claimScoutNotification(this.db, environment),
@@ -156,6 +163,8 @@ export class SupportStore extends CaseWrites {
     actor: Principal,
     input: z.output<typeof ListSchema>,
   ): Promise<CasePage> {
+    const moderated =
+      actor.role === "operator" && (await this.moderationEnabled());
     const where = {
       AND: [
         caseScope(actor),
@@ -169,7 +178,7 @@ export class SupportStore extends CaseWrites {
             ? {}
             : { number: { lt: caseNumber(input.cursor) } }),
         },
-        searchScope(actor, input.search),
+        await searchScope(this.db, actor, input.search, moderated),
         queueScope(input.filter, new Date()),
       ],
     } satisfies Prisma.SupportCaseWhereInput;
@@ -181,8 +190,25 @@ export class SupportStore extends CaseWrites {
     });
     const page = rows.slice(0, input.limit);
     const last = page.at(-1);
+    const checks = moderated
+      ? await this.db.supportModerationCheck.findMany({
+          where: {
+            supportCase: { number: { in: page.map(({ number }) => number) } },
+            sourceKey: { in: ["title", "requester"] },
+          },
+          include: { supportCase: { select: { number: true } } },
+        })
+      : [];
+    const checksByCase = Map.groupBy(
+      checks,
+      ({ supportCase }) => supportCase.number,
+    );
     return {
-      items: page.map((row) => summarize(row)),
+      items: page.map((row) =>
+        moderated
+          ? maskSummary(summarize(row), checksByCase.get(row.number) ?? [])
+          : summarize(row),
+      ),
       nextCursor:
         last !== undefined && rows.length > input.limit
           ? caseId(last.number)
@@ -212,7 +238,7 @@ export class SupportStore extends CaseWrites {
       include: operatorDetail,
     });
     if (row === null) throw new SupportStoreError("NOT_FOUND", "No such case");
-    return detail(row);
+    return detail(row, await this.moderationEnabled());
   }
 
   trackerFollowups(input: Parameters<typeof trackerFollowups>[1]) {

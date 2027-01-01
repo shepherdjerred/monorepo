@@ -24,6 +24,7 @@ test("help and legacy report controls open a bounded private message form with r
   });
   expect(modal.components[0]).toMatchObject({
     label: "What happened or was confusing?",
+    description: expect.stringContaining("OpenAI"),
     component: { custom_id: "message", max_length: 4000, required: true },
   });
 });

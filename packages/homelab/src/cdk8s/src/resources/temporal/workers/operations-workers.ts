@@ -1,4 +1,5 @@
 import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
+import { supportModerationWorkerToken } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/support-moderation.ts";
 import { temporalProducerEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/producers.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import type { Chart } from "cdk8s";
@@ -36,6 +37,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
   AGENTS_ENDPOINT,
+  SUPPORT_ENDPOINT,
   TEST_ENGINE_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
@@ -81,6 +83,8 @@ export function githubEnv(secret: ISecret): Record<string, EnvValue> {
 
 /** Other first-party services that the infra worker's Activities call. */
 const infraServiceAccess = (chart: Chart) => ({
+  SUPPORT_MODERATION_ORIGIN: EnvValue.fromValue(SUPPORT_ENDPOINT.url),
+  SUPPORT_MODERATION_WORKER_TOKEN: supportModerationWorkerToken(chart),
   ...createBrowserFreshnessAccess(chart),
   ...createStormStaffRetentionAccess(chart),
 });

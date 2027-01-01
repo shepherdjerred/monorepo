@@ -158,6 +158,22 @@ can work its queue, post staff notes and authorized replies, and file Agent case
 Paper receives intake, staff and erase credentials. The operator holds the import
 credential and gives Paper the receipt for the exact legacy ticket IDs and creation times.
 
+## Content moderation
+
+Support accepts the case before moderation. The `support-content-moderation`
+Temporal Schedule claims outstanding text and linked Scout screenshots in
+small batches. Verdicts are bound to the source fingerprint and cascade with
+case deletion. The Gateway uses the dedicated `support-moderation` workload
+and records request metadata without either payload. The Activity receives
+only counts. Screenshot reads use the application's credential for the exact
+Scout environment and recheck the case and requester.
+
+Before enabling `support-content-moderation-enabled` in `support/prod`, verify
+the requester notices, exact Gateway privacy behavior, scoped Scout image
+reads and the deployed Temporal credential. Unpause the schedule once those
+checks pass. Operator responses suppress pending and flagged content. Each
+reveal checks the authenticated operator and same-origin request again.
+
 ## Endpoints
 
 - `GET /healthz` — liveness probe

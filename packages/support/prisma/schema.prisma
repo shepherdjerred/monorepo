@@ -41,6 +41,7 @@ model SupportCase {
   deliveries   SupportDelivery[]
   scoutHistory ScoutLegacyHistory?
   tsmcHistory  SupportTsmcHistory?
+  moderation   SupportModerationCheck[]
 
   @@unique([product, environment, channel, conversationId])
   @@index([product, state, number])
@@ -48,6 +49,27 @@ model SupportCase {
   @@index([state, dueAt])
   @@index([trackerId])
   @@map("support_cases")
+}
+
+model SupportModerationCheck {
+  product        String
+  environment    String
+  channel        String
+  conversationId String      @map("conversation_id")
+  sourceKey      String      @map("source_key")
+  fingerprint    String
+  state          String      @default("pending")
+  categories     String[]    @default([])
+  model          String?
+  checkedAt      DateTime?   @map("checked_at") @db.Timestamptz(6)
+  nextAttempt    DateTime    @default(now()) @map("next_attempt") @db.Timestamptz(6)
+  attempt        BigInt      @default(0)
+  lease          String?     @db.Uuid
+  supportCase    SupportCase @relation(fields: [product, environment, channel, conversationId], references: [product, environment, channel, conversationId], onDelete: Cascade, map: "support_moderation_checks_case_fkey")
+
+  @@id([product, environment, channel, conversationId, sourceKey])
+  @@index([state, nextAttempt])
+  @@map("support_moderation_checks")
 }
 
 model ScoutLegacyHistory {

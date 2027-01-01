@@ -33,6 +33,12 @@ import { scoutAnalyticsConfiguration } from "@shepherdjerred/homelab/cdk8s/src/r
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { scoutSupportToken } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/scout-support.ts";
 import {
+  scoutSupportImageEndpoint,
+  scoutSupportImageToken,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/support-moderation.ts";
+import { SUPPORT_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import {
   createScoutGatewayDeployment,
   SCOUT_DUCKDB_SCRATCH,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/gateway.ts";
@@ -84,6 +90,7 @@ function scoutApplicationPrivateApiEnv(
   stage: Stage,
   secretName: string,
 ) {
+  allowSupportScreenshotReader(chart, stage);
   return {
     // Only the application role serves this operations API. The backend keeps
     // a digest of the credential and binds its actor in source.
@@ -96,7 +103,23 @@ function scoutApplicationPrivateApiEnv(
       key: "SCOUT_OPERATIONS_TOKEN",
     }),
     SCOUT_SUPPORT_INTAKE_TOKEN: scoutSupportToken(chart, stage, "web"),
+    SCOUT_SUPPORT_IMAGE_READER_TOKEN: scoutSupportImageToken(chart, stage),
   };
+}
+
+function allowSupportScreenshotReader(chart: Chart, stage: Stage) {
+  new KubeNetworkPolicy(chart, `scout-support-image-${stage}-ingress`, {
+    spec: {
+      podSelector: { matchLabels: { app: "scout-backend" } },
+      policyTypes: ["Ingress"],
+      ingress: [
+        {
+          from: [SUPPORT_ENDPOINT.peer()],
+          ports: [scoutSupportImageEndpoint(stage).tcp()],
+        },
+      ],
+    },
+  });
 }
 
 export function createScoutDeployment(
