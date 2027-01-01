@@ -24,6 +24,7 @@ const ALLOWED_IMPORTS = new Set([
   "#src/league/api/client/rate-limiter.ts",
   "#src/league/api/client/riot-client.ts",
   "#src/league/crawl/crawl-config.ts",
+  "#src/report-store/s3-raw-source.ts",
   "#src/storage/object-integrity.ts",
 ]);
 
@@ -62,7 +63,10 @@ const OPERATION =
 function tablesUsed(text: string, tables: readonly string[]): string[] {
   return tables.filter((table) => {
     const field = table.charAt(0).toLowerCase() + table.slice(1);
-    return new RegExp(`\\.${field}\\.${OPERATION}|"${table}"`, "u").test(text);
+    return new RegExp(
+      `\\.\\s*${field}\\s*\\.\\s*${OPERATION}|"${table}"`,
+      "u",
+    ).test(text);
   });
 }
 
@@ -111,6 +115,7 @@ describe("the code that saves a person's own games", () => {
 
   test.each([
     "await db.account.findMany()",
+    "await db\n  .account\n  .findMany()",
     'await tx.$queryRaw`SELECT 1 FROM "Account"`',
   ])("would notice %s", async (text) => {
     expect(tablesUsed(text, await allTables())).toEqual(["Account"]);
@@ -137,7 +142,7 @@ describe("a saved game's file", () => {
     expect(second.objectKey).not.toBe(first.objectKey);
   });
 
-  test("is uploaded whole, under that name", async () => {
+  test("is uploaded whole and deleted under that name", async () => {
     const uploads: { method: string; path: string; body: string }[] = [];
     const server = Bun.serve({
       port: 0,
@@ -163,8 +168,10 @@ describe("a saved game's file", () => {
       );
       const object = newPersonalObject(bytes);
       await store.put(object);
+      await store.delete(object.objectKey);
       expect(uploads).toEqual([
         { method: "PUT", path: `/bucket/${object.objectKey}`, body: "a game" },
+        { method: "DELETE", path: `/bucket/${object.objectKey}`, body: "" },
       ]);
     } finally {
       await server.stop(true);

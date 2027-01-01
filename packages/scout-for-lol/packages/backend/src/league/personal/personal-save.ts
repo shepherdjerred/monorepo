@@ -19,7 +19,7 @@ import {
  * How long an unfinished save keeps a game to itself. Twice the upload's own
  * deadline, so a save that takes the game over can't meet a late write.
  */
-const PERSONAL_SAVE_LEASE_MS = 2 * 60_000;
+export const PERSONAL_SAVE_LEASE_MS = 2 * 60_000;
 
 /** Each erasure during a save costs one more try. */
 const MAX_SAVE_ATTEMPTS = 3;
@@ -36,7 +36,7 @@ export type PersonalSaveResult = "saved" | "claim_lost" | "erased" | "busy";
 
 export type PersonalSaveInput = {
   prisma: ExtendedPrismaClient;
-  objects: PersonalObjectStore;
+  objects: Pick<PersonalObjectStore, "put">;
   claim: PersonalClaim;
   matchId: RiotMatchId;
   /** Riot's answer for `matchId`. It is never stored as it is. */
@@ -163,7 +163,7 @@ async function beginSave(
       data: row,
     });
     await tx.personalObjectDeletion.create({
-      data: { objectKey: existing.objectKey },
+      data: { objectKey: existing.objectKey, createdAt: now },
     });
     return "write";
   });

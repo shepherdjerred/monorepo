@@ -704,16 +704,16 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 215241,
-        "modules": 1304,
-        "transitivePairs": 139065,
-        "edgesPerModule": 3.89,
-        "exports": 5418,
+        "sourceLines": 216823,
+        "modules": 1318,
+        "transitivePairs": 140053,
+        "edgesPerModule": 3.87,
+        "exports": 5478,
         "entryPoints": 3,
         "versionedIds": 16,
         "workspaceDeps": 17
       },
-      "reason": "1. Requirement: someone who shares no server with Scout must be able to use it and see only their own things (AI-2799). 2. Existing modules: consumer/access.ts answers which servers a person shares and is still what resolve-viewer.ts asks, but it has no answer for someone with none, so lib/viewer and consumer/viewer hold the one viewer scope that every consumer, challenge, coach and Explore read now takes. The Explore ledger and quota are reused with a second pool. New modules are also the typed access refusals and the dev-login people. 3. Deleted in exchange: consumer/player-access.ts and the separate assert functions behind those routers."
+      "reason": "1. Requirement: a person can ask Scout to save their own games for themselves only (4.1c), and other players in them can ask to be erased. 2. Existing modules: the main archive, its records and its lake are open to server pages, Explore and competitions, and nothing in them is ever deleted or cleaned, so league/personal and its store are separate on purpose; preserveRawJson, the crawl's erasure lock and hash, the Riot error types and the S3 client are reused. 3. Deleted in exchange: nothing, because no existing code did this."
     },
     "packages/scout-for-lol/packages/data": {
       "mode": "growing",
