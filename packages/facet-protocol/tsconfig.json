@@ -14,5 +14,5 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   },
-  "include": ["*.ts", "recurrence/**/*.ts", "generated/**/*.ts"]
+  "include": ["*.ts", "recurrence/**/*.ts", "generated/**/*.ts", "test/**/*.ts"]
 }
