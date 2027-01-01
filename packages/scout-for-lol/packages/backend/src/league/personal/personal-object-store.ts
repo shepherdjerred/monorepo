@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
-import type { S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, type S3Client } from "@aws-sdk/client-s3";
+import { enumerateRawObjects } from "#src/report-store/s3-raw-source.ts";
 import {
   computeSha256Digest,
   putContentAddressedObject,
 } from "#src/storage/object-integrity.ts";
 
 /** Saved games live here and nowhere else; the main store reads `games/`. */
-const PERSONAL_GAMES_PREFIX = "personal/v1/games/";
+export const PERSONAL_GAMES_PREFIX = "personal/v1/games/";
+/** Kept for a day, with no player IDs in them. */
+export const PERSONAL_TIMELINES_PREFIX = "personal/v1/timelines/";
 
 /** How long one upload may take, retries included. */
 const PERSONAL_PUT_DEADLINE_MS = 60_000;
@@ -19,6 +22,9 @@ export type PersonalObject = {
 
 export type PersonalObjectStore = {
   put: (object: PersonalObject) => Promise<void>;
+  /** Deleting a file that isn't there is no error. */
+  delete: (objectKey: string) => Promise<void>;
+  list: (prefix: string) => AsyncIterable<{ key: string; lastModified: Date }>;
 };
 
 /**
@@ -55,6 +61,19 @@ export function createS3PersonalObjectStore(
         // has already deleted (`PERSONAL_SAVE_LEASE_MS`).
         abortSignal: AbortSignal.timeout(PERSONAL_PUT_DEADLINE_MS),
       });
+    },
+    async delete(objectKey) {
+      await client.send(
+        new DeleteObjectCommand({ Bucket: bucket, Key: objectKey }),
+      );
+    },
+    async *list(prefix) {
+      for await (const object of enumerateRawObjects(client, bucket, prefix)) {
+        if (object.lastModified === undefined) {
+          throw new Error("The bucket listed a file with no date");
+        }
+        yield { key: object.key, lastModified: object.lastModified };
+      }
     },
   };
 }
