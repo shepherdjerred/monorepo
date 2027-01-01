@@ -39,7 +39,7 @@ final class BuffListener implements Listener {
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   void onDamage(EntityDamageEvent event) {
-    if (parts.sealed().isSealed(event.getEntity().getWorld())) {
+    if (parts.excluded(event.getEntity())) {
       return;
     }
     var hit =

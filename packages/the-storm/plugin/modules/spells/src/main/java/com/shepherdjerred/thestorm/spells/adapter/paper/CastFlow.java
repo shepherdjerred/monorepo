@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.core.world.ArenaSessions.Duel;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.CastProblem;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Effect;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Spell;
@@ -25,7 +26,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
+import java.util.UUID;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -75,7 +78,13 @@ final class CastFlow {
    * @param effect the prepared effect
    * @param kind which spell
    */
-  record Prepared(Player caster, CastMode mode, SpellTerms terms, Effect effect, SpellKind kind) {}
+  record Prepared(
+      Player caster,
+      CastMode mode,
+      SpellTerms terms,
+      Effect effect,
+      SpellKind kind,
+      Optional<Duel> life) {}
 
   /**
    * Casts {@code kind} from {@code item} at once; true when the spell went off (and was paid for).
@@ -99,13 +108,18 @@ final class CastFlow {
       tools.say().refusal(caster, new Refusal.SealedWorld());
       return Optional.empty();
     }
+    var life = tools.guard().duels().life(caster.getUniqueId());
+    if (life.isPresent() && !DuelMagic.allowed(life.orElseThrow(), kind)) {
+      tools.say().error(caster, SpellsCopy.refusalDuel());
+      return Optional.empty();
+    }
     var terms = book.entry(kind).terms();
-    if (pending.contains(new CooldownKey(caster.getUniqueId(), terms.cooldownGroup()))) {
+    if (pending.contains(key(caster, terms, life))) {
       tools.say().refusal(caster, new Refusal.Loading());
       return Optional.empty();
     }
     var refusal =
-        CastRules.casting().first(new CastAttempt(mode, terms, state(caster, kind, terms)));
+        CastRules.casting().first(new CastAttempt(mode, terms, state(caster, kind, terms, life)));
     if (refusal.isPresent()) {
       if (!sameClick(refusal.get(), terms)) {
         tools.say().refusal(caster, refusal.get());
@@ -116,13 +130,15 @@ final class CastFlow {
     if (spell == null) {
       throw new IllegalStateException("no spell for " + kind);
     }
-    return switch (spell.prepare(caster)) {
+    var result =
+        tools.guard().duels().during(caster.getUniqueId(), life, () -> spell.prepare(caster));
+    return switch (result) {
       case Result.Err<Effect, CastProblem>(var problem) -> {
         tools.say().problem(caster, problem);
         yield Optional.empty();
       }
       case Result.Ok<Effect, CastProblem>(var effect) ->
-          Optional.of(new Prepared(caster, mode, terms, effect, kind));
+          Optional.of(new Prepared(caster, mode, terms, effect, kind, life));
     };
   }
 
@@ -131,12 +147,14 @@ final class CastFlow {
    * becomes payment; on failure it is returned. The game consumes a scroll after the read event.
    */
   void commit(Prepared cast, ItemStack item) {
-    var key = new CooldownKey(cast.caster().getUniqueId(), cast.terms().cooldownGroup());
+    if (!current(cast)) return;
+    var key = key(cast.caster(), cast.terms(), cast.life());
     if (!pending.add(key)) {
       return;
     }
     var inventory = cast.caster().getInventory();
-    var held = ReagentPlan.held(Reagents.stacks(inventory, cast.terms().cost()));
+    var copied = cast.life().isPresent();
+    var held = ReagentPlan.held(Reagents.stacks(inventory, cast.terms().cost(), copied));
     if (cast.mode() == CastMode.FOCUS && !cast.terms().cost().affordableWith(held)) {
       pending.remove(key);
       tools
@@ -146,28 +164,60 @@ final class CastFlow {
     }
     var reserved =
         cast.mode() == CastMode.FOCUS
-            ? Reagents.reserve(inventory, cast.terms().cost())
+            ? Reagents.reserve(inventory, cast.terms().cost(), copied)
             : List.<ItemStack>of();
+    if (cast.life().isPresent()) {
+      // The allowlist contains instant effects only. There is never a pending refund, normal
+      // item cooldown, hit count, or progression event for an item taken from the copy.
+      pending.remove(key);
+      tools.state().cooldowns().start(key, cast.terms().cooldown(), tools.time().instant());
+      tools
+          .guard()
+          .duels()
+          .during(
+              cast.caster().getUniqueId(),
+              cast.life(),
+              () -> {
+                cast.effect().apply();
+                return true;
+              });
+      return;
+    }
     cast.effect()
         .beforeCommit(
             () -> {
               pending.remove(key);
-              applyCommitted(cast, item);
+              if (current(cast)) applyCommitted(cast, item);
             },
             () -> {
-              pending.remove(key);
               var caster = cast.caster();
               if (cast.mode() == CastMode.SCROLL) {
                 var scroll = item.asQuantity(1);
                 // A synchronous failure is still inside Paper's consume event.
                 scheduler.runOnMainThreadLater(
                     Duration.ofMillis(MILLIS_PER_TICK),
-                    () -> refund(caster, caster.getInventory(), List.of(scroll)));
+                    () -> {
+                      refund(caster, caster.getInventory(), List.of(scroll));
+                      pending.remove(key);
+                    });
               } else {
                 refund(caster, inventory, reserved);
+                pending.remove(key);
               }
               tools.say().error(caster, SpellsCopy.castRefunded());
             });
+  }
+
+  boolean current(Prepared cast) {
+    return cast.life().equals(tools.guard().duels().life(cast.caster().getUniqueId()));
+  }
+
+  boolean usable(Player caster, ItemStack item) {
+    return tools.guard().duels().participating(caster.getUniqueId()) == DuelMagic.copied(item);
+  }
+
+  boolean pending(UUID player) {
+    return pending.stream().anyMatch(key -> key.player().equals(player));
   }
 
   private static void refund(Player caster, PlayerInventory inventory, List<ItemStack> items) {
@@ -192,16 +242,24 @@ final class CastFlow {
     casts.cast(caster.getUniqueId(), cast.kind().id());
   }
 
-  private CasterState state(Player caster, SpellKind kind, SpellTerms terms) {
+  private static CooldownKey key(Player caster, SpellTerms terms, Optional<Duel> life) {
+    return new CooldownKey(
+        caster.getUniqueId(),
+        terms.cooldownGroup(),
+        life.isPresent() ? OptionalLong.of(life.orElseThrow().life()) : OptionalLong.empty());
+  }
+
+  private CasterState state(Player caster, SpellKind kind, SpellTerms terms, Optional<Duel> life) {
     var now = tools.time().instant();
     var state = tools.state();
     var id = caster.getUniqueId();
-    var held = ReagentPlan.held(Reagents.stacks(caster.getInventory(), terms.cost()));
+    var held =
+        ReagentPlan.held(Reagents.stacks(caster.getInventory(), terms.cost(), life.isPresent()));
     return new CasterState(
         Access.tier(caster),
         Access.learned(caster, kind),
-        state.silences().remaining(id, now),
-        state.cooldowns().remaining(new CooldownKey(id, terms.cooldownGroup()), now),
+        life.isEmpty() ? state.silences().remaining(id, now) : Duration.ZERO,
+        state.cooldowns().remaining(key(caster, terms, life), now),
         held);
   }
 

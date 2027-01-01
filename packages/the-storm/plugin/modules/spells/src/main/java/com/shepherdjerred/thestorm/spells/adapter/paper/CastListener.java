@@ -54,6 +54,7 @@ final class CastListener implements Listener {
       return;
     }
     var caster = event.getPlayer();
+    if (!flow.usable(caster, item)) return;
     if (!state.ready()) {
       say.refusal(caster, new Refusal.Loading());
       return;
@@ -84,6 +85,10 @@ final class CastListener implements Listener {
     }
     var player = event.getPlayer();
     pending.remove(player.getUniqueId());
+    if (!flow.usable(player, event.getItem())) {
+      event.setCancelled(true);
+      return;
+    }
     if (!(identity.get() instanceof SpellIdentity.Scroll scroll)) {
       if (identity.get() instanceof SpellIdentity.Focus) {
         event.setCancelled(true);
@@ -104,6 +109,19 @@ final class CastListener implements Listener {
   void onReadDone(PlayerItemConsumeEvent event) {
     var prepared = pending.remove(event.getPlayer().getUniqueId());
     if (prepared != null && !event.isCancelled()) {
+      if (!flow.current(prepared)) {
+        event.setCancelled(true);
+        return;
+      }
+      if (prepared.life().isPresent()) {
+        // Suppress vanilla's USE_COOLDOWN, which would outlive the copied scroll.
+        event.setCancelled(true);
+        var inventory = event.getPlayer().getInventory();
+        var held = inventory.getItem(event.getHand());
+        if (held.isEmpty() || !held.isSimilar(event.getItem())) return;
+        inventory.setItem(
+            event.getHand(), held.getAmount() == 1 ? null : held.asQuantity(held.getAmount() - 1));
+      }
       flow.commit(prepared, event.getItem());
     }
   }

@@ -64,6 +64,7 @@ final class SpellEffectsListener implements Listener {
   void onFall(EntityDamageEvent event) {
     if (event.getCause() == EntityDamageEvent.DamageCause.FALL
         && event.getEntity() instanceof Player player
+        && !guard.duels().participating(player.getUniqueId())
         && state.featherFall().stop(player.getUniqueId(), time.instant())) {
       event.setCancelled(true);
     }

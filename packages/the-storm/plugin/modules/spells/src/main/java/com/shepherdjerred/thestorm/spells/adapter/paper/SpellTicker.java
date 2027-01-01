@@ -61,6 +61,7 @@ final class SpellTicker {
   /** Adds every online player's position to their trail, for Echo. */
   private void sampleTrails(Instant now) {
     for (var player : tools.server().getOnlinePlayers()) {
+      if (tools.guard().duels().participating(player.getUniqueId())) continue;
       Entity body = player;
       var at = body.getLocation();
       tools

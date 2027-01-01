@@ -35,7 +35,8 @@ final class SanctuaryListener implements Listener {
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   void onFight(EntityDamageByEntityEvent event) {
-    if (!(event.getEntity() instanceof Player victim)) {
+    if (!(event.getEntity() instanceof Player victim)
+        || parts.guard().duels().participating(victim.getUniqueId())) {
       return;
     }
     attacker(event.getDamager())

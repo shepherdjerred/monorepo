@@ -27,14 +27,19 @@ final class Lifebloom implements Spell {
 
   @Override
   public Result<Effect, CastProblem> prepare(Player caster) {
-    var allies = tools.allies().around(caster, settings.radius());
     return Result.ok(() -> {
-      allies.forEach(ally -> {
-        Magic.potion(
-            ally, PotionEffectType.REGENERATION, settings.durationSeconds(), settings.amplifier());
-        tools.fx().ring(kind(), ally.getLocation(), 0.8);
-        tools.fx().burst(kind(), ally.getLocation().add(0, 0.3, 0), 12, 0.4);
-      });
+      tools
+          .allies()
+          .around(caster, settings.radius())
+          .forEach(ally -> {
+            Magic.potion(
+                ally,
+                PotionEffectType.REGENERATION,
+                settings.durationSeconds(),
+                settings.amplifier());
+            tools.fx().ring(kind(), ally.getLocation(), 0.8);
+            tools.fx().burst(kind(), ally.getLocation().add(0, 0.3, 0), 12, 0.4);
+          });
       tools.fx().sound(kind(), Magic.at(caster));
     });
   }

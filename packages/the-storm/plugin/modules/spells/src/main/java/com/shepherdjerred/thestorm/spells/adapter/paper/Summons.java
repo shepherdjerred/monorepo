@@ -233,6 +233,7 @@ public final class Summons implements Listener {
           || spec == null
           || !entity.isValid()
           || caster == null
+          || guard.duels().participating(caster.getUniqueId())
           || !entity.getWorld().equals(caster.getWorld())) {
         retinue.release(summon.entity());
         vanish(summon);

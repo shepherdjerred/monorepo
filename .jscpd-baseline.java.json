@@ -1268,9 +1268,9 @@
       "clones": 2,
       "tokens": 205
     },
-    "packages/the-storm/plugin/modules/spells/src/test/java/com/shepherdjerred/thestorm/spells/adapter/paper/SpellGuardTest.java|packages/the-storm/plugin/modules/spells/src/test/java/com/shepherdjerred/thestorm/spells/adapter/paper/WinterVigilSpellsTest.java": {
-      "clones": 2,
-      "tokens": 158
+    "packages/the-storm/plugin/modules/spells/src/test/java/com/shepherdjerred/thestorm/spells/adapter/paper/SpellScene.java|packages/the-storm/plugin/modules/spells/src/test/java/com/shepherdjerred/thestorm/spells/adapter/paper/WinterVigilSpellsTest.java": {
+      "clones": 1,
+      "tokens": 156
     },
     "packages/the-storm/plugin/modules/spells/src/test/java/com/shepherdjerred/thestorm/spells/adapter/paper/WinterVigilSpellsTest.java|packages/the-storm/plugin/modules/spells/src/test/java/com/shepherdjerred/thestorm/spells/adapter/paper/WinterVigilSpellsTest.java": {
       "clones": 1,

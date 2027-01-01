@@ -27,15 +27,17 @@ final class Rally implements Spell {
 
   @Override
   public Result<Effect, CastProblem> prepare(Player caster) {
-    var allies = tools.allies().around(caster, settings.radius());
     var seconds = settings.durationSeconds();
     var amplifier = settings.amplifier();
     return Result.ok(() -> {
-      allies.forEach(ally -> {
-        Magic.potion(ally, PotionEffectType.SPEED, seconds, amplifier);
-        Magic.potion(ally, PotionEffectType.STRENGTH, seconds, amplifier);
-        tools.fx().burst(kind(), Magic.chest(ally), 10, 0.4);
-      });
+      tools
+          .allies()
+          .around(caster, settings.radius())
+          .forEach(ally -> {
+            Magic.potion(ally, PotionEffectType.SPEED, seconds, amplifier);
+            Magic.potion(ally, PotionEffectType.STRENGTH, seconds, amplifier);
+            tools.fx().burst(kind(), Magic.chest(ally), 10, 0.4);
+          });
       tools.fx().ring(kind(), Magic.at(caster), settings.radius());
       tools.fx().sound(kind(), Magic.at(caster));
     });
