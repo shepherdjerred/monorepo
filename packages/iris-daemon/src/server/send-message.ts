@@ -1,6 +1,7 @@
 import type { IrisMessage } from "@shepherdjerred/iris-protocol/messages";
 import type { SendMessageInput } from "@shepherdjerred/iris-protocol/sessions";
 import { TRPCError } from "@trpc/server";
+import { assertModelProviderAllowed } from "#src/brain/gateway-billing.ts";
 import {
   type IrisRouterContext,
   requireSession,
@@ -8,7 +9,7 @@ import {
 } from "#src/server/router-helpers.ts";
 import { buildUserMessageParts } from "#src/store/message-parts.ts";
 
-type SendContext = Pick<IrisRouterContext, "runner" | "store">;
+type SendContext = Pick<IrisRouterContext, "config" | "runner" | "store">;
 
 export function checkShareDestination(
   ctx: SendContext,
@@ -71,6 +72,9 @@ export function sendSessionMessage(
         steered: true,
       };
     }
+
+    const effectiveModelId = input.modelId ?? meta.modelId;
+    await assertModelProviderAllowed(ctx.config, effectiveModelId);
 
     const { messages } = await ctx.store.loadSessionState(meta.id);
     const inferredParent =

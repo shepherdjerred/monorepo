@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { StreamEvent } from "@shepherdjerred/iris-protocol/events";
 import {
@@ -26,9 +26,14 @@ import {
   SessionStateCache,
   type SessionStreamState,
 } from "#src/store/session-state-cache.ts";
+import { FileTagStore } from "#src/store/tag-store.ts";
 import {
+  assertSafeTopicDir,
+  createHomeSessionMeta,
+  createTopicSessionMeta,
   discoverSessionDirs,
   ensureDefaultPromptDocs,
+  ensureSessionSubdirs,
   isHighFrequencyDeltaEvent,
   isTransientStoreEvent,
   maybeAppendSessionTranscript,
@@ -37,7 +42,6 @@ import {
   readSessionOutputBlob,
   recoverSessionEventsFile,
   resolveSessionAttachmentPath,
-  slugifyTitle,
   sortSessions,
   writeSessionAttachment,
   writeSessionOutputBlob,
@@ -64,6 +68,7 @@ export class FileSqliteSessionStore {
   readonly photon: PhotonSqliteStore;
   readonly push: PushSqliteStore;
   readonly search: SearchSqliteIndex;
+  readonly tags: FileTagStore;
 
   constructor(config: IrisDaemonConfig) {
     this.config = config;
@@ -75,6 +80,7 @@ export class FileSqliteSessionStore {
     this.photon = new PhotonSqliteStore(this.db);
     this.push = new PushSqliteStore(this.db);
     this.search = new SearchSqliteIndex(this.db);
+    this.tags = new FileTagStore(config.irisHome);
     this.db.run(
       "PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, kind TEXT NOT NULL, slug TEXT NOT NULL, meta_json TEXT NOT NULL, updated_at TEXT NOT NULL);",
     );
@@ -87,6 +93,7 @@ export class FileSqliteSessionStore {
   async initialize(): Promise<void> {
     await this.ios.loadRegistrations();
     await ensureDefaultPromptDocs(this.config.irisHome);
+    await this.tags.initialize();
     await this.ensureHomeSession();
     await this.rebuildIndex();
     if (!this.config.fixtureMode) {
@@ -96,6 +103,14 @@ export class FileSqliteSessionStore {
         new Date().toISOString(),
         true,
       );
+    }
+  }
+
+  async removeTagFromAllSessions(tagId: string): Promise<void> {
+    for (const session of this.listSessions()) {
+      if (!session.tagIds.includes(tagId)) continue;
+      const tagIds = session.tagIds.filter((id) => id !== tagId);
+      await this.saveSessionMeta({ ...session, tagIds });
     }
   }
 
@@ -121,16 +136,7 @@ export class FileSqliteSessionStore {
     if (await Bun.file(metaPath).exists()) {
       return parseMeta(await readFile(metaPath, "utf8"));
     }
-    const now = new Date().toISOString();
-    const meta = SessionMetaSchema.parse({
-      id: "home",
-      kind: "home",
-      title: "Iris",
-      slug: "home",
-      modelId: this.config.defaultDeepModel,
-      createdAt: now,
-      updatedAt: now,
-    });
+    const meta = createHomeSessionMeta(this.config.defaultDeepModel);
     await this.saveSessionMeta(meta);
     return meta;
   }
@@ -153,7 +159,15 @@ export class FileSqliteSessionStore {
         meta.id,
         meta.lastSeq,
       );
-      const synced: SessionMeta = { ...meta, activeStreamId: null, lastSeq };
+      const synced: SessionMeta = {
+        ...meta,
+        activeStreamId: null,
+        lastSeq,
+        tagIds:
+          meta.tagIds.length > 0
+            ? meta.tagIds
+            : [...this.tags.getSessionTagIds(meta.id)],
+      };
       this.seqCounters.set(synced.id, lastSeq);
       await this.saveSessionMeta(synced);
       const events = await this.readEventsAfter(synced.id, 0);
@@ -175,11 +189,8 @@ export class FileSqliteSessionStore {
     if (meta.kind !== "topic") {
       throw new Error("Cannot delete the persistent Home session");
     }
-    const topicsRoot = path.resolve(this.config.chatsDir, "topics");
     const targetDir = path.resolve(this.sessionDir("topic", meta.slug));
-    if (!targetDir.startsWith(`${topicsRoot}${path.sep}`)) {
-      throw new Error("Refusing to delete path outside topics directory");
-    }
+    assertSafeTopicDir(this.config.chatsDir, targetDir);
     this.db.query("DELETE FROM sessions WHERE id = ?").run(sessionId);
     this.search.deleteSession(sessionId);
     this.library.deleteSession(sessionId);
@@ -189,6 +200,7 @@ export class FileSqliteSessionStore {
     this.lastMetaFlushAt.delete(sessionId);
     this.ensuredDirs.delete(targetDir);
     this.listeners.delete(sessionId);
+    await this.tags.setSessionTagIds(sessionId, []);
     await rm(targetDir, { recursive: true, force: true });
     return true;
   }
@@ -210,42 +222,28 @@ export class FileSqliteSessionStore {
   async saveSessionMeta(meta: SessionMeta): Promise<void> {
     const dir = this.sessionDir(meta.kind, meta.slug);
     if (!this.ensuredDirs.has(dir)) {
-      await mkdir(path.join(dir, "outputs"), { recursive: true });
-      await mkdir(path.join(dir, "attachments"), { recursive: true });
-      await mkdir(path.join(dir, "scratch"), { recursive: true });
+      await ensureSessionSubdirs(dir);
       this.ensuredDirs.add(dir);
     }
-    const metaJson = JSON.stringify(meta, null, 2);
-    await writeFile(path.join(dir, "meta.json"), metaJson, "utf8");
+    await writeFile(
+      path.join(dir, "meta.json"),
+      JSON.stringify(meta, null, 2),
+      "utf8",
+    );
     this.db
       .query(
         "INSERT OR REPLACE INTO sessions (id, kind, slug, meta_json, updated_at) VALUES (?, ?, ?, ?, ?)",
       )
       .run(meta.id, meta.kind, meta.slug, JSON.stringify(meta), meta.updatedAt);
+    await this.tags.setSessionTagIds(meta.id, meta.tagIds);
     this.lastMetaFlushAt.set(meta.id, Date.now());
   }
 
-  async createTopic(input: {
-    readonly title: string;
-    readonly modelId: string;
-    readonly modelTier: "fast" | "deep";
-    readonly ephemeral: boolean;
-  }): Promise<SessionMeta> {
-    const now = new Date().toISOString();
-    const id = `topic-${crypto.randomUUID().slice(0, 8)}`;
-    const slug = `${now.slice(0, 10)}-${slugifyTitle(input.title)}-${id.slice(-4)}`;
-    const meta = SessionMetaSchema.parse({
-      id,
-      kind: "topic",
-      title: input.title,
-      slug,
-      modelId: input.modelId,
-      modelTier: input.modelTier,
-      ephemeral: input.ephemeral,
-      createdAt: now,
-      updatedAt: now,
-    });
-    this.seqCounters.set(id, 0);
+  async createTopic(
+    input: Parameters<typeof createTopicSessionMeta>[0],
+  ): Promise<SessionMeta> {
+    const meta = createTopicSessionMeta(input);
+    this.seqCounters.set(meta.id, 0);
     await this.saveSessionMeta(meta);
     return meta;
   }
@@ -261,9 +259,8 @@ export class FileSqliteSessionStore {
   }
 
   private emitToListeners(event: StreamEvent): void {
-    const subscribers = this.listeners.get(event.sessionId);
-    if (subscribers !== undefined) {
-      for (const listener of subscribers) listener(event);
+    for (const listener of this.listeners.get(event.sessionId) ?? []) {
+      listener(event);
     }
   }
 
@@ -385,9 +382,7 @@ export class FileSqliteSessionStore {
     };
   }
 
-  readPromptDoc(
-    filename: Parameters<typeof readIrisPromptDoc>[1],
-  ): Promise<string> {
+  readPromptDoc(filename: Parameters<typeof readIrisPromptDoc>[1]) {
     return readIrisPromptDoc(this.config.irisHome, filename);
   }
 

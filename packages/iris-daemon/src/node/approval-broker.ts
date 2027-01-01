@@ -26,6 +26,10 @@ import {
   type SendMessageExecutor,
 } from "#src/node/broker-executors.ts";
 import {
+  handleChatMetaBrokerRequest,
+  type StartChatTurnFn,
+} from "#src/node/chat-meta/chat-meta-handler.ts";
+import {
   defaultEmailExecutor,
   type SendEmailExecutor,
 } from "#src/node/email-sender.ts";
@@ -80,6 +84,7 @@ export class ApprovalBroker {
   private readonly executeImessage: SendMessageExecutor;
   private readonly executeEmail: SendEmailExecutor;
   private readonly executeDelegate: DelegateExecutor | undefined;
+  private readonly startChatTurn: StartChatTurnFn | undefined;
   private readonly executeHostCli: HostCliExecutor;
   private readonly obsidianVaultRootsOverride: ObsidianVaultRoots | undefined;
   readonly permissions: PermissionGate;
@@ -95,6 +100,7 @@ export class ApprovalBroker {
     readonly executeImessage?: SendMessageExecutor;
     readonly executeEmail?: SendEmailExecutor;
     readonly executeDelegate?: DelegateExecutor;
+    readonly startChatTurn?: StartChatTurnFn;
     readonly executeHostCli?: HostCliExecutor;
     readonly obsidianVaultRoots?: ObsidianVaultRoots;
     readonly getActiveMessageId?: (sessionId: string) => string | undefined;
@@ -111,6 +117,7 @@ export class ApprovalBroker {
       ((input) => defaultImessageExecutor(input, this.config.irisHome));
     this.executeEmail = options.executeEmail ?? defaultEmailExecutor;
     this.executeDelegate = options.executeDelegate;
+    this.startChatTurn = options.startChatTurn;
     this.execTokens = options.execTokens ?? new ExecTokenRegistry();
     this.obsidianVaultRootsOverride = options.obsidianVaultRoots;
     this.permissions = new PermissionGate({
@@ -172,6 +179,19 @@ export class ApprovalBroker {
       return this.handleHostCliRequest(req);
     }
     const isAutonomous = this.isAutonomousCall(req.toolCallId);
+    if (req.action === "chat_meta") {
+      return handleChatMetaBrokerRequest(
+        {
+          config: this.config,
+          store: this.store,
+          callerSessionId: req.sessionId,
+          startChatTurn: this.startChatTurn,
+          isAutonomous,
+          asJson: req.json,
+        },
+        req.request,
+      );
+    }
     if (req.action === "approve_task") {
       return requestTaskApproval({
         req,

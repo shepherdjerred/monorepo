@@ -1,0 +1,72 @@
+/* Streamer Mode indicator & Settings switch */
+
+.iris-streamer-indicator-btn {
+  color: var(--accent);
+}
+
+.iris-streamer-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.iris-streamer-setting-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.iris-streamer-setting-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-size: 0.86rem;
+  color: var(--fg-primary);
+}
+
+.iris-switch-btn {
+  position: relative;
+  flex: 0 0 auto;
+  inline-size: 42px;
+  block-size: 24px;
+  min-inline-size: 42px;
+  min-block-size: 24px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.iris-switch-btn[aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.iris-switch-thumb {
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.22);
+  transform: translateX(0);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.iris-switch-btn[aria-checked="true"] .iris-switch-thumb {
+  transform: translateX(18px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iris-switch-btn,
+  .iris-switch-thumb {
+    transition: none;
+  }
+}

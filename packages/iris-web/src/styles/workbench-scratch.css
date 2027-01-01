@@ -172,6 +172,100 @@
   background: var(--bg-sidebar);
 }
 
+.iris-scratch-media-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 220px;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-sidebar);
+  overflow: auto;
+}
+
+.iris-scratch-img-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  max-width: 100%;
+}
+
+.iris-scratch-img {
+  display: block;
+  max-width: 100%;
+  max-height: min(62dvh, 520px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+
+.iris-scratch-video {
+  max-width: 100%;
+  max-height: min(62dvh, 520px);
+  border-radius: var(--radius-sm);
+  background: #000;
+}
+
+.iris-scratch-audio-stage {
+  min-height: 120px;
+}
+
+.iris-scratch-audio {
+  width: 100%;
+  max-width: 420px;
+}
+
+.iris-scratch-pdf-wrap {
+  min-height: 360px;
+  flex: 1 1 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.iris-scratch-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
+.iris-scratch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.iris-scratch-table :is(th, td) {
+  padding: 0.36rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  max-width: 280px;
+  overflow-wrap: anywhere;
+}
+
+.iris-scratch-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-sidebar);
+  font-weight: 600;
+  color: var(--fg-primary);
+}
+
 .iris-scratch-files-btn[aria-pressed="true"] {
   background: var(--accent-soft);
   border-color: color-mix(in srgb, var(--accent) 42%, transparent);

@@ -4,6 +4,8 @@ import {
   groupModelsByProvider,
   PickerMenu,
 } from "#src/features/shell/picker-menu.tsx";
+import { isModelBlocked } from "#src/features/shell/provider-limits.ts";
+import { useProviderLimits } from "#src/features/shell/shell-actions-context.tsx";
 
 export function RetryModelMenu({
   parentMessageId,
@@ -16,7 +18,17 @@ export function RetryModelMenu({
   readonly models: readonly ModelOption[];
   readonly onRegenerate: (userMessageId: string, modelId?: string) => void;
 }) {
-  const groups = groupModelsByProvider(models);
+  const providerLimits = useProviderLimits();
+  const groups = groupModelsByProvider(models, providerLimits);
+  const currentModel = models.find((m) => m.id === currentModelId);
+  const currentBlocked = isModelBlocked(
+    currentModel,
+    providerLimits,
+    currentModelId,
+  );
+  const retryTooltip = currentBlocked
+    ? `${currentModel?.displayName ?? "Provider"} cap reached — pick another model`
+    : "Retry response";
   const retryButton = (
     <button
       type="button"
@@ -25,9 +37,11 @@ export function RetryModelMenu({
           ? "iris-icon-btn iris-retry-main-btn"
           : "iris-icon-btn"
       }
-      aria-label="Retry response"
-      title="Retry response"
+      aria-label={retryTooltip}
+      aria-disabled={currentBlocked || undefined}
+      data-iris-tooltip={retryTooltip}
       onClick={() => {
+        if (currentBlocked) return;
         onRegenerate(parentMessageId);
       }}
     >

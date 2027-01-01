@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import { EyeOff, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { SheetModalDialog } from "#src/features/mobile/mobile-sheet.tsx";
 import { IosPushSection } from "#src/features/mobile/ios-push-section.tsx";
@@ -7,6 +7,7 @@ import { SettingsPushSection } from "#src/features/mobile/pwa-banners.tsx";
 import { isIrisApp } from "#src/sync/ios-bridge.ts";
 import { SettingsSyncAppsSection } from "#src/features/shell/settings-sync-apps-section.tsx";
 import { SettingsAvatarRow } from "#src/features/shell/user-avatar.tsx";
+import { setStreamerMode, useStreamerMode } from "#src/sync/streamer-mode.ts";
 import { useThemePreference, type ThemePreference } from "#src/sync/theme.ts";
 import { useTRPC } from "#src/sync/trpc.ts";
 
@@ -105,6 +106,11 @@ function PhotonStatusSection({ open }: { readonly open: boolean }) {
   );
 }
 
+function SettingsPushRow({ open }: { readonly open: boolean }) {
+  if (!open) return null;
+  return isIrisApp() ? <IosPushSection /> : <SettingsPushSection open={open} />;
+}
+
 export function SettingsDialog({
   open,
   onClose,
@@ -115,7 +121,9 @@ export function SettingsDialog({
   readonly heartbeatPending?: boolean;
 }) {
   const [hostDetailsOpen, setHostDetailsOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const { preference, systemScheme, setPreference } = useThemePreference();
+  const streamerMode = useStreamerMode();
   const trpc = useTRPC();
   const hostInfoQuery = useQuery({
     ...trpc.host.info.queryOptions(),
@@ -170,12 +178,34 @@ export function SettingsDialog({
 
       <hr className="iris-ui-divider" />
 
-      {open &&
-        (isIrisApp() ? (
-          <IosPushSection />
-        ) : (
-          <SettingsPushSection open={open} />
-        ))}
+      <div className="iris-streamer-setting-row">
+        <div className="iris-streamer-setting-copy">
+          <div className="iris-streamer-setting-title">
+            <EyeOff size={15} aria-hidden="true" />
+            <strong>Streamer Mode</strong>
+          </div>
+          <p className="iris-message-meta" style={{ margin: 0 }}>
+            Scramble sidebar chat titles with decoys while streaming. Hover any
+            chat title to decode it in a tooltip.
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={streamerMode}
+          aria-label="Streamer Mode"
+          className="iris-switch-btn"
+          onClick={() => {
+            setStreamerMode(!streamerMode);
+          }}
+        >
+          <span className="iris-switch-thumb" aria-hidden="true" />
+        </button>
+      </div>
+
+      <hr className="iris-ui-divider" />
+
+      <SettingsPushRow open={open} />
 
       <hr className="iris-ui-divider" />
 
@@ -193,6 +223,35 @@ export function SettingsDialog({
           <PhotonStatusSection open={open && hostDetailsOpen} />
           <hr className="iris-ui-divider" />
           <SettingsSyncAppsSection open={open && hostDetailsOpen} />
+        </div>
+      </details>
+
+      <details
+        className="iris-settings-details"
+        open={aboutOpen}
+        onToggle={(event) => {
+          setAboutOpen(event.currentTarget.open);
+        }}
+      >
+        <summary className="iris-settings-details-summary">About Iris</summary>
+        <div className="iris-settings-details-body">
+          <dl className="iris-settings-version-grid">
+            <dt>Version</dt>
+            <dd>{hostInfoQuery.data?.build.version ?? "—"}</dd>
+            <dt>Commit</dt>
+            <dd>{hostInfoQuery.data?.build.commit ?? "—"}</dd>
+            {hostInfoQuery.data !== undefined &&
+            hostInfoQuery.data.build.builtAt !== "" ? (
+              <>
+                <dt>Built</dt>
+                <dd>
+                  {formatShortTimestamp(hostInfoQuery.data.build.builtAt)}
+                </dd>
+              </>
+            ) : null}
+            <dt>Host</dt>
+            <dd>{hostInfoQuery.data?.hostName ?? "jobs"}</dd>
+          </dl>
         </div>
       </details>
     </SheetModalDialog>

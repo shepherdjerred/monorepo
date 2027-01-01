@@ -48,7 +48,7 @@ const SVG_ALIASES = {
 const ALLOWED = new Set([
   "Fragment","Box","Stack","Row","Grid","Card","Stage","Divider","Text","Heading","Badge","Metric","Callout","Legend",
   "Button","Slider","Toggle","Checkbox","Select","SegmentedControl","StepRail","PlaybackControls","TextInput","Tabs","TabPanel",
-  "Accordion","Table","Chart","Progress","KeyValueList","Checklist","Timeline",
+  "Accordion","Table","Chart","Math","Map","Progress","KeyValueList","Checklist","Timeline",
   "Svg","SvgG","SvgDefs","SvgLinearGradient","SvgRadialGradient","SvgStop","SvgMarker","SvgClipPath",
   "SvgRect","SvgCircle","SvgEllipse","SvgLine","SvgPolyline","SvgPolygon","SvgPath","SvgText","SvgTspan"
 ]);
@@ -193,6 +193,8 @@ function renderSlot(widgetId, slot) {
   };
 
   const h = (type, rawProps, ...rawChildren) => {
+    if (type === Math) type = "Math";
+    else if (type === Map) type = "Map";
     const children = flattenChildren(rawChildren);
     if (typeof type === "function") {
       if (componentDepth >= MAX_COMPONENT_DEPTH) {

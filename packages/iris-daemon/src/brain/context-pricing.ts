@@ -4,6 +4,25 @@ import {
   resolvePricing,
 } from "@shepherdjerred/llm-models";
 
+const DEFAULT_SYSTEM_OVERHEAD_TOKENS = 14_000;
+
+export function estimateProjectedInputTokens(
+  estimatedTokens: number,
+  meta: {
+    readonly lastInputTokens: number;
+    readonly lastEstimatedTokens: number;
+  },
+): number {
+  const inferredOverhead =
+    meta.lastInputTokens > meta.lastEstimatedTokens
+      ? Math.min(
+          48_000,
+          Math.max(8000, meta.lastInputTokens - meta.lastEstimatedTokens),
+        )
+      : DEFAULT_SYSTEM_OVERHEAD_TOKENS;
+  return estimatedTokens + inferredOverhead;
+}
+
 export type ModelContextLimits = {
   readonly contextWindow: number;
   readonly xlThresholdTokens: number | null;

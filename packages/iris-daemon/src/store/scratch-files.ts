@@ -147,7 +147,7 @@ async function checkEscapingMissingCandidate(
   }
 }
 
-async function resolveScratchFilePath(
+export async function resolveScratchFilePath(
   scratchDir: string,
   rawRelativePath: string,
 ): Promise<{

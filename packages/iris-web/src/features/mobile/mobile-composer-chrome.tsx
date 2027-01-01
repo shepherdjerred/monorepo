@@ -21,6 +21,7 @@ import {
 import { useLongPress } from "#src/features/mobile/mobile-hooks.ts";
 import { MobileSheetDialog } from "#src/features/mobile/mobile-sheet.tsx";
 import { groupModelsByProvider } from "#src/features/shell/picker-menu.tsx";
+import type { IrisProviderLimits } from "@shepherdjerred/iris-protocol/provider-limits";
 
 const RING_RADIUS = 10.5;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -71,7 +72,7 @@ export function MobileContextRingButton(props: {
       className="iris-icon-btn iris-context-ring-btn"
       data-warn={contextNearXl ? "true" : "false"}
       aria-label={ariaLabel}
-      title={title}
+      data-iris-tooltip={title}
       onClick={props.onOpenContext}
     >
       <svg
@@ -130,6 +131,7 @@ export function MobileModelEffortControl(props: {
   readonly models: readonly ModelOption[];
   readonly selectedModelId: string;
   readonly reasoningEffort: SessionReasoningEffort;
+  readonly providerLimits?: IrisProviderLimits | undefined;
   readonly onSelectModel: (id: string) => void;
   readonly onSelectReasoningEffort: (effort: SessionReasoningEffort) => void;
 }) {
@@ -138,7 +140,7 @@ export function MobileModelEffortControl(props: {
     setOpen(false);
   };
   const activeModel = props.models.find((m) => m.id === props.selectedModelId);
-  const modelGroups = groupModelsByProvider(props.models);
+  const modelGroups = groupModelsByProvider(props.models, props.providerLimits);
   const tiers: readonly EffortTier[] =
     activeModel?.effortTiers !== undefined && activeModel.effortTiers.length > 0
       ? activeModel.effortTiers
@@ -217,8 +219,19 @@ export function MobileModelEffortControl(props: {
               >
                 <hr aria-hidden="true" className="iris-menu-sep" />
                 {group.label === undefined ? null : (
-                  <div className="iris-menu-group-label" aria-hidden="true">
-                    {group.label}
+                  <div
+                    className="iris-menu-group-label iris-menu-group-head"
+                    aria-hidden="true"
+                  >
+                    <span>{group.label}</span>
+                    {group.statusLabel === undefined ? null : (
+                      <span
+                        className="iris-menu-group-status"
+                        data-tone={group.statusTone}
+                      >
+                        {group.statusLabel}
+                      </span>
+                    )}
                   </div>
                 )}
                 {group.options.map((opt) => {
@@ -229,7 +242,9 @@ export function MobileModelEffortControl(props: {
                       type="button"
                       className="iris-menu-item iris-sheet-action-item"
                       aria-pressed={selected}
+                      disabled={opt.disabled}
                       onClick={() => {
+                        if (opt.disabled === true) return;
                         props.onSelectModel(opt.value);
                         closeSheet();
                       }}
@@ -334,7 +349,7 @@ export function MobileAttachControl(props: {
         aria-label="Attach photo or file"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Attach photo or file (hold for Photos)"
+        data-iris-tooltip="Attach photo or file (hold for Photos)"
         disabled={props.disabled}
         {...longPressProps}
         onClick={() => {

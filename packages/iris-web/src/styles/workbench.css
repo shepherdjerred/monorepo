@@ -16,6 +16,7 @@
 .iris-workbench-resizer {
   position: relative;
   flex: 0 0 6px;
+  margin-inline: -3px;
   cursor: col-resize;
   touch-action: none;
   user-select: none;
@@ -25,8 +26,7 @@
   content: "";
   position: absolute;
   inset: 0 2px;
-  border-radius: 999px;
-  background: var(--border);
+  background: transparent;
   transition: background 120ms ease;
 }
 .iris-workbench-resizer:hover::after,
@@ -52,6 +52,7 @@
   min-width: 360px;
   max-width: 60vw;
   min-height: 0;
+  border-left: 1px solid var(--border);
   background: var(--bg-surface);
 }
 .iris-workbench-drag-shield {

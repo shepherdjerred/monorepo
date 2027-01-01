@@ -1,6 +1,16 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import type {
+  BudgetLikeItem,
+  IrisProviderLimits,
+} from "@shepherdjerred/iris-protocol/provider-limits";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import {
+  evaluateProviderLimits,
+  formatBlockedProviderMessage,
+  resolveModelProvider,
+} from "#src/brain/billing/provider-limits.ts";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
 
 const KeyRowSchema = z.object({
@@ -51,20 +61,6 @@ const LocalMetaCostSchema = z.object({
   cumulativeCostUsd: z.number().nonnegative().default(0),
 });
 
-export type GatewayBudgetItem = {
-  readonly id: string;
-  readonly scope: "iris_key" | "shared";
-  readonly provider: string | null;
-  readonly period: string;
-  readonly softLimitUsd: number | null;
-  readonly hardLimitUsd: number;
-  readonly spentUsd: number;
-  readonly remainingUsd: number;
-  readonly utilizationRatio: number;
-  readonly resetsAt: string | null;
-  readonly softExceeded: boolean;
-};
-
 export type GatewayProviderSpend = {
   readonly provider: string;
   readonly costUsd: number;
@@ -85,21 +81,28 @@ export type IrisBillingSummary = {
   readonly source: "gateway" | "local";
   readonly billingMode: "api" | "subscription";
   readonly keyName: string;
+  readonly keyEnabled: boolean;
+  readonly allowedProviders: readonly string[];
   readonly gatewayUrl: string;
   readonly spend24hUsd: number;
   readonly spendMonthUsd: number;
   readonly localSessionsSpendUsd: number;
   readonly byProviderMonth: readonly GatewayProviderSpend[];
-  readonly budgets: readonly GatewayBudgetItem[];
+  readonly budgets: readonly BudgetLikeItem[];
+  readonly providerLimits: IrisProviderLimits;
   readonly subscriptionQuotas: readonly SubscriptionQuotaItem[];
   readonly fetchedAt: string;
 };
 
-const CACHE_TTL_MS = 30_000;
+const CACHE_TTL_MS = 15_000;
 let cachedSummary: {
   readonly expiresAt: number;
   readonly data: IrisBillingSummary;
 } | null = null;
+
+export function invalidateIrisBillingSummaryCache(): void {
+  cachedSummary = null;
+}
 
 async function sumLocalSessionsSpend(chatsDir: string): Promise<number> {
   const dirs = [path.join(chatsDir, "home")];
@@ -179,7 +182,7 @@ function summarizeIrisSpend(rows: readonly z.infer<typeof SpendRowSchema>[]): {
 function mapBudgets(
   rows: readonly z.infer<typeof BudgetRowSchema>[],
   scope: "iris_key" | "shared",
-): GatewayBudgetItem[] {
+): BudgetLikeItem[] {
   return rows.map((row) => ({
     id: row.id,
     scope,
@@ -207,6 +210,44 @@ function mapQuotas(
       resetsAt: w.resets_at ?? null,
     })),
   }));
+}
+
+type IrisKeyMeta = {
+  readonly id: string | null;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly allowedProviders: readonly string[];
+};
+
+function resolveIrisKeyMeta(
+  keys: readonly z.infer<typeof KeyRowSchema>[] | null,
+): IrisKeyMeta {
+  const irisKey = keys?.find((k) => k.name === "iris");
+  if (irisKey === undefined) {
+    return { id: null, name: "iris", enabled: true, allowedProviders: [] };
+  }
+  return {
+    id: irisKey.id,
+    name: irisKey.name,
+    enabled: irisKey.enabled,
+    allowedProviders: irisKey.allowed_providers,
+  };
+}
+
+async function fetchIrisKeyBudgets(
+  url: string,
+  token: string,
+  keyId: string | null,
+): Promise<readonly z.infer<typeof BudgetRowSchema>[]> {
+  if (keyId === null) return [];
+  return (
+    (await fetchGatewayJson(
+      url,
+      token,
+      `/admin/v1/budgets?key_id=${encodeURIComponent(keyId)}`,
+      z.array(BudgetRowSchema),
+    )) ?? []
+  );
 }
 
 async function fetchLiveGatewayBilling(
@@ -243,33 +284,32 @@ async function fetchLiveGatewayBilling(
 
   if (spend24h === null && spendMonth === null) return null;
 
-  const irisKey = keys?.find((k) => k.name === "iris");
-  const keyBudgets =
-    irisKey === undefined
-      ? []
-      : ((await fetchGatewayJson(
-          url,
-          token,
-          `/admin/v1/budgets?key_id=${encodeURIComponent(irisKey.id)}`,
-          z.array(BudgetRowSchema),
-        )) ?? []);
-
+  const keyMeta = resolveIrisKeyMeta(keys);
+  const keyBudgets = await fetchIrisKeyBudgets(url, token, keyMeta.id);
   const day = summarizeIrisSpend(spend24h ?? []);
   const month = summarizeIrisSpend(spendMonth ?? []);
+  const budgets = [
+    ...mapBudgets(keyBudgets, "iris_key"),
+    ...mapBudgets(sharedBudgets ?? [], "shared"),
+  ];
 
   return {
     source: "gateway",
     billingMode: "api",
-    keyName: irisKey?.name ?? "iris",
+    keyName: keyMeta.name,
+    keyEnabled: keyMeta.enabled,
+    allowedProviders: keyMeta.allowedProviders,
     gatewayUrl: url,
     spend24hUsd: day.totalUsd,
     spendMonthUsd: month.totalUsd,
     localSessionsSpendUsd: localSpend,
     byProviderMonth: month.byProvider,
-    budgets: [
-      ...mapBudgets(keyBudgets, "iris_key"),
-      ...mapBudgets(sharedBudgets ?? [], "shared"),
-    ],
+    budgets,
+    providerLimits: evaluateProviderLimits({
+      budgets,
+      keyEnabled: keyMeta.enabled,
+      allowedProviders: keyMeta.allowedProviders,
+    }),
     subscriptionQuotas: mapQuotas(quotas ?? []),
     fetchedAt,
   };
@@ -289,12 +329,15 @@ export async function getIrisBillingSummary(
     source: "local",
     billingMode: "api",
     keyName: "iris",
+    keyEnabled: true,
+    allowedProviders: [],
     gatewayUrl: config.llmGatewayUrl,
     spend24hUsd: localSpend,
     spendMonthUsd: localSpend,
     localSessionsSpendUsd: localSpend,
     byProviderMonth: [],
     budgets: [],
+    providerLimits: evaluateProviderLimits({ budgets: [] }),
     subscriptionQuotas: [],
     fetchedAt,
   };
@@ -307,4 +350,23 @@ export async function getIrisBillingSummary(
   if (live === null) return baseFallback;
   cachedSummary = { expiresAt: now + CACHE_TTL_MS, data: live };
   return live;
+}
+
+export async function assertModelProviderAllowed(
+  config: IrisDaemonConfig,
+  modelId: string,
+): Promise<void> {
+  if (config.fixtureMode || config.llmGatewayAdminToken === "") return;
+  const summary = await getIrisBillingSummary(config);
+  if (summary.source !== "gateway") return;
+  const provider = resolveModelProvider(modelId);
+  const limit =
+    provider === null
+      ? summary.providerLimits.global
+      : summary.providerLimits.byProvider[provider];
+  if (limit.status !== "blocked") return;
+  throw new TRPCError({
+    code: "PRECONDITION_FAILED",
+    message: formatBlockedProviderMessage(limit, summary.providerLimits),
+  });
 }

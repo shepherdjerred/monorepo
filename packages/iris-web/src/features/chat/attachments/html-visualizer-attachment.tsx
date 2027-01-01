@@ -8,7 +8,13 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { z } from "zod";
 import { useModalDialogSync } from "#src/features/mobile/mobile-hooks.ts";
 import {
@@ -58,21 +64,27 @@ function readMetaScheme(): HtmlPreviewTheme | null {
   return val === "dark" || val === "light" ? val : null;
 }
 
+const getNullScheme = (): HtmlPreviewTheme | null => null;
+const noop = () => {
+  /* MutationObserver unavailable */
+};
+
+function subscribeMetaScheme(onStoreChange: () => void): () => void {
+  const meta = queryColorSchemeMeta();
+  if (meta === null || typeof MutationObserver !== "function") return noop;
+  const observer = new MutationObserver(onStoreChange);
+  observer.observe(meta, { attributes: true, attributeFilter: ["content"] });
+  return () => {
+    observer.disconnect();
+  };
+}
+
 function useResolvedTheme(): HtmlPreviewTheme {
   const { systemScheme } = useThemePreference();
-  const [metaScheme, setMetaScheme] = useState(readMetaScheme);
-  useEffect(() => {
-    const meta = queryColorSchemeMeta();
-    if (meta === null || typeof MutationObserver !== "function") return;
-    const observer = new MutationObserver(() => {
-      setMetaScheme(readMetaScheme());
-    });
-    observer.observe(meta, { attributes: true, attributeFilter: ["content"] });
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-  return metaScheme ?? systemScheme;
+  return (
+    useSyncExternalStore(subscribeMetaScheme, readMetaScheme, getNullScheme) ??
+    systemScheme
+  );
 }
 
 function postThemeToIframe(
@@ -81,57 +93,57 @@ function postThemeToIframe(
 ): void {
   try {
     iframe?.contentWindow?.postMessage({ type: "iris-theme", theme }, "*");
-  } catch {
-    // Ignore cross-origin or detached iframe errors.
+  } catch (error: unknown) {
+    console.warn("[iris] Could not post theme to HTML preview iframe:", error);
   }
 }
 
-function useFrameLoadStatus(
-  stageRef: RefObject<HTMLDivElement | null>,
-  frameKey: string,
-) {
-  const [entry, setEntry] = useState<{
-    readonly key: string;
-    readonly status: FrameStatus;
-  }>({ key: frameKey, status: "loading" });
+type FrameEntry = { readonly key: string; readonly status: FrameStatus };
+
+function useFrameLoadStatus(frameKey: string) {
+  const [entry, setEntry] = useState<FrameEntry>({
+    key: frameKey,
+    status: "loading",
+  });
   const status: FrameStatus = entry.key === frameKey ? entry.status : "loading";
 
-  useEffect(() => {
-    if (status !== "loading") return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const armTimeout = () => {
-      if (timer !== null) return;
-      timer = setTimeout(() => {
-        setEntry((prev) =>
-          prev.key === frameKey && prev.status === "loaded"
-            ? prev
-            : { key: frameKey, status: "error" },
+  const stageRef = useCallback(
+    (stage: HTMLDivElement | null) => {
+      if (stage === null || status !== "loading") return;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+      const armTimeout = () => {
+        timer ??= setTimeout(() => {
+          setEntry((prev) =>
+            prev.key === frameKey && prev.status === "loaded"
+              ? prev
+              : { key: frameKey, status: "error" },
+          );
+        }, FRAME_LOAD_TIMEOUT_MS);
+      };
+      let observer: IntersectionObserver | null = null;
+      if (typeof IntersectionObserver === "function") {
+        observer = new IntersectionObserver(
+          (items) => {
+            if (!items.some((item) => item.isIntersecting)) return;
+            armTimeout();
+            observer?.disconnect();
+          },
+          { rootMargin: "300px" },
         );
-      }, FRAME_LOAD_TIMEOUT_MS);
-    };
-    const stage = stageRef.current;
-    if (stage === null || typeof IntersectionObserver !== "function") {
-      armTimeout();
+        observer.observe(stage);
+      } else {
+        armTimeout();
+      }
       return () => {
+        observer?.disconnect();
         if (timer !== null) clearTimeout(timer);
       };
-    }
-    const observer = new IntersectionObserver(
-      (items) => {
-        if (!items.some((item) => item.isIntersecting)) return;
-        armTimeout();
-        observer.disconnect();
-      },
-      { rootMargin: "300px" },
-    );
-    observer.observe(stage);
-    return () => {
-      observer.disconnect();
-      if (timer !== null) clearTimeout(timer);
-    };
-  }, [frameKey, status, stageRef]);
+    },
+    [frameKey, status],
+  );
 
   return {
+    stageRef,
     status,
     setStatus: (next: FrameStatus) => {
       setEntry({ key: frameKey, status: next });
@@ -139,15 +151,12 @@ function useFrameLoadStatus(
   };
 }
 
-function HtmlPreviewOverlay({
-  status,
-  onReload,
-}: {
+function HtmlPreviewOverlay(props: {
   readonly status: FrameStatus;
   readonly onReload: () => void;
 }) {
-  if (status === "loaded") return null;
-  if (status === "error") {
+  if (props.status === "loaded") return null;
+  if (props.status === "error") {
     return (
       <div
         className="iris-html-preview-overlay iris-html-preview-error"
@@ -160,7 +169,7 @@ function HtmlPreviewOverlay({
         <button
           type="button"
           className="iris-ui-btn iris-html-preview-retry-btn"
-          onClick={onReload}
+          onClick={props.onReload}
         >
           <RotateCw size={13} aria-hidden="true" />
           <span>Reload preview</span>
@@ -193,12 +202,14 @@ function HtmlPreviewDialog(props: {
 }) {
   const dialogTitleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
   useModalDialogSync(dialogRef, true);
 
-  useEffect(() => {
-    postThemeToIframe(iframeRef.current, props.resolvedTheme);
-  }, [props.resolvedTheme]);
+  const syncIframeTheme = useCallback(
+    (iframe: HTMLIFrameElement | null) => {
+      if (iframe !== null) postThemeToIframe(iframe, props.resolvedTheme);
+    },
+    [props.resolvedTheme],
+  );
 
   return (
     <dialog
@@ -228,14 +239,14 @@ function HtmlPreviewDialog(props: {
         </button>
       </div>
       <iframe
-        ref={iframeRef}
+        ref={syncIframeTheme}
         src={props.previewSrc}
         title={`${props.labelText} (expanded)`}
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
         className="iris-html-preview-dialog-frame"
-        onLoad={() => {
-          postThemeToIframe(iframeRef.current, props.resolvedTheme);
+        onLoad={(event) => {
+          postThemeToIframe(event.currentTarget, props.resolvedTheme);
         }}
       />
     </dialog>
@@ -250,8 +261,6 @@ export function HtmlVisualizerAttachment(props: {
 }) {
   const { sessionId, part, sizeLabel, htmlRevisions } = props;
   const titleId = useId();
-  const stageRef = useRef<HTMLDivElement>(null);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
   const { openWorkbench } = useWorkbench();
   const resolvedTheme = useResolvedTheme();
   const [reloadKey, setReloadKey] = useState(0);
@@ -259,10 +268,7 @@ export function HtmlVisualizerAttachment(props: {
   const [expanded, setExpanded] = useState(false);
 
   const previewSrc = htmlPreviewUrl(sessionId, part.blobRef, resolvedTheme);
-  const { status: frameStatus, setStatus } = useFrameLoadStatus(
-    stageRef,
-    `${previewSrc}#${String(reloadKey)}`,
-  );
+  const frameLoad = useFrameLoadStatus(`${previewSrc}#${String(reloadKey)}`);
   const downloadHref = attachmentDownloadUrl(
     sessionId,
     part.blobRef,
@@ -274,26 +280,23 @@ export function HtmlVisualizerAttachment(props: {
     setReloadKey((k) => k + 1);
   };
 
-  useEffect(() => {
-    postThemeToIframe(iframeRef.current, resolvedTheme);
-  }, [resolvedTheme]);
-
-  useEffect(() => {
-    const onMessage = (event: MessageEvent<unknown>) => {
-      // Sandboxed opaque iframes have event.origin === "null"; validate identity via event.source.
-      if (
-        iframeRef.current === null ||
-        event.source !== iframeRef.current.contentWindow
-      )
-        return;
-      const nextHeight = parseResizeMessage(event.data);
-      if (nextHeight !== null) setFrameHeight(nextHeight);
-    };
-    globalThis.addEventListener("message", onMessage);
-    return () => {
-      globalThis.removeEventListener("message", onMessage);
-    };
-  }, []);
+  const bindIframeRef = useCallback(
+    (iframe: HTMLIFrameElement | null) => {
+      if (iframe === null) return;
+      postThemeToIframe(iframe, resolvedTheme);
+      const onMessage = (event: MessageEvent<unknown>) => {
+        // Sandboxed opaque iframes have event.origin === "null"; validate identity via event.source.
+        if (event.source !== iframe.contentWindow) return;
+        const nextHeight = parseResizeMessage(event.data);
+        if (nextHeight !== null) setFrameHeight(nextHeight);
+      };
+      globalThis.addEventListener("message", onMessage);
+      return () => {
+        globalThis.removeEventListener("message", onMessage);
+      };
+    },
+    [resolvedTheme],
+  );
 
   return (
     <figure className="iris-html-preview" aria-labelledby={titleId}>
@@ -307,7 +310,7 @@ export function HtmlVisualizerAttachment(props: {
           <button
             type="button"
             className="iris-ui-util-btn"
-            title="Open in side panel"
+            data-iris-tooltip="Open in side panel"
             aria-label="Open in side panel"
             onClick={() => {
               openWorkbench({
@@ -326,7 +329,7 @@ export function HtmlVisualizerAttachment(props: {
           <button
             type="button"
             className="iris-ui-util-btn"
-            title="Reload visualization"
+            data-iris-tooltip="Reload visualization"
             aria-label="Reload visualization"
             onClick={handleReload}
           >
@@ -335,7 +338,7 @@ export function HtmlVisualizerAttachment(props: {
           <button
             type="button"
             className="iris-ui-util-btn"
-            title="Expand full screen"
+            data-iris-tooltip="Expand full screen"
             aria-label="Expand full screen"
             onClick={() => {
               setExpanded(true);
@@ -347,7 +350,7 @@ export function HtmlVisualizerAttachment(props: {
             href={downloadHref}
             download={part.name}
             className="iris-ui-util-btn"
-            title={`Download ${part.name}`}
+            data-iris-tooltip={`Download ${part.name}`}
             aria-label={`Download ${part.name}`}
           >
             <Download size={13} aria-hidden="true" />
@@ -355,13 +358,13 @@ export function HtmlVisualizerAttachment(props: {
         </div>
       </figcaption>
       <div
-        ref={stageRef}
+        ref={frameLoad.stageRef}
         className="iris-html-preview-stage"
-        aria-busy={frameStatus === "loading"}
+        aria-busy={frameLoad.status === "loading"}
         style={frameStyle}
       >
         <iframe
-          ref={iframeRef}
+          ref={bindIframeRef}
           key={reloadKey}
           src={previewSrc}
           title={labelText}
@@ -369,17 +372,17 @@ export function HtmlVisualizerAttachment(props: {
           referrerPolicy="no-referrer"
           loading="lazy"
           className="iris-html-preview-frame"
-          data-loaded={frameStatus === "loaded" ? "true" : "false"}
+          data-loaded={frameLoad.status === "loaded" ? "true" : "false"}
           style={frameStyle}
-          onLoad={() => {
-            setStatus("loaded");
-            postThemeToIframe(iframeRef.current, resolvedTheme);
+          onLoad={(event) => {
+            frameLoad.setStatus("loaded");
+            postThemeToIframe(event.currentTarget, resolvedTheme);
           }}
           onError={() => {
-            setStatus("error");
+            frameLoad.setStatus("error");
           }}
         />
-        <HtmlPreviewOverlay status={frameStatus} onReload={handleReload} />
+        <HtmlPreviewOverlay status={frameLoad.status} onReload={handleReload} />
       </div>
       {expanded ? (
         <HtmlPreviewDialog

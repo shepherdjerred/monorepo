@@ -1,0 +1,191 @@
+/* Syntax-highlighted inline tool cards & wide Tool Inspector modal */
+
+.iris-tool-inline-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-code);
+  overflow: clip;
+}
+
+.iris-tool-inline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.24rem 0.55rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-subtle) 68%, var(--bg-code));
+  font-size: 0.72rem;
+  color: var(--fg-muted);
+}
+
+.iris-tool-inline-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.iris-tool-inline-inspect-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.12rem 0.42rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-secondary);
+  font: 520 0.71rem/1.3 var(--font-sans);
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition:
+    background 110ms ease,
+    color 110ms ease;
+}
+
+.iris-tool-inline-inspect-btn:hover,
+.iris-tool-inline-inspect-btn:focus-visible {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+}
+
+.iris-tool-inline-pre {
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.5rem 0.68rem;
+  font-size: 0.77rem;
+  line-height: 1.52;
+  max-height: 13.5rem;
+  overflow: auto;
+  white-space: pre;
+}
+
+.iris-tool-inline-clipped {
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+}
+
+.iris-tool-inline-more-btn {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-subtle) 65%, var(--bg-code));
+  color: var(--accent);
+  font: 550 0.74rem/1.35 var(--font-sans);
+  padding: 0.34rem 0.68rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 110ms ease;
+}
+
+.iris-tool-inline-more-btn:hover,
+.iris-tool-inline-more-btn:focus-visible {
+  background: var(--bg-hover);
+}
+
+/* Wide Tool Inspector modal */
+dialog.iris-tool-inspector-dialog:modal {
+  width: min(94vw, 900px);
+  max-height: min(88dvh, 820px);
+}
+
+.iris-tool-inspector-dialog .iris-dialog-inner {
+  max-height: min(88dvh, 820px);
+}
+
+.iris-tool-modal-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.iris-tool-modal-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-inline-start: auto;
+  flex-wrap: wrap;
+}
+
+.iris-tool-inspector-dialog .iris-context-tabs {
+  grid-template-columns: repeat(3, auto);
+  padding: 2px;
+  border-radius: 8px;
+}
+
+.iris-tool-inspector-dialog .iris-context-tab {
+  min-block-size: 26px;
+  padding: 0.14rem 0.58rem;
+  font-size: 0.75rem;
+  border-radius: 6px;
+}
+
+.iris-tool-modal-section {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-code);
+  overflow: clip;
+}
+
+.iris-tool-modal-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.72rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.iris-tool-modal-sec-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.iris-tool-modal-pre {
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.62rem 0.75rem;
+  max-height: 46dvh;
+  overflow: auto;
+  white-space: pre;
+  font-size: 0.79rem;
+  line-height: 1.56;
+}
+
+.iris-tool-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Shiki highlighted line numbers */
+.iris-hl-line {
+  display: inline;
+}
+
+.iris-hl-ln {
+  display: inline-block;
+  min-width: 3.2ch;
+  padding-inline-end: 0.9ch;
+  text-align: right;
+  color: var(--fg-muted);
+  opacity: 0.68;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .iris-tool-modal-controls {
+    margin-inline-start: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+}

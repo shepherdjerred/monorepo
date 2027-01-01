@@ -34,6 +34,38 @@ export type ResearchMode = z.infer<typeof ResearchModeSchema>;
 export const ExternalChatSourceSchema = z.enum(["chatgpt", "claude", "gemini"]);
 export type ExternalChatSource = z.infer<typeof ExternalChatSourceSchema>;
 
+export const TagColorSchema = z
+  .string()
+  .trim()
+  .regex(/^#[0-9a-f]{6}$/iu, "Tag color must be a 6-digit hex color");
+
+export const TagSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(40),
+  color: TagColorSchema,
+  createdAt: z.iso.datetime(),
+});
+export type Tag = z.infer<typeof TagSchema>;
+
+export const CreateTagInputSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  color: TagColorSchema,
+});
+export type CreateTagInput = z.infer<typeof CreateTagInputSchema>;
+
+export const UpdateTagInputSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(40).optional(),
+  color: TagColorSchema.optional(),
+});
+export type UpdateTagInput = z.infer<typeof UpdateTagInputSchema>;
+
+export const SetSessionTagsInputSchema = z.object({
+  sessionId: z.string().min(1),
+  tagIds: z.array(z.string().min(1)).max(24),
+});
+export type SetSessionTagsInput = z.infer<typeof SetSessionTagsInputSchema>;
+
 export const ModelOptionSchema = z.object({
   id: z.string().min(1),
   provider: z.enum(["openai", "anthropic", "google"]),
@@ -74,6 +106,7 @@ export const SessionMetaSchema = z.object({
   externalSource: ExternalChatSourceSchema.optional(),
   externalId: z.string().min(1).optional(),
   importedAt: z.iso.datetime().optional(),
+  tagIds: z.array(z.string().min(1)).default([]),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

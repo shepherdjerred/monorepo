@@ -30,6 +30,12 @@ import {
 import { useTRPC, useTRPCClient } from "#src/sync/trpc.ts";
 import type { UploadedAttachment } from "#src/sync/uploads.ts";
 
+function runBackgroundTask(promise: Promise<unknown>, context: string): void {
+  Promise.resolve(promise).catch((error: unknown) => {
+    console.error(`[iris] ${context}:`, error);
+  });
+}
+
 export function useSessionSseBinding(options: {
   readonly sessionId: string;
   readonly afterSeq: number;
@@ -54,6 +60,14 @@ export function useSessionSseBinding(options: {
       initialAfterSeqRef.current,
       store.getSnapshot().stream.highestSeq,
     );
+    const invalidate = (...queryKeys: readonly (readonly unknown[])[]) => {
+      for (const queryKey of queryKeys) {
+        runBackgroundTask(
+          queryClient.invalidateQueries({ queryKey }),
+          "Failed to invalidate query after SSE event",
+        );
+      }
+    };
     const leader = new SessionSseLeader({
       sessionId,
       afterSeq: startSeq,
@@ -67,18 +81,14 @@ export function useSessionSseBinding(options: {
             return;
           }
           if (evt.type === "session_title_updated") {
-            void queryClient.invalidateQueries({
-              queryKey: trpc.sessions.list.queryKey(),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: trpc.sessions.get.queryKey({ sessionId }),
-            });
+            invalidate(
+              trpc.sessions.list.queryKey(),
+              trpc.sessions.get.queryKey({ sessionId }),
+            );
             return;
           }
           if (evt.type === "context_updated") {
-            void queryClient.invalidateQueries({
-              queryKey: trpc.context.inspect.queryKey({ sessionId }),
-            });
+            invalidate(trpc.context.inspect.queryKey({ sessionId }));
             return;
           }
           if (evt.type === "run_completed") {
@@ -93,21 +103,21 @@ export function useSessionSseBinding(options: {
                 tag: `iris-done-${sessionId}`,
               });
             }
-            void queryClient.invalidateQueries({
-              queryKey: trpc.sessions.list.queryKey(),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: trpc.context.inspect.queryKey({ sessionId }),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: trpc.host.billingSummary.queryKey(),
-            });
+            invalidate(
+              trpc.sessions.list.queryKey(),
+              trpc.context.inspect.queryKey({ sessionId }),
+              trpc.host.billingSummary.queryKey(),
+              trpc.brain.listDocs.queryKey(),
+              trpc.host.listSkills.queryKey(),
+            );
             return;
           }
           if (evt.type === "run_aborted" || evt.type === "run_error") {
             runStartedAtRef.current = null;
-            if (evt.type === "run_error")
+            if (evt.type === "run_error") {
               announceStatus(`Iris error: ${evt.errorText}`, "assertive");
+              invalidate(trpc.host.billingSummary.queryKey());
+            }
             return;
           }
           if (evt.type === "approval_requested") {
@@ -117,18 +127,14 @@ export function useSessionSseBinding(options: {
               body: evt.summary,
               tag: "iris-approval",
             });
-            void queryClient.invalidateQueries({
-              queryKey: trpc.approvals.listPending.queryKey(),
-            });
+            invalidate(trpc.approvals.listPending.queryKey());
             return;
           }
           if (evt.type === "approval_resolved") {
-            void queryClient.invalidateQueries({
-              queryKey: trpc.approvals.listPending.queryKey(),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: trpc.host.vaultSummary.queryKey(),
-            });
+            invalidate(
+              trpc.approvals.listPending.queryKey(),
+              trpc.host.vaultSummary.queryKey(),
+            );
           }
         },
         onStateChange: (state) => {
@@ -221,17 +227,23 @@ export function useHostWidgetAction(options: {
           break;
         }
         case "copy": {
-          void navigator.clipboard.writeText(action.text);
+          runBackgroundTask(
+            navigator.clipboard.writeText(action.text),
+            "Failed to copy widget value",
+          );
           announceStatus("Copied value from widget.");
           break;
         }
         case "persist_state": {
-          void client.sessions.patchUiState.mutate({
-            sessionId,
-            messageId,
-            widgetId,
-            patch: action.patch,
-          });
+          runBackgroundTask(
+            client.sessions.patchUiState.mutate({
+              sessionId,
+              messageId,
+              widgetId,
+              patch: action.patch,
+            }),
+            "Failed to persist widget state",
+          );
           break;
         }
         case "request_approval": {

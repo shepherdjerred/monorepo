@@ -4,13 +4,17 @@ import {
   StopRunInputSchema,
 } from "@shepherdjerred/iris-protocol/sessions";
 import { z } from "zod";
-import { getIrisBillingSummary } from "#src/brain/gateway-billing.ts";
+import {
+  assertModelProviderAllowed,
+  getIrisBillingSummary,
+} from "#src/brain/gateway-billing.ts";
 import {
   readHeartbeatHistory,
   readHeartbeatStatus,
   runHeartbeatTick,
 } from "#src/brain/heartbeat.ts";
 import { defaultUnconfiguredPhotonStatus } from "#src/channels/photon/photon-config.ts";
+import { getIrisBuildInfo } from "#src/config/build-info.ts";
 import { listIrisModelCatalog } from "#src/config/models.ts";
 import { listLiveBrowserTabs } from "#src/node/browser-live.ts";
 import { detectMacOsPrompts } from "#src/node/macos-prompts.ts";
@@ -21,6 +25,7 @@ import {
   readSyncAppsStatus,
 } from "#src/node/sync-apps.ts";
 import { getVaultSummary } from "#src/node/vault-broker.ts";
+import { getAmbientContext } from "#src/server/ambient-context.ts";
 import { fetchFirstPartyPreviews } from "#src/server/first-party-previews.ts";
 import { createApprovalsRouter } from "#src/server/router-approvals.ts";
 import { createBrainRouter } from "#src/server/router-brain.ts";
@@ -32,6 +37,7 @@ import {
   createSessionMetaWriteRouter,
   createSessionScratchRouter,
 } from "#src/server/router-sessions.ts";
+import { createTagsRouter } from "#src/server/router-tags.ts";
 import { sendSessionMessage } from "#src/server/send-message.ts";
 
 const t = irisTrpc;
@@ -121,10 +127,12 @@ function createSessionTurnWriteRouter() {
       .input(RegenerateInputSchema)
       .mutation(async ({ ctx, input }) => {
         const meta = requireSession(ctx.store, input.sessionId);
+        const effectiveModelId = input.modelId ?? meta.modelId;
+        await assertModelProviderAllowed(ctx.config, effectiveModelId);
         return ctx.runner.startAssistantTurn({
           session: meta,
           parentUserMessageId: input.userMessageId,
-          modelId: input.modelId ?? meta.modelId,
+          modelId: effectiveModelId,
         });
       }),
 
@@ -220,12 +228,17 @@ export function createIrisRouter() {
     library: createLibraryRouter(),
     brain: createBrainRouter(),
     push: createPushRouter(),
+    tags: createTagsRouter(),
     host: t.router({
       info: t.procedure.query(({ ctx }) => ({
         hostName: ctx.config.hostName,
         kvmEmbedUrl: ctx.config.kvmEmbedUrl || null,
         vaultUrl: ctx.config.vaultPublicUrl || null,
+        build: getIrisBuildInfo(),
       })),
+      ambient: t.procedure.query(({ ctx }) =>
+        getAmbientContext({ fixtureMode: ctx.config.fixtureMode }),
+      ),
       vaultSummary: t.procedure.query(async ({ ctx }) => ({
         vaultUrl: ctx.config.vaultPublicUrl || null,
         summary: await getVaultSummary(ctx.config),

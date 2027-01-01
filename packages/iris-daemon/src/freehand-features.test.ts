@@ -1092,7 +1092,7 @@ describe("F3 & F5: meter delta growth and step limits", () => {
 
       const defaultCfg = await loadDaemonConfig({ irisHome: home });
       expect(defaultCfg.maxSteps).toBe(200);
-      expect(defaultCfg.defaultDeepModel).toBe("claude-sonnet-5-6");
+      expect(defaultCfg.defaultDeepModel).toBe("gpt-6.2-sol");
       expect(defaultCfg.defaultFastModel).toBe("gpt-6-luna");
 
       await writeFile(

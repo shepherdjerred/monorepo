@@ -1,0 +1,259 @@
+/* Upgraded Chat Search & Quick Switcher UX */
+
+dialog.iris-palette-dialog:modal {
+  width: min(94vw, 660px);
+  max-height: min(80dvh, 620px);
+  margin-top: min(10dvh, 76px);
+}
+
+.iris-palette-inner {
+  max-height: min(80dvh, 620px);
+}
+
+.iris-palette-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--fg-muted);
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition:
+    background 110ms ease,
+    color 110ms ease;
+}
+
+.iris-palette-clear-btn:hover {
+  background: var(--bg-active);
+  color: var(--fg-primary);
+}
+
+/* Filter toolbar under search input */
+.iris-palette-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.48rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-sidebar) 65%, var(--bg-surface));
+}
+
+.iris-palette-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.iris-palette-scopes {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  flex-wrap: wrap;
+}
+
+.iris-palette-scope-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-secondary);
+  border-radius: 7px;
+  padding: 0.2rem 0.52rem;
+  font: 500 0.75rem/1.3 var(--font-sans);
+  cursor: pointer;
+  transition:
+    background 110ms ease,
+    color 110ms ease,
+    border-color 110ms ease;
+}
+
+.iris-palette-scope-btn:hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+}
+
+.iris-palette-scope-btn[aria-selected="true"] {
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  border-color: var(--border-strong);
+  font-weight: 580;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+.iris-palette-scope-count {
+  font-size: 0.67rem;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.iris-palette-archived-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg-muted);
+  border-radius: 7px;
+  padding: 0.18rem 0.5rem;
+  font: 500 0.72rem/1.3 var(--font-sans);
+  cursor: pointer;
+  transition:
+    background 110ms ease,
+    color 110ms ease,
+    border-color 110ms ease;
+}
+
+.iris-palette-archived-btn:hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+}
+
+.iris-palette-archived-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+  font-weight: 580;
+}
+
+.iris-palette-tag-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.24rem;
+  flex-wrap: wrap;
+}
+
+.iris-palette-tag-chip {
+  padding: 0.12rem 0.44rem;
+  font-size: 0.7rem;
+}
+
+/* Richer chat rows & grouped message match cards */
+.iris-palette-chat-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  flex-shrink: 0;
+}
+
+.iris-palette-mini-tag {
+  --tag-color: var(--fg-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.06rem 0.36rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tag-color) 11%, transparent);
+  color: var(--fg-secondary);
+  font-size: 0.68rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.iris-palette-hit-group {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  overflow: clip;
+  margin: 0.22rem 0.2rem;
+}
+
+.iris-palette-hit-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.42rem 0.7rem 0.34rem;
+  background: color-mix(in srgb, var(--bg-sidebar) 75%, var(--bg-canvas));
+  border-bottom: 1px solid var(--border);
+}
+
+.iris-palette-hit-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--fg-primary);
+}
+
+.iris-palette-hit-group-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iris-palette-hit-group-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  flex: 0 0 auto;
+}
+
+.iris-palette-hit-row {
+  border-radius: 0;
+  padding: 0.48rem 0.7rem;
+  gap: 0.55rem;
+}
+
+.iris-palette-hit-row + .iris-palette-hit-row {
+  border-top: 1px solid var(--border);
+}
+
+.iris-palette-role-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 30px;
+  padding: 0.08rem 0.34rem;
+  border-radius: 5px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  background: var(--bg-subtle);
+  color: var(--fg-secondary);
+  margin-top: 0.1rem;
+}
+
+.iris-palette-role-badge[data-role="user"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.iris-palette-hit-date {
+  font-size: 0.71rem;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  margin-top: 0.1rem;
+}
+
+.iris-palette-more-hits-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--accent);
+  font: 540 0.74rem/1.3 var(--font-sans);
+  padding: 0.36rem 0.7rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 110ms ease;
+}
+
+.iris-palette-more-hits-btn:hover {
+  background: var(--bg-hover);
+}

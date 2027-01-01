@@ -466,44 +466,44 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 35417,
-        "modules": 173,
-        "transitivePairs": 3462,
-        "edgesPerModule": 2.6,
-        "exports": 746,
+        "sourceLines": 37991,
+        "modules": 185,
+        "transitivePairs": 3844,
+        "edgesPerModule": 2.58,
+        "exports": 794,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "1. Requirement: one passkey approval covers a whole Iris task, and nothing outside the root vault can grant one (AI-2883). 2. Existing module: the approval broker, its rule store and four gates each kept their own approval logic; they now share one permission gate and vault client, and the old rule tables and resolve routes are gone. 3. Smaller alternative: keeping approvals in Iris's own database would let a changed database approve itself. Measured on top of the iPhone features: source lines 33613 to 34163, modules 154 to 164, exports 693 to 715. Then, so Iris can run on a tagged Mac without a Tailscale login, Feeds and Artifacts calls send a limited token through one shared header helper, which replaces two copies of the actor header: source lines 34163 to 34203, exports 715 to 717. Then, so a task can use a homelab site that has no tool of its own, a person can approve one HTTPS site for one chat; the egress proxy checks it against the same vault and the same command token instead of adding a second proxy or store. Nothing is deleted in exchange for that: until now no code could reach such a site at all, so there is no older path for it to replace. Measured: source lines 34203 to 34444, modules 164 to 165, exports 717 to 721. Then the guard: a service with its own macOS user that holds the Minecraft, Discord, forum and Home Assistant credentials, because nothing running as the person signed in to the Mac can hide them from other code running as that person. It reuses the existing gates, executor and vault client, and the vault installs its updates after a passkey. Nothing is deleted in exchange: a Mac without the guard still runs the same tools inside the daemon, so that path stays. Measured: source lines 34444 to 35417, modules 165 to 173, exports 721 to 746."
+      "reason": "1. Requirement: Iris chat tags store and tRPC router, cross-chat search and iris-chats CLI, proactive provider spend-cap enforcement, same-origin favicon and OpenFreeMap vector map proxy routes, ambient weather/location greeting endpoint, Seatbelt Brain/skills write path (off for heartbeat/ephemeral runs), and heartbeat status broadcasts. 2. Existing module: extends iris-daemon's existing tRPC router, session store, Hono app, and hardened Seatbelt profile while sharing spend-cap math via @shepherdjerred/iris-protocol/provider-limits. 3. Deleted in exchange: retired ad-hoc duplicate spend/limit logic and inline router-brain file helpers (moved into src/brain/brain-files.ts); sourceLines 35417 -> 37987, modules 173 -> 185, transitivePairs 3462 -> 3868, exports 746 -> 794."
     },
     "packages/iris-ui": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 5490,
-        "modules": 28,
-        "transitivePairs": 43,
-        "edgesPerModule": 1.25,
-        "exports": 78,
-        "entryPoints": 12,
+        "sourceLines": 9464,
+        "modules": 46,
+        "transitivePairs": 155,
+        "edgesPerModule": 1.76,
+        "exports": 147,
+        "entryPoints": 17,
         "versionedIds": 0,
         "workspaceDeps": 3
       },
-      "reason": "1. Requirement: shared browser-safe streaming LLM Markdown renderer (KaTeX, Shiki, citation popovers, first-party link cards) and sandboxed interactive widget compiler/catalog. 2. Existing module: packages/console-ui provides ops-console tokens, tables, and Berkeley Mono fonts (reused by iris-web), not streaming LLM Markdown healing, citation popovers, or a sandboxed interactive widget compiler; isolating this library keeps rendering testable and decoupled from iris-web app state. 3. Deleted in exchange: replaces legacy Temporal/Hermes plain-text chat formatters retired in packages/temporal/src/shared/agent/ and packages/dotfiles/private_dot_hermes/."
+      "reason": "1. Requirement: rich Iris visualizations inside the shared browser-safe renderer — Mermaid diagrams, true-vector <dialog> Pan/Zoom Lightbox, warm editorial uPlot and SVG charts, KaTeX <Math>, Retina MapLibre GL vector <Map>, sortable/filterable Markdown and CSV tables, and styled diff blocks. 2. Existing module: extends @shepherdjerred/iris-ui's Markdown renderer and sandboxed widget catalog (reusing uplot, katex, mermaid, and maplibre-gl) rather than coupling rendering primitives into iris-web. 3. Deleted in exchange: replaced legacy hand-drawn SVG/Canvas chart defaults and low-DPI raster tile map code; sourceLines 5490 -> 9464, modules 28 -> 46, transitivePairs 43 -> 155, edgesPerModule 1.25 -> 1.76, exports 78 -> 147, entryPoints 12 -> 17."
     },
     "packages/iris-web": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 31359,
-        "modules": 133,
-        "transitivePairs": 1279,
-        "edgesPerModule": 2.89,
-        "exports": 528,
+        "sourceLines": 37652,
+        "modules": 166,
+        "transitivePairs": 1718,
+        "edgesPerModule": 2.95,
+        "exports": 621,
         "entryPoints": 0,
         "versionedIds": 0,
         "workspaceDeps": 7
       },
-      "reason": "1. Requirement: approve a whole Iris task with one passkey tap in the page, and list and turn off what was allowed (AI-2883). 2. Existing module: the approval drawer and chat bar each built their own card; both now use one task card, which replaces the grant buttons, scope formatters and separate approval window. 3. Smaller alternative: one file for the card, passkey and choice logic would pass the module count but couldn't be tested in parts. Measured on top of the iPhone features: modules 131 to 133, while source lines fall 31686 to 31359 and exports 537 to 528."
+      "reason": "1. Requirement: Iris UX iteration features — chat tags and tag filtering, Cmd-K cross-chat search palette, Streamer Mode with hover decode, app-wide custom popover tooltips, expandable per-chat/global provider spend usage and limit warnings, contextual WelcomeHero, dynamic theme-color metas, About version panel, live Heartbeat indicators, tool inspector modal, and unified scratch media/code/diff previews. 2. Existing module: extends iris-web's existing shell, chat, and workbench features (splitting chat/ and shell/ into focused feature subdirectories and moving feature styles under src/styles/features/ with Stylelint) while sharing protocol schemas and renderer components from iris-protocol and iris-ui. 3. Deleted in exchange: removed redundant inline sidebar filter controls, native title attributes, and flat legacy chat/shell modules superseded by the split directories; sourceLines 31359 -> 37652, modules 133 -> 166, transitivePairs 1279 -> 1718, exports 528 -> 621."
     },
     "packages/llm-observability": {
       "mode": "growing",

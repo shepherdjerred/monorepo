@@ -1,29 +1,20 @@
+import type { IrisProviderLimits } from "@shepherdjerred/iris-protocol/provider-limits";
 import type {
   ModelOption,
   ResearchMode,
   SessionReasoningEffort,
 } from "@shepherdjerred/iris-protocol/sessions";
+import { ChevronDown, Paperclip, Plus, X } from "lucide-react";
 import {
-  ArrowUp,
-  ChevronDown,
-  CornerDownLeft,
-  Loader2,
-  Mic,
-  Paperclip,
-  Plus,
-  Square,
-  X,
-} from "lucide-react";
-import type { PointerEvent } from "react";
+  ComposerSubmitControl,
+  ComposerVoiceControl,
+} from "#src/features/chat/composer/composer-toolbar-controls.tsx";
 import {
   DEFAULT_EFFORT_TIERS,
   EffortPicker,
 } from "#src/features/chat/interactive/composer-effort-picker.tsx";
 import { ResearchModeControl } from "#src/features/chat/interactive/research-mode-control.tsx";
-import {
-  formatVoiceElapsed,
-  type VoiceRecorderState,
-} from "#src/features/chat/use-voice-recorder.ts";
+import type { VoiceRecorderState } from "#src/features/chat/use-voice-recorder.ts";
 import {
   MobileAttachControl,
   MobileModelEffortControl,
@@ -34,6 +25,7 @@ import {
   PickerMenu,
   supportsBaseSelect,
 } from "#src/features/shell/picker-menu.tsx";
+import { isModelBlocked } from "#src/features/shell/provider-limits.ts";
 import {
   attachmentUrl,
   isRasterImageMediaType,
@@ -95,141 +87,21 @@ export function resolveComposerPlaceholder(
   return sessionKind === "home" ? "Message Home…" : "Reply to Iris…";
 }
 
-function preventTouchBlur(event: PointerEvent<HTMLButtonElement>): void {
-  if (event.pointerType !== "mouse") event.preventDefault();
-}
-
-function ComposerSubmitControl(props: {
-  readonly isMobile: boolean;
-  readonly isStreaming: boolean;
-  readonly hasContent: boolean;
-  readonly uploading: boolean;
-  readonly onStop: () => void;
-  readonly onSteer: () => void;
-  readonly onSend: () => void;
-}) {
-  const touchGuard = props.isMobile ? preventTouchBlur : undefined;
-  return (
-    <>
-      {props.isStreaming && props.hasContent ? (
-        <button
-          type="button"
-          className="iris-quiet-btn"
-          title="Steer next step (⌘↵)"
-          onPointerDown={touchGuard}
-          onClick={props.onSteer}
-        >
-          <CornerDownLeft size={13} aria-hidden="true" /> Steer
-        </button>
-      ) : null}
-      {props.isStreaming ? (
-        <button
-          type="button"
-          className="iris-composer-stop"
-          aria-label="Stop response"
-          title="Stop response"
-          onClick={props.onStop}
-        >
-          <Square size={12} fill="currentColor" aria-hidden="true" />
-        </button>
-      ) : null}
-      {!props.isStreaming || props.hasContent ? (
-        <button
-          type="button"
-          className="iris-composer-send"
-          aria-label={props.isStreaming ? "Queue after turn" : "Send message"}
-          title={
-            props.isStreaming ? "Queue after turn (Enter)" : "Send message"
-          }
-          aria-disabled={!props.hasContent || props.uploading}
-          onPointerDown={touchGuard}
-          onClick={props.onSend}
-        >
-          <ArrowUp size={16} strokeWidth={2.2} aria-hidden="true" />
-        </button>
-      ) : null}
-    </>
-  );
-}
-
-function ComposerVoiceControl({
-  voice,
-}: {
-  readonly voice: VoiceRecorderState;
-}) {
-  if (!voice.supported) return null;
-  if (voice.status === "recording") {
-    return (
-      <div className="iris-voice-controls-row">
-        <button
-          type="button"
-          className="iris-icon-btn iris-voice-cancel-btn"
-          aria-label="Cancel voice recording"
-          title="Cancel recording"
-          onClick={voice.cancel}
-        >
-          <X size={14} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="iris-voice-btn"
-          aria-label="Stop voice recording"
-          title="Stop recording and transcribe"
-          onClick={voice.toggle}
-        >
-          <span className="iris-voice-dot" aria-hidden="true" />
-          <Square size={10} fill="currentColor" aria-hidden="true" />
-          <span className="iris-voice-timer">
-            {formatVoiceElapsed(voice.elapsedSec)}
-          </span>
-        </button>
-      </div>
-    );
-  }
-  if (voice.status === "requesting" || voice.status === "transcribing") {
-    const req = voice.status === "requesting";
-    return (
-      <button
-        type="button"
-        className="iris-icon-btn iris-voice-btn-busy"
-        aria-label={
-          req ? "Requesting microphone permission" : "Cancel transcription"
-        }
-        title={
-          req
-            ? "Requesting microphone permission…"
-            : "Click or press Esc to cancel transcription"
-        }
-        aria-busy="true"
-        disabled={req}
-        onClick={req ? undefined : voice.cancel}
-      >
-        <Loader2 size={15} className="iris-spin" aria-hidden="true" />
-      </button>
-    );
-  }
-  return (
-    <button
-      type="button"
-      className="iris-icon-btn"
-      aria-label="Dictate voice message"
-      title="Voice dictation"
-      onClick={voice.toggle}
-    >
-      <Mic size={16} aria-hidden="true" />
-    </button>
-  );
-}
-
 function DesktopModelPickers(props: {
   readonly models: readonly ModelOption[];
   readonly selectedModelId: string;
   readonly reasoningEffort: SessionReasoningEffort;
+  readonly providerLimits?: IrisProviderLimits | undefined;
   readonly onSelectModel: (modelId: string) => void;
   readonly onSelectReasoningEffort: (effort: SessionReasoningEffort) => void;
 }) {
   const activeModel = props.models.find((m) => m.id === props.selectedModelId);
-  const modelGroups = groupModelsByProvider(props.models);
+  const activeBlocked = isModelBlocked(
+    activeModel,
+    props.providerLimits,
+    props.selectedModelId,
+  );
+  const modelGroups = groupModelsByProvider(props.models, props.providerLimits);
   const label = activeModel?.displayName ?? props.selectedModelId;
   return (
     <>
@@ -237,8 +109,12 @@ function DesktopModelPickers(props: {
         <NativeSelectMenu
           id="iris-model-select"
           name="model"
-          className="iris-native-select iris-composer-select"
-          ariaLabel={`Model: ${label}`}
+          className={
+            activeBlocked
+              ? "iris-native-select iris-composer-select iris-model-select-blocked"
+              : "iris-native-select iris-composer-select"
+          }
+          ariaLabel={`Model: ${label}${activeBlocked ? " (cap reached)" : ""}`}
           value={props.selectedModelId}
           groups={modelGroups}
           onSelect={props.onSelectModel}
@@ -246,7 +122,12 @@ function DesktopModelPickers(props: {
       ) : (
         <PickerMenu
           id="iris-model-select"
-          ariaLabel={`Model: ${label}`}
+          ariaLabel={`Model: ${label}${activeBlocked ? " (cap reached)" : ""}`}
+          triggerClassName={
+            activeBlocked
+              ? "iris-picker-trigger iris-model-select-blocked"
+              : "iris-picker-trigger"
+          }
           triggerContent={
             <>
               <span className="iris-model-label-text">{label}</span>
@@ -278,6 +159,10 @@ export function ComposerControlsBar(p: {
   readonly isStreaming: boolean;
   readonly hasContent: boolean;
   readonly uploading: boolean;
+  readonly providerLimits?: IrisProviderLimits | undefined;
+  readonly providerBlocked: boolean;
+  readonly blockedReason?: string | undefined;
+  readonly blockedDescriptionId?: string | undefined;
   readonly voice: VoiceRecorderState;
   readonly onPickImage: () => void;
   readonly onUploadFiles: (files: readonly File[]) => void;
@@ -307,7 +192,7 @@ export function ComposerControlsBar(p: {
             type="button"
             className="iris-icon-btn"
             aria-label="Attach file or media"
-            title="Attach file or media"
+            data-iris-tooltip="Attach file or media"
             disabled={p.uploading}
             onClick={p.onPickImage}
           >
@@ -324,6 +209,7 @@ export function ComposerControlsBar(p: {
           models={p.models}
           selectedModelId={p.selectedModelId}
           reasoningEffort={p.reasoningEffort}
+          providerLimits={p.providerLimits}
           onSelectModel={p.onSelectModel}
           onSelectReasoningEffort={p.onSelectReasoningEffort}
         />

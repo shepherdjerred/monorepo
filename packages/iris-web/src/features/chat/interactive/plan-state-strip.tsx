@@ -1,7 +1,5 @@
 import type {
   PlanStatus,
-  PlanStep,
-  PlanStepStatus,
   ResearchWorkerState,
   SessionPlan,
 } from "@shepherdjerred/iris-protocol/interactive";
@@ -11,18 +9,16 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Circle,
   FileText,
   Loader2,
   Microscope,
-  MinusCircle,
+  PanelRight,
+  X,
   XCircle,
 } from "lucide-react";
 import { useId, useState } from "react";
-import {
-  countDonePlanSteps,
-  stepStatusLabel,
-} from "#src/features/chat/interactive/interactive-helpers.ts";
+import { countDonePlanSteps } from "#src/features/chat/interactive/interactive-helpers.ts";
+import { PlanStepsList } from "#src/features/chat/interactive/plan-steps-list.tsx";
 import {
   summarizeResearchWorkers,
   type ResearchWorkersSummary,
@@ -144,74 +140,13 @@ export function ResearchTrayChip(props: {
   );
 }
 
-function PlanStepIcon({ status }: { readonly status: PlanStepStatus }) {
-  if (status === "in_progress") {
-    return (
-      <Loader2
-        size={14}
-        className="iris-plan-step-icon iris-ic-fixed iris-spin"
-        data-ic-tone="accent"
-        aria-hidden="true"
-      />
-    );
-  }
-  const Icon =
-    status === "done"
-      ? CheckCircle2
-      : status === "skipped"
-        ? MinusCircle
-        : status === "failed"
-          ? XCircle
-          : Circle;
-  const tone =
-    status === "done" ? "success" : status === "failed" ? "danger" : undefined;
-  return (
-    <Icon
-      size={14}
-      className={
-        tone === undefined
-          ? "iris-plan-step-icon iris-ic-fixed iris-ic-muted"
-          : "iris-plan-step-icon iris-ic-fixed"
-      }
-      data-ic-tone={tone}
-      aria-hidden="true"
-    />
-  );
-}
-
-function PlanStepsReadOnly({ steps }: { readonly steps: readonly PlanStep[] }) {
-  return (
-    <ol className="iris-plan-steps iris-ic-col" role="list">
-      {steps.map((step) => (
-        <li
-          key={step.id}
-          className="iris-plan-step iris-ic-row"
-          data-step-status={step.status}
-        >
-          <PlanStepIcon status={step.status} />
-          <div className="iris-ic-grow">
-            <span className="iris-plan-step-title">
-              <span className="visually-hidden">
-                {stepStatusLabel(step.status)}:{" "}
-              </span>
-              {step.title}
-            </span>
-            {step.note !== undefined && step.note !== "" ? (
-              <p className="iris-plan-step-note iris-ic-muted">{step.note}</p>
-            ) : null}
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 function ResearchOnlyTray(props: {
   readonly workers: readonly ResearchWorkerState[];
   readonly isWorkbenchOpen: boolean;
   readonly onToggleWorkbench?: (() => void) | undefined;
+  readonly onDismiss?: (() => void) | undefined;
 }) {
-  const { workers, isWorkbenchOpen, onToggleWorkbench } = props;
+  const { workers, isWorkbenchOpen, onToggleWorkbench, onDismiss } = props;
   const summary = summarizeResearchWorkers(workers);
   const status =
     summary.running > 0
@@ -234,13 +169,24 @@ function ResearchOnlyTray(props: {
           <ResearchStatusIcon summary={summary} size={14} />
           <span className="iris-run-tray-title">{heading}</span>
         </div>
-        <div className="iris-ic-row iris-ic-fixed">
+        <div className="iris-ic-row iris-ic-fixed iris-run-tray-actions">
           {onToggleWorkbench === undefined ? null : (
             <ResearchTrayChip
               workers={workers}
               isOpen={isWorkbenchOpen}
               onToggle={onToggleWorkbench}
             />
+          )}
+          {onDismiss === undefined ? null : (
+            <button
+              type="button"
+              className="iris-run-tray-icon-btn"
+              aria-label="Dismiss research banner"
+              data-iris-tooltip="Dismiss banner (still viewable from top bar)"
+              onClick={onDismiss}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
           )}
         </div>
         {indeterminate ? (
@@ -274,7 +220,7 @@ function PlanExpandedDrawer(props: {
       {plan.summary !== undefined && plan.summary !== "" ? (
         <p className="iris-plan-summary">{plan.summary}</p>
       ) : null}
-      <PlanStepsReadOnly steps={plan.steps} />
+      <PlanStepsList steps={plan.steps} />
       {onInspectPlanFile === undefined ? null : (
         <div className="iris-ic-footer iris-ic-row iris-ic-actions">
           <button
@@ -296,8 +242,79 @@ export type PlanStateStripProps = {
   readonly researchWorkers?: readonly ResearchWorkerState[] | undefined;
   readonly isWorkbenchOpen?: boolean | undefined;
   readonly onToggleWorkbench?: (() => void) | undefined;
+  readonly onOpenPlanSidebar?: (() => void) | undefined;
   readonly onInspectPlanFile?: (() => void) | undefined;
+  readonly onDismiss?: (() => void) | undefined;
 };
+
+function PlanTrayActions(props: {
+  readonly title: string;
+  readonly bodyId: string;
+  readonly expanded: boolean;
+  readonly doneCount: number;
+  readonly totalCount: number;
+  readonly researchWorkers: readonly ResearchWorkerState[];
+  readonly isWorkbenchOpen: boolean;
+  readonly onToggleExpanded: () => void;
+  readonly onToggleWorkbench?: (() => void) | undefined;
+  readonly onOpenPlanSidebar?: (() => void) | undefined;
+  readonly onDismiss?: (() => void) | undefined;
+}) {
+  const Chevron = props.expanded ? ChevronDown : ChevronRight;
+  const showResearchChip =
+    props.onToggleWorkbench !== undefined && props.researchWorkers.length > 0;
+  return (
+    <div className="iris-ic-row iris-ic-fixed iris-run-tray-actions">
+      {showResearchChip ? (
+        <ResearchTrayChip
+          workers={props.researchWorkers}
+          isOpen={props.isWorkbenchOpen}
+          onToggle={props.onToggleWorkbench}
+        />
+      ) : null}
+      <button
+        type="button"
+        className="iris-run-tray-toggle"
+        aria-expanded={props.expanded}
+        aria-controls={props.bodyId}
+        onClick={props.onToggleExpanded}
+      >
+        <span className="visually-hidden">{props.title} — </span>
+        <span className="iris-ic-tabular iris-run-tray-count">
+          {String(props.doneCount)} / {String(props.totalCount)}
+        </span>
+        <span className="visually-hidden"> steps done</span>
+        <Chevron
+          size={14}
+          className="iris-run-tray-chevron"
+          aria-hidden="true"
+        />
+      </button>
+      {props.onOpenPlanSidebar === undefined ? null : (
+        <button
+          type="button"
+          className="iris-run-tray-icon-btn"
+          aria-label="Open plan in sidebar"
+          data-iris-tooltip="Open plan in sidebar"
+          onClick={props.onOpenPlanSidebar}
+        >
+          <PanelRight size={13} aria-hidden="true" />
+        </button>
+      )}
+      {props.onDismiss === undefined ? null : (
+        <button
+          type="button"
+          className="iris-run-tray-icon-btn"
+          aria-label="Dismiss plan banner"
+          data-iris-tooltip="Dismiss banner (still viewable from top bar)"
+          onClick={props.onDismiss}
+        >
+          <X size={13} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function PlanStateStrip(props: PlanStateStripProps) {
   const {
@@ -305,10 +322,13 @@ export function PlanStateStrip(props: PlanStateStripProps) {
     researchWorkers = [],
     isWorkbenchOpen = false,
     onToggleWorkbench,
+    onOpenPlanSidebar,
     onInspectPlanFile,
+    onDismiss,
   } = props;
   const bodyId = useId();
-  const visiblePlan = plan?.status === "awaiting_approval" ? null : plan;
+  const visiblePlan =
+    plan !== null && plan.status !== "awaiting_approval" ? plan : null;
   const statusKey =
     visiblePlan === null ? "" : `${visiblePlan.id}\0${visiblePlan.status}`;
   const [toggleState, setToggleState] = useState<{
@@ -317,21 +337,19 @@ export function PlanStateStrip(props: PlanStateStripProps) {
   }>({ statusKey, expanded: false });
 
   if (visiblePlan === null) {
-    if (researchWorkers.length === 0) return null;
-    return (
+    return researchWorkers.length === 0 ? null : (
       <ResearchOnlyTray
         workers={researchWorkers}
         isWorkbenchOpen={isWorkbenchOpen}
         onToggleWorkbench={onToggleWorkbench}
+        onDismiss={onDismiss}
       />
     );
   }
 
-  const expanded =
-    toggleState.statusKey === statusKey ? toggleState.expanded : false;
+  const expanded = toggleState.statusKey === statusKey && toggleState.expanded;
   const doneCount = countDonePlanSteps(visiblePlan.steps);
   const totalCount = visiblePlan.steps.length;
-  const Chevron = expanded ? ChevronDown : ChevronRight;
 
   return (
     <div
@@ -344,35 +362,21 @@ export function PlanStateStrip(props: PlanStateStripProps) {
           <PlanStatusIndicator status={visiblePlan.status} />
           <span className="iris-run-tray-title">{visiblePlan.title}</span>
         </div>
-        <div className="iris-ic-row iris-ic-fixed">
-          {onToggleWorkbench !== undefined && researchWorkers.length > 0 ? (
-            <ResearchTrayChip
-              workers={researchWorkers}
-              isOpen={isWorkbenchOpen}
-              onToggle={onToggleWorkbench}
-            />
-          ) : null}
-          <button
-            type="button"
-            className="iris-run-tray-toggle"
-            aria-expanded={expanded}
-            aria-controls={bodyId}
-            onClick={() => {
-              setToggleState({ statusKey, expanded: !expanded });
-            }}
-          >
-            <span className="visually-hidden">{visiblePlan.title} — </span>
-            <span className="iris-ic-tabular iris-run-tray-count">
-              {String(doneCount)} / {String(totalCount)}
-            </span>
-            <span className="visually-hidden"> steps done</span>
-            <Chevron
-              size={14}
-              className="iris-run-tray-chevron"
-              aria-hidden="true"
-            />
-          </button>
-        </div>
+        <PlanTrayActions
+          title={visiblePlan.title}
+          bodyId={bodyId}
+          expanded={expanded}
+          doneCount={doneCount}
+          totalCount={totalCount}
+          researchWorkers={researchWorkers}
+          isWorkbenchOpen={isWorkbenchOpen}
+          onToggleExpanded={() => {
+            setToggleState({ statusKey, expanded: !expanded });
+          }}
+          onToggleWorkbench={onToggleWorkbench}
+          onOpenPlanSidebar={onOpenPlanSidebar}
+          onDismiss={onDismiss}
+        />
         <progress
           className="iris-run-tray-progress"
           data-status={visiblePlan.status}

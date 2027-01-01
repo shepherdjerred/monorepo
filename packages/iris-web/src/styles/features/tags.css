@@ -1,0 +1,474 @@
+/* Tags, Tag Filters, Sidebar Tag Icons, TopBar Topic Bar & Custom Tooltips */
+
+/* Shared top-layer custom tooltip (popover="hint" with manual fallback) */
+.iris-floating-tooltip {
+  position: fixed;
+  margin: 0;
+  padding: 0.3rem 0.56rem;
+  max-inline-size: min(300px, 84vw);
+  overflow-wrap: anywhere;
+  border: 1px solid color-mix(in srgb, var(--bg-canvas) 14%, transparent);
+  border-radius: 7px;
+  background: var(--fg-primary);
+  color: var(--bg-canvas);
+  font: 500 0.72rem/1.35 var(--font-sans);
+  letter-spacing: 0.005em;
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.22);
+  pointer-events: auto;
+  z-index: 9999;
+  opacity: 0;
+  transform: translateY(3px) scale(0.98);
+  transition-property: opacity, transform;
+  transition-duration: 115ms;
+}
+
+.iris-floating-tooltip[data-placement="bottom"] {
+  transform: translateY(-3px) scale(0.98);
+}
+
+.iris-floating-tooltip:not([popover]) {
+  display: none;
+}
+
+.iris-floating-tooltip:not([popover])[data-open="true"] {
+  display: block;
+}
+
+.iris-floating-tooltip:not([popover])[data-open="true"],
+.iris-floating-tooltip[popover]:is(:popover-open, .\:popover-open) {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  .iris-floating-tooltip[popover]:is(:popover-open, .\:popover-open) {
+    opacity: 0;
+    transform: translateY(3px) scale(0.98);
+  }
+}
+
+/* Shared layout & hover primitives */
+.iris-topbar-topic-bar,
+.iris-topbar-tags,
+.iris-topbar-tag-add-btn,
+.iris-sidebar-tags-toggle,
+.iris-tag-active-badge,
+.iris-sidebar-tags-actions,
+.iris-tag-chip,
+.iris-nav-tag-icons,
+.iris-nav-tag-icon,
+.iris-global-approval-pill {
+  display: inline-flex;
+  align-items: center;
+}
+
+.iris-topbar-tag-add-btn,
+.iris-sidebar-tags-toggle,
+.iris-tag-clear-btn {
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* TopBar separated title + provider mark + tag chips */
+.iris-topbar-topic-bar {
+  gap: 0.35rem;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.iris-topbar-tags {
+  gap: 0.26rem;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  padding-inline-start: 0.12rem;
+}
+
+.iris-topbar-tag-chip {
+  padding: 0.12rem 0.48rem;
+  font-size: 0.71rem;
+}
+
+.iris-topbar-tag-add-btn {
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  color: var(--fg-muted);
+  opacity: 0.78;
+  transition-property: background, color, opacity;
+  transition-duration: 110ms;
+}
+
+.iris-topbar-tag-add-btn:hover,
+.iris-topbar-tag-add-btn:focus-visible {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+  opacity: 1;
+}
+
+/* Sidebar Tags section — low-noise, collapsible, count-aware */
+.iris-sidebar-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.18rem 0.35rem 0.45rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.12rem;
+}
+
+.iris-sidebar-tags-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+
+.iris-sidebar-tags-toggle {
+  gap: 0.28rem;
+  color: var(--fg-muted);
+  font: 550 0.71rem/1.3 var(--font-sans);
+  letter-spacing: 0.01em;
+  padding: 0.16rem 0.28rem;
+  transition-property: background, color;
+  transition-duration: 110ms;
+}
+
+.iris-sidebar-tags-chevron {
+  transition: transform 140ms ease;
+  flex: 0 0 auto;
+}
+
+.iris-sidebar-tags-chevron[data-open="true"] {
+  transform: rotate(90deg);
+}
+
+.iris-tag-active-badge {
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 0.28rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 0.64rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.iris-sidebar-tags-actions {
+  gap: 0.18rem;
+}
+
+.iris-tag-clear-btn {
+  color: var(--accent);
+  font: 540 0.7rem/1.2 var(--font-sans);
+  padding: 0.14rem 0.34rem;
+}
+
+.iris-tag-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.24rem;
+  padding-inline: 0.14rem;
+}
+
+/* Tag chips — muted borderless surface at rest, vivid ring when active */
+.iris-tag-chip {
+  --tag-color: var(--fg-muted);
+  gap: 0.28rem;
+  max-inline-size: 100%;
+  padding: 0.16rem 0.46rem;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--tag-color) 10%, transparent);
+  color: var(--fg-primary);
+  font: 500 0.72rem/1.3 var(--font-sans);
+  cursor: pointer;
+  transition-property: background, border-color, color;
+  transition-duration: 110ms;
+}
+
+.iris-tag-chip:hover {
+  background: color-mix(in srgb, var(--tag-color) 17%, transparent);
+  border-color: color-mix(in srgb, var(--tag-color) 35%, transparent);
+}
+
+.iris-tag-chip[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--tag-color) 22%, transparent);
+  border-color: color-mix(in srgb, var(--tag-color) 75%, transparent);
+  font-weight: 600;
+}
+
+.iris-tag-glyph {
+  color: var(--tag-color);
+  fill: color-mix(in srgb, var(--tag-color) 26%, transparent);
+  flex: 0 0 auto;
+}
+
+.iris-tag-chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iris-tag-chip-count {
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: 0.04rem;
+}
+
+.iris-tag-chip-x {
+  color: var(--fg-secondary);
+  flex: 0 0 auto;
+  opacity: 0.85;
+}
+
+.iris-tag-overflow-btn {
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  color: var(--fg-muted);
+  border-radius: 7px;
+  padding: 0.14rem 0.42rem;
+  font: 500 0.7rem/1.3 var(--font-sans);
+  cursor: pointer;
+  transition-property: background, color;
+  transition-duration: 110ms;
+}
+
+/* Sidebar chat-row tag icons (distinct from live spinner status) */
+.iris-nav-tag-icons {
+  gap: 0.16rem;
+  flex: 0 0 auto;
+}
+
+.iris-nav-tag-icon {
+  --tag-color: var(--fg-muted);
+  justify-content: center;
+  color: var(--tag-color);
+  padding: 0.1rem;
+  border-radius: 4px;
+  line-height: 1;
+  transition-property: transform, background;
+  transition-duration: 100ms;
+}
+
+.iris-nav-tag-icon svg {
+  fill: color-mix(in srgb, var(--tag-color) 24%, transparent);
+  display: block;
+}
+
+.iris-nav-tag-icon:hover {
+  background: color-mix(in srgb, var(--tag-color) 16%, transparent);
+  transform: scale(1.1);
+}
+
+.iris-nav-tag-more {
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  padding: 0 0.15rem;
+}
+
+/* Global approvals highlight in left sidebar and collapsed header */
+.iris-sidebar-approvals-btn[data-pending="true"] {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--fg-primary);
+  font-weight: 540;
+}
+
+.iris-sidebar-approvals-btn[data-pending="true"] svg {
+  color: var(--accent);
+}
+
+.iris-global-approval-pill {
+  gap: 0.3rem;
+  height: 28px;
+  padding: 0 0.46rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+  font: 550 0.75rem/1 var(--font-sans);
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: background 110ms ease;
+}
+
+.iris-global-approval-pill:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Tag management modal */
+.iris-tag-form,
+.iris-tag-swatches-wrap,
+.iris-tag-manage-list,
+.iris-tag-picker-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.iris-tag-form {
+  gap: 0.65rem;
+}
+
+.iris-tag-form-row,
+.iris-tag-swatches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.iris-tag-form-row {
+  gap: 0.5rem;
+}
+
+.iris-tag-form-row .iris-ui-input {
+  flex: 1 1 160px;
+}
+
+.iris-sidebar-kbd {
+  margin-inline-start: auto;
+  opacity: 0.72;
+}
+
+.iris-tag-swatches-wrap {
+  gap: 0.45rem;
+}
+
+.iris-tag-swatches {
+  gap: 0.38rem;
+}
+
+.iris-tag-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  background: var(--swatch-color);
+  transition-property: transform, border-color;
+  transition-duration: 100ms;
+}
+
+.iris-tag-swatch:hover {
+  transform: scale(1.08);
+}
+
+.iris-tag-swatch[aria-pressed="true"] {
+  border-color: var(--fg-primary);
+  box-shadow: 0 0 0 2px var(--bg-surface) inset;
+}
+
+.iris-tag-more-colors-btn {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg-secondary);
+  border-radius: 999px;
+  height: 24px;
+  padding: 0 0.55rem;
+  font: 500 0.72rem/1 var(--font-sans);
+  cursor: pointer;
+  transition-property: background, color, border-color;
+  transition-duration: 110ms;
+}
+
+.iris-tag-more-colors-btn:hover,
+.iris-tag-more-colors-btn:focus-visible {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+  border-color: var(--border-strong);
+}
+
+.iris-tag-manage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 0.42rem;
+}
+
+.iris-tag-manage-row,
+.iris-tag-picker-option {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+}
+
+.iris-tag-manage-row {
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.42rem 0.58rem;
+}
+
+.iris-tag-picker-list {
+  gap: 0.35rem;
+}
+
+.iris-tag-picker-option {
+  gap: 0.55rem;
+  padding: 0.44rem 0.62rem;
+  cursor: pointer;
+  transition-property: background, border-color;
+  transition-duration: 110ms;
+}
+
+.iris-tag-clear-btn:hover,
+.iris-tag-picker-option:hover {
+  background: var(--bg-hover);
+}
+
+.iris-tag-picker-option:has(input:checked) {
+  --_t: var(--tag-color, var(--accent));
+  border-color: color-mix(in srgb, var(--_t) 55%, var(--border));
+  background: color-mix(in srgb, var(--_t) 8%, var(--bg-canvas));
+}
+
+.iris-tag-picker-option input[type="checkbox"] {
+  accent-color: var(--tag-color, var(--accent));
+}
+
+.iris-sidebar-tags-toggle:hover,
+.iris-tag-overflow-btn:hover {
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+}
+
+/* Settings About grid */
+.iris-settings-version-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.28rem 0.85rem;
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.iris-settings-version-grid dt {
+  color: var(--fg-muted);
+}
+
+.iris-settings-version-grid dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--fg-primary);
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  .iris-tag-chip,
+  .iris-global-approval-pill,
+  .iris-floating-tooltip {
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+  .iris-tag-chip[aria-pressed="true"] {
+    border-color: Highlight;
+  }
+}

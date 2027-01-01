@@ -1,134 +1,206 @@
 import type { UiNode } from "@shepherdjerred/iris-protocol/ui-nodes";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import uPlot from "uplot";
+import { useColorSchemeVersion } from "#src/markdown/dialog-utils.ts";
+import { ChartAccessibleTable, ChartHeader } from "#src/react/chart-chrome.tsx";
 import {
-  propNumber,
-  propRecordArray,
-  propString,
-  propStringArray,
-} from "#src/react/node-props.ts";
+  downloadChartImage,
+  formatChartValue,
+  serializeChartCsv,
+  type ChartFormatOptions,
+  type ChartSpec,
+  type ChartThresholdSpec,
+  type ChartVariant,
+} from "#src/react/chart-format.ts";
 import {
-  canvasColorWithAlpha,
+  DonutChartSvg,
+  HorizontalBarChartSvg,
+  type NormalizedChartSeries,
+} from "#src/react/chart-svg.tsx";
+import {
+  buildAlignedPlotData,
+  buildUplotSeriesConfig,
+  drawChartThresholds,
+  nodeToChartSpec,
+  normalizeSpecSeries,
+} from "#src/react/chart-uplot.ts";
+import {
   resolveChartColor,
   resolveComputedCanvasColor,
-  resolveVizColor,
 } from "#src/react/viz-colors.ts";
 
-const DEFAULT_SERIES_TOKENS = ["blue", "emerald", "amber", "violet", "rose"];
-const FALLBACK_HEX = ["#2563eb", "#059669", "#d97706", "#7c3aed", "#e11d48"];
+const EMPTY_THRESHOLDS: readonly ChartThresholdSpec[] = [];
 
-function useColorSchemeVersion(): number {
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    if (
-      typeof document === "undefined" ||
-      typeof globalThis.matchMedia !== "function"
-    ) {
-      return;
-    }
-    const bump = () => {
-      setVersion((v) => v + 1);
-    };
-    const media = globalThis.matchMedia("(prefers-color-scheme: dark)");
-    media.addEventListener("change", bump);
-    const meta = document.querySelector('meta[name="color-scheme"]');
-    const observer =
-      meta === null || typeof MutationObserver === "undefined"
-        ? null
-        : new MutationObserver(bump);
-    if (meta !== null) {
-      observer?.observe(meta, {
-        attributes: true,
-        attributeFilter: ["content"],
-      });
-    }
-    return () => {
-      media.removeEventListener("change", bump);
-      observer?.disconnect();
-    };
-  }, []);
-  return version;
+function computeYScaleRange(
+  dataMin: number,
+  dataMax: number,
+  thresholds: readonly ChartThresholdSpec[],
+  includeZero: boolean,
+): [number, number] {
+  let min = Number.isFinite(dataMin) ? dataMin : 0;
+  let max = Number.isFinite(dataMax) ? dataMax : 1;
+  for (const t of thresholds) {
+    if (t.value < min) min = t.value;
+    if (t.value > max) max = t.value;
+  }
+  if (includeZero && min > 0) min = 0;
+  const span = Math.max(1, max - min);
+  const topPad = thresholds.length > 0 ? span * 0.14 : span * 0.08;
+  const bottomPad = includeZero && min === 0 ? 0 : span * 0.06;
+  return [min - bottomPad, max + topPad];
 }
 
-function buildSeriesConfig(input: {
-  readonly name: string;
-  readonly color: string;
-  readonly variant: string;
-}): uPlot.Series {
-  const { name, color, variant } = input;
-  if (variant === "bar") {
-    const barPaths = uPlot.paths.bars?.({ size: [0.65, 64] });
-    return {
-      label: name,
-      stroke: color,
-      fill: canvasColorWithAlpha(color, 0.24),
-      width: 1.5,
-      ...(barPaths === undefined ? {} : { paths: barPaths }),
-    };
-  }
-  if (variant === "scatter") {
-    return {
-      label: name,
-      stroke: color,
-      fill: color,
-      paths: () => null,
-      points: { show: true, size: 7, fill: color, stroke: color },
-    };
-  }
-  if (variant === "area") {
-    return {
-      label: name,
-      stroke: color,
-      fill: canvasColorWithAlpha(color, 0.16),
-      width: 2,
-    };
-  }
+function buildUplotOptions(input: {
+  readonly container: HTMLElement;
+  readonly width: number;
+  readonly height: number;
+  readonly pointCount: number;
+  readonly labels: readonly string[];
+  readonly orderedSeries: readonly NormalizedChartSeries[];
+  readonly thresholds: readonly ChartThresholdSpec[];
+  readonly variant: ChartVariant;
+  readonly formatOptions: ChartFormatOptions;
+  readonly onHoverChange: (idx: number | null) => void;
+}): uPlot.Options {
+  const {
+    container,
+    width,
+    height,
+    pointCount,
+    labels,
+    orderedSeries,
+    thresholds,
+    variant,
+    formatOptions,
+    onHoverChange,
+  } = input;
+  const axisStroke = resolveComputedCanvasColor(
+    "var(--fg-muted)",
+    container,
+    "#78716c",
+  );
+  const gridStroke = resolveComputedCanvasColor(
+    "var(--border)",
+    container,
+    "rgba(128,128,128,0.18)",
+  );
+  const isBarLike =
+    variant === "bar" || variant === "grouped-bar" || variant === "stacked-bar";
+  const includeZero =
+    isBarLike || variant === "area" || variant === "stacked-area";
+
   return {
-    label: name,
-    stroke: color,
-    width: 2.25,
-    points: { show: true, size: 5, fill: color, stroke: color },
+    width,
+    height,
+    scales: {
+      x: {
+        time: false,
+        ...(isBarLike
+          ? { range: [-0.5, Math.max(0.5, pointCount - 0.5)] }
+          : {}),
+      },
+      y: {
+        range: (_u, dataMin, dataMax) =>
+          computeYScaleRange(dataMin, dataMax, thresholds, includeZero),
+      },
+    },
+    legend: { show: false },
+    hooks: {
+      setCursor: [
+        (u) => {
+          const idx = u.cursor.idx;
+          onHoverChange(typeof idx === "number" ? idx : null);
+        },
+      ],
+      draw: [
+        (u) => {
+          drawChartThresholds(u, thresholds, container);
+        },
+      ],
+    },
+    axes: [
+      {
+        font: '11px "Inter", -apple-system, BlinkMacSystemFont, sans-serif',
+        splits: () => {
+          const step = pointCount > 10 ? Math.ceil(pointCount / 8) : 1;
+          const ticks: number[] = [];
+          for (let i = 0; i < pointCount; i += step) ticks.push(i);
+          return ticks;
+        },
+        values: (_self, splits) =>
+          splits.map((val) => labels[Math.round(val)] ?? String(val)),
+        stroke: axisStroke,
+        grid: { stroke: gridStroke, width: 1 },
+        ticks: { stroke: gridStroke, width: 1 },
+      },
+      {
+        font: '11px "Inter", -apple-system, BlinkMacSystemFont, sans-serif',
+        size: 62,
+        values: (_self, splits) =>
+          splits.map((val) =>
+            formatChartValue(val, { ...formatOptions, compact: true }),
+          ),
+        stroke: axisStroke,
+        grid: { stroke: gridStroke, width: 1 },
+        ticks: { stroke: gridStroke, width: 1 },
+      },
+    ],
+    series: [
+      { label: "Index" },
+      ...orderedSeries.map((series, idx) =>
+        buildUplotSeriesConfig({
+          name: series.name,
+          color: resolveChartColor(
+            series.rawColor,
+            container,
+            series.fallbackHex,
+          ),
+          variant,
+          index: idx,
+          total: orderedSeries.length,
+        }),
+      ),
+    ],
   };
 }
 
-export function ChartWidget({ node }: { readonly node: UiNode }) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const title = propString(node.props, "title");
-  const variant = propString(node.props, "variant", "line").toLowerCase();
-  const height = Math.min(
-    420,
-    Math.max(160, propNumber(node.props, "height", 220)),
-  );
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const schemeVersion = useColorSchemeVersion();
-
-  const chartModel = useMemo(() => {
-    const labels = propStringArray(node.props, "labels");
-    const rawSeries = propRecordArray(node.props, "series");
-    const parsedSeries = rawSeries.map((entry, idx) => {
-      const rawVals = entry["values"];
-      const values = Array.isArray(rawVals)
-        ? rawVals.map((val) => (typeof val === "number" ? val : 0))
-        : [];
-      const colorProp = propString(entry, "color");
-      return {
-        name: propString(entry, "name", `Series ${String(idx + 1)}`),
-        rawColor:
-          colorProp === ""
-            ? (DEFAULT_SERIES_TOKENS[idx % DEFAULT_SERIES_TOKENS.length] ??
-              "blue")
-            : colorProp,
-        fallbackHex: FALLBACK_HEX[idx % FALLBACK_HEX.length] ?? "#2563eb",
-        values,
-      };
-    });
-    return { labels, parsedSeries };
-  }, [node.props]);
+function useUplotChart(input: {
+  readonly hostRef: RefObject<HTMLDivElement | null>;
+  readonly isSvgVariant: boolean;
+  readonly isStacked: boolean;
+  readonly labels: readonly string[];
+  readonly parsedSeries: readonly NormalizedChartSeries[];
+  readonly thresholds: readonly ChartThresholdSpec[];
+  readonly variant: ChartVariant;
+  readonly height: number;
+  readonly formatOptions: ChartFormatOptions;
+  readonly schemeVersion: number;
+  readonly onHoverChange: (idx: number | null) => void;
+}): void {
+  const {
+    hostRef,
+    isSvgVariant,
+    isStacked,
+    labels,
+    parsedSeries,
+    thresholds,
+    variant,
+    height,
+    formatOptions,
+    schemeVersion,
+    onHoverChange,
+  } = input;
 
   useEffect(() => {
     const container = hostRef.current;
-    const { labels, parsedSeries } = chartModel;
-    if (container === null || parsedSeries.length === 0) return;
+    if (isSvgVariant || container === null || parsedSeries.length === 0) return;
 
     const pointCount = Math.max(
       labels.length,
@@ -136,72 +208,26 @@ export function ChartWidget({ node }: { readonly node: UiNode }) {
     );
     if (pointCount === 0) return;
 
-    const xValues = Array.from({ length: pointCount }, (_, idx) => idx);
-    const data: uPlot.AlignedData = [
-      xValues,
-      ...parsedSeries.map((series) =>
-        xValues.map((idx) => series.values[idx] ?? 0),
-      ),
-    ];
-
-    const axisStroke = resolveComputedCanvasColor(
-      "var(--fg-muted)",
-      container,
-      "#78716c",
-    );
-    const gridStroke = resolveComputedCanvasColor(
-      "var(--border)",
-      container,
-      "rgba(128,128,128,0.18)",
-    );
+    const data = buildAlignedPlotData(pointCount, parsedSeries, isStacked);
+    const orderedSeries = isStacked ? parsedSeries.toReversed() : parsedSeries;
     const initialWidth = Math.max(
       240,
       Math.floor(container.clientWidth) || 420,
     );
 
     const plot = new uPlot(
-      {
+      buildUplotOptions({
+        container,
         width: initialWidth,
         height,
-        scales: { x: { time: false } },
-        legend: { show: false },
-        hooks: {
-          setCursor: [
-            (u) => {
-              const idx = u.cursor.idx;
-              setHoverIdx(typeof idx === "number" ? idx : null);
-            },
-          ],
-        },
-        axes: [
-          {
-            values: (_self, splits) =>
-              splits.map((val) => labels[Math.round(val)] ?? String(val)),
-            stroke: axisStroke,
-            grid: { stroke: gridStroke, width: 1 },
-            ticks: { stroke: gridStroke, width: 1 },
-          },
-          {
-            stroke: axisStroke,
-            grid: { stroke: gridStroke, width: 1 },
-            ticks: { stroke: gridStroke, width: 1 },
-          },
-        ],
-        series: [
-          { label: "Index" },
-          ...parsedSeries.map((series) =>
-            buildSeriesConfig({
-              name: series.name,
-              color: resolveChartColor(
-                series.rawColor,
-                container,
-                series.fallbackHex,
-              ),
-              variant,
-            }),
-          ),
-        ],
-      },
+        pointCount,
+        labels,
+        orderedSeries,
+        thresholds,
+        variant,
+        formatOptions,
+        onHoverChange,
+      }),
       data,
       container,
     );
@@ -219,80 +245,146 @@ export function ChartWidget({ node }: { readonly node: UiNode }) {
       observer?.disconnect();
       plot.destroy();
     };
-  }, [chartModel, variant, height, schemeVersion]);
+  }, [
+    hostRef,
+    isSvgVariant,
+    isStacked,
+    labels,
+    parsedSeries,
+    thresholds,
+    variant,
+    height,
+    formatOptions,
+    schemeVersion,
+    onHoverChange,
+  ]);
+}
+
+export function ChartRenderer({
+  spec,
+  extraAction,
+}: {
+  readonly spec: ChartSpec;
+  readonly extraAction?: ReactNode;
+}): ReactNode {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const figureRef = useRef<HTMLElement>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [copiedCsv, setCopiedCsv] = useState(false);
+  const schemeVersion = useColorSchemeVersion();
+
+  const title = spec.title ?? "";
+  const variant = spec.variant;
+  const height = Math.min(460, Math.max(160, spec.height ?? 230));
+  const isSvgVariant =
+    variant === "donut" || variant === "pie" || variant === "horizontal-bar";
+  const isStacked = variant === "stacked-area" || variant === "stacked-bar";
+
+  const formatOptions = useMemo<ChartFormatOptions>(
+    () => ({
+      unit: spec.unit,
+      currencyCode: spec.currencyCode,
+      suffix: spec.suffix,
+      decimals: spec.decimals,
+    }),
+    [spec.unit, spec.currencyCode, spec.suffix, spec.decimals],
+  );
+
+  const parsedSeries = useMemo(() => normalizeSpecSeries(spec), [spec]);
+  const labels = spec.labels;
+  const thresholds = useMemo(
+    () => spec.thresholds ?? EMPTY_THRESHOLDS,
+    [spec.thresholds],
+  );
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+    },
+    [],
+  );
+
+  useUplotChart({
+    hostRef,
+    isSvgVariant,
+    isStacked,
+    labels,
+    parsedSeries,
+    thresholds,
+    variant,
+    height,
+    formatOptions,
+    schemeVersion,
+    onHoverChange: setHoverIdx,
+  });
 
   const activeLabel =
-    hoverIdx === null
-      ? null
-      : (chartModel.labels[hoverIdx] ?? String(hoverIdx));
+    hoverIdx === null ? null : (labels[hoverIdx] ?? String(hoverIdx + 1));
+
+  const handleCopyCsv = async () => {
+    const csv = serializeChartCsv(labels, parsedSeries);
+    if (csv === "") return;
+    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+    try {
+      await navigator.clipboard.writeText(csv);
+      setCopiedCsv(true);
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedCsv(false);
+        copyTimerRef.current = null;
+      }, 1500);
+    } catch {
+      setCopiedCsv(false);
+    }
+  };
 
   return (
-    <figure className="iris-ui-chart">
-      <div className="iris-ui-chart-header">
-        {title === "" ? (
-          <span />
-        ) : (
-          <figcaption className="iris-ui-chart-title">{title}</figcaption>
-        )}
-        <div className="iris-ui-chart-readout" aria-live="polite">
-          {activeLabel === null ? null : (
-            <span className="iris-ui-chart-readout-x">{activeLabel}</span>
-          )}
-          {chartModel.parsedSeries.map((series) => {
-            const val =
-              hoverIdx === null
-                ? series.values.at(-1)
-                : series.values[hoverIdx];
-            const dotColor =
-              resolveVizColor(series.rawColor) ?? series.fallbackHex;
-            return (
-              <span key={series.name} className="iris-ui-chart-series-chip">
-                <span
-                  className="iris-ui-chart-dot"
-                  style={{ background: dotColor }}
-                />
-                <span>{series.name}</span>
-                {val === undefined ? null : <strong>{val}</strong>}
-              </span>
-            );
-          })}
-        </div>
-      </div>
-      <div ref={hostRef} className="iris-ui-chart-canvas" />
-      {chartModel.parsedSeries.length > 0 ? (
-        <details className="iris-ui-chart-table-disclosure">
-          <summary>Accessible data table</summary>
-          <div
-            className="iris-table-scroll"
-            role="region"
-            aria-label={title || "Chart data"}
-            tabIndex={0}
-          >
-            <table className="iris-md-table">
-              <thead>
-                <tr>
-                  <th scope="col">Label</th>
-                  {chartModel.parsedSeries.map((series) => (
-                    <th key={series.name} scope="col">
-                      {series.name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {chartModel.labels.map((label, idx) => (
-                  <tr key={`${label}-${String(idx)}`}>
-                    <th scope="row">{label}</th>
-                    {chartModel.parsedSeries.map((series) => (
-                      <td key={series.name}>{series.values[idx] ?? "—"}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      ) : null}
+    <figure ref={figureRef} className="iris-ui-chart">
+      <ChartHeader
+        title={title}
+        isSvgVariant={isSvgVariant}
+        copiedCsv={copiedCsv}
+        activeLabel={activeLabel}
+        hoverIdx={hoverIdx}
+        parsedSeries={parsedSeries}
+        formatOptions={formatOptions}
+        extraAction={extraAction}
+        onCopyCsv={() => {
+          void handleCopyCsv();
+        }}
+        onDownload={() => {
+          downloadChartImage(figureRef.current, title || "chart");
+        }}
+      />
+
+      {variant === "donut" || variant === "pie" ? (
+        <DonutChartSvg
+          labels={labels}
+          series={parsedSeries}
+          donut={variant === "donut"}
+          formatOptions={formatOptions}
+        />
+      ) : variant === "horizontal-bar" ? (
+        <HorizontalBarChartSvg
+          labels={labels}
+          series={parsedSeries}
+          formatOptions={formatOptions}
+        />
+      ) : (
+        <div ref={hostRef} className="iris-ui-chart-canvas" />
+      )}
+
+      <ChartAccessibleTable
+        title={title}
+        labels={labels}
+        parsedSeries={parsedSeries}
+        formatOptions={formatOptions}
+      />
     </figure>
   );
+}
+
+export function ChartWidget({ node }: { readonly node: UiNode }): ReactNode {
+  const spec = useMemo(() => nodeToChartSpec(node), [node]);
+  return <ChartRenderer spec={spec} />;
 }

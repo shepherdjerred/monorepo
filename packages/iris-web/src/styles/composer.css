@@ -13,12 +13,51 @@
   margin: 0;
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.55rem;
   font-family: var(--font-serif);
   font-size: clamp(1.75rem, 3.2vw, 2.25rem);
   font-weight: 400;
   letter-spacing: -0.025em;
   color: var(--fg-primary);
+}
+
+.iris-hero-glyph {
+  flex: 0 0 auto;
+  color: color-mix(in srgb, var(--accent) 78%, var(--fg-muted));
+}
+
+.iris-hero-greeting-btn {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  text-wrap: balance;
+  transition: opacity 140ms ease;
+}
+
+.iris-hero-greeting-btn:hover {
+  opacity: 0.82;
+}
+
+.iris-hero-ambient {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.iris-hero-ambient-part {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
 }
 
 .iris-hero-sub {

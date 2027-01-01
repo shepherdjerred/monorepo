@@ -248,7 +248,7 @@ function DocEditorToolbar(p: {
           <button
             type="button"
             className="iris-btn iris-btn-sm"
-            title={backupTitle}
+            data-iris-tooltip={backupTitle}
             disabled={busy}
             onClick={act("restore")}
           >

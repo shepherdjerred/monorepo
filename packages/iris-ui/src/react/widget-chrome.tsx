@@ -24,7 +24,7 @@ export function WidgetToolbar(props: {
           <button
             type="button"
             className="iris-ui-util-btn"
-            title="Reset widget state"
+            data-iris-tooltip="Reset widget state"
             aria-label="Reset widget state"
             onClick={props.onReset}
           >
@@ -33,7 +33,7 @@ export function WidgetToolbar(props: {
           <button
             type="button"
             className="iris-ui-util-btn"
-            title="Expand interactive view"
+            data-iris-tooltip="Expand interactive view"
             aria-label="Expand interactive view"
             onClick={props.onExpand}
           >
@@ -43,7 +43,7 @@ export function WidgetToolbar(props: {
             <button
               type="button"
               className="iris-ui-util-btn"
-              title="Open in side panel"
+              data-iris-tooltip="Open in side panel"
               aria-label="Open in side panel"
               onClick={props.onOpenWorkbench}
             >
@@ -59,7 +59,7 @@ export function WidgetToolbar(props: {
             ? "iris-ui-util-btn iris-ui-util-active"
             : "iris-ui-util-btn"
         }
-        title={props.showSource ? "Hide source" : "View UI source"}
+        data-iris-tooltip={props.showSource ? "Hide source" : "View UI source"}
         aria-label={props.showSource ? "Hide source" : "View UI source"}
         onClick={props.onToggleSource}
       >

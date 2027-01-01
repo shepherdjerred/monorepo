@@ -51,6 +51,8 @@ export const ALLOWED_UI_COMPONENTS = [
   "Accordion",
   "Table",
   "Chart",
+  "Math",
+  "Map",
   "Progress",
   "KeyValueList",
   "Checklist",

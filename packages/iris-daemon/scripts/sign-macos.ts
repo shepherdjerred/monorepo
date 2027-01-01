@@ -131,6 +131,7 @@ export const SIGNED_CLI_NAMES = [
   "iris-cred",
   "iris-send",
   "iris-ask",
+  "iris-chats",
   "iris-proxy",
   "iris-heartbeat",
   "iris-obsidian",

@@ -1,33 +1,40 @@
 import type { FilePart } from "@shepherdjerred/iris-protocol/messages";
-import { SafeMarkdown } from "@shepherdjerred/iris-ui/markdown";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, Download, ExternalLink } from "lucide-react";
 import { useId, useMemo, useState } from "react";
+import { useClipboardCopy } from "#src/features/chat/inspector/copy-utils.ts";
+import {
+  prettyPrintJsonIfSmall,
+  RichFilePreviewPanel,
+  RichPreviewModeTabs,
+} from "#src/features/workbench/rich-file-preview.tsx";
 import { ScratchErrorState } from "#src/features/workbench/scratch-file-preview.tsx";
 import { formatScratchBytes } from "#src/features/workbench/scratch-files-helpers.ts";
-import { useCopyText } from "#src/features/workbench/workbench-diff-view.tsx";
-import { announceStatus } from "#src/sync/announcer.ts";
 import { attachmentDownloadUrl, attachmentUrl } from "#src/sync/uploads.ts";
 
-export type InlineDocumentKind = "pdf" | "markdown" | "json" | "text";
+export type InlineDocumentKind =
+  | "pdf"
+  | "markdown"
+  | "mermaid"
+  | "geojson"
+  | "csv"
+  | "json"
+  | "text";
 
 const MAX_PREVIEW_BYTES = 256 * 1024;
 const MAX_DISPLAY_CHARS = 256_000;
-const MAX_PRETTY_JSON_CHARS = 128_000;
 
 const MARKDOWN_MEDIA_TYPES = new Set(["text/markdown", "text/x-markdown"]);
 const MARKDOWN_EXTENSIONS = new Set([".md", ".markdown"]);
-const TEXT_MEDIA_TYPES = new Set([
-  "text/plain",
-  "text/csv",
-  "text/tab-separated-values",
-]);
+const MERMAID_EXTENSIONS = new Set([".mmd", ".mermaid"]);
+const GEOJSON_EXTENSIONS = new Set([".geojson"]);
+const CSV_MEDIA_TYPES = new Set(["text/csv", "text/tab-separated-values"]);
+const CSV_EXTENSIONS = new Set([".csv", ".tsv"]);
+const TEXT_MEDIA_TYPES = new Set(["text/plain"]);
 const TEXT_EXTENSIONS = new Set([
   ".txt",
-  ".csv",
-  ".tsv",
   ".yaml",
   ".yml",
   ".toml",
@@ -40,6 +47,8 @@ const TEXT_EXTENSIONS = new Set([
   ".py",
   ".sh",
   ".css",
+  ".diff",
+  ".patch",
 ]);
 
 function normalizeMediaType(mediaType: string): string {
@@ -62,6 +71,11 @@ export function classifyInlineDocument(
   if (MARKDOWN_MEDIA_TYPES.has(base) || MARKDOWN_EXTENSIONS.has(ext)) {
     return "markdown";
   }
+  if (MERMAID_EXTENSIONS.has(ext)) return "mermaid";
+  if (base === "application/geo+json" || GEOJSON_EXTENSIONS.has(ext)) {
+    return "geojson";
+  }
+  if (CSV_MEDIA_TYPES.has(base) || CSV_EXTENSIONS.has(ext)) return "csv";
   if (base === "application/json" || ext === ".json") return "json";
   if (TEXT_MEDIA_TYPES.has(base) || TEXT_EXTENSIONS.has(ext)) return "text";
   return null;
@@ -79,15 +93,8 @@ export function formatDocumentText(
   docKind: Exclude<InlineDocumentKind, "pdf">,
   truncated: boolean,
 ): string {
-  if (docKind !== "json" || truncated || raw.length > MAX_PRETTY_JSON_CHARS) {
-    return raw;
-  }
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return JSON.stringify(parsed, null, 2);
-  } catch {
-    return raw;
-  }
+  if (docKind !== "json") return raw;
+  return prettyPrintJsonIfSmall(raw, truncated);
 }
 
 type FetchedDocumentText = {
@@ -159,7 +166,6 @@ function DocumentPdfView({
         <object
           data={inlineUrl}
           type="application/pdf"
-          title={title}
           aria-label={title}
           className="iris-wb-iframe"
         >
@@ -200,22 +206,12 @@ export function DocumentTextBody({
   readonly downloadUrl: string;
 }) {
   const [viewMode, setViewMode] = useState<"rendered" | "raw">("rendered");
-  const { copied, copy } = useCopyText();
+  const { copied, copy } = useClipboardCopy(1500);
   const panelId = useId();
   const displayText = useMemo(
     () => formatDocumentText(content, docKind, truncated),
     [content, docKind, truncated],
   );
-  const isMarkdown = docKind === "markdown";
-
-  const handleCopy = async () => {
-    try {
-      await copy(displayText);
-      announceStatus("Copied");
-    } catch {
-      announceStatus("Copy failed");
-    }
-  };
 
   return (
     <div className="iris-scratch-preview">
@@ -232,34 +228,19 @@ export function DocumentTextBody({
           <span className="iris-pill">
             {formatScratchBytes(part.sizeBytes)}
           </span>
-          {isMarkdown ? (
-            <div
-              className="iris-context-tabs iris-wb-seg"
-              role="tablist"
-              aria-label="Markdown view mode"
-            >
-              {(["rendered", "raw"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  role="tab"
-                  aria-selected={viewMode === mode}
-                  aria-controls={panelId}
-                  className="iris-context-tab"
-                  onClick={() => {
-                    setViewMode(mode);
-                  }}
-                >
-                  {mode === "rendered" ? "Rendered" : "Raw"}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <RichPreviewModeTabs
+            kind={docKind}
+            defaultLabel="Rendered"
+            ariaLabel="Document view mode"
+            viewMode={viewMode}
+            panelId={panelId}
+            onChange={setViewMode}
+          />
           <button
             type="button"
             className="iris-btn iris-btn-sm"
             onClick={() => {
-              void handleCopy();
+              void copy(displayText);
             }}
           >
             {copied ? (
@@ -285,23 +266,14 @@ export function DocumentTextBody({
           {formatScratchBytes(part.sizeBytes)} — download for the complete file.
         </div>
       ) : null}
-      {isMarkdown && viewMode === "rendered" ? (
-        <div id={panelId} role="tabpanel" className="iris-scratch-md">
-          <SafeMarkdown
-            content={displayText}
-            keyPrefix={`doc-${sessionId}-${part.blobRef}`}
-          />
-        </div>
-      ) : (
-        <pre
-          id={isMarkdown ? panelId : undefined}
-          role={isMarkdown ? "tabpanel" : undefined}
-          className="iris-tool-pre iris-scratch-pre"
-          tabIndex={0}
-        >
-          <code>{displayText}</code>
-        </pre>
-      )}
+      <RichFilePreviewPanel
+        kind={docKind}
+        fileName={part.name}
+        markdownKeyPrefix={`doc-${sessionId}-${part.blobRef}`}
+        viewMode={viewMode}
+        panelId={panelId}
+        displayText={displayText}
+      />
     </div>
   );
 }

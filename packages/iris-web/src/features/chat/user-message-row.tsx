@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import { AttachmentView } from "#src/features/chat/attachment-view.tsx";
+import { AttachmentView } from "#src/features/chat/attachments/attachment-view.tsx";
 import type { UploadedAttachment } from "#src/sync/uploads.ts";
 
 const APPLE_PLATFORM_RE = /mac|iphone|ipad|ipod/iu;
@@ -315,7 +315,7 @@ export function UserMessageRow({
           type="button"
           className="iris-icon-btn"
           aria-label="Edit message and branch"
-          title="Edit & branch"
+          data-iris-tooltip="Edit & branch"
           onClick={() => {
             setEditing(true);
           }}
@@ -327,7 +327,7 @@ export function UserMessageRow({
             type="button"
             className="iris-icon-btn"
             aria-label={copied ? "Copied message" : "Copy message"}
-            title={copied ? "Copied" : "Copy"}
+            data-iris-tooltip={copied ? "Copied" : "Copy"}
             onClick={() => void handleCopy()}
           >
             {copied ? (

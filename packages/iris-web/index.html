@@ -7,7 +7,16 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#fbfaf6" />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: light)"
+      content="#faf9f5"
+    />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: dark)"
+      content="#191816"
+    />
     <script>
       try {
         var savedScheme = null;
@@ -19,17 +28,13 @@
         if (savedScheme === "light" || savedScheme === "dark") {
           var metaEl = document.querySelector('meta[name="color-scheme"]');
           if (metaEl) metaEl.content = savedScheme;
-        }
-        var effectiveScheme =
-          savedScheme === "light" || savedScheme === "dark"
-            ? savedScheme
-            : matchMedia("(prefers-color-scheme: dark)").matches
-              ? "dark"
-              : "light";
-        var themeMeta = document.querySelector('meta[name="theme-color"]');
-        if (themeMeta) {
-          themeMeta.content =
-            effectiveScheme === "dark" ? "#191816" : "#fbfaf6";
+          var pinnedColor = savedScheme === "dark" ? "#191816" : "#faf9f5";
+          var themeMetas = document.querySelectorAll(
+            'meta[name="theme-color"]',
+          );
+          for (var i = 0; i < themeMetas.length; i++) {
+            themeMetas[i].content = pinnedColor;
+          }
         }
       } catch (_err) {
         // Ignore storage or matchMedia restrictions; CSS defaults to light dark.
@@ -38,26 +43,26 @@
     <style>
       html,
       body {
-        background: var(--bg-canvas, #fbfaf6);
-        color: var(--fg-primary, #1d1b18);
+        background: var(--bg-canvas, #faf9f5);
+        color: var(--fg-primary, #1f1e1c);
         margin: 0;
       }
       @media (prefers-color-scheme: dark) {
         html,
         body {
           background: var(--bg-canvas, #191816);
-          color: var(--fg-primary, #ece8e1);
+          color: var(--fg-primary, #f3f1ec);
         }
       }
       :root:has(> head > meta[name="color-scheme"][content="dark"]),
       :root:has(> head > meta[name="color-scheme"][content="dark"]) body {
         background: var(--bg-canvas, #191816);
-        color: var(--fg-primary, #ece8e1);
+        color: var(--fg-primary, #f3f1ec);
       }
       :root:has(> head > meta[name="color-scheme"][content="light"]),
       :root:has(> head > meta[name="color-scheme"][content="light"]) body {
-        background: var(--bg-canvas, #fbfaf6);
-        color: var(--fg-primary, #1d1b18);
+        background: var(--bg-canvas, #faf9f5);
+        color: var(--fg-primary, #1f1e1c);
       }
     </style>
     <meta name="mobile-web-app-capable" content="yes" />

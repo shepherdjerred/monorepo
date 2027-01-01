@@ -216,6 +216,33 @@ describe("compileIrisUi & Web Worker sandbox", () => {
     if (!clicked.ok) return;
     expect(clicked.actions).toEqual([{ kind: "send", text: "Apply tip 28%" }]);
   });
+
+  it("supports JS Math and Map globals alongside <Math> and <Map> JSX tags", async () => {
+    const compiled = compileIrisUi(
+      `const lookup = new Map([["pow", Math.round(Math.pow(2, 5))]]);
+       return (
+         <Card title="Globals + Components">
+           <Text>{"Val=" + String(lookup.get("pow"))}</Text>
+           <Math tex="x^2 + 1" display />
+           <Map title="Seattle" markers={[{ lat: 47.6205, lng: -122.3493, label: "Space Needle" }]} />
+         </Card>
+       );`,
+    );
+    expect(compiled.ok).toBe(true);
+    if (!compiled.ok) return;
+
+    activeHost = new IrisSandboxHost({ watchdogMs: 500 });
+    const result = await activeHost.loadProgram(
+      "w-globals",
+      compiled.compiledCode,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const serialized = JSON.stringify(result.tree);
+    expect(serialized).toContain("Val=32");
+    expect(serialized).toContain('"type":"Math"');
+    expect(serialized).toContain('"type":"Map"');
+  });
 });
 
 describe("resolveVizColor", () => {

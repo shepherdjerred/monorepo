@@ -37,7 +37,14 @@ export type HostCliExecutor = (
 
 export type ApprovalBrokerRequest = Exclude<
   BrokerRequest,
-  { action: "delegate_ask" | "host_cli" | "vault_request" | "approve_task" }
+  {
+    action:
+      | "delegate_ask"
+      | "host_cli"
+      | "vault_request"
+      | "approve_task"
+      | "chat_meta";
+  }
 >;
 
 export type SyncApprovalBrokerRequest = Exclude<

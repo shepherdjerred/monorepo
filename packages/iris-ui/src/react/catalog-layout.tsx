@@ -1,5 +1,13 @@
 import type { UiNode } from "@shepherdjerred/iris-protocol/ui-nodes";
-import { Fragment, type CSSProperties, type ReactNode } from "react";
+import { Maximize2 } from "lucide-react";
+import {
+  Fragment,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { DiagramLightbox } from "#src/markdown/diagram-lightbox.tsx";
 import {
   propBoolean,
   propNumber,
@@ -87,29 +95,82 @@ function renderCardNode(node: UiNode, ctx: UiRenderContext): ReactNode {
   );
 }
 
-function renderStageNode(node: UiNode, ctx: UiRenderContext): ReactNode {
+function containsSvgNode(node: UiNode): boolean {
+  if (node.type === "Svg") return true;
+  if (node.children === undefined) return false;
+  return node.children.some(
+    (child) => typeof child !== "string" && containsSvgNode(child),
+  );
+}
+
+function StageFigure({
+  node,
+  ctx,
+}: {
+  readonly node: UiNode;
+  readonly ctx: UiRenderContext;
+}): ReactNode {
   const title = propString(node.props, "title");
   const subtitle = propString(node.props, "subtitle");
   const caption = propString(node.props, "caption");
   const tone = propString(node.props, "tone", "subtle");
+  const hasSvg = containsSvgNode(node);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [zoomMarkup, setZoomMarkup] = useState<string | null>(null);
+
   return (
     <figure className={`iris-ui-stage iris-ui-stage-${tone}`}>
-      {title === "" && subtitle === "" ? null : (
-        <header className="iris-ui-stage-header">
-          {title === "" ? null : (
-            <h3 className="iris-ui-stage-title">{title}</h3>
-          )}
-          {subtitle === "" ? null : (
-            <p className="iris-ui-stage-subtitle">{subtitle}</p>
-          )}
+      {title === "" && subtitle === "" && !hasSvg ? null : (
+        <header className="iris-ui-stage-header iris-ui-stage-header-row">
+          <div>
+            {title === "" ? null : (
+              <h3 className="iris-ui-stage-title">{title}</h3>
+            )}
+            {subtitle === "" ? null : (
+              <p className="iris-ui-stage-subtitle">{subtitle}</p>
+            )}
+          </div>
+          {hasSvg ? (
+            <button
+              type="button"
+              className="iris-table-action-btn"
+              aria-label="Zoom and pan diagram"
+              data-iris-tooltip="Zoom & pan diagram"
+              onClick={() => {
+                const svg = bodyRef.current?.querySelector("svg");
+                if (svg !== null && svg !== undefined) {
+                  setZoomMarkup(svg.outerHTML);
+                }
+              }}
+            >
+              <Maximize2 size={13} aria-hidden="true" />
+              <span>Zoom</span>
+            </button>
+          ) : null}
         </header>
       )}
-      <div className="iris-ui-stage-body">{renderChildren(node, ctx)}</div>
+      <div ref={bodyRef} className="iris-ui-stage-body">
+        {renderChildren(node, ctx)}
+      </div>
       {caption === "" ? null : (
         <figcaption className="iris-ui-stage-caption">{caption}</figcaption>
       )}
+      <DiagramLightbox
+        payload={
+          zoomMarkup === null
+            ? null
+            : { kind: "svg", markup: zoomMarkup, title: title || "Diagram" }
+        }
+        onClose={() => {
+          setZoomMarkup(null);
+        }}
+      />
     </figure>
   );
+}
+
+function renderStageNode(node: UiNode, ctx: UiRenderContext): ReactNode {
+  return <StageFigure node={node} ctx={ctx} />;
 }
 
 function renderLegendNode(node: UiNode): ReactNode {

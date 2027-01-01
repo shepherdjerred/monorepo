@@ -10,9 +10,10 @@ import {
 import { Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Composer } from "#src/features/chat/composer.tsx";
-import { emptyGreeting } from "#src/features/chat/message-list.tsx";
 import { useViewportFileDrop } from "#src/features/chat/selection-quote-popover.tsx";
-import { IrisMark } from "#src/features/shell/menu-hooks.tsx";
+import { WelcomeHero } from "#src/features/chat/welcome/welcome-hero.tsx";
+import { pickAvailableModel } from "#src/features/shell/provider-limits.ts";
+import { useProviderLimits } from "#src/features/shell/shell-actions-context.tsx";
 import { announceStatus } from "#src/sync/announcer.ts";
 import { saveDraft } from "#src/sync/drafts-db.ts";
 import {
@@ -217,9 +218,13 @@ export function NewChatView({
     staleTime: 60_000,
   });
 
+  const providerLimits = useProviderLimits();
   const models = catalogQuery.data?.models ?? [];
   const defaultModelId =
     catalogQuery.data?.defaultDeepModel ?? models[0]?.id ?? "";
+  const availableDefaultModelId =
+    pickAvailableModel(models, providerLimits, defaultModelId)?.id ??
+    defaultModelId;
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
   const [reasoningEffort, setReasoningEffort] =
     useState<SessionReasoningEffort>("auto");
@@ -236,7 +241,7 @@ export function NewChatView({
     };
   }, [starting]);
 
-  const effectiveModelId = selectedModelId ?? defaultModelId;
+  const effectiveModelId = selectedModelId ?? availableDefaultModelId;
 
   const handleFirstSubmit = useCallback(
     async (text: string, attachments?: readonly ComposerAttachment[]) => {
@@ -325,12 +330,7 @@ export function NewChatView({
       ) : null}
       <div className="iris-transcript-scroll">
         <div className="iris-transcript-inner">
-          <div className="iris-hero">
-            <h2 className="iris-hero-greeting">
-              <IrisMark size={30} />
-              <span>{emptyGreeting("topic", clockMs)}</span>
-            </h2>
-          </div>
+          <WelcomeHero kind="topic" clockMs={clockMs} />
         </div>
       </div>
       {drop.dragActive ? (

@@ -1,22 +1,20 @@
 import { SafeMarkdown } from "@shepherdjerred/iris-ui/markdown";
-import { Loaded } from "@shepherdjerred/loaded";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   BookOpen,
   Code2,
   Eye,
   FileCode2,
-  MessageSquare,
   Sparkles,
 } from "lucide-react";
 import { createElement, useId, useState } from "react";
 import * as BrainDoc from "#src/features/brain/brain-doc-editor.tsx";
+import { BrainHeartbeatPanel } from "#src/features/brain/brain-heartbeat-panel.tsx";
 import * as FM from "#src/features/brain/frontmatter.ts";
 import { useIsCompactViewport } from "#src/features/mobile/mobile-hooks.ts";
 import { MobileSheetDialog } from "#src/features/mobile/mobile-sheet.tsx";
-import { announceStatus } from "#src/sync/announcer.ts";
-import { useTRPC, useTRPCClient } from "#src/sync/trpc.ts";
+import { useTRPC } from "#src/sync/trpc.ts";
 import { runSyncViewTransition } from "#src/sync/view-transitions.ts";
 
 const TAB_VT = { types: ["tab-switch"] } as const;
@@ -31,15 +29,6 @@ type NavProp = {
   readonly onNavigateSession: (sessionId: string, messageId?: string) => void;
 };
 type BrainTabId = "docs" | "skills" | "heartbeat";
-const OUTCOMES = {
-  never: "Not run",
-  quiet_hours: "Quiet hours",
-  unchanged: "Unchanged ($0.00)",
-  silent: "All clear",
-  notified: "Notified",
-  error: "Error",
-} as const;
-type HeartbeatOutcome = keyof typeof OUTCOMES;
 
 const TAB_ITEMS = (
   [
@@ -57,14 +46,6 @@ const VIEW_MODES = [
   ["rendered", "Rendered", <Eye key="e" size={13} aria-hidden="true" />],
   ["raw", "Raw", <Code2 key="c" size={13} aria-hidden="true" />],
 ] as const;
-const hbBadge = (o: HeartbeatOutcome) => (
-  <span
-    className={`iris-pill iris-hb-outcome${o === "silent" ? " iris-hb-badge-clear" : ""}`}
-    data-outcome={o}
-  >
-    {OUTCOMES[o]}
-  </span>
-);
 
 function SkillDetailPane(p: {
   readonly filename: string;
@@ -205,7 +186,7 @@ function BrainSkillsPanel() {
                     >
                       <span
                         className="iris-brain-nav-title iris-skill-card-title"
-                        title={s.name}
+                        data-iris-tooltip={s.name}
                       >
                         {s.name}
                       </span>
@@ -241,120 +222,6 @@ function BrainSkillsPanel() {
   );
 }
 
-function HeartbeatPanel(p: NavProp) {
-  const trpc = useTRPC();
-  const client = useTRPCClient();
-  const qc = useQueryClient();
-  const statusQ = useQuery(trpc.heartbeat.status.queryOptions());
-  const historyQ = useQuery(trpc.heartbeat.history.queryOptions({ limit: 50 }));
-  const runNow = useMutation({
-    mutationFn: () => client.heartbeat.runNow.mutate(),
-    onSuccess: (res) => {
-      const keys = [
-        trpc.heartbeat.status.queryKey(),
-        trpc.heartbeat.history.queryKey(),
-        trpc.sessions.list.queryKey(),
-        trpc.sessions.get.queryKey({ sessionId: "home" }),
-      ];
-      for (const queryKey of keys) void qc.invalidateQueries({ queryKey });
-      announceStatus(`Heartbeat finished: ${res.summary}`);
-    },
-  });
-  return (
-    <>
-      <BrainDoc.BrainQuery query={statusQ} staleLabel="heartbeat status">
-        {(s) => (
-          <section className="iris-hb-summary">
-            <div className="iris-surface-bar">
-              <div>
-                <h2 className="iris-lib-title">Proactive Heartbeat</h2>
-                <span className="iris-message-meta">
-                  {s.lastSummary ??
-                    "Zero-token snapshot diff before waking Iris."}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="iris-btn iris-btn-primary iris-btn-sm"
-                disabled={runNow.isPending}
-                onClick={() => {
-                  runNow.mutate();
-                }}
-              >
-                <Activity size={14} aria-hidden="true" />{" "}
-                {runNow.isPending ? "Running…" : "Run heartbeat now"}
-              </button>
-            </div>
-            {runNow.error !== null && (
-              <div className="iris-error-banner" role="alert">
-                {Loaded.messageOf(runNow.error)}
-              </div>
-            )}
-            <dl className="iris-hb-stats iris-hb-grid">
-              {(
-                [
-                  ["Schedule", s.schedule],
-                  ["Quiet hours", s.quietHours],
-                  ["Last outcome", hbBadge(s.lastOutcome)],
-                  ["Last run", BrainDoc.formatBrainTimestamp(s.lastRunAt)],
-                ] as const
-              ).map(([label, val]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{val}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-      </BrainDoc.BrainQuery>
-      <h2 className="iris-surface-kicker">Recent Ticks</h2>
-      <BrainDoc.BrainQuery query={historyQ} staleLabel="heartbeat log">
-        {(history) =>
-          history.entries.length === 0 ? (
-            <BrainDoc.BrainEmpty
-              icon={<Activity size={24} aria-hidden="true" />}
-              title="No heartbeat ticks yet"
-              body="Scheduled checks and manual runs appear here with outcomes and Home links."
-            />
-          ) : (
-            <ol className="iris-brain-list" role="list">
-              {history.entries.map((e, i) => (
-                <li key={`${e.timestamp}-${String(i)}`} className="iris-hb-row">
-                  <div className="iris-surface-bar">
-                    <div className="iris-surface-chips">
-                      {hbBadge(e.outcome)}
-                      <span className="iris-pill">
-                        {e.trigger === "manual" ? "Manual" : "Scheduled"}
-                      </span>
-                      <time className="iris-lib-meta" dateTime={e.timestamp}>
-                        {BrainDoc.formatBrainTimestamp(e.timestamp)}
-                      </time>
-                    </div>
-                    {(e.messageId ?? "") !== "" && (
-                      <button
-                        type="button"
-                        className="iris-btn iris-btn-sm"
-                        onClick={() => {
-                          p.onNavigateSession("home", e.messageId);
-                        }}
-                      >
-                        <MessageSquare size={13} aria-hidden="true" /> View in
-                        Home
-                      </button>
-                    )}
-                  </div>
-                  <p>{e.summary}</p>
-                </li>
-              ))}
-            </ol>
-          )
-        }
-      </BrainDoc.BrainQuery>
-    </>
-  );
-}
-
 export function BrainView(p: NavProp) {
   const uid = useId();
   const [tab, setTab] = useState<BrainTabId>("docs");
@@ -384,7 +251,7 @@ export function BrainView(p: NavProp) {
           ) : tab === "skills" ? (
             <BrainSkillsPanel />
           ) : (
-            <HeartbeatPanel onNavigateSession={p.onNavigateSession} />
+            <BrainHeartbeatPanel onNavigateSession={p.onNavigateSession} />
           )}
         </div>
       </div>

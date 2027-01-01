@@ -37,6 +37,7 @@ async function main(): Promise<void> {
     permissionVault,
     getActiveMessageId: (sessionId) =>
       runner.getActiveRunInfo(sessionId)?.messageId,
+    startChatTurn: (input) => runner.startAssistantTurn(input),
     executeDelegate: async (req) => {
       const outcome = await runner.runDelegated({
         sessionId: req.sessionId,

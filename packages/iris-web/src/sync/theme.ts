@@ -5,18 +5,30 @@ export type ThemePreference = "system" | "light" | "dark";
 type ResolvedScheme = "light" | "dark";
 
 const STORAGE_KEY = "color-scheme";
-const THEME_COLOR_LIGHT = "#fbfaf6";
+const THEME_COLOR_LIGHT = "#faf9f5";
 const THEME_COLOR_DARK = "#191816";
 const THEME_FADE_VT = { types: ["theme-fade"] } as const;
 
-export function syncThemeColorMeta(effectiveScheme: ResolvedScheme): void {
+function colorForScheme(scheme: ResolvedScheme): string {
+  return scheme === "dark" ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
+}
+
+export function syncThemeColorMeta(
+  effectiveScheme: ResolvedScheme,
+  preference: ThemePreference = "system",
+): void {
   if (typeof document === "undefined") return;
-  const meta = document.querySelector<HTMLMetaElement>(
+  const metas = document.querySelectorAll<HTMLMetaElement>(
     'meta[name="theme-color"]',
   );
-  if (meta !== null) {
-    meta.content =
-      effectiveScheme === "dark" ? THEME_COLOR_DARK : THEME_COLOR_LIGHT;
+  for (const meta of metas) {
+    if (preference === "system" && meta.media.includes("dark")) {
+      meta.content = THEME_COLOR_DARK;
+    } else if (preference === "system" && meta.media.includes("light")) {
+      meta.content = THEME_COLOR_LIGHT;
+    } else {
+      meta.content = colorForScheme(effectiveScheme);
+    }
   }
 }
 
@@ -84,7 +96,7 @@ function commitThemePreference(
   const changed = readEffectiveScheme(systemScheme) !== nextEffective;
   const apply = () => {
     applyMetaColorScheme(pref);
-    syncThemeColorMeta(nextEffective);
+    syncThemeColorMeta(nextEffective, pref);
     onApply?.();
   };
   persistPreference(pref);
@@ -109,7 +121,10 @@ export function useThemePreference(): {
   useEffect(() => {
     const initialPref = readStoredPreference();
     const initialSystem = readSystemScheme();
-    syncThemeColorMeta(resolveEffectiveScheme(initialPref, initialSystem));
+    syncThemeColorMeta(
+      resolveEffectiveScheme(initialPref, initialSystem),
+      initialPref,
+    );
 
     const media = globalThis.matchMedia("(prefers-color-scheme: dark)");
     const onMediaChange = (event: MediaQueryListEvent) => {
@@ -117,7 +132,7 @@ export function useThemePreference(): {
       setSystemScheme(nextSystem);
       // Never delete a stored override when the OS changes to match it.
       if (readStoredPreference() === "system") {
-        syncThemeColorMeta(nextSystem);
+        syncThemeColorMeta(nextSystem, "system");
       }
     };
     const onStorage = (event: StorageEvent) => {
@@ -125,7 +140,10 @@ export function useThemePreference(): {
         const next = readStoredPreference();
         setPreferenceState(next);
         applyMetaColorScheme(next);
-        syncThemeColorMeta(resolveEffectiveScheme(next, readSystemScheme()));
+        syncThemeColorMeta(
+          resolveEffectiveScheme(next, readSystemScheme()),
+          next,
+        );
       }
     };
     media.addEventListener("change", onMediaChange);

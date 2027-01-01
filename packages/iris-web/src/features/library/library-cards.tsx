@@ -223,7 +223,7 @@ function CardTitleRow(p: {
 }) {
   return (
     <div className="iris-lib-head-row">
-      <h3 className="iris-lib-title" title={p.tooltip ?? p.title}>
+      <h3 className="iris-lib-title" data-iris-tooltip={p.tooltip ?? p.title}>
         {p.title}
       </h3>
       <span className="iris-pill">{p.badge}</span>
@@ -259,7 +259,7 @@ export function LibraryItemCard(p: {
       />
       <header>
         <CardTitleRow title={title} tooltip={rawName} badge={badge} />
-        <div className="iris-lib-meta" title={session}>
+        <div className="iris-lib-meta" data-iris-tooltip={session}>
           {formatLibraryItemMeta(it)}
         </div>
       </header>

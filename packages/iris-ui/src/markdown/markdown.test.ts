@@ -527,7 +527,8 @@ describe("fenced single-line bare code blocks", () => {
       (el) => el.type === "button" && el.props["aria-label"] === "Copy code",
     );
     expect(copyBtn).toBeDefined();
-    expect(copyBtn?.props["title"]).toBe("Copy code");
+    expect(copyBtn?.props["data-iris-tooltip"]).toBe("Copy code");
+    expect(copyBtn?.props["title"]).toBeUndefined();
     expect(extractPlainText(copyBtn)).toBe("Copy");
   });
 });

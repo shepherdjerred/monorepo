@@ -64,14 +64,33 @@ export type SessionToolContext = {
   readonly target: ExecutionTarget;
 };
 
+type RunScriptArgvOptions = ExecOptions & {
+  readonly target: ExecutionTarget;
+  readonly kind: "python" | "typescript";
+  readonly code: string;
+  readonly packages?: readonly string[];
+  readonly scriptDirForDetached?: string;
+};
+
+function buildScriptExecOptions(
+  options: RunScriptArgvOptions,
+  isDetached: boolean,
+): ExecOptions {
+  const {
+    target: _t,
+    kind: _k,
+    code: _c,
+    packages: _p,
+    scriptDirForDetached: _s,
+    ...rest
+  } = options;
+  if (isDetached) return rest;
+  const { detached: _d, detachedLogPath: _l, ...fg } = rest;
+  return fg;
+}
+
 export async function runScriptArgv(
-  options: ExecOptions & {
-    readonly target: ExecutionTarget;
-    readonly kind: "python" | "typescript";
-    readonly code: string;
-    readonly packages?: readonly string[];
-    readonly scriptDirForDetached?: string;
-  },
+  options: RunScriptArgvOptions,
 ): Promise<ExecResult> {
   const ext = options.kind === "python" ? ".py" : ".ts";
   const safeId = options.toolCallId.replaceAll(/[^\w-]/gu, "_");
@@ -100,25 +119,10 @@ export async function runScriptArgv(
       : ["/usr/bin/env", "bun", "run", scriptPath];
 
   try {
-    return await options.target.execArgv(argv, {
-      sessionId: options.sessionId,
-      ...(options.sessionDir === undefined
-        ? {}
-        : { sessionDir: options.sessionDir }),
-      toolCallId: options.toolCallId,
-      ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
-      ...(options.timeoutMs === undefined
-        ? {}
-        : { timeoutMs: options.timeoutMs }),
-      ...(isDetached
-        ? { detached: true, detachedLogPath: options.detachedLogPath }
-        : {}),
-      ...(options.delegateDepth === undefined
-        ? {}
-        : { delegateDepth: options.delegateDepth }),
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
-      ...(options.onChunk === undefined ? {} : { onChunk: options.onChunk }),
-    });
+    return await options.target.execArgv(
+      argv,
+      buildScriptExecOptions(options, isDetached),
+    );
   } finally {
     if (!isDetached) {
       await unlink(scriptPath).catch(() => {
@@ -293,6 +297,7 @@ function buildSharedExecOpts(opts: {
     sessionId: opts.ctx.session.id,
     sessionDir: opts.ctx.store.getSessionDir(opts.ctx.session.id),
     toolCallId: opts.callId,
+    allowBrainWrites: !opts.ctx.session.ephemeral,
     ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
     ...(opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs }),
     ...(opts.detachedLogPath === undefined
@@ -383,18 +388,14 @@ function executeSandboxedScript(
   });
 }
 
-export function executeSandboxedPython(
+export const executeSandboxedPython = (
   ctx: SessionToolContext,
   args: PythonToolInput,
   callId: string,
-): Promise<{ readonly exitCode: number; readonly output: string }> {
-  return executeSandboxedScript(ctx, "python", args, callId);
-}
+) => executeSandboxedScript(ctx, "python", args, callId);
 
-export function executeSandboxedTypeScript(
+export const executeSandboxedTypeScript = (
   ctx: SessionToolContext,
   args: TypeScriptToolInput,
   callId: string,
-): Promise<{ readonly exitCode: number; readonly output: string }> {
-  return executeSandboxedScript(ctx, "typescript", args, callId);
-}
+) => executeSandboxedScript(ctx, "typescript", args, callId);

@@ -305,6 +305,7 @@ export function buildFallbackSessionMeta(
     lastSeq: snap.stream.highestSeq,
     unreadCount: 0,
     lastReadSeq: snap.stream.highestSeq,
+    tagIds: [],
     createdAt: firstAt,
     updatedAt: snap.stream.messages.at(-1)?.createdAt ?? firstAt,
   };

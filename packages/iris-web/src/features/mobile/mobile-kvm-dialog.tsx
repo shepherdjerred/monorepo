@@ -336,7 +336,7 @@ export function MobileKvmDialog({
               type="button"
               className="iris-kvm-pip-btn iris-kvm-mobile-btn"
               aria-label="Reload NanoKVM stream"
-              title="Reload"
+              data-iris-tooltip="Reload"
               onClick={handleReload}
             >
               <RefreshCw size={16} aria-hidden="true" />
@@ -347,7 +347,7 @@ export function MobileKvmDialog({
               rel="noreferrer"
               className="iris-kvm-pip-btn iris-kvm-mobile-btn"
               aria-label="Pop out Jobs NanoKVM Pro in a new tab"
-              title="Open in new tab"
+              data-iris-tooltip="Open in new tab"
             >
               <ExternalLink size={16} aria-hidden="true" />
             </a>
@@ -355,7 +355,7 @@ export function MobileKvmDialog({
               type="button"
               className="iris-kvm-pip-btn iris-kvm-mobile-btn"
               aria-label="Close Jobs Desktop"
-              title="Close"
+              data-iris-tooltip="Close"
               onClick={() => {
                 closeAnimatedDialog(dialogRef.current);
               }}

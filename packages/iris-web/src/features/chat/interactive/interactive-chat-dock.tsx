@@ -7,7 +7,7 @@ import type {
 } from "@shepherdjerred/iris-protocol/interactive";
 import { useMutation } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { PlanReviewCard } from "#src/features/chat/interactive/plan-review-card.tsx";
 import { PlanStateStrip } from "#src/features/chat/interactive/plan-state-strip.tsx";
 import { QuestionCard } from "#src/features/chat/interactive/question-card.tsx";
@@ -30,7 +30,7 @@ function InteractiveErrorBanner(props: {
         type="button"
         className="iris-icon-btn"
         aria-label={props.dismissLabel}
-        title="Dismiss"
+        data-iris-tooltip="Dismiss"
         onClick={props.onDismiss}
       >
         <X size={13} aria-hidden="true" />
@@ -45,6 +45,27 @@ function formatError(error: unknown, fallback: string): string {
     : fallback;
 }
 
+function readDismissedTrayKey(sessionId: string): string | null {
+  try {
+    return globalThis.localStorage.getItem(
+      `iris.dismissedRunTray:${sessionId}`,
+    );
+  } catch {
+    return null;
+  }
+}
+
+function writeDismissedTrayKey(sessionId: string, signature: string): void {
+  try {
+    globalThis.localStorage.setItem(
+      `iris.dismissedRunTray:${sessionId}`,
+      signature,
+    );
+  } catch (error: unknown) {
+    console.warn("[iris] Could not persist dismissed run tray state:", error);
+  }
+}
+
 export function ChatPlanHeader(props: {
   readonly sessionId: string;
   readonly plan: SessionPlan | null;
@@ -52,12 +73,33 @@ export function ChatPlanHeader(props: {
 }) {
   const { sessionId, plan, researchWorkers = [] } = props;
   const { item, openWorkbench, closeWorkbench } = useWorkbench();
+  const [dismissedSig, setDismissedSig] = useState<string | null>(() =>
+    readDismissedTrayKey(sessionId),
+  );
   const visiblePlan = plan?.status === "awaiting_approval" ? null : plan;
 
   if (visiblePlan === null && researchWorkers.length === 0) return null;
 
+  const runningResearch = researchWorkers.filter(
+    (w) => w.status === "running",
+  ).length;
+  const traySignature = [
+    visiblePlan?.id ?? "",
+    visiblePlan?.status ?? "",
+    String(researchWorkers.length),
+    String(runningResearch > 0 ? 1 : 0),
+  ].join("|");
+
+  if (dismissedSig === traySignature) return null;
+
   const isResearchWorkbenchOpen =
     item?.kind === "research_progress" && item.sessionId === sessionId;
+
+  const handleDismiss = () => {
+    setDismissedSig(traySignature);
+    writeDismissedTrayKey(sessionId, traySignature);
+    announceStatus("Banner dismissed. Reopen anytime from the top bar.");
+  };
 
   const handleToggleWorkbench = () => {
     if (isResearchWorkbenchOpen) {
@@ -71,6 +113,17 @@ export function ChatPlanHeader(props: {
     });
   };
 
+  const handleOpenPlanSidebar = () => {
+    if (visiblePlan === null) return;
+    openWorkbench({
+      kind: "session_plan",
+      sessionId,
+      title: visiblePlan.title,
+    });
+    setDismissedSig(traySignature);
+    writeDismissedTrayKey(sessionId, traySignature);
+  };
+
   return (
     <div className="iris-plan-header-wrap">
       <div className="iris-ic-container">
@@ -79,6 +132,8 @@ export function ChatPlanHeader(props: {
           researchWorkers={researchWorkers}
           isWorkbenchOpen={isResearchWorkbenchOpen}
           onToggleWorkbench={handleToggleWorkbench}
+          onOpenPlanSidebar={handleOpenPlanSidebar}
+          onDismiss={handleDismiss}
           onInspectPlanFile={() => {
             openWorkbench({
               kind: "scratch_files",

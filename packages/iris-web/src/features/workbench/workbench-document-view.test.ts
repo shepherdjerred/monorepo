@@ -1,8 +1,9 @@
 import type { FilePart } from "@shepherdjerred/iris-protocol/messages";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { AttachmentView } from "#src/features/chat/attachment-view.tsx";
+import { AttachmentView } from "#src/features/chat/attachments/attachment-view.tsx";
 import {
   classifyInlineDocument,
   DocumentTextBody,
@@ -34,9 +35,12 @@ describe("isInlineDocumentAttachment & classifyInlineDocument", () => {
       ["application/octet-stream", "brief.PDF", "pdf"],
       ["application/json", "config.json", "json"],
       ["text/plain", "payload.json", "json"],
-      ["text/csv", "metrics.csv", "text"],
+      ["text/csv", "metrics.csv", "csv"],
       ["text/plain", "notes.txt", "text"],
-      ["application/octet-stream", "table.tsv", "text"],
+      ["application/octet-stream", "table.tsv", "csv"],
+      ["application/octet-stream", "architecture.mmd", "mermaid"],
+      ["application/geo+json", "route.geojson", "geojson"],
+      ["application/octet-stream", "changes.diff", "text"],
       ["application/octet-stream", "deploy.yaml", "text"],
       ["application/octet-stream", "deploy.yml", "text"],
       ["application/octet-stream", "Cargo.toml", "text"],
@@ -161,7 +165,7 @@ describe("WorkbenchDocumentView rendering (SSR)", () => {
     expect(html).toContain("<object");
     expect(html).toContain('type="application/pdf"');
     expect(html).toContain('class="iris-wb-iframe"');
-    expect(html).toContain('title="Architecture Brief"');
+    expect(html).toContain('aria-label="Architecture Brief"');
     expect(html).toContain(
       'data="/api/attachments/sess-1/abc123-brief.pdf?name=brief.pdf"',
     );
@@ -197,19 +201,23 @@ describe("WorkbenchDocumentView rendering (SSR)", () => {
 
   test("renders JSON documents pretty-printed inside iris-tool-pre without Markdown tabs", () => {
     const html = renderToStaticMarkup(
-      createElement(DocumentTextBody, {
-        sessionId: "sess-1",
-        part: makeFilePart({
-          name: "metrics.json",
-          mediaType: "application/json",
-          blobRef: "attachments/abc123-metrics.json",
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(DocumentTextBody, {
+          sessionId: "sess-1",
+          part: makeFilePart({
+            name: "metrics.json",
+            mediaType: "application/json",
+            blobRef: "attachments/abc123-metrics.json",
+          }),
+          docKind: "json",
+          content: '{"ok":true,"count":3}',
+          truncated: false,
+          staleNotice: false,
+          downloadUrl: "/api/attachments/sess-1/abc123-metrics.json?download=1",
         }),
-        docKind: "json",
-        content: '{"ok":true,"count":3}',
-        truncated: false,
-        staleNotice: false,
-        downloadUrl: "/api/attachments/sess-1/abc123-metrics.json?download=1",
-      }),
+      ),
     );
 
     expect(html).toContain('class="iris-tool-pre iris-scratch-pre"');

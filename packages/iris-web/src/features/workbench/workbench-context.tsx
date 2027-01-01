@@ -74,6 +74,11 @@ export type WorkbenchPayload =
       readonly title: string;
     }
   | {
+      readonly kind: "session_plan";
+      readonly sessionId: string;
+      readonly title: string;
+    }
+  | {
       readonly kind: "document_preview";
       readonly sessionId: string;
       readonly part: FilePart;

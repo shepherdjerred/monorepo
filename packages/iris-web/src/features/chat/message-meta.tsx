@@ -309,7 +309,7 @@ export function MessageMoreMenu({
         type="button"
         className="iris-icon-btn"
         aria-label="More message actions and details"
-        title="Details & actions"
+        data-iris-tooltip="Details & actions"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={onToggleClick}

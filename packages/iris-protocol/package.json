@@ -15,13 +15,14 @@
     "./interactive": "./src/interactive.ts",
     "./messages": "./src/messages.ts",
     "./permissions": "./src/permissions.ts",
+    "./provider-limits": "./src/provider-limits.ts",
     "./reducer": "./src/reducer.ts",
     "./reducer-parts": "./src/reducer-parts.ts",
     "./sessions": "./src/sessions.ts",
     "./ui-nodes": "./src/ui-nodes.ts"
   },
   "scripts": {
-    "build": "bun --no-install build src/messages.ts src/events.ts src/ui-nodes.ts src/sessions.ts src/approval-kinds.ts src/approvals.ts src/permissions.ts src/interactive.ts src/reducer.ts src/branch.ts --outdir dist --target bun",
+    "build": "bun --no-install build src/messages.ts src/events.ts src/ui-nodes.ts src/sessions.ts src/approval-kinds.ts src/approvals.ts src/permissions.ts src/interactive.ts src/provider-limits.ts src/reducer.ts src/branch.ts --outdir dist --target bun",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",

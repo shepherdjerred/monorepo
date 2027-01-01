@@ -4,6 +4,7 @@ import type { StreamEvent } from "@shepherdjerred/iris-protocol/events";
 import { IRIS_SANDBOX_WORKER_SOURCE } from "@shepherdjerred/iris-ui/worker-source";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import { getIrisBuildInfo } from "#src/config/build-info.ts";
 import {
   MAX_USER_UPLOAD_BYTES,
   baseMediaType,
@@ -15,10 +16,13 @@ import {
 } from "#src/server/attachments.ts";
 import { registerAvatarRoutes } from "#src/server/avatar-routes.ts";
 import { registerBrowserRoutes } from "#src/server/browser-routes.ts";
+import { registerFaviconRoutes } from "#src/server/proxy/favicon-routes.ts";
 import { createIosRoutes } from "#src/server/ios-routes.ts";
 import { registerLibraryRoutes } from "#src/server/library-routes.ts";
+import { registerMapTileRoutes } from "#src/server/proxy/map-tile-routes.ts";
 import type { IrisRouterContext } from "#src/server/router-helpers.ts";
 import { createIrisRouter } from "#src/server/router.ts";
+import { registerScratchRoutes } from "#src/server/scratch-routes.ts";
 import { registerTranscribeRoutes } from "#src/server/transcribe-routes.ts";
 
 function isTransientSseEvent(evt: StreamEvent): boolean {
@@ -49,7 +53,7 @@ function buildMainCspHeader(kvmEmbedUrl: string): string {
     frameSrc,
     "connect-src 'self'",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "object-src 'none'",
+    "object-src 'self'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
   ].join("; ");
@@ -201,6 +205,7 @@ export function createIrisApp(ctx: IrisRouterContext): Hono {
       host: ctx.config.hostName,
       fixtureMode: ctx.config.fixtureMode,
       sandbox: ctx.getSandboxState?.() ?? "unchecked",
+      build: getIrisBuildInfo(),
     }),
   );
 
@@ -229,6 +234,8 @@ export function createIrisApp(ctx: IrisRouterContext): Hono {
   );
 
   registerAvatarRoutes(app, ctx.config.irisHome);
+  registerFaviconRoutes(app, ctx.config.irisHome);
+  registerMapTileRoutes(app, ctx.config.irisHome);
 
   app.get("/api/sandbox-worker.js", (c) => {
     c.header("Content-Type", "application/javascript; charset=utf-8");
@@ -242,6 +249,7 @@ export function createIrisApp(ctx: IrisRouterContext): Hono {
   registerTranscribeRoutes(app, ctx);
   registerBrowserRoutes(app, ctx);
   registerLibraryRoutes(app, ctx);
+  registerScratchRoutes(app, ctx);
 
   app.get("/api/stream", (c) => {
     const sessionId = c.req.query("sessionId") ?? "";

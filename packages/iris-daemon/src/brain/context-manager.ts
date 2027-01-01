@@ -8,24 +8,25 @@ import { z } from "zod";
 import {
   EditableContextFileSchema,
   IN_FLIGHT_ENTRY_ID_PREFIX,
+  appendTurnMessagesToEntries,
   entriesToModelMessages,
   estimateEntriesTokens,
   irisMessageToContextEntry,
   modelMessagesToContextEntries,
   parseJsonUnknown,
   sha256,
+  wrapHarnessMeter,
   type ContextEntry,
 } from "#src/brain/context-format.ts";
 import {
   computeTurnCostUsd,
+  estimateProjectedInputTokens,
   formatMeterLine,
   getModelContextLimits,
   isXlSurchargeTriggered,
   type ModelContextLimits,
 } from "#src/brain/context-pricing.ts";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
-
-const DEFAULT_SYSTEM_OVERHEAD_TOKENS = 14_000;
 
 const ContextMetaSchema = z.object({
   lastWrittenHash: z.string().default(""),
@@ -37,20 +38,6 @@ const ContextMetaSchema = z.object({
   lastEstimatedTokens: z.number().int().nonnegative().default(0),
 });
 export type ContextMeta = z.infer<typeof ContextMetaSchema>;
-
-export function estimateProjectedInputTokens(
-  estimatedTokens: number,
-  meta: Pick<ContextMeta, "lastInputTokens" | "lastEstimatedTokens">,
-): number {
-  const inferredOverhead =
-    meta.lastInputTokens > meta.lastEstimatedTokens
-      ? Math.min(
-          48_000,
-          Math.max(8000, meta.lastInputTokens - meta.lastEstimatedTokens),
-        )
-      : DEFAULT_SYSTEM_OVERHEAD_TOKENS;
-  return estimatedTokens + inferredOverhead;
-}
 
 export type PreparedContextResult = {
   readonly contextPath: string;
@@ -232,7 +219,20 @@ export async function prepareContextForTurn(input: {
     input.modelId,
   );
   if (meta.lastMeterLine !== "" && modelMessages.length > 0) {
-    modelMessages.push({ role: "user", content: meta.lastMeterLine });
+    const meterBlock = wrapHarnessMeter(meta.lastMeterLine);
+    const lastIdx = modelMessages.length - 1;
+    const lastMsg = modelMessages[lastIdx];
+    if (lastMsg?.role === "user") {
+      modelMessages[lastIdx] =
+        typeof lastMsg.content === "string"
+          ? { role: "user", content: `${meterBlock}\n\n${lastMsg.content}` }
+          : {
+              role: "user",
+              content: [{ type: "text", text: meterBlock }, ...lastMsg.content],
+            };
+    } else {
+      modelMessages.push({ role: "user", content: meterBlock });
+    }
   }
   return {
     contextPath,
@@ -258,6 +258,7 @@ export async function checkMidTurnContextEdit(input: {
   readonly edited: boolean;
   readonly nextHash: string;
   readonly modelMessages?: ModelMessage[];
+  readonly validationError?: string;
 }> {
   const contextPath = path.join(input.sessionDir, "context.json");
   if (!(await Bun.file(contextPath).exists()))
@@ -267,8 +268,14 @@ export async function checkMidTurnContextEdit(input: {
   if (currentHash === input.lastWrittenHash)
     return { edited: false, nextHash: input.lastWrittenHash };
   const parsed = EditableContextFileSchema.safeParse(parseJsonUnknown(raw));
-  if (!parsed.success)
-    return { edited: false, nextHash: input.lastWrittenHash };
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]?.message ?? "invalid JSON schema";
+    return {
+      edited: false,
+      nextHash: currentHash,
+      validationError: `Ignored invalid context.json edit (${issue}). Expected {"version":1,"messages":[{"id?":"...","role":"user"|"assistant","text":"...","images?":[{"path":"/abs/path"}]}]}.`,
+    };
+  }
   const modelMessages = await entriesToModelMessages(
     parsed.data.messages,
     input.config,
@@ -294,35 +301,6 @@ export async function syncMidTurnContextToDisk(input: {
     tagInFlight: true,
   });
   return writeContextPair(input.sessionDir, entries, {});
-}
-
-function appendTurnMessagesToEntries(
-  entries: ContextEntry[],
-  turnMessages: readonly IrisMessage[] | undefined,
-  assistantMessage: IrisMessage | undefined,
-  sessionDir: string,
-): void {
-  const toAppend =
-    turnMessages !== undefined && turnMessages.length > 0
-      ? turnMessages
-      : assistantMessage === undefined
-        ? []
-        : [assistantMessage];
-  if (toAppend.length > 0) {
-    const kept = entries.filter((entry) => !isInFlightEntry(entry));
-    entries.splice(0, entries.length, ...kept);
-  }
-  const existingIds = new Set(
-    entries.map((entry) => entry.id).filter((id) => id !== undefined),
-  );
-  for (const msg of toAppend) {
-    if (existingIds.has(msg.id)) continue;
-    const asEntry = irisMessageToContextEntry(msg, sessionDir);
-    if (asEntry !== null) {
-      entries.push(asEntry);
-      existingIds.add(msg.id);
-    }
-  }
 }
 
 export async function recordTurnMeterAndContext(input: {

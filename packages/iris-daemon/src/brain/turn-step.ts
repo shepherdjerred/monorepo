@@ -1,5 +1,6 @@
 import type { SessionMeta } from "@shepherdjerred/iris-protocol/sessions";
 import type { ModelMessage } from "ai";
+import { wrapHarnessMeter } from "#src/brain/context-format.ts";
 import {
   formatMidTurnXlWarning,
   summarizeStepsUsage,
@@ -10,6 +11,7 @@ import {
   checkMidTurnContextEdit,
   syncMidTurnContextToDisk,
 } from "#src/brain/context-manager.ts";
+import { invalidateIrisBillingSummaryCache } from "#src/brain/gateway-billing.ts";
 import { describeRunFailure } from "#src/brain/run-failure.ts";
 import type { RunHandle } from "#src/brain/runner-helpers.ts";
 import { splitTurnForSteers } from "#src/brain/runner-steer.ts";
@@ -40,6 +42,7 @@ export async function emitRunCompletedEvent(input: {
   readonly metadata: RunCompletedMetadata;
   readonly followUpPending?: boolean;
 }): Promise<void> {
+  invalidateIrisBillingSummaryCache();
   await input.store.appendEvent({
     seq: input.store.nextSeq(input.sessionId),
     eventId: `evt-${crypto.randomUUID().slice(0, 8)}`,
@@ -63,6 +66,7 @@ export async function emitRunFailedEvent(input: {
   readonly error: unknown;
   readonly modelId: string;
 }): Promise<void> {
+  invalidateIrisBillingSummaryCache();
   const base = {
     seq: input.store.nextSeq(input.sessionId),
     eventId: `evt-${crypto.randomUUID().slice(0, 8)}`,
@@ -183,6 +187,16 @@ export function createTurnStepPreparer(input: {
         warnedMidTurnXl = false;
         nextMessages = editCheck.modelMessages;
         changed = true;
+      } else if (editCheck.validationError !== undefined) {
+        lastContextHash = editCheck.nextHash;
+        nextMessages = [
+          ...nextMessages,
+          {
+            role: "user",
+            content: wrapHarnessMeter(editCheck.validationError),
+          },
+        ];
+        changed = true;
       } else if (step.stepNumber > 0 && step.messages.length > 0) {
         lastContextHash = await syncMidTurnContextToDisk({
           sessionDir: input.sessionDir,
@@ -200,7 +214,10 @@ export function createTurnStepPreparer(input: {
         });
         if (xlWarn !== null) {
           warnedMidTurnXl = true;
-          nextMessages = [...nextMessages, { role: "user", content: xlWarn }];
+          nextMessages = [
+            ...nextMessages,
+            { role: "user", content: wrapHarnessMeter(xlWarn) },
+          ];
           changed = true;
         }
       }

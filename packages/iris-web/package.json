@@ -13,9 +13,14 @@
     "generate:splash": "bun run scripts/generate-ios-splash.ts",
     "preview": "vite preview",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && stylelint --max-warnings 0 \"src/styles/features/**/*.css\"",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+  },
+  "stylelint": {
+    "extends": [
+      "stylelint-config-recommended"
+    ]
   },
   "dependencies": {
     "@shepherdjerred/console-ui": "workspace:*",
@@ -45,6 +50,8 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
+    "stylelint": "catalog:",
+    "stylelint-config-recommended": "catalog:",
     "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
