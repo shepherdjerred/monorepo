@@ -1,5 +1,4 @@
 import { createForumCredentials } from "./credentials.ts";
-import path from "node:path";
 import { Chart, type App } from "cdk8s";
 import {
   tailnetFqdn,
@@ -24,6 +23,11 @@ import { HOMELAB_CA_BUNDLE_VOLUME_SOURCE } from "@shepherdjerred/homelab/cdk8s/s
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { TEMPORAL_CLUSTER_ADDRESS } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { createForumDatabase } from "./database.ts";
+import {
+  createForumMetrics,
+  FORUM_METRICS_PORT,
+  nginxConfiguration,
+} from "./metrics.ts";
 import { createForumNetwork } from "./network.ts";
 import {
   FORUM_MINECRAFT_LINK_PORT,
@@ -57,6 +61,25 @@ function forumResources(memoryRequest: string) {
     limits: {
       cpu: Quantity.fromString("2"),
       memory: Quantity.fromString("1Gi"),
+    },
+  };
+}
+
+function forumNginxProbes() {
+  const http = IntOrString.fromNumber(8080);
+  return {
+    startupProbe: {
+      httpGet: { path: "/nginx-livez", port: http },
+      periodSeconds: 2,
+      failureThreshold: 30,
+    },
+    livenessProbe: {
+      httpGet: { path: "/livez", port: http },
+      periodSeconds: 30,
+    },
+    readinessProbe: {
+      httpGet: { path: "/readyz", port: http },
+      periodSeconds: 10,
     },
   };
 }
@@ -250,6 +273,7 @@ export function createStormForumChart(
                 { name: "http", containerPort: 8080 },
                 { name: "admin", containerPort: 8081 },
                 { name: "delivery-read", containerPort: 8082 },
+                { name: "metrics", containerPort: FORUM_METRICS_PORT },
                 ...(minecraftLink === undefined
                   ? []
                   : [
@@ -279,22 +303,7 @@ export function createStormForumChart(
                     ]
                   : []),
               ],
-              startupProbe: {
-                httpGet: { path: "/livez", port: IntOrString.fromNumber(8080) },
-                periodSeconds: 2,
-                failureThreshold: 30,
-              },
-              livenessProbe: {
-                httpGet: { path: "/livez", port: IntOrString.fromNumber(8080) },
-                periodSeconds: 30,
-              },
-              readinessProbe: {
-                httpGet: {
-                  path: "/readyz",
-                  port: IntOrString.fromNumber(8080),
-                },
-                periodSeconds: 10,
-              },
+              ...forumNginxProbes(),
             },
             {
               ...base,
@@ -340,6 +349,7 @@ export function createStormForumChart(
     selector,
     ports: [{ port: 8081, name: "admin" }],
   });
+  createForumMetrics(chart, selector);
   if (minecraftLink !== undefined) {
     new Service(chart, "minecraft-link-service", {
       metadata: { name: FORUM_MINECRAFT_LINK_SERVICE },
@@ -417,29 +427,4 @@ export function createStormForumChart(
   createForumNetwork(chart, release.stage);
   applyForumSyncWaves(chart);
   return chart;
-}
-
-const NGINX_CONFIGURATION = await Bun.file(
-  path.resolve(
-    import.meta.dirname,
-    "../../../../../../storm-forum/runtime/nginx.conf",
-  ),
-).text();
-
-function nginxConfiguration(release: ForumRelease): string {
-  let config = NGINX_CONFIGURATION;
-  config = config.replace(
-    "# The chart renders trusted Cloudflare connector addresses, never 0.0.0.0/0.",
-    `set_real_ip_from ${release.trustedConnectorCidr};\n  real_ip_header CF-Connecting-IP;`,
-  );
-  if (release.stage === "beta") {
-    config = config.replace(
-      "listen 8080;",
-      'listen 8080;\n    auth_basic "The Storm private test forum";\n    auth_basic_user_file /etc/storm-forum/staging.htpasswd;',
-    );
-    config = config
-      .replace("location = /livez {", "location = /livez { auth_basic off;")
-      .replace("location = /readyz {", "location = /readyz { auth_basic off;");
-  }
-  return config;
 }

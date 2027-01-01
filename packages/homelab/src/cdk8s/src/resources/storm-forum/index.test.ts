@@ -309,3 +309,38 @@ describe("forum delayed storage binding", () => {
     },
   );
 });
+
+describe("forum PHP-FPM liveness and OpenMetrics scrape", () => {
+  it("routes /livez through PHP-FPM ping, keeps /nginx-livez separate, and exports a ServiceMonitor", () => {
+    resetProbeRegistry();
+    const rendered = Testing.synth(
+      createStormForumChart(new App(), { ...fixture, stage: "prod" }),
+    );
+    const configMap = rendered.find(
+      (resource) => resource.kind === "ConfigMap",
+    );
+    const nginxConf = JSON.stringify(configMap);
+    expect(nginxConf).toContain("location = /nginx-livez");
+    expect(nginxConf).toContain("fastcgi_param SCRIPT_FILENAME /fpm-ping;");
+    expect(nginxConf).toContain("listen 8084;");
+    expect(nginxConf).toContain("fastcgi_param SCRIPT_FILENAME /fpm-status;");
+    expect(nginxConf).toContain("fastcgi_param QUERY_STRING openmetrics;");
+
+    const deployment = JSON.stringify(
+      rendered.find(
+        (resource) =>
+          resource.kind === "Deployment" &&
+          resource.metadata.name === "storm-forum-web",
+      ),
+    );
+    expect(deployment).toContain('"path":"/nginx-livez"');
+    expect(deployment).toContain('"path":"/livez"');
+
+    const serviceMonitor = rendered.find(
+      (resource) => resource.kind === "ServiceMonitor",
+    );
+    expect(serviceMonitor).toBeDefined();
+    expect(JSON.stringify(serviceMonitor)).toContain('"port":"metrics"');
+    expect(JSON.stringify(serviceMonitor)).toContain('"path":"/metrics"');
+  });
+});

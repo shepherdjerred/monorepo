@@ -1,5 +1,10 @@
 import type { Chart } from "cdk8s";
-import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import {
+  IntOrString,
+  KubeNetworkPolicy,
+  KubeService,
+} from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import { ServiceMonitorSpecEndpointsMetricRelabelingsAction } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com.ts";
 import { Namespace } from "cdk8s-plus-31";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
@@ -7,14 +12,17 @@ import {
   dnsEgressRule,
   kubernetesApiEgressRule,
   nsPeer,
+  prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
+import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { chartRevision } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 // NodePort for mc-router to accept all Minecraft connections
 const MC_ROUTER_NODE_PORT = 30_000;
 const MINECRAFT_PORT = 25_565;
+const MC_ROUTER_METRICS_PORT = 8080;
 
 export function createMcRouterNamespace(chart: Chart): void {
   new Namespace(chart, "mc-router-namespace", {
@@ -49,6 +57,7 @@ export function createMcRouterNetworkPolicy(chart: Chart): void {
           from: [{ ipBlock: { cidr: "0.0.0.0/0" } }],
           ports: [tcp(MINECRAFT_PORT)],
         },
+        prometheusIngressRule([MC_ROUTER_METRICS_PORT]),
       ],
       egress: [
         dnsEgressRule(),
@@ -62,9 +71,52 @@ export function createMcRouterNetworkPolicy(chart: Chart): void {
   });
 }
 
+export function createMcRouterMetrics(chart: Chart): void {
+  new KubeService(chart, "mc-router-metrics-service", {
+    metadata: {
+      name: "mc-router-metrics",
+      namespace: "mc-router",
+      labels: { app: "mc-router-metrics" },
+      annotations: {
+        "ignore-check.kube-linter.io/dangling-service":
+          "Selects pods deployed by the mc-router ArgoCD Helm Application.",
+      },
+    },
+    spec: {
+      selector: {
+        "app.kubernetes.io/name": "mc-router",
+        "app.kubernetes.io/instance": "mc-router",
+      },
+      ports: [
+        {
+          name: "metrics",
+          port: MC_ROUTER_METRICS_PORT,
+          targetPort: IntOrString.fromNumber(MC_ROUTER_METRICS_PORT),
+          protocol: "TCP",
+        },
+      ],
+    },
+  });
+  createServiceMonitor(chart, {
+    name: "mc-router",
+    namespace: "mc-router",
+    port: "metrics",
+    path: "/metrics",
+    matchLabels: { app: "mc-router-metrics" },
+    metricRelabelings: [
+      {
+        sourceLabels: ["__name__"],
+        regex: "mc_router_.*",
+        action: ServiceMonitorSpecEndpointsMetricRelabelingsAction.KEEP,
+      },
+    ],
+  });
+}
+
 export function createMcRouterApp(chart: Chart) {
   createMcRouterNamespace(chart);
   createMcRouterNetworkPolicy(chart);
+  createMcRouterMetrics(chart);
 
   const mcRouterValues: HelmValuesForChart<"mc-router"> = {
     image: { tag: versions["itzg/mc-router"], pullPolicy: "IfNotPresent" },

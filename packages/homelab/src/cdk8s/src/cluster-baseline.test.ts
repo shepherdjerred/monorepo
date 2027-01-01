@@ -264,6 +264,8 @@ const CLUSTER_OBSERVABILITY_INVENTORY = [
   "monitoring.coreos.com/v1/ServiceMonitor/loki/loki-service-monitor",
   "monitoring.coreos.com/v1/ServiceMonitor/tempo/tempo-service-monitor",
   "monitoring.coreos.com/v1/ServiceMonitor/kueue-system/kueue-controller-manager-metrics",
+  "v1/Service/mc-router/mc-router-metrics",
+  "monitoring.coreos.com/v1/ServiceMonitor/mc-router/mc-router-service-monitor",
   ...prometheusRules.map(
     ([namespace, name]) =>
       `monitoring.coreos.com/v1/PrometheusRule/${namespace}/prometheus-${name}-rules`,
