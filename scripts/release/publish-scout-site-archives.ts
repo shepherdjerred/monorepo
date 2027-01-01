@@ -12,7 +12,11 @@ import {
 } from "../lib/scout/scout-archive.ts";
 import { publishStaticSiteArchive } from "../lib/static-site-publication.ts";
 import { readRequiredHandoff, writeJsonHandoff } from "../lib/ci/ci-handoff.ts";
-import { scoutArchiveRequirements } from "../lib/scout/scout-delivery-backend.ts";
+import {
+  requireScoutArchiveBackendEpoch,
+  scoutArchivePublicationBucket,
+  scoutArchiveRequirements,
+} from "../lib/scout/scout-delivery-backend.ts";
 import { requireEnv } from "../lib/run.ts";
 
 const { positionals } = parseArgs({
@@ -24,28 +28,38 @@ const [file] = positionals;
 if (file === undefined || positionals.length !== 1)
   throw new Error("Explicit Scout release state file required");
 const state = parseScoutReleaseState(await Bun.file(file).text());
-const requires = scoutArchiveRequirements(
-  state,
-  JSON.parse(await readRequiredHandoff("scout-delivery-backend")),
-  {
-    sourceRevision: requireEnv("CI_COMMIT_SHA"),
-    repositoryId: z.coerce
-      .number()
-      .int()
-      .positive()
-      .parse(requireEnv("CI_REPO_ID")),
-    pipelineNumber: z.coerce
-      .number()
-      .int()
-      .positive()
-      .parse(requireEnv("CI_PIPELINE_NUMBER")),
-  },
+const backend: unknown = JSON.parse(
+  await readRequiredHandoff("scout-delivery-backend"),
 );
+const requires = scoutArchiveRequirements(state, backend, {
+  sourceRevision: requireEnv("CI_COMMIT_SHA"),
+  repositoryId: z.coerce
+    .number()
+    .int()
+    .positive()
+    .parse(requireEnv("CI_REPO_ID")),
+  pipelineNumber: z.coerce
+    .number()
+    .int()
+    .positive()
+    .parse(requireEnv("CI_PIPELINE_NUMBER")),
+});
+const sites = (
+  [
+    { flavor: "beta", bucket: "scout-frontend-beta" },
+    { flavor: "prod", bucket: "scout-frontend" },
+  ] as const
+).map(({ flavor, bucket }) => ({
+  flavor,
+  bucket,
+  archiveBucket: scoutArchivePublicationBucket(bucket),
+}));
+if (sites.some(({ bucket, archiveBucket }) => bucket !== archiveBucket))
+  await requireScoutArchiveBackendEpoch(backend);
 const scratch = await mkdtemp(path.join(tmpdir(), "scout-delivery-archive-"));
 try {
   const artifacts = [];
-  for (const flavor of ["beta", "prod"] as const) {
-    const bucket = flavor === "beta" ? "scout-frontend-beta" : "scout-frontend";
+  for (const { flavor, archiveBucket } of sites) {
     const source = path.join(DELIVERY_SCOUT_RELEASE_WORK_DIR, flavor);
     if (!(await Bun.file(path.join(source, "index.html")).exists()))
       throw new Error(`Prepared Scout ${flavor} source is missing`);
@@ -57,13 +71,13 @@ try {
         `Scout ${flavor} archive differs from its qualified release state`,
       );
     await publishStaticSiteArchive({
-      bucket,
+      bucket: archiveBucket,
       source,
       metadataDirectory: scratch,
       requires,
     });
     const raw: unknown = await Bun.file(
-      path.join(scratch, `${bucket}.json`),
+      path.join(scratch, `${archiveBucket}.json`),
     ).json();
     artifacts.push({
       serviceId: "scout-for-lol",

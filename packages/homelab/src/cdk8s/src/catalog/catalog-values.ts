@@ -1,5 +1,12 @@
 import type { App } from "cdk8s";
 import { z } from "zod";
+import type { PipelineDefinition } from "@shepherdjerred/delivery/contract";
+import {
+  SCOUT_SUPPORT_INBOX_ARCHIVES,
+  SCOUT_SUPPORT_INBOX_EPOCH,
+  SCOUT_SUPPORT_INBOX_EPOCH_KEY,
+  SCOUT_SUPPORT_INBOX_EPOCH_POINTER,
+} from "@shepherdjerred/ops-model/static-release-targets.ts";
 import type {
   ArtifactParameter,
   ArtifactParameterFormat,
@@ -25,12 +32,17 @@ import {
 const CHART_IMAGE_REFERENCE =
   /\(get \(get \(\.Values\.delivery \| default dict\) "(images|dependencies)" \| default dict\) "([a-z0-9.-]+)"\)/gu;
 
+export type CatalogConfigurationValues = {
+  content: Record<string, string>;
+  forwardOnly: string[];
+};
+
 /** Freeze the chart values and forward-only configuration keys (F3). */
 export function catalogConfigurationContent(
   environmentId: string,
   parameters: Readonly<Record<string, string>> | undefined,
   values: Record<string, unknown>,
-): { content: Record<string, string>; forwardOnly: string[] } {
+): CatalogConfigurationValues {
   const content = { ...parameters };
   const forwardOnly: string[] = [];
   const xenforo = content["forum.xenforoVersion"];
@@ -51,6 +63,18 @@ export function catalogConfigurationContent(
       );
     forwardOnly.push("/helm/parameters/scout.reportLakeSchemaEpoch");
   }
+  const supportInboxEpoch = content[SCOUT_SUPPORT_INBOX_EPOCH_KEY];
+  if (supportInboxEpoch !== undefined) {
+    if (
+      supportInboxEpoch !== SCOUT_SUPPORT_INBOX_EPOCH ||
+      (environmentId !== "scout-for-lol/beta" &&
+        environmentId !== "scout-for-lol/prod")
+    )
+      throw new Error(
+        `Unsupported Scout Support inbox schema epoch for ${environmentId}`,
+      );
+    forwardOnly.push(SCOUT_SUPPORT_INBOX_EPOCH_POINTER);
+  }
   if (environmentId === "media/prod") {
     content["mediaSchemaGeneration"] = "2";
     forwardOnly.push("/helm/parameters/mediaSchemaGeneration");
@@ -58,6 +82,43 @@ export function catalogConfigurationContent(
   if (Object.keys(values).length > 0)
     content["helm.valuesObject"] = JSON.stringify(values);
   return { content, forwardOnly };
+}
+
+export function catalogPipelineConfiguration(
+  environmentId: string,
+  registration:
+    | {
+        pipeline: PipelineDefinition;
+        environment: { configuration: Readonly<Record<string, string>> };
+      }
+    | undefined,
+  values: Record<string, unknown>,
+) {
+  const configuration = catalogConfigurationContent(
+    environmentId,
+    registration?.environment.configuration,
+    values,
+  );
+  const pipeline = registration?.pipeline;
+  if (configuration.content[SCOUT_SUPPORT_INBOX_EPOCH_KEY] === undefined)
+    return { configuration, pipeline };
+  if (pipeline?.kind !== "argocd" || pipeline.scoutSite === undefined)
+    throw new Error(
+      "Scout Support inbox epoch requires a combined Scout release",
+    );
+  const archiveComponent =
+    SCOUT_SUPPORT_INBOX_ARCHIVES[pipeline.scoutSite.bucket];
+  if (archiveComponent === undefined)
+    throw new Error(
+      "Scout Support inbox epoch requires a canonical Scout bucket",
+    );
+  return {
+    configuration,
+    pipeline: {
+      ...pipeline,
+      scoutSite: { ...pipeline.scoutSite, archiveComponent },
+    },
+  };
 }
 const CHART_OWN_IMAGE =
   /\.Values\.delivery\.image\b|\(\.Values\.delivery \| default dict\) "image"\)/u;

@@ -39,7 +39,8 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-applications.ts";
 import {
   artifactParameter,
-  catalogConfigurationContent,
+  catalogPipelineConfiguration,
+  type CatalogConfigurationValues,
   chartImageParameters,
   kustomizeImageParameters,
   splitUpstreamValues,
@@ -235,7 +236,7 @@ function kubernetesRevisions(
   environmentId: string,
 ): {
   definition: RecipeDefinition;
-  configuration: ReturnType<typeof catalogConfigurationContent>;
+  configuration: CatalogConfigurationValues;
 } {
   const serviceId = environmentService(environmentId);
   const name = ENVIRONMENT_APPLICATIONS[environmentId] ?? serviceId;
@@ -248,7 +249,11 @@ function kubernetesRevisions(
     manifest,
     serviceId,
   );
-  const pipeline = registration?.pipeline;
+  const { configuration, pipeline } = catalogPipelineConfiguration(
+    environmentId,
+    registration,
+    values,
+  );
   // A v1 parameter the rendered values do not carry (minecraft-tsmc's
   // `image.tag`) is Delivery-bound already; one the chart binds differently
   // is a broken contract.
@@ -266,11 +271,6 @@ function kubernetesRevisions(
   const main = withOracleAndLock(
     environmentId,
     applicationRecipe({ manifest, pipeline, parameters }),
-  );
-  const configuration = catalogConfigurationContent(
-    environmentId,
-    registration?.environment.configuration,
-    values,
   );
   const companion = COMPANION_APPLICATIONS.find(
     (candidate: CompanionApplication) => candidate === name,
@@ -348,7 +348,7 @@ function environmentRevisions(
   serviceComponents: readonly { name: string }[],
 ): {
   definition: RecipeDefinition;
-  configuration: ReturnType<typeof catalogConfigurationContent>;
+  configuration: CatalogConfigurationValues;
 } {
   const fixed = CHANNEL_RECIPES[environmentId] ?? NODE_RECIPES[environmentId];
   if (fixed !== undefined)
@@ -395,7 +395,7 @@ function tofuRevisions(
   environmentId: string,
 ): {
   definition: RecipeDefinition;
-  configuration: ReturnType<typeof catalogConfigurationContent>;
+  configuration: CatalogConfigurationValues;
 } {
   const stack = TofuStackSchema.parse(
     environmentService(environmentId).slice("tofu-".length),

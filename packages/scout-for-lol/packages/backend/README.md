@@ -126,6 +126,12 @@ settlement without sending the DM again. Enable the stage credential only
 after the Support history, restriction and deletion paths are serving that
 stage and the legacy reply queue has been reconciled.
 
+`src/database/support-inbox-schema.json` records the inbox schema epoch this
+backend supports. The Scout site publisher reads it from the selected image's
+exact source revision before producing a retirement archive. Delivery checks
+the archive's backend digest and forward-only configuration before admitting
+the release.
+
 Screenshots accept PNG/JPEG/WebP up to 10 MiB, five per message. Web uploads
 reserve a private object key before I/O; bot attachments archive only allowlisted
 Discord CDN URLs, with no redirects and bounded byte counts. Successful copies

@@ -1,9 +1,16 @@
 import { App } from "cdk8s";
 import { beforeAll, expect, test, vi } from "vitest";
 import type * as ReleaseConfiguration from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
+import { PipelineDefinitionSchema } from "@shepherdjerred/delivery/contract";
+import {
+  SCOUT_SUPPORT_INBOX_EPOCH,
+  SCOUT_SUPPORT_INBOX_EPOCH_KEY,
+  SCOUT_SUPPORT_INBOX_EPOCH_POINTER,
+} from "@shepherdjerred/ops-model/static-release-targets.ts";
 import { setupCharts } from "@shepherdjerred/homelab/cdk8s/src/setup-charts.ts";
 import { walkStrings } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-applications.ts";
 import {
+  catalogPipelineConfiguration,
   chartImageParameters,
   kustomizeImageParameters,
 } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-values.ts";
@@ -79,4 +86,42 @@ test("cloudflare-operator runs the controller image of the release its source sy
   const [tag] = versions["docker.io/adyanth/cloudflare-operator"].split("@");
   const [release] = versions["adyanth/cloudflare-operator"].split("@");
   expect(`v${String(tag)}`).toBe(release);
+});
+
+test("Scout's inbox epoch binds the compatible archive to the existing beta bucket", async () => {
+  const pipeline = PipelineDefinitionSchema.parse(
+    await Bun.file(
+      new URL(
+        "../../../../../delivery/registrations/specialized/scout-beta/pipeline.json",
+        import.meta.url,
+      ),
+    ).json(),
+  );
+  const inactive = catalogPipelineConfiguration(
+    "scout-for-lol/beta",
+    { pipeline, environment: { configuration: {} } },
+    {},
+  );
+  expect(inactive.pipeline).toBe(pipeline);
+  const active = catalogPipelineConfiguration(
+    "scout-for-lol/beta",
+    {
+      pipeline,
+      environment: {
+        configuration: {
+          [SCOUT_SUPPORT_INBOX_EPOCH_KEY]: SCOUT_SUPPORT_INBOX_EPOCH,
+        },
+      },
+    },
+    {},
+  );
+  expect(active.configuration.forwardOnly).toEqual([
+    SCOUT_SUPPORT_INBOX_EPOCH_POINTER,
+  ]);
+  expect(active.pipeline).toMatchObject({
+    scoutSite: {
+      bucket: "scout-frontend-beta",
+      archiveComponent: "archive:scout-frontend-beta-support-inbox-v1",
+    },
+  });
 });
