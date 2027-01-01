@@ -2829,6 +2829,13 @@ on they assume the crawl's upper bound (target x limit). That bound overshoots
 while the crawl is idle: an application-pod backfill burst can then pass its
 0.6 share, up to the 0.90 total cap, never into realtime's band.
 
+With several requests in flight, Riot's answers overtake each other, so a lower
+count is not always a new window. An answer sent before the last count was
+learned is checked (`rate-budget-window.ts`): just below the known count it is
+late, and the higher count and every class's share stand; below half of it, it
+opens a new window. An old window's last answer arriving in the new one is
+ignored.
+
 After a restart no ledger knows the windows yet. Tracked classes probe with one
 request each and never wait on a crawl probe; the crawl probes with one request
 only while nothing else is in flight, so the first responses are a tracked

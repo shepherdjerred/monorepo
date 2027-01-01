@@ -261,6 +261,8 @@ export type Send = {
 export class Pod {
   readonly ledger: RiotBudgetLedger;
   readonly sends: Send[] = [];
+  /** How long the next answer takes; vary it and answers overtake each other. */
+  latencyMs = (): number => LATENCY_MS;
 
   constructor(
     private readonly sim: Simulation,
@@ -285,22 +287,19 @@ export class Pod {
       return decision.waitMs;
     }
     const sentAt = this.sim.now;
+    const latencyMs = this.latencyMs();
     let response: RiotResponse | undefined;
-    this.sim.at(sentAt + LATENCY_MS / 2, () => {
+    this.sim.at(sentAt + latencyMs / 2, () => {
       response = this.riot.handle(this.name, method, this.sim.now);
     });
-    this.sim.at(sentAt + LATENCY_MS, () => {
+    this.sim.at(sentAt + latencyMs, () => {
       if (response === undefined) {
         throw new Error("response event ran before the request event");
       }
-      this.ledger.observe(ROUTE, method, response.headers, priority);
+      const { headers } = response;
+      this.ledger.observe(ROUTE, method, headers, { priority, sentAt });
       if (response.status === 429) {
-        this.ledger.recordRateLimited(
-          ROUTE,
-          method,
-          response.headers,
-          priority,
-        );
+        this.ledger.recordRateLimited(ROUTE, method, headers, priority);
       }
       this.sends.push({
         at: sentAt,
@@ -471,9 +470,8 @@ export function simulateCrawlTarget(
   }
   sim.runUntil(endMs);
 
-  const sends = [...worker.sends, ...app.sends].filter(
-    (send) => send.status === 200,
-  );
+  const all = [...worker.sends, ...app.sends];
+  const sends = all.filter((send) => send.status === 200);
   const perWindow = (seconds: number) => {
     const windows = Math.floor(endMs / (seconds * 1000));
     const counts = {
@@ -494,7 +492,6 @@ export function simulateCrawlTarget(
     return counts;
   };
 
-  const all = [...worker.sends, ...app.sends];
   const firstAt = Math.min(...all.map((send) => send.respondedAt));
   return {
     target: scenario.target,

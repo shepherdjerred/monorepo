@@ -28,6 +28,11 @@ import {
   parseMethodRateLimitWindows,
   parseRateLimitType,
 } from "./rate-limit-headers.ts";
+import {
+  takeAnswer,
+  type WindowAnswer,
+  type WindowState,
+} from "./rate-budget-window.ts";
 
 export type RiotPriority = "realtime" | "interactive" | "backfill" | "crawl";
 
@@ -82,18 +87,7 @@ export type AdmitResult =
   | { ok: true }
   | { ok: false; waitMs: number; reason: AdmitReason };
 
-type WindowState = {
-  limit: number;
-  count: number;
-  /** Responses to this ledger's crawl requests counted in this window. */
-  crawlCount: number;
-  /**
-   * Latest instant the window can still be running. Riot windows start at an
-   * unseen first request, so this is estimated from the first observation of
-   * the window and is never earlier than the true reset.
-   */
-  resetAt: number;
-};
+type SentRequest = { priority: RiotPriority; sentAt: number };
 
 type Scope = {
   windows: Map<number, WindowState>;
@@ -233,22 +227,23 @@ export class RiotBudgetLedger {
   /**
    * Records a response's usage headers (success or 429) and releases the
    * request's reservation. Counts are key-wide, so they include other pods.
+   * `sentAt` tells an answer that was overtaken from one of a new window.
    */
   observe(
     route: string,
     method: string,
     headers: Headers,
-    priority: RiotPriority,
+    sent: SentRequest,
   ): void {
-    const now = this.clock();
+    const request = { ...sent, now: this.clock() };
     const routeScope = this.scope(routeKey(route));
     const methodScope = this.scope(methodKey(route, method));
     const windows = {
       app: parseAppRateLimitWindows(headers),
       method: parseMethodRateLimitWindows(headers),
     };
-    this.learn(routeScope, windows.app, { now, priority, required: true });
-    this.learn(methodScope, windows.method, { now, priority, required: false });
+    this.learn(routeScope, windows.app, { ...request, required: true });
+    this.learn(methodScope, windows.method, { ...request, required: false });
   }
 
   /**
@@ -341,35 +336,26 @@ export class RiotBudgetLedger {
 
   private learn(
     scope: Scope,
-    windows: { windowSeconds: number; count: number; limit: number }[],
-    context: { now: number; priority: RiotPriority; required: boolean },
+    windows: WindowAnswer[],
+    request: SentRequest & { now: number; required: boolean },
   ): void {
-    release(scope, context.priority);
+    release(scope, request.priority);
     // An app-scope response without usage headers (an upstream error, say)
     // teaches nothing: keep the scope unlearned so the single-probe rule still
     // holds. A method scope without windows simply has no method limit.
-    if (context.required && windows.length === 0) {
+    if (request.required && windows.length === 0) {
       return;
     }
-    const { now } = context;
-    scope.observedAt = now;
+    scope.observedAt = request.now;
     scope.needsProbe = false;
     scope.crawlNeedsProbe = false;
-    const crawlResponse = context.priority === "crawl" ? 1 : 0;
+    const byCrawl = request.priority === "crawl";
     for (const window of windows) {
       const previous = scope.windows.get(window.windowSeconds);
-      const sameWindow =
-        previous !== undefined &&
-        now < previous.resetAt &&
-        window.count >= previous.count;
-      scope.windows.set(window.windowSeconds, {
-        limit: window.limit,
-        count: window.count,
-        crawlCount: (sameWindow ? previous.crawlCount : 0) + crawlResponse,
-        resetAt: sameWindow
-          ? previous.resetAt
-          : now + window.windowSeconds * 1000,
-      });
+      scope.windows.set(
+        window.windowSeconds,
+        takeAnswer(previous, window, { ...request, byCrawl }),
+      );
     }
   }
 

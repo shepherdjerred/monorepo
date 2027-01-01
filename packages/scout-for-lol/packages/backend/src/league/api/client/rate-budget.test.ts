@@ -57,6 +57,9 @@ function pod(crawl: Partial<RiotCrawlBudget> = {}) {
   };
 }
 
+/** A request answered at once: these tests are not about late answers. */
+const atOnce = (priority: RiotPriority) => ({ priority, sentAt: Infinity });
+
 /** Sends one request of `priority` if admitted; returns whether it was. */
 function send(
   ledger: RiotBudgetLedger,
@@ -66,7 +69,7 @@ function send(
   const decision = ledger.admit({ route: ROUTE, method: METHOD, priority });
   if (!decision.ok) return false;
   riot.count += 1;
-  ledger.observe(ROUTE, METHOD, riot.headers(), priority);
+  ledger.observe(ROUTE, METHOD, riot.headers(), atOnce(priority));
   return true;
 }
 
@@ -84,7 +87,7 @@ function saturate(
 /** Teaches a ledger the key-wide count without counting a request of its own. */
 function learn(ledger: RiotBudgetLedger, riot: Riot): void {
   ledger.reserve(ROUTE, METHOD, "realtime");
-  ledger.observe(ROUTE, METHOD, riot.headers(), "realtime");
+  ledger.observe(ROUTE, METHOD, riot.headers(), atOnce("realtime"));
 }
 
 describe("RiotBudgetLedger cap ordering", () => {
@@ -309,7 +312,7 @@ describe("RiotBudgetLedger crawl 429 back-off", () => {
     expect(
       ledger.admit({ route: ROUTE, method: METHOD, priority: "crawl" }).ok,
     ).toBe(true);
-    ledger.observe(ROUTE, METHOD, limited(riot, "3"), "crawl");
+    ledger.observe(ROUTE, METHOD, limited(riot, "3"), atOnce("crawl"));
     ledger.recordRateLimited(ROUTE, METHOD, limited(riot, "3"), "crawl");
 
     expect(
@@ -329,7 +332,7 @@ describe("RiotBudgetLedger crawl 429 back-off", () => {
     const { ledger, advance } = pod();
     send(ledger, riot, "crawl");
     ledger.admit({ route: ROUTE, method: METHOD, priority: "crawl" });
-    ledger.observe(ROUTE, METHOD, limited(riot, "1"), "crawl");
+    ledger.observe(ROUTE, METHOD, limited(riot, "1"), atOnce("crawl"));
     ledger.recordRateLimited(ROUTE, METHOD, limited(riot, "1"), "crawl");
     advance(1000);
 
