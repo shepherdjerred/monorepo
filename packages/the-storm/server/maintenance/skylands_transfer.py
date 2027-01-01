@@ -91,7 +91,7 @@ def validate_payload(payload: Path) -> dict[str, str]:
             or name.startswith((f"{dimension_prefix}/", "world/data/", "world/datapacks/"))
         ):
             raise ValueError("Transfer contains data outside Skylands and its parent metadata")
-    if identity(payload / MARKER) != {"world": "skylands", "seed": 1731, "format": "layered-v1"}:
+    if identity(payload / MARKER) != {"world": "skylands", "seed": 1731, "format": "layered-v1", "reset": 0}:
         raise ValueError("Unexpected Skylands generation identity")
     if not any(name.startswith(f"{dimension_prefix}/region/") and name.endswith(".mca") for name in manifest):
         raise ValueError("Transfer contains no saved region files")
