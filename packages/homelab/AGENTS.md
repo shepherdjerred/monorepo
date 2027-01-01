@@ -92,6 +92,7 @@ bun run lint
 bun run --cwd src/cdk8s check:1password
 bun run check:kubeconform
 bun run check:kube-linter
+bun run check:trivy-misconfig
 ```
 
 Some checks need network schemas or authorized local credentials. State those

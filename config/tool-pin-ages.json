@@ -246,6 +246,12 @@
       "adopted": "2027-01-01T08:11:22.578Z",
       "source": "https://github.com/stackrox/kube-linter/releases/tag/v0.8.3"
     },
+    "trivy": {
+      "version": "0.77.0",
+      "released": "2026-12-01T10:54:41.000Z",
+      "adopted": "2027-01-01T18:43:08.010Z",
+      "source": "https://github.com/aquasecurity/trivy/releases/tag/v0.77.0"
+    },
     "aqua:prometheus/prometheus": {
       "version": "3.17.0",
       "released": "2026-12-11T09:08:54.000Z",

@@ -9,7 +9,7 @@ import {
 import { ApiToken } from "#generated/providers/cloudflare/api-token/index.ts";
 import { CloudflareProvider } from "#generated/providers/cloudflare/provider/index.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
-import { HomelabStack } from "#src/homelab-stack.ts";
+import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
 
 /**
  * The 1Password fields of an R2 S3 credential, by handoff unit suffix.
@@ -34,7 +34,11 @@ export class CloudflareTokensStack extends HomelabStack {
   constructor(scope: Construct) {
     super(scope, "cloudflare-tokens", {
       requiredVersion: ">= 1.11.0",
-      providerConstraints: { cloudflare: "~> 5.29.0" },
+      providerConstraints: {
+        cloudflare: pinnedProviderVersion(
+          "registry.opentofu.org/cloudflare/cloudflare",
+        ),
+      },
     });
     encryptStateAndPlans(this, {
       description:

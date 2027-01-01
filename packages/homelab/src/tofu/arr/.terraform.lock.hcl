@@ -3,7 +3,7 @@
 
 provider "registry.opentofu.org/devopsarr/prowlarr" {
   version     = "3.2.2"
-  constraints = "~> 3.0"
+  constraints = "3.2.2"
   hashes = [
     "h1:+/HKqrqa/KlvzcBDeISNqzhfA8hqUBc3dIgtVeg+45k=",
     "h1:5PPehEoLnuIUnWN6m/z/oMPB4Ord6iDmMYzFFHTZHzY=",
@@ -37,7 +37,7 @@ provider "registry.opentofu.org/devopsarr/prowlarr" {
 
 provider "registry.opentofu.org/devopsarr/radarr" {
   version     = "2.6.0"
-  constraints = "~> 2.0"
+  constraints = "2.6.0"
   hashes = [
     "h1:15uLjkW1hHqLXqCCcIR9DuTG0/5zF5kW1XWndHkQUYo=",
     "h1:6toooQHQqoSmZ8hfiJcLZ0rXN14Hw07Tc0k5by8C+/E=",
@@ -71,7 +71,7 @@ provider "registry.opentofu.org/devopsarr/radarr" {
 
 provider "registry.opentofu.org/devopsarr/sonarr" {
   version     = "3.6.0"
-  constraints = "~> 3.0"
+  constraints = "3.6.0"
   hashes = [
     "h1:/QtV75NuzmzqiaL73vmJoThEnA33h+8bVQdI8N/3kOU=",
     "h1:0SOcrzxRIdZ3XRACAVT6l2ekyoTgmqaH5wPoFQW1+OA=",

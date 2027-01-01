@@ -85,6 +85,9 @@ kubeconform = "0.8.0"
 # Kubernetes security & best-practice linting of the cdk8s synth output
 # (packages/homelab check:kube-linter).
 kube-linter = "0.8.3"
+# IaC/Kubernetes/Dockerfile misconfiguration scanning of synthesized manifests
+# and homelab Dockerfiles (packages/homelab check:trivy-misconfig).
+trivy = "0.77.0"
 # Execute monitoring-rule regression cases with Prometheus's real evaluator.
 "aqua:prometheus/prometheus" = "3.17.0"
 argocd = "3.6.7"

@@ -206,9 +206,9 @@ test("arr reaches its providers over the tailnet and keeps its lock constraints"
   expect(terraform).toMatchObject({
     required_version: ">= 1.6.0",
     required_providers: {
-      radarr: { source: "devopsarr/radarr", version: "~> 2.0" },
-      sonarr: { source: "devopsarr/sonarr", version: "~> 3.0" },
-      prowlarr: { source: "devopsarr/prowlarr", version: "~> 3.0" },
+      radarr: { source: "devopsarr/radarr", version: "2.6.0" },
+      sonarr: { source: "devopsarr/sonarr", version: "3.6.0" },
+      prowlarr: { source: "devopsarr/prowlarr", version: "3.2.2" },
     },
   });
   expect(terraform.encryption).toBeUndefined();

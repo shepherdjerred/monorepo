@@ -210,8 +210,8 @@ describe("google", () => {
     const { terraform } = google();
     expect(terraform.required_version).toBe(">= 1.9.0");
     expect(terraform.required_providers).toEqual({
-      google: { source: "hashicorp/google", version: "~> 8.4" },
-      onepassword: { source: "1password/onepassword", version: "~> 3.0" },
+      google: { source: "hashicorp/google", version: "8.12.0" },
+      onepassword: { source: "1password/onepassword", version: "3.4.1" },
     });
     expect(terraform.encryption).toMatchObject({
       key_provider: { pbkdf2: { state: {} } },

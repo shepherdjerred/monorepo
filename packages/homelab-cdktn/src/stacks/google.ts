@@ -16,7 +16,14 @@ import { ServiceAccount } from "#generated/providers/google/service-account/inde
 import { ServiceAccountKey } from "#generated/providers/google/service-account-key/index.ts";
 import { OnepasswordProvider } from "#generated/providers/onepassword/provider/index.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
-import { HomelabStack } from "#src/homelab-stack.ts";
+import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
+
+const GOOGLE_PROVIDER_CONSTRAINTS = {
+  google: pinnedProviderVersion("registry.opentofu.org/hashicorp/google"),
+  onepassword: pinnedProviderVersion(
+    "registry.opentofu.org/1password/onepassword",
+  ),
+} as const;
 import { onePasswordWrite } from "#src/onepassword.ts";
 import { retire } from "#src/state-migrations.ts";
 import { createGoogleBillingExport } from "./google/billing-export.ts";
@@ -108,7 +115,7 @@ export class GoogleStack extends HomelabStack {
   constructor(scope: Construct) {
     super(scope, "google", {
       requiredVersion: ">= 1.9.0",
-      providerConstraints: { google: "~> 8.4", onepassword: "~> 3.0" },
+      providerConstraints: GOOGLE_PROVIDER_CONSTRAINTS,
     });
     encryptStateAndPlans(this, {
       description:

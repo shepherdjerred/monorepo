@@ -44,6 +44,7 @@
     "lint:helm": "bun scripts/helm/lint-helm.ts",
     "check:kubeconform": "bun scripts/check-kubeconform.ts",
     "check:kube-linter": "bun scripts/check-kube-linter.ts",
+    "check:trivy-misconfig": "bun ../../scripts/checks/iac/check-trivy-misconfig.ts",
     "check:docker-images": "bun scripts/check-docker-images.ts",
     "docker:build:caddy-s3proxy": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/caddy-s3proxy:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --load -t caddy-s3proxy:dev images/caddy-s3proxy",
     "docker:build:redlib": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/redlib:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --load -t redlib:dev images/redlib",

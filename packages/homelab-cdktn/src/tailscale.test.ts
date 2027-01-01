@@ -86,7 +86,7 @@ test("tailscale synthesizes a valid JSON policy resource and keeps its lock cons
   expect(terraform).toMatchObject({
     required_version: ">= 1.6.0",
     required_providers: {
-      tailscale: { source: "tailscale/tailscale", version: "~> 0.17" },
+      tailscale: { source: "tailscale/tailscale", version: "0.30.0" },
     },
   });
   expect(terraform.encryption).toBeUndefined();

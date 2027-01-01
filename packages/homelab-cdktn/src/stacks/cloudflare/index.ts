@@ -5,7 +5,7 @@ import { publicHostnameOfService } from "homelab/src/platform-model.ts";
 import { CloudflareProvider } from "#generated/providers/cloudflare/provider/index.ts";
 import { Ruleset } from "#generated/providers/cloudflare/ruleset/index.ts";
 import { HttpProvider } from "#generated/providers/http/provider/index.ts";
-import { HomelabStack } from "#src/homelab-stack.ts";
+import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
 import { domainBaseline } from "#src/stacks/cloudflare/baseline.ts";
 import { bskFeedbackRateLimit } from "#src/stacks/cloudflare/bsk-feedback.ts";
 import { buckets } from "#src/stacks/cloudflare/buckets.ts";
@@ -40,7 +40,12 @@ export class CloudflareStack extends HomelabStack {
   constructor(scope: Construct) {
     super(scope, "cloudflare", {
       requiredVersion: ">= 1.10.0",
-      providerConstraints: { cloudflare: "~> 5.29.0", http: "~> 3.5" },
+      providerConstraints: {
+        cloudflare: pinnedProviderVersion(
+          "registry.opentofu.org/cloudflare/cloudflare",
+        ),
+        http: pinnedProviderVersion("registry.opentofu.org/hashicorp/http"),
+      },
     });
 
     const accountId = new TerraformVariable(this, "cloudflare_account_id", {

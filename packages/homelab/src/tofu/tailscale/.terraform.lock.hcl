@@ -3,7 +3,7 @@
 
 provider "registry.opentofu.org/tailscale/tailscale" {
   version     = "0.30.0"
-  constraints = "~> 0.17"
+  constraints = "0.30.0"
   hashes = [
     "h1:0KDVeo1C27rzLL7q4lKB+I12k7h6wQ9VPJnigejIsCE=",
     "h1:1gGbEpL0AbI/WOZ/3tODqH6emy56Nz8eBXdpmLDoKdY=",

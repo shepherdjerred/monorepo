@@ -342,7 +342,7 @@ describe("seaweedfs", () => {
     expect(terraform.encryption).toBeUndefined();
     // The lock file records this constraint; a different one rewrites it.
     expect(terraform.required_providers).toEqual({
-      aws: { source: "hashicorp/aws", version: "~> 6.55" },
+      aws: { source: "hashicorp/aws", version: "6.74.0" },
     });
     expect(terraform).toMatchObject({
       required_version: ">= 1.6.0",

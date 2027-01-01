@@ -107,7 +107,9 @@ export class BackblazeStack extends HomelabStack {
       requiredVersion: ">= 1.11.0",
       providerConstraints: {
         b2: pinnedProviderVersion("registry.opentofu.org/backblaze/b2"),
-        onepassword: "~> 3.0",
+        onepassword: pinnedProviderVersion(
+          "registry.opentofu.org/1password/onepassword",
+        ),
       },
     });
     encryptStateAndPlans(this, {

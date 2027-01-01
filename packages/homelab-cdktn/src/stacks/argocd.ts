@@ -3,7 +3,7 @@ import { TerraformOutput, TerraformVariable } from "cdktn";
 import { AccountToken } from "#generated/providers/argocd/account-token/index.ts";
 import { ArgocdProvider } from "#generated/providers/argocd/provider/index.ts";
 import { OnepasswordProvider } from "#generated/providers/onepassword/provider/index.ts";
-import { HomelabStack } from "#src/homelab-stack.ts";
+import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
 import { onePasswordWrite } from "#src/onepassword.ts";
 
 type AccountTokenHandoff = {
@@ -113,7 +113,14 @@ export class ArgocdStack extends HomelabStack {
   constructor(scope: Construct) {
     super(scope, "argocd", {
       requiredVersion: ">= 1.6.0",
-      providerConstraints: { argocd: "~> 7.0", onepassword: "~> 3.0" },
+      providerConstraints: {
+        argocd: pinnedProviderVersion(
+          "registry.opentofu.org/argoproj-labs/argocd",
+        ),
+        onepassword: pinnedProviderVersion(
+          "registry.opentofu.org/1password/onepassword",
+        ),
+      },
     });
 
     const authToken = new TerraformVariable(this, "argocd_auth_token", {

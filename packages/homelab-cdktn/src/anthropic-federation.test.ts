@@ -126,7 +126,7 @@ describe("anthropic-federation", () => {
         source: "registry.terraform.io/ippontech/anthropic",
         version: "1.96.0",
       },
-      onepassword: { source: "1password/onepassword", version: "~> 3.0" },
+      onepassword: { source: "1password/onepassword", version: "3.4.1" },
     });
     expect(terraform.encryption).toMatchObject({
       state: { method: "method.aes_gcm.encrypted", enforced: true },

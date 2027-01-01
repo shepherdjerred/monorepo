@@ -2,7 +2,7 @@ import type { Construct } from "constructs";
 import { Fn, TerraformLocal, TerraformVariable, Token } from "cdktn";
 import { Acl } from "#generated/providers/tailscale/acl/index.ts";
 import { TailscaleProvider } from "#generated/providers/tailscale/provider/index.ts";
-import { HomelabStack } from "#src/homelab-stack.ts";
+import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
 import { TAILNET_POLICY } from "#src/stacks/tailscale-policy.ts";
 
 /**
@@ -18,7 +18,11 @@ export class TailscaleStack extends HomelabStack {
   constructor(scope: Construct) {
     super(scope, "tailscale", {
       requiredVersion: ">= 1.6.0",
-      providerConstraints: { tailscale: "~> 0.17" },
+      providerConstraints: {
+        tailscale: pinnedProviderVersion(
+          "registry.opentofu.org/tailscale/tailscale",
+        ),
+      },
     });
 
     const tailnet = new TerraformVariable(this, "tailscale_tailnet", {

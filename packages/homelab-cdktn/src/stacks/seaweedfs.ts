@@ -11,6 +11,7 @@ import { AwsProvider } from "#generated/providers/aws/provider/index.ts";
 import { S3Bucket } from "#generated/providers/aws/s3-bucket/index.ts";
 import {
   HomelabStack,
+  pinnedProviderVersion,
   STATE_BUCKET,
   STATE_ENDPOINT,
 } from "#src/homelab-stack.ts";
@@ -69,7 +70,9 @@ export class SeaweedfsStack extends HomelabStack {
   constructor(scope: Construct) {
     super(scope, "seaweedfs", {
       requiredVersion: ">= 1.6.0",
-      providerConstraints: { aws: "~> 6.55" },
+      providerConstraints: {
+        aws: pinnedProviderVersion("registry.opentofu.org/hashicorp/aws"),
+      },
     });
 
     const accessKeyId = new TerraformVariable(this, "seaweedfs_access_key_id", {

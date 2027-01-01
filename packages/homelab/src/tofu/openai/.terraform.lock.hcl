@@ -3,7 +3,7 @@
 
 provider "registry.opentofu.org/jianyuan/openai" {
   version     = "0.7.1"
-  constraints = "~> 0.7"
+  constraints = "0.7.1"
   hashes = [
     "h1:7zZWxUoFpgTDxFoP6F7Iii/uZ58If5LYbkZeO5riveU=",
     "h1:GyJp/Mxe/u4w1nZJrWXo05i//qcXrw8uJQvOuj3g1Dg=",
@@ -37,7 +37,7 @@ provider "registry.opentofu.org/jianyuan/openai" {
 
 provider "registry.opentofu.org/openai/openai" {
   version     = "1.10.0"
-  constraints = "~> 1.1"
+  constraints = "1.10.0"
   hashes = [
     "h1:52nI3VOepVSR3AcTD7BQPWuObQTzw/DjJE0DELSygjo=",
     "h1:5F9bzvkm7nN8lUk6MxNUTafIF7WJBevSTkrOqc+JySg=",

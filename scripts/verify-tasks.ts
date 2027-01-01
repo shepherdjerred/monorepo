@@ -78,6 +78,7 @@ export const VERIFY_TASKS = [
   "lint:helm",
   "check:kubeconform",
   "check:kube-linter",
+  "check:trivy-misconfig",
   "check:1password",
   "check:ios-native-deps",
   "lint:swift",

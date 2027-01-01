@@ -218,7 +218,7 @@ test("backblaze encrypts state and plans and keeps its lock constraints", () => 
   // The lock file records these constraints; a different one rewrites it.
   expect(terraform.required_providers).toEqual({
     b2: { source: "backblaze/b2", version: "0.14.1" },
-    onepassword: { source: "1password/onepassword", version: "~> 3.0" },
+    onepassword: { source: "1password/onepassword", version: "3.4.1" },
   });
   expect(terraform.required_version).toBe(">= 1.11.0");
   expect(rest).not.toHaveProperty("import");
