@@ -12,6 +12,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatShortDay } from "@shepherdjerred/storm-stats/next/players/format.ts";
 import { FactsPanel, ProfileRead, ProfileTable } from "./parts.tsx";
+import { Rivals } from "./rivals.tsx";
 
 type Fight = PlayerPageFighting["combat"]["recentCombat"][number];
 
@@ -37,9 +38,13 @@ function fight(row: Fight, nowIso: string) {
 }
 
 function Fighting({
+  uuid,
   combat,
   nowIso,
-}: PlayerPageFighting & { readonly nowIso: string }) {
+}: PlayerPageFighting & {
+  readonly uuid: string;
+  readonly nowIso: string;
+}) {
   return (
     <>
       <FactsPanel
@@ -54,6 +59,7 @@ function Fighting({
           ["Toughest mob level", formatInt(combat.highestMobLevelSlain)],
         ]}
       />
+      <Rivals uuid={uuid} />
       {combat.favoriteWeapons.length === 0 ? null : (
         <Panel variant="minor" title="Favourite weapons">
           <BarList
@@ -89,7 +95,7 @@ export function FightingSection({
       schema={PlayerPageFightingSchema}
       label="Loading fights"
     >
-      {(data) => <Fighting {...data} nowIso={nowIso} />}
+      {(data) => <Fighting {...data} uuid={uuid} nowIso={nowIso} />}
     </ProfileRead>
   );
 }

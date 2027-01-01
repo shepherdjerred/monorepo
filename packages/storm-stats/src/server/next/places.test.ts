@@ -29,6 +29,16 @@ import { NEXT_READS } from "./reads.ts";
 const NOW = new Date("2026-12-20T20:00:00.000Z");
 const store = StormStatsStore.open(":memory:");
 seedDemoData(store, NOW);
+// The demo has nobody sharing who they play with: turn it on for everyone and
+// have two of them fight, so that read has something to check.
+store.read((db) => {
+  db.run("INSERT INTO shared_play_optins SELECT uuid FROM players");
+  db.run(`INSERT INTO rwf_kills (match_id, sequence, occurred_at, killer_kind,
+      killer_uuid, victim_uuid, cause)
+    SELECT a.uuid || b.uuid, 0, '2026-12-18T20:00:00.000Z', 'player',
+      a.uuid, b.uuid, 'sword'
+    FROM players AS a JOIN players AS b ON a.uuid <> b.uuid`);
+});
 afterAll(() => {
   store.close();
 });
