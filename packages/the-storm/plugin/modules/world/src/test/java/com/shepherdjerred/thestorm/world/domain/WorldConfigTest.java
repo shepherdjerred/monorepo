@@ -38,7 +38,10 @@ final class WorldConfigTest {
     assertThat(config.worlds())
         .extracting(WorldSpec::preset)
         .containsExactly("normal", "normal", "normal", "skylands");
-    assertThat(config.worlds()).allMatch(WorldSpec::rtp);
+    assertThat(config.worlds())
+        .filteredOn(WorldSpec::rtp)
+        .extracting(WorldSpec::name)
+        .containsExactly("frontier", "world", "map2");
     assertThat(config.worlds().getFirst().name())
         .as("frontier is the default random-teleport landing")
         .isEqualTo("frontier");

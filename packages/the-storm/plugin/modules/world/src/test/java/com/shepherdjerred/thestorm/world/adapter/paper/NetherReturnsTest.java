@@ -5,13 +5,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.world.ArenaSessions;
+import com.shepherdjerred.thestorm.core.world.WorldEntry;
 import com.shepherdjerred.thestorm.world.app.ListedWorlds;
 import com.shepherdjerred.thestorm.world.app.WildWorld;
 import io.papermc.paper.event.entity.EntityPortalReadyEvent;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Axis;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -45,6 +48,7 @@ final class NetherReturnsTest {
   private WorldTime time;
   private Player player;
   private ListedWorlds worlds;
+  private final WorldEntry entry = new WorldEntry();
 
   @BeforeEach
   void setUp() {
@@ -92,7 +96,7 @@ final class NetherReturnsTest {
 
   /** A fresh listener reads the player's persistent state on every attempt. */
   private NetherReturns returns() {
-    return new NetherReturns(worlds, time);
+    return new NetherReturns(worlds, time, entry);
   }
 
   private World exitWorld(Entity through) {
@@ -252,7 +256,17 @@ final class NetherReturnsTest {
     changeWorld(player, frontier);
     changeWorld(player, nether);
     var exit = new EntityPortalReadyEvent(player, overworld, PortalType.NETHER);
-    new NetherReturns(new ListedWorlds(List.of(spec(overworld))), time).onPortalReady(exit);
+    new NetherReturns(new ListedWorlds(List.of(spec(overworld))), time, entry).onPortalReady(exit);
     assertThat(exit.isCancelled()).isTrue();
+  }
+
+  @Test
+  void returnsToTheMainWorldWhenTheOriginNoLongerAdmitsThePlayer() {
+    changeWorld(player, frontier);
+    changeWorld(player, nether);
+    entry.restrict(
+        frontier.getName(),
+        name -> Optional.of(new WorldEntry.Refusal(Component.text("closed"), true)));
+    assertThat(exitWorld(player)).isEqualTo(overworld);
   }
 }

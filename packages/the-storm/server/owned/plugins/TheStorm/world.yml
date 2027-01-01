@@ -56,7 +56,7 @@ merchant:
   arrivalRadius: 12
   visitMinutes: 20
   timeZone: America/Los_Angeles
-# Every survival world allows random teleport. The first entry is the default
+# Every survival world but Skylands allows random teleport; Skylands is entered at its hub. The first entry is the default
 # landing for /rtp, the arrival dialog and the starter compass: frontier is
 # where players spend most of their survival time.
 worlds:
@@ -71,4 +71,4 @@ worlds:
     rtp: true
   - name: skylands
     preset: skylands
-    rtp: true
+    rtp: false

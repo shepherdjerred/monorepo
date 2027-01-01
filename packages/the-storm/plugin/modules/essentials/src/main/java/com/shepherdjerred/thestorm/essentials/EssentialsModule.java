@@ -21,6 +21,7 @@ import com.shepherdjerred.thestorm.essentials.adapter.db.JooqWarpStore;
 import com.shepherdjerred.thestorm.essentials.adapter.files.FieldGuides;
 import com.shepherdjerred.thestorm.essentials.adapter.files.HistoricalHomeCatalog;
 import com.shepherdjerred.thestorm.essentials.adapter.files.SavedRespawn;
+import com.shepherdjerred.thestorm.essentials.adapter.paper.EntryGuard;
 import com.shepherdjerred.thestorm.essentials.adapter.paper.EssentialsPaper;
 import com.shepherdjerred.thestorm.essentials.app.AfkStatus;
 import com.shepherdjerred.thestorm.essentials.app.AfkTracker;
@@ -126,6 +127,7 @@ public final class EssentialsModule implements StormModule {
         .services()
         .provide(
             com.shepherdjerred.thestorm.essentials.app.RuntimeDestinations.class, destinations);
+    EntryGuard.install(context, guards, destinations);
     var warps = WarpDirectory.load(new JooqWarpStore(database));
     liveMap = startLiveMap(context, destinations, warps);
     logLoad(context, moderation.loaded(), "the moderation log");

@@ -83,7 +83,7 @@ survival:
     skylands: "Skylands"
   worlds_all:
     title: "Explorer"
-    description: "Visit all four survival worlds."
+    description: "Visit all three open survival worlds."
   creative_plot:
     title: "Room to create"
     description: "Claim a creative plot."

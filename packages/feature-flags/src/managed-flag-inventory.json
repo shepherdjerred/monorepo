@@ -3029,6 +3029,19 @@
       ]
     },
     {
+      "key": "the-storm-skylands-access",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-skylands-access",
+      "purpose": "JSON list of who may enter Skylands while it is rebuilt. Add a player name to admit them within seconds; open admits everyone and is the launch.",
+      "type": "variant",
+      "default": "{\"open\":false,\"players\":[]}",
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "runtimeManaged": true
+    },
+    {
       "key": "the-storm-stargates-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
@@ -4628,6 +4641,14 @@
           "key": "scout_support_central_intake_enabled",
           "type": "boolean",
           "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "the-storm-skylands-access",
+          "type": "variant",
+          "default": "{\"open\":false,\"players\":[\"XiguaJerred\"]}",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []

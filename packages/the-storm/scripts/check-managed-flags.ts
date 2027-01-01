@@ -24,6 +24,8 @@ type ManagedFlagGate = {
   readonly keyConstant?: string;
   /** Expected production inventory default; uncommissioned gates default off. */
   readonly expectedDefault?: boolean;
+  /** `variant` for a flag whose value is a string; its schema judges the value. */
+  readonly type?: "variant";
 };
 
 const rwf = `${REMOTE}/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote`;
@@ -31,6 +33,11 @@ const rwfbots = `${REMOTE}/sndbots/src/main/java/com/shepherdjerred/thestorm/snd
 const world = `${REMOTE}/world/src/main/java/com/shepherdjerred/thestorm/world/adapter/remote`;
 
 export const MANAGED_FLAG_GATES: readonly ManagedFlagGate[] = [
+  {
+    flagSource: "the-storm-skylands-access",
+    keyFile: `${REMOTE}/skylands/src/main/java/com/shepherdjerred/thestorm/skylands/adapter/remote/FlagsSkylandsAccess.java`,
+    type: "variant",
+  },
   {
     flagSource: "the-storm-skylands-launch",
     keyFile: `${REMOTE}/skytravel/src/main/java/com/shepherdjerred/thestorm/skytravel/adapter/paper/LaunchFlights.java`,
@@ -148,8 +155,9 @@ export function managedFlagViolations(
       gate.keyConstant ?? "FLAG_KEY",
     );
     if (
-      flag.type !== "boolean" ||
-      flag.default !== (gate.expectedDefault ?? false) ||
+      flag.type !== (gate.type ?? "boolean") ||
+      (gate.type === undefined &&
+        flag.default !== (gate.expectedDefault ?? false)) ||
       flag.key !== key ||
       flag.namespace !== STORM_CATALOG
     ) {

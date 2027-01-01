@@ -14,6 +14,9 @@ public final class Catalog {
   /** Worlds with a visit advancement. Everyone starts at Spawn, so arriving there earns nothing. */
   public static final List<String> WORLDS = List.of("frontier", "map2", "skylands");
 
+  /** The worlds "Explorer" asks for. Skylands is not one, because entry to it is earned. */
+  public static final List<String> OPEN_WORLDS = List.of("frontier", "map2");
+
   public static final String NAMESPACE = "thestorm";
 
   // Assigned before ALL. Class init calls build(), and build() reads these numerals.

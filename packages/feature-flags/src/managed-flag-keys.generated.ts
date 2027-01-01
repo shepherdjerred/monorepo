@@ -456,7 +456,9 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
 export type TheStormBooleanFlagKey =
   (typeof THE_STORM_BOOLEAN_FLAG_KEYS)[number];
 
-export const THE_STORM_VARIANT_FLAG_KEYS = [] as const;
+export const THE_STORM_VARIANT_FLAG_KEYS = [
+  "the-storm-skylands-access",
+] as const;
 
 export type TheStormVariantFlagKey =
   (typeof THE_STORM_VARIANT_FLAG_KEYS)[number];

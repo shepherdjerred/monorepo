@@ -224,7 +224,7 @@ public final class AdvancementFeeds implements Listener {
   private void visitWorld(Player player) {
     var here = player.getWorld().getName();
     if (Catalog.WORLDS.contains(here)) awarder.grant(player, List.of("a_survival/worlds/" + here));
-    for (var name : Catalog.WORLDS) {
+    for (var name : Catalog.OPEN_WORLDS) {
       var advancement =
           server.getAdvancement(new NamespacedKey("thestorm", "a_survival/worlds/" + name));
       if (advancement == null) throw new IllegalStateException("missing world milestone " + name);
