@@ -17,6 +17,7 @@ import {
   exec,
   hc,
   home,
+  notify,
   readTextFile,
   theme,
   shared,
@@ -27,6 +28,12 @@ import {
   checking,
 } from "herdr";
 import { readdir } from "fs/promises";
+import {
+  AWAKE_MODES,
+  awakeModeInfo,
+  changeAwakeMode,
+  readAwake,
+} from "./awake.js";
 import { divergence, usableRefs } from "./git.js";
 import {
   allAtLimit,
@@ -107,36 +114,6 @@ const STEP_LABEL = {
 };
 const JOB_ID_PATTERN = /^[\w-]{1,80}$/;
 const activeDir = () => `${home()}/.local/state/herdr-worktree/active`;
-const awakeDir = () => `${home()}/.local/state/herdr-caffeinate`;
-
-const AWAKE_MODES = [
-  {
-    id: null,
-    chip: "Off",
-    label: "Allow sleep",
-    detail: "Normal macOS sleep",
-    flags: null,
-  },
-  {
-    id: "ims",
-    chip: "Awake",
-    label: "Keep Mac awake",
-    detail: "System & disk awake; display may sleep",
-    flags: "-ims",
-  },
-  {
-    id: "dims",
-    chip: "Display",
-    label: "Keep Mac & display awake",
-    detail: "Prevents display, disk, and system sleep",
-    flags: "-dims",
-  },
-];
-
-function awakeModeInfo(id) {
-  return AWAKE_MODES.find((m) => m.id === id) ?? AWAKE_MODES[0];
-}
-
 function firstLine(text) {
   return String(text ?? "")
     .trim()
@@ -198,12 +175,11 @@ export default class Spaces extends View {
       this.menuHandle = cx.focus_handle();
       this.menuAt = -1;
       this.awakeBusy = false;
-      this.awakeMode = shared("herdr.awakeMode") ?? null;
       this.menuHandle.focus();
       if (!checking()) {
         cx.spawn(async (cx) => {
           try {
-            await this.readAwake();
+            await readAwake();
           } catch {}
           cx.notify();
         });
@@ -234,7 +210,6 @@ export default class Spaces extends View {
     this.jobs = [];
     this.retrying = new Map();
     this.confirmDismiss = null;
-    this.awakeMode = null;
     this.awakeBusy = false;
     this.folded = new Set(
       JSON.parse(localStorage.getItem("machines.folded") ?? "[]"),
@@ -344,9 +319,9 @@ export default class Spaces extends View {
       try {
         await Promise.all([this.loadJobs(), this.readLoad()]);
       } catch {}
-      if (this.caffeinateHere(null)) {
+      if (this.awakeHere(null)) {
         try {
-          await this.readAwake();
+          await readAwake();
         } catch {}
       }
       cx.notify();
@@ -576,7 +551,7 @@ export default class Spaces extends View {
     });
   }
 
-  caffeinateHere(m) {
+  awakeHere(m) {
     return (
       m == null &&
       window().platform === "macos" &&
@@ -584,77 +559,24 @@ export default class Spaces extends View {
     );
   }
 
-  // `ps -o comm=` / `args=` have to run in a shell: the trailing "=" is the
-  // header suppressor, and it has to reach ps intact.
-  async caffeinateInfo(pid) {
-    const [comm, args] = await Promise.all([
-      exec("sh", ["-c", 'ps -p "$0" -o comm=', String(pid)]),
-      exec("sh", ["-c", 'ps -p "$0" -o args=', String(pid)]),
-    ]);
-    return {
-      comm: comm.code === 0 ? comm.stdout.trim() : "",
-      args: args.code === 0 ? args.stdout.trim() : "",
-    };
-  }
-
-  async readAwake() {
-    const text = await readTextFile(`${awakeDir()}/pid`);
-    const pid = Number.parseInt(String(text ?? "").trim(), 10);
-    if (!Number.isInteger(pid) || pid <= 0) {
-      this.awakeMode = null;
-      setShared("herdr.awakeMode", null);
-      return;
-    }
-    const info = await this.caffeinateInfo(pid);
-    if (!/(^|\/)caffeinate$/.test(info.comm)) {
-      this.awakeMode = null;
-      setShared("herdr.awakeMode", null);
-      return;
-    }
-    const hasDisplay = /(?:^|\s)-[a-z]*d[a-z]*(?:\s|$)/.test(info.args);
-    this.awakeMode = hasDisplay ? "dims" : "ims";
-    setShared("herdr.awakeMode", this.awakeMode);
-  }
-
-  async startAwake(flags) {
-    await this.stopAwake();
-    const dir = awakeDir();
-    // Fork and setsid inside perl, then wait briefly until the child execs
-    // /usr/bin/caffeinate so readAwake() never races perl startup.
-    await exec("sh", [
-      "-c",
-      'mkdir -p "$0" && chmod 700 "$0"; pid=$(perl -MPOSIX -e \'my $p=fork(); die unless defined $p; if ($p==0) { POSIX::setsid(); open STDIN,"<","/dev/null"; open STDOUT,">","/dev/null"; open STDERR,">","/dev/null"; exec "/usr/bin/caffeinate", @ARGV or POSIX::_exit(1); } print $p;\' "$1"); [ -n "$pid" ] || exit 1; i=0; while [ "$i" -lt 20 ]; do comm=$(ps -p "$pid" -o comm=); case "$comm" in *caffeinate) break ;; esac; sleep 0.025; i=$((i+1)); done; printf "%s\n" "$pid" > "$0/pid" && chmod 600 "$0/pid"',
-      dir,
-      flags,
-    ]);
-  }
-
-  async stopAwake() {
-    const pidfile = `${awakeDir()}/pid`;
-    const text = await readTextFile(pidfile);
-    const pid = Number.parseInt(String(text ?? "").trim(), 10);
-    if (Number.isInteger(pid) && pid > 0) {
-      const info = await this.caffeinateInfo(pid);
-      if (/(^|\/)caffeinate$/.test(info.comm))
-        await exec("kill", [String(pid)]);
-    }
-    await exec("rm", ["-f", pidfile]);
-  }
-
   setAwakeMode(id, cx, closeOnDone = false) {
     if (this.awakeBusy) return;
-    const mode = awakeModeInfo(id);
     this.awakeBusy = true;
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        if (mode.flags) await this.startAwake(mode.flags);
-        else await this.stopAwake();
-        await this.readAwake();
-      } catch {}
-      this.awakeBusy = false;
-      if (closeOnDone) closeOverlay(props()?.overlay);
-      cx.notify();
+        await changeAwakeMode(id);
+        if (closeOnDone) closeOverlay(props()?.overlay);
+      } catch (error) {
+        notify({
+          title: "Could not change Mac sleep mode",
+          body: String(error.message ?? error),
+          level: "error",
+        });
+      } finally {
+        this.awakeBusy = false;
+        cx.notify();
+      }
     });
   }
 
@@ -669,7 +591,7 @@ export default class Spaces extends View {
   }
 
   awakeMenu(t) {
-    const current = shared("herdr.awakeMode") ?? this.awakeMode ?? null;
+    const current = shared("herdr.awakeMode") ?? null;
     const pick = (mode, cx) => this.setAwakeMode(mode.id, cx, true);
     return v_flex()
       .track_focus(this.menuHandle)
@@ -705,7 +627,7 @@ export default class Spaces extends View {
           .pb(6)
           .text_size(11)
           .text_color(t.dim)
-          .child("Keep Mac awake (caffeinate)"),
+          .child("Mac sleep"),
       )
       .children(
         AWAKE_MODES.map((mode, i) => {
@@ -1220,10 +1142,8 @@ export default class Spaces extends View {
                   .child((machine?.state ?? "asleep").replace(/_/g, " ")),
               ),
             )
-            .when(connected && this.caffeinateHere(m), (el) => {
-              const mode = awakeModeInfo(
-                shared("herdr.awakeMode") ?? this.awakeMode,
-              );
+            .when(connected && this.awakeHere(m), (el) => {
+              const mode = awakeModeInfo(shared("herdr.awakeMode"));
               const on = mode.id !== null;
               return el.child(
                 h_flex()

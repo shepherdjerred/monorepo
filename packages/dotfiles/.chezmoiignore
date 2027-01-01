@@ -57,6 +57,7 @@ agent-policy
 
 # System launchd configuration is installed with admin access, outside $HOME.
 macos-file-limits
+herdr-awake
 
 {{- if eq .chezmoi.os "darwin" }}
 # Active theme files are symlinks managed by sync-theme.sh — chezmoi installs

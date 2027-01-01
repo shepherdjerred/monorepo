@@ -133,6 +133,11 @@
       "reason": "Terraform and jq helper is intentionally distributed as a shell script for use from initialized Terraform directories"
     },
     {
+      "source": "packages/dotfiles/herdr-awake/install.sh",
+      "disposition": "retain",
+      "reason": "The administrator installs a system launch daemon with macOS tools and no user-managed runtime"
+    },
+    {
       "source": "packages/dotfiles/install_macos.sh",
       "disposition": "retain",
       "reason": "Platform bootstrap precedes Bun"

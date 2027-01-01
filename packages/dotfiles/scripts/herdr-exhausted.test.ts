@@ -418,6 +418,7 @@ async function runSpaces(script: string): Promise<unknown> {
         "export const setExec = (fn) => { exec = fn; };",
         "export const hc = () => Promise.resolve({ code: 0, stdout: '{}', stderr: '' });",
         "export const home = () => 'C:/Users/Jerred';",
+        "export const notify = () => '';",
         "export const readTextFile = () => Promise.resolve(null);",
         "export const theme = () => ({});",
         "export const shared = () => undefined;",
@@ -429,6 +430,13 @@ async function runSpaces(script: string): Promise<unknown> {
       ].join("\n"),
     );
     await writeQuotaModule(tempDir);
+    const awake = await Bun.file(
+      path.join(modsDir, "my-spaces/awake.js"),
+    ).text();
+    await Bun.write(
+      path.join(tempDir, "awake.js"),
+      awake.replace('from "herdr"', 'from "./herdr.js"'),
+    );
     await Bun.write(
       path.join(tempDir, "git.js"),
       await Bun.file(path.join(modsDir, "my-spaces/git.js")).text(),
