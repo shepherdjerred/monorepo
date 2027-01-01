@@ -35,6 +35,7 @@
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
+    "@shepherdjerred/text": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "hono": "^4.12.18",

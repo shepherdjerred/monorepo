@@ -14,6 +14,7 @@ import {
   TextInputStyle,
 } from "discord.js";
 import { regionShortLabel } from "@scout-for-lol/data";
+import { truncate } from "@shepherdjerred/text";
 import { truncateDiscordMessage } from "#src/discord/utils/message.ts";
 import {
   MAX_DISCORD_SELECT_OPTIONS,
@@ -111,10 +112,6 @@ export function buildManualSetupModal(): ModalBuilder {
     );
 }
 
-function truncateLabel(value: string, max: number): string {
-  return value.length <= max ? value : `${value.slice(0, max - 1)}…`;
-}
-
 export function buildSuggestionResponsePayload(
   session: SetupSession,
   statusLine: string,
@@ -160,9 +157,9 @@ export function buildSuggestionResponsePayload(
               : "";
           const desc = `${gamesLabel}${mutualSuffix} · ${regionShortLabel(suggestion.region)}`;
           return new StringSelectMenuOptionBuilder()
-            .setLabel(truncateLabel(suggestion.riotId, 100))
+            .setLabel(truncate(suggestion.riotId, 100))
             .setValue(suggestion.puuid)
-            .setDescription(truncateLabel(desc, 100));
+            .setDescription(truncate(desc, 100));
         }),
       );
     components.push(

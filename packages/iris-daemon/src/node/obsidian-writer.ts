@@ -1,6 +1,7 @@
 import { mkdir, readFile, realpath, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { slugify } from "@shepherdjerred/text";
 import {
   ObsidianVaultSchema,
   type ApprovalRisk,
@@ -48,11 +49,7 @@ function expandHomePath(rawPath: string, homeDir: string): string {
 }
 
 export function slugifyVaultName(name: string): string {
-  return name
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/gu, "-")
-    .replaceAll(/^-+|-+$/gu, "")
-    .slice(0, 64);
+  return slugify(name, { maxLength: 64 });
 }
 
 function normalizeVaultEntry(

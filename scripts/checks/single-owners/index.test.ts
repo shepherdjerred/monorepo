@@ -230,6 +230,154 @@ describe("legacy-errors-dsn", () => {
   });
 });
 
+describe("html-escape", () => {
+  test.each([
+    [
+      "a function named escapeHtml",
+      `function escapeHtml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+}`,
+      [1],
+    ],
+    [
+      "an arrow function escaping HTML entities under another name",
+      `const cleanAttr = (s: string) =>
+  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");`,
+      [1],
+    ],
+  ])("finds %s", (_name, text, expected) => {
+    expect(linesOf("html-escape", EXAMPLE, text)).toEqual(expected);
+  });
+
+  test.each([
+    [
+      "a wrapper delegating to @shepherdjerred/text",
+      `import { escapeHtml } from "@shepherdjerred/text";
+export function escapeHtmlTitle(value: string): string {
+  return escapeHtml(value);
+}`,
+    ],
+    [
+      "an XML escaper using &apos;",
+      `function escapeXml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll("'", "&apos;");
+}`,
+    ],
+    [
+      "an HTML unescaper",
+      `function decodeEntities(value: string): string {
+  return value.replaceAll("&amp;", "&").replaceAll("&lt;", "<");
+}`,
+    ],
+  ])("ignores %s", (_name, text) => {
+    expect(linesOf("html-escape", EXAMPLE, text)).toEqual([]);
+  });
+
+  test("allows @shepherdjerred/text to own it and rejects a new duplicate via evaluate", () => {
+    const duplicate = `function escapeHtml(s: string) {
+  return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+}`;
+    expect(
+      linesOf("html-escape", "packages/text/src/index.ts", duplicate),
+    ).toEqual([]);
+    const found = findOccurrences(RULES, { path: EXAMPLE, text: duplicate });
+    const violations = evaluate({ rules: RULES, found, allow: [], base: [] });
+    expect(violations.join("\n")).toContain(
+      `html-escape: ${EXAMPLE} has 1 occurrence(s) (line 1), 0 allowed.`,
+    );
+  });
+});
+
+describe("slugify", () => {
+  test.each([
+    [
+      "a hand-rolled slugify function",
+      `export function slugify(text: string): string {
+  return text.toLowerCase().replaceAll(/[^a-z0-9]+/gu, "-");
+}`,
+      [1],
+    ],
+    [
+      "a prefixed slugifyTitle arrow function",
+      `const slugifyTitle = (s: string) => s.toLowerCase().replaceAll(" ", "-");`,
+      [1],
+    ],
+  ])("finds %s", (_name, text, expected) => {
+    expect(linesOf("slugify", EXAMPLE, text)).toEqual(expected);
+  });
+
+  test("ignores thin wrappers delegating to @shepherdjerred/text and allows owner", () => {
+    const delegated = `import { slugify } from "@shepherdjerred/text";
+export function slugifyTitle(title: string): string {
+  return slugify(title, { maxLength: 48, fallback: "chat" });
+}`;
+    expect(linesOf("slugify", EXAMPLE, delegated)).toEqual([]);
+    expect(
+      linesOf(
+        "slugify",
+        "packages/text/src/index.ts",
+        `export function slugify(v: string) { return v.toLowerCase(); }`,
+      ),
+    ).toEqual([]);
+  });
+
+  test("rejects a new duplicate slugify via evaluate", () => {
+    const duplicate = `export function slugify(v: string) { return v.toLowerCase(); }`;
+    const found = findOccurrences(RULES, { path: EXAMPLE, text: duplicate });
+    const violations = evaluate({ rules: RULES, found, allow: [], base: [] });
+    expect(violations.join("\n")).toContain(
+      `slugify: ${EXAMPLE} has 1 occurrence(s) (line 1), 0 allowed.`,
+    );
+  });
+});
+
+describe("text-truncate", () => {
+  test.each([
+    [
+      "a hand-rolled truncate function using slice",
+      `function truncate(value: string, max: number): string {
+  return value.length <= max ? value : \`\${value.slice(0, max - 1)}…\`;
+}`,
+      [1],
+    ],
+    [
+      "a hand-rolled truncateText arrow using substring",
+      `const truncateText = (s: string, max: number) =>
+  s.length <= max ? s : s.substring(0, max);`,
+      [1],
+    ],
+  ])("finds %s", (_name, text, expected) => {
+    expect(linesOf("text-truncate", EXAMPLE, text)).toEqual(expected);
+  });
+
+  test.each([
+    [
+      "a wrapper delegating to @shepherdjerred/text",
+      `import { truncate } from "@shepherdjerred/text";
+export function truncateLabel(value: string, max: number): string {
+  return truncate(value, max);
+}`,
+    ],
+    [
+      "a wrapper delegating to another local helper without raw slicing",
+      `export function truncateState(value: string): string {
+  return truncateForLog(value, 100);
+}`,
+    ],
+  ])("ignores %s", (_name, text) => {
+    expect(linesOf("text-truncate", EXAMPLE, text)).toEqual([]);
+  });
+
+  test("rejects a new duplicate truncate via evaluate", () => {
+    const duplicate = `function truncate(s: string, n: number) { return s.slice(0, n); }`;
+    const found = findOccurrences(RULES, { path: EXAMPLE, text: duplicate });
+    const violations = evaluate({ rules: RULES, found, allow: [], base: [] });
+    expect(violations.join("\n")).toContain(
+      `text-truncate: ${EXAMPLE} has 1 occurrence(s) (line 1), 0 allowed.`,
+    );
+  });
+});
+
 describe("the files it reads", () => {
   test.each([
     "packages/example/src/a.ts",

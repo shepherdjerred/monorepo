@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@shepherdjerred/agent-identity": "workspace:*",
+    "@shepherdjerred/text": "workspace:*",
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

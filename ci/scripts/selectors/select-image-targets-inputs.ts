@@ -129,6 +129,7 @@ export const INFRA_IMAGE_INPUTS = [
   "packages/errors-config/",
   "packages/storm-theme/",
   "packages/loaded/",
+  "packages/text/",
   // _storm-livemap-ui builds from the root Bun workspace context.
   "ci/scripts/images/workspace-manifests.ts",
   "ci/scripts/images/install-projection/install-projection.ts",

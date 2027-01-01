@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { escapeHtml } from "@shepherdjerred/text";
 
 export type StaticAsset = {
   bytes: Uint8Array<ArrayBuffer>;
@@ -187,14 +188,6 @@ export function createViewerAssets(viewerDir?: string): ViewerAssets {
   };
 }
 
-function escapeAttribute(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
 /**
  * The page `/_t/<token>/` serves for a Mermaid artifact. It names the diagram
  * source as a relative path, so the fetch stays inside the token prefix.
@@ -213,7 +206,7 @@ export function mermaidViewerHtml(options: {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="${escapeAttribute(options.bridgeSrc)}"></script>
+<script src="${escapeHtml(options.bridgeSrc)}"></script>
 <title>Diagram</title>
 <style>
   :root {
@@ -286,7 +279,7 @@ export function mermaidViewerHtml(options: {
   #zoom-readout { min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
 </style>
 </head>
-<body data-source="${escapeAttribute(source)}">
+<body data-source="${escapeHtml(source)}">
 <div id="diagram">Rendering...</div>
 <div id="zoom-controls" role="group" aria-label="Diagram zoom" hidden>
   <button type="button" id="zoom-out" aria-label="Zoom out">&minus;</button>
@@ -294,7 +287,7 @@ export function mermaidViewerHtml(options: {
   <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
   <button type="button" id="zoom-fit">Fit</button>
 </div>
-<script type="module" src="${escapeAttribute(options.viewerScript)}"></script>
+<script type="module" src="${escapeHtml(options.viewerScript)}"></script>
 </body>
 </html>
 `;

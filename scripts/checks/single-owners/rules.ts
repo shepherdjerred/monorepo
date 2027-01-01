@@ -8,8 +8,11 @@ import {
   canonicalSerialisers,
   constantTimeComparisons,
   type Detector,
+  detectHtmlEscapers,
   honoConstructions,
   legacyErrorsDsnReads,
+  slugifiers,
+  textTruncators,
 } from "./detect.ts";
 
 export type SingleOwnerRule = Readonly<{
@@ -74,5 +77,35 @@ export const RULES: readonly SingleOwnerRule[] = [
     ownedBy: ["packages/errors-config/src/"],
     hint: /BUGSINK_DSN/u,
     detect: legacyErrorsDsnReads,
+  },
+  {
+    id: "html-escape",
+    description:
+      "HTML escaping belongs in one place so every site and template escapes the same metacharacters consistently.",
+    fix: "Use escapeHtml from @shepherdjerred/text",
+    inScope: () => true,
+    ownedBy: ["packages/text/src/"],
+    hint: /&amp;|escapeHtml|htmlEscape/iu,
+    detect: detectHtmlEscapers,
+  },
+  {
+    id: "slugify",
+    description:
+      "Slug generation belongs in one place so diacritics, punctuation collapsing, and length bounds behave consistently.",
+    fix: "Use slugify from @shepherdjerred/text",
+    inScope: () => true,
+    ownedBy: ["packages/text/src/"],
+    hint: /slugify|toSlug/iu,
+    detect: slugifiers,
+  },
+  {
+    id: "text-truncate",
+    description:
+      "Text truncation belongs in one place so cuts land on grapheme cluster boundaries and never split surrogate pairs or emoji.",
+    fix: "Use truncate, truncateGraphemes, or graphemePrefix from @shepherdjerred/text",
+    inScope: () => true,
+    ownedBy: ["packages/text/src/"],
+    hint: /\btruncate/u,
+    detect: textTruncators,
   },
 ];

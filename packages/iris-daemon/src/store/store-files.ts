@@ -6,6 +6,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import { slugify } from "@shepherdjerred/text";
 import {
   StreamEventSchema,
   type StreamEvent,
@@ -40,12 +41,7 @@ _On-demand and scheduled proactive check rules._
 `;
 
 export function slugifyTitle(title: string): string {
-  const base = title
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/gu, "-")
-    .replaceAll(/^-+|-+$/gu, "")
-    .slice(0, 48);
-  return base === "" ? "chat" : base;
+  return slugify(title, { maxLength: 48, fallback: "chat" });
 }
 
 export function parseJsonlTolerant(raw: string): {

@@ -26,7 +26,7 @@ COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-account'
 COPY --parents tsconfig.base.json \
-  packages/storm-account packages/storm-theme packages/errors-config packages/config packages/console-server packages/feature-flags packages/loaded \
+  packages/storm-account packages/storm-theme packages/errors-config packages/config packages/console-server packages/feature-flags packages/loaded packages/text \
   packages/the-storm/contracts/player-settings.json ./
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}

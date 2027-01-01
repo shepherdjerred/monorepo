@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Grapheme-safe truncation and chunking for user-facing text",
+  "description": "Grapheme-safe truncation, chunking, HTML escaping, and slugification for user-facing text",
   "exports": {
     ".": "./src/index.ts"
   },

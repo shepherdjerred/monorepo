@@ -1,3 +1,4 @@
+import { escapeHtml } from "@shepherdjerred/text";
 import { z } from "zod";
 import navigation from "#data/navigation.json";
 
@@ -97,14 +98,6 @@ export type SiteNavigationMarkup = {
   /** Children of the compact drawer's `nav.stormSiteDrawerNav`. */
   drawer: string;
 };
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 const caret =
   '<svg width="8" height="5" viewBox="0 0 8 5" aria-hidden="true"><path d="M0 0h8L4 5z" fill="currentColor"/></svg>';

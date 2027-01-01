@@ -4,6 +4,7 @@
  * The browser tests save the screenshots and results; this writes the page.
  */
 import path from "node:path";
+import { escapeHtml } from "@shepherdjerred/text";
 import { z } from "zod";
 import {
   SHEET_FOLDER,
@@ -28,14 +29,6 @@ const COLUMNS = [
   { label: "Detail", view: "detail", width: 1280 },
   { label: "Phone", view: "list", width: 375 },
 ] as const;
-
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 type Cell = {
   readonly image: string | null;

@@ -2,7 +2,8 @@ import type {
   VaultApprovalRequest,
   VaultItemSummary,
 } from "#src/vault/types.ts";
-import { escapeHtml, renderVaultPage } from "./layout.ts";
+import { escapeHtml } from "@shepherdjerred/text";
+import { renderVaultPage } from "./layout.ts";
 
 const NATIVE_SELECT_BUTTON = `<button type="button"><selectedcontent></selectedcontent></button>`;
 

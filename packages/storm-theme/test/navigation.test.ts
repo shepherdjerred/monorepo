@@ -88,7 +88,7 @@ describe("shared Storm navigation", () => {
       'aria-controls="storm-drawer-members" aria-label="Members menu"',
     );
     expect(drawer).not.toContain("storm-nav-more");
-    expect(tabs).toContain(">What's new</a>");
+    expect(tabs).toContain(">What&#39;s new</a>");
   });
 
   test("omits the forum's menus while the forum is not live", () => {

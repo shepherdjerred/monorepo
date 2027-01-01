@@ -1,3 +1,4 @@
+import { escapeHtml } from "@shepherdjerred/text";
 import { resolveTheme, themeCatalog } from "#src/catalog.ts";
 import { renderSiteNavigation, type SiteSection } from "#src/navigation.ts";
 import { startSiteHeader } from "#src/site-header.ts";
@@ -85,13 +86,6 @@ export function replaceMarker(
   if (!html.includes(marker))
     throw new Error(`The page HTML is missing ${marker}`);
   return html.replaceAll(marker, () => value);
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll('"', "&quot;");
 }
 
 /**

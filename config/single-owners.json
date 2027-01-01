@@ -162,6 +162,132 @@
       "path": "packages/the-storm/tests/e2e/harness/external/files-service.ts",
       "count": 1,
       "reason": "A test-only sidecar that never ships in a server image."
+    },
+    {
+      "rule": "html-escape",
+      "path": "packages/ops-model/src/email/primitives.ts",
+      "count": 1,
+      "reason": "ops-model is copied into 16+ service Dockerfiles including packages/temporal (#8314 in flight); migrate in a dedicated fan-out PR."
+    },
+    {
+      "rule": "html-escape",
+      "path": "packages/tasknotes-windows/scripts/prepare-notices.ts",
+      "count": 1,
+      "reason": "Standalone Windows build script emitting MSBuild XML attributes without @shepherdjerred/text."
+    },
+    {
+      "rule": "html-escape",
+      "path": "packages/temporal/src/activities/data-dragon/data-dragon-diff.ts",
+      "count": 1,
+      "reason": "packages/temporal is in flight (#8314); migrate to @shepherdjerred/text in a follow-up PR."
+    },
+    {
+      "rule": "html-escape",
+      "path": "packages/toolkit/src/lib/s3/cast-player.ts",
+      "count": 1,
+      "reason": "packages/toolkit is frozen at its workspaceDeps ceiling (27/27) and does not depend on @shepherdjerred/text."
+    },
+    {
+      "rule": "html-escape",
+      "path": "packages/webring/src/fetch.ts",
+      "count": 1,
+      "reason": "Published npm package; cannot depend on private @shepherdjerred/text."
+    },
+    {
+      "rule": "html-escape",
+      "path": "scripts/misc/new-service/registration-helpers.ts",
+      "count": 1,
+      "reason": "escapeHtmlText omits quote escaping for <title> text and feeds React renderToString (&#x27;) scaffold assertions."
+    },
+    {
+      "rule": "slugify",
+      "path": "packages/artifacts/src/client/viewers/markdown/outline-rail.tsx",
+      "count": 1,
+      "reason": "GitHub-style Markdown heading anchor slugifier that strips punctuation instead of replacing with hyphens."
+    },
+    {
+      "rule": "slugify",
+      "path": "packages/errors/src/infrastructure/repository-helpers.ts",
+      "count": 1,
+      "reason": "packages/errors is at its workspaceDeps ceiling (15/15) in config/system-budgets.json."
+    },
+    {
+      "rule": "slugify",
+      "path": "packages/glitter-context/src/friend-context-lore.ts",
+      "count": 1,
+      "reason": "Unicode-preserving lore section ID slugifier (\\p{L}\\p{N}) that throws on empty input."
+    },
+    {
+      "rule": "slugify",
+      "path": "packages/orange/src/shared/categories.ts",
+      "count": 1,
+      "reason": "packages/orange is at its workspaceDeps ceiling (11/11) in config/system-budgets.json."
+    },
+    {
+      "rule": "slugify",
+      "path": "packages/security/src/domain/keys.ts",
+      "count": 1,
+      "reason": "packages/security is at its workspaceDeps ceiling (8/8) in config/system-budgets.json."
+    },
+    {
+      "rule": "slugify",
+      "path": "packages/toolkit/src/lib/artifacts/boards.ts",
+      "count": 1,
+      "reason": "packages/toolkit is frozen at its workspaceDeps ceiling (27/27) and does not depend on @shepherdjerred/text."
+    },
+    {
+      "rule": "text-truncate",
+      "path": "packages/alert-dashboard/src/test-fixtures/ops-snapshot-volume.ts",
+      "count": 1,
+      "reason": "packages/alert-dashboard is frozen at its workspaceDeps ceiling (23/23) and does not depend on @shepherdjerred/text."
+    },
+    {
+      "rule": "text-truncate",
+      "path": "packages/browser/src/engine/snapshot.ts",
+      "count": 1,
+      "reason": "Snapshot truncation returns { text, truncated } with a diagnostic footer and fans into alert-dashboard/Dockerfile."
+    },
+    {
+      "rule": "text-truncate",
+      "path": "packages/llm-observability/src/codex-jsonl.ts",
+      "count": 1,
+      "reason": "llm-observability is copied into 13+ service Dockerfiles including packages/temporal (#8314 in flight); migrate in a dedicated fan-out PR."
+    },
+    {
+      "rule": "text-truncate",
+      "path": "packages/mailbox/src/sync/parse-email.ts",
+      "count": 1,
+      "reason": "Enforces a UTF-8 byte budget via TextEncoder/TextDecoder rather than UTF-16 code units."
+    },
+    {
+      "rule": "text-truncate",
+      "path": "packages/orange/src/server/content-resolver/truncate.ts",
+      "count": 1,
+      "reason": "packages/orange is at its workspaceDeps ceiling (11/11) in config/system-budgets.json."
+    },
+    {
+      "rule": "text-truncate",
+      "path": "packages/scout-for-lol/packages/backend/src/discord/scout/visualization.ts",
+      "count": 1,
+      "reason": "Slices an array of table rows before delegating per-line truncation to truncateNativeCell (@shepherdjerred/text)."
+    },
+    {
+      "rule": "text-truncate",
+      "path": "packages/temporal/src/activities/maintenance/vuln/spill.ts",
+      "count": 1,
+      "reason": "packages/temporal is in flight (#8314); migrate to @shepherdjerred/text in a follow-up PR."
+    },
+    {
+      "rule": "text-truncate",
+      "path": "packages/toolkit/src/commands/pr/ownership/orphans.ts",
+      "count": 1,
+      "reason": "packages/toolkit is frozen at its workspaceDeps ceiling (27/27) and does not depend on @shepherdjerred/text."
+    },
+    {
+      "rule": "text-truncate",
+      "path": "packages/toolkit/src/lib/merge/train-diagnostics.ts",
+      "count": 1,
+      "reason": "packages/toolkit is frozen at its workspaceDeps ceiling (27/27) and does not depend on @shepherdjerred/text."
     }
   ]
 }

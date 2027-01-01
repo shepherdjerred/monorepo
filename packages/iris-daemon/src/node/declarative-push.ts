@@ -1,5 +1,6 @@
 import type { StreamEvent } from "@shepherdjerred/iris-protocol/events";
 import type { MessagePart } from "@shepherdjerred/iris-protocol/messages";
+import { graphemePrefix, truncate } from "@shepherdjerred/text";
 
 export const DEFAULT_PUBLIC_ORIGIN = "https://jobs.tailnet-1a49.ts.net";
 export const PUSH_SNIPPET_MAX_LEN = 160;
@@ -91,23 +92,9 @@ function normalizeBadge(badge: number | undefined): number | undefined {
   return Math.max(0, Math.trunc(badge));
 }
 
-const GRAPHEME_SEGMENTER = new Intl.Segmenter("en", {
-  granularity: "grapheme",
-});
-
-function splitGraphemes(value: string): string[] {
-  const segments: string[] = [];
-  for (const { segment } of GRAPHEME_SEGMENTER.segment(value)) {
-    segments.push(segment);
-  }
-  return segments;
-}
-
-function truncateGraphemes(value: string, maxChars: number): string {
-  const chars = splitGraphemes(value);
-  if (chars.length <= maxChars) return value;
-  if (maxChars <= 1) return chars.slice(0, Math.max(0, maxChars)).join("");
-  return `${chars.slice(0, maxChars - 1).join("")}…`;
+function truncatePushField(value: string, maxChars: number): string {
+  if (maxChars <= 1) return graphemePrefix(value, Math.max(0, maxChars));
+  return truncate(value, maxChars);
 }
 
 function encodeEnvelope(parts: EnvelopeParts): string {
@@ -133,16 +120,16 @@ function encodeEnvelope(parts: EnvelopeParts): string {
 function fitWithinByteBudget(initial: EnvelopeParts): string {
   let current = initial;
   let encoded = encodeEnvelope(current);
-  let bodyLen = splitGraphemes(current.body).length;
+  let bodyLen = current.body.length;
   while (
     Buffer.byteLength(encoded, "utf8") > MAX_PLAINTEXT_BYTES &&
     bodyLen > 0
   ) {
     bodyLen = Math.floor(bodyLen / 2);
-    current = { ...current, body: truncateGraphemes(initial.body, bodyLen) };
+    current = { ...current, body: truncatePushField(initial.body, bodyLen) };
     encoded = encodeEnvelope(current);
   }
-  let titleLen = splitGraphemes(current.title).length;
+  let titleLen = current.title.length;
   while (
     Buffer.byteLength(encoded, "utf8") > MAX_PLAINTEXT_BYTES &&
     titleLen > 1
@@ -150,7 +137,7 @@ function fitWithinByteBudget(initial: EnvelopeParts): string {
     titleLen = Math.floor(titleLen / 2);
     current = {
       ...current,
-      title: truncateGraphemes(initial.title, titleLen),
+      title: truncatePushField(initial.title, titleLen),
     };
     encoded = encodeEnvelope(current);
   }
@@ -167,15 +154,15 @@ export function serializeDeclarativeWebPushPayload(
   const navigate = resolveNavigateUrl(rawUrl, origin);
   const icon = new URL("/icon-192.png", origin).href;
   const rawTitle = payload.title.trim();
-  const title = truncateGraphemes(
+  const title = truncatePushField(
     rawTitle === "" ? "Iris" : rawTitle,
     MAX_TITLE_CHARS,
   );
-  const body = truncateGraphemes(payload.body, MAX_BODY_CHARS);
+  const body = truncatePushField(payload.body, MAX_BODY_CHARS);
   const tag =
     payload.tag === undefined
       ? undefined
-      : truncateGraphemes(payload.tag, MAX_TAG_CHARS);
+      : truncatePushField(payload.tag, MAX_TAG_CHARS);
   const badge = normalizeBadge(payload.badge);
   return fitWithinByteBudget({
     title,
