@@ -19,6 +19,7 @@ import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { worldName } from "./data.ts";
 import { MapLink } from "./map-link.tsx";
+import { TownPicture } from "./pictures.tsx";
 import { townsNav } from "./side-nav.tsx";
 import { Neighbours, People, TownNumbers } from "./town-panels.tsx";
 import { Visits } from "./visits.tsx";
@@ -74,6 +75,7 @@ export function TownPage() {
             </EmptyState>
           ) : (
             <>
+              <TownPicture town={town} />
               <TownNumbers town={town} towns={data?.towns ?? []} />
               <People town={town} />
               <Visits visits={town.visits} />
