@@ -2,7 +2,6 @@ import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { LakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { readLaneResultsOnPage } from "#src/reports/duckdb/consumer/pages/lane-results-page-reads.ts";
 import type { EntryAccountPair } from "#src/reports/duckdb/consumer/pages/ranked-entry-games.ts";
-import { listParam, scalarParam } from "#src/reports/duckdb/lake.ts";
 import {
   addAheadAt15,
   emptyAheadAt15,
@@ -27,11 +26,8 @@ export async function readChampionLane(
   },
 ): Promise<Map<string, AheadAt15> | undefined> {
   const read = await readLaneResultsOnPage(page, {
-    sql: "puuid IN (SELECT unnest(?)) AND champion_id = ?",
-    params: [
-      listParam([...new Set(options.pairs.map((pair) => pair.puuid))]),
-      scalarParam(options.championId),
-    ],
+    anyOf: { puuid: [...new Set(options.pairs.map((pair) => pair.puuid))] },
+    equals: { champion_id: options.championId },
   });
   if (read.status === "unavailable") return undefined;
   const entryByPuuid = Map.groupBy(options.pairs, (pair): string => pair.puuid);

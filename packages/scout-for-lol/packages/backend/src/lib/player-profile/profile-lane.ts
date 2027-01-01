@@ -1,8 +1,8 @@
+import type { LeaguePuuid } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { LaneResultReadRow } from "#src/report-lake/lane-results/lane-result-columns.ts";
 import type { LakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { readLaneResultsOnPage } from "#src/reports/duckdb/consumer/pages/lane-results-page-reads.ts";
-import { listParam } from "#src/reports/duckdb/lake.ts";
 import {
   addAheadAt15,
   emptyAheadAt15,
@@ -37,11 +37,10 @@ export function tallyProfileLane(
  */
 export async function readProfileLane(
   page: LakePage,
-  options: { puuids: readonly string[]; matchIds: readonly RiotMatchId[] },
+  options: { puuids: readonly LeaguePuuid[]; matchIds: readonly RiotMatchId[] },
 ): Promise<ProfileLane> {
   const read = await readLaneResultsOnPage(page, {
-    sql: "puuid IN (SELECT unnest(?)) AND match_id IN (SELECT unnest(?))",
-    params: [listParam([...options.puuids]), listParam([...options.matchIds])],
+    anyOf: { puuid: options.puuids, match_id: options.matchIds },
   });
   return read.status === "unavailable"
     ? read

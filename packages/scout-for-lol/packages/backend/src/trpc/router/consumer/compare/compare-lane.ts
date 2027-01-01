@@ -2,7 +2,6 @@ import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { LaneResultReadRow } from "#src/report-lake/lane-results/lane-result-columns.ts";
 import type { LakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { readLaneResultsOnPage } from "#src/reports/duckdb/consumer/pages/lane-results-page-reads.ts";
-import { listParam } from "#src/reports/duckdb/lake.ts";
 import {
   addAheadAt15,
   emptyAheadAt15,
@@ -56,11 +55,10 @@ export async function readCompareLane(
   right: PersonWindow,
 ): Promise<CompareLane> {
   const read = await readLaneResultsOnPage(page, {
-    sql: "puuid IN (SELECT unnest(?)) AND match_id IN (SELECT unnest(?))",
-    params: [
-      listParam([...left.person.puuids, ...right.person.puuids]),
-      listParam([...new Set([...left.matchIds, ...right.matchIds])]),
-    ],
+    anyOf: {
+      puuid: [...left.person.puuids, ...right.person.puuids],
+      match_id: [...new Set([...left.matchIds, ...right.matchIds])],
+    },
   });
   if (read.status === "unavailable") return read;
   return {
