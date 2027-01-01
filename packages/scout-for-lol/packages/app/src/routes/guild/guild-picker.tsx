@@ -2,6 +2,12 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Compass, Settings, Users } from "lucide-react";
+import {
+  needsDiscord,
+  refusalText,
+  type AccessRefusal,
+} from "#src/lib/query/access-refusal.ts";
+import { retryRead } from "#src/lib/query/retry-read.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import {
@@ -27,7 +33,12 @@ export function GuildPicker() {
   const trpc = useTRPC();
   const exploreQuery = useQuery(trpc.explore.status.queryOptions());
   const profilesQuery = useQuery(
-    trpc.consumerPlayer.status.queryOptions(undefined, { retry: 2 }),
+    trpc.consumerPlayer.status.queryOptions(undefined, {
+      retry: retryRead(2),
+      // Home shows this picker because the same read failed. Reading again on
+      // mount would send Home back to loading, unmount this, and never end.
+      retryOnMount: false,
+    }),
   );
   const explore = Loaded.strict(
     Loaded.fromQuery(exploreQuery, ["explore.status"]),
@@ -35,6 +46,7 @@ export function GuildPicker() {
   const profiles = Loaded.strict(
     Loaded.fromQuery(profilesQuery, ["consumerPlayer.status"]),
   );
+  const noDiscord = needsDiscord(profilesQuery.error);
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-6 py-8 sm:px-8 sm:py-12">
       <h1 className="text-3xl font-semibold tracking-tight">Scout</h1>
@@ -46,8 +58,15 @@ export function GuildPicker() {
         >
           <AccessAction
             status={profiles.status}
+            needsDiscord={noDiscord}
             available={
               profiles.status === "done" && profiles.data.state === "available"
+            }
+            refused={
+              profiles.status === "done" &&
+              profiles.data.state === "no_shared_guild"
+                ? "no_shared_server"
+                : "feature_disabled"
             }
             href="/players"
             label="View players"
@@ -61,7 +80,12 @@ export function GuildPicker() {
         >
           <AccessAction
             status={explore.status}
+            needsDiscord={noDiscord}
             available={explore.status === "done" && explore.data.enabled}
+            refused={
+              (explore.status === "done" ? explore.data.refusal : null) ??
+              "feature_disabled"
+            }
             href="/explore"
             label="Open Explore"
             onRetry={() => void exploreQuery.refetch()}
@@ -83,13 +107,23 @@ export function GuildPicker() {
 
 function AccessAction(props: {
   status: string;
+  /** The account has no Discord, which is why it was turned away. */
+  needsDiscord: boolean;
   available: boolean;
+  /** Why not, when it is not. */
+  refused: AccessRefusal;
   href: string;
   label: string;
   onRetry: () => void;
 }) {
   if (props.status === "loading")
     return <p className="text-sm text-scout-subtle">Checking access…</p>;
+  if (props.needsDiscord)
+    return (
+      <p className="text-sm text-scout-subtle">
+        Link your Discord account to use this.
+      </p>
+    );
   if (props.status === "error")
     return (
       <div className="space-y-2">
@@ -101,9 +135,7 @@ function AccessAction(props: {
     );
   if (!props.available)
     return (
-      <p className="text-sm text-scout-subtle">
-        Not enabled for your servers yet.
-      </p>
+      <p className="text-sm text-scout-subtle">{refusalText(props.refused)}</p>
     );
   return (
     <Button asChild>

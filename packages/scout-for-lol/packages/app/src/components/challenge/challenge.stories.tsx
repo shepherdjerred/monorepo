@@ -11,6 +11,7 @@ import { ChallengeProgress } from "./challenge-progress.tsx";
 import { ChallengeChampionCoverage } from "./challenge-champion-coverage.tsx";
 import {
   ChallengeAccountSelection,
+  type ChallengeAccountId,
   type ChallengeAccountOption,
 } from "./challenge-account-selection.tsx";
 import { ChallengeAccountEditor } from "./challenge-account-editor.tsx";
@@ -148,7 +149,7 @@ const seedProfileRuns: StorySeed = (trpc, queryClient) => {
 };
 
 function AccountSelectionExample() {
-  const [selected, setSelected] = useState<number[]>([1]);
+  const [selected, setSelected] = useState<ChallengeAccountId[]>([1]);
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">Riot accounts</legend>

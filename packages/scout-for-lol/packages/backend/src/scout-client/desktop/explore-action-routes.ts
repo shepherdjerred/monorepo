@@ -1,12 +1,10 @@
-import {
-  DEFAULT_EXPLORE_PICKER_MODEL,
-  exploreModelPickerEnabled,
-} from "#src/config/dynamic.ts";
+import { DEFAULT_EXPLORE_PICKER_MODEL } from "#src/config/dynamic.ts";
 import { prisma } from "#src/database/index.ts";
 import {
   discardExploreAttachment,
   uploadExploreAttachment,
 } from "#src/explore/attachments/storage.ts";
+import { modelPickerEnabledFor } from "#src/explore/spending/status.ts";
 import {
   revokeExploreShare,
   setExploreLeaf,
@@ -68,13 +66,13 @@ export function limitedWrite(
 const conversationNotFound = () =>
   desktopErrorResponse("not_found", "Conversation not found.");
 
-const models: DesktopRouteHandler = ({ body }) => {
+const models: DesktopRouteHandler = ({ caller, body }) => {
   if (!ScoutDesktopEmptyRequestSchema.safeParse(body).success) {
     return Promise.resolve(invalidRequest());
   }
   // The web's picker shows only while `scout-explore-model-picker-enabled` is
   // on; with it off the server chooses and there is nothing to pick.
-  const pickerEnabled = exploreModelPickerEnabled();
+  const pickerEnabled = modelPickerEnabledFor(caller.identity);
   return Promise.resolve(
     desktopJsonResponse(
       ScoutDesktopModelsResponseSchema.parse({

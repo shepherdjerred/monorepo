@@ -118,7 +118,7 @@ describe("emptyResultReason", () => {
 
   test("explains a 0-game server-scoped query and forbids global fallback", () => {
     const reason = emptyResultReason(compileScoutQl(COUNT_GAMES), {
-      serverScoped: true,
+      scope: "guild",
       rowsScanned: 0,
     });
     expect(reason).toContain("0 recorded games");
@@ -129,13 +129,13 @@ describe("emptyResultReason", () => {
   test("does not emit server-empty reason for global scope or nonzero scanned rows", () => {
     expect(
       emptyResultReason(compileScoutQl(COUNT_GAMES), {
-        serverScoped: false,
+        scope: "global",
         rowsScanned: 0,
       }),
     ).toBeNull();
     expect(
       emptyResultReason(compileScoutQl(COUNT_GAMES), {
-        serverScoped: true,
+        scope: "guild",
         rowsScanned: 12,
       }),
     ).toBeNull();

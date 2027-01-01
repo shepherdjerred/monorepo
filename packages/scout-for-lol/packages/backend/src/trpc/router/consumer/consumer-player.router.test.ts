@@ -211,6 +211,7 @@ describe("consumerPlayer.status", () => {
     await expect(trpc.authedCaller().consumerPlayer.status()).resolves.toEqual({
       state: "available",
       guildCount: 1,
+      servers: "available",
     });
   });
 
@@ -241,6 +242,7 @@ describe("consumerPlayer.status", () => {
     ).resolves.toEqual({
       state: "available",
       guildCount: 1,
+      servers: "available",
     });
     await expect(
       trpc.authedCaller().consumerPlayer.status({ guildId: otherGuildId }),

@@ -68,6 +68,7 @@ import {
   ExploreRunRateLimitedError,
   ExploreRunUnavailableError,
 } from "#src/explore/runs/run-manager.ts";
+import { exploreQuotaLimits } from "#src/config/dynamic.ts";
 import { ExploreConversationBusyError } from "#src/explore/rate-limit.ts";
 import { setScoutTemporalSupervisor } from "#src/temporal/runtime.ts";
 
@@ -100,11 +101,14 @@ describe("durable interactive reservations", () => {
         async (_, index) =>
           await reserveDurableExploreRun({
             id: globalThis.crypto.randomUUID(),
-            ownerId: testScoutUserId(
-              DiscordAccountIdSchema.parse(
-                (9_000_000_000_000_000_000n + BigInt(index)).toString(),
+            identity: {
+              userId: testScoutUserId(
+                DiscordAccountIdSchema.parse(
+                  (9_000_000_000_000_000_000n + BigInt(index)).toString(),
+                ),
               ),
-            ),
+              pool: "server",
+            },
             conversationId: globalThis.crypto.randomUUID(),
             payload: "{}",
             now: Date.parse("2026-08-24T12:00:00.000Z"),
@@ -118,6 +122,72 @@ describe("durable interactive reservations", () => {
     expect(await prisma.scoutInteractiveRun.count()).toBe(5);
   });
 
+  test("people with no server have their own two places, apart from the servers' five", async () => {
+    const start = async (index: number, pool: "server" | "solo") =>
+      await reserveDurableExploreRun({
+        id: globalThis.crypto.randomUUID(),
+        identity: {
+          userId: testScoutUserId(
+            DiscordAccountIdSchema.parse(
+              (9_100_000_000_000_000_000n + BigInt(index)).toString(),
+            ),
+          ),
+          pool,
+        },
+        conversationId: globalThis.crypto.randomUUID(),
+        payload: "{}",
+        now: Date.parse("2026-08-24T12:00:00.000Z"),
+        database: prisma,
+      });
+    await Promise.all([
+      ...Array.from({ length: 4 }, (_, index) => start(index, "solo")),
+      ...Array.from({ length: 7 }, (_, index) => start(100 + index, "server")),
+    ]);
+    expect(
+      await prisma.scoutInteractiveRun.count({ where: { pool: "solo" } }),
+    ).toBe(2);
+    expect(
+      await prisma.scoutInteractiveRun.count({ where: { pool: "server" } }),
+    ).toBe(5);
+  });
+
+  test("questions asked in a server count against the solo limit after leaving it", async () => {
+    const userId = testScoutUserId(
+      DiscordAccountIdSchema.parse("920000000000000001"),
+    );
+    const now = Date.parse("2026-08-24T12:00:00.000Z");
+    const soloPerMinute = exploreQuotaLimits("solo").userMinute;
+    await prisma.scoutInteractiveRun.createMany({
+      data: Array.from({ length: soloPerMinute }, () => ({
+        id: globalThis.crypto.randomUUID(),
+        kind: "explore",
+        ownerId: userId,
+        pool: "server",
+        state: "TERMINAL",
+        outcome: "COMPLETED",
+        providerAttemptAt: new Date(now),
+        createdAt: new Date(now),
+        payload: "{}",
+      })),
+    });
+    expect(
+      await durableExploreQuotaRejection(
+        { userId, pool: "server" },
+        now,
+        prisma,
+        "explore",
+      ),
+    ).toBeNull();
+    expect(
+      await durableExploreQuotaRejection(
+        { userId, pool: "solo" },
+        now,
+        prisma,
+        "explore",
+      ),
+    ).not.toBeNull();
+  });
+
   test("allows only one active durable run per Explore conversation", async () => {
     const ownerDiscordId = DiscordAccountIdSchema.parse("900000000000000010");
     const ownerId = testScoutUserId(ownerDiscordId);
@@ -127,7 +197,7 @@ describe("durable interactive reservations", () => {
         async () =>
           await reserveDurableExploreRun({
             id: globalThis.crypto.randomUUID(),
-            ownerId,
+            identity: { userId: ownerId, pool: "server" },
             conversationId,
             payload: "{}",
             now: Date.parse("2026-08-24T12:00:00.000Z"),
@@ -180,7 +250,7 @@ describe("durable interactive reservations", () => {
       await expect(
         reserveDurableExploreRun({
           id,
-          ownerId,
+          identity: { userId: ownerId, pool: "server" },
           conversationId: globalThis.crypto.randomUUID(),
           payload: "{}",
           now,
@@ -194,7 +264,11 @@ describe("durable interactive reservations", () => {
     }
 
     await expect(
-      durableExploreQuotaRejection(ownerId, now, prisma),
+      durableExploreQuotaRejection(
+        { userId: ownerId, pool: "server" },
+        now,
+        prisma,
+      ),
     ).resolves.toBeNull();
   });
 
@@ -219,7 +293,11 @@ describe("durable interactive reservations", () => {
     }
 
     await expect(
-      durableExploreQuotaRejection(ownerId, now + 4, prisma),
+      durableExploreQuotaRejection(
+        { userId: ownerId, pool: "server" },
+        now + 4,
+        prisma,
+      ),
     ).resolves.toMatchObject({ retryAfterSeconds: 60 });
   });
 });
@@ -239,7 +317,7 @@ describe("durable interactive recovery", () => {
 
     await expect(
       manager.start(
-        { userId: ownerId },
+        { userId: ownerId, pool: "server" },
         {
           conversationId: null,
           question: "Can this turn start?",
@@ -447,7 +525,7 @@ test("rebuilds a pending Explore turn from its durable payload", async () => {
   const gatewayManager = new ExploreRunManager({ client: prisma });
   await gatewayManager.rehydrateTemporalRun({
     summary,
-    identity: { userId: ownerId },
+    identity: { userId: ownerId, pool: "server" },
     guildIds: [],
     started: {
       ...started,
@@ -465,7 +543,7 @@ test("rebuilds a pending Explore turn from its durable payload", async () => {
   });
   await expect(
     applicationManager.start(
-      { userId: ownerId },
+      { userId: ownerId, pool: "server" },
       {
         conversationId: started.conversationId,
         question: "Can I ask before the voice activity starts?",
@@ -494,7 +572,7 @@ test("rebuilds a pending Explore turn from its durable payload", async () => {
   });
   await expect(
     applicationManager.start(
-      { userId: ownerId },
+      { userId: ownerId, pool: "server" },
       {
         conversationId: started.conversationId,
         question: "Can I ask from the web too?",

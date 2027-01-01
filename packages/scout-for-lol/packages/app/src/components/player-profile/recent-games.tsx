@@ -1,3 +1,4 @@
+import type { PersonId } from "@scout-for-lol/data";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { GameSentenceRow } from "@scout-for-lol/design-system/domain/rows/game-sentence-row";
@@ -10,7 +11,7 @@ import { useSpaLink } from "#src/hooks/use-spa-link.ts";
 import { FEED_PREVIEW, type FeedRow } from "#src/lib/player/player-feed.ts";
 import type { MoreGames } from "#src/lib/player/use-older-games.ts";
 
-function GameLink(props: { playerId: number; row: FeedRow }) {
+function GameLink(props: { playerId: PersonId; row: FeedRow }) {
   const { row } = props;
   const link = useSpaLink(
     `/players/${props.playerId.toString()}/matches/${row.matchId}`,
@@ -32,7 +33,7 @@ function GameLink(props: { playerId: number; row: FeedRow }) {
 
 /** The newest games, one sentence each, under the controls that choose them. */
 export function RecentGames(props: {
-  playerId: number;
+  playerId: PersonId;
   rows: readonly FeedRow[];
   controls: ReactNode;
   /** The games could not be read; the controls stay. */
@@ -68,7 +69,7 @@ export function RecentGames(props: {
 }
 
 function RecentBody(props: {
-  playerId: number;
+  playerId: PersonId;
   rows: readonly FeedRow[];
   shown: readonly FeedRow[];
   failed: { onRetry: () => void } | undefined;

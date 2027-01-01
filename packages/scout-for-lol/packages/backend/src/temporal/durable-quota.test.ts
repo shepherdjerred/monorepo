@@ -39,8 +39,9 @@ const {
   durableExploreQuotaRejection,
   durableReportAiQuotaRejection,
   durableReportAiQuotaStatus,
-  IN_GAME_COACH_QUOTA_RULES,
 } = await import("./durable-quota.ts");
+const { IN_GAME_COACH_QUOTA_RULES } =
+  await import("#src/explore/spending/in-game-quota.ts");
 const { exploreAudioMicros } = await import("#src/explore/spending/ledger.ts");
 
 const complete = z
@@ -120,10 +121,20 @@ describe("the in-game allowance", () => {
     });
 
     expect(
-      await durableExploreQuotaRejection(OWNER, now, prisma, "explore"),
+      await durableExploreQuotaRejection(
+        { userId: OWNER, pool: "server" },
+        now,
+        prisma,
+        "explore",
+      ),
     ).not.toBeNull();
     expect(
-      await durableExploreQuotaRejection(OWNER, now, prisma, "in_game"),
+      await durableExploreQuotaRejection(
+        { userId: OWNER, pool: "server" },
+        now,
+        prisma,
+        "in_game",
+      ),
     ).toBeNull();
     expect(database.coachCount).toHaveBeenCalledTimes(
       IN_GAME_COACH_QUOTA_RULES.length,
@@ -143,7 +154,12 @@ describe("the in-game allowance", () => {
     counts({ runs: () => 0, coachTurns: () => minute.limit });
 
     expect(
-      await durableExploreQuotaRejection(OWNER, now, prisma, "in_game"),
+      await durableExploreQuotaRejection(
+        { userId: OWNER, pool: "server" },
+        now,
+        prisma,
+        "in_game",
+      ),
     ).toEqual({
       reason: `You have used ${minute.limit.toString()} of ${minute.limit.toString()} in-game questions for this minute.`,
       retryAfterSeconds: 45,
@@ -157,7 +173,12 @@ describe("the in-game allowance", () => {
     });
 
     expect(
-      await durableExploreQuotaRejection(OWNER, now, prisma, "in_game"),
+      await durableExploreQuotaRejection(
+        { userId: OWNER, pool: "server" },
+        now,
+        prisma,
+        "in_game",
+      ),
     ).toMatchObject({ reason: "You already have an Explore answer running." });
     expect(database.coachCount).not.toHaveBeenCalled();
   });
@@ -179,7 +200,7 @@ describe("the in-game allowance", () => {
       await createDurableExploreRunReservation({
         database: prisma,
         id: "3d8f1a62-7b4c-4e29-9a05-c61e2f7b8d43",
-        ownerId: OWNER,
+        identity: { userId: OWNER, pool: "server" },
         conversationId: "7c3e5a91-2b64-4d0f-8e17-5a9c4b2d6f30",
         payload: "{}",
         allowance,

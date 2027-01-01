@@ -1,8 +1,7 @@
-import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
+import type { ScoutUserId } from "@scout-for-lol/data";
 import * as Sentry from "@sentry/bun";
 import { TRPCError } from "@trpc/server";
-import { assertExploreAccess } from "#src/explore/access.ts";
-import type { ExploreRateLimitIdentity } from "#src/explore/rate-limit.ts";
+import { assertExploreViewer } from "#src/explore/access.ts";
 import {
   assertWebCsrf,
   readWebCsrfContext,
@@ -10,10 +9,9 @@ import {
 } from "#src/http/web-auth.ts";
 import { createLogger } from "#src/logger.ts";
 import { createContext } from "#src/trpc/context.ts";
-import { requireDiscordUser } from "#src/trpc/discord-link.ts";
 
 /**
- * Who is allowed to run an explore turn over HTTP.
+ * Who is allowed to watch an explore turn over HTTP.
  *
  * The SSE endpoint sits outside tRPC but has to enforce the same three things
  * its procedures do — a signed session, a matching CSRF token from the
@@ -24,7 +22,7 @@ import { requireDiscordUser } from "#src/trpc/discord-link.ts";
 const logger = createLogger("explore-http-auth");
 
 export type ExploreAuthResult =
-  | { ok: true; identity: ExploreRateLimitIdentity; guildIds: DiscordGuildId[] }
+  | { ok: true; userId: ScoutUserId }
   | { ok: false; status: number; message: string };
 
 export async function authenticateExploreRequest(
@@ -34,12 +32,8 @@ export async function authenticateExploreRequest(
     const ctx = await createContext(request);
     const web = readWebCsrfContext(ctx, "Sign in to use explore.");
     assertWebCsrf(web.webSession);
-    const guildIds = await assertExploreAccess(requireDiscordUser(web.user));
-    return {
-      ok: true,
-      identity: { userId: web.user.id },
-      guildIds,
-    };
+    const viewer = await assertExploreViewer(web.user);
+    return { ok: true, userId: viewer.accountId };
   } catch (error) {
     if (error instanceof TRPCError) {
       return {

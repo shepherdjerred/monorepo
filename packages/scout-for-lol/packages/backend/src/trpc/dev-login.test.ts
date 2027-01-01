@@ -4,6 +4,7 @@ import { afterAll, describe, expect, test } from "vitest";
 import configuration, {
   resetConfigurationForTests,
 } from "#src/configuration.ts";
+import { DEV_PERSONAS } from "#src/configuration/dev-persona.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 
 /**
@@ -95,6 +96,39 @@ describe("handleDevLogin", () => {
 
     expect(response.status).toBe(400);
     expect(response.headers.getSetCookie()).toHaveLength(0);
+  });
+
+  test.each([
+    ["riot-linked", true, 1],
+    ["nothing-linked", true, 0],
+    ["no-discord", false, 1],
+  ] as const)(
+    "signs in as the %s person, twice to the same account",
+    async (persona, hasDiscord, riotAccounts) => {
+      for (const _visit of [1, 2]) {
+        const response = await handleDevLogin(
+          devLoginRequest(`?persona=${persona}`),
+          prisma,
+        );
+        expect(response.status).toBe(302);
+      }
+      const rows = await prisma.user.findMany({
+        where: { discordUsername: DEV_PERSONAS[persona].username },
+        include: { discordIdentity: true, riotAccounts: true },
+      });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.id).toMatch(/^u_[0-9a-f]{32}$/);
+      expect(rows[0]?.discordIdentity !== null).toBe(hasDiscord);
+      expect(rows[0]?.riotAccounts).toHaveLength(riotAccounts);
+    },
+  );
+
+  test("rejects a persona it does not know", async () => {
+    const response = await handleDevLogin(
+      devLoginRequest("?persona=admin"),
+      prisma,
+    );
+    expect(response.status).toBe(400);
   });
 
   test("rejects an open-redirect returnTo, falling back to /app/", async () => {

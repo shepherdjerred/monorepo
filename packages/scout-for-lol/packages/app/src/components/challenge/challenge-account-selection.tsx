@@ -1,14 +1,20 @@
+import type { SelectableAccountIdSchema } from "@scout-for-lol/data";
+import type { z } from "zod";
+
+/** A Riot account as the form holds it, before it is checked. */
+export type ChallengeAccountId = z.input<typeof SelectableAccountIdSchema>;
+
 export type ChallengeAccountOption = {
-  readonly id: number;
+  readonly id: ChallengeAccountId;
   readonly playerAlias: string;
   readonly accountAlias: string;
 };
 
 function toggleAccount(
-  values: readonly number[],
-  accountId: number,
+  values: readonly ChallengeAccountId[],
+  accountId: ChallengeAccountId,
   checked: boolean,
-): number[] {
+): ChallengeAccountId[] {
   return checked
     ? [...values, accountId]
     : values.filter((value) => value !== accountId);
@@ -17,8 +23,8 @@ function toggleAccount(
 export function ChallengeAccountSelection(props: {
   readonly accounts: readonly ChallengeAccountOption[];
   readonly name: string;
-  readonly value: readonly number[];
-  readonly onChange: (accountIds: number[]) => void;
+  readonly value: readonly ChallengeAccountId[];
+  readonly onChange: (accountIds: ChallengeAccountId[]) => void;
 }) {
   return props.accounts.map((account) => (
     <label className="flex items-center gap-2 text-sm" key={account.id}>

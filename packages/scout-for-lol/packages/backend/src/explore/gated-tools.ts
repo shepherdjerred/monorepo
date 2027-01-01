@@ -1,5 +1,6 @@
 import { prisma } from "#src/database/index.ts";
 import { createAuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
+import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import type { CreationCapability } from "#src/explore/creation/capability.ts";
 import { createCreationExploreTools } from "#src/explore/creation/tools.ts";
 import { createChallengeReadTools } from "#src/explore/tools/challenge-read-tools.ts";
@@ -13,12 +14,6 @@ import {
 } from "#src/explore/tools/hall-tools.ts";
 import { createServerSetupTools } from "#src/explore/tools/server-setup-tools.ts";
 import type { ToolTracker } from "#src/reports/ai/scoutql-tools.ts";
-import type {
-  DiscordAccountId,
-  DiscordChannelId,
-  ScoutUserId,
-} from "@scout-for-lol/data";
-import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 
 /**
  * Explore tools that exist only when a turn's guilds have that capability.
@@ -31,36 +26,37 @@ export function createGatedExploreTools(input: {
   challengesEnabled: boolean;
   creationCapability: CreationCapability | null;
   hallCapability: HallExploreCapability | null;
-  ownerId: ScoutUserId;
-  requesterId: DiscordAccountId;
-  guildIds: readonly DiscordGuildId[];
-  conversationId: string;
-  originChannelId: DiscordChannelId | null;
+  params: ExploreAgentParams;
   track: ToolTracker;
 }) {
+  const { params } = input;
+  const { requesterId, guildIds } = params;
+  // Every tool here reads or changes a server. Someone who shares none is
+  // offered none, rather than tools that could only refuse.
+  if (requesterId === null || params.pool === "solo") return {};
   return {
     ...(input.dareCapability === null || !input.daresEnabled
       ? {}
       : createDareExploreTools({
           capability: input.dareCapability,
-          requesterId: input.requesterId,
-          conversationId: input.conversationId,
-          originChannelId: input.originChannelId,
+          requesterId,
+          conversationId: params.conversationId,
+          originChannelId: params.originChannelId,
           track: input.track,
         })),
     ...(input.challengesEnabled
       ? {
           ...createChallengeExploreTools({
             scope: createAuthorizedGuildScope(
-              { id: input.ownerId, discordId: input.requesterId },
-              input.guildIds,
+              { id: params.ownerId, discordId: requesterId },
+              guildIds,
             ),
             track: input.track,
           }),
           ...createChallengeReadTools({
             db: prisma,
-            ownerId: input.ownerId,
-            guildIds: input.guildIds,
+            ownerId: params.ownerId,
+            guildIds,
             track: input.track,
           }),
         }
@@ -76,7 +72,7 @@ export function createGatedExploreTools(input: {
     // and every member of a server may read its competitions.
     ...createCompetitionReadTools({
       db: prisma,
-      guildIds: input.guildIds,
+      guildIds,
       track: input.track,
     }),
     // Not gated by a flag: setup questions are the ones new users bring
@@ -84,13 +80,13 @@ export function createGatedExploreTools(input: {
     // from members without subscriptions:read and channels:read.
     ...createServerSetupTools({
       db: prisma,
-      guildIds: input.guildIds,
-      requesterId: input.requesterId,
+      guildIds,
+      requesterId,
       track: input.track,
     }),
     ...createCreationExploreTools({
       capability: input.creationCapability,
-      requesterId: input.requesterId,
+      requesterId,
       track: input.track,
     }),
   };

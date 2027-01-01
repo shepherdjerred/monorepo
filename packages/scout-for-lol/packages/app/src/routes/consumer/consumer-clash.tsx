@@ -11,6 +11,7 @@ import {
 import { Badge } from "@scout-for-lol/design-system/components/badge";
 import { ErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
 import { ForbiddenPanel } from "#src/components/chrome/forbidden-panel.tsx";
+import { retryRead } from "#src/lib/query/retry-read.ts";
 import { useTRPC, type RouterOutputs } from "#src/lib/query/trpc.ts";
 import {
   formatClashInstant,
@@ -203,7 +204,7 @@ export function ConsumerClash() {
   const trpc = useTRPC();
   const [now] = useState(() => Date.now());
   const status = useQuery(
-    trpc.clash.status.queryOptions(undefined, { retry: 2 }),
+    trpc.clash.status.queryOptions(undefined, { retry: retryRead(2) }),
   );
   const guilds = status.data?.state === "available" ? status.data.guilds : [];
   const [selectedGuildId, setSelectedGuildId] = useState<string | undefined>(

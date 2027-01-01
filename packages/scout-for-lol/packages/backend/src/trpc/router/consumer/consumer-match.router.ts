@@ -2,16 +2,21 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   RiotMatchIdSchema,
-  PlayerIdSchema,
+  PersonRefSchema,
   TimelineCursorSchema,
   TimelineEventFilterSchema,
   isArenaQueueOrMode,
+  type PersonId,
 } from "@scout-for-lol/data";
-import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
+import type { AccountUser } from "#src/lib/account-user.ts";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
-import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
-import { prisma } from "#src/database/index.ts";
-import { MULTI_GUILD_SERVER_ORDER } from "#src/database/tenancy/prisma.ts";
+import {
+  findPersonRef,
+  loadPeopleInScope,
+  type ScopedPlayer as PlayerInScope,
+} from "#src/lib/viewer/people-in-scope.ts";
+import { assertPlayerViewer } from "#src/consumer/viewer/player-viewer.ts";
+import { viewerGuilds } from "#src/lib/viewer/scope.ts";
 import { resolveMatchAliasesByPuuid } from "#src/trpc/router/consumer/consumer-match-aliases.ts";
 import {
   groupPeople,
@@ -53,10 +58,10 @@ import {
   fetchMatchTimelineFrames,
   MATCH_KEY_EVENT_TYPES,
 } from "#src/trpc/router/match-timeline.ts";
-import { discordProcedure, router } from "#src/trpc/trpc.ts";
+import { webProcedure, router } from "#src/trpc/trpc.ts";
 
 const MatchInput = z.object({
-  playerId: PlayerIdSchema,
+  playerId: PersonRefSchema,
   matchId: RiotMatchIdSchema,
 });
 
@@ -70,21 +75,22 @@ const TimelineEventPageInput = TimelinePageInput.extend({
 });
 
 type AuthorizedMatch = {
-  player: { id: number; puuids: Set<string> };
+  player: { id: PersonId; puuids: Set<string> };
   /** Every account of the signed-in viewer's person in the scoped servers. */
   viewerPuuids: Set<string>;
   rows: LakeMatchParticipantRow[];
   aliasesByPuuid: Map<
     string,
-    { playerId: number; alias: string; guildName: string }[]
+    { playerId: PersonId; alias: string; guildName: string | null }[]
   >;
 };
 
 type ScopedPlayer = {
-  guilds: Awaited<ReturnType<typeof assertConsumerPlayerScope>>;
+  guilds: readonly { id: DiscordGuildId; name: string }[];
+  people: readonly PlayerInScope[];
   player: {
-    id: number;
-    serverId: DiscordGuildId | undefined;
+    id: PersonId;
+    serverId: DiscordGuildId | null;
     puuids: Set<string>;
   };
   viewerPuuids: Set<string>;
@@ -98,33 +104,28 @@ type ScopedPlayer = {
  * their row ids, and a row or account outside that scope is never reached.
  */
 async function findScopedPlayer(
-  user: DiscordLinkedUser,
+  user: AccountUser,
   input: z.infer<typeof MatchInput>,
 ): Promise<ScopedPlayer> {
-  const guilds = await assertConsumerPlayerScope(user);
-  const players = await prisma.player.findMany({
-    where: { serverId: { in: guilds.map((guild) => guild.id) } },
-    orderBy: MULTI_GUILD_SERVER_ORDER,
-    select: {
-      id: true,
-      serverId: true,
-      discordId: true,
-      accounts: { select: { puuid: true } },
-    },
-  });
-  const people = groupPeople(players);
-  const person = personOfPlayer(people, input.playerId);
-  if (person === undefined) {
+  const viewer = await assertPlayerViewer(user);
+  const players = await loadPeopleInScope(viewer);
+  const selected = findPersonRef(players, input.playerId);
+  if (selected === undefined) {
+    if (viewer.servers.state === "unavailable") throw viewer.servers.error;
     throw new TRPCError({ code: "NOT_FOUND", message: "Match was not found" });
   }
-  const selectedRow = players.find((row) => row.id === input.playerId);
-  const viewer = personOfViewer(people, user.discordId);
+  const people = groupPeople(players);
+  const person = personOfPlayer(people, selected.id);
+  if (person === undefined) {
+    throw new Error("A player in scope belongs to no person");
+  }
   return {
-    guilds,
-    viewerPuuids: new Set<string>(personPuuids(viewer ?? [])),
+    guilds: viewerGuilds(viewer),
+    people: players,
+    viewerPuuids: new Set<string>(personPuuids(personOfViewer(people) ?? [])),
     player: {
-      id: input.playerId,
-      serverId: selectedRow?.serverId,
+      id: selected.id,
+      serverId: selected.serverId,
       puuids: new Set<string>(personPuuids(person)),
     },
   };
@@ -134,16 +135,17 @@ async function findScopedPlayer(
  * Confirms the person played in the match, on any of their accounts, and names
  * the tracked participants.
  */
-async function completeAuthorization(
+function completeAuthorization(
   scoped: ScopedPlayer,
   rows: LakeMatchParticipantRow[],
-): Promise<AuthorizedMatch> {
-  const { guilds, player, viewerPuuids } = scoped;
+): AuthorizedMatch {
+  const { guilds, people, player, viewerPuuids } = scoped;
   if (!rows.some((row) => isPlayerRow(row, player.puuids))) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Match was not found" });
   }
-  const aliasesByPuuid = await resolveMatchAliasesByPuuid({
+  const aliasesByPuuid = resolveMatchAliasesByPuuid({
     guilds,
+    people,
     rows,
     preferredServerId: player.serverId,
   });
@@ -151,12 +153,12 @@ async function completeAuthorization(
 }
 
 async function authorizeMatch(
-  user: DiscordLinkedUser,
+  user: AccountUser,
   input: z.infer<typeof MatchInput>,
 ): Promise<AuthorizedMatch> {
   const scoped = await findScopedPlayer(user, input);
   const rows = await fetchFullMatch({ matchId: input.matchId });
-  return await completeAuthorization(scoped, rows);
+  return completeAuthorization(scoped, rows);
 }
 
 /** Whether a roster row is one of these accounts; a non-player row never is. */
@@ -292,7 +294,7 @@ function matchView(
 }
 
 export const consumerMatchRouter = router({
-  detail: discordProcedure.input(MatchInput).query(async ({ ctx, input }) => {
+  detail: webProcedure.input(MatchInput).query(async ({ ctx, input }) => {
     const scoped = await findScopedPlayer(ctx.user, input);
     // One lake slot for the roster and the timeline reads. Nothing read here
     // reaches the caller until the roster confirms the viewer's player played.
@@ -301,7 +303,7 @@ export const consumerMatchRouter = router({
       checkpointMs: LANE_DELTA_CHECKPOINT_MS,
       keyEventTypes: MATCH_KEY_EVENT_TYPES,
     });
-    const authorized = await completeAuthorization(scoped, read.rows);
+    const authorized = completeAuthorization(scoped, read.rows);
     const first = authorized.rows[0];
     if (first === undefined) {
       throw new Error("Authorized match has no participants");
@@ -324,107 +326,103 @@ export const consumerMatchRouter = router({
     };
   }),
 
-  events: discordProcedure
+  events: webProcedure
     .input(TimelineEventPageInput)
     .query(async ({ ctx, input }) => {
       await authorizeMatch(ctx.user, input);
       return await fetchMatchTimelineEvents(input);
     }),
 
-  frames: discordProcedure
+  frames: webProcedure
     .input(TimelinePageInput)
     .query(async ({ ctx, input }) => {
       await authorizeMatch(ctx.user, input);
       return await fetchMatchTimelineFrames(input);
     }),
 
-  reviewTimeline: discordProcedure
+  reviewTimeline: webProcedure
     .input(MatchInput)
     .query(async ({ ctx, input }) => {
       await authorizeMatch(ctx.user, input);
       return await fetchMatchReviewTimeline({ matchId: input.matchId });
     }),
 
-  chartSeries: discordProcedure
-    .input(MatchInput)
-    .query(async ({ ctx, input }) => {
-      const authorized = await authorizeMatch(ctx.user, input);
-      const frames = await fetchTimelineChartFrames({
-        matchId: input.matchId,
-      });
-      const teamByParticipant = new Map(
-        authorized.rows.map(
-          (row) => [row.participant_id, row.team_id] as const,
-        ),
-      );
-      const selectedParticipants = new Set(
-        authorized.rows
-          .filter((row) => isPlayerRow(row, authorized.player.puuids))
-          .map((row) => row.participant_id),
-      );
-      const points = new Map<
-        number,
-        {
-          teamGold: Map<number, number>;
-          selectedGold: number | null;
-          selectedXp: number | null;
-        }
-      >();
-      for (const frame of frames) {
-        const teamId = teamByParticipant.get(frame.participant_id);
-        if (teamId === undefined) {
-          throw new Error("Timeline frame references an unknown participant");
-        }
-        const point = points.get(frame.frame_timestamp_ms) ?? {
-          teamGold: new Map<number, number>(),
-          selectedGold: null,
-          selectedXp: null,
-        };
-        point.teamGold.set(
-          teamId,
-          (point.teamGold.get(teamId) ?? 0) + frame.total_gold,
-        );
-        if (selectedParticipants.has(frame.participant_id)) {
-          point.selectedGold = frame.total_gold;
-          point.selectedXp = frame.xp;
-        }
-        points.set(frame.frame_timestamp_ms, point);
+  chartSeries: webProcedure.input(MatchInput).query(async ({ ctx, input }) => {
+    const authorized = await authorizeMatch(ctx.user, input);
+    const frames = await fetchTimelineChartFrames({
+      matchId: input.matchId,
+    });
+    const teamByParticipant = new Map(
+      authorized.rows.map((row) => [row.participant_id, row.team_id] as const),
+    );
+    const selectedParticipants = new Set(
+      authorized.rows
+        .filter((row) => isPlayerRow(row, authorized.player.puuids))
+        .map((row) => row.participant_id),
+    );
+    const points = new Map<
+      number,
+      {
+        teamGold: Map<number, number>;
+        selectedGold: number | null;
+        selectedXp: number | null;
       }
-      const viewerTeamId = authorized.rows.find((row) =>
-        isPlayerRow(row, authorized.player.puuids),
-      )?.team_id;
-      return {
-        goldLead:
-          viewerTeamId === undefined
-            ? null
-            : buildGoldLead({
-                frames,
-                teamByParticipant: new Map(
-                  [...teamByParticipant].flatMap(([id, teamId]) =>
-                    id === null ? [] : [[id, teamId] as const],
-                  ),
-                ),
-                viewerTeamId,
-              }),
-        points: [...points.entries()]
-          .toSorted(([left], [right]) => left - right)
-          .map(([timestampMs, point]) => ({
-            timestampMs,
-            teamGold: [...point.teamGold.entries()]
-              .toSorted(([left], [right]) => left - right)
-              .map(([teamId, gold]) => ({ teamId, gold })),
-            selectedGold: point.selectedGold,
-            selectedXp: point.selectedXp,
-          })),
+    >();
+    for (const frame of frames) {
+      const teamId = teamByParticipant.get(frame.participant_id);
+      if (teamId === undefined) {
+        throw new Error("Timeline frame references an unknown participant");
+      }
+      const point = points.get(frame.frame_timestamp_ms) ?? {
+        teamGold: new Map<number, number>(),
+        selectedGold: null,
+        selectedXp: null,
       };
-    }),
+      point.teamGold.set(
+        teamId,
+        (point.teamGold.get(teamId) ?? 0) + frame.total_gold,
+      );
+      if (selectedParticipants.has(frame.participant_id)) {
+        point.selectedGold = frame.total_gold;
+        point.selectedXp = frame.xp;
+      }
+      points.set(frame.frame_timestamp_ms, point);
+    }
+    const viewerTeamId = authorized.rows.find((row) =>
+      isPlayerRow(row, authorized.player.puuids),
+    )?.team_id;
+    return {
+      goldLead:
+        viewerTeamId === undefined
+          ? null
+          : buildGoldLead({
+              frames,
+              teamByParticipant: new Map(
+                [...teamByParticipant].flatMap(([id, teamId]) =>
+                  id === null ? [] : [[id, teamId] as const],
+                ),
+              ),
+              viewerTeamId,
+            }),
+      points: [...points.entries()]
+        .toSorted(([left], [right]) => left - right)
+        .map(([timestampMs, point]) => ({
+          timestampMs,
+          teamGold: [...point.teamGold.entries()]
+            .toSorted(([left], [right]) => left - right)
+            .map(([teamId, gold]) => ({ teamId, gold })),
+          selectedGold: point.selectedGold,
+          selectedXp: point.selectedXp,
+        })),
+    };
+  }),
 
-  story: discordProcedure.input(MatchInput).query(async ({ ctx, input }) => {
+  story: webProcedure.input(MatchInput).query(async ({ ctx, input }) => {
     const scoped = await findScopedPlayer(ctx.user, input);
     // One lake slot for the roster and the whole timeline. Nothing read here
     // reaches the caller until the roster confirms the viewer's player played.
     const read = await fetchMatchStoryRead({ matchId: input.matchId });
-    const authorized = await completeAuthorization(scoped, read.rows);
+    const authorized = completeAuthorization(scoped, read.rows);
     return buildMatchStory({
       read,
       aliasesByPuuid: authorized.aliasesByPuuid,

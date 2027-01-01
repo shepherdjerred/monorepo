@@ -4,13 +4,13 @@ import {
   RankSchema,
   RankedQueueTypeSchema,
   buildPlayerRankHistory,
-  type DiscordGuildId,
-  type PlayerId,
+  type PersonRef,
   type PlayerRankHistory,
   type Rank,
   type RankHistoryObservation,
   type RankedQueueType,
 } from "@scout-for-lol/data";
+import type { ViewerScope } from "#src/lib/viewer/scope.ts";
 import { prisma } from "#src/database/index.ts";
 import {
   resolveConsumerPlayerPuuids,
@@ -174,8 +174,8 @@ export async function getPlayerRankHistory(
 
 export async function getConsumerPlayerRankHistory(
   input: {
-    playerId: PlayerId;
-    guildIds: DiscordGuildId[];
+    playerId: PersonRef;
+    viewer: ViewerScope;
   },
   now: Date = new Date(),
 ): Promise<PlayerRankHistory> {

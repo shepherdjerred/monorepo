@@ -28,6 +28,7 @@ function rank(
 /** Northstar's Home, as the design shows it: a friend in a game and a week of lines. */
 export function homeFixture(overrides: Partial<HomeData> = {}): HomeData {
   return {
+    servers: "available",
     viewer: { name: "Northstar", playerId: 3 },
     guilds: [
       { id: RIFT, name: "Rift Study Group" },

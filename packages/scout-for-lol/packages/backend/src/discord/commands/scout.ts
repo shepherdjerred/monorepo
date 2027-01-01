@@ -204,7 +204,7 @@ async function answerOnDiscord(input: {
     });
     runnerOwnsMetrics = true;
     const terminal = await dependencies.runTurn({
-      identity: { userId: account.id },
+      identity: { userId: account.id, pool: "server" },
       request,
       // Discord turns always carry a guild context (global in production,
       // guild-scoped in beta), so the invoking server is the whole alias scope.

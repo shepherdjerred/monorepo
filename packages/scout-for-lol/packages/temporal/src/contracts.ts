@@ -6,7 +6,7 @@ export type TemporalNamespace = z.infer<typeof TemporalNamespaceSchema>;
 export const ScoutStageSchema = TemporalNamespaceSchema;
 export type ScoutStage = TemporalNamespace;
 
-const ScoutRegionSchema = z.enum([
+export const ScoutRegionSchema = z.enum([
   "BRAZIL",
   "EU_EAST",
   "EU_WEST",
@@ -34,7 +34,7 @@ const OpaqueIdentifierSchema = z
 // `-` (e.g. "_UiFP1VZrFut5_6UFe-ks..."), unlike our own generated identifiers.
 // Reusing OpaqueIdentifierSchema's leading-alnum assumption here throws on
 // every replay of an affected workflow, wedging it forever.
-const RiotPuuidSchema = z
+export const RiotPuuidSchema = z
   .string()
   .min(1)
   .max(180)
@@ -64,32 +64,6 @@ export const ScoutInitialHistoryInputSchema = z.object({
 });
 export type ScoutInitialHistoryInput = z.infer<
   typeof ScoutInitialHistoryInputSchema
->;
-
-export const ScoutExploreHistoryInputSchema = z.strictObject({
-  stage: ScoutStageSchema,
-  puuid: RiotPuuidSchema,
-  region: ScoutRegionSchema,
-  /** Ten-minute UTC bucket: coalesces simultaneous asks but permits refreshes. */
-  acquisitionBucket: z.number().int().nonnegative(),
-  requestedMatches: z.number().int().min(1).max(100).default(100),
-  // Omitted on legacy ranked executions: do not add a default that changes
-  // their recorded Activity arguments during Workflow replay.
-  matchType: z.enum(["ranked", "normal"]).optional(),
-});
-export type ScoutExploreHistoryInput = z.infer<
-  typeof ScoutExploreHistoryInputSchema
->;
-
-export const ScoutExploreHistoryResultSchema = z.strictObject({
-  requested: z.number().int().nonnegative(),
-  found: z.number().int().nonnegative(),
-  alreadyAvailable: z.number().int().nonnegative(),
-  ingested: z.number().int().nonnegative(),
-  skipped: z.number().int().nonnegative(),
-});
-export type ScoutExploreHistoryResult = z.infer<
-  typeof ScoutExploreHistoryResultSchema
 >;
 
 export const ScoutExploreTimelineInputSchema = z.strictObject({

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  type AccountIdSchema,
   ChallengeContractV1Schema,
   ChallengeCoverageSchema,
   ChallengeProgressSchema,
@@ -8,10 +7,11 @@ import {
   freezeChallengeCatalogs,
   type ChallengeContractV1,
   type ScoutUserId,
+  type SelectableAccountId,
 } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
-import { authorizedGuildsWhere } from "#src/database/tenancy/prisma.ts";
 import type { AuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
+import { selectOwnedAccounts } from "#src/progression/challenges/selectable-accounts.ts";
 import { evaluateChallengeContractInDuckDb } from "#src/progression/challenges/duckdb-evaluator.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -48,28 +48,6 @@ export async function getChallengeDraft(
     publishedVersionId: draft.publishedVersionId,
     expiresAt: draft.expiresAt.toISOString(),
   };
-}
-
-async function ownedAccounts(
-  db: ExtendedPrismaClient,
-  scope: AuthorizedGuildScope,
-  requestedAccountIds: readonly z.infer<typeof AccountIdSchema>[],
-) {
-  if (new Set(requestedAccountIds).size !== requestedAccountIds.length) {
-    throw new Error("A challenge preview cannot select an account twice");
-  }
-  const accounts = await db.account.findMany({
-    where: authorizedGuildsWhere(scope, {
-      id: { in: [...requestedAccountIds] },
-      player: { discordId: scope.discordId },
-    }),
-  });
-  if (accounts.length !== requestedAccountIds.length) {
-    throw new Error(
-      "Every selected Riot account must belong to the signed-in user",
-    );
-  }
-  return accounts;
 }
 
 export async function validateChallengeDraft(
@@ -113,7 +91,7 @@ export async function previewChallengeDraft(
   options: {
     readonly scope: AuthorizedGuildScope;
     readonly draftId: string;
-    readonly accountIds: z.infer<typeof AccountIdSchema>[];
+    readonly accountIds: SelectableAccountId[];
     readonly startAt: Date;
     readonly endAt: Date;
   },
@@ -129,7 +107,7 @@ export async function previewChallengeDraft(
         expiresAt: { gt: new Date() },
       },
     }),
-    ownedAccounts(db, options.scope, options.accountIds),
+    selectOwnedAccounts(db, options.scope, options.accountIds),
   ]);
   const contract = freezeChallengeCatalogs(
     ChallengeContractV1Schema.parse(JSON.parse(draft.contractJson)),

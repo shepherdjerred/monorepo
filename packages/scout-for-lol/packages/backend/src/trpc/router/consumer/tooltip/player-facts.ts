@@ -1,4 +1,5 @@
-import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
+import { SELF_PERSON_REF, type PersonRef } from "@scout-for-lol/data";
+import type { AccountUser } from "#src/lib/account-user.ts";
 import { notFound } from "#src/lib/player-admin/shared.ts";
 import { latestRanksByPuuid } from "#src/lib/player-profile/profile-resolution.ts";
 import { freshest } from "#src/lib/player-profile/roster.ts";
@@ -47,13 +48,15 @@ function togetherOf(games: readonly SharedGameRow[]) {
  * statements on one lake slot.
  */
 export async function getPlayerTooltipFacts(input: {
-  user: DiscordLinkedUser;
-  playerId: number;
+  user: AccountUser;
+  playerId: PersonRef;
   nowMs: number;
 }) {
   const { people } = await getChampionPagePeople(input.user, undefined);
   const person = people.find((candidate) =>
-    candidate.playerIds.includes(input.playerId),
+    input.playerId === SELF_PERSON_REF
+      ? candidate.isViewer
+      : candidate.playerIds.includes(input.playerId),
   );
   if (person === undefined) throw notFound("Player was not found");
   const viewer = people.find((candidate) => candidate.isViewer);

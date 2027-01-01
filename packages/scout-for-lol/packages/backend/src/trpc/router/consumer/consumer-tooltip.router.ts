@@ -1,12 +1,12 @@
 import { z } from "zod";
 import {
   ChampionIdSchema,
-  PlayerIdSchema,
+  PersonRefSchema,
   PlayerProfileQueueSelectionSchema,
 } from "@scout-for-lol/data";
 import { getChampionTooltipFacts } from "#src/trpc/router/consumer/tooltip/champion-facts.ts";
 import { getPlayerTooltipFacts } from "#src/trpc/router/consumer/tooltip/player-facts.ts";
-import { discordProcedure, router } from "#src/trpc/trpc.ts";
+import { webProcedure, router } from "#src/trpc/trpc.ts";
 
 const FactsInput = z.discriminatedUnion("kind", [
   z.object({
@@ -15,7 +15,7 @@ const FactsInput = z.discriminatedUnion("kind", [
     /** The page's queue filter, so the hover agrees with the page. */
     queues: PlayerProfileQueueSelectionSchema.optional(),
   }),
-  z.object({ kind: z.literal("player"), playerId: PlayerIdSchema }),
+  z.object({ kind: z.literal("player"), playerId: PersonRefSchema }),
 ]);
 
 /**
@@ -27,7 +27,7 @@ const FactsInput = z.discriminatedUnion("kind", [
  * the viewer is stored.
  */
 export const consumerTooltipRouter = router({
-  facts: discordProcedure.input(FactsInput).query(async ({ ctx, input }) => {
+  facts: webProcedure.input(FactsInput).query(async ({ ctx, input }) => {
     const nowMs = Date.now();
     return input.kind === "champion"
       ? await getChampionTooltipFacts({

@@ -22,7 +22,7 @@ describe("live loaders", () => {
     const keys = prefetchedKeys(query);
     expect(keys).toHaveLength(1);
     expect(keys[0]).toContain("consumerLive");
-    expect(keys[0]).toContain("list");
+    expect(keys[0]).toContain('"games"');
   });
 
   test("the game loader warms the one game the URL names", () => {

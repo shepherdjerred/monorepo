@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AccountIdSchema } from "#src/identity/database-ids.ts";
+import { AccountIdSchema, PlayerIdSchema } from "#src/identity/database-ids.ts";
 import { PlatformRouteSchema } from "#src/identity/routes.ts";
 
 /**
@@ -124,3 +124,32 @@ export const SelectableAccountIdSchema = z.union([
   OwnAccountRefSchema,
 ]);
 export type SelectableAccountId = z.infer<typeof SelectableAccountIdSchema>;
+
+/**
+ * How a signed-in person names themself in a page address when no server
+ * tracks them, so they have no `Player` row. The server resolves it from the
+ * session, so it is never anyone but the person asking.
+ */
+export const SELF_PERSON_REF = "me";
+
+/**
+ * Who a player page is about: a server's `Player` row, or the person asking.
+ * Opaque on purpose. A PUUID never goes in an address, and an account Scout
+ * tracks for itself will get its own id here.
+ */
+export const PersonRefSchema = z.union([
+  PlayerIdSchema,
+  z.literal(SELF_PERSON_REF),
+]);
+export type PersonRef = z.infer<typeof PersonRefSchema>;
+
+/** {@link PersonRef} as rows carry it, before branding. */
+export type PersonId = number | typeof SELF_PERSON_REF;
+
+/** Row id order, with the person asking first when they have no row. */
+export function comparePersonIds(left: PersonId, right: PersonId): number {
+  if (left === right) return 0;
+  if (left === SELF_PERSON_REF) return -1;
+  if (right === SELF_PERSON_REF) return 1;
+  return left - right;
+}

@@ -23,7 +23,7 @@ import {
 } from "#src/lib/players/roster-page.ts";
 
 function roster(players: Roster["players"]): Roster {
-  return { guilds: GUILDS, players };
+  return { servers: "available", guilds: GUILDS, players };
 }
 
 describe("search readiness", () => {

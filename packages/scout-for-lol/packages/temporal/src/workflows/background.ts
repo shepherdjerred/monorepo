@@ -15,18 +15,20 @@ import {
   ScoutChampionMasteryRefreshInputSchema,
   ScoutIngestionReconciliationInputSchema,
   ScoutInitialHistoryInputSchema,
-  ScoutExploreHistoryInputSchema,
   ScoutExploreTimelineInputSchema,
   type ScoutBackgroundJobInput,
   type ScoutChampionMasteryRefreshInput,
   type ScoutIngestionReconciliationInput,
   type ScoutInitialHistoryInput,
-  type ScoutExploreHistoryInput,
-  type ScoutExploreHistoryResult,
   type ScoutExploreTimelineInput,
   type ScoutExploreTimelineResult,
   type ScoutWorkflowStatus,
 } from "#src/contracts.ts";
+import {
+  ScoutExploreHistoryInputSchema,
+  type ScoutExploreHistoryInput,
+  type ScoutExploreHistoryResult,
+} from "#src/explore-history.ts";
 import { backgroundActivities, lakeActivities } from "./activity-options.ts";
 import {
   scoutInitialHistoryWorkflowId,

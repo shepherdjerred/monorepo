@@ -12,9 +12,12 @@ import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { TRPCError } from "@trpc/server";
 import type { DiscordAccountId, ScoutUserId } from "@scout-for-lol/data";
 import type { ConfirmationIntent } from "#generated/prisma/client/index.js";
-import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
+import type { AccountUser, DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { prisma } from "#src/database/index.ts";
-import { assertExploreAccess } from "#src/explore/access.ts";
+import {
+  assertExploreServers,
+  assertExploreViewer,
+} from "#src/explore/access.ts";
 
 /**
  * The one refusal every visibility check answers with.
@@ -30,36 +33,32 @@ export function confirmationNotFound(): TRPCError {
   });
 }
 
-/** Reads the caller's account and confirms they may use explore at all. */
+/** The caller's account, once they are known to be allowed Explore at all. */
 export async function requireExploreUser(
-  user: DiscordLinkedUser,
+  user: AccountUser,
 ): Promise<ScoutUserId> {
-  await assertExploreAccess(user);
-  return user.id;
+  const viewer = await assertExploreViewer(user);
+  return viewer.accountId;
 }
 
 /**
- * The caller's id together with the servers they belong to.
- *
- * `assertExploreAccess` already fetches those servers to make its allowlist
- * decision, so returning them costs nothing extra — and starting a turn needs
- * them, because a `player('…')` alias may only resolve against servers the
- * asker is actually in.
+ * The caller together with the servers they share, for the confirmations and
+ * creations that act on a server as a member of it. Refuses someone who
+ * shares none.
  */
 export async function requireExploreUserAndGuilds(
   user: DiscordLinkedUser,
 ): Promise<{
   /** Owns the conversation, its attachments and its runs. */
   userId: ScoutUserId;
-  /** Owns the confirmation intents, which act on a server as a member of it. */
+  /** Owns the confirmation intents. */
   discordId: DiscordAccountId;
   guildIds: DiscordGuildId[];
 }> {
-  const guildIds = await assertExploreAccess(user);
   return {
     userId: user.id,
     discordId: user.discordId,
-    guildIds,
+    guildIds: await assertExploreServers(user),
   };
 }
 

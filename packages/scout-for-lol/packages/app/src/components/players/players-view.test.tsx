@@ -62,7 +62,11 @@ const PEOPLE = [
 ];
 
 describe("PlayersView", () => {
-  const roster: Roster = { guilds: GUILDS, players: PEOPLE };
+  const roster: Roster = {
+    servers: "available",
+    guilds: GUILDS,
+    players: PEOPLE,
+  };
 
   test("the hero says who is in a game, and has a real search", () => {
     const html = view(roster);
@@ -77,7 +81,11 @@ describe("PlayersView", () => {
     const html = view(roster);
     expect(html).toMatch(/href="\/live\/NA1_5000"[^>]*>Watch the lobby</);
     expect(
-      view({ guilds: GUILDS, players: [rosterPlayer(1, "A")] }),
+      view({
+        servers: "available",
+        guilds: GUILDS,
+        players: [rosterPlayer(1, "A")],
+      }),
     ).not.toContain("Watch the lobby");
   });
 
@@ -90,10 +98,18 @@ describe("PlayersView", () => {
 
   test("with no one to compare with, or no viewer, there is no Compare entry", () => {
     expect(
-      view({ guilds: GUILDS, players: [PEOPLE[2] ?? rosterPlayer(3, "Me")] }),
+      view({
+        servers: "available",
+        guilds: GUILDS,
+        players: [PEOPLE[2] ?? rosterPlayer(3, "Me")],
+      }),
     ).not.toContain("Compare with");
     expect(
-      view({ guilds: GUILDS, players: [rosterPlayer(1, "A")] }),
+      view({
+        servers: "available",
+        guilds: GUILDS,
+        players: [rosterPlayer(1, "A")],
+      }),
     ).not.toContain("Compare with");
   });
 
@@ -121,6 +137,7 @@ describe("PlayersView", () => {
   test("a server chosen leaves out people who are not in it", () => {
     const html = view(
       {
+        servers: "available",
         guilds: GUILDS,
         players: [
           rosterPlayer(1, "Rift"),
@@ -142,6 +159,7 @@ describe("PlayersView", () => {
 
   test("only eight friends show until See all", () => {
     const many: Roster = {
+      servers: "available",
       guilds: GUILDS,
       players: Array.from({ length: 11 }, (_, index) =>
         rosterPlayer(index + 1, `Friend${(index + 1).toString()}`),
@@ -154,6 +172,7 @@ describe("PlayersView", () => {
 
   test("with nobody in a game the hero states the week", () => {
     const html = view({
+      servers: "available",
       guilds: GUILDS,
       players: [rosterPlayer(1, "A"), rosterPlayer(2, "B")],
     });
@@ -179,8 +198,22 @@ describe("PlayersView", () => {
   });
 
   test("an empty roster is one plain state", () => {
-    const html = view({ guilds: GUILDS, players: [] });
+    const html = view({ servers: "available", guilds: GUILDS, players: [] });
     expect(html).toContain("No players yet");
     expect(html).not.toContain('role="search"');
+  });
+
+  test("an outage is never worded as nobody being there", () => {
+    const alone: Roster = {
+      servers: "unavailable",
+      guilds: [],
+      players: [PEOPLE[2] ?? rosterPlayer(3, "Me")],
+    };
+    const page = view(alone);
+    expect(page).toContain("reach your servers right now.");
+    expect(page).not.toContain("No friends yet");
+    expect(
+      view(alone, { search: { kind: "found", players: [] } }),
+    ).not.toContain("No players found");
   });
 });

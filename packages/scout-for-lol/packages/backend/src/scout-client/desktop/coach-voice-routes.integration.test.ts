@@ -37,8 +37,8 @@ import { secretDigest } from "#src/scout-client/secrets.ts";
 import {
   createDurableExploreRunReservation,
   durableExploreQuotaRejection,
-  IN_GAME_COACH_QUOTA_RULES,
 } from "#src/temporal/durable-quota.ts";
+import { IN_GAME_COACH_QUOTA_RULES } from "#src/explore/spending/in-game-quota.ts";
 import { createTestScoutClientDevice } from "#src/testing/scout-client/scout-client-device.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import coachFixtures from "@scout-for-lol/data/scout-client/coach-context.fixtures.json" with { type: "json" };
@@ -319,16 +319,26 @@ describe("spoken coach turns against a real database", () => {
     });
 
     expect(
-      await durableExploreQuotaRejection(OWNER, now, trpc.prisma, "in_game"),
+      await durableExploreQuotaRejection(
+        { userId: OWNER, pool: "server" },
+        now,
+        trpc.prisma,
+        "in_game",
+      ),
     ).toMatchObject({ reason: expect.stringContaining("in-game questions") });
     expect(
-      await durableExploreQuotaRejection(OWNER, now, trpc.prisma, "explore"),
+      await durableExploreQuotaRejection(
+        { userId: OWNER, pool: "server" },
+        now,
+        trpc.prisma,
+        "explore",
+      ),
     ).toBeNull();
 
     await createDurableExploreRunReservation({
       database: trpc.prisma,
       id: globalThis.crypto.randomUUID(),
-      ownerId: OWNER,
+      identity: { userId: OWNER, pool: "server" },
       conversationId: globalThis.crypto.randomUUID(),
       payload: "{}",
       allowance: "in_game",

@@ -9,6 +9,7 @@ import {
   RiotMatchIdSchema,
 } from "@scout-for-lol/data";
 import { testScoutUserId } from "#src/testing/test-ids.ts";
+import { testServerViewer } from "#src/testing/accounts/viewer-scope.ts";
 import { createAuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
 import { createCompetitionFixture } from "#src/testing/competition-fixtures.ts";
 import { resetChallengeTestTables } from "#src/testing/progression/challenge-fixtures.ts";
@@ -35,6 +36,8 @@ const { publishChallengeDraft } =
 const { startChallengeRun, changeChallengeRunAccounts, getChallengeRun } =
   await import("#src/progression/challenges/run-store.ts");
 const { getLiveGame } = await import("#src/live-roster/live-roster-view.ts");
+const { loadPeopleInScope } =
+  await import("#src/lib/viewer/people-in-scope.ts");
 const { executeReportQuery } =
   await import("#src/reports/query/query-engine.ts");
 
@@ -45,6 +48,15 @@ const VIEWER = DiscordAccountIdSchema.parse("300000000000006702");
 const PUUID_A = LeaguePuuidSchema.parse("a".repeat(78));
 const PUUID_B = LeaguePuuidSchema.parse("b".repeat(78));
 const NOW = new Date("2026-12-22T12:00:00.000Z");
+
+const peopleOf = async (guildIds: (typeof GUILD_A)[]) =>
+  await loadPeopleInScope(
+    testServerViewer({
+      accountId: testScoutUserId(VIEWER),
+      discordId: VIEWER,
+      guildIds,
+    }),
+  );
 
 const SAMPLE_CONTRACT = ChallengeContractV1Schema.parse({
   version: 1,
@@ -376,7 +388,7 @@ describe("Live Roster side-channel and determinism isolation", () => {
     });
 
     const viewA = await getLiveGame(
-      { guildIds: [GUILD_A], riotMatchId: matchId, now: NOW },
+      { people: await peopleOf([GUILD_A]), riotMatchId: matchId, now: NOW },
       prisma,
     );
     expect(viewA).not.toBeNull();
@@ -395,7 +407,11 @@ describe("Live Roster side-channel and determinism isolation", () => {
     expect(pB?.recentForm).toMatchObject({ status: "fetched", wins: 3 });
 
     const viewBoth = await getLiveGame(
-      { guildIds: [GUILD_B, GUILD_A], riotMatchId: matchId, now: NOW },
+      {
+        people: await peopleOf([GUILD_B, GUILD_A]),
+        riotMatchId: matchId,
+        now: NOW,
+      },
       prisma,
     );
     expect(viewBoth?.participants[0]?.friend?.guildId).toBe(GUILD_A);

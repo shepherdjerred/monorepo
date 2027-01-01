@@ -14,7 +14,7 @@ import { useTRPC } from "#src/lib/query/trpc.ts";
 export function ConsumerLive() {
   const trpc = useTRPC();
   const games = useQuery(
-    trpc.consumerLive.list.queryOptions(
+    trpc.consumerLive.games.queryOptions(
       {},
       { refetchInterval: LIVE_REFRESH_MS },
     ),
@@ -41,5 +41,5 @@ export function ConsumerLive() {
       />
     );
   }
-  return <LiveListView games={loaded.data} now={games.dataUpdatedAt} />;
+  return <LiveListView list={loaded.data} now={games.dataUpdatedAt} />;
 }

@@ -8,6 +8,8 @@ import type {
   ScoutUserId,
 } from "@scout-for-lol/data";
 import type { LlmSubject } from "@shepherdjerred/llm-observability/subject";
+import type { ExplorePool } from "#src/config/explore-policy-definition.ts";
+import type { OwnedRiotAccount } from "#src/database/tenancy/scope.ts";
 import type { ExploreSurface } from "#src/explore/surface.ts";
 import type { ToolPayloadCapture } from "#src/explore/inspection/tool-payloads.ts";
 
@@ -49,8 +51,17 @@ export type ExploreAgentParams = {
   /**
    * The asker on Discord: which server player they are, what they may do in
    * those servers, and who dares, reports and subscriptions are made as.
+   * Null for a `solo` asker with no Discord.
    */
-  requesterId: DiscordAccountId;
+  requesterId: DiscordAccountId | null;
+  /**
+   * `solo` for someone who shares no server: they get no server tools, and
+   * "my games" is `ownAccounts` rather than a server's name for them. It is
+   * also the allowance the turn spends.
+   */
+  pool: ExplorePool;
+  /** The Riot accounts a `solo` asker proved are theirs; empty for others. */
+  ownAccounts: readonly OwnedRiotAccount[];
   /** Discord-originated dare drafts keep the invoking channel as metadata. */
   originChannelId: DiscordChannelId | null;
   /**

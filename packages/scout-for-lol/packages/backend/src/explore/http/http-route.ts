@@ -69,7 +69,7 @@ export async function handleExploreRoute(
   const observed = await observeExploreRun({
     request,
     runId: parsedBody.input.runId,
-    userId: authResult.identity.userId,
+    userId: authResult.userId,
     headers: corsHeaders,
   });
   return observed ?? jsonError("Run not found.", 404, corsHeaders);

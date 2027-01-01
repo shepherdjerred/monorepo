@@ -353,7 +353,7 @@ which person or entity the call served.
   Intercepted CLI calls record `billing_mode="subscription"` with the CLI
   parser name and `x-gateway-host` / proxy-auth host tag.
 - **Subject identity** stays a `(kind, id)` span attribute over `discord_user`,
-  `guild`, `tracked_player`, and `system`, propagated through OpenTelemetry
+  `scout_user`, `guild`, `tracked_player`, and `system`, propagated through OpenTelemetry
   context and `x-llm-subject-kind` / `x-llm-subject-id` headers. Workloads
   without a human requester declare `system` so background spend stays visibly
   separated.

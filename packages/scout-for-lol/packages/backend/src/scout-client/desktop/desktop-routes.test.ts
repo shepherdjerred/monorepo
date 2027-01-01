@@ -14,6 +14,7 @@ import {
   latestVersion,
 } from "@scout-for-lol/data";
 import { z } from "zod";
+import { sseFrames } from "#src/testing/scout-client/sse-frames.ts";
 import { linkedAccountRow } from "#src/testing/accounts/linked-account.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import { DiscordUpstreamError } from "#src/lib/discord-rest.ts";
@@ -57,6 +58,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("#src/database/index.ts", () => ({
   prisma: {
     scoutClientDevice: { findUnique: mocks.findDevice },
+    riotAccountPreference: { findMany: () => Promise.resolve([]) },
     scoutCoachTurn: { count: mocks.countCoachTurns },
     user: { findUniqueOrThrow: mocks.findUser },
     scoutClientPairing: {
@@ -138,6 +140,7 @@ const TOKEN = `sct_${"a".repeat(43)}`;
 const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
 const OWNER = linkedAccountRow(OWNER_DISCORD_ID);
 const OWNER_ID = OWNER.id;
+const PAYER = { userId: OWNER_ID, pool: "server" } as const;
 const DEVICE_ID = "4fa2a856-53af-42a4-85af-5cc085a942a3";
 const SHARED_GUILD = "111111111111111111";
 const OTHER_GUILD = "222222222222222222";
@@ -303,6 +306,9 @@ describe("desktop Explore authentication", () => {
   });
 
   test("an owner who shares no eligible server is forbidden", async () => {
+    mocks.isPolicyEnabled.mockImplementation((name: string) =>
+      Promise.resolve(name !== "scout_solo_access_enabled"),
+    );
     mocks.fetchUserGuilds.mockResolvedValue([guild(OTHER_GUILD)]);
 
     const response = await send(desktopRequest(LIST_PATH));
@@ -460,7 +466,7 @@ describe("desktop Explore read routes", () => {
     expect(
       ScoutDesktopExploreStatusResponseSchema.parse(await response.json()),
     ).toEqual(statusFixture.response);
-    expect(mocks.exploreStatusFor).toHaveBeenCalledWith(OWNER_ID);
+    expect(mocks.exploreStatusFor).toHaveBeenCalledWith(PAYER);
   });
 
   test("list reads the owner's conversations without the model preference", async () => {
@@ -716,7 +722,7 @@ describe("desktop Explore run routes", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(startFixture.response);
     expect(mocks.startRun).toHaveBeenCalledWith(
-      { userId: OWNER_ID },
+      PAYER,
       startFixture.request,
       [SHARED_GUILD],
       { surface: "desktop" },
@@ -862,7 +868,7 @@ describe("a game context on runs/start", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.startRun).toHaveBeenCalledWith(
-      { userId: OWNER_ID },
+      PAYER,
       startFixture.request,
       [SHARED_GUILD],
       {
@@ -994,7 +1000,7 @@ describe("a game context on runs/start", () => {
       mocks.isPolicyEnabled.mock.calls.map(([name]) => name),
     ).not.toContain("scout_desktop_coach");
     expect(mocks.startRun).toHaveBeenCalledWith(
-      { userId: OWNER_ID },
+      PAYER,
       startFixture.request,
       [SHARED_GUILD],
       { surface: "desktop" },
@@ -1014,7 +1020,7 @@ describe("desktop turns share the owner's Explore quota with the web", () => {
   });
 
   test("a web answer in flight holds a desktop turn back", async () => {
-    const web = tryStartExploreTurn({ userId: OWNER_ID });
+    const web = tryStartExploreTurn(PAYER);
     if (!web.allowed) throw new Error("the web turn should start");
 
     const response = await send(
@@ -1030,7 +1036,7 @@ describe("desktop turns share the owner's Explore quota with the web", () => {
   test("questions asked on the web count against the desktop", async () => {
     const perMinute = exploreQuotaLimits("server").userMinute;
     for (let turn = 0; turn < perMinute; turn += 1) {
-      const web = tryStartExploreTurn({ userId: OWNER_ID });
+      const web = tryStartExploreTurn(PAYER);
       if (!web.allowed) throw new Error("the web turn should start");
       web.commit();
       web.finish();
@@ -1046,35 +1052,6 @@ describe("desktop turns share the owner's Explore quota with the web", () => {
   });
 });
 
-type Frame = { readonly event: string; readonly data: unknown };
-
-/** Read SSE frames from a response one at a time, as the client does. */
-function frames(response: Response) {
-  if (response.body === null) throw new Error("stream has no body");
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffered = "";
-  return {
-    async next(): Promise<Frame | null> {
-      for (;;) {
-        const end = buffered.indexOf("\n\n");
-        if (end !== -1) {
-          const [eventLine = "", dataLine = ""] = buffered
-            .slice(0, end)
-            .split("\n");
-          buffered = buffered.slice(end + 2);
-          const data: unknown = JSON.parse(dataLine.slice("data: ".length));
-          return { event: eventLine.slice("event: ".length), data };
-        }
-        const chunk = await reader.read();
-        if (chunk.done) return null;
-        buffered += decoder.decode(chunk.value, { stream: true });
-      }
-    },
-    cancel: () => reader.cancel(),
-  };
-}
-
 async function openStream(runId: string = RUN_ID): Promise<Response> {
   return await send(desktopRequest(STREAM_PATH, { body: { runId } }));
 }
@@ -1085,11 +1062,11 @@ async function openStreamStatus(): Promise<number> {
 }
 
 /** The next frame's type and body, or undefined once the stream ends. */
-async function nextEvent(reader: ReturnType<typeof frames>) {
+async function nextEvent(reader: ReturnType<typeof sseFrames>) {
   const next = await reader.next();
   return next?.event;
 }
-async function nextData(reader: ReturnType<typeof frames>) {
+async function nextData(reader: ReturnType<typeof sseFrames>) {
   const next = await reader.next();
   return next?.data;
 }
@@ -1127,7 +1104,7 @@ describe("desktop run stream", () => {
     expect(response.headers.get(SCOUT_DESKTOP_CONTRACT_HEADER)).toBe(
       String(SCOUT_DESKTOP_CONTRACT_VERSION),
     );
-    const reader = frames(response);
+    const reader = sseFrames(response);
     expect(await nextData(reader)).toEqual(frame("snapshot"));
     expect(await nextEvent(reader)).toBe("run_preview");
     expect(desktopStreamsHeldForTests(DEVICE_ID)).toBe(1);
@@ -1150,13 +1127,13 @@ describe("desktop run stream", () => {
   });
 
   test("a reconnect starts again from a whole snapshot", async () => {
-    const first = frames(await openStream());
+    const first = sseFrames(await openStream());
     expect(await nextEvent(first)).toBe("snapshot");
     await first.cancel();
     expect(unsubscribed).toBe(1);
     expect(desktopStreamsHeldForTests(DEVICE_ID)).toBe(0);
 
-    const second = frames(await openStream());
+    const second = sseFrames(await openStream());
 
     expect(await nextData(second)).toEqual(frame("snapshot"));
     expect(desktopStreamsHeldForTests(DEVICE_ID)).toBe(1);
@@ -1175,7 +1152,7 @@ describe("desktop run stream", () => {
     for (let stream = 0; stream < DESKTOP_STREAMS_PER_DEVICE; stream += 1) {
       const response = await openStream();
       expect(response.status).toBe(200);
-      open.push(frames(response));
+      open.push(sseFrames(response));
     }
 
     const refused = await openStream();

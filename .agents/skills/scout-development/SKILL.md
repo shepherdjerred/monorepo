@@ -43,7 +43,9 @@ bun run --filter='./packages/scout-for-lol' dev:login  # prints a signed session
   approval), ensures the local
   dev Postgres, applies migrations, and serves the SPA. It defaults to
   `SCOUT_DEV_AUTH_MODE=dev-login`, so no real Discord login is needed; open the
-  `dev:login` URL with `toolkit browser`.
+  `dev:login` URL with `toolkit browser`. `dev:login -- --persona
+  riot-linked|nothing-linked|no-discord` signs in as someone who shares no
+  server.
 - It copies the machine-wide lake seed in automatically. `dev:seed` only builds
   or refreshes that seed, and Explore reads the lake rather than the database.
 - The default boot leaves the BETA Discord gateway alone and runs the

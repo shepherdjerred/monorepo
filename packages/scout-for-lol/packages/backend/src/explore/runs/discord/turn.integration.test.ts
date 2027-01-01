@@ -47,7 +47,7 @@ afterAll(async () => {
 
 function discordRequest(question = "Who wins most often?") {
   return {
-    identity: { userId },
+    identity: { userId, pool: "server" as const },
     request: ExploreTurnRequestSchema.parse({
       conversationId: null,
       question,
@@ -107,9 +107,10 @@ test("Discord reserves a shared durable run, reads durable quota, and skips in-m
   expect(startDurableRun).toHaveBeenCalledTimes(1);
   // Local placeholder was settled and in-memory question buckets were not charged.
   expect(manager.list(userId)).toEqual([]);
-  const inMemoryMinute = getExploreQuotaStatus({ userId }).quota.find(
-    (entry) => entry.scope === "user" && entry.window === "minute",
-  );
+  const inMemoryMinute = getExploreQuotaStatus({
+    userId,
+    pool: "server",
+  }).quota.find((entry) => entry.scope === "user" && entry.window === "minute");
   expect(inMemoryMinute?.used).toBe(0);
   // Returned quota reflects the durable PostgreSQL counter.
   const durableMinute = result.quota.find(

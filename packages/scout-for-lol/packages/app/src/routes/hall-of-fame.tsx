@@ -26,6 +26,7 @@ import {
 } from "@scout-for-lol/design-system/components/table";
 import { ErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
 import { useHallParams } from "#src/lib/routes/route-params.ts";
+import { retryRead } from "#src/lib/query/retry-read.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { firstGraphemes } from "@shepherdjerred/text";
 
@@ -48,7 +49,7 @@ function formatRecordDate(isoString: string): string {
 export function HallPicker() {
   const trpc = useTRPC();
   const status = useQuery(
-    trpc.hall.status.queryOptions(undefined, { retry: 2 }),
+    trpc.hall.status.queryOptions(undefined, { retry: retryRead(2) }),
   );
 
   if (status.isPending) {
@@ -139,7 +140,7 @@ export function HallOfFame() {
   const trpc = useTRPC();
   const hall = useQuery(trpc.hall.get.queryOptions({ guildId }));
   const hallStatus = useQuery(
-    trpc.hall.status.queryOptions(undefined, { retry: 2 }),
+    trpc.hall.status.queryOptions(undefined, { retry: retryRead(2) }),
   );
 
   if (hall.isPending) {

@@ -12,6 +12,7 @@ import {
 } from "@scout-for-lol/domain/identity/discord.ts";
 import { z } from "zod";
 import { prisma } from "#src/database/index.ts";
+import { isDevPersonaDiscordId } from "#src/configuration/dev-persona.ts";
 import configuration from "#src/configuration.ts";
 import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { createLogger } from "#src/logger.ts";
@@ -298,6 +299,13 @@ let loggedDevGuildOverride = false;
 export async function fetchUserGuilds(
   user: DiscordLinkedUser,
 ): Promise<PartialGuild[]> {
+  if (
+    configuration.environment === "dev" &&
+    configuration.enableDevLogin &&
+    isDevPersonaDiscordId(user.discordId)
+  ) {
+    return [];
+  }
   const override = devGuildOverride({
     environment: configuration.environment,
     enableDevLogin: configuration.enableDevLogin,

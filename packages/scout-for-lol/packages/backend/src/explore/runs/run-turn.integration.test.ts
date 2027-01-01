@@ -33,6 +33,7 @@ vi.mock("@sentry/bun", async (importOriginal) => ({
 const { prisma } = createTestDatabase("explore-run-turn-test");
 const userDiscordId = testAccountId("73");
 const userId = testScoutUserId(userDiscordId);
+const PAYER = { userId, pool: "server" } as const;
 
 const QUERY_PREVIEW: ReportAiPreviewSummary =
   ReportAiPreviewSummarySchema.parse({
@@ -177,7 +178,7 @@ async function preparedTurn() {
   if (transcript === null) {
     throw new Error("Expected prepared transcript.");
   }
-  const ticket = tryStartExploreTurn({ userId }, Date.now());
+  const ticket = tryStartExploreTurn(PAYER, Date.now());
   if (!ticket.allowed) {
     throw new Error("Expected a rate-limit ticket.");
   }
@@ -198,7 +199,7 @@ async function runWithRunRow(executeAgent: typeof failingAgent) {
   const terminal = await runPersistedExploreTurn(
     {
       ...prepared,
-      identity: { userId },
+      identity: PAYER,
       guildIds: [],
       surface: "web",
       emit: () => Promise.resolve(),
@@ -216,7 +217,7 @@ describe("shared persisted Explore turn", () => {
     const terminal = await runPersistedExploreTurn(
       {
         ...prepared,
-        identity: { userId },
+        identity: PAYER,
         guildIds: [],
         surface: "web",
         emit: (event) => {
@@ -263,8 +264,8 @@ describe("shared persisted Explore turn", () => {
         rawOutput: null,
       },
     ]);
-    expect(getExploreQuotaStatus({ userId }).activeRun).toBe(false);
-    expect(getExploreQuotaStatus({ userId }).quota[0]?.used).toBe(1);
+    expect(getExploreQuotaStatus(PAYER).activeRun).toBe(false);
+    expect(getExploreQuotaStatus(PAYER).quota[0]?.used).toBe(1);
   });
 
   test("persists a Dare-only answer with no ScoutQL, preview, or visualization", async () => {
@@ -273,7 +274,7 @@ describe("shared persisted Explore turn", () => {
     const terminal = await runPersistedExploreTurn(
       {
         ...prepared,
-        identity: { userId },
+        identity: PAYER,
         guildIds: [],
         surface: "web",
         emit: () => Promise.resolve(),
@@ -345,7 +346,7 @@ describe("persisted Explore failure handling", () => {
         "This answer was interrupted by an error before it finished.",
       );
     }
-    expect(getExploreQuotaStatus({ userId }).activeRun).toBe(false);
+    expect(getExploreQuotaStatus(PAYER).activeRun).toBe(false);
   });
 
   test("a failure after the full answer is saved keeps the full answer", async () => {
@@ -355,7 +356,7 @@ describe("persisted Explore failure handling", () => {
     const terminal = await runPersistedExploreTurn(
       {
         ...prepared,
-        identity: { userId },
+        identity: PAYER,
         guildIds: [],
         surface: "web",
         // The answer is already saved when the final event is emitted; a
@@ -414,7 +415,7 @@ describe("persisted Explore failure handling", () => {
     const terminal = await runPersistedExploreTurn(
       {
         ...prepared,
-        identity: { userId },
+        identity: PAYER,
         guildIds: [],
         surface: "web",
         abortSignal: caller.signal,
@@ -459,7 +460,7 @@ describe("persisted Explore failure handling", () => {
     const terminal = await runPersistedExploreTurn(
       {
         ...prepared,
-        identity: { userId },
+        identity: PAYER,
         guildIds: [],
         surface: "web",
         abortSignal: caller.signal,
@@ -485,7 +486,7 @@ describe("Explore visualization attachment", () => {
     const terminal = await runPersistedExploreTurn(
       {
         ...prepared,
-        identity: { userId },
+        identity: PAYER,
         guildIds: [],
         surface: "web",
         emit: () => Promise.resolve(),
@@ -519,7 +520,7 @@ describe("Explore visualization attachment", () => {
     const terminal = await runPersistedExploreTurn(
       {
         ...prepared,
-        identity: { userId },
+        identity: PAYER,
         guildIds: [],
         surface: "web",
         emit: () => Promise.resolve(),
@@ -564,7 +565,7 @@ describe("invalid Explore card selections", () => {
       emitted.values.find((series) => series.labels.card_type === "match")
         ?.value,
     ).toBe(1);
-    expect(getExploreQuotaStatus({ userId }).activeRun).toBe(false);
+    expect(getExploreQuotaStatus(PAYER).activeRun).toBe(false);
   });
 });
 
@@ -583,6 +584,6 @@ describe("Explore budget refusals", () => {
       emitted.values.find((series) => series.labels.reason === "input_limit")
         ?.value,
     ).toBe(1);
-    expect(getExploreQuotaStatus({ userId }).activeRun).toBe(false);
+    expect(getExploreQuotaStatus(PAYER).activeRun).toBe(false);
   });
 });

@@ -15,6 +15,8 @@ import { TRPCProvider, trpcClient } from "#src/lib/query/trpc.ts";
 import { buildInfo } from "#src/lib/build-info.ts";
 import { filterScoutAppBugsinkEvent } from "#src/lib/bugsink-filters.ts";
 import { queryClient } from "#src/lib/query/query-client.ts";
+import { forgetOnSessionChange } from "#src/lib/query/session-change.ts";
+import { trpcOptions } from "#src/lib/query/trpc-options.ts";
 import { createAppRouter } from "#src/router.tsx";
 import { initAnalytics, track } from "#src/lib/analytics.ts";
 import "#src/styles/global.css";
@@ -68,6 +70,12 @@ const container = document.querySelector("#root");
 if (container === null) {
   throw new Error("Missing #root mount point in index.html");
 }
+
+// Before the router: its loaders make the first reads.
+forgetOnSessionChange(
+  queryClient,
+  trpcOptions.auth.sessionState.queryOptions().queryKey,
+);
 
 const router = createAppRouter();
 

@@ -1,6 +1,12 @@
 import { Loaded } from "@shepherdjerred/loaded";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ExploreQuota } from "#src/components/explore/explore-quota.tsx";
+import { ServersUnavailable } from "#src/components/servers-unavailable.tsx";
+import {
+  refusalText,
+  type AccessRefusal,
+} from "#src/lib/query/access-refusal.ts";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ArrowDown } from "lucide-react";
 import { Button } from "@scout-for-lol/design-system/components/button";
@@ -83,6 +89,8 @@ export function Explore() {
     conversationState,
     statusQuery,
     enabled,
+    refusal,
+    servers,
     quota,
     transcript,
     messages,
@@ -314,10 +322,7 @@ export function Explore() {
   if (!enabled) {
     return (
       <div className={EXPLORE_CONTAINER_CLASS}>
-        <ForbiddenPanel
-          title="Explore isn't available yet"
-          message="Explore is in a limited rollout and is not available on your account yet."
-        />
+        <ExploreRefused refusal={refusal} />
       </div>
     );
   }
@@ -417,6 +422,7 @@ export function Explore() {
             chooseModel={chooseModel}
             spending={spending}
           />
+          <ServersUnavailable servers={servers} spaced />
           <ExploreComposer
             active={pendingTurn !== null}
             disabled={!runs.discoverySettled}
@@ -430,6 +436,19 @@ export function Explore() {
         </div>
       </div>
     </div>
+  );
+}
+
+function ExploreRefused(props: { refusal: AccessRefusal | null }) {
+  return (
+    <ForbiddenPanel
+      title="Explore isn't available yet"
+      message={
+        props.refusal === null
+          ? "Explore is in a limited rollout and is not available on your account yet."
+          : refusalText(props.refusal)
+      }
+    />
   );
 }
 
@@ -465,39 +484,6 @@ function ExploreJumpToLatest(props: { pinned: boolean; onClick: () => void }) {
         Jump to latest
       </Button>
     </div>
-  );
-}
-
-/**
- * How many questions are left, as one number.
- *
- * `explore.status` has always returned this and the page has never shown it,
- * so the only way to discover the limit was to hit it mid-thought. There are
- * seven windows across two scopes, and listing them is worse than saying
- * nothing — only the one about to stop you is worth a line, and that is
- * whichever has the fewest left. Hidden until a window is actually being
- * consumed, because a full allowance is noise.
- */
-function ExploreQuota(props: {
-  quota: { window: string; remaining: number; limit: number }[];
-}) {
-  const binding = props.quota
-    .filter((snapshot) => snapshot.remaining < snapshot.limit)
-    .reduce<(typeof props.quota)[number] | null>(
-      (tightest, snapshot) =>
-        tightest === null || snapshot.remaining < tightest.remaining
-          ? snapshot
-          : tightest,
-      null,
-    );
-  if (binding === null) {
-    return null;
-  }
-  return (
-    <p className="pt-1 text-right text-xs text-muted-foreground">
-      {binding.remaining.toString()} of {binding.limit.toString()} questions
-      left this {binding.window}
-    </p>
   );
 }
 

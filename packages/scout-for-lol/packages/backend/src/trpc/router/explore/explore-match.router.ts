@@ -6,7 +6,7 @@ import {
   TimelineCursorSchema,
   TimelineEventFilterSchema,
 } from "@scout-for-lol/data";
-import { assertExploreAccess } from "#src/explore/access.ts";
+import { assertExploreViewer } from "#src/explore/access.ts";
 import { ALL_POPULATION } from "#src/reports/duckdb/lake/all-population.ts";
 import {
   exploreMatchSnapshot,
@@ -27,7 +27,7 @@ import {
   fetchMatchTimelineFrames,
   MATCH_KEY_EVENT_TYPES,
 } from "#src/trpc/router/match-timeline.ts";
-import { discordProcedure, router } from "#src/trpc/trpc.ts";
+import { webProcedure, router } from "#src/trpc/trpc.ts";
 import {
   matchRowLoadout,
   orderMatchRows,
@@ -47,10 +47,10 @@ const TimelineEventPageInput = TimelinePageInput.extend({
 });
 
 async function assertExploreMatch(
-  user: Parameters<typeof assertExploreAccess>[0],
+  user: Parameters<typeof assertExploreViewer>[0],
   matchId: RiotMatchId,
 ) {
-  await assertExploreAccess(user);
+  await assertExploreViewer(user);
   const rows = await fetchFullMatch({ matchId, population: ALL_POPULATION });
   const first = rows[0];
   if (
@@ -63,7 +63,7 @@ async function assertExploreMatch(
 }
 
 export const exploreMatchRouter = router({
-  detail: discordProcedure.input(MatchInput).query(async ({ ctx, input }) => {
+  detail: webProcedure.input(MatchInput).query(async ({ ctx, input }) => {
     const rows = await assertExploreMatch(ctx.user, input.matchId);
     const [coverage, keyEvents, teamRows, laneFrames] = await Promise.all([
       fetchTimelineCoverage({ matchId: input.matchId }),
@@ -106,62 +106,59 @@ export const exploreMatchRouter = router({
     };
   }),
 
-  events: discordProcedure
+  events: webProcedure
     .input(TimelineEventPageInput)
     .query(async ({ ctx, input }) => {
       await assertExploreMatch(ctx.user, input.matchId);
       return await fetchMatchTimelineEvents(input);
     }),
 
-  frames: discordProcedure
+  frames: webProcedure
     .input(TimelinePageInput)
     .query(async ({ ctx, input }) => {
       await assertExploreMatch(ctx.user, input.matchId);
       return await fetchMatchTimelineFrames(input);
     }),
 
-  reviewTimeline: discordProcedure
+  reviewTimeline: webProcedure
     .input(MatchInput)
     .query(async ({ ctx, input }) => {
       await assertExploreMatch(ctx.user, input.matchId);
       return await fetchMatchReviewTimeline(input);
     }),
 
-  chartSeries: discordProcedure
-    .input(MatchInput)
-    .query(async ({ ctx, input }) => {
-      const rows = await assertExploreMatch(ctx.user, input.matchId);
-      const frames = await fetchTimelineChartFrames({ matchId: input.matchId });
-      const teamByParticipant = new Map(
-        rows.map((row) => [row.participant_id, row.team_id] as const),
-      );
-      const points = new Map<number, Map<number, number>>();
-      for (const frame of frames) {
-        const teamId =
-          teamByParticipant.get(frame.participant_id) ??
-          inferFrameTeamId(rows, frame.participant_id);
-        if (teamId === undefined) {
-          throw new TRPCError({
-            code: "PRECONDITION_FAILED",
-            message:
-              "Match timeline covers participants missing from this match",
-          });
-        }
-        const teamGold = points.get(frame.frame_timestamp_ms) ?? new Map();
-        teamGold.set(teamId, (teamGold.get(teamId) ?? 0) + frame.total_gold);
-        points.set(frame.frame_timestamp_ms, teamGold);
+  chartSeries: webProcedure.input(MatchInput).query(async ({ ctx, input }) => {
+    const rows = await assertExploreMatch(ctx.user, input.matchId);
+    const frames = await fetchTimelineChartFrames({ matchId: input.matchId });
+    const teamByParticipant = new Map(
+      rows.map((row) => [row.participant_id, row.team_id] as const),
+    );
+    const points = new Map<number, Map<number, number>>();
+    for (const frame of frames) {
+      const teamId =
+        teamByParticipant.get(frame.participant_id) ??
+        inferFrameTeamId(rows, frame.participant_id);
+      if (teamId === undefined) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Match timeline covers participants missing from this match",
+        });
       }
-      return {
-        points: [...points.entries()]
-          .toSorted(([left], [right]) => left - right)
-          .map(([timestampMs, teamGold]) => ({
-            timestampMs,
-            teamGold: [...teamGold.entries()]
-              .toSorted(([left], [right]) => left - right)
-              .map(([teamId, gold]) => ({ teamId, gold })),
-            selectedGold: null,
-            selectedXp: null,
-          })),
-      };
-    }),
+      const teamGold = points.get(frame.frame_timestamp_ms) ?? new Map();
+      teamGold.set(teamId, (teamGold.get(teamId) ?? 0) + frame.total_gold);
+      points.set(frame.frame_timestamp_ms, teamGold);
+    }
+    return {
+      points: [...points.entries()]
+        .toSorted(([left], [right]) => left - right)
+        .map(([timestampMs, teamGold]) => ({
+          timestampMs,
+          teamGold: [...teamGold.entries()]
+            .toSorted(([left], [right]) => left - right)
+            .map(([teamId, gold]) => ({ teamId, gold })),
+          selectedGold: null,
+          selectedXp: null,
+        })),
+    };
+  }),
 });

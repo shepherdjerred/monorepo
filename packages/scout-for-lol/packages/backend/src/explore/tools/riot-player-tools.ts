@@ -1,4 +1,3 @@
-import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { tool } from "ai";
@@ -6,12 +5,13 @@ import { z } from "zod";
 import {
   LeaguePuuidSchema,
   getChampionList,
-  type DiscordAccountId,
   type Region,
 } from "@scout-for-lol/data";
 import {
   RankedHistoryTargetSchema,
+  readsOwnGames,
   resolveRiotPlayerTarget,
+  type RiotToolAsker,
 } from "#src/explore/tools/riot-history-tools.ts";
 import { fetchCurrentRanks } from "#src/league/initial-history/riot.ts";
 import { resolveLakeDir } from "#src/report-lake/paths.ts";
@@ -43,7 +43,10 @@ const TimelineCountRowSchema = z.object({ timelines: LakeCountSchema });
 const MatchIdRowSchema = z.object({ match_id: RiotMatchIdSchema });
 const LOCAL_MASTERY_FRESHNESS_MS = 24 * 60 * 60 * 1000;
 
-async function inspectCoverage(puuid: LeaguePuuid): Promise<{
+async function inspectCoverage(
+  puuid: LeaguePuuid,
+  ownGames: boolean,
+): Promise<{
   games: number;
   timelines: number;
   firstGameAt: string | null;
@@ -54,11 +57,12 @@ async function inspectCoverage(puuid: LeaguePuuid): Promise<{
     // them is what tells the model the data covers the player before it
     // spends Riot calls importing history. Timelines stay tracked-only: a
     // crawled timeline is reduced to items and skills and has no coverage row.
+    // Someone's own games are read without the crawl, so they are counted so.
     const matches = buildMatchesSource(
       files,
       { sql: "puuid = ?", params: [scalarParam(puuid)] },
       [],
-      { population: ALL_POPULATION },
+      ownGames ? {} : { population: ALL_POPULATION },
     );
     if (matches === undefined) {
       return { games: 0, timelines: 0, firstGameAt: null, lastGameAt: null };
@@ -185,12 +189,11 @@ async function currentMastery(
 }
 
 export function createRiotPlayerExploreTools(input: {
-  requesterId: DiscordAccountId;
-  guildIds: DiscordGuildId[];
+  asker: RiotToolAsker;
   track: ToolTracker;
 }) {
   const resolve = async (target: z.infer<typeof RankedHistoryTargetSchema>) =>
-    await resolveRiotPlayerTarget(target, input.requesterId, input.guildIds);
+    await resolveRiotPlayerTarget(target, input.asker);
   return {
     inspect_player_coverage: tool({
       description:
@@ -216,7 +219,10 @@ export function createRiotPlayerExploreTools(input: {
               message: targetResult.message,
             };
           }
-          const coverage = await inspectCoverage(targetResult.puuid);
+          const coverage = await inspectCoverage(
+            targetResult.puuid,
+            readsOwnGames(input.asker, targetResult.puuid),
+          );
           return {
             ok: true,
             player: targetResult.label,

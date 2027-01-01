@@ -30,6 +30,7 @@ export { agentKeyAttributes, setAgentKey, withAgentKey } from "./agent-key.ts";
  */
 export const LLM_SUBJECT_KINDS = [
   "discord_user",
+  "scout_user",
   "guild",
   "tracked_player",
   "system",

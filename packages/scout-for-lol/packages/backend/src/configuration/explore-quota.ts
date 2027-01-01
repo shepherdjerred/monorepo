@@ -79,12 +79,14 @@ export const ExploreQuotaLimitsInputSchema = z.union([
 ]);
 
 /**
- * Explore answers that may run at once across every user.
+ * Explore answers that may run at once: across everyone who shares a server,
+ * and, counted apart, across everyone who does not. Kept separate so people
+ * with no server can never make the others wait.
  *
  * Fixed, unlike the question ceilings: it bounds concurrent provider work
  * rather than spend, and both admission paths refuse at the same number.
  */
-export const EXPLORE_MAX_ACTIVE_RUNS = 5;
+export const EXPLORE_MAX_ACTIVE_RUNS = { server: 5, solo: 2 } as const;
 
 export type ExploreQuotaRule = {
   scope: ExploreQuotaScope;

@@ -5,6 +5,7 @@ import { type ReactNode, useId, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { ExploreNavigationSection } from "#src/components/explore/explore-navigation-section.tsx";
 import { type MyServers, useMyServers } from "#src/hooks/use-my-servers.ts";
+import { STATUS_READ } from "#src/lib/query/retry-read.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import {
   currentNavigationTarget,
@@ -129,13 +130,13 @@ function useNavigationAvailability() {
   const trpc = useTRPC();
   const explore = useQuery(trpc.explore.status.queryOptions());
   const profiles = useQuery(
-    trpc.consumerPlayer.status.queryOptions(undefined, { retry: 2 }),
+    trpc.consumerPlayer.status.queryOptions(undefined, STATUS_READ),
   );
   const challenges = useQuery(
-    trpc.challenge.status.queryOptions(undefined, { retry: 2 }),
+    trpc.challenge.status.queryOptions(undefined, STATUS_READ),
   );
   const clash = useQuery(
-    trpc.clash.status.queryOptions(undefined, { retry: 2 }),
+    trpc.clash.status.queryOptions(undefined, STATUS_READ),
   );
   return {
     exploreAvailable: explore.data?.enabled === true,
@@ -165,6 +166,7 @@ export function AppNavigation() {
 
   const groups = navigationGroups({
     ...availability,
+    sharesNoServer: servers.none,
     servers: showAll ? servers.servers : collapsed,
   });
 

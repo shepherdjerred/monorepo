@@ -9,11 +9,13 @@ import { HeroSearch } from "#src/components/hero-search.tsx";
 import { ChampionsShell } from "#src/components/champions/champions-shell.tsx";
 import { HeroWords } from "#src/components/champions/hero-words.tsx";
 import { ServerChips } from "#src/components/champions/server-chips.tsx";
+import { ServersUnavailable } from "#src/components/servers-unavailable.tsx";
 import {
   championsIndexLines,
   popularChampions,
   yoursChampions,
 } from "#src/lib/champions/champion-pages.ts";
+import { refusalText } from "#src/lib/query/access-refusal.ts";
 import type { RouterOutputs } from "#src/lib/query/trpc.ts";
 
 export type ChampionsIndexData = RouterOutputs["consumerChampion"]["index"];
@@ -44,12 +46,16 @@ export function ChampionsIndexView(props: {
           level={1}
           id="champions-empty"
           title="Champions"
-          lead="No champion games yet"
+          lead={
+            data.servers === "unavailable"
+              ? refusalText("servers_unavailable")
+              : "No champion games yet"
+          }
         />
       </ChampionsShell>
     );
   }
-  const lines = championsIndexLines(favourite);
+  const lines = championsIndexLines(favourite, data.availableGuilds.length > 0);
   const yours = yoursChampions(data.champions);
   const popular = popularChampions(data.champions, props.find);
   const showPopular = props.find !== "" || popular.length > 0;
@@ -77,6 +83,7 @@ export function ChampionsIndexView(props: {
           />
         </HeroWords>
       </HeroPanel>
+      <ServersUnavailable servers={data.servers} />
       {showPopular ? null : servers}
       <div className={`grid items-start gap-7 ${columns}`}>
         {yours.length === 0 ? null : (

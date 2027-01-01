@@ -1,8 +1,8 @@
-import type { ScoutUserId } from "@scout-for-lol/data";
 import type {
   VOICE_SPEECH_MODEL,
   VOICE_TRANSCRIPTION_MODEL,
 } from "@shepherdjerred/voice-assistant/openai-audio.ts";
+import type { ExploreRateLimitIdentity } from "#src/explore/rate-limit.ts";
 import type { ExploreAudioReservation } from "#src/explore/spending/ledger.ts";
 import {
   holdAudio as holdVoiceAudio,
@@ -23,11 +23,11 @@ import {
  */
 
 export async function holdAudio(
-  ownerId: ScoutUserId,
+  payer: ExploreRateLimitIdentity,
   model: typeof VOICE_TRANSCRIPTION_MODEL | typeof VOICE_SPEECH_MODEL,
   audioMs: number,
 ): Promise<ExploreAudioReservation | null> {
-  return await holdVoiceAudio(ownerId, model, audioMs);
+  return await holdVoiceAudio(payer, model, audioMs);
 }
 
 export async function settleAudio(

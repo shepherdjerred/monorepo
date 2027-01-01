@@ -465,10 +465,10 @@ const MATCH_DIMENSION_ITEMS =
  * merged into people before it gets here.
  */
 function trackedAccountsSource(input: FactsCteInput): SqlFragment {
-  if (input.scope.kind === "servers") {
+  if (input.scope.kind === "servers" || input.scope.kind === "accounts") {
     const people = input.serverPeople;
     if (people === undefined) {
-      throw new Error("A servers scope compiled without its merged people.");
+      throw new Error("A people scope compiled without its merged people.");
     }
     return buildServerPeopleSource(people);
   }

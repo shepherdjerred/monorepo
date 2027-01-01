@@ -45,6 +45,7 @@ import {
  * ```
  */
 
+import { TRPCError } from "@trpc/server";
 import { vi } from "vitest";
 import type { AccountUser } from "#src/lib/account-user.ts";
 import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
@@ -122,6 +123,10 @@ export type OfflineTrpcHarness = {
    * not) of only those guilds, so seeded grants decide access.
    */
   setMembership: (config: MembershipConfig) => void;
+  /** Whether Discord answers when asked for someone's servers. It does by default. */
+  setDiscordDown: (down: boolean) => void;
+  /** Whose servers Discord has been asked for since the harness started. */
+  discordLookups: readonly string[];
   /** Set the current Discord member IDs returned by guild member fetches. */
   setGuildMembers: (
     guildId: DiscordGuildId,
@@ -177,6 +182,8 @@ export async function createOfflineTrpcHarness(
     guildOwners: new Map(),
     unreachableGuilds: new Set(),
   };
+  const discordState = { down: false };
+  const discordLookups: string[] = [];
   const toPartialGuilds = (): PartialGuild[] =>
     state.membership === "root"
       ? rootMembership()
@@ -215,7 +222,17 @@ export async function createOfflineTrpcHarness(
   // whenever they run in the same test worker.
   vi.doMock("#src/trpc/discord-upstream.ts", () => ({
     ...discordUpstreamModule,
-    fetchUserGuildsForRequest: () => Promise.resolve(toPartialGuilds()),
+    fetchUserGuildsForRequest: (user: { discordId: string }) => {
+      discordLookups.push(user.discordId);
+      return discordState.down
+        ? Promise.reject(
+            new TRPCError({
+              code: "SERVICE_UNAVAILABLE",
+              message: "offline harness: Discord is down",
+            }),
+          )
+        : Promise.resolve(toPartialGuilds());
+    },
   }));
   // "Is Scout installed here?" — root mode says yes for every guild the guard
   // asks about, matching the old cache stub. The bulk (guild-picker) form
@@ -362,6 +379,10 @@ export async function createOfflineTrpcHarness(
     authedCaller,
     anonCaller,
     setMembership,
+    setDiscordDown: (down) => {
+      discordState.down = down;
+    },
+    discordLookups,
     setGuildMembers,
     setGuildOwner,
     setUnreachableGuilds,

@@ -101,7 +101,7 @@ const exploreStatus: DesktopRouteHandler = async ({ caller, body }) => {
     return invalidRequest();
   }
   const status: ScoutDesktopExploreStatusResponse = await exploreStatusFor(
-    caller.userId,
+    caller.identity,
   );
   return desktopJsonResponse(status);
 };

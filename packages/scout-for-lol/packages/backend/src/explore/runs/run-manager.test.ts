@@ -173,7 +173,7 @@ async function startNew(
 ) {
   return await startAndAsk(
     manager,
-    { userId },
+    { userId, pool: "server" },
     { conversationId: null, question, attach: { kind: "leaf" } },
     [],
   );
@@ -339,7 +339,7 @@ describe("ExploreRunManager", () => {
     expect(manager.list(stranger)).toHaveLength(1);
     await expect(
       manager.start(
-        { userId: owner },
+        { userId: owner, pool: "server" },
         {
           conversationId: first.conversationId,
           question: "Another turn",
@@ -357,7 +357,10 @@ describe("ExploreRunManager", () => {
       "succeeded",
       "succeeded",
     ]);
-    const minute = getExploreQuotaStatus({ userId: owner }).quota.find(
+    const minute = getExploreQuotaStatus({
+      userId: owner,
+      pool: "server",
+    }).quota.find(
       (quota) => quota.scope === "user" && quota.window === "minute",
     );
     expect(minute?.used).toBe(1);
@@ -373,7 +376,10 @@ describe("ExploreRunManager", () => {
         messages: { create: { role: "user", content: "Who wins?" } },
       },
     });
-    const discordTicket = tryStartExploreTurn({ userId: owner });
+    const discordTicket = tryStartExploreTurn({
+      userId: owner,
+      pool: "server",
+    });
     if (!discordTicket.allowed) {
       throw new Error("Expected a Discord turn ticket.");
     }
@@ -381,7 +387,7 @@ describe("ExploreRunManager", () => {
 
     await expect(
       manager.start(
-        { userId: owner },
+        { userId: owner, pool: "server" },
         {
           conversationId: conversation.id,
           question: "What about this patch?",
@@ -432,7 +438,7 @@ describe("Explore regeneration", () => {
 
     const summary = await startAndAsk(
       manager,
-      { userId: owner },
+      { userId: owner, pool: "server" },
       {
         conversationId: conversation.id,
         question: null,
@@ -521,7 +527,7 @@ describe("ExploreRunManager lifecycle", () => {
     );
     const started = await startAndAsk(
       manager,
-      { userId: owner },
+      { userId: owner, pool: "server" },
       {
         conversationId: conversation.id,
         question: "Owner's next question",
@@ -548,7 +554,7 @@ describe("ExploreRunManager lifecycle", () => {
     });
 
     const started = manager.start(
-      { userId: owner },
+      { userId: owner, pool: "server" },
       {
         conversationId: conversation.id,
         question: "Question racing deletion",
@@ -583,7 +589,9 @@ describe("ExploreRunManager lifecycle", () => {
       retryAfterSeconds: null,
       quota: expect.any(Array),
     });
-    expect(getExploreQuotaStatus({ userId: owner }).activeRun).toBe(false);
+    expect(
+      getExploreQuotaStatus({ userId: owner, pool: "server" }).activeRun,
+    ).toBe(false);
   });
 
   test("a timeout interrupts its run and releases capacity", async () => {
@@ -591,7 +599,7 @@ describe("ExploreRunManager lifecycle", () => {
     const manager = createManager(agent, 5);
     // Not `startNew`: the run may end before its agent is ever asked.
     const summary = await manager.start(
-      { userId: owner },
+      { userId: owner, pool: "server" },
       {
         conversationId: null,
         question: "Slow question",
@@ -603,7 +611,9 @@ describe("ExploreRunManager lifecycle", () => {
 
     expect(await finished).toBe("interrupted");
     expect(manager.list(owner)).toEqual([]);
-    expect(getExploreQuotaStatus({ userId: owner }).activeRun).toBe(false);
+    expect(
+      getExploreQuotaStatus({ userId: owner, pool: "server" }).activeRun,
+    ).toBe(false);
   });
 
   test("a provider resolving after abort cannot turn a stop into success", async () => {
@@ -653,7 +663,9 @@ describe("ExploreRunManager lifecycle", () => {
       "interrupted",
     ]);
     expect(manager.list(owner)).toEqual([]);
-    expect(getExploreQuotaStatus({ userId: owner }).activeRun).toBe(false);
+    expect(
+      getExploreQuotaStatus({ userId: owner, pool: "server" }).activeRun,
+    ).toBe(false);
   });
 
   test("graceful shutdown closes admission before draining", async () => {

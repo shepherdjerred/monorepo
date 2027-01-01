@@ -16,7 +16,7 @@ export async function repairTurnCardSelection(input: {
   params: ExploreAgentParams;
   runtime: ActiveLlmRuntime;
   model: string;
-  settings: ReturnType<typeof coachRunSettings>;
+  settings: Omit<ReturnType<typeof coachRunSettings>, "model">;
   selection: ExploreCardSelection;
   eligibleMatchIds: Set<string>;
   eligibleLoadoutPairs: Set<string>;
@@ -55,6 +55,7 @@ export async function repairTurnCardSelection(input: {
         model: withExploreSpend(runtime.languageModel(model), {
           ownerId: params.ownerId,
           runId: params.runId,
+          pool: params.pool,
           model,
           reasoningEffort: settings.reasoningEffort,
         }),

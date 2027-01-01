@@ -72,5 +72,6 @@ export function RequireSession() {
     return null;
   }
 
-  return <Outlet />;
+  // Keyed by person, so nothing typed or opened by one is left for the next.
+  return <Outlet key={query.data?.user?.id} />;
 }

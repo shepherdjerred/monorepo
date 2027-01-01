@@ -11,8 +11,8 @@ import {
   toAccountUser,
   withDiscordIdentity,
 } from "#src/database/identity/account.ts";
-import { requireDiscordUser } from "#src/trpc/discord-link.ts";
-import { assertExploreAccess } from "#src/explore/access.ts";
+import { assertExploreCaller } from "#src/explore/access.ts";
+import type { ExploreRateLimitIdentity } from "#src/explore/rate-limit.ts";
 import { DiscordUpstreamError } from "#src/lib/discord-rest.ts";
 import {
   authenticateScoutClient,
@@ -38,6 +38,8 @@ import { desktopReadAllowed } from "./rate-limit.ts";
 export type DesktopExploreCaller = {
   readonly device: ScopedScoutClient;
   readonly userId: ScoutUserId;
+  /** The owner as whoever a question of theirs is charged to. */
+  readonly identity: ExploreRateLimitIdentity;
   /** The owner as flag rules name them. */
   readonly flagUser: FlagUser;
   readonly guildIds: DiscordGuildId[];
@@ -58,7 +60,7 @@ function refuse(
  * a failure this boundary does not expect (which then surfaces as a 500).
  *
  * Only a failed Discord token refresh means the owner must sign in again; it
- * is the one `UNAUTHORIZED` `assertExploreAccess` produces. An outage stays
+ * is the one `UNAUTHORIZED` `assertExploreCaller` produces. An outage stays
  * `unavailable`, never a denial.
  */
 function exploreAccessRefusal(error: unknown): DesktopExploreAuthResult | null {
@@ -124,8 +126,8 @@ export async function authenticateDesktopExplore(
     include: withDiscordIdentity,
   });
   try {
-    const owner = requireDiscordUser(toAccountUser(user));
-    const guildIds = await assertExploreAccess(owner);
+    const owner = toAccountUser(user);
+    const { identity, guildIds } = await assertExploreCaller(owner);
     const flagUser = flagUserOf(owner);
     if (
       !(await isOwnerFlagEnabled(
@@ -141,7 +143,13 @@ export async function authenticateDesktopExplore(
     }
     return {
       ok: true,
-      caller: { device, userId: device.ownerId, flagUser, guildIds },
+      caller: {
+        device,
+        identity,
+        userId: identity.userId,
+        flagUser,
+        guildIds,
+      },
     };
   } catch (error) {
     const refusal = exploreAccessRefusal(error);

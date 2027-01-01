@@ -7,33 +7,32 @@ import {
   ExploreQuotaSnapshotSchema,
   ReportAiQuotaSnapshotSchema,
 } from "@scout-for-lol/data";
-import { IN_GAME_SECTIONS } from "#src/coach/execution-profile.ts";
+import type { ExplorePool } from "#src/config/explore-policy-definition.ts";
 import { exploreQuotaLimits } from "#src/config/dynamic.ts";
 import {
   EXPLORE_MAX_ACTIVE_RUNS,
   exploreQuotaRules,
+  type ExploreQuotaRule,
 } from "#src/configuration/explore-quota.ts";
 import {
   REPORT_AI_MAX_ACTIVE_RUNS,
   REPORT_AI_QUOTA_RULES,
 } from "#src/configuration/report-ai-quota.ts";
-import { QUOTA_WINDOW_MS, type QuotaWindow } from "#src/utils/quota-buckets.ts";
+import type { ExploreRateLimitIdentity } from "#src/explore/rate-limit.ts";
+import {
+  inGameCoachQuotaRejection,
+  startOfWindow,
+  type DurableQuotaRejection,
+  type QuotaClient,
+} from "#src/explore/spending/in-game-quota.ts";
+import { QUOTA_WINDOW_MS } from "#src/utils/quota-buckets.ts";
 import {
   prisma,
   type Db,
   type ExtendedPrismaClient,
 } from "#src/database/index.ts";
 
-export type DurableQuotaRejection = {
-  reason: string;
-  retryAfterSeconds: number;
-};
-
 const ACTIVE_STATUSES = ["PENDING", "RUNNING"];
-type QuotaClient = Pick<
-  ExtendedPrismaClient,
-  "scoutInteractiveRun" | "scoutCoachTurn"
->;
 
 /**
  * Which allowance admits an Explore turn. `in_game` is a turn the shared
@@ -42,28 +41,13 @@ type QuotaClient = Pick<
  */
 export type ExploreQuotaAllowance = "explore" | "in_game";
 
-/**
- * The in-game coach's own allowance, per player.
- *
- * Sized for abuse protection, not cost: a player asking every thirty seconds
- * through a long game stays inside it, while a looping client or a leaked
- * credential does not. Cost is bounded where it always is, by the spend
- * ledger and the provider account budgets. In-game turns are reserved
- * `quotaExempt`, so they never count against Explore's question windows and
- * Explore's windows never refuse them; the active-run limits apply to both.
- */
-export const IN_GAME_COACH_QUOTA_RULES = [
-  { window: "minute", limit: 10 },
-  { window: "hour", limit: 120 },
-  { window: "day", limit: 400 },
-] as const satisfies readonly { window: QuotaWindow; limit: number }[];
-
 async function countSince(input: {
   database: QuotaClient;
   kind: "explore" | "report-ai";
   since: Date;
   ownerId?: ScoutUserId;
   guildId?: DiscordGuildId;
+  pool?: ExplorePool;
 }): Promise<number> {
   return await input.database.scoutInteractiveRun.count({
     where: {
@@ -76,57 +60,39 @@ async function countSince(input: {
       ],
       ...(input.ownerId === undefined ? {} : { ownerId: input.ownerId }),
       ...(input.guildId === undefined ? {} : { guildId: input.guildId }),
+      ...(input.pool === undefined ? {} : { pool: input.pool }),
     },
   });
 }
 
-function startOfWindow(now: number, durationMs: number): Date {
-  return new Date(now - (now % durationMs));
-}
-
 /**
- * The in-game allowance's refusal, or null while the player has some left.
- * Counted from the coach audit rows whose champion-select or live section
- * reached the agent, which commit in the transaction that reserves each run.
+ * Whose questions an Explore rule counts. A person's window counts all of
+ * theirs, whichever pool admitted them, so joining or leaving a server grants
+ * no second allowance; a shared window counts its own pool.
  */
-export async function inGameCoachQuotaRejection(
-  userId: ScoutUserId,
-  now: number,
-  database: QuotaClient,
-): Promise<DurableQuotaRejection | null> {
-  for (const rule of IN_GAME_COACH_QUOTA_RULES) {
-    const durationMs = QUOTA_WINDOW_MS[rule.window];
-    const start = startOfWindow(now, durationMs);
-    const used = await database.scoutCoachTurn.count({
-      where: {
-        ownerId: userId,
-        createdAt: { gte: start },
-        sectionsAccepted: { hasSome: [...IN_GAME_SECTIONS] },
-      },
-    });
-    if (used >= rule.limit) {
-      return {
-        reason: `You have used ${used.toString()} of ${rule.limit.toString()} in-game questions for this ${rule.window}.`,
-        retryAfterSeconds: Math.max(
-          1,
-          Math.ceil((start.getTime() + durationMs - now) / 1000),
-        ),
-      };
-    }
-  }
-  return null;
+function explorePopulation(
+  scope: ExploreQuotaRule["scope"],
+  identity: ExploreRateLimitIdentity,
+): { ownerId: ScoutUserId } | { pool: ExplorePool } {
+  return scope === "user"
+    ? { ownerId: identity.userId }
+    : { pool: identity.pool };
 }
 
 export async function durableExploreQuotaRejection(
-  userId: ScoutUserId,
+  identity: ExploreRateLimitIdentity,
   now = Date.now(),
   database: QuotaClient = prisma,
   allowance: ExploreQuotaAllowance = "explore",
 ): Promise<DurableQuotaRejection | null> {
   const active = await database.scoutInteractiveRun.count({
-    where: { kind: "explore", state: { in: ACTIVE_STATUSES } },
+    where: {
+      kind: "explore",
+      pool: identity.pool,
+      state: { in: ACTIVE_STATUSES },
+    },
   });
-  if (active >= EXPLORE_MAX_ACTIVE_RUNS) {
+  if (active >= EXPLORE_MAX_ACTIVE_RUNS[identity.pool]) {
     return {
       reason: "Explore is busy right now. Try again shortly.",
       retryAfterSeconds: 30,
@@ -136,7 +102,7 @@ export async function durableExploreQuotaRejection(
     (await database.scoutInteractiveRun.count({
       where: {
         kind: "explore",
-        ownerId: userId,
+        ownerId: identity.userId,
         state: { in: ACTIVE_STATUSES },
       },
     })) > 0
@@ -147,18 +113,18 @@ export async function durableExploreQuotaRejection(
     };
   }
   if (allowance === "in_game") {
-    return await inGameCoachQuotaRejection(userId, now, database);
+    return await inGameCoachQuotaRejection(identity, now, database);
   }
   // Every user window is checked before any global one, so a person at their
   // own ceiling is told so rather than that Explore is busy.
-  for (const rule of exploreQuotaRules(exploreQuotaLimits("server"))) {
+  for (const rule of exploreQuotaRules(exploreQuotaLimits(identity.pool))) {
     const durationMs = QUOTA_WINDOW_MS[rule.window];
     const start = startOfWindow(now, durationMs);
     const used = await countSince({
       database,
       kind: "explore",
       since: start,
-      ...(rule.scope === "user" ? { ownerId: userId } : {}),
+      ...explorePopulation(rule.scope, identity),
     });
     if (used >= rule.limit) {
       const subject = rule.scope === "user" ? "You have" : "Explore has";
@@ -176,11 +142,11 @@ export async function durableExploreQuotaRejection(
 
 /** The UI reads the same persistent counters and policy as reservation. */
 export async function durableExploreQuotaStatus(
-  userId: ScoutUserId,
+  identity: ExploreRateLimitIdentity,
   now = Date.now(),
   database: QuotaClient = prisma,
 ) {
-  const rules = exploreQuotaRules(exploreQuotaLimits("server"));
+  const rules = exploreQuotaRules(exploreQuotaLimits(identity.pool));
   const quota = await Promise.all(
     rules.map(async (rule) => {
       const durationMs = QUOTA_WINDOW_MS[rule.window];
@@ -189,7 +155,7 @@ export async function durableExploreQuotaStatus(
         database,
         kind: "explore",
         since: start,
-        ...(rule.scope === "user" ? { ownerId: userId } : {}),
+        ...explorePopulation(rule.scope, identity),
       });
       return ExploreQuotaSnapshotSchema.parse({
         scope: rule.scope,
@@ -346,13 +312,13 @@ export async function lockDurableExploreConversation(
 
 export async function durableExploreReservationRejection(input: {
   database: Db;
-  ownerId: ScoutUserId;
+  identity: ExploreRateLimitIdentity;
   conversationId: string;
   now?: number;
   allowance?: ExploreQuotaAllowance;
 }): Promise<DurableQuotaRejection | null> {
   await lockQuotaScope(input.database, "explore:global");
-  await lockQuotaScope(input.database, `explore:user:${input.ownerId}`);
+  await lockQuotaScope(input.database, `explore:user:${input.identity.userId}`);
   await lockDurableExploreConversation(input.database, input.conversationId);
   const activeConversationRun =
     await input.database.scoutInteractiveRun.findFirst({
@@ -370,7 +336,7 @@ export async function durableExploreReservationRejection(input: {
     };
   }
   return await durableExploreQuotaRejection(
-    input.ownerId,
+    input.identity,
     input.now,
     input.database,
     input.allowance,
@@ -380,7 +346,7 @@ export async function durableExploreReservationRejection(input: {
 export async function createDurableExploreRunReservation(input: {
   database: Db;
   id: string;
-  ownerId: ScoutUserId;
+  identity: ExploreRateLimitIdentity;
   conversationId: string;
   payload: string;
   allowance?: ExploreQuotaAllowance;
@@ -389,7 +355,8 @@ export async function createDurableExploreRunReservation(input: {
     data: {
       id: input.id,
       kind: "explore",
-      ownerId: input.ownerId,
+      ownerId: input.identity.userId,
+      pool: input.identity.pool,
       conversationId: input.conversationId,
       payload: input.payload,
       // An in-game turn spends its own allowance, counted from its audit row,
@@ -401,7 +368,7 @@ export async function createDurableExploreRunReservation(input: {
 
 export async function reserveDurableExploreRun(input: {
   id: string;
-  ownerId: ScoutUserId;
+  identity: ExploreRateLimitIdentity;
   conversationId: string;
   payload: string;
   now?: number;
@@ -411,7 +378,7 @@ export async function reserveDurableExploreRun(input: {
   return await database.$transaction(async (tx) => {
     const rejection = await durableExploreReservationRejection({
       database: tx,
-      ownerId: input.ownerId,
+      identity: input.identity,
       conversationId: input.conversationId,
       ...(input.now === undefined ? {} : { now: input.now }),
     });
@@ -419,7 +386,7 @@ export async function reserveDurableExploreRun(input: {
     await createDurableExploreRunReservation({
       database: tx,
       id: input.id,
-      ownerId: input.ownerId,
+      identity: input.identity,
       conversationId: input.conversationId,
       payload: input.payload,
     });

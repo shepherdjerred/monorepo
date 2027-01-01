@@ -139,6 +139,9 @@ describe("about sentences", () => {
   test("accounts share a region in one clause, or name each region", () => {
     expect(accountsSentence(accounts)).toBe("Northstar#NA1, in North America.");
     const second = { ...first, gameName: "MapleCarry", tagLine: "NOVA" };
+    expect(accountsSentence([{ ...first, region: null }])).toBe(
+      "Northstar#NA1.",
+    );
     expect(accountsSentence([first, second])).toBe(
       "Northstar#NA1 and MapleCarry#NOVA, both in North America.",
     );

@@ -10,7 +10,11 @@
  */
 
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
-import { confirmedInstalledAmong } from "#src/consumer/access.ts";
+import {
+  confirmedInstalledAmong,
+  installedGuildIdsOrUnavailable,
+  resolveConsumerAccess,
+} from "#src/consumer/access.ts";
 import type { DiscordGuildId } from "@scout-for-lol/data";
 import { DiscordUpstreamError } from "#src/lib/discord-rest.ts";
 import type { InstalledGuildsDependencies } from "#src/lib/discord/installed-guilds.ts";
@@ -182,6 +186,32 @@ describe("confirmed consumer access", () => {
 
     expect(peakInFlight).toBe(2);
     expect([...granted].toSorted()).toEqual([LIVE, second].toSorted());
+  });
+
+  test("one failure and no confirmation is no answer, not 'none'", async () => {
+    // The server that failed may be the one they share. Calling this "none"
+    // would hand a member the access and allowance of someone with no server.
+    await seedInstall(STALE);
+    await seedInstall(LIVE);
+    const mixed = dependencies((guildId) =>
+      guildId === LIVE
+        ? Promise.reject(new Error("something unexpected"))
+        : Promise.resolve(false),
+    );
+
+    await expect(confirmedInstalledAmong([STALE, LIVE], mixed)).rejects.toThrow(
+      "something unexpected",
+    );
+    expect(
+      resolveConsumerAccess(
+        "prod",
+        [],
+        [STALE, LIVE],
+        await installedGuildIdsOrUnavailable([STALE, LIVE], (guildIds) =>
+          confirmedInstalledAmong(guildIds, mixed),
+        ),
+      ),
+    ).toEqual({ kind: "unavailable" });
   });
 
   test("one broken guild is skipped, not fatal to the rest", async () => {

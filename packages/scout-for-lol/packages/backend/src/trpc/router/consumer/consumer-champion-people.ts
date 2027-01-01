@@ -1,54 +1,42 @@
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
-import type {
-  DiscordAccountId,
-  DiscordGuildId,
-} from "@scout-for-lol/domain/identity/discord.ts";
+import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { TRPCError } from "@trpc/server";
-import { DiscordGuildIdSchema } from "@scout-for-lol/data";
-import { prisma } from "#src/database/index.ts";
-import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
+import type { PersonId } from "@scout-for-lol/data";
+import { assertPlayerViewer } from "#src/consumer/viewer/player-viewer.ts";
+import {
+  loadPeopleInScope,
+  type ScopedPlayer,
+} from "#src/lib/viewer/people-in-scope.ts";
+import {
+  serversState,
+  viewerGuilds,
+  withServers,
+} from "#src/lib/viewer/scope.ts";
+import type { AccountUser } from "#src/lib/account-user.ts";
 import { groupPeople, personPuuids } from "#src/lib/player-profile/people.ts";
 
-const ScopedPlayerSelect = {
-  id: true,
-  alias: true,
-  serverId: true,
-  discordId: true,
-  accounts: {
-    select: {
-      puuid: true,
-      riotGameName: true,
-      riotTagLine: true,
-      region: true,
-    },
-  },
-} as const;
-
-async function findScopedPlayers(guildIds: readonly DiscordGuildId[]) {
-  return await prisma.player.findMany({
-    where: { serverId: { in: [...guildIds] } },
-    select: ScopedPlayerSelect,
-  });
-}
-
-export type ScopedChampionPlayer = Awaited<
-  ReturnType<typeof findScopedPlayers>
->[number];
-
 /**
- * The players in the requested guilds (default: every guild the viewer can
- * use), after the same per-request access check every consumer page makes.
+ * The players in the requested guilds (default: everyone the viewer can see),
+ * after the same per-request access check every consumer page makes.
  */
 export async function getScopedChampionPlayers(
-  user: Parameters<typeof assertConsumerPlayerScope>[0],
+  user: AccountUser,
   requestedGuildIds: readonly DiscordGuildId[] | undefined,
 ) {
-  const accessibleGuilds = await assertConsumerPlayerScope(user);
-  const accessibleIds = new Set(accessibleGuilds.map((guild) => guild.id));
-  const selectedGuildIds =
-    requestedGuildIds ??
-    accessibleGuilds.map((guild) => DiscordGuildIdSchema.parse(guild.id));
-  if (selectedGuildIds.some((guildId) => !accessibleIds.has(guildId))) {
+  const viewer = await assertPlayerViewer(user);
+  const accessibleGuilds = viewerGuilds(viewer);
+  if (requestedGuildIds === undefined) {
+    return {
+      accessibleGuilds,
+      players: await loadPeopleInScope(viewer),
+      servers: serversState(viewer),
+    };
+  }
+  if (viewer.servers.state === "unavailable") throw viewer.servers.error;
+  const selected = accessibleGuilds.filter((guild) =>
+    requestedGuildIds.includes(guild.id),
+  );
+  if (requestedGuildIds.some((id) => !selected.some((g) => g.id === id))) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Requested guild is outside the current player scope",
@@ -56,15 +44,16 @@ export async function getScopedChampionPlayers(
   }
   return {
     accessibleGuilds,
-    players: await findScopedPlayers(selectedGuildIds),
+    players: await loadPeopleInScope(withServers(viewer, selected)),
+    servers: serversState(viewer),
   };
 }
 
 export type ChampionPagePerson = {
   /** The lowest player id among the person's rows. */
-  playerId: number;
+  playerId: PersonId;
   /** Every player row the person has in scope, in id order. */
-  playerIds: number[];
+  playerIds: PersonId[];
   alias: string;
   isViewer: boolean;
   guilds: { guildId: DiscordGuildId; name: string }[];
@@ -74,14 +63,14 @@ export type ChampionPagePerson = {
    * links one of the person's games needs the row that owns the game's
    * account: the Match page only opens for a player that was in the match.
    */
-  playerIdByPuuid: Map<string, number>;
+  playerIdByPuuid: Map<string, PersonId>;
 };
 
 /** The lowest-id row that tracks each account of a person. */
 function playerIdByPuuid(
-  members: readonly ScopedChampionPlayer[],
-): Map<string, number> {
-  const owners = new Map<string, number>();
+  members: readonly ScopedPlayer[],
+): Map<string, PersonId> {
+  const owners = new Map<string, PersonId>();
   for (const member of members) {
     for (const account of member.accounts) {
       if (!owners.has(account.puuid)) owners.set(account.puuid, member.id);
@@ -99,9 +88,8 @@ function playerIdByPuuid(
  * are in.
  */
 export function groupChampionPagePeople(options: {
-  players: readonly ScopedChampionPlayer[];
+  players: readonly ScopedPlayer[];
   guildNames: ReadonlyMap<string, string>;
-  viewerDiscordId: DiscordAccountId;
 }): ChampionPagePerson[] {
   return groupPeople(options.players)
     .map((members) => {
@@ -109,19 +97,18 @@ export function groupChampionPagePeople(options: {
       if (primary === undefined) throw new Error("A person has no player");
       const guilds = new Map<DiscordGuildId, string>();
       for (const member of members) {
+        if (member.serverId === null) continue;
         const guildName = options.guildNames.get(member.serverId);
         if (guildName === undefined) {
           throw new Error("Champion page returned an unscoped guild");
         }
-        guilds.set(DiscordGuildIdSchema.parse(member.serverId), guildName);
+        guilds.set(member.serverId, guildName);
       }
       return {
         playerId: primary.id,
         playerIds: members.map((member) => member.id),
         alias: primary.alias,
-        isViewer: members.some(
-          (member) => member.discordId === options.viewerDiscordId,
-        ),
+        isViewer: members.some((member) => member.isViewer),
         guilds: [...guilds]
           .map(([guildId, name]) => ({ guildId, name }))
           .toSorted((left, right) => left.name.localeCompare(right.name)),
@@ -135,10 +122,10 @@ export function groupChampionPagePeople(options: {
 
 /** The people a champion page covers, after the per-request access check. */
 export async function getChampionPagePeople(
-  user: Parameters<typeof assertConsumerPlayerScope>[0],
+  user: AccountUser,
   requestedGuildIds: readonly DiscordGuildId[] | undefined,
 ) {
-  const { accessibleGuilds, players } = await getScopedChampionPlayers(
+  const { accessibleGuilds, players, servers } = await getScopedChampionPlayers(
     user,
     requestedGuildIds,
   );
@@ -147,9 +134,8 @@ export async function getChampionPagePeople(
     guildNames: new Map(
       accessibleGuilds.map((guild) => [guild.id, guild.name] as const),
     ),
-    viewerDiscordId: user.discordId,
   });
-  return { accessibleGuilds, people };
+  return { accessibleGuilds, people, servers };
 }
 
 export function pageEntries(people: readonly ChampionPagePerson[]) {

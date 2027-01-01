@@ -51,7 +51,7 @@ vi.mock("#src/database/index.ts", () => ({
 // Explore access is the owner's servers; `desktop-routes.test.ts` covers how
 // they are resolved. Here they are given, so the voice route is what runs.
 vi.mock("#src/explore/access.ts", () => ({
-  assertExploreAccess: mocks.exploreAccess,
+  assertExploreCaller: mocks.exploreAccess,
 }));
 vi.mock("#src/configuration/flags.ts", async (importOriginal) => ({
   ...(await importOriginal()),
@@ -233,7 +233,10 @@ beforeEach(() => {
     ...OWNER,
     discordUsername: "owner",
   });
-  mocks.exploreAccess.mockResolvedValue([SHARED_GUILD]);
+  mocks.exploreAccess.mockResolvedValue({
+    identity: { userId: OWNER_ID, pool: "server" },
+    guildIds: [SHARED_GUILD],
+  });
   mocks.voiceCredential.mockResolvedValue({ apiKey: "sk-test-voice" });
   mocks.reserveAudio.mockImplementation(
     (input: { model: string; audioMs: number }) =>
@@ -412,7 +415,7 @@ describe("coach/voice/turns proof of initiation", () => {
       wake: "verified",
     });
     expect(mocks.startRun).toHaveBeenCalledWith(
-      { userId: OWNER_ID },
+      { userId: OWNER_ID, pool: "server" },
       expect.objectContaining({ question: "what should i build next" }),
       [SHARED_GUILD],
       expect.objectContaining({ surface: "voice" }),

@@ -7,6 +7,7 @@ import {
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
+import { playersLinkedTo } from "#src/database/identity/account.ts";
 import { prisma } from "#src/database/index.ts";
 import {
   authorizedGuildsWhere,
@@ -52,7 +53,7 @@ export function createChallengeExploreTools(options: {
         options.track("list_challenge_accounts", async () => {
           const players = await prisma.player.findMany({
             where: authorizedGuildsWhere(options.scope, {
-              discordId: options.scope.discordId,
+              ...playersLinkedTo(options.scope.discordId),
             }),
             orderBy: [{ alias: "asc" }, ...MULTI_GUILD_SERVER_ORDER],
             include: { accounts: { orderBy: { alias: "asc" } } },

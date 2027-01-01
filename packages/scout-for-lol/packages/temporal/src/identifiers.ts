@@ -323,16 +323,6 @@ export function scoutInitialHistoryWorkflowId(
   return `scout-${stage}-history-${puuid}`;
 }
 
-export function scoutExploreHistoryWorkflowId(
-  stage: ScoutStage,
-  puuid: string,
-  acquisitionBucket: number,
-  matchType?: "ranked" | "normal",
-): string {
-  const legacyId = `scout-${stage}-explore-history-${puuid}-${acquisitionBucket.toString()}`;
-  return matchType === "normal" ? `${legacyId}-normal` : legacyId;
-}
-
 export function scoutExploreTimelineWorkflowId(
   stage: ScoutStage,
   matchIds: readonly string[],

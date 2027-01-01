@@ -91,7 +91,7 @@ export async function startVoiceExplore(input: {
     update: profile,
   });
   const run = await exploreRunManager.start(
-    { userId },
+    { userId, pool: "server" },
     ExploreTurnRequestSchema.parse({
       conversationId: input.conversationId,
       question: input.question,

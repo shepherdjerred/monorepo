@@ -45,6 +45,7 @@ const {
 
 const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
 const OWNER = testScoutUserId(OWNER_DISCORD_ID);
+const PAYER = { userId: OWNER, pool: "server" } as const;
 const RUN_ID = "11111111-1111-4111-8111-111111111111";
 
 beforeEach(() => {
@@ -72,10 +73,10 @@ describe("voice-audio-spend", () => {
 
   test("holdAudio returns null on ExploreBudgetError and propagates other errors", async () => {
     mocks.reserveExploreAudio.mockRejectedValueOnce(new ExploreBudgetError());
-    expect(await holdAudio(OWNER, "gpt-4o-transcribe", 500)).toBeNull();
+    expect(await holdAudio(PAYER, "gpt-4o-transcribe", 500)).toBeNull();
 
     mocks.reserveExploreAudio.mockRejectedValueOnce(new Error("db down"));
-    await expect(holdAudio(OWNER, "gpt-4o-transcribe", 500)).rejects.toThrow(
+    await expect(holdAudio(PAYER, "gpt-4o-transcribe", 500)).rejects.toThrow(
       "db down",
     );
   });
@@ -94,7 +95,7 @@ describe("voice-audio-spend", () => {
   test("transcribeHeld holds, transcribes, and settles immediately by default", async () => {
     const pcm16k = new Float32Array(3200);
     const result = await transcribeHeld({
-      ownerId: OWNER,
+      payer: PAYER,
       credential: { apiKey: "sk-test" },
       pcm16k,
       runId: RUN_ID,
@@ -124,7 +125,7 @@ describe("voice-audio-spend", () => {
 
   test("transcribeHeld defers settlement until settle() is called once when deferSettle is true", async () => {
     const result = await transcribeHeld({
-      ownerId: OWNER,
+      payer: PAYER,
       credential: { apiKey: "sk-test" },
       pcm16k: new Float32Array(1600),
       durationMs: 100,
@@ -149,7 +150,7 @@ describe("voice-audio-spend", () => {
     mocks.reserveExploreAudio.mockRejectedValueOnce(new ExploreBudgetError());
 
     const result = await transcribeHeld({
-      ownerId: OWNER,
+      payer: PAYER,
       credential: { apiKey: "sk-test" },
       pcm16k: new Float32Array(1600),
       signal: new AbortController().signal,
@@ -163,7 +164,7 @@ describe("voice-audio-spend", () => {
   test("transcribeHeld releases hold on provider failure, provider quota exhaustion, and abort", async () => {
     mocks.transcribeVoiceQuestion.mockRejectedValueOnce(new Error("HTTP 500"));
     const failed = await transcribeHeld({
-      ownerId: OWNER,
+      payer: PAYER,
       credential: { apiKey: "sk-test" },
       pcm16k: new Float32Array(1600),
       signal: new AbortController().signal,
@@ -178,7 +179,7 @@ describe("voice-audio-spend", () => {
       Object.assign(new Error("HTTP 429"), { code: "insufficient_quota" }),
     );
     const quota = await transcribeHeld({
-      ownerId: OWNER,
+      payer: PAYER,
       credential: { apiKey: "sk-test" },
       pcm16k: new Float32Array(1600),
       signal: new AbortController().signal,
@@ -195,7 +196,7 @@ describe("voice-audio-spend", () => {
       return Promise.reject(new Error("aborted"));
     });
     const aborted = await transcribeHeld({
-      ownerId: OWNER,
+      payer: PAYER,
       credential: { apiKey: "sk-test" },
       pcm16k: new Float32Array(1600),
       signal: controller.signal,
@@ -216,7 +217,7 @@ describe("voice-audio-spend", () => {
     mocks.synthesizeVoiceAnswer.mockResolvedValueOnce(pcm);
 
     const result = await speakHeld({
-      ownerId: OWNER,
+      payer: PAYER,
       credential: { apiKey: "sk-test" },
       runId: RUN_ID,
       text,
@@ -240,7 +241,7 @@ describe("voice-audio-spend", () => {
   test("speakHeld refuses before synthesis when ledger budget is exhausted and releases hold on error", async () => {
     mocks.reserveExploreAudio.mockRejectedValueOnce(new ExploreBudgetError());
     const budgeted = await speakHeld({
-      ownerId: OWNER,
+      payer: PAYER,
       credential: { apiKey: "sk-test" },
       text: "Hello",
       signal: new AbortController().signal,
@@ -250,7 +251,7 @@ describe("voice-audio-spend", () => {
 
     mocks.synthesizeVoiceAnswer.mockRejectedValueOnce(new Error("HTTP 500"));
     const failed = await speakHeld({
-      ownerId: OWNER,
+      payer: PAYER,
       credential: { apiKey: "sk-test" },
       text: "Hello",
       signal: new AbortController().signal,
@@ -273,13 +274,13 @@ describe("voice-audio-spend provider endpoint", () => {
       headers: { "X-LLM-Caller": "scout-beta-voice" },
     };
     await transcribeHeld({
-      ownerId: OWNER,
+      payer: PAYER,
       credential,
       pcm16k: new Float32Array(1600),
       signal: new AbortController().signal,
     });
     await speakHeld({
-      ownerId: OWNER,
+      payer: PAYER,
       credential,
       text: "Ahri wins.",
       signal: new AbortController().signal,

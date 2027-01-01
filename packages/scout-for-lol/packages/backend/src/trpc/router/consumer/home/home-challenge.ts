@@ -1,11 +1,11 @@
 import {
   ChallengeProgressSchema,
-  DiscordGuildIdSchema,
   type ChallengeProgress,
-  type ScoutUserId,
 } from "@scout-for-lol/data";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
+import { viewerGuildIds, type ViewerScope } from "#src/lib/viewer/scope.ts";
 import { prisma } from "#src/database/index.ts";
+import { personalChallengesEnabled } from "#src/progression/challenges/access.ts";
 import { parseProgressionJson } from "#src/progression/json.ts";
 
 export type HomeChallenge = {
@@ -34,26 +34,33 @@ export function challengeCounts(progress: ChallengeProgress): {
   };
 }
 
-/**
- * The viewer's most recently updated active challenge run, from PostgreSQL.
- * `null` when none of the viewer's servers has challenge runs on, or the
- * viewer has no active run, or the run has no evaluated snapshot yet.
- */
-export async function readHomeChallenge(input: {
-  viewerId: ScoutUserId;
-  guildIds: readonly string[];
-}): Promise<HomeChallenge | null> {
+async function challengesOnFor(viewer: ViewerScope): Promise<boolean> {
+  if (viewer.audience !== "server") {
+    return await personalChallengesEnabled({
+      id: viewer.accountId,
+      discordId: viewer.discordId,
+    });
+  }
   const enabled = await Promise.all(
-    input.guildIds.map((guildId) =>
-      isPolicyEnabled("challenge_runs_enabled", {
-        server: DiscordGuildIdSchema.parse(guildId),
-      }),
+    viewerGuildIds(viewer).map((server) =>
+      isPolicyEnabled("challenge_runs_enabled", { server }),
     ),
   );
-  if (!enabled.some(Boolean)) return null;
+  return enabled.some(Boolean);
+}
+
+/**
+ * The viewer's most recently updated active challenge run, from PostgreSQL.
+ * `null` when challenge runs are off in all the viewer's servers, or the
+ * viewer has no active run, or the run has no evaluated snapshot yet.
+ */
+export async function readHomeChallenge(
+  viewer: ViewerScope,
+): Promise<HomeChallenge | null> {
+  if (!(await challengesOnFor(viewer))) return null;
   const run = await prisma.challengeRun.findFirst({
     where: {
-      ownerId: input.viewerId,
+      ownerId: viewer.accountId,
       runState: "active",
       currentSnapshotId: { not: null },
     },

@@ -1,9 +1,13 @@
+import { comparePersonIds, SELF_PERSON_REF } from "@scout-for-lol/data";
 import {
-  DiscordGuildIdSchema,
-  type DiscordAccountId,
-  type ScoutUserId,
-} from "@scout-for-lol/data";
-import { prisma } from "#src/database/index.ts";
+  loadPeopleInScope,
+  type ScopedPlayer,
+} from "#src/lib/viewer/people-in-scope.ts";
+import {
+  serversState,
+  viewerGuilds,
+  type ViewerScope,
+} from "#src/lib/viewer/scope.ts";
 import { listLiveGames } from "#src/live-roster/live-roster-view.ts";
 import { latestRanksByPuuid } from "#src/lib/player-profile/profile-resolution.ts";
 import {
@@ -30,11 +34,11 @@ import {
 const DAY_MS = 86_400_000;
 
 async function liveHero(input: {
-  guildIds: ReturnType<typeof DiscordGuildIdSchema.parse>[];
+  players: readonly ScopedPlayer[];
   people: readonly HomePerson[];
   now: Date;
 }) {
-  const [game] = await listLiveGames(input.guildIds, input.now);
+  const [game] = await listLiveGames(input.players, input.now);
   if (game === undefined) return null;
   const byPlayerId = new Map(
     input.people.flatMap((person) =>
@@ -62,7 +66,7 @@ async function liveHero(input: {
             ];
       }),
     ).values(),
-  ].toSorted((left, right) => left.playerId - right.playerId);
+  ].toSorted((left, right) => comparePersonIds(left.playerId, right.playerId));
   return {
     riotMatchId: game.riotMatchId,
     queueId: game.queueId,
@@ -95,15 +99,6 @@ async function youPanel(person: HomePerson | undefined) {
   };
 }
 
-export type HomeOverviewInput = {
-  viewer: {
-    id: ScoutUserId;
-    discordId: DiscordAccountId;
-    discordUsername: string;
-  };
-  guilds: { id: string; name: string }[];
-};
-
 /**
  * The Home page: what the viewer's friends have been doing across every server
  * the viewer can see. One lake slot reads each tracked account's recent games;
@@ -111,30 +106,20 @@ export type HomeOverviewInput = {
  * PostgreSQL alone. Nothing is stored for the viewer: the feed, the climbers
  * and the You panel are derived on each request.
  */
-export async function getConsumerHome(input: HomeOverviewInput) {
-  const guilds = input.guilds
+export async function getConsumerHome(viewer: ViewerScope) {
+  const guilds = viewerGuilds(viewer)
     .map((guild) => ({
-      id: DiscordGuildIdSchema.parse(guild.id),
+      id: guild.id,
       name: guild.name,
     }))
     .toSorted(
       (left, right) =>
         left.name.localeCompare(right.name) || left.id.localeCompare(right.id),
     );
-  const guildIds = guilds.map((guild) => guild.id);
   const now = new Date();
   const sinceMs = now.getTime() - HOME_FEED_DAYS * DAY_MS;
 
-  const players = await prisma.player.findMany({
-    where: { serverId: { in: guildIds } },
-    select: {
-      id: true,
-      alias: true,
-      serverId: true,
-      discordId: true,
-      accounts: { select: { puuid: true } },
-    },
-  });
+  const players = await loadPeopleInScope(viewer);
   const puuids = [
     ...new Set(
       players.flatMap((player) =>
@@ -153,28 +138,29 @@ export async function getConsumerHome(input: HomeOverviewInput) {
         }),
     ),
     readRankMoves({ puuids, sinceMs }),
-    readHomeChallenge({
-      viewerId: input.viewer.id,
-      guildIds,
-    }),
+    readHomeChallenge(viewer),
   ]);
   const people = resolveHomePeople({
     players,
     games,
-    viewerDiscordId: input.viewer.discordId,
     sinceMs,
   });
-  const viewer = people.find((person) => person.isYou);
+  const self = people.find((person) => person.isYou);
   const [live, you] = await Promise.all([
-    liveHero({ guildIds, people, now }),
-    youPanel(viewer),
+    liveHero({ players, people, now }),
+    youPanel(self),
   ]);
   return {
     viewer: {
-      name: viewer?.alias ?? input.viewer.discordUsername,
-      playerId: viewer?.playerId ?? null,
+      // A person no server names is greeted by their game name, not their tag.
+      name:
+        (self?.playerId === SELF_PERSON_REF
+          ? viewer.ownAccounts[0]?.gameName
+          : self?.alias) ?? viewer.discordUsername,
+      playerId: self?.playerId ?? null,
     },
     guilds,
+    servers: serversState(viewer),
     live,
     feed: buildHomeFeed({ people, moves, nowMs: now.getTime() }),
     you,

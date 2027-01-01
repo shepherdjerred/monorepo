@@ -164,7 +164,7 @@ async function hearQuestion(
     return { ok: false, outcome: "refused" };
   };
   const heard = await transcribeHeld({
-    ownerId: input.caller.userId,
+    payer: input.caller.identity,
     credential: input.credential,
     pcm16k: input.utterance.pcm16k,
     durationMs: input.utterance.durationMs,
@@ -219,7 +219,7 @@ async function speak(
   text: string,
 ): Promise<void> {
   const spoken = await speakHeld({
-    ownerId: input.caller.userId,
+    payer: input.caller.identity,
     credential: input.credential,
     runId,
     text,
@@ -308,7 +308,7 @@ export async function runVoiceTurn(
     // row, with the trigger and wake verification, commits in the
     // transaction that reserves the run.
     run = await exploreRunManager.start(
-      { userId: input.caller.userId },
+      input.caller.identity,
       heard.request,
       input.caller.guildIds,
       { surface: "voice", coach },

@@ -47,6 +47,8 @@ async function fullPromptBound() {
     conversationId: "prompt-budget",
     ownerId,
     requesterId: ownerDiscordId,
+    pool: "server",
+    ownAccounts: [],
     question: "What was my build path?",
     history: [],
     guildIds: [serverId],
@@ -117,6 +119,7 @@ test.each(["gpt-6-luna", "gpt-6.1-sol"])(
     const reservation = await reserveExploreCall(
       {
         ownerId,
+        pool: "server",
         runId: `prompt-budget-${model}`,
         model,
         inputBound,

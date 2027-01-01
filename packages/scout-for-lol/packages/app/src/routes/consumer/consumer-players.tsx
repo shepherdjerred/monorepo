@@ -17,6 +17,7 @@ import {
   playersMatching,
   type Roster,
 } from "#src/lib/players/roster-page.ts";
+import { refusalLead } from "#src/lib/query/access-refusal.ts";
 import { PROTECTED_QUERY_OPTIONS } from "#src/lib/query/protected-query-options.ts";
 import { useTRPC, type RouterOutputs } from "#src/lib/query/trpc.ts";
 
@@ -87,7 +88,10 @@ export function ConsumerPlayers() {
       <FriendlyPageUnavailable
         id="players-unavailable"
         title="Players unavailable"
-        lead="Players could not be loaded."
+        lead={refusalLead(
+          roster.errors[0].error,
+          "Players could not be loaded.",
+        )}
         onRetry={() => void rosterQuery.refetch()}
       />
     );

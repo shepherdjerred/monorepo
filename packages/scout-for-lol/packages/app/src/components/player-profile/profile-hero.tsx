@@ -72,13 +72,19 @@ export function ProfileHero(props: { summary: PlayerSummary }) {
         )}
       </div>
       <p className="mt-4 mb-0 max-w-[46ch] text-lg text-pretty text-scout-subtle">
-        <span>
-          {about.main ?? "Plays"} in{" "}
-          <Link to={serverPath(about.guild.id)} className={TEXT_LINK}>
-            {about.guild.name}
-          </Link>
-          .
-        </span>
+        {about.guild === null ? (
+          about.main === undefined ? null : (
+            <span>{about.main}.</span>
+          )
+        ) : (
+          <span>
+            {about.main ?? "Plays"} in{" "}
+            <Link to={serverPath(about.guild.id)} className={TEXT_LINK}>
+              {about.guild.name}
+            </Link>
+            .
+          </span>
+        )}
         {about.champions.length === 0 ? null : (
           <>
             {" "}

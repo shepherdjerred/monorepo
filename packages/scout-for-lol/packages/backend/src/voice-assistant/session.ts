@@ -9,7 +9,7 @@ import {
   type VoiceAudioInput,
 } from "@shepherdjerred/voice-assistant";
 import {
-  speakerAccountKey,
+  speakerPayer,
   type ResolveAccountKey,
 } from "#src/voice-assistant/speaker-account.ts";
 import type { DeliverVoiceConfirmations } from "#src/voice-assistant/confirmations.ts";
@@ -230,7 +230,7 @@ export class ScoutVoiceSession {
     runId?: string,
   ): Promise<boolean> {
     const spoken = await speakHeld({
-      ownerId: await speakerAccountKey(speaker.userId, this.options),
+      payer: await speakerPayer(speaker.userId, this.options),
       credential: this.options.credential,
       runId,
       text,
@@ -308,7 +308,7 @@ export class ScoutVoiceSession {
     audio: TurnAudioClock,
   ): Promise<ResolvedVoiceCommand | null> {
     const transcribed = await transcribeHeld({
-      ownerId: await speakerAccountKey(turn.userId, this.options),
+      payer: await speakerPayer(turn.userId, this.options),
       credential: this.options.credential,
       pcm16k: turn.pcm16k,
       signal: transaction.signal,

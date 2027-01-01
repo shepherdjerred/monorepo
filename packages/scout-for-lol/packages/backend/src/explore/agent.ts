@@ -1,8 +1,8 @@
-import { exploreAnalysisEnabled, exploreModel } from "#src/config/dynamic.ts";
+import { exploreAnalysisEnabled } from "#src/config/dynamic.ts";
 import { prisma } from "#src/database/index.ts";
 import { hydrateExploreLoadoutCards } from "#src/explore-match/loadout-view.ts";
 import { hydrateExploreMatchCards } from "#src/explore-match/match-view.ts";
-import { coachRunSettings } from "#src/coach/execution-profile.ts";
+import { exploreTurnSettings } from "#src/explore/runs/turn-model.ts";
 import { isProactiveTriggerQuestion } from "#src/coach/proactive-triggers.ts";
 import { isFeatureHardDisabled } from "#src/configuration/flags.ts";
 import { createExploreTools, type RunState } from "#src/explore/agent-tools.ts";
@@ -126,11 +126,7 @@ export async function streamExploreAgent(
 async function streamExploreAgentInternal(
   params: ExploreAgentParams,
 ): Promise<ExploreAgentResult> {
-  // Chosen from what the projected context carries, never from the client:
-  // an in-game turn pins the shared in-game profile's model, effort and
-  // limits (`coach/execution-profile.ts`).
-  const settings = coachRunSettings(params.coach);
-  const model = settings.model ?? params.model ?? exploreModel();
+  const { model, ...settings } = exploreTurnSettings(params);
   const runtime = getLlmRuntime();
   if (runtime === undefined) {
     throw new Error("OpenAI credentials are required for explore");
@@ -164,7 +160,7 @@ async function streamExploreAgentInternal(
     surface: params.surface,
     guildIds: params.guildIds,
   });
-  const riotHistoryEnabled = await riotHistoryExploreEnabled(params.guildIds);
+  const riotHistoryEnabled = await riotHistoryExploreEnabled(params);
   const clashEnabled = await clashExploreEnabled(params.guildIds);
   const hallCapability = await resolveHallCapability(params.guildIds);
 
@@ -191,6 +187,7 @@ async function streamExploreAgentInternal(
     model: withExploreSpend(runtime.languageModel(model, ["tools"]), {
       ownerId: params.ownerId,
       runId: params.runId,
+      pool: params.pool,
       model,
       reasoningEffort: settings.reasoningEffort,
     }),

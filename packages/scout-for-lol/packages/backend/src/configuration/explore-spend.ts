@@ -17,3 +17,10 @@ export const DEFAULT_EXPLORE_SOLO_SPEND_POLICY = {
   userMonthlyMicros: 2_000_000,
   turnMicros: 500_000,
 };
+
+/**
+ * The only model that answers people who share no server, whatever they or
+ * their conversation ask for: a single call on the larger one reserves more
+ * than their whole month.
+ */
+export const EXPLORE_SOLO_MODEL = "gpt-6-luna";

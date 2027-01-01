@@ -3,10 +3,11 @@ import {
   LOW_SAMPLE_GAME_THRESHOLD,
   PlayerProfileQueueSelectionSchema,
   type DiscordGuildId,
-  type PlayerId,
+  type PersonRef,
   type PlayerProfileGameWindow,
   type QueueType,
 } from "@scout-for-lol/data";
+import type { ViewerScope } from "#src/lib/viewer/scope.ts";
 import { prisma } from "#src/database/index.ts";
 import { accountSummaries } from "#src/lib/player-profile/account-summaries.ts";
 import { buildPlayerBehavior } from "#src/lib/player-profile/behavior.ts";
@@ -356,13 +357,16 @@ async function communityPlayers(guildId: DiscordGuildId) {
 }
 
 export async function getConsumerPlayerProfileSummary(input: {
-  playerId: PlayerId;
-  guildIds: DiscordGuildId[];
+  playerId: PersonRef;
+  viewer: ViewerScope;
   queues?: QueueType[];
   games: PlayerProfileGameWindow;
 }) {
   const player = await resolveConsumerPlayerPuuids(input);
-  const players = await communityPlayers(player.guildId);
+  // Shared games are named for the other players of a server; someone no
+  // server tracks has nobody to name.
+  const players =
+    player.guildId === null ? [] : await communityPlayers(player.guildId);
   const { summary, extras } = await profileSummaryForPlayer(
     player,
     {
@@ -373,5 +377,10 @@ export async function getConsumerPlayerProfileSummary(input: {
     },
     { players },
   );
-  return { guildId: player.guildId, ...summary, ...extras };
+  return {
+    playerId: player.playerId,
+    guildId: player.guildId,
+    ...summary,
+    ...extras,
+  };
 }

@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router";
 import { z } from "zod";
+import { SelectableAccountIdSchema } from "@scout-for-lol/data";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import {
   Card,
@@ -21,11 +22,12 @@ import {
 } from "#src/components/semantic-form.tsx";
 import { ChallengeAccountSelection } from "#src/components/challenge/challenge-account-selection.tsx";
 import { useChallengeTemplateParams } from "#src/lib/routes/route-params.ts";
+import { ServersUnavailable } from "#src/components/servers-unavailable.tsx";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 
 const StartRunFormSchema = z
   .strictObject({
-    accountIds: z.array(z.number().int().positive()).min(1),
+    accountIds: z.array(SelectableAccountIdSchema).min(1),
     mode: z.enum(["clean_slate", "earliest_known", "import"]),
     startDate: z.string(),
   })
@@ -57,6 +59,7 @@ export function ChallengeTemplate() {
   const [error, setError] = useState<string | null>(null);
   const detail = useQuery(trpc.challenge.detail.queryOptions({ templateId }));
   const accounts = useQuery(trpc.challenge.linkedAccounts.queryOptions());
+  const status = useQuery(trpc.challenge.status.queryOptions());
   const start = useMutation(
     trpc.challenge.startRun.mutationOptions({
       meta: analyticsMeta("challenge_run_started"),
@@ -158,6 +161,7 @@ export function ChallengeTemplate() {
                 {(field) => (
                   <fieldset className="space-y-2">
                     <legend className="font-medium">Riot accounts</legend>
+                    <ServersUnavailable servers={status.data?.servers} />
                     <ChallengeAccountSelection
                       accounts={accounts.data}
                       name={field.name}

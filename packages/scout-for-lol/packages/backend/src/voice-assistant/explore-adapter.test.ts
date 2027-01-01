@@ -98,8 +98,12 @@ describe("startVoiceExplore", () => {
       avatar: null,
     });
 
-    // The speaker's account owns the run, not their Discord ID.
-    expect(mocks.startRun.mock.calls[0]?.[0]).toEqual({ userId: ACCOUNT_ID });
+    // The speaker's account owns the run, not their Discord ID. They are in a
+    // server that uses Scout, so its allowance pays.
+    expect(mocks.startRun.mock.calls[0]?.[0]).toEqual({
+      userId: ACCOUNT_ID,
+      pool: "server",
+    });
     expect(started.runId).toBe(RUN_ID);
     expect(started.conversationId).toBe(CONVERSATION_ID);
     expect(await started.completion).toEqual({

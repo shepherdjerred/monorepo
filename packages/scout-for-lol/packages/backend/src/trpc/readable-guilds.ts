@@ -18,7 +18,7 @@ import {
   type DiscordGuildId,
   type PermissionSet,
 } from "@scout-for-lol/data";
-import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
+import type { AccountUser, DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { resolveGuildPermissions } from "#src/trpc/guild-permission.ts";
 import { fetchUserGuildsForRequest } from "#src/trpc/discord-upstream.ts";
 import { mapInBatches } from "#src/utils/map-in-batches.ts";
@@ -70,7 +70,8 @@ const LIVE: ReadableGuildsDependencies = {
 
 export async function readableGuildsWithItems(
   params: {
-    user: DiscordLinkedUser;
+    /** Someone with no Discord is in no server, and is not looked up there. */
+    user: AccountUser;
     resource: "competitions" | "reports";
     /** The servers, among the caller's own, that hold something to list. */
     rowsWithItems: (
@@ -79,7 +80,11 @@ export async function readableGuildsWithItems(
   },
   dependencies: ReadableGuildsDependencies = LIVE,
 ): Promise<ReadableGuilds> {
-  const { user, resource } = params;
+  const { resource } = params;
+  const { discordId } = params.user;
+  if (discordId === null)
+    return { guilds: new Map<DiscordGuildId, ReadableGuild>(), partial: false };
+  const user = { ...params.user, discordId };
   const memberships = await dependencies.memberships(user);
   const names = new Map(memberships.map((guild) => [guild.id, guild.name]));
   const rows =

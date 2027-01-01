@@ -1,7 +1,10 @@
 import { match } from "ts-pattern";
 import type { ScoutQlPlan } from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
 import type { PlanColumnSource } from "#src/reports/duckdb/column-map.ts";
-import type { LakeQueryScope } from "#src/reports/duckdb/scope.ts";
+import {
+  isTrackedScope,
+  type LakeQueryScope,
+} from "#src/reports/duckdb/scope.ts";
 import type { ServerPerson } from "#src/reports/server-people.ts";
 import {
   buildMatchDimensionSource,
@@ -110,7 +113,7 @@ export function hasTrackedAccounts(input: {
   return match(input.scope.kind)
     .with("global", () => true)
     .with("guild", () => input.files.accountsParquet !== undefined)
-    .with("servers", () => (input.serverPeople?.length ?? 0) > 0)
+    .with("servers", "accounts", () => (input.serverPeople?.length ?? 0) > 0)
     .exhaustive();
 }
 
@@ -168,6 +171,22 @@ export function enforceScopeGuards(input: {
         `${input.plan.source} requires a competition_id.`,
       );
     }
+  }
+}
+
+/** Teammate groups need several known people, which only a server has. */
+export function requireGroupScope(scope: LakeQueryScope): void {
+  if (!isTrackedScope(scope)) {
+    throw new Error(
+      "player_groups is not available in global scope — teammate groups are " +
+        "defined by tracked accounts queueing together, which global match " +
+        "facts cannot distinguish from random matchmaking.",
+    );
+  }
+  if (scope.kind === "accounts") {
+    throw new ScopeRefusedError(
+      "player_groups needs a server's tracked players.",
+    );
   }
 }
 

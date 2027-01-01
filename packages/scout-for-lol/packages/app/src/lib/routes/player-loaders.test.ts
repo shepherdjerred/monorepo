@@ -50,6 +50,22 @@ describe("player loaders", () => {
     expect(ranks).toContain('"playerId":42');
   });
 
+  test.each([
+    ["me", 3],
+    ["42", 3],
+    ["you", 0],
+    ["me2", 0],
+    ["", 0],
+  ])("a player page at %j warms %i reads", (playerId, reads) => {
+    const query = vi.spyOn(queryClient, "query").mockResolvedValue(undefined);
+    consumerPlayerLoader(
+      loaderArgs("/players/:playerId", "http://localhost/app/players/x", {
+        playerId,
+      }),
+    );
+    expect(prefetchedKeys(query)).toHaveLength(reads);
+  });
+
   test("Ranked in the URL is the ranked queues, written out", () => {
     const query = vi.spyOn(queryClient, "query").mockResolvedValue(undefined);
     consumerPlayerLoader(

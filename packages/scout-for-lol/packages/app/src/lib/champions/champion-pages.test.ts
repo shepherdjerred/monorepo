@@ -100,6 +100,7 @@ describe("championsIndexLines", () => {
           qualified: true,
         },
       }),
+      true,
     );
     expect(lines).toEqual({
       lead: "Ahri is the favourite in your servers.",
@@ -121,6 +122,7 @@ describe("championsIndexLines", () => {
           qualified: false,
         },
       }),
+      true,
     );
     expect(lines.sub).toBe("1 friend plays Ahri.");
   });
@@ -131,8 +133,20 @@ describe("championsIndexLines", () => {
         friendCount: 0,
         you: { games: 8, wins: 6, winRate: 0.75, lastPlayedMs: 0 },
       }),
+      true,
     );
     expect(lines.sub).toBe("You have won 75.0% of 8 games.");
+  });
+
+  test("says nothing of servers to someone who shares none", () => {
+    const lines = championsIndexLines(
+      indexChampion({
+        friendCount: 0,
+        you: { games: 8, wins: 6, winRate: 0.75, lastPlayedMs: 0 },
+      }),
+      false,
+    );
+    expect(lines.lead).toBe("Ahri is your favourite.");
   });
 });
 

@@ -4,8 +4,6 @@ import type {
   ScoutChampionMasteryRefreshInput,
   ScoutIngestionReconciliationInput,
   ScoutInitialHistoryInput,
-  ScoutExploreHistoryInput,
-  ScoutExploreHistoryResult,
   ScoutExploreTimelineInput,
   ScoutExploreTimelineResult,
   ScoutInteractiveRunInput,
@@ -25,6 +23,10 @@ import type {
   ScoutParticipantCrawlInput,
   ScoutParticipantCrawlResult,
 } from "#src/contracts.ts";
+import type {
+  ScoutExploreHistoryInput,
+  ScoutExploreHistoryResult,
+} from "#src/explore-history.ts";
 import type {
   ScoutLakeProjectionInputEnvelope,
   ScoutLakeProjectionResultEnvelope,

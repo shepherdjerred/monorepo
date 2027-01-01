@@ -18,7 +18,10 @@ import {
   withLakeQueryRetry,
   type LakeFiles,
 } from "#src/reports/duckdb/lake.ts";
-import { loadServerPeople } from "#src/reports/server-people.ts";
+import {
+  loadServerPeople,
+  peopleOfAccounts,
+} from "#src/reports/server-people.ts";
 import type { LakePopulation } from "#src/reports/duckdb/lake/population.ts";
 import type { LakeQueryScope } from "#src/reports/duckdb/scope.ts";
 import type {
@@ -85,14 +88,17 @@ async function queryInput(
   files: LakeFiles,
 ): Promise<PlanQueryInput> {
   // Merged before compiling: the merge is transitive, so it runs in code.
+  const { scope } = input;
   const serverPeople =
-    input.scope.kind === "servers"
+    scope.kind === "servers"
       ? await loadServerPeople(
           files.accountsParquet,
-          input.scope.serverIds,
+          scope.serverIds,
           input.abortSignal,
         )
-      : undefined;
+      : scope.kind === "accounts"
+        ? peopleOfAccounts(scope.accounts)
+        : undefined;
   return {
     plan: input.plan,
     scope: input.scope,
@@ -141,7 +147,7 @@ async function runPlanAggregationWithFiles(
       );
       return {
         rows: rawRows.map((row) =>
-          planRowFrom(RowSchema.parse(row), compiled.columns),
+          planRowFrom(RowSchema.parse(row), compiled.columns, input.scope),
         ),
         rowsScanned: scannedCount(scannedRows[0]),
       };
@@ -161,10 +167,15 @@ function scannedCount(row: unknown): number {
 function planRowFrom(
   row: PlanRowShape,
   columns: CompiledPlanColumns,
+  scope: LakeQueryScope,
 ): PlanAggregateRow {
   return {
     label: requireStringField(row, columns.label),
-    playerId: optionalNumberField(row, columns.playerId),
+    // An accounts scope's ids mean nothing outside its own query.
+    playerId:
+      scope.kind === "accounts"
+        ? null
+        : optionalNumberField(row, columns.playerId),
     discordId: DiscordAccountIdSchema.nullable().parse(
       optionalStringField(row, columns.discordId),
     ),

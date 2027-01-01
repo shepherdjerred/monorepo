@@ -239,39 +239,42 @@ export function twoFriendsFixture(): LiveGameData {
 }
 
 export function liveListFixture(): LiveListData {
-  return [
-    {
-      riotMatchId: "NA1_5500000777",
-      gameId: "5500000777",
-      platform: "NA1",
-      queueId: 420,
-      startedAt: STARTED_AT,
-      detectedAt: "2026-06-01T20:00:40.000Z",
-      friends: [{ ...RIVERQUARTZ, championId: 103, lane: "middle" }],
-    },
-    {
-      riotMatchId: "NA1_5500000778",
-      gameId: "5500000778",
-      platform: "NA1",
-      queueId: 450,
-      startedAt: null,
-      detectedAt: "2026-06-01T20:05:00.000Z",
-      friends: [
-        {
-          playerId: 8,
-          alias: "Quillon",
-          guildId: GUILD,
-          championId: 222,
-          lane: null,
-        },
-        {
-          playerId: 9,
-          alias: "Halcyon",
-          guildId: GUILD,
-          championId: 40,
-          lane: null,
-        },
-      ],
-    },
-  ];
+  return {
+    servers: "available",
+    games: [
+      {
+        riotMatchId: "NA1_5500000777",
+        gameId: "5500000777",
+        platform: "NA1",
+        queueId: 420,
+        startedAt: STARTED_AT,
+        detectedAt: "2026-06-01T20:00:40.000Z",
+        friends: [{ ...RIVERQUARTZ, championId: 103, lane: "middle" }],
+      },
+      {
+        riotMatchId: "NA1_5500000778",
+        gameId: "5500000778",
+        platform: "NA1",
+        queueId: 450,
+        startedAt: null,
+        detectedAt: "2026-06-01T20:05:00.000Z",
+        friends: [
+          {
+            playerId: 8,
+            alias: "Quillon",
+            guildId: GUILD,
+            championId: 222,
+            lane: null,
+          },
+          {
+            playerId: 9,
+            alias: "Halcyon",
+            guildId: GUILD,
+            championId: 40,
+            lane: null,
+          },
+        ],
+      },
+    ],
+  };
 }

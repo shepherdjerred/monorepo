@@ -7,6 +7,7 @@ import {
   createQuotaEngine,
   quotaSecondsUntil,
 } from "#src/utils/quota-buckets.ts";
+import type { ExplorePool } from "#src/config/explore-policy-definition.ts";
 import { exploreQuotaLimits } from "#src/config/dynamic.ts";
 import {
   EXPLORE_MAX_ACTIVE_RUNS,
@@ -29,6 +30,11 @@ import {
 
 export type ExploreRateLimitIdentity = {
   userId: ScoutUserId;
+  /**
+   * Whose shared limits this question counts against, decided from the servers
+   * the person shares when they ask it.
+   */
+  pool: ExplorePool;
 };
 
 export type ExploreQuotaStatus = {
@@ -71,17 +77,19 @@ export type ExploreRateLimitTicket = {
  *
  * These ceilings bound question volume, so an operator has to be able to move
  * them — down during a cost surprise, or up for one environment — without a
- * rebuild. `exploreQuotaLimits("server")` is the typed configuration read; the
- * shipped policy is its default.
+ * rebuild. `exploreQuotaLimits` is the typed configuration read; the shipped
+ * policy is its default.
  */
-const engine = createQuotaEngine<ExploreQuotaScope, ExploreRateLimitIdentity>({
-  rules: () => exploreQuotaRules(exploreQuotaLimits("server")),
-  scopeKey: (scope, identity) =>
-    scope === "global" ? "global" : identity.userId,
-});
+const engineFor = (pool: ExplorePool) =>
+  createQuotaEngine<ExploreQuotaScope, ExploreRateLimitIdentity>({
+    rules: () => exploreQuotaRules(exploreQuotaLimits(pool)),
+    scopeKey: (scope, identity) =>
+      scope === "global" ? "global" : identity.userId,
+  });
+const engines = { server: engineFor("server"), solo: engineFor("solo") };
 
 const activeUserRuns = new Map<string, number>();
-let activeGlobalRuns = 0;
+const activePoolRuns = { server: 0, solo: 0 };
 const activeConversationRuns = new Map<
   string,
   {
@@ -96,7 +104,7 @@ export function getExploreQuotaStatus(
   now = Date.now(),
 ): ExploreQuotaStatus {
   return {
-    quota: engine.snapshots(identity, now),
+    quota: engines[identity.pool].snapshots(identity, now),
     activeRun: (activeUserRuns.get(identity.userId) ?? 0) > 0,
   };
 }
@@ -106,9 +114,10 @@ export function tryStartExploreTurn(
   now = Date.now(),
   durable = false,
 ): ExploreRateLimitTicket | ExploreRateLimitRejection {
+  const engine = engines[identity.pool];
   const quota = engine.snapshots(identity, now);
 
-  if (activeGlobalRuns >= EXPLORE_MAX_ACTIVE_RUNS) {
+  if (activePoolRuns[identity.pool] >= EXPLORE_MAX_ACTIVE_RUNS[identity.pool]) {
     return {
       allowed: false,
       quota,
@@ -139,7 +148,7 @@ export function tryStartExploreTurn(
     identity.userId,
     (activeUserRuns.get(identity.userId) ?? 0) + 1,
   );
-  activeGlobalRuns++;
+  activePoolRuns[identity.pool]++;
   const quotaReservation = durable ? null : engine.reserve(identity, now);
   const runId = globalThis.crypto.randomUUID();
   let finished = false;
@@ -199,7 +208,10 @@ export function tryStartExploreTurn(
           active.release();
         }
       }
-      activeGlobalRuns = Math.max(0, activeGlobalRuns - 1);
+      activePoolRuns[identity.pool] = Math.max(
+        0,
+        activePoolRuns[identity.pool] - 1,
+      );
     },
   };
 }
@@ -215,9 +227,11 @@ export async function waitForExploreConversation(
 }
 
 export function resetExploreRateLimitStateForTests(): void {
-  engine.reset();
+  engines.server.reset();
+  engines.solo.reset();
   activeUserRuns.clear();
-  activeGlobalRuns = 0;
+  activePoolRuns.server = 0;
+  activePoolRuns.solo = 0;
   for (const active of activeConversationRuns.values()) {
     active.release();
   }

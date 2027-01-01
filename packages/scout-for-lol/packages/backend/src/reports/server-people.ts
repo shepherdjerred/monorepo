@@ -7,6 +7,7 @@ import {
   groupAccountsByPerson,
   runQuery,
 } from "#src/reports/identity.ts";
+import type { ScopedAccount } from "#src/reports/duckdb/scope.ts";
 import { listParam, type SqlFragment } from "#src/reports/duckdb/lake.ts";
 
 /**
@@ -77,6 +78,31 @@ export async function loadServerPeople(
     abortSignal,
   );
   return mergeServerPeople(accounts);
+}
+
+/**
+ * An `accounts` scope as people. Their ids only group rows within one query,
+ * and are negative so they can never be read as a server's player.
+ */
+export function peopleOfAccounts(
+  accounts: readonly ScopedAccount[],
+): ServerPerson[] {
+  const labels = new Map<number, string>();
+  for (const account of accounts) {
+    if (!labels.has(account.person)) labels.set(account.person, account.riotId);
+  }
+  const byPuuid = new Map(
+    accounts.map((account) => [
+      account.puuid,
+      {
+        puuid: account.puuid,
+        playerId: -1 - account.person,
+        playerAlias: labels.get(account.person) ?? account.riotId,
+        discordId: null,
+      },
+    ]),
+  );
+  return [...byPuuid.values()];
 }
 
 /**

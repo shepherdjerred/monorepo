@@ -1,4 +1,4 @@
-import type { PlayerId } from "@scout-for-lol/data";
+import type { PersonRef } from "@scout-for-lol/data";
 import { useQueryClient } from "@tanstack/react-query";
 import { useReducer } from "react";
 import {
@@ -29,7 +29,7 @@ export type MoreGames = {
  * asked for, and `more` is absent once the last one is in.
  */
 export function useOlderGames(
-  playerId: PlayerId,
+  playerId: PersonRef,
   filters: PlayerProfileFilters,
   first: HistoryPage | undefined,
 ): { entries: readonly HistoryEntry[]; more: MoreGames | undefined } {

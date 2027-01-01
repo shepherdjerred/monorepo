@@ -15,6 +15,8 @@ import {
 } from "#src/lib/live/live-friend-record.ts";
 import { LIVE_REFRESH_MS } from "#src/lib/live/live-game.ts";
 import { isGameNotFound } from "#src/lib/live/live-errors.ts";
+import { refusalLead } from "#src/lib/query/access-refusal.ts";
+import { retryRead } from "#src/lib/query/retry-read.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { useConsumerLiveGameParams } from "#src/lib/routes/route-params.ts";
 
@@ -28,8 +30,7 @@ export function ConsumerLiveGame() {
       {
         refetchInterval: (query) =>
           query.state.data?.ended === true ? false : LIVE_REFRESH_MS,
-        // Asking again cannot turn "no such game" into one.
-        retry: (count, error) => !isGameNotFound(error) && count < 3,
+        retry: retryRead(3),
       },
     ),
   );
@@ -66,7 +67,7 @@ export function ConsumerLiveGame() {
       <LiveGameGone />
     ) : (
       <LiveUnavailable
-        title="This game could not be loaded"
+        title={refusalLead(game.error, "This game could not be loaded")}
         onRetry={() => void game.refetch()}
       />
     );

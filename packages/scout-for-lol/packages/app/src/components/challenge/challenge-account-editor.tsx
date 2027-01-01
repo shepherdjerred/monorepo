@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import { SelectableAccountIdSchema } from "@scout-for-lol/data";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import {
   Card,
@@ -17,17 +18,20 @@ import {
   submitThenChangeValidation,
   useScoutForm,
 } from "#src/components/semantic-form.tsx";
-import { ChallengeAccountSelection } from "#src/components/challenge/challenge-account-selection.tsx";
+import {
+  ChallengeAccountSelection,
+  type ChallengeAccountId,
+} from "#src/components/challenge/challenge-account-selection.tsx";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 
 const AccountSelectionSchema = z.strictObject({
-  accountIds: z.array(z.number().int().positive()).min(1),
+  accountIds: z.array(SelectableAccountIdSchema).min(1),
 });
 
 export function ChallengeAccountEditor(props: {
   runId: string;
   runStatus: string;
-  selectedAccounts: readonly { accountId: number | string }[];
+  selectedAccounts: readonly { accountId: ChallengeAccountId }[];
 }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -48,7 +52,7 @@ export function ChallengeAccountEditor(props: {
     }),
   );
   const form = useScoutForm({
-    defaultValues: { accountIds: new Array<number>() },
+    defaultValues: { accountIds: new Array<ChallengeAccountId>() },
     validationLogic: submitThenChangeValidation,
     validators: { onDynamic: AccountSelectionSchema },
     onSubmit: ({ value }) => {
@@ -62,10 +66,7 @@ export function ChallengeAccountEditor(props: {
 
   useEffect(() => {
     form.reset({
-      // Only a server's rows are listed here, and their ids are numbers.
-      accountIds: props.selectedAccounts
-        .map((account) => account.accountId)
-        .filter((id) => typeof id === "number"),
+      accountIds: props.selectedAccounts.map((account) => account.accountId),
     });
   }, [form, props.selectedAccounts]);
 

@@ -1,5 +1,4 @@
 import * as Sentry from "@sentry/bun";
-import type { ScoutUserId } from "@scout-for-lol/data";
 import { isQuotaExhaustedError } from "@shepherdjerred/voice-assistant";
 import {
   VOICE_SPEECH_MODEL,
@@ -9,6 +8,7 @@ import {
   transcribeVoiceQuestion,
 } from "@shepherdjerred/voice-assistant/openai-audio.ts";
 import { exploreSpendPolicy } from "#src/config/dynamic.ts";
+import type { ExploreRateLimitIdentity } from "#src/explore/rate-limit.ts";
 import {
   ExploreBudgetError,
   releaseExploreAudio,
@@ -66,17 +66,18 @@ export function pcm16kDurationMs(pcm16k: Float32Array): number {
  * other ledger failure is a broken contract and propagates.
  */
 export async function holdAudio(
-  ownerId: ScoutUserId,
+  payer: ExploreRateLimitIdentity,
   model: typeof VOICE_TRANSCRIPTION_MODEL | typeof VOICE_SPEECH_MODEL,
   audioMs: number,
 ): Promise<ExploreAudioReservation | null> {
   try {
     return await reserveExploreAudio({
-      ownerId,
+      ownerId: payer.userId,
+      pool: payer.pool,
       runId: globalThis.crypto.randomUUID(),
       model,
       audioMs,
-      policy: exploreSpendPolicy("server"),
+      policy: exploreSpendPolicy(payer.pool),
     });
   } catch (error) {
     if (error instanceof ExploreBudgetError) return null;
@@ -148,7 +149,8 @@ export type TranscribeHeldResult =
  * after transcript verification (and must call `result.settle(...)`).
  */
 export async function transcribeHeld(input: {
-  readonly ownerId: ScoutUserId;
+  /** Whose allowance the audio spends. */
+  readonly payer: ExploreRateLimitIdentity;
   readonly credential: VoiceCredential;
   readonly pcm16k: Float32Array;
   readonly durationMs?: number | undefined;
@@ -160,7 +162,7 @@ export async function transcribeHeld(input: {
 }): Promise<TranscribeHeldResult> {
   const durationMs = input.durationMs ?? pcm16kDurationMs(input.pcm16k);
   const hold = await holdAudio(
-    input.ownerId,
+    input.payer,
     VOICE_TRANSCRIPTION_MODEL,
     durationMs,
   );
@@ -181,7 +183,7 @@ export async function transcribeHeld(input: {
     }
     const budget = isQuotaExhaustedError(error);
     logger.warn("Voice transcription failed", {
-      ownerId: input.ownerId,
+      ownerId: input.payer.userId,
       budget,
       error: error instanceof Error ? error.message : String(error),
     });
@@ -211,7 +213,8 @@ export async function transcribeHeld(input: {
  * it can take, synthesize, then settle the hold at the speech's real length.
  */
 export async function speakHeld(input: {
-  readonly ownerId: ScoutUserId;
+  /** Whose allowance the audio spends. */
+  readonly payer: ExploreRateLimitIdentity;
   readonly credential: VoiceCredential;
   readonly runId?: string | undefined;
   readonly text: string;
@@ -220,7 +223,7 @@ export async function speakHeld(input: {
   readonly synthesize?: typeof synthesizeVoiceAnswer | undefined;
 }): Promise<SpeechResult> {
   const hold = await holdAudio(
-    input.ownerId,
+    input.payer,
     VOICE_SPEECH_MODEL,
     input.text.length * SPEECH_MS_PER_CHARACTER,
   );

@@ -1,4 +1,13 @@
 import type { DiscordGuildId } from "@scout-for-lol/data";
+import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
+
+/** One Riot account an `accounts` scope reads, and whose it is. */
+export type ScopedAccount = {
+  readonly puuid: LeaguePuuid;
+  readonly riotId: string;
+  /** Accounts with the same number are one person's, and count as one. */
+  readonly person: number;
+};
 
 /**
  * Which population a lake query runs over.
@@ -30,6 +39,12 @@ export type LakeQueryScope =
    * answer is exactly what that server's reports show.
    */
   | { kind: "servers"; serverIds: readonly DiscordGuildId[] }
+  /**
+   * Named Riot accounts, whoever tracks them. A server's player names and ids
+   * are never read, so rows are labelled by Riot ID and carry neither. The
+   * caller states whose accounts these are; query text cannot name this scope.
+   */
+  | { kind: "accounts"; accounts: readonly ScopedAccount[] }
   | { kind: "global" };
 
 export function guildScope(serverId: DiscordGuildId): LakeQueryScope {
@@ -52,7 +67,28 @@ export function serversScope(
     : { kind: "servers", serverIds: unique };
 }
 
-/** Whether rows are a set of servers' tracked players, labelled by alias. */
+/** One person's own accounts, labelled by the first of them. */
+export function ownAccountsScope(
+  accounts: readonly {
+    readonly puuid: LeaguePuuid;
+    readonly gameName: string;
+    readonly tagLine: string;
+  }[],
+): LakeQueryScope {
+  if (accounts.length === 0) {
+    throw new Error("An accounts scope needs at least one account.");
+  }
+  return {
+    kind: "accounts",
+    accounts: accounts.map((account) => ({
+      puuid: account.puuid,
+      riotId: `${account.gameName}#${account.tagLine}`,
+      person: 0,
+    })),
+  };
+}
+
+/** Whether rows are a stated set of people, rather than every participant. */
 export function isTrackedScope(scope: LakeQueryScope): boolean {
   return scope.kind !== "global";
 }

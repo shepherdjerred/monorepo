@@ -53,7 +53,7 @@ vi.mock("#src/trpc/auth-web-helpers.ts", () => ({
 }));
 vi.mock("#src/explore/access.ts", async (importOriginal) => ({
   ...(await importOriginal()),
-  assertExploreAccess: mocks.exploreAccess,
+  assertExploreCaller: mocks.exploreAccess,
 }));
 vi.mock("#src/explore/runs/durable-runs.ts", async (importOriginal) => ({
   ...(await importOriginal()),
@@ -176,7 +176,10 @@ beforeEach(() => {
     scopes: ["ingest", "explore"],
   });
   mocks.findUser.mockResolvedValue(OWNER);
-  mocks.exploreAccess.mockResolvedValue([SHARED_GUILD]);
+  mocks.exploreAccess.mockResolvedValue({
+    identity: { userId: OWNER_ID, pool: "server" },
+    guildIds: [SHARED_GUILD],
+  });
   mocks.findTurn.mockResolvedValue({
     ownerId: OWNER_ID,
     deviceId: DEVICE_ID,

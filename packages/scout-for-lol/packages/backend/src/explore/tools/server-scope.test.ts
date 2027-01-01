@@ -1,13 +1,19 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { z } from "zod";
+import type { DiscordGuildId } from "@scout-for-lol/data";
 import { GLOBAL_SCOPE, guildScope } from "#src/reports/duckdb/scope.ts";
 import {
   ListServersDataSchema,
   createListMyServersTool,
+  queryServersSchema,
   resolveTurnScope,
 } from "#src/explore/tools/server-scope.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId, testGuildId } from "#src/testing/test-ids.ts";
+import {
+  testAccountId,
+  testGuildId,
+  testPuuid,
+} from "#src/testing/test-ids.ts";
 import {
   passthroughTracker as track,
   runExploreTool as run,
@@ -22,9 +28,13 @@ const ALPHA = testGuildId("811");
 const BETA = testGuildId("812");
 const OUTSIDE = testGuildId("819");
 
+function askerIn(guildIds: DiscordGuildId[]) {
+  return { guildIds, pool: "server" as const, ownAccounts: [] };
+}
+
 describe("resolveTurnScope", () => {
   test("no servers is a global query, names resolving across the turn", () => {
-    expect(resolveTurnScope(null, [ALPHA, BETA])).toEqual({
+    expect(resolveTurnScope(null, askerIn([ALPHA, BETA]))).toEqual({
       ok: true,
       scope: GLOBAL_SCOPE,
       guildIds: [ALPHA, BETA],
@@ -33,7 +43,7 @@ describe("resolveTurnScope", () => {
   });
 
   test("one server is that server's own scope", () => {
-    expect(resolveTurnScope([ALPHA], [ALPHA, BETA])).toEqual({
+    expect(resolveTurnScope([ALPHA], askerIn([ALPHA, BETA]))).toEqual({
       ok: true,
       scope: guildScope(ALPHA),
       guildIds: [ALPHA],
@@ -42,7 +52,7 @@ describe("resolveTurnScope", () => {
   });
 
   test("all is every server in the turn, merged", () => {
-    const turn = resolveTurnScope("all_my_servers", [ALPHA, BETA]);
+    const turn = resolveTurnScope("all_my_servers", askerIn([ALPHA, BETA]));
     expect(turn).toEqual({
       ok: true,
       scope: { kind: "servers", serverIds: [ALPHA, BETA] },
@@ -52,7 +62,7 @@ describe("resolveTurnScope", () => {
   });
 
   test("a server the user is not in is refused, not queried", () => {
-    const turn = resolveTurnScope([ALPHA, OUTSIDE], [ALPHA, BETA]);
+    const turn = resolveTurnScope([ALPHA, OUTSIDE], askerIn([ALPHA, BETA]));
     expect(turn.ok).toBe(false);
     if (turn.ok) throw new Error("expected a refusal");
     // Refusals reach shared traces, so they never name a server.
@@ -61,7 +71,55 @@ describe("resolveTurnScope", () => {
   });
 
   test("all with no servers in the turn is refused", () => {
-    expect(resolveTurnScope("all_my_servers", []).ok).toBe(false);
+    expect(resolveTurnScope("all_my_servers", askerIn([])).ok).toBe(false);
+  });
+});
+
+describe("the scope of someone who shares no server", () => {
+  const own = {
+    puuid: testPuuid("solo-asker"),
+    gameName: "Solo",
+    tagLine: "NA1",
+  };
+  const solo = { guildIds: [], pool: "solo" as const, ownAccounts: [own] };
+
+  test("their own games are their linked accounts, never the crawl", () => {
+    expect(resolveTurnScope("my_accounts", solo)).toEqual({
+      ok: true,
+      scope: {
+        kind: "accounts",
+        accounts: [{ puuid: own.puuid, riotId: "Solo#NA1", person: 0 }],
+      },
+      guildIds: [],
+      population: "tracked",
+    });
+  });
+
+  test("a server they name is refused before and at the query", () => {
+    const schema = queryServersSchema("solo");
+    expect(schema.safeParse([ALPHA]).success).toBe(false);
+    expect(schema.safeParse("all_my_servers").success).toBe(false);
+    expect(resolveTurnScope([ALPHA], solo).ok).toBe(false);
+    expect(resolveTurnScope("all_my_servers", solo).ok).toBe(false);
+  });
+
+  test("their choice does not exist for someone who shares a server", () => {
+    expect(queryServersSchema("server").safeParse("my_accounts").success).toBe(
+      false,
+    );
+    expect(
+      resolveTurnScope("my_accounts", {
+        guildIds: [ALPHA],
+        pool: "server",
+        ownAccounts: [own],
+      }).ok,
+    ).toBe(false);
+  });
+
+  test("with nothing linked there is no 'my games' to read", () => {
+    expect(
+      resolveTurnScope("my_accounts", { ...solo, ownAccounts: [] }).ok,
+    ).toBe(false);
   });
 });
 

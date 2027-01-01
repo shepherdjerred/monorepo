@@ -1,4 +1,4 @@
-import type { RiotMatchId } from "@scout-for-lol/data";
+import type { RiotMatchId, PersonId } from "@scout-for-lol/data";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
@@ -26,7 +26,7 @@ import {
 } from "#src/lib/player/match-review.ts";
 
 export type ReviewSource =
-  | { kind: "consumer"; playerId: number }
+  | { kind: "consumer"; playerId: PersonId }
   | { kind: "explore" };
 type Props = {
   source: ReviewSource;
@@ -46,7 +46,7 @@ export function MatchReviewTimeline(props: Props) {
   );
 }
 
-function ConsumerTimeline(props: Props & { playerId: number }) {
+function ConsumerTimeline(props: Props & { playerId: PersonId }) {
   const trpc = useTRPC();
   const query = useQuery(
     trpc.consumerMatch.reviewTimeline.queryOptions(

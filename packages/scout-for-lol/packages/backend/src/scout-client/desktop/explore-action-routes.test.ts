@@ -54,6 +54,7 @@ vi.mock("#src/database/index.ts", () => ({
   prisma: {
     user: { findUniqueOrThrow: mocks.findUser },
     scoutClientDevice: { findUnique: mocks.findDevice },
+    riotAccountPreference: { findMany: () => Promise.resolve([]) },
   },
 }));
 vi.mock("#src/lib/discord-rest.ts", async (importOriginal) => ({
@@ -262,6 +263,9 @@ describe("desktop chat action routes: authentication", () => {
   );
 
   test("an owner who shares no eligible server is forbidden", async () => {
+    mocks.isPolicyEnabled.mockImplementation((name: string) =>
+      Promise.resolve(name !== "scout_solo_access_enabled"),
+    );
     mocks.fetchUserGuilds.mockResolvedValue([]);
 
     const response = await send(SHARE, shareFixture.request);
@@ -269,6 +273,12 @@ describe("desktop chat action routes: authentication", () => {
     expect(response.status).toBe(403);
     expect(await errorCode(response)).toBe("explore_forbidden");
     expect(mocks.share).not.toHaveBeenCalled();
+  });
+
+  test("solo access lets an owner without a server act on their own chat", async () => {
+    mocks.fetchUserGuilds.mockResolvedValue([]);
+
+    expect(await statusOf(SHARE, shareFixture.request)).toBe(200);
   });
 });
 
@@ -524,7 +534,7 @@ describe("desktop chat action routes: models", () => {
 });
 
 describe("edit and regenerate run through runs/start", () => {
-  const OWNER_IDENTITY = { userId: OWNER_ID };
+  const OWNER_IDENTITY = { userId: OWNER_ID, pool: "server" as const };
   const edit = actionsFixture.requests[0]?.request;
   const regenerate = actionsFixture.requests[2]?.request;
 
@@ -543,14 +553,14 @@ describe("edit and regenerate run through runs/start", () => {
 
     expect(mocks.startRun).toHaveBeenNthCalledWith(
       1,
-      { userId: OWNER_ID },
+      OWNER_IDENTITY,
       edit,
       [SHARED_GUILD],
       { surface: "desktop" },
     );
     expect(mocks.startRun).toHaveBeenNthCalledWith(
       2,
-      { userId: OWNER_ID },
+      OWNER_IDENTITY,
       regenerate,
       [SHARED_GUILD],
       { surface: "desktop" },

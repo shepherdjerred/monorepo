@@ -1,4 +1,4 @@
-import type { PlayerId } from "@scout-for-lol/data";
+import type { PersonRef } from "@scout-for-lol/data";
 import type { PlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
 
 /** Games the feed reads, and how many it shows before "See all games". */
@@ -6,7 +6,7 @@ export const FEED_LIMIT = 20;
 
 /** What `profileSummary` reads: the page's filters for one player. */
 export function playerSummaryInput(
-  playerId: PlayerId,
+  playerId: PersonRef,
   filters: PlayerProfileFilters,
 ) {
   return {
@@ -18,7 +18,7 @@ export function playerSummaryInput(
 
 /** What `matchHistory` reads: the newest games under the page's filters. */
 export function playerHistoryInput(
-  playerId: PlayerId,
+  playerId: PersonRef,
   filters: PlayerProfileFilters,
 ) {
   return {

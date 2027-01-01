@@ -1,4 +1,6 @@
 import {
+  comparePersonIds,
+  type PersonId,
   isArenaQueueOrMode,
   type DiscordGuildId,
   type Rank,
@@ -17,7 +19,7 @@ const DAY_MS = 86_400_000;
 const PENTAKILL = 5;
 
 type Who = {
-  playerId: number;
+  playerId: PersonId;
   alias: string;
   /** The viewer's servers the person is in; the page's server chips filter on it. */
   guildIds: DiscordGuildId[];
@@ -223,7 +225,7 @@ export function buildHomeFeed(input: {
       (left, right) =>
         right.at - left.at ||
         KIND_ORDER[left.kind] - KIND_ORDER[right.kind] ||
-        left.playerId - right.playerId ||
+        comparePersonIds(left.playerId, right.playerId) ||
         matchOf(left).localeCompare(matchOf(right)),
     )
     .slice(0, HOME_FEED_LINES);

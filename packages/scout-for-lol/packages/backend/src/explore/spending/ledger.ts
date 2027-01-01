@@ -5,6 +5,7 @@ import type { ScoutUserId } from "@scout-for-lol/data";
 import { supportsOpenAiUltrafast } from "#src/lib/openai-service-tier.ts";
 import { EXPLORE_MAX_PROVIDER_INPUT_BOUND } from "./input-bound.ts";
 
+import type { ExplorePool } from "#src/config/explore-policy-definition.ts";
 import { ExploreSpendPolicySchema } from "@shepherdjerred/feature-flags/flag-value-settings.ts";
 import { DEFAULT_EXPLORE_SPEND_POLICY } from "#src/configuration/explore-spend.ts";
 
@@ -57,15 +58,27 @@ export function pricingForExplore(model: string) {
   };
 }
 
+/**
+ * What has been spent. A shared cap counts its own pool only, so neither group
+ * can use up the other's. A person's cap counts everything they spent in
+ * either pool, so joining or leaving a server mid-month moves them to the
+ * other cap without a second allowance.
+ */
 async function used(
   database: Pick<Db, "exploreSpend">,
-  where: { month?: string; ownerId?: ScoutUserId; runId?: string },
+  where: {
+    month?: string;
+    ownerId?: ScoutUserId;
+    runId?: string;
+    pool?: ExplorePool;
+  },
 ) {
   const result = await database.exploreSpend.aggregate({
     where: {
       ...(where.month === undefined ? {} : { month: where.month }),
       ...(where.runId === undefined ? {} : { runId: where.runId }),
       ...(where.ownerId === undefined ? {} : { ownerId: where.ownerId }),
+      ...(where.pool === undefined ? {} : { pool: where.pool }),
     },
     _sum: { budgetMicros: true },
   });
@@ -74,12 +87,13 @@ async function used(
 
 export async function exploreSpendingStatus(
   ownerId: ScoutUserId,
+  pool: ExplorePool,
   policy = DEFAULT_EXPLORE_SPEND_POLICY,
   now = new Date(),
 ) {
   const month = now.toISOString().slice(0, 7);
   const [global, user] = await Promise.all([
-    used(prisma, { month }),
+    used(prisma, { month, pool }),
     used(prisma, { month, ownerId }),
   ]);
   return {
@@ -98,6 +112,7 @@ export async function reserveExploreCall(
   input: {
     ownerId: ScoutUserId;
     runId: string;
+    pool: ExplorePool;
     model: string;
     inputBound: number;
     maxOutputTokens: number;
@@ -122,7 +137,7 @@ export async function reserveExploreCall(
   return await database.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('scout-explore-spend'))`;
     const [global, user, turn] = await Promise.all([
-      used(tx, { month }),
+      used(tx, { month, pool: input.pool }),
       used(tx, { month, ownerId: input.ownerId }),
       used(tx, { runId: input.runId }),
     ]);
@@ -148,6 +163,7 @@ export async function reserveExploreCall(
       data: {
         runId: input.runId,
         ownerId: input.ownerId,
+        pool: input.pool,
         model: input.model,
         month,
         reservedMicros: amount,
@@ -203,6 +219,7 @@ export async function reserveExploreAudio(
   input: {
     ownerId: ScoutUserId;
     runId: string;
+    pool: ExplorePool;
     model: ExploreAudioModel;
     audioMs: number;
     policy?: z.infer<typeof ExploreSpendPolicySchema>;
@@ -218,7 +235,7 @@ export async function reserveExploreAudio(
   return await database.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('scout-explore-spend'))`;
     const [global, user] = await Promise.all([
-      used(tx, { month }),
+      used(tx, { month, pool: input.pool }),
       used(tx, { month, ownerId: input.ownerId }),
     ]);
     const remaining = Math.min(
@@ -230,6 +247,7 @@ export async function reserveExploreAudio(
       data: {
         runId: input.runId,
         ownerId: input.ownerId,
+        pool: input.pool,
         model: input.model,
         month,
         reservedMicros: amount,

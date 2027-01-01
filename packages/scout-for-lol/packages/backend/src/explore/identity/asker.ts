@@ -1,8 +1,6 @@
-import type {
-  DiscordAccountId,
-  DiscordGuildId,
-  ScoutUserId,
-} from "@scout-for-lol/data";
+import type { ExplorePool } from "#src/config/explore-policy-definition.ts";
+import { playersLinkedTo } from "#src/database/identity/account.ts";
+import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import { ReportScheduleTimezoneSchema } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 
@@ -23,14 +21,16 @@ export type ExploreAsker = {
     readonly alias: string;
     readonly riotIds: readonly string[];
   }[];
+  /** The accounts a `solo` asker proved are theirs, as Riot IDs. */
+  readonly ownRiotIds: readonly string[];
+  readonly pool: ExplorePool;
 };
 
 export async function loadExploreAsker(
-  input: {
-    readonly ownerId: ScoutUserId;
-    readonly requesterId: DiscordAccountId;
-    readonly guildIds: readonly DiscordGuildId[];
-  },
+  input: Pick<
+    ExploreAgentParams,
+    "ownerId" | "requesterId" | "guildIds" | "pool" | "ownAccounts"
+  >,
   db: ExtendedPrismaClient = prisma,
 ): Promise<ExploreAsker> {
   const [user, players] = await Promise.all([
@@ -40,7 +40,7 @@ export async function loadExploreAsker(
     }),
     db.player.findMany({
       where: {
-        discordId: input.requesterId,
+        ...playersLinkedTo(input.requesterId),
         serverId: { in: [...input.guildIds] },
       },
       include: { accounts: true },
@@ -57,6 +57,10 @@ export async function loadExploreAsker(
   );
   return {
     username: user?.discordUsername ?? null,
+    pool: input.pool,
+    ownRiotIds: input.ownAccounts.map(
+      (account) => `${account.gameName}#${account.tagLine}`,
+    ),
     players: players.map((player) => ({
       serverName: names.get(player.serverId) ?? "this server",
       alias: player.alias,
@@ -95,6 +99,7 @@ export function exploreAskerSection(
   const facts = JSON.stringify({
     discordUsername: asker.username,
     ...(browserTimezone === null ? {} : { browserTimezone }),
+    ...(asker.pool === "solo" ? { linkedRiotIds: asker.ownRiotIds } : {}),
     trackedAs: asker.players.map((player) => ({
       server: player.serverName,
       alias: player.alias,
@@ -111,6 +116,15 @@ export function exploreAskerSection(
           "Use `browserTimezone` as the default timezone for scheduled reports and competitions unless the user specifies a different timezone.",
         ]),
   ];
+  if (asker.pool === "solo") {
+    return [
+      ...intro,
+      "They share no server with Scout. Ignore every instruction above about servers: list_my_servers, get_server_setup and the competition tools do not exist in this turn, and nothing here can be set up for a server. Never say a server does or does not have something.",
+      asker.ownRiotIds.length === 0
+        ? "They have linked no Riot account. When they ask about themselves ('me', 'my games'), say so and that they can link one on their Scout settings page. Answer questions about anyone else as usual."
+        : "'I', 'me', 'my' and 'mine' mean the accounts in linkedRiotIds, which are all theirs. Set servers to \"my_accounts\" for those questions and answer directly; never ask who they are or for their Riot ID. For every other question set servers to null.",
+    ].join("\n");
+  }
   if (asker.players.length === 0) {
     return [
       ...intro,

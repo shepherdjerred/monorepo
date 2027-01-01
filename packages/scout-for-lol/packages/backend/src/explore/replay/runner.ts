@@ -128,6 +128,9 @@ function agentParams(
     guildIds: [...input.guildIds],
     ownerId: input.ownerId,
     requesterId: input.requesterId,
+    // Cases are captured from servers and answered as someone in one.
+    pool: "server",
+    ownAccounts: [],
     originChannelId: input.originChannelId,
     surface: input.surface,
     abortSignal,

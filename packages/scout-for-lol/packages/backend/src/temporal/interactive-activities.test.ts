@@ -47,6 +47,7 @@ function makeRun(exempt = false): ScoutInteractiveRun {
     id: RUN_ID,
     kind: "report-ai",
     ownerId: OWNER,
+    pool: "server",
     guildId: GUILD,
     conversationId: null,
     state: "RUNNING",

@@ -578,6 +578,13 @@ bytes of the complete prompt and tool schemas plus framing overhead; available
 spending can impose a smaller limit. Dataset contents stay outside the prompt
 unless a tool explicitly selects or summarizes them.
 
+People who share no server with Scout draw from a pool of their own:
+`scout-explore-solo-spend-policy` ($10 shared, $2 per person, $0.50 per turn)
+and `scout-explore-solo-quota-limits`, always on GPT-6 Luna and with two active
+turns apart from the servers' five. Every spend and run row records its `pool`,
+set when the turn is admitted. A person's own cap counts what they spent in
+both pools, so joining or leaving a server never gives them a second allowance.
+
 ## Durable match facts
 
 `src/durable/match/` holds the typed services the per-match pipeline shares:

@@ -2,8 +2,9 @@ import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
-import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
-import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
+import type { AccountUser } from "#src/lib/account-user.ts";
+import { assertPlayerViewer } from "#src/consumer/viewer/player-viewer.ts";
+import { requireViewerGuilds, viewerGuilds } from "#src/lib/viewer/scope.ts";
 import { prisma } from "#src/database/index.ts";
 import {
   fetchGuildAccountCounts,
@@ -14,12 +15,12 @@ import { balanceGuildTeams } from "#src/trpc/router/consumer/community-balancer.
 import {
   buildCommunityInsights,
   COMMUNITY_PLAYER_SELECT,
-  squadChemistry,
 } from "#src/trpc/router/consumer/community-insights.ts";
+import { squadChemistry } from "#src/trpc/router/consumer/squad-chemistry.ts";
 import { getGuildServerPage } from "#src/trpc/router/consumer/server/server-page.ts";
 import { STANDARD_COMMUNITY_QUEUES } from "#src/reports/lanes/standard-rift.ts";
 import { listLivePrematchGames } from "#src/temporal/prematch/prematch-reads.ts";
-import { discordProcedure, router } from "#src/trpc/trpc.ts";
+import { discordProcedure, router, webProcedure } from "#src/trpc/trpc.ts";
 
 const GuildInput = z.object({ guildId: DiscordGuildIdSchema });
 const CommunityFilters = GuildInput.extend({
@@ -31,11 +32,8 @@ const CommunityFilters = GuildInput.extend({
 
 const STANDARD_QUEUES = STANDARD_COMMUNITY_QUEUES;
 
-async function authorizedGuild(
-  user: DiscordLinkedUser,
-  guildId: DiscordGuildId,
-) {
-  const guilds = await assertConsumerPlayerScope(user);
+async function authorizedGuild(user: AccountUser, guildId: DiscordGuildId) {
+  const guilds = requireViewerGuilds(await assertPlayerViewer(user));
   const guild = guilds.find((candidate) => candidate.id === guildId);
   if (guild === undefined)
     throw new TRPCError({ code: "NOT_FOUND", message: "Guild was not found" });
@@ -84,9 +82,10 @@ async function loadInsights(input: z.infer<typeof CommunityFilters>) {
 }
 
 export const consumerGuildRouter = router({
-  list: discordProcedure.query(async ({ ctx }) => {
-    const guilds = await assertConsumerPlayerScope(ctx.user);
-    return guilds.map((guild) => ({
+  list: webProcedure.query(async ({ ctx }) => {
+    const viewer = await assertPlayerViewer(ctx.user);
+    if (viewer.servers.state === "unavailable") throw viewer.servers.error;
+    return viewerGuilds(viewer).map((guild) => ({
       id: guild.id,
       name: guild.name,
       icon: guild.icon,

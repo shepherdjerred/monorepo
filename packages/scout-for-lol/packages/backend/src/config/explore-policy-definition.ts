@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   DEFAULT_EXPLORE_QUOTA_LIMITS,
   DEFAULT_EXPLORE_SOLO_QUOTA_LIMITS,
@@ -15,7 +16,8 @@ import {
  * Whose budget a question draws from: people who share a server with Scout,
  * or people who do not. Neither can spend the other's.
  */
-export type ExplorePool = "server" | "solo";
+export const ExplorePoolSchema = z.enum(["server", "solo"]);
+export type ExplorePool = z.infer<typeof ExplorePoolSchema>;
 
 /**
  * Explore's money and question ceilings, once for people who share a server

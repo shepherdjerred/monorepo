@@ -103,8 +103,10 @@ export type InstalledGuildLookup = (
  * A candidate that throws anyway is therefore something unexpected rather than
  * an outage, and it is contained to that guild — one broken server must not
  * turn the caller's entire consumer surface into `unavailable`, which is what
- * a single rejection escaping this function does. Only an all-candidates
- * failure propagates, because only then is there no partial truth to serve.
+ * a single rejection escaping this function does. When no candidate was
+ * confirmed, a failure propagates: the one that failed may be the server they
+ * share, so "none" would be a guess, and it would treat a member as somebody
+ * with no server.
  */
 export async function confirmedInstalledAmong(
   guildIds: DiscordGuildId[],
@@ -129,11 +131,13 @@ export async function confirmedInstalledAmong(
   const failures = confirmations.filter(
     (confirmation) => confirmation.installed === undefined,
   );
-  const total = confirmations.length;
-  if (failures.length > 0 && failures.length === total) {
-    // Nothing answered, so there is no partial truth to serve. Rethrowing the
-    // first failure keeps its type: `installedGuildIdsOrUnavailable` logs it
-    // and turns it into `unavailable`, never into a denial.
+  const confirmed = confirmations.flatMap((confirmation) =>
+    confirmation.installed === true ? [confirmation.guildId] : [],
+  );
+  if (failures.length > 0 && confirmed.length === 0) {
+    // Rethrowing the first failure keeps its type:
+    // `installedGuildIdsOrUnavailable` logs it and turns it into
+    // `unavailable`, never into a denial.
     throw failures[0]?.error;
   }
   for (const failure of failures) {
@@ -143,9 +147,7 @@ export async function confirmedInstalledAmong(
     });
   }
 
-  return confirmations.flatMap((confirmation) =>
-    confirmation.installed === true ? [confirmation.guildId] : [],
-  );
+  return confirmed;
 }
 
 /**

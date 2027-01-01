@@ -1,5 +1,4 @@
 import {
-  DiscordAccountIdSchema,
   DiscordGuildIdSchema,
   LeaguePuuidSchema,
   type LeaguePuuid,
@@ -263,7 +262,6 @@ describe("buildHomeFeed: win streaks", () => {
 describe("buildHomeFeed: a person with several accounts", () => {
   const PUUID_A = LeaguePuuidSchema.parse("a".repeat(78));
   const PUUID_B = LeaguePuuidSchema.parse("b".repeat(78));
-  const viewerDiscordId = DiscordAccountIdSchema.parse("300000000000000051");
   const serverId = DiscordGuildIdSchema.parse("100000000000000001");
 
   function twoAccounts(games: RosterGameRow[]) {
@@ -274,11 +272,11 @@ describe("buildHomeFeed: a person with several accounts", () => {
           alias: "Oakheart",
           serverId,
           discordId: null,
+          isViewer: false,
           accounts: [{ puuid: PUUID_A }, { puuid: PUUID_B }],
         },
       ],
       games,
-      viewerDiscordId,
       sinceMs: SINCE,
     });
     return feedOf(people);

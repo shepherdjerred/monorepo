@@ -16,16 +16,22 @@ export function joinWithAnd(items: readonly string[]): string {
 export function accountsSentence(accounts: Accounts): string {
   const named = accounts.map((account) => ({
     name: formatRiotId(account, "Riot ID pending"),
-    region: regionName(account.region),
+    region: account.region === null ? null : regionName(account.region),
   }));
   const regions = [...new Set(named.map((account) => account.region))];
   const only = regions[0];
-  if (only !== undefined && regions.length === 1) {
+  if (typeof only === "string" && regions.length === 1) {
     const where =
       named.length === 1 ? "in" : named.length === 2 ? "both in" : "all in";
     return `${joinWithAnd(named.map((account) => account.name))}, ${where} ${only}.`;
   }
-  return `${joinWithAnd(named.map((account) => `${account.name} in ${account.region}`))}.`;
+  return `${joinWithAnd(
+    named.map((account) =>
+      account.region === null
+        ? account.name
+        : `${account.name} in ${account.region}`,
+    ),
+  )}.`;
 }
 
 /** "Ahri is the highest, level 12 with 412K points." Undefined without mastery. */

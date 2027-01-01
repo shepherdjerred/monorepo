@@ -228,7 +228,7 @@ describe("consumerChampion.compare", () => {
       sort: "win_rate",
     });
     expect(qualified.rows.map((row) => row.playerId)).toEqual([one.id, two.id]);
-    expect(qualified.rows.map((row) => row.guild.guildId)).toEqual([
+    expect(qualified.rows.map((row) => row.guild?.guildId)).toEqual([
       guildOne,
       guildTwo,
     ]);

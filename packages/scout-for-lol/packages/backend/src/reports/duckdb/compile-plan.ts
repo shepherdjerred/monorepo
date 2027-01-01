@@ -17,10 +17,7 @@ import type {
   LakeFiles,
   SqlFragment,
 } from "#src/reports/duckdb/lake.ts";
-import {
-  isTrackedScope,
-  type LakeQueryScope,
-} from "#src/reports/duckdb/scope.ts";
+import type { LakeQueryScope } from "#src/reports/duckdb/scope.ts";
 import type { ServerPerson } from "#src/reports/server-people.ts";
 import {
   compilePredicate,
@@ -52,6 +49,7 @@ import { LOADOUT_COLUMNS } from "@scout-for-lol/data/model/reports/lake-columns.
 import {
   buildLookupSources,
   enforceScopeGuards,
+  requireGroupScope,
   planPopulation,
   hasTrackedAccounts,
   planSourceKind,
@@ -478,13 +476,7 @@ export function compileGroupFactsProjection(
   const { plan } = input;
   enforcePlanNodeBudget(plan);
   const kind = planSourceKind(plan, true);
-  if (!isTrackedScope(input.scope)) {
-    throw new Error(
-      "player_groups is not available in global scope — teammate groups are " +
-        "defined by tracked accounts queueing together, which global match " +
-        "facts cannot distinguish from random matchmaking.",
-    );
-  }
+  requireGroupScope(input.scope);
   if (plan.groupings.length !== 1 || plan.groupings[0]?.kind !== "group") {
     throw new Error("player_groups requires exactly GROUP BY group(...).");
   }

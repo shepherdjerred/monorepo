@@ -4,6 +4,9 @@ import {
   CoachGameContextSchema,
   DiscordChannelIdSchema,
 } from "@scout-for-lol/data";
+import type { ScoutUserId } from "@scout-for-lol/domain/identity/brands.ts";
+import { ExplorePoolSchema } from "#src/config/explore-policy-definition.ts";
+import type { ExploreRateLimitIdentity } from "#src/explore/rate-limit.ts";
 import { ExploreSurfaceSchema } from "#src/explore/surface.ts";
 
 /**
@@ -50,3 +53,19 @@ export const ExploreDurablePayloadSchema = z.strictObject({
   /** Optional browser IANA timezone from the web client; old/non-web rows have none. */
   browserTimezone: z.string().min(1).max(100).nullable().default(null),
 });
+
+/** A stored run's payload, and who asked on the allowance it was admitted to. */
+export function durableExploreRun(run: {
+  ownerId: ScoutUserId;
+  pool: string;
+  payload: string;
+}) {
+  const identity: ExploreRateLimitIdentity = {
+    userId: run.ownerId,
+    pool: ExplorePoolSchema.parse(run.pool),
+  };
+  return {
+    ...ExploreDurablePayloadSchema.parse(JSON.parse(run.payload)),
+    identity,
+  };
+}

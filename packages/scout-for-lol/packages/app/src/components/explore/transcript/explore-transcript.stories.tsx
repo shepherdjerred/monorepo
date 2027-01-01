@@ -169,6 +169,7 @@ const seedSuggestionContext: StorySeed = (trpc, queryClient) => {
   });
   queryClient.setQueryData(trpc.challenge.status.queryOptions().queryKey, {
     enabled: true,
+    servers: "available",
   });
   queryClient.setQueryData(trpc.guild.listManageable.queryOptions().queryKey, [
     {

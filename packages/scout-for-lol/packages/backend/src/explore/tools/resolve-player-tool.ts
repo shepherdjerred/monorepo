@@ -2,7 +2,7 @@ import { prisma } from "#src/database/index.ts";
 import { MULTI_GUILD_SERVER_ORDER } from "#src/database/tenancy/prisma.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import {
-  QueryServersSchema,
+  queryServersSchema,
   resolveTurnScope,
 } from "#src/explore/tools/server-scope.ts";
 import type { ToolTracker } from "#src/reports/ai/scoutql-tools.ts";
@@ -33,7 +33,7 @@ export function createResolvePlayerTool(options: {
     inputSchema: z
       .object({
         query: z.string().min(1).max(100),
-        servers: QueryServersSchema,
+        servers: queryServersSchema(params.pool),
       })
       .strict(),
     outputSchema: z
@@ -55,17 +55,28 @@ export function createResolvePlayerTool(options: {
       .strict(),
     execute: (inputData) =>
       track("resolve_player", async () => {
-        const turn = resolveTurnScope(inputData.servers, params.guildIds);
+        const turn = resolveTurnScope(inputData.servers, params);
         if (!turn.ok) {
           return { candidates: [], message: turn.message };
         }
-        const found = await resolvePlayerIdentities({
+        const { scope } = turn;
+        const named = await resolvePlayerIdentities({
           query: inputData.query,
           guildIds: turn.guildIds,
           match: "fuzzy",
           abortSignal: params.abortSignal,
           population: turn.population,
         });
+        // The query will read only their own accounts, so nobody else is an
+        // answer to who the name means.
+        const found =
+          scope.kind === "accounts"
+            ? named.filter((identity) =>
+                scope.accounts.some(({ puuid }) =>
+                  identity.puuids.includes(puuid),
+                ),
+              )
+            : named;
         const candidates = await Promise.all(
           found.map(async (identity) => {
             const profile = await prisma.player.findFirst({

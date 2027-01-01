@@ -594,7 +594,7 @@
         "package": "@scout-for-lol/backend",
         "file": "packages/scout-for-lol/packages/backend/src/progression/challenges/access.ts",
         "kind": "call-argument",
-        "count": 1
+        "count": 2
       },
       {
         "package": "@scout-for-lol/backend",
@@ -994,7 +994,7 @@
         "package": "@scout-for-lol/backend",
         "file": "packages/scout-for-lol/packages/backend/src/explore/tools/riot-history-tools.ts",
         "kind": "call-argument",
-        "count": 1
+        "count": 2
       }
     ],
     "feature_tips_enabled": [
@@ -1602,7 +1602,7 @@
     "scout-consumer-player-profiles-enabled": [
       {
         "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/consumer/player-access.ts",
+        "file": "packages/scout-for-lol/packages/backend/src/consumer/viewer/player-viewer.ts",
         "kind": "constant",
         "count": 1
       }

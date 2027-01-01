@@ -3,6 +3,7 @@ import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
   type LeaguePuuid,
+  type PersonId,
 } from "@scout-for-lol/data";
 import {
   clearConsumerProfileTables,
@@ -80,7 +81,7 @@ type MatchDetail = Awaited<
 >;
 
 /** The Scout player ids on the Match page's selected participant. */
-function selectedAliases(detail: MatchDetail): number[] {
+function selectedAliases(detail: MatchDetail): PersonId[] {
   return detail.match.teams
     .flatMap((team) => team.participants)
     .filter((participant) => participant.selectedPlayer)

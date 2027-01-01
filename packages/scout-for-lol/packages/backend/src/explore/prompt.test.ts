@@ -416,14 +416,14 @@ describe("queues Riot sends no results for", () => {
 describe("browserTimezone & 0-game server guidance", () => {
   test("exploreAskerSection includes valid browserTimezone and omits invalid values", () => {
     const withTz = exploreAskerSection(
-      { username: "tester", players: [] },
+      { username: "tester", players: [], pool: "server", ownRiotIds: [] },
       { canCreate: true, browserTimezone: "America/Los_Angeles" },
     );
     expect(withTz).toContain("America/Los_Angeles");
     expect(withTz).toContain("browserTimezone");
 
     const invalidTz = exploreAskerSection(
-      { username: "tester", players: [] },
+      { username: "tester", players: [], pool: "server", ownRiotIds: [] },
       { canCreate: true, browserTimezone: "Not/A_Real_Zone" },
     );
     expect(invalidTz).not.toContain("Not/A_Real_Zone");

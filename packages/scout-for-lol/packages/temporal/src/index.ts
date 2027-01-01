@@ -7,8 +7,6 @@ export {
   ScoutChampionMasteryRefreshInputSchema,
   ScoutIngestionReconciliationInputSchema,
   ScoutInitialHistoryInputSchema,
-  ScoutExploreHistoryInputSchema,
-  ScoutExploreHistoryResultSchema,
   ScoutExploreTimelineInputSchema,
   ScoutExploreTimelineResultSchema,
   ScoutInteractiveRunInputSchema,
@@ -49,8 +47,6 @@ export type {
   ScoutChampionMasteryRefreshInput,
   ScoutIngestionReconciliationInput,
   ScoutInitialHistoryInput,
-  ScoutExploreHistoryInput,
-  ScoutExploreHistoryResult,
   ScoutExploreTimelineInput,
   ScoutExploreTimelineResult,
   ScoutInteractiveRunInput,
@@ -78,12 +74,20 @@ export type {
   ScoutCoachReviewStartResult,
 } from "./contracts.ts";
 export {
+  ScoutExploreHistoryInputSchema,
+  ScoutExploreHistoryResultSchema,
+  scoutExploreHistoryWorkflowId,
+} from "./explore-history.ts";
+export type {
+  ScoutExploreHistoryInput,
+  ScoutExploreHistoryResult,
+} from "./explore-history.ts";
+export {
   SCOUT_WORKFLOW_NAMES,
   scoutFixedScheduleId,
   scoutChampionMasteryRefreshWorkflowId,
   scoutIngestionReconciliationGatewayReadyWorkflowId,
   scoutInitialHistoryWorkflowId,
-  scoutExploreHistoryWorkflowId,
   scoutExploreTimelineWorkflowId,
   scoutInteractiveWorkflowId,
   scoutQueueCanaryWorkflowId,

@@ -1,18 +1,20 @@
-import { TRPCError } from "@trpc/server";
-import { DiscordGuildIdSchema } from "@scout-for-lol/data";
-import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
+import type { DiscordAccountId, ScoutUserId } from "@scout-for-lol/data";
+import { flagUserOf } from "#src/configuration/flag-user.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import {
   createAuthorizedGuildScope,
   type AuthorizedGuildScope,
+  type OwnedRiotAccount,
 } from "#src/database/tenancy/scope.ts";
+import type { AccountUser, DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { fetchUserGuildsForRequest } from "#src/trpc/discord-upstream.ts";
 
-async function resolveAuthorizedChallengeGuildScope(
+/** The user's current guilds, when challenge runs are on in at least one. */
+export async function resolveAuthorizedChallengeGuildScope(
   user: DiscordLinkedUser,
 ): Promise<AuthorizedGuildScope | null> {
   const guilds = await fetchUserGuildsForRequest(user);
-  const guildIds = guilds.map((guild) => DiscordGuildIdSchema.parse(guild.id));
+  const guildIds = guilds.map((guild) => guild.id);
   const decisions = await Promise.all(
     guildIds.map((guildId) =>
       isPolicyEnabled("challenge_runs_enabled", { server: guildId }),
@@ -25,29 +27,24 @@ async function resolveAuthorizedChallengeGuildScope(
 }
 
 /**
- * Challenge templates are global, but rollout remains guild-scoped. A signed-in
- * user may use the global surface when at least one of their current Discord
- * guilds has challenge runs enabled.
- *
- * Returns a branded {@link AuthorizedGuildScope} containing the user's current
- * Discord guilds so downstream Challenge queries cannot silently widen across
- * every server in the database.
+ * Whether challenges are on for a person who shares no server. Challenges are
+ * switched on per server, so without one it takes the flag naming the person.
  */
-export async function assertChallengeRunsEnabled(
-  user: DiscordLinkedUser,
-): Promise<AuthorizedGuildScope> {
-  const scope = await resolveAuthorizedChallengeGuildScope(user);
-  if (scope !== null) {
-    return scope;
-  }
-  throw new TRPCError({
-    code: "NOT_FOUND",
-    message: "Challenge runs are unavailable",
+export async function personalChallengesEnabled(person: {
+  readonly id: ScoutUserId;
+  readonly discordId: DiscordAccountId | null;
+}): Promise<boolean> {
+  return await isPolicyEnabled("challenge_runs_enabled", {
+    user: flagUserOf(person),
   });
 }
 
-export async function challengeRunsEnabled(
-  user: DiscordLinkedUser,
-): Promise<boolean> {
-  return (await resolveAuthorizedChallengeGuildScope(user)) !== null;
+/** The scope of someone who shares no server: their own Riot accounts. */
+export async function resolvePersonalChallengeScope(
+  user: AccountUser,
+  ownAccounts: readonly OwnedRiotAccount[],
+): Promise<AuthorizedGuildScope | null> {
+  return (await personalChallengesEnabled(user))
+    ? createAuthorizedGuildScope(user, [], ownAccounts)
+    : null;
 }

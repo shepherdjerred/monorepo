@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import { DiscordAccountIdSchema, SELF_PERSON_REF } from "@scout-for-lol/data";
 import {
   groupPeople,
   personOfPlayer,
@@ -16,10 +16,11 @@ function row(
   id: number,
   discordId: typeof VIEWER | null,
   puuids: string[],
-): PersonRow {
+): PersonRow & { isViewer: boolean } {
   return {
     id,
     discordId,
+    isViewer: discordId === VIEWER,
     accounts: puuids.map((name) => ({ puuid: testPuuid(name) })),
   };
 }
@@ -52,7 +53,7 @@ describe("groupPeople", () => {
       row(2, null, ["main", "alt"]),
       row(3, FRIEND, ["friend"]),
     ]);
-    const viewer = personOfViewer(people, VIEWER);
+    const viewer = personOfViewer(people);
     expect(personOfPlayer(people, 2)).toBe(viewer);
     expect(viewer === undefined ? [] : personPuuids(viewer)).toEqual([
       testPuuid("main"),
@@ -60,10 +61,18 @@ describe("groupPeople", () => {
     ]);
     expect(personOfPlayer(people, 99)).toBeUndefined();
     expect(
-      personOfViewer(
-        people,
-        DiscordAccountIdSchema.parse("300000000000000099"),
-      ),
+      personOfViewer(groupPeople([row(3, FRIEND, ["friend"])])),
     ).toBeUndefined();
+  });
+
+  test("a row nobody linked joins nobody else's, the person asking included", () => {
+    const self = {
+      ...row(1, null, ["mine"]),
+      id: SELF_PERSON_REF,
+      isViewer: true,
+    } as const;
+    const people = groupPeople([row(2, null, ["theirs"]), self]);
+    expect(ids(people)).toEqual([[SELF_PERSON_REF], [2]]);
+    expect(personOfViewer(people)).toEqual([self]);
   });
 });

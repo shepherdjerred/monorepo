@@ -38,7 +38,12 @@ const SERVERS = [
 ];
 
 function indexData(champions: ChampionsIndexData["champions"]) {
-  return { qualifyingGames: 10, availableGuilds: SERVERS, champions };
+  return {
+    qualifyingGames: 10,
+    availableGuilds: SERVERS,
+    servers: "available" as const,
+    champions,
+  };
 }
 
 function NOOP(): void {
@@ -171,6 +176,7 @@ describe("ChampionView", () => {
     small?: typeof small;
     mastery?: ReactNode;
     tips?: ReactNode;
+    serversState?: "available" | "unavailable";
   }) {
     return render(
       <ChampionView
@@ -180,6 +186,8 @@ describe("ChampionView", () => {
         qualified={overrides.qualified ?? qualified}
         small={overrides.small ?? small}
         truncated={false}
+        sharesServer
+        serversState={overrides.serversState ?? "available"}
         servers={null}
         matchups={null}
         mastery={overrides.mastery ?? null}
@@ -187,6 +195,19 @@ describe("ChampionView", () => {
       />,
     );
   }
+
+  test("an outage is not worded as nobody having played", () => {
+    const html = view({
+      qualified: [],
+      small: [],
+      serversState: "unavailable",
+    });
+    expect(html).toContain("reach your servers right now.");
+    expect(html).not.toMatch(/Nobody|have not played/u);
+    expect(view({ serversState: "unavailable" })).toContain(
+      "reach your servers right now.",
+    );
+  });
 
   test("ranks friends with games, form and win rate, and lists who is warming up", () => {
     const html = view({});
@@ -280,6 +301,8 @@ describe("a champion page whose tips did not arrive", () => {
           qualified={[comparisonRow({})]}
           small={side ? small : []}
           truncated={false}
+          sharesServer
+          serversState="available"
           servers={null}
           matchups={null}
           mastery={null}
