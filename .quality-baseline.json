@@ -864,7 +864,7 @@
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/KitPowers.java": 1028,
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/MatchRunner.java": 2165,
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/Scoreboards.java": 717,
-    "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/SndCommands.java": 1226,
+    "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/SndCommands.java": 1191,
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/SndPaper.java": 581,
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/Spectating.java": 629,
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/Summons.java": 595,

@@ -4,7 +4,6 @@ import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.players.PlayerJoinAnnouncementEvent;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibilityControl;
-import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.essentials.app.StaffState;
 import com.shepherdjerred.thestorm.essentials.app.StaffStore;
 import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
@@ -14,14 +13,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.jspecify.annotations.Nullable;
 
 /** Persistent vanish and session accounting. Never treats Citizens bodies as players. */
 final class StaffVisibility implements Listener {
@@ -159,7 +156,6 @@ final class StaffVisibility implements Listener {
   void announceJoin(PlayerJoinEvent event) {
     var player = event.getPlayer();
     if (!Humans.isHuman(player)) return;
-    event.joinMessage(announcement(event.joinMessage()));
     if (tools.state.ready()) {
       var hidden = persistedHidden(player);
       var firstJoin = !player.hasPlayedBefore();
@@ -222,8 +218,6 @@ final class StaffVisibility implements Listener {
     if (!Humans.isHuman(player)) return;
     if (PlayerVisibility.hidden(player) || PlayerVisibility.joinAnnouncementPending(player)) {
       event.quitMessage(null);
-    } else {
-      event.quitMessage(announcement(event.quitMessage()));
     }
     if (!tools.state.ready()) return;
     var entry =
@@ -246,9 +240,5 @@ final class StaffVisibility implements Listener {
               return null;
             });
     joined.remove(player.getUniqueId());
-  }
-
-  private static @Nullable Component announcement(@Nullable Component message) {
-    return message == null ? null : HouseStyle.announcement(EssentialsCopy.labelServer(), message);
   }
 }

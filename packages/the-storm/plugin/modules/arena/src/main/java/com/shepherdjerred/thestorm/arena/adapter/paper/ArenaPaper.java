@@ -234,6 +234,9 @@ public final class ArenaPaper {
                         app.settlementStore(), module.services(), hooks.chunks())))
             .toList();
     context.presence(arenas);
+    module
+        .services()
+        .provide(com.shepherdjerred.thestorm.core.world.ArenaDeparture.class, arenas::depart);
     SurvivalTipSettings.bind(
         module.services().require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class),
         app.survivalProgress(),

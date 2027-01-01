@@ -78,7 +78,7 @@ survival:
   world_title: "Visit {name}"
   world_description: "Visit {name}."
   world_names:
-    map2: "Main Map 2"
+    map2: "Farreach"
     frontier: "Frontier"
     skylands: "Skylands"
   worlds_all:

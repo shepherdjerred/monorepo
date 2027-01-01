@@ -208,6 +208,7 @@ command:
   size_description: "{total} total ({minPerTeam}{maxRange}/team)"
   size_preset_description: "{size}, up to {bots} bots"
   join_not_open: "Search and Destroy is not open to you yet."
+  join_arena_restore: "Search and Destroy is waiting for your Arena belongings. Finish leaving Arena or reconnect, then try again."
   join_sealed_world: "Leave the sealed world before joining Search and Destroy."
   join_under_way: "A match is under way: you join the next one."
   rotation_line: "Free this week: {kits}. Changes in {left}."
@@ -266,6 +267,8 @@ command:
   experience_sizing_fixed: "{count} players total"
 
 admin:
+  bot_cheats_unavailable: "Bot cheats are unavailable in this lobby."
+  bot_settings_saved: "Bot settings saved for the next draft: {difficulty}, {population}; cheats: {cheats}."
   started: "Started."
   stopped: "Stopped."
   moved_on: "Moved on."

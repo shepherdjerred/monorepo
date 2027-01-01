@@ -309,6 +309,49 @@ final class SndWatchTest {
   }
 
   @Test
+  void operatorsCanSetTheNextDraftBotTier() {
+    var harness = start();
+    var operator = harness.loadedPlayer("Operator");
+    operator.setOp(true);
+    harness.enter(operator);
+
+    assertThat(answer(operator, "snd admin bots difficulty expert", "Bot settings saved"))
+        .anyMatch(line -> line.contains("Expert"));
+    assertThat(answer(operator, "snd admin status", "expert"))
+        .anyMatch(line -> line.contains("expert"));
+  }
+
+  @Test
+  void watchAndJoinWaitsForArenaToRestoreBelongings() {
+    var harness = start();
+    harness.goLive(harness.loadedPlayer("Alice"));
+    var bob = harness.loadedPlayer("Bob");
+    var restored = new java.util.concurrent.CompletableFuture<Boolean>();
+    harness.services.provide(
+        com.shepherdjerred.thestorm.core.world.ArenaDeparture.class,
+        (player, done) -> {
+          if (player.equals(bob)) {
+            var _ = restored.thenAccept(done);
+          } else {
+            done.accept(true);
+          }
+        });
+    bob.getInventory().setItem(0, ItemStack.of(Material.TNT, 16));
+
+    bob.performCommand("snd join");
+    harness.until(() -> restored.getNumberOfDependents() == 1);
+    assertThat(bob.getGameMode()).isEqualTo(GameMode.SURVIVAL);
+    assertThat(stored()).noneMatch(snapshot -> snapshot.player().equals(bob.getUniqueId()));
+
+    bob.getInventory().setItem(0, ItemStack.of(Material.DIAMOND, 5));
+    restored.complete(true);
+    harness.until(() -> bob.getGameMode() == GameMode.SPECTATOR);
+    bob.performCommand("snd leave");
+    assertRestored(bob);
+    assertThat(bob.getInventory().contains(Material.TNT)).isFalse();
+  }
+
+  @Test
   void aWatcherJoinsUnderTheSnapshotTheyWatchedWith() {
     var harness = start();
     var bob = harness.loadedPlayer("Bob");

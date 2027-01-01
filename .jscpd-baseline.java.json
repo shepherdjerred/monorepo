@@ -740,17 +740,13 @@
       "clones": 2,
       "tokens": 168
     },
-    "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/MatchRestarts.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/SndCommands.java": {
-      "clones": 2,
-      "tokens": 150
-    },
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/PaperCombatantActions.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/PaperCombatantActions.java": {
       "clones": 1,
       "tokens": 80
     },
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/SndCommands.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/SndCommands.java": {
-      "clones": 2,
-      "tokens": 162
+      "clones": 1,
+      "tokens": 79
     },
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/StreakPicker.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/StreakPicker.java": {
       "clones": 1,

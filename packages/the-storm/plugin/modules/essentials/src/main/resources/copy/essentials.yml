@@ -15,7 +15,6 @@ label:
   moderation: "Moderation"
   warning: "Warning"
   storm: "The Storm"
-  server: "Server"
 
 map:
   set_warps: "Warps"

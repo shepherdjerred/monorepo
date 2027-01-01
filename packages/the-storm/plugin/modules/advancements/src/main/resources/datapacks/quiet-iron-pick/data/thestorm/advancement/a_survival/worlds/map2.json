@@ -4,8 +4,8 @@
     "icon": {
       "id": "minecraft:map"
     },
-    "title": "Visit Main Map 2",
-    "description": "Visit Main Map 2.",
+    "title": "Visit Farreach",
+    "description": "Visit Farreach.",
     "frame": "task",
     "show_toast": true,
     "announce_to_chat": true

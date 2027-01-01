@@ -17850,7 +17850,7 @@
       },
       {
         "id": "map2-spawn",
-        "name": "Map 2 Spawn",
+        "name": "Farreach Spawn",
         "kind": "SERVER",
         "activeTownName": "",
         "world": "map2",
@@ -20663,7 +20663,7 @@
       },
       {
         "id": "map2-frost-falls",
-        "name": "Frost Falls (Map 2)",
+        "name": "Frost Falls (Farreach)",
         "kind": "HERITAGE",
         "activeTownName": "",
         "world": "map2",
@@ -21540,7 +21540,7 @@
       },
       {
         "id": "map2-keystone",
-        "name": "Keystone (Map 2)",
+        "name": "Keystone (Farreach)",
         "kind": "PLAYER",
         "activeTownName": "Keystone_Map2",
         "world": "map2",
@@ -22003,7 +22003,7 @@
       },
       {
         "id": "map2-asterism",
-        "name": "Asterism (Map 2)",
+        "name": "Asterism (Farreach)",
         "kind": "PLAYER",
         "activeTownName": "Asterism_Map2",
         "world": "map2",
@@ -23159,7 +23159,7 @@
       },
       {
         "id": "map2-lysergia",
-        "name": "Lysergia (Map 2)",
+        "name": "Lysergia (Farreach)",
         "kind": "HERITAGE",
         "activeTownName": "",
         "world": "map2",
@@ -25795,7 +25795,7 @@
       },
       {
         "id": "map2-anamonapia-house",
-        "name": "anamonapia House (Map 2)",
+        "name": "anamonapia House (Farreach)",
         "kind": "HERITAGE",
         "activeTownName": "",
         "world": "map2",

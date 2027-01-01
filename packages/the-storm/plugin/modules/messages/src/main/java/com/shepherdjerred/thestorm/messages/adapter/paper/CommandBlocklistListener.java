@@ -1,8 +1,6 @@
 package com.shepherdjerred.thestorm.messages.adapter.paper;
 
-import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.messages.domain.CommandBlocklist;
-import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -42,7 +40,10 @@ public final class CommandBlocklistListener implements Listener {
     }
     if (blocklist.blocksMessage(event.getMessage())) {
       event.setCancelled(true);
-      event.getPlayer().sendMessage(HouseStyle.error(MessagesCopy.labelServer(), blockedMessage));
+      event
+          .getPlayer()
+          .sendMessage(
+              blockedMessage.colorIfAbsent(net.kyori.adventure.text.format.NamedTextColor.RED));
     }
   }
 
