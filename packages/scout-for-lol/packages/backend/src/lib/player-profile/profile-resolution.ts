@@ -23,7 +23,7 @@ export type ProfileAccount = ScopedPlayer["accounts"][number];
 export type ResolvedPlayerProfile = {
   playerId: PersonId;
   alias: string;
-  puuids: string[];
+  puuids: LeaguePuuid[];
   accounts: ProfileAccount[];
 };
 

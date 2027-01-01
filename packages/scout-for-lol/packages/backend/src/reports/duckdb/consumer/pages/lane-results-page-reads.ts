@@ -1,3 +1,5 @@
+import type { Lane, LeaguePuuid } from "@scout-for-lol/data";
+import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import {
   LANE_RESULT_READ_COLUMNS_SQL,
   LaneResultReadRowSchema,
@@ -5,7 +7,12 @@ import {
 } from "#src/report-lake/lane-results/lane-result-columns.ts";
 import type { LakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { runSource } from "#src/reports/duckdb/lake/statement.ts";
-import type { SqlFragment } from "#src/reports/duckdb/lake.ts";
+import {
+  listParam,
+  scalarParam,
+  type BoundParam,
+  type SqlFragment,
+} from "#src/reports/duckdb/lake.ts";
 import { buildLaneResultsSource } from "#src/reports/duckdb/lake/lane-results-source.ts";
 
 /**
@@ -19,27 +26,59 @@ export type LaneResultsRead =
   | { status: "available"; rows: LaneResultReadRow[] };
 
 /**
- * The `lane_results` rows matching `predicate`, newest game first, read on the
+ * Which rows a read wants. It is data, not SQL: every condition narrows, so an
+ * empty list can only mean no rows.
+ */
+export type LaneResultsFilter = {
+  /** Each named column must hold one of its values. */
+  anyOf: {
+    puuid: readonly LeaguePuuid[];
+    match_id?: readonly RiotMatchId[];
+  };
+  /** Each named column must equal its value. */
+  equals?: {
+    champion_id?: number;
+    opponent_champion_id?: number;
+    role?: Lane;
+  };
+};
+
+/** The filter as `AND`ed conditions, or `undefined` when no row can match. */
+function predicateOf(filter: LaneResultsFilter): SqlFragment | undefined {
+  const conditions: string[] = [];
+  const params: BoundParam[] = [];
+  for (const [column, values] of Object.entries(filter.anyOf)) {
+    // DuckDB cannot bind an empty list, and nothing is in one.
+    if (values.length === 0) return undefined;
+    conditions.push(`${column} IN (SELECT unnest(?))`);
+    params.push(listParam([...values]));
+  }
+  for (const [column, value] of Object.entries(filter.equals ?? {})) {
+    conditions.push(`${column} = ?`);
+    params.push(scalarParam(value));
+  }
+  return { sql: conditions.join(" AND "), params };
+}
+
+/**
+ * The `lane_results` rows matching `filter`, newest game first, read on the
  * page's own slot.
  *
  * A page states that lane data is not available yet and never recomputes lane
  * results from timelines. An available table with no matching rows is a real
  * answer, an empty list.
- *
- * Every list in `predicate` must be one the rows have to match (`IN`). DuckDB
- * cannot bind an empty list, and nothing is in one, so an empty list answers
- * without querying.
  */
 export async function readLaneResultsOnPage(
   page: LakePage,
-  predicate: SqlFragment,
+  filter: LaneResultsFilter,
 ): Promise<LaneResultsRead> {
+  if (page.files.laneResultsParquet.length === 0) {
+    return { status: "unavailable" };
+  }
+  const predicate = predicateOf(filter);
+  if (predicate === undefined) return { status: "available", rows: [] };
   const source = buildLaneResultsSource(page.files, predicate);
   if (source === undefined) return { status: "unavailable" };
-  const matchesNothing = predicate.params.some(
-    (param) => param.kind === "list" && param.values.length === 0,
-  );
-  if (matchesNothing) return { status: "available", rows: [] };
   return {
     status: "available",
     rows: await runSource({

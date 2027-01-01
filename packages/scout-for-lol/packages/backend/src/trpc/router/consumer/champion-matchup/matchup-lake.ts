@@ -11,11 +11,7 @@ import {
 } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { readLaneResultsOnPage } from "#src/reports/duckdb/consumer/pages/lane-results-page-reads.ts";
 import { runSource } from "#src/reports/duckdb/lake/statement.ts";
-import {
-  buildMatchesSource,
-  listParam,
-  scalarParam,
-} from "#src/reports/duckdb/lake.ts";
+import { buildMatchesSource, listParam } from "#src/reports/duckdb/lake.ts";
 import {
   attributeMatchupGames,
   MATCHUP_RECENT_GAMES,
@@ -65,13 +61,12 @@ export async function readMatchupLake(options: {
   const puuids = options.people.flatMap((person) => person.puuids);
   return await withLakePage(options.lakeDir, async (page) => {
     const read = await readLaneResultsOnPage(page, {
-      sql: "puuid IN (SELECT unnest(?)) AND champion_id = ? AND opponent_champion_id = ? AND role = ?",
-      params: [
-        listParam(puuids),
-        scalarParam(options.championId),
-        scalarParam(options.opponentChampionId),
-        scalarParam(options.lane),
-      ],
+      anyOf: { puuid: puuids },
+      equals: {
+        champion_id: options.championId,
+        opponent_champion_id: options.opponentChampionId,
+        role: options.lane,
+      },
     });
     if (read.status === "unavailable") return read;
     const games = attributeMatchupGames(read.rows, options.people);
