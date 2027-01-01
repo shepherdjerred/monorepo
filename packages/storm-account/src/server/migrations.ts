@@ -231,8 +231,33 @@ function connections(db: Database): void {
   `);
 }
 
+/**
+ * Adds the ID that stands for an account on the forum. No code uses it yet: this
+ * step ships by itself, for the same reason as the one before it.
+ */
+function forumSubjects(db: Database): void {
+  db.run(`
+    -- Random, and replaced by deleting the row. An ID the forum kept from before
+    -- an unlink or a merge then matches nobody.
+    CREATE TABLE forum_subjects (
+      account_id TEXT PRIMARY KEY NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      subject TEXT NOT NULL UNIQUE,
+      created_at INTEGER NOT NULL,
+      -- 32 bytes as Base64url. length and GLOB stop at a NUL byte, so the byte
+      -- count must agree.
+      CHECK (length(subject) = 43 AND length(CAST(subject AS BLOB)) = 43
+        AND subject NOT GLOB '*[^A-Za-z0-9_-]*')
+    ) STRICT;
+  `);
+}
+
 /** Append only: a step's position is the version it migrates to. */
-const migrations: readonly Migration[] = [baseline, accounts, connections];
+const migrations: readonly Migration[] = [
+  baseline,
+  accounts,
+  connections,
+  forumSubjects,
+];
 
 function schemaVersion(db: Database): number {
   return z

@@ -217,8 +217,28 @@ test("a failed migration leaves the old database as it was", () => {
   });
 });
 
-/** Undoes the third step, leaving a database exactly as the second left it. */
+function signInPlayer(token: string): void {
+  withStore((store) => {
+    const identity = { kind: "minecraft", subject: PLAYER } as const;
+    const proof = {
+      nonce: NONCE,
+      identity,
+      issuedAt: TIME,
+      expiresAt: TIME + 60,
+    };
+    expect(store.consume(proof, token, TIME)).toBe(true);
+  });
+}
+
+/** Undoes the fourth step, leaving a database exactly as the third left it. */
+const BACK_TO_VERSION_3 = `
+  DROP TABLE forum_subjects;
+  PRAGMA user_version = 3;
+`;
+
+/** Undoes the third step too, leaving it exactly as the second left it. */
 const BACK_TO_VERSION_2 = `
+  ${BACK_TO_VERSION_3}
   DROP TABLE connection_changes;
   DROP TABLE ended_sessions;
   DROP TABLE player_notices;
@@ -253,25 +273,73 @@ test("adds the connection tables to a live version 2 database and keeps its rows
     expect(store.session(token, TIME)).toEqual(before);
   });
   edit((db) => {
-    expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 3 });
+    expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 4 });
     expect(db.query("SELECT subject, username FROM identities").all()).toEqual([
       { subject: identity.subject, username: null },
     ]);
   });
 });
 
+function accountRows(db: Database): unknown[][] {
+  return ["accounts", "identities", "account_sessions", "identity_events"].map(
+    (table) => db.query(`SELECT * FROM ${table}`).all(),
+  );
+}
+
+test("adds the forum's IDs to a live version 3 database and keeps its rows", () => {
+  const token = sessionToken();
+  signInPlayer(token);
+  let before: unknown[][] = [];
+  edit((db) => {
+    db.run(BACK_TO_VERSION_3);
+    before = accountRows(db);
+  });
+  expect(before.map((rows) => rows.length)).toEqual([1, 1, 1, 1]);
+  withStore((store) => {
+    expect(store.playerForSession(token, TIME)).toBe(PLAYER);
+  });
+  edit((db) => {
+    expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 4 });
+    expect(accountRows(db)).toEqual(before);
+    expect(db.query("SELECT * FROM forum_subjects").all()).toEqual([]);
+  });
+});
+
+test("a forum ID belongs to one account, goes with it, and has one form", () => {
+  const db = openDatabase(file, TIME);
+  const [first, second] = [crypto.randomUUID(), crypto.randomUUID()];
+  const subject = sessionToken();
+  const add = (account: string, value: string) =>
+    db.run("INSERT INTO forum_subjects VALUES (?, ?, ?)", [
+      account,
+      value,
+      TIME,
+    ]);
+  try {
+    for (const account of [first, second])
+      db.run("INSERT INTO accounts VALUES (?, ?)", [account, TIME]);
+    expect(() => add(crypto.randomUUID(), subject)).toThrow("FOREIGN KEY");
+    for (const wrong of [
+      "",
+      subject.slice(1),
+      `${subject}a`,
+      `+${subject.slice(1)}`,
+      `${subject}\0`,
+    ])
+      expect(() => add(first, wrong)).toThrow("CHECK");
+    add(first, subject);
+    expect(() => add(first, sessionToken())).toThrow("UNIQUE");
+    expect(() => add(second, subject)).toThrow("UNIQUE");
+    db.run("DELETE FROM accounts WHERE id = ?", [first]);
+    expect(db.query("SELECT * FROM forum_subjects").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
 test("a pending change ends with its session and lasts at most ten minutes", () => {
   const token = sessionToken();
-  withStore((store) => {
-    const identity = { kind: "minecraft", subject: PLAYER } as const;
-    const proof = {
-      nonce: NONCE,
-      identity,
-      issuedAt: TIME,
-      expiresAt: TIME + 60,
-    };
-    expect(store.consume(proof, token, TIME)).toBe(true);
-  });
+  signInPlayer(token);
   const db = openDatabase(file, TIME);
   const pend = (session: string, end: number) =>
     db.run(
