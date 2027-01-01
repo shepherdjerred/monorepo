@@ -150,6 +150,10 @@ const baseSettings: ISettingsParam<ILogObj> = {
   // Use "pretty" in TTY for colored output, "pretty" without styling in non-TTY
   type: "pretty",
   minLevel: getLogLevelNumber(LOG_LEVEL_STDOUT),
+  mask: {
+    keys: ["authorization", "password", "token", "apiKey", "X-Riot-Token"],
+    caseInsensitive: true,
+  },
   pretty: {
     // Loki labels each line's level (`detected_level`) from its `level=` field.
     // Without the field it searches the text, where it misses a bare "ERROR" or
