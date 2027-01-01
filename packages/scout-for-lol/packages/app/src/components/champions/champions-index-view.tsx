@@ -52,9 +52,7 @@ export function ChampionsIndexView(props: {
               ? refusalText("servers_unavailable")
               : "No champion games yet"
           }
-          {...(data.servers === "unavailable"
-            ? {}
-            : { art: <QuietRings /> })}
+          {...(data.servers === "unavailable" ? {} : { art: <QuietRings /> })}
         />
       </ChampionsShell>
     );

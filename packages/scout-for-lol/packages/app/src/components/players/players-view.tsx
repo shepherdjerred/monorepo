@@ -120,9 +120,7 @@ export function PlayersView(props: {
           id="players-empty"
           title="Players"
           lead={emptyText(roster.servers, "No players yet")}
-          {...(roster.servers === "unavailable"
-            ? {}
-            : { art: <QuietRings /> })}
+          {...(roster.servers === "unavailable" ? {} : { art: <QuietRings /> })}
         />
       </FriendlyPage>
     );
