@@ -373,7 +373,7 @@ final class HeritageProtectionTest {
     assertThat(falls.claims()).isZero();
     assertThat(falls.protectedChunks()).isPositive();
     assertThat(falls.boundaries()).contains("2015 archive");
-    assertThat(directory.info("Map 2 Spawn").orElseThrow().boundaries())
+    assertThat(directory.info("Farreach Spawn").orElseThrow().boundaries())
         .contains("January 2016 archive survey")
         .doesNotContain("2015 archive");
   }

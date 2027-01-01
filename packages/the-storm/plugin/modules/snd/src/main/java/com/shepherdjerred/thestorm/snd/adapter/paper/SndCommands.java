@@ -16,7 +16,6 @@ import com.shepherdjerred.thestorm.snd.adapter.content.SndConfig;
 import com.shepherdjerred.thestorm.snd.app.BotBondView;
 import com.shepherdjerred.thestorm.snd.app.BotDifficulty;
 import com.shepherdjerred.thestorm.snd.app.JoinGate;
-import com.shepherdjerred.thestorm.snd.app.SealedParticipants;
 import com.shepherdjerred.thestorm.snd.domain.SndCopy;
 import com.shepherdjerred.thestorm.snd.domain.combatant.TeamColor;
 import com.shepherdjerred.thestorm.snd.domain.killstreak.Killstreak;
@@ -64,7 +63,7 @@ final class SndCommands {
   private final com.shepherdjerred.thestorm.snd.app.store.QuarantineStore quarantines;
   private final KitFactory kits;
   private final KitMenus menus;
-  private final JoinGate gate;
+  private final SndEntry entry;
   private final SndConfig config;
   private final Bots bots;
   private final Stats stats;
@@ -113,7 +112,7 @@ final class SndCommands {
     this.quarantines = parts.quarantines();
     this.kits = parts.kits();
     this.menus = parts.menus();
-    this.gate = parts.gate();
+    this.entry = new SndEntry(context, parts.gate());
     this.config = parts.config();
     this.bots = parts.bots();
     this.stats = parts.stats();
@@ -513,6 +512,7 @@ final class SndCommands {
         Commands.literal("admin")
             .requires(permission(SndPermissions.ADMIN))
             .then(sizeCommand())
+            .then(new SndBotCommands(runner, config.match().maxCombatants()).node())
             .then(experience.admin())
             .then(Commands.literal("status").executes(ctx -> status(ctx.getSource().getSender())))
             .then(Commands.literal("repair").executes(ctx -> repair(ctx.getSource().getSender())))
@@ -746,51 +746,29 @@ final class SndCommands {
     runner.recordingStatus(player).forEach(line -> Texts.info(player, line));
   }
 
-  /** Creative and other sealed worlds stay out. The lobby and maps may still play. */
-  private boolean outside(Player player) {
-    var world = player.getWorld();
-    return SealedParticipants.blocked(context.sealed().isSealed(world), context.ours(world));
-  }
-
   /**
    * The managed flag decides, off the main thread; the match decides after. Someone who left the
    * match under way goes back to their team, dead, to watch it out; otherwise a match already under
    * way makes the player a watcher who joins the next one.
    */
   private void join(Player player) {
-    context.onMain(
-        gate.allows(player.getUniqueId()),
-        allowed -> {
-          if (!allowed) {
-            Texts.error(player, SndCopy.commandJoinNotOpen());
-            return;
-          }
-          if (!player.isOnline()) {
-            return;
-          }
-          if (outside(player)) {
-            Texts.error(player, SndCopy.commandJoinSealedWorld());
-            return;
-          }
-          if (rejoins(player)) {
-            rejoin(player).ifPresent(message -> Texts.error(player, message));
-            return;
-          }
-          if (watchers.watching(player.getUniqueId())) {
-            watchers.join(player).ifPresent(message -> Texts.error(player, message));
-            return;
-          }
-          if (runner.underWay() && !runner.showcase()) {
-            watchers
-                .watchThenJoin(player)
-                .ifPresentOrElse(
-                    message -> Texts.error(player, message),
-                    () -> Texts.info(player, SndCopy.commandJoinUnderWay()));
-            return;
-          }
-          runner.admit(player).ifPresent(message -> Texts.error(player, message));
-        },
-        "evaluate the rwf join flag for " + player.getName());
+    entry.start(player, this::joinReady);
+  }
+
+  private void joinReady(Player player) {
+    if (rejoins(player)) {
+      rejoin(player).ifPresent(message -> Texts.error(player, message));
+    } else if (watchers.watching(player.getUniqueId())) {
+      watchers.join(player).ifPresent(message -> Texts.error(player, message));
+    } else if (runner.underWay() && !runner.showcase()) {
+      watchers
+          .watchThenJoin(player)
+          .ifPresentOrElse(
+              message -> Texts.error(player, message),
+              () -> Texts.info(player, SndCopy.commandJoinUnderWay()));
+    } else {
+      runner.admit(player).ifPresent(message -> Texts.error(player, message));
+    }
   }
 
   /** Whether {@code player} left the match under way and may come back to their team, dead. */
@@ -808,26 +786,13 @@ final class SndCommands {
 
   /** Watching is behind the same managed flag as joining: it shows the game. */
   private void spectate(Player player) {
-    context.onMain(
-        gate.allows(player.getUniqueId()),
-        allowed -> {
-          if (!allowed) {
-            Texts.error(player, SndCopy.commandJoinNotOpen());
-            return;
-          }
-          if (!player.isOnline()) {
-            return;
-          }
-          if (outside(player)) {
-            Texts.error(player, SndCopy.commandJoinSealedWorld());
-            return;
-          }
-          watchers.watch(player).ifPresent(message -> Texts.error(player, message));
-        },
-        "evaluate the rwf join flag for watcher " + player.getName());
+    entry.start(
+        player,
+        watching -> watchers.watch(watching).ifPresent(message -> Texts.error(watching, message)));
   }
 
   private void leave(Player player) {
+    entry.cancel(player);
     if (watchers.leave(player)) {
       return;
     }

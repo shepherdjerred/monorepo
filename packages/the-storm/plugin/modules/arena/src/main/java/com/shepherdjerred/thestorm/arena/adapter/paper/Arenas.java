@@ -142,6 +142,30 @@ public final class Arenas implements ArenaPresence {
     publicGames.replace(PublicGameDirectory.Kind.ARENA, List.of());
   }
 
+  void depart(Player player, java.util.function.Consumer<Boolean> done) {
+    var id = player.getUniqueId();
+    var active = of(id);
+    if (active.isPresent()
+        && (player.isDead() || active.orElseThrow().handle(new GameEvent.Leave(id)).isPresent())) {
+      done.accept(false);
+      return;
+    }
+    if (snapshots
+        .refusal(id)
+        .filter(reason ->
+            reason
+                == com.shepherdjerred.thestorm.core.snapshot.SnapshotBook.Refusal.CLEANUP_PENDING)
+        .isPresent()) {
+      snapshots.whenClean(
+          id,
+          () ->
+              done.accept(
+                  player.isOnline() && of(id).isEmpty() && snapshots.refusal(id).isEmpty()));
+      return;
+    }
+    done.accept(of(id).isEmpty() && snapshots.refusal(id).isEmpty());
+  }
+
   /** {@code player}'s account was reset: no run still under way may name them. */
   void forget(UUID player) {
     runners.values().forEach(runner -> runner.counter().forget(player));
