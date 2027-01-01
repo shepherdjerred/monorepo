@@ -165,9 +165,7 @@ describe("RENDER clause — text kinds", () => {
     expect(output.image).toBeNull();
     expect(output.content).toContain(`**${TITLE}**`);
     expect(output.content).toContain("Player | Games | Wins | Win Rate");
-    expect(output.content).toContain(
-      "Alpha | 3 | 2 (Based on 3 games) | 66.7% (Based on 3 games)",
-    );
+    expect(output.content).toContain("Alpha | 3 | 2 | 66.7%\n");
     expect(output.content).toContain(
       "Fewer than 10 games — treat this rate as indicative only.",
     );
@@ -182,7 +180,7 @@ describe("RENDER clause — text kinds", () => {
     // ORDER BY games DESC → Alpha (3) before Bravo (1).
     expect(output.content).toMatch(/1\. Alpha/);
     expect(output.content).toMatch(/2\. Bravo/);
-    expect(output.content).toContain("Based on 3 games");
+    expect(output.content).toContain("Games: 3, Wins: 2, Win Rate: 66.7%");
     expect(output.content).not.toContain("95% CI");
   });
 
@@ -237,11 +235,11 @@ describe("RENDER clause — text kinds", () => {
 
   test("single-game rows use singular '1 game' only on rate columns, never on counts", async () => {
     await seedFacts();
-    const output = await render(`${BASE_QUERY} RENDER table`);
-    // Bravo has 1 game, 1 win, 100.0% win rate: wins stays plain '1', rate says '1 game'.
-    expect(output.content).toContain(
-      "Bravo | 1 | 1 | 100.0% (Based on 1 game)",
+    const output = await render(
+      `${BASE_QUERY.replace("COUNT(*) AS games, ", "").replace("BY games", "BY wins")} RENDER table`,
     );
+    // Bravo has 1 game, 1 win, 100.0% win rate: wins stays plain '1', rate says '1 game'.
+    expect(output.content).toContain("Bravo | 1 | 100.0% (Based on 1 game)");
     expect(output.content).not.toContain("Based on 1 games");
   });
 });

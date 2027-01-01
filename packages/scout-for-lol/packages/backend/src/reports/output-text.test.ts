@@ -98,21 +98,29 @@ describe("renderReportOutput text reports", () => {
     },
   );
 
-  test("renders a table with sample sizes and a missing value as a dash", async () => {
+  test("leaves the count of games to the Games column, and a missing value as a dash", async () => {
     const text = await content(
       result("table", [row("Alpha", 12, 0.75), row("Bravo", 1, null)], [12, 1]),
     );
     expect(text).toContain("Player | Games | Win Rate");
-    expect(text).toContain("Alpha | 12 | 75.0% (Based on 12 games)");
+    expect(text).toContain("Alpha | 12 | 75.0%\n");
     expect(text).toContain("Bravo | 1 | —");
   });
 
   test("warns when a percentage rests on fewer than 10 games", async () => {
     const text = await content(result("list", [row("Alpha", 1, 1)], [1]));
     expect(text).toBe(
-      `**Weekly**\n- Alpha: Games: 1, Win Rate: 100.0% (Based on 1 game)\n\n${THIN_NOTE}`,
+      `**Weekly**\n- Alpha: Games: 1, Win Rate: 100.0%\n\n${THIN_NOTE}`,
     );
   });
+
+  test.each(["table", "list"])(
+    "keeps the count in a %s whose Games column counts only some of them",
+    async (render) => {
+      const text = await content(result(render, [row("Alpha", 5, 0.75)], [12]));
+      expect(text).toContain("75.0% (Based on 12 games)");
+    },
+  );
 
   test("does not warn when every rate has enough games", async () => {
     const text = await content(result("list", [row("Alpha", 40, 0.5)], [40]));

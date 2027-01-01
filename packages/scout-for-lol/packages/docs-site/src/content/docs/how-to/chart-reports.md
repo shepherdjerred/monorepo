@@ -57,9 +57,9 @@ at nothing — it refuses to save instead.
 
 Scout reports describe matches Scout has ingested for tracked players. They do
 not describe every League match or the whole ranked ladder. Rates and derived
-values show their game basis as **Based on N games**. When fewer than 10 games
-support a rate, Scout adds: **Fewer than 10 games — treat this rate as
-indicative only.**
+values show their game basis as **Based on N games**, unless a Games column
+already states it. When fewer than 10 games support a rate, Scout adds: **Fewer
+than 10 games — treat this rate as indicative only.**
 
 ## Chart a trend
 
