@@ -3747,6 +3747,34 @@
       "thresholdRollouts": []
     },
     {
+      "key": "storm-account-forum-sign-in-enabled",
+      "owner": "storm",
+      "namespace": "storm",
+      "source": "storm-account",
+      "purpose": "Allow players to sign into Storm Account with their forum user, connect one to their account, and continue to the forum with their Storm Account. It does nothing while storm-account-connected-accounts-enabled is off.",
+      "defaultOffExceptions": [
+        {
+          "environment": "beta",
+          "status": "no_deployed_consumer",
+          "reason": "Nothing deployed reads the storm/beta document: no beta release is active, and Storm Account runs only in production.",
+          "enableWhen": "A beta Storm Account is deployed that reads storm/beta, and it meets the conditions listed for prod."
+        },
+        {
+          "environment": "prod",
+          "status": "implementing",
+          "reason": "The forum's half is not released, and no stage has the keys the two sites share.",
+          "issue": "AI-2808",
+          "enableWhen": "All of these hold: storm-account-connected-accounts-enabled is on; storm-account-redesign-enabled is on, because only the redesigned site has the page that confirms a change or removes a forum user; the security review of both halves is done and its fixes are reviewed; the forum release with its half is live, with both sites' addresses in the other's form-action; both shared keys are in 1Password and in both deployments; the page has its forum buttons; and a full run with test accounts passes on the live sites, including a staff member who is refused and an unlink that stops the forum link.",
+          "reviewBy": "2027-02-15"
+        }
+      ],
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-web-settings-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",

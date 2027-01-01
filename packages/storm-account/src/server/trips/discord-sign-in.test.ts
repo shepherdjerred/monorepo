@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { ATTEMPT_COOKIE } from "./attempts.ts";
-import { LOGIN_TTL_SECONDS, SESSION_COOKIE } from "./auth.ts";
+import { LOGIN_TTL_SECONDS, SESSION_COOKIE } from "#account/server/auth.ts";
 import { DISCORD_CLIENT_ID } from "./discord.ts";
-import type { AccountStore } from "./store.ts";
+import type { AccountStore } from "#account/server/store.ts";
 import {
   ACCESS_TOKEN,
   Browser,
@@ -15,7 +15,7 @@ import {
   TIME,
   World,
   attemptIn,
-} from "./test-world.ts";
+} from "#account/server/test-world.ts";
 
 const EXPIRED = "/settings?login=expired";
 const FAILED = "/settings?login=failed";

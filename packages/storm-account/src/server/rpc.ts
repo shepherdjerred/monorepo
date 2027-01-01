@@ -30,7 +30,7 @@ const signedIn = rpc.procedure.use(({ ctx, next }) => {
   return next({ ctx: { ...ctx, playerId: ctx.playerId } });
 });
 
-/** Forum accounts cannot be proven yet, so they are not accepted here. */
+/** The forum has procedures of its own, because it has a switch of its own. */
 const ConnectionInput = z.strictObject({
   kind: z.enum(["minecraft", "discord"]),
 });
@@ -147,7 +147,7 @@ export const connectedAccountRouter = rpc.mergeRouters(
   accountRouter,
   rpc.router({
     startDiscordSignIn: rpc.procedure.mutation(({ ctx }) =>
-      ctx.connections.startSignIn(ctx.exchange),
+      ctx.connections.startSignIn(ctx.exchange, "discord"),
     ),
     /**
      * A change takes a start, a proof of a method already on the account, a
@@ -169,7 +169,7 @@ export const connectedAccountRouter = rpc.mergeRouters(
           ctx.connections.start(ctx.exchange, "unlink", input.kind),
         ),
       proveWithDiscord: rpc.procedure.mutation(({ ctx }) =>
-        ctx.connections.proveWithDiscord(ctx.exchange),
+        ctx.connections.prove(ctx.exchange, "discord"),
       ),
       pending: rpc.procedure.query(({ ctx }) =>
         ctx.connections.pending(ctx.exchange),
@@ -192,4 +192,42 @@ export const connectedAccountRouter = rpc.mergeRouters(
     }),
   }),
 );
-export type ConnectedAccountRouter = typeof connectedAccountRouter;
+
+/** Served instead of `connectedAccountRouter` while the forum can be used. */
+export const forumAccountRouter = rpc.mergeRouters(
+  connectedAccountRouter,
+  rpc.router({
+    forum: rpc.router({
+      startSignIn: rpc.procedure.mutation(({ ctx }) =>
+        ctx.connections.startSignIn(ctx.exchange, "forum"),
+      ),
+      startLink: rpc.procedure.mutation(({ ctx }) =>
+        ctx.connections.start(ctx.exchange, "link", "forum"),
+      ),
+      startUnlink: rpc.procedure.mutation(({ ctx }) =>
+        ctx.connections.start(ctx.exchange, "unlink", "forum"),
+      ),
+      /** Adds the forum user signed in on the forum to the change under way. */
+      prove: rpc.procedure.mutation(({ ctx }) =>
+        ctx.connections.prove(ctx.exchange, "forum"),
+      ),
+      /** Takes a forum user off its account, for someone who can't sign in to it. */
+      startRemoval: rpc.procedure.mutation(({ ctx }) =>
+        ctx.connections.startForumRemoval(ctx.exchange),
+      ),
+      removal: rpc.procedure.query(({ ctx }) =>
+        ctx.connections.forumRemoval(ctx.exchange),
+      ),
+      /** `id` names what the person was shown. */
+      confirmRemoval: rpc.procedure
+        .input(z.strictObject({ id: z.string().max(64) }))
+        .mutation(({ ctx, input }) =>
+          ctx.connections.confirmForumRemoval(ctx.exchange, input.id),
+        ),
+      cancelRemoval: rpc.procedure.mutation(({ ctx }) => {
+        ctx.connections.cancelForumRemoval(ctx.exchange);
+      }),
+    }),
+  }),
+);
+export type ForumAccountRouter = typeof forumAccountRouter;

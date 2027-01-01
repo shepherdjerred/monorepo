@@ -34,9 +34,13 @@ export function useChanges(result: URLSearchParams) {
   const [different, setDifferent] = useState(
     result.get("connect") === "different",
   );
+  const [forumNotEnough, setForumNotEnough] = useState(
+    result.get("connect") === "forum",
+  );
   const say = (next: Message | null) => {
     setMessage(next);
     setDifferent(false);
+    setForumNotEnough(false);
   };
   const options = trpc.connections.pending.queryOptions();
   const pending = useQuery({
@@ -108,6 +112,7 @@ export function useChanges(result: URLSearchParams) {
     pending,
     change,
     message,
+    forumNotEnough,
     say,
     busy: [link, unlink, confirm, cancel].some(({ isPending }) => isPending),
     start,

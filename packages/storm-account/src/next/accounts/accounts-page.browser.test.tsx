@@ -189,6 +189,107 @@ describe("the page", () => {
   });
 });
 
+describe("a forum account", () => {
+  const removal = {
+    id: "removal-1",
+    username: "Alex and Minecraft",
+    userNumber: "7654321",
+    expiresAt: 1_800_000_600,
+    outcome: "remove",
+  };
+  const startRemoval = vi.fn(() => ({ url: "https://forum.example/pass" }));
+
+  test("is named before it is connected", async () => {
+    server.pending = {
+      ...LINK,
+      kind: "forum",
+      needs: [],
+      preview: {
+        ...PREVIEW,
+        theirs: [
+          {
+            kind: "forum",
+            name: "<b>Alex</b> and Minecraft",
+            userNumber: "7654321",
+          },
+        ],
+      },
+    };
+    await show(server, "/accounts?connect=confirm");
+    await expect.element(heading("Connect Forum?")).toBeVisible();
+    const name = text("<b>Alex</b> and Minecraft");
+    await expect.element(name).toBeVisible();
+    expect(name.element().tagName).toBe("BDI");
+    await expect.element(text("Forum member number 7654321:")).toBeVisible();
+  });
+
+  test("that isn't enough can be taken out instead", async () => {
+    await openPage("/accounts?connect=forum", {
+      answers: { ...server.answers, "forum.startRemoval": startRemoval },
+      connections: "minecraft discord",
+    });
+    await expect
+      .element(text(/sign in with the forum again to remove/u))
+      .toBeVisible();
+    await button("Remove my forum account").click();
+    await vi.waitFor(() => {
+      expect(goTo).toHaveBeenCalledWith("https://forum.example/pass");
+    });
+  });
+
+  test.each([
+    ["light", 1440, "Alex and Minecraft"],
+    ["dark", 390, "W".repeat(50)],
+  ] as const)(
+    "is removed without a session, in %s at %s wide",
+    async (mode, width, username) => {
+      await page.viewport(width, 844);
+      let waiting: typeof removal | null = { ...removal, username };
+      const confirmed = vi.fn(() => {
+        waiting = null;
+        return { status: "removed" };
+      });
+      await openPage("/accounts?connect=forum-removal", {
+        mode,
+        answers: {
+          "forum.removal": () => waiting,
+          "forum.confirmRemoval": confirmed,
+        },
+        connections: "minecraft discord",
+      });
+      await expect.element(heading("Remove this forum account?")).toBeVisible();
+      await expect
+        .element(page.getByText(username, { exact: true }))
+        .toBeVisible();
+      await expectAccessible();
+      expect(document.documentElement.scrollWidth).toBe(width);
+      await button("Remove forum account").click();
+      await expect
+        .element(heading("Your forum account is removed"))
+        .toBeVisible();
+      expect(confirmed).toHaveBeenCalledWith({ id: "removal-1" });
+      expect(button("Remove forum account").elements()).toEqual([]);
+    },
+  );
+
+  test("with a name we can't show gets a plain message", async () => {
+    server.account = { signedIn: false, ended: null };
+    await show(server, "/accounts?connect=forum-name");
+    await expect
+      .element(heading("Your forum name can't be used here"))
+      .toBeVisible();
+  });
+
+  test("says to start again when nothing is waiting", async () => {
+    await openPage("/accounts?connect=forum-removal", {
+      answers: { "forum.removal": () => null },
+      connections: "minecraft discord",
+    });
+    await expect.element(heading("Start again")).toBeVisible();
+    await expect.element(button("Remove my forum account")).toBeVisible();
+  });
+});
+
 describe("connecting Discord", () => {
   test("asks for both proofs, then says exactly what changes", async () => {
     await show(server);

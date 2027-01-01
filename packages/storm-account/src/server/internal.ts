@@ -98,7 +98,7 @@ export function internalApp(
   app.get("/internal/v1/notices", (c) => {
     const cursor = z.uuid().optional().safeParse(c.req.query("after"));
     if (!cursor.success) return c.json({ error: "invalid_cursor" }, 400);
-    const notices = queue.store.notices(cursor.data?.toLowerCase());
+    const notices = queue.store.notices.waiting(cursor.data?.toLowerCase());
     return notices === null
       ? c.json({ error: "unknown_cursor" }, 404)
       : c.json({ version: 1, notices });
@@ -107,7 +107,7 @@ export function internalApp(
   app.post("/internal/v1/notices/:id/ack", (c) => {
     const id = z.uuid().safeParse(c.req.param("id"));
     if (!id.success) return c.json({ error: "invalid_acknowledgement" }, 400);
-    queue.store.noticeSeen(id.data.toLowerCase());
+    queue.store.notices.seen(id.data.toLowerCase());
     return c.body(null, 204);
   });
 

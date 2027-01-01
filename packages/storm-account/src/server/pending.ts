@@ -1,7 +1,8 @@
 import type { Database } from "bun:sqlite";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { Accounts, Method } from "./accounts.ts";
+import type { Method } from "./account-results.ts";
+import type { Accounts } from "./accounts.ts";
 import { LOGIN_TTL_SECONDS, sessionHash, sessionToken } from "./auth.ts";
 import { Proof, type Identity, type IdentityKind } from "./identity.ts";
 import { prune } from "./retention.ts";
@@ -13,16 +14,12 @@ export type Holder = {
   change: string | undefined;
 };
 
-export type ConnectionKind = "minecraft" | "discord";
-
 export type Outcome =
   | "link"
   | "merge"
   | "unlink"
   /** Both accounts hold one of the same kind. */
-  | "kind-conflict"
-  /** One account holds a forum user, which nobody can prove yet. */
-  | "forum-unsupported";
+  | "kind-conflict";
 
 export type PendingView = {
   action: "link" | "unlink";
@@ -52,6 +49,8 @@ export type AttachResult =
   | "proof-refused"
   /** It is neither this account's nor what the change adds. */
   | "wrong-identity"
+  /** A forum user, whose account has a stronger method to prove instead. */
+  | "forum-not-enough"
   /** The change already has a proof of someone else. It must start again. */
   | "different-identity";
 
@@ -98,7 +97,7 @@ export class PendingChanges {
   /** Begins a change in place of any other on this session. */
   start(
     token: string | undefined,
-    { action, kind }: { action: "link" | "unlink"; kind: ConnectionKind },
+    { action, kind }: { action: "link" | "unlink"; kind: IdentityKind },
     signInKinds: ReadonlySet<IdentityKind>,
     now: number,
   ): StartResult {
@@ -160,10 +159,11 @@ export class PendingChanges {
             ? "added_proof"
             : null;
       if (slot === null) return "wrong-identity";
-      const held = this.#usable(
-        slot === "own_proof" ? change.own : change.added,
-        now,
-      );
+      const removing = change.action === "unlink" ? change.kind : null;
+      if (!this.#accounts.isEnough(proof.identity, owner, removing))
+        return "forum-not-enough";
+      const { own, added } = this.#counting(change, session, now);
+      const held = slot === "own_proof" ? own : added;
       if (held !== null && !isSame(held.identity, proof.identity))
         return "different-identity";
       this.#db.run(
@@ -207,6 +207,10 @@ export class PendingChanges {
       const { own, added } = change;
       if (own === null || preview?.id !== previewId)
         return { status: "changed" };
+      // A method may have been switched off since it was proven.
+      for (const proof of [own, added])
+        if (proof !== null && !signInKinds.has(proof.identity.kind))
+          return { status: "changed" };
 
       const result = this.#act(
         preview.outcome,
@@ -272,14 +276,7 @@ export class PendingChanges {
 
   #view(change: ChangeRow, session: Session, now: number): PendingView {
     const { action, kind, expiresAt } = change;
-    const proven = this.#usable(change.own, now);
-    // It may have been unlinked from another device since it was proven.
-    const own =
-      proven !== null &&
-      this.#accounts.ownerOf(proven.identity) === session.accountId
-        ? proven
-        : null;
-    const added = this.#usable(change.added, now);
+    const { own, added } = this.#counting(change, session, now);
     const needs: PendingView["needs"] = [];
     if (own === null) needs.push("own");
     if (action === "link" && added === null) needs.push("added");
@@ -302,10 +299,7 @@ export class PendingChanges {
             .map((entry) => entry.kind)
             .filter((entry) => yours.some((held) => held.kind === entry))
         : [];
-    const outcome = this.#outcome(action, owner, conflicts, [
-      ...yours,
-      ...theirs,
-    ]);
+    const outcome = this.#outcome(action, owner, conflicts);
     // The rest is by kind only. A shared link proves the player, and must not
     // show whoever holds it which Discord user is beside them.
     const name = (entry: Identity): Method => {
@@ -318,6 +312,9 @@ export class PendingChanges {
           proof == null
             ? null
             : (proof.username ?? this.#accounts.describe(entry).name),
+        ...(proof != null && entry.kind === "forum"
+          ? { userNumber: entry.subject }
+          : {}),
       };
     };
     return {
@@ -340,14 +337,36 @@ export class PendingChanges {
     action: "link" | "unlink",
     owner: string | null,
     conflicts: IdentityKind[],
-    everyone: Identity[],
   ): Outcome {
     if (action === "unlink") return "unlink";
     if (conflicts.length > 0) return "kind-conflict";
-    if (owner === null) return "link";
-    return everyone.some(({ kind }) => kind === "forum")
-      ? "forum-unsupported"
-      : "merge";
+    return owner === null ? "link" : "merge";
+  }
+
+  /** The change's proofs that still show what they were given for. */
+  #counting(change: ChangeRow, { accountId }: Session, now: number) {
+    const removing = change.action === "unlink" ? change.kind : null;
+    const own = this.#usable(change.own, now);
+    const added = this.#usable(change.added, now);
+    return {
+      // It may have been unlinked from another device since it was proven.
+      own:
+        own !== null &&
+        this.#accounts.ownerOf(own.identity) === accountId &&
+        this.#accounts.isEnough(own.identity, accountId, removing)
+          ? own
+          : null,
+      // Its account may have gained a stronger method since.
+      added:
+        added !== null &&
+        this.#accounts.isEnough(
+          added.identity,
+          this.#accounts.ownerOf(added.identity),
+          removing,
+        )
+          ? added
+          : null,
+    };
   }
 
   #usable(proof: Proof | null, now: number): Proof | null {

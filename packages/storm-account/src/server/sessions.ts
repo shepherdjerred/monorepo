@@ -140,6 +140,29 @@ export class Sessions {
   }
 
   /**
+   * As `cutOff`, and also refuses proofs for taking the identity off its account.
+   * For what the issuer itself asks for, such as after a ban, and for after the
+   * identity left its account.
+   */
+  cutOffWithRemovals(identity: Identity, issuedThrough: number): void {
+    this.cutOff(identity, issuedThrough);
+    this.#cutOff(`${identity.kind}:removal`, identity.subject, issuedThrough);
+  }
+
+  /**
+   * Whether a proof may take its own identity off the account. Cutoffs that
+   * someone on the account caused do not count. Otherwise a stranger there
+   * could keep the identity's owner from getting it out.
+   */
+  acceptsRemoval(proof: Proof, now: number): boolean {
+    const { kind, subject } = proof.identity;
+    return (
+      this.#isFresh(proof, now) &&
+      !this.#isCutOff(`${kind}:removal`, subject, proof.issuedAt)
+    );
+  }
+
+  /**
    * Refuses sign-ins with an identity begun up to now. Its proofs still count
    * for changes under way, which stay with whoever began them.
    */
@@ -182,14 +205,20 @@ export class Sessions {
   acceptsProof(proof: Proof, now: number): boolean {
     const { kind, subject } = proof.identity;
     return (
+      this.#isFresh(proof, now) &&
+      !this.#isCutOff(kind, subject, proof.issuedAt)
+    );
+  }
+
+  #isFresh(proof: Proof, now: number): boolean {
+    return (
       proof.issuedAt <= now &&
       proof.expiresAt > now &&
       // Cutoffs are kept only this long.
       proof.expiresAt - proof.issuedAt <= LOGIN_TTL_SECONDS &&
       this.#db
         .query("SELECT 1 FROM login_nonces WHERE nonce = ?")
-        .get(proof.nonce) === null &&
-      !this.#isCutOff(kind, subject, proof.issuedAt)
+        .get(proof.nonce) === null
     );
   }
 

@@ -1,48 +1,41 @@
 import { reportServerError } from "@shepherdjerred/errors-config/server";
 import { TRPCError } from "@trpc/server";
 import type { Context, Hono } from "hono";
-import { deleteCookie, generateCookie, getCookie } from "hono/cookie";
-import type { AccountOverview, SignOutResult } from "./accounts.ts";
-import {
-  ATTEMPT_COOKIE,
-  Attempts,
-  proofNonceOf,
-  stateOf,
-  usedNonceOf,
-  verifierOf,
-  type Attempt,
-  type Intent,
-} from "./attempts.ts";
+import { getCookie } from "hono/cookie";
+import type { AccountOverview, SignOutResult } from "./account-results.ts";
+import type { Attempt, Provider } from "./trips/attempts.ts";
 import {
   LOGIN_TTL_SECONDS,
   SESSION_COOKIE,
-  SESSION_OPTIONS,
   SESSION_TTL_SECONDS,
+  privateCookie,
   readConnect,
   sessionHash,
   sessionToken,
+  setPrivate,
 } from "./auth.ts";
 import type { Codes } from "./codes/codes.ts";
+import { DISCORD_CALLBACK_PATH, type Discord } from "./trips/discord.ts";
+import { FORUM_CALLBACK_PATH, type Forum } from "./trips/forum.ts";
 import {
-  DISCORD_CALLBACK_PATH,
-  DISCORD_ISSUER,
-  DiscordError,
-  type Discord,
-} from "./discord.ts";
+  REMOVAL_COOKIE,
+  type RemovalResult,
+  type RemovalView,
+} from "./trips/forum-removal.ts";
+import { Trips, type TripResult } from "./trips/trips.ts";
 import type { IdentityKind, Proof } from "./identity.ts";
 import type { SignInChange } from "./identity-events.ts";
 import { notOpened } from "./login.ts";
 import type {
   AttachResult,
   ConfirmResult,
-  ConnectionKind,
   Holder,
   PendingView,
   StartResult,
 } from "./pending.ts";
 import type { EndReason } from "./sessions.ts";
 import type { AccountStore } from "./store.ts";
-import { TripThrottle, networksOf } from "./throttle.ts";
+import { networksOf } from "./throttle.ts";
 
 export const CHANGE_COOKIE = "__Host-storm-change";
 
@@ -51,12 +44,24 @@ export type ConnectionOptions = {
   enabled: () => Promise<boolean>;
   /** Null until the client secret is configured. */
   discord: Discord | null;
+  /** Absent until the key the forum shares with us is configured. */
+  forum?: {
+    site: Forum;
+    /** Whether it can be used too. Only asked while the rest is on. */
+    enabled: () => Promise<boolean>;
+  };
   /** Where unexpected failures go. Defaults to the error tracker. */
   report?: (error: unknown) => void;
 };
 
+/** What is switched on. `forum` is only true while `connected` is. */
+export type Switches = { connected: boolean; forum: boolean };
+
 /** One request: the cookies it brought, and the headers of its answer. */
-export type Exchange = { cookies: Holder; headers: Headers };
+export type Exchange = {
+  cookies: Holder & { removal: string | undefined };
+  headers: Headers;
+};
 
 /** Every place these routes can send the browser. None comes from the request. */
 const DESTINATION = {
@@ -70,6 +75,9 @@ const DESTINATION = {
   "proof-refused": "/settings?connect=expired",
   "wrong-identity": "/settings?connect=wrong",
   "different-identity": "/settings?connect=different",
+  "forum-not-enough": "/settings?connect=forum",
+  "forum-removal": "/settings?connect=forum-removal",
+  "forum-name": "/settings?connect=forum-name",
 } as const satisfies Record<AttachResult, string> & Record<string, string>;
 type Destination = keyof typeof DESTINATION;
 /** Where a typed code leads, or why to ask for it again. */
@@ -79,41 +87,54 @@ type Overview =
   | { signedIn: false; ended: EndReason | null }
   | ({ signedIn: true } & AccountOverview);
 
-/** Signing in with Discord, and connecting sign-in methods to an account. */
+/** Signing in with Discord or the forum, and connecting sign-in methods. */
 export class Connections {
   readonly enabled: () => Promise<boolean>;
   readonly #discord: Discord | null;
-  readonly #report: (error: unknown) => void;
+  readonly #forum: ConnectionOptions["forum"];
   readonly #store: AccountStore;
   readonly #linkKey: Uint8Array;
   readonly #now: () => number;
-  readonly #attempts = new Attempts();
-  #reportedMissingSecret = false;
-  readonly #trips = new TripThrottle();
+  readonly #trips: Trips;
 
   constructor(
-    { enabled, discord, report = reportServerError }: ConnectionOptions,
+    options: ConnectionOptions,
     {
       store,
       linkKey,
       now,
     }: { store: AccountStore; linkKey: Uint8Array; now: () => number },
   ) {
-    this.enabled = enabled;
-    this.#discord = discord;
-    this.#report = report;
+    this.enabled = options.enabled;
+    this.#discord = options.discord;
+    this.#forum = options.forum;
     this.#store = store;
     this.#linkKey = linkKey;
     this.#now = now;
+    this.#trips = new Trips({
+      discord: options.discord,
+      forum: options.forum?.site,
+      report: options.report ?? reportServerError,
+      store,
+      now,
+    });
+  }
+
+  async switches(): Promise<Switches> {
+    const connected = await this.enabled();
+    return {
+      connected,
+      forum: connected && (await this.#forum?.enabled()) === true,
+    };
   }
 
   /** The kinds that can sign in right now. */
   async #signInKinds(): Promise<ReadonlySet<IdentityKind>> {
-    return new Set(
-      this.#discord !== null && (await this.enabled())
-        ? ["minecraft", "discord"]
-        : ["minecraft"],
-    );
+    const { connected, forum } = await this.switches();
+    const kinds = new Set<IdentityKind>(["minecraft"]);
+    if (connected && this.#discord !== null) kinds.add("discord");
+    if (forum) kinds.add("forum");
+    return kinds;
   }
 
   /** The account's methods, or why this browser is no longer signed in. */
@@ -139,25 +160,29 @@ export class Connections {
   }
 
   /**
-   * This browser's session, except one from Discord while `connected` is false.
+   * This browser's session, except one that began with something switched off.
    * It is only refused, so it works again later if it has not ended by then.
    */
-  sessionOf(c: Context, connected: boolean): string | undefined {
+  sessionOf(c: Context, { connected, forum }: Switches): string | undefined {
     const token = getCookie(c, SESSION_COOKIE);
-    const session = this.#store.session(token, this.#now());
-    return !connected && session?.source.kind === "discord" ? undefined : token;
+    const kind = this.#store.session(token, this.#now())?.source.kind;
+    return (kind === "discord" && !connected) || (kind === "forum" && !forum)
+      ? undefined
+      : token;
   }
 
   /** Begins a sign-in. The page sends the browser to `url`. */
-  startSignIn({ headers }: Exchange): { url: string } {
-    return this.#toDiscord({ intent: "sign-in" }, "none", headers);
+  startSignIn({ headers }: Exchange, provider: Provider): { url: string } {
+    return provider === "discord"
+      ? this.#trips.toDiscord({ intent: "sign-in" }, "none", headers)
+      : this.#trips.toForum({ intent: "sign-in" }, headers);
   }
 
   /** Begins a change. The browser gets the secret that lets it continue. */
   async start(
     { cookies, headers }: Exchange,
     action: "link" | "unlink",
-    kind: ConnectionKind,
+    kind: IdentityKind,
   ): Promise<{ status: StartResult["status"] }> {
     const result = this.#store.pendingChanges.start(
       cookies.session,
@@ -170,8 +195,8 @@ export class Connections {
     return { status: result.status };
   }
 
-  /** Begins a trip to Discord that only adds a proof to this browser's change. */
-  proveWithDiscord({ cookies, headers }: Exchange): { url: string } {
+  /** Begins a trip that only adds a proof to this browser's change. */
+  prove({ cookies, headers }: Exchange, provider: Provider): { url: string } {
     if (
       cookies.change === undefined ||
       !this.#store.pendingChanges.open(cookies, this.#now())
@@ -180,11 +205,13 @@ export class Connections {
         code: "PRECONDITION_FAILED",
         message: "Start again from your connected accounts.",
       });
-    return this.#toDiscord(
-      { intent: "prove", change: sessionHash(cookies.change) },
-      "consent",
-      headers,
-    );
+    const intent = {
+      intent: "prove",
+      change: sessionHash(cookies.change),
+    } as const;
+    return provider === "discord"
+      ? this.#trips.toDiscord(intent, "consent", headers)
+      : this.#trips.toForum(intent, headers);
   }
 
   pending({ cookies }: Exchange): PendingView | null {
@@ -243,6 +270,39 @@ export class Connections {
     return { status, ended: null };
   }
 
+  /** Begins taking a forum user off its account. It needs no session. */
+  startForumRemoval({ headers }: Exchange): { url: string } {
+    return this.#trips.toForum({ intent: "remove-forum" }, headers);
+  }
+
+  async forumRemoval({ cookies }: Exchange): Promise<RemovalView | null> {
+    const signInKinds = await this.#signInKinds();
+    return this.#store.forumRemoval.view(
+      cookies.removal,
+      signInKinds,
+      this.#now(),
+    );
+  }
+
+  async confirmForumRemoval(
+    { cookies, headers }: Exchange,
+    id: string,
+  ): Promise<{ status: RemovalResult }> {
+    const signInKinds = await this.#signInKinds();
+    const status = this.#store.forumRemoval.confirm(
+      cookies.removal,
+      id,
+      signInKinds,
+      this.#now(),
+    );
+    if (status === "removed") setPrivate(headers, REMOVAL_COOKIE, "", 0);
+    return { status };
+  }
+
+  cancelForumRemoval({ headers }: Exchange): void {
+    setPrivate(headers, REMOVAL_COOKIE, "", 0);
+  }
+
   /** Whether this browser has a change under way. */
   isChanging(c: Context): boolean {
     return this.#store.pendingChanges.open(holderOf(c), this.#now());
@@ -285,8 +345,16 @@ export class Connections {
         return c.notFound();
       const refusal = notOpened(c);
       if (refusal !== null) return refusal;
-      const to = await this.#returnFromDiscord(c, this.#discord);
-      return c.redirect(DESTINATION[to], 303);
+      const result = await this.#trips.fromDiscord(c, this.#discord);
+      return c.redirect(DESTINATION[this.#finish(c, result)], 303);
+    });
+    app.get(FORUM_CALLBACK_PATH, async (c) => {
+      const { forum } = await this.switches();
+      if (!forum || this.#forum === undefined) return c.notFound();
+      const refusal = notOpened(c);
+      if (refusal !== null) return refusal;
+      const result = this.#trips.fromForum(c, this.#forum.site);
+      return c.redirect(DESTINATION[this.#finish(c, result)], 303);
     });
   }
 
@@ -307,50 +375,22 @@ export class Connections {
     );
   }
 
-  async #returnFromDiscord(c: Context, discord: Discord): Promise<Destination> {
-    const now = this.#now();
-    const attempt = this.#attempts.read(
-      getCookie(c, ATTEMPT_COOKIE),
-      c.req.query("state"),
-      now,
-    );
-    // Keep the cookie: a link from another site must not cancel a real trip.
-    if (attempt === null) return "expired";
-    // Nothing follows from a cancelled trip, so there is no state to use up.
-    if (c.req.query("error") === "access_denied") {
-      deleteCookie(c, ATTEMPT_COOKIE, SESSION_OPTIONS);
-      return "cancelled";
+  #finish(c: Context, result: TripResult): Destination {
+    if (typeof result === "string") return result;
+    const { attempt, proof } = result;
+    switch (attempt.intent) {
+      case "sign-in":
+        return this.#signIn(c, proof);
+      case "prove":
+        return this.#addProof(c, attempt, proof);
+      case "remove-forum": {
+        const headers = new Headers();
+        this.#store.forumRemoval.offer(headers, proof, this.#now());
+        for (const cookie of headers.getSetCookie())
+          c.header("Set-Cookie", cookie, { append: true });
+        return "forum-removal";
+      }
     }
-    // Before the state is used up, so a flood writes nothing either.
-    if (!this.#trips.take(networksOf(c), now)) return "busy";
-    deleteCookie(c, ATTEMPT_COOKIE, SESSION_OPTIONS);
-    // Before anything slow, so a repeat cannot run alongside this one.
-    if (!this.#store.useOnce(usedNonceOf(attempt), attempt.expiresAt, now))
-      return "expired";
-    if (c.req.query("iss") !== DISCORD_ISSUER) return "failed";
-    const code = c.req.query("code");
-    if (code === undefined || !/^[\w.-]{1,512}$/u.test(code)) return "failed";
-
-    let proof: Proof;
-    try {
-      const user = await discord.userFor(code, verifierOf(attempt));
-      proof = {
-        ...user,
-        nonce: proofNonceOf(attempt),
-        // Discord does not say when. The start is the safe answer: whatever
-        // refuses older proofs refuses everything begun before it.
-        issuedAt: attempt.expiresAt - LOGIN_TTL_SECONDS,
-        expiresAt: attempt.expiresAt,
-      };
-    } catch (error) {
-      if (!(error instanceof DiscordError)) throw error;
-      // Reporting a refused code would let anyone fill the error log.
-      if (error.reason !== "refused-code") this.#report(error);
-      return error.reason === "busy" ? "busy" : "failed";
-    }
-    return attempt.intent === "sign-in"
-      ? this.#signIn(c, proof)
-      : this.#proveDiscord(c, attempt, proof);
   }
 
   #signIn(c: Context, proof: Proof): Destination {
@@ -360,13 +400,17 @@ export class Connections {
       return "expired";
     c.header(
       "Set-Cookie",
-      privateCookie(SESSION_COOKIE, token, SESSION_TTL_SECONDS.discord),
+      privateCookie(
+        SESSION_COOKIE,
+        token,
+        SESSION_TTL_SECONDS[proof.identity.kind],
+      ),
       { append: true },
     );
     return "signed-in";
   }
 
-  #proveDiscord(
+  #addProof(
     c: Context,
     attempt: Extract<Attempt, { intent: "prove" }>,
     proof: Proof,
@@ -380,50 +424,12 @@ export class Connections {
       return "nothing-pending";
     return this.#store.pendingChanges.attach(holder, proof, this.#now());
   }
-
-  #toDiscord(
-    intent: Intent,
-    prompt: "none" | "consent",
-    headers: Headers,
-  ): { url: string } {
-    if (this.#discord === null) {
-      // Once for each process, because anyone can ask again and again.
-      if (!this.#reportedMissingSecret)
-        this.#report(new Error("The Discord client secret is not set"));
-      this.#reportedMissingSecret = true;
-      throw new TRPCError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: "Discord sign-in is not available right now.",
-      });
-    }
-    const { attempt, cookie } = this.#attempts.start(intent, this.#now());
-    setPrivate(headers, ATTEMPT_COOKIE, cookie, LOGIN_TTL_SECONDS);
-    return {
-      url: this.#discord.authorizeUrl({
-        state: stateOf(attempt),
-        verifier: verifierOf(attempt),
-        prompt,
-      }),
-    };
-  }
 }
 
-export function holderOf(c: Context): Holder {
+export function holderOf(c: Context): Exchange["cookies"] {
   return {
     session: getCookie(c, SESSION_COOKIE),
     change: getCookie(c, CHANGE_COOKIE),
+    removal: getCookie(c, REMOVAL_COOKIE),
   };
-}
-
-function privateCookie(name: string, value: string, maxAge: number): string {
-  return generateCookie(name, value, { ...SESSION_OPTIONS, maxAge });
-}
-
-function setPrivate(
-  headers: Headers,
-  name: string,
-  value: string,
-  maxAge: number,
-): void {
-  headers.append("Set-Cookie", privateCookie(name, value, maxAge));
 }

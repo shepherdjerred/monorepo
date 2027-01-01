@@ -20,6 +20,8 @@ synthetic credentials and a separate SQLite path for local testing.
 | `STORM_ACCOUNT_DATABASE_PATH`                                               | Writable database path. The image default is `/var/lib/storm-account/account.sqlite`.                                                 |
 | `STORM_ACCOUNT_CLIENT_ROOT`                                                 | Directory of the built client. Defaults to `dist/client` beside the bundled server; the image sets `/usr/share/storm-account/client`. |
 | `STORM_ACCOUNT_DISCORD_CLIENT_SECRET`                                       | Optional. The Discord application's client secret. Discord sign-in fails without it.                                                  |
+| `STORM_ACCOUNT_FORUM_PASS_KEY`                                              | Optional. At least 32 characters, the same as the forum's `STORM_FORUM_ACCOUNT_PASS_KEY`. Forum sign-in does not exist without it.    |
+| `STORM_ACCOUNT_FORUM_ORIGIN`                                                | The forum's exact origin, with no trailing slash. Defaults to `https://ts-mc.net`.                                                    |
 | `HOST`, `PORT`, `STORM_ACCOUNT_INTERNAL_PORT`, `STORM_ACCOUNT_METRICS_PORT` | Bind host and distinct public, internal, and metrics ports. Defaults are `0.0.0.0`, `7424`, `7425`, and `9464`.                       |
 | `FEATURE_FLAGS_MODE`, `FLAGS_URL`, `FLAGS_DEPLOYMENT`                       | Managed Flags bootstrap. The hosted service uses `FEATURE_FLAGS_MODE=flags` and `FLAGS_DEPLOYMENT=storm/prod`.                        |
 
@@ -85,6 +87,10 @@ its flag is on. The store operations for linking, unlinking and merging are in
   already on its account, so a stolen session cannot change who the account
   belongs to. Link and merge also need a proof of what they add. A refusal leaves
   every proof unused for the next step.
+- **A forum proof is weaker.** On an account that also holds Minecraft or Discord
+  it can only remove the forum user itself. Otherwise someone who took over a
+  forum user could add their own Discord and then remove the player with it.
+  Removing it needs no session, so nobody else on the account can prevent that.
 - **Sign-in** finds the identity's account or creates one. A session belongs to
   the account and records the identity that started it. Minecraft and Discord
   sessions last 30 days and forum sessions 12 hours.
@@ -267,6 +273,56 @@ If it does not, everyone gets `login=failed`.
 - Errors name the step that failed, never what Discord sent. A refused code is not
   reported, because anyone can cause one.
 
+## Forum sign-in
+
+`storm-account-forum-sign-in-enabled` turns it on. It also needs
+`storm-account-connected-accounts-enabled` and the pass key. Without any one of
+them, its callback and procedures answer like names that do not exist, and
+sessions that began with the forum are refused. The code is in
+[`forum.ts`](src/server/trips/forum.ts).
+
+1. The page calls `forum.startSignIn`, a POST from this origin, and sends the
+   browser to `<forum>/storm-account-pass/?state=`. The attempt is the same signed
+   cookie as for Discord, and names the forum: neither callback accepts the
+   other's.
+2. The forum asks a guest to sign in, and returns to `/login/forum/callback?pass=`
+   with a pass that lasts a minute: `<payload>.<signature>`, HMAC-SHA256 with the
+   text of the key. It names the issuer, audience, purpose, state, nonce, forum
+   user, username and times. An unknown claim is refused.
+3. The server checks the pass, then that its state is this browser's. Only then
+   does it record the state and the nonce as used. A pass from elsewhere therefore
+   writes nothing and does not cancel a real trip.
+4. It redirects to an address without the pass. A sign-in starts a session of at
+   most 12 hours and never links.
+
+- `forum.startLink` and `forum.startUnlink` open a change, and `forum.prove` adds
+  the forum user to it. The rest is as in the next section.
+- **Removing a forum user without a session.** Someone with a stolen forum login can
+  add their own Discord user to an account that holds only the forum user. The
+  owner's forum proof is then too weak to remove it, and the other person can
+  sign everyone out again and again. So `forum.startRemoval` gets a new pass just
+  for this. The proof waits in the signed cookie `__Host-storm-forum-removal`
+  until the person confirms at `/accounts?connect=forum-removal`. No sign-out or
+  account change interrupts it. It ends only sessions that began with the forum,
+  and never shows what else is on the account. A cutoff the forum itself asked
+  for, such as for a ban, still refuses it, and so does the forum user leaving
+  that account. The code is in
+  [`forum-removal.ts`](src/server/trips/forum-removal.ts).
+- **The username** is what the member chose, so it is untrusted: at most 50
+  characters, without invisible ones or piled-up marks. The page shows it on a
+  line of its own beside the forum user's number. A name with nothing to see leads
+  to `connect=forum-name`, and nothing happens. It is shown only
+  while the forum user is being proven, and is not kept.
+- **Limits.** Each network may finish ten trips at once and one more every ten
+  seconds, apart from Discord's limit. There is none for everyone together.
+- After an incident, `storm-account --end-forum-sessions` works like the Discord
+  command above.
+- **Where a pass can still be recorded.** This server logs no addresses, and its
+  metrics use a fixed list of routes. Cloudflare and its tunnel see the full
+  address and could record it. The forum's own web server logs the state but not
+  the pass. A recorded pass is useless: it works once, within a minute, and only in
+  the browser with the cookie.
+
 ## Connecting sign-in methods
 
 The same flag controls this. All of it is under `connections` in
@@ -279,8 +335,7 @@ The same flag controls this. All of it is under `connections` in
    a link also needs one of the new method. `proveWithDiscord` proves a Discord
    user. A **connect link** from the game, `GET /connect?t=`, proves a player.
 3. **Look.** `pending` lists what is still needed. After that it gives a preview:
-   `link`, `merge`, `unlink`, `kind-conflict` or `forum-unsupported`, with the
-   methods on both sides.
+   `link`, `merge`, `unlink` or `kind-conflict`, with the methods on both sides.
    Only what was just proven has its name. Everything else is by kind, because
    whoever holds a shared connect link sees this too.
 4. **Confirm.** `confirm` takes the preview's `id` and does exactly that. If a
@@ -298,8 +353,9 @@ The same flag controls this. All of it is under `connections` in
   from Minecraft and unlink the Discord user, which also signs the other person
   out.
 - **Two accounts merge only if they share no kind of method.** Unlink one first
-  otherwise. The routes also refuse a merge that involves a forum user, because
-  nobody can prove one yet.
+  otherwise.
+- **The forum is not enough** for an account that also has Minecraft or Discord,
+  except to remove the forum user. Proving it anyway leads to `connect=forum`.
 - **`list`** gives an account's methods, never the Discord ID. The username is
   there only for a session that began with Discord, or while this browser's open
   change holds a proof of that Discord user. Otherwise `name` is null. `startedWithDiscord` is true when this very sign-in
@@ -320,8 +376,11 @@ The same flag controls this. All of it is under `connections` in
   whose Discord a player was tricked into connecting could sign the player out
   again and again, before they finish removing it. An account without a player has
   nothing to protect, so there it ends everything.
+- **A session that began with the forum** ends only others from there, for the
+  same reason, unless the account has nothing else.
 - Those refused sign-ins are rows in `identity_cutoffs` with the kind
-  `discord:sign-in`. A row with the plain kind also refuses proofs for changes.
+  `discord:sign-in` or `forum:sign-in`. A row with the plain kind also refuses
+  proofs for changes. `forum:removal` refuses removals without a session.
 - **The page is `/accounts`**, in `src/next/accounts`. It walks through the steps
   above and says what confirming would do before it offers the button. It exists only while this flag and
   `storm-account-redesign-enabled` are both on. The results above then go there

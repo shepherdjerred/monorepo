@@ -474,6 +474,7 @@ export const STORM_BOOLEAN_FLAG_KEYS = [
   "storm-account-enabled",
   "storm-account-redesign-enabled",
   "storm-account-connected-accounts-enabled",
+  "storm-account-forum-sign-in-enabled",
   "storm-stats-ingest-enabled",
   "storm-stats-public-enabled",
   "storm-stats-redesign-enabled",

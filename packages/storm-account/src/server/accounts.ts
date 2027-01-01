@@ -1,25 +1,21 @@
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
+import type {
+  AccountOverview,
+  LinkResult,
+  MergeResult,
+  Method,
+  SignOutResult,
+  Unconfirmed,
+  UnlinkResult,
+} from "./account-results.ts";
 import { Identity, type IdentityKind, type Proof } from "./identity.ts";
 import { IdentityEvents } from "./identity-events.ts";
+import { PlayerNotices } from "./player-notices.ts";
 import { prune } from "./retention.ts";
 import type { EndReason, FreshSession, Session, Sessions } from "./sessions.ts";
 
 const Name = z.object({ name: z.string().nullable() });
-
-/** A sign-in method as its owner sees it. A Discord ID is never included. */
-export type Method = { kind: IdentityKind; name: string | null };
-
-export type AccountOverview = {
-  methods: (Method & { canUnlink: boolean })[];
-  /**
-   * This very sign-in created the account, from Discord. Someone who expected
-   * their old account may be signed in to a different Discord.
-   */
-  startedWithDiscord: boolean;
-  /** What this session signed in with. Removing it ends this session too. */
-  signedInWith: IdentityKind;
-};
 
 const Owner = z.object({ account_id: z.uuid() });
 
@@ -29,46 +25,6 @@ const CHANGED: ReadonlySet<string> = new Set(["linked", "unlinked", "merged"]);
 function parsed(proof: Proof): Proof {
   return { ...proof, identity: Identity.parse(proof.identity) };
 }
-
-/** Nothing changed, because the caller did not show it may act. */
-type Unconfirmed = {
-  status:
-    | "signed-out"
-    /** The proof of the caller's own account was refused. */
-    | "confirmation-refused";
-};
-
-export type LinkResult =
-  | { status: "linked"; session: FreshSession }
-  | Unconfirmed
-  | {
-      status:
-        | "proof-refused"
-        | "already-linked"
-        /** Another account holds this identity. The same proofs can merge them. */
-        | "identity-taken"
-        /** This account already holds a different identity of this kind. */
-        | "kind-taken";
-    };
-
-export type UnlinkResult =
-  | Unconfirmed
-  /** `session` is null if the caller signed in with what was removed. */
-  | { status: "unlinked"; session: FreshSession | null }
-  | { status: "not-linked" }
-  | { status: "last-sign-in" };
-
-export type MergeResult =
-  | { status: "merged"; session: FreshSession }
-  | { status: "kind-conflict"; kinds: IdentityKind[] }
-  | Unconfirmed
-  | { status: "proof-refused" | "same-account" | "unknown-identity" };
-
-/** Which browsers were signed out. */
-export type SignOutResult =
-  | "everywhere"
-  | "all-but-minecraft"
-  | "not-signed-in";
 
 /**
  * Accounts and the identities linked to them.
@@ -87,10 +43,12 @@ export class Accounts {
   readonly #sessions: Sessions;
 
   readonly events: IdentityEvents;
+  readonly #notices: PlayerNotices;
 
   constructor(db: Database, sessions: Sessions) {
     this.#db = db;
     this.events = new IdentityEvents(db);
+    this.#notices = new PlayerNotices(db);
     this.#sessions = sessions;
   }
 
@@ -181,7 +139,8 @@ export class Accounts {
    * Minecraft is how a player gets an account back. So a session that began
    * another way leaves Minecraft's sessions, links and changes under way alone.
    * Otherwise someone whose Discord a player was tricked into connecting could
-   * keep signing the player out before they finish removing it.
+   * keep signing the player out before they finish removing it. The forum is
+   * weaker still, so a session from there ends only others from there.
    */
   signOutEverywhere(token: string | undefined, now: number): SignOutResult {
     return this.#db
@@ -191,6 +150,11 @@ export class Accounts {
         if (session === null) return "not-signed-in";
         const { accountId, source } = session;
         const held = this.identities(accountId);
+        if (source.kind === "forum" && held.length > 1) {
+          this.#sessions.cutOffSignIns(source, now);
+          this.#sessions.endFrom(source);
+          return "only-forum";
+        }
         if (
           source.kind === "minecraft" ||
           held.every(({ kind }) => kind !== "minecraft")
@@ -230,9 +194,32 @@ export class Accounts {
     return this.#owner(Identity.parse(input));
   }
 
-  /** Keeps the username a proof names. It can change between sign-ins. */
+  /**
+   * Whether proving this identity is enough to change its account.
+   *
+   * A forum user is not, if the account holds anything else, because forum
+   * accounts are easier to take over. They could otherwise add a Discord user
+   * and then remove the player with it. It can always remove itself.
+   */
+  isEnough(
+    { kind }: Identity,
+    accountId: string | null,
+    removing: IdentityKind | null,
+  ): boolean {
+    return (
+      kind !== "forum" ||
+      removing === "forum" ||
+      accountId === null ||
+      this.identities(accountId).every((held) => held.kind === "forum")
+    );
+  }
+
+  /**
+   * Keeps the Discord username a proof names. It can change between sign-ins. A
+   * forum username is only shown while it is being proven, so it is not kept.
+   */
   rememberUsername({ identity, username }: Proof): void {
-    if (username === undefined) return;
+    if (username === undefined || identity.kind !== "discord") return;
     this.#db.run(
       "UPDATE identities SET username = ? WHERE kind = ? AND subject = ?",
       [username, identity.kind, identity.subject],
@@ -250,7 +237,8 @@ export class Accounts {
   ): LinkResult {
     const proof = parsed(added);
     const { identity } = proof;
-    return this.#confirmed(token, own, now, (session): LinkResult => {
+    const confirmation = { own, removing: null };
+    return this.#confirmed(token, confirmation, now, (session): LinkResult => {
       const { accountId } = session;
       if (!this.#sessions.acceptsProof(proof, now))
         return { status: "proof-refused" };
@@ -261,7 +249,7 @@ export class Accounts {
         return { status: "kind-taken" };
       this.#sessions.spend(proof);
       this.#insert(accountId, identity, now);
-      this.#notifyAdded(accountId, [identity], now);
+      this.#notices.added(this.identities(accountId), [identity], now);
       return { status: "linked", session: this.#renew(session, "linked", now) };
     });
   }
@@ -285,31 +273,46 @@ export class Accounts {
     }: { kind: IdentityKind; signInKinds: ReadonlySet<IdentityKind> },
     now: number,
   ): UnlinkResult {
-    return this.#confirmed(token, own, now, (session): UnlinkResult => {
-      const { accountId } = session;
-      const linked = this.identities(accountId);
-      const identity = linked.find((entry) => entry.kind === kind);
-      if (identity === undefined) return { status: "not-linked" };
-      if (
-        !linked.some(
-          (entry) => entry !== identity && signInKinds.has(entry.kind),
-        )
-      )
-        return { status: "last-sign-in" };
-      this.#cutOffAll(accountId, now);
-      let renewed: FreshSession | null = null;
-      if (session.source.kind === kind)
-        this.#sessions.endAll(accountId, "unlinked");
-      else renewed = this.#sessions.replaceAll(session, "unlinked");
-      this.#db.run("DELETE FROM identities WHERE kind = ? AND subject = ?", [
-        identity.kind,
-        identity.subject,
-      ]);
-      this.events.record({ action: "unlink", accountId }, identity, now);
-      const player = linked.find((entry) => entry.kind === "minecraft");
-      if (player !== undefined) this.#notify(player, "removed", kind, now);
-      return { status: "unlinked", session: renewed };
-    });
+    const confirmation = { own, removing: kind };
+    return this.#confirmed(
+      token,
+      confirmation,
+      now,
+      (session): UnlinkResult => {
+        const { accountId } = session;
+        const linked = this.identities(accountId);
+        const identity = linked.find((entry) => entry.kind === kind);
+        if (identity === undefined) return { status: "not-linked" };
+        const others = linked.filter((entry) => entry !== identity);
+        if (!others.some((entry) => signInKinds.has(entry.kind)))
+          return { status: "last-sign-in" };
+        this.#cutOffAll(accountId, now);
+        let renewed: FreshSession | null = null;
+        if (session.source.kind === kind)
+          this.#sessions.endAll(accountId, "unlinked");
+        else renewed = this.#sessions.replaceAll(session, "unlinked");
+        this.detach(accountId, identity, now);
+        return { status: "unlinked", session: renewed };
+      },
+    );
+  }
+
+  /**
+   * Takes an identity off its account, ends the sessions it began, and tells the
+   * account's player. It refuses every older proof of the identity, or one could
+   * take it off the account it joins next. The caller owns the transaction and
+   * checks that this is allowed.
+   */
+  detach(accountId: string, identity: Identity, now: number): void {
+    const held = this.identities(accountId);
+    this.#sessions.cutOffWithRemovals(identity, now);
+    // The foreign key deletes its sessions too.
+    this.#db.run("DELETE FROM identities WHERE kind = ? AND subject = ?", [
+      identity.kind,
+      identity.subject,
+    ]);
+    this.events.record({ action: "unlink", accountId }, identity, now);
+    this.#notices.removed(held, identity.kind, now);
   }
 
   /**
@@ -327,13 +330,16 @@ export class Accounts {
     now: number,
   ): MergeResult {
     const proof = parsed(other);
-    return this.#confirmed(token, own, now, (session): MergeResult => {
+    const confirmation = { own, removing: null };
+    return this.#confirmed(token, confirmation, now, (session): MergeResult => {
       const { accountId } = session;
       if (!this.#sessions.acceptsProof(proof, now))
         return { status: "proof-refused" };
       const absorbedId = this.#owner(proof.identity);
       if (absorbedId === null) return { status: "unknown-identity" };
       if (absorbedId === accountId) return { status: "same-account" };
+      if (!this.isEnough(proof.identity, absorbedId, null))
+        return { status: "proof-refused" };
       const held = new Set(this.identities(accountId).map(({ kind }) => kind));
       const moving = this.identities(absorbedId);
       const kinds = moving
@@ -354,7 +360,7 @@ export class Accounts {
           moved,
           now,
         );
-      this.#notifyAdded(accountId, moving, now);
+      this.#notices.added(this.identities(accountId), moving, now);
       return { status: "merged", session: this.#renew(session, "merged", now) };
     });
   }
@@ -377,7 +383,7 @@ export class Accounts {
     return this.#db
       .transaction(() => {
         prune(this.#db, now);
-        this.#sessions.cutOff(identity, issuedThrough);
+        this.#sessions.cutOffWithRemovals(identity, issuedThrough);
         return this.#sessions.endFrom(identity);
       })
       .immediate();
@@ -403,11 +409,12 @@ export class Accounts {
 
   /**
    * Runs `act` in one transaction, once the session is live and `own` proves an
-   * identity on its account. Uses `own` up only if `act` succeeds.
+   * identity on its account that is enough. Uses `own` up only if `act`
+   * succeeds.
    */
   #confirmed<Result extends { status: string }>(
     token: string,
-    own: Proof,
+    { own, removing }: { own: Proof; removing: IdentityKind | null },
     now: number,
     act: (session: Session) => Result,
   ): Result | Unconfirmed {
@@ -419,6 +426,7 @@ export class Accounts {
         if (session === null) return { status: "signed-out" };
         if (
           this.#owner(proof.identity) !== session.accountId ||
+          !this.isEnough(proof.identity, session.accountId, removing) ||
           !this.#sessions.acceptsProof(proof, now)
         )
           return { status: "confirmation-refused" };
@@ -447,33 +455,6 @@ export class Accounts {
   #cutOffAll(accountId: string, now: number): void {
     for (const identity of this.identities(accountId))
       this.#sessions.cutOff(identity, now);
-  }
-
-  /**
-   * Tells the account's player what they now share an account with. `added` is
-   * what just arrived. If that is the player, everything else is news to them.
-   */
-  #notifyAdded(accountId: string, added: Identity[], now: number): void {
-    const all = this.identities(accountId);
-    const player = all.find(({ kind }) => kind === "minecraft");
-    if (player === undefined) return;
-    const arrived = added.some(({ kind }) => kind === "minecraft");
-    const news = arrived
-      ? all.filter(({ kind }) => added.every((entry) => entry.kind !== kind))
-      : added;
-    for (const { kind } of news) this.#notify(player, "added", kind, now);
-  }
-
-  #notify(
-    player: Identity,
-    action: "added" | "removed",
-    kind: IdentityKind,
-    now: number,
-  ): void {
-    this.#db.run(
-      "INSERT INTO player_notices (id, player_id, action, kind, at) VALUES (?, ?, ?, ?, ?)",
-      [crypto.randomUUID(), player.subject, action, kind, now],
-    );
   }
 
   #owner(identity: Identity): string | null {

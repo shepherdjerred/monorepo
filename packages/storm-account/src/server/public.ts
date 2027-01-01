@@ -19,7 +19,12 @@ import {
   holderOf,
   type ConnectionOptions,
 } from "./connections.ts";
-import { accountRouter, connectedAccountRouter, isUnexpected } from "./rpc.ts";
+import {
+  accountRouter,
+  connectedAccountRouter,
+  forumAccountRouter,
+  isUnexpected,
+} from "./rpc.ts";
 
 export type PublicOptions = {
   queue: ChangeQueue;
@@ -42,6 +47,9 @@ const CONNECT_RESULTS = new Set([
   "expired",
   "wrong",
   "different",
+  "forum",
+  "forum-removal",
+  "forum-name",
 ]);
 const LOGIN_RESULTS = new Set(["expired", "cancelled", "failed", "busy"]);
 
@@ -151,7 +159,7 @@ export function publicApp(options: PublicOptions) {
     now,
     shellFor,
     sessionOf: async (c: Context) =>
-      connections.sessionOf(c, await connections.enabled()),
+      connections.sessionOf(c, await connections.switches()),
   };
   addLoginRoutes(app, { ...shared, loginKey });
   addCodeRoutes(app, { ...shared, codes, connections });
@@ -169,11 +177,16 @@ export function publicApp(options: PublicOptions) {
   app.all("/api/trpc/*", async (c) => {
     if (c.req.method === "POST" && c.req.header("Origin") !== origin)
       return c.text("Forbidden", 403);
-    const connected = await connections.enabled();
+    const switches = await connections.switches();
+    const session = connections.sessionOf(c, switches);
     return fetchRequestHandler({
       endpoint: "/api/trpc",
       req: c.req.raw,
-      router: connected ? connectedAccountRouter : accountRouter,
+      router: switches.forum
+        ? forumAccountRouter
+        : switches.connected
+          ? connectedAccountRouter
+          : accountRouter,
       onError: ({ error }) => {
         if (!isUnexpected(error)) return;
         report(error.cause);
@@ -183,13 +196,13 @@ export function publicApp(options: PublicOptions) {
         // Hono drops the header set above from a response it did not build.
         resHeaders.set("Cache-Control", "no-store");
         return {
-          playerId: queue.store.playerForSession(
-            connections.sessionOf(c, connected),
-            now(),
-          ),
+          playerId: queue.store.playerForSession(session, now()),
           queue,
           connections,
-          exchange: { cookies: holderOf(c), headers: resHeaders },
+          exchange: {
+            cookies: { ...holderOf(c), session },
+            headers: resHeaders,
+          },
         };
       },
     });
