@@ -202,6 +202,8 @@ describe("saving", () => {
     await button("Save").click();
     await expect.element(text("Saving…")).toBeVisible();
     await box("Global chat").click();
+    await expect.element(text("Not saved yet")).toBeVisible();
+    expect(leave()).toBe(false);
     answered.resolve(null);
     await expect.element(text("1 change not saved")).toBeVisible();
     await expect.element(box("Global chat")).toBeChecked();
