@@ -84,7 +84,7 @@ test("panels without data are left out", async () => {
   await expect.element(page.getByText("shop trades in 30 days")).toBeVisible();
   expect(region("Who holds them").query()).toBeNull();
   expect(region(/^Market/u).query()).toBeNull();
-  expect(page.getByText("chest shops opened in 2026").query()).toBeNull();
+  expect(page.getByText("chest shops opened since 2026").query()).toBeNull();
 });
 
 test("shops show prices and stock, and no buyer", async () => {
