@@ -1,4 +1,5 @@
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { CLIENT_PROJECT } from "#protocol/paths.ts";
 import { findSessionPids } from "./prism-process.ts";
 
@@ -41,15 +42,28 @@ function signalIgnoreGone(pid: number, signal: NodeJS.Signals): void {
 }
 
 export function gradleLaunchArgs(spec: LaunchSpec): string[] {
-  const privateDir = path.dirname(spec.bootstrapPath);
-  const gradleCacheDir = path.join(privateDir, "gradle-cache");
+  const project = path.join(spec.repoRoot, CLIENT_PROJECT);
+  // runClient holds Gradle's project-cache lock until the game exits. Reuse
+  // the cache across starts of one name while isolating concurrent clients
+  // and daemon instances that share a worktree.
+  const cacheKey = createHash("sha256")
+    .update(
+      JSON.stringify([path.dirname(spec.bootstrap.artifacts), spec.username]),
+    )
+    .digest("hex");
+  const gradleCacheDir = path.join(
+    project,
+    ".gradle",
+    "harness-client",
+    cacheKey,
+  );
   return [
     "mise",
     "exec",
     "--",
     "gradle",
     "-p",
-    path.join(spec.repoRoot, CLIENT_PROJECT),
+    project,
     "--project-cache-dir",
     gradleCacheDir,
     "runClient",

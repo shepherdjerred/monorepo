@@ -15,11 +15,8 @@ import {
   ClientStateSchema,
   type ClientSummary,
 } from "#protocol/client.ts";
-import {
-  ClientRefusedError,
-  isControlSocketPresent,
-} from "#protocol/client-socket.ts";
-import { clientRequest } from "./client-socket.ts";
+import { ClientRefusedError } from "#protocol/client-socket.ts";
+import { canProbeClientSocket, clientRequest } from "./client-socket.ts";
 import { DaemonError } from "./http.ts";
 import { AUTOMATED_CLIENT_OPTIONS_TXT, stageAndLaunchPrism } from "./prism.ts";
 import { stopPrism } from "./prism-process.ts";
@@ -33,19 +30,18 @@ import {
 } from "./client-session.ts";
 
 type Session = ManagedClientSession;
+type SandboxClientLaunch = {
+  name: string;
+  target: string;
+  game: { host: string; port: number };
+  sourceDirectory?: string;
+  readyTimeoutSeconds?: number | undefined;
+};
 
 const POLL_MS = 500;
 
 /** The mod's capture reply (Captures.java). */
 const CaptureResultSchema = z.object({ path: z.string() });
-
-async function isSocket(file: string): Promise<boolean> {
-  try {
-    return await isControlSocketPresent(file);
-  } catch {
-    return false;
-  }
-}
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -72,12 +68,7 @@ export class ClientManager {
   }
 
   /** Launches a client against a sandbox's game endpoint and waits until it is in the world. */
-  async start(request: {
-    name: string;
-    target: string;
-    game: { host: string; port: number };
-    sourceDirectory?: string;
-  }): Promise<ClientSummary> {
+  async start(request: SandboxClientLaunch): Promise<ClientSummary> {
     const { name, target, game } = request;
     const existing = this.sessions.get(name);
     if (
@@ -103,7 +94,7 @@ export class ClientManager {
     }
     this.starting.add(name);
     try {
-      return await this.launch(name, target, game, request.sourceDirectory);
+      return await this.launch(request);
     } finally {
       this.starting.delete(name);
     }
@@ -201,12 +192,13 @@ export class ClientManager {
     }
   }
 
-  private async launch(
-    name: string,
-    target: string,
-    game: { host: string; port: number },
+  private async launch({
+    name,
+    target,
+    game,
     sourceDirectory = this.options.repoRoot,
-  ): Promise<ClientSummary> {
+    readyTimeoutSeconds,
+  }: SandboxClientLaunch): Promise<ClientSummary> {
     const startedAt = new Date();
     // Socket paths are capped near 104 bytes on macOS, so the socket and
     // bootstrap live in a short private temp dir, not under ~/.toolkit.
@@ -268,7 +260,11 @@ export class ClientManager {
     void this.reapOnExit(session);
     this.options.log("client starting", { name, target, pid: child.pid });
     try {
-      await this.waitUntilJoined(session, logPath);
+      const readyTimeoutMs =
+        readyTimeoutSeconds === undefined
+          ? undefined
+          : readyTimeoutSeconds * 1000;
+      await this.waitUntilJoined(session, logPath, readyTimeoutMs);
       if (target === "live") {
         const state = ClientStateSchema.parse(
           await clientRequest(session.socket, "status"),
@@ -302,8 +298,8 @@ export class ClientManager {
   private async waitUntilJoined(
     session: Session,
     logPath: string,
+    timeoutMs = this.options.readyTimeoutMs ?? 300_000,
   ): Promise<void> {
-    const timeoutMs = this.options.readyTimeoutMs ?? 300_000;
     const deadline = Date.now() + timeoutMs;
     let lastError = "the control socket never appeared";
     while (Date.now() < deadline) {
@@ -316,7 +312,7 @@ export class ClientManager {
             : `${reason} (see ${logPath})`,
         );
       }
-      if (await isSocket(session.socket)) {
+      if (await canProbeClientSocket(session.socket)) {
         try {
           const state = ClientStateSchema.parse(
             await clientRequest(session.socket, "status"),

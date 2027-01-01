@@ -219,6 +219,10 @@ then speaks the client's newline-delimited JSON protocol for `status`, `look`,
 `command`, and `capture`. The harness never imports the-storm; it only starts
 the process.
 
+Sandbox client starts accept `--ready-timeout <seconds>` from 1 to 1800
+(default 300). Gradle reuses its project cache across launches of the same
+client name in the same worktree and daemon instance.
+
 |          | Citizens actor (`toolkit mc actor`)          | Real client (`toolkit mc client`)                             |
 | -------- | -------------------------------------------- | ------------------------------------------------------------- |
 | Is       | Server-side NPC driven through MCBridge      | A rendered game client that joins over the network            |

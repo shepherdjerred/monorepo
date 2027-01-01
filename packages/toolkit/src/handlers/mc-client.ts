@@ -39,6 +39,7 @@ const OPTIONS = {
   json: { type: "boolean", default: false },
   op: { type: "boolean", default: false },
   "game-mode": { type: "string" },
+  "ready-timeout": { type: "string" },
   ticks: { type: "string" },
   out: { type: "string" },
   all: { type: "boolean", default: false },
@@ -52,6 +53,7 @@ async function start(values: {
   name?: string | undefined;
   op: boolean;
   "game-mode"?: string | undefined;
+  "ready-timeout"?: string | undefined;
   json: boolean;
   account?: string | undefined;
   reason?: string | undefined;
@@ -71,7 +73,6 @@ async function start(values: {
     );
   if (target === LIVE_TARGET_ID && values.account !== undefined)
     await resolveCredentials(["MC_BRIDGE_TOKEN"]);
-  const gameMode = values["game-mode"]?.toUpperCase();
   await mcClientStartCommand(
     ClientStartRequestSchema.parse({
       target,
@@ -83,7 +84,11 @@ async function start(values: {
       ...(target === LIVE_TARGET_ID && values.account !== undefined
         ? { capture: true }
         : {}),
-      ...(gameMode === undefined ? {} : { gameMode }),
+      gameMode: values["game-mode"]?.toUpperCase(),
+      readyTimeoutSeconds:
+        values["ready-timeout"] === undefined
+          ? undefined
+          : Number(values["ready-timeout"]),
     }),
     values.json,
     {

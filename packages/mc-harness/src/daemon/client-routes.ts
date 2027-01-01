@@ -265,16 +265,15 @@ async function startSandboxClient(
 ): Promise<Response> {
   const records = await ctx.provider.list();
   const record = records.find((candidate) => candidate.id === start.target);
-  if (record === undefined) {
+  if (record === undefined)
     throw new DaemonError(`No sandbox ${start.target}`, 404);
-  }
-  if (record.status !== "ready") {
+  if (record.status !== "ready")
     throw new DaemonError(`Sandbox ${start.target} is ${record.status}`, 409);
-  }
   const summary = await ctx.clients.start({
     name: start.name,
     target: record.id,
     game: record.endpoints.game,
+    readyTimeoutSeconds: start.readyTimeoutSeconds,
     ...(record.sourceDirectory === undefined
       ? {}
       : { sourceDirectory: record.sourceDirectory }),

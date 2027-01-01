@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { exchangeClientSocket } from "#protocol/client-socket.ts";
+import {
+  exchangeClientSocket,
+  isControlSocketPresent,
+} from "#protocol/client-socket.ts";
 
 /**
  * The preview client's control socket: versioned newline-delimited JSON, one
@@ -8,6 +11,14 @@ import { exchangeClientSocket } from "#protocol/client-socket.ts";
  * connection early cancels them.
  */
 const DEFAULT_TIMEOUT_MS = 15_000;
+
+export async function canProbeClientSocket(file: string): Promise<boolean> {
+  try {
+    return await isControlSocketPresent(file);
+  } catch {
+    return false;
+  }
+}
 
 /** The client answered and refused the action (bad state or arguments). */
 export function clientRequest(
