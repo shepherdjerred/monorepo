@@ -80,7 +80,7 @@ import {
   type TsmcStaffReadSchema,
 } from "./tsmc-staff.ts";
 import type { TsmcStaffWriteSchema } from "./tsmc-snapshot.ts";
-import { trackerFollowups } from "./tracker-followups.ts";
+import { trackerFollowupQueue, trackerFollowups } from "./tracker-followups.ts";
 
 async function searchScope(
   db: PrismaClient,
@@ -243,6 +243,13 @@ export class SupportStore extends CaseWrites {
 
   trackerFollowups(input: Parameters<typeof trackerFollowups>[1]) {
     return trackerFollowups(this.db, input);
+  }
+
+  trackerFollowupQueue(
+    input: Parameters<typeof trackerFollowupQueue>[1],
+    reader: Parameters<typeof trackerFollowupQueue>[2],
+  ) {
+    return trackerFollowupQueue(this.db, input, reader);
   }
 
   async confirmedTrackerLink(id: string) {

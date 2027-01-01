@@ -1,13 +1,10 @@
-import { createConsoleTRPC } from "@shepherdjerred/console-server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { mapGitHubSupportEvent } from "./adapters/github.ts";
 import {
-  casePrincipal,
   hubScope,
   requireAdapter,
   requireDeliveryAdapter,
-  requireOperator,
   requireRequesterAdapter,
 } from "./access.ts";
 import {
@@ -47,29 +44,18 @@ import {
   scoutSourceChannel,
 } from "@shepherdjerred/ops-model/support/scout.ts";
 import { TsmcHistoryScopeSchema } from "@shepherdjerred/ops-model/support/tsmc.ts";
-import {
-  perform,
-  readTrackerIssueLifecycle,
-  type Context,
-} from "./router/context.ts";
+import { perform, type Context } from "./router/context.ts";
+import { supportProcedures } from "./router/procedures.ts";
 import { scoutAttachmentRouter } from "./router/scout-attachments.ts";
 import { scoutNotificationRouter } from "./router/scout-notifications.ts";
+import { trackerProcedures } from "./router/tracker.ts";
 import { isTsmcSystemReporter } from "./store/tsmc-cases.ts";
-import { TrackerFollowupsSchema } from "./store/tracker-followups.ts";
 import { TsmcNativeIntakeSchema } from "./store/tsmc-native-intake.ts";
 import { requireTsmcStaff, TsmcStaffReadSchema } from "./store/tsmc-staff.ts";
 import { TsmcStaffWriteSchema } from "./store/tsmc-snapshot.ts";
 
-const { router, publicProcedure } = createConsoleTRPC<Context>();
-
-const caseProcedure = publicProcedure.use(({ ctx, type, next }) => {
-  const actor = casePrincipal(ctx.identity, ctx.request, type === "mutation");
-  return next({ ctx: { actor } });
-});
-const operatorProcedure = caseProcedure.use(({ ctx, next }) => {
-  requireOperator(ctx.actor);
-  return next();
-});
+const { router, publicProcedure, caseProcedure, operatorProcedure } =
+  supportProcedures;
 
 async function requireRepliesEnabled(ctx: Context): Promise<void> {
   if (!(await ctx.repliesEnabled())) {
@@ -297,14 +283,7 @@ export const appRouter = router({
   get: caseProcedure
     .input(CaseRefSchema)
     .query(({ ctx, input }) => perform(() => ctx.store.get(ctx.actor, input))),
-  trackerFollowups: operatorProcedure
-    .input(TrackerFollowupsSchema)
-    .query(({ ctx, input }) =>
-      perform(() => ctx.store.trackerFollowups(input)),
-    ),
-  trackerIssueLifecycle: operatorProcedure
-    .input(CaseRefSchema)
-    .query(({ ctx, input }) => readTrackerIssueLifecycle(ctx, input.id)),
+  ...trackerProcedures,
   counts: caseProcedure.query(({ ctx }) =>
     perform(() => ctx.store.counts(ctx.actor)),
   ),

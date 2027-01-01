@@ -231,6 +231,13 @@ test("restricts Tracker follow-ups to operators", async () => {
     bearer: agentToken,
   });
   expect(agentLifecycle.status).toBe(403);
+  const queue = `trackerFollowupQueue?${new URLSearchParams({ input: "{}" })}`;
+  const [agentQueue, adapterQueue] = await Promise.all([
+    rpc(queue, { bearer: agentToken }),
+    rpc(queue, { bearer: mediaToken }),
+  ]);
+  expect(agentQueue.status).toBe(403);
+  expect(adapterQueue.status).toBe(401);
 });
 
 test("requires a same-origin operator mutation", async () => {

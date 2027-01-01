@@ -9,6 +9,7 @@ import {
   GraduationCapIcon,
   InboxIcon,
   ListIcon,
+  ListChecksIcon,
   Music2Icon,
   PackageIcon,
   SearchIcon,
@@ -57,6 +58,7 @@ export const VIEW_IDS = [
   ...STATES,
   "all",
   ...QueueFilterSchema.options,
+  "tracker-followups",
 ] as const;
 export type InboxView = (typeof VIEW_IDS)[number];
 
@@ -69,6 +71,10 @@ export const VIEWS = {
   drafts: { label: "Drafts to review", icon: BotIcon },
   overdue: { label: "Overdue", icon: BellIcon },
   "delivery-problems": { label: "Delivery problems", icon: CircleAlertIcon },
+  "tracker-followups": {
+    label: "Tracker follow-ups",
+    icon: ListChecksIcon,
+  },
 } as const;
 
 export const InboxSearchSchema = z.object({
