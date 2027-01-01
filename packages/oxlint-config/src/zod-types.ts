@@ -20,15 +20,11 @@ function needsZodTypeCheck(content: string): boolean {
   );
 }
 
-const DEFAULT_IGNORED_SEGMENTS = new Set([
-  "node_modules",
-  "dist",
-  "build",
-  ".astro",
-  ".cache",
-  "generated",
-  "architecture-fixtures",
-]);
+const DEFAULT_IGNORED_SEGMENTS = new Set(
+  "node_modules dist build .astro .cache generated architecture-fixtures".split(
+    " ",
+  ),
+);
 
 function isIgnoredPath(relPath: string): boolean {
   const segments = relPath.split("/");
@@ -106,29 +102,10 @@ function collectCandidateFiles(
   return [...new Set(candidates)];
 }
 
-const RUNTIME_CONSTRAINT_TYPE_MARKERS = [
-  "$strict",
-  "ZodISODateTime",
-  "ZodISODate",
-  "ZodISOTime",
-  "ZodISODuration",
-  "ZodUUID",
-  "ZodEmail",
-  "ZodURL",
-  "ZodIPv4",
-  "ZodIPv6",
-  "ZodCIDRv4",
-  "ZodCIDRv6",
-  "ZodBase64",
-  "ZodJWT",
-  "ZodE164",
-  "ZodCUID",
-  "ZodCUID2",
-  "ZodULID",
-  "ZodNanoID",
-  "ZodPipe",
-  "ZodTransform",
-];
+const RUNTIME_CONSTRAINT_TYPE_MARKERS =
+  "$strict ZodISODateTime ZodISODate ZodISOTime ZodISODuration ZodUUID ZodEmail ZodURL ZodIPv4 ZodIPv6 ZodCIDRv4 ZodCIDRv6 ZodBase64 ZodJWT ZodE164 ZodCUID ZodCUID2 ZodULID ZodNanoID ZodPipe ZodTransform".split(
+    " ",
+  );
 
 const RUNTIME_CONSTRAINT_CALL_PATTERN =
   /\.(?:refine|superRefine|check|min|max|length|regex|nonempty|int|positive|nonnegative|negative|nonpositive|finite|multipleOf|startsWith|endsWith|includes|trim|toLowerCase|toUpperCase|strict|strictObject|transform|pipe|email|url|uuid|datetime|date|time|duration|ip|cidr|base64|jwt|e164|cuid|cuid2|ulid|nanoid)\s*\(/;

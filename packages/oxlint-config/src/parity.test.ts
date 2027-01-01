@@ -536,4 +536,43 @@ describe("Ratcheted probation lint gates", () => {
     );
     expect([okTsx.exitCode, okTest.exitCode]).toEqual([0, 0]);
   });
+
+  it("registers custom-rules/no-zod-as-cast and custom-rules/max-effective-params for probation enforcement", async () => {
+    const base = recommended({ typeAware: false }).rules;
+    expect(base?.["custom-rules/no-zod-as-cast"]).toBeUndefined();
+    expect(base?.["custom-rules/max-effective-params"]).toBeUndefined();
+    const zodRule = {
+      "custom-rules/no-zod-as-cast": "error" as const,
+      "custom-rules/no-type-assertions": "off" as const,
+    };
+    const badZod = await runRecommendedOxlint(
+      "src/server/cast.ts",
+      'import { z } from "zod";\nconst S = z.object({ id: z.string() });\nexport const A = z.custom<string>();\nexport const load = (raw: unknown) => raw as z.infer<typeof S>;\n',
+      zodRule,
+    );
+    expect(badZod.exitCode).not.toBe(0);
+    expect(badZod.output).toContain("custom-rules(no-zod-as-cast)");
+    const okZod = await runRecommendedOxlint(
+      "src/server/checked.ts",
+      'import { z } from "zod";\nexport const Fn = z.custom<() => void>((v) => typeof v === "function");\n',
+      zodRule,
+    );
+    expect(okZod.exitCode).toBe(0);
+    const paramsRule = {
+      "custom-rules/max-effective-params": "error" as const,
+    };
+    const badParams = await runRecommendedOxlint(
+      "src/server/params.ts",
+      "export function f({ a, b, c, d, e, g }: Record<string, number>): number { return a + b + c + d + e + g; }\n",
+      paramsRule,
+    );
+    expect(badParams.exitCode).not.toBe(0);
+    expect(badParams.output).toContain("custom-rules(max-effective-params)");
+    const okParams = await runRecommendedOxlint(
+      "src/server/params-ok.ts",
+      "export function f({ a, b, c, d, e }: Record<string, number>): number { return a + b + c + d + e; }\n",
+      paramsRule,
+    );
+    expect(okParams.exitCode).toBe(0);
+  });
 });
