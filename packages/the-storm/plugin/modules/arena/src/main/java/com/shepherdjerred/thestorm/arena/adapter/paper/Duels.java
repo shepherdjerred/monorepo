@@ -63,30 +63,12 @@ final class Duels {
     return running() && court.contains(location);
   }
 
-  boolean floorAt(Location location) {
-    return court.contains(location);
-  }
-
-  boolean equipped(UUID id) {
-    var game = match;
-    return fighting(id)
-        || (game != null
-            && game.phase() == Phase.COUNTDOWN
-            && game.contains(id)
-            && players.life(id) > 0
-            && players.inside(id));
+  DuelCourt site() {
+    return court;
   }
 
   boolean entering(UUID id, Location destination) {
     return players.entering(id, destination);
-  }
-
-  boolean viewingArea(Location location) {
-    return court.viewingArea(location);
-  }
-
-  Location spectatorSeat() {
-    return court.spectatorSeat();
   }
 
   boolean canHit(UUID attacker, UUID victim) {
@@ -282,15 +264,6 @@ final class Duels {
     shots.tick(this);
     for (var id : java.util.Set.copyOf(respawns.keySet())) respawn(game, id);
     players.updateHud(game, deadline, respawns);
-  }
-
-  void leave(Player player) {
-    if (!enrolled(player.getUniqueId())) {
-      Texts.error(player, ArenaCopy.commandNotInArena());
-      return;
-    }
-    withdraw(player.getUniqueId());
-    Texts.info(player, ArenaCopy.duelLeft());
   }
 
   void withdraw(UUID id) {

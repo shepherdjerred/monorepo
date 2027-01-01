@@ -7,11 +7,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.mojang.brigadier.CommandDispatcher;
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
 import com.shepherdjerred.thestorm.arena.domain.kit.ClassBook;
 import com.shepherdjerred.thestorm.core.players.Friends;
-import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -28,6 +26,7 @@ final class ArenaCommandsFriendJoinTest {
 
   private final PaperContext context = mock(PaperContext.class);
   private final Arenas arenas = mock(Arenas.class);
+  private final ArenaAdmissions admissions = mock(ArenaAdmissions.class);
   private final Friends friends = mock(Friends.class);
   private final ArenaCommands commands =
       new ArenaCommands(context, arenas, mock(ClassBook.class), mock(LeaderboardStore.class));
@@ -47,7 +46,7 @@ final class ArenaCommandsFriendJoinTest {
 
     dispatch(player, "arena join");
 
-    verify(arenas).join(player, rustworks);
+    verify(admissions).join(player, rustworks);
     verify(player).sendMessage(any(Component.class));
   }
 
@@ -59,7 +58,7 @@ final class ArenaCommandsFriendJoinTest {
 
     dispatch(player, "arena j");
 
-    verify(arenas).join(player, rustworks);
+    verify(admissions).join(player, rustworks);
   }
 
   @Test
@@ -71,7 +70,7 @@ final class ArenaCommandsFriendJoinTest {
 
     dispatch(player, "arena join colosseum");
 
-    verify(arenas).join(player, colosseum);
+    verify(admissions).join(player, colosseum);
   }
 
   @Test
@@ -82,7 +81,7 @@ final class ArenaCommandsFriendJoinTest {
 
     dispatch(player, "arena join");
 
-    verify(arenas).join(player, colosseum);
+    verify(admissions).join(player, colosseum);
   }
 
   @Test
@@ -92,7 +91,7 @@ final class ArenaCommandsFriendJoinTest {
 
     dispatch(player, "arena join");
 
-    verify(arenas).join(player, colosseum);
+    verify(admissions).join(player, colosseum);
     assertThat(commands.tree().getName()).isEqualTo("arena");
   }
 
@@ -106,16 +105,13 @@ final class ArenaCommandsFriendJoinTest {
 
     dispatch(player, "arena join");
 
-    verify(arenas).join(player, rustworks);
-    verify(arenas, never()).join(player, fighting);
+    verify(admissions).join(player, rustworks);
+    verify(admissions, never()).join(player, fighting);
   }
 
   private void dispatch(Player player, String input) throws Exception {
-    var dispatcher = new CommandDispatcher<CommandSourceStack>();
-    dispatcher.getRoot().addChild(commands.tree());
-    var source = mock(CommandSourceStack.class);
-    when(source.getSender()).thenReturn(player);
-    dispatcher.execute(input, source);
+    when(arenas.admissions()).thenReturn(admissions);
+    ArenaCommandsAliasTest.dispatch(commands, player, input);
   }
 
   private static Player player() {

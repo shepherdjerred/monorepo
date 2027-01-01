@@ -168,11 +168,11 @@ final class DuelMenu implements InventoryHolder {
     }
     var game = current.orElseThrow();
     var title = DuelLobby.title(id);
-    if (lobby.watchable(owner, court)) {
+    if (lobby.spectators().watchable(owner, court)) {
       button(
           slot,
           icon(Material.SPYGLASS, AQUA, title, dimensions, ArenaCopy.duelMenuWatch()),
-          _ -> lobby.spectate(owner, id));
+          _ -> lobby.spectators().spectate(owner, id));
       return;
     }
     if (game.phase() != Duel.Phase.LOBBY || !DuelLobby.visible(game, owner)) {

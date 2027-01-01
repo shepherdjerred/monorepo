@@ -21,7 +21,7 @@ public final class Arenas implements ArenaPresence {
   private final Map<String, ArenaRunner> runners;
   private final Snapshots snapshots;
   private final PublicGameDirectory publicGames;
-  private final SealedWorlds sealed;
+  private final ArenaAdmissions admissions;
   private Optional<DuelMatches> duels = Optional.empty();
   private boolean ready;
   private boolean startupFailed;
@@ -44,7 +44,7 @@ public final class Arenas implements ArenaPresence {
     this.runners = byId;
     this.snapshots = snapshots;
     this.publicGames = publicGames;
-    this.sealed = sealed;
+    admissions = new ArenaAdmissions(this, sealed, () -> startupFailed);
   }
 
   @Override
@@ -63,7 +63,7 @@ public final class Arenas implements ArenaPresence {
     duels = Optional.of(matches);
   }
 
-  private Optional<Duels> duelFor(UUID player) {
+  Optional<Duels> duelFor(UUID player) {
     return duels.flatMap(matches -> matches.forPlayer(player));
   }
 
@@ -82,31 +82,6 @@ public final class Arenas implements ArenaPresence {
     return duelFor(player).filter(match -> match.allies(player, other)).isPresent();
   }
 
-  Optional<String> duelRefusal(Player player) {
-    var id = player.getUniqueId();
-    if (watcher(id).isPresent()) return Optional.of(ArenaCopy.duelSpectatorLocked());
-    if (!isReady()) {
-      return Optional.of(
-          startupFailed ? ArenaCopy.admitStartupFailed() : ArenaCopy.admitStartingUp());
-    }
-    if (sealed.isSealed(player.getWorld())) return Optional.of(ArenaCopy.admitSealedWorld());
-    var other = of(id);
-    if (other.isPresent())
-      return Optional.of(ArenaCopy.admitAlreadyInOther(other.orElseThrow().id()));
-    return snapshots
-        .refusal(id)
-        .map(reason ->
-            switch (reason) {
-              case NOT_LOADED -> ArenaCopy.admitStartingUp();
-              case CLEANUP_PENDING -> ArenaCopy.duelSaving();
-              case CLEANUP_STALLED -> ArenaCopy.admitCleanupStalled();
-              case RESTORE_PENDING -> {
-                snapshots.recoverWhileOnline(player);
-                yield ArenaCopy.admitRestorePending();
-              }
-            });
-  }
-
   boolean dueling(UUID player) {
     return duels.isPresent() && duels.orElseThrow().active(player);
   }
@@ -118,7 +93,8 @@ public final class Arenas implements ArenaPresence {
     }
     return duelFor(player.getUniqueId())
         .map(d -> {
-          d.leave(player);
+          d.withdraw(player.getUniqueId());
+          Texts.info(player, ArenaCopy.duelLeft());
           return true;
         })
         .orElse(false);
@@ -178,12 +154,16 @@ public final class Arenas implements ArenaPresence {
     return runner.member(player).filter(Member.Pending.class::isInstance).isPresent();
   }
 
+  Collection<String> ids() {
+    return List.copyOf(runners.keySet());
+  }
+
   Collection<ArenaRunner> all() {
     return List.copyOf(runners.values());
   }
 
-  Collection<String> ids() {
-    return List.copyOf(runners.keySet());
+  ArenaAdmissions admissions() {
+    return admissions;
   }
 
   void ready() {
@@ -254,85 +234,8 @@ public final class Arenas implements ArenaPresence {
     runners.values().forEach(runner -> runner.counter().forget(player));
   }
 
-  /** {@code player} asks to play in {@code runner}'s arena. */
-  void join(Player player, ArenaRunner runner) {
-    if (admit(player, () -> join(player, runner))) {
-      runner
-          .handle(new GameEvent.Join(player.getUniqueId(), player.getName()))
-          .ifPresent(error -> Texts.error(player, error));
-    }
-  }
-
-  void joinDebug(Player player, ArenaRunner runner, int round) {
-    if (!admit(player, () -> joinDebug(player, runner, round))) return;
-    if (!(runner instanceof SurvivalRunner survival) || !survival.game().debugStart(round)) {
-      Texts.error(player, ArenaCopy.adminDebugJoinRequirements());
-      return;
-    }
-    runner
-        .handle(new GameEvent.Join(player.getUniqueId(), player.getName()))
-        .ifPresent(error -> Texts.error(player, error));
-  }
-
-  /** {@code player} asks to watch {@code runner}'s arena. */
-  void spectate(Player player, ArenaRunner runner) {
-    if (admit(player, () -> spectate(player, runner))) {
-      runner
-          .handle(new GameEvent.Spectate(player.getUniqueId(), player.getName()))
-          .ifPresent(error -> Texts.error(player, error));
-    }
-  }
-
   Optional<ArenaRunner> watchingMobArena(UUID id) {
     return of(id)
         .filter(runner -> runner.member(id).filter(Member.Watcher.class::isInstance).isPresent());
-  }
-
-  /**
-   * Whether {@code player} may join or watch an arena now. While their last restore is still being
-   * confirmed in saved player data, {@code retry} runs again once it is.
-   */
-  private boolean admit(Player player, Runnable retry) {
-    if (duelFor(player.getUniqueId()).isPresent()) {
-      Texts.error(player, ArenaCopy.duelLocked());
-      return false;
-    }
-    if (sealed.isSealed(player.getWorld())) {
-      Texts.error(player, ArenaCopy.admitSealedWorld());
-      return false;
-    }
-    if (!isReady()) {
-      Texts.error(
-          player, startupFailed ? ArenaCopy.admitStartupFailed() : ArenaCopy.admitStartingUp());
-      return false;
-    }
-    var current = arenaOf(player.getUniqueId());
-    if (current.isPresent()) {
-      Texts.error(player, ArenaCopy.admitAlreadyInOther(current.orElseThrow()));
-      return false;
-    }
-    var refusal = snapshots.refusal(player.getUniqueId());
-    if (refusal.isEmpty()) {
-      return true;
-    }
-    switch (refusal.orElseThrow()) {
-      case NOT_LOADED -> Texts.error(player, ArenaCopy.admitStartingUp());
-      case CLEANUP_PENDING -> {
-        snapshots.whenClean(
-            player.getUniqueId(),
-            () -> {
-              if (player.isOnline()) {
-                retry.run();
-              }
-            });
-        Texts.info(player, ArenaCopy.admitCleanupPending());
-      }
-      case CLEANUP_STALLED -> Texts.error(player, ArenaCopy.admitCleanupStalled());
-      case RESTORE_PENDING -> {
-        snapshots.recoverWhileOnline(player);
-        Texts.error(player, ArenaCopy.admitRestorePending());
-      }
-    }
-    return false;
   }
 }

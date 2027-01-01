@@ -297,6 +297,7 @@ public final class ArenaPaper {
           var lobby = new DuelLobby(context, duels, app.announcements());
           listeners.add(lobby);
           listeners.add(new DuelListener(duels, snapshots));
+          listeners.add(new DuelCombatListener(duels));
           module
               .lifecycle()
               .registerEventHandler(

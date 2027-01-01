@@ -22,7 +22,7 @@ final class DuelMatches {
   DuelMatches(PaperContext context, Arenas arenas, List<DuelCourt> courts, DuelGear gear) {
     this.context = context;
     this.arenas = arenas;
-    spectators = new DuelSpectators(arenas.snapshots());
+    spectators = new DuelSpectators(this);
     this.courts = List.copyOf(courts);
     matches = courts.stream().map(court -> new Duels(context, court, gear, this)).toList();
     // Validate every site before granting any PvP consent.
@@ -75,7 +75,7 @@ final class DuelMatches {
       Texts.error(player, ArenaCopy.duelLocked());
       return false;
     }
-    var refusal = arenas.duelRefusal(player);
+    var refusal = arenas.admissions().duelRefusal(player);
     if (refusal.isPresent()) {
       Texts.error(player, refusal.orElseThrow());
       return false;

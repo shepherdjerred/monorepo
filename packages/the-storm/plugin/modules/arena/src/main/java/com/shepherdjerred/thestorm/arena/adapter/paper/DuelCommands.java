@@ -39,7 +39,8 @@ final class DuelCommands {
       root.then(Commands.literal(site.id()).executes(player(p -> lobby.menu(p, site.id()))));
       status.then(Commands.literal(site.id()).executes(player(p -> lobby.status(p, site.id()))));
       spectate.then(
-          Commands.literal(site.id()).executes(player(p -> lobby.spectate(p, site.id()))));
+          Commands.literal(site.id())
+              .executes(player(p -> lobby.spectators().spectate(p, site.id()))));
     }
     commands.register(root.then(status).then(spectate).build());
   }

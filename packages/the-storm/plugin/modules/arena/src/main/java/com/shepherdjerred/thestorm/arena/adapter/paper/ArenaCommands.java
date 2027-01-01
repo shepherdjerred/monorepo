@@ -120,12 +120,14 @@ final class ArenaCommands {
                                         .byId(StringArgumentType.getString(command, "arena"))
                                         .ifPresentOrElse(
                                             runner ->
-                                                arenas.joinDebug(
-                                                    player,
-                                                    runner,
-                                                    com.mojang.brigadier.arguments
-                                                        .IntegerArgumentType.getInteger(
-                                                        command, "round")),
+                                                arenas
+                                                    .admissions()
+                                                    .joinDebug(
+                                                        player,
+                                                        runner,
+                                                        com.mojang.brigadier.arguments
+                                                            .IntegerArgumentType.getInteger(
+                                                            command, "round")),
                                             () ->
                                                 Texts.error(
                                                     player,
@@ -272,11 +274,11 @@ final class ArenaCommands {
   }
 
   private void join(Player player, ArenaRunner runner) {
-    arenas.join(player, runner);
+    arenas.admissions().join(player, runner);
   }
 
   private void spectate(Player player, ArenaRunner runner) {
-    arenas.spectate(player, runner);
+    arenas.admissions().spectate(player, runner);
   }
 
   private void leave(Player player) {

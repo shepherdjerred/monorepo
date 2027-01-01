@@ -69,34 +69,8 @@ final class DuelLobby implements Listener {
     return matches.all().stream().filter(duels -> duels.current().isEmpty()).toList();
   }
 
-  List<Duels> watchable(Player player) {
-    return matches.all().stream().filter(court -> watchable(player, court)).toList();
-  }
-
-  boolean watchable(Player player, Duels court) {
-    return player.hasPermission(ArenaPermissions.SPECTATE)
-        && court
-            .current()
-            .filter(game ->
-                (game.phase() == Duel.Phase.FIGHTING || game.phase() == Duel.Phase.COUNTDOWN)
-                    && (game.rules().visibility() == Duel.Visibility.PUBLIC
-                        || game.invited(player.getUniqueId())))
-            .isPresent();
-  }
-
-  void spectate(Player player, String id) {
-    var court = court(id);
-    if (!watchable(player, court)) {
-      Texts.error(player, ArenaCopy.duelSpectatorUnavailable());
-      return;
-    }
-    if (matches.forPlayer(player.getUniqueId()).isPresent()) {
-      Texts.error(player, ArenaCopy.duelLocked());
-      return;
-    }
-    if (court.admit(player)) {
-      matches.spectators().start(player, court, court.current().orElseThrow());
-    }
+  DuelSpectators spectators() {
+    return matches.spectators();
   }
 
   void host(Player player, DuelRules rules, String selection) {
@@ -265,7 +239,14 @@ final class DuelLobby implements Listener {
       Texts.info(player, ArenaCopy.duelLeft());
       return;
     }
-    court(home(player)).leave(player);
+    var id = player.getUniqueId();
+    var duel = matches.forPlayer(id);
+    if (duel.isEmpty()) {
+      Texts.error(player, ArenaCopy.commandNotInArena());
+      return;
+    }
+    duel.orElseThrow().withdraw(id);
+    Texts.info(player, ArenaCopy.duelLeft());
   }
 
   void departed(Duels duels, UUID id) {
