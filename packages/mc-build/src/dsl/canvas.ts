@@ -41,7 +41,7 @@ function connectKind(state: string | undefined): Connects | null {
     return null;
   }
   const { id } = parseBlockState(state);
-  if (id === "minecraft:iron_bars" || id.endsWith("_pane")) {
+  if (id.endsWith("_bars") || id.endsWith("_pane")) {
     return "pane";
   }
   if (id.endsWith("_fence")) {

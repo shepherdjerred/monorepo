@@ -81,7 +81,7 @@ export function isAir(raw: string): boolean {
 }
 
 const CONNECTION_KEYS = ["north", "south", "east", "west", "up"] as const;
-const CONNECTING_BLOCK = /(?:_pane|_fence|_wall|^minecraft:iron_bars)$/u;
+const CONNECTING_BLOCK = /(?:_pane|_fence|_wall|_bars)$/u;
 
 /**
  * Properties the server recomputes from neighbors after a paste: pane, bar,

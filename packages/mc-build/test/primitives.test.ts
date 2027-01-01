@@ -139,6 +139,15 @@ describe("roofs", () => {
     }
   });
 
+  test("joins copper bars to each other like iron bars", () => {
+    const { ctx, read } = freshContext();
+    ctx.set(0, 1, 0, "waxed_copper_bars");
+    ctx.set(1, 1, 0, "waxed_copper_bars");
+    const at = read();
+    expect(at(0, 1, 0)).toContain("east=true");
+    expect(at(1, 1, 0)).toContain("west=true");
+  });
+
   test("a dormer carves the roof and frames a window", () => {
     const { ctx, read } = freshContext();
     ctx.craft.hipRoof({ x: 0, z: 0, w: 9, d: 7, y: 4, stairs: "oak_stairs" });
