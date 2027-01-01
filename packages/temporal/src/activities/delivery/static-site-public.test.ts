@@ -2,7 +2,10 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { verifyPublicStaticEntrypoint } from "./static-site-public.ts";
+import {
+  publicUrls,
+  verifyPublicStaticEntrypoint,
+} from "./static-site-public.ts";
 
 let scratch: string;
 let expectedFile: string;
@@ -53,4 +56,22 @@ test("fails cancellation and cancels the public response stream", async () => {
     }),
   ).rejects.toThrow();
   expect(canceled).toBe(true);
+});
+
+test("only a file named index.html is addressed as its directory", () => {
+  const urls = publicUrls({
+    kind: "static-site",
+    archiveComponent: "site:example",
+    bucket: "example",
+    immutablePrefixes: [],
+    extraExcludes: [],
+    entrypoints: ["index.html", "app/index.html", "myindex.html", "404.html"],
+    verification: { url: "https://site.example.com/", expectedStatus: 200 },
+  });
+  expect(urls).toEqual([
+    "https://site.example.com/",
+    "https://site.example.com/app/",
+    "https://site.example.com/myindex.html",
+    "https://site.example.com/404.html",
+  ]);
 });

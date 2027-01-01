@@ -28,7 +28,16 @@ import type { StaticActivationReceipt } from "./static-site-effects.ts";
 import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { effectContext } from "#lib/delivery/model/effect-signal.ts";
 import { notifyIndexNow } from "./static-site-indexnow.ts";
-import { verifyPublicStaticEntrypoint } from "./static-site-public.ts";
+import {
+  entrypointPageFiles,
+  verifyPublicPageFiles,
+  type PageFile,
+} from "./static-site-page-files.ts";
+import {
+  publicFileUrl,
+  publicUrls,
+  verifyPublicStaticEntrypoint,
+} from "./static-site-public.ts";
 import { purgeCloudflareUrls } from "./static-site-purge.ts";
 import { restoreSelected } from "./static-site-restore.ts";
 import {
@@ -48,6 +57,8 @@ type OpenedArchive = {
   source: string;
   scratch: string;
   files: string[];
+  /** The scripts and stylesheets its entrypoint pages load. */
+  pageFiles: PageFile[];
   signal: AbortSignal;
 };
 
@@ -235,33 +246,20 @@ async function withArchiveOperation<T>(
     if (files.includes(MARKER))
       throw new Error("Static archives cannot contain the activation receipt");
     signal.throwIfAborted();
-    return await inspect({ source, scratch, files, signal });
+    const pageFiles = await entrypointPageFiles(pipeline, source);
+    return await inspect({ source, scratch, files, pageFiles, signal });
   } finally {
     await rm(scratch, { recursive: true });
   }
 }
 
-function publicUrls(pipeline: SitePolicy): string[] {
-  const base = new URL(pipeline.verification.url);
-  if (base.search || base.hash || base.username || base.password)
-    throw new Error("Static verification requires a canonical site URL");
-  return pipeline.entrypoints.map(
-    (entry) =>
-      new URL(
-        entry.endsWith("index.html")
-          ? entry.slice(0, -"index.html".length) || "./"
-          : entry,
-        base,
-      ).href,
-  );
-}
-
 async function purge(
   pipeline: SitePolicy,
-  { files: archiveFiles, signal }: OpenedArchive,
+  opened: OpenedArchive,
   io: StaticSiteIo,
   fence: () => Promise<void>,
 ): Promise<void> {
+  const { files: archiveFiles, pageFiles, signal } = opened;
   if (pipeline.cloudflareZoneId === undefined) {
     await fence();
     signal.throwIfAborted();
@@ -271,19 +269,13 @@ async function purge(
     (file) =>
       !pipeline.immutablePrefixes.some((prefix) => file.startsWith(prefix)),
   );
+  // A file requested before its upload leaves a saved 404 at the CDN, so the
+  // files the pages need are purged too, although their bytes never change.
   const files = [
     ...new Set([
       ...publicUrls(pipeline),
-      ...mutableFiles.map(
-        (file) =>
-          new URL(
-            file
-              .split("/")
-              .map((segment) => encodeURIComponent(segment))
-              .join("/"),
-            pipeline.verification.url,
-          ).href,
-      ),
+      ...pageFiles.map(({ url }) => url),
+      ...mutableFiles.map((file) => publicFileUrl(pipeline, file)),
       new URL(MARKER, pipeline.verification.url).href,
     ]),
   ];
@@ -341,7 +333,10 @@ async function activateOpened(
   });
 }
 
-/** Bucket receipt, bucket bytes, public entrypoint bytes and public receipt all name this deployment. */
+/**
+ * Bucket receipt, bucket bytes, public entrypoint bytes and public receipt all
+ * name this deployment, and the public entrypoints' scripts and styles load.
+ */
 async function verifyOpened(
   site: StaticSiteSelection,
   opened: OpenedArchive,
@@ -396,6 +391,12 @@ async function verifyOpened(
     !activationReceiptMatches(StaticActivationReceiptSchema.parse(raw), receipt)
   )
     throw new Error("Public site serves a different activation receipt");
+  await verifyPublicPageFiles({
+    bucket: pipeline.bucket,
+    files: opened.pageFiles,
+    fetch: io.fetch,
+    signal,
+  });
   return staticAcceptanceEvidence(receipt, pipeline.verification.url);
 }
 

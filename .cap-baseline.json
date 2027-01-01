@@ -1334,7 +1334,7 @@
     "packages/temporal/scripts/rehearse-bot-clone.ts": 421,
     "packages/temporal/src/activities/ci/code-review-github.ts": 465,
     "packages/temporal/src/activities/data-dragon/data-dragon.ts": 429,
-    "packages/temporal/src/activities/delivery/static-site.ts": 467,
+    "packages/temporal/src/activities/delivery/static-site.ts": 462,
     "packages/temporal/src/activities/discord-archive/discord-archive-io.ts": 474,
     "packages/temporal/src/activities/discord-archive/discord-archive-structure.ts": 404,
     "packages/temporal/src/activities/discord-archive/discord-archive.ts": 431,

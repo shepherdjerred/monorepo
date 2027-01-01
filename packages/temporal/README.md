@@ -668,6 +668,20 @@ thirteen independent sites and both Scout frontend stages use their exact
 registered environments. These buckets require immutable artifact publication
 and cannot fall back to a legacy writer; unknown or mismatched owners refuse.
 
+After an upload, the site step also checks that the entrypoint pages' own
+scripts and stylesheets load, and names the site, page and file when one does
+not. A failure never reverts the site: the uploaded release stays live. A page
+with a malformed address, or more than 200 such files, is refused before the
+upload, so the old site stays; Scout's backend is already on the new version by
+then. That refusal holds nothing. The step runs up to four times over about
+eight minutes, purging and checking again without another upload, and then the
+release fails. A failed release holds its site until Delivery releases it,
+normally within about ten minutes (D5), and is requested once more (D2). A
+second failure stops only that version; a newer one deploys as usual. Fix the
+page and release again, or restore the previous version with `toolkit deploy
+rollback`. If a correct site is refused, fix the check first, or revert it in an
+emergency.
+
 Static archives and Forum releases use a foreground maintenance command rather
 than an automatic recovery worker. Pause both the `delivery-dispatch` and
 `delivery-housekeeping` Schedules, wait for every
