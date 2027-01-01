@@ -52,6 +52,11 @@
 .lmUnit {
   display: none;
 }
+/* The kinds from older maps, under the switch for all of them. */
+.lmKinds {
+  margin-left: 20px;
+  border-top: 1px solid var(--storm-border-color-light);
+}
 .lmChevron {
   flex: none;
   margin-left: auto;

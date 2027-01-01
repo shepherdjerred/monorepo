@@ -4,6 +4,7 @@ import "@shepherdjerred/storm-theme/react.css";
 import { mountAppHeader } from "@shepherdjerred/storm-theme/chrome";
 import { keepMapSized } from "#src/engine/map-size.ts";
 import { startWithPhoneDetail } from "#src/engine/phone-detail.ts";
+import { startWithoutOlderMaps } from "#src/engine/older-maps.ts";
 import { mountApp } from "#src/mount-app.tsx";
 import { NextApp } from "#src/next/app.tsx";
 import "#src/styles/tokens.css";
@@ -29,6 +30,7 @@ pageElement('meta[name="viewport"]').setAttribute(
 );
 keepMapSized(pageElement("#map-container"));
 startWithPhoneDetail();
+startWithoutOlderMaps();
 const searchSlot = mountAppHeader(pageElement("#storm-theme-root"), new Date());
 
 mountApp((map) => <NextApp {...map} searchSlot={searchSlot} />);

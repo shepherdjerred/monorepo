@@ -25,7 +25,11 @@ import {
   type Findable,
   type Scope,
 } from "#src/next/find.ts";
-import { LayersList } from "#src/next/layers-panel.tsx";
+import {
+  FoundLayers,
+  LayersList,
+  layerWords,
+} from "#src/next/layers-panel.tsx";
 
 function onKeyboard(listener: () => void): () => void {
   const view = globalThis.visualViewport;
@@ -166,7 +170,7 @@ export function FindPage(props: FindPageProps): React.JSX.Element {
   const found = find(query, scope, props);
   const foundLayers =
     wanted !== "" && (scope === "all" || scope === "layers")
-      ? layers.filter(({ label }) => label.toLowerCase().includes(wanted))
+      ? layers.filter((layer) => layerWords(layer).includes(wanted))
       : [];
   const [first] = found;
 
@@ -264,7 +268,7 @@ export function FindPage(props: FindPageProps): React.JSX.Element {
             </ul>
             {foundLayers.length === 0 ? null : (
               <Section title="Layers">
-                <LayersList
+                <FoundLayers
                   layers={foundLayers}
                   onToggleLayer={props.onToggleLayer}
                   onGoTo={props.onOpenPlace}

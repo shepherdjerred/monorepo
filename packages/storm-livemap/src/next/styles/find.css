@@ -207,6 +207,9 @@
 .lmFind .lmUnit {
   display: inline;
 }
+.lmFind .lmTotal {
+  display: none;
+}
 .lmFind .lmChevron {
   position: absolute;
   right: calc(15px + var(--lm-right));
@@ -248,6 +251,10 @@
 .lmFind .lmLayerShown:checked::after {
   left: 21px;
   background: var(--storm-content-bg);
+}
+.lmFind .lmLayerShown:indeterminate::after {
+  left: 12px;
+  background: var(--storm-control-color);
 }
 .lmFind .lmLayerPlaces {
   max-height: none;

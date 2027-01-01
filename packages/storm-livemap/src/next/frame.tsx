@@ -10,7 +10,8 @@ import {
   type ReadPlayersIn,
 } from "#src/engine/use-world-players.ts";
 import { DisplaySettings } from "#src/next/display-panel.tsx";
-import { LayersList, PLAYER_SET_ID } from "#src/next/layers-panel.tsx";
+import { isSearchable } from "#src/next/find.ts";
+import { LayersList } from "#src/next/layers-panel.tsx";
 import { MapSearch } from "#src/next/map-search.tsx";
 import { About, DockPanel, PlayersList } from "#src/next/panels.tsx";
 import { Coordinates, StatusBanner, Toast } from "#src/next/status.tsx";
@@ -66,8 +67,8 @@ export function Frame({
         <MapSearch
           inputRef={searchRef}
           players={players}
-          markerSets={snapshot.markerSets.filter(
-            ({ id }) => id !== PLAYER_SET_ID,
+          markerSets={snapshot.markerSets.filter((layer) =>
+            isSearchable(layer),
           )}
           defaultY={activeMap?.startPos.y ?? 65}
           onSelect={actions.selectSearchResult}
