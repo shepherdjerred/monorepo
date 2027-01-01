@@ -3,12 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { Panel } from "@shepherdjerred/storm-theme/react";
+import { browser } from "#account/next/frame/browser.ts";
 import {
   HeaderAccount,
+  InGameBlock,
+  PagesBlock,
+  PlayerBlock,
   Sidebar,
-  SidebarBlock,
   SignedInBlock,
 } from "#account/next/frame/chrome-parts.tsx";
+import { SignIn } from "#account/next/frame/sign-in.tsx";
 import {
   ErrorState,
   LoadingState,
@@ -21,45 +25,7 @@ import { SaveBar } from "./save-bar.tsx";
 import { SettingRow } from "./setting-row.tsx";
 import { useDrafts, usePlayerSettings } from "./use-save.ts";
 
-const SIGN_IN_PROBLEMS: Readonly<Record<string, string>> = {
-  expired:
-    "That sign-in link has expired or was already used. Get a new one below.",
-};
-
-function InGameBlock() {
-  return (
-    <SidebarBlock title="In game">
-      <p className="stormSiteSidebarContent">
-        Type <code>/settings</code> to change these without leaving Minecraft.
-      </p>
-    </SidebarBlock>
-  );
-}
-
-function SignIn() {
-  const problem = new URLSearchParams(location.search).get("login") ?? "";
-  return (
-    <>
-      <PageTitle title="Player settings">
-        <p>Sign in to change your settings on The Storm.</p>
-      </PageTitle>
-      {SIGN_IN_PROBLEMS[problem] === undefined ? null : (
-        <Panel>
-          <p role="alert">{SIGN_IN_PROBLEMS[problem]}</p>
-        </Panel>
-      )}
-      <Panel title="Sign in from Minecraft">
-        <p>
-          Join The Storm, type <code>/settings web</code>, and open the link it
-          gives you.
-        </p>
-      </Panel>
-      <Sidebar>
-        <InGameBlock />
-      </Sidebar>
-    </>
-  );
-}
+const TITLE = "Player settings";
 
 /** The header's Search link leads here, from this page or another. */
 function focusFromLink(field: HTMLInputElement) {
@@ -114,7 +80,7 @@ function SettingsList({
   return (
     <>
       <PageTitle
-        title="Player settings"
+        title={TITLE}
         action={<SearchField value={search} onChange={setSearch} />}
       >
         <p>
@@ -174,7 +140,8 @@ function SettingsList({
         />
       </form>
       <Sidebar>
-        <SignedInBlock session={session} />
+        <PlayerBlock session={session} />
+        <PagesBlock />
         {categories.length === 0 ? null : (
           <CategoryList categories={categories} />
         )}
@@ -187,11 +154,12 @@ function SettingsList({
 function NotSynced({ session }: { readonly session: Session }) {
   return (
     <>
-      <PageTitle title="Player settings">
+      <PageTitle title={TITLE}>
         <p>Join The Storm once to see your settings here.</p>
       </PageTitle>
       <Sidebar>
-        <SignedInBlock session={session} />
+        <PlayerBlock session={session} />
+        <PagesBlock />
       </Sidebar>
     </>
   );
@@ -203,7 +171,7 @@ function PlayerSettings({ session }: { readonly session: Session }) {
     query.error?.data?.code === "UNAUTHORIZED" ||
     save.error?.data?.code === "UNAUTHORIZED"
   )
-    return <SignIn />;
+    return <SignIn title={TITLE} />;
   return (
     <>
       <HeaderAccount name={session.playerName ?? "Signed in"} />
@@ -237,6 +205,46 @@ function PlayerSettings({ session }: { readonly session: Session }) {
   );
 }
 
+/** Signed out, or signed in with a Discord user that has no player. */
+function NoPlayer() {
+  const trpc = useTRPC();
+  const query = useQuery(trpc.connections.list.queryOptions());
+  return (
+    <LoadingBlock
+      values={{ account: Loaded.fromQuery(query) }}
+      fallback={<LoadingState>Checking who you are…</LoadingState>}
+      renderError={() => (
+        <ErrorState onRetry={() => void query.refetch()}>
+          The page didn&apos;t load.
+        </ErrorState>
+      )}
+    >
+      {({ account }) =>
+        account.signedIn ? (
+          <>
+            <HeaderAccount name="Signed in" />
+            <PageTitle title={TITLE}>
+              <p>
+                <a href="/accounts">Connect your Minecraft player</a> to change
+                your settings here.
+              </p>
+            </PageTitle>
+            <Sidebar>
+              <SignedInBlock
+                name="No player yet"
+                detail="Signed in with Discord"
+              />
+              <PagesBlock />
+            </Sidebar>
+          </>
+        ) : (
+          <SignIn title={TITLE} ended={account.ended} />
+        )
+      }
+    </LoadingBlock>
+  );
+}
+
 export function SettingsPage() {
   const trpc = useTRPC();
   const query = useQuery(
@@ -254,7 +262,11 @@ export function SettingsPage() {
     >
       {({ session }) =>
         session === null ? (
-          <SignIn />
+          browser.ways() === null ? (
+            <SignIn title={TITLE} />
+          ) : (
+            <NoPlayer />
+          )
         ) : (
           <PlayerSettings key={session.playerId} session={session} />
         )

@@ -15,6 +15,7 @@ import {
 import {
   requireElement,
   startAccountPage,
+  takeResult,
 } from "#account/next/frame/start-page.ts";
 import { AccountSite } from "#account/next/site.tsx";
 import paletteCss from "#account/next/styles/palette.css?raw";
@@ -89,9 +90,12 @@ export async function openPage(
   options: {
     readonly mode?: "light" | "dark";
     readonly answers?: Answers;
+    /** The ways to sign in the server offers, while connected accounts are on. */
+    readonly connections?: "minecraft" | "minecraft discord";
   } = {},
 ) {
-  const { mode = "light", answers = {} } = options;
+  const { mode = "light", answers = {}, connections } = options;
+  delete document.documentElement.dataset["connections"];
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
     Promise.resolve(
       answer(
@@ -107,8 +111,12 @@ export async function openPage(
     palette: fillPalette(paletteCss, SUMMER),
     mode,
   });
+  if (connections !== undefined)
+    document.documentElement.dataset["connections"] = connections;
   startAccountPage();
-  await render(<AccountSite />, { container: requireElement("#root") });
+  await render(<AccountSite result={takeResult()} />, {
+    container: requireElement("#root"),
+  });
 }
 
 afterEach(() => {
