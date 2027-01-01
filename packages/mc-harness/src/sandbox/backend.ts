@@ -103,4 +103,11 @@ export class SandboxProviders implements SandboxBackend {
   async logs(record: SandboxRecord, tail: number): Promise<string[]> {
     return this.provider(record.provider).logs(record, tail);
   }
+
+  async sendConsole(record: SandboxRecord, command: string): Promise<void> {
+    const provider = this.provider(record.provider);
+    if (provider.sendConsole === undefined)
+      throw new Error("This sandbox provider does not expose a console pipe");
+    await provider.sendConsole(record, command);
+  }
 }

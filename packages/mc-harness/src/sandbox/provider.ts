@@ -21,7 +21,23 @@ export type SandboxProvider = {
   /** Removes expired, non-kept sandboxes; returns their ids. */
   reap: (now: Date) => Promise<string[]>;
   logs: (record: SandboxRecord, tail: number) => Promise<string[]>;
+  sendConsole?: (record: SandboxRecord, command: string) => Promise<void>;
 };
+
+export const SANDBOX_CONSOLE_PIPE = "/tmp/mc-harness-console";
+
+export function sandboxConsoleArgs(command: string): string[] {
+  return [
+    "timeout",
+    "10",
+    "sh",
+    "-c",
+    String.raw`test -p "$1" || { echo "Sandbox console pipe is missing; recreate the sandbox" >&2; exit 1; }; printf "%s\n" "$2" > "$1"`,
+    "sandbox-console",
+    SANDBOX_CONSOLE_PIPE,
+    command,
+  ];
+}
 
 /**
  * What the daemon drives: every provider at once, routed per sandbox. It

@@ -1,5 +1,23 @@
 import { paper } from "#src/pins.ts";
 import { paperJarName } from "#sandbox/artifacts.ts";
+import { SANDBOX_CONSOLE_PIPE } from "#sandbox/provider.ts";
+
+export type SandboxSecrets = { bridgeToken: string; rconPassword: string };
+
+export function bridgeAndRconEnv(
+  secrets: SandboxSecrets,
+  bridgePort: number,
+): Record<string, string> {
+  return {
+    CREATE_CONSOLE_IN_PIPE: "true",
+    CONSOLE_IN_NAMED_PIPE: SANDBOX_CONSOLE_PIPE,
+    ENABLE_RCON: "true",
+    RCON_PASSWORD: secrets.rconPassword,
+    MC_BRIDGE_TOKEN: secrets.bridgeToken,
+    MC_BRIDGE_PORT: bridgePort.toString(),
+    MC_BRIDGE_BIND: "0.0.0.0",
+  };
+}
 
 /**
  * Where the itzg image gets the Paper jar.

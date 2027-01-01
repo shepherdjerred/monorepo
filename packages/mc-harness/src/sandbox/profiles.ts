@@ -18,7 +18,11 @@ import type {
   SandboxSummary,
 } from "#protocol/ipc.ts";
 import { BRIDGE_BUILD_COMMAND, BRIDGE_JAR } from "#protocol/paths.ts";
-import { basePaperEnv } from "#sandbox/paper-env.ts";
+import {
+  basePaperEnv,
+  bridgeAndRconEnv,
+  type SandboxSecrets as Secrets,
+} from "#sandbox/paper-env.ts";
 import {
   STORM_BUILD_COMMAND,
   STORM_DEV_WITH_CREATIVE,
@@ -127,24 +131,12 @@ export function pluginMountTargets(profile: ResolvedProfile): string[] {
   return profile.staged.map((entry) => entry.target);
 }
 
-type Secrets = { bridgeToken: string; rconPassword: string };
-
 const bridgeJar: StagedEntry = {
   kind: "repo-file",
   source: BRIDGE_JAR,
   target: "MCBridge.jar",
   build: BRIDGE_BUILD_COMMAND,
 };
-
-function bridgeAndRconEnv(secrets: Secrets): Record<string, string> {
-  return {
-    ENABLE_RCON: "true",
-    RCON_PASSWORD: secrets.rconPassword,
-    MC_BRIDGE_TOKEN: secrets.bridgeToken,
-    MC_BRIDGE_PORT: BRIDGE_PORT.toString(),
-    MC_BRIDGE_BIND: "0.0.0.0",
-  };
-}
 
 function serverEnv(
   world: SandboxCreateRequest["world"],
@@ -156,7 +148,7 @@ function serverEnv(
       ? { LEVEL_TYPE: "minecraft:normal", VIEW_DISTANCE: "12", MEMORY: "3G" }
       : {}),
     ...(world === "void" ? { GENERATOR_SETTINGS: VOID_GENERATOR } : {}),
-    ...bridgeAndRconEnv(secrets),
+    ...bridgeAndRconEnv(secrets, BRIDGE_PORT),
   };
   if (world === "real-map") {
     delete env["GENERATOR_SETTINGS"];
@@ -302,7 +294,7 @@ function stormImageProfile(
       FLAGS_URL: "http://127.0.0.1:9",
       FLAGS_DEPLOYMENT: "minecraft/tsmc",
       FLAGS_TRANSPORT: "trpc",
-      ...bridgeAndRconEnv(secrets),
+      ...bridgeAndRconEnv(secrets, BRIDGE_PORT),
     },
     plugins: [],
     pluginMount: "files",

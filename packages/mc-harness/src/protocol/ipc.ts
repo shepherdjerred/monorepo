@@ -11,6 +11,22 @@ import type { BlockPos } from "./bridge.ts";
 
 export const ErrorResponseSchema = z.strictObject({ error: z.string() });
 
+export const ConsoleCommandRequestSchema = z.strictObject({
+  command: z
+    .string()
+    .refine(
+      (line) =>
+        !["\r", "\n", "\0"].some((character) => line.includes(character)),
+      "Command must be a single line",
+    )
+    .trim()
+    .transform((line) => line.replace(/^\//u, ""))
+    .pipe(z.string().min(1)),
+});
+export const ConsoleCommandResponseSchema = z.strictObject({
+  queued: z.literal(true),
+});
+
 export const DaemonStateSchema = z.strictObject({
   pid: z.number().int(),
   startedAt: z.string(),

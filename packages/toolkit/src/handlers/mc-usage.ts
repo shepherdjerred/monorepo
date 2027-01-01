@@ -3,6 +3,26 @@ import { FILES_USAGE } from "./mc-files.ts";
 import { LIVE_USAGE } from "./mc-live.ts";
 import { EVIDENCE_USAGE } from "./mc-evidence.ts";
 
+export function failMcArgs(message: string): never {
+  console.error(`Error: ${message}`);
+  console.error(MC_USAGE);
+  process.exit(1);
+}
+
+export function intOption(
+  raw: unknown,
+  name: string,
+  fallback: number,
+): number {
+  if (raw === undefined) {
+    return fallback;
+  }
+  if (typeof raw !== "string" || !/^\d+$/u.test(raw)) {
+    failMcArgs(`${name} must be a non-negative integer`);
+  }
+  return Number(raw);
+}
+
 export const MC_USAGE = `
 toolkit mc — drive Minecraft sandboxes through the mc-harness daemon
 
@@ -23,6 +43,7 @@ Target commands (--target <sandbox-id> | live; defaults to the only running sand
 never to live):
   toolkit mc info                        Versions, worlds, plugins, capabilities
   toolkit mc cmd <command…>              Console command with captured output
+  toolkit mc cmd --console-log <command…>  Send to a disposable sandbox console; replies appear in mc logs
   toolkit mc we --world <w> [--pos1 x,y,z] [--pos2 x,y,z] [--at x,y,z] [--affects x1,y1,z1:x2,y2,z2] "<//command>"
   toolkit mc we-undo [--steps 1]
   toolkit mc paste --world <w> --file f.schem --at x,y,z [--rotate 0|90|180|270] [--ignore-air]

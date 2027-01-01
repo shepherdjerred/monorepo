@@ -40,18 +40,15 @@ import {
   cleanupFailedSandboxBoot,
   containerLogs,
   envArgs,
+  listSandboxContainers,
   publishedPort,
   seedSandboxContainer,
+  sendContainerConsole,
   startAndAwaitDone,
   warmMountArgs,
   warmMounts,
 } from "./paper-container.ts";
-import {
-  LABELS,
-  formatExpiresAtMs,
-  parseSandboxRows,
-  SANDBOX_ROW_FORMAT,
-} from "./rows.ts";
+import { LABELS, formatExpiresAtMs } from "./rows.ts";
 import { reapManagedContainers } from "./reap.ts";
 
 function isPublishedStorm(profileName: string): boolean {
@@ -317,7 +314,7 @@ export class DockerSandboxProvider implements SandboxProvider {
         id,
         containerId,
         dir,
-        listRows: () => this.queryRows(this.owner),
+        listRows: () => listSandboxContainers(this.owner),
       });
       throw error;
     }
@@ -340,7 +337,7 @@ export class DockerSandboxProvider implements SandboxProvider {
 
   async list(): Promise<SandboxRecord[]> {
     const records = await this.options.store.listFor("docker");
-    const rows = await this.queryRows(this.owner);
+    const rows = await listSandboxContainers(this.owner);
     const running = new Map(
       rows
         .filter((row) => row.running)
@@ -380,7 +377,7 @@ export class DockerSandboxProvider implements SandboxProvider {
   private async destroyNow(id: string): Promise<void> {
     this.closeProxy(id);
     const record = await this.options.store.read(id);
-    const allRows = await this.queryRows(this.owner);
+    const allRows = await listSandboxContainers(this.owner);
     const rows = allRows.filter((row) => row.id === id);
     if (record === null && rows.length === 0)
       throw new Error(`No sandbox ${id}`);
@@ -412,7 +409,9 @@ export class DockerSandboxProvider implements SandboxProvider {
       store: this.options.store,
       lifecycle: this.lifecycle,
       listRows: (ownerFilter) =>
-        this.queryRows(ownerFilter === undefined ? undefined : this.owner),
+        listSandboxContainers(
+          ownerFilter === undefined ? undefined : this.owner,
+        ),
       onDestroyLocal: (id) => {
         this.closeProxy(id);
       },
@@ -424,19 +423,7 @@ export class DockerSandboxProvider implements SandboxProvider {
     return text.split("\n").filter((line) => line.length > 0);
   }
 
-  private async queryRows(ownerFilter?: string) {
-    const args = [
-      "ps",
-      "-a",
-      "--filter",
-      `label=${LABELS.sandbox}`,
-      ...(ownerFilter === undefined
-        ? []
-        : ["--filter", `label=${LABELS.owner}=${ownerFilter}`]),
-      "--format",
-      SANDBOX_ROW_FORMAT,
-    ];
-    const { stdout } = await docker(args, { timeoutMs: DOCKER_CLI_TIMEOUT_MS });
-    return parseSandboxRows(stdout);
+  sendConsole(record: SandboxRecord, command: string): Promise<void> {
+    return sendContainerConsole(dockerContainerId(record), command);
   }
 }

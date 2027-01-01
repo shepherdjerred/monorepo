@@ -19,6 +19,7 @@ import {
   WeUndoResponseSchema,
 } from "@shepherdjerred/mc-harness/protocol/bridge.ts";
 import {
+  ConsoleCommandResponseSchema,
   LogsResponseSchema,
   SnapshotBytesResponseSchema,
 } from "@shepherdjerred/mc-harness/protocol/ipc.ts";
@@ -75,9 +76,25 @@ async function targetPath(
 }
 
 export async function mcCmdCommand(
-  options: TargetOptions & RecordOption,
+  options: TargetOptions & RecordOption & { consoleLog?: boolean },
   command: string,
 ): Promise<void> {
+  if (options.consoleLog === true) {
+    if (options.record !== undefined)
+      throw new Error("--console-log cannot record a build command");
+    const result = await postWrite(
+      ConsoleCommandResponseSchema,
+      options,
+      "console-command",
+      { command },
+    );
+    print(
+      options.json,
+      result,
+      () => "Queued to sandbox console. Read the reply with toolkit mc logs.",
+    );
+    return;
+  }
   await withRecordedBuild(options.record, async (record) => {
     const result = await postWrite(CommandResponseSchema, options, "command", {
       command,

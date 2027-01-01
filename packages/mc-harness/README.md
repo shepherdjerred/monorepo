@@ -238,6 +238,11 @@ sandbox stops its clients, and so does stopping the daemon. Each session writes
 out. Verify world effects with `toolkit mc region read` rather than trusting a
 screenshot alone.
 
+On a disposable sandbox, `toolkit mc cmd --console-log <command>` queues a
+command on the server console. Use `toolkit mc logs` on the same target to
+read replies that arrive after asynchronous work. Existing sandboxes created
+without a console pipe need to be recreated to use this option.
+
 Ordinary `toolkit mc client start --target live --reason "Inspect spawn"`
 uses the dedicated StormControl Prism instance and its restricted control surface.
 Adding `--account XiguaJerred` explicitly selects the documentation capture

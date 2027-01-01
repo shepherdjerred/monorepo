@@ -28,6 +28,7 @@ import { podIsReapable, podIsServing } from "./pod-state.ts";
 import {
   canCreatePods,
   sandboxPods,
+  sendPodConsole,
   serverLogs,
   waitForDone,
   waitForStage,
@@ -35,7 +36,6 @@ import {
 import {
   buildSandboxPod,
   OWNER_ANNOTATION,
-  MAIN_CONTAINER,
   MAX_ACTIVE_DEADLINE_SECONDS,
   sandboxPodName,
   STAGE_CONTAINER,
@@ -340,15 +340,13 @@ export class KubernetesSandboxProvider implements SandboxProvider {
   }
 
   async logs(record: SandboxRecord, tail: number): Promise<string[]> {
-    const { stdout } = await this.kubectl.run([
-      "logs",
-      kubernetesPod(record).pod,
-      "-c",
-      MAIN_CONTAINER,
-      "--tail",
-      tail.toString(),
-    ]);
+    const pod = kubernetesPod(record).pod;
+    const stdout = await serverLogs(this.kubectl, pod, tail);
     return stdout.split("\n").filter((line) => line.length > 0);
+  }
+
+  sendConsole(record: SandboxRecord, command: string): Promise<void> {
+    return sendPodConsole(this.kubectl, kubernetesPod(record).pod, command);
   }
 
   private async health(
