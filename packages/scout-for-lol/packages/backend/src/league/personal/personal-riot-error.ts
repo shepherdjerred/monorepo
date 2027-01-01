@@ -11,7 +11,7 @@ import {
  * was never sent, `riot_transport` for no answer, `riot_invalid` for an answer
  * of the wrong shape, and `riot_unexpected` for anything else.
  */
-export type PersonalRiotErrorCode = `riot_${string}`;
+type PersonalRiotErrorCode = `riot_${string}`;
 
 /**
  * The only error the personal client throws. The Riot client's own errors hold

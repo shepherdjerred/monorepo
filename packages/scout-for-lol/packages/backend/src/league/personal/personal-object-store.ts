@@ -27,6 +27,8 @@ const MissingFileSchema = z.object({
 const PERSONAL_PUT_DEADLINE_MS = 60_000;
 /** How long one read may take, body and retries included. */
 const PERSONAL_READ_DEADLINE_MS = 20_000;
+/** One file that hangs mustn't hold up a whole sweep. */
+const PERSONAL_DELETE_DEADLINE_MS = 20_000;
 
 export type PersonalObject = {
   objectKey: string;
@@ -42,8 +44,11 @@ export type PersonalObjectStore = {
     abortSignal?: AbortSignal,
   ) => Promise<Uint8Array | null>;
   /** Deleting a file that isn't there is no error. */
-  delete: (objectKey: string) => Promise<void>;
-  list: (prefix: string) => AsyncIterable<{ key: string; lastModified: Date }>;
+  delete: (objectKey: string, abortSignal?: AbortSignal) => Promise<void>;
+  list: (
+    prefix: string,
+    abortSignal?: AbortSignal,
+  ) => AsyncIterable<{ key: string; lastModified: Date }>;
 };
 
 /**
@@ -64,7 +69,7 @@ export function newPersonalObject(bytes: Uint8Array): PersonalObject {
 /** Gives up on `work` at the signal, even if `work` itself never notices it. */
 async function unlessAborted<T>(
   signal: AbortSignal,
-  work: Promise<T>,
+  work: () => Promise<T>,
 ): Promise<T> {
   const aborted = Promise.withResolvers<never>();
   const onAbort = () => {
@@ -73,7 +78,7 @@ async function unlessAborted<T>(
   signal.addEventListener("abort", onAbort, { once: true });
   try {
     signal.throwIfAborted();
-    return await Promise.race([work, aborted.promise]);
+    return await Promise.race([work(), aborted.promise]);
   } finally {
     signal.removeEventListener("abort", onAbort);
   }
@@ -111,22 +116,35 @@ export function createS3PersonalObjectStore(
       try {
         return await unlessAborted(
           signal,
-          readRawObjectBytes(client, bucket, objectKey, {
-            abortSignal: signal,
-          }),
+          async () =>
+            await readRawObjectBytes(client, bucket, objectKey, {
+              abortSignal: signal,
+            }),
         );
       } catch (error) {
         if (MissingFileSchema.safeParse(error).success) return null;
         throw error;
       }
     },
-    async delete(objectKey) {
+    async delete(objectKey, abortSignal) {
+      const deadline = AbortSignal.timeout(PERSONAL_DELETE_DEADLINE_MS);
       await client.send(
         new DeleteObjectCommand({ Bucket: bucket, Key: objectKey }),
+        {
+          abortSignal:
+            abortSignal === undefined
+              ? deadline
+              : AbortSignal.any([deadline, abortSignal]),
+        },
       );
     },
-    async *list(prefix) {
-      for await (const object of enumerateRawObjects(client, bucket, prefix)) {
+    async *list(prefix, abortSignal) {
+      for await (const object of enumerateRawObjects(
+        client,
+        bucket,
+        prefix,
+        abortSignal === undefined ? {} : { abortSignal },
+      )) {
         if (object.lastModified === undefined) {
           throw new Error("The bucket listed a file with no date");
         }

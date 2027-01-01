@@ -14,6 +14,7 @@ type FakeWorker = {
 };
 type FakeRuntime = {
   workers: FakeWorker[];
+  optionalWorkers: FakeWorker[];
   client: Record<string, never>;
 };
 const mocks = vi.hoisted(() => ({
@@ -45,6 +46,7 @@ function runtime(queues: ReadonlySet<ScoutTemporalQueueClass>): FakeRuntime {
   let state = "RUNNING";
   return {
     client: {},
+    optionalWorkers: [],
     workers: queues.has("gateway")
       ? [
           {

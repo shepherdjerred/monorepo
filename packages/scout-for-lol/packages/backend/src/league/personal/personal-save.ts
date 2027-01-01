@@ -34,7 +34,7 @@ export type PersonalClaim = { puuid: LeaguePuuid; claimId: string };
  */
 export type PersonalSaveResult = "saved" | "claim_lost" | "erased" | "busy";
 
-export type PersonalSaveInput = {
+type PersonalSaveInput = {
   prisma: ExtendedPrismaClient;
   objects: Pick<PersonalObjectStore, "put">;
   claim: PersonalClaim;

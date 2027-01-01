@@ -2,7 +2,12 @@ import type { ScoutTemporalQueueClass } from "#src/configuration/runtime-role.ts
 import { createLogger } from "#src/logger.ts";
 import { scoutActivityWorkerPlans } from "#src/temporal/activity-worker-plan.ts";
 import { scoutActivityErrorInterceptor } from "#src/temporal/error-reporting.ts";
-import { scoutPrebuiltWorkflowOptions } from "#src/temporal/workflow-bundle.ts";
+import { addOptionalWorker } from "#src/temporal/workers/optional-workers.ts";
+import {
+  scoutPrebuiltWorkflowOptions,
+  workflowsPath,
+  workflowUiInterceptorPath,
+} from "#src/temporal/workflow-bundle.ts";
 import { getTracingRuntime } from "#src/observability/tracing.ts";
 import type {
   ScoutBackgroundActivities,
@@ -183,6 +188,7 @@ type BackgroundActivities = Pick<
 type LakeActivities = Pick<
   ScoutTemporalActivities,
   | "runReportLakeJob"
+  | "runPersonalStoreJob"
   | "runHallBaseline"
   | "recomputeChallengeRun"
   | "markChallengeRunRecomputeFailure"
@@ -256,23 +262,14 @@ type ClosableConnection = {
 
 export type ConnectedRuntime = {
   readonly workers: Worker[];
+  /** One that fails or stops leaves the rest running. */
+  readonly optionalWorkers: readonly Worker[];
   readonly nativeConnection: NativeConnection;
   readonly clientConnection: Connection;
   readonly client: Client;
 };
 
 type ScoutTemporalTracing = ReturnType<typeof createTemporalWorkerTracing>;
-
-function workflowsPath(): string {
-  return new URL(import.meta.resolve("@scout-for-lol/temporal/workflows"))
-    .pathname;
-}
-
-function workflowUiInterceptorPath(): string {
-  return new URL(
-    import.meta.resolve("@scout-for-lol/temporal/workflow-ui-interceptor"),
-  ).pathname;
-}
 
 function createScoutTemporalTracing(
   callGraphTracing: boolean,
@@ -310,6 +307,7 @@ export async function createConnectedRuntime(
   // connection: closing it while a holder remains throws IllegalStateError,
   // which would replace the failure we actually need to see.
   const workers: Worker[] = [];
+  const optionalWorkers: Worker[] = [];
   try {
     clientConnection =
       options.address === undefined
@@ -363,18 +361,26 @@ export async function createConnectedRuntime(
       options.activities,
       (taskQueue) => created.get(taskQueue)?.getState(),
     )) {
-      const worker = await Worker.create({
-        ...commonOptions,
-        taskQueue: plan.taskQueue,
-        activities: plan.activities,
-        maxConcurrentActivityTaskExecutions:
-          plan.maxConcurrentActivityTaskExecutions,
-      });
+      const create = async () =>
+        await Worker.create({
+          ...commonOptions,
+          taskQueue: plan.taskQueue,
+          activities: plan.activities,
+          maxConcurrentActivityTaskExecutions:
+            plan.maxConcurrentActivityTaskExecutions,
+          ...plan.optional,
+        });
+      if (plan.optional !== undefined) {
+        await addOptionalWorker(optionalWorkers, plan.taskQueue, create);
+        continue;
+      }
+      const worker = await create();
       workers.push(worker);
       created.set(plan.taskQueue, worker);
     }
     return {
       workers,
+      optionalWorkers,
       nativeConnection,
       clientConnection,
       client: new Client({
@@ -391,7 +397,11 @@ export async function createConnectedRuntime(
     };
   } catch (error: unknown) {
     await discardPartialRuntime(
-      { workers, clientConnection, nativeConnection },
+      {
+        workers: [...workers, ...optionalWorkers],
+        clientConnection,
+        nativeConnection,
+      },
       error,
     );
     throw error;
@@ -458,10 +468,14 @@ export async function discardPartialRuntime(
   }
 }
 
+function allWorkers(runtime: ConnectedRuntime): Worker[] {
+  return [...runtime.workers, ...runtime.optionalWorkers];
+}
+
 export async function closeConnectedRuntime(
   runtime: ConnectedRuntime,
 ): Promise<void> {
-  const runs = runtime.workers.map(async (worker) => {
+  const runs = allWorkers(runtime).map(async (worker) => {
     await worker.run();
   });
   await stopConnectedRuntime(runtime, runs);
@@ -471,7 +485,7 @@ export async function stopConnectedRuntime(
   runtime: ConnectedRuntime,
   runs: Promise<void>[],
 ): Promise<void> {
-  for (const worker of runtime.workers) {
+  for (const worker of allWorkers(runtime)) {
     if (worker.getState() === "RUNNING") worker.shutdown();
   }
   await Promise.allSettled(runs);

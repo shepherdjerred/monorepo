@@ -50,7 +50,7 @@ const COPY_TIMEOUT_MS = 10 * 60 * 1000;
 
 export type PersonalBuildKind = "fold" | "rebuild";
 
-export type PersonalBuildInput = {
+type PersonalBuildInput = {
   prisma: ExtendedPrismaClient;
   objects: Pick<PersonalObjectStore, "read">;
   lakeDir: string;
@@ -58,7 +58,7 @@ export type PersonalBuildInput = {
   onProgress?: ((games: number) => void) | undefined;
 };
 
-export type PersonalBuildSummary = {
+type PersonalBuildSummary = {
   kind: PersonalBuildKind;
   /** False when a fold found nothing new. */
   published: boolean;

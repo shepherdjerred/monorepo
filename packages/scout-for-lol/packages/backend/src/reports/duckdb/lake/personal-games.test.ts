@@ -16,7 +16,7 @@ const MAKERS: readonly string[] = [];
 
 const SRC = path.resolve(import.meta.dirname, "../../..");
 const VALUE_IMPORT =
-  /(?:\bimport (?!type )[^;"']*|\bimport\()["'][^"']*\/personal-games\.ts["']/u;
+  /(?:\b(?:import|export) (?!type )[^;"']*|\bimport\()["'][^"']*\/personal-games\.ts["']/u;
 
 async function sourcesMatching(pattern: RegExp): Promise<string[]> {
   const found: string[] = [];
@@ -37,6 +37,7 @@ describe("a person's saved games", () => {
   test("would notice a new module, and not a passed-on value", () => {
     const from = 'from "#src/reports/duckdb/lake/personal-games.ts";';
     expect(VALUE_IMPORT.test(`import { ownPersonalGames } ${from}`)).toBe(true);
+    expect(VALUE_IMPORT.test(`export { ownPersonalGames } ${from}`)).toBe(true);
     expect(VALUE_IMPORT.test(`import {\n  a,\n  type B,\n} ${from}`)).toBe(
       true,
     );
@@ -65,6 +66,7 @@ describe("a person's saved games", () => {
   test("have their files read in one place only", async () => {
     expect(await sourcesMatching(/\bpersonalLakeDir\b/u)).toEqual([
       "report-lake/personal/personal-lake.ts",
+      "report-lake/personal/personal-store-job.ts",
       "reports/duckdb/lake/personal-files.ts",
     ]);
     expect(await sourcesMatching(/\bwithPersonalGames\b/u)).toEqual([

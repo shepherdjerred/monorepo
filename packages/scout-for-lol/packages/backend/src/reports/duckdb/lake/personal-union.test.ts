@@ -58,7 +58,7 @@ import {
   personalTestMatch,
   personalTestName,
   personalTestPlayer,
-} from "#src/testing/personal/personal-match.ts";
+} from "#src/testing/personal/personal-fixtures.ts";
 
 const ANA = personalTestPlayer(0);
 const BEN = personalTestPlayer(1);

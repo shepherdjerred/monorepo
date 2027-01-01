@@ -111,7 +111,7 @@ function activityGroups(
     realtime: { probeQueue },
     interactive: { probeQueue },
     background,
-    lake: { probeQueue },
+    lake: { probeQueue, runPersonalStoreJob: () => Promise.resolve() },
     crawl: {},
   };
 }
@@ -284,7 +284,26 @@ describe("queue canary against an occupied background slot", () => {
   });
 });
 
+const queuesOf = (queueClass: ScoutTemporalQueueClass) =>
+  scoutActivityWorkerPlans(
+    "beta",
+    new Set([queueClass]),
+    activityGroups(new FakeMatcher(), Promise.resolve(undefined)),
+    () => "RUNNING",
+  ).map((plan) => [plan.taskQueue, plan.maxConcurrentActivityTaskExecutions]);
+
 describe("activity worker layout", () => {
+  test("the personal store has one place of its own, beside the main build's", () => {
+    expect(queuesOf("lake")).toEqual([
+      ["scout-beta-lake", 1],
+      ["scout-beta-lake-probe", RESERVED_PROBE_SLOTS],
+      ["scout-beta-personal-store", 1],
+    ]);
+    for (const other of ["realtime", "background", "crawl"] as const) {
+      expect(queuesOf(other).flat()).not.toContain("scout-beta-personal-store");
+    }
+  });
+
   test("each probed work queue keeps its slots and gains a reserved sibling", () => {
     const plans = scoutActivityWorkerPlans(
       "beta",

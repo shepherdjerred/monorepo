@@ -64,3 +64,36 @@ export const reportLakeCrawlDays = new Gauge({
   labelNames: ["status"] as const,
   registers: [registry],
 });
+
+/**
+ * The store of games people saved for themselves. Every series starts with
+ * the first job that reports it, so a stage where the jobs don't run yet has
+ * none and raises no alert.
+ */
+export const personalStoreLastSuccess = new Gauge({
+  name: "scout_personal_store_last_success_timestamp_seconds",
+  help: "Unix time each personal store job last finished, by kind (fold/rebuild/sweep/check).",
+  labelNames: ["kind"] as const,
+  registers: [registry],
+});
+
+export const personalStoreFailuresTotal = new Counter({
+  name: "scout_personal_store_failures_total",
+  help: "Personal store jobs that stopped with an error, by kind.",
+  labelNames: ["kind"] as const,
+  registers: [registry],
+});
+
+export const personalStoreUnreadableGames = new Gauge({
+  name: "scout_personal_store_unreadable_games",
+  help: "Saved games the last build left out because their file is missing or broken, by kind (fold/rebuild).",
+  labelNames: ["kind"] as const,
+  registers: [registry],
+});
+
+export const personalStoreProblems = new Gauge({
+  name: "scout_personal_store_problems",
+  help: "What the daily check found that should never exist, by problem.",
+  labelNames: ["problem"] as const,
+  registers: [registry],
+});

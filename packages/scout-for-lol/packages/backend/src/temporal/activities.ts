@@ -304,6 +304,18 @@ function createLakeActivities(): ScoutTemporalActivityGroups["lake"] {
       });
       Context.current().heartbeat({ kind: input.kind, phase: "complete" });
     },
+    runPersonalStoreJob: async ({ kind }) => {
+      // This signal also ends at the Activity's time limit, so a job that is
+      // given up on stops before its retry starts.
+      await heartbeatWhile(
+        { kind, phase: "personal-store" },
+        async (_update, signal) => {
+          const { runPersonalStoreJob } =
+            await import("#src/report-lake/personal/personal-store-job.ts");
+          await runPersonalStoreJob(kind, signal);
+        },
+      );
+    },
     runHallBaseline: async (input) => {
       await heartbeatWhile(
         {

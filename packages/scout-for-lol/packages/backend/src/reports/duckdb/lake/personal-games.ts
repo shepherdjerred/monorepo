@@ -30,7 +30,7 @@ const PersonalGamesSchema = z
 export type PersonalGames = z.infer<typeof PersonalGamesSchema>;
 
 /** One line of a person's list: a game, and their own account in it. */
-export type ListedGame = { matchId: RiotMatchId; puuid: LeaguePuuid };
+type ListedGame = { matchId: RiotMatchId; puuid: LeaguePuuid };
 
 /** `list` is the viewer's own list, read from `PersonalMatch` for this request. */
 export function ownPersonalGames(list: readonly ListedGame[]): PersonalGames {
