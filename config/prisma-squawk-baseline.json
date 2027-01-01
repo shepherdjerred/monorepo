@@ -440,8 +440,7 @@
       "require-concurrent-index-creation": 8,
       "require-concurrent-index-deletion": 4,
       "require-lock-timeout": 1,
-      "require-statement-timeout": 1,
-      "transaction-nesting": 2
+      "require-statement-timeout": 1
     },
     "packages/media/prisma/migrations/20261017001800_capacity_observation/migration.sql": {
       "prefer-bigint-over-int": 3,
@@ -1182,8 +1181,7 @@
     "packages/scout-for-lol/packages/backend/prisma/migrations/20260913200000_remove_desktop_client/migration.sql": {
       "ban-drop-table": 5,
       "require-lock-timeout": 1,
-      "require-statement-timeout": 1,
-      "transaction-nesting": 2
+      "require-statement-timeout": 1
     },
     "packages/scout-for-lol/packages/backend/prisma/migrations/20260914000000_explore_conversation_origin/migration.sql": {
       "require-lock-timeout": 1,
@@ -1263,8 +1261,7 @@
       "prefer-timestamp-tz": 19,
       "require-concurrent-index-creation": 5,
       "require-lock-timeout": 1,
-      "require-statement-timeout": 1,
-      "transaction-nesting": 2
+      "require-statement-timeout": 1
     },
     "packages/scout-for-lol/packages/backend/prisma/migrations/20260920140000_clash_history/migration.sql": {
       "prefer-bigint-over-int": 5,
@@ -1477,8 +1474,7 @@
       "prefer-identity": 5,
       "prefer-timestamp-tz": 24,
       "require-lock-timeout": 1,
-      "require-statement-timeout": 1,
-      "transaction-nesting": 2
+      "require-statement-timeout": 1
     },
     "packages/scout-for-lol/packages/backend/prisma/migrations/20261026000000_retire_match_ai_reviews/migration.sql": {
       "ban-drop-table": 1,
@@ -1489,14 +1485,12 @@
       "ban-drop-constraint": 19,
       "ban-drop-table": 21,
       "require-lock-timeout": 1,
-      "require-statement-timeout": 1,
-      "transaction-nesting": 2
+      "require-statement-timeout": 1
     },
     "packages/scout-for-lol/packages/backend/prisma/migrations/20261027010000_purge_retired_economy_metadata/migration.sql": {
       "constraint-missing-not-valid": 1,
       "require-lock-timeout": 1,
-      "require-statement-timeout": 1,
-      "transaction-nesting": 2
+      "require-statement-timeout": 1
     },
     "packages/scout-for-lol/packages/backend/prisma/migrations/20261107140000_riot_account_notifications/migration.sql": {
       "prefer-timestamp-tz": 8,
@@ -1653,8 +1647,7 @@
     "packages/scout-for-lol/packages/backend/prisma/migrations/20261229000000_legacy_support_write_freeze/migration.sql": {
       "prefer-bigint-over-int": 1,
       "require-lock-timeout": 1,
-      "require-statement-timeout": 1,
-      "transaction-nesting": 2
+      "require-statement-timeout": 1
     },
     "packages/security/prisma/migrations/20261207000000_init/migration.sql": {
       "prefer-bigint-over-int": 6,

@@ -378,6 +378,10 @@ bun run db:migrate # Create/apply migrations (prisma migrate dev)
 bun run db:studio  # Open Prisma Studio
 ```
 
+Prisma does not run a migration in a transaction. Start each new one with
+`BEGIN;` and end it with `COMMIT;`, as
+[the repository's migration rules](../../../scripts/README.md) describe.
+
 ### Production
 
 ```bash
