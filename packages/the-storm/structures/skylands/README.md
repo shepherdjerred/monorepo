@@ -11,7 +11,7 @@ bun tool.ts view some.sky out.png --views iso-front-right
 ```
 
 Exports and renders go to `~/skyproto/structures/<slug>/<part>-<seed>.*`
-(`SKY_OUT` overrides it). No server or sandbox is needed.
+(`--out` overrides it). No server or sandbox is needed.
 
 ## Coordinates
 

@@ -8,7 +8,7 @@
  *          --floor <y> / --section <z>  for cut: keep y at or below, z at or behind
  *          --eye x,y,z --look x,y,z (local coordinates, for pov)
  *
- * Output goes to SKY_OUT (default ~/skyproto/structures). See README.md.
+ * Output goes to --out (default ~/skyproto/structures). See README.md.
  */
 import { mkdir, readdir } from "node:fs/promises";
 import os from "node:os";
@@ -37,9 +37,6 @@ const View = zod.enum([
   "left",
   "top",
 ]);
-
-const OUT =
-  Bun.env["SKY_OUT"] ?? path.join(os.homedir(), "skyproto", "structures");
 
 /** Text format read by the generator: header, clears, palette, then `index*count` runs in YZX order. */
 function encode(piece: Piece): string {
@@ -118,8 +115,13 @@ const { positionals, values } = parseArgs({
     size: { type: "string" },
     eye: { type: "string" },
     look: { type: "string" },
+    out: {
+      type: "string",
+      default: path.join(os.homedir(), "skyproto", "structures"),
+    },
   },
 });
+const OUT = values.out;
 
 async function render(piece: Piece, base: string, title: string) {
   const renderer = new Renderer(await ensureAssets());

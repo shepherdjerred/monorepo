@@ -120,13 +120,18 @@ function lamp({ ctx, live, ball, fill }: Timber): void {
   ctx.set(0, -22, 0, "ochre_froglight");
 }
 
+type Burrow = {
+  bearing: number;
+  feet: number;
+  height: number;
+  mouth: number;
+  end: number;
+};
+
 /** An arch of dead, pale root round a burrow, and a curtain of roots at its end. */
-function burrow(
-  { ctx, root, ball, free }: Timber,
-  b: number,
-  at: { feet: number; height: number; mouth: number; end: number },
-): void {
-  const [dx, dz] = polar(b, 1);
+function burrow(t: Timber, at: Burrow): void {
+  const { ctx, root, ball, free } = t;
+  const [dx, dz] = polar(at.bearing, 1);
   const spot = (out: number, across: number, y: number): Cell => [
     dx * out + dz * across,
     y,
@@ -186,9 +191,10 @@ export function arena(t: Timber, hollow: Hollow): void {
   roof(t);
   cliff(t);
   for (const [b, feet, height] of LOW_BURROWS)
-    burrow(t, b, { feet, height, mouth: 14, end: 20 });
+    burrow(t, { bearing: b, feet, height, mouth: 14, end: 20 });
   for (const b of HIGH_BURROWS)
-    burrow(t, b, {
+    burrow(t, {
+      bearing: b,
       feet: Math.floor(pathAt(b)),
       height: 4,
       mouth: 19.8,
