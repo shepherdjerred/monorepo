@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { rwfTestSettings } from "./rwf-settings.ts";
 import { BeginnerFlags } from "./beginner-flags.ts";
+import { SkylandsAccessFlag } from "./brain/skylands-access.ts";
 import { moderate } from "./brain/moderation.ts";
 import {
   expansionEvaluation,
-  flagsSnapshot,
   isCredentiallessFlagsRequest,
   type RwfFeature,
   rwfFeatureFlags,
@@ -361,8 +361,9 @@ export function startFakeBrain(token: string, port = 0): FakeBrain {
   const beginners = new BeginnerFlags();
   const testControls: typeof controls = {
     ...controls,
-    "/v1/__control/analytics": async () => Response.json(state.analytics),
-    "/v1/deployments/minecraft/tsmc/snapshot": flagsSnapshot,
+    "/v1/__control/analytics": () =>
+      Promise.resolve(Response.json(state.analytics)),
+    ...new SkylandsAccessFlag().routes(),
     "/v1/__control/beginners": (request: Request) => beginners.control(request),
   };
   const server = Bun.serve({
