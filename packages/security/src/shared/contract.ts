@@ -13,19 +13,8 @@ export const SECURITY_MODULE_ID = "security";
 export const SECURITY_API_PREFIX = "/api/security";
 export const SECURITY_STREAM_EVENT = "security";
 
-/** Human-facing finding identifier prefix: `SEC-12`. */
-export const FINDING_IDENTIFIER_PREFIX = "SEC-";
-export const FINDING_IDENTIFIER_PATTERN = /^SEC-[1-9]\d*$/u;
-
-export function findingIdentifier(number: number): string {
-  return `${FINDING_IDENTIFIER_PREFIX}${String(number)}`;
-}
-
-/** `SEC-12`, `sec-12`, or `12` → 12. Anything else → null. */
-export function parseFindingNumber(value: string): number | null {
-  const match = /^(?:sec-)?([1-9]\d*)$/iu.exec(value.trim());
-  return match?.[1] === undefined ? null : Number(match[1]);
-}
+import * as decisions from "./decisions.ts";
+export * from "./decisions.ts";
 
 /**
  * Normalize a repository-relative file path to forward slashes without leading
@@ -272,9 +261,14 @@ export type PointConnectionSummary = z.infer<
 >;
 
 export const FindingSummarySchema = z.object({
+  evidenceKey: z.string().optional(),
+  decisionStale: z.boolean().optional(),
+  decisions: decisions.FindingDecisionSchema.array().optional(),
+  archived: z.boolean().optional(),
+  reassessmentRequested: z.boolean().optional(),
   id: z.string(),
   number: z.number().int().positive(),
-  identifier: z.string().regex(FINDING_IDENTIFIER_PATTERN),
+  identifier: z.string().regex(decisions.FINDING_IDENTIFIER_PATTERN),
   projectId: z.string(),
   projectSlug: z.string(),
   submoduleId: z.string().nullable(),
@@ -462,7 +456,6 @@ export type SecurityStreamFrame = z.infer<typeof SecurityStreamFrameSchema>;
 // ---------------------------------------------------------------------------
 
 const UuidSchema = z.uuid();
-export const FindingRefSchema = z.string().min(1).max(64);
 const CommitSchema = z.string().min(4).max(64);
 const JsonInputSchema = z.record(z.string(), z.json());
 
@@ -623,6 +616,8 @@ export const DisconnectPointsInputSchema = z
 
 export const ListFindingsInputSchema = z
   .object({
+    includeArchived: z.boolean().optional(),
+    reassessmentRequested: z.boolean().optional(),
     projectSlug: ProjectSlugSchema.optional(),
     submoduleSlug: SubmoduleSlugSchema.optional(),
     status: FindingStatusSchema.optional(),
@@ -644,7 +639,7 @@ export const ListFindingsInputSchema = z
 export type ListFindingsInput = z.input<typeof ListFindingsInputSchema>;
 
 export const GetFindingInputSchema = z
-  .object({ ref: FindingRefSchema })
+  .object({ ref: decisions.FindingRefSchema })
   .strict();
 
 const FindingMutationOptionalFields = {
@@ -663,6 +658,7 @@ const FindingMutationOptionalFields = {
 
 export const UpsertFindingInputSchema = z
   .object({
+    evidenceKey: z.string().min(1).max(128).optional(),
     actor: ActorInputSchema,
     projectSlug: ProjectSlugSchema,
     scanId: UuidSchema.nullable().optional(),
@@ -678,7 +674,7 @@ export type UpsertFindingInput = z.input<typeof UpsertFindingInputSchema>;
 export const UpdateFindingInputSchema = z
   .object({
     actor: ActorInputSchema,
-    ref: FindingRefSchema,
+    ref: decisions.FindingRefSchema,
     title: z.string().min(1).max(300).optional(),
     severity: FindingSeveritySchema.optional(),
     category: z.string().min(1).max(120).optional(),
@@ -690,7 +686,7 @@ export type UpdateFindingInput = z.input<typeof UpdateFindingInputSchema>;
 export const DeleteFindingInputSchema = z
   .object({
     actor: ActorInputSchema,
-    ref: FindingRefSchema,
+    ref: decisions.FindingRefSchema,
   })
   .strict();
 

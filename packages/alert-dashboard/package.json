@@ -14,7 +14,7 @@
     "email:cancel-incident": "bun run scripts/cancel-pending-incident-email.ts",
     "docker:build": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/alert-dashboard:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --load -t alert-dashboard:dev -f Dockerfile ../..",
     "generate": "prisma generate",
-    "lint": "oxlint-run . --max-warnings=0 && bun run check:architecture",
+    "lint": "oxlint-run . --max-warnings=0 && bun run check:architecture && uv tool run --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/20270101223000_scan_inventory",
     "migrate:deploy": "prisma migrate deploy",
     "migrate:merge": "bun run --cwd ../merge migrate:deploy",
     "start": "bun run src/server/index.ts",

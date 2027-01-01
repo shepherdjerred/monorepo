@@ -249,6 +249,10 @@ async function scanSingleClusterImage(params: {
   try {
     const commandArgs = buildTrivyImageScanCommand(params.image);
     const scan = await params.runImageScan(commandArgs, params.commandEnv);
+    if (scan.exitCode !== 0)
+      throw new Error(
+        `Trivy image scan failed with exit code ${String(scan.exitCode)}`,
+      );
     const parsed = parseTrivyReport(scan.stdout, {
       source: "image",
       imageDigest: params.image.digest,
@@ -309,7 +313,17 @@ export async function scanClusterImages(
       commandEnv,
       runImageScan,
     });
-    vulnerabilities.push(...outcome.vulnerabilities);
+    // Attach current consumers after the digest cache lookup. A rollout can
+    // change which workloads use an unchanged image.
+    for (const row of outcome.vulnerabilities) {
+      vulnerabilities.push({
+        ...row,
+        imageRepo: image.repository,
+        ...(image.workloads === undefined
+          ? {}
+          : { workloads: image.workloads }),
+      });
+    }
     if (outcome.scanned) scannedImageCount += 1;
     if (outcome.warning !== undefined) warnings.push(outcome.warning);
   }

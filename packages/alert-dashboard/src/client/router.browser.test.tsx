@@ -110,6 +110,8 @@ describe("Hub's route tree", () => {
         "/security/findings",
         "/security/findings/$ref",
         "/security/$project",
+        "/security/$project/overview",
+        "/security/$project/decisions",
         "/security/$project/findings",
         "/security/$project/findings/$ref",
         "/security/$project/scans",

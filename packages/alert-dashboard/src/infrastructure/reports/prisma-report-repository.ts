@@ -4,21 +4,19 @@ import {
 } from "@shepherdjerred/ops-model/digest.ts";
 import type { ReportVerdict } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import {
-  ReportEnvelopeV1Schema,
-  ReportExecutionSchema,
-  ReportVerdictSchema,
-} from "@shepherdjerred/ops-model/reports/report-envelope.ts";
-import {
-  ReportDeliveryStatusSchema,
-  type ReportDeliveryStatus,
-  type ReportRunIngestItem,
+  toStoredReportRun,
+  toStoredReportDetail,
+} from "./prisma-report-run.ts";
+import type {
+  ReportDeliveryStatus,
+  ReportRunIngestItem,
 } from "@shepherdjerred/ops-model/reports/report-ingest.ts";
 import { z } from "zod";
+import { Prisma } from "#generated/prisma/client.ts";
 import type {
   DigestRun as PrismaDigestRunRow,
   EmailOutbox as PrismaEmailOutboxRow,
   PrismaClient,
-  ReportRun as PrismaReportRunRow,
 } from "#generated/prisma/client.ts";
 
 import { toReportRunScalarFields } from "#application/reports/report-mappers";
@@ -72,39 +70,6 @@ function mergeEffectiveTimestampRows<
         : 1;
   });
   return limit === undefined ? sorted : sorted.slice(0, limit);
-}
-
-function toStoredReportRun(row: PrismaReportRunRow): StoredReportRun {
-  return {
-    id: row.id,
-    reportType: row.reportType,
-    scheduleId: row.scheduleId,
-    title: row.title,
-    eyebrow: row.eyebrow,
-    subject: row.subject,
-    mailboxFrom: row.mailboxFrom,
-    mailboxTo: row.mailboxTo,
-    execution: ReportExecutionSchema.parse(row.execution),
-    verdict: ReportVerdictSchema.parse(row.verdict),
-    deliveryStatus: ReportDeliveryStatusSchema.parse(row.deliveryStatus),
-    skipReason: row.skipReason,
-    messageId: row.messageId,
-    startedAtNs: row.startedAtNs,
-    completedAtNs: row.completedAtNs,
-    acceptedAtNs: row.acceptedAtNs,
-    receivedAtNs: row.receivedAtNs,
-    prUrl: row.prUrl,
-    autoMergeEnabled: row.autoMergeEnabled,
-    workflowId: row.workflowId,
-    runId: row.runId,
-    temporalUrl: row.temporalUrl,
-    repoSha: row.repoSha,
-    findingCount: row.findingCount,
-    actionableFindingCount: row.actionableFindingCount,
-    failedCheckCount: row.failedCheckCount,
-    envelope: ReportEnvelopeV1Schema.parse(row.envelope),
-    htmlBody: row.htmlBody,
-  };
 }
 
 function toStoredDigestRun(row: PrismaDigestRunRow): StoredDigestRun {
@@ -169,9 +134,15 @@ export class PrismaReportRepository implements ReportRepository {
     return this.#prisma.$transaction(async (transaction) => {
       for (const item of items) {
         const { report } = item;
+        const inventory =
+          report.reportType === "main-vuln-scan" &&
+          item.skipReason === "archived";
         const sharedFields = {
           ...toReportRunScalarFields(item, receivedAtNs),
-          envelope: JsonObjectSchema.parse(report),
+          envelope: JsonObjectSchema.parse(
+            inventory ? { ...report, findings: [] } : report,
+          ),
+          scanInventory: inventory ? report.findings : Prisma.DbNull,
         };
         await transaction.reportRun.upsert({
           where: { id: report.reportRunId },
@@ -207,6 +178,7 @@ export class PrismaReportRepository implements ReportRepository {
         ? undefined
         : { not: options.excludeReportType });
     const rows = await this.#prisma.reportRun.findMany({
+      omit: { scanInventory: true },
       where: {
         ...(options?.sinceCompletedAtNs === undefined
           ? {}
@@ -246,6 +218,7 @@ export class PrismaReportRepository implements ReportRepository {
     const entries = await Promise.all(
       scheduleIds.map(async (scheduleId) => {
         const row = await this.#prisma.reportRun.findFirst({
+          omit: { scanInventory: true },
           where: { scheduleId },
           orderBy: [{ completedAtNs: "desc" }, { id: "desc" }],
         });
@@ -259,7 +232,8 @@ export class PrismaReportRepository implements ReportRepository {
 
   async getReportRun(id: string): Promise<StoredReportRun | null> {
     const row = await this.#prisma.reportRun.findUnique({ where: { id } });
-    return row === null ? null : toStoredReportRun(row);
+    if (row === null) return null;
+    return toStoredReportDetail(row);
   }
 
   async listRecentScheduleRuns(
@@ -267,6 +241,7 @@ export class PrismaReportRepository implements ReportRepository {
     limit: number,
   ): Promise<readonly StoredReportRun[]> {
     const rows = await this.#prisma.reportRun.findMany({
+      omit: { scanInventory: true },
       where: { scheduleId },
       orderBy: [{ completedAtNs: "desc" }, { id: "desc" }],
       take: limit,

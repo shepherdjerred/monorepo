@@ -36,6 +36,13 @@ function SecurityProjectSurfaceRoute(): React.JSX.Element {
   return <SecurityPages.ProjectSurfacePage projectSlug={project} />;
 }
 
+function triagePage(tab: "overview" | "decisions") {
+  return function SecurityTriageRoute() {
+    const { project } = useSecurityParams(SecurityProjectParams);
+    return <SecurityPages.ProjectTriagePage projectSlug={project} tab={tab} />;
+  };
+}
+
 function SecurityProjectFindingsRoute(): React.JSX.Element {
   const { project } = useSecurityParams(SecurityProjectParams);
   return <SecurityPages.ProjectFindingsPage projectSlug={project} />;
@@ -97,6 +104,16 @@ export function createSecurityRoutes<TRoot extends AnyRootRoute>(
       path: "/security/$project",
       validateSearch: securitySurfaceSearch,
       component: SecurityProjectSurfaceRoute,
+    }),
+    createRoute({
+      getParentRoute,
+      path: "/security/$project/overview",
+      component: triagePage("overview"),
+    }),
+    createRoute({
+      getParentRoute,
+      path: "/security/$project/decisions",
+      component: triagePage("decisions"),
     }),
     createRoute({
       getParentRoute,

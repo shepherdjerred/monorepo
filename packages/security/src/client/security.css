@@ -1,5 +1,15 @@
 /* Hub Security module styles (console-ui --ui-* tokens). */
 
+.sec-brief-row,
+.sec-decision {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.sec-brief-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .sec-stack,
 .sec-fields {
   display: grid;
@@ -26,7 +36,9 @@
   align-items: end;
 }
 
-.sec-row-center {
+.sec-row-center,
+.sec-list-item,
+.sec-learning-head {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ui-space-2);
@@ -365,10 +377,6 @@
 }
 
 .sec-list-item {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ui-space-2);
-  align-items: center;
   justify-content: space-between;
   padding-block: var(--ui-space-2);
   border-bottom: 1px solid var(--ui-line-soft);
@@ -425,6 +433,7 @@
   color: var(--ui-muted);
 }
 
+.sec-brief-row,
 .sec-learning-card {
   display: grid;
   gap: var(--ui-space-2);
@@ -437,16 +446,16 @@
 }
 
 .sec-learning-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ui-space-2);
-  align-items: center;
   justify-content: space-between;
+}
+
+.sec-brief-title,
+.sec-learning-title {
+  font-size: var(--ui-text-lg);
 }
 
 .sec-learning-title {
   margin: 0;
-  font-size: var(--ui-text-lg);
   font-weight: var(--ui-weight-strong);
   color: var(--ui-ink);
 }
@@ -468,17 +477,6 @@
   align-items: center;
   font-size: var(--ui-text-sm);
   cursor: pointer;
-}
-
-.sec-code-box {
-  margin: 0;
-  padding: var(--ui-space-3);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius-sm);
-  background: var(--ui-head);
-  font-family: var(--ui-font-mono);
-  font-size: var(--ui-text-sm);
-  overflow-x: auto;
 }
 
 .sec-danger-zone {

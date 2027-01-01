@@ -360,6 +360,19 @@ describe("scanClusterImages", () => {
     ).toEqual(["--pkg-types", "os,library"]);
   });
 
+  test("nonzero exit never marks a partial image as scanned even with valid output", async () => {
+    const result = await scanClusterImages([FIRST_PARTY], undefined, {
+      cache: new Map(),
+      trivyDbUpdatedAt: "fixture",
+      runImageScan: async () => ({
+        exitCode: 1,
+        stdout: JSON.stringify({ SchemaVersion: 2, Results: [] }),
+      }),
+    });
+    expect(result.scannedImageCount).toBe(0);
+    expect(result.warnings[0]).toContain("exit code 1");
+  });
+
   test("caches per (digest, trivyDbUpdatedAt), forwards DOCKER_CONFIG, and warns on unreachable images", async () => {
     const cache = new Map();
     const calls: {

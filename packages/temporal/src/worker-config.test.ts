@@ -316,6 +316,9 @@ describe("Ops activity isolation", () => {
     expect(queueActivities("infra", TASK_QUEUES.INFRA)).toContain(
       "drawStormMapPictures",
     );
+    expect(queueActivities("infra", TASK_QUEUES.INFRA)).toContain(
+      "assessMainVulnScan",
+    );
   });
 });
 

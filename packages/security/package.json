@@ -20,7 +20,7 @@
     "generate": "prisma generate",
     "migrate:deploy": "prisma migrate deploy",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && uv tool run --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/20270101220000_finding_decisions",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts' --testTimeout 30000 --hookTimeout 30000",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",

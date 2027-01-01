@@ -13,6 +13,7 @@ export const MAIN_VULN_SCAN_ALERT_TTL_MS = 36 * 60 * 60 * 1000;
 export type MainVulnScanAlertInput = {
   /** Number of CRITICAL-severity vulnerabilities this run found. */
   criticalCount: number;
+  coverageIncomplete?: boolean;
   /** Commit of main that was scanned. */
   repoSha: string;
 };
@@ -22,28 +23,30 @@ export type MainVulnScanAlertInput = {
  *
  * Every run publishes exactly one occurrence under a fixed label set:
  * firing (endsAt = now + TTL) while at least one active (non-suppressed)
- * CRITICAL vulnerability is present, resolving (endsAt = startsAt) the moment
- * a run finds none — so a remediated scan clears the page instead of leaving
- * it to age out over 36 hours. HIGH findings deliberately do not page: the
- * report email carries them, and only `critical` routes.
+ * CRITICAL observation is present or inventory coverage is incomplete.
+ * Complete scans with no active critical observations resolve the alert.
  */
 export function buildMainVulnScanAlert(
   input: MainVulnScanAlertInput,
   now: Date,
 ): AlertmanagerAlert {
-  const firing = input.criticalCount > 0;
+  const firing = input.criticalCount > 0 || input.coverageIncomplete === true;
   const shortSha = input.repoSha.slice(0, 12);
-  const summary = firing
-    ? `main vulnerability scan: ${String(input.criticalCount)} CRITICAL finding(s) on main@${shortSha}`
-    : `main vulnerability scan: no CRITICAL findings on main@${shortSha} — earlier finding is resolved`;
-  const description = firing
-    ? [
-        `The daily Trivy scan of main@${shortSha} found ${String(input.criticalCount)} CRITICAL`,
-        "vulnerability finding(s). Full details (affected packages, cluster",
-        "images, and fixed versions) are synced to Hub Security. Upgrade the",
-        "affected packages or triage the finding in Hub Security.",
-      ].join("\n")
-    : `The daily Trivy scan of main@${shortSha} found no CRITICAL vulnerabilities.`;
+  const summary =
+    input.coverageIncomplete === true
+      ? `Incomplete vulnerability scan on main@${shortSha}. ${String(input.criticalCount)} confirmed CRITICAL observations.`
+      : firing
+        ? `main vulnerability scan: ${String(input.criticalCount)} CRITICAL finding(s) on main@${shortSha}`
+        : `main vulnerability scan: no CRITICAL findings on main@${shortSha} — earlier finding is resolved`;
+  const description =
+    input.coverageIncomplete === true
+      ? "Image inventory or scanning failed for one or more targets. Prior risks remain unverified. See Hub Reports."
+      : firing
+        ? [
+            `The daily Trivy scan of main@${shortSha} found ${String(input.criticalCount)} CRITICAL`,
+            "observations. See Hub Reports for evidence and Security for curated findings.",
+          ].join("\n")
+        : `The daily Trivy scan of main@${shortSha} found no CRITICAL vulnerabilities.`;
   return {
     labels: {
       alertname: "MainVulnScanCritical",

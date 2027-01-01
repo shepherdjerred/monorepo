@@ -239,6 +239,8 @@ model ReportRun {
   actionableFindingCount Int
   failedCheckCount       Int
   envelope               Json
+  /// Large Trivy rows are fetched for detail only.
+  scanInventory          Json?
   htmlBody               String?
 
   @@index([completedAtNs])

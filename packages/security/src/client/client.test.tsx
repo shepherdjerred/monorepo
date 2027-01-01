@@ -12,6 +12,9 @@ import {
 } from "#client/api.ts";
 import { resolveContextMenuRowKey } from "#client/finding-context-menu.tsx";
 import { FindingDetailView } from "#client/finding-detail-page.tsx";
+import { remediationBrief } from "#client/triage/decision-panel.tsx";
+import { Briefing } from "#client/triage/triage-page.tsx";
+import { disposition } from "#client/format.ts";
 import {
   filterFindings,
   findingsFigures,
@@ -49,6 +52,56 @@ import {
 } from "#client/test-fixtures.ts";
 
 const render = (node: ReactNode): string => renderWithRouter(node);
+
+describe("curated security briefing", () => {
+  it("returns deferred work for review on expiry or changed evidence", () => {
+    const until = "2027-02-01T00:00:00.000Z";
+    const row = makeFinding({
+      decisions: [
+        {
+          action: "defer",
+          until,
+          rationale: "Wait for patch",
+          actor: "operator",
+          at: "2027-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+    const now = Date.parse(until);
+    expect(disposition(row, now - 1)).toBe("later");
+    expect(disposition(row, now)).toBe("review");
+    expect(disposition({ ...row, decisionStale: true }, now - 1)).toBe(
+      "review",
+    );
+    expect(
+      render(
+        <Briefing
+          rows={[row]}
+          projectSlug="monorepo"
+          now={now - 1}
+          decisions={false}
+        />,
+      ),
+    ).not.toContain(row.title);
+    expect(
+      render(
+        <Briefing
+          rows={[row]}
+          projectSlug="monorepo"
+          now={now}
+          decisions={false}
+        />,
+      ),
+    ).toContain(row.title);
+  });
+  it("prepares a manual brief with evidence and no reproduction payload", () => {
+    const row = makeFindingDetail();
+    const brief = remediationBrief(row);
+    expect(brief).toContain(row.identifier);
+    expect(brief).toContain(row.impact);
+    expect(brief).not.toContain(row.reproduction);
+  });
+});
 
 function trpcResponse(status: number, body: unknown): Response {
   return Response.json(body, {
@@ -271,7 +324,7 @@ describe("findings focus mode and detail view", () => {
     expect(html).toContain("SEC-1");
     expect(html).not.toContain("SEC-2");
     expect(html).toContain(
-      "Focus mode hides 2 lower-severity or closed findings.",
+      "Focus mode hides 2 lower-severity, postponed or closed findings.",
     );
     expect(html).toContain("Guide ready");
 

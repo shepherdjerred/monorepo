@@ -109,7 +109,7 @@ describe("the composed module registry", () => {
       "Agents",
       "Browsers",
       "LLM Console",
-      "Security attack surface",
+      "Security overview",
       "Security findings",
       "Experiments",
     ]);

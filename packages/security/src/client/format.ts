@@ -8,6 +8,7 @@ import type {
   UseInfiniteQueryResult,
 } from "@tanstack/react-query";
 import {
+  FINDING_STATUSES,
   isOpenFindingStatus,
   SECURITY_LANE_LABELS,
   type ActorInput,
@@ -218,10 +219,42 @@ export function formatCoverage(percent: number): string {
   return `${String(Math.round(percent))}%`;
 }
 
+export function editableStatuses(current?: FindingStatus) {
+  return FINDING_STATUSES.filter(
+    (status) =>
+      status === current ||
+      (status !== "accepted_risk" && status !== "false_positive"),
+  );
+}
+
+function reviewDue(until: string | null, now: number) {
+  return until !== null && Date.parse(until) > now ? "later" : "review";
+}
+
+export function disposition(finding: FindingSummary, now: number) {
+  if (finding.decisionStale === true) return "review";
+  if (finding.archived === true || !isOpenFindingStatus(finding.status))
+    return "closed";
+  if (finding.reassessmentRequested === true) return "reassessment";
+  const decision = finding.decisions?.[0];
+  if (decision?.action === "prioritize") return "priority";
+  if (decision?.action === "accept" || decision?.action === "defer") {
+    return reviewDue(decision.until, now);
+  }
+  return finding.category === "assessed-decision" ||
+    finding.severity === "critical"
+    ? "review"
+    : "work";
+}
+
 export function isFocusFinding(finding: FindingSummary): boolean {
+  const state = disposition(finding, Date.now());
   return (
-    isOpenFindingStatus(finding.status) &&
-    (finding.severity === "critical" ||
+    state !== "closed" &&
+    state !== "later" &&
+    (state === "priority" ||
+      state === "review" ||
+      finding.severity === "critical" ||
       finding.severity === "high" ||
       finding.severity === "medium")
   );
@@ -232,6 +265,14 @@ export function compareFindings(a: FindingSummary, b: FindingSummary): number {
     Number(isOpenFindingStatus(b.status)) -
     Number(isOpenFindingStatus(a.status));
   if (openDiff !== 0) return openDiff;
+  const priority =
+    Number(
+      b.decisionStale !== true && b.decisions?.[0]?.action === "prioritize",
+    ) -
+    Number(
+      a.decisionStale !== true && a.decisions?.[0]?.action === "prioritize",
+    );
+  if (priority !== 0) return priority;
   const sevDiff = SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
   if (sevDiff !== 0) return sevDiff;
   return Date.parse(b.createdAt) - Date.parse(a.createdAt);

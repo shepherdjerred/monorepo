@@ -37,6 +37,26 @@ export type HubSecurityFindingStatus = z.infer<
 >;
 
 export const HubSecurityFindingSummarySchema = z.object({
+  decisionStale: z.boolean().optional(),
+  evidenceKey: z.string().optional(),
+  decisions: z
+    .array(
+      z.object({
+        action: z.enum([
+          "prioritize",
+          "defer",
+          "accept",
+          "dismiss",
+          "reassess",
+        ]),
+        rationale: z.string(),
+        until: z.string().nullable(),
+        at: z.string(),
+        actor: z.string(),
+      }),
+    )
+    .optional(),
+  reassessmentRequested: z.boolean().optional(),
   id: z.string(),
   number: z.number().int().positive(),
   identifier: z.string(),
@@ -135,6 +155,8 @@ export type LogHubSecurityScanInput = {
 };
 
 export type ListHubSecurityFindingsInput = {
+  readonly includeArchived?: boolean;
+  readonly reassessmentRequested?: boolean;
   readonly projectSlug?: string;
   readonly statuses?: readonly HubSecurityFindingStatus[];
   readonly severities?: readonly HubSecurityFindingSeverity[];
@@ -143,6 +165,7 @@ export type ListHubSecurityFindingsInput = {
 };
 
 export type UpsertHubSecurityFindingInput = {
+  readonly evidenceKey?: string;
   readonly actor: HubSecurityActorInput;
   readonly projectSlug: string;
   readonly scanId?: string | null;

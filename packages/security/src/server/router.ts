@@ -1,6 +1,7 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import {
   ActorInputSchema,
+  DecideFindingInputSchema,
   AttackSurfaceMapInputSchema,
   AttackSurfaceMapSchema,
   ConnectPointsInputSchema,
@@ -59,6 +60,10 @@ import type { SecurityService } from "#server/service.ts";
 import { effectiveActor } from "#server/viewer.ts";
 
 export type SecurityContext = {
+  readonly verifyOperator?: () => Promise<
+    | { readonly login: string }
+    | { readonly error: string; readonly status: 401 | 403 | 503 }
+  >;
   readonly service: SecurityService;
   /** The tailnet human behind a browser request, when Hub's ingress named one. */
   readonly viewer: ActorInput | null;
@@ -92,6 +97,15 @@ function asViewer<T extends { actor: ActorInput }>(
   viewer: ActorInput | null,
 ): T {
   return { ...input, actor: effectiveActor(input.actor, viewer) };
+}
+
+function requireDecisionForSuppression(status: string | undefined) {
+  if (status === "accepted_risk" || status === "false_positive")
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message:
+        "Use a verified Security decision to accept or dismiss a finding.",
+    });
 }
 
 export const securityRouter = t.router({
@@ -179,6 +193,32 @@ export const securityRouter = t.router({
     ),
 
   // Findings
+  decideFinding: procedure
+    .input(DecideFindingInputSchema)
+    .output(FindingDetailSchema)
+    .mutation(async ({ ctx, input }) => {
+      if (ctx.verifyOperator === undefined)
+        throw new TRPCError({
+          code: "SERVICE_UNAVAILABLE",
+          message: "Operator verification unavailable",
+        });
+      const verified = await ctx.verifyOperator();
+      if ("error" in verified)
+        throw new TRPCError({
+          code:
+            verified.status === 503
+              ? "SERVICE_UNAVAILABLE"
+              : verified.status === 401
+                ? "UNAUTHORIZED"
+                : "FORBIDDEN",
+          message: verified.error,
+        });
+      return ctx.service.decideFinding(input, {
+        kind: "human",
+        key: "human:" + verified.login,
+        name: verified.login,
+      });
+    }),
   listFindings: procedure
     .input(ListFindingsInputSchema.prefault({}))
     .output(FindingSummarySchema.array())
@@ -198,15 +238,17 @@ export const securityRouter = t.router({
   upsertFinding: procedure
     .input(UpsertFindingInputSchema)
     .output(FindingDetailSchema)
-    .mutation(({ ctx, input }) =>
-      ctx.service.upsertFinding(asViewer(input, ctx.viewer)),
-    ),
+    .mutation(({ ctx, input }) => {
+      requireDecisionForSuppression(input.status);
+      return ctx.service.upsertFinding(asViewer(input, ctx.viewer));
+    }),
   updateFinding: procedure
     .input(UpdateFindingInputSchema)
     .output(FindingDetailSchema)
-    .mutation(({ ctx, input }) =>
-      ctx.service.updateFinding(asViewer(input, ctx.viewer)),
-    ),
+    .mutation(({ ctx, input }) => {
+      requireDecisionForSuppression(input.status);
+      return ctx.service.updateFinding(asViewer(input, ctx.viewer));
+    }),
   deleteFinding: procedure
     .input(DeleteFindingInputSchema)
     .output(DeleteResultSchema)

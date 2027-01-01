@@ -17,6 +17,7 @@ export const GATEWAY_WORKLOADS = [
   "temporal-homelab-audit",
   "temporal-deps-summary",
   "temporal-vuln-link-remediation",
+  "temporal-security-assessment",
   "temporal-agent-task",
   "scout-prod-text",
   "scout-prod-voice",

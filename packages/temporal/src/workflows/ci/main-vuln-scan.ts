@@ -1,8 +1,13 @@
+import { assessMainVulnerabilities } from "./security-assessment.ts";
 import {
   REPORT_DELIVERY_ACTIVITY_RETRY,
   REPORT_DELIVERY_ACTIVITY_START_TO_CLOSE_MS,
 } from "#shared/reports/report-delivery-policy.ts";
-import { patched, proxyActivities } from "@temporalio/workflow";
+import {
+  ApplicationFailure,
+  patched,
+  proxyActivities,
+} from "@temporalio/workflow";
 import type { ClusterImageActivities } from "#activities/maintenance/cluster-images.ts";
 import type { MainVulnScanActivities } from "#activities/maintenance/main-vuln-scan.ts";
 import type { MainVulnRemediationActivities } from "#activities/maintenance/main-vuln-remediation.ts";
@@ -91,6 +96,13 @@ function formatRemediationError(error: unknown): ReportRemediationV1 {
   };
 }
 
+function inventoryIncomplete(
+  images: readonly ClusterImageRef[],
+  result: MainVulnScanResult,
+): boolean {
+  return images.length === 0 || result.scannedImageCount !== images.length;
+}
+
 async function runDailyMainVulnScan(startedAt: string): Promise<void> {
   let clusterImages: ClusterImageRef[];
   let clusterInventoryUnavailable = false;
@@ -104,8 +116,14 @@ async function runDailyMainVulnScan(startedAt: string): Promise<void> {
   }
 
   let result: MainVulnScanResult;
+  const triageOnly = patched("main-vuln-triage-only-v1");
   try {
     result = await scanMainForVulnerabilities({ clusterImages });
+    if (triageOnly && result.exitCode !== 0)
+      throw ApplicationFailure.nonRetryable(
+        `Trivy filesystem scan failed with exit code ${String(result.exitCode)}`,
+        "TrivyScanFailed",
+      );
   } catch (error) {
     await deliveryActivities.deliverActivityReport(
       buildMainVulnScanFailureReport(
@@ -117,11 +135,40 @@ async function runDailyMainVulnScan(startedAt: string): Promise<void> {
     throw error;
   }
 
+  if (triageOnly && inventoryIncomplete(clusterImages, result)) {
+    clusterInventoryUnavailable = true;
+  }
   const syncResult = await alertActivities.syncMainVulnFindingsToHubSecurity({
     result,
     clusterInventoryUnavailable,
   });
 
+  if (triageOnly) {
+    const coverageIncomplete =
+      clusterInventoryUnavailable || (result.warnings?.length ?? 0) > 0;
+    await Promise.all([
+      alertActivities.archiveMainVulnScan({
+        startedAt,
+        result,
+        clusterInventoryUnavailable,
+        suppressedFingerprints: syncResult.suppressedFingerprints,
+      }),
+      alertActivities.publishMainVulnScanAlerts({
+        criticalCount: syncResult.activeCriticalCount,
+        repoSha: result.repoSha,
+        ...(coverageIncomplete ? { coverageIncomplete } : {}),
+      }),
+    ]);
+    await assessMainVulnerabilities(
+      result,
+      clusterInventoryUnavailable,
+      syncResult.suppressedFingerprints,
+    );
+    await alertActivities.publishSecurityReviewAlert();
+    return;
+  }
+
+  // Legacy replay path, prior to read-only triage.
   const suppressedSet = new Set(syncResult.suppressedFingerprints);
   const activeFsVulnerabilities = result.vulnerabilities.filter(
     (vulnerability) =>
@@ -161,15 +208,8 @@ async function runDailyMainVulnScan(startedAt: string): Promise<void> {
 /**
  * Daily Trivy HIGH/CRITICAL scan of current `main` and running cluster images.
  *
- * Policy:
- * - Syncs all HIGH/CRITICAL findings to Hub Security (preserving existing
- *   `accepted_risk` / `false_positive` triage states and marking resolved
- *   findings `fixed`).
- * - Opens a review remediation PR for active, unaccepted fixable FS findings.
- * - Suppresses the report email when `activeCriticalCount > 0` so Alertmanager
- *   owns the single CRITICAL email; delivers the report email otherwise.
- * - Publishes exactly one fire/resolve Alertmanager occurrence per run based
- *   on `activeCriticalCount`.
+ * Archive observations in Reports. Only assessment may promote curated findings.
+ * Retain previous remediation commands exclusively for replay.
  */
 export async function runMainVulnScanWorkflow(): Promise<void> {
   const startedAt = new Date().toISOString();

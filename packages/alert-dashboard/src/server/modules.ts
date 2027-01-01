@@ -171,6 +171,7 @@ export function createServerModules(
           }),
         ]),
     createSecurityServerModule({
+      verifyOperator,
       databaseUrl: config.SECURITY_DATABASE_URL,
     }),
     ...(experiments === undefined

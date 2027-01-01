@@ -434,8 +434,8 @@ export function FindingsTableView({
             </Button>
           }
         >
-          Focus mode hides {String(hiddenByFocus)} lower-severity or closed{" "}
-          {hiddenByFocus === 1 ? "finding" : "findings"}.
+          Focus mode hides {String(hiddenByFocus)} lower-severity, postponed or
+          closed {hiddenByFocus === 1 ? "finding" : "findings"}.
         </Banner>
       ) : null}
       <FindingRowContextMenu rows={visible}>

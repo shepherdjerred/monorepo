@@ -356,6 +356,24 @@
       }
     },
     {
+      "name": "temporal-security-assessment",
+      "workload": "temporal-security-assessment",
+      "owner": "jerred",
+      "description": "Read-only assessment of grouped scanner evidence",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna", "gpt-6.2-sol"],
+      "rpmLimit": 60,
+      "tpmLimit": 2000000,
+      "budgets": {
+        "daily": { "softUsd": 7, "hardUsd": 10 },
+        "monthly": { "softUsd": 35, "hardUsd": 50 }
+      },
+      "onePassword": {
+        "item": "temporal-security-assessment-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
       "name": "temporal-agent-task",
       "workload": "temporal-agent-task",
       "owner": "jerred",

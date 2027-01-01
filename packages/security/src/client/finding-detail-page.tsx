@@ -8,10 +8,7 @@ import {
   BackLink,
   Banner,
   Button,
-  Chip,
-  DescriptionList,
   HeaderBar,
-  RelativeTime,
   Section,
   Select,
   State,
@@ -24,7 +21,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { BookOpenIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import {
-  FINDING_STATUSES,
   FindingStatusSchema,
   type FindingDetail,
   type FindingStatus,
@@ -43,7 +39,8 @@ import {
   FindingMentionedInSection,
   useFindingMentions,
 } from "#client/findings/finding-mentions.tsx";
-import { actorLabel, FINDING_STATUS_LABEL } from "#client/format.ts";
+import { editableStatuses, FINDING_STATUS_LABEL } from "#client/format.ts";
+import { DecisionPanel } from "#client/triage/decision-panel.tsx";
 import { SecurityShellOverlays } from "#client/layout.tsx";
 import { useSecurityStream } from "#client/live.ts";
 import {
@@ -53,7 +50,6 @@ import {
   projectSurfacePath,
 } from "#client/paths.ts";
 import {
-  CommitLink,
   errorMessage,
   FindingSeverityGlyph,
   FindingStatusChip,
@@ -62,10 +58,10 @@ import {
   ReproStatusChip,
   SecurityLoadError,
   SecurityRefreshWarning,
-  TrackerIssueLink,
   useProjectAuditContext,
   useProjectRepoUrl,
 } from "#client/ui.tsx";
+import { FindingMetadata } from "#client/findings/metadata.tsx";
 import "./security.css";
 
 export function FindingDetailView({
@@ -132,7 +128,7 @@ export function FindingDetailView({
               label="Change finding status"
               value={finding.status}
               disabled={statusPending}
-              options={FINDING_STATUSES.map((status) => ({
+              options={editableStatuses(finding.status).map((status) => ({
                 value: status,
                 label: FINDING_STATUS_LABEL[status],
               }))}
@@ -155,62 +151,7 @@ export function FindingDetailView({
           </div>
         }
       >
-        <DescriptionList
-          label="Finding metadata"
-          items={[
-            { label: "Identifier", value: finding.identifier, mono: true },
-            { label: "Project", value: finding.projectSlug },
-            {
-              label: "Submodule",
-              value: finding.submoduleName ?? "Project-wide",
-            },
-            { label: "Category", value: <Chip>{finding.category}</Chip> },
-            {
-              label: "CWE",
-              value: finding.cwe === null ? "—" : <Chip>{finding.cwe}</Chip>,
-              mono: finding.cwe !== null,
-            },
-            {
-              label: "Reproduction",
-              value: <ReproStatusChip status={finding.reproductionStatus} />,
-            },
-            {
-              label: "Commit",
-              value: <CommitLink commit={finding.commit} repoUrl={repoUrl} />,
-              mono: true,
-            },
-            {
-              label: "Tracker issue",
-              value: <TrackerIssueLink issueKey={finding.trackerIssueKey} />,
-              mono: finding.trackerIssueKey !== null,
-            },
-            {
-              label: "Created",
-              value: (
-                <>
-                  <RelativeTime value={finding.createdAt} />
-                  {finding.createdBy === null
-                    ? null
-                    : ` by ${actorLabel(finding.createdBy)}`}
-                </>
-              ),
-            },
-            {
-              label: "Updated",
-              value: (
-                <>
-                  <RelativeTime value={finding.updatedAt} />
-                  {finding.updatedBy === null
-                    ? null
-                    : ` by ${actorLabel(finding.updatedBy)}`}
-                </>
-              ),
-            },
-            ...(finding.impact.trim() === ""
-              ? []
-              : [{ label: "Impact", value: finding.impact, wide: true }]),
-          ]}
-        />
+        <FindingMetadata finding={finding} repoUrl={repoUrl} />
       </Section>
 
       <Section title="Description">
@@ -378,29 +319,45 @@ export function FindingDetailPage({
             detail.projectSlug === projectSlug ? (
               <>
                 <SecurityRefreshWarning errors={meta.errors} />
-                <FindingDetailView
-                  finding={detail}
-                  projectSlug={projectSlug}
-                  repoUrl={repoUrl}
-                  mentions={mentions}
-                  mentionsLoading={mentionsLoading}
-                  mentionsError={mentionsError}
-                  onStatusChange={(next) => {
-                    void handleStatusChange(next);
-                  }}
-                  statusPending={statusPending}
-                  statusError={statusError}
-                  onSaveNotes={handleSaveNotes}
-                  onOpenEdit={() => {
-                    setEditOpen(true);
-                  }}
-                  onOpenLearning={() => {
-                    setLearningOpen(true);
-                  }}
-                  onOpenDelete={() => {
-                    setDeleteOpen(true);
-                  }}
-                />
+                {detail.archived === true ? (
+                  <Section title="Archived scanner record">
+                    <Banner severity="info">
+                      Historic scanner evidence. This record is excluded from
+                      current work.
+                    </Banner>
+                    <div className="ui-section-body">
+                      <MarkdownContent content={detail.description} />
+                      <MarkdownContent content={detail.notes} />
+                    </div>
+                  </Section>
+                ) : (
+                  <>
+                    <DecisionPanel key={detail.id} finding={detail} />
+                    <FindingDetailView
+                      finding={detail}
+                      projectSlug={projectSlug}
+                      repoUrl={repoUrl}
+                      mentions={mentions}
+                      mentionsLoading={mentionsLoading}
+                      mentionsError={mentionsError}
+                      onStatusChange={(next) => {
+                        void handleStatusChange(next);
+                      }}
+                      statusPending={statusPending}
+                      statusError={statusError}
+                      onSaveNotes={handleSaveNotes}
+                      onOpenEdit={() => {
+                        setEditOpen(true);
+                      }}
+                      onOpenLearning={() => {
+                        setLearningOpen(true);
+                      }}
+                      onOpenDelete={() => {
+                        setDeleteOpen(true);
+                      }}
+                    />
+                  </>
+                )}
               </>
             ) : (
               <State

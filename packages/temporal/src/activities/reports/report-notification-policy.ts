@@ -53,7 +53,7 @@ export type NotificationFamily = z.infer<typeof NotificationFamilySchema>;
 
 export const SkippedNotificationSchema = z.object({
   outcome: z.literal("skipped"),
-  reason: z.enum(["unchanged", "superseded"]),
+  reason: z.enum(["unchanged", "superseded", "archived"]),
   reportRunId: z.string().min(1),
   reportType: z.string().min(1),
   scheduleId: z.string().min(1),
@@ -185,7 +185,7 @@ function notificationReason(
   report: ReportEnvelopeV1,
   family: NotificationFamily,
   now: string,
-): "send" | SkippedNotification["reason"] {
+): "send" | "unchanged" | "superseded" {
   const previous = family.lastAccepted;
   const observed = family.lastObserved ?? previous;
   if (
@@ -241,7 +241,7 @@ type NotificationDependencies<T extends AcceptedDelivery> = {
   deliver: (report: ReportEnvelopeV1) => Promise<T>;
 };
 
-async function archiveNotification(
+export async function archiveNotification(
   input: ReportEnvelopeV1,
   deps: Pick<
     NotificationDependencies<AcceptedDelivery>,

@@ -30,6 +30,7 @@ import {
   projectScansPath,
   projectSettingsPath,
   projectSurfacePath,
+  projectTriagePath,
 } from "#client/paths.ts";
 import { LiveStatus } from "#client/ui.tsx";
 import "./security.css";
@@ -213,6 +214,8 @@ export function SecurityShellOverlays({
 }
 
 export type ProjectTab =
+  | "overview"
+  | "decisions"
   | "surface"
   | "findings"
   | "scans"
@@ -221,6 +224,9 @@ export type ProjectTab =
 
 function projectTabPath(projectSlug: string, tab: ProjectTab): string {
   switch (tab) {
+    case "overview":
+    case "decisions":
+      return projectTriagePath(projectSlug, tab);
     case "surface": {
       return projectSurfacePath(projectSlug);
     }
@@ -279,15 +285,25 @@ export function SecurityProjectShell({
 
   const navItems = [
     {
-      href: projectSurfacePath(projectSlug),
-      label: "Attack surface",
-      current: tab === "surface",
+      href: projectTriagePath(projectSlug, "overview"),
+      label: "Overview",
+      current: tab === "overview",
     },
     {
       href: projectFindingsPath(projectSlug),
       label: "Findings",
       ...(findingsCount === undefined ? {} : { count: findingsCount }),
       current: tab === "findings",
+    },
+    {
+      href: projectTriagePath(projectSlug, "decisions"),
+      label: "Decisions",
+      current: tab === "decisions",
+    },
+    {
+      href: projectSurfacePath(projectSlug),
+      label: "Attack surface",
+      current: tab === "surface",
     },
     {
       href: projectScansPath(projectSlug),

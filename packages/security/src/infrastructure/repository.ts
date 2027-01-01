@@ -3,6 +3,7 @@ import type {
   ActorKind,
   ActorMetadata,
   ExposureLevel,
+  FindingDecision,
   FindingSeverity,
   FindingStatus,
   PointStatus,
@@ -90,6 +91,9 @@ export type PointConnectionRecord = {
 };
 
 export type FindingRecord = {
+  readonly evidenceKey?: string;
+  readonly decisions?: FindingDecision[];
+  readonly reassessmentRequested?: boolean;
   readonly id: string;
   readonly number: number;
   readonly projectId: string;
@@ -206,6 +210,8 @@ export type UpsertConnectionData = {
 };
 
 export type ListFindingsFilter = {
+  readonly includeArchived?: boolean;
+  readonly reassessmentRequested?: boolean | undefined;
   readonly projectId?: string;
   readonly submoduleId?: string;
   readonly statuses?: readonly FindingStatus[];
@@ -233,6 +239,7 @@ type FindingMutableFields = {
 };
 
 export type UpsertFindingData = FindingMutableFields & {
+  readonly evidenceKey?: string;
   readonly id: string;
   readonly projectId: string;
   readonly scanId?: string | null;
@@ -243,6 +250,9 @@ export type UpsertFindingData = FindingMutableFields & {
 };
 
 export type UpdateFindingData = FindingMutableFields & {
+  readonly decisions?: FindingDecision[];
+  readonly reassessmentRequested?: boolean;
+  readonly expectedUpdatedAt?: Date;
   readonly title?: string;
   readonly severity?: FindingSeverity;
   readonly category?: string;
@@ -290,13 +300,7 @@ export type PruneRetentionResult = {
     readonly sampleIds: readonly string[];
     readonly affectedProjectIds: readonly string[];
   };
-  readonly findings: {
-    readonly eligibleCount: number;
-    readonly deletedCount: number;
-    readonly hasMore: boolean;
-    readonly sampleIds: readonly string[];
-    readonly affectedProjectIds: readonly string[];
-  };
+  readonly findings: PruneRetentionResult["scans"];
 };
 
 export type SecurityRepository = {

@@ -8,6 +8,7 @@ import { createInClusterConnection } from "#activities/ops/renovate-delta/cluste
 import type { ClusterImageRef } from "#shared/reports/main-vuln-scan-report.ts";
 
 const ContainerStatusSchema = z.object({
+  name: z.string().optional(),
   image: z.string().optional(),
   imageID: z.string().optional(),
 });
@@ -19,6 +20,12 @@ const RunningPodsPageSchema = z.object({
     .default({}),
   items: z.array(
     z.object({
+      metadata: z
+        .object({
+          namespace: z.string(),
+          labels: z.record(z.string(), z.string()).optional(),
+        })
+        .optional(),
       status: z
         .object({
           containerStatuses: z.array(ContainerStatusSchema).optional(),
@@ -121,9 +128,18 @@ function collectPodImages(
   for (const status of statuses) {
     if (status.imageID === undefined) continue;
     const normalized = normalizeClusterImageRef(status.imageID, status.image);
-    if (normalized !== undefined && !byDigest.has(normalized.digest)) {
-      byDigest.set(normalized.digest, normalized);
+    if (normalized === undefined) continue;
+    const ref = byDigest.get(normalized.digest) ?? normalized;
+    if (pod.metadata !== undefined && status.name !== undefined) {
+      const app =
+        pod.metadata.labels?.["app.kubernetes.io/name"] ??
+        pod.metadata.labels?.["app"];
+      const workload = [pod.metadata.namespace, app, status.name]
+        .filter(Boolean)
+        .join("/");
+      ref.workloads = [...new Set([...(ref.workloads ?? []), workload])].sort();
     }
+    byDigest.set(normalized.digest, ref);
   }
 }
 

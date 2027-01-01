@@ -2696,11 +2696,40 @@ claim instead of RAM or the NVMe pool. The claim outlives the pod: an init
 container empties it before each start, which is safe only because these workers
 use the `Recreate` strategy.
 
+### Daily vulnerability triage
+
+The schedule retains the ID `main-vuln-scan-weekly` and runs daily at 05:00
+Pacific. Open Hub Reports and choose the daily vulnerability scan to search by
+advisory, package, image digest or target. The reports worker archives the full
+inventory under `reports/trivy/<namespace>/` in the report receipt bucket.
+Only complete scans replace the comparison baseline. Incomplete coverage keeps
+the critical alert active until a complete scan verifies recovery.
+
+Security receives scan coverage and assessed findings. Successful scans archive
+without email. The scan does not dispatch remediation or open PRs. The older
+remediation command remains in the Workflow for history replay.
+
+After archiving, the infra worker assesses one group per image repository or
+filesystem dependency and lockfile. It reads scanner evidence, workload labels,
+CISA KEV, FIRST EPSS, exposure hints and possible open Renovate PRs. A hint
+does not establish reachability or prove that a PR fixes an advisory.
+Assessments use structured model calls without tools through the dedicated
+`temporal-security-assessment` gateway key. The gateway enforces the daily
+and monthly limits declared in llm-policy. Check Hub LLM spend for charges.
+
+The receipt bucket caches assessments under
+`reports/receipts/security-assessments/` by evidence digest. A reassessment
+request bypasses this cache. Failed requests stay pending. The
+`security-assessment` scan records inferred, reused, deferred and uncertain
+groups along with feed availability and estimated model costs. The next scan
+resumes deferred work. A missing key or provider error surfaces as an Activity
+failure after writing coverage, while budget exhaustion defers inference.
+
 ### Scheduled report PR remediation
 
 `temporal-report-auto-remediation-enabled` (`src/config/report-remediation.ts`,
 targeting key `temporal-remediation-<stage>`, default `true`) gates automated
-Codex SDK and GitHub App pull-request follow-through across four scheduled
+Codex SDK and GitHub App pull-request follow-through across three scheduled
 reports. Setting the flag to `false` returns `{ outcome: "skipped" }` without
 cloning the repository or invoking the model; report delivery and alerting
 continue unchanged.
@@ -2739,14 +2768,6 @@ delivers.
   edits only `.lycheeignore` (requiring a preceding `#` rationale comment and a
   host-anchored regex) and exact Markdown sources from `deadLinks`, re-runs
   `lychee`, and arms `autoMerge: true` only when zero dead links remain.
-- `main-vuln-scan-weekly` (`remediateMainVulnerabilities`,
-  `main-vuln-remediation-v1` patch): raises versions only in `package.json`
-  files, `bun.lock`, and `packages/version-catalog/src/catalog.json` (never
-  `.trivyignore`), proves `bun install --frozen-lockfile`, and opens a plain
-  review PR (`autoMerge: false`) while keeping critical Alertmanager occurrences
-  active until `main` scans clean. Builds and type checks of the proposal run
-  only in the merge CI. Any other change refuses the proposal, and the report
-  says why. Advisories in Cargo, Go, and Python files are only reported.
 - `deps-summary-weekly` (`proposeMissingReleaseNoteOverrides`,
   `deps-summary-release-notes-pr-v1` patch): edits only `releaseNotesOverride`
   on missing entries in `packages/version-catalog/src/catalog.json`, verifies

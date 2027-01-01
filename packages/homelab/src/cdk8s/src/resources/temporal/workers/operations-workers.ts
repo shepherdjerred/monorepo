@@ -180,6 +180,12 @@ function createInfraKubeconfig(chart: Chart): ConfigMap {
   });
 }
 
+const infraWorkloads = [
+  "renovate-enrichment",
+  "homelab-audit",
+  "security-assessment",
+] as const;
+
 export function createTemporalOperationsWorkers(
   chart: Chart,
   props: TemporalOperationsWorkerProps,
@@ -210,7 +216,7 @@ export function createTemporalOperationsWorkers(
       DISABLE_AUTOUPDATER: EnvValue.fromValue("1"),
       ...temporalWorkerGatewayEnv(chart, props.secret, {
         caller: "temporal-infra-worker",
-        workloads: ["renovate-enrichment", "homelab-audit"],
+        workloads: infraWorkloads,
         batchReconciliation: true,
       }),
       ...seaweedfsS3.bucketEnv("REPORT_RECEIPT_BUCKET", "temporal"),

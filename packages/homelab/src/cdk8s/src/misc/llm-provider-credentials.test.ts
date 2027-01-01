@@ -147,6 +147,7 @@ test("rendered manifests read declared per-workload and shared gateway keys", as
       "LLM_GATEWAY_API_KEY_TEMPORAL_REDDIT_OUTREACH",
       "LLM_GATEWAY_API_KEY_TEMPORAL_RENOVATE_ENRICHMENT",
       "LLM_GATEWAY_API_KEY_TEMPORAL_RENOVATE_PROPOSAL",
+      "LLM_GATEWAY_API_KEY_TEMPORAL_SECURITY_ASSESSMENT",
       "LLM_GATEWAY_API_KEY_TEMPORAL_STORM_PROMOTION",
       "LLM_GATEWAY_WORKLOADS",
     ]),
@@ -179,6 +180,7 @@ test("rendered manifests read declared per-workload and shared gateway keys", as
       "temporal-reddit-outreach-llm-gateway/LLM_GATEWAY_API_KEY",
       "temporal-renovate-enrichment-llm-gateway/LLM_GATEWAY_API_KEY",
       "temporal-renovate-proposal-llm-gateway/LLM_GATEWAY_API_KEY",
+      "temporal-security-assessment-llm-gateway/LLM_GATEWAY_API_KEY",
       "temporal-storm-promotion-llm-gateway/LLM_GATEWAY_API_KEY",
       "temporal-temporal-worker-1p/LLM_GATEWAY_API_KEY",
     ]

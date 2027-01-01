@@ -187,6 +187,29 @@ async function testReportAndDigestPersistence(): Promise<void> {
       "main-vuln-scan-weekly",
     ]);
   expect(latestPerSchedule.size).toBe(2);
+  const scan = batch.items.find(
+    (item) => item.report.reportRunId === "main-vuln-scan-weekly:latest",
+  );
+  if (scan === undefined) throw new Error("Missing scan fixture");
+  const archived = {
+    ...scan,
+    deliveryStatus: "skipped" as const,
+    skipReason: "archived" as const,
+  };
+  await pgFixture.reportRepository.upsertReportRuns(
+    [archived],
+    now.epochNanoseconds,
+  );
+  const history = await pgFixture.reportRepository.listRecentScheduleRuns(
+    "main-vuln-scan-weekly",
+    1,
+  );
+  expect(history[0]?.findingCount).toBeGreaterThan(0);
+  expect(history[0]?.envelope.findings).toEqual([]);
+  const detail = await pgFixture.reportRepository.getReportRun(
+    scan.report.reportRunId,
+  );
+  expect(detail?.envelope.findings).toEqual(scan.report.findings);
 
   // DigestRun rich archive + previousCompletedDailyDigest
   const day1: DigestRunKey = {

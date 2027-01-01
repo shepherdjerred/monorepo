@@ -1,6 +1,9 @@
 import type { z } from "zod";
 import {
   findingIdentifier,
+  isScannerArchive,
+  type ActorInput,
+  type DecideFindingInput,
   type DeleteFindingInputSchema,
   type DeleteResult,
   type FindingDetail,
@@ -41,6 +44,10 @@ type UpdateFindingParsed = z.output<typeof UpdateFindingInputSchema>;
 type DeleteFindingParsed = z.output<typeof DeleteFindingInputSchema>;
 
 export type FindingsService = {
+  readonly decideFinding: (
+    input: DecideFindingInput,
+    actor: ActorInput,
+  ) => Promise<FindingDetail>;
   readonly listFindings: (
     input: ListFindingsParsed,
   ) => Promise<FindingSummary[]>;
@@ -107,6 +114,9 @@ function buildUpsertFindingData(params: {
   return {
     id: params.id,
     projectId: params.projectId,
+    ...(input.evidenceKey === undefined
+      ? {}
+      : { evidenceKey: input.evidenceKey }),
     ...(params.submoduleId === undefined
       ? {}
       : { submoduleId: params.submoduleId }),
@@ -157,6 +167,8 @@ export function createFindingsService(deps: ServiceDeps): FindingsService {
       if (statuses?.length === 0 || severities?.length === 0) return [];
 
       const records = await repository.listFindings({
+        includeArchived: input.includeArchived === true,
+        reassessmentRequested: input.reassessmentRequested,
         ...(projectId === undefined ? {} : { projectId }),
         ...(submoduleId === undefined ? {} : { submoduleId }),
         ...(statuses === undefined ? {} : { statuses }),
@@ -167,6 +179,50 @@ export function createFindingsService(deps: ServiceDeps): FindingsService {
         ...(input.offset === undefined ? {} : { offset: input.offset }),
       });
       return hydrateFindingSummaries(repository, records);
+    },
+
+    decideFinding: async (input, actor) => {
+      const existing = await requireFindingByRef(repository, input.ref);
+      if (isScannerArchive(existing.fingerprint) || existing.status === "fixed")
+        throw new ValidationError("This finding is no longer active.");
+      const now = clock();
+      if (input.until !== undefined && Date.parse(input.until) <= now.getTime())
+        throw new ValidationError("Choose a future expiration.");
+      const actorId = await recordActor(deps, actor, now);
+      const project = await requireProjectById(repository, existing.projectId);
+      const decision = {
+        ...(existing.evidenceKey === undefined
+          ? {}
+          : { evidenceKey: existing.evidenceKey }),
+        action: input.action,
+        rationale: input.rationale,
+        actor: actor.key,
+        at: now.toISOString(),
+        until: input.until ?? null,
+      };
+      const saved = await repository.updateFinding(existing.id, {
+        decisions: [decision, ...(existing.decisions ?? [])],
+        reassessmentRequested: input.action === "reassess",
+        expectedUpdatedAt: new Date(input.expectedUpdatedAt),
+        status:
+          input.action === "dismiss"
+            ? "false_positive"
+            : existing.status === "in_progress"
+              ? "in_progress"
+              : "open",
+        actorId,
+        now: new Date(
+          Math.max(now.getTime(), existing.updatedAt.getTime() + 1),
+        ),
+      });
+      publishEvent(deps, {
+        entity: "finding",
+        action: "updated",
+        projectSlug: project.slug,
+        id: saved.id,
+        identifier: findingIdentifier(saved.number),
+      });
+      return hydrateFindingDetail(repository, saved);
     },
 
     getFinding: async (ref) => {

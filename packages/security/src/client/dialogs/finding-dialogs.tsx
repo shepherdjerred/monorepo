@@ -6,7 +6,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 import {
   FINDING_SEVERITIES,
-  FINDING_STATUSES,
   FindingSeveritySchema,
   FindingStatusSchema,
   REPRODUCTION_STATUSES,
@@ -23,6 +22,7 @@ import {
 } from "#client/dialogs/dialog-shell.tsx";
 import {
   FINDING_STATUS_LABEL,
+  editableStatuses,
   REPRO_STATUS_LABEL,
   SEVERITY_LABEL,
 } from "#client/format.ts";
@@ -228,7 +228,7 @@ export function FindingFormDialog({
               name="status"
               defaultValue={initial?.status ?? "open"}
             >
-              {FINDING_STATUSES.map((st) => (
+              {editableStatuses(initial?.status).map((st) => (
                 <option key={st} value={st}>
                   {FINDING_STATUS_LABEL[st]}
                 </option>

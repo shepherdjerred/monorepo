@@ -490,7 +490,7 @@ describe("report Hub ingestion", () => {
           | { deliveryStatus: "sent"; messageId: string; acceptedAt: string }
           | {
               deliveryStatus: "skipped";
-              skipReason: "unchanged" | "superseded";
+              skipReason: "unchanged" | "superseded" | "archived";
             };
       }) => {
         hubPushes.push({

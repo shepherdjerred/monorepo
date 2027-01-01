@@ -1,5 +1,6 @@
 import {
   findingIdentifier,
+  isScannerArchive,
   isOpenFindingStatus,
   type ActorSummary,
   type FindingDetail,
@@ -233,6 +234,13 @@ export function buildFindingSummary(params: {
       : toActorSummary(params.actors.get(params.finding.updatedByActorId));
   return {
     id: params.finding.id,
+    archived: isScannerArchive(params.finding.fingerprint),
+    evidenceKey: params.finding.evidenceKey,
+    decisionStale:
+      params.finding.decisions?.[0] !== undefined &&
+      params.finding.decisions[0].evidenceKey !== params.finding.evidenceKey,
+    decisions: params.finding.decisions ?? [],
+    reassessmentRequested: params.finding.reassessmentRequested ?? false,
     number: params.finding.number,
     identifier: findingIdentifier(params.finding.number),
     projectId: params.finding.projectId,

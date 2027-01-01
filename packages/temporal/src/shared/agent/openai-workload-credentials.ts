@@ -1,6 +1,7 @@
 import type { GatewayWorkload } from "@shepherdjerred/llm-policy/workloads";
 
 export const OPENAI_WORKLOAD_CREDENTIALS = {
+  "security-assessment": "OPENAI_API_KEY_SECURITY_ASSESSMENT",
   "deps-summary": "OPENAI_API_KEY_DEPS_SUMMARY",
   "glitter-context": "OPENAI_API_KEY_GLITTER_CONTEXT",
   "homelab-audit": "OPENAI_API_KEY_HOMELAB_AUDIT",
@@ -18,6 +19,7 @@ export type OpenAiWorkload = keyof typeof OPENAI_WORKLOAD_CREDENTIALS;
 
 /** The llm-policy key that each job uses once it has moved off the shared one. */
 export const GATEWAY_WORKLOAD_OF = {
+  "security-assessment": "temporal-security-assessment",
   "deps-summary": "temporal-deps-summary",
   "glitter-context": "temporal-glitter-context",
   "homelab-audit": "temporal-homelab-audit",

@@ -23,6 +23,7 @@ const MAX_INLINE_TITLE_CHARS = 200;
 const EXCERPT_LIMIT = 2000;
 
 const SpilledVulnerabilitySchema = z.object({
+  workloads: z.array(z.string()).optional(),
   vulnerabilityId: z.string().min(1),
   pkgName: z.string().min(1),
   installedVersion: z.string().min(1),
@@ -300,4 +301,23 @@ export async function buildMainVulnScanActivityResult(input: {
       : { scannedImageCount: input.scannedImageCount }),
     ...(input.warnings.length === 0 ? {} : { warnings: [...input.warnings] }),
   };
+}
+
+/** Never count the bounded inline image sample alongside the full spill. */
+export async function loadMainVulnObservations(
+  result: MainVulnScanResult,
+  store?: MainVulnScanSpillStore,
+): Promise<MainVulnScanVulnerability[]> {
+  if (result.imageVulnerabilitiesRef === undefined)
+    return result.vulnerabilities;
+  const images = await readSpilledClusterImageVulnerabilities(
+    result.imageVulnerabilitiesRef,
+    store,
+  );
+  if (images.length !== result.imageVulnerabilitiesRef.totalCount)
+    throw new Error("Incomplete Trivy image spill");
+  return [
+    ...result.vulnerabilities.filter((v) => v.source !== "image"),
+    ...images,
+  ];
 }
