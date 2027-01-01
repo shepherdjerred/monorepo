@@ -13,8 +13,10 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.AreaEffectCloud;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
+import org.bukkit.entity.Hanging;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
@@ -70,7 +72,7 @@ final class CombatListener implements Listener {
       event.setCancelled(!allowedArenaDamage(event, player, culprit));
       return;
     }
-    if (unownedHeritageDamage(event)) {
+    if (unownedPreservedDamage(event)) {
       event.setCancelled(true);
       return;
     }
@@ -136,14 +138,24 @@ final class CombatListener implements Listener {
             && isStormScriptedNpc(byEntity.getDamager()));
   }
 
-  private boolean unownedHeritageDamage(EntityDamageEvent event) {
+  private boolean unownedPreservedDamage(EntityDamageEvent event) {
     var victim = event.getEntity();
     return !(victim instanceof Player)
         && EntityKinds.subject(victim).isPresent()
-        && guard.land(victim) instanceof Land.HeritageLand
+        && isPreserved(victim)
         && guard.culprit(event.getDamageSource()).isEmpty()
         && !(event instanceof EntityDamageByEntityEvent byEntity
             && guard.culprit(byEntity.getDamager()).isPresent());
+  }
+
+  /**
+   * A heritage site keeps all its creatures and fittings. In a place only the pictures, frames and
+   * stands stay put when a mob's stray arrow hits them.
+   */
+  private boolean isPreserved(Entity victim) {
+    var land = guard.land(victim);
+    return land instanceof Land.HeritageLand
+        || (land.isPlace() && (victim instanceof Hanging || victim instanceof ArmorStand));
   }
 
   /** Scripted story NPCs carry this tag; players never do. */

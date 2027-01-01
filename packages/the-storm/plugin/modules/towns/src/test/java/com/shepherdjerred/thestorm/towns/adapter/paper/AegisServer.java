@@ -81,6 +81,7 @@ abstract class AegisServer {
     MockBukkit.unmock();
     TownsTestPlugin.lockLimit = null;
     TownsTestPlugin.heritage = null;
+    TownsTestPlugin.places = null;
   }
 
   TownsTestPlugin load() {

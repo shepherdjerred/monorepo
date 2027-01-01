@@ -242,13 +242,14 @@ final class EntityListener implements Listener {
           event.getCause() == HangingBreakEvent.RemoveCause.EXPLOSION
               ? WorldEffect.EXPLOSION
               : WorldEffect.PROJECTILE_IMPACT;
-      event.setCancelled(!Guard.flows(effect, guard.land(Origins.of(remover)), land));
+      event.setCancelled(
+          land.isPlace() || !Guard.flows(effect, guard.land(Origins.of(remover)), land));
       return;
     }
     if (event.getCause() == HangingBreakEvent.RemoveCause.EXPLOSION) {
       event.setCancelled(!Guard.flows(WorldEffect.EXPLOSION, land, land));
     }
-    if (land instanceof Land.HeritageLand) event.setCancelled(true);
+    if (land instanceof Land.HeritageLand || land.isPlace()) event.setCancelled(true);
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -311,6 +312,7 @@ final class EntityListener implements Listener {
             WorldEffect.EXPLOSION, guard.land(Origins.of(source, vehicle)), guard.land(vehicle))) {
       event.setCancelled(true);
     }
-    if (guard.land(vehicle) instanceof Land.HeritageLand) event.setCancelled(true);
+    var land = guard.land(vehicle);
+    if (land instanceof Land.HeritageLand || land.isPlace()) event.setCancelled(true);
   }
 }

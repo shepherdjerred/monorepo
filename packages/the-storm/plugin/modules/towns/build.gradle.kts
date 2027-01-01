@@ -23,6 +23,8 @@ dependencies {
   implementation(project(":tracks"))
   implementation(project(":mail"))
   implementation(project(":shops"))
+  // Skylands publishes the buildings and roads that towns protects.
+  implementation(project(":skylands"))
   // BlueMap is on the server; towns draw their claims on the web map.
   compileOnly(libs.findLibrary("bluemap-api").get())
   testImplementation(libs.findLibrary("bluemap-api").get())

@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.region.AdminRegion;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionAllowance;
+import com.shepherdjerred.thestorm.towns.domain.region.RegionProfile;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Locale;
@@ -26,6 +27,9 @@ final class RegionCommands {
   static final String ADMIN_PERMISSION = "thestorm.towns.admin";
 
   private static final String ID = "id";
+
+  /** The Skylands road has thousands of areas; this many of a region's are named. */
+  private static final int SHOWN_AREAS = 10;
 
   private final TownsState state;
 
@@ -64,10 +68,18 @@ final class RegionCommands {
       return Command.SINGLE_SUCCESS;
     }
     sender.sendMessage(Notices.info(Notices.PROTECTION, TownsCopy.adminRegionListHeader()));
+    var places = 0;
     for (var region : state.regions().all()) {
+      if (region.profile() == RegionProfile.PLACE) {
+        places++;
+        continue;
+      }
       sender.sendMessage(
           Notices.info(
               Notices.PROTECTION, TownsCopy.adminRegionListEntry(region.id(), region.name())));
+    }
+    if (places > 0) {
+      sender.sendMessage(Notices.info(Notices.PROTECTION, TownsCopy.adminRegionListPlaces(places)));
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -109,8 +121,14 @@ final class RegionCommands {
     sender.sendMessage(
         Notices.info(
             Notices.PROTECTION, TownsCopy.adminRegionInfoHeader(region.name(), region.id())));
-    for (var area : region.areas().all()) {
+    var areas = region.areas().all();
+    for (var area : areas.subList(0, Math.min(areas.size(), SHOWN_AREAS))) {
       sender.sendMessage(Notices.info(Notices.PROTECTION, TownsCopy.adminRegionInfoArea(area)));
+    }
+    if (areas.size() > SHOWN_AREAS) {
+      sender.sendMessage(
+          Notices.info(
+              Notices.PROTECTION, TownsCopy.adminRegionInfoMoreAreas(areas.size() - SHOWN_AREAS)));
     }
     var allowed =
         region.allow().isEmpty()
