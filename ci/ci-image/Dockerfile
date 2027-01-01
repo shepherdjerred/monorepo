@@ -178,5 +178,27 @@ RUN case "${TARGETARCH}" in \
 
 CMD ["bash"]
 
+# Lightweight deterministic toolchain smoke check (`--target smoke`).
+FROM base AS smoke
+RUN set -eu \
+    && bun --version \
+    && mise --version \
+    && node --version \
+    && rg --version \
+    && gh --version \
+    && uv --version \
+    && pwsh --version \
+    && swiftlint version \
+    && swift-format --version \
+    && docker --version \
+    && docker buildx version \
+    && gitleaks version \
+    && ruff --version \
+    && shellcheck --version \
+    && hadolint --version \
+    && go version \
+    && rustc --version \
+    && ffmpeg -version >/dev/null
+
 # Keep the default build identical to the ordinary base target.
 FROM base AS final

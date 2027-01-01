@@ -472,3 +472,137 @@ describe("measureWorkspace", () => {
     });
   });
 });
+
+describe("non-TS workspaces", () => {
+  let repoRoot = "";
+  const files = new Map<string, string>();
+
+  async function put(file: string, text: string): Promise<void> {
+    await Bun.write(path.join(repoRoot, file), text);
+    files.set(file, text);
+  }
+
+  beforeEach(async () => {
+    files.clear();
+    repoRoot = await realpath(
+      await mkdtemp(path.join(tmpdir(), "system-budgets-nonts-")),
+    );
+  });
+
+  afterEach(async () => {
+    await rm(repoRoot, { recursive: true, force: true });
+  });
+
+  test("measures pure non-TS workspaces and excludes build, vendor, generated, and test files", async () => {
+    const rust = "packages/rust-app";
+    await put(`${rust}/package.json`, JSON.stringify({ name: "rust-app" }));
+    await put(`${rust}/src/main.rs`, 'fn main() {\n    println!("hi");\n}\n');
+    await put(
+      `${rust}/src/lib.rs`,
+      "pub fn add(a: i32, b: i32) -> i32 { a + b }\n",
+    );
+    await put(`${rust}/src/lib_test.rs`, "fn t() {}\n");
+    await put(`${rust}/target/debug/gen.rs`, "fn g() {}\n");
+    await put(`${rust}/src/generated/proto.rs`, "fn p() {}\n");
+    await put(`${rust}/vendor/dep/lib.rs`, "fn v() {}\n");
+    await put(`${rust}/tests/integration.rs`, "fn it() {}\n");
+
+    const measured = await measureWorkspace({
+      repoRoot,
+      workspace: rust,
+      workspaces: [rust],
+      tracked: new Set(files.keys()),
+    });
+    expect(measured).toStrictEqual({
+      sourceLines: 4,
+      modules: 2,
+      transitivePairs: 0,
+      edgesPerModule: 0,
+      exports: 0,
+      entryPoints: 0,
+      versionedIds: 0,
+      workspaceDeps: 0,
+    });
+  });
+
+  test("measures hybrid TS + non-TS workspaces separately without altering TS numbers", async () => {
+    await put(`${WS}/package.json`, "{}");
+    await put(`${WS}/tsconfig.json`, "{}");
+    await put(`${WS}/src/index.ts`, "export const ok = 1;\n");
+    const tsOnly = await measureWorkspace({
+      repoRoot,
+      workspace: WS,
+      workspaces: [WS],
+      tracked: new Set(files.keys()),
+    });
+    await put(`${WS}/crates/core/lib.rs`, "pub fn a() {}\npub fn b() {}\n");
+    await put(`${WS}/crates/core/util.go`, "package core\nfunc C() {}\n");
+    await put(
+      `${WS}/crates/core/util_test.go`,
+      "package core\nfunc TestC() {}\n",
+    );
+
+    const result = await measureWorkspaces({
+      repoRoot,
+      workspaces: [WS],
+      tracked: new Set(files.keys()),
+    });
+    expect(result.numbers.get(WS)).toStrictEqual(tsOnly);
+    expect(result.numbers.get(`${WS}:non-ts`)).toStrictEqual({
+      sourceLines: 4,
+      modules: 2,
+      transitivePairs: 0,
+      edgesPerModule: 0,
+      exports: 0,
+      entryPoints: 0,
+      versionedIds: 0,
+      workspaceDeps: 0,
+    });
+  });
+
+  test("negative fixture: fails when a non-TS package exceeds its sourceLines or modules ceiling", async () => {
+    const goPkg = "packages/terraform-provider-demo";
+    await put(`${goPkg}/package.json`, JSON.stringify({ name: "demo" }));
+    await put(`${goPkg}/main.go`, "package main\nfunc main() {}\n");
+    await put(
+      `${goPkg}/internal/client.go`,
+      "package internal\nfunc Call() {}\n",
+    );
+
+    const baseline = await measureWorkspace({
+      repoRoot,
+      workspace: goPkg,
+      workspaces: [goPkg],
+      tracked: new Set(files.keys()),
+    });
+    if ("unmeasured" in baseline) throw new Error(baseline.unmeasured);
+    expect(baseline.sourceLines).toBe(4);
+    expect(baseline.modules).toBe(2);
+
+    for (let i = 0; i < 11; i++) {
+      await put(
+        `${goPkg}/internal/mod_${String(i)}.go`,
+        `package internal\n${"// line\n".repeat(100)}`,
+      );
+    }
+    const grown = await measureWorkspace({
+      repoRoot,
+      workspace: goPkg,
+      workspaces: [goPkg],
+      tracked: new Set(files.keys()),
+    });
+    if ("unmeasured" in grown) throw new Error(grown.unmeasured);
+
+    const violations = evaluate(
+      { [goPkg]: row({ mode: "growing", baseline }) },
+      measuring({ [goPkg]: grown }),
+      undefined,
+    );
+    expect(violations).toContainEqual(
+      expect.stringContaining(`${goPkg} (growing): sourceLines is`),
+    );
+    expect(violations).toContainEqual(
+      expect.stringContaining(`${goPkg} (growing): modules is`),
+    );
+  });
+});

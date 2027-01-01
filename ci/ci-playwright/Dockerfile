@@ -5,7 +5,7 @@
 FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS bun
 
 # renovate: datasource=docker depName=mcr.microsoft.com/playwright
-FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5 AS base
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # hadolint ignore=DL3008
@@ -61,3 +61,20 @@ RUN bun --version \
   && test -x /ms-playwright/chromium-*/chrome-linux*/chrome \
   && test -x /ms-playwright/firefox-*/firefox/firefox \
   && test -x /ms-playwright/webkit-*/minibrowser-gtk/MiniBrowser
+
+# Lightweight deterministic toolchain and browser smoke check (`--target smoke`).
+FROM base AS smoke
+RUN set -eu \
+  && bun --version \
+  && mise --version \
+  && mise exec bun -- bun --version \
+  && mise exec node -- node --version \
+  && mise exec 'github:theseus-rs/postgresql-binaries' -- postgres --version \
+  && mise exec 'aqua:temporalio/cli' -- temporal --version \
+  && bun -e 'const info = await Bun.file("/ms-playwright/.docker-info").json(); if (typeof info.driverVersion !== "string" || !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(info.driverVersion)) throw new Error("invalid Playwright browser inventory")' \
+  && test -x /ms-playwright/chromium-*/chrome-linux*/chrome \
+  && test -x /ms-playwright/firefox-*/firefox/firefox \
+  && test -x /ms-playwright/webkit-*/minibrowser-gtk/MiniBrowser
+
+# Keep the default build identical to the ordinary base target.
+FROM base AS final

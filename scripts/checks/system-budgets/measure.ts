@@ -17,6 +17,11 @@ import type { BudgetNumbers } from "./schema.ts";
 
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/u;
 const DECLARATION_FILE = /\.d\.[cm]?ts$/u;
+export const NON_TS_SUFFIX = ":non-ts";
+const NON_TS_SOURCE_FILE = /\.(?:rs|go|swift|cs|java|php|py)$/u;
+const NON_TS_EXCLUDED_DIR =
+  /(?:^|\/)(?:generated|target|build|\.build|vendor|bin|obj|dist|node_modules|tests?|__tests__|uitests?|fixtures?|testdata|stubs)\//iu;
+const NON_TS_EXTRA_TEST_FILE = /(?:Tests?\.java|Test\.php)$/u;
 /** `fooV2`, `parseV12Row`: a second version kept beside the first. */
 const VERSIONED_IDENTIFIER = /[a-z]V[1-9]\d?(?![a-z0-9])/u;
 
@@ -132,8 +137,58 @@ export type WorkspaceInput = {
   readonly tracked: ReadonlySet<string>;
 };
 
-/** The numbers, or why version 1 of the budgets cannot measure a workspace. */
-export async function measureWorkspace({
+function isCountedNonTsPath(
+  file: string,
+  workspace: string,
+  workspaces: readonly string[],
+  tracked: ReadonlySet<string>,
+): boolean {
+  if (!tracked.has(file) || !NON_TS_SOURCE_FILE.test(file)) return false;
+  if (file.startsWith("sandbox/") || file.split("/").includes("generated"))
+    return false;
+  if (workspaceOf(file, workspaces) !== workspace) return false;
+  const relative = file.slice(workspace.length + 1);
+  if (NON_TS_EXCLUDED_DIR.test(relative)) return false;
+  return budgetOf(file) === "source" && !NON_TS_EXTRA_TEST_FILE.test(file);
+}
+
+/** Measures non-TS source lines and module count for one workspace, or undefined if none. */
+export async function measureNonTsWorkspace({
+  repoRoot,
+  workspace,
+  workspaces,
+  tracked,
+  includeManifest,
+}: WorkspaceInput & {
+  readonly includeManifest: boolean;
+}): Promise<BudgetNumbers | undefined> {
+  const files = [...tracked].filter((file) =>
+    isCountedNonTsPath(file, workspace, workspaces, tracked),
+  );
+  if (files.length === 0) return undefined;
+  let sourceLines = 0;
+  for (const file of files) {
+    sourceLines += countLines(await Bun.file(path.join(repoRoot, file)).text());
+  }
+  const manifestFile = Bun.file(path.join(repoRoot, workspace, "package.json"));
+  const manifest =
+    includeManifest && (await manifestFile.exists())
+      ? ManifestSchema.parse(await manifestFile.json())
+      : undefined;
+  return {
+    sourceLines,
+    modules: files.length,
+    transitivePairs: 0,
+    edgesPerModule: 0,
+    exports: 0,
+    entryPoints: manifest === undefined ? 0 : entryPoints(manifest),
+    versionedIds: 0,
+    workspaceDeps: manifest === undefined ? 0 : workspaceDependencies(manifest),
+  };
+}
+
+/** Measures TypeScript/JavaScript module graph metrics, or why none apply. */
+export async function measureTsWorkspace({
   repoRoot,
   workspace,
   workspaces,
@@ -206,4 +261,17 @@ export async function measureWorkspace({
     versionedIds: versioned.size,
     workspaceDeps: workspaceDependencies(manifest),
   };
+}
+
+/** The numbers, or why version 1 of the budgets cannot measure a workspace. */
+export async function measureWorkspace(
+  input: WorkspaceInput,
+): Promise<BudgetNumbers | { readonly unmeasured: string }> {
+  const tsResult = await measureTsWorkspace(input);
+  if (!("unmeasured" in tsResult)) return tsResult;
+  const nonTs = await measureNonTsWorkspace({
+    ...input,
+    includeManifest: true,
+  });
+  return nonTs ?? tsResult;
 }

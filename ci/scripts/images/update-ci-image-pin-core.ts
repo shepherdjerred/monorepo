@@ -6,7 +6,7 @@ const DIGEST_PATTERN = /^sha256:[\da-f]{64}$/;
 const COMMIT_PATTERN = /^[\da-f]{40}$/;
 const PLAYWRIGHT_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
 const PLAYWRIGHT_IMAGE_PATTERN =
-  /^FROM mcr\.microsoft\.com\/playwright:v(\d+\.\d+\.\d+)-noble@sha256:[\da-f]{64}$/gm;
+  /^FROM mcr\.microsoft\.com\/playwright:v(\d+\.\d+\.\d+)-noble@sha256:[\da-f]{64}(?:\s+AS\s+\S+)?$/gm;
 
 export const PLAYWRIGHT_VERSION_FILE = "ci/ci-playwright/PACKAGE_VERSION";
 
