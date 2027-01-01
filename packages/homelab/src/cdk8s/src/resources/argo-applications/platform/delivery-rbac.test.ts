@@ -27,7 +27,10 @@ import {
   OPERATOR_RUN_APPLICATIONS,
   TOFU_ARGOCD_ACCOUNT,
 } from "./delivery-rbac.ts";
-import { ARGOCD_PROJECTS, applicationProject } from "./projects.ts";
+import {
+  ARGOCD_PROJECTS,
+  applicationProject,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/projects.ts";
 
 type SwitchState = "off" | "on";
 let directory: string;

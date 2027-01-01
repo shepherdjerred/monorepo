@@ -8,7 +8,7 @@ import { ContainerEnvSchema } from "@shepherdjerred/homelab/cdk8s/src/testing/co
 import { podTemplateSchema } from "@shepherdjerred/homelab/cdk8s/src/testing/pod-template-schema.ts";
 import { synthManifests } from "@shepherdjerred/homelab/cdk8s/src/testing/synth-manifests.ts";
 import { KUBERNETES_API_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
+import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/cluster-label.ts";
 
 const PINNED_GOLINK_IMAGE = `docker.io/shepherdjerred/golink@sha256:${"2".repeat(64)}`;
 

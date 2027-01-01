@@ -1,5 +1,5 @@
 import { transitionRendering } from "homelab/src/cdk8s/src/release-configuration.ts";
-import { COMPANION_CHARTS } from "homelab/src/cdk8s/src/resources/companions/names.ts";
+import { COMPANION_CHARTS } from "homelab/src/cdk8s/src/misc/argo/companion-names.ts";
 
 /**
  * Charts with a committed Helm shell that synthesis renders only under

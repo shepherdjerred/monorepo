@@ -5,12 +5,8 @@ import {
   transitionRendering,
 } from "./release-configuration.ts";
 import { BURST_SERVICE_PRIORITY } from "./misc/priority-classes.ts";
-import { HOMELAB_PKI_TIER_LABEL } from "./resources/argo-applications/platform/cluster-pki.ts";
-import {
-  BASELINE_CHARTS,
-  ROOT_CHART,
-} from "./resources/cluster-baseline/charts.ts";
-import { COMPANION_CHARTS } from "./resources/companions/names.ts";
+import { BASELINE_CHARTS, ROOT_CHART } from "./misc/argo/baseline-charts.ts";
+import { COMPANION_CHARTS } from "./misc/argo/companion-names.ts";
 import {
   deliveryEnvironment,
   DELIVERY_ACTIVE_DELEGATIONS,
@@ -28,6 +24,8 @@ export const ORPHAN_ROOT_ANNOTATION = releaseContract.ORPHAN_ROOT_ANNOTATION;
 export const MANAGED_APPLICATION_LABEL = "ci.sjer.red/managed-application";
 export const ARGOCD_SYNC_WAVE_ANNOTATION = "argocd.argoproj.io/sync-wave";
 export const ARGOCD_SYNC_OPTIONS_ANNOTATION = "argocd.argoproj.io/sync-options";
+/** Which link of the chain a cert-manager object is; the sync waves use it. */
+export const HOMELAB_PKI_TIER_LABEL = "homelab.sjer.red/pki-tier";
 
 export const APPLICATION_SYNC_WAVES = {
   // Under transition rendering, AppProjects must exist before any

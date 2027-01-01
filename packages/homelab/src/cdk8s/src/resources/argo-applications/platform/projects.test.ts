@@ -10,7 +10,7 @@ import {
   REPOSITORY_CHART_URLS,
 } from "@shepherdjerred/homelab/cdk8s/src/application-release-policy.ts";
 import { deliveryKnownApplications } from "./delivery-rbac.ts";
-import { COMPANION_CHARTS } from "@shepherdjerred/homelab/cdk8s/src/resources/companions/names.ts";
+import { COMPANION_CHARTS } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/companion-names.ts";
 import {
   ARGOCD_PROJECTS,
   CLOUDFLARE_OPERATOR_REPOSITORY,
@@ -20,7 +20,7 @@ import {
   childSourceRepositories,
   isClusterScoped,
   upstreamChartRepositories,
-} from "./projects.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/projects.ts";
 
 // The AppProject split exists only under transition rendering, which the
 // committed switch keeps off until the cutover window.

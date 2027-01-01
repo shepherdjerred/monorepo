@@ -7,7 +7,7 @@ import {
   type PrerequisiteEdge,
 } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
 import { TOFU_STACK_POLICIES } from "@shepherdjerred/ops-model/platform-policy.ts";
-import { CLUSTER_PLATFORM_CHART } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/charts.ts";
+import { CLUSTER_PLATFORM_CHART } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/baseline-charts.ts";
 import type { CatalogRevisions } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-revisions.ts";
 import { recipeApplications } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-applications.ts";
 

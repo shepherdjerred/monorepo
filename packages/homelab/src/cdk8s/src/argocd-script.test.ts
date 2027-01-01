@@ -8,7 +8,7 @@ import {
   apiGroupName,
   CLUSTER_SCOPED_KINDS,
   renderedClusterResources,
-} from "./resources/argo-applications/platform/projects.ts";
+} from "./misc/argo/projects.ts";
 import {
   operationForRootSyncRequest,
   operationForSyncRequest,

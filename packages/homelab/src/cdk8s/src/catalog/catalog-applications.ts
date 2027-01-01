@@ -11,12 +11,12 @@ import {
   BASELINE_CHART_APPLICATIONS,
   BASELINE_CHART_NAMESPACE,
   ROOT_CHART,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/charts.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/baseline-charts.ts";
 import {
   COMPANION_APPLICATIONS,
   companionChartName,
   FOLLOWING_COMPANIONS,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/companions/names.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/companion-names.ts";
 
 /**
  * The Applications a catalog recipe describes, as the root chart's Helm

@@ -8,13 +8,13 @@ import {
   Issuer,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/cert-manager.io.ts";
 import { Bundle } from "@shepherdjerred/homelab/cdk8s/generated/imports/trust.cert-manager.io.ts";
-import { HOMELAB_PKI_TIER_LABEL } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import {
   ARGOCD_SYNC_OPTIONS_ANNOTATION,
   ARGOCD_SYNC_WAVE_ANNOTATION,
   APPLICATION_LIFECYCLE_ANNOTATION,
   APPLICATION_RESOURCES_FINALIZER,
   APPLICATION_SYNC_WAVES,
+  HOMELAB_PKI_TIER_LABEL,
   MANAGED_APPLICATION_LABEL,
   applyApplicationReleasePolicy,
 } from "./application-release-policy.ts";

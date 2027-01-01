@@ -9,7 +9,7 @@ import {
   nsPeer,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
+import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/cluster-label.ts";
 import {
   ARTIFACTS_ACTIVE,
   createArtifactsDeployment,

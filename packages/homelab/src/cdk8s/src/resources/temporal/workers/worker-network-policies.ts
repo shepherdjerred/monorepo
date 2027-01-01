@@ -40,7 +40,7 @@ import {
   TRACKER_ENDPOINT,
   EXPERIMENTS_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
+import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/cluster-label.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 import { ANTISPAM_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/antispam/index.ts";
 import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";

@@ -15,6 +15,7 @@ import {
   HOMELAB_CA_BUNDLE,
   HOMELAB_CA_BUNDLE_FILE,
 } from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
+import { HOMELAB_PKI_TIER_LABEL } from "@shepherdjerred/homelab/cdk8s/src/application-release-policy.ts";
 
 /*
  * The homelab cluster PKI. The wiki explanation "Cluster PKI and CA rotation"
@@ -75,8 +76,6 @@ export const HOMELAB_PKI_LIFETIMES = {
   leaf: { duration: "2160h", renewBefore: "720h" },
 } as const;
 
-/** Which link of the chain a cert-manager object is; the sync waves use it. */
-export const HOMELAB_PKI_TIER_LABEL = "homelab.sjer.red/pki-tier";
 export type HomelabPkiTier = "root" | "issuing";
 
 export const HOMELAB_CLUSTER_ISSUER_NAME = "homelab-ca-issuer";

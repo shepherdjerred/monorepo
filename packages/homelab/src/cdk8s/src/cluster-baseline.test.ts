@@ -22,7 +22,7 @@ import {
   CLUSTER_OBSERVABILITY_CHART,
   CLUSTER_PLATFORM_CHART,
   ROOT_CHART,
-} from "./resources/cluster-baseline/charts.ts";
+} from "./misc/argo/baseline-charts.ts";
 
 /**
  * The v2 cutover charts must render exactly the cluster objects the root chart

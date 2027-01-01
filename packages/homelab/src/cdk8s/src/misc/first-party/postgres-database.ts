@@ -13,12 +13,12 @@ import {
   postgresOperatorIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
+import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/cluster-label.ts";
 import {
   createSingleAppPostgreSQL,
   singleAppDatabaseName,
   type SingleAppPostgreSQLResources,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/single-app-postgresql.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/single-app-postgresql.ts";
 
 const PG_PROTOCOL = "postgresql";
 const PG_PORT = 5432;

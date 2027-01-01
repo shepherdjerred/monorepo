@@ -3,7 +3,7 @@ import { Chart } from "cdk8s";
 import {
   BASELINE_CHART_NAMESPACE,
   CLUSTER_ADMISSION_CHART,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/charts.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/argo/baseline-charts.ts";
 import { createClusterAdmission } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/admission.ts";
 import { adoptRootChartAddresses } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/root-addresses.ts";
 

@@ -2,7 +2,7 @@ import { KUBERNETES_API_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/
 import {
   POSTGRES_OPERATOR_CLUSTER_LABELS,
   postgresClusterPodLabels,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/cluster-label.ts";
 import type { Fleet, FleetPolicyPort, FleetPolicyRule } from "./fleet.ts";
 import {
   podsLabelled,

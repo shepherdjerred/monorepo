@@ -8,7 +8,7 @@ import { createHomelabIssuedCertificate } from "@shepherdjerred/homelab/cdk8s/sr
 import {
   backedUpPostgresMetadata,
   singleInstancePostgresParameters,
-} from "./single-instance-defaults.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/single-instance-defaults.ts";
 
 export function scoutPostgreSQLServerName(stage: Stage): string {
   return `scout-${stage}-postgresql.scout-${stage}.svc.cluster.local`;

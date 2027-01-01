@@ -6,7 +6,7 @@ import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/
 import {
   POSTGRES_CLUSTER_NAME_LABEL,
   POSTGRES_OPERATOR_CLUSTER_LABELS,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/misc/postgres/cluster-label.ts";
 import {
   dnsEgressRule,
   kubernetesApiEgressRule,

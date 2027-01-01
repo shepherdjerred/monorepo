@@ -19,7 +19,7 @@ import {
   handoverJson,
 } from "./delivery-handover-native.ts";
 import { createHandoverArgo } from "./delivery-handover-access.ts";
-import { applicationProject } from "#cdk8s/src/resources/argo-applications/platform/projects.ts";
+import { applicationProject } from "#cdk8s/src/misc/argo/projects.ts";
 
 // No reviewed environment yet delegates two Applications; arcade/prod's
 // compound recipe below does (T6).
