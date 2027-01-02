@@ -158,3 +158,15 @@ test("a world without a picture has no panel for one", async () => {
   await expect.element(heading("Frontier")).toBeVisible();
   await expect.element(panel("Frontier from above")).not.toBeInTheDocument();
 });
+
+test("a world map says when its towns can't be loaded", async () => {
+  await openSite("/worlds/frontier", {
+    answers: {
+      ...withPictures,
+      [TOWNS_API_PATH]: { status: 500, body: { error: "Sample failure" } },
+    },
+  });
+  await expect
+    .element(panel("Frontier from above").getByRole("alert"))
+    .toBeVisible();
+});
