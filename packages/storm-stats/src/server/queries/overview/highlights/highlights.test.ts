@@ -38,6 +38,8 @@ test("a highlight can't link off the site", () => {
   for (const away of [
     "//example.com/a",
     String.raw`/\example.com`,
+    "/\t/example.com",
+    "/\n/example.com",
     "https://x.test",
   ])
     expect(href.safeParse(away).success).toBe(false);

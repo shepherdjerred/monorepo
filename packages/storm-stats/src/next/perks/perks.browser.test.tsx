@@ -83,6 +83,9 @@ test("the whole page shows the tracks and who has them", async () => {
   await expect.element(region("Who has what")).toMatchTextContent(/Tester1/u);
   await expect.element(region("Perks in use")).toBeVisible();
   await expect
+    .element(page.getByText("200 since 2026.", { exact: false }))
+    .toBeVisible();
+  await expect
     .element(region("Skills"))
     .toMatchTextContent(/Mining260Tester1/u);
   await expectAccessible();
