@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.sndbots.domain.battle;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Errand;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Pilot;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.record.DecisionTrace;
 import com.shepherdjerred.thestorm.sndbots.domain.tactics.Situation;
 import com.shepherdjerred.thestorm.sndbots.domain.tactics.Thought;
@@ -11,6 +12,8 @@ import com.shepherdjerred.thestorm.sndbots.domain.team.Slot;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Option;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Waypoint;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,6 +28,9 @@ public final class Pilots implements Wayfinder {
   /** An enemy this near may be what keeps a bot where it is. */
   private static final double FIGHT = 5;
 
+  /** A way that ends this near a bot's post leads there. */
+  private static final double THERE = 3;
+
   /**
    * What leading the bots has come to.
    *
@@ -37,15 +43,27 @@ public final class Pilots implements Wayfinder {
 
   private final Supplier<BlockView> blocks;
   private final Map<CombatantId, Led> bots = new ConcurrentHashMap<>();
-  private final Charts charts = new Charts();
+  private final Charts charts;
   private final LongAdder led = new LongAdder();
   private final LongAdder kept = new LongAdder();
+
+  /**
+   * Where a bot is being sent.
+   *
+   * @param otherwise its post, unless that is where it is being sent
+   */
+  private record Sent(Errand errand, Optional<Errand> otherwise) {}
 
   /** A bot's pilot, for the life it was given in. */
   private record Led(int life, Pilot pilot) {}
 
-  public Pilots(Supplier<BlockView> blocks) {
+  /**
+   * @param blocks the ground now
+   * @param map the ground as it was, which shows the way where a search cannot see it
+   */
+  public Pilots(Supplier<BlockView> blocks, NavGraph map) {
     this.blocks = blocks;
+    charts = new Charts(map);
   }
 
   public Tally tally() {
@@ -69,9 +87,24 @@ public final class Pilots implements Wayfinder {
             .filter(enemy -> enemy.pos().distance(self.pos()) <= FIGHT)
             .isPresent();
     var scene = new Pilot.Scene(self, situation.now(), blocks.get(), fighting);
-    var way = pilot.lead(errand.orElseThrow(), scene);
+    var way = lead(pilot, errand.orElseThrow(), scene);
     (way.isPresent() ? led : kept).increment();
     return way.map(decision::going).orElse(decision);
+  }
+
+  /**
+   * The way to where a bot is sent or, if that cannot be walked to, to its post. A post that cannot
+   * be walked to either is waited for as near as it can get.
+   */
+  private static Optional<List<Waypoint>> lead(Pilot pilot, Sent sent, Pilot.Scene scene) {
+    var goal = sent.errand();
+    if (sent.otherwise().isEmpty()) return pilot.lead(goal, scene);
+    if (!pilot.atALoss(goal, scene)) {
+      var way = pilot.lead(goal, scene);
+      if (!pilot.atALoss(goal, scene)) return way;
+      pilot.rest();
+    }
+    return pilot.lead(sent.otherwise().orElseThrow(), scene);
   }
 
   private Pilot pilot(Decision decision) {
@@ -90,15 +123,19 @@ public final class Pilots implements Wayfinder {
    * Of a way they planned only the end counts: the points on it are from the map as it was, and may
    * be where nobody can get to now, or a long way round.
    */
-  private static Optional<Errand> errand(Thought thought, Situation situation) {
+  private static Optional<Sent> errand(Thought thought, Situation situation) {
     var decision = thought.decision();
     var lost =
         decision.option() == Option.RECOVER
             || decision.routeFailure().isPresent()
             || thought.trace().movement().recovery() != DecisionTrace.Recovery.NONE;
-    if (lost) return situation.slot().map(Slot::pos).map(Errand::new);
+    var post = situation.slot().map(Slot::pos);
+    if (lost) return post.map(Errand::new).map(home -> new Sent(home, Optional.empty()));
     return Optional.of(decision.waypoints())
         .filter(way -> !way.isEmpty())
-        .map(way -> new Errand(way.getLast().pos()));
+        .map(way -> way.getLast().pos())
+        .map(end ->
+            new Sent(
+                new Errand(end), post.filter(at -> at.distance(end) > THERE).map(Errand::new)));
   }
 }

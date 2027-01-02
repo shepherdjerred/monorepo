@@ -12,17 +12,26 @@ import java.util.List;
  */
 record Course(String name, int size, boolean defended, Shelling shelling) {
 
+  /** Which posts blasts fall on. */
+  enum Aim {
+    /** Those attackers are being sent to, where defenders stand: one side is shelled. */
+    FRONT,
+    /** Those where either side stands, one side and then the other. */
+    BOTH
+  }
+
   /**
-   * Blasts on the ground attackers are heading for, which hurt whoever is near.
+   * Blasts on posts, which hurt whoever is near.
    *
    * @param everySeconds how long between them; no blasts at all when 0
    * @param radius how far each reaches, in blocks
+   * @param aim which posts they fall on
    */
-  record Shelling(double everySeconds, double radius) {
+  record Shelling(double everySeconds, double radius, Aim aim) {
     /** Roughly how wide a hole each step of power digs in earth, as a radius in blocks. */
     static final double HOLE_PER_POWER = 0.65;
 
-    static final Shelling NONE = new Shelling(0, 0);
+    static final Shelling NONE = new Shelling(0, 0, Aim.FRONT);
 
     /** How strong a blast digs holes this wide, on the scale where TNT is 4. */
     double power() {
@@ -38,9 +47,9 @@ record Course(String name, int size, boolean defended, Shelling shelling) {
   private static final List<Course> ALL =
       List.of(
           new Course("drill", 50, false, Shelling.NONE),
-          new Course("craters", 50, false, new Shelling(4, 3)),
+          new Course("craters", 50, false, new Shelling(4, 3, Aim.FRONT)),
           new Course("battle", 50, true, Shelling.NONE),
-          new Course("shelled", 50, true, new Shelling(4, 3)),
+          new Course("shelled", 50, true, new Shelling(4, 3, Aim.BOTH)),
           new Course("player", 50, true, Shelling.NONE));
 
   static Course named(String name) {

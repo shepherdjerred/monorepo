@@ -54,6 +54,14 @@ public final class Pilot {
     LivePath find(BlockView blocks, SearchRequest request);
 
     Recheck recheck(BlockView blocks, ShortRange.Ahead ahead);
+
+    /**
+     * How far it is to {@code end} by a map of the whole field, if there is one and time to look.
+     * It may be out of date, so it says where to look first and no more.
+     */
+    default Optional<Goal.Guide> guide(Vec3 end, long tick) {
+      return Optional.empty();
+    }
   }
 
   /**
@@ -76,6 +84,7 @@ public final class Pilot {
   private long tried = Long.MIN_VALUE / 2;
   private boolean bogged;
   private boolean hopeless;
+  private Optional<Loss> loss = Optional.empty();
 
   public Pilot(long id, Chartroom charts) {
     this.id = id;
@@ -100,6 +109,14 @@ public final class Pilot {
     watch(scene);
     if (due(errand, scene)) plan(errand, scene);
     return course.map(Course::waypoints);
+  }
+
+  /**
+   * Whether {@code errand} is known to be out of reach on foot: everywhere the body can get to has
+   * been looked at, and it is not there. A search that stopped short is not enough.
+   */
+  public boolean atALoss(Errand errand, Scene scene) {
+    return loss.filter(known -> known.holds(errand.end(), scene)).isPresent();
   }
 
   /** Notices a body getting nowhere, and holds it against the step it is at. */
@@ -160,6 +177,9 @@ public final class Pilot {
       var whole = verdict == Bearings.Verdict.WHOLE;
       course = hopeless ? Optional.empty() : Optional.of(course(answer, whole, errand, scene));
     }
+    loss =
+        Optional.of(new Loss(errand.end(), scene.tick(), scene.blocks().revision()))
+            .filter(now -> bearings.atALoss() && !falls(errand, scene));
     if (before.isPresent() && course.isPresent() && !bogged) {
       var old = before.orElseThrow();
       var keep = old.outweighs(course.orElseThrow());
@@ -231,6 +251,16 @@ public final class Pilot {
     var willing = request.with(new Abilities(able.pace(), harm, able.work()));
     return Optional.of(answer(charts.find(scene.blocks(), willing), willing))
         .filter(way -> way.path().outcome() != LivePath.Outcome.NONE);
+  }
+
+  /**
+   * Whether a body that can get nearer unhurt, and so was not asked to, could fall its way there.
+   */
+  private boolean falls(Errand errand, Scene scene) {
+    if (course.filter(now -> !now.steps().isEmpty()).isEmpty()) return false;
+    var goal = Aim.end(errand, scene.blocks()).goal();
+    var request = SearchRequest.of(scene.self().pos(), goal).with(abilities(scene.self()));
+    return hurt(request, scene).filter(way -> way.path().complete()).isPresent();
   }
 
   /** On foot and unhurt. */

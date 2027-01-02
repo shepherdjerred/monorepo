@@ -698,12 +698,12 @@ final class ThinkLoopTest {
     assertThat(ThinkLoop.seed(1, 1, 1)).isNotEqualTo(ThinkLoop.seed(1, 2, 1));
     assertThat(ThinkLoop.seed(1, 1, 1)).isNotEqualTo(ThinkLoop.seed(1, 1, 2));
     assertThat(ThinkLoop.seed(1, 1, 1)).isEqualTo(ThinkLoop.seed(1, 1, 1));
-    assertThat(ThinkLoop.aligned(7, 0, 5)).isEqualTo(5);
-    assertThat(ThinkLoop.aligned(7, 1, 5)).isEqualTo(4);
-    assertThat(ThinkLoop.due(ThinkLoop.NEVER, 0, 5)).isTrue();
-    assertThat(ThinkLoop.due(-1, 0, 5)).isFalse();
-    assertThat(ThinkLoop.due(5, 9, 5)).isFalse();
-    assertThat(ThinkLoop.due(5, 10, 5)).isTrue();
+    assertThat(Cadence.aligned(7, 0, 5)).isEqualTo(5);
+    assertThat(Cadence.aligned(7, 1, 5)).isEqualTo(4);
+    assertThat(Cadence.due(Cadence.NEVER, 0, 5)).isTrue();
+    assertThat(Cadence.due(-1, 0, 5)).isFalse();
+    assertThat(Cadence.due(5, 9, 5)).isFalse();
+    assertThat(Cadence.due(5, 10, 5)).isTrue();
     assertThat(ThinkLoop.rayEstimate(Fixtures.combatant(1, RED, Vec3.ZERO), snapshot(1), 64))
         .isEqualTo(3);
   }

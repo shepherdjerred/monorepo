@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.battle;
 
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.live.Goal;
 import com.shepherdjerred.thestorm.sndbots.domain.live.LivePath;
 import com.shepherdjerred.thestorm.sndbots.domain.live.LocalSearch;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Pilot;
@@ -7,6 +9,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.live.Recheck;
 import com.shepherdjerred.thestorm.sndbots.domain.live.SearchRequest;
 import com.shepherdjerred.thestorm.sndbots.domain.live.ShortRange;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -20,8 +23,18 @@ final class Charts implements Pilot.Chartroom {
   private final Queue<LocalSearch> idle = new ConcurrentLinkedQueue<>();
   private final LongAdder searches = new LongAdder();
   private final LongAdder positions = new LongAdder();
+  private final Optional<Guides> guides;
   private long rationed = -1;
   private int left;
+
+  /** For bots with no map. */
+  Charts() {
+    guides = Optional.empty();
+  }
+
+  Charts(NavGraph map) {
+    guides = Optional.of(new Guides(map));
+  }
 
   long searches() {
     return searches.sum();
@@ -44,6 +57,12 @@ final class Charts implements Pilot.Chartroom {
     if (left == 0) return false;
     left--;
     return true;
+  }
+
+  /** Working one out looks at the whole map, so it counts as a large search. */
+  @Override
+  public Optional<Goal.Guide> guide(Vec3 end, long tick) {
+    return guides.flatMap(known -> known.to(end, () -> large(tick)));
   }
 
   @Override

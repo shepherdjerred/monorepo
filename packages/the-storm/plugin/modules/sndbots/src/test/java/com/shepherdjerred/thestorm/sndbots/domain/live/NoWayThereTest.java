@@ -30,22 +30,38 @@ final class NoWayThereTest {
     return world;
   }
 
-  private static void gets(Expedition trip, BlockPos to) {
-    assertThat(trip.arrives(tick -> to.feet(), 1200)).as("at %s", trip.feet).isTrue();
+  private static double apart(int x, int z, BlockPos to) {
+    return Pace.WALKING.fewest(to.x() - x, 0, to.z() - z);
   }
 
-  @ParameterizedTest
-  @ValueSource(ints = {30, 35})
-  void aSealedBoxOnTheWayIsPassed(int x) {
-    gets(new Expedition(boxed(at(x, 50), 2), at(10, 50), 1, true), at(60, 50));
+  /** One that has to get past x 50, and whose map says that the way is at {@code gap}. */
+  private static Expedition misled(TestBlocks world, BlockPos gap, BlockPos to) {
+    return new Expedition(world, at(40, 20), 1, false)
+        .with((x, y, z) ->
+            x >= 50 ? apart(x, z, to) : apart(x, z, gap) + apart(gap.x(), gap.z(), to));
   }
 
+  /** A wall right across, its gate at one end filled in since the map was made. */
   @Test
-  void aPierLeftOfABrokenBridgeIsNotWaitedUnder() {
+  void aGateOnTheMapThatHasBeenFilledInIsGivenUpForAnother() {
     var world =
         TestBlocks.ground(100, 9, FLOOR)
-            .fill(at(34, 49), at(34, 51).offset(0, 3, 0), BlockShape.FULL);
-    gets(new Expedition(world, at(10, 50), 1, true), at(60, 50));
+            .fill(at(50, 0), at(50, 99).offset(0, 3, 0), BlockShape.FULL)
+            .fill(at(50, 92), at(50, 95).offset(0, 3, 0), BlockShape.PASSABLE);
+    var trip = misled(world, at(50, 10), at(60, 20));
+    assertThat(trip.arrives(tick -> at(60, 20).feet(), 1800)).as("at %s", trip.feet).isTrue();
+  }
+
+  /** A chasm right across; of the bridge on the map only the pier is left, and another stands. */
+  @Test
+  void aBridgeOnTheMapThatIsBrokenIsGivenUpForAnother() {
+    var world =
+        TestBlocks.ground(100, 9, FLOOR)
+            .fill(at(48, 0).offset(0, -FLOOR, 0), at(54, 99), BlockShape.PASSABLE)
+            .fill(at(51, 10).offset(0, -FLOOR, 0), at(51, 10).offset(0, -1, 0), BlockShape.FULL)
+            .fill(at(48, 92).offset(0, -FLOOR, 0), at(54, 94).offset(0, -1, 0), BlockShape.FULL);
+    var trip = misled(world, at(50, 10), at(60, 20));
+    assertThat(trip.arrives(tick -> at(60, 20).feet(), 1800)).as("at %s", trip.feet).isTrue();
   }
 
   /** Ground five high with sheer sides; 36 is more than a small search sees all of, 76 than any. */

@@ -76,8 +76,7 @@ final class Following {
       Situation situation, TacticsContext context, Situation.KnownEnemy enemy, String label) {
     if (context.keep().ranged() || !enemy.visible()) return Optional.empty();
     return flank(situation, enemy.pos())
-        .map(
-            to -> Planner.pathTo(situation, context, to, new Planner.Way(Stance.AGGRESSIVE, false)))
+        .map(to -> Ways.to(situation, context, to, new Planner.Way(Stance.AGGRESSIVE, false)))
         .filter(route -> route.failure().isEmpty())
         .map(route ->
             new Planner.Engagement(

@@ -45,6 +45,7 @@ public final class LabMain {
             "replay",
             "template",
             "every",
+            "aim",
             "radius",
             "town",
             "lone",
@@ -98,13 +99,21 @@ public final class LabMain {
       };
     }
 
+    /** Which posts are shelled: {@code front} or {@code both}. */
+    Course.Aim aim(Course.Aim otherwise) {
+      return Optional.ofNullable(options.get("aim"))
+          .map(word -> Course.Aim.valueOf(word.toUpperCase(Locale.ROOT)))
+          .orElse(otherwise);
+    }
+
     WarLab.Fight fight() {
       var named = Course.named(course);
       var gear = options.getOrDefault("gear", Gear.IRON.key());
       var shells =
           new Course.Shelling(
               decimal("every", named.shelling().everySeconds()),
-              decimal("radius", named.shelling().radius()));
+              decimal("radius", named.shelling().radius()),
+              aim(named.shelling().aim()));
       return new WarLab.Fight(
           named.sized(number("size", named.size())).shelled(shells),
           Gear.named(gear)
