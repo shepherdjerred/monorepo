@@ -109,10 +109,10 @@ final class SpectatorListener implements Listener {
   }
 
   static void updateMobViewers(ArenaRunner runner) {
-    var context = runner.world().context();
     for (var member : runner.members()) {
       if (!(member instanceof com.shepherdjerred.thestorm.arena.domain.game.Member.Watcher))
         continue;
+      var context = runner.world().context();
       var player = context.server().getPlayer(member.id());
       if (player != null && player.getGameMode() == GameMode.SPECTATOR)
         context
