@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { DeliveryClientError } from "@shepherdjerred/delivery/client";
 import type {
   AcquireUpstreamArtifact,
@@ -220,16 +221,19 @@ async function retained(
   }
   if (!matchesPinnedIdentity(original, intent)) return undefined;
   if (
-    original.origin.kind !== "upstream" ||
-    original.origin.repository !== intent.repository ||
-    original.origin.name !== intent.name ||
-    original.origin.version !== intent.version ||
-    original.origin.checksum !== original.digest
-  )
-    throw new Error(
-      `Qualified ${intent.component} must retain its reviewed original upstream identity`,
-    );
-  return original;
+    original.origin.kind === "upstream" &&
+    original.origin.name === intent.name &&
+    original.origin.version === intent.version &&
+    original.origin.checksum === original.digest
+  ) {
+    if (original.origin.repository === intent.repository) return original;
+    // A committed archive checksum lets us verify a moved Helm chart from
+    // scratch. Never relabel the qualified artifact from its old repository.
+    if (intent.expectedChartDigest !== undefined) return undefined;
+  }
+  throw new Error(
+    `Qualified ${intent.component} must retain its reviewed original upstream identity`,
+  );
 }
 
 async function acquiredArtifact(
@@ -365,9 +369,18 @@ async function componentArtifacts(
 export function acquisitionArtifactId(
   intent: Pick<UpstreamIntent, "serviceId" | "component" | "version">,
   digest: string,
+  pinnedChartRepository?: string,
 ): string {
   const component = intent.component.slice(intent.component.indexOf(":") + 1);
-  return `upstream/${intent.serviceId}/${component}/${intent.version}/${digest.slice("sha256:".length)}`;
+  // Different repositories can attest identical chart bytes. Give each
+  // origin its own immutable row without growing the identifier.
+  const suffix =
+    pinnedChartRepository === undefined
+      ? digest.slice("sha256:".length)
+      : createHash("sha256")
+          .update(JSON.stringify([pinnedChartRepository, digest]))
+          .digest("hex");
+  return `upstream/${intent.serviceId}/${component}/${intent.version}/${suffix}`;
 }
 
 async function registerAcquisition(
@@ -377,7 +390,7 @@ async function registerAcquisition(
     intent,
     acquired,
   }: {
-    intent: UpstreamIntent;
+    intent: ResolvedUpstreamIntent;
     acquired: AcquireUpstreamArtifact["artifact"];
   },
 ): Promise<ArtifactVersion> {
@@ -392,7 +405,13 @@ async function registerAcquisition(
     },
     artifact: {
       ...acquired,
-      id: acquisitionArtifactId(intent, acquired.digest),
+      id: acquisitionArtifactId(
+        intent,
+        acquired.digest,
+        intent.expectedChartDigest === undefined
+          ? undefined
+          : intent.repository,
+      ),
       component: intent.component,
     },
   };

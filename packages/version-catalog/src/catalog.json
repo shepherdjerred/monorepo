@@ -946,6 +946,7 @@
         "versioning": "semver"
       },
       "value": "12.2.5",
+      "digest": "sha256:faf074aacc580ddffa63e85582cafd54b3dde018442af9623a710a3825f644b8",
       "component": true
     },
     {
