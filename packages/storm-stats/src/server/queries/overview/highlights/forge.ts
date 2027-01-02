@@ -46,7 +46,8 @@ export const forgeHighlight: HighlightSource = (db, now) => {
         href: "/adventure#shards",
         action: "Storm Shards",
         player,
-        backdrop: { kind: "world", world: "world", fromAbove: false },
+        // Netherite comes from the Nether, and Colosseum slides have Hearthland.
+        backdrop: { kind: "world", world: "world_nether", fromAbove: false },
         item: forge.material.toLowerCase(),
       },
     };

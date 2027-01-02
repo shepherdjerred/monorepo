@@ -100,6 +100,7 @@ test("a forge is told only with someone who may be named", () => {
   expect(forgeHighlight(db, NOW)?.highlight).toMatchObject({
     title: "Alice forged a tier III netherite sword",
     item: "netherite_sword",
+    backdrop: { kind: "world", world: "world_nether" },
     text: "On Dec 27. Tier III or better has been forged 2 times.",
   });
 });
