@@ -44,12 +44,7 @@ export type PyroscopeHelmValuesPyroscope = {
    * @default {}
    */
   extraEnvVars?: PyroscopeHelmValuesPyroscopeExtraEnvVars;
-  /**
-   * The following environment variables raw form.
-   *
-   * @default {}
-   */
-  extraCustomEnvVars?: PyroscopeHelmValuesPyroscopeExtraCustomEnvVars;
+  extraCustomEnvVars?: unknown[];
   extraEnvFrom?: unknown[];
   imagePullSecrets?: unknown[];
   /**
@@ -204,8 +199,6 @@ export type PyroscopeHelmValuesPyroscopeExtraArgs = {
 export type PyroscopeHelmValuesPyroscopeExtraLabels = object;
 
 export type PyroscopeHelmValuesPyroscopeExtraEnvVars = object;
-
-export type PyroscopeHelmValuesPyroscopeExtraCustomEnvVars = object;
 
 export type PyroscopeHelmValuesPyroscopeRbac = {
   /**
@@ -1441,7 +1434,7 @@ export type PyroscopeHelmValuesHttpRoute = {
   hostnames?: unknown[];
   /**
    * Timeout settings to add to each rule in HTTPRoute resource.
-   * https://gateway-api.sigs.k8s.io/reference/spec/#httproutetimeouts.
+   * https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/#httproutetimeouts.
    *
    * @default {}
    */
@@ -1598,6 +1591,7 @@ export type PyroscopeHelmParameters = {
   "pyroscope.image.pullPolicy"?: string;
   "pyroscope.image.tag"?: string;
   "pyroscope.extraArgs.log.level"?: string;
+  "pyroscope.extraCustomEnvVars"?: string;
   "pyroscope.extraEnvFrom"?: string;
   "pyroscope.imagePullSecrets"?: string;
   "pyroscope.dnsPolicy"?: string;

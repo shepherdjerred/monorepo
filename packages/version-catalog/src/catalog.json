@@ -214,7 +214,7 @@
         "versioning": "semver",
         "packageName": "prometheus-community/charts/kube-prometheus-stack"
       },
-      "value": "94.1.0@sha256:ad187276d823edb8f3655a3e538f311b9fe76d9fba008e8f0fa195dce18242e0",
+      "value": "94.4.0@sha256:e7ca07e11caf1ff7db5196ca3b2472e87554eb3439721160716b34e66dc3a9d9",
       "component": true
     },
     {
@@ -329,7 +329,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "loose"
       },
-      "value": "1.43.5.11079-b3b13e506-amd64@sha256:32dead43c01e8ff6189504ff0d048b16cf084a1dc37d8906fef8f3537d067e4d"
+      "value": "1.43.6.11212-fa660d0cd-amd64@sha256:c2b5bba392ad52194c6bda5ae150d3867a8ab876566a170b8526e275fed9bf98"
     },
     {
       "name": "linuxserver/tautulli",
@@ -719,7 +719,7 @@
         "versioning": "semver",
         "packageName": "grafana/helm-charts/pyroscope"
       },
-      "value": "2.4.4@sha256:3b81495b4e841771e05a085b66917ee0396facb7df1b340b2999d49b9fece15b",
+      "value": "2.5.0@sha256:b3d39ff4dd655120cc66635f83b066a6bab080774b2fd10876609e814e0196c4",
       "component": true
     },
     {
@@ -886,7 +886,7 @@
         "versioning": "semver",
         "packageName": "kueue/charts/kueue"
       },
-      "value": "0.20.8@sha256:11f05e9a2d51c1e4c97ec5572bdc5d405f8492c0b6051b3dc9232cda751470b2",
+      "value": "0.20.9@sha256:3c959f45e2c1644bef996382cf5f76346930c02ede35d85c1ae9f63e52d442dd",
       "component": true
     },
     {
@@ -942,7 +942,7 @@
       "management": {
         "managed": true,
         "datasource": "helm",
-        "registryUrl": "https://vmware-tanzu.github.io/helm-charts",
+        "registryUrl": "https://velero-io.github.io/helm-chart",
         "versioning": "semver"
       },
       "value": "12.2.5",
@@ -1322,7 +1322,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "docker"
       },
-      "value": "8.6.4-alpine@sha256:2cc044fc5a07c9b701f8f1255a309ae9ad7856e694ac03513bf3648c01e40763",
+      "value": "8.6.8-alpine@sha256:91c71f9ea78fa3fe268ff832a985c48e592244f707993773f8b3e1b244ac1137",
       "component": true
     },
     {
@@ -1707,7 +1707,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "2.4.4@sha256:288da0b9b73193b5aee0843b6f1f5d033ee697d4afa280efb95de338d1409870",
+      "value": "2.5.0@sha256:113228a4b093d099a9dda2f345e55316865d2e9486dc21d5f03ce29035ebaa30",
       "component": true
     },
     {
@@ -1824,7 +1824,7 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v0.20.8@sha256:6500cbc1e7f1c1f7f5e66f09e782b6b13c3066bc1dc8be97929530998ab2d9bc",
+      "value": "v0.20.9@sha256:03af4435f6446a76fc4f780e77ee1c70fa6ed751bae053ac7ae568395ad4df74",
       "component": true
     },
     {

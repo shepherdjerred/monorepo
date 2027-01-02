@@ -401,8 +401,8 @@ export function createVeleroApp(chart: Chart) {
     name: "velero",
     namespace: "velero",
     chart: "velero",
-    // https://vmware-tanzu.github.io/helm-charts/
-    repoUrl: "https://vmware-tanzu.github.io/helm-charts",
+    // https://velero-io.github.io/helm-chart/index.yaml
+    repoUrl: "https://velero-io.github.io/helm-chart",
     targetRevision: versions.velero,
     // `image.digest` is commented out in upstream values.yaml, so the generated
     // type omits it.
