@@ -26,6 +26,7 @@ final class Squad {
   private static final double CALM_SECONDS = 10;
 
   private final int id;
+  private final Footing footing;
   private final WarConfig.Squads rules;
   private final Set<UUID> roster = new LinkedHashSet<>();
   private Optional<Aim> aim = Optional.empty();
@@ -38,8 +39,9 @@ final class Squad {
   private boolean moved;
   private Cause why = Cause.RECOVERED;
 
-  Squad(int id, WarConfig.Squads rules) {
+  Squad(int id, Footing footing, WarConfig.Squads rules) {
     this.id = id;
+    this.footing = footing;
     this.rules = rules;
   }
 
@@ -88,9 +90,16 @@ final class Squad {
     return roster.stream().filter(scene.bots()::containsKey).toList();
   }
 
-  /** The chunk most of it is in; where it was to gather when none of it lives. */
+  /**
+   * The chunk most of it is in, or the nearest of its side's own when nobody can stand there; where
+   * it was to gather when none of it lives.
+   */
   Optional<Tile> where(Scene scene) {
-    return scene.most(roster).or(() -> rally);
+    return most(scene, roster).or(() -> rally);
+  }
+
+  private Optional<Tile> most(Scene scene, Collection<UUID> bots) {
+    return scene.most(bots).flatMap(at -> footing.near(at, scene.conquest()));
   }
 
   /** Sets how many it is when whole. */
@@ -214,7 +223,7 @@ final class Squad {
       return List.of(new Task(order, job, at, List.copyOf(roster)));
     }
     var party = push.orElseThrow();
-    var tasks = party.tasks(scene);
+    var tasks = party.tasks(scene, most(scene, party.bots()).orElse(at));
     var rest = roster.stream().filter(bot -> !party.has(bot)).toList();
     if (!rest.isEmpty()) tasks.add(new Task(order, Job.REGROUP, at, rest));
     return tasks;

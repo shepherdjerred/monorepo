@@ -29,6 +29,7 @@ public final class Commander {
 
   private final Side side;
   private final Roads roads;
+  private final Footing footing;
   private final Rosters rosters;
   private final Deployment deployment;
   private final Danger danger = new Danger();
@@ -40,7 +41,8 @@ public final class Commander {
   public Commander(Side side, Roads roads, WarConfig.Squads rules) {
     this.side = side;
     this.roads = roads;
-    rosters = new Rosters(roads, rules);
+    footing = new Footing(side, roads);
+    rosters = new Rosters(footing, rules);
     deployment = new Deployment(side, roads);
   }
 
@@ -72,7 +74,8 @@ public final class Commander {
   }
 
   /** What to do now, {@code seconds} after it was last asked. */
-  public Plan plan(Scene scene, double seconds) {
+  public Plan plan(Scene now, double seconds) {
+    var scene = footing.led(now);
     danger.watch(scene, side.other(), seconds);
     mourn(scene.conquest(), seconds);
     if (!scene.fielded(side.other())) return new Plan(List.of(), spread(scene, seconds), Map.of());

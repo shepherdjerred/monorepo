@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import org.bukkit.Location;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
@@ -66,6 +67,9 @@ final class FakeBattleBots implements BattleBots {
   boolean stuck;
   boolean lost;
 
+  /** What goes wrong when somebody is given orders, if anything does. */
+  Optional<Supplier<RuntimeException>> failure = Optional.empty();
+
   FakeBattleBots(ServerMock server, WorldMock world, int y) {
     this.server = server;
     this.world = world;
@@ -116,6 +120,9 @@ final class FakeBattleBots implements BattleBots {
 
     @Override
     public void orders(String side, List<Order> orders) {
+      failure.ifPresent(thrown -> {
+        throw thrown.get();
+      });
       var next = 0;
       for (var id : living) {
         if (!side.equals(sides.get(id))) continue;
