@@ -5,7 +5,6 @@ import type {
   StaffNetworkResponse,
   StaffQueryResponse,
 } from "@shepherdjerred/storm-stats/shared/staff-contract.ts";
-import { STAFF } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
 
 const AT = "2026-12-31T20:00:00.000Z";
 const uuid = (index: number) =>
@@ -146,8 +145,8 @@ export const REPORT_SUMMARY = {
   playerName: "Sample1",
 };
 
-export const STAFF_ANSWERS = {
-  ...STAFF,
+/** The staff reads; a test adds `STAFF` to be signed in as one. */
+export const PAGE_ANSWERS = {
   "/api/staff/network": { body: NETWORK },
   "/api/staff/bounces": { body: BOUNCES },
   "/api/staff/query": { body: QUERY },

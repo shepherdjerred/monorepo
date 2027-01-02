@@ -15,7 +15,7 @@ import {
   formatDurationMs,
   formatInt,
   formatPlatform,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useSorted, type SortValue } from "./sort.ts";
 import { hoursText } from "@shepherdjerred/storm-stats/next/server/numbers.ts";
 
