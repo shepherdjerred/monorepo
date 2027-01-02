@@ -28,5 +28,11 @@ fun isles(name: String, about: String, action: JavaExec.() -> Unit) =
     }
 
 isles("planIsles", "Rewrites the plan of the isles-v1 world after a change to the planner.") {
-  args(layout.projectDirectory.file("src/main/resources/skylands/isles-plan.txt.gz"))
+  args("plan", layout.projectDirectory.file("src/main/resources/skylands/isles-plan.txt.gz"))
 }
+
+isles("checkIsles", "Proves that the shipped plan is current and its world sound.") {
+  args("check")
+}
+
+isles("drawIsles", "Draws the world: --args='map <file.png>', or look or sample.") {}
