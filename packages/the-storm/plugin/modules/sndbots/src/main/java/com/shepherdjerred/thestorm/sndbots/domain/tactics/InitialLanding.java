@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.tactics;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Capsule;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
@@ -11,7 +12,7 @@ import java.util.Optional;
 /** Bounded first-contact forecast, before the supported-node route is allowed to spend health. */
 final class InitialLanding {
   private static final int MAX_TICKS = 1600;
-  private static final double RADIUS = 0.299;
+  private static final double RADIUS = Capsule.REACH;
 
   private InitialLanding() {}
 
@@ -167,13 +168,7 @@ final class InitialLanding {
   }
 
   private static boolean clear(NavArtifact nav, Vec3 point) {
-    var min = BlockPos.of(point.plus(-RADIUS, 0.001, -RADIUS));
-    var max = BlockPos.of(point.plus(RADIUS, 1.799, RADIUS));
-    for (var x = min.x(); x <= max.x(); x++)
-      for (var y = min.y(); y <= max.y(); y++)
-        for (var z = min.z(); z <= max.z(); z++)
-          if (collides(nav, new BlockPos(x, y, z), point.y())) return false;
-    return true;
+    return Capsule.within(point, cell -> !collides(nav, cell, point.y()));
   }
 
   private static boolean collides(NavArtifact nav, BlockPos cell, double feetY) {

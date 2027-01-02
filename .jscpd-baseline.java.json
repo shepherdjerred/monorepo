@@ -896,18 +896,6 @@
       "clones": 1,
       "tokens": 76
     },
-    "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/map/FlightCorridor.java|packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/map/FlightCorridor.java": {
-      "clones": 1,
-      "tokens": 97
-    },
-    "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/map/FlightCorridor.java|packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/map/WaterRoutes.java": {
-      "clones": 2,
-      "tokens": 199
-    },
-    "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/map/FlightCorridor.java|packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/tactics/InitialLanding.java": {
-      "clones": 1,
-      "tokens": 79
-    },
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/map/NavGraphBuilder.java|packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/map/VoxelGrid.java": {
       "clones": 1,
       "tokens": 70
