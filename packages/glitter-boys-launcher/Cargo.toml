@@ -15,7 +15,7 @@ publish = false
 
 [workspace.dependencies]
 directories = "6.0.0"
-eframe = { version = "0.37.0", default-features = false, features = [
+eframe = { version = "0.38.0", default-features = false, features = [
   "accesskit",
   "default_fonts",
   "glow",
