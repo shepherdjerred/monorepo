@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.skylands.adapter.remote.FlagsSkylandsAccess;
 import com.shepherdjerred.thestorm.skylands.app.AccessList;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsAssets;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
+import com.shepherdjerred.thestorm.skylands.app.SkylandsSpots;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsWorld;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsConfig;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsCopy;
@@ -68,10 +69,11 @@ public final class SkylandsModule implements StormModule {
                 config.generation(), config.terrain() == SkylandsFormat.LAYERED, world.getUID()));
     context.services().provide(SkylandsWorld.class, new SkylandsWorld(world.getName()));
     opened
-        .places()
-        .ifPresent(places -> {
-          context.services().provide(SkylandsPlaces.class, places);
-          naming = PlaceNames.start(context, world, places);
+        .sites()
+        .ifPresent(sites -> {
+          context.services().provide(SkylandsPlaces.class, sites.places());
+          context.services().provide(SkylandsSpots.class, sites.spots());
+          naming = PlaceNames.start(context, world, sites.places());
         });
     guardEntry(context, world.getName());
     context
