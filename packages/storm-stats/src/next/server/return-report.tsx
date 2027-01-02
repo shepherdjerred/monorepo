@@ -204,7 +204,9 @@ function Chosen({ data }: { readonly data: ServerExploreResponse }) {
     (key: Horizon) => key === params.get("horizon"),
   );
   const cohort = params.get("cohort");
-  if (horizon === undefined && cohort === null) return null;
+  // Choosing a first-step group opens its list too.
+  if (horizon === undefined && cohort === null && !params.has("milestone"))
+    return null;
   const title = [
     cohort === null
       ? "New players"
@@ -231,7 +233,7 @@ function Chosen({ data }: { readonly data: ServerExploreResponse }) {
           type="button"
           className="statsButton"
           onClick={() => {
-            set(CLEARED);
+            set({ ...CLEARED, milestone: undefined, outcome: undefined });
           }}
         >
           Close the list

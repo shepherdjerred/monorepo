@@ -69,6 +69,34 @@ describe("server and trends", () => {
       .toBeVisible();
   });
 
+  test("a picked day outside the chart is still named in the list", async () => {
+    await openSite("/server?day=2026-01-05#activity", {
+      answers: {
+        ...SERVER_ANSWERS,
+        "/api/v1/server-page/explore?day=2026-01-05":
+          SERVER_ANSWERS["/api/v1/server-page/explore"],
+      },
+    });
+    await expect
+      .element(page.getByRole("combobox", { name: "Day" }))
+      .toHaveValue("2026-01-05");
+  });
+
+  test("choosing a first-step group opens its players", async () => {
+    await openSite("/server?milestone=town&outcome=yes#coming-back", {
+      answers: {
+        ...SERVER_ANSWERS,
+        "/api/v1/server-page/explore?milestone=town&outcome=yes&section=retention":
+          SERVER_ANSWERS["/api/v1/server-page/explore"],
+        "/api/v1/server-page/explore?section=retention&milestone=town&outcome=yes":
+          SERVER_ANSWERS["/api/v1/server-page/explore"],
+      },
+    });
+    await expect.element(heading(2, "New players")).toBeVisible();
+    await page.getByRole("button", { name: "Close the list" }).click();
+    await expect.element(heading(2, "New players")).not.toBeInTheDocument();
+  });
+
   test("hours by world and mode hide when none are sent", async () => {
     const explore = SERVER_ANSWERS["/api/v1/server-page/explore"];
     await openSite("/server", {
