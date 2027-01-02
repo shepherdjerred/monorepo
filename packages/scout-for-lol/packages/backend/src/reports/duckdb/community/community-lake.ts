@@ -1,16 +1,10 @@
-import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { z } from "zod";
-import { resolveLakeDir } from "#src/report-lake/paths.ts";
-import {
-  withLakePage,
-  type LakePage,
-} from "#src/reports/duckdb/consumer/pages/lake-page.ts";
+import type { LakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { runSource } from "#src/reports/duckdb/lake/statement.ts";
 import {
   buildMatchesSource,
   listParam,
-  withLakeQueryRetry,
   scalarParam,
   type BoundParam,
   GAME_CREATED_MS_SQL,
@@ -48,36 +42,6 @@ const GuildMatchRowSchema = z.object({
 
 export type GuildMatchRow = z.infer<typeof GuildMatchRowSchema>;
 
-const AccountCountSchema = z.object({
-  puuid: LeaguePuuidSchema,
-  games: LakeInt,
-  last_match_ms: LakeInt,
-});
-
-export async function fetchGuildAccountCounts(options: {
-  puuids: string[];
-  lakeDir?: string;
-}) {
-  if (options.puuids.length === 0) return [];
-  return await withLakeQueryRetry(
-    options.lakeDir ?? resolveLakeDir(),
-    async (files) => {
-      const source = buildMatchesSource(files, {
-        sql: "puuid IN (SELECT unnest(?))",
-        params: [listParam(options.puuids)],
-      });
-      if (source === undefined) return [];
-      return await runSource({
-        source,
-        sql:
-          `SELECT puuid, count(DISTINCT match_id)::BIGINT AS games, max(${GAME_CREATED_MS_SQL})::BIGINT AS last_match_ms ` +
-          `FROM (${source.sql}) GROUP BY puuid`,
-        schema: AccountCountSchema,
-      });
-    },
-  );
-}
-
 type GuildMatchRowOptions = {
   puuids: string[];
   queues?: string[];
@@ -87,7 +51,6 @@ type GuildMatchRowOptions = {
    * lists; each side is one person's accounts.
    */
   bothOf?: { left: string[]; right: string[] };
-  lakeDir?: string;
 };
 
 /**
@@ -143,15 +106,4 @@ export async function readGuildMatchRows(
     sql,
     schema: GuildMatchRowSchema,
   });
-}
-
-export async function fetchGuildMatchRows(
-  options: GuildMatchRowOptions,
-): Promise<GuildMatchRow[]> {
-  return options.puuids.length === 0
-    ? []
-    : await withLakePage(
-        options.lakeDir,
-        async (page) => await readGuildMatchRows(page, options),
-      );
 }

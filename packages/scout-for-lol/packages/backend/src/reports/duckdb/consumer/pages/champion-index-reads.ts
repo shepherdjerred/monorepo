@@ -12,12 +12,7 @@ import {
   rankedEntryGames,
   type ChampionPageEntry,
 } from "#src/reports/duckdb/consumer/pages/ranked-entry-games.ts";
-import {
-  GAME_CREATED_MS_SQL,
-  scalarParam,
-  type BoundParam,
-  type SqlFragment,
-} from "#src/reports/duckdb/lake.ts";
+import { GAME_CREATED_MS_SQL } from "#src/reports/duckdb/lake.ts";
 
 const LakeIntSchema = z.union([z.bigint(), z.number()]).transform(Number);
 
@@ -37,33 +32,12 @@ type ChampionIndexReadOptions = {
   entries: ChampionPageEntry[];
   games: PlayerProfileGameWindow;
   queues?: QueueType[] | undefined;
-  /** Only this champion's games. */
-  championId?: number | undefined;
-  /** Only games created at or after this time, in epoch milliseconds. */
-  sinceMs?: number | undefined;
 };
-
-function narrowing(options: ChampionIndexReadOptions): SqlFragment | undefined {
-  const clauses: string[] = [];
-  const params: BoundParam[] = [];
-  if (options.championId !== undefined) {
-    clauses.push("champion_id = ?");
-    params.push(scalarParam(options.championId));
-  }
-  if (options.sinceMs !== undefined) {
-    clauses.push(`${GAME_CREATED_MS_SQL} >= ?`);
-    params.push(scalarParam(options.sinceMs));
-  }
-  return clauses.length === 0
-    ? undefined
-    : { sql: clauses.join(" AND "), params };
-}
 
 /**
  * Every champion each entry played inside its newest-N window, split by the
  * position it was played in, on the caller's lake page. An entry's accounts
- * are merged and a game seen on two of them counts once. `championId` and
- * `sinceMs` narrow the games before the window ranks them.
+ * are merged and a game seen on two of them counts once.
  */
 async function readChampionIndex(
   page: LakePage,
@@ -71,11 +45,9 @@ async function readChampionIndex(
 ): Promise<LakeChampionIndexRow[]> {
   const pairs = entryAccountPairs(options.entries);
   if (pairs.length === 0) return [];
-  const extra = narrowing(options);
   const source = entryGamesSource(page.files, {
     pairs,
     queues: options.queues,
-    ...(extra === undefined ? {} : { extra }),
   });
   if (source === undefined) return [];
   const ranked = rankedEntryGames(source, pairs);

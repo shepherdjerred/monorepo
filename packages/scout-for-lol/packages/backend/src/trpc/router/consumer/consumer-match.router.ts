@@ -33,12 +33,10 @@ import {
 import { normalizeRiotIdPart } from "#src/explore-match/match-view.ts";
 import {
   fetchFullMatch,
-  fetchTimelineChartFrames,
   type LakeMatchParticipantRow,
 } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
 import { fetchMatchDetailRead } from "#src/reports/duckdb/consumer/match-detail-reads.ts";
 import { fetchMatchStoryRead } from "#src/reports/duckdb/consumer/match-story-reads.ts";
-import { buildGoldLead } from "#src/trpc/router/consumer/match-gold-lead.ts";
 import {
   loadMatchLpDeltas,
   type MatchLpDelta,
@@ -346,76 +344,6 @@ export const consumerMatchRouter = router({
       await authorizeMatch(ctx.user, input);
       return await fetchMatchReviewTimeline({ matchId: input.matchId });
     }),
-
-  chartSeries: webProcedure.input(MatchInput).query(async ({ ctx, input }) => {
-    const authorized = await authorizeMatch(ctx.user, input);
-    const frames = await fetchTimelineChartFrames({
-      matchId: input.matchId,
-    });
-    const teamByParticipant = new Map(
-      authorized.rows.map((row) => [row.participant_id, row.team_id] as const),
-    );
-    const selectedParticipants = new Set(
-      authorized.rows
-        .filter((row) => isPlayerRow(row, authorized.player.puuids))
-        .map((row) => row.participant_id),
-    );
-    const points = new Map<
-      number,
-      {
-        teamGold: Map<number, number>;
-        selectedGold: number | null;
-        selectedXp: number | null;
-      }
-    >();
-    for (const frame of frames) {
-      const teamId = teamByParticipant.get(frame.participant_id);
-      if (teamId === undefined) {
-        throw new Error("Timeline frame references an unknown participant");
-      }
-      const point = points.get(frame.frame_timestamp_ms) ?? {
-        teamGold: new Map<number, number>(),
-        selectedGold: null,
-        selectedXp: null,
-      };
-      point.teamGold.set(
-        teamId,
-        (point.teamGold.get(teamId) ?? 0) + frame.total_gold,
-      );
-      if (selectedParticipants.has(frame.participant_id)) {
-        point.selectedGold = frame.total_gold;
-        point.selectedXp = frame.xp;
-      }
-      points.set(frame.frame_timestamp_ms, point);
-    }
-    const viewerTeamId = authorized.rows.find((row) =>
-      isPlayerRow(row, authorized.player.puuids),
-    )?.team_id;
-    return {
-      goldLead:
-        viewerTeamId === undefined
-          ? null
-          : buildGoldLead({
-              frames,
-              teamByParticipant: new Map(
-                [...teamByParticipant].flatMap(([id, teamId]) =>
-                  id === null ? [] : [[id, teamId] as const],
-                ),
-              ),
-              viewerTeamId,
-            }),
-      points: [...points.entries()]
-        .toSorted(([left], [right]) => left - right)
-        .map(([timestampMs, point]) => ({
-          timestampMs,
-          teamGold: [...point.teamGold.entries()]
-            .toSorted(([left], [right]) => left - right)
-            .map(([teamId, gold]) => ({ teamId, gold })),
-          selectedGold: point.selectedGold,
-          selectedXp: point.selectedXp,
-        })),
-    };
-  }),
 
   story: webProcedure.input(MatchInput).query(async ({ ctx, input }) => {
     const scoped = await findScopedPlayer(ctx.user, input);

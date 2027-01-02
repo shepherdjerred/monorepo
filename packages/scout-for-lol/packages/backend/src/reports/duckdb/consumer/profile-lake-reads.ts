@@ -403,35 +403,3 @@ export async function fetchTimelineFramePage(options: {
     },
   );
 }
-
-const TimelineChartFrameSchema = z.object({
-  frame_timestamp_ms: LakeIntSchema,
-  participant_id: LakeIntSchema,
-  total_gold: LakeIntSchema,
-  xp: LakeIntSchema,
-});
-
-export type TimelineChartFrame = z.infer<typeof TimelineChartFrameSchema>;
-
-export async function fetchTimelineChartFrames(options: {
-  matchId: RiotMatchId;
-  lakeDir?: string;
-}): Promise<TimelineChartFrame[]> {
-  return await withLakeQueryRetry(
-    options.lakeDir ?? resolveLakeDir(),
-    async (files) => {
-      const source = buildTimelineParticipantFramesSource(files, {
-        sql: "match_id = ?",
-        params: [scalarParam(options.matchId)],
-      });
-      if (source === undefined) return [];
-      return await runSource({
-        source,
-        sql:
-          `SELECT frame_timestamp_ms, participant_id, total_gold, xp FROM (${source.sql}) ` +
-          `ORDER BY frame_timestamp_ms, participant_id`,
-        schema: TimelineChartFrameSchema,
-      });
-    },
-  );
-}

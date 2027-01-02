@@ -5,10 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fetchFullMatch } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
 import { fetchPlayerMatchHistory } from "#src/reports/duckdb/lake-reads.ts";
-import {
-  fetchGuildAccountCounts,
-  fetchGuildMatchRows,
-} from "#src/reports/duckdb/community/community-lake.ts";
+import { readGuildMatchRows } from "#src/reports/duckdb/community/community-lake.ts";
+import { withLakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import {
   resetTestLake,
   writeTestLake,
@@ -70,29 +68,30 @@ afterAll(async () => {
   await rm(lakeDir, { recursive: true, force: true });
 });
 
+async function guildRows(puuid: string, queues?: string[]) {
+  return await withLakePage(
+    lakeDir,
+    async (page) =>
+      await readGuildMatchRows(page, {
+        puuids: [puuid],
+        ...(queues === undefined ? {} : { queues }),
+      }),
+  );
+}
+
 describe("community lake reads", () => {
   test("returns full rosters only for matches reached through authorized PUUIDs", async () => {
-    const rows = await fetchGuildMatchRows({
-      puuids: [puuids[0] ?? ""],
-      queues: ["solo"],
-      lakeDir,
-    });
+    const rows = await guildRows(puuids[0] ?? "", ["solo"]);
     expect(rows).toHaveLength(10);
     expect(new Set(rows.map((row) => row.match_id))).toEqual(
       new Set(["NA1_9100000100"]),
     );
-    expect(
-      await fetchGuildMatchRows({ puuids: [testPuuid("outsider")], lakeDir }),
-    ).toEqual([]);
+    expect(await guildRows(testPuuid("outsider"))).toEqual([]);
   });
 
   test("reads Arena placement and augments through detail and history", async () => {
-    const guildRows = await fetchGuildMatchRows({
-      puuids: [puuids[0] ?? ""],
-      queues: ["arena"],
-      lakeDir,
-    });
-    expect(guildRows[0]?.player_subteam_id).toBe(1);
+    const arenaRows = await guildRows(puuids[0] ?? "", ["arena"]);
+    expect(arenaRows[0]?.player_subteam_id).toBe(1);
     const detail = await fetchFullMatch({
       matchId: RiotMatchIdSchema.parse("NA1_9100000000"),
       lakeDir,
@@ -110,10 +109,5 @@ describe("community lake reads", () => {
       lakeDir,
     });
     expect(history[0]).toMatchObject({ placement: 2, augment_1_id: 4001 });
-    const counts = await fetchGuildAccountCounts({
-      puuids: [puuids[0] ?? ""],
-      lakeDir,
-    });
-    expect(counts[0]?.games).toBe(2);
   });
 });

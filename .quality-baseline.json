@@ -308,8 +308,6 @@
     "packages/scout-for-lol/packages/backend/src/trpc/router/consumer/consumer-champion-index.router.test.ts": 1,
     "packages/scout-for-lol/packages/backend/src/trpc/router/consumer/consumer-live.router.test.ts": 3,
     "packages/scout-for-lol/packages/backend/src/trpc/router/consumer/consumer-player-pages.router.test.ts": 2,
-    "packages/scout-for-lol/packages/backend/src/trpc/router/consumer/consumer-player.router.test.ts": 1,
-    "packages/scout-for-lol/packages/backend/src/trpc/router/consumer/consumer-tooltip.router.test.ts": 1,
     "packages/scout-for-lol/packages/backend/src/trpc/router/consumer/home/consumer-home.router.test.ts": 1,
     "packages/scout-for-lol/packages/backend/src/trpc/router/consumer/server/server-page.router.test.ts": 1,
     "packages/scout-for-lol/packages/backend/src/trpc/router/explore/explore-match.router.test.ts": 1,

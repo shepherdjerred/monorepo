@@ -1,7 +1,6 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { z } from "zod";
-import { TRPCError } from "@trpc/server";
 import {
   DiscordGuildIdSchema,
   PersonRefSchema,
@@ -65,28 +64,6 @@ const MatchHistoryCursorSchema = z.object({
 const SearchInput = z.object({
   query: z.string().trim().min(1).max(100),
 });
-
-const LobbyInput = z.object({
-  riotIds: z.string().trim().min(1).max(1000),
-});
-
-function lobbyRiotIds(value: string): string[] {
-  const ids = value
-    .split(/[\r\n,]+/)
-    .map((id) => id.trim())
-    .filter(Boolean);
-  if (
-    ids.length === 0 ||
-    ids.length > 10 ||
-    ids.some((id) => !/^[^#]{1,32}#[^#]{1,8}$/.test(id))
-  ) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "Enter 1–10 Riot IDs, one Name#Tag per line.",
-    });
-  }
-  return ids;
-}
 
 const RankedPlayerRowsSchema = z.array(
   z.object({
@@ -313,28 +290,6 @@ export const consumerPlayerRouter = router({
           region: account.region,
           lastCheckedAt: account.lastCheckedAt,
         })),
-      })),
-    };
-  }),
-
-  multisearch: webProcedure.input(LobbyInput).query(async ({ ctx, input }) => {
-    const viewer = await assertPlayerViewer(ctx.user);
-    const ids = lobbyRiotIds(input.riotIds);
-    const players = await loadPeopleInScope(viewer);
-    return {
-      servers: serversState(viewer),
-      rows: ids.map((id) => ({
-        riotId: id,
-        matches: players.flatMap((player) =>
-          player.accounts
-            .filter((account) => riotIdOf(account) === id.toLowerCase())
-            .map((account) => ({
-              playerId: player.id,
-              alias: player.alias,
-              guild: guildProfileDisplay(viewer, player.serverId),
-              region: account.region,
-            })),
-        ),
       })),
     };
   }),

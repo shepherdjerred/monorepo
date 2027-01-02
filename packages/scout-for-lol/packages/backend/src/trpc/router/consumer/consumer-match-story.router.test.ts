@@ -542,24 +542,6 @@ async function seedNormalQueueMatch(matchId: RiotMatchId, viewerId: number) {
   });
 }
 
-describe("consumerMatch.chartSeries gold lead", () => {
-  test("measures the viewer's team lead at each frame", async () => {
-    const { viewer } = await seedStoryMatch();
-    const result = await trpc
-      .authedCaller(actor)
-      .consumerMatch.chartSeries({ playerId: viewer.id, matchId: MATCH });
-    expect(result.goldLead?.teamId).toBe(100);
-    expect(
-      result.goldLead?.points.map((point) => point.leadGold).slice(0, 8),
-    ).toEqual([0, 0, 120, 60, -80, -150, -310, -500]);
-    expect(result.goldLead?.points.at(-1)).toMatchObject({
-      minute: 28,
-      leadGold: 9200,
-    });
-    expect(result.points).toHaveLength(29);
-  });
-});
-
 /** The payload as JSON, with the database's player ids named by who they are. */
 function detailSnapshot(
   detail: unknown,

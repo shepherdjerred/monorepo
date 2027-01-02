@@ -11,13 +11,11 @@ import { ALL_POPULATION } from "#src/reports/duckdb/lake/all-population.ts";
 import {
   exploreMatchSnapshot,
   isExploreMatchSnapshotSupported,
-  inferFrameTeamId,
 } from "#src/explore-match/match-view.ts";
 import {
   fetchFullMatch,
   fetchFullMatchTeams,
   fetchTimelineCheckpointFrames,
-  fetchTimelineChartFrames,
   fetchTimelineCoverage,
   fetchTimelineEventPage,
 } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
@@ -126,39 +124,4 @@ export const exploreMatchRouter = router({
       await assertExploreMatch(ctx.user, input.matchId);
       return await fetchMatchReviewTimeline(input);
     }),
-
-  chartSeries: webProcedure.input(MatchInput).query(async ({ ctx, input }) => {
-    const rows = await assertExploreMatch(ctx.user, input.matchId);
-    const frames = await fetchTimelineChartFrames({ matchId: input.matchId });
-    const teamByParticipant = new Map(
-      rows.map((row) => [row.participant_id, row.team_id] as const),
-    );
-    const points = new Map<number, Map<number, number>>();
-    for (const frame of frames) {
-      const teamId =
-        teamByParticipant.get(frame.participant_id) ??
-        inferFrameTeamId(rows, frame.participant_id);
-      if (teamId === undefined) {
-        throw new TRPCError({
-          code: "PRECONDITION_FAILED",
-          message: "Match timeline covers participants missing from this match",
-        });
-      }
-      const teamGold = points.get(frame.frame_timestamp_ms) ?? new Map();
-      teamGold.set(teamId, (teamGold.get(teamId) ?? 0) + frame.total_gold);
-      points.set(frame.frame_timestamp_ms, teamGold);
-    }
-    return {
-      points: [...points.entries()]
-        .toSorted(([left], [right]) => left - right)
-        .map(([timestampMs, teamGold]) => ({
-          timestampMs,
-          teamGold: [...teamGold.entries()]
-            .toSorted(([left], [right]) => left - right)
-            .map(([teamId, gold]) => ({ teamId, gold })),
-          selectedGold: null,
-          selectedXp: null,
-        })),
-    };
-  }),
 });

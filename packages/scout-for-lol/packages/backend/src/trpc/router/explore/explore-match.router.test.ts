@@ -1,9 +1,6 @@
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
-import type {
-  LakeMatchParticipantRow,
-  TimelineChartFrame,
-} from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
+import type { LakeMatchParticipantRow } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
 import * as lakeReads from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
@@ -79,33 +76,14 @@ function matchRow(
   };
 }
 
-function chartFrame(
-  participantId: number,
-  totalGold = 1000,
-): TimelineChartFrame {
-  return {
-    frame_timestamp_ms: 60_000,
-    participant_id: participantId,
-    total_gold: totalGold,
-    xp: 500,
-  };
-}
-
-// Observed prod shape: 6 stored rows, 10 frame participants.
-const swiftplayRows = [1, 2, 3, 4, 5, 6].map((participantId) =>
+const matchRows = [1, 2, 3, 4, 5, 6].map((participantId) =>
   matchRow(participantId, participantId <= 5 ? 100 : 200),
 );
-const fullFrames = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((participantId) =>
-  chartFrame(participantId),
-);
-
-const fetchFullMatch = vi.fn(async () => swiftplayRows);
-const fetchTimelineChartFrames = vi.fn(async () => fullFrames);
+const fetchFullMatch = vi.fn(async () => matchRows);
 
 vi.doMock("#src/reports/duckdb/consumer/profile-lake-reads.ts", () => ({
   ...lakeReads,
   fetchFullMatch,
-  fetchTimelineChartFrames,
 }));
 
 /**
@@ -129,42 +107,11 @@ beforeEach(() => {
   trpc.setMembership([{ guildId: ALLOWED_GUILD, asAdmin: false }]);
   setAllowlist(ALLOWED_GUILD);
   fetchFullMatch.mockClear();
-  fetchTimelineChartFrames.mockClear();
 });
 
 afterAll(async () => {
   setAllowlist(undefined);
   await trpc.prisma.$disconnect();
-});
-
-describe("exploreMatch.chartSeries", () => {
-  test("attributes frames for participants missing from match rows", async () => {
-    const caller = trpc.authedCaller();
-    const result = await caller.exploreMatch.chartSeries({
-      matchId: MATCH_ID,
-    });
-    expect(result.points).toEqual([
-      {
-        timestampMs: 60_000,
-        teamGold: [
-          { teamId: 100, gold: 5000 },
-          { teamId: 200, gold: 5000 },
-        ],
-        selectedGold: null,
-        selectedXp: null,
-      },
-    ]);
-  });
-
-  test("fails typed when rows cannot confirm the team split", async () => {
-    fetchFullMatch.mockResolvedValueOnce(
-      swiftplayRows.map((row) => ({ ...row, team_id: 100 })),
-    );
-    const caller = trpc.authedCaller();
-    await expect(
-      caller.exploreMatch.chartSeries({ matchId: MATCH_ID }),
-    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
-  });
 });
 
 describe("exploreMatch.reviewTimeline authorization", () => {

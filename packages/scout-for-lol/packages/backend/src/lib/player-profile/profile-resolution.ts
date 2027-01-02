@@ -1,4 +1,3 @@
-import type { DiscordAccountId } from "@scout-for-lol/domain/identity/discord.ts";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import {
   LeaguePuuidSchema,
@@ -16,7 +15,6 @@ import {
   type ScopedPlayer,
 } from "#src/lib/viewer/people-in-scope.ts";
 import type { ViewerScope } from "#src/lib/viewer/scope.ts";
-import { getPlayerOrThrow } from "#src/lib/player-admin/shared.ts";
 
 export type ProfileAccount = ScopedPlayer["accounts"][number];
 
@@ -26,36 +24,6 @@ export type ResolvedPlayerProfile = {
   puuids: LeaguePuuid[];
   accounts: ProfileAccount[];
 };
-
-export type ResolvedGuildPlayerProfile = ResolvedPlayerProfile & {
-  discordId: DiscordAccountId | null;
-};
-
-function profileAccount(account: ProfileAccount): ProfileAccount {
-  return {
-    puuid: account.puuid,
-    region: account.region,
-    riotGameName: account.riotGameName,
-    riotTagLine: account.riotTagLine,
-    riotIdUpdatedAt: account.riotIdUpdatedAt,
-    lastMatchTime: account.lastMatchTime,
-    lastCheckedAt: account.lastCheckedAt,
-  };
-}
-
-export async function resolveGuildPuuids(input: {
-  guildId: DiscordGuildId;
-  alias: string;
-}): Promise<ResolvedGuildPlayerProfile> {
-  const player = await getPlayerOrThrow(input);
-  return {
-    playerId: player.id,
-    alias: player.alias,
-    discordId: player.discordId,
-    puuids: player.accounts.map((account) => account.puuid),
-    accounts: player.accounts.map((account) => profileAccount(account)),
-  };
-}
 
 export async function resolveConsumerPlayerPuuids(input: {
   playerId: PersonRef;
