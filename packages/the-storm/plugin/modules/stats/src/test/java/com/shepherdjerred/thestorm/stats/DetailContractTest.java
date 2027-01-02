@@ -35,7 +35,8 @@ final class DetailContractTest {
           Map.entry(DetailsWire.SEASONAL_RESULT, DetailsWire.SeasonalResult.class),
           Map.entry(DetailsWire.TOWN_VISITS, DetailsWire.TownVisits.class),
           Map.entry(DetailsWire.SHARED_PLAY_OPTINS, DetailsWire.SharedPlayOptIns.class),
-          Map.entry(DetailsWire.RWF_KILLS, DetailsWire.RwfKills.class));
+          Map.entry(DetailsWire.RWF_KILLS, DetailsWire.RwfKills.class),
+          Map.entry(DetailsWire.ITEM_RECIPES, DetailsWire.ItemRecipes.class));
 
   private static final Map<String, Class<? extends Record>> ROWS =
       Map.ofEntries(
@@ -52,6 +53,8 @@ final class DetailContractTest {
           Map.entry("survivalRunPlayerFields", SurvivalWire.Player.class),
           Map.entry("survivalUpgradeFields", SurvivalWire.Upgrades.class),
           Map.entry("rwfKillFields", DetailsWire.RwfKill.class),
+          Map.entry("itemRecipeFields", DetailsWire.ItemRecipe.class),
+          Map.entry("recipeIngredientFields", DetailsWire.RecipeIngredient.class),
           Map.entry("rwfFighterFields", DetailsWire.RwfFighter.class),
           Map.entry("playerSpecializationsFields", DetailsWire.Specializations.class),
           Map.entry("skillSpecializationFields", DetailsWire.SkillSpecialization.class),

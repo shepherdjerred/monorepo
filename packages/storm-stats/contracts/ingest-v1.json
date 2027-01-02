@@ -149,6 +149,7 @@
   "maxMinedTypes": 128,
   "maxTrackPromotions": 250,
   "maxRwfKills": 250,
+  "maxItemRecipes": 10000,
   "maxShopListings": 5000,
   "maxSeasonalEvents": 32,
   "featureActions": [
@@ -223,7 +224,8 @@
     "seasonal_result",
     "town_visits",
     "shared_play_optins",
-    "rwf_kills"
+    "rwf_kills",
+    "item_recipes"
   ],
   "batchFields": [
     "schemaVersion",
@@ -559,7 +561,8 @@
       "towns"
     ],
     "shared_play_optins": ["type", "eventId", "occurredAt", "playerUuids"],
-    "rwf_kills": ["type", "eventId", "occurredAt", "kills"]
+    "rwf_kills": ["type", "eventId", "occurredAt", "kills"],
+    "item_recipes": ["type", "eventId", "occurredAt", "recipes"]
   },
   "friendPairFields": ["playerLow", "playerHigh", "since"],
   "shopTradeFields": [
@@ -647,6 +650,8 @@
   "nationFields": ["nationId", "name", "leadTownId", "townIds"],
   "townDayFields": ["townId", "day", "claims", "joins"],
   "townVisitFields": ["townId", "visits"],
+  "itemRecipeFields": ["item", "makes", "smelted", "ingredients"],
+  "recipeIngredientFields": ["anyOf", "needs"],
   "rwfKillFields": [
     "matchId",
     "sequence",

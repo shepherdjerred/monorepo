@@ -158,6 +158,15 @@ export function initializeDetailSchema(db: Database): void {
     );
     CREATE INDEX IF NOT EXISTS idx_seasonal_standings_player ON seasonal_standings(player_uuid);
 
+    -- What plain items are made from. An item can have several rows, one per way to make it.
+    CREATE TABLE IF NOT EXISTS item_recipes (
+      item TEXT NOT NULL,
+      makes INTEGER NOT NULL,
+      smelted INTEGER NOT NULL,
+      ingredients_json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_item_recipes_item ON item_recipes(item);
+
     -- Deaths in Search and Destroy matches. killer_kind is player, bot or none;
     -- a null victim_uuid is a bot. The match itself can arrive later.
     CREATE TABLE IF NOT EXISTS rwf_kills (

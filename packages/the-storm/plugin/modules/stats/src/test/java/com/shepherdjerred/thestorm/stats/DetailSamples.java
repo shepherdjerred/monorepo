@@ -149,6 +149,24 @@ final class DetailSamples {
   }
 
   /** A kill, a bot's kill, and a fall nobody caused, in one match. */
+  static DetailsWire.Event itemRecipes() {
+    return event(
+        new DetailsWire.ItemRecipes(
+            List.of(
+                new DetailsWire.ItemRecipe(
+                    "torch",
+                    4,
+                    false,
+                    List.of(
+                        new DetailsWire.RecipeIngredient(List.of("coal", "charcoal"), 1),
+                        new DetailsWire.RecipeIngredient(List.of("stick"), 1))),
+                new DetailsWire.ItemRecipe(
+                    "glass",
+                    1,
+                    true,
+                    List.of(new DetailsWire.RecipeIngredient(List.of("sand", "red_sand"), 1))))));
+  }
+
   static DetailsWire.Event rwfKills() {
     var alice = new DetailsWire.RwfFighter(ALICE);
     var bot = new DetailsWire.RwfFighter(null);

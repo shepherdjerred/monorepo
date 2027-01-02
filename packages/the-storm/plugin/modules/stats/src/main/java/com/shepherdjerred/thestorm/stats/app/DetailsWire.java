@@ -24,6 +24,7 @@ public final class DetailsWire {
   public static final String TOWN_VISITS = "town_visits";
   public static final String SHARED_PLAY_OPTINS = "shared_play_optins";
   public static final String RWF_KILLS = "rwf_kills";
+  public static final String ITEM_RECIPES = "item_recipes";
 
   /** Every detail event type, in contract order. */
   public static final List<String> TYPES =
@@ -39,7 +40,8 @@ public final class DetailsWire {
           SEASONAL_RESULT,
           TOWN_VISITS,
           SHARED_PLAY_OPTINS,
-          RWF_KILLS);
+          RWF_KILLS,
+          ITEM_RECIPES);
 
   public static final int MAX_TOWN_DAYS = 500;
   public static final int MAX_PLAYERS = 100;
@@ -333,6 +335,33 @@ public final class DetailsWire {
     @Override
     public String type() {
       return SEASONAL_RESULT;
+    }
+  }
+
+  /** A slot kind that takes {@code needs} of any one of {@code anyOf}. */
+  public record RecipeIngredient(List<String> anyOf, int needs) {
+    public RecipeIngredient {
+      anyOf = List.copyOf(anyOf);
+    }
+  }
+
+  /** One way to make {@code makes} of {@code item}. Items are ids such as {@code oak_log}. */
+  public record ItemRecipe(
+      String item, int makes, boolean smelted, List<RecipeIngredient> ingredients) {
+    public ItemRecipe {
+      ingredients = List.copyOf(ingredients);
+    }
+  }
+
+  /** Every recipe the server has for plain items. Replaces the last set sent. */
+  public record ItemRecipes(List<ItemRecipe> recipes) implements Body {
+    public ItemRecipes {
+      recipes = List.copyOf(recipes);
+    }
+
+    @Override
+    public String type() {
+      return ITEM_RECIPES;
     }
   }
 }

@@ -170,6 +170,8 @@ test("detail schemas match contracts/ingest-v1.json", () => {
       INGEST_CONTRACT.seasonalActivityResultFields,
     ],
     [details.TownVisitSchema, INGEST_CONTRACT.townVisitFields],
+    [details.ItemRecipeSchema, INGEST_CONTRACT.itemRecipeFields],
+    [details.RecipeIngredientSchema, INGEST_CONTRACT.recipeIngredientFields],
     [details.RwfKillSchema, INGEST_CONTRACT.rwfKillFields],
     [details.RwfFighterSchema, INGEST_CONTRACT.rwfFighterFields],
     [SurvivalRunSchema, INGEST_CONTRACT.survivalRunFields],
@@ -447,6 +449,32 @@ test("a later result replaces the event's standings", () => {
   ]);
 });
 
+test("a newer set of recipes replaces the stored one", () => {
+  const one = {
+    item: "glass",
+    makes: 1,
+    smelted: true,
+    ingredients: [{ anyOf: ["sand"], needs: 1 }],
+  };
+  send([sample("item_recipes")]);
+  expect(rows("SELECT item FROM item_recipes")).toHaveLength(2);
+  send([
+    sample("item_recipes", {
+      occurredAt: "2026-12-10T12:00:00.000Z",
+      recipes: [one],
+    }),
+  ]);
+  send([sample("item_recipes")]);
+  expect(rows("SELECT * FROM item_recipes")).toEqual([
+    {
+      item: "glass",
+      makes: 1,
+      smelted: 1,
+      ingredients_json: '[{"anyOf":["sand"],"needs":1}]',
+    },
+  ]);
+});
+
 test("every stream says when tracking began", () => {
   send(POPULATED.events, POPULATED.playerSnapshots);
   const since = Object.fromEntries(
@@ -473,6 +501,7 @@ test("every stream says when tracking began", () => {
     town_visits: "2026-12-02T18:00:00.000Z",
     shared_play: now,
     rwf_kills: "2026-12-09T11:41:00.000Z",
+    item_recipes: now,
   });
 });
 

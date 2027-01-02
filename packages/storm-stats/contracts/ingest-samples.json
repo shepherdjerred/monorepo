@@ -402,6 +402,39 @@
         ]
       },
       {
+        "type": "item_recipes",
+        "eventId": "f246a9cb-a53e-3927-b535-bedf677c968a",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "recipes": [
+          {
+            "item": "torch",
+            "makes": 4,
+            "smelted": false,
+            "ingredients": [
+              {
+                "anyOf": ["coal", "charcoal"],
+                "needs": 1
+              },
+              {
+                "anyOf": ["stick"],
+                "needs": 1
+              }
+            ]
+          },
+          {
+            "item": "glass",
+            "makes": 1,
+            "smelted": true,
+            "ingredients": [
+              {
+                "anyOf": ["sand", "red_sand"],
+                "needs": 1
+              }
+            ]
+          }
+        ]
+      },
+      {
         "type": "arena_run_completed",
         "eventId": "44444444-5555-4666-8777-888888888888",
         "occurredAt": "2026-12-09T12:00:00Z",

@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.skills.app.SkillStatsRead;
 import com.shepherdjerred.thestorm.stats.adapter.db.InsightsExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
+import com.shepherdjerred.thestorm.stats.adapter.paper.ServerRecipes;
 import com.shepherdjerred.thestorm.stats.adapter.paper.WorldActivityCounts;
 import com.shepherdjerred.thestorm.stats.app.InsightsWire;
 import com.shepherdjerred.thestorm.stats.app.NameFallbacks;
@@ -18,6 +19,7 @@ import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
 import com.shepherdjerred.thestorm.stats.app.details.DetailStream;
 import com.shepherdjerred.thestorm.stats.app.details.MiningAndShopDetails;
+import com.shepherdjerred.thestorm.stats.app.details.RecipeDetails;
 import com.shepherdjerred.thestorm.stats.app.details.RwfKillDetails;
 import com.shepherdjerred.thestorm.stats.app.details.SeasonalDetails;
 import com.shepherdjerred.thestorm.stats.app.details.SkillDetails;
@@ -101,6 +103,12 @@ final class StatsExports implements AutoCloseable {
                         () -> service.supports(StatsTransport::supportsSeasonalResults))
                     .streams())
             .orElseGet(List::of);
+    var recipes =
+        new RecipeDetails(
+            CompletableFuture.supplyAsync(
+                () -> ServerRecipes.read(context.plugin().getServer()),
+                context.scheduler().mainThread()),
+            () -> service.supports(StatsTransport::supportsRecipes));
     return Stream.of(
             towns,
             new SkillDetails(
@@ -109,7 +117,8 @@ final class StatsExports implements AutoCloseable {
                 .streams(),
             new MiningAndShopDetails().streams(),
             seasonal,
-            kills)
+            kills,
+            recipes.streams())
         .<DetailStream<?>>flatMap(List::stream)
         .toList();
   }
