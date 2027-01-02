@@ -41,7 +41,7 @@
     "zod": "^4.4.3",
     "@shepherdjerred/llm-models": "workspace:*",
     "@shepherdjerred/llm-runtime": "workspace:*",
-    "ai": "7.0.187"
+    "ai": "7.0.188"
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
