@@ -155,8 +155,12 @@ function assertCatalogVersions(beforeText: string, afterText: string): void {
     ...catalog,
     entries: catalog.entries.map((entry) => ({ ...entry, value: "" })),
   });
-  const onlyVersions = after.entries.every(({ value }, index) => {
+  const onlyVersions = after.entries.every(({ value, digest }, index) => {
     const old = before.entries[index]?.value;
+    if (digest !== undefined && old !== value)
+      throw new Error(
+        "A chart version and its archive checksum must be reviewed together",
+      );
     return (
       value === old ||
       (old !== undefined &&

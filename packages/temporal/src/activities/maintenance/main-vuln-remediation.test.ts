@@ -440,6 +440,18 @@ describe("proposed dependency changes", () => {
     const file = "packages/version-catalog/src/catalog.json";
     const raised = await check(file, catalog({}), catalog({ value: "1.3.1" }));
     expect(raised.summary).toContain("addressed 1/1");
+    const pinned = {
+      artifactType: "helm-chart",
+      digest: `sha256:${"a".repeat(64)}`,
+    };
+    const stale = await check(
+      file,
+      catalog(pinned),
+      catalog({ ...pinned, value: "1.3.1" }),
+    );
+    expect(stale.summary).toContain(
+      "archive checksum must be reviewed together",
+    );
     for (const fields of [
       { value: "https://example.com/x" },
       { value: "1.2.0" },

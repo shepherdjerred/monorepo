@@ -32,26 +32,9 @@ export type ProposeReleaseNoteOverridesResult = {
   resolvedNotes: ReleaseNote[];
 };
 
-function canonicalEntryWithoutOverride(entry: StrictCatalogEntry): string {
+function entryWithoutOverride(entry: StrictCatalogEntry) {
   const { releaseNotesOverride: _ignored, ...rest } = entry;
-  return JSON.stringify({
-    name: rest.name,
-    value: rest.value,
-    category: rest.category,
-    artifactType: rest.artifactType,
-    management: rest.management.managed
-      ? {
-          managed: true,
-          datasource: rest.management.datasource,
-          versioning: rest.management.versioning,
-          packageName: rest.management.packageName ?? null,
-          registryUrl: rest.management.registryUrl ?? null,
-        }
-      : { managed: false },
-    imagePublisher: rest.imagePublisher ?? null,
-    component: rest.component ?? null,
-    notes: rest.notes ?? null,
-  });
+  return rest;
 }
 
 function overridesEqual(
@@ -119,8 +102,10 @@ async function inspectCatalogEntryPair(input: {
     };
   }
   if (
-    canonicalEntryWithoutOverride(beforeEntry) !==
-    canonicalEntryWithoutOverride(afterEntry)
+    !Bun.deepEquals(
+      entryWithoutOverride(beforeEntry),
+      entryWithoutOverride(afterEntry),
+    )
   ) {
     return {
       ok: false,

@@ -261,6 +261,83 @@ async function chartTransport(name: string, version: string, mirror: boolean) {
   return { index, archive, digest: `sha256:${digest}`, transport, urls };
 }
 
+test("moving a checksum-pinned Helm chart verifies the new repository under a distinct id", async () => {
+  if (original.origin.kind !== "upstream") unexpected();
+  const fixture = await chartTransport("minecraft", original.version, true);
+  const prior = {
+    ...original,
+    id: acquisitionArtifactId(original, fixture.digest),
+    digest: fixture.digest,
+    origin: { ...original.origin, checksum: fixture.digest },
+  };
+  const moved = catalog({
+    ...minecraftChart,
+    digest: fixture.digest,
+    management: {
+      managed: true,
+      datasource: "helm",
+      registryUrl: fixture.index,
+      versioning: "semver",
+    },
+  });
+  const [selected] = await componentArtifactsForPublication(
+    {
+      latestQualifiedArtifact: async () => prior,
+      acquireUpstreamArtifact: async (input) => verified(input),
+    },
+    moved,
+    producer,
+    { credentials: unexpected, transport: fixture.transport },
+  );
+  expect(fixture.urls).toContain(`GET ${fixture.index}index.yaml`);
+  expect(fixture.urls).toContain(`GET ${fixture.archive}`);
+  expect(selected?.origin).toEqual({
+    ...prior.origin,
+    repository: fixture.index,
+  });
+  expect(selected?.digest).toBe(prior.digest);
+  expect(selected?.id).not.toBe(prior.id);
+  expect(selected?.id).not.toBe(
+    acquisitionArtifactId(prior, fixture.digest, prior.origin.repository),
+  );
+  if (selected === undefined) unexpected();
+  const reused = await componentArtifactsForPublication(
+    {
+      latestQualifiedArtifact: async () => selected,
+      acquireUpstreamArtifact: unexpected,
+    },
+    moved,
+    producer,
+    { credentials: unexpected, transport: unexpected },
+  );
+  expect(reused).toEqual([selected]);
+});
+
+test("a changed chart repository must attest the committed checksum before registration", async () => {
+  const fixture = await chartTransport("minecraft", original.version, true);
+  await expect(
+    componentArtifactsForPublication(
+      {
+        latestQualifiedArtifact: async () => original,
+        acquireUpstreamArtifact: unexpected,
+      },
+      catalog({
+        ...minecraftChart,
+        digest: original.digest,
+        management: {
+          managed: true,
+          datasource: "helm",
+          registryUrl: fixture.index,
+          versioning: "semver",
+        },
+      }),
+      producer,
+      { credentials: unexpected, transport: fixture.transport },
+    ),
+  ).rejects.toThrow("index digest mismatch");
+  expect(fixture.urls).toEqual([`GET ${fixture.index}index.yaml`]);
+});
+
 test.each([
   ["minecraft", "minecraft", true],
   ["mc-router", "mc-router", false],
