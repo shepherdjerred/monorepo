@@ -46,7 +46,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import org.bukkit.NamespacedKey;
@@ -91,7 +90,7 @@ public final class TownsPaper {
   public static Installed install(
       ModuleContext context, Loaded loaded, TownsConfig config, Plots plots) {
     var server = context.plugin().getServer();
-    requireWorlds(server, config);
+    NamedWorlds.require(context, config, new ParcelsConfig(List.of()));
     SpawnListener.requireSpawnReasons(config);
     var services = context.services();
     var levels = new GovernorLevels(server, services.require(TrackLevels.class));
@@ -422,28 +421,6 @@ public final class TownsPaper {
         new PaperSettledLand(state),
         towns.milestones(),
         spawnChunks::close);
-  }
-
-  /**
-   * Every world {@code towns.yml} names must be loaded: a misspelt world would leave its claims or
-   * regions silently unprotected.
-   */
-  public static void requireWorlds(Server server, TownsConfig config, ParcelsConfig parcels) {
-    var named = new TreeSet<String>(config.claims().worlds());
-    config
-        .regions()
-        .forEach(region -> region.areas().all().forEach(area -> named.add(area.world())));
-    parcels.parcels().forEach(parcel -> named.add(parcel.area().world()));
-    var missing = named.stream().filter(world -> server.getWorld(world) == null).toList();
-    if (!missing.isEmpty()) {
-      throw new IllegalStateException(
-          "towns.yml or parcels.yml names worlds the server has not loaded: "
-              + String.join(", ", missing));
-    }
-  }
-
-  public static void requireWorlds(Server server, TownsConfig config) {
-    requireWorlds(server, config, new ParcelsConfig(List.of()));
   }
 
   /**
