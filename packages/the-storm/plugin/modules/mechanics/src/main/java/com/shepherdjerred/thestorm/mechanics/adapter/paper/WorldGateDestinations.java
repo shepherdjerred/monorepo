@@ -59,6 +59,6 @@ final class WorldGateDestinations {
         .find(WorldEntry.class)
         .flatMap(entry -> entry.refusal(player.getName(), world))
         .map(WorldEntry.Refusal::message)
-        .orElseGet(() -> Component.text(MechanicsCopy.stargateHubWorldUnloaded()));
+        .orElseGet(() -> Replies.travelNotice(MechanicsCopy.stargateHubWorldUnloaded()));
   }
 }

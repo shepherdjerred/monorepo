@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.item.CustomItems;
+import com.shepherdjerred.thestorm.skills.adapter.paper.ui.SkillSay;
 import com.shepherdjerred.thestorm.skills.app.BlockPosition;
 import com.shepherdjerred.thestorm.skills.domain.RepairRules;
 import com.shepherdjerred.thestorm.skills.domain.SalvageRules;
@@ -176,9 +177,8 @@ final class CraftUtilityListener implements Listener {
     var id = player.getUniqueId();
     if (runtime.isStormItem(tool)
         && !SalvageRules.canRepairStormItem(runtime.level(id, Skill.REPAIR))) {
-      player.sendMessage(
-          Component.text(
-              SkillsCopy.gameplayStormRepairLocked(SalvageRules.STORM_REPAIR_MIN_LEVEL)));
+      var required = SalvageRules.STORM_REPAIR_MIN_LEVEL;
+      player.sendMessage(SkillSay.error(SkillsCopy.gameplayStormRepairLocked(required)));
       event.setCancelled(true);
       return;
     }
@@ -201,7 +201,7 @@ final class CraftUtilityListener implements Listener {
     OffHandItems.consumeOne(player, supplies);
     event.setCancelled(true);
     runtime.award(player, Skill.REPAIR, repaired, SkillRuntime.XpContext.of(Skill.REPAIR, "anvil"));
-    player.sendMessage(Component.text(SkillsCopy.gameplayRepaired(repaired)));
+    player.sendMessage(SkillSay.success(SkillsCopy.gameplayRepaired(repaired)));
   }
 
   private record SalvageQuote(int level, int recovered, double bookChance) {}
@@ -216,9 +216,8 @@ final class CraftUtilityListener implements Listener {
     var id = player.getUniqueId();
     if (runtime.isStormItem(tool)
         && !SalvageRules.canSalvageStormItem(runtime.level(id, Skill.SALVAGE))) {
-      player.sendMessage(
-          Component.text(
-              SkillsCopy.gameplayStormSalvageLocked(SalvageRules.STORM_SALVAGE_MIN_LEVEL)));
+      var required = SalvageRules.STORM_SALVAGE_MIN_LEVEL;
+      player.sendMessage(SkillSay.error(SkillsCopy.gameplayStormSalvageLocked(required)));
       event.setCancelled(true);
       return;
     }
@@ -338,7 +337,7 @@ final class CraftUtilityListener implements Listener {
     int xp = runtime.config().xpValues().craft().salvageItem();
     runtime.award(player, Skill.SALVAGE, xp, SkillRuntime.XpContext.of(Skill.SALVAGE, "salvage"));
     player.sendMessage(
-        Component.text(
+        SkillSay.success(
             SkillsCopy.gameplaySalvaged(
                 recovered, spec.ingredient().name().toLowerCase(Locale.ROOT))));
   }

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.creative.app.CreativeEntry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
@@ -47,6 +48,6 @@ final class CreativeGateEntry {
   }
 
   private static void tell(Player player, String message) {
-    player.sendMessage(Component.text(message));
+    player.sendMessage(HouseStyle.info(MechanicsCopy.noticeLabel(), Component.text(message)));
   }
 }

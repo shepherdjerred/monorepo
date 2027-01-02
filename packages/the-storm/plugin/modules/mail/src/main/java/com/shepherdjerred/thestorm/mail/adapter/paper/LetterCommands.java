@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.core.players.Friends;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.mail.app.Letters;
 import com.shepherdjerred.thestorm.mail.domain.MailCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -177,7 +178,7 @@ public final class LetterCommands {
 
   /** {@code text} as a line that opens the inbox when clicked. */
   static Component opensInbox(String text) {
-    return Component.text(text, NamedTextColor.YELLOW)
+    return HouseStyle.info(MailCopy.noticeLabel(), Component.text(text))
         .clickEvent(ClickEvent.runCommand("/mail"))
         .hoverEvent(HoverEvent.showText(Component.text(MailCopy.letterInboxHover())));
   }

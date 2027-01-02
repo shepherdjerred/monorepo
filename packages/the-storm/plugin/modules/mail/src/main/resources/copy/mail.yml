@@ -1,4 +1,5 @@
 # Human-visible copy for the mail module.
+notice_label: "Mail"
 reward:
   empty: "You have no reward deliveries."
   entry: "[Reward] {title} — {id}"

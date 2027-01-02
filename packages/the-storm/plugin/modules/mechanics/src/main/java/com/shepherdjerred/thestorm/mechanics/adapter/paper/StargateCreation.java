@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
@@ -186,7 +187,10 @@ final class StargateCreation implements Listener {
         || !access.mayCreate(player, network.orElseThrow().access())
         || sealed.isSealed(grid.world())
         || !StargateIntegrity.valid(grid, gate, network.orElseThrow(), false)) {
-      player.sendMessage(Component.text(MechanicsCopy.stargateCreationChangedBeforeSave()));
+      player.sendMessage(
+          HouseStyle.error(
+              MechanicsCopy.noticeLabel(),
+              Component.text(MechanicsCopy.stargateCreationChangedBeforeSave())));
       return;
     }
     var cells = new java.util.ArrayList<>(gate.frame().frameBlocks());
@@ -194,7 +198,10 @@ final class StargateCreation implements Listener {
     cells.add(gate.sign());
     cells.add(gate.button());
     if (!mayBuild(gate.ownerId(), grid, gate.sign(), cells)) {
-      player.sendMessage(Component.text(MechanicsCopy.stargateCreationLostBuildPermission()));
+      player.sendMessage(
+          HouseStyle.error(
+              MechanicsCopy.noticeLabel(),
+              Component.text(MechanicsCopy.stargateCreationLostBuildPermission())));
       return;
     }
     var level = access.level(player);
@@ -211,12 +218,16 @@ final class StargateCreation implements Listener {
                       context.logger().error("Could not save Stargate {}", gate.name(), failure);
                       if (player.isOnline())
                         player.sendMessage(
-                            Component.text(MechanicsCopy.stargateCreationSaveFailed()));
+                            HouseStyle.info(
+                                MechanicsCopy.noticeLabel(),
+                                Component.text(MechanicsCopy.stargateCreationSaveFailed())));
                     } else if (player.isOnline()) {
                       player.sendMessage(
-                          Component.text(
-                              MechanicsCopy.stargateCreationCreated(
-                                  gate.name(), owned + 1, limit)));
+                          HouseStyle.info(
+                              MechanicsCopy.noticeLabel(),
+                              Component.text(
+                                  MechanicsCopy.stargateCreationCreated(
+                                      gate.name(), owned + 1, limit))));
                       context
                           .services()
                           .require(
@@ -226,7 +237,9 @@ final class StargateCreation implements Listener {
                   },
                   context.scheduler().mainThread());
     } catch (IllegalArgumentException | IllegalStateException failure) {
-      player.sendMessage(Component.text(creationFailure(failure, level, owned)));
+      player.sendMessage(
+          HouseStyle.error(
+              MechanicsCopy.noticeLabel(), Component.text(creationFailure(failure, level, owned))));
     }
   }
 
@@ -253,6 +266,8 @@ final class StargateCreation implements Listener {
 
   private static void reject(SignChangeEvent event, String reason) {
     event.setCancelled(true);
-    event.getPlayer().sendMessage(Component.text(reason));
+    event
+        .getPlayer()
+        .sendMessage(HouseStyle.error(MechanicsCopy.noticeLabel(), Component.text(reason)));
   }
 }

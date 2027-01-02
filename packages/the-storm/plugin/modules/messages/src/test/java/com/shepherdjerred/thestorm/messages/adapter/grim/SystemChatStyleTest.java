@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 final class SystemChatStyleTest {
   @Test
-  void keepsNativeTranslationsInteractiveTextAndNumericArgumentsWithoutAFrame() {
+  void preservesNativeTranslationsInteractiveTextAndNumericArgumentsInsideOneFrame() {
     var reply = new NBTCompound();
     reply.setTag("translate", new NBTString("commands.time.query.timeline"));
     var args = NBTList.createCompoundList();
@@ -21,11 +21,19 @@ final class SystemChatStyleTest {
     click.setTag("action", new NBTString("suggest_command"));
     click.setTag("command", new NBTString("/time query day"));
     reply.setTag("click_event", click);
-    assertThat(SystemChatStyle.render(reply)).isSameAs(reply);
+    var frame = (NBTCompound) SystemChatStyle.render(reply);
+    assertThat(frame.getStringTagValueOrThrow("color")).isEqualTo("dark_gray");
+    var parts = frame.getTagListOfTypeOrThrow("extra", NBTCompound.class);
+    assertThat(parts.getTag(0).getStringTagValueOrThrow("text")).isEqualTo("Server");
+    assertThat(parts.getTag(0).getStringTagValueOrThrow("color")).isEqualToIgnoringCase("#4DCCC4");
+    var body = parts.getTag(2);
+    assertThat(body.getStringTagValueOrThrow("color")).isEqualTo("gray");
+    assertThat(body.getTagListOfTypeOrThrow("extra", NBTCompound.class).getTag(0)).isSameAs(reply);
+    assertThat(SystemChatStyle.render(frame)).isSameAs(frame);
   }
 
   @Test
-  void preservesThePluginsOuterColorAndStyledTeamName() {
+  void normalizesAPluginNoticesOuterColorAndKeepsItsStyledTeamName() {
     var team = new NBTCompound();
     team.setTag("text", new NBTString("Aqua team"));
     team.setTag("color", new NBTString("aqua"));
@@ -35,7 +43,21 @@ final class SystemChatStyleTest {
     notice.setTag("text", new NBTString("Team: "));
     notice.setTag("color", new NBTString("yellow"));
     notice.setTag("extra", parts);
-    assertThat(SystemChatStyle.render(notice)).isSameAs(notice);
+    var frame = (NBTCompound) SystemChatStyle.render(notice);
+    var body = frame.getTagListOfTypeOrThrow("extra", NBTCompound.class).getTag(2);
+    var normalized = body.getTagListOfTypeOrThrow("extra", NBTCompound.class).getTag(0);
+    assertThat(normalized.getStringTagValueOrThrow("color")).isEqualTo("gray");
+    assertThat(normalized.getTagListOfTypeOrThrow("extra", NBTCompound.class).getTag(0))
+        .isEqualTo(team);
+  }
+
+  @Test
+  void preservesIndentedRowsAndExplicitLabels() {
+    for (var text : java.util.List.of(" - details", "[Guild] Alert")) {
+      var row = new NBTCompound();
+      row.setTag("text", new NBTString(text));
+      assertThat(SystemChatStyle.render(row)).isSameAs(row);
+    }
   }
 
   @Test

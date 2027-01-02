@@ -1,4 +1,5 @@
 # Human-visible copy for the mechanics module.
+notice_label: "Travel"
 feature:
   hidden_switch: "Hidden Switch"
   light_switch: "Light Switch"

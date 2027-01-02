@@ -180,8 +180,10 @@ final class MailCommandsTest {
     assertThat(delivered)
         .as("batch acceptance owns repeat state; completion must not overwrite newer text")
         .isEmpty();
-    assertThat(amy.nextMessage())
-        .isEqualTo("§eA letter from Viewer arrived. Click here or use /mail to read it.");
+    assertThat(
+            net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(java.util.Objects.requireNonNull(amy.nextComponentMessage())))
+        .isEqualTo("[Mail]: A letter from Viewer arrived. Click here or use /mail to read it.");
   }
 
   @Test
@@ -197,8 +199,10 @@ final class MailCommandsTest {
     assertThat(lines)
         .containsExactly(
             "Letter sent to Amy (1).", "Not delivered to: Cy (cannot receive letters).");
-    assertThat(amy.nextMessage())
-        .isEqualTo("§eA letter from Viewer arrived. Click here or use /mail to read it.");
+    assertThat(
+            net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(java.util.Objects.requireNonNull(amy.nextComponentMessage())))
+        .isEqualTo("[Mail]: A letter from Viewer arrived. Click here or use /mail to read it.");
   }
 
   @Test

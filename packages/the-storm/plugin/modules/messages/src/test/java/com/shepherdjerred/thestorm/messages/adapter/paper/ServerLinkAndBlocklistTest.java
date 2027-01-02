@@ -99,7 +99,7 @@ final class ServerLinkAndBlocklistTest {
     var bukkitHelp = new PlayerCommandPreprocessEvent(player, "/bukkit:?");
     listener.onCommand(bukkitHelp);
     assertThat(bukkitHelp.isCancelled()).isTrue();
-    assertThat(plain(requireNonNull(player.nextComponentMessage()))).isEqualTo("Denied");
+    assertThat(plain(requireNonNull(player.nextComponentMessage()))).isEqualTo("[Server]: Denied");
 
     var plainHelp = new PlayerCommandPreprocessEvent(player, "/?");
     listener.onCommand(plainHelp);
