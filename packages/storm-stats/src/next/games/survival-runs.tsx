@@ -9,7 +9,7 @@ import {
   formatInt,
   formatPacificDay,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import "./survival-runs.css";
 
 const ENDINGS = { fallen: "Team fell", left: "Team left" } as const;
