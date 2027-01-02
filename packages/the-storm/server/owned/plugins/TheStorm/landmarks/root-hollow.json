@@ -1,0 +1,123 @@
+{
+  "kind": "root-hollow",
+  "start": { "spot": "floor", "radius": 12.0 },
+  "steps": [
+    {
+      "step": "waves",
+      "id": "waves",
+      "ground": { "centre": "floor", "radius": 21.5, "up": 14.0, "down": 1.5 },
+      "pools": { "share": 0.05, "radius": 2.0, "close": "PT2S" },
+      "horde": {
+        "pause": "PT6S",
+        "mobs": {
+          "runner": {
+            "entity": "ZOMBIE",
+            "wears": "MOSS_BLOCK",
+            "body": {
+              "health": 9.0,
+              "damage": 3.0,
+              "speed": 0.36,
+              "scale": 0.6
+            },
+            "trait": { "trait": "plain" }
+          },
+          "snarer": {
+            "entity": "BOGGED",
+            "wears": "AIR",
+            "body": {
+              "health": 16.0,
+              "damage": 3.0,
+              "speed": 0.25,
+              "scale": 1.0
+            },
+            "trait": { "trait": "rooting", "held": "PT1.5S" }
+          },
+          "guard": {
+            "entity": "ZOMBIE",
+            "wears": "PALE_OAK_WOOD",
+            "body": {
+              "health": 30.0,
+              "damage": 7.0,
+              "speed": 0.21,
+              "scale": 1.5
+            },
+            "trait": { "trait": "barked", "plates": 6 }
+          },
+          "tender": {
+            "entity": "WITCH",
+            "wears": "AIR",
+            "body": {
+              "health": 24.0,
+              "damage": 2.0,
+              "speed": 0.22,
+              "scale": 1.0
+            },
+            "trait": { "trait": "mending", "share": 0.06, "radius": 9.0 }
+          },
+          "mother": {
+            "entity": "SPIDER",
+            "wears": "AIR",
+            "body": {
+              "health": 160.0,
+              "damage": 8.0,
+              "speed": 0.3,
+              "scale": 2.4
+            },
+            "trait": {
+              "trait": "brooding",
+              "every": "PT14S",
+              "mob": "runner",
+              "young": 3
+            }
+          }
+        },
+        "waves": [
+          {
+            "name": "runners",
+            "pools": 0,
+            "groups": [
+              { "mob": "runner", "count": 6, "from": ["burrow-1", "burrow-5"] }
+            ]
+          },
+          {
+            "name": "snarers",
+            "pools": 1,
+            "groups": [
+              { "mob": "snarer", "count": 3, "from": ["burrow-5", "burrow-6"] },
+              { "mob": "runner", "count": 3, "from": ["burrow-2"] }
+            ]
+          },
+          {
+            "name": "guards",
+            "pools": 1,
+            "groups": [
+              { "mob": "guard", "count": 2, "from": ["burrow-3", "burrow-4"] },
+              { "mob": "runner", "count": 3, "from": ["burrow-6"] }
+            ]
+          },
+          {
+            "name": "tenders",
+            "pools": 1,
+            "groups": [
+              { "mob": "tender", "count": 2, "from": ["burrow-1", "burrow-4"] },
+              { "mob": "guard", "count": 1, "from": ["burrow-2"] },
+              { "mob": "snarer", "count": 1, "from": ["burrow-5"] },
+              { "mob": "runner", "count": 3, "from": ["burrow-3"] }
+            ]
+          },
+          {
+            "name": "mother",
+            "pools": 2,
+            "groups": [
+              { "mob": "mother", "count": 1, "from": ["web"] },
+              { "mob": "tender", "count": 1, "from": ["burrow-4"] },
+              { "mob": "guard", "count": 1, "from": ["burrow-2"] },
+              { "mob": "snarer", "count": 2, "from": ["burrow-5", "burrow-6"] },
+              { "mob": "runner", "count": 4, "from": ["burrow-1", "burrow-3"] }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -114,6 +114,7 @@ val modules =
         "settings",
         "returning",
         "voice",
+        "landmarks",
     )
 
 include("core", "architecture", "dist")
