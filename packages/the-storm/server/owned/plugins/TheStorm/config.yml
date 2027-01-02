@@ -34,6 +34,8 @@ modules:
   # Creates and loads the generated skylands world itself; never a Multiverse world.
   skylands: true
   skytravel: true
+  # Skyglass, the movement items it buys and the flight limits in Skylands.
+  skygear: true
   world: true
   tickets: true
   agent: true
