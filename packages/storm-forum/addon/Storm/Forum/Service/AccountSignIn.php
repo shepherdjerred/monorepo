@@ -14,6 +14,7 @@ final class AccountSignIn
 {
     public const PROVIDER_ID = 'storm_account';
     public const PASS_SECONDS = 60;
+    private const SHORTEST_KEY = 32;
     public const STAFF_REFUSAL = 'Staff must sign in with their forum password.';
 
     /** Set at the first Storm sign-in and never cleared, in XenForo's registry. */
@@ -35,8 +36,8 @@ final class AccountSignIn
     /** XenForo's own administrator and moderator groups, which Configuration.php manages. */
     private const STAFF_GROUPS = [3, 4];
 
-    /** The first add-on version that carries the session check. Older data must not enable sign-in. */
-    private const MINIMUM_VERSION = 4011970;
+    /** The first add-on version that carries the session check and tells the account site when sessions end. Older data must not enable sign-in. */
+    private const MINIMUM_VERSION = 4012070;
 
     private static bool $read = false;
     private static ?string $origin = null;
@@ -286,7 +287,7 @@ final class AccountSignIn
      */
     private static function report(string $subject, int $userId): int
     {
-        $status = self::$reported["{$subject} {$userId}"] ??= self::send(self::sign([
+        $status = self::$reported["{$subject} {$userId}"] ??= self::send('/oauth/forum-link', self::sign([
             'purpose' => 'storm-account-forum-link',
             'sub' => $subject,
             'forum_user_id' => $userId,
@@ -309,14 +310,17 @@ final class AccountSignIn
         ]);
     }
 
-    /** @param array<string, int|string> $claims */
-    private static function sign(array $claims): string
+    /**
+     * @param array<string, int|string> $claims
+     * @param int|null $now set only in tests, like the nonce
+     */
+    public static function sign(array $claims, ?int $now = null, ?string $nonce = null): string
     {
-        $now = time();
+        $now ??= time();
         $payload = self::encode(json_encode([
             'iss' => self::forumUrl(),
             'aud' => self::requireOrigin(),
-            'nonce' => bin2hex(random_bytes(16)),
+            'nonce' => $nonce ?? bin2hex(random_bytes(16)),
             'iat' => $now,
             'exp' => $now + self::PASS_SECONDS,
             ...$claims,
@@ -325,14 +329,14 @@ final class AccountSignIn
     }
 
     /** The HTTP status, or 0 when the account site did not answer. */
-    private static function send(string $report): int
+    public static function send(string $path, string $report): int
     {
         $context = stream_context_create(['http' => [
             'method' => 'POST', 'timeout' => 5, 'follow_location' => 0, 'ignore_errors' => true,
             'header' => "Content-Type: application/x-www-form-urlencoded\r\n",
             'content' => http_build_query(['report' => $report]),
         ]]);
-        $url = self::requireOrigin() . '/oauth/forum-link';
+        $url = self::requireOrigin() . $path;
         // PHP warns when nobody answers, and XenForo would turn that into an error page.
         set_error_handler(static fn(): bool => true, E_WARNING);
         try {
@@ -369,8 +373,8 @@ final class AccountSignIn
     {
         $origin = self::bootstrap('STORM_FORUM_ACCOUNT_ORIGIN');
         if ($origin === null
-            || self::bootstrap('STORM_FORUM_ACCOUNT_CLIENT_SECRET') === null
-            || self::bootstrap('STORM_FORUM_ACCOUNT_PASS_KEY') === null) {
+            || strlen(self::bootstrap('STORM_FORUM_ACCOUNT_CLIENT_SECRET') ?? '') < self::SHORTEST_KEY
+            || strlen(self::bootstrap('STORM_FORUM_ACCOUNT_PASS_KEY') ?? '') < self::SHORTEST_KEY) {
             return null;
         }
         $local = '#\Ahttp://127\.0\.0\.1:\d+\z#';
@@ -392,7 +396,7 @@ final class AccountSignIn
     private static function key(string $name): string
     {
         $value = self::bootstrap($name);
-        if ($value === null || strlen($value) < 32) {
+        if ($value === null || strlen($value) < self::SHORTEST_KEY) {
             throw new \RuntimeException("Missing or short runtime credential: {$name}");
         }
         return $value;

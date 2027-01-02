@@ -71,6 +71,43 @@ $commands = [
         $user->save();
         return true;
     },
+    // As if the password had last changed this many seconds ago.
+    'age-password' => static function () use ($db, $find, $argument): bool {
+        $db->update('xf_user_profile', ['password_date' => time() - (int) $argument(2)], 'user_id = ?', $find($argument(1))->user_id);
+        return true;
+    },
+    'set' => static function () use ($find, $argument): bool {
+        $user = $find($argument(1));
+        $user->setOption('admin_edit', true);
+        $user->bulkSet([$argument(2) => $argument(3)]);
+        $user->save();
+        return true;
+    },
+    // A new password from an administrator, or one that is never saved.
+    'new-password' => static function () use ($db, $find, $argument): bool {
+        $auth = $find($argument(1))->Auth;
+        $db->beginTransaction();
+        $auth->setPassword($argument(2));
+        $auth->save();
+        if ($argument(3) === 'keep') {
+            $db->commit();
+        } else {
+            $db->rollback();
+        }
+        return true;
+    },
+    // The same password as a weaker hash, which XenForo replaces at the next login. Returns what is stored.
+    'weaken-hash' => static function () use ($db, $find, $argument): bool {
+        $hash = password_hash((string) getenv('FIXTURE_PASSWORD'), PASSWORD_BCRYPT, ['cost' => 4]);
+        $db->update('xf_user_authenticate', ['data' => serialize(['hash' => $hash])], 'user_id = ?', $find($argument(1))->user_id);
+        return true;
+    },
+    'stored-password' => static fn(): ?string => Storm\Forum\Service\AccountSession::storedPassword($find($argument(1))->user_id),
+    // Makes every waiting message due now. Returns how many there are.
+    'hurry' => static function () use ($db): int {
+        $db->query("UPDATE xf_job SET trigger_date = 0 WHERE unique_key LIKE 'stormSessionsEnded%'");
+        return count($db->fetchAll("SELECT job_id FROM xf_job WHERE unique_key LIKE 'stormSessionsEnded%'"));
+    },
     'group' => static function () use ($app, $find, $argument): bool {
         $app->service('XF:User\UserGroupChange')
             ->addUserGroupChange($find($argument(1))->user_id, 'fixture-staff', [(int) $argument(2)]);

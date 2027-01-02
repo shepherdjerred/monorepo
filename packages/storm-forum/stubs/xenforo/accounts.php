@@ -204,5 +204,8 @@ namespace XF\Job {
 
         /** @return JobResult */
         public function complete() {}
+
+        /** @return JobResult */
+        public function resume() {}
     }
 }

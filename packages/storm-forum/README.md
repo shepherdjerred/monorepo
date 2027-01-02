@@ -541,6 +541,27 @@ answer, nobody is signed in, so Storm sign-in to the forum stops while the accou
 site is down or limits reports. Forum passwords keep working. A link whose report
 was lost takes the forum password once more.
 
+**The forum also tells the account site when Storm sessions must end.** Someone can
+sign in to a Storm account as a forum user, so these end the sessions that began
+that way: a ban, a new password, `/storm-sign-out-others/`, a disabled, rejected or
+security-locked member, and a deleted or merged one. Each message is saved in
+XenForo's job queue with the change and sent to `/login/forum/ended` by the
+minute-by-minute housekeeping, so the forum never waits for it. Anything but a 204
+is tried again, at most ten minutes apart, for 13 hours: by then those sessions are
+over. A message that still fails after about 15 minutes, or is given up, is recorded
+for the error importer without the member's ID. A slow answer, or none, holds back
+the other messages until the next minute, so emails in the same queue still go out.
+A member can sign out their other browsers once a minute.
+
+Nothing is sent for:
+
+- **Rows changed straight in the database,** such as by the command above. Run
+  `storm-account --end-forum-sessions` on the account site as well.
+- **Anything that happens while sign-in is off.** Run the same command before you
+  turn it on again.
+- **A removed link.** That is for signing in to the forum, not the other way round.
+- **Logging out, or a ban that runs out.**
+
 A link report that the account site does not accept is recorded for the error
 importer. Only 400 and 409 undo a new link.
 

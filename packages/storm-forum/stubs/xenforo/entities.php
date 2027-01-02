@@ -165,6 +165,7 @@ class Thread extends Entity
 
 /**
  * `storm_minecraft_player` is the getter Storm\Forum\Entity\User adds.
+ * Source of `security_lock`: Xon/XenForo2-PasswordTools (MIT).
  *
  * @property int $alerts_unviewed
  * @property int $avatar_date
@@ -178,6 +179,7 @@ class Thread extends Entity
  * @property int $message_count
  * @property int $register_date
  * @property list<int> $secondary_group_ids
+ * @property string $security_lock
  * @property array<string, mixed>|null $storm_minecraft_player
  * @property int $style_id
  * @property string $style_variation
@@ -226,6 +228,13 @@ class UserAuth extends Entity
  */
 class UserConnectedAccount extends Entity {}
 
+/**
+ * Source: Xon/XenForo2-WarningImprovements (MIT).
+ *
+ * @property int $user_id
+ */
+class UserBan extends Entity {}
+
 class UserGroup extends Entity {}
 
 /** @property array<mixed> $user_criteria */
@@ -236,6 +245,7 @@ class UserGroupPromotion extends Entity {}
  *
  * @property array<string, mixed> $connected_accounts
  * @property int $password_date
+ * @property int $user_id
  */
 class UserProfile extends Entity {}
 

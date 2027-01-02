@@ -8,10 +8,19 @@
       // (scripts/php-toolchain.ts). It selects no output, so it stays unhashed.
       "passThroughEnv": ["GITHUB_DOWNLOAD_TOKEN"]
     },
+    // Both read the messages this package and storm-account must agree on.
     "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/storm-account/src/server/trips/forum-ended.vectors.json"
+      ],
       "passThroughEnv": ["$TURBO_EXTENDS$", "GITHUB_DOWNLOAD_TOKEN"]
     },
     "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/storm-account/src/server/trips/forum-ended.vectors.json"
+      ],
       "passThroughEnv": ["$TURBO_EXTENDS$", "GITHUB_DOWNLOAD_TOKEN"]
     }
   }

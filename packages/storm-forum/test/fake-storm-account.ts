@@ -36,6 +36,18 @@ const ReportSchema = PassSchema.omit({ state: true, username: true }).extend({
   forum_user_id: z.number().int().positive(),
 });
 
+const EndedSchema = PassSchema.omit({ state: true, username: true }).extend({
+  purpose: z.literal("storm-account-forum-ended"),
+  reason: z.enum([
+    "banned",
+    "password_changed",
+    "disabled",
+    "signed_out",
+    "deleted",
+  ]),
+  through: z.number().int().positive(),
+});
+
 /** An account's `sub` stands for its forum link, so it changes when the link ends. */
 type Account = { sub: string; username: string | null; member: number | null };
 const accounts = new Map<string, Account>();
@@ -54,7 +66,7 @@ const SILENT = -1;
 /** Answers, but without saying whose account it is. */
 const BROKEN = -2;
 /** Set by a test to make the next exchange or report fail. */
-const failures = { grant: false, info: 0, report: 0 };
+const failures = { grant: false, info: 0, report: 0, ended: 0 };
 const codes = new Map<
   string,
   { account: string; redirect: string; expires: number }
@@ -199,6 +211,19 @@ async function receiveReport(request: Request) {
   return new Response(null, { status: 204 });
 }
 
+async function receiveEnded(request: Request) {
+  const form = new URLSearchParams(await request.text());
+  const message = EndedSchema.strict().safeParse(
+    claimsOf(form.get("report") ?? ""),
+  );
+  if (!message.success || !current(message.data)) return refuse("ended");
+  const { sub: member, reason, through, nonce } = message.data;
+  if (through > message.data.iat) return refuse("ended too late");
+  events.push({ ended: { member, reason, through, nonce } });
+  if (failures.ended === SILENT) return Promise.race<Response>([]);
+  return new Response(null, { status: failures.ended || 204 });
+}
+
 /** What the account site does when a member unlinks, moves or merges a forum link. */
 function change(query: URLSearchParams) {
   const account = accountNamed(query.get("account") ?? "");
@@ -212,6 +237,7 @@ function change(query: URLSearchParams) {
   if (query.has("fail-grant")) failures.grant = true;
   failures.info = Number(query.get("fail-info") ?? 0);
   failures.report = Number(query.get("fail-report") ?? 0);
+  failures.ended = Number(query.get("fail-ended") ?? 0);
   return Response.json(account);
 }
 
@@ -244,6 +270,8 @@ Bun.serve({
         return userinfo(request);
       case "POST /oauth/forum-link":
         return receiveReport(request);
+      case "POST /login/forum/ended":
+        return receiveEnded(request);
       case "GET /login/forum": {
         const state = random();
         return redirect(`${forum}/storm-account-pass/?state=${state}`, {

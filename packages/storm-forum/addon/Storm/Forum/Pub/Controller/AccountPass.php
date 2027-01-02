@@ -25,7 +25,8 @@ final class AccountPass extends \XF\Pub\Controller\AbstractController
             $here = $this->buildLink('canonical:storm-account-pass', null, ['state' => $state]);
             return $this->redirect($this->buildLink('login', null, ['_xfRedirect' => $here]));
         }
-        if ($user->is_banned || $user->user_state !== 'valid') {
+        // XenForo shows a security-locked member a page of its own before this. Checked again here to be sure.
+        if ($user->is_banned || $user->user_state !== 'valid' || $user->security_lock !== '') {
             return $this->noPermission();
         }
         if (!AccountSession::beganWithPassword($user->user_id)) {

@@ -32,7 +32,10 @@ final class AccountSession
     /** A sign-in through a link follows the answer at once, so an older one is a session that was kept. */
     private const SIGN_IN_SECONDS = 60;
 
+    private const END_OTHERS_SECONDS = 60;
+
     private static bool $storm = false;
+    private static bool $endingOthers = false;
 
     /** Nothing from before a Storm sign-in may count towards the session it starts. */
     public static function beginStormSignIn(): void
@@ -214,18 +217,51 @@ final class AccountSession
      * so this moves that date. This browser then logs out and in again, because a
      * plain second login keeps the session's ID, which may have been copied. Without
      * changeUser() that leaves a guest, as this request began signed in.
+     *
+     * Each time also queues a message for the account site, so a member can do it
+     * once a minute. Returns false when that is too soon: a new password in that
+     * time has ended the same sessions.
      */
-    public static function endOthers(\XF\Entity\User $user, \XF\ControllerPlugin\Login $login): void
+    public static function endOthers(\XF\Entity\User $user, \XF\ControllerPlugin\Login $login): bool
+    {
+        $lock = "storm-end-others-{$user->user_id}";
+        if (!(bool) \XF::db()->fetchOne('SELECT GET_LOCK(?, 0)', $lock)) {
+            return false;
+        }
+        try {
+            $last = \XF::db()->fetchOne('SELECT password_date FROM xf_user_profile WHERE user_id = ?', $user->user_id);
+            if (!is_numeric($last) || (int) $last > time() - self::END_OTHERS_SECONDS) {
+                return false;
+            }
+            self::signOutOthers($user, $login);
+            return true;
+        } finally {
+            \XF::db()->query('SELECT RELEASE_LOCK(?)', $lock);
+        }
+    }
+
+    private static function signOutOthers(\XF\Entity\User $user, \XF\ControllerPlugin\Login $login): void
     {
         $stays = \XF::app()->request()->getCookie('user') !== false;
         $profile = $user->Profile ?? throw new \RuntimeException('The member has no profile');
         $profile->password_date = max(time(), $profile->password_date + 1);
-        $profile->save();
+        self::$endingOthers = true;
+        try {
+            $profile->save();
+        } finally {
+            self::$endingOthers = false;
+        }
         \XF::db()->query('DELETE FROM xf_user_remember WHERE user_id = ?', $user->user_id);
         $login->logoutVisitor();
         \XF::session()->changeUser($user);
         self::passwordAccepted($user->user_id);
         $login->completeLogin($user, $stays);
+    }
+
+    /** Whether the member's password date is moving without a new password. */
+    public static function isEndingOthers(): bool
+    {
+        return self::$endingOthers;
     }
 
     private static function applies(): bool

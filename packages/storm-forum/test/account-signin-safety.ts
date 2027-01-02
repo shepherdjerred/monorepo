@@ -134,6 +134,7 @@ export const safetyCases: Cases = {
     const thiefKept = new Browser(password);
     const stranger = new Browser(password);
     const storm = new Browser(password);
+    await fixture("age-password", "Owner", "61");
     for (const each of [owner, thief, thiefKept]) await each.logIn("Owner");
     await stranger.logIn("Member");
     await storm.signIn("sub-Owner");
@@ -162,6 +163,19 @@ export const safetyCases: Cases = {
     }
     assert.equal(await withoutSession(thiefKept), undefined);
     assert.equal(await stranger.viewer(), "Member");
+
+    // Once a minute: each time sends the account site a message.
+    const press = async () =>
+      owner.step(page, { _xfToken: field(await owner.open(page), "_xfToken") });
+    const soon = await press();
+    assert.equal(soon.status, 429);
+    assert.match(words(await soon.text()), /less than a minute ago/u);
+    assert.equal(await owner.viewer(), "Owner", "The limit signed them out");
+    // XenForo ends a session when this date changes, so log in again.
+    await fixture("age-password", "Owner", "61");
+    await owner.logIn("Owner");
+    const later = await press();
+    assert.equal(later.status, 200);
   },
 
   "29. Someone who joins too slowly starts again, with nothing made":
