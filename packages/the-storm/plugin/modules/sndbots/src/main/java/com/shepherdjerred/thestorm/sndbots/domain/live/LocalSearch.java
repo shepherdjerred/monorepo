@@ -218,6 +218,7 @@ public final class LocalSearch implements ShortRange {
 
   private float tolled(float ticks, Moves moves, int move) {
     return costs.entering(moves.x(move), moves.y(move), moves.z(move), ticks)
+        + request.tolls().over(here, moves.x(move), moves.z(move))
         + moves.damage(move) * request.abilities().injury().ticksPerHealth();
   }
 
