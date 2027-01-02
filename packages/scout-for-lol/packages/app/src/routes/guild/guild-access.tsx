@@ -18,7 +18,7 @@ import {
 } from "#src/components/friendly-page.tsx";
 import { AccessView } from "#src/components/manage-server/access/access-view.tsx";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
-import { useViewerDiscordId } from "#src/hooks/use-viewer-discord-id.ts";
+import { useViewerDiscordId } from "#src/hooks/servers/use-viewer-discord-id.ts";
 import { analyticsMeta, track } from "#src/lib/analytics.ts";
 import { SESSION_QUERY_OPTIONS } from "#src/lib/query/session-query.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
