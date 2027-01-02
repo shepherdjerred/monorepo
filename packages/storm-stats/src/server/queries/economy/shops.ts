@@ -108,8 +108,7 @@ export function loadEconomyShops(
        WHERE source = 'chest' AND shop_id IS NOT NULL
          AND ${sinceStatsStart("occurred_at")}
          AND occurred_at >= ? AND occurred_at <= ?
-       GROUP BY shop_id
-       ORDER BY trades DESC, crystals DESC, shop_id`,
+       GROUP BY shop_id`,
     )
     .all(
       new Date(now.getTime() - WINDOW_DAYS * DAY_MS).toISOString(),
@@ -130,6 +129,14 @@ export function loadEconomyShops(
             },
           ];
     })
+    // A tie goes to the owner's name, as on Leaderboards, then the shop.
+    .toSorted(
+      (a, b) =>
+        b.trades - a.trades ||
+        b.crystals - a.crystals ||
+        a.owner.name.localeCompare(b.owner.name) ||
+        a.shopId - b.shopId,
+    )
     .slice(0, BUSIEST);
   return {
     windowDays: WINDOW_DAYS,

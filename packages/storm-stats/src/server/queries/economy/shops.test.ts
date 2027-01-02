@@ -30,6 +30,7 @@ beforeAll(() => {
   store.read((db) => {
     addPlayer(db, 1, "Tester1", RECENT);
     addPlayer(db, 2, "Gone", "2026-03-01T20:00:00.000Z");
+    addPlayer(db, 3, "another", RECENT);
     for (const [shop, kind, owner, name, buy] of [
       [1, "player", 1, "Tester1", 30],
       [2, "player", 2, "Gone", 5],
@@ -37,6 +38,7 @@ beforeAll(() => {
       [4, "admin", null, "Admin Shop", 1],
       [5, "town", null, "Nowhere", 1],
       [6, "player", 1, "Tester1", 20],
+      [7, "player", 3, "another", 40],
     ] as const)
       db.run(
         `INSERT INTO shop_listings (shop_id, owner_kind, owner_uuid,
@@ -50,6 +52,8 @@ beforeAll(() => {
       [3, 2, RECENT],
       [4, 4, RECENT],
       [5, 6, "2026-10-01T20:00:00.000Z"],
+      [6, 7, RECENT],
+      [7, 7, RECENT],
     ] as const)
       db.run(
         `INSERT INTO shop_trades (trade_id, occurred_at, source, direction,
@@ -62,9 +66,13 @@ beforeAll(() => {
 
 test("only shops with a listed owner, cheapest to buy from first", () => {
   const { listings, busiest } = store.read((db) => loadEconomyShops(db, NOW));
-  expect(listings.map(({ shopId }) => shopId)).toEqual([6, 1]);
+  expect(listings.map(({ shopId }) => shopId)).toEqual([6, 1, 7]);
   // Shop 6 traded before the window; the others' owners aren't listed.
   expect(
     busiest.map(({ shopId, trades, crystals }) => [shopId, trades, crystals]),
-  ).toEqual([[1, 2, 14]]);
+  ).toEqual([
+    // A tie goes to the owner's name.
+    [7, 2, 14],
+    [1, 2, 14],
+  ]);
 });
