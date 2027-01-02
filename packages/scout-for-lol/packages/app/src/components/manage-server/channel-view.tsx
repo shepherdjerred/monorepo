@@ -24,7 +24,6 @@ import {
 import { ChangeNotice } from "#src/components/manage-server/manage-section.tsx";
 import { PostingFailures } from "#src/components/manage-server/posting-failures.tsx";
 import { MissingState } from "#src/components/page-notices.tsx";
-import { AddSubscriptionDialogFromQuery } from "#src/components/subscription/add-subscription-dialog.tsx";
 import { playerChange } from "#src/components/manage-server/player-change.ts";
 import { useSubscriptionForms } from "#src/components/manage-server/use-subscription-forms.tsx";
 import {
@@ -69,8 +68,6 @@ function NoSuchChannel(props: { serverName: string; serverPath: string }) {
     </FriendlyPage>
   );
 }
-
-type AddDialog = "add-players" | "add-new" | undefined;
 
 /** Which games post here, what else lands here, and the two larger changes. */
 function ChannelSideColumn(props: {
@@ -139,54 +136,6 @@ function ChannelSideColumn(props: {
   );
 }
 
-/** Adding players the server already follows, or someone new. */
-function ChannelAddDialogs(props: {
-  guildId: DiscordGuildId;
-  channelId: DiscordChannelId;
-  data: ReturnType<typeof useGuildSubscriptions>;
-  all: readonly ManagedSubscription[];
-  elsewhere: string[];
-  open: AddDialog;
-  onOpen: (open: AddDialog) => void;
-  onDone: (message: string) => void;
-  onAdded: () => void;
-}) {
-  const { guildId, channelId, data } = props;
-  return (
-    <>
-      {props.open === "add-players" ? (
-        <AddToChannelsDialog
-          guildId={guildId}
-          channels={data.channels}
-          channelsLoading={data.channelsQuery.isPending}
-          usedChannelIds={
-            new Set(followedChannels(props.all, data.channels).map((c) => c.id))
-          }
-          players={props.elsewhere}
-          initialChannels={[channelId]}
-          onClose={() => {
-            props.onOpen(undefined);
-          }}
-          onDone={props.onDone}
-          onAddSomeoneNew={() => {
-            props.onOpen("add-new");
-          }}
-        />
-      ) : null}
-      <AddSubscriptionDialogFromQuery
-        guildId={guildId}
-        channelsQuery={data.channelsQuery}
-        initialChannelId={channelId}
-        open={props.open === "add-new"}
-        onOpenChange={(open) => {
-          if (!open) props.onOpen(undefined);
-        }}
-        onAdded={props.onAdded}
-      />
-    </>
-  );
-}
-
 /** One channel: who posts into it, which games, and what else lands there. */
 export function ChannelView(props: {
   guildId: DiscordGuildId;
@@ -206,11 +155,14 @@ export function ChannelView(props: {
   const notice = useChangeNotice();
   const actions = useSubscriptionActions(guildId, notice);
   const invalidate = useInvalidateSubscriptions();
-  const [dialog, setDialog] = useState<AddDialog>();
+  const [adding, setAdding] = useState(false);
   const label = channelName(data.channels, channelId);
+  const addSomeoneNew = () => {
+    void navigate(`/g/${guildId}/add-player?channel=${channelId}`);
+  };
   const changed = (message: string) => {
     notice.done(message);
-    setDialog(undefined);
+    setAdding(false);
     void invalidate();
   };
   const forms = useSubscriptionForms({
@@ -272,12 +224,10 @@ export function ChannelView(props: {
               actions: (
                 <button
                   type="button"
-                  aria-haspopup="dialog"
                   className={chipVariants({ variant: "go" })}
                   onClick={() => {
-                    setDialog(
-                      elsewhere.length === 0 ? "add-new" : "add-players",
-                    );
+                    if (elsewhere.length === 0) addSomeoneNew();
+                    else setAdding(true);
                   }}
                 >
                   Add players
@@ -322,20 +272,23 @@ export function ChannelView(props: {
           stop={stop}
         />
       </div>
-      <ChannelAddDialogs
-        guildId={guildId}
-        channelId={channelId}
-        data={data}
-        all={all}
-        elsewhere={elsewhere}
-        open={dialog}
-        onOpen={setDialog}
-        onDone={changed}
-        onAdded={() => {
-          void invalidate();
-          setDialog(undefined);
-        }}
-      />
+      {adding ? (
+        <AddToChannelsDialog
+          guildId={guildId}
+          channels={data.channels}
+          channelsLoading={data.channelsQuery.isPending}
+          usedChannelIds={
+            new Set(followedChannels(all, data.channels).map((c) => c.id))
+          }
+          players={elsewhere}
+          initialChannels={[channelId]}
+          onClose={() => {
+            setAdding(false);
+          }}
+          onDone={changed}
+          onAddSomeoneNew={addSomeoneNew}
+        />
+      ) : null}
       {forms.dialogs}
     </FriendlyPage>
   );

@@ -57,6 +57,7 @@ export function MergePlayersDialog(props: {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <form.AppForm>
         <SemanticDialogForm
+          dialogClassName="scout-friendly"
           formRef={formElement}
           title="Merge player"
           description={

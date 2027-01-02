@@ -1847,7 +1847,6 @@
     "packages/scout-for-lol/packages/app/src/components/report/report-schedule-fields.tsx": 2,
     "packages/scout-for-lol/packages/app/src/components/scoutql/interactive-visualization.tsx": 2,
     "packages/scout-for-lol/packages/app/src/components/semantic-form.tsx": 1,
-    "packages/scout-for-lol/packages/app/src/components/subscription/add-subscription-dialog.tsx": 1,
     "packages/scout-for-lol/packages/app/src/hooks/use-analytics-identity.ts": 1,
     "packages/scout-for-lol/packages/app/src/hooks/use-debounced-value.ts": 1,
     "packages/scout-for-lol/packages/app/src/hooks/use-explore-marker-discovery.ts": 1,

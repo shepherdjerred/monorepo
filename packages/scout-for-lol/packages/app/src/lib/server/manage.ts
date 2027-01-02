@@ -311,7 +311,8 @@ export function channelGroups(
 export type ChannelAddResult = {
   channelId: DiscordChannelId;
   alias: string;
-  outcome: "added" | "already" | "failed";
+  /** "every-game": posting there, but the chosen games could not be set. */
+  outcome: "added" | "already" | "every-game" | "failed";
   /** Why it failed. */
   reason?: string;
 };
@@ -367,9 +368,14 @@ export function channelAddLines(
     const added = aliases("added");
     const already = aliases("already");
     const failed = here.filter((result) => result.outcome === "failed");
+    const everyGame = here.filter((result) => result.outcome === "every-game");
     const parts = [
       ...(added.length === 0 ? [] : [`added ${joined(added)}`]),
       ...(already.length === 0 ? [] : [`${joined(already)} already there`]),
+      ...everyGame.map(
+        (result) =>
+          `added ${result.alias}, but every game will be posted${result.reason === undefined ? "" : ` (${result.reason})`}`,
+      ),
       ...failed.map(
         (result) =>
           `${result.alias} not added${result.reason === undefined ? "" : ` (${result.reason})`}`,
@@ -377,7 +383,7 @@ export function channelAddLines(
     ];
     return {
       channelId,
-      failed: failed.length > 0,
+      failed: failed.length + everyGame.length > 0,
       text: `${channelName(channels, channelId)}: ${parts.join(", ")}`,
     };
   });

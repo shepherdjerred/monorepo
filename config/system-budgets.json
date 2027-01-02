@@ -774,16 +774,16 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 84075,
-        "modules": 605,
-        "transitivePairs": 8325,
-        "edgesPerModule": 3.02,
-        "exports": 2079,
+        "sourceLines": 84141,
+        "modules": 618,
+        "transitivePairs": 8619,
+        "edgesPerModule": 3.03,
+        "exports": 2098,
         "entryPoints": 0,
         "versionedIds": 1,
         "workspaceDeps": 10
       },
-      "reason": "Someone running a server can now see which channels get which players, open a channel to change which games post there, add players to it, move it or stop posting there, and reach every section they may open from Manage server. The closest module, the tabbed subscriptions page and its table, listed one row per player and channel and could not show a channel; its add dialog is still used here and stays until the add-player page replaces it in the next change. The pages are built from the design system's rows, panels, face stack and switch row, in small panels and hooks to stay within the file limits. Deleted in exchange: the subscriptions page and the subscriptions table."
+      "reason": "Someone running a server can now add a player and post them in several channels at once, and on one page change a player's accounts and channels, see what they compete in, and move, merge or remove them. The closest modules, the add-subscription dialog, which took one channel, and the player page's row of buttons over tables, could not do that; the subscription fields, the form schemas and the management dialogs are reused. Deleted in exchange: the add-subscription dialog, the player page's header buttons and the filter summary."
     },
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",

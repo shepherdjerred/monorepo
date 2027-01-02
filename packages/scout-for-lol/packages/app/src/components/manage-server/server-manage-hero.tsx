@@ -34,7 +34,6 @@ export function ServerManageHero(props: {
             {props.onAddPlayer === undefined ? null : (
               <button
                 type="button"
-                aria-haspopup="dialog"
                 className={chipVariants({ variant: "go" })}
                 onClick={props.onAddPlayer}
               >

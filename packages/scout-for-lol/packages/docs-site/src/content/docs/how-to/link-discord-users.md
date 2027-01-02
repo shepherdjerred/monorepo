@@ -54,7 +54,7 @@ pings people every morning gets muted fast.
 
 ## Unlink someone
 
-1. Open the player and choose **Unlink Discord**.
+1. Open the player and choose **Unlink** under **Discord**.
 
 The player, their accounts, their subscriptions, and their history all stay.
 Only the connection to the Discord user is removed, and they stop being

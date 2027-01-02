@@ -69,7 +69,7 @@ describe("Add players after one was added", () => {
       </QueryClientProvider>,
     );
     const riotId = screen.getByLabelText(/^Riot ID/);
-    const name = screen.getByLabelText("Player name");
+    const name = screen.getByLabelText("Name in Scout");
 
     await riotId.fill("RiverQuartz#NA1");
     await name.fill("RiverQuartz");

@@ -29,6 +29,11 @@ export const GuildOverview = lazyRoute("guild-overview", () =>
     default: m.GuildOverview,
   })),
 );
+export const GuildAddPlayer = lazyRoute("guild-add-player", () =>
+  import("#src/routes/guild/guild-add-player.tsx").then((m) => ({
+    default: m.GuildAddPlayer,
+  })),
+);
 export const GuildChannel = lazyRoute("guild-channel", () =>
   import("#src/routes/guild/guild-channel.tsx").then((m) => ({
     default: m.GuildChannel,

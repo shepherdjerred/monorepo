@@ -5,14 +5,9 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { StaleState } from "@scout-for-lol/design-system/domain/states";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import {
-  useInfiniteQuery,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
-import { AddSubscriptionDialogFromQuery } from "#src/components/subscription/add-subscription-dialog.tsx";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import { ConceptCards } from "#src/components/concept-cards.tsx";
 import {
@@ -58,10 +53,8 @@ export function PlayerList() {
   const guildId = useRouteGuildId();
   const trpc = useTRPC();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { perms } = usePermissions(guildId);
   const [search, setSearch] = useState("");
-  const [isAddOpen, setAddOpen] = useState(false);
   const safeGuildId = guildId ?? "";
   const listInput = buildPlayerListInput(safeGuildId, search);
 
@@ -125,14 +118,8 @@ export function PlayerList() {
             My linked player
           </Button>
           {perms.can("subscriptions", "create") && (
-            <Button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => {
-                setAddOpen(true);
-              }}
-            >
-              + Track & subscribe
+            <Button asChild>
+              <Link to={`/g/${guildId}/add-player`}>+ Track & subscribe</Link>
             </Button>
           )}
         </div>
@@ -248,28 +235,6 @@ export function PlayerList() {
           </>
         )}
       </LoadingBlock>
-
-      <AddSubscriptionDialogFromQuery
-        guildId={guildId}
-        channelsQuery={channelsQuery}
-        open={isAddOpen}
-        onOpenChange={setAddOpen}
-        onAdded={() => {
-          void queryClient.invalidateQueries({
-            queryKey: trpc.player.listPlayers.pathKey(),
-          });
-          void queryClient.invalidateQueries({
-            queryKey: trpc.subscription.list.pathKey(),
-          });
-          // Tracking yourself links a player to the signed-in Discord ID; the
-          // current-linked-player query may be cached as null, so invalidate it
-          // too or "My linked player" stays disabled until a later refetch.
-          void queryClient.invalidateQueries({
-            queryKey: trpc.player.getCurrentLinkedPlayer.pathKey(),
-          });
-          setAddOpen(false);
-        }}
-      />
     </div>
   );
 }

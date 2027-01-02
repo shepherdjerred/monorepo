@@ -15,7 +15,7 @@ import { PlayerAliasCombobox } from "./player-alias-combobox.tsx";
 import { PlayerAliasFormField } from "./player-alias-form-field.tsx";
 import { PlayerSubscriptionsManager } from "./player-subscriptions-manager.tsx";
 import { RecordedMatchHistory } from "./recorded-match-history.tsx";
-import type { PlayerSubscriptionRow } from "./player-detail-sections.tsx";
+import type { PlayerPosting } from "#src/components/player/manage/player-types.ts";
 
 const CREATOR_ACCOUNT = DiscordAccountIdSchema.parse("833685354864292628");
 
@@ -52,11 +52,11 @@ const seedAliasSearch: StorySeed = (trpc, queryClient) => {
       items: [
         {
           id: 42,
-          alias: "sjerred",
+          alias: "RiverQuartz",
           discordId: CREATOR_ACCOUNT,
           discordUser: {
             id: CREATOR_ACCOUNT,
-            username: "sjerred",
+            username: "RiverQuartz",
             displayName: "Jerred",
             avatar: null,
           },
@@ -70,7 +70,7 @@ const seedAliasSearch: StorySeed = (trpc, queryClient) => {
         },
         {
           id: 43,
-          alias: "sjerred-smurf",
+          alias: "RiverQuartz-smurf",
           discordId: null,
           discordUser: null,
           updatedTime: "2026-09-10T11:03:00.000Z",
@@ -84,12 +84,17 @@ const seedAliasSearch: StorySeed = (trpc, queryClient) => {
   );
 };
 
-const SUBSCRIPTIONS: PlayerSubscriptionRow[] = [
+const SUBSCRIPTIONS: PlayerPosting[] = [
   {
     id: 1,
     channelId: DiscordChannelIdSchema.parse("1102938475610293847"),
     creatorDiscordId: CREATOR_ACCOUNT,
-    creatorDiscordUser: { username: "sjerred", displayName: "Jerred" },
+    creatorDiscordUser: {
+      id: CREATOR_ACCOUNT,
+      username: "riverquartz",
+      displayName: "RiverQuartz",
+      avatar: null,
+    },
     createdTime: "2026-06-01T18:30:00.000Z",
     filters: {
       version: 1,
@@ -101,7 +106,12 @@ const SUBSCRIPTIONS: PlayerSubscriptionRow[] = [
     id: 2,
     channelId: DiscordChannelIdSchema.parse("1102938475610293848"),
     creatorDiscordId: "445",
-    creatorDiscordUser: { username: "chovy", displayName: "Chovy" },
+    creatorDiscordUser: {
+      id: "445",
+      username: "northstar",
+      displayName: "Northstar",
+      avatar: null,
+    },
     createdTime: "2026-07-14T09:05:00.000Z",
     filters: null,
     isMuted: true,
@@ -124,7 +134,7 @@ const MATCH_ENTRIES = [
     csPerMinute: 7.4,
     killParticipation: 0.66,
     leaguePointsDelta: 23,
-    account: { gameName: "sjerred", tagLine: "NA1", region: "NA" },
+    account: { gameName: "RiverQuartz", tagLine: "NA1", region: "NA" },
   },
   {
     matchId: RiotMatchIdSchema.parse("NA1_5182701122"),
@@ -141,7 +151,7 @@ const MATCH_ENTRIES = [
     csPerMinute: 1.2,
     killParticipation: 0.63,
     leaguePointsDelta: null,
-    account: { gameName: "sjerred", tagLine: "NA1", region: "NA" },
+    account: { gameName: "RiverQuartz", tagLine: "NA1", region: "NA" },
   },
 ];
 
@@ -189,7 +199,7 @@ function SubscriptionsManagerHarness() {
     <div className="space-y-2">
       <PlayerSubscriptionsManager
         guildId={GUILD_ID}
-        alias="sjerred"
+        alias="RiverQuartz"
         subscriptions={SUBSCRIPTIONS}
         channels={CHANNELS}
         perms={MANAGER_PERMISSIONS}
@@ -209,7 +219,7 @@ const meta = {
   title: "Player/Management",
   component: RecordedMatchHistory,
   tags: ["autodocs"],
-  parameters: { routerEntries: [`/g/${GUILD_ID}/players/sjerred`] },
+  parameters: { routerEntries: [`/g/${GUILD_ID}/players/RiverQuartz`] },
 } satisfies Meta<typeof RecordedMatchHistory>;
 
 export default meta;

@@ -52,6 +52,7 @@ export function useInvalidateSubscriptions() {
       trpc.subscription.listAuditLog.pathKey(),
       trpc.player.getPlayer.pathKey(),
       trpc.player.listPlayers.pathKey(),
+      trpc.player.getCurrentLinkedPlayer.pathKey(),
     ];
     await Promise.all(
       queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),

@@ -55,6 +55,7 @@ export function TransferAccountDialog(props: {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <form.AppForm>
         <SemanticDialogForm
+          dialogClassName="scout-friendly"
           formRef={formElement}
           title="Transfer account"
           description={<>Move {props.account.riotId} to another player.</>}

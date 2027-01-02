@@ -13,7 +13,6 @@ import {
   subscriptionFormOptions,
 } from "./subscription-fields.tsx";
 import { SubscriptionFilterFields } from "./subscription-filter-fields.tsx";
-import { FilterSummary } from "./subscription-filter-summary.tsx";
 import {
   handleFormSubmit,
   useScoutForm,
@@ -31,11 +30,6 @@ const CHANNELS = STORY_CHANNELS;
 const RANKED: SubscriptionFilterSpec = {
   version: 1,
   filters: [{ type: "queue", queues: ["solo", "flex"] }],
-};
-
-const WIDE: SubscriptionFilterSpec = {
-  version: 1,
-  filters: [{ type: "queue", queues: ["solo", "flex", "aram", "clash"] }],
 };
 
 /**
@@ -136,41 +130,4 @@ export const FullSubscriptionForm: Story = {
     onChange: noop,
   },
   render: () => <SubscriptionFieldsExample />,
-};
-
-export const FilterSummaries: Story = {
-  args: {
-    id: "unused",
-    name: "filters",
-    value: null,
-    onChange: noop,
-  },
-  render: () => (
-    <dl className="space-y-3 text-sm">
-      <div className="flex items-center gap-3">
-        <dt className="w-40 text-scout-subtle">No filter</dt>
-        <dd>
-          <FilterSummary filters={null} isMuted={false} />
-        </dd>
-      </div>
-      <div className="flex items-center gap-3">
-        <dt className="w-40 text-scout-subtle">Ranked queues</dt>
-        <dd>
-          <FilterSummary filters={RANKED} isMuted={false} />
-        </dd>
-      </div>
-      <div className="flex items-center gap-3">
-        <dt className="w-40 text-scout-subtle">Four queues</dt>
-        <dd>
-          <FilterSummary filters={WIDE} isMuted={false} />
-        </dd>
-      </div>
-      <div className="flex items-center gap-3">
-        <dt className="w-40 text-scout-subtle">Muted</dt>
-        <dd>
-          <FilterSummary filters={RANKED} isMuted />
-        </dd>
-      </div>
-    </dl>
-  ),
 };

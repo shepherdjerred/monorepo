@@ -13,7 +13,7 @@ person occupies two rows and neither has their full game count.
 ## Merge two aliases that are the same person
 
 1. Open **Players** and choose the alias you want to keep.
-2. Choose **Merge**.
+2. Open **Merge with another player** and choose **Choose a player**.
 3. Pick the alias to merge into it.
 
 The accounts, matches, and history from the merged alias move under the one you
@@ -28,7 +28,7 @@ Merging is for _the same person recorded twice_. If instead a single Riot
 account landed on the wrong person, move just that account:
 
 1. Open the player that currently holds it.
-2. Find the account and choose **Transfer**.
+2. Open **Move an account to someone else** and choose its Riot ID.
 3. Pick the correct player.
 
 Use this when two real, different people are involved — merging them would be
@@ -40,11 +40,12 @@ If the Riot ID was wrong at creation, Scout is tracking a different account, or
 none at all.
 
 1. Open the player and find the account.
-2. Choose **Edit** and correct the Riot ID or region.
+2. Choose **Edit** on it, then **Edit account**, and correct the Riot ID or
+   region.
 
 If the corrected account is one Scout already tracks elsewhere in the server,
 the edit is refused — a Riot account can belong to only one player per server.
-Move the account with **Transfer** instead.
+Move the account to that player instead.
 
 ## Check what changed
 
