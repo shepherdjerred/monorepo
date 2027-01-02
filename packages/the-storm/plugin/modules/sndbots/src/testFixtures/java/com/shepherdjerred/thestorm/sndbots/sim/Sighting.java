@@ -9,8 +9,13 @@ public record Sighting(UUID id, String side, Stance stance, Condition condition)
   /** Where it stands and which way it faces. */
   public record Stance(Vec3 pos, double yaw) {}
 
-  /** How it fares. */
-  public record Condition(boolean alive, double health, Activity activity) {}
+  /**
+   * How it fares.
+   *
+   * @param posted whether it means to keep the position it was given, which it paces about, rather
+   *     than to get there
+   */
+  public record Condition(boolean alive, double health, Activity activity, boolean posted) {}
 
   /** What a fighter is at. */
   public enum Activity {
@@ -26,7 +31,7 @@ public record Sighting(UUID id, String side, Stance stance, Condition condition)
         fighter.uuid,
         fighter.side,
         new Stance(body.pos, body.look.yaw()),
-        new Condition(body.alive, body.health, fighter.activity()));
+        new Condition(body.alive, body.health, fighter.activity(), fighter.posted()));
   }
 
   public boolean alive() {

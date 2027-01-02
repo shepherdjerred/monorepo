@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexState;
 import com.shepherdjerred.thestorm.sndbots.domain.tactics.FrozenWatch;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Hop;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Option;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Quiver;
 import java.util.List;
 import java.util.Optional;
@@ -130,6 +131,10 @@ final class SimFighter {
     return decision
         .filter(now -> !now.waypoints().isEmpty() || now.routeFailure().isPresent())
         .isPresent();
+  }
+
+  boolean posted() {
+    return decision.filter(now -> now.option() == Option.HOLD_SLOT).isPresent();
   }
 
   Sighting.Activity activity() {
