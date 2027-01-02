@@ -63,6 +63,7 @@
         "scripts/spell-advancements.test.ts",
         "scripts/lint-migrations.test.ts",
         "scripts/pmd-ratchet.test.ts",
+        "structures/skylands/sky-file.test.ts",
         "scripts/run-python.test.ts",
         "scripts/legacy-roster"
       ]

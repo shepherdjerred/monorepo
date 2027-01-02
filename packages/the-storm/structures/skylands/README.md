@@ -17,6 +17,19 @@ An `assembly*.ts` is a preview of the parts together over stand-in land. Buildin
 a whole structure skips it, and `build <slug>/assembly` renders it without an
 export.
 
+The plugin reads all of them from one packed file. After changing a structure,
+run these in `packages/the-storm`:
+
+```bash
+bun run structures:pack    # rewrite the packed file, and name what changed
+bun run structures:check   # fail when the packed file differs from the sources
+```
+
+When two branches change the packed file, do not merge it: run `structures:pack`
+again on the second one. The world's plan depends on the packed pieces, so run
+`:skylands:planIsles` afterwards. Chunks that exist keep the old buildings until
+`reset` in `skylands.json` goes up.
+
 ## Coordinates
 
 `+x` right, `+y` up, `+z` is the **front**. The generator turns whole pieces in
