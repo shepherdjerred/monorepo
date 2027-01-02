@@ -8,7 +8,7 @@ import type { PerkStargatesResponse } from "@shepherdjerred/storm-stats/shared/n
 import {
   formatCount,
   formatPacificDay,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 export function NewestGates({
   gates,
