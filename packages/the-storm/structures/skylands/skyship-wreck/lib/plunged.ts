@@ -52,6 +52,8 @@ function lodgings(ctx: BuildContext): void {
   ctx.fill({ x: -3, y: FLOORS.cabin, z: -13, w: 1, h: 2, d: 1 }, ctx.AIR);
   for (const s of STAIRS) stairRail(ctx, s, "spruce_fence");
   const { nose, hold, galley: mess, cabin } = FLOORS;
+  // Her side stands in steps right behind this rail: one post is not enough.
+  ctx.fill({ x: -3, y: hold + 1, z: -4, w: 1, h: 2, d: 2 }, "spruce_fence");
   set(ctx, [
     [2, nose, 2, "barrel[facing=up]"],
     [2, nose + 1, 2, "barrel[facing=west]"],

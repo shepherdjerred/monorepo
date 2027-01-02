@@ -144,7 +144,7 @@ function pipe(ctx: BuildContext, x: number, z: number, off: number): void {
   const great = off % 2 === 0;
   const high = Math.floor(great ? 13 - off * 1.5 : 10 - off);
   const pz = great ? z : z - 1;
-  const copper = great ? "waxed_copper_block" : "waxed_exposed_copper";
+  const copper = great ? "waxed_cut_copper" : "waxed_exposed_cut_copper";
   ctx.fill({ x, y: 2, z: pz, w: 1, h: high - 1, d: 1 }, copper);
   ctx.set(x, 3, pz, "waxed_chiseled_copper");
   ctx.set(x, high + 1, pz, "waxed_lightning_rod[facing=up]");

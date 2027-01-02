@@ -1,3 +1,4 @@
+import type { Material } from "@shepherdjerred/mc-build/dsl/types.ts";
 import { INWARD, kit, sideOf, square, type Kit, type Part } from "./kit.ts";
 import { shaftHead, shaftLining, stairHead, type StairStyle } from "./stair.ts";
 
@@ -201,24 +202,54 @@ function portcullis(k: Kit): void {
   }
 }
 
-/** Tall tower: ladder to what is left of its top. Short tower: a find. */
+/** The sectors of the turret stair, in climbing order from its foot. */
+const TURN: readonly (readonly [number, number])[] = [
+  [-1, -1],
+  [-1, 0],
+  [-1, 1],
+  [0, 1],
+  [1, 1],
+  [1, 0],
+  [1, -1],
+  [0, -1],
+];
+
+/**
+ * A winding stair that fills the tall tower from wall to wall: half a block
+ * per sector, and three sectors of floor at its head. Under the edge of the floor
+ * you still take a step up, so the sectors before it stay open.
+ */
+function turretStair(k: Kit): void {
+  const { m, mat, set } = k;
+  const sector = (i: number, y: number, block: Material) => {
+    const [a, b] = TURN[i % 8] ?? [0, 0];
+    set(-6 + a, y, 6 + b, block);
+    if (a !== 0) set(-6 + 2 * a, y, 6 + b, block);
+    if (b !== 0) set(-6 + a, y, 6 + 2 * b, block);
+  };
+  for (let i = 0; i < 19; i += 1) {
+    const type = i % 2 === 0 ? "bottom" : "top";
+    sector(i, Math.floor(i / 2), mat.block(STYLE.tread, { type }));
+  }
+  for (let i = 19; i < 22; i += 1)
+    sector(i, 9, mat.block("dark_oak_slab", { type: "top" }));
+  // Its post ends a whole block over the floor: a lamp there would be a step.
+  for (let y = 0; y <= 10; y += 1)
+    set(-6, y, 6, y % 4 === 2 && y < 10 ? "sea_lantern" : m.dark);
+  set(-6, 11, 6, m.lamp);
+  // The side of the floor over the stair: a rail and a barrel.
+  set(-4, 10, 6, STYLE.rail);
+  set(-5, 10, 6, mat.block("barrel", { facing: "up" }));
+}
+
+/** Tall tower: a stair to what is left of its top. Short tower: a find. */
 function towerContents(k: Kit): void {
   const { m, mat, set } = k;
   for (const sx of [-1, 1]) {
     k.box([6 * sx, 6 * sx, 0, 1, 2, 4], k.air);
     set(6 * sx, 2, 3, m.frame);
   }
-  for (let y = 0; y <= 9; y += 1)
-    set(-8, y, 6, mat.block("ladder", { facing: "east" }));
-  // The hatch is two cells long, so that nobody bumps a head on its edge.
-  k.each([-8, -4, 9, 9, 4, 8], (x, y, z) => {
-    if ((z !== 6 || x > -7) && Math.hypot(x + 6, z - 6) < 2.3)
-      set(x, y, z, "dark_oak_planks");
-  });
-  set(-7, 10, 7, "polished_tuff_wall");
-  set(-6, 10, 6, "polished_tuff_wall");
-  set(-5, 10, 7, mat.block("barrel", { facing: "up" }));
-  set(-6, 10, 5, m.lamp);
+  turretStair(k);
   set(6, 0, 7, mat.block("chest", { facing: "north" }));
   set(7, 0, 6, m.lamp);
   set(-5, 0, 7, m.lamp);

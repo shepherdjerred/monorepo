@@ -151,8 +151,34 @@ function* aroundWell(s: Stair): Generator<[x: number, z: number]> {
         ];
 }
 
-/** A rail round the hole a stair makes in the floor it comes up through. */
+/** The cells beside the treads of a stair, from the third tread up. */
+function* beside(s: Stair): Generator<Cell> {
+  const [dx, dz] = STEP[s.up];
+  for (let i = 2; i < s.steps; i += 1)
+    for (const lane of [-1, s.wide ?? 2])
+      yield [
+        s.from[0] + dx * i + (dx === 0 ? lane : 0),
+        s.from[1] + i,
+        s.from[2] + dz * i + (dz === 0 ? lane : 0),
+      ];
+}
+
+/**
+ * A string and a rail on both sides of a stair. Two posts high: over one alone
+ * you could step from the next tread up.
+ */
+function sideRail(ctx: BuildContext, s: Stair, post: string): void {
+  const head = s.from[1] + s.steps;
+  for (const [x, y, z] of beside(s)) {
+    stow(ctx, [x, y, z], "spruce_planks");
+    for (let v = y + 1; v < Math.min(y + 3, head); v += 1)
+      stow(ctx, [x, v, z], post);
+  }
+}
+
+/** Rails up a stair, and round the hole it makes in the floor over it. */
 export function stairRail(ctx: BuildContext, s: Stair, post: string): void {
+  sideRail(ctx, s, post);
   const y = s.from[1] + s.steps;
   for (const [x, z] of aroundWell(s))
     if (!bare(ctx, [x, y - 1, z])) stow(ctx, [x, y, z], post);

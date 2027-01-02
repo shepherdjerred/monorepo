@@ -1,6 +1,6 @@
 /** The four hanging towers of the crown, their bridges and their rooms. */
-import type { Material } from "@shepherdjerred/mc-build/dsl/types.ts";
-import type { Kit } from "./kit.ts";
+import type { Dir, Material } from "@shepherdjerred/mc-build/dsl/types.ts";
+import { INWARD, type Kit } from "./kit.ts";
 
 type Job = "library" | "quarters" | "stores" | "shrine";
 type Tower = {
@@ -139,46 +139,85 @@ function towerPen(k: Kit, t: Tower) {
 }
 
 const POST = "polished_tuff_wall";
+const STEP = "polished_tuff_stairs";
 
-/** The loft half way down: a floor over the outer half, railed to the room. */
+/** The loft half way down: a floor over the outer half of the tower. */
 function loft(k: Kit, t: Tower): void {
   const { m } = k;
   const column = towerPen(k, t);
   for (let b = -3; b <= 3; b += 1) {
-    column([0, b], [-23, -23], m.frame);
-    column([0, b], [-22, -22], POST);
+    column([0, b], [-22, -22], m.frame);
     for (let a = 1; a <= 3; a += 1)
-      if (Math.hypot(a, b) <= 3.5) column([a, b], [-23, -23], m.floor);
+      if (Math.hypot(a, b) <= 3.5) column([a, b], [-22, -22], m.floor);
   }
-  column([1, 0], [-22, -22], POST);
-  column([1, 3], [-22, -22], "barrel[facing=up]");
-  column([1, 3], [-21, -21], m.lamp);
+  column([-1, 3], [-22, -22], m.frame);
+  column([2, -2], [-21, -21], "barrel[facing=up]");
+  column([2, -2], [-20, -20], m.lamp);
 }
 
 /**
- * The way down to the lookout: a ladder to the loft, and a second one from
- * there. Both hatches are two cells long.
+ * One step of a flight, `a` and `b` outward from the tower's own axis. Each has
+ * an upturned one under it, or the steps would only touch at their edges.
  */
-function climb(k: Kit, t: Tower): void {
-  const { m } = k;
-  const { sx, sz } = towerFrame(t);
+function step(
+  k: Kit,
+  t: Tower,
+  [a, y, b]: readonly [number, number, number],
+  up: Dir,
+): void {
   const column = towerPen(k, t);
-  const ladder = (facing: string) => k.mat.block("ladder", { facing });
+  column([a, b], [y, y], k.stair(STEP, up, "bottom"));
+  if (
+    k.get(t.x + a * Math.sign(t.x), y - 1, t.z + b * Math.sign(t.z)) !== k.air
+  )
+    return;
+  column([a, b], [y - 1, y - 1], k.stair(STEP, INWARD[up], "top"));
+}
+
+/** The flight from the upper room: five steps toward +b, down to the loft. */
+function upperFlight(k: Kit, t: Tower, up: Dir): void {
+  const { m } = k;
+  const column = towerPen(k, t);
+  for (let b = -2; b <= 2; b += 1) {
+    if (b < 2) column([1, b], [-17, -17], k.air);
+    step(k, t, [1, -19 - b, b], up);
+  }
+  // A grille to the loft, as long as the steps are high above its floor.
+  column([2, 0], [-18, -18], m.bars);
+  column([2, 1], [-19, -18], m.bars);
+  // Round the hole in the floor above; the way in is at b -3.
+  for (let b = -2; b <= 1; b += 1)
+    for (const a of [0, 2]) column([a, b], [-16, -16], POST);
+  column([1, 2], [-16, -16], POST);
+}
+
+/** The flights to the lookout, two wide: toward -b, and round once more. */
+function lowerFlights(k: Kit, t: Tower, [up, back]: readonly [Dir, Dir]): void {
+  const { m } = k;
+  const column = towerPen(k, t);
+  for (let b = 2; b >= -2; b -= 1) {
+    const feet = b - 23;
+    for (const a of [-1, -2]) step(k, t, [a, feet - 1, b], back);
+    if (Math.abs(b) < 2) column([-3, b], [feet, feet + 1], m.bars);
+    if (feet < -22) column([0, b], [feet, -23], m.bars);
+  }
+  for (const a of [-1, 0, 1])
+    column([a, -3], [-27, -27], k.mat.block("polished_tuff_slab[type=top]"));
+  column([0, -2], [-26, -26], m.bars);
+  for (let b = -2; b <= 0; b += 1)
+    for (const a of [1, 2]) step(k, t, [a, -29 - b, b], up);
+}
+
+/** The way down to the lookout: a stair round a grille, by way of the loft. */
+function climb(k: Kit, t: Tower): void {
+  const { sz } = towerFrame(t);
+  const column = towerPen(k, t);
   loft(k, t);
-  column([4, 0], [-29, -23], m.frame);
-  column([2, 0], [-23, -23], k.air);
-  column([3, 0], [-29, -23], ladder(sx > 0 ? "west" : "east"));
-  column([1, -4], [-22, -17], m.frame);
-  column([1, -2], [-17, -17], k.air);
-  column([1, -3], [-22, -17], ladder(sz > 0 ? "south" : "north"));
-  // Nobody steps off the upper ladder onto the rail: it is a grille there.
-  for (const b of [-3, -2]) column([0, b], [-22, -18], m.bars);
-  for (const [a, b] of [
-    [1, -1],
-    [0, -2],
-    [2, -2],
-  ] as const)
-    column([a, b], [-16, -16], POST);
+  for (let b = -3; b <= 2; b += 1) column([0, b], [-21, -18], k.m.bars);
+  column([0, 0], [-20, -20], "sea_lantern");
+  const [up, back]: [Dir, Dir] = sz > 0 ? ["back", "front"] : ["front", "back"];
+  upperFlight(k, t, up);
+  lowerFlights(k, t, [up, back]);
 }
 
 /** Two rooms: one level with the court, a lookout in the head below it. */
@@ -244,7 +283,7 @@ const FURNITURE: Record<Job, readonly Item[]> = {
     [0, -29, 2, "cartography_table"],
     [-1, -29, 2, "dark_oak_slab[type=top]"],
     [-1, -28, 2, "white_candle[candles=3,lit=true]"],
-    [1, -29, 2, "chiseled_bookshelf[facing=north]"],
+    [2, -29, 2, "chiseled_bookshelf[facing=north]"],
   ],
   quarters: [
     [2, -16, 2, "gray_bed[part=head,facing=west]"],
@@ -268,11 +307,11 @@ const FURNITURE: Record<Job, readonly Item[]> = {
   shrine: [
     [0, -16, 3, "chiseled_tuff_bricks"],
     [0, -15, 3, "skeleton_skull[rotation=0]"],
-    [1, -16, 2, "white_candle[candles=3,lit=true]"],
+    [2, -16, 2, "white_candle[candles=3,lit=true]"],
     [-1, -16, 2, "white_candle[candles=2,lit=true]"],
     // Below: what was offered here.
     [0, -29, 3, "chest[facing=south]"],
-    [1, -29, 2, "decorated_pot[facing=south]"],
+    [2, -29, 2, "decorated_pot[facing=south]"],
   ],
 };
 /** A lamp on a post in every lookout. */
@@ -285,8 +324,6 @@ function rooms(k: Kit, t: Tower): void {
   const { sx, sz } = towerFrame(t);
   for (const [a, y, b, id] of [...FURNITURE[t.job], ...LOOKOUT_LAMP])
     k.set(t.x + a * sx, y, t.z + b * sz, k.mat.block(id));
-  k.set(t.x, -18, t.z, k.m.chain);
-  k.set(t.x, -19, t.z, k.m.lampHung);
 }
 
 export function hangingTowers(k: Kit): void {
