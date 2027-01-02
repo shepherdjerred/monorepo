@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.war.domain;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,9 @@ import java.util.TreeSet;
  * also start from the edge they arrive at.
  */
 public final class Conquest {
+
+  /** How many chunks from the battlefield still counts as being there. */
+  private static final double OUTSKIRTS = 4;
 
   private final Set<Tile> tiles;
   private final Set<Tile> entry;
@@ -62,6 +66,16 @@ public final class Conquest {
   public Optional<Side> holder(Tile tile) {
     if (!tiles.contains(tile)) return Optional.empty();
     return Optional.of(attacked.contains(tile) ? Side.ATTACKERS : Side.DEFENDERS);
+  }
+
+  /**
+   * The chunk of the battlefield somebody in {@code tile} belongs to: that one, or the nearest when
+   * they are just outside, as both sides' bases may be. Nothing for somebody far away.
+   */
+  public Optional<Tile> nearest(Tile tile) {
+    return tiles.stream()
+        .filter(other -> other.away(tile) <= OUTSKIRTS)
+        .min(Comparator.comparingDouble(other -> other.away(tile)));
   }
 
   public boolean holds(Side side, Tile tile) {

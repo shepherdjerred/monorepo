@@ -78,4 +78,11 @@ final class ConquestTest {
     stand(conquest, new Tile(2, 0), new Headcount(1, 0), 20);
     assertThat(conquest.conquered()).isTrue();
   }
+
+  @Test
+  void somebodyJustOutsideTheBattlefieldBelongsToItsNearestChunk() {
+    assertThat(strip().nearest(MIDDLE)).contains(MIDDLE);
+    assertThat(strip().nearest(new Tile(1, 2))).contains(MIDDLE);
+    assertThat(strip().nearest(new Tile(-9, 0))).isEmpty();
+  }
 }

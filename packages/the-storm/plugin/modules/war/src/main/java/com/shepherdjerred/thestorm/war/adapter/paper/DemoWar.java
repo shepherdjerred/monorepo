@@ -17,9 +17,11 @@ import com.shepherdjerred.thestorm.war.domain.Tile;
 import com.shepherdjerred.thestorm.war.domain.War;
 import com.shepherdjerred.thestorm.war.domain.WarCopy;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -52,6 +54,7 @@ final class DemoWar {
   private final Battlefield field;
   private final Soldiers soldiers;
   private final Recruits recruits;
+  private final Voices voices;
   private final Map<Side, Commander> commanders = new EnumMap<>(Side.class);
   private final WarDisplay display;
   private final Arsenal arsenal;
@@ -77,6 +80,7 @@ final class DemoWar {
     battle = setup.bots().open(setup.site().survey());
     soldiers = new Soldiers(setup, battle);
     recruits = new Recruits(setup);
+    voices = new Voices(soldiers, recruits);
     arsenal = new Arsenal(setup, new Roll(), battle);
     log = new WarLog(setup.context().logger(), war, battle, arsenal);
     var ready = false;
@@ -132,6 +136,11 @@ final class DemoWar {
       fighters.addAll(soldiers.of(side));
       fighters.addAll(recruits.of(side));
       return fighters;
+    }
+
+    @Override
+    public boolean played(UUID fighter) {
+      return recruits.has(fighter);
     }
 
     @Override
@@ -216,10 +225,12 @@ final class DemoWar {
     announce(war.advance(standing, STEP_SECONDS));
     var ending = war.ending();
     if (ending.isPresent()) return ending;
+    var conquest = war.conquest();
     soldiers.reinforce(
-        war,
-        (side, bot) -> field.muster(war.conquest(), side, standing, commander(side).rally(bot)));
-    recruits.reinforce(STEP_SECONDS, side -> field.muster(war.conquest(), side, standing));
+        war, (side, bot) -> field.muster(conquest, side, standing, commander(side).rally(bot)));
+    recruits.reinforce(
+        STEP_SECONDS,
+        (side, player) -> field.rejoin(conquest, side, standing, commander(side).rally(player)));
     fight(standing);
     order(Side.ATTACKERS, standing);
     order(Side.DEFENDERS, standing);
@@ -272,13 +283,17 @@ final class DemoWar {
 
   private void order(Side side, Map<Tile, Headcount> standing) {
     if (war.army(side).live() == 0) return;
-    var players = players(side);
-    var scene = new Scene(war, standing, soldiers.tiles(side), List.copyOf(players.keySet()));
+    var players = recruits.spots(side);
+    var tiles = new LinkedHashMap<UUID, Tile>();
+    players.forEach((player, at) ->
+        war.conquest().nearest(tile(at)).ifPresent(tile -> tiles.put(player, tile)));
+    var scene = new Scene(war, standing, soldiers.tiles(side), tiles);
     var plan = commander(side).plan(scene, STEP_SECONDS);
+    voices.pass(side, plan, scene, STEP_SECONDS);
     var orders =
         Stream.concat(
                 plan.tasks().stream().map(task -> order(side, task, players)),
-                plan.posts().stream().map(post -> order(side, post, players)))
+                plan.posts().stream().map(post -> order(side, post, players.values())))
             .toList();
     if (orders.isEmpty()) return;
     goals.put(side, field.location(field.posts(goal(orders)).getFirst()));
@@ -286,22 +301,23 @@ final class DemoWar {
     log.orders(side, orders, standing);
   }
 
-  private Order order(Side side, Deployment.Post post, Map<Tile, Spot> players) {
+  private Order order(Side side, Deployment.Post post, Collection<Spot> players) {
     return new Order(
         ground(side, post.tile()),
         post.bots(),
         post.assault(),
-        Optional.ofNullable(players.get(post.tile())));
+        players.stream().filter(at -> tile(at).equals(post.tile())).findFirst());
   }
 
-  private Order order(Side side, Task task, Map<Tile, Spot> players) {
+  private Order order(Side side, Task task, Map<UUID, Spot> players) {
+    var leader = task.order().leader();
     var beside =
-        task.job() == Task.Job.STAY
-            ? Optional.ofNullable(players.get(task.tile()))
-            : task.facing().map(target -> field.edge(task.tile(), target));
+        leader
+            .map(players::get)
+            .or(() -> task.facing().map(target -> field.edge(task.tile(), target)));
     return new Order(
         ground(side, task.tile()),
-        Order.Troops.of(task.bots()),
+        new Order.Troops(task.bots().size(), task.bots(), leader),
         task.assault(war.conquest(), side),
         beside);
   }
@@ -316,11 +332,8 @@ final class DemoWar {
         orders.stream().filter(Order::assault).findFirst().orElseGet(orders::getFirst).cell());
   }
 
-  /** Where on the battlefield the side's players are, by chunk. */
-  private Map<Tile, Spot> players(Side side) {
-    var players = recruits.spots(side);
-    players.keySet().removeIf(tile -> war.conquest().holder(tile).isEmpty());
-    return players;
+  private static Tile tile(Spot at) {
+    return Tile.at((int) Math.floor(at.x()), (int) Math.floor(at.z()));
   }
 
   private void show(Map<Tile, Headcount> standing) {

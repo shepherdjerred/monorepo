@@ -14,6 +14,9 @@ interface Ranks {
   /** The living fighters of {@code side}. */
   List<LivingEntity> of(Side side);
 
+  /** Whether {@code fighter} is a player. */
+  boolean played(UUID fighter);
+
   /** The side {@code fighter} is on. */
   Optional<Side> side(UUID fighter);
 

@@ -17,6 +17,11 @@ public record Tile(int x, int z) {
     return List.of(new Tile(x + 1, z), new Tile(x - 1, z), new Tile(x, z + 1), new Tile(x, z - 1));
   }
 
+  /** How far {@code other} is from this one, in chunks as the crow flies. */
+  double away(Tile other) {
+    return Math.hypot(x - other.x, z - other.z);
+  }
+
   public int minBlockX() {
     return x * CHUNK;
   }

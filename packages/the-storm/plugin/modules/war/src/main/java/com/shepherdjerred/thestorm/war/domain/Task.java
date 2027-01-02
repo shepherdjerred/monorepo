@@ -20,7 +20,7 @@ public record Task(Aim order, Job job, Tile tile, List<UUID> bots) {
     TAKE,
     /** Hold a chunk. */
     HOLD,
-    /** Keep a player company. */
+    /** Go along with a player. */
     STAY,
     /** Come together. */
     REGROUP
@@ -32,8 +32,14 @@ public record Task(Aim order, Job job, Tile tile, List<UUID> bots) {
    * @param squad which squad's
    * @param job what it is to do
    * @param tile the chunk to do it in
+   * @param leader the player it goes along with, while there is one to follow
    */
-  public record Aim(int squad, Job job, Tile tile) {}
+  public record Aim(int squad, Job job, Tile tile, Optional<UUID> leader) {
+
+    public Aim(int squad, Job job, Tile tile) {
+      this(squad, job, tile, Optional.empty());
+    }
+  }
 
   public Task {
     bots = List.copyOf(bots);

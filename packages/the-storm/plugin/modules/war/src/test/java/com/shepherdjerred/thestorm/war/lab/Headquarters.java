@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.war.lab;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Cell;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
+import com.shepherdjerred.thestorm.war.domain.Callouts;
 import com.shepherdjerred.thestorm.war.domain.Commander;
 import com.shepherdjerred.thestorm.war.domain.Deployment;
 import com.shepherdjerred.thestorm.war.domain.Scene;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -31,6 +33,9 @@ final class Headquarters {
   private final War war;
   private final Map<Side, Commander> commanders = new EnumMap<>(Side.class);
   private final Map<Side, Deployment> lone = new EnumMap<>(Side.class);
+  private final Callouts callouts = new Callouts();
+  private Set<UUID> led = Set.of();
+  private int calls;
   private final Map<Side, Observer> observers = new EnumMap<>(Side.class);
 
   Headquarters(WarLab.Ground ground, War war, Set<Side> lone) {
@@ -56,6 +61,16 @@ final class Headquarters {
     return Optional.ofNullable(commanders.get(side)).flatMap(chief -> chief.rally(bot));
   }
 
+  /** The automatons whom players have led since the last orders. */
+  Set<UUID> led() {
+    return led;
+  }
+
+  /** How much has been called out to players. */
+  int calls() {
+    return calls;
+  }
+
   Teamwork teamwork() {
     return Teamwork.of(observers.values());
   }
@@ -70,6 +85,14 @@ final class Headquarters {
     }
     var plan =
         Optional.ofNullable(commanders.get(side)).orElseThrow().plan(scene, WarLab.STEP_SECONDS);
+    if (side == Guest.SIDE) {
+      led =
+          plan.tasks().stream()
+              .filter(task -> task.order().leader().isPresent())
+              .flatMap(task -> task.bots().stream())
+              .collect(Collectors.toUnmodifiableSet());
+      calls += callouts.listen(plan, scene, WarLab.STEP_SECONDS).size();
+    }
     Optional.ofNullable(observers.get(side))
         .orElseThrow()
         .watch(plan, scene, step * WarLab.STEP_SECONDS);
@@ -87,7 +110,7 @@ final class Headquarters {
   private Order order(Side side, Task task) {
     return new Order(
         to(side, task.tile()),
-        Order.Troops.of(task.bots()),
+        new Order.Troops(task.bots().size(), task.bots(), task.order().leader()),
         task.assault(war.conquest(), side),
         task.facing().map(target -> nearest(task.tile(), target)));
   }

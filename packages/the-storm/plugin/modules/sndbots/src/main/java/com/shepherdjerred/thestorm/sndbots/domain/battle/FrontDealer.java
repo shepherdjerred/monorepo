@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Cell;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Blackboard;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Role;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Slot;
 import com.shepherdjerred.thestorm.sndbots.domain.team.SlotDealer;
 import com.shepherdjerred.thestorm.sndbots.domain.team.SlotKind;
@@ -26,8 +27,9 @@ import java.util.stream.Collectors;
 /**
  * Deals a side's orders as positions in the chunks they name. Most bots sent to take a chunk stand
  * in it, and every third one hunts the enemy from there, so an even standoff inside a chunk does
- * not last. An order that names its bots is carried out by those and no others. Orders arrive on
- * the main thread and are read on the think workers.
+ * not last. An order that names its bots is carried out by those and no others, and when it names a
+ * leader they go along with that player instead of standing anywhere. Orders arrive on the main
+ * thread and are read on the think workers.
  */
 public final class FrontDealer implements SlotDealer {
 
@@ -40,15 +42,15 @@ public final class FrontDealer implements SlotDealer {
 
   /**
    * @param posts where bots may stand in each chunk
-   * @param ids who the bots that orders name are; asked on the main thread only
+   * @param ids who the bots and leaders that orders name are; asked on the main thread only
    */
   public FrontDealer(Map<Cell, List<Vec3>> posts, Function<UUID, CombatantId> ids) {
     this.posts = Map.copyOf(posts);
     this.ids = ids;
   }
 
-  /** An order, and the bots it names. */
-  private record Told(Order order, List<CombatantId> bots) {}
+  /** An order, and the bots and the leader it names. */
+  private record Told(Order order, List<CombatantId> bots, Optional<CombatantId> leader) {}
 
   /** Replaces {@code side}'s orders, most important first; each must name ground with posts. */
   public void orders(TeamId side, List<Order> next) {
@@ -60,7 +62,11 @@ public final class FrontDealer implements SlotDealer {
     orders.put(
         side,
         next.stream()
-            .map(order -> new Told(order, order.troops().named().stream().map(ids).toList()))
+            .map(order -> {
+              var troops = order.troops();
+              return new Told(
+                  order, troops.named().stream().map(ids).toList(), troops.leader().map(ids));
+            })
             .toList());
   }
 
@@ -90,12 +96,32 @@ public final class FrontDealer implements SlotDealer {
         alive.stream().map(CombatantView::id).collect(Collectors.toCollection(HashSet::new));
     for (var told : wanted) {
       for (var bot : told.bots()) {
+        if (told.leader().isPresent()) {
+          if (waiting.remove(bot)) slots.add(follow(told, bot));
+          continue;
+        }
         // The fallen keep their places, so the others do not all shift round when one drops.
         var index = used.merge(told.order().cell(), 1, Integer::sum) - 1;
         if (waiting.remove(bot)) slots.add(slot(told.order(), index, Optional.of(bot)));
       }
     }
     return slots;
+  }
+
+  /** A slot for {@code bot} that goes wherever the leader of {@code told} does. */
+  private static Slot follow(Told told, CombatantId bot) {
+    var watch = told.order().watch();
+    var towards = new Vec3(watch.x(), watch.y(), watch.z());
+    return new Slot(
+        Slot.ownKey(bot, Slot.supportKey(told.leader().orElseThrow(), 0)),
+        SlotKind.ESCORT,
+        Role.ESCORT,
+        told.order().beside().map(at -> new Vec3(at.x(), at.y(), at.z())).orElse(towards),
+        towards,
+        -1,
+        -1,
+        Optional.empty(),
+        0);
   }
 
   private Slot slot(Order order, Map<Cell, Integer> used) {

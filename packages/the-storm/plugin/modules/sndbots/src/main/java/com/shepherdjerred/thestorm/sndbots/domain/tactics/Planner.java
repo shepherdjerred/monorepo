@@ -15,7 +15,6 @@ import com.shepherdjerred.thestorm.sndbots.domain.team.Passages;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Role;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Slot;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BombId;
-import com.shepherdjerred.thestorm.sndbots.domain.world.BombOwner;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BombState;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BombView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
@@ -396,7 +395,8 @@ public final class Planner {
       return holdHere(Option.TAKE_SLOT, situation, context);
     }
     var chosen = slot.orElseThrow();
-    var threat = contact(situation);
+    // Whoever follows a human keeps up with them instead of going from cover to cover.
+    var threat = contact(situation).filter(at -> !chosen.led());
     if (threat.isPresent()) {
       return bound(
           situation,
@@ -419,14 +419,14 @@ public final class Planner {
       return holdHere(Option.HOLD_SLOT, situation, context);
     }
     var chosen = slot.orElseThrow();
-    var threat = contact(situation);
+    var threat = contact(situation).filter(at -> !chosen.led());
     var goal =
         threat.isPresent()
             ? SlotRoutes.slotPoint(situation, context, chosen)
             : SlotRoutes.goal(situation, context, chosen);
     var now = situation.now();
     if (threat.isEmpty()) {
-      var stance = situation.isLastAlive() ? Stance.STEALTH : Stance.CAUTIOUS;
+      var stance = Following.stance(situation);
       return Plan.of(Option.HOLD_SLOT, now, new PlanStep.Hold(goal, chosen.watch(), stance));
     }
     var cover =
@@ -897,9 +897,15 @@ public final class Planner {
                 && Math.abs(self.y() - pos.y()) < 1.5);
     // A deliberate stand (a late start, a pending elimination, nothing in reach) stays put.
     var deliberate = plan.option() == Option.HOLD_ANGLE || plan.option() == Option.RECOVER;
+    // Strolling about its place would take it in front of the human it follows.
+    var following = Following.leader(situation).isPresent();
     // A bot that was just hit stands and faces its attacker instead of strolling its posts.
     var patrol =
-        patrolling && !deliberate && stance != Stance.STEALTH && Aggro.watch(situation).isEmpty()
+        patrolling
+                && !deliberate
+                && !following
+                && stance != Stance.STEALTH
+                && Aggro.watch(situation).isEmpty()
             ? patrolRoute(situation, context, pos, radius)
             : Optional.<RouteResult>empty();
     if (patrol.isPresent()) return patrol.orElseThrow();
@@ -1106,7 +1112,7 @@ public final class Planner {
               label));
     }
     var enemy = known.orElseThrow();
-    if (enemy.visible() && context.keep().ranged() && threatensFuse(situation, enemy)) {
+    if (enemy.visible() && context.keep().ranged() && BombGuard.threatensFuse(situation, enemy)) {
       return fightDecision(
           scene,
           plan,
@@ -1132,6 +1138,8 @@ public final class Planner {
       return fightDecision(
           scene, plan, archer.close().or(archer::back).or(archer::support).orElse(wait));
     }
+    var aside = Following.aside(situation, context, enemy, label);
+    if (aside.isPresent()) return fightDecision(scene, plan, aside.orElseThrow());
     if (!enemy.visible()
         || (!context.keep().ranged()
             && MeleeApproach.needsRoute(context, situation.self(), enemy.pos()))) {
@@ -1166,24 +1174,6 @@ public final class Planner {
             .or(archer::peek)
             .or(archer::room)
             .orElse(shoot));
-  }
-
-  /** A visible opponent working a fuse must be stopped before normal ranged positioning. */
-  private static boolean threatensFuse(Situation situation, Situation.KnownEnemy enemy) {
-    var team = situation.self().team();
-    return situation.snapshot().bombs().stream()
-        .filter(bomb ->
-            bomb.pos().distance(enemy.pos().plus(0, CombatantView.EYE_HEIGHT, 0))
-                <= Reflex.BOMB_REACH)
-        .anyMatch(bomb ->
-            switch (bomb.state()) {
-              case BombState.Arming(var arming, var _, var _) -> !arming.equals(team);
-              case BombState.Defusing(var _, var _, var _) ->
-                  bomb.owner() instanceof BombOwner.Nuke(var armedBy)
-                      ? armedBy.filter(team::equals).isPresent()
-                      : !bomb.belongsTo(team);
-              default -> false;
-            });
   }
 
   /**
@@ -1402,7 +1392,7 @@ public final class Planner {
   }
 
   /** How a fight is carried out this think. */
-  private record Engagement(
+  record Engagement(
       Optional<CombatantId> target,
       RouteResult route,
       Stance stance,

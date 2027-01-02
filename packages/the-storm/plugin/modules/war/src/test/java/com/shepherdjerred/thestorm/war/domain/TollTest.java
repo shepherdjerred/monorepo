@@ -21,4 +21,11 @@ final class TollTest {
     assertThat(new Toll(1, 3).worthIt()).isTrue();
     assertThat(new Toll(0, 0).worthIt()).isTrue();
   }
+
+  @Test
+  void anAutomatonNeverBlowsUpBesideAPlayerItFightsFor() {
+    var toll = new Toll(1, 5);
+    assertThat(toll.among(8, DoubleStream.of(8.1)).worthIt()).isTrue();
+    assertThat(toll.among(8, DoubleStream.of(20, 7)).worthIt()).isFalse();
+  }
 }

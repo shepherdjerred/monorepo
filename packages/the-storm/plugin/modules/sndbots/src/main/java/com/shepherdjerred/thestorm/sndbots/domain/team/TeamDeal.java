@@ -27,11 +27,13 @@ record TeamDeal(TeamPlan plan, RoleAssignment assignment) {
     var home = TeamBrain.home(situation.nav(), team, alive);
     var humans = new HashMap<CombatantId, CombatantView>();
     situation.humans(team).forEach(human -> humans.put(human.id(), human));
-    var slots =
-        HumanSupport.adapt(
-            dealer.deal(board, situation, alive),
-            HumanSupport.calls(board, situation, alive, home),
-            humans);
+    var dealt = dealer.deal(board, situation, alive);
+    // Whoever says what each bot does sees to the humans as well.
+    var calls =
+        HumanSupport.leftToOrders(dealt)
+            ? List.<HumanSupport.Call>of()
+            : HumanSupport.calls(board, situation, alive, home);
+    var slots = HumanSupport.adapt(dealt, calls, humans);
     var previous = board.plan();
     return new TeamDeal(
         new TeamPlan(

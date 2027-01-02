@@ -24,6 +24,8 @@ public enum Cause {
   BETTER(false),
   /** It could not get to its chunk, or not with enough. */
   STALLED(false),
+  /** The player it went along with has gone. */
+  LEADERLESS(true),
   /** Too few of it could come together, so it joined another. */
   MERGED(false),
   /** Its squad had become big enough for two. */

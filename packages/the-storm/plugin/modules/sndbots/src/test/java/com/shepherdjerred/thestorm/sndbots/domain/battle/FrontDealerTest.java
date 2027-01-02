@@ -129,4 +129,23 @@ final class FrontDealerTest {
     var slots = deal(List.of(new Order(ground(HERE), 2, true, Optional.empty())), 1, 2);
     assertThat(slots).hasSize(2).allMatch(slot -> slot.owner().isEmpty());
   }
+
+  @Test
+  void theSquadOfAPlayerGoesAlongWithThem() {
+    var squad =
+        new Order(
+            ground(HERE),
+            Order.Troops.behind(bot(9), List.of(bot(1), bot(2))),
+            false,
+            Optional.of(new Spot(4, 1, 4)));
+    var slots = deal(List.of(squad, named(HERE, 3)), 1, 2, 3);
+    assertThat(slots.stream().filter(Slot::led))
+        .hasSize(2)
+        .allMatch(slot -> slot.buddy().equals(Optional.of(new CombatantId(9))))
+        .extracting(slot -> slot.owner().orElseThrow().value())
+        .containsExactly(1, 2);
+    assertThat(slots.stream().filter(slot -> !slot.led()))
+        .singleElement()
+        .satisfies(slot -> assertThat(slot.pos()).isEqualTo(new Vec3(1, 1, 1)));
+  }
 }

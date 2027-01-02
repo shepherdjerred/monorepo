@@ -68,6 +68,17 @@ public final class Muster {
         .map(Map.Entry::getKey);
   }
 
+  /**
+   * Where a player comes back: with their own squad, which waits for them in the rallying chunk,
+   * unless that is the enemy's or there are enemies about; then where anybody else would.
+   */
+  public static Optional<Tile> rejoin(
+      Conquest conquest, Side side, Map<Tile, Headcount> standing, Way way) {
+    return way.rally()
+        .filter(tile -> !conquest.holds(side.other(), tile) && quiet(tile, side, standing))
+        .or(() -> ground(conquest, side, standing, way));
+  }
+
   /** The walk from {@code tile} to where they rally, if they do. */
   private static double rallying(Tile tile, Way way) {
     return way.rally().isEmpty() ? 0 : way.roads().walk(tile, way.rally().orElseThrow());

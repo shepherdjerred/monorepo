@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.sim;
 
 import com.shepherdjerred.thestorm.sndbots.app.BotProfile;
+import com.shepherdjerred.thestorm.sndbots.app.DecisionBoard;
 import com.shepherdjerred.thestorm.sndbots.app.Loadouts;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
@@ -10,6 +11,8 @@ import com.shepherdjerred.thestorm.sndbots.domain.reflex.MotionRecovery;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexInput;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexState;
 import com.shepherdjerred.thestorm.sndbots.domain.tactics.FrozenWatch;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Slot;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Hop;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Option;
@@ -113,6 +116,23 @@ final class SimFighter {
     var requested = recoveryRequested;
     recoveryRequested = false;
     return requested;
+  }
+
+  /** Where it has been sent, if anywhere. */
+  Optional<Vec3> post(DecisionBoard board) {
+    var plan = board.plans().get(profile.team());
+    if (plan == null) return Optional.empty();
+    var key = plan.assignment().get(profile.id());
+    return plan.slots().stream().filter(slot -> slot.key().equals(key)).map(Slot::pos).findFirst();
+  }
+
+  /** Turns to where the last of {@code commands} to look says. */
+  void look(List<BodyCommand> commands) {
+    for (var command : commands) {
+      if (command instanceof BodyCommand.Look(var yaw, var pitch)) {
+        body.look = new Facing(yaw, pitch);
+      }
+    }
   }
 
   /** Notes what it is about to do. */

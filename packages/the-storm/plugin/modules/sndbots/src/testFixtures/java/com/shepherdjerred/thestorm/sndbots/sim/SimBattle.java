@@ -19,7 +19,6 @@ import com.shepherdjerred.thestorm.sndbots.domain.battle.KeepClear;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.Pilots;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
-import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.live.BlockWork;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
@@ -33,7 +32,6 @@ import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexContext;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexInput;
 import com.shepherdjerred.thestorm.sndbots.domain.tactics.FrozenWatch;
-import com.shepherdjerred.thestorm.sndbots.domain.team.Slot;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Kit;
@@ -107,6 +105,7 @@ public final class SimBattle implements BattleBots.Battle {
   private final Pilots pilots;
   private final ArrayDeque<Personality> muster;
   private final Map<UUID, SimFighter> fighters = new LinkedHashMap<>();
+  private final SimPlayers players = new SimPlayers(fighters);
   private final Sounds sounds = new Sounds();
   private final BlockGrid blocks;
   private final SimMover mover;
@@ -212,7 +211,7 @@ public final class SimBattle implements BattleBots.Battle {
     finish(fighter);
     fighter.live(new Vec3(at.x(), at.y(), at.z()));
     work.begin(fighter);
-    loop.bumpEpoch(fighter.profile.id());
+    if (!players.has(id)) loop.bumpEpoch(fighter.profile.id());
   }
 
   /** Arms the living bot {@code id}; an archer shoots {@code arrows}. */
@@ -243,12 +242,18 @@ public final class SimBattle implements BattleBots.Battle {
 
   @Override
   public void join(UUID human, String side) {
-    throw new UnsupportedOperationException("nobody plays in a simulated battle");
+    requireSide(side);
+    players.join(human, side);
   }
 
   @Override
   public void leave(UUID human) {
-    throw new UnsupportedOperationException("nobody plays in a simulated battle");
+    players.leave(human);
+  }
+
+  /** Those who play in it. */
+  public SimPlayers players() {
+    return players;
   }
 
   @Override
@@ -358,6 +363,10 @@ public final class SimBattle implements BattleBots.Battle {
 
   /** Has one bot act on its newest plan, step for step as the server's battle driver does. */
   private void drive(SimFighter bot, Frame frame) {
+    if (players.has(bot.uuid)) {
+      act(bot, players.told(bot.uuid));
+      return;
+    }
     var id = bot.profile.id();
     if (bot.takeRecoveryRequest()) loop.requestReplan(id);
     var thought = frame.board().of(id);
@@ -385,7 +394,7 @@ public final class SimBattle implements BattleBots.Battle {
             ground);
     bot.reflex = step.state();
     bot.follow(input);
-    var post = post(bot, frame.board());
+    var post = bot.post(frame.board());
     post.ifPresent(at -> {
       sentTicks++;
       if (at.distance(bot.body.pos) <= NEAR) nearTicks++;
@@ -394,13 +403,6 @@ public final class SimBattle implements BattleBots.Battle {
     watchFrozen(bot, input);
     act(bot, step.commands());
     work.act(bot, step.commands());
-  }
-
-  private Optional<Vec3> post(SimFighter bot, DecisionBoard board) {
-    var plan = board.plans().get(bot.profile.team());
-    if (plan == null) return Optional.empty();
-    var key = plan.assignment().get(bot.profile.id());
-    return plan.slots().stream().filter(slot -> slot.key().equals(key)).map(Slot::pos).findFirst();
   }
 
   /** Measures a bot's way to {@code goal} against the shortest one. */
@@ -437,11 +439,7 @@ public final class SimBattle implements BattleBots.Battle {
   }
 
   private void act(SimFighter bot, List<BodyCommand> commands) {
-    for (var command : commands) {
-      if (command instanceof BodyCommand.Look(var yaw, var pitch)) {
-        bot.body.look = new Facing(yaw, pitch);
-      }
-    }
+    bot.look(commands);
     var steered = true;
     for (var command : commands) {
       if (command instanceof BodyCommand.MoveToward movement) {

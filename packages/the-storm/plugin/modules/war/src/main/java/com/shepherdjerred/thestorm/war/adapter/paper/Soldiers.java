@@ -58,6 +58,10 @@ final class Soldiers {
     return bodies.containsKey(fighter);
   }
 
+  String name(UUID fighter) {
+    return Optional.ofNullable(bodies.get(fighter)).orElseThrow().soldier.name();
+  }
+
   Optional<Side> side(UUID fighter) {
     return Optional.ofNullable(bodies.get(fighter)).map(body -> body.side);
   }
