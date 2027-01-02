@@ -144,3 +144,24 @@ describe("the item prices pages", () => {
       .toHaveAttribute("href", "/items");
   });
 });
+
+/** The trades mark's colour, once the page has drawn it. */
+const colour = () => {
+  const mark = document.querySelector('[data-mark="trades"]');
+  return mark === null
+    ? null
+    : getComputedStyle(mark).getPropertyValue("--items-mark").trim();
+};
+
+test.each([
+  ["light", "#a87900"],
+  ["dark", "#c28f00"],
+] as const)(
+  "the trades mark takes the charts' gold in %s",
+  async (mode, gold) => {
+    await openSite("/items/bread", { mode, answers: answers() });
+    // In the app storm-theme's script sets this; the test page has no script.
+    document.documentElement.dataset["stormMode"] = mode;
+    await expect.poll(colour).toBe(gold);
+  },
+);
