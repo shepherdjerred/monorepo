@@ -32,6 +32,7 @@ import {
   runRemoval,
   type RemoveRequest,
 } from "./herdr_worktree/remove.ts";
+import { launchHeadlessSpace } from "./herdr-headless-space.ts";
 import { writeAgentWorktreeRecord } from "./herdr_worktree_pool_record.ts";
 import {
   captureWorkerCommand as capture,
@@ -40,8 +41,6 @@ import {
   fields,
   firstErrorLine as firstLine,
   HEADLESS_SPACE_ERROR,
-  headlessSpaceArgs,
-  parseHcRunAddress,
   printRecentWorkerEvents,
   readWorkstationSecret,
   recordWorkerEvent,
@@ -267,17 +266,18 @@ function runtime(stageMs: StageMs): Runtime {
         return terminal;
       }
       const herdrError = firstLine(r.stderr || r.stdout, "no output");
-      const hcArgs = HEADLESS_SPACE_ERROR.test(`${r.stderr}\n${r.stdout}`)
-        ? headlessSpaceArgs(args, labels)
-        : null;
-      if (hcArgs === null)
+      if (!HEADLESS_SPACE_ERROR.test(`${r.stderr}\n${r.stdout}`)) {
         throw new Error(`Herdr didn't open the space: ${herdrError}`);
-      const fallback = await capture([hcPath, ...hcArgs]);
-      if (fallback.code !== 0)
-        throw new Error(
-          `Herdr didn't open the space (${herdrError}) and hc run failed: ${firstLine(fallback.stderr || fallback.stdout, "no output")}`,
-        );
-      return parseHcRunAddress(fallback.stdout);
+      }
+      const launched = await launchHeadlessSpace({
+        hcPath,
+        logTag,
+        args,
+        labels,
+        herdrError,
+      });
+      if (launched.spaceId !== null) lastSpaceId = launched.spaceId;
+      return launched.address;
     },
     hc: async (args) => capture([hcPath, ...args]),
     sleep: async (ms) => Bun.sleep(ms),

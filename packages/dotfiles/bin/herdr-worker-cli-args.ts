@@ -187,6 +187,7 @@ export function buildHeadlessSpaceArgs(
     "run",
     "--bg",
     "--json",
+    "--keep",
     "--no-parent",
     "--outlive-parent",
     "--cwd",

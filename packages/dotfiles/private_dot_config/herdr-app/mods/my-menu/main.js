@@ -179,7 +179,12 @@ const takeoverItems = (targetProps) => [
     : []),
 ];
 
-import { markAgentHuman, markHumanItems, menuIcon } from "./initiator.js";
+import {
+  agentPaneActions,
+  markAgentHuman,
+  markHumanItems,
+  menuIcon,
+} from "./initiator.js";
 
 function agentName(term) {
   return (
@@ -338,12 +343,7 @@ function items(p, git) {
           shared("agents.fleetGraph"),
           shared("herdr.local-host"),
         ),
-        ...takeoverItems({
-          terminal: tg.address,
-          pane: tg.pane,
-          tab: tg.tab,
-          space: tg.space,
-        }),
+        ...agentPaneActions(tg, allPanes, takeoverItems),
         ...markHumanItems(tg.address, terminals()),
         ...(tg.tab
           ? [["Rename tab", "tab.rename", { id: tg.tab }]]
