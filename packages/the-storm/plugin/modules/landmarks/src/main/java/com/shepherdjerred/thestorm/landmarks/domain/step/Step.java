@@ -6,7 +6,7 @@ import java.util.Set;
  * One part of an event, done in order. A new kind of step is a new record here, its name in the
  * settings reader and a stage that runs it; nothing else knows the kinds.
  */
-public sealed interface Step permits Climb, Waves, StormBoss {
+public sealed interface Step permits Climb, Rooms, Waves, StormBoss {
 
   /** Names the step in the copy file. */
   String id();

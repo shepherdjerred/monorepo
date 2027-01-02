@@ -19,7 +19,6 @@ import org.bukkit.entity.Player;
 
 /** Lightning strikes ringed spots on every floor with people, until somebody reaches the goal. */
 public final class ClimbStage implements Stage {
-  private static final int POINTS = 20;
   private static final Particle.DustOptions RING =
       new Particle.DustOptions(Color.fromRGB(0xB98CFF), 1.3F);
 
@@ -95,27 +94,8 @@ public final class ClimbStage implements Stage {
     var whole = java.time.Duration.between(ring.shown(), ring.strikes()).toMillis();
     var left = Math.max(0, java.time.Duration.between(now, ring.strikes()).toMillis());
     var radius = climb.strikes().blow().radius();
-    circle(ring.at(), radius);
-    circle(ring.at(), radius * left / whole);
-  }
-
-  private void circle(Spot at, double radius) {
-    for (var k = 0; k < POINTS; k++) {
-      var angle = 2 * Math.PI * k / POINTS;
-      scene
-          .world()
-          .spawnParticle(
-              Particle.DUST,
-              at.x() + Math.cos(angle) * radius,
-              at.y() + 0.15,
-              at.z() + Math.sin(angle) * radius,
-              1,
-              0,
-              0,
-              0,
-              0,
-              RING);
-    }
+    scene.circle(ring.at(), radius, RING);
+    scene.circle(ring.at(), radius * left / whole, RING);
   }
 
   private void strike(Ring ring) {

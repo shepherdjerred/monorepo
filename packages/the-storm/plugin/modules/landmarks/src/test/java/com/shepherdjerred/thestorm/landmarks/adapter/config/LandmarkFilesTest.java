@@ -2,11 +2,16 @@ package com.shepherdjerred.thestorm.landmarks.adapter.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.landmarks.domain.loot.LootFile;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Climb;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Rooms;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Step;
 import com.shepherdjerred.thestorm.landmarks.domain.step.StormBoss;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Waves;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
@@ -16,13 +21,39 @@ final class LandmarkFilesTest {
       LandmarkFiles.load(Path.of("../../../server/owned/plugins/TheStorm"));
 
   @Test
-  void bothLandmarksHaveTheirSteps() {
-    assertThat(files.landmarks()).hasSize(2);
-    assertThat(files.landmarks().getFirst().steps())
-        .hasExactlyElementsOfTypes(Climb.class, StormBoss.class);
-    assertThat(files.landmarks().getLast().steps()).hasExactlyElementsOfTypes(Waves.class);
-    var waves = (Waves) files.landmarks().getLast().steps().getFirst();
-    assertThat(waves.horde().waves()).hasSize(5);
+  void everyLandmarkHasItsSteps() {
+    assertThat(steps("storm-spire")).hasExactlyElementsOfTypes(Climb.class, StormBoss.class);
+    assertThat(steps("root-hollow")).hasExactlyElementsOfTypes(Waves.class);
+    assertThat(((Waves) steps("root-hollow").getFirst()).horde().waves()).hasSize(5);
+    assertThat(steps("sunken-library")).hasExactlyElementsOfTypes(Rooms.class, Waves.class);
+  }
+
+  private List<Step> steps(String kind) {
+    return files.landmarks().stream()
+        .filter(landmark -> landmark.kind().equals(kind))
+        .findFirst()
+        .orElseThrow()
+        .steps();
+  }
+
+  /** No other table gives as many of the best books. */
+  @Test
+  void theLibraryIsTheBestPlaceForBooks() {
+    var loot = files.loot();
+    var best = books(loot, "sunken-library-first");
+    for (var table : loot.tables().keySet()) {
+      if (!table.equals("sunken-library-first")) assertThat(books(loot, table)).isLessThan(best);
+    }
+    assertThat(books(loot, "sunken-library-again"))
+        .isGreaterThan(books(loot, "storm-spire-again"))
+        .isGreaterThan(books(loot, "root-hollow-again"));
+  }
+
+  private static double books(LootFile loot, String table) {
+    return loot.expected(table).entrySet().stream()
+        .filter(item -> item.getKey().matches("book:[345]"))
+        .mapToDouble(Map.Entry::getValue)
+        .sum();
   }
 
   @Test

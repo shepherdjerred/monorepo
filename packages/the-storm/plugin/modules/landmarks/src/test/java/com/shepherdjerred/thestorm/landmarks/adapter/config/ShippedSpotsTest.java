@@ -2,10 +2,14 @@ package com.shepherdjerred.thestorm.landmarks.adapter.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.landmarks.domain.Spot;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Rooms;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Step;
 import com.shepherdjerred.thestorm.skylands.adapter.resource.IslesResources;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsSpots;
 import com.shepherdjerred.thestorm.skylands.domain.isles.Isles;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -17,6 +21,7 @@ final class ShippedSpotsTest {
   private final LandmarkFiles files =
       LandmarkFiles.load(Path.of("../../../server/owned/plugins/TheStorm"));
   private final Map<String, Map<String, Integer>> sites = new TreeMap<>();
+  private final Map<String, Map<String, List<Spot>>> spots = new TreeMap<>();
 
   ShippedSpotsTest() {
     var isles =
@@ -26,6 +31,10 @@ final class ShippedSpotsTest {
             IslesResources.text(IslesResources.PIECES));
     for (var mark : SkylandsSpots.of(isles).marks()) {
       sites.computeIfAbsent(mark.place(), _ -> new TreeMap<>()).merge(mark.name(), 1, Integer::sum);
+      spots
+          .computeIfAbsent(mark.place(), _ -> new TreeMap<>())
+          .computeIfAbsent(mark.name(), _ -> new ArrayList<>())
+          .add(new Spot(mark.at().x() + 0.5, mark.at().y(), mark.at().z() + 0.5));
     }
   }
 
@@ -40,6 +49,41 @@ final class ShippedSpotsTest {
         assertThat(sites.get(site)).as(site).containsEntry("vault", 1);
       }
     }
+  }
+
+  /** Guards follow players between the rooms, but never up to the door. */
+  @Test
+  void everyLibraryHasItsPuzzlesAndKeepsItsGuardsInside() {
+    var rooms = step("sunken-library", Rooms.class);
+    for (var site : spots.keySet()) {
+      if (!site.startsWith("sunken-library-")) continue;
+      var middles = rooms.tasks().stream().flatMap(task -> at(site, task.spot()).stream()).toList();
+      assertThat(middles).as(site).hasSizeBetween(2, 3);
+      for (var middle : middles) {
+        assertThat(near(rooms, middle, at(site, Rooms.MARK))).as(site).isEqualTo(4);
+        assertThat(near(rooms, middle, at(site, Rooms.GUARD))).as(site).isEqualTo(3);
+        assertThat(near(rooms, middle, at(site, "door"))).as(site).isZero();
+        assertThat(near(rooms, middle, at(site, "start"))).as(site).isZero();
+      }
+    }
+  }
+
+  private static long near(Rooms rooms, Spot middle, List<Spot> spots) {
+    return spots.stream().filter(spot -> rooms.reach().holds(middle, spot)).count();
+  }
+
+  private <T extends Step> T step(String kind, Class<T> type) {
+    return files.landmarks().stream()
+        .filter(landmark -> landmark.kind().equals(kind))
+        .flatMap(landmark -> landmark.steps().stream())
+        .filter(type::isInstance)
+        .map(type::cast)
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private List<Spot> at(String site, String name) {
+    return spots.getOrDefault(site, Map.of()).getOrDefault(name, List.of());
   }
 
   /** A container of a kind that loot.json does not know would stay empty for everybody. */

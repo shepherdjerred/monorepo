@@ -5,10 +5,12 @@ import com.shepherdjerred.thestorm.landmarks.adapter.paper.scene.Stage;
 import com.shepherdjerred.thestorm.landmarks.adapter.paper.scene.Texts;
 import com.shepherdjerred.thestorm.landmarks.adapter.paper.scene.Troop;
 import com.shepherdjerred.thestorm.landmarks.domain.LandmarksCopy;
+import com.shepherdjerred.thestorm.landmarks.domain.Spot;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Trait;
 import com.shepherdjerred.thestorm.landmarks.domain.step.WaveClock;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Waves;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -20,8 +22,6 @@ public final class WavesStage implements Stage {
 
   /** A brood mother waits while this many mobs are left. */
   private static final int FULL = 14;
-
-  private static final String BURROW = "burrow-";
 
   private final Waves waves;
   private final Scene scene;
@@ -94,11 +94,22 @@ public final class WavesStage implements Stage {
         .findFirst();
   }
 
+  /** Where everything but the mother comes from. */
+  private List<Spot> burrows() {
+    return waves.horde().waves().stream()
+        .flatMap(wave -> wave.groups().stream())
+        .filter(group -> !(troop.spec(group.mob()).trait() instanceof Trait.Brooding))
+        .flatMap(group -> group.from().stream())
+        .distinct()
+        .flatMap(name -> scene.spots().all(name).stream())
+        .toList();
+  }
+
   private void breed(Trait.Brooding brooding, Instant now) {
     if (now.isBefore(brood)) return;
     brood = now.plus(brooding.every());
     if (troop.size() >= FULL) return;
-    var burrows = scene.spots().group(BURROW);
+    var burrows = burrows();
     for (var k = 0; k < brooding.young(); k++) {
       troop.bring(brooding.mob(), burrows.get(scene.random().nextInt(burrows.size())));
     }

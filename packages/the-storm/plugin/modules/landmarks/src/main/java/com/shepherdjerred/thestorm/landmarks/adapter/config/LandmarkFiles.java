@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.landmarks.domain.LandmarksConfig;
 import com.shepherdjerred.thestorm.landmarks.domain.loot.LootFile;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Climb;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Landmark;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Rooms;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Step;
 import com.shepherdjerred.thestorm.landmarks.domain.step.StormBoss;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Trait;
@@ -25,6 +26,7 @@ public record LandmarkFiles(LandmarksConfig config, List<Landmark> landmarks, Lo
   @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "step")
   @JsonSubTypes({
     @JsonSubTypes.Type(value = Climb.class, name = "climb"),
+    @JsonSubTypes.Type(value = Rooms.class, name = "rooms"),
     @JsonSubTypes.Type(value = Waves.class, name = "waves"),
     @JsonSubTypes.Type(value = StormBoss.class, name = "storm")
   })

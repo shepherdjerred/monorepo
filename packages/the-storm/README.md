@@ -1211,8 +1211,8 @@ limits on a disposable Paper server; build `TheStorm.jar` first.
 
 ### Skylands landmark events and loot
 
-The `landmarks` module plays an event in each Storm Spire and Root Hollow and owns
-everything found in Skylands. `landmarks.json` has the difficulty and the timing,
+The `landmarks` module plays an event in each Storm Spire, Root Hollow and Sunken
+Library and owns everything found in Skylands. `landmarks.json` has the difficulty and the timing,
 `landmarks/<kind>.json` the steps of each event, and `landmarks/loot.json` the tables.
 Text is in the module's `copy/landmarks.yml`.
 
@@ -1220,11 +1220,15 @@ Text is in the module's `copy/landmarks.yml`.
   boss appears, and starts over when its players have been gone for a minute. After a
   win the site rests for half an hour. A restart drops a run but keeps the rests and
   every reward that nobody has taken yet.
-- **Steps** are `climb`, `waves` and `storm`. To add a kind, add a record under
+- **Steps** are `climb`, `rooms`, `waves` and `storm`. To add a kind, add a record under
   `domain.step`, a stage under `adapter.paper`, and its name in `LandmarkFiles` and
   `Stages`. Mobs of a stage come from `scene.Troop` or `Scene.spawn`.
 - **Mobs stay in their building.** One that gets out is back where it came from
   within a fifth of a second (`EventMobs.leash`).
+- **Rooms** each have a task. In a Sunken Library that is a riddle, answered by standing
+  on a mark, or notes to repeat. A wrong answer wakes the guards of the room. The riddles
+  and their answers are in `copy/landmarks.yml`; they must stay true when the game changes.
+  Guards can follow players between the rooms, but never up to the door.
 - **Spots** come from the buildings: see `ctx.spot` in `structures/skylands`. A spot
   that a step needs and the building lacks stops the module at startup.
 - **Difficulty** grows with the players, up to four, and with the mob level of the
@@ -1237,8 +1241,9 @@ Text is in the module's `copy/landmarks.yml`.
 - **Worth** in `loot.json` only compares tables. `LandmarkFilesTest` prints what each
   table gives on average.
 
-`tests/full/skylands/landmarks.e2e.test.ts` plays both events on a disposable Paper
-server, and leaves one halfway. `bun run test:landmarks-restart` stops the server in
+`tests/full/skylands/landmarks.e2e.test.ts` plays the first two events on a disposable Paper
+server, and leaves one halfway. `library.e2e.test.ts` beside it solves a Sunken Library
+and lures its guards to the door. `bun run test:landmarks-restart` stops the server in
 the middle of a fight. They prove that the events work, not that they are fun or fair.
 
 ## NPCs and the town watch

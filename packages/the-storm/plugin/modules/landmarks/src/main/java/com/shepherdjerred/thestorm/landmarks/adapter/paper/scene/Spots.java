@@ -41,15 +41,6 @@ public final class Spots {
         .toList();
   }
 
-  /** Every spot whose name starts so. */
-  public List<Spot> group(String prefix) {
-    return byName.entrySet().stream()
-        .filter(entry -> entry.getKey().startsWith(prefix))
-        .flatMap(entry -> entry.getValue().stream())
-        .map(Placed::at)
-        .toList();
-  }
-
   /** The only spot with this name. */
   public Spot one(String name) {
     var found = all(name);

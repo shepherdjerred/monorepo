@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.landmarks.domain.step;
 
-import com.shepherdjerred.thestorm.landmarks.domain.Checks;
 import com.shepherdjerred.thestorm.landmarks.domain.Spot;
 
 /**
@@ -12,11 +11,10 @@ import com.shepherdjerred.thestorm.landmarks.domain.Spot;
  */
 public record Ground(String centre, double radius, double up, double down) {
   public Ground {
-    Checks.positive("radius", radius);
-    Checks.that(up > 0 && down >= 0, "a room reaches upward from its centre");
+    var _ = new Reach(radius, up, down);
   }
 
   public boolean holds(Spot middle, Spot who) {
-    return middle.flat(who) <= radius && who.y() >= middle.y() - down && who.y() <= middle.y() + up;
+    return new Reach(radius, up, down).holds(middle, who);
   }
 }
