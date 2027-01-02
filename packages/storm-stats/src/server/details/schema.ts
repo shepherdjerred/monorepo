@@ -6,14 +6,16 @@ import type { Database } from "bun:sqlite";
  * - The two `daily_*` tables hold a row for a Pacific day only when the values
  *   changed. A missing day means "same as the row before it", once tracking has
  *   begun (`stats_collection_coverage`).
- * - A table with rows about a player must be listed in `PLAYER_TABLES`
- *   (`details/player-reset.ts`), so `/reset` removes them.
+ * - A table with rows about a player must be listed in
+ *   `details/player-reset.ts`, so `/reset` removes them.
  */
 export function initializeDetailSchema(db: Database): void {
   db.run(`
     CREATE TABLE IF NOT EXISTS player_resets (
       player_uuid TEXT PRIMARY KEY,
-      reset_at TEXT NOT NULL
+      reset_at TEXT NOT NULL,
+      -- 0 when the reset arrived while Stats cleared only its detail tables.
+      cleared_all INTEGER NOT NULL DEFAULT 0
     );
 
     CREATE TABLE IF NOT EXISTS town_details (

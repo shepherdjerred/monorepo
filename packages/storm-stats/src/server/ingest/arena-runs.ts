@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { RESET_PLAYER_UUID } from "@shepherdjerred/storm-stats/server/details/clear-history.ts";
 import type { IngestEvent } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { observe } from "./insights.ts";
 import { ensurePlayerRow } from "./sessions.ts";
@@ -85,12 +86,14 @@ export function applyArenaRunCompleted(
 
   db.query("DELETE FROM arena_run_players WHERE run_id = ?").run(event.runId);
   for (const p of event.players) {
-    touched.add(p.uuid);
-    ensurePlayerRow(db, {
-      uuid: p.uuid,
-      name: p.name,
-      seenAt: event.occurredAt,
-    });
+    if (p.uuid !== RESET_PLAYER_UUID) {
+      touched.add(p.uuid);
+      ensurePlayerRow(db, {
+        uuid: p.uuid,
+        name: p.name,
+        seenAt: event.occurredAt,
+      });
+    }
     insertPlayer(db, event.runId, p);
   }
 }

@@ -33,7 +33,7 @@ function envelope<const T extends string>(type: T) {
   };
 }
 
-/** The player used `/reset`: every detail row about them must go. */
+/** The player used `/reset`: every row about them must go. */
 export const PlayerResetEventSchema = z.strictObject({
   ...envelope("player_reset"),
   playerUuid: PlayerUuidSchema,

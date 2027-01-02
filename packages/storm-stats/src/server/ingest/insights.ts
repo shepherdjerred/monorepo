@@ -8,6 +8,7 @@ import {
   isCitizensNpcUuid,
   isMonitorBotUuid,
 } from "@shepherdjerred/storm-stats/server/hygiene.ts";
+import { wasReset } from "@shepherdjerred/storm-stats/server/details/player-reset.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 
 /** Streams filled by `server/details`. */
@@ -172,7 +173,9 @@ function replaceFriendships(db: Database, event: Snapshot): void {
       !isCitizensNpcUuid(pair.playerLow) &&
       !isCitizensNpcUuid(pair.playerHigh) &&
       !isMonitorBotUuid(pair.playerLow) &&
-      !isMonitorBotUuid(pair.playerHigh)
+      !isMonitorBotUuid(pair.playerHigh) &&
+      !wasReset(db, pair.playerLow, event.occurredAt) &&
+      !wasReset(db, pair.playerHigh, event.occurredAt)
     ) {
       insertPair.run(pair.playerLow, pair.playerHigh, pair.since);
     }

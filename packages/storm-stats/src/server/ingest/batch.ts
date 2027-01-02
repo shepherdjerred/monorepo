@@ -25,6 +25,8 @@ import {
 } from "./domains.ts";
 import { recordSkillLevels } from "@shepherdjerred/storm-stats/server/details/daily.ts";
 import { applyDetailEvent } from "@shepherdjerred/storm-stats/server/details/ingest.ts";
+import { withoutResetPlayers } from "@shepherdjerred/storm-stats/server/details/late-events.ts";
+import { snapshotsToStore } from "@shepherdjerred/storm-stats/server/details/player-reset.ts";
 import { applyArenaRunCompleted } from "./arena-runs.ts";
 import { applyDuel } from "./duels.ts";
 import { applyGameCounters } from "./game-counters.ts";
@@ -374,13 +376,11 @@ export function ingestBatchInTransaction(
         continue;
       }
       acceptedEvents += 1;
-      dispatchIngestEvent(db, event, touchedPlayers);
+      const kept = withoutResetPlayers(db, event);
+      if (kept !== null) dispatchIngestEvent(db, kept, touchedPlayers);
     }
 
-    for (const snap of b.playerSnapshots) {
-      if (isCitizensNpcUuid(snap.playerUuid)) {
-        continue;
-      }
+    for (const snap of snapshotsToStore(db, b.playerSnapshots)) {
       touchedPlayers.add(snap.playerUuid);
       applyPlayerSnapshot(db, snap);
     }
