@@ -257,17 +257,20 @@
 
 .statsSkillGroup ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* The holder has the card's whole width: a name never breaks. */
 .statsSkillCard {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 8px;
+  align-content: start;
+  align-items: start;
   min-inline-size: 0;
   margin: 0;
 }
@@ -275,7 +278,12 @@
 .statsSkillText {
   display: grid;
   min-inline-size: 0;
-  overflow-wrap: anywhere;
+}
+
+.statsSkillCard .statsSkillHolder {
+  grid-column: 1 / -1;
+  justify-self: start;
+  white-space: nowrap;
 }
 
 .statsUnlockRows {

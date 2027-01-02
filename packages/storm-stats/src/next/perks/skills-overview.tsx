@@ -38,21 +38,21 @@ function Skills({ data }: { readonly data: PerkSkillsResponse }) {
                     {holder === null || holder === undefined ? (
                       <span className="stormMuted">Nobody yet</span>
                     ) : (
-                      <>
-                        <b>{holder.level}</b>
-                        <SiteLink
-                          className="statsEntity"
-                          href={`/player/${holder.player.uuid}`}
-                        >
-                          <PlayerAvatar
-                            seed={holder.player.uuid}
-                            skinHash={holder.player.skinHash}
-                          />
-                          {holder.player.name}
-                        </SiteLink>
-                      </>
+                      <b>{holder.level}</b>
                     )}
                   </span>
+                  {holder === null || holder === undefined ? null : (
+                    <SiteLink
+                      className="statsEntity statsSkillHolder"
+                      href={`/player/${holder.player.uuid}`}
+                    >
+                      <PlayerAvatar
+                        seed={holder.player.uuid}
+                        skinHash={holder.player.skinHash}
+                      />
+                      {holder.player.name}
+                    </SiteLink>
+                  )}
                 </li>
               );
             })}
