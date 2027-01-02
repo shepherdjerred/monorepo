@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.war.adapter.paper;
 
+import com.destroystokyo.paper.event.block.BlockDestroyEvent;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
@@ -22,6 +23,10 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.BlockState;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
@@ -35,6 +40,8 @@ import org.mockbukkit.mockbukkit.world.WorldMock;
 
 /** A mock server with a flat world for tests to fight over. */
 final class Grounds implements AutoCloseable {
+
+  static final int Y = 5;
 
   /** MockBukkit loads no chunks on request; here every chunk is there already. */
   private static final class LoadedWorld extends WorldMock {
@@ -163,5 +170,30 @@ final class Grounds implements AutoCloseable {
   public void close() {
     database.close();
     MockBukkit.unmock();
+  }
+
+  /** Whether what hangs on a dug block at {@code x} drops. */
+  boolean drops(int x) {
+    var torch = world.getBlockAt(x, Y, 3);
+    var air = Material.AIR.createBlockData();
+    var event = new BlockDestroyEvent(torch, air, air, 0, true);
+    event.callEvent();
+    return event.willDrop();
+  }
+
+  /** Whether water may run east from {@code x}; the ground ends at 63. */
+  boolean flows(int x) {
+    var from = world.getBlockAt(x, Y, 8);
+    var event = new BlockFromToEvent(from, world.getBlockAt(x + 1, Y, 8));
+    server.getPluginManager().callEvent(event);
+    return !event.isCancelled();
+  }
+
+  /** Whether an explosion hurts {@code victim}. */
+  static boolean hurts(LivingEntity victim) {
+    var before = victim.getHealth();
+    victim.setNoDamageTicks(0);
+    victim.damage(1, DamageSource.builder(DamageType.EXPLOSION).build());
+    return victim.getHealth() < before;
   }
 }
