@@ -22,6 +22,8 @@ export const ACTIVITY_KINDS = [
 ] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
+const MonthDaySchema = z.string().regex(/^\d{2}-\d{2}$/u);
+
 export const EventActivitySchema = z.strictObject({
   id: z.string(),
   name: z.string(),
@@ -49,8 +51,8 @@ export const EventContentSchema = z.strictObject({
   title: z.string(),
   theme: z.string(),
   /** `MM-DD`, both included. */
-  firstDay: z.string(),
-  lastDay: z.string(),
+  firstDay: MonthDaySchema,
+  lastDay: MonthDaySchema,
   tagline: z.string(),
   /** The command that shows a player's progress, without its slash. */
   command: z.string(),

@@ -97,7 +97,7 @@
 
 .eventStandings {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   gap: 16px 24px;
   padding: 14px 20px;
 }
@@ -162,7 +162,7 @@
 
 .eventAlso {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   gap: 1px;
   margin: 0;
   padding: 0;
@@ -336,7 +336,7 @@
 
 .eventCard ul {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -444,7 +444,7 @@
 
 .eventRules {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 14px 24px;
   margin: 0 0 12px;
   padding: 0;
