@@ -111,6 +111,63 @@ final class TradesTest {
     assertThat(carried(GearKind.WIND_CHARM)).isEqualTo(1);
   }
 
+  /** The mock server ignores a stack size set on an item, so this is not the shipped sixteen. */
+  private int fullStack() {
+    return harness.items.create(GearKind.UPDRAFT_JAR, 1).getMaxStackSize();
+  }
+
+  /** A full inventory with more than the price of two jars, and jar stacks with this much room. */
+  private void fullButForJars(int... room) {
+    Harness.fill(player);
+    var inventory = player.getInventory();
+    inventory.setItem(0, harness.items.create(GearKind.BOTTLED_GUST, 2));
+    inventory.setItem(1, harness.items.create(GearKind.SKYGLASS, 3));
+    inventory.setItem(2, ItemStack.of(Material.GLASS_BOTTLE, 3));
+    for (var index = 0; index < room.length; index++) {
+      var jar = harness.items.create(GearKind.UPDRAFT_JAR, 1);
+      inventory.setItem(3 + index, jar.asQuantity(fullStack() - room[index]));
+    }
+  }
+
+  private int jarsIn(int slot) {
+    var item = player.getInventory().getItem(slot);
+    return harness.items.is(item, GearKind.UPDRAFT_JAR)
+        ? Objects.requireNonNull(item).getAmount()
+        : 0;
+  }
+
+  @Test
+  void goodsAreSplitAcrossPartFullStacks() {
+    fullButForJars(1, 1);
+
+    assertThat(barter.trade(player, trade(GearKind.UPDRAFT_JAR))).isEqualTo(Outcome.DONE);
+
+    assertThat(List.of(jarsIn(3), jarsIn(4))).containsExactly(fullStack(), fullStack());
+    assertThat(carried(GearKind.BOTTLED_GUST)).isEqualTo(1);
+    assertThat(carried(GearKind.SKYGLASS)).isEqualTo(1);
+  }
+
+  @Test
+  void goodsThatAreOneShortOfFittingChangeNothing() {
+    fullButForJars(1, 0);
+    var before = java.util.Arrays.toString(player.getInventory().getStorageContents());
+
+    assertThat(barter.trade(player, trade(GearKind.UPDRAFT_JAR))).isEqualTo(Outcome.NO_ROOM);
+
+    assertThat(java.util.Arrays.toString(player.getInventory().getStorageContents()))
+        .isEqualTo(before);
+  }
+
+  @Test
+  void whatIsLeftAfterAPartFullStackGoesIntoAFreeSlot() {
+    fullButForJars(1);
+    player.getInventory().setItem(9, null);
+
+    assertThat(barter.trade(player, trade(GearKind.UPDRAFT_JAR))).isEqualTo(Outcome.DONE);
+
+    assertThat(List.of(jarsIn(3), jarsIn(9))).containsExactly(fullStack(), 1);
+  }
+
   @Test
   void theFirstCharmIsFreeOnceEver() {
     travellers.load(List.of());
