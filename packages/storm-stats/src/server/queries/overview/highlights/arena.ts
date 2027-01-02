@@ -13,7 +13,6 @@ import {
 } from "@shepherdjerred/storm-stats/server/queries/overview/events-log.ts";
 import { playerLookup } from "@shepherdjerred/storm-stats/server/queries/overview/people.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
-import type { Backdrop } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
 import type { HighlightSource } from "./candidate.ts";
 
 const DAYS = 30;
@@ -30,12 +29,6 @@ function recordRun(runs: readonly ArenaRun[]): ArenaRun | undefined {
     )
     .toSorted((a, b) => b.waves - a.waves || a.at.localeCompare(b.at))[0];
 }
-
-/** The Colosseum stands in Hearthland. */
-const arenaBackdrop = (arena: string): Backdrop =>
-  arena === "colosseum"
-    ? { kind: "world", world: "world", fromAbove: false }
-    : { kind: "season" };
 
 export const recordHighlight: HighlightSource = (db) => {
   const run = recordRun(loadArenaRuns(db));
@@ -55,7 +48,8 @@ export const recordHighlight: HighlightSource = (db) => {
       href: arenaHref(run.arena),
       action: "Mob arenas",
       player,
-      backdrop: arenaBackdrop(run.arena),
+      backdrop: { kind: "arena" },
+      item: null,
     },
   };
 };
@@ -83,7 +77,8 @@ export const winHighlight: HighlightSource = (db, now) => {
       href: arenaHref(run.arena),
       action: "Mob arenas",
       player,
-      backdrop: arenaBackdrop(run.arena),
+      backdrop: { kind: "arena" },
+      item: null,
     },
   };
 };

@@ -16,6 +16,7 @@
     "./browser": "./src/browser.ts",
     "./seasonal-calendar": "./src/seasonal-calendar.ts",
     "./brand.svg": "./assets/brand/mark.svg",
+    "./mob-arena.jpg": "./assets/brand/mob-arena.jpg",
     "./chrome": "./src/chrome/site-chrome.ts",
     "./react": "./src/react/index.ts",
     "./react.css": "./src/react/react.css",

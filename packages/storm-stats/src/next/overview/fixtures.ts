@@ -202,6 +202,7 @@ export const highlights: HighlightsResponse = {
       action: "See the event",
       backdrop: { kind: "season" },
       player: null,
+      item: null,
     },
     {
       id: "forge",
@@ -211,6 +212,7 @@ export const highlights: HighlightsResponse = {
       action: "Storm Shards",
       backdrop: { kind: "world", world: "world", fromAbove: false },
       player: alex,
+      item: "netherite_sword",
     },
     {
       id: "town",
@@ -220,6 +222,7 @@ export const highlights: HighlightsResponse = {
       action: "Visit the town page",
       backdrop: { kind: "town", name: "Exampleton", world: "frontier" },
       player: robin,
+      item: null,
     },
   ],
 };
