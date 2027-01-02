@@ -150,8 +150,13 @@
   --items-mark: #c9675f;
 }
 
+/* The shared charts' gold, with a step for each mode. */
 [data-mark="trades"] {
-  --items-mark: #c8922a;
+  --items-mark: #a87900;
+}
+
+:root[data-storm-mode="dark"] [data-mark="trades"] {
+  --items-mark: #c28f00;
 }
 
 [data-mark="quests"] {
