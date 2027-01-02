@@ -3,7 +3,7 @@ import type { ServerHealthSamplePoint } from "@shepherdjerred/storm-stats/shared
 import {
   formatCount,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import {
   buildSeriesCoords,
   computeTimeScaledX,

@@ -12,7 +12,7 @@ import {
   formatDurationMs,
   formatPing,
   formatPlatform,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { Facts, type Fact } from "./parts.tsx";
 
 const ENDINGS: Readonly<Record<ConnectionVisit["outcome"], string>> = {

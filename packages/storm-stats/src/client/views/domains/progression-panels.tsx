@@ -15,7 +15,7 @@ import {
   formatRelativeTime,
   formatTitleIdentifier,
   formatTrackLevel,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
 import { PlayerRowHeader } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import {

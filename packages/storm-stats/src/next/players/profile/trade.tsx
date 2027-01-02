@@ -11,7 +11,7 @@ import {
   formatInt,
   formatStarRating,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { FactsPanel, ProfileRead, ProfileTable, type Fact } from "./parts.tsx";
 
 function homeFacts(home: PlayerPageHeader["home"]): Fact[] {

@@ -12,7 +12,7 @@ import {
   formatDurationMs,
   formatInt,
   formatPing,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatPlayedHours } from "@shepherdjerred/storm-stats/next/players/format.ts";
 import { FactsPanel, ProfileRead } from "./parts.tsx";
 

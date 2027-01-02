@@ -5,7 +5,7 @@ import {
   formatRelativeTime,
   formatTitleIdentifier,
   formatWorldLabel,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { PlayerIdentityLink } from "./brand.tsx";
 import { ResponsiveTable } from "./sortable-table.tsx";
 

@@ -23,7 +23,7 @@ import {
   formatCount,
   formatInt,
   formatPercent,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { apiAddress, matchHref } from "./address.ts";
 import { formatClock } from "./format.ts";
 import { PlayerBoard } from "./player-board.tsx";

@@ -9,7 +9,7 @@ import {
   formatDecimal,
   formatInt,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatShortDay } from "@shepherdjerred/storm-stats/next/players/format.ts";
 import { FactsPanel, ProfileRead, ProfileTable } from "./parts.tsx";
 

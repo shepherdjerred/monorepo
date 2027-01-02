@@ -13,7 +13,7 @@ import {
   formatCount,
   formatInt,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { landPlace, ordinal } from "./data.ts";
 
 const SKILLS_LISTED = 8;

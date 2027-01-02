@@ -1,4 +1,4 @@
-import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { iconFile, itemPictureFile } from "@shepherdjerred/storm-theme/art";
 import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { StatTiles } from "@shepherdjerred/storm-theme/react";

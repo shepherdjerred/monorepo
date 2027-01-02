@@ -1,8 +1,8 @@
 import {
   formatCalendarDayLabel,
   formatCount,
-} from "@shepherdjerred/storm-stats/web/format.ts";
-import { formatTier } from "@shepherdjerred/storm-stats/web/format-names.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
+import { formatTier } from "@shepherdjerred/storm-stats/shared/format/format-names.ts";
 import { inWords } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import { daysAgo } from "@shepherdjerred/storm-stats/server/queries/overview/days.ts";
 import {

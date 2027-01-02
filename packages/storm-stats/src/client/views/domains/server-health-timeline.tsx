@@ -29,7 +29,7 @@ import {
   formatDecimal,
   formatInt,
   formatPing,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { LiveWorldsPanel } from "./server-health-worlds.tsx";
 
 const timeFormat = new Intl.DateTimeFormat("en-US", {

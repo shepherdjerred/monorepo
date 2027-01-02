@@ -10,7 +10,7 @@ import { PlayerLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { EmptyState } from "@shepherdjerred/storm-stats/next/ui/states.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { iconFile } from "@shepherdjerred/storm-theme/art";
 import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
 import { art } from "./pictures.tsx";

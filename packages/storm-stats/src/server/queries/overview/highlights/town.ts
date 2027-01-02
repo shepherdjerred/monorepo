@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import {
   formatCalendarDayLabel,
   formatCount,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import type { TownSummarySnapshot } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import { RECORDS_BEGAN_AT } from "@shepherdjerred/storm-stats/server/next/rules/records-began.ts";
 import {

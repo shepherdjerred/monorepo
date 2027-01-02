@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 /** Pages shown on each side of the current one. */
 const NEIGHBOURS = 2;

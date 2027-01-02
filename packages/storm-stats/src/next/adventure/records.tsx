@@ -12,7 +12,7 @@ import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCount,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
 
 const RECORDS: Readonly<

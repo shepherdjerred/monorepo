@@ -6,7 +6,7 @@ import {
   CoverageResponseSchema,
 } from "@shepherdjerred/storm-stats/shared/next/coverage.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
-import { formatPacificDay } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatPacificDay } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 /** "Counted since Nov 3, 2026", or nothing while that isn't known. */
 function CountedSince({ stream }: { readonly stream: string }): ReactNode {

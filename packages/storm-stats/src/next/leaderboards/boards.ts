@@ -6,7 +6,7 @@ import {
   formatInt,
   formatPercent,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 type Cell = number | string | null;
 

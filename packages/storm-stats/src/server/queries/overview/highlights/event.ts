@@ -1,7 +1,7 @@
 import {
   formatCalendarDayLabel,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { loadOverviewEvent } from "@shepherdjerred/storm-stats/server/queries/overview/event.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 import type { HighlightSource } from "./candidate.ts";

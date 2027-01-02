@@ -7,7 +7,7 @@ import { ResponsiveTable } from "@shepherdjerred/storm-stats/client/components/s
 import {
   formatPlatform,
   formatHours,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { playerProfilePathFor } from "@shepherdjerred/storm-stats/client/router.ts";
 import {
   ExploreQuerySchema,

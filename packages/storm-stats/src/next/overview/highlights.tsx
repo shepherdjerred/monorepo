@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Carousel } from "@shepherdjerred/storm-theme/react";
 import type { HighlightsResponse } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
 import type { OverviewWeekResponse } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { Head } from "./parts.tsx";
 
 export function WeekNumbers({

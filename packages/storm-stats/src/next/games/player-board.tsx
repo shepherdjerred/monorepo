@@ -19,7 +19,7 @@ import {
   formatDecimal,
   formatInt,
   formatPercent,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { gamesHref, useShow } from "./address.ts";
 import { FindPlayer } from "./find-player.tsx";
 import { Pager } from "./pager.tsx";

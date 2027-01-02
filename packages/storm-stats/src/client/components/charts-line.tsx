@@ -8,7 +8,7 @@ import {
   formatCount,
   formatHours,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { ResponsiveTable } from "./sortable-table.tsx";
 
 const SVG_HEIGHT = 220;

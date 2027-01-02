@@ -4,7 +4,7 @@ import type { Colosseum } from "@shepherdjerred/storm-stats/shared/next/games/ru
 import {
   formatCount,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import "./colosseum.css";
 
 /** Each boss with a bar for the share of runs that beat it. */

@@ -7,11 +7,11 @@ import type { OverviewLatelyResponse } from "@shepherdjerred/storm-stats/shared/
 import {
   formatCalendarDayLabel,
   formatCount,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import {
   formatArenaInSentence,
   formatShardTier,
-} from "@shepherdjerred/storm-stats/web/format-names.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format-names.ts";
 import { Head, Name } from "./parts.tsx";
 
 type Item = OverviewLatelyResponse["items"][number];

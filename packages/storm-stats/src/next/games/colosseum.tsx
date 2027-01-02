@@ -26,7 +26,7 @@ import {
   formatDecimal,
   formatDurationMs,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { apiAddress, gamesHref } from "./address.ts";
 import { Bosses } from "./colosseum-bosses.tsx";
 import { PaceChart, StillGoingChart } from "./colosseum-charts.tsx";

@@ -4,7 +4,7 @@ import { TooltipGroup, tooltipMark } from "@shepherdjerred/storm-theme/react";
 import {
   formatCalendarDayLabel,
   formatCompact,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useMeasuredWidth } from "./chart-frame.tsx";
 import { labelledIndices } from "./scale.ts";
 

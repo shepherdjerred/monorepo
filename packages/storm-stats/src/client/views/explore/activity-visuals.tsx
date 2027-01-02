@@ -1,4 +1,4 @@
-import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import {
   EXPLORE_METRICS,
   type ExploreMetric,

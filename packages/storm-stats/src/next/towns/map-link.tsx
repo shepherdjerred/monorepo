@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Settlement } from "@shepherdjerred/storm-stats/shared/next/towns.ts";
-import { buildLiveMapUrl } from "@shepherdjerred/storm-stats/web/format.ts";
+import { buildLiveMapUrl } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 /** Opens the LiveMap on the town's land; nothing for a town without any. */
 export function MapLink({

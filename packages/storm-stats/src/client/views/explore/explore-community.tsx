@@ -1,7 +1,7 @@
 import {
   formatDateTime,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { ResponsiveTable } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 import type { ExploreResponse } from "@shepherdjerred/storm-stats/shared/explore.ts";
 import { Download } from "./explore-tools.tsx";

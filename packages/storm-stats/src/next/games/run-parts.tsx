@@ -8,7 +8,7 @@ import type {
 import type { Fighter } from "@shepherdjerred/storm-stats/shared/next/games/runs.ts";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import { PlayerLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { gamesHref, useShow, type GamesSectionId } from "./address.ts";
 
 type PlayerRow = {

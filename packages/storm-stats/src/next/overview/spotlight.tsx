@@ -10,7 +10,7 @@ import {
   formatInt,
   formatPercent,
   formatTrackLevel,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { Column, Head, Row } from "./parts.tsx";
 
 function Perks({

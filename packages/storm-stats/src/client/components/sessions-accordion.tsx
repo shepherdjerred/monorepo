@@ -8,7 +8,7 @@ import {
   formatPercent,
   formatRelativeTime,
   formatWorldMode,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { playerProfilePathFor } from "@shepherdjerred/storm-stats/client/router.ts";
 import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { PlatformBadge } from "./brand.tsx";

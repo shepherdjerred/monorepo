@@ -12,7 +12,7 @@ import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.ts
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { EmptyState } from "@shepherdjerred/storm-stats/next/ui/states.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
 import { art, iconArt } from "./pictures.tsx";
 import { formatWhen } from "./words.ts";

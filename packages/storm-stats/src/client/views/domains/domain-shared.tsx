@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
-import { buildLiveMapUrl } from "@shepherdjerred/storm-stats/web/format.ts";
+import { buildLiveMapUrl } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 const TIER_ROMAN: Readonly<Record<number, string>> = {
   0: "0",
