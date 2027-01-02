@@ -12,6 +12,23 @@ export function markHumanItems(address, all) {
     : [];
 }
 
+export function agentPaneActions(tg, allPanes, buildTakeoverItems) {
+  const hasPane =
+    Boolean(tg.pane) || allPanes.some((k) => k.terminal === tg.address);
+  if (hasPane) {
+    return buildTakeoverItems({
+      terminal: tg.address,
+      pane: tg.pane,
+      tab: tg.tab,
+      space: tg.space,
+    });
+  }
+  return [
+    ["Peek", "terminal.peek", { terminal: tg.address }],
+    ["Keep as tab", "terminal.keep", { terminal: tg.address }],
+  ];
+}
+
 async function runMarkAgentHuman(address, hcFn, notifyFn) {
   try {
     const r = await hcFn(["label", address, "agent.initiator=human"]);

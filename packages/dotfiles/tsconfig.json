@@ -39,6 +39,7 @@
     "bin/herdr_takeover_core.ts",
     "bin/herdr_worker_cli.ts",
     "bin/herdr-worker-cli-args.ts",
+    "bin/herdr-headless-space.ts",
     "dot_local/share/agent-rm-guard.ts",
     "dot_local/share/agy-trust-workspace.ts",
     "dot_local/share/claude-mods/plan-effort/hooks/register.ts",

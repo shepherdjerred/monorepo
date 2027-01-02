@@ -308,3 +308,163 @@ export function buildPriorityLookup(marks, priorities, buckets) {
       bucketById.get(idOf(address) ?? "none") ?? defaultBucket,
   };
 }
+
+function nonEmptyText(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function cwdBasename(cwd) {
+  const clean = nonEmptyText(cwd);
+  if (!clean) return null;
+  const parts = clean.split(/[/\\]/).filter((part) => part.length > 0);
+  return parts.at(-1) ?? clean;
+}
+
+function normalizeHeadlessStatus(raw) {
+  const state = typeof raw === "string" ? raw : raw?.state;
+  const text = nonEmptyText(state);
+  if (!text) return null;
+  return text === "error" ? "blocked" : text;
+}
+
+function resolveHeadlessApp(term) {
+  const fromReport = nonEmptyText(term?.report?.app);
+  if (fromReport) return fromReport;
+  return typeof term?.status === "object"
+    ? nonEmptyText(term.status?.app)
+    : null;
+}
+
+function resolveHeadlessProvider(term, app, providerMap, fromArgv) {
+  return (
+    providerMap[app] ??
+    providerMap[term?.program?.key] ??
+    providerMap[term?.labels?.["sj.usage.provider"]] ??
+    fromArgv(term?.argv ?? []) ??
+    null
+  );
+}
+
+function toHeadlessRow(term, focusedState, providerMap, fromArgv) {
+  const status = normalizeHeadlessStatus(term.status);
+  const app = resolveHeadlessApp(term);
+  const provider = resolveHeadlessProvider(term, app, providerMap, fromArgv);
+  if (!status && !provider && !term.program?.agent) return null;
+  return {
+    address: term.address,
+    pane: null,
+    space: null,
+    space_name: headlessTitle(term),
+    tab: null,
+    tab_index: 0,
+    tab_name: "",
+    status,
+    since: term.status_ms ?? term.created_ms ?? null,
+    app,
+    provider,
+    program: term.program ?? null,
+    title: nonEmptyText(term.report?.title) ?? nonEmptyText(term.title) ?? "",
+    seq: 0,
+    focused:
+      focusedState?.terminal === term.address ||
+      focusedState?.shown === term.address,
+    pinned: Boolean(term.labels?.["herdr.pinned"]),
+    headless: true,
+  };
+}
+
+export function quietAgents({
+  listed,
+  all,
+  allSpaces,
+  allPanes,
+  providerMap,
+  fromArgv,
+}) {
+  const byAddr = new Map(
+    all.filter((k) => k.state === "live").map((k) => [k.address, k]),
+  );
+  const where = new Map(
+    allSpaces.flatMap((s) =>
+      (s.tabs ?? []).map((tab, i) => [tab.id, { s, tab, i }]),
+    ),
+  );
+  return allPanes.flatMap((p) => {
+    const w = where.get(p.tab);
+    const term = p.terminal ? byAddr.get(p.terminal) : null;
+    if (!w || !term || !p.terminal || p.status || listed.has(p.terminal))
+      return [];
+    const provider = providerMap[p.program?.key] ?? fromArgv(term.argv ?? []);
+    if (!provider) return [];
+    return [
+      {
+        address: p.terminal,
+        pane: p.pane,
+        space: w.s.id,
+        space_name: w.s.name,
+        tab: w.tab.id,
+        tab_index: w.i + 1,
+        tab_name: w.tab.name,
+        status: null,
+        app: null,
+        provider,
+        program: p.program,
+        title: p.title,
+        seq: 0,
+        focused: p.focused,
+        pinned: Boolean(term.labels?.["herdr.pinned"]),
+      },
+    ];
+  });
+}
+
+export function headlessTitle(term) {
+  return (
+    nonEmptyText(term?.labels?.["herdr.agent-name"]) ??
+    nonEmptyText(term?.labels?.["agent.task"]) ??
+    nonEmptyText(term?.name) ??
+    cwdBasename(term?.cwd) ??
+    nonEmptyText(term?.program?.name) ??
+    term?.address ??
+    ""
+  );
+}
+
+function hasDisplayedAncestor(term, liveByAddr, displayed) {
+  const visited = new Set([term.address]);
+  let parentAddr = term.parent;
+  while (parentAddr && !visited.has(parentAddr)) {
+    if (displayed.has(parentAddr)) return true;
+    visited.add(parentAddr);
+    parentAddr = liveByAddr.get(parentAddr)?.parent ?? null;
+  }
+  return false;
+}
+
+export function headlessAgents({
+  listed,
+  all,
+  focusedState = null,
+  providerMap = {},
+  fromArgv = () => null,
+}) {
+  const live = Array.isArray(all)
+    ? all.filter((term) => term?.state === "live" && Boolean(term.address))
+    : [];
+  const liveByAddr = new Map(live.map((term) => [term.address, term]));
+  const candidates = [];
+  for (const term of live) {
+    if (listed.has(term.address)) continue;
+    const row = toHeadlessRow(term, focusedState, providerMap, fromArgv);
+    if (row) candidates.push({ term, row });
+  }
+  const displayed = new Set([
+    ...listed,
+    ...candidates.map((c) => c.row.address),
+  ]);
+  return candidates
+    .filter(({ term }) => !hasDisplayedAncestor(term, liveByAddr, displayed))
+    .map(({ row }) => row);
+}

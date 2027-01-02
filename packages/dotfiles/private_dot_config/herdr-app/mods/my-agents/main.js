@@ -83,9 +83,11 @@ import {
   device as resolveDevice,
   deviceTitle as resolveDeviceTitle,
   duration,
+  headlessAgents,
   loadLocalCoreId,
   loadMachineAliases as fetchMachineAliases,
   machineRank as resolveMachineRank,
+  quietAgents,
   terminalKey as resolveTerminalKey,
 } from "./machines.js";
 
@@ -127,47 +129,6 @@ const atLimit = (
   pools = shared("agents.agyPools"),
 ) =>
   isProviderLimited(providerOf(a, argvOf), currentLimits, pools?.[a.address]);
-
-// Live coding agents (by the program table, else their launch argv) that report no
-// status, like `claude attach`, still get a row, with no status: shaped like agents()
-// from their pane and tab.
-function quiet(listed, all, allSpaces = spaces(), allPanes = panes()) {
-  const byAddr = new Map(
-    all.filter((k) => k.state === "live").map((k) => [k.address, k]),
-  );
-  const where = new Map(
-    allSpaces.flatMap((s) =>
-      (s.tabs ?? []).map((tab, i) => [tab.id, { s, tab, i }]),
-    ),
-  );
-  return allPanes.flatMap((p) => {
-    const w = where.get(p.tab);
-    const term = p.terminal ? byAddr.get(p.terminal) : null;
-    if (!p.terminal || p.status || listed.has(p.terminal) || !term || !w)
-      return [];
-    const provider = PROVIDER[p.program?.key] ?? fromArgv(term.argv ?? []);
-    if (!provider) return [];
-    return [
-      {
-        address: p.terminal,
-        pane: p.pane,
-        space: w.s.id,
-        space_name: w.s.name,
-        tab: w.tab.id,
-        tab_index: w.i + 1,
-        tab_name: w.tab.name,
-        status: null,
-        app: null,
-        provider,
-        program: p.program,
-        title: p.title,
-        seq: 0,
-        focused: p.focused,
-        pinned: Boolean(term.labels?.["herdr.pinned"]),
-      },
-    ];
-  });
-}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -1339,7 +1300,24 @@ export default class Agents extends View {
     let list = agents();
     list = [
       ...list,
-      ...quiet(new Set(list.map((a) => a.address)), all, allSpaces, allPanes),
+      ...quietAgents({
+        listed: new Set(list.map((a) => a.address)),
+        all,
+        allSpaces,
+        allPanes,
+        providerMap: PROVIDER,
+        fromArgv,
+      }),
+    ];
+    list = [
+      ...list,
+      ...headlessAgents({
+        listed: new Set(list.map((a) => a.address)),
+        all,
+        focusedState: focused(),
+        providerMap: PROVIDER,
+        fromArgv,
+      }),
     ];
     const activeOverrides = {};
     list = list.map((a) => {
@@ -1410,7 +1388,13 @@ export default class Agents extends View {
     // Compute row labels/details before sorting so Name sort matches displayed text.
     const label = buildLabeler(all, allSpaces, allPanes, title);
     const detail = new Map(
-      list.map((a) => [a.address, /^\d+$/.test(label(a)) ? null : label(a)]),
+      list.map((a) => {
+        const text = label(a);
+        if (/^\d+$/.test(text)) return [a.address, null];
+        if (a.headless && (!text || text === a.space_name))
+          return [a.address, null];
+        return [a.address, text];
+      }),
     );
     const seen = {};
     for (const a of list) {
@@ -1558,7 +1542,9 @@ export default class Agents extends View {
           .gap(4)
           .cursor_pointer()
           .hover((s) => s.bg(t.hover))
-          .on_click(() => run("pane.focus", { pane: a.pane }))
+          .on_click(() =>
+            a.pane ? run("pane.focus", { pane: a.pane }) : this.peek(a.address),
+          )
           .on_mouse_down("right", (_e, cx) => {
             cx.stop_propagation();
             this.agentMenu(a);
@@ -1587,41 +1573,43 @@ export default class Agents extends View {
       const pinnedRow = this.isPinned(a);
       const hovered = this.hovered === a.address;
       const limited = isAtLimit(a);
-      const takeover = div()
-        .id(`takeover-${a.address}`)
-        .size(20)
-        .flex_none()
-        .rounded(4)
-        .text_color(limited ? t.working : t.dim)
-        .cursor_pointer()
-        .flex()
-        .items_center()
-        .justify_center()
-        .hover((s) =>
-          s.bg(t.hover).text_color(limited ? t.blocked : t.foreground),
-        )
-        .tooltip(
-          limited
-            ? "Provider at limit — take over with another agent"
-            : "Take over with another agent",
-        )
-        .on_click((_e, cx) => {
-          cx.stop_propagation();
-          this.hovered = null;
-          openOverlay({
-            mod: "my-takeover",
-            kind: "dialog",
-            width: 560,
-            height: 500,
-            props: {
-              terminal: a.address,
-              pane: a.pane,
-              tab: a.tab,
-              space: a.space,
-            },
-          });
-        })
-        .child(svg("mods/my-takeover/takeover.svg").size(13));
+      const takeover = a.pane
+        ? div()
+            .id(`takeover-${a.address}`)
+            .size(20)
+            .flex_none()
+            .rounded(4)
+            .text_color(limited ? t.working : t.dim)
+            .cursor_pointer()
+            .flex()
+            .items_center()
+            .justify_center()
+            .hover((s) =>
+              s.bg(t.hover).text_color(limited ? t.blocked : t.foreground),
+            )
+            .tooltip(
+              limited
+                ? "Provider at limit — take over with another agent"
+                : "Take over with another agent",
+            )
+            .on_click((_e, cx) => {
+              cx.stop_propagation();
+              this.hovered = null;
+              openOverlay({
+                mod: "my-takeover",
+                kind: "dialog",
+                width: 560,
+                height: 500,
+                props: {
+                  terminal: a.address,
+                  pane: a.pane,
+                  tab: a.tab,
+                  space: a.space,
+                },
+              });
+            })
+            .child(svg("mods/my-takeover/takeover.svg").size(13))
+        : null;
       const pin = div()
         .id(`pin-${a.address}`)
         .size(20)
@@ -1652,7 +1640,7 @@ export default class Agents extends View {
           ).size(13),
         );
       // Under a space header the space goes without saying; in all other views, include space.
-      const full = sort.id !== "grouped" || pinnedRow;
+      const full = sort.id !== "grouped" || pinnedRow || !a.space;
       const name = full
         ? a.space_name || label(a)
         : (more ??
@@ -1677,7 +1665,9 @@ export default class Agents extends View {
           else if (this.hovered === a.address) this.hovered = null;
           cx.notify();
         })
-        .on_click(() => run("pane.focus", { pane: a.pane }))
+        .on_click(() =>
+          a.pane ? run("pane.focus", { pane: a.pane }) : this.peek(a.address),
+        )
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           this.agentMenu(a);
@@ -1758,7 +1748,9 @@ export default class Agents extends View {
             .flex_none()
             .items_center()
             .gap(4)
-            .when(limited || hovered, (el) => el.child(takeover))
+            .when(Boolean(a.pane) && (limited || hovered), (el) =>
+              el.child(takeover),
+            )
             .child(
               div()
                 .w(28)
@@ -1919,7 +1911,13 @@ export default class Agents extends View {
       } else if (sort.id === "recent") {
         pushGroup("recent", "Recent", null, true, a);
       } else if (sort.id === "grouped") {
-        pushGroup(`sp-${a.space}`, a.space_name || "", null, false, a);
+        pushGroup(
+          a.space ? `sp-${a.space}` : "sp-headless",
+          a.space ? a.space_name || "" : "Background",
+          null,
+          !a.space,
+          a,
+        );
       } else if (sort.id === "machine") {
         const m = machineOf(a);
         pushGroup(`mc-${m ?? "local"}`, deviceTitleOf(m), null, true, a);
