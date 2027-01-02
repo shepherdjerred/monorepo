@@ -112,6 +112,19 @@ describe("staff pages", () => {
     await expect.element(heading(2, "Matched players")).toBeVisible();
   });
 
+  test("an old link's bounce filter is kept", async () => {
+    await openSite("/staff/query?hasBounce=1", {
+      answers: {
+        ...STAFF_ANSWERS,
+        "/api/staff/query?hasBounce=true": STAFF_ANSWERS["/api/staff/query"],
+      },
+    });
+    await expect
+      .element(page.getByRole("checkbox", { name: /refused/u }))
+      .toBeChecked();
+    await expect.element(heading(2, "Matched players")).toBeVisible();
+  });
+
   test("only staff see joins by address", async () => {
     const acquisition = {
       web: { visits: 120, copies: 14, coverage: "complete" },

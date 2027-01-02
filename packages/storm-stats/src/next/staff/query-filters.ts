@@ -34,7 +34,9 @@ export function querySearch(form: FormData): string {
   const platform = form.get("platform");
   if (typeof platform === "string" && platform !== "all")
     params.set("platform", platform);
-  if (form.get("hasBounce") === "true") params.set("hasBounce", "true");
+  // Old links wrote "1", which the server still reads as true.
+  const bounced = form.get("hasBounce");
+  if (bounced === "true" || bounced === "1") params.set("hasBounce", "true");
   const text = params.toString();
   return text === "" ? "" : `?${text}`;
 }
