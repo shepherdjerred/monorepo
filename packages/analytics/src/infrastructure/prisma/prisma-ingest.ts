@@ -152,7 +152,7 @@ export async function prismaValidateWriteToken(
           `SELECT "write_token" FROM "sites" WHERE "enabled" = true`,
         )
       : await pool.query<{ write_token: string }>(
-          `SELECT "write_token" FROM "sites" WHERE "enabled" = true AND ("site_key" = $1 OR true)`,
+          `SELECT "write_token" FROM "sites" WHERE "enabled" = true AND ("site_key" = $1 OR NOT EXISTS (SELECT 1 FROM "sites" WHERE "enabled" = true AND "site_key" = $1))`,
           [siteKey],
         );
   return presentedWriteTokenAccepted(

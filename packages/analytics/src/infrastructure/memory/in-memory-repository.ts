@@ -113,23 +113,22 @@ export function createInMemoryAnalyticsRepository(
     close: () => Promise.resolve(),
 
     seedSites: (entries) => {
-      let inserted = 0;
+      let upserted = 0;
       const now = new Date();
       for (const entry of entries) {
-        if (!store.sites.has(entry.siteKey)) {
-          store.sites.set(entry.siteKey, {
-            siteKey: entry.siteKey,
-            hostname: entry.hostname,
-            aliases: [...entry.aliases],
-            writeToken: entry.writeToken,
-            enabled: true,
-            createdAt: now,
-            updatedAt: now,
-          });
-          inserted += 1;
-        }
+        const existing = store.sites.get(entry.siteKey);
+        store.sites.set(entry.siteKey, {
+          siteKey: entry.siteKey,
+          hostname: entry.hostname,
+          aliases: [...entry.aliases],
+          writeToken: entry.writeToken,
+          enabled: existing?.enabled ?? true,
+          createdAt: existing?.createdAt ?? now,
+          updatedAt: now,
+        });
+        upserted += 1;
       }
-      return Promise.resolve(inserted);
+      return Promise.resolve(upserted);
     },
 
     listSites: () =>

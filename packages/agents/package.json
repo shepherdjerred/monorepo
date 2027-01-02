@@ -16,6 +16,7 @@
   "imports": {
     "#architecture": "./architecture.config.ts",
     "#generated/*": "./generated/*",
+    "#test/*": "./test/*",
     "#*": "./src/*"
   },
   "scripts": {

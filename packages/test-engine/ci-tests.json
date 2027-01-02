@@ -16,6 +16,7 @@
         "src/summaries/migration.integration.test.ts",
         "src/summaries/backfill.integration.test.ts",
         "src/execution-reads.integration.test.ts",
+        "src/store/test-engine-repository.postgres.contract.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",

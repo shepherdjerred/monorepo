@@ -9,6 +9,6 @@
     "declarationMap": false,
     "jsx": "react-jsx"
   },
-  "include": ["src", "*.ts"],
+  "include": ["src", "test", "*.ts"],
   "exclude": ["architecture-fixtures", "generated", "dist", "node_modules"]
 }

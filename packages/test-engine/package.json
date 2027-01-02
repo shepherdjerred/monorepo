@@ -8,6 +8,7 @@
   },
   "imports": {
     "#generated/*": "./generated/*",
+    "#test/*": "./test/*",
     "#architecture": "./architecture.config.ts"
   },
   "scripts": {
