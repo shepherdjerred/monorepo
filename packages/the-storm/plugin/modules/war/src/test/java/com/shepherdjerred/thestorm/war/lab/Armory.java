@@ -12,13 +12,17 @@ final class Armory {
 
   private Armory() {}
 
+  private static SimBattle.Blade sword(double damage) {
+    return new SimBattle.Blade(damage, SWORD);
+  }
+
   static SimBattle.Arms arms(Gear gear) {
     return switch (gear) {
       case NONE, MIXED -> SimBattle.Arms.NOTHING;
-      case LEATHER -> new SimBattle.Arms(7, 0, 4, SWORD);
-      case COPPER -> new SimBattle.Arms(10, 0, 5, SWORD);
-      case IRON -> new SimBattle.Arms(15, 0, 6, SWORD);
-      case DIAMOND -> new SimBattle.Arms(20, 6, 7, SWORD);
+      case LEATHER -> new SimBattle.Arms(7, 0, sword(4), 2);
+      case COPPER -> new SimBattle.Arms(10, 0, sword(5), 5);
+      case IRON -> new SimBattle.Arms(15, 0, sword(6), 6);
+      case DIAMOND -> new SimBattle.Arms(20, 6, sword(7), 8);
     };
   }
 
@@ -34,6 +38,6 @@ final class Armory {
           case DIAMOND -> 15;
         };
     var toughness = gear == Gear.DIAMOND ? 4 : 0;
-    return new SimBattle.Arms(armor, toughness, arms.damage(), arms.swingsPerSecond());
+    return new SimBattle.Arms(armor, toughness, arms.blade(), arms.tools());
   }
 }

@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.war.domain.Gear;
 import com.shepherdjerred.thestorm.war.domain.Side;
 import com.shepherdjerred.thestorm.war.domain.WarConfig;
 import java.util.List;
+import java.util.Optional;
 import org.bukkit.Color;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -66,6 +67,7 @@ final class WarKits {
     inventory.clear();
     wear(inventory, side, gear);
     sword(gear, inventory, hands.melee());
+    tools(gear, inventory, hands);
     hands
         .bow()
         .ifPresent(slot -> {
@@ -114,6 +116,28 @@ final class WarKits {
       case COPPER -> inventory.setItem(slot, new ItemStack(Material.COPPER_SWORD));
       case IRON -> inventory.setItem(slot, new ItemStack(Material.IRON_SWORD));
       case DIAMOND -> inventory.setItem(slot, new ItemStack(Material.DIAMOND_SWORD));
+    }
+  }
+
+  /** A pickaxe, a shovel and an axe, in the last slots its weapons leave free. */
+  private static void tools(Gear gear, PlayerInventory inventory, BattleBots.Hands hands) {
+    var tools =
+        switch (gear) {
+          case NONE, MIXED -> List.<Material>of();
+          case LEATHER ->
+              List.of(Material.WOODEN_PICKAXE, Material.WOODEN_SHOVEL, Material.WOODEN_AXE);
+          case COPPER ->
+              List.of(Material.COPPER_PICKAXE, Material.COPPER_SHOVEL, Material.COPPER_AXE);
+          case IRON -> List.of(Material.IRON_PICKAXE, Material.IRON_SHOVEL, Material.IRON_AXE);
+          case DIAMOND ->
+              List.of(Material.DIAMOND_PICKAXE, Material.DIAMOND_SHOVEL, Material.DIAMOND_AXE);
+        };
+    var slot = 9;
+    for (var tool : tools) {
+      do {
+        slot--;
+      } while (slot == hands.melee() || hands.bow().equals(Optional.of(slot)));
+      inventory.setItem(slot, new ItemStack(tool));
     }
   }
 

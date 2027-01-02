@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.war.adapter.paper;
 
+import com.destroystokyo.paper.event.block.BlockDestroyEvent;
 import io.papermc.paper.event.player.PlayerItemFrameChangeEvent;
 import java.util.List;
 import java.util.Optional;
@@ -90,6 +91,14 @@ public final class GroundListener implements Listener {
   @EventHandler(ignoreCancelled = true)
   void build(BlockPlaceEvent event) {
     if (fighting(event.getPlayer())) keepInside(event.getBlock(), event);
+  }
+
+  /** What hung on a block that went would drop, and be there twice once the ground is put back. */
+  @EventHandler(ignoreCancelled = true)
+  void crumble(BlockDestroyEvent event) {
+    in(event.getBlock().getWorld())
+        .filter(plot -> plot.keeps(event.getBlock()))
+        .ifPresent(plot -> event.setWillDrop(false));
   }
 
   private boolean fighting(Player player) {

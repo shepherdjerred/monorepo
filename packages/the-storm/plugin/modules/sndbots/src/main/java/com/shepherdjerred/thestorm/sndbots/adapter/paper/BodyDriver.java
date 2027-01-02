@@ -259,6 +259,8 @@ public final class BodyDriver {
       case BodyCommand.UseKit use -> useKit(bot, use, frame);
       case BodyCommand.UseStreak _ -> useStreak(bot, frame);
       case BodyCommand.Consume(var slot) -> record(bot, actions.consume(id, slot));
+      // Only battles have ground to dig and build on; see BattleWork.
+      case BodyCommand.Break _, BodyCommand.Place _ -> {}
     }
   }
 
@@ -268,10 +270,7 @@ public final class BodyDriver {
    */
   private void useStreak(BotBody bot, Frame frame) {
     var supply = bodies.entity(bot.uuid()).map(CrateGear::nextIsCrate).orElse(false);
-    var where =
-        bodies
-            .entity(bot.uuid())
-            .map(player -> new Vec3(player.getX(), player.getY(), player.getZ()));
+    var where = bodies.entity(bot.uuid()).map(player -> SnapshotCapture.vec(Places.at(player)));
     var refusal = actions.useStreak(bot.uuid());
     record(bot, refusal);
     if (supply && refusal.isEmpty() && where.isPresent()) {

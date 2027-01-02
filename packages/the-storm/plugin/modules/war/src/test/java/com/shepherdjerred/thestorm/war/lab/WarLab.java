@@ -116,7 +116,7 @@ final class WarLab {
     random = new SplittableRandom(seed);
     sappers = new Sappers(ground.config().arms().explosives().satchel());
     land = ground.town().land().copy();
-    battle = new SimBattle(ground.brains(), ground.survey(), land.blocks(), seed);
+    battle = new SimBattle(ground.brains(), ground.survey(), land, seed);
     ground
         .survey()
         .posts()
@@ -171,6 +171,8 @@ final class WarLab {
       replay.frame(now(), battle.sightings());
       for (var n = 0; n < TICKS_PER_STEP; n++) battle.tick();
       watch();
+      var worked = land.worked();
+      if (!worked.isEmpty()) replay.changed(now(), worked);
       ending = step();
     }
     replay.frame(now(), battle.sightings());

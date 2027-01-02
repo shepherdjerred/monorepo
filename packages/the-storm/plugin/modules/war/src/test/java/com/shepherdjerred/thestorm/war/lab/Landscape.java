@@ -3,17 +3,23 @@ package com.shepherdjerred.thestorm.war.lab;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
+import com.shepherdjerred.thestorm.sndbots.sim.Matter;
+import com.shepherdjerred.thestorm.sndbots.sim.Quarry;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /** A town's blocks and what they are made of, which a battle may dig up, wall off or flood. */
-final class Landscape {
+final class Landscape implements Quarry {
 
   private static final Stuff[] KINDS = Stuff.values();
 
   private final BlockGrid blocks;
   private final byte[] stuff;
+  private final Set<BlockPos> worked = new LinkedHashSet<>();
 
   Landscape(GridBounds bounds) {
     this(new BlockGrid(bounds), new byte[bounds.volume()]);
@@ -29,8 +35,34 @@ final class Landscape {
     return new Landscape(new BlockGrid(blocks.publish()), stuff.clone());
   }
 
-  BlockGrid blocks() {
+  @Override
+  public BlockGrid blocks() {
     return blocks;
+  }
+
+  /** The lowest layer stays, as bedrock would. */
+  @Override
+  public Matter matter(BlockPos cell) {
+    return cell.y() > bounds().origin().y() ? at(cell).matter() : Matter.FAST;
+  }
+
+  @Override
+  public void dug(BlockPos cell) {
+    set(cell, Stuff.AIR);
+    worked.add(cell);
+  }
+
+  @Override
+  public void built(BlockPos cell) {
+    set(cell, Stuff.RUBBLE);
+    worked.add(cell);
+  }
+
+  /** The columns bots have dug at or built on since this was last asked. */
+  List<Column> worked() {
+    var columns = columns(worked);
+    worked.clear();
+    return columns;
   }
 
   GridBounds bounds() {
@@ -107,7 +139,11 @@ final class Landscape {
   private List<Column> change(List<BlockPos> cells, Stuff what) {
     // Everything changes before any column is measured.
     var changed = cells.stream().filter(cell -> set(cell, what)).toList();
-    return changed.stream()
+    return columns(changed);
+  }
+
+  private List<Column> columns(Collection<BlockPos> cells) {
+    return cells.stream()
         .map(cell -> new BlockPos(cell.x(), 0, cell.z()))
         .distinct()
         .map(cell -> column(cell.x(), cell.z()))

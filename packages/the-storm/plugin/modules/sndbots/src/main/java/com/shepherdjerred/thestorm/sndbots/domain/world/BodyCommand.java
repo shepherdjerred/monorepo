@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.sndbots.domain.world;
 
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import java.util.Optional;
 
@@ -92,6 +93,15 @@ public sealed interface BodyCommand {
 
   /** Call in the first killstreak reward carried, on the ground at the bot's feet. */
   record UseStreak() implements BodyCommand {}
+
+  /**
+   * Go on breaking the block in {@code cell} with the best tool carried. It takes as long as it
+   * does: a tick without this lets go, and the block is whole again.
+   */
+  record Break(BlockPos cell) implements BodyCommand {}
+
+  /** Put a block in {@code cell}, against one next to it. */
+  record Place(BlockPos cell) implements BodyCommand {}
 
   /** Trigger a kit ability by name, such as {@code rewind}. */
   record UseAbility(String name) implements BodyCommand {

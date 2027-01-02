@@ -20,6 +20,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.live.BlockWork;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
@@ -27,7 +28,6 @@ import com.shepherdjerred.thestorm.sndbots.domain.perception.PerceptionState;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Personality;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.PersonalityCatalog;
 import com.shepherdjerred.thestorm.sndbots.domain.record.TraceHash;
-import com.shepherdjerred.thestorm.sndbots.domain.reflex.ActiveJump;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexContext;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexInput;
@@ -79,18 +79,21 @@ public final class SimBattle implements BattleBots.Battle {
     }
   }
 
+  /** A weapon: what a full swing of it does, and how many it makes a second. */
+  public record Blade(double damage, double swingsPerSecond) {}
+
   /**
    * What a fighter wears and wields.
    *
    * @param armor armour points
    * @param toughness armour toughness
-   * @param damage what a full swing does
-   * @param swingsPerSecond how fast it can make one
+   * @param blade what it strikes with
+   * @param tools how fast its pickaxe, shovel and axe are at what they are made for; 1 for none
    */
-  public record Arms(int armor, int toughness, double damage, double swingsPerSecond) {
+  public record Arms(int armor, int toughness, Blade blade, double tools) {
 
     /** Bare fists. */
-    public static final Arms NOTHING = new Arms(0, 0, 1, 4);
+    public static final Arms NOTHING = new Arms(0, 0, new Blade(1, 4), 1);
   }
 
   private final Surveyed survey;
@@ -104,6 +107,7 @@ public final class SimBattle implements BattleBots.Battle {
   private final BlockGrid blocks;
   private final SimMover mover;
   private final SimCombat combat;
+  private final SimWork work;
   private final List<UUID> rescued = new ArrayList<>();
   private List<Danger> dangers = List.of();
   private TraceHash hash = TraceHash.EMPTY;
@@ -117,10 +121,10 @@ public final class SimBattle implements BattleBots.Battle {
   /**
    * @param brains what the bots are made of
    * @param survey the map they plan on
-   * @param blocks the ground they really walk on, which the caller may change between ticks
+   * @param ground what they really walk on, which the caller may change between ticks
    * @param seed what everything random follows from
    */
-  public SimBattle(Brains brains, Surveyed survey, BlockGrid blocks, long seed) {
+  public SimBattle(Brains brains, Surveyed survey, Quarry ground, long seed) {
     this.survey = survey;
     this.seed = seed;
     var config = brains.config();
@@ -138,10 +142,16 @@ public final class SimBattle implements BattleBots.Battle {
     var roster = new ArrayList<>(brains.personalities().active());
     Collections.shuffle(roster, Random.from(random.split()));
     muster = new ArrayDeque<>(roster);
-    this.blocks = blocks;
+    this.blocks = ground.blocks();
     mover = new SimMover(blocks);
     combat = new SimCombat(blocks, fighters.values(), sounds, random.split());
+    work = new SimWork(ground, combat);
     loop.beginMatch(seed, survey.nav(), Optional.of(dealer));
+  }
+
+  /** The same, on {@code blocks} that are all made of earth. */
+  public SimBattle(Brains brains, Surveyed survey, BlockGrid blocks, long seed) {
+    this(brains, survey, Quarry.earth(blocks), seed);
   }
 
   /** Runs each task as soon as it is given one, on the thread that gives it. */
@@ -205,6 +215,7 @@ public final class SimBattle implements BattleBots.Battle {
     var fighter = fighter(id);
     finish(fighter);
     fighter.live(new Vec3(at.x(), at.y(), at.z()));
+    work.begin(fighter);
     loop.bumpEpoch(fighter.profile.id());
   }
 
@@ -292,6 +303,11 @@ public final class SimBattle implements BattleBots.Battle {
     return hash.value();
   }
 
+  /** What {@code id} can dig and build now, as the server's battles say it; empty once dead. */
+  public Optional<BlockWork> work(CombatantId id) {
+    return work.of(id);
+  }
+
   /** What the ground is made of now, as the server's battles give it to their bots. */
   public Supplier<BlockView> blocks() {
     return blocks::now;
@@ -301,6 +317,7 @@ public final class SimBattle implements BattleBots.Battle {
   public void tick() {
     tick++;
     blocks.publish();
+    work.look(fighters.values(), tick);
     var snapshot = snapshot();
     // The server reads the newest plans the moment it has asked for the next, so it follows those
     // of the tick before.
@@ -372,6 +389,7 @@ public final class SimBattle implements BattleBots.Battle {
     travel(bot, goal(bot, frame.board()));
     watchFrozen(bot, input);
     act(bot, step.commands());
+    work.act(bot, step.commands());
   }
 
   private Optional<Vec3> goal(SimFighter bot, DecisionBoard board) {
@@ -425,16 +443,11 @@ public final class SimBattle implements BattleBots.Battle {
       if (command instanceof BodyCommand.MoveToward movement) {
         steered = mover.move(bot, movement, tick);
       } else if (command instanceof BodyCommand.Jump && !steered) {
-        bot.reflex = bot.reflex.withActiveJump(bot.reflex.activeJump().filter(this::launched));
+        bot.balk(tick);
       } else {
         act(bot, command);
       }
     }
-  }
-
-  /** Whether a jump is really under way, rather than one this tick was to begin. */
-  private boolean launched(ActiveJump jump) {
-    return jump.stage() != ActiveJump.Stage.AIRBORNE || jump.launchTick() != tick;
   }
 
   private void act(SimFighter bot, BodyCommand command) {
@@ -450,9 +463,11 @@ public final class SimBattle implements BattleBots.Battle {
       case BodyCommand.StartUse _ -> combat.raise(bot, tick);
       case BodyCommand.ReleaseUse _ -> combat.loose(bot, tick);
       case BodyCommand.CancelUse _ -> combat.lower(bot);
-      // Looks and steps are taken above; the rest the server's battles refuse.
+      // Looks, steps and work are seen to elsewhere; the rest the server's battles refuse.
       case BodyCommand.Look _,
           BodyCommand.MoveToward _,
+          BodyCommand.Break _,
+          BodyCommand.Place _,
           BodyCommand.Swing _,
           BodyCommand.Consume _,
           BodyCommand.ClickBomb _,

@@ -23,10 +23,14 @@ import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
 import com.shepherdjerred.thestorm.sndbots.domain.director.Rating;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
+import com.shepherdjerred.thestorm.sndbots.domain.live.BlockWork;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.map.UnknownBlockStateException;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Personality;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.PersonalityCatalog;
+import com.shepherdjerred.thestorm.sndbots.domain.work.Craft;
+import com.shepherdjerred.thestorm.sndbots.domain.work.Crew;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Kit;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -83,6 +87,7 @@ final class BattleRuntime implements BattleBots.Battle {
   private final Governor governor;
   private final BattleBeasts beasts;
   private final LiveWorldFeed feed;
+  private final BattleWork work;
 
   /** Why the ground can no longer be read, once it cannot. */
   private @Nullable UnknownBlockStateException lost;
@@ -154,6 +159,10 @@ final class BattleRuntime implements BattleBots.Battle {
             world,
             survey.terrain().blocks(),
             chunks);
+    work =
+        new BattleWork(
+            new BattleWork.Parts(world, feed.makeup(), parts.bodies(), new VanillaMasonry()));
+    driver.work(work);
   }
 
   @Override
@@ -208,6 +217,29 @@ final class BattleRuntime implements BattleBots.Battle {
     parts.bodies().entity(id).ifPresent(BattleRuntime::refresh);
     loop.bumpEpoch(profile.id());
     bot.newLife(Facing.SOUTH);
+    work.begin(id, new Craft.Self(profile.id(), sideOf(id)));
+  }
+
+  private String sideOf(UUID id) {
+    return Optional.ofNullable(members.get(id)).orElseThrow().side();
+  }
+
+  /** What the body of {@code id} can dig and build now, if it is alive. Any thread may ask. */
+  Optional<BlockWork> work(CombatantId id) {
+    return work.of(id);
+  }
+
+  /** Everybody alive, and where. */
+  private List<Crew.Member> crew() {
+    return members.entrySet().stream()
+        .flatMap(entry ->
+            fighting(entry.getKey()).stream()
+                .map(body ->
+                    new Crew.Member(
+                        session.ids().combatant(entry.getKey()),
+                        entry.getValue().side(),
+                        SnapshotCapture.vec(Places.at(body)))))
+        .toList();
   }
 
   private BotBody bot(UUID id) {
@@ -309,6 +341,7 @@ final class BattleRuntime implements BattleBots.Battle {
       lost = unknown;
       return;
     }
+    work.look(crew());
     driver.tick(bots, state());
     var elapsed = System.nanoTime() - started;
     sections.record(elapsed);
@@ -364,6 +397,7 @@ final class BattleRuntime implements BattleBots.Battle {
     if (closed) return;
     closed = true;
     feed.close();
+    work.close();
     clock.cancel();
     loop.close();
     HandlerList.unregisterAll(stimuli);

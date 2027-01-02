@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.sndbots.domain.geom;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
@@ -42,6 +43,24 @@ public final class Standing {
       }
     }
     return false;
+  }
+
+  /**
+   * The cells whose blocks a body at {@code feet} may be standing on. For one at half a block's
+   * height that is a slab or, a cell lower, a fence.
+   */
+  public static List<BlockPos> under(Vec3 feet) {
+    var low = BlockPos.of(feet.plus(-HALF_WIDTH, -REACH, -HALF_WIDTH));
+    var high = BlockPos.of(feet.plus(HALF_WIDTH, -REACH, HALF_WIDTH));
+    var halfway = feet.y() - Math.floor(feet.y());
+    var bottom = halfway > REACH && halfway < 1 - REACH ? low.y() - 1 : low.y();
+    var cells = new ArrayList<BlockPos>();
+    for (var x = low.x(); x <= high.x(); x++) {
+      for (var z = low.z(); z <= high.z(); z++) {
+        for (var y = bottom; y <= low.y(); y++) cells.add(new BlockPos(x, y, z));
+      }
+    }
+    return List.copyOf(cells);
   }
 
   private static boolean holds(AABB box, Vec3 feet) {
