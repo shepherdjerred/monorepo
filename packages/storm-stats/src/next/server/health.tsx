@@ -17,7 +17,7 @@ import {
   formatCount,
   formatDecimal,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { formatMoonPhase } from "@shepherdjerred/storm-stats/web/format-minecraft.ts";
 import { useServerAddress } from "./address.ts";
 import { Connections } from "./health-connections.tsx";
