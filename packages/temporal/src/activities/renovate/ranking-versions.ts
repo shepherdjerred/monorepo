@@ -8,7 +8,7 @@ const DependencyTypeSchema = z.enum([
 ]);
 const DependencySpecsSchema = z.record(z.string(), z.string());
 const BunLockSchema = z.object({
-  lockfileVersion: z.union([z.literal(1), z.literal(2)]),
+  lockfileVersion: z.literal([1, 2, 3]),
   workspaces: z.record(
     z.string(),
     z.object({

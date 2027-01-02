@@ -143,6 +143,23 @@ describe("projectInstallInputs", () => {
     ).toThrow("packages/lib/package.json script test must be a string");
   });
 
+  test("retains version-qualified overrides for packages in the closure", () => {
+    const projection = projectInstallInputs({
+      rootManifest: ROOT_MANIFEST.replace('"deep":', '"deep@^1.0.0":'),
+      lockfile: LOCKFILE.replace(
+        '"deep": "1.0.0",',
+        '"deep@^1.0.0": { ".": "1.0.0" },',
+      ),
+      workspaceManifests: new Map(APP.map((dir) => [dir, "{}"])),
+    });
+    expect(lockObject(projection.lockfile)["overrides"]).toEqual({
+      "deep@^1.0.0": { ".": "1.0.0" },
+    });
+    expect(lockObject(projection.manifest)["overrides"]).toEqual({
+      "deep@^1.0.0": "1.0.0",
+    });
+  });
+
   test("keeps only the closure's workspaces, packages, overrides and patches", () => {
     const projection = project();
     const lock = lockObject(projection.lockfile);
