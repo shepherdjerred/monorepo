@@ -24,14 +24,8 @@ import { z } from "zod";
 export const agentScope = "support:agent";
 export const hubScope = "support:counts";
 
-export type GitHubAdapterPurpose = "ingest" | "delivery";
-
-export function adapterScope(
-  input: AdapterScope,
-  purpose?: GitHubAdapterPurpose,
-): string {
-  const scope = `support:adapter:${input.product}:${input.environment}:${input.channel}`;
-  return purpose === undefined ? scope : `${scope}:${purpose}`;
+export function adapterScope(input: AdapterScope): string {
+  return `support:adapter:${input.product}:${input.environment}:${input.channel}`;
 }
 
 export function scoutAttachmentWorkerScope(environment: Environment): string {
@@ -133,12 +127,11 @@ export function requireOperator(actor: Principal): void {
 export function requireAdapter(
   identity: ConsoleIdentity,
   scope: AdapterScope,
-  purpose?: GitHubAdapterPurpose,
 ): void {
   if (
     scope.product === "tsmc" ||
     identity.kind !== "machine" ||
-    !identity.scopes.includes(adapterScope(scope, purpose))
+    !identity.scopes.includes(adapterScope(scope))
   ) {
     throw new TRPCError({
       code: "FORBIDDEN",
@@ -225,11 +218,7 @@ export function requireDeliveryAdapter(
   input: AdapterScope,
 ): void {
   if (input.channel !== "scout-discord" && input.channel !== "scout-web") {
-    requireAdapter(
-      identity,
-      input,
-      input.channel === "github-issue" ? "delivery" : undefined,
-    );
+    requireAdapter(identity, input);
     return;
   }
   if (

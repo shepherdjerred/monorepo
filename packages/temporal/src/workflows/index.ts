@@ -90,7 +90,6 @@ export { runTrackerAttachmentCleanup } from "./maintenance/tracker-attachments.t
 export { runFeedsRefreshWorkflow } from "./homelab/feeds-refresh.ts";
 export { runOrangeRankSnapshotWorkflow } from "./homelab/orange-rank-snapshot.ts";
 export { runFlagInventorySync } from "./flag-inventory-sync.ts";
-export { dispatchSupportGitHubReply } from "./support/github-delivery.ts";
 export { runSupportModeration } from "./support/moderation.ts";
 
 // Home Assistant workflows

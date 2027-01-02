@@ -50,7 +50,6 @@ import {
 
 export type CreateTemporalWorkerDeploymentProps = {
   serverServiceName: string;
-  supportGitHubActive: boolean;
 };
 
 export function createTemporalWorkerDeployment(

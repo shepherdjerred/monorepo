@@ -2,12 +2,7 @@ import { defineConfig } from "@shepherdjerred/config";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { z } from "zod";
-import {
-  adapterScope,
-  agentScope,
-  hubScope,
-  type GitHubAdapterPurpose,
-} from "./access.ts";
+import { adapterScope, agentScope, hubScope } from "./access.ts";
 import {
   TsmcCredentialGrantSchema,
   tsmcHistoryScope,
@@ -59,8 +54,6 @@ export const BootstrapSchema = z.object({
     emptyStringToUndefined,
     z.string().optional(),
   ),
-  SUPPORT_GITHUB_INGEST_TOKEN: z.string().min(32).optional(),
-  SUPPORT_GITHUB_DELIVERY_TOKEN: z.string().min(32).optional(),
   ...ScoutCredentialSchema.shape,
   [tsmcProdSurvival.credentialEnv.intake]: optionalToken,
   [tsmcProdSurvival.credentialEnv.import]: optionalToken,
@@ -75,14 +68,6 @@ export function loadBootstrap(
   return BootstrapSchema.parse(env);
 }
 
-const adapterGrant = AdapterScopeSchema.refine(
-  ({ channel }) => channel !== "github-issue",
-  {
-    message: "GitHub uses dedicated ingress and delivery credentials",
-    path: ["channel"],
-  },
-);
-
 const adapterCredentials = z.array(
   z
     .object({
@@ -92,7 +77,7 @@ const adapterCredentials = z.array(
         .array(
           z.union([
             TsmcCredentialGrantSchema,
-            adapterGrant.refine(({ product }) => product !== "tsmc"),
+            AdapterScopeSchema.refine(({ product }) => product !== "tsmc"),
           ]),
         )
         .min(1),
@@ -104,30 +89,6 @@ const adapterCredentials = z.array(
       "A TSMC credential grants exactly one operation, environment and server",
     ),
 );
-
-function gitHubCredential(
-  purpose: GitHubAdapterPurpose,
-  token: string | undefined,
-) {
-  return token === undefined
-    ? []
-    : [
-        {
-          id: `support-github-${purpose}`,
-          token,
-          scopes: [
-            adapterScope(
-              {
-                product: "scout",
-                environment: "prod",
-                channel: "github-issue",
-              },
-              purpose,
-            ),
-          ],
-        },
-      ];
-}
 
 export function machineCredentials(config: Bootstrap) {
   const configured = config.SUPPORT_ADAPTER_CREDENTIALS;
@@ -202,8 +163,6 @@ export function machineCredentials(config: Bootstrap) {
             scopes: [hubScope],
           },
         ]),
-    ...gitHubCredential("ingest", config.SUPPORT_GITHUB_INGEST_TOKEN),
-    ...gitHubCredential("delivery", config.SUPPORT_GITHUB_DELIVERY_TOKEN),
     ...(config.SUPPORT_MODERATION_WORKER_TOKEN === undefined
       ? []
       : [

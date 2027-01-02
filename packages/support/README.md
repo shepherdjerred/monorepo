@@ -41,21 +41,11 @@ Case links use `/?case=SUP-N`. Hub reads only operator-authorized queue counts a
 
 The operator login comes from the verified Tailscale ingress proxy. Browser writes also check the origin. Agent grants expose case metadata and hide requester names, message bodies, private notes and diagnostics. Native agent headers record attribution. The agent credential grants no operator role.
 
-Product adapters use credentials scoped to a product, environment and channel. They submit authenticated requester IDs and source event IDs. Matching replays return the stored receipt. On the GitHub channel, the signed webhook bridge forwards labeled public Scout issues opened by external users. Support can queue a human-approved comment for the original issue. GitHub issue creation is outside its API.
+Product adapters use credentials scoped to a product, environment and channel. They submit authenticated requester IDs and source event IDs. Matching replays return the stored receipt. Scout accepts feedback through web and Discord.
 
-Product web replies appear in requester history. Discord and GitHub use the approved delivery queue. A claim that loses contact settles as unknown when it expires. Delivery workers should reconcile a possible send before trying another. A new inbound message invalidates a pending draft and unsent delivery.
+Product web replies appear in requester history. Scout Discord uses the approved delivery queue. A claim that loses contact settles as unknown when it expires. Delivery workers should reconcile a possible send before trying another. A new inbound message invalidates a pending draft and unsent delivery.
 
 The dedicated Better Skill Capped host accepts anonymous reports and returns a case receipt. Cloudflare routes it to a separate form-only listener and rate limits the submission path. For local development, set `SUPPORT_BSK_PUBLIC_ORIGIN` to the form origin and use `SUPPORT_BSK_PORT` if you need to override its default port (7491).
-
-### Scout on GitHub
-
-The signed repository webhook accepts `issues` and `issue_comment` for public issues in `shepherdjerred/monorepo` with the exact `scout-support` label. Issue authors and comment authors must be external human users. The bridge uses `SUPPORT_GITHUB_INGEST_TOKEN` to submit events only. The dedicated Temporal Activity worker uses `SUPPORT_GITHUB_DELIVERY_TOKEN` to claim and settle approved public comments.
-
-The `support-github-replies` Schedule dispatches on the isolated `support-github` queue. The worker checks the repository visibility, current label and original reporter again before posting the approved text. It records a GitHub comment URL on success. Review the original issue for a matching comment before manually recovering an unknown attempt.
-
-Provision `support-github-ingest` and `support-github-delivery` in the homelab vault with distinct `password` fields. The `support-github-app` item supplies `app-id`, `installation-id` and `private-key` for a dedicated GitHub App installed on the monorepo with Issues write permission. The chart's `SUPPORT_GITHUB_ACTIVE` switch projects only the field each workload needs. The Worker and Schedule need a verified connection to Support before unpausing delivery.
-
-Once the gateway and Support answer the signed ingress check, subscribe the existing repository webhook to `issues` and `issue_comment` alongside `pull_request` and `push`. Send an event-list-only update. The OpenTofu import freezes webhook attributes because its provider can resend GitHub's masked secret when updating a subscription. Use GitHub's delivery history to inspect and redeliver failed deliveries.
 
 ## Local setup
 

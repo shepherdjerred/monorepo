@@ -353,20 +353,6 @@ export const SCOUT_SCHEDULES: ScheduleDefinition[] = [
   },
   {
     namespace: "prod",
-    id: "support-github-replies",
-    workflowType: "dispatchSupportGitHubReply",
-    args: [],
-    timing: { kind: "interval", every: "1 minute" },
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    overlap: ScheduleOverlapPolicy.SKIP,
-    catchupWindow: CATCHUP_LIVE,
-    workflowExecutionTimeout: "2 minutes",
-    initialPauseNote:
-      "Awaiting the dedicated GitHub reply worker and scoped credentials",
-    memo: "Deliver a human-approved Scout Support reply to its original public GitHub issue",
-  },
-  {
-    namespace: "prod",
     id: "scout-tip-weekly-refresh",
     workflowType: "runScoutTipRefresh",
     args: [TIP_REFRESH_POLICY],

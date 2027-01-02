@@ -311,10 +311,7 @@ export class CaseWrites {
                 conversationId: row.conversationId,
                 requesterId: row.requesterId,
                 state:
-                  row.channel === "scout-discord" ||
-                  row.channel === "github-issue"
-                    ? "pending"
-                    : "delivered",
+                  row.channel === "scout-discord" ? "pending" : "delivered",
               },
             },
           },

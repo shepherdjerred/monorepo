@@ -24,7 +24,6 @@ export const ChannelSchema = z.enum([
   "manual",
   "scout-discord",
   "scout-web",
-  "github-issue",
   "media",
   "streambot-web",
   "minecraft",
@@ -88,7 +87,7 @@ function validProductContext(input: { product: Product; context: unknown }) {
 const contextError = { message: "Invalid product context", path: ["context"] };
 
 const externalChannels = {
-  scout: ["scout-discord", "scout-web", "github-issue"],
+  scout: ["scout-discord", "scout-web"],
   media: ["media"],
   streambot: ["streambot-web"],
   tsmc: ["minecraft"],
@@ -320,7 +319,7 @@ export type CaseDetail = CaseSummary & {
   moderation?: { title: SupportContentState; requester: SupportContentState };
   context: Record<string, string>;
   contextModeration?: Record<string, SupportContentState>;
-  destination: { label: string; public: boolean } | null;
+  destination: { label: string } | null;
   messages: {
     id: string;
     kind: "inbound" | "note" | "reply";

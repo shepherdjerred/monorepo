@@ -47,11 +47,10 @@ function synthesize(
 /** The `temporal` and `temporal-workers` application charts: server, workers, migration Job, policies. */
 export function synthesizeTemporalResources(
   outdir: string,
-  supportGitHubActive?: boolean,
 ): TemporalResource[] {
   return synthesize(outdir, (app) => {
     createTemporalChart(app);
-    createTemporalWorkersChart(app, supportGitHubActive);
+    createTemporalWorkersChart(app);
   });
 }
 
