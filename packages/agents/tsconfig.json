@@ -8,6 +8,7 @@
   },
   "include": [
     "src",
+    "test",
     "architecture.config.ts",
     "eslint.config.ts",
     "prisma.config.ts"

@@ -10,6 +10,7 @@
   },
   "imports": {
     "#generated/*": "./generated/*",
+    "#test/*": "./test/*",
     "#architecture": "./architecture.config.ts",
     "#*": "./src/*"
   },
@@ -20,7 +21,7 @@
     "dev:client": "vite",
     "start": "bun src/index.ts",
     "migrate:deploy": "prisma migrate deploy",
-    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/shared src/domain src/infrastructure/memory/in-memory-repository.test.ts src/infrastructure/memory/in-memory-storm.test.ts src/infrastructure/prisma/prisma-analytics.test.ts src/infrastructure/prisma/prisma-retention.test.ts src/server src/client src/architecture-boundaries.test.ts --testTimeout 30000 --hookTimeout 30000",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/shared src/domain src/infrastructure/analytics-repository.memory.contract.test.ts src/infrastructure/memory/in-memory-repository.test.ts src/infrastructure/memory/in-memory-storm.test.ts src/infrastructure/prisma/prisma-analytics.test.ts src/infrastructure/prisma/prisma-retention.test.ts src/server src/client src/architecture-boundaries.test.ts --testTimeout 30000 --hookTimeout 30000",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bunx --no-install @typescript/native --noEmit",

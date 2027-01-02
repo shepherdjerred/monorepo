@@ -7,6 +7,7 @@
       "args": [
         "src/shared",
         "src/domain",
+        "src/infrastructure/analytics-repository.memory.contract.test.ts",
         "src/infrastructure/memory/in-memory-repository.test.ts",
         "src/infrastructure/memory/in-memory-storm.test.ts",
         "src/infrastructure/prisma/prisma-analytics.test.ts",
@@ -26,6 +27,7 @@
       "tier": "extended",
       "args": [
         "src/infrastructure/postgres.integration.test.ts",
+        "src/infrastructure/analytics-repository.postgres.contract.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",

@@ -10,6 +10,8 @@
         "src/client",
         "src/server/startup.test.ts",
         "src/server/app.test.ts",
+        "--exclude",
+        "**/*.integration.test.ts",
         "--testTimeout",
         "30000",
         "--hookTimeout",
@@ -22,6 +24,7 @@
       "tier": "extended",
       "args": [
         "src/server/postgres.integration.test.ts",
+        "src/infrastructure/manual-link-repository.postgres.contract.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",
