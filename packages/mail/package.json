@@ -9,7 +9,8 @@
     "./*": "./src/*"
   },
   "imports": {
-    "#generated/*": "./generated/*"
+    "#generated/*": "./generated/*",
+    "#test/*": "./test/*"
   },
   "scripts": {
     "build": "vite build",

@@ -30,6 +30,8 @@
       "tier": "extended",
       "args": [
         "integration/postgres.integration.test.ts",
+        "integration/ops-repository.postgres.contract.integration.test.ts",
+        "integration/report-repository.postgres.contract.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",
