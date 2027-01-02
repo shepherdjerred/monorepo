@@ -17,7 +17,7 @@ import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import {
   formatCalendarDayLabel,
   formatCount,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useServerAddress, useServerReport, type Changes } from "./address.ts";
 import { downloadCsv } from "./csv.ts";
 import { CLEARED, Filters } from "./filters.tsx";

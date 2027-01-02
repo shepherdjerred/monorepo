@@ -16,7 +16,7 @@ import {
   formatCount,
   formatInt,
   formatPlatform,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useServerAddress } from "./address.ts";
 import { downloadCsv } from "./csv.ts";
 import { useNarrow } from "./narrow.ts";

@@ -1,7 +1,7 @@
 /** Reading a join week's return numbers. */
 import type { RetentionCohortRow } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import type { ReturnRate } from "@shepherdjerred/storm-stats/shared/explore.ts";
-import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { percentText } from "./numbers.ts";
 
 export const RETURN_WEEKS = [1, 2, 4] as const;

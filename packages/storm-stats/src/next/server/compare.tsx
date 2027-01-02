@@ -12,7 +12,7 @@ import {
   formatCalendarDayLabel,
   formatCount,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useServerAddress, useServerReport } from "./address.ts";
 import { downloadCsv } from "./csv.ts";
 import { CLEARED, Filters } from "./filters.tsx";
