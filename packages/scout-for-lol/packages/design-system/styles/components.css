@@ -581,8 +581,8 @@ button.scout-control > span:first-child {
 
 .scout-checkbox {
   display: inline-grid;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
   place-items: center;
   border-radius: var(--scout-radius-small);
 }
@@ -594,7 +594,7 @@ button.scout-control > span:first-child {
 .scout-switch {
   position: relative;
   width: 2.6rem;
-  height: 1.45rem;
+  height: 1.5rem;
   border-radius: 999px;
 }
 
