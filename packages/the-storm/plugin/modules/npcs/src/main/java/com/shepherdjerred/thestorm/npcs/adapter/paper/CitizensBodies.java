@@ -7,7 +7,6 @@ import com.shepherdjerred.thestorm.npcs.domain.movement.Observation.Travel;
 import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
-import com.shepherdjerred.thestorm.npcs.domain.npc.Skin;
 import com.shepherdjerred.thestorm.npcs.domain.reconcile.Reconciler.Spawned;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,14 +22,11 @@ import net.citizensnpcs.api.event.DespawnReason;
 import net.citizensnpcs.api.event.NPCDespawnEvent;
 import net.citizensnpcs.api.event.NPCSpawnEvent;
 import net.citizensnpcs.api.event.NPCTeleportEvent;
-import net.citizensnpcs.api.event.SpawnReason;
 import net.citizensnpcs.api.npc.NPC;
 import net.citizensnpcs.api.npc.NPCRegistry;
 import net.citizensnpcs.api.trait.trait.MobType;
-import net.citizensnpcs.npc.skin.SkinnableEntity.PlayerSkinModelType;
 import net.citizensnpcs.trait.HorseModifiers;
 import net.citizensnpcs.trait.MountTrait;
-import net.citizensnpcs.trait.SkinTrait;
 import net.citizensnpcs.trait.SleepTrait;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -38,7 +34,6 @@ import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -113,7 +108,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
     if (mountOwner != null && spawnedBody != null) {
       tagMount(spawnedBody, mountOwner);
     }
-    if (event.getReason() == SpawnReason.CHUNK_LOAD && npc.data().has(OWNER)) {
+    if (CitizensSkins.recreates(event.getReason()) && npc.data().has(OWNER)) {
       rebindAfterSpawn(npc);
     }
   }
@@ -259,24 +254,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
         .range((float) config.navigator().followRange())
         .distanceMargin(FOOT_DISTANCE_MARGIN)
         .stationaryTicks(config.movement().stuckTicks());
-    applySkin(npc, definition.skin());
-  }
-
-  private static void applySkin(NPC npc, Skin skin) {
-    var trait = npc.getOrAddTrait(SkinTrait.class);
-    trait.setFetchDefaultSkin(false);
-    trait.setShouldUpdateSkins(false);
-    switch (skin) {
-      case Skin.Signed(var id, var value, var signature) ->
-          trait.setSkinPersistent(id, signature, value);
-      case Skin.Vanilla(var model, var name) ->
-          trait.setSkinPatch(
-              PlayerSkinModelType.valueOf(model.name()),
-              NamespacedKey.minecraft("entity/player/" + model.id() + "/" + name),
-              null,
-              null);
-      case Skin.Default() -> trait.clearTexture();
-    }
+    CitizensSkins.apply(npc, definition.skin());
   }
 
   @Override
