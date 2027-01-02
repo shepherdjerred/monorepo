@@ -8,6 +8,7 @@ import static org.jooq.impl.DSL.sum;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
+import com.shepherdjerred.thestorm.economy.domain.FlowReason;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -152,7 +153,7 @@ public final class JooqEconomyStatsRead implements EconomyStatsRead {
     var buckets = new TreeMap<FlowKey, FlowTotals>();
     for (var row : rows) {
       var day = Instant.ofEpochMilli(row.value1()).atZone(ZoneOffset.UTC).toLocalDate().toString();
-      var key = new FlowKey(day, row.value5());
+      var key = new FlowKey(day, FlowReason.of(row.value5()).label());
       var totals = buckets.computeIfAbsent(key, ignored -> new FlowTotals());
       if (AccountKey.SERVER.equals(row.value2())) {
         totals.inflows += row.value4();

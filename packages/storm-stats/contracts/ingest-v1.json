@@ -929,6 +929,24 @@
     "activeChestShops",
     "dailyFlows"
   ],
+  "maxEconomyFlows": 500,
+  "economyFlowReasons": [
+    "starting-balance",
+    "skill milestone:",
+    "admin",
+    "quest:",
+    "seasonal event",
+    "shop:",
+    "arena:",
+    "snd:",
+    "track:",
+    "teleport:",
+    "plot:",
+    "town:",
+    "lock:",
+    "economy:crystal-rebalance",
+    "other"
+  ],
   "economyFlowFields": ["day", "reason", "inflows", "outflows", "net"],
   "domainSnapshotsFields": [
     "capturedAt",

@@ -43,7 +43,7 @@ public final class StatsSampler {
   private static final int MAX_TOWN_PAGES = 20;
   private static final int MAX_TOWN_SUMMARIES = 200;
   private static final int MAX_ONLINE_SUMMARY = 256;
-  private static final int ECONOMY_FLOW_WINDOW_DAYS = 30;
+  public static final int ECONOMY_FLOW_WINDOW_DAYS = 30;
 
   private final Server server;
   private final StatsService service;

@@ -9,6 +9,7 @@ import type {
 import type { IngestEvent } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { wasReset } from "@shepherdjerred/storm-stats/server/details/player-reset.ts";
 import { ensurePlayerRow } from "./sessions.ts";
+import { storeDailyFlows } from "./daily-flows.ts";
 
 export function applyRwfMatchCompleted(
   db: Database,
@@ -131,27 +132,11 @@ export function applyAdvancementUnlocked(
 
 export function applyServerEconomySummary(
   db: Database,
+  capturedAt: string,
   economy: EconomySummarySnapshot,
   shouldReplaceState: boolean,
 ): void {
-  const upsertFlow = db.query(
-    `INSERT INTO economy_daily_flows (
-      day, reason, inflows, outflows, net
-    ) VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(day, reason) DO UPDATE SET
-      inflows = excluded.inflows, outflows = excluded.outflows, net = excluded.net
-    WHERE ?`,
-  );
-  for (const flow of economy.dailyFlows) {
-    upsertFlow.run(
-      flow.day,
-      flow.reason,
-      flow.inflows,
-      flow.outflows,
-      flow.net,
-      shouldReplaceState ? 1 : 0,
-    );
-  }
+  storeDailyFlows(db, capturedAt, economy.dailyFlows, shouldReplaceState);
 
   if (shouldReplaceState) {
     db.query("UPDATE server_state SET economy_json = ? WHERE id = 1").run(
