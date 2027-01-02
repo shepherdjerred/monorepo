@@ -18,7 +18,10 @@ function loadPlotOwners(db: Database): TownsResponse["plotOwners"] {
     )
     .all();
   const owners = rows.toSorted(
-    (a, b) => b.plots - a.plots || a.name.localeCompare(b.name),
+    (a, b) =>
+      b.plots - a.plots ||
+      a.name.localeCompare(b.name) ||
+      a.uuid.localeCompare(b.uuid),
   );
   const skinHashOf = loadSkinHashLookup(db);
   return topPlayers(db, owners, owners.length).map(({ uuid, name, plots }) => ({
