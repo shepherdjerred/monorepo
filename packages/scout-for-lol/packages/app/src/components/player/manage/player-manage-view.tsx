@@ -13,7 +13,7 @@ import {
 } from "#src/components/player/manage/player-side.tsx";
 import type { PlayerManageProps } from "#src/components/player/manage/player-types.ts";
 import { PlayerSubscriptionsManager } from "#src/components/player/player-subscriptions-manager.tsx";
-import { useLadderServers } from "#src/hooks/use-ladder-servers.ts";
+import { useLadderServers } from "#src/hooks/servers/use-ladder-servers.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { plural } from "#src/lib/server/manage.ts";

@@ -8,7 +8,7 @@ import {
   FriendlyPageLoading,
 } from "#src/components/friendly-page.tsx";
 import { AddPlayerForm } from "#src/components/manage-server/add-player-form.tsx";
-import { useGuildSubscriptions } from "#src/hooks/use-guild-subscriptions.ts";
+import { useGuildSubscriptions } from "#src/hooks/servers/use-guild-subscriptions.ts";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";

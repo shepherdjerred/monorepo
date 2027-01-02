@@ -13,7 +13,7 @@ import { trackOutboundClick } from "#src/lib/analytics.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { plural } from "#src/lib/server/manage.ts";
-import { useLadderServers } from "#src/hooks/use-ladder-servers.ts";
+import { useLadderServers } from "#src/hooks/servers/use-ladder-servers.ts";
 
 const INSTALL_URL = "/api/discord/install?surface=manage_servers";
 
