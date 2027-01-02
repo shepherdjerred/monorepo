@@ -143,7 +143,7 @@ public final class NetherReturns implements Listener {
   }
 
   private boolean admits(@Nullable Player traveller, String world) {
-    return traveller == null || entry.refusal(traveller.getName(), world).isEmpty();
+    return traveller == null || entry.refusal(traveller, world).isEmpty();
   }
 
   private String returnWorld(Player player) {

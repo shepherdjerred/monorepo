@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.core.world.WorldEntry;
 import com.shepherdjerred.thestorm.skylands.app.AccessList;
+import com.shepherdjerred.thestorm.skylands.app.NoKills;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsAccess;
 import java.util.List;
 import java.util.Optional;
@@ -20,7 +21,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 final class WorldEntryListenerTest {
-  private final AccessList access = new AccessList();
+  private final AccessList access = new AccessList(NoKills.loaded());
   private final WorldEntry entry = new WorldEntry();
   private final SealedWorlds sealed = new SealedWorlds();
   private final WorldEntryListener listener =

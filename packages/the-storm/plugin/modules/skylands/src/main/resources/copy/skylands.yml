@@ -2,6 +2,11 @@
 label: "Skylands"
 
 entry:
+  # Once Skylands is open, until a player has helped defeat both bosses.
+  needs_both: "To enter Skylands, first help defeat the Wither and the Ender Dragon."
+  needs_wither: "To enter Skylands, first help defeat the Wither. You have already defeated the Ender Dragon."
+  needs_dragon: "To enter Skylands, first help defeat the Ender Dragon. You have already defeated the Wither."
+  checking: "The server is still starting. Please try Skylands again in a moment."
   rebuilding: "Skylands is being rebuilt. It will open again soon."
   closed: "Skylands is closed while a fault is being fixed. Please try again later."
 

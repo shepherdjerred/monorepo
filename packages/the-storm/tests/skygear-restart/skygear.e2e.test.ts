@@ -2,6 +2,7 @@ import { Vec3 } from "vec3";
 import { expect } from "vitest";
 import { test } from "#e2e/fixtures.ts";
 import { disconnectBot, faceSeen, waitUntil } from "#e2e/harness/bot.ts";
+import { admit } from "#e2e/harness/skylands/entry.ts";
 import {
   buyHook,
   carried,
@@ -29,9 +30,11 @@ import { press, watchDialogs } from "./dialog.ts";
 
 test("natural glass gives Skyglass, and glass a player placed does not", async ({
   bot,
+  brain,
   rcon,
 }) => {
   const player = bot.username;
+  await admit(brain.port, bot);
   await rcon.command(`minecraft:gamemode survival ${player}`);
   await standInSkylands(rcon, bot);
   await rcon.command(`minecraft:clear ${player}`);
@@ -97,9 +100,11 @@ const WORN = /(?<worn>\d+)$/u;
 
 test("Skylands shortens rockets, rests them for five seconds and wears elytra faster", async ({
   bot,
+  brain,
   rcon,
 }) => {
   const player = bot.username;
+  await admit(brain.port, bot);
   await rcon.command(`minecraft:gamemode survival ${player}`);
   await standInSkylands(rcon, bot);
   const rockets = () =>
@@ -259,11 +264,13 @@ test("the Skywright at the World Gate talks and trades", async ({
 // Last, because a restart moves the server to other ports.
 test("Skylands items: trade, hook, charm, and bridges across a restart", async ({
   bot,
+  brain,
   rcon,
   server,
   onTestFinished,
 }) => {
   const player = bot.username;
+  await admit(brain.port, bot);
   feelVelocity(bot);
   await rcon.command("forceload add 896 896 924 904");
   await rcon.command(`fill 898 ${String(y)} 897 904 ${String(y)} 903 stone`);

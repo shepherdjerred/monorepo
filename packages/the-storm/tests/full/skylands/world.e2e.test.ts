@@ -4,6 +4,7 @@ import { expect } from "vitest";
 import { test } from "#e2e/fixtures.ts";
 import { waitForMessage, waitUntil } from "#e2e/harness/bot.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
+import { admit, arrives } from "#e2e/harness/skylands/entry.ts";
 
 const inside = "execute in minecraft:skylands";
 /** Where the isles-v1 world puts arriving players: on the edge of Windrest Skyport. */
@@ -86,6 +87,7 @@ function ground(bot: Bot, at: Vec3) {
 }
 
 test("Skylands names its places and protects them, and leaves the wilds alone", async ({
+  brain,
   rcon,
   bot,
 }) => {
@@ -96,6 +98,10 @@ test("Skylands names its places and protects them, and leaves the wilds alone", 
   try {
     await rcon.command(`give ${bot.username} minecraft:netherite_pickaxe`);
     await load(rcon, arrival);
+    await load(rcon, wild);
+    await buildPlatform(rcon, wild);
+    await admit(brain.port, bot);
+    await arrives(rcon, bot.username);
     await goTo(rcon, bot, arrival);
     await waitUntil(
       "the skyport is named",
@@ -123,8 +129,6 @@ test("Skylands names its places and protects them, and leaves the wilds alone", 
       /Thunderhead Spire is protected; you can't/u,
     );
 
-    await load(rcon, wild);
-    await buildPlatform(rcon, wild);
     await goTo(rcon, bot, wild);
     await bot.dig(ground(bot, wild), true);
     await waitUntil("the wild block is gone", () =>

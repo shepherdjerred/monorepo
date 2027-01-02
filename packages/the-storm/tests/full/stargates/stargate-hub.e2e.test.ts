@@ -4,6 +4,7 @@ import type { Bot } from "mineflayer";
 import type { RconClient } from "#e2e/harness/rcon.ts";
 import { test } from "#e2e/fixtures.ts";
 import { waitForMessage, waitUntil } from "#e2e/harness/bot.ts";
+import { admit, arrives } from "#e2e/harness/skylands/entry.ts";
 import { activateStargateControl } from "#e2e/harness/stargates/gates.ts";
 
 async function buildHub(rcon: RconClient): Promise<void> {
@@ -297,7 +298,7 @@ test("world gate requires riders to dismount before entering Creative", async ({
 test(
   "server world gate reaches all four worlds and preserves survival inventory through Creative",
   { timeout: 180_000 },
-  async ({ bot, rcon }) => {
+  async ({ brain, bot, rcon }) => {
     const messages: string[] = [];
     bot.on("messagestr", (message) => {
       messages.push(message);
@@ -310,6 +311,8 @@ test(
         .items()
         .some((item) => item.name === "diamond" && item.count === 1),
     );
+    await admit(brain.port, bot);
+    await arrives(rcon, bot.username);
     for (const [label, dimension] of [
       ["2026", "frontier"],
       ["2015", "overworld"],

@@ -1,4 +1,6 @@
-plugins { id("storm.module-conventions") }
+plugins { id("storm.jooq-conventions") }
+
+dependencies { testImplementation(libs.mockito) }
 
 // SkylandsConfigTest parses the generation identity shared with the image guard.
 tasks.test {

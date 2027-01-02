@@ -352,7 +352,7 @@ final class TravelHub implements Listener {
     return context
         .services()
         .require(WorldEntry.class)
-        .refusal(player.getName(), destination.world())
+        .refusal(player, destination.world())
         .map(refusal -> PlainTextComponentSerializer.plainText().serialize(refusal.message()))
         .orElseThrow();
   }

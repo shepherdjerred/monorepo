@@ -1018,6 +1018,14 @@ the world absent, refuses everybody through `WorldEntry` and declares the world 
 in core's `GeneratedWorlds`. Modules that name the world in their configuration skip it
 then; any other missing world still stops startup.
 
+The Flags value `the-storm-skylands-access` decides who gets in, and is read every ten
+seconds. While `open` is false only the listed players do. Once it is true the list no
+longer matters: everyone needs to have helped defeat the Wither and the Ender Dragon.
+`BossKillListener` credits everyone who hurt the boss or broke one of the dragon's
+crystals, and on joining also whoever already has the kill in the game's own statistics,
+which name only the player who landed the last blow. The credits are stored in
+`skylands_boss_kills` and collected even while `open` is false.
+
 The `layered-v1` format uses `LayeredSkylandsGenerator`. Its
 density expands the Beta 1.7.3 Skylands port from Spottedleaf's OldGenerator
 (MIT, see `NOTICE`) into multiple shelves, with adapted terrain, ores and structures.
