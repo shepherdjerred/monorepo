@@ -15,8 +15,18 @@ export function querySpells(db: Database): SpellsResponse {
   const who = people(db);
   const casters = countedPlayers(
     db
-      .query<{ uuid: string; name: string; casts: number; spells: string }, []>(
+      .query<
+        {
+          uuid: string;
+          name: string;
+          casts: number;
+          known: number;
+          spells: string;
+        },
+        []
+      >(
         `SELECT p.uuid, p.name, g.spell_casts_total AS casts,
+                g.spells_unlocked AS known,
                 g.spell_cast_breakdown_json AS spells
          FROM player_progression AS g
          JOIN players AS p ON p.uuid = g.player_uuid`,
@@ -34,7 +44,15 @@ export function querySpells(db: Database): SpellsResponse {
       .map(([spell, casts]) => ({ spell, casts }))
       .toSorted((a, b) => b.casts - a.casts || a.spell.localeCompare(b.spell)),
     busiest: who
-      .top(casters.toSorted(byCount((row) => row.casts)), CASTERS_LISTED)
+      .top(
+        casters.toSorted(
+          byCount(
+            (row) => row.casts,
+            (row) => row.known,
+          ),
+        ),
+        CASTERS_LISTED,
+      )
       .map((row) => ({ player: who.player(row), casts: row.casts })),
   };
 }

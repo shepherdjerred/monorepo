@@ -29,10 +29,17 @@ export function people(db: Database) {
   };
 }
 
-/** Highest first; a tie goes by name and then id, the same on every read. */
-export function byCount<T extends Named>(value: (row: T) => number) {
+/**
+ * Highest first; a tie goes to the tie-break number, then name and then id. A
+ * ranking with a Leaderboards board takes that board's tie-break.
+ */
+export function byCount<T extends Named>(
+  value: (row: T) => number,
+  tiebreak: (row: T) => number = () => 0,
+) {
   return (a: T, b: T): number =>
     value(b) - value(a) ||
+    tiebreak(b) - tiebreak(a) ||
     a.name.localeCompare(b.name) ||
     a.uuid.localeCompare(b.uuid);
 }

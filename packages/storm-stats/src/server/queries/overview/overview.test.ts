@@ -161,6 +161,7 @@ test("an event that has ended is not shown, and leaders follow the rules", async
           NOW.toISOString(),
           JSON.stringify([
             event("over", "2026-12-30"),
+            { ...event("grace", "2026-12-30"), inGracePeriod: true },
             event("on", "2027-01-01"),
           ]),
           JSON.stringify([

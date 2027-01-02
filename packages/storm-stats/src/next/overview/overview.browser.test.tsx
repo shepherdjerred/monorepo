@@ -132,6 +132,22 @@ test("the carousel moves by its buttons without moving the page", async () => {
   ).toBe(true);
 });
 
+test("a week that can't be read says so beside the highlights", async () => {
+  await openSite("/", {
+    answers: {
+      ...ANSWERS,
+      [OVERVIEW_WEEK_API_PATH]: {
+        status: 500,
+        body: { error: "Sample failure" },
+      },
+    },
+  });
+  await expect.element(region("Highlights")).toBeVisible();
+  await expect
+    .element(page.getByText("Sample failure", { exact: false }))
+    .toBeVisible();
+});
+
 test("without highlights the page keeps its title and weekly numbers", async () => {
   await openSite("/", {
     answers: {

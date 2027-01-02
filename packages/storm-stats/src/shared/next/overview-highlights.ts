@@ -8,8 +8,8 @@ export const HighlightSchema = z.strictObject({
   id: z.string(),
   title: z.string(),
   text: z.string(),
-  /** A page of the redesigned site. */
-  href: z.string().startsWith("/"),
+  /** A page of the redesigned site: never `//host`, which leaves it. */
+  href: z.string().regex(/^\/(?![/\\])/u),
   action: z.string(),
   /** Whose head it shows, if it is about one person. */
   player: OverviewPlayerSchema.nullable(),

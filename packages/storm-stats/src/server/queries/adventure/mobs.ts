@@ -1,7 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { countedPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { sinceStatsStart } from "@shepherdjerred/storm-stats/server/next/rules/since-2026.ts";
-import { parseNumberRecordJson } from "@shepherdjerred/storm-stats/server/schema.ts";
 import {
   DEATH_CAUSES,
   type BossSlayer,
@@ -9,6 +8,7 @@ import {
   type MobsResponse,
 } from "@shepherdjerred/storm-stats/shared/next/adventure.ts";
 import { byCount, people } from "./people.ts";
+import { bossKills } from "@shepherdjerred/storm-stats/server/queries/leaderboards/vanilla.ts";
 
 const PIGLIN = "ZOMBIFIED_PIGLIN";
 const MOBS_LISTED = 14;
@@ -89,16 +89,17 @@ function bossSlayers(db: Database): BossSlayer[] {
     )
     .all()
     .map((row) => {
-      const counts = parseNumberRecordJson(row.bosses);
-      const dragon = counts["ender_dragon"] ?? 0;
-      const wither = counts["wither"] ?? 0;
-      const warden = counts["warden"] ?? 0;
-      const elder = counts["elder_guardian"] ?? 0;
-      const total = dragon + wither + warden + elder;
-      return { ...row, dragon, wither, warden, elder, total };
+      const kills = bossKills(row.bosses);
+      const total = kills.dragon + kills.wither + kills.warden + kills.elder;
+      return { ...row, ...kills, total };
     })
     .filter(({ total }) => total > 0)
-    .toSorted(byCount((row) => row.total));
+    .toSorted(
+      byCount(
+        (row) => row.total,
+        (row) => row.dragon,
+      ),
+    );
   return who.top(rows, SLAYERS_LISTED).map((row) => ({
     player: who.player(row),
     dragon: row.dragon,

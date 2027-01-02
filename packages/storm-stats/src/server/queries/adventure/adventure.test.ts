@@ -12,6 +12,10 @@ import {
   UnlocksResponseSchema,
 } from "@shepherdjerred/storm-stats/shared/next/adventure.ts";
 
+import { querySpells } from "./casting.ts";
+import { queryMobs } from "./mobs.ts";
+import { queryUnlocks } from "./unlocks.ts";
+
 const ada = "a0000000-0000-4000-8000-000000000001";
 const bex = "a0000000-0000-4000-8000-000000000002";
 /** Last played before records began. */
@@ -363,5 +367,38 @@ describe("the Adventure page's reads", () => {
     ]);
     expect(mobs.bosses).toMatchObject([{ player: { name: "Bex" }, wither: 2 }]);
     expect(JSON.stringify(body)).not.toContain("world");
+  });
+
+  // Last, because it ties Ada and Bex in the shared rows.
+  test("ties go the way the Leaderboards break them", async () => {
+    store.read((db) => {
+      // Bex comes second by name and first by every board's tie-break.
+      const progress = db.query(
+        `UPDATE player_progression SET advancements_storm_count = ?2,
+           advancements_vanilla_count = ?3, spell_casts_total = 6,
+           spells_unlocked = ?4 WHERE player_uuid = ?1`,
+      );
+      progress.run(ada, 2, 5, 1);
+      progress.run(bex, 7, 0, 2);
+      const slain = db.query(
+        `UPDATE player_vanilla_stats SET bosses_slain_json = ?2
+         WHERE player_uuid = ?1`,
+      );
+      slain.run(ada, JSON.stringify({ wither: 2 }));
+      slain.run(bex, JSON.stringify({ ENDER_DRAGON: 2 }));
+    });
+    // Read directly: the routes keep their last answer for a while.
+    const unlocks = store.read(queryUnlocks);
+    expect(unlocks.top?.player.name).toBe("Bex");
+    const spells = store.read(querySpells);
+    expect(spells.busiest.map(({ player }) => player.name)).toEqual([
+      "Bex",
+      "Ada",
+    ]);
+    const mobs = store.read(queryMobs);
+    expect(mobs.bosses).toMatchObject([
+      { player: { name: "Bex" }, dragon: 2 },
+      { player: { name: "Ada" }, wither: 2 },
+    ]);
   });
 });

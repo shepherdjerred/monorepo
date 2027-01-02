@@ -40,6 +40,18 @@ const BOSSES = {
   elder: "elder_guardian",
 } as const;
 
+/** Kills of each boss in one account's statistics, whichever case the id is in. */
+export function bossKills(slain: string) {
+  const counts = parseNumberRecordJson(slain);
+  const of = (boss: string) => counts[boss] ?? counts[boss.toUpperCase()] ?? 0;
+  return {
+    dragon: of(BOSSES.dragon),
+    wither: of(BOSSES.wither),
+    warden: of(BOSSES.warden),
+    elder: of(BOSSES.elder),
+  };
+}
+
 export function bosses(db: Database): Entry[] {
   return db
     .query<{ uuid: string; name: string; slain: string }, []>(
@@ -49,15 +61,7 @@ export function bosses(db: Database): Entry[] {
     )
     .all()
     .map(({ uuid, name, slain }) => {
-      const counts = parseNumberRecordJson(slain);
-      const of = (boss: string) =>
-        counts[boss] ?? counts[boss.toUpperCase()] ?? 0;
-      const details = {
-        dragon: of(BOSSES.dragon),
-        wither: of(BOSSES.wither),
-        warden: of(BOSSES.warden),
-        elder: of(BOSSES.elder),
-      };
+      const details = bossKills(slain);
       return {
         uuid,
         name,

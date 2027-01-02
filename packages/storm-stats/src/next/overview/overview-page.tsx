@@ -72,14 +72,19 @@ export function OverviewPage(): ReactNode {
           <QueryRegion query={highlights} label="Loading highlights">
             {(data) => <Highlights data={data} week={weekNumbers} />}
           </QueryRegion>
-          {headed ||
-          weekNumbers === undefined ||
-          weekNumbers.players === 0 ? null : (
-            <Panel variant="minor" title="The last 7 days">
-              <p className="overviewWeek">
-                <WeekNumbers data={weekNumbers} />
-              </p>
-            </Panel>
+          {/* Beside the highlights the numbers need no panel, but a failure does. */}
+          {headed && week.state.status !== "error" ? null : (
+            <QueryRegion query={week} label="Loading the last 7 days">
+              {(data) =>
+                headed || data.players === 0 ? null : (
+                  <Panel variant="minor" title="The last 7 days">
+                    <p className="overviewWeek">
+                      <WeekNumbers data={data} />
+                    </p>
+                  </Panel>
+                )
+              }
+            </QueryRegion>
           )}
           <QueryRegion query={event} label="Loading events">
             {(data) => <EventPanels data={data} />}
