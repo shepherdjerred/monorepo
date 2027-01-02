@@ -15,6 +15,7 @@ import { Directory } from "./directory.tsx";
 import { Breakdown, LandShares } from "./land.tsx";
 import { CreativePlots } from "./plots.tsx";
 import { townsNav } from "./side-nav.tsx";
+import { MostVisited } from "./visits.tsx";
 import "./towns.css";
 
 /** A part of the page an address names isn't there until the data is. */
@@ -39,6 +40,7 @@ function AllTowns({ data }: { readonly data: TownsResponse }) {
         <>
           <LandShares towns={data.towns} />
           <Breakdown towns={data.towns} />
+          <MostVisited mostVisited={data.mostVisited} />
           <Directory towns={data.towns} />
         </>
       )}
