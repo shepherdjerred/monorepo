@@ -109,6 +109,42 @@ describe("isPrivateOrReservedIp and resolveNormalizedIp", () => {
       address: "127.0.0.1",
       family: "ipv4",
     });
+    expect(resolveNormalizedIp("  93.184.216.34  ")).toEqual({
+      address: "93.184.216.34",
+      family: "ipv4",
+    });
+    expect(resolveNormalizedIp("[2606:4700::1111%eth0]")).toEqual({
+      address: "2606:4700::1111",
+      family: "ipv6",
+    });
+    expect(resolveNormalizedIp("[::1")).toBeUndefined();
+    expect(resolveNormalizedIp("::1]")).toBeUndefined();
+    expect(resolveNormalizedIp("0:0:0:0:0:ffff:93.184.216.34")).toEqual({
+      address: "93.184.216.34",
+      family: "ipv4",
+    });
+    expect(resolveNormalizedIp("::ffff:0.0.0.0")).toEqual({
+      address: "0.0.0.0",
+      family: "ipv4",
+    });
+    expect(resolveNormalizedIp("::ffff:255.255.255.255")).toEqual({
+      address: "255.255.255.255",
+      family: "ipv4",
+    });
+    // Non-mapped IPv6 addresses with non-zero prefix groups or non-ffff 6th group stay IPv6
+    for (const nonMapped of [
+      "1:0:0:0:0:ffff:93.184.216.34",
+      "0:1:0:0:0:ffff:93.184.216.34",
+      "0:0:1:0:0:ffff:93.184.216.34",
+      "0:0:0:1:0:ffff:93.184.216.34",
+      "0:0:0:0:1:ffff:93.184.216.34",
+      "0:0:0:0:0:fffe:93.184.216.34",
+    ]) {
+      expect(resolveNormalizedIp(nonMapped)).toEqual({
+        address: nonMapped,
+        family: "ipv6",
+      });
+    }
     expect(resolveNormalizedIp("not-an-ip")).toBeUndefined();
   });
 });

@@ -28,6 +28,7 @@
     "lint": "oxlint-run . --max-warnings=0 && check-architecture && mise exec rust -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --all-targets --all-features --locked -- -D warnings",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run && mise exec rust sccache -- cargo test --all-features --locked",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "typecheck": "bunx --no-install @typescript/native --noEmit && mise exec rust sccache -- cargo check --all-targets --all-features --locked"
   },
   "devDependencies": {

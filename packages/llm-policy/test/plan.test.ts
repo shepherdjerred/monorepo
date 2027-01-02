@@ -202,3 +202,188 @@ test("a blocked key's existing budgets are never marked undeclared for pruning",
   expect(plan.undeclaredKeyBudgets).toEqual([]);
   expect(hasPendingChanges(plan)).toBe(false);
 });
+
+test("treats models: all and wildcard lists as equivalent to empty lists", () => {
+  const allModelsKey = { ...declared, models: "all" as const };
+  expect(declaredSettings(allModelsKey).allowed_models).toEqual([]);
+  const plan = planVirtualKeys(
+    { ...desired, keys: [allModelsKey] },
+    {
+      ...matching,
+      keys: [{ ...liveKey, allowed_models: ["*"] }],
+    },
+  );
+  expect(plan.update).toEqual([]);
+  expect(hasPendingChanges(plan)).toBe(false);
+});
+
+test("detects shared budget enforcement changes and preserves lastUsedAt on unmanaged keys", () => {
+  const desiredWithEnforcement = VirtualKeysDesiredStateSchema.parse({
+    sharedBudgets: [
+      {
+        scope: "openai",
+        budgets: {
+          daily: {
+            softUsd: 1,
+            hardUsd: 3,
+            enforcement: {
+              warning_only: true,
+            },
+          },
+          monthly: {
+            softUsd: 5,
+            hardUsd: 12,
+            enforcement: {
+              warning_only: false,
+              billing_cycle_day: 15,
+              billing_account_id: "acct-1",
+            },
+          },
+        },
+      },
+    ],
+    keys: [],
+    legacyKeys: [],
+  });
+
+  const matchingLive: LiveVirtualKeysState = {
+    keys: [
+      {
+        ...liveKey,
+        id: "k-unmanaged",
+        name: "ad-hoc",
+        last_used_at: "2026-05-01T00:00:00Z",
+      },
+    ],
+    budgets: [],
+    sharedBudgets: [
+      {
+        ...budget("s-match-daily", "daily"),
+        provider: "openai",
+        enforcement: {
+          warning_only: true,
+        },
+      },
+      {
+        ...budget("s-match-monthly", "monthly"),
+        provider: "openai",
+        enforcement: {
+          warning_only: false,
+          billing_cycle_day: 15,
+          billing_account_id: "acct-1",
+        },
+      },
+    ],
+  };
+
+  const noDiff = planVirtualKeys(desiredWithEnforcement, matchingLive);
+  expect(noDiff.sharedBudgets).toEqual([]);
+  expect(noDiff.undeclaredKeys).toEqual([
+    {
+      id: "k-unmanaged",
+      name: "ad-hoc",
+      workload: "worker",
+      enabled: true,
+      lastUsedAt: "2026-05-01T00:00:00Z",
+    },
+  ]);
+  expect(hasPendingChanges(noDiff)).toBe(false);
+
+  const warningDiff = planVirtualKeys(desiredWithEnforcement, {
+    ...matchingLive,
+    sharedBudgets: [
+      {
+        ...budget("s-warn", "daily"),
+        provider: "openai",
+        enforcement: {
+          warning_only: false,
+        },
+      },
+      matchingLive.sharedBudgets[1]!,
+    ],
+  });
+  expect(warningDiff.sharedBudgets).toHaveLength(1);
+  expect(warningDiff.sharedBudgets[0]?.live).toEqual({
+    softUsd: 1,
+    hardUsd: 3,
+  });
+  expect(hasPendingChanges(warningDiff)).toBe(true);
+
+  const cycleDiff = planVirtualKeys(desiredWithEnforcement, {
+    ...matchingLive,
+    sharedBudgets: [
+      matchingLive.sharedBudgets[0]!,
+      {
+        ...budget("s-cycle", "monthly"),
+        provider: "openai",
+        enforcement: {
+          warning_only: false,
+          billing_cycle_day: 1,
+          billing_account_id: "acct-1",
+        },
+      },
+    ],
+  });
+  expect(cycleDiff.sharedBudgets).toHaveLength(1);
+  expect(cycleDiff.sharedBudgets[0]?.live?.enforcement).toEqual({
+    warning_only: false,
+    billing_cycle_day: 1,
+    billing_account_id: "acct-1",
+  });
+
+  const accountDiff = planVirtualKeys(desiredWithEnforcement, {
+    ...matchingLive,
+    sharedBudgets: [
+      matchingLive.sharedBudgets[0]!,
+      {
+        ...budget("s-acct", "monthly"),
+        provider: "openai",
+        enforcement: {
+          warning_only: false,
+          billing_cycle_day: 15,
+          billing_account_id: "acct-2",
+        },
+      },
+    ],
+  });
+  expect(accountDiff.sharedBudgets).toHaveLength(1);
+});
+
+test("hasPendingChanges returns true for each pending change category independently", () => {
+  const emptyPlan = planVirtualKeys(desired, matching);
+  expect(hasPendingChanges(emptyPlan)).toBe(false);
+  expect(hasPendingChanges({ ...emptyPlan, create: [declared] })).toBe(true);
+  expect(
+    hasPendingChanges({
+      ...emptyPlan,
+      update: [{ id: "k1", name: "worker", changes: [] }],
+    }),
+  ).toBe(true);
+  expect(
+    hasPendingChanges({
+      ...emptyPlan,
+      keyBudgets: [
+        {
+          keyId: "k1",
+          target: "worker",
+          period: "daily",
+          live: null,
+          declared: limits.daily,
+        },
+      ],
+    }),
+  ).toBe(true);
+  expect(
+    hasPendingChanges({
+      ...emptyPlan,
+      sharedBudgets: [
+        {
+          target: "openai",
+          period: "daily",
+          live: null,
+          declared: limits.daily,
+        },
+      ],
+    }),
+  ).toBe(true);
+});

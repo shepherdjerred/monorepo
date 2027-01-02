@@ -1,0 +1,10 @@
+{
+  "testRunner": "vitest",
+  "coverageAnalysis": "perTest",
+  "mutate": ["src/ssrf-ip.ts"],
+  "thresholds": {
+    "high": 81,
+    "low": 76,
+    "break": 76
+  }
+}

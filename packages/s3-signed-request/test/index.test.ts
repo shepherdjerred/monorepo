@@ -94,4 +94,21 @@ describe("createSignedS3Request", () => {
     controller.abort();
     expect(request.signal.aborted).toBe(true);
   });
+
+  test("supports Uint8Array PUT bodies, ignores empty sessionToken, and defaults signingTime", async () => {
+    const bytes = new TextEncoder().encode("binary-payload");
+    const putRequest = createSignedS3Request(
+      { ...config, sessionToken: "" },
+      {
+        method: "PUT",
+        key: "blob.bin",
+        body: bytes,
+        contentType: "application/octet-stream",
+      },
+    );
+
+    expect(putRequest.headers.get("x-amz-security-token")).toBeNull();
+    expect(putRequest.headers.get("x-amz-date")).toMatch(/^\d{8}T\d{6}Z$/u);
+    expect(new Uint8Array(await putRequest.arrayBuffer())).toEqual(bytes);
+  });
 });

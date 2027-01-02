@@ -261,4 +261,37 @@ describe("createLogger", () => {
       msg: "failed",
     });
   });
+
+  test("redacts api_key/api-key but not unrelated keys, omits undefined nested fields, and excludes absent optional keys on onLog", () => {
+    const records: Record<string, unknown>[] = [];
+    const logger = createLogger({
+      service: "otel-test",
+      write: () => {},
+      onLog: (record) => {
+        records.push(record as unknown as Record<string, unknown>);
+      },
+    });
+
+    const err = new Error("stackless");
+    delete err.stack;
+    logger.info("check", {
+      api_key: "secret-1",
+      "api-key": "secret-2",
+      apiXkey: "public-value",
+      nested: { kept: 1, dropped: undefined },
+      err,
+    });
+
+    expect(records).toHaveLength(1);
+    const record = records[0] ?? {};
+    expect("module" in record).toBe(false);
+    expect("trace_id" in record).toBe(false);
+    expect(record["fields"]).toEqual({
+      api_key: "[redacted]",
+      "api-key": "[redacted]",
+      apiXkey: "public-value",
+      nested: { kept: 1 },
+      err: { name: "Error", message: "stackless" },
+    });
+  });
 });
