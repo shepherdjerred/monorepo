@@ -1,0 +1,9 @@
+{
+  "name": "solids",
+  "description": "Smooth shapes in blocks: give a solid as an inside(x, y, z) test and every cell becomes the full block, stair or slab that follows it best. For hulls, curved roofs, beams and domes.",
+  "tags": ["solid", "curve", "hull", "roof", "geometry"],
+  "exports": [
+    "fitSolid(ctx, { bounds: [x0, y0, z0, x1, y1, z1], inside(x, y, z), kit: { full, stairs?, slab? }, keep? }) — bounds are inclusive cells, inside takes real coordinates",
+    "cellsIn(bounds) → every cell of a box, in x, y, z order"
+  ]
+}
