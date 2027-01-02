@@ -151,7 +151,7 @@ public final class SimBattle implements BattleBots.Battle {
     mover = new SimMover(blocks);
     combat = new SimCombat(blocks, fighters.values(), sounds, random.split());
     work = new SimWork(ground, combat);
-    pilots = new Pilots(blocks::now);
+    pilots = new Pilots(blocks::now, survey.nav().graph());
     loop.beginMatch(
         seed, survey.nav(), new Doctrine(Optional.of(dealer), pilots, Optional.of(blocks())));
   }

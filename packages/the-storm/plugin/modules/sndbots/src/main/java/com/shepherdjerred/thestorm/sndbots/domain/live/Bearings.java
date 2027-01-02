@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.sndbots.domain.live;
 
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import java.util.Optional;
 
 /**
@@ -25,10 +26,18 @@ final class Bearings {
     PLACE
   }
 
+  /** An end that has moved no further than this is reached much the same way. */
+  private static final double SAME_END = 10;
+
   private final Pilot.Chartroom charts;
   private final Lore lore = new Lore();
   private Optional<Detour> detour = Optional.empty();
   private Target target = Target.END;
+  private boolean atALoss;
+  private Optional<Hint> hint = Optional.empty();
+
+  /** What a map of the whole field says of the way to {@code end}. */
+  private record Hint(Vec3 end, Goal.Guide guide) {}
 
   Bearings(Pilot.Chartroom charts) {
     this.charts = charts;
@@ -39,12 +48,26 @@ final class Bearings {
     var aim = aim(errand, scene);
     lore.look(scene.blocks());
     lore.toward(aim.cell(), abilities.pace(), scene.tick());
-    return SearchRequest.of(scene.self().pos(), aim.goal()).with(abilities).with(lore);
+    return SearchRequest.of(scene.self().pos(), aim.goal()).with(abilities).with(lore(abilities));
+  }
+
+  /** What is known of the way: by searches before and, where no search got to the end, a map. */
+  private Goal.Guide lore(Abilities abilities) {
+    if (hint.isEmpty() || target != Target.END) return lore;
+    var guide = hint.orElseThrow().guide();
+    var share = abilities.pace().walking();
+    return (x, y, z) -> Math.max(lore.ticks(x, y, z), share * guide.ticks(x, y, z));
+  }
+
+  /** Whether everywhere there is to go has been looked at, and the errand's end is not there. */
+  boolean atALoss() {
+    return atALoss;
   }
 
   private Aim aim(Errand errand, Pilot.Scene scene) {
     var feet = scene.self().pos();
     detour = detour.filter(now -> !now.over(errand.end(), feet));
+    if (hint.filter(now -> now.end().distance(errand.end()) > SAME_END).isPresent()) unguided();
     if (detour.filter(now -> now.strayed(errand.end())).isPresent()) {
       if (sealed(errand, scene)) detour.ifPresent(now -> now.follows(errand.end()));
       else detour = Optional.empty();
@@ -71,6 +94,7 @@ final class Bearings {
   /** Takes in what came of asking for {@link #request}. */
   Verdict learn(LivePath found, Errand errand, Pilot.Scene scene) {
     lore.learn(found.effort().lessons(), scene.tick());
+    atALoss = target == Target.END && !found.complete() && found.effort().shutIn();
     return switch (target) {
       case PLACE -> returned(found, scene);
       case END -> ended(found, errand, scene);
@@ -92,6 +116,10 @@ final class Bearings {
       return Verdict.WHOLE;
     }
     if (found.effort().shutIn()) return shutOut(found, errand, scene);
+    if (hint.isEmpty()) {
+      hint = charts.guide(errand.end(), scene.tick()).map(guide -> new Hint(errand.end(), guide));
+      if (hint.isPresent()) return Verdict.AGAIN;
+    }
     if (detour.isEmpty()) begin(errand, scene);
     var now = detour.orElseThrow();
     found.effort().lessons().nearest().ifPresent(now::note);
@@ -129,8 +157,18 @@ final class Bearings {
     return detour.filter(now -> now.due(scene)).isPresent();
   }
 
+  /**
+   * Lets go of the map's word for how far it is to some end, and of what was learned going by that:
+   * if the map was wrong, ways that are short would go on seeming long wherever it is sent next.
+   */
+  private void unguided() {
+    if (hint.isPresent()) lore.forget();
+    hint = Optional.empty();
+  }
+
   /** Lets go of where it was going. */
   void rest() {
     detour = Optional.empty();
+    unguided();
   }
 }

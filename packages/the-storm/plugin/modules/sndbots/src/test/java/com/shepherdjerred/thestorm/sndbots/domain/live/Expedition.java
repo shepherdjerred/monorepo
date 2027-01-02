@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.map.TestBlocks;
 import com.shepherdjerred.thestorm.sndbots.domain.world.TeamId;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.IntFunction;
 
 /**
@@ -23,6 +24,7 @@ final class Expedition implements Pilot.Chartroom {
   private final LocalSearch search;
   private final Pilot pilot;
   private final boolean large;
+  private Optional<Goal.Guide> map = Optional.empty();
   Vec3 feet;
   int tick;
   int searches;
@@ -38,6 +40,17 @@ final class Expedition implements Pilot.Chartroom {
     search = new LocalSearch(ground);
     feet = from.feet();
     this.large = large;
+  }
+
+  /** Gives it a map, which may be out of date. */
+  Expedition with(Goal.Guide guide) {
+    map = Optional.of(guide);
+    return this;
+  }
+
+  @Override
+  public Optional<Goal.Guide> guide(Vec3 end, long now) {
+    return map;
   }
 
   @Override

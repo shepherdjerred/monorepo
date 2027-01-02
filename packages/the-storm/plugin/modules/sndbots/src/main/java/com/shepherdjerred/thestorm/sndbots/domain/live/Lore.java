@@ -68,7 +68,8 @@ public final class Lore implements Goal.Guide {
     }
   }
 
-  private void forget() {
+  /** Starts afresh. */
+  void forget() {
     cells = new long[0];
     ticks = new float[0];
     count = 0;
