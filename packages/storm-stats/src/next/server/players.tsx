@@ -99,6 +99,7 @@ export function PlayerList({
       )
     : COLUMNS;
   const day = params.get("day");
+  const charted = data.days.map(({ current }) => current.from);
 
   return (
     <Panel
@@ -107,18 +108,19 @@ export function PlayerList({
       note={formatCount(data.players.total, "player")}
     >
       <div className="serverFilters">
-        {days === true && data.days.length > 1 ? (
+        {days === true && (day !== null || data.days.length > 1) ? (
           <Select
             label="Day"
-            value={
-              data.days.find(({ current }) => current.from === day)?.current
-                .from ?? "all"
-            }
+            value={day ?? "all"}
             options={[
               { value: "all", label: "All of these dates" },
-              ...data.days.map(({ current }) => ({
-                value: current.from,
-                label: formatCalendarDayLabel(current.from),
+              // A day outside the chart still filters the list, so it is named.
+              ...[
+                ...(day === null || charted.includes(day) ? [] : [day]),
+                ...charted,
+              ].map((value) => ({
+                value,
+                label: formatCalendarDayLabel(value),
               })),
             ]}
             onChange={(next) => {
