@@ -27,7 +27,7 @@
       "removalCondition": "All consumers resolve dompurify >=3.5.3 without an override."
     },
     "effect": {
-      "reason": "Pins transitive effect to 3.22.5 to clear security advisories and keep a single effect runtime across consumers.",
+      "reason": "Pins transitive effect to 3.22.6 to clear security advisories and keep a single effect runtime across consumers.",
       "ownerOrIssue": "PR #4801, #5266 (platform/security)",
       "removalCondition": "All transitive consumers resolve effect >=3.22.5 in bun.lock without an override."
     },
