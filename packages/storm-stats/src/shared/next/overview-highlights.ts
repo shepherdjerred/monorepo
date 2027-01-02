@@ -9,8 +9,6 @@ export const HIGHLIGHTS_API_PATH = "/api/v1/highlights";
 export const BackdropSchema = z.discriminatedUnion("kind", [
   /** The season's picture of Spawn. */
   z.strictObject({ kind: z.literal("season") }),
-  /** The picture of the Mob Arena, for a run there or a match. */
-  z.strictObject({ kind: z.literal("arena") }),
   /** A world's banner, or its picture from above where there is one. */
   z.strictObject({
     kind: z.literal("world"),

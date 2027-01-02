@@ -257,14 +257,15 @@
 
 .statsSkillGroup ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* The holder has the card's whole width: a name never breaks. */
+/* The holder has the card's whole width: a name never breaks, and one too
+   long for it is cut, with the whole of it in a tooltip. */
 .statsSkillCard {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -283,6 +284,14 @@
 .statsSkillCard .statsSkillHolder {
   grid-column: 1 / -1;
   justify-self: start;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.statsSkillName {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

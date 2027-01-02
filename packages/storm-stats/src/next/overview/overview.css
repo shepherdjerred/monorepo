@@ -242,6 +242,32 @@
   block-size: 40px;
 }
 
+/* A slide about an item has two slots: the person, then the item on a light
+   one so a dark item still shows. */
+.overviewHighlights .stormSlot:has(.overviewSlideItem) {
+  display: flex;
+  gap: 8px;
+  inline-size: auto;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.overviewSlidePerson,
+.overviewSlideItem {
+  display: grid;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 56px;
+  background: #101a17b0;
+  border: 1px solid var(--storm-border-color);
+  border-radius: 4px;
+}
+
+.overviewSlideItem {
+  background: #d9d9d2;
+}
+
 .overviewDate {
   flex: none;
   inline-size: 38px;

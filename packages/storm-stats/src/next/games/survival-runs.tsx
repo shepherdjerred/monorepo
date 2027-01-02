@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BarList } from "@shepherdjerred/storm-theme/react";
+import { damageLabel } from "@shepherdjerred/storm-stats/shared/format/death-causes.ts";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import { PlayerLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
 import type { SurvivalArena } from "@shepherdjerred/storm-stats/shared/next/games/arena-schema.ts";
@@ -56,11 +57,27 @@ function Bars({
   );
 }
 
-/** A cause as the game names it: `zombie`, or `unknown` when it saw none. */
-const causeName = (cause: string) =>
-  cause === "unknown"
-    ? "Unknown"
-    : formatTitleIdentifier(cause.replace(/^minecraft:/u, ""));
+/**
+ * A cause as the game names it: an enemy such as `zombie`, a damage cause such
+ * as `fall`, or `unknown` when it saw none.
+ */
+function causeName(cause: string): string {
+  if (cause === "unknown") return "Unknown";
+  const name = cause.replace(/^minecraft:/u, "");
+  return damageLabel(name) ?? formatTitleIdentifier(name);
+}
+
+/** Deaths by plain cause: several of the game's causes can share one name. */
+function causeRows(causes: NonNullable<Survival["totals"]["deathCauses"]>) {
+  const deaths = new Map<string, number>();
+  for (const { cause, deaths: times } of causes) {
+    const label = causeName(cause);
+    deaths.set(label, (deaths.get(label) ?? 0) + times);
+  }
+  return [...deaths]
+    .toSorted(([, first], [, second]) => second - first)
+    .map(([label, value]) => ({ key: label, label, value }));
+}
 
 export function Runs({
   data,
@@ -110,11 +127,7 @@ export function Runs({
         />
         <Bars
           title="What people die to"
-          rows={(totals.deathCauses ?? []).map(({ cause, deaths }) => ({
-            key: cause,
-            label: causeName(cause),
-            value: deaths,
-          }))}
+          rows={causeRows(totals.deathCauses ?? [])}
         />
         <Bars
           title="Emeralds spent on"

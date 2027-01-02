@@ -50,7 +50,7 @@ export const matchHighlight: HighlightSource = (db, now) => {
         href: `/games?match=${encodeURIComponent(match.id)}#search-and-destroy`,
         action: "See the match",
         player: null,
-        backdrop: { kind: "arena" },
+        backdrop: { kind: "season" },
         item: null,
       },
     };
