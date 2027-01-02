@@ -30,11 +30,11 @@ in. For anything else, use the dashboard.
 3. Under **Post in**, pick one or more channels.
 4. Optionally restrict **Games** to specific queues, and link a **Discord user**.
 
-![The Add subscription dialog with channel, region, Riot ID, player name, optional Discord user, and queue filter fields.](../../../assets/dashboard-add-subscription.png)
+![The Add a player page with Riot ID, name in Scout, region, channel, games and an optional Discord user.](../../../assets/dashboard-add-subscription.png)
 
-The whole flow, end to end:
+Filled in, the button names the player:
 
-![Opening the Add subscription dialog, filling in a Riot ID and player name, and the new row appearing in the subscriptions table.](/docs/demos/demo-add-subscription.gif)
+![The Add a player page filled in, with a button to add that player.](../../../assets/dashboard-add-player-filled.png)
 
 The Discord link applies only when the player is **new** — an existing player
 keeps its current link, which you change from the player page instead.
