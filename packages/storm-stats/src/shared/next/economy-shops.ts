@@ -3,7 +3,10 @@
  * totals per shop; nothing says who bought or sold there.
  */
 import { z } from "zod";
-import { PlayerUuidSchema } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import {
+  PlayerUuidSchema,
+  SkinHashFieldSchema,
+} from "@shepherdjerred/storm-stats/shared/contract.ts";
 
 export const ECONOMY_SHOPS_API_PATH = "/api/v1/economy/shops";
 
@@ -17,7 +20,7 @@ const ShopSchema = z.strictObject({
       kind: z.literal("player"),
       uuid: PlayerUuidSchema,
       name: z.string(),
-      skinHash: z.string().nullable(),
+      skinHash: SkinHashFieldSchema,
     }),
     z.strictObject({ kind: z.literal("town"), name: z.string() }),
   ]),
