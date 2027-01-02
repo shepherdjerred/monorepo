@@ -21,6 +21,24 @@ export type StoreHarness<S> = {
   readonly close: () => Promise<void>;
 };
 
+export type StoreContractCase<S> = {
+  readonly title: string;
+  readonly run: (harness: StoreHarness<S>) => Promise<void>;
+};
+
+/** Run one contract case against a fresh harness and always close it. */
+export async function runStoreContractCase<S>(
+  make: () => Promise<StoreHarness<S>>,
+  run: (harness: StoreHarness<S>) => Promise<void>,
+): Promise<void> {
+  const harness = await make();
+  try {
+    await run(harness);
+  } finally {
+    await harness.close();
+  }
+}
+
 /** A store opened on one database, and how to release it before the drop. */
 export type StoreConnection<S> = {
   readonly store: S;
@@ -101,6 +119,8 @@ export type PostgresStoreHarnessOptions<S> = {
   readonly prefix: TestDatabasePrefix;
   /** Defaults to `<packageRoot>/prisma/migrations`; its files key the template. */
   readonly migrationsDir?: string;
+  /** Environment variable name read by `migrate:deploy` (defaults to `DATABASE_URL`). */
+  readonly databaseUrlEnv?: string;
   readonly start?: Date | string;
   readonly build: (
     databaseUrl: string,
@@ -119,6 +139,7 @@ export function postgresStoreHarness<S>(
   const migrationsDir =
     options.migrationsDir ??
     path.join(options.packageRoot, "prisma", "migrations");
+  const databaseUrlEnv = options.databaseUrlEnv ?? "DATABASE_URL";
   return async () => {
     const { superUrl } = ensureSharedPostgres();
     const database = await createTemplateTestDatabase({
@@ -126,7 +147,7 @@ export function postgresStoreHarness<S>(
       adminUrl: superUrl,
       migrationsDir,
       populate: (templateUrl) =>
-        migrateDeploy(options.packageRoot, templateUrl),
+        migrateDeploy(options.packageRoot, templateUrl, databaseUrlEnv),
     });
     const clock = new ManualClock(options.start);
     let connection: StoreConnection<S>;
@@ -153,10 +174,11 @@ export function postgresStoreHarness<S>(
 async function migrateDeploy(
   packageRoot: string,
   databaseUrl: string,
+  databaseUrlEnv: string,
 ): Promise<void> {
   const migrate = await runCommandAsync(["bun", "run", "migrate:deploy"], {
     cwd: packageRoot,
-    env: envWithPostgresBin({ DATABASE_URL: databaseUrl }),
+    env: envWithPostgresBin({ [databaseUrlEnv]: databaseUrl }),
   });
   if (migrate.exitCode !== 0) {
     throw new Error(

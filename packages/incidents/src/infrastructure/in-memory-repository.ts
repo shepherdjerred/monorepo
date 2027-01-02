@@ -157,7 +157,9 @@ export function createInMemoryIncidentsRepository(): IncidentsRepository {
 
     openIncidents: () =>
       run(() =>
-        [...incidents.values()].filter((record) => isOpenStatus(record.status)),
+        [...incidents.values()]
+          .filter((record) => isOpenStatus(record.status))
+          .sort(newestFirst),
       ),
 
     timeline: (incidentId) => run(() => [...(events.get(incidentId) ?? [])]),
@@ -193,7 +195,14 @@ export function createInMemoryIncidentsRepository(): IncidentsRepository {
               hasToken(incident.resolutionNote) ||
               incidentEvents.some((event) => hasToken(event.body));
             return linkHit || textHit
-              ? [{ incident, events: [...incidentEvents] }]
+              ? [
+                  {
+                    incident,
+                    events: incidentEvents
+                      .filter((event) => event.body !== null)
+                      .sort((a, b) => a.seq - b.seq),
+                  },
+                ]
               : [];
           })
           .slice(0, query.limit);

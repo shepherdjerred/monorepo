@@ -106,7 +106,7 @@ export function createPrismaErrorsRepository(
     ingestEvent: async (input) =>
       quarantinedProjectIds.has(input.projectId)
         ? { status: "unauthorized" }
-        : executePrismaIngestEvent(prisma, input),
+        : executePrismaIngestEvent(prisma, input, urls.now()),
 
     getOverview: async (viewer) => {
       const now = urls.now();

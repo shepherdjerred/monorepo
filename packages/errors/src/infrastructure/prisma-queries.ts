@@ -134,6 +134,7 @@ async function findIssueForEventInTx(
 export async function executePrismaIngestEvent(
   prisma: PrismaClient,
   input: IngestEventInput,
+  now: Date = new Date(),
 ): Promise<IngestEventResult> {
   const project = await prisma.project.findUnique({
     where: { id: input.projectId },
@@ -321,6 +322,8 @@ export async function executePrismaIngestEvent(
           eventId: normalizedEvent.eventId,
           kind: decision.outboxKind,
           messageId,
+          nextAttemptAt: now,
+          createdAt: now,
         },
       });
       outboxId = outbox.id;

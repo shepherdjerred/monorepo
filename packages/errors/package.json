@@ -10,6 +10,7 @@
   },
   "imports": {
     "#generated/*": "./generated/*",
+    "#test/*": "./test/*",
     "#architecture": "./architecture.config.ts",
     "#*": "./src/*"
   },
@@ -21,7 +22,7 @@
     "migrate:deploy": "prisma migrate deploy",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
-    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/shared src/domain src/infrastructure src/client src/index.test.ts src/server/app.test.ts src/server/trpc.test.ts src/server/verification.test.ts src/architecture-boundaries.test.ts --testTimeout 30000 --hookTimeout 30000",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/shared src/domain src/infrastructure src/client src/index.test.ts src/server/app.test.ts src/server/trpc.test.ts src/server/verification.test.ts src/architecture-boundaries.test.ts --exclude '**/*.integration.test.ts' --testTimeout 30000 --hookTimeout 30000",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
