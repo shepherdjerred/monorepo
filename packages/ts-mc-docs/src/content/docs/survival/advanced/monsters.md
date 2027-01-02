@@ -7,7 +7,7 @@ Naturally spawned hostile monsters can grow stronger as you explore away from wo
 
 ## Where stronger monsters spawn
 
-Look at a levelled monster to see its level. Distance from world spawn, depth, and the moon can raise the potential level. Skylands uses distance and the moon. The Nether uses distance alone and its levels rise faster with distance. The End uses vanilla monsters.
+Look at a levelled monster to see its level. Distance from world spawn, depth, and the moon can raise the potential level. Skylands uses distance and the moon, and its levels rise about six times as fast with distance, reaching the top level at its edge. The Nether uses distance alone and its levels rise four times as fast. The End uses vanilla monsters.
 
 Your active playtime sets the highest level that can spawn near you. The ceiling starts at level 1 and climbs slowly at first, then faster, reaching level 100 after 150 active hours. AFK and offline time pause it. When players explore together, the lowest ceiling among nearby players applies. Deep caves in outer Map2 and the far Nether can spawn level 100 monsters once you meet that threshold.
 

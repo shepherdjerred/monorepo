@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.skylands.adapter.resource.IslesResources;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces.Area;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces.Place;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces.Weight;
+import java.util.Comparator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -17,7 +18,7 @@ final class IslesPlacesTest {
   @CsvSource({
     "storm-spire-1, Thunderhead Spire, Storm Spire, LANDMARK",
     "skyport-1, Windrest Skyport, Skyport, PLACE",
-    "village-1, Hearthfall, Village, PLACE",
+    "village-1, Hearthfall, The village at the heart of Skylands, PLACE",
     "great-bridge-1, Hubgate Bridge, The Great Skyway, PLACE",
     "hermit-hut-3, Hermit's Hut, '', FIND",
     "skyship-wreck-2, Skyship Wreck, '', PLACE"
@@ -38,6 +39,24 @@ final class IslesPlacesTest {
           assertThat(p.extent().areas()).as(p.id()).isNotEmpty();
           assertThat(p.extent().areas()).as(p.id()).allSatisfy(IslesPlacesTest::isBox);
         });
+  }
+
+  @Test
+  void theFirstVillageIsTheOneByTheArrival() {
+    var arrival = IslesResources.read(1731).arrival().at();
+    var nearest =
+        PLACES.places().stream()
+            .filter(p -> p.id().startsWith("village-"))
+            .min(
+                Comparator.comparingDouble(p -> {
+                  var area = p.extent().areas().getFirst();
+                  return Math.hypot(
+                      (area.low().x() + area.high().x()) / 2.0 - arrival.x(),
+                      (area.low().z() + area.high().z()) / 2.0 - arrival.z());
+                }))
+            .orElseThrow();
+
+    assertThat(nearest.id()).isEqualTo("village-1");
   }
 
   @Test

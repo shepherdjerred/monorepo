@@ -49,11 +49,13 @@ public final class IslesPlaces {
     return new Place(
         kind.slug() + "-" + n,
         sight.broken() ? SkylandsCopy.placesBroken(bare(name)) : name,
-        describe(kind, names == null ? null : what),
+        describe(kind, n, names == null ? null : what),
         new Extent(weight(kind), sight.boxes().stream().map(IslesPlaces::area).toList()));
   }
 
-  private static String describe(Kind kind, @Nullable String what) {
+  /** The plan lists the village by the arrival first. */
+  private static String describe(Kind kind, int n, @Nullable String what) {
+    if (kind == Kind.VILLAGE && n == 1) return SkylandsCopy.placeHubAbout();
     if (kind == Kind.GREAT_BRIDGE) return SkylandsCopy.placesSkyway();
     return what == null ? "" : what;
   }
