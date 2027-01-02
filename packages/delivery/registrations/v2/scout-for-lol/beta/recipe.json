@@ -1,5 +1,5 @@
 {
-  "id": "scout-beta/4",
+  "id": "scout-beta/5",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -57,7 +57,7 @@
         "instance": "bucket:scout-frontend-beta",
         "pointOfNoReturn": false,
         "policy": {
-          "archiveComponent": "archive:scout-frontend-beta",
+          "archiveComponent": "archive:scout-frontend-beta-support-inbox-v1",
           "bucket": "scout-frontend-beta",
           "immutablePrefixes": [
             "_astro/",

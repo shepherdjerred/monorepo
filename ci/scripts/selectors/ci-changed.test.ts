@@ -256,6 +256,12 @@ test("site-scout excludes global CI inputs and uses exact release libraries", ()
   expect(paths).not.toContain("scripts/lib");
   expect(paths).toContain("config/analytics-sites.json");
   expect(paths).toContain("ci/scripts/selection/playwright-gate-inputs.ts");
+  expect(paths).toContain("scripts/release/publish-scout-site-archives.ts");
+  for (const stage of ["beta", "prod"]) {
+    expect(paths).toContain(
+      `packages/delivery/registrations/specialized/scout-${stage}/environment.json`,
+    );
+  }
   expect(paths?.filter((path) => path.startsWith("scripts/lib/"))).toEqual([
     "scripts/lib/run.ts",
     "scripts/lib/scout/scout-release-entrypoints.ts",
@@ -263,6 +269,7 @@ test("site-scout excludes global CI inputs and uses exact release libraries", ()
     "scripts/lib/scout/scout-release-state.ts",
     "scripts/lib/scout/scout-archive.ts",
     "scripts/lib/scout/scout-analytics-config.ts",
+    "scripts/lib/scout/scout-inbox-archive.ts",
   ]);
 });
 

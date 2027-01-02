@@ -467,11 +467,11 @@
           "producer": "first-party"
         },
         {
-          "name": "archive:scout-frontend-beta",
+          "name": "archive:scout-frontend-beta-support-inbox-v1",
           "producer": "first-party"
         },
         {
-          "name": "archive:scout-frontend",
+          "name": "archive:scout-frontend-support-inbox-v1",
           "producer": "first-party"
         }
       ],
@@ -3830,8 +3830,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "scout-beta/4",
-      "configurationRevisionId": "scout-beta/3"
+      "recipeRevisionId": "scout-beta/5",
+      "configurationRevisionId": "scout-beta/4"
     },
     {
       "id": "scout-for-lol/prod",
@@ -3840,8 +3840,8 @@
       "approvalPolicy": "required",
       "automatic": true,
       "promotionSourceEnvironmentId": "scout-for-lol/beta",
-      "recipeRevisionId": "scout-prod/3",
-      "configurationRevisionId": "scout-prod/3"
+      "recipeRevisionId": "scout-prod/4",
+      "configurationRevisionId": "scout-prod/4"
     },
     {
       "id": "tasknotes-server/prod",

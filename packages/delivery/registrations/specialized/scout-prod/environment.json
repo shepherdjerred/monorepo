@@ -5,7 +5,10 @@
   "application": "scout-prod",
   "pipelineRevisionId": "scout-prod/1",
   "configurationRevision": "scout-prod/1",
-  "configuration": { "scout.reportLakeSchemaEpoch": "3" },
+  "configuration": {
+    "scout.reportLakeSchemaEpoch": "3",
+    "scout.supportInboxSchemaEpoch": "1"
+  },
   "automatic": true,
   "promotionSourceEnvironmentId": "scout-for-lol/beta"
 }
