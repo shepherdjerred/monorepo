@@ -104,6 +104,7 @@ final class SquadmateOutOfReachTest {
 
   /** Bots that go along with a player, on ground with something built on it. */
   private static final class Squad implements AutoCloseable {
+    private final WarLab.Ground ground;
     private final Landscape land;
     private final SimBattle battle;
     private final List<UUID> bots = new ArrayList<>();
@@ -127,6 +128,7 @@ final class SquadmateOutOfReachTest {
     }
 
     private Squad(WarLab.Ground ground, List<Spot> spots, Spot player, Consumer<Landscape> change) {
+      this.ground = ground;
       land = ground.town().land().copy();
       change.accept(land);
       battle = new SimBattle(ground.brains(), ground.survey(), land.blocks(), 1);
@@ -138,7 +140,7 @@ final class SquadmateOutOfReachTest {
       battle.join(PLAYER, Side.ATTACKERS.key());
       battle.spawn(PLAYER, player);
       var cell = new Cell(2, 1);
-      var watch = ground.survey().posts().getOrDefault(cell, List.of()).getFirst();
+      var watch = posts(cell);
       battle.orders(
           Side.ATTACKERS.key(),
           List.of(
@@ -164,6 +166,14 @@ final class SquadmateOutOfReachTest {
       for (var tick = 0; tick < ticks; tick++) battle.tick();
     }
 
+    /** Passes five ticks, and adds how far each bot got from where it {@code was}. */
+    private Map<UUID, Vec3> walk(Map<UUID, Vec3> was, Map<UUID, Double> walked) {
+      pass(5);
+      var now = places();
+      for (var bot : bots) walked.merge(bot, now.get(bot).distance(was.get(bot)), Double::sum);
+      return now;
+    }
+
     /** How far the furthest of them is from the player after {@code ticks} more. */
     private double apart(int ticks) {
       pass(ticks);
@@ -174,6 +184,10 @@ final class SquadmateOutOfReachTest {
           .mapToDouble(feet -> feet.horizontalDistance(player))
           .max()
           .orElseThrow();
+    }
+
+    private Spot posts(Cell cell) {
+      return ground.survey().posts().getOrDefault(cell, List.of()).getFirst();
     }
 
     private long worked() {
@@ -198,12 +212,8 @@ final class SquadmateOutOfReachTest {
       var was = squad.places();
       var walked = new LinkedHashMap<UUID, Double>();
       for (var waited = 0; waited < WAITING; waited += 5) {
-        squad.pass(5);
+        was = squad.walk(was, walked);
         assertThat(squad.apart(0)).as("after %d", waited).isLessThan(NEAR);
-        var now = squad.places();
-        for (var bot : squad.bots)
-          walked.merge(bot, now.get(bot).distance(was.get(bot)), Double::sum);
-        was = now;
       }
       assertThat(walked.values()).allSatisfy(blocks -> assertThat(blocks).isLessThan(FIDGETS));
       assertThat(squad.worked()).isZero();
@@ -215,14 +225,13 @@ final class SquadmateOutOfReachTest {
     try (var squad = Perch.PILLAR.squad(3)) {
       squad.pass(SETTLED);
       var was = squad.places();
+      var walked = new LinkedHashMap<UUID, Double>();
       for (var hop = 0; hop < 30; hop++) {
         var up = hop % 2 != 0;
         squad.battle.spawn(PLAYER, up ? Perch.PILLAR.player() : new Spot(3.5, GROUND, 26.5));
-        squad.pass(20);
+        for (var tick = 0; tick < 20; tick += 5) was = squad.walk(was, walked);
       }
-      var now = squad.places();
-      assertThat(squad.bots)
-          .allSatisfy(bot -> assertThat(now.get(bot).distance(was.get(bot))).isLessThan(3));
+      assertThat(walked.values()).allSatisfy(blocks -> assertThat(blocks).isLessThan(3));
       assertThat(squad.worked()).isZero();
     }
   }
@@ -244,7 +253,11 @@ final class SquadmateOutOfReachTest {
     try (var squad = Perch.WALL.squad(size)) {
       squad.pass(SETTLED);
       squad.land.fill(at(-15, GROUND, 25), at(-14, GROUND + 3, 27), Stuff.AIR);
+      // Just behind it they would be near enough to those who have yet to go through.
+      squad.battle.spawn(PLAYER, new Spot(-28.5, GROUND, 26.5));
       assertThat(squad.apart(400)).isLessThan(NEAR);
+      var places = squad.places();
+      assertThat(squad.bots).allSatisfy(bot -> assertThat(places.get(bot).x()).isLessThan(-15));
     }
   }
 
@@ -343,6 +356,45 @@ final class SquadmateOutOfReachTest {
             SquadmateOutOfReachTest::pit)) {
       assertThat(squad.apart(1200)).isLessThan(BESIDE);
       assertThat(squad.worked()).isPositive();
+    }
+  }
+
+  /**
+   * It is shut in, its player has left the field, and so has the enemy of a bot on the other side.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "-1, 0",
+    "-3, 0",
+    "-400, 0",
+    "0, 30",
+    "0, 400",
+    "0, -30",
+    "0, -400",
+    "-3, 400",
+    "-400, -400"
+  })
+  void theyDigThemselvesOutWhileThePlayerIsOffTheField(int beyond, int up) {
+    try (var squad =
+        new Squad(
+            new Spot(-6.5, GROUND - 4, 26.5),
+            new Spot(0.5, GROUND, 26.5),
+            land -> {
+              pit(land);
+              land.fill(at(6, GROUND - 4, 25), at(8, GROUND - 1, 27), Stuff.AIR);
+            })) {
+      var x = beyond == 0 ? 0 : squad.land.bounds().origin().x() + beyond;
+      squad.battle.spawn(PLAYER, new Spot(x + 0.5, GROUND + up, 26.5));
+      var foe = squad.battle.enlist(new BattleBots.Recruit(Side.DEFENDERS.key(), false, 0.5)).id();
+      squad.battle.spawn(foe, new Spot(7.5, GROUND - 4, 26.5));
+      var post = new Cell(-1, 1);
+      var feet = squad.posts(post);
+      squad.battle.orders(
+          Side.DEFENDERS.key(),
+          List.of(new Order(new Order.Ground(post, feet), 1, false, Optional.empty())));
+      squad.pass(1200);
+      assertThat(squad.places().get(squad.bots.getFirst()).y()).as("led").isGreaterThan(GROUND - 2);
+      assertThat(squad.places().get(foe).y()).as("unled").isGreaterThan(GROUND - 2);
     }
   }
 

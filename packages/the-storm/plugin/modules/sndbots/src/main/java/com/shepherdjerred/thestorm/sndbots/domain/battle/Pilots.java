@@ -1,12 +1,13 @@
 package com.shepherdjerred.thestorm.sndbots.domain.battle;
 
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.live.BlockWork;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Errand;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Pilot;
+import com.shepherdjerred.thestorm.sndbots.domain.live.Reach;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Toil;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
-import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.record.DecisionTrace;
 import com.shepherdjerred.thestorm.sndbots.domain.tactics.Situation;
 import com.shepherdjerred.thestorm.sndbots.domain.tactics.Thought;
@@ -75,7 +76,9 @@ public final class Pilots implements Wayfinder {
    * @param tools what a bot can dig and build now, if it is alive
    */
   public Pilots(
-      Supplier<BlockView> blocks, NavGraph map, Function<CombatantId, Optional<BlockWork>> tools) {
+      Supplier<BlockView> blocks,
+      Surveyed.Chart map,
+      Function<CombatantId, Optional<BlockWork>> tools) {
     this.blocks = blocks;
     this.tools = tools;
     charts = new Charts(Optional.of(map), bot -> tools.apply(bot).isPresent());
@@ -94,7 +97,6 @@ public final class Pilots implements Wayfinder {
   public Thought lead(Thought thought, Situation situation) {
     var decision = thought.decision();
     var bot = bot(decision);
-    charts.look(blocks.get());
     var pilot = bot.pilot();
     var sent = errand(bot.chase(), thought, situation);
     if (sent.isEmpty()) pilot.rest();
@@ -161,17 +163,35 @@ public final class Pilots implements Wayfinder {
   private Optional<Errand> wait(Pilot pilot, Errand errand, Pilot.Scene scene) {
     return pilot
         .around(errand, scene)
-        .flatMap(reach -> stands.take(scene.self().id(), errand.end(), reach, scene.tick()))
+        .flatMap(reach -> {
+          var stand = stand(errand, reach, scene);
+          if (reach.exact()) return stand;
+          // There may be a gap on the way there by now.
+          return stand
+              .flatMap(there -> pilot.lacks(there, scene))
+              .flatMap(here -> stand(errand, here, scene))
+              .or(() -> stand);
+        });
+  }
+
+  /** Where in {@code around} a bot waits to get to {@code errand}. */
+  private Optional<Errand> stand(Errand errand, Reach around, Pilot.Scene scene) {
+    return stands
+        .take(scene.self().id(), errand.end(), around, scene.tick())
         .map(cell -> new Errand(cell.feet()));
   }
 
   /**
    * Where a bot that is shut in digs to: {@code errand}, unless that is somewhere small and shut
-   * too, such as the top of a pillar. Then it is the open ground by it, and the bot is out.
+   * too, such as the top of a pillar, or is off the field. Then it is the open ground by it, and
+   * the bot is out.
    */
   private Errand out(Errand errand, Pilot.Scene scene) {
-    if (!charts.pocketed(errand.end(), scene.blocks(), scene.tick())) return errand;
-    return charts.open(errand.end(), scene.blocks(), scene.tick()).map(Errand::new).orElse(errand);
+    var end = BlockPos.of(errand.end());
+    var near = scene.blocks().bounds().nearest(end);
+    if (near.equals(end) && !charts.pocketed(errand.end(), scene.blocks(), scene.tick()))
+      return errand;
+    return charts.open(near.feet(), scene.blocks(), scene.tick()).map(Errand::new).orElse(errand);
   }
 
   /** Whether {@code errand} cannot be walked to, as far as anybody knows. */

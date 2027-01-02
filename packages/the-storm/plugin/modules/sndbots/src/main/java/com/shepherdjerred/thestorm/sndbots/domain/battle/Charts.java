@@ -15,12 +15,10 @@ import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.map.CellCode;
 import com.shepherdjerred.thestorm.sndbots.domain.map.Footing;
 import com.shepherdjerred.thestorm.sndbots.domain.map.Islands;
-import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -46,22 +44,19 @@ final class Charts implements Pilot.Chartroom {
   private final Optional<Islands> islands;
   private final Pockets pockets = new Pockets();
 
-  /** Of the blocks when the first bot thought, which the map still shows as they were. */
-  private final AtomicLong mapped = new AtomicLong(-1);
+  /** Of the blocks that the map shows. */
+  private final long mapped;
 
   /**
    * @param map the ground as it was, if there is a map of it
    * @param alive whether a bot is alive
    */
-  Charts(Optional<NavGraph> map, Predicate<CombatantId> alive) {
-    guides = map.map(Guides::new);
-    islands = map.map(Islands::new);
+  Charts(Optional<Surveyed.Chart> map, Predicate<CombatantId> alive) {
+    var graph = map.map(Surveyed.Chart::graph);
+    guides = graph.map(Guides::new);
+    islands = graph.map(Islands::new);
+    mapped = map.map(Surveyed.Chart::revision).orElse(0L);
     crossings = new Crossings(alive);
-  }
-
-  /** Takes note that a bot is thinking about {@code blocks}. */
-  void look(BlockView blocks) {
-    mapped.compareAndSet(-1, blocks.revision());
   }
 
   long searches() {
@@ -125,7 +120,7 @@ final class Charts implements Pilot.Chartroom {
   boolean shut(Vec3 from, Vec3 end, BlockView blocks, long tick) {
     return islands.filter(map -> map.apart(from, end)).isPresent()
         && pocketed(end, blocks, tick)
-        && !pockets.disturbed(end, blocks, mapped.get());
+        && !pockets.disturbed(end, blocks, mapped);
   }
 
   /** The nearest open ground to {@code place}: where one can go anywhere from, by the map. */

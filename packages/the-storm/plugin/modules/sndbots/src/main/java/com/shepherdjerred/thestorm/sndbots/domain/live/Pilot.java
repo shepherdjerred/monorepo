@@ -184,6 +184,14 @@ public final class Pilot {
     return charts.cutOff(scene, toTheEnd(errand, scene));
   }
 
+  /**
+   * Everywhere that can be walked to, if it turns out that {@code errand} cannot be. It takes more
+   * than one thought to find out, which ends sooner if {@code errand} can.
+   */
+  public Optional<Reach> lacks(Errand errand, Scene scene) {
+    return charts.reach(scene, toTheEnd(errand, scene)).filter(reach -> !reach.met());
+  }
+
   private boolean digging() {
     return course.filter(Course::labours).isPresent();
   }

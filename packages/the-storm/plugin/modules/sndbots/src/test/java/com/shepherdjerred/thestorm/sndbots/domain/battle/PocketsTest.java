@@ -8,6 +8,8 @@ import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** A field 64 wide with a room 5 wide on it. */
 final class PocketsTest {
@@ -32,6 +34,14 @@ final class PocketsTest {
   void onlyWhoeverIsShutInIsInOne() {
     assertThat(holds(INSIDE, 1)).isTrue();
     assertThat(holds(OUTSIDE, 1)).isFalse();
+  }
+
+  /** A player may leave the field on any side, or fly or fall off it. */
+  @ParameterizedTest
+  @CsvSource({"-1, 1", "-3, 1", "-300, 1", "90, 1", "32, 10", "32, 300", "32, -1", "32, -80"})
+  void nobodyOffTheFieldIsInOne(double x, double y) {
+    assertThat(holds(new Vec3(x + 0.5, y, 2.5), 1)).isFalse();
+    assertThat(holds(INSIDE, 2)).isTrue();
   }
 
   @Test

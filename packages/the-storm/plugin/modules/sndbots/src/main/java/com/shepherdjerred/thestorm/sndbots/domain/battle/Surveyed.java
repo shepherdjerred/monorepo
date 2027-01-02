@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
 import com.shepherdjerred.thestorm.sndbots.domain.map.MapBaker;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
+import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavSites;
 import com.shepherdjerred.thestorm.sndbots.domain.map.Workshare;
 import java.time.Duration;
@@ -52,6 +53,18 @@ public record Surveyed(BattleBots.Field field, Terrain terrain, Posts.Ground gro
     var posts = Posts.of(nav, work);
     return new Surveyed(
         field, new Terrain(nav, blocks), posts, Duration.ofNanos(nanoClock.getAsLong() - started));
+  }
+
+  /**
+   * The ways over the ground, and which ground that was.
+   *
+   * @param graph the ways
+   * @param revision of the blocks they were worked out from
+   */
+  public record Chart(NavGraph graph, long revision) {}
+
+  public Chart chart() {
+    return new Chart(nav().graph(), terrain.blocks().revision());
   }
 
   public NavArtifact nav() {
