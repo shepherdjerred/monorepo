@@ -143,6 +143,7 @@ final class WarLab {
   private int step;
   private int captured;
   private int rescues;
+  private Side shelled = Side.ATTACKERS;
   private long alive;
 
   private WarLab(Ground ground, Fight fight, long seed) {
@@ -395,10 +396,22 @@ final class WarLab {
         && blocks.shape(feet.down()).standable();
   }
 
-  /** Drops a blast on one of the posts attackers are being sent to. */
+  /** The posts in each chunk the next blast may fall in. */
+  private List<List<Spot>> targets() {
+    var chunks =
+        switch (fight.course().shelling().aim()) {
+          case FRONT -> war.conquest().front(Side.ATTACKERS);
+          case BOTH -> living(shelled).values();
+        };
+    return chunks.stream().map(this::posts).filter(spots -> !spots.isEmpty()).toList();
+  }
+
+  /** Drops a blast on a post, unless the side whose turn it is stands near none. */
   private void shell() {
-    var front = war.conquest().front(Side.ATTACKERS);
-    var spots = posts(front.get(random.nextInt(front.size())));
+    var targets = targets();
+    shelled = shelled.other();
+    if (targets.isEmpty()) return;
+    var spots = targets.get(random.nextInt(targets.size()));
     var spot = spots.get(random.nextInt(spots.size()));
     var middle = BlockPos.of(new Vec3(spot.x(), spot.y(), spot.z()));
     blast(middle.center(), fight.course().shelling().power(), Optional.empty());
