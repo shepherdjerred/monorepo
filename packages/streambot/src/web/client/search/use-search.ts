@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useQueries } from "@tanstack/react-query";
 import {
@@ -121,10 +121,13 @@ export function useSearch(
           capabilities.sports,
           capabilities.history,
         ].join(",");
-  const previous = useMemo(
-    () => new Map<GroupKey, GroupData>(),
-    [guildId, flags],
-  );
+  const scope = `${guildId}\0${flags}`;
+  const [retainedState, setRetainedState] = useState<{
+    readonly scope: string;
+    readonly entries: Partial<Record<GroupKey, GroupData>>;
+  }>({ scope, entries: {} });
+  const retainedEntries =
+    retainedState.scope === scope ? retainedState.entries : {};
 
   useEffect(() => {
     if (trimmed === "" || guildId === "" || flags === "") return;
@@ -159,18 +162,44 @@ export function useSearch(
       }: {
         signal: AbortSignal;
       }): Promise<RequestResult<GroupData>> => {
-        const results = await Promise.all(
-          group.kinds.map((kind) =>
-            apiRequest(
-              apiUrl("/api/search/v2", { guildId, kind, q: settled }),
-              SearchResponseSchema,
-              { signal },
-            ),
-          ),
-        );
+        const dropRetained = () => {
+          setRetainedState((prev) => {
+            if (prev.scope !== scope || !(group.key in prev.entries)) {
+              return prev;
+            }
+            const nextEntries: Partial<Record<GroupKey, GroupData>> = {};
+            for (const spec of GROUPS) {
+              const entry = prev.entries[spec.key];
+              if (entry !== undefined && spec.key !== group.key) {
+                nextEntries[spec.key] = entry;
+              }
+            }
+            return { scope, entries: nextEntries };
+          });
+        };
         try {
-          return { kind: "allowed", data: groupData(results) };
+          const results = await Promise.all(
+            group.kinds.map((kind) =>
+              apiRequest(
+                apiUrl("/api/search/v2", { guildId, kind, q: settled }),
+                SearchResponseSchema,
+                { signal },
+              ),
+            ),
+          );
+          const data = groupData(results);
+          setRetainedState((prev) => ({
+            scope,
+            entries: {
+              ...(prev.scope === scope ? prev.entries : {}),
+              [group.key]: data,
+            },
+          }));
+          return { kind: "allowed", data };
         } catch (error) {
+          if (isAuthorizationFailure(error)) {
+            dropRetained();
+          }
           if (error instanceof RequestFailure && isAuthorizationFailure(error))
             return { kind: "denied", failure: error.failure };
           throw error;
@@ -178,21 +207,12 @@ export function useSearch(
       },
     })),
   });
-  useEffect(() => {
-    for (const [index, spec] of specs.entries()) {
-      const data = queries[index]?.data;
-      if (data?.kind === "allowed") previous.set(spec.key, data.data);
-      if (data?.kind === "denied") previous.delete(spec.key);
-      const error = queries[index]?.error;
-      if (isAuthorizationFailure(error)) previous.delete(spec.key);
-    }
-  });
   const groups: Partial<Record<GroupKey, Loaded<GroupData>>> = {};
   for (const [index, spec] of specs.entries()) {
     const queryResult = queries[index];
     if (queryResult === undefined) continue;
     const loaded = projectRequest(Loaded.fromQuery(queryResult));
-    const retained = previous.get(spec.key);
+    const retained = retainedEntries[spec.key];
     const withPrevious =
       retained === undefined
         ? loaded

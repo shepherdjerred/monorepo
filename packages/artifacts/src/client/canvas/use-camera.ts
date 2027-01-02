@@ -37,6 +37,10 @@ function storedCamera(slug: string): Camera | null {
   }
 }
 
+function setLoadOnThumbnail(element: HTMLDivElement, value: boolean): void {
+  element.dataset["loadOnThumbnail"] = String(value);
+}
+
 function storeCamera(slug: string, camera: Camera): void {
   try {
     localStorage.setItem(`${CAMERA_KEY}:${slug}`, serializeCamera(camera));
@@ -111,9 +115,7 @@ export function useCanvasCamera(
   useEffect(() => {
     if (world === null) return;
     const updateLoadTarget = (camera: Camera) => {
-      world.dataset["loadOnThumbnail"] = String(
-        camera.s < MIN_LOAD_BUTTON_SCALE,
-      );
+      setLoadOnThumbnail(world, camera.s < MIN_LOAD_BUTTON_SCALE);
     };
     updateLoadTarget(controller.get());
     const detach = controller.attach(world);

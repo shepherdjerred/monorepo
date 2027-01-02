@@ -38,7 +38,6 @@ function useAutoSubmitCountdown(
 
   useEffect(() => {
     if (deadline === null || !enabled) return;
-    setNowTick(Date.now());
     if (deadline - Date.now() <= 0) {
       onExpireRef.current();
       return;
@@ -57,7 +56,8 @@ function useAutoSubmitCountdown(
   }, [deadline, enabled]);
 
   if (deadline === null || !enabled) return null;
-  return Math.max(1, Math.ceil((deadline - nowTick) / 1000));
+  const effectiveNow = Math.max(nowTick, deadline - AUTO_SUBMIT_DELAY_MS);
+  return Math.max(1, Math.ceil((deadline - effectiveNow) / 1000));
 }
 
 function nextOptimisticState(options: {

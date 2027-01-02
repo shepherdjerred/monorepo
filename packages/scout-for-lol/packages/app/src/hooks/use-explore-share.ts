@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   exploreShareLink,
@@ -9,6 +9,22 @@ import { track } from "#src/lib/analytics.ts";
 import { pageFailure, type PageFailure } from "#src/lib/query/page-failure.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { EXPLORE_TRANSCRIPT_VERSION } from "#src/hooks/use-explore-conversation.ts";
+
+type ConversationShareState = {
+  readonly conversationId: string | null;
+  readonly showShareLink: boolean;
+  readonly copied: boolean;
+  readonly error: PageFailure | null;
+  readonly mintedToken: string | null;
+};
+
+const EMPTY_SHARE_STATE: ConversationShareState = {
+  conversationId: null,
+  showShareLink: false,
+  copied: false,
+  error: null,
+  mintedToken: null,
+};
 
 /**
  * TS types `navigator.clipboard` as always present, but insecure origins and
@@ -51,29 +67,20 @@ export function useExploreShare(params: {
 } {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const [showShareLink, setShowShareLink] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<PageFailure | null>(null);
-  const [mintedToken, setMintedToken] = useState<string | null>(null);
+  const [state, setState] = useState<ConversationShareState>(EMPTY_SHARE_STATE);
   const shareMutation = useMutation(trpc.explore.share.mutationOptions());
   const revokeMutation = useMutation(
     trpc.explore.revokeShare.mutationOptions(),
   );
 
-  useEffect(() => {
-    setShowShareLink(false);
-    setCopied(false);
-    setError(null);
-    setMintedToken(null);
-  }, [params.conversationId]);
-
+  const active =
+    state.conversationId === params.conversationId ? state : EMPTY_SHARE_STATE;
   // Drop the bridge as soon as the query catches up, so the persisted value is
   // the only thing keeping the link alive from then on.
-  useEffect(() => {
-    setMintedToken((minted) =>
-      mintedAfterPersisted({ minted, persisted: params.shareToken }),
-    );
-  }, [params.shareToken]);
+  const activeMintedToken = mintedAfterPersisted({
+    minted: active.mintedToken,
+    persisted: params.shareToken,
+  });
 
   const refresh = useCallback(
     async (conversationId: string): Promise<void> => {
@@ -90,13 +97,24 @@ export function useExploreShare(params: {
     [queryClient, trpc.explore.get, trpc.explore.list],
   );
 
+  const setErrorFor = useCallback(
+    (conversationId: string | null, error: PageFailure | null): void => {
+      setState((prev) => ({
+        ...(prev.conversationId === conversationId ? prev : EMPTY_SHARE_STATE),
+        conversationId,
+        error,
+      }));
+    },
+    [],
+  );
+
   const share = useCallback((): void => {
     const conversationId = params.conversationId;
     if (conversationId === null) {
       return;
     }
     void (async () => {
-      setError(null);
+      setErrorFor(conversationId, null);
       try {
         const result = await shareMutation.mutateAsync({ conversationId });
         // The event deliberately carries nothing: the share token is the
@@ -120,15 +138,19 @@ export function useExploreShare(params: {
             didCopy = false;
           }
         }
-        setCopied(didCopy);
-        setMintedToken(result.shareToken);
-        setShowShareLink(true);
+        setState({
+          conversationId,
+          copied: didCopy,
+          mintedToken: result.shareToken,
+          showShareLink: true,
+          error: null,
+        });
         await refresh(conversationId);
       } catch (shareError) {
-        setError(pageFailure(shareError));
+        setErrorFor(conversationId, pageFailure(shareError));
       }
     })();
-  }, [params.conversationId, refresh, shareMutation]);
+  }, [params.conversationId, refresh, setErrorFor, shareMutation]);
 
   const revoke = useCallback((): void => {
     const conversationId = params.conversationId;
@@ -136,32 +158,33 @@ export function useExploreShare(params: {
       return;
     }
     void (async () => {
-      setError(null);
+      setErrorFor(conversationId, null);
       try {
         await revokeMutation.mutateAsync({ conversationId });
         track("explore_share_revoked");
-        setShowShareLink(false);
-        setCopied(false);
-        setMintedToken(null);
+        setState({ ...EMPTY_SHARE_STATE, conversationId });
         await refresh(conversationId);
       } catch (revokeError) {
-        setError(pageFailure(revokeError));
+        setErrorFor(conversationId, pageFailure(revokeError));
       }
     })();
-  }, [params.conversationId, refresh, revokeMutation]);
+  }, [params.conversationId, refresh, revokeMutation, setErrorFor]);
 
   return {
     shareLink: exploreShareLink(
       globalThis.location.origin,
-      resolveShareToken({ persisted: params.shareToken, minted: mintedToken }),
+      resolveShareToken({
+        persisted: params.shareToken,
+        minted: activeMintedToken,
+      }),
     ),
-    showShareLink,
-    copied,
+    showShareLink: active.showShareLink,
+    copied: active.copied,
     sharing: shareMutation.isPending,
     revoking: revokeMutation.isPending,
-    error,
+    error: active.error,
     clearError: () => {
-      setError(null);
+      setErrorFor(params.conversationId, null);
     },
     share,
     revoke,

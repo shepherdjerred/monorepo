@@ -41,11 +41,6 @@ export const LINT_RATCHET_BASELINE_FILE = ".lint-ratchet-baseline.json";
 /**
  * Rules on probation, as oxlint config keys.
  *
- * The preset enables `react/immutability`, `react/purity` and
- * `react/set-state-in-effect` for `.tsx` files of workspaces with `react:
- * true`. They are counted here on every TypeScript file, so hooks in `.ts`
- * files and workspaces without the React rules are covered too.
- *
  * The two `jsx-a11y/*` rules flag legitimate UX (focus moved into an opened
  * dialog or search box) and media with no caption source, so existing uses are
  * counted rather than removed. The preset still errors on both in `.astro`.
@@ -59,14 +54,10 @@ export const PROBATION_RULES: readonly string[] = [
   "custom-rules/no-render-phase-updates",
   "custom-rules/no-swallowed-catch",
   "custom-rules/no-use-effect",
-  "custom-rules/no-zod-as-cast",
   "custom-rules/require-zod-at-json-boundary",
   "jsx-a11y/media-has-caption",
   "jsx-a11y/no-autofocus",
-  "react/immutability",
-  "react/purity",
   "react/refs",
-  "react/set-state-in-effect",
 ];
 
 export const LINT_RATCHET_SPEC: RatchetSpec = {

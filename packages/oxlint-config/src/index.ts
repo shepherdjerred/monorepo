@@ -139,6 +139,7 @@ export function buildCustomRuleSettings(): DummyRuleMap {
     "custom-rules/no-nondeterministic-domain": "error",
     "custom-rules/require-fetch-signal": "error",
     // Always on — Zod (`no-redundant-zod-parse` and TypeChecker `zod-schema-naming` run via `oxlint-run`)
+    "custom-rules/no-zod-as-cast": "error",
     "custom-rules/prefer-zod-validation": "error",
   };
 }
@@ -249,7 +250,7 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
   );
 
   const config: OxlintConfig = {
-    plugins: ["typescript", "unicorn", "import", "oxc", "promise"],
+    plugins: ["typescript", "unicorn", "import", "oxc", "promise", "react"],
     jsPlugins: [...baseJsPlugins(), ...extraJsPlugins],
     categories: {
       correctness: "off",
@@ -275,6 +276,9 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
       ...unicornExtraRules,
       ...jsPluginBaseRules,
       ...typescriptRules,
+      "react/immutability": "error",
+      "react/purity": "error",
+      "react/set-state-in-effect": "error",
       ...customRuleSettings,
       ...extraRules,
     },
