@@ -8,6 +8,8 @@ import {
   checkJsFiles,
   checkRepository,
   isJsLintCandidate,
+  parseOxlintOutput,
+  runCli,
 } from "./check-js-lint.ts";
 
 let scratch: string;
@@ -98,6 +100,72 @@ describe("checkJsFiles & checkRepository", () => {
 
     await expect(checkRepository(["README.md"], scratch)).rejects.toThrow(
       "discovery rules are broken",
+    );
+  });
+
+  test("checkJsFiles handles empty input and parseOxlintOutput handles edge cases", async () => {
+    expect(await checkJsFiles([], scratch)).toEqual({
+      checked: 0,
+      failures: [],
+    });
+
+    expect(parseOxlintOutput("", "", 0, 2)).toEqual({
+      checked: 2,
+      failures: [],
+    });
+    expect(parseOxlintOutput("", "boom", 2, 1)).toEqual({
+      checked: 1,
+      failures: ["oxlint exited 2: boom"],
+    });
+    expect(parseOxlintOutput("", "", 2, 1)).toEqual({
+      checked: 1,
+      failures: ["oxlint exited 2: no output"],
+    });
+    expect(
+      parseOxlintOutput(JSON.stringify({ diagnostics: [] }), "fatal", 1, 1),
+    ).toEqual({
+      checked: 1,
+      failures: ["oxlint exited 1: fatal"],
+    });
+    expect(
+      parseOxlintOutput(
+        JSON.stringify({
+          diagnostics: [
+            {
+              message: "parse error",
+              severity: "error",
+              filename: "broken.js",
+            },
+          ],
+        }),
+        "",
+        1,
+        1,
+      ),
+    ).toEqual({
+      checked: 1,
+      failures: ["broken.js [oxlint] parse error"],
+    });
+  });
+
+  test("runCli reports pass and fail exit codes", async () => {
+    await Bun.write(path.join(scratch, "ok.mjs"), "export const ok = 1;\n");
+    await Bun.write(path.join(scratch, "bad.js"), "const unused = 1;\n");
+
+    const logs: string[] = [];
+    const errors: string[] = [];
+    const io = {
+      log: (line: string) => logs.push(line),
+      error: (line: string) => errors.push(line),
+    };
+
+    expect(await runCli(["ok.mjs"], scratch, io)).toBe(0);
+    expect(logs).toEqual(["check-js-lint: OK (1 files)"]);
+
+    expect(await runCli(["bad.js"], scratch, io)).toBe(1);
+    expect(errors.some((line) => line.includes("no-unused-vars"))).toBe(true);
+    expect(errors.some((line) => line.includes("check-js-lint: FAIL"))).toBe(
+      true,
     );
   });
 

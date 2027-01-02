@@ -62,6 +62,47 @@ export function isJsLintCandidate(filePath: string): boolean {
   return extension !== undefined && JS_EXTENSIONS.has(extension);
 }
 
+export function parseOxlintOutput(
+  stdout: string,
+  stderr: string,
+  exitCode: number,
+  fileCount: number,
+): FileCheckResult {
+  const trimmed = stdout.trim();
+  if (trimmed === "") {
+    if (exitCode !== 0) {
+      return {
+        checked: fileCount,
+        failures: [
+          `oxlint exited ${exitCode.toString()}: ${stderr.trim() || "no output"}`,
+        ],
+      };
+    }
+    return { checked: fileCount, failures: [] };
+  }
+
+  const parsed = OxlintJsonOutputSchema.parse(JSON.parse(trimmed));
+  const failures = parsed.diagnostics
+    .map((diag) => {
+      const span = diag.labels?.[0]?.span;
+      const location =
+        span === undefined
+          ? diag.filename
+          : `${diag.filename}:${span.line.toString()}:${span.column.toString()}`;
+      const rule = diag.code ?? "oxlint";
+      return `${location} [${rule}] ${diag.message}`;
+    })
+    .toSorted();
+
+  if (exitCode !== 0 && failures.length === 0) {
+    failures.push(
+      `oxlint exited ${exitCode.toString()}: ${stderr.trim() || "unknown error"}`,
+    );
+  }
+
+  return { checked: fileCount, failures };
+}
+
 export async function checkJsFiles(
   files: readonly string[],
   rootDir = REPO_ROOT,
@@ -94,39 +135,7 @@ export async function checkJsFiles(
   ]);
   const exitCode = await proc.exited;
 
-  const trimmed = stdout.trim();
-  if (trimmed === "") {
-    if (exitCode !== 0) {
-      return {
-        checked: files.length,
-        failures: [
-          `oxlint exited ${exitCode.toString()}: ${stderr.trim() || "no output"}`,
-        ],
-      };
-    }
-    return { checked: files.length, failures: [] };
-  }
-
-  const parsed = OxlintJsonOutputSchema.parse(JSON.parse(trimmed));
-  const failures = parsed.diagnostics
-    .map((diag) => {
-      const span = diag.labels?.[0]?.span;
-      const location =
-        span === undefined
-          ? diag.filename
-          : `${diag.filename}:${span.line.toString()}:${span.column.toString()}`;
-      const rule = diag.code ?? "oxlint";
-      return `${location} [${rule}] ${diag.message}`;
-    })
-    .toSorted();
-
-  if (exitCode !== 0 && failures.length === 0) {
-    failures.push(
-      `oxlint exited ${exitCode.toString()}: ${stderr.trim() || "unknown error"}`,
-    );
-  }
-
-  return { checked: files.length, failures };
+  return parseOxlintOutput(stdout, stderr, exitCode, files.length);
 }
 
 export async function checkRepository(
@@ -143,20 +152,43 @@ export async function checkRepository(
   return checkJsFiles(files, rootDir);
 }
 
-if (import.meta.main) {
-  const cliFiles = process.argv.slice(2);
+const DEFAULT_IO = {
+  log: (line: string): void => {
+    console.log(line);
+  },
+  error: (line: string): void => {
+    console.error(line);
+  },
+};
+
+export async function runCli(
+  cliFiles: readonly string[],
+  rootDir = REPO_ROOT,
+  io: {
+    readonly log: (line: string) => void;
+    readonly error: (line: string) => void;
+  } = DEFAULT_IO,
+): Promise<number> {
   const { checked, failures } =
     cliFiles.length > 0
-      ? await checkJsFiles(cliFiles)
-      : await checkRepository();
+      ? await checkJsFiles(cliFiles, rootDir)
+      : await checkRepository(undefined, rootDir);
   if (failures.length > 0) {
     for (const failure of failures) {
-      console.error(`FAIL ${failure}`);
+      io.error(`FAIL ${failure}`);
     }
-    console.error(
+    io.error(
       `\ncheck-js-lint: FAIL (${failures.length.toString()} diagnostics across ${checked.toString()} files)`,
     );
-    process.exit(1);
+    return 1;
   }
-  console.log(`check-js-lint: OK (${checked.toString()} files)`);
+  io.log(`check-js-lint: OK (${checked.toString()} files)`);
+  return 0;
+}
+
+if (import.meta.main) {
+  const exitCode = await runCli(process.argv.slice(2));
+  if (exitCode !== 0) {
+    process.exit(exitCode);
+  }
 }
