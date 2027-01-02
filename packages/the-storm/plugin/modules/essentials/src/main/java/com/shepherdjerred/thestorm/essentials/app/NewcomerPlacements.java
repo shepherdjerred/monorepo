@@ -11,15 +11,15 @@ import java.util.function.Consumer;
 import org.bukkit.entity.Player;
 
 /**
- * Tells the rest of the server when a new player's spawn teleport has finished. Main thread only. A
- * player who already played is never marked ready here; callers that still need the dialog show it
- * themselves.
+ * Tells the rest of the server when a new player has been welcomed at the spawn. Main thread only.
+ * A player who already played is never marked ready here; callers that still need the dialog show
+ * it themselves.
  */
 public final class NewcomerPlacements {
   private final Set<UUID> ready = new HashSet<>();
   private final Map<UUID, List<Consumer<Player>>> waiting = new HashMap<>();
 
-  /** The spawn teleport finished, or it could not run. Queued actions run now. */
+  /** The player was welcomed. Queued actions run now. */
   public void ready(Player player) {
     var id = player.getUniqueId();
     ready.add(id);

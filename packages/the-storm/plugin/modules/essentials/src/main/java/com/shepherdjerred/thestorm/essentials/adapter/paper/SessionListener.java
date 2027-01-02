@@ -16,12 +16,13 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
- * Joins and quits: remembers names, welcomes new players (spawn and the starter kit), and clears a
- * leaving player's AFK state, requests and pending teleport.
+ * Joins and quits: remembers names, welcomes new players with the starter kit, and clears a leaving
+ * player's AFK state, requests and pending teleport. {@link NewcomerStart} puts new players at the
+ * spawn before they join.
  *
  * <p>A player is new only if essentials has never seen them <em>and</em> the server has no record
- * of them, so players from the world as it was before essentials are not sent to spawn. Legacy (OG)
- * players get their own welcome back from the returning module instead of the generic line.
+ * of them, so players from the world as it was before essentials are not welcomed as new. Legacy
+ * (OG) players get their own welcome back from the returning module instead of the generic line.
  */
 final class SessionListener implements Listener {
 
@@ -43,14 +44,14 @@ final class SessionListener implements Listener {
   /**
    * How arriving players are welcomed.
    *
-   * @param spawn where new players arrive
+   * @param start where new players start
    * @param kits the kits, including the starter kit
    * @param placements new players waiting to be placed
    * @param welcomedElsewhere returning players another module welcomes back, who get no generic
    *     line from essentials
    */
   record Arrival(
-      com.shepherdjerred.thestorm.essentials.domain.place.Position spawn,
+      NewcomerStart start,
       PlayerCommands.Kits kits,
       com.shepherdjerred.thestorm.essentials.app.NewcomerPlacements placements,
       Predicate<UUID> welcomedElsewhere) {}
@@ -70,6 +71,9 @@ final class SessionListener implements Listener {
     presence.afk().joined(player.getUniqueId());
     arrival.kits().deliveries().deliver(player.getUniqueId());
     var playedBefore = player.hasPlayedBefore();
+    if (!playedBefore) {
+      var _ = arrival.start().arrived(player.getName(), Positions.current(player));
+    }
     var known = new KnownPlayer(player.getUniqueId(), player.getName(), runtime.time().instant());
     runtime.onMain(
         players.joined(
@@ -103,15 +107,6 @@ final class SessionListener implements Listener {
 
   private void welcome(Player player) {
     arrival.kits().deliveries().deliver(player.getUniqueId());
-    var spawn = Positions.toLocation(runtime.server(), arrival.spawn());
-    if (spawn.isEmpty()) {
-      arrival.placements().ready(player);
-      return;
-    }
-    runtime.onMain(
-        player.teleportAsync(spawn.orElseThrow()),
-        "sending a new player to spawn",
-        moved -> arrival.placements().ready(player),
-        failed -> arrival.placements().ready(player));
+    arrival.placements().ready(player);
   }
 }
