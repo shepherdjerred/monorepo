@@ -171,9 +171,12 @@ describe("dockerhub", () => {
 });
 
 describe("tailscale", () => {
-  test("keeps the one policy resource and encodes the policy with its keys untouched", () => {
+  test("keeps the policy and the tag on Iris's Mac, and encodes the policy with its keys untouched", () => {
     const tailscale = readStack("tailscale", ConfigurationSchema);
-    expect(addresses(tailscale.resource)).toEqual(["tailscale_acl.homelab"]);
+    expect(addresses(tailscale.resource)).toEqual([
+      "tailscale_acl.homelab",
+      "tailscale_device_tags.jobs_tags",
+    ]);
     expect(tailscale.resource["tailscale_acl"]?.["homelab"]).toEqual({
       acl: "${jsonencode(local.policy)}",
       overwrite_existing_content: true,
