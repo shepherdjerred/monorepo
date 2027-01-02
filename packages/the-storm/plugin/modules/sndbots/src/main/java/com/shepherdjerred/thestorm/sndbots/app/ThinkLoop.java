@@ -1196,16 +1196,16 @@ public final class ThinkLoop {
       var percept = java.util.Objects.requireNonNull(mind.percept);
       var situation =
           new Situation(cycle.snapshot().require(id), cycle.snapshot(), percept, board, role);
+      var doctrine = cycle.current().doctrine();
       var measurement = ThinkFlight.bot(flight(cycle, "tactics-bot"), id.value());
       try {
         var thought =
             Tactics.think(
                 mind.tacticsState,
                 situation,
-                mind.tacticsContext.withWorkspace(workspace),
+                doctrine.plans(mind.tacticsContext).withWorkspace(workspace),
                 randomFor(cycle.current(), id, cycle.tick() + 2));
-        var led = cycle.current().doctrine().ways().lead(thought, situation);
-        return new Proposal(mind, thought.withDecision(led));
+        return new Proposal(mind, thought.withDecision(doctrine.ways().lead(thought, situation)));
       } finally {
         measurement.close();
       }

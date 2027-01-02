@@ -869,7 +869,7 @@
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/map/NavGraph.java": 995,
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/reflex/MovementSafety.java": 676,
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/reflex/Reflex.java": 1025,
-    "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/tactics/Planner.java": 1594,
+    "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/tactics/Planner.java": 1565,
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/tactics/Tactics.java": 601,
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/team/Playbook.java": 1124,
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/team/TeamBrain.java": 748,

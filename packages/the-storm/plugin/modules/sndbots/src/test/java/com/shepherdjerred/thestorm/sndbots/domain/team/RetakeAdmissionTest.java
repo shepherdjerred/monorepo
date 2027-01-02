@@ -146,14 +146,15 @@ final class RetakeAdmissionTest {
       NavArtifact nav, RetakeAdmission.Result previous, WorldSnapshot world) {
     var context =
         new TacticsContext(
-            nav,
-            Fixtures.levers(1),
-            new Style(0.5, 0.5, 0.5, 0.5),
-            Kit.TROOPER,
-            Archetype.TACTICIAN,
-            Set.of(),
-            7,
-            nav.graph().workspace());
+                nav,
+                Fixtures.levers(1),
+                new Style(0.5, 0.5, 0.5, 0.5),
+                Kit.TROOPER,
+                Archetype.TACTICIAN,
+                Set.of(),
+                7,
+                null)
+            .withWorkspace(nav.graph().workspace());
     var routes =
         new RetakeAdmission.Routes() {
           @Override

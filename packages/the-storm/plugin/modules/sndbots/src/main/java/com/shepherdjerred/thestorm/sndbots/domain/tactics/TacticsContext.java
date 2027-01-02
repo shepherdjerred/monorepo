@@ -1,6 +1,8 @@
 package com.shepherdjerred.thestorm.sndbots.domain.tactics;
 
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.Levers;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.HealthRoutes;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
@@ -27,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  * @param quirks its personality's habits; LATE_TO_EVERYTHING delays its first move
  * @param seed the bot's own seed for this match (match seed mixed with the bot), for route noise
  *     and quirk timing
- * @param workspace exclusively owned batch scratch, or null for allocating offline callers
+ * @param moment what this thought has of its own, or null for nothing
  */
 public record TacticsContext(
     NavArtifact nav,
@@ -37,25 +39,58 @@ public record TacticsContext(
     Archetype archetype,
     Set<Quirk> quirks,
     long seed,
-    @Nullable SearchWorkspace workspace) {
+    @Nullable Moment moment) {
+
+  /**
+   * What holds for one thought only.
+   *
+   * @param workspace exclusively owned batch scratch, or null for allocating offline callers
+   * @param now the ground as it is, where it is not as it was baked
+   */
+  public record Moment(@Nullable SearchWorkspace workspace, Optional<BlockView> now) {
+    private static final Moment ANY = new Moment(null, Optional.empty());
+  }
+
+  private Moment current() {
+    return moment == null ? Moment.ANY : moment;
+  }
+
+  private TacticsContext at(Moment next) {
+    return new TacticsContext(nav, levers, style, kit, archetype, quirks, seed, next);
+  }
 
   public TacticsContext withWorkspace(NavGraph.SearchWorkspace scratch) {
-    return new TacticsContext(nav, levers, style, kit, archetype, quirks, seed, scratch);
+    return at(new Moment(scratch, current().now()));
+  }
+
+  /** The same, but facing its enemies on the ground as it is {@code now}. */
+  public TacticsContext over(BlockView now) {
+    return at(new Moment(workspace(), Optional.of(now)));
+  }
+
+  private @Nullable SearchWorkspace workspace() {
+    return current().workspace();
+  }
+
+  /** What stands between two bodies: the map as it was baked, or the ground as it is now. */
+  CellGrid ground() {
+    return current().now().<CellGrid>map(now -> now).orElseGet(nav::grid);
   }
 
   public Optional<NavPath> path(int from, int to, IntToDoubleFunction penalty) {
-    return workspace == null
+    var scratch = workspace();
+    return scratch == null
         ? nav.graph().path(from, to, penalty)
-        : nav.graph().path(from, to, penalty, workspace);
+        : nav.graph().path(from, to, penalty, scratch);
   }
 
   public Optional<HealthRoutes.Route> route(HealthRoutes.Request request, IntUnaryOperator damage) {
-    return HealthRoutes.find(nav.graph(), request, damage, workspace);
+    return HealthRoutes.find(nav.graph(), request, damage, workspace());
   }
 
   public Optional<HealthRoutes.Route> route(
       HealthRoutes.Request request, HealthRoutes.EdgePolicy edges) {
-    return HealthRoutes.find(nav.graph(), request, edges, workspace);
+    return HealthRoutes.find(nav.graph(), request, edges, workspace());
   }
 
   /** The shortest and longest a late bot waits before its first move, in ticks. */

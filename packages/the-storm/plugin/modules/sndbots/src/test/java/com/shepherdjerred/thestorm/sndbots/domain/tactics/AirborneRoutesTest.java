@@ -51,14 +51,15 @@ final class AirborneRoutesTest {
   private static TacticsContext context(BlockClassification course) {
     var nav = MapBaker.bake("airborne-test", course, new NavSites(List.of(), List.of()));
     return new TacticsContext(
-        nav,
-        LeverCurves.at(1),
-        new Style(0.5, 0.5, 0.5, 0.5),
-        Kit.TROOPER,
-        Archetype.DUELIST,
-        Set.of(),
-        196,
-        nav.graph().workspace());
+            nav,
+            LeverCurves.at(1),
+            new Style(0.5, 0.5, 0.5, 0.5),
+            Kit.TROOPER,
+            Archetype.DUELIST,
+            Set.of(),
+            196,
+            null)
+        .withWorkspace(nav.graph().workspace());
   }
 
   private static CombatantView falling(Vec3 point, double health) {
