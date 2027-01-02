@@ -61,10 +61,19 @@ function run(
       kills: 1,
       deaths: 1,
       crystals_earned: 1,
-      vaults_claimed: 1,
+      vaults_claimed: 0,
       survival_xp: 0,
     });
   }
+}
+
+/** Only a player's own total counts vaults; the runs here say none. */
+function vaults(uuid: string, claimed: number) {
+  insert("player_arena_detail", {
+    player_uuid: uuid,
+    captured_at: "2026-12-08T20:00:00.000Z",
+    vaults_claimed: claimed,
+  });
 }
 
 beforeAll(() => {
@@ -122,6 +131,7 @@ beforeAll(() => {
       blocks_mined: person.uuid === gone ? 9999 : 500,
     });
   }
+  vaults(ada, 4);
   run("colosseum", {
     mode: "classic",
     arena: "colosseum",
@@ -219,7 +229,7 @@ describe("leaderboards", () => {
   test("survival rounds never count as Colosseum waves", async () => {
     const rows = await board("colosseum");
     expect(rows.map((row) => [row.name, row.value])).toEqual([["Ada", 12]]);
-    expect(rows[0]?.details).toEqual({ runs: 1, clears: 0, vaults: 1 });
+    expect(rows[0]?.details).toEqual({ runs: 1, clears: 0, vaults: 4 });
   });
 
   test("player kills count each side once", async () => {

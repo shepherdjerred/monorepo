@@ -44,6 +44,7 @@ import {
   registerStaffModerationRoutes,
   registerStaffRetentionRoute,
 } from "./staff-records/routes.ts";
+import { drawnSkin } from "./skins/hat.ts";
 import type { StormStatsStore } from "./store.ts";
 import {
   registerTravelReadRoutes,
@@ -195,7 +196,7 @@ function registerV1ReadRoutes(
     if (outcome.kind === "unavailable") {
       return c.json({ error: "Skin temporarily unavailable" }, 502);
     }
-    return c.body(new Uint8Array(outcome.bytes), 200, {
+    return c.body(await drawnSkin(outcome.bytes), 200, {
       "Content-Type": "image/png",
       "Cache-Control": "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",

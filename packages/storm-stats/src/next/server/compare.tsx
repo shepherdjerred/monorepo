@@ -10,7 +10,6 @@ import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import {
   formatCalendarDayLabel,
-  formatCount,
   formatInt,
 } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useServerAddress, useServerReport } from "./address.ts";
@@ -214,9 +213,7 @@ export function Compare() {
                     setOpen(!open);
                   }}
                 >
-                  {open
-                    ? "Hide the players"
-                    : `See the ${formatCount(loaded.players.total, "player")}`}
+                  {open ? "Hide the players" : "See the players"}
                 </button>
                 {params.has("milestone") ? (
                   <SiteLink href={href({}, "coming-back")}>

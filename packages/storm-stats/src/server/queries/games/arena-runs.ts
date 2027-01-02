@@ -21,7 +21,6 @@ export type RunFighter = {
   readonly arenaClass: string | null;
   readonly kills: number;
   readonly deaths: number;
-  readonly vaults: number;
 };
 
 export type ArenaRun = {
@@ -66,8 +65,7 @@ export function loadArenaRuns(db: Database, which: ArenaRuns): ArenaRun[] {
       >(
         `SELECT rp.run_id AS runId, rp.player_uuid AS uuid,
                 rp.player_name AS rowName, p.name AS knownName,
-                rp.arena_class AS arenaClass, rp.kills, rp.deaths,
-                rp.vaults_claimed AS vaults
+                rp.arena_class AS arenaClass, rp.kills, rp.deaths
          FROM arena_run_players rp
          JOIN arena_runs r ON r.run_id = rp.run_id
          LEFT JOIN players p ON p.uuid = rp.player_uuid

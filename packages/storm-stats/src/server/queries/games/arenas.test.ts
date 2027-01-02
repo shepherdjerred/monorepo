@@ -4,6 +4,7 @@ import {
   ColosseumSchema,
   SurvivalSchema,
 } from "@shepherdjerred/storm-stats/shared/next/games/runs.ts";
+import { GamesOverviewSchema } from "@shepherdjerred/storm-stats/shared/next/games.ts";
 import { gamesHarness } from "./reads-harness.ts";
 
 const ada = "a0000000-0000-4000-8000-000000000001";
@@ -67,7 +68,7 @@ function run(
         `INSERT INTO arena_run_players (run_id, player_uuid, player_name,
            arena_class, kills, deaths, crystals_earned, vaults_claimed,
            survival_xp)
-         VALUES (?, ?, ?, ?, ?, 1, 0, 1, 0)`,
+         VALUES (?, ?, ?, ?, ?, 1, 0, 0, 0)`,
       ).run(id, uuid, name, arenaClass, kills);
     }
   });
@@ -91,6 +92,19 @@ beforeAll(() => {
            best_event)
          VALUES (?, 'survival', 2, 600, 'round_8')`,
       ).run(person.uuid);
+    }
+    // Runs sent before the plugin counted vaults say none; each player's own
+    // total still knows. Accounts left out of statistics are not counted.
+    for (const [uuid, vaults] of [
+      [ada, 3],
+      [bex, 2],
+      [OWNER_PLAYER_UUID, 9],
+    ] as const) {
+      db.query(
+        `INSERT INTO player_arena_detail (player_uuid, captured_at,
+           vaults_claimed)
+         VALUES (?, '2026-12-08T20:00:00.000Z', ?)`,
+      ).run(uuid, vaults);
     }
   });
   run("old", "colosseum", "2026-12-01", {
@@ -161,6 +175,12 @@ describe("the arena reads", () => {
       "Ada",
     ]);
     expect(data.players.rows[1]).toMatchObject({ runs: 2, bestWave: 21 });
+  });
+
+  test("count vaults the same way as the Games page", async () => {
+    const colosseum = await read("/api/v1/games/colosseum", ColosseumSchema);
+    const games = await read("/api/v1/games", GamesOverviewSchema);
+    expect([colosseum.vaultsClaimed, games.vaultsClaimed]).toEqual([5, 5]);
   });
 
   test("leave runs without a class out of class and kill numbers", async () => {

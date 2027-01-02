@@ -37,9 +37,13 @@ const WORLD_PAGES = [
 
 const PERKS: ReadonlySet<string> = new Set([...STORM_TRACKS, ...STORM_SKILLS]);
 
-/** `deep-freeze` or `oak_log` in words. */
+/** `deep-freeze`, `oak_log` or `minecraft:tnt_minecart` in words. */
 export function inWords(slug: string): string {
-  const words = slug.replaceAll(/[-_]/gu, " ").trim();
+  const words = slug
+    .replace(/^minecraft:/u, "")
+    .replaceAll(/[-_]/gu, " ")
+    .replaceAll(/\btnt\b/giu, "TNT")
+    .trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 

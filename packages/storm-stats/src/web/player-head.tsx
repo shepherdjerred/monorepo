@@ -65,7 +65,9 @@ type SkinHeadStyle = CSSProperties & { readonly "--skin": string };
  * The path avoids words like avatar or track that content blockers match.
  */
 export function skinHeadUrl(skinHash: string): string {
-  return `/api/v1/heads/${skinHash}.png`;
+  // Browsers keep a head for a year, so the number goes up whenever the
+  // server changes what it draws.
+  return `/api/v1/heads/${skinHash}.png?v=2`;
 }
 
 /**

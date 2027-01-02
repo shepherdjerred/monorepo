@@ -67,10 +67,11 @@ export function colosseum(db: Database): Entry[] {
     >(
       `SELECT p.uuid, p.name, MAX(r.waves_cleared) AS wave,
               COUNT(DISTINCT r.run_id) AS runs, SUM(r.victory) AS clears,
-              SUM(a.vaults_claimed) AS vaults
+              COALESCE(d.vaults_claimed, 0) AS vaults
        FROM arena_run_players AS a
        JOIN arena_runs AS r ON r.run_id = a.run_id
        JOIN players AS p ON p.uuid = a.player_uuid
+       LEFT JOIN player_arena_detail AS d ON d.player_uuid = p.uuid
        WHERE r.mode = 'classic' AND r.arena_id = 'colosseum'
          AND ${sinceStatsStart("r.ended_at")}
        GROUP BY p.uuid`,

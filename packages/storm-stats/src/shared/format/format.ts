@@ -346,11 +346,13 @@ export function activityGroupDescription(group: ActivityGroup): string {
 }
 
 export function formatTitleIdentifier(raw: string): string {
-  const normalized = /^[A-Z0-9_-]+$/u.test(raw) ? raw.toLowerCase() : raw;
+  const name = raw.replace(/^minecraft:/u, "");
+  const normalized = /^[A-Z0-9_-]+$/u.test(name) ? name.toLowerCase() : name;
   return normalized
     .replaceAll("_", " ")
     .replaceAll("-", " ")
-    .replaceAll(/\b[a-z]/gu, (ch) => ch.toUpperCase());
+    .replaceAll(/\b[a-z]/gu, (ch) => ch.toUpperCase())
+    .replaceAll(/\bTnt\b/gu, "TNT");
 }
 
 export function formatDistanceKm(cm: number): string {
