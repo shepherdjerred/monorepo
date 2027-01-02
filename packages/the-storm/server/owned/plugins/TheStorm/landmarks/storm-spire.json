@@ -1,0 +1,45 @@
+{
+  "kind": "storm-spire",
+  "start": { "spot": "start", "radius": 9.0 },
+  "steps": [
+    {
+      "step": "climb",
+      "id": "climb",
+      "goal": { "spot": "rest", "radius": 6.0 },
+      "strikes": {
+        "every": "PT4S",
+        "warning": "PT1.5S",
+        "share": 0.3,
+        "blow": { "damage": 9.0, "radius": 1.7 }
+      },
+      "lesson": { "parts": 1, "warning": "PT2.5S", "damage": 0.5 }
+    },
+    {
+      "step": "storm",
+      "id": "tempest",
+      "ground": { "centre": "summit", "radius": 12.5, "up": 14.0, "down": 1.5 },
+      "body": { "health": 420.0, "damage": 5.0, "speed": 0.5, "scale": 2.2 },
+      "storm": {
+        "patterns": {
+          "every": "PT8S",
+          "warning": "PT1.5S",
+          "damage": 10.0,
+          "low": 0.35
+        },
+        "gale": {
+          "every": "PT24S",
+          "warning": "PT2S",
+          "blows": "PT4S",
+          "wind": { "push": 0.3, "edge": 9.8, "damage": 4.0, "most": 0.7 }
+        },
+        "sparks": {
+          "every": "PT20S",
+          "count": 2,
+          "blow": { "damage": 14.0, "radius": 3.5 },
+          "share": 0.07
+        },
+        "shield": { "passes": 0.3, "returns": "PT16S" }
+      }
+    }
+  ]
+}
