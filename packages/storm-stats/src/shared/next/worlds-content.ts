@@ -51,7 +51,7 @@ export const WORLD_FACTS: Readonly<Record<WorldId, WorldFacts>> = {
   },
   map2: {
     blurb:
-      "The second world, restored. It is the biggest map on the server and has the toughest mobs outside the Nether.",
+      "The second world, restored. It is the biggest map on the server, so mobs near its border are tougher than any in Frontier or Hearthland.",
     radius: 12_000,
     mobScale: 1,
     oldBuilds: 52,

@@ -48,8 +48,9 @@ describe("server page explore", () => {
     }
   });
 
-  test("nothing before the records is compared or charted", async () => {
+  test("nothing before the records is counted, compared or charted", async () => {
     const body = await read("?range=90d");
+    expect(body.current.from).toBe(body.recordsSince);
     expect(body.previous).toBeNull();
     expect(body.previousRates).toBeNull();
     for (const pair of body.days) {

@@ -19,7 +19,7 @@ import {
   formatCount,
 } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useServerAddress, useServerReport, type Changes } from "./address.ts";
-import { downloadCsv } from "./csv.ts";
+import { cohortCsv, downloadCsv } from "./csv.ts";
 import { CLEARED, Filters } from "./filters.tsx";
 import { HORIZON_LABELS, MILESTONE_LABELS } from "./labels.ts";
 import { PlayerList } from "./players.tsx";
@@ -33,27 +33,6 @@ const RESULTS = [
 ] as const;
 
 const OUTCOMES = { yes: "Yes", no: "No", unknown: "Not known" } as const;
-
-const CSV_RATE = [
-  "returned",
-  "eligible",
-  "percent",
-  "live",
-  "pending",
-  "unavailable",
-] as const;
-
-function cohortCsv({ cohorts }: ServerExploreResponse) {
-  const rows = cohorts.flatMap(({ week, size, rates }) =>
-    HORIZONS.map((key) => [
-      week,
-      size,
-      key,
-      ...CSV_RATE.map((field) => rates[key][field]),
-    ]),
-  );
-  return [["week", "first_seen", "window", ...CSV_RATE], ...rows];
-}
 
 function Windows({ data }: { readonly data: ServerExploreResponse }) {
   const { href } = useServerAddress();
@@ -277,7 +256,7 @@ export function ReturnReport() {
                       onClick={() => {
                         downloadCsv(
                           `retention-${loaded.current.from}`,
-                          cohortCsv(loaded),
+                          cohortCsv(loaded.cohorts),
                         );
                       }}
                     >

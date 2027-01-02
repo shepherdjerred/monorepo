@@ -65,25 +65,24 @@ export function shownTrips(
   );
 }
 
-/** The days a trip could have been recorded on. */
-function recordedDays(db: Database, days: Exclude<Days, null>): string[] {
-  const first = db
-    .query<{ day: string | null }, []>(
-      "SELECT MIN(pacific_day) AS day FROM world_changes",
-    )
-    .get()?.day;
-  if (first === undefined || first === null) return [];
-  const recorded: string[] = [];
-  let day = first > days.from ? first : days.from;
+/**
+ * Every day from the first counted trip to the last day asked about. A trip
+ * that was left out must not decide where the chart starts.
+ */
+function chartDays(
+  trips: readonly Trip[],
+  days: Exclude<Days, null>,
+): string[] {
+  const chart: string[] = [];
+  let day = trips.map((trip) => trip.day).toSorted()[0] ?? days.from;
   while (day <= days.to) {
-    recorded.push(day);
+    chart.push(day);
     day = addCalendarDays(day, 1);
   }
-  return recorded;
+  return chart;
 }
 
 export function travelSummary(
-  db: Database,
   days: Days,
   trips: readonly Trip[],
 ): WorldsResponse["travel"] {
@@ -105,7 +104,7 @@ export function travelSummary(
       way: key,
       trips: total,
     })),
-    daily: recordedDays(db, days).map((day) => ({
+    daily: chartDays(trips, days).map((day) => ({
       day,
       trips: perDay.get(day) ?? 0,
     })),

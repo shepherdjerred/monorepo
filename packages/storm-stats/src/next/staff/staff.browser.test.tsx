@@ -94,6 +94,32 @@ describe("staff pages", () => {
     expect(router.state.location.searchStr).toBe("?town=Example+Town");
   });
 
+  test("running and clearing keep the focus and say how many matched", async () => {
+    await openSite("/staff/query", {
+      answers: {
+        ...STAFF_ANSWERS,
+        "/api/staff/query?town=Example+Town": STAFF_ANSWERS["/api/staff/query"],
+      },
+    });
+    const town = page.getByLabelText("Town", { exact: true });
+    const run = page.getByRole("button", { name: "Run query" });
+    const clear = page.getByRole("button", { name: "Clear filters" });
+    await town.fill("Example Town");
+    await run.click();
+    await expect.element(town).toHaveValue("Example Town");
+    await expect.element(run).toHaveFocus();
+    await expect
+      .element(page.getByRole("status").filter({ hasText: /matched$/u }))
+      .toBeInTheDocument();
+    await clear.click();
+    await expect.element(town).toHaveValue("");
+    await expect.element(clear).toHaveFocus();
+    // Typed and never run: the address has nothing to change.
+    await town.fill("Sample");
+    await clear.click();
+    await expect.element(town).toHaveValue("");
+  });
+
   test("the address's filters are trimmed before they are shown and asked", async () => {
     await openSite(
       "/staff/query?activityGroups=regular,%20active&countryCode=%20us%20",

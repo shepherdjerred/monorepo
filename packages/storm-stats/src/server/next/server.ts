@@ -3,6 +3,7 @@ import {
   type ExploreQuery,
 } from "@shepherdjerred/storm-stats/shared/explore.ts";
 import { SERVER_EXPLORE_API_PATH } from "@shepherdjerred/storm-stats/shared/next/server-explore.ts";
+import { RECORDS_BEGAN_DAY } from "@shepherdjerred/storm-stats/server/next/rules/records-began.ts";
 import { periods } from "@shepherdjerred/storm-stats/server/explore/explore-activity.ts";
 import { loadServerExplore } from "@shepherdjerred/storm-stats/server/next/server-explore.ts";
 import {
@@ -15,8 +16,9 @@ import type { NextRead, NextReadRequest, NextReadResult } from "./read.ts";
 const bad = (error: string): NextReadResult => ({ status: 400, error });
 
 /**
- * Presets end yesterday, as every date range here does. The old "last 7, 30
- * and 90 days" included today; their links now mean full days.
+ * Presets end yesterday, as every date range here does, and start no earlier
+ * than the records, so a total never counts days the charts leave out. The old
+ * "last 7, 30 and 90 days" included today; their links now mean full days.
  */
 function fullDays(filters: ExploreQuery, today: string): ExploreQuery {
   if (filters.from !== undefined) return filters;
@@ -24,11 +26,16 @@ function fullDays(filters: ExploreQuery, today: string): ExploreQuery {
   const range = filters.range ?? "7d";
   if (range !== "7d" && range !== "30d" && range !== "90d") return filters;
   const days = { "7d": 7, "30d": 30, "90d": 90 } as const;
+  const from = addCalendarDays(today, -days[range]);
+  const to = addCalendarDays(today, -1);
   return {
     ...filters,
     range: undefined,
-    from: addCalendarDays(today, -days[range]),
-    to: addCalendarDays(today, -1),
+    from:
+      from < RECORDS_BEGAN_DAY && to >= RECORDS_BEGAN_DAY
+        ? RECORDS_BEGAN_DAY
+        : from,
+    to,
   };
 }
 

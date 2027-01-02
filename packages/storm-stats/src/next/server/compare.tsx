@@ -159,7 +159,7 @@ function Comparison({
 }
 
 export function Compare() {
-  const { params, set } = useServerAddress();
+  const { params, set, href } = useServerAddress();
   const report = useServerReport("activity");
   const metric =
     EXPLORE_METRICS.find((id) => id === params.get("metric")) ?? "players";
@@ -219,7 +219,7 @@ export function Compare() {
                     : `See the ${formatCount(loaded.players.total, "player")}`}
                 </button>
                 {params.has("milestone") ? (
-                  <SiteLink href="/server#coming-back">
+                  <SiteLink href={href({}, "coming-back")}>
                     Only one onboarding group is shown.
                   </SiteLink>
                 ) : null}

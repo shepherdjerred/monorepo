@@ -61,7 +61,7 @@ export function Worlds({
   );
   // A phone shows players and chunks, and whichever column is sorted.
   const shown: readonly NumberKey[] = narrow
-    ? ["players", by ?? "loadedChunks"]
+    ? ["players", "loadedChunks", by ?? "loadedChunks"]
     : NUMBERS.map(({ key }) => key);
   const columns: DataColumn<WorldHealthSnapshot>[] = [
     {

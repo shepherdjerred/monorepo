@@ -10,7 +10,11 @@ import {
   ServerExploreResponseSchema,
 } from "@shepherdjerred/storm-stats/shared/next/server-explore.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
-import { serverSections, type ServerSectionId } from "./sections.ts";
+import {
+  REFUSED_FILTERS,
+  serverSections,
+  type ServerSectionId,
+} from "./sections.ts";
 
 /** An old Explore link names its report as a parameter, not a fragment. */
 const OLD_REPORTS: Readonly<Record<string, ServerSectionId>> = {
@@ -60,6 +64,8 @@ export function useServerAddress() {
       if (value === undefined || value === "") next.delete(key);
       else next.set(key, value);
     }
+    for (const name of REFUSED_FILTERS[to ?? "activity"] ?? [])
+      next.delete(name);
     const query = next.toString();
     return `/server${query === "" ? "" : `?${query}`}${to === null ? "" : `#${to}`}`;
   };

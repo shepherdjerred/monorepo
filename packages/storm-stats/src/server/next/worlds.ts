@@ -44,7 +44,7 @@ function worlds(db: Database, now: Date): WorldsResponse {
           ? weekDetail(db, week, id).deaths
           : null,
     })),
-    travel: travelSummary(db, week, trips),
+    travel: travelSummary(week, trips),
     blocked: blockedActions(db, week),
   };
 }

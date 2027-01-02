@@ -80,7 +80,7 @@ const KIND_WORDS: readonly (readonly [ItemKind, readonly string[]])[] = [
     "Wood",
     [
       "oak|spruce|birch|jungle|acacia|mangrove|cherry|poplar|crimson|warped",
-      "bamboo|stick$|chest$|barrel|bookshelf|ladder|crafting",
+      "bamboo|stick$|^chest$|trapped_chest|barrel|bookshelf|ladder|crafting",
     ],
   ],
   [

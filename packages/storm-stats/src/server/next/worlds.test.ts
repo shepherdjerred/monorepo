@@ -78,14 +78,19 @@ function play(world: string, ids: readonly number[], day = DAY) {
   }
 }
 
-function trip(id: number, from: string, to: string, route: string | null) {
+function trip(
+  id: number,
+  [from, to]: readonly [string, string],
+  route: string | null,
+  day = DAY,
+) {
   run(
     `INSERT INTO world_changes (event_id, occurred_at, pacific_day, player_uuid,
        player_name, from_world, to_world, cause, route, unexpected)
      VALUES (?, ?, ?, ?, 'Sample', ?, ?, 'command', ?, 0)`,
     eventId(),
     AT,
-    DAY,
+    day,
     uuid(id),
     from,
     to,
@@ -180,11 +185,11 @@ test("no trip figure includes a world or a route left out", () => {
   play("frontier", FIVE);
   play("world", FIVE);
   play("creative", FOUR);
-  for (const id of FIVE) trip(id, "frontier", "world", "spawn");
+  for (const id of FIVE) trip(id, ["frontier", "world"], "spawn");
   // Four people, however often, are too few for a route.
-  for (const id of [...FOUR, 1]) trip(id, "world", "frontier", "home");
+  for (const id of [...FOUR, 1]) trip(id, ["world", "frontier"], "home");
   // And five are too few when one of the worlds is left out.
-  for (const id of FIVE) trip(id, "world", "creative", "warp");
+  for (const id of FIVE) trip(id, ["world", "creative"], "warp");
 
   expect(summary().travel).toEqual({
     trips: 5,
@@ -210,6 +215,18 @@ test("no trip figure includes a world or a route left out", () => {
   });
   const rows = summary().worlds;
   expect(rows.find(({ id }) => id === "frontier")?.tripsIn).toBeNull();
+});
+
+test("the daily chart starts at the first trip it counts", () => {
+  play("frontier", FIVE);
+  play("world", FIVE);
+  // One person's route is left out, so its day must not appear.
+  trip(1, ["world", "frontier"], "home", "2026-12-03");
+  for (const id of FIVE) trip(id, ["frontier", "world"], "spawn");
+  expect(summary().travel?.daily).toEqual([
+    { day: "2026-12-07", trips: 5 },
+    { day: "2026-12-08", trips: 0 },
+  ]);
 });
 
 test("hours are hidden by the rule Server's hours by world follows", () => {

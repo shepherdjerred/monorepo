@@ -50,6 +50,8 @@
   display: block;
   width: 100%;
   height: auto;
+  /* Holds the banner's space before it loads: they are all 1500 by 520. */
+  aspect-ratio: 1500 / 520;
   max-height: 260px;
   object-fit: cover;
 }
@@ -178,4 +180,15 @@ p.stormPanel.statsWorldsNote {
 
 .statsTowerPicture {
   max-width: 640px;
+}
+
+.statsTowerTable {
+  padding-block: 8px;
+}
+
+.statsTowerTable summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--storm-link-color);
+  cursor: pointer;
 }

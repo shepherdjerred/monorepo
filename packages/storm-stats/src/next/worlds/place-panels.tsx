@@ -132,7 +132,11 @@ export function PlacePanels({
       </DataPanel>
       <DataPanel
         title="Plots"
-        note={plotsCapped ? `Top ${String(PLOTS_SENT)} by rating` : undefined}
+        note={
+          plotsCapped
+            ? `Counted from the top ${String(PLOTS_SENT)} by rating`
+            : undefined
+        }
         hasData={plots.total > 0}
       >
         <p>{formatCount(plots.total, "plot")} built.</p>

@@ -96,6 +96,11 @@ test("Skylands shows its towers", async () => {
   await expect
     .element(panel("Busiest launch towers").getByText("Tower H").first())
     .toBeVisible();
+  await page.getByText("Tower positions").click();
+  const positions = page.getByRole("table", { name: /Launch towers/u });
+  await expect
+    .element(positions.getByRole("row", { name: "I1 890 east 586 south" }))
+    .toBeVisible();
   await expectAccessible();
 });
 

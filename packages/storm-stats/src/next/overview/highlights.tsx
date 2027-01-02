@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Carousel } from "@shepherdjerred/storm-theme/react";
-import { resolveTheme } from "@shepherdjerred/storm-theme";
 import { eventScenery } from "@shepherdjerred/storm-stats/next/events/event-art.ts";
 import { ItemIcon } from "@shepherdjerred/storm-stats/next/items/item-icon.tsx";
 import { useMapPictures } from "@shepherdjerred/storm-stats/next/maps/use-map-pictures.ts";
@@ -13,6 +12,7 @@ import type {
 import type { OverviewWeekResponse } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
 import { formatInt } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { Head } from "./parts.tsx";
+import { usePageTheme } from "./use-page-theme.ts";
 
 export function WeekNumbers({
   data,
@@ -39,6 +39,7 @@ export function WeekNumbers({
 function backdropImage(
   backdrop: Backdrop,
   pictures: ReturnType<typeof useMapPictures>,
+  theme: string,
 ) {
   const above =
     backdrop.kind === "town"
@@ -53,8 +54,7 @@ function backdropImage(
     };
   if (backdrop.kind !== "season" && backdrop.world !== null)
     return { image: BANNERS[backdrop.world] };
-  const season = resolveTheme("auto", true, new Date());
-  return { image: eventScenery(season, "desktop") };
+  return { image: eventScenery(theme, "desktop") };
 }
 
 /** Whose slide it is, and beside them the item if it is about one. */
@@ -81,6 +81,7 @@ export function Highlights({
   readonly week: OverviewWeekResponse | undefined;
 }): ReactNode {
   const pictures = useMapPictures();
+  const theme = usePageTheme();
   return (
     <div className="stormPanel overviewHighlights">
       <Carousel
@@ -92,7 +93,7 @@ export function Highlights({
         }
         slides={data.highlights.map((highlight) => ({
           id: highlight.id,
-          ...backdropImage(highlight.backdrop, pictures),
+          ...backdropImage(highlight.backdrop, pictures, theme),
           title: highlight.title,
           text: highlight.text,
           action: { label: highlight.action, href: highlight.href },

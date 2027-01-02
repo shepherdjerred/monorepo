@@ -145,15 +145,39 @@ function Now({
   );
 }
 
+function Release({ onRelease }: { readonly onRelease: (at: null) => void }) {
+  return (
+    <button
+      type="button"
+      className="statsButton"
+      onClick={(event) => {
+        // This button goes away: leave the keyboard on the one beside it.
+        event.currentTarget.parentElement?.querySelector("button")?.focus();
+        onRelease(null);
+      }}
+    >
+      Back to the latest
+    </button>
+  );
+}
+
 function Charts({ data }: { readonly data: ServerHealthResponse }) {
   const { params, set } = useServerAddress();
   const pinned = params.get("at");
   const to = Date.parse(data.generatedAt);
   const firstSample = data.series[0];
+  const pin = (at: string | null) => {
+    set({ at: at ?? undefined }, "health");
+  };
   if (firstSample === undefined)
     return (
       <Panel variant="minor" title="Over time">
         <p>No readings in these days.</p>
+        {pinned === null ? null : (
+          <div className="serverActions">
+            <Release onRelease={pin} />
+          </div>
+        )}
       </Panel>
     );
   // The chart starts at the first reading, not before the server recorded any.
@@ -161,9 +185,6 @@ function Charts({ data }: { readonly data: ServerHealthResponse }) {
     to - HEALTH_WINDOW_SETTINGS[data.window].days * 86_400_000,
     Date.parse(firstSample.capturedAt),
   );
-  const pin = (at: string | null) => {
-    set({ at: at ?? undefined }, "health");
-  };
   const distances = data.series.flatMap((point) =>
     point.simulationDistance == null
       ? []
@@ -210,7 +231,7 @@ function Charts({ data }: { readonly data: ServerHealthResponse }) {
     <Panel variant="minor" title="Over time">
       <p className="stormMuted">
         Choose a moment on a chart to see the players&rsquo; connections and the
-        worlds then.
+        worlds then. Each point is the worst reading of its stretch.
       </p>
       <div className="serverActions">
         {jumps.map(({ label, point }) => (
@@ -225,6 +246,8 @@ function Charts({ data }: { readonly data: ServerHealthResponse }) {
             {label}
           </button>
         ))}
+        {/* Here, outside the moment's own panel, which a bad time can't load. */}
+        {pinned === null ? null : <Release onRelease={pin} />}
       </div>
       <div className="serverCharts">
         {MEASURES.map((measure) =>

@@ -10,3 +10,24 @@ export const serverSections = [
 ] as const satisfies readonly PageSection[];
 
 export type ServerSectionId = (typeof serverSections)[number]["id"];
+
+/**
+ * The address filters each section's report refuses. A link to the section
+ * drops these and keeps everything else.
+ */
+export const REFUSED_FILTERS: Readonly<
+  Partial<Record<ServerSectionId, readonly string[]>>
+> = {
+  activity: ["cohort", "horizon", "result"],
+  "coming-back": ["day"],
+  community: [
+    "platform",
+    "group",
+    "milestone",
+    "outcome",
+    "day",
+    "cohort",
+    "horizon",
+    "result",
+  ],
+};

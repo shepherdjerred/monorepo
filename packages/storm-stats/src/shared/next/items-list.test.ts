@@ -81,3 +81,9 @@ describe("the item list", () => {
     ).toEqual(["<0.01", "0.63", "2.5", "1,235"]);
   });
 });
+
+test("only wooden chests are wood", () => {
+  expect(itemKind("chest")).toBe("Wood");
+  expect(itemKind("trapped_chest")).toBe("Wood");
+  expect(itemKind("ender_chest")).not.toBe("Wood");
+});
