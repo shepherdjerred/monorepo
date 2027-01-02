@@ -8,8 +8,8 @@ import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
 import com.shepherdjerred.thestorm.skills.app.XpBoostRegistry;
+import com.shepherdjerred.thestorm.skills.domain.ShippedSkills;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
-import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 import com.shepherdjerred.thestorm.towns.app.LandRead;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.app.TrackLevels;
@@ -53,7 +53,7 @@ final class XpMultipliersTest {
     var alice = harness.playerIn(world, "Alice");
     var multipliers =
         new XpMultipliers(
-            SkillsConfig.defaults().multipliers(),
+            ShippedSkills.config().multipliers(),
             harness.runtime,
             new XpMultipliers.Ports(
                 Optional.empty(),
@@ -132,7 +132,7 @@ final class XpMultipliersTest {
 
     var multipliers =
         new XpMultipliers(
-            SkillsConfig.defaults().multipliers(),
+            ShippedSkills.config().multipliers(),
             harness.runtime,
             new XpMultipliers.Ports(
                 Optional.of(mobLevels),
@@ -177,7 +177,7 @@ final class XpMultipliersTest {
     var boosts = new XpBoostRegistry();
     var multipliers =
         new XpMultipliers(
-            SkillsConfig.defaults().multipliers(),
+            ShippedSkills.config().multipliers(),
             harness.runtime,
             new XpMultipliers.Ports(
                 Optional.empty(),
@@ -235,7 +235,7 @@ final class XpMultipliersTest {
         };
     var multipliers =
         new XpMultipliers(
-            SkillsConfig.defaults().multipliers(),
+            ShippedSkills.config().multipliers(),
             harness.runtime,
             new XpMultipliers.Ports(
                 Optional.empty(),

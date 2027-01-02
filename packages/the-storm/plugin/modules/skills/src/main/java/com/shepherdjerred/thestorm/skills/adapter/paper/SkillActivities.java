@@ -56,10 +56,6 @@ final class SkillActivities {
     return Optional.empty();
   }
 
-  static int blockExperience(Skill skill, Material material) {
-    return blockExperience(skill, material, SkillsConfig.defaults());
-  }
-
   static int blockExperience(Skill skill, Material material, SkillsConfig config) {
     var gathering = config.xpValues().gathering();
     return switch (skill) {

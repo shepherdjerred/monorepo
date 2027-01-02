@@ -24,11 +24,16 @@
 
 label: Spells
 
-scroll:
-  model: minecraft:paper
-  readSeconds: 1.2
-  sound: item.book.page_turn
-  maxStack: 16
+items:
+  scroll:
+    model: minecraft:paper
+    readSeconds: 1.2
+    sound: item.book.page_turn
+    maxStack: 16
+  book:
+    # Chance that a hostile mob killed by a player leaves a spellbook, 0.005 =
+    # 0.5%. rare-finds.yml makes it smaller outside Skylands.
+    dropChance: 0.005
 
 # No spell ever affects these.
 immuneEntities: [ENDER_DRAGON, WITHER, WARDEN, ELDER_GUARDIAN]

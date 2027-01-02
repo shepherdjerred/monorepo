@@ -2,21 +2,13 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
-import java.util.ArrayList;
-import java.util.random.RandomGenerator;
-import org.bukkit.Location;
-import org.bukkit.damage.DamageSource;
-import org.bukkit.damage.DamageType;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +17,7 @@ final class DiscoveryListenerTest {
   private final SpellItems items = new SpellItems(harness.plugin, harness.config);
 
   private final DiscoveryListener listener =
-      new DiscoveryListener(items, harness.say, RandomGenerator.getDefault());
+      new DiscoveryListener(items, harness.say, new DuelMagic(new Services()));
 
   @AfterEach
   void close() {
@@ -88,41 +80,5 @@ final class DiscoveryListenerTest {
     void veto(PlayerItemConsumeEvent event) {
       event.setCancelled(true);
     }
-  }
-
-  @Test
-  void aPlayerKilledHostileMobCanDropADiscoveryBook() {
-    var player = harness.server.addPlayer();
-    var monster =
-        (LivingEntity)
-            harness.world.spawnEntity(new Location(harness.world, 0, 64, 0), EntityType.ZOMBIE);
-    var drops = new ArrayList<ItemStack>();
-    monster.setKiller(player);
-    var death =
-        new EntityDeathEvent(
-            monster,
-            DamageSource.builder(DamageType.PLAYER_ATTACK).withCausingEntity(player).build(),
-            drops);
-    RandomGenerator rng =
-        new RandomGenerator() {
-          @Override
-          public long nextLong() {
-            return 0;
-          }
-
-          @Override
-          public int nextInt(int bound) {
-            return 0;
-          }
-        };
-    new DiscoveryListener(items, harness.say, rng).onDeath(death);
-    assertThat(drops)
-        .singleElement()
-        .satisfies(drop -> {
-          assertThat(items.identify(drop))
-              .hasValueSatisfying(
-                  identity -> assertThat(identity).isInstanceOf(SpellIdentity.Book.class));
-          assertThat(items.discoverableSpellIds()).contains(items.spellOf(drop).orElseThrow());
-        });
   }
 }

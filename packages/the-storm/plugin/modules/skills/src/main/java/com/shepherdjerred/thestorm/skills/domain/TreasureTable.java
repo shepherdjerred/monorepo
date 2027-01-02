@@ -4,36 +4,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.random.RandomGenerator;
 
-/** Deterministic treasure drop tables for Excavation and Fishing. */
-public final class TreasureTable {
+/**
+ * What one skill digs or fishes up besides the usual.
+ *
+ * @param chance how often there is anything at all
+ * @param entries what it can be, each as likely as its weight among those the level allows
+ */
+public record TreasureTable(Chance chance, List<Entry> entries) {
 
-  private static final List<WeightedEntry> EXCAVATION_ENTRIES =
-      List.of(
-          new WeightedEntry(0, 30, new TreasureDrop("iron_nugget", 3, DropKind.MATERIAL)),
-          new WeightedEntry(25, 25, new TreasureDrop("gold_nugget", 3, DropKind.MATERIAL)),
-          new WeightedEntry(50, 18, new TreasureDrop("amethyst_shard", 1, DropKind.MATERIAL)),
-          new WeightedEntry(100, 14, new TreasureDrop("emerald", 1, DropKind.MATERIAL)),
-          new WeightedEntry(
-              100, 12, new TreasureDrop("enchanted_book", 1, DropKind.ENCHANTED_BOOK)),
-          new WeightedEntry(200, 10, new TreasureDrop("diamond", 1, DropKind.MATERIAL)),
-          new WeightedEntry(250, 8, new TreasureDrop("spell_scroll", 1, DropKind.SPELL_SCROLL)),
-          new WeightedEntry(500, 3, new TreasureDrop("spellbook", 1, DropKind.SPELLBOOK)),
-          new WeightedEntry(500, 5, new TreasureDrop("storm_shard", 1, DropKind.STORM_SHARD)));
-
-  private static final List<WeightedEntry> FISHING_ENTRIES =
-      List.of(
-          new WeightedEntry(0, 30, new TreasureDrop("prismarine_crystals", 2, DropKind.MATERIAL)),
-          new WeightedEntry(0, 28, new TreasureDrop("gold_nugget", 4, DropKind.MATERIAL)),
-          new WeightedEntry(50, 20, new TreasureDrop("nautilus_shell", 1, DropKind.MATERIAL)),
-          new WeightedEntry(
-              100, 16, new TreasureDrop("enchanted_book", 1, DropKind.ENCHANTED_BOOK)),
-          new WeightedEntry(150, 12, new TreasureDrop("emerald", 2, DropKind.MATERIAL)),
-          new WeightedEntry(250, 10, new TreasureDrop("spell_scroll", 1, DropKind.SPELL_SCROLL)),
-          new WeightedEntry(500, 3, new TreasureDrop("spellbook", 1, DropKind.SPELLBOOK)),
-          new WeightedEntry(350, 6, new TreasureDrop("heart_of_the_sea", 1, DropKind.MATERIAL)),
-          new WeightedEntry(500, 6, new TreasureDrop("storm_shard", 1, DropKind.STORM_SHARD)));
-
-  private TreasureTable() {}
+  public TreasureTable {
+    entries = List.copyOf(entries);
+    if (entries.stream().noneMatch(entry -> entry.level() == 0)) {
+      throw new IllegalArgumentException("a treasure table needs an entry from level 0");
+    }
+  }
 
   /** Category of treasure rolled from Excavation or Fishing. */
   public enum DropKind {
@@ -41,7 +25,12 @@ public final class TreasureTable {
     ENCHANTED_BOOK,
     SPELL_SCROLL,
     SPELLBOOK,
-    STORM_SHARD
+    STORM_SHARD;
+
+    /** Whether this is one of the finds a world can make rarer. */
+    public boolean rare() {
+      return this == SPELLBOOK || this == STORM_SHARD;
+    }
   }
 
   /** A pure treasure drop descriptor ready for Paper item materialization. */
@@ -56,54 +45,64 @@ public final class TreasureTable {
     }
   }
 
-  /** Rolls an Excavation treasure drop for {@code level}; {@code boosted} doubles trigger odds. */
-  public static Optional<TreasureDrop> rollExcavation(
-      int level, boolean boosted, RandomGenerator rng) {
-    SkillPerks.valid(level);
-    double chance = 0.02 + level / 12_500.0;
-    if (boosted) {
-      chance = Math.min(0.40, chance * 2.0);
-    }
-    return rollFrom(EXCAVATION_ENTRIES, level, chance, rng);
-  }
-
-  /** Rolls a Fishing treasure drop for {@code level}; {@code boosted} increases trigger odds. */
-  public static Optional<TreasureDrop> rollFishing(
-      int level, boolean boosted, RandomGenerator rng) {
-    SkillPerks.valid(level);
-    double chance = 0.05 + level / 5000.0;
-    if (boosted) {
-      chance = Math.min(0.60, chance * 1.6);
-    }
-    return rollFrom(FISHING_ENTRIES, level, chance, rng);
-  }
-
-  private static Optional<TreasureDrop> rollFrom(
-      List<WeightedEntry> table, int level, double triggerChance, RandomGenerator rng) {
-    if (rng.nextDouble() >= triggerChance) {
-      return Optional.empty();
-    }
-    int totalWeight = 0;
-    for (var entry : table) {
-      if (level >= entry.minLevel()) {
-        totalWeight += entry.weight();
+  /**
+   * How often a roll finds anything.
+   *
+   * @param base the chance at level 0
+   * @param perLevel how much every level adds
+   * @param boost what an active ability multiplies the chance by
+   * @param boostedMost the highest chance an active ability can reach
+   */
+  public record Chance(double base, double perLevel, double boost, double boostedMost) {
+    public Chance {
+      if (!(base >= 0 && perLevel >= 0 && boost >= 1)) {
+        throw new IllegalArgumentException(
+            "base and perLevel must not be negative, and boost must be at least 1");
+      }
+      if (!(boostedMost > 0 && boostedMost <= 1)) {
+        throw new IllegalArgumentException("boostedMost must be above 0 and at most 1");
       }
     }
-    if (totalWeight <= 0) {
-      return Optional.empty();
+
+    double at(int level, boolean boosted) {
+      var usual = base + level * perLevel;
+      return boosted ? Math.min(boostedMost, usual * boost) : usual;
     }
-    int pick = rng.nextInt(totalWeight);
-    int cursor = 0;
-    for (var entry : table) {
-      if (level >= entry.minLevel()) {
-        cursor += entry.weight();
-        if (pick < cursor) {
-          return Optional.of(entry.drop());
-        }
-      }
-    }
-    return Optional.empty();
   }
 
-  private record WeightedEntry(int minLevel, int weight, TreasureDrop drop) {}
+  /**
+   * One thing that can be found.
+   *
+   * @param level the lowest skill level that finds it
+   * @param weight how likely it is beside the other entries
+   */
+  public record Entry(int level, int weight, TreasureDrop drop) {
+    public Entry {
+      SkillPerks.valid(level);
+      if (weight < 1) {
+        throw new IllegalArgumentException("weight must be at least 1 but was " + weight);
+      }
+    }
+  }
+
+  /**
+   * Rolls once.
+   *
+   * @param level the player's level in the skill
+   * @param boosted whether an ability that helps is active
+   * @return what was found, or empty
+   */
+  public Optional<TreasureDrop> roll(int level, boolean boosted, RandomGenerator random) {
+    SkillPerks.valid(level);
+    if (random.nextDouble() >= chance.at(level, boosted)) {
+      return Optional.empty();
+    }
+    var open = entries.stream().filter(entry -> level >= entry.level()).toList();
+    var left = random.nextInt(open.stream().mapToInt(Entry::weight).sum());
+    for (var entry : open) {
+      left -= entry.weight();
+      if (left < 0) return Optional.of(entry.drop());
+    }
+    throw new IllegalStateException("weights do not add up");
+  }
 }

@@ -34,6 +34,7 @@ drops:
     - CUSTOM
     - BUCKET
   # chance per kill (0.0005 = 0.05%); min/max shards per drop.
+  # Once Skylands is open, rare-finds.yml makes every chance here smaller outside it.
   # v4 (2017) numbers, retuned for modern farms: farmable mobs are at or
   # below 0.05% (ghasts, slow to farm, 0.1%). Raids never drop, so there is
   # no ravager entry (they only spawn in raids) and evokers drop only in

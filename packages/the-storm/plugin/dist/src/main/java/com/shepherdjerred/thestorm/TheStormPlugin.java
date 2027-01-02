@@ -145,6 +145,9 @@ public final class TheStormPlugin extends JavaPlugin {
         com.shepherdjerred.thestorm.core.world.WorldEntry.class,
         new com.shepherdjerred.thestorm.core.world.WorldEntry());
     services.provide(
+        com.shepherdjerred.thestorm.core.world.RareFinds.class,
+        new com.shepherdjerred.thestorm.core.world.RareFinds());
+    services.provide(
         com.shepherdjerred.thestorm.core.world.GeneratedWorlds.class,
         new com.shepherdjerred.thestorm.core.world.GeneratedWorlds());
     var metrics = new com.shepherdjerred.thestorm.core.metrics.GameMetrics();

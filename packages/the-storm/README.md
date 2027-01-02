@@ -1026,6 +1026,11 @@ crystals, and on joining also whoever already has the kill in the game's own sta
 which name only the player who landed the last blow. The credits are stored in
 `skylands_boss_kills` and collected even while `open` is false.
 
+`open` also makes Skylands the place to look for Storm Shards and spell books: core's
+`RareFinds` then lets only one find in ten through in every other world. `rare-finds.yml`
+holds that share and the three bosses that keep their usual chance. The usual chances are
+in `shards.yml`, `spells.yml` (`items.book.dropChance`) and `skills.yml` (`treasure`).
+
 The `layered-v1` format uses `LayeredSkylandsGenerator`. Its
 density expands the Beta 1.7.3 Skylands port from Spottedleaf's OldGenerator
 (MIT, see `NOTICE`) into multiple shelves, with adapted terrain, ores and structures.

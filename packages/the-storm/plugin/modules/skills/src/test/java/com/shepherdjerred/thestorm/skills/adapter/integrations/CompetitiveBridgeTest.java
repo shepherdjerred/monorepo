@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
 import com.shepherdjerred.thestorm.skills.app.XpBoostRegistry;
+import com.shepherdjerred.thestorm.skills.domain.ShippedSkills;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
-import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 import com.shepherdjerred.thestorm.snd.app.SndCareers;
 import com.shepherdjerred.thestorm.snd.app.store.MatchStats;
 import java.nio.file.Path;
@@ -84,7 +84,7 @@ final class CompetitiveBridgeTest {
 
     var multipliers =
         new XpMultipliers(
-            SkillsConfig.defaults().multipliers(),
+            ShippedSkills.config().multipliers(),
             harness.runtime,
             new XpMultipliers.Ports(
                 Optional.empty(),

@@ -1,36 +1,139 @@
 # The progression scale is fixed at levels 1–1000 across twenty permanent skills.
 leaderboardSize: 10
 acrobaticsCooldownSeconds: 60
-multipliers:
-  arenaXpMultiplier: 0.25
-  wildernessBonus: 0.15
-  trackTierBonus: 0.04
-  beginnerBonus: 0.25
-  mobLevelBonus: 0.15
-xpValues:
-  gathering:
-    mining:
-      commonOre: 15
-      rareOre: 30
-      ancientDebris: 80
-    woodcuttingLog: 12
-    excavationBlock: 4
-    herbalismHarvest: 8
-  combat:
-    passiveMob: 8
-    hostileMob: 16
-    bossMob: 120
-    tamingBond: 25
-  craft:
-    alchemyBrew: 25
-    smeltingItem: 6
-    salvageItem: 20
-    cookingMeal: 8
-  adventure:
-    fishingCatch: 20
-    acrobaticsRoll: 10
-    arcanaEnchant: 24
-    travel:
-      explorationChunk: 12
-      seafaringVoyage: 10
-      tradingDeal: 15
+xp:
+  multipliers:
+    arenaXpMultiplier: 0.25
+    wildernessBonus: 0.15
+    trackTierBonus: 0.04
+    beginnerBonus: 0.25
+    mobLevelBonus: 0.15
+  values:
+    gathering:
+      mining:
+        commonOre: 15
+        rareOre: 30
+        ancientDebris: 80
+      woodcuttingLog: 12
+      excavationBlock: 4
+      herbalismHarvest: 8
+    combat:
+      passiveMob: 8
+      hostileMob: 16
+      bossMob: 120
+      tamingBond: 25
+    craft:
+      alchemyBrew: 25
+      smeltingItem: 6
+      salvageItem: 20
+      cookingMeal: 8
+    adventure:
+      fishingCatch: 20
+      acrobaticsRoll: 10
+      arcanaEnchant: 24
+      travel:
+        explorationChunk: 12
+        seafaringVoyage: 10
+        tradingDeal: 15
+treasure:
+  # chance: how often a dug block or a catch brings treasure, 0.02 = 2%. Every
+  # level adds perLevel; an active ability multiplies the result by boost, up
+  # to boostedMost.
+  # entries: what it is, by weight among those the player's level reaches.
+  # rare-finds.yml makes SPELLBOOK and STORM_SHARD rarer outside Skylands.
+  excavation:
+    chance: { base: 0.02, perLevel: 0.00008, boost: 2.0, boostedMost: 0.4 }
+    entries:
+      - {
+          level: 0,
+          weight: 30,
+          drop: { itemKey: iron_nugget, amount: 3, kind: MATERIAL },
+        }
+      - {
+          level: 25,
+          weight: 25,
+          drop: { itemKey: gold_nugget, amount: 3, kind: MATERIAL },
+        }
+      - {
+          level: 50,
+          weight: 18,
+          drop: { itemKey: amethyst_shard, amount: 1, kind: MATERIAL },
+        }
+      - {
+          level: 100,
+          weight: 14,
+          drop: { itemKey: emerald, amount: 1, kind: MATERIAL },
+        }
+      - {
+          level: 100,
+          weight: 12,
+          drop: { itemKey: enchanted_book, amount: 1, kind: ENCHANTED_BOOK },
+        }
+      - {
+          level: 200,
+          weight: 10,
+          drop: { itemKey: diamond, amount: 1, kind: MATERIAL },
+        }
+      - {
+          level: 250,
+          weight: 8,
+          drop: { itemKey: spell_scroll, amount: 1, kind: SPELL_SCROLL },
+        }
+      - {
+          level: 500,
+          weight: 3,
+          drop: { itemKey: spellbook, amount: 1, kind: SPELLBOOK },
+        }
+      - {
+          level: 500,
+          weight: 5,
+          drop: { itemKey: storm_shard, amount: 1, kind: STORM_SHARD },
+        }
+  fishing:
+    chance: { base: 0.05, perLevel: 0.0002, boost: 1.6, boostedMost: 0.6 }
+    entries:
+      - {
+          level: 0,
+          weight: 30,
+          drop: { itemKey: prismarine_crystals, amount: 2, kind: MATERIAL },
+        }
+      - {
+          level: 0,
+          weight: 28,
+          drop: { itemKey: gold_nugget, amount: 4, kind: MATERIAL },
+        }
+      - {
+          level: 50,
+          weight: 20,
+          drop: { itemKey: nautilus_shell, amount: 1, kind: MATERIAL },
+        }
+      - {
+          level: 100,
+          weight: 16,
+          drop: { itemKey: enchanted_book, amount: 1, kind: ENCHANTED_BOOK },
+        }
+      - {
+          level: 150,
+          weight: 12,
+          drop: { itemKey: emerald, amount: 2, kind: MATERIAL },
+        }
+      - {
+          level: 250,
+          weight: 10,
+          drop: { itemKey: spell_scroll, amount: 1, kind: SPELL_SCROLL },
+        }
+      - {
+          level: 500,
+          weight: 3,
+          drop: { itemKey: spellbook, amount: 1, kind: SPELLBOOK },
+        }
+      - {
+          level: 350,
+          weight: 6,
+          drop: { itemKey: heart_of_the_sea, amount: 1, kind: MATERIAL },
+        }
+      - {
+          level: 500,
+          weight: 6,
+          drop: { itemKey: storm_shard, amount: 1, kind: STORM_SHARD },
+        }

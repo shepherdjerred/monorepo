@@ -16,11 +16,11 @@ public record ScrollConfig(String model, double readSeconds, String sound, int m
   private static final Pattern SOUND = Pattern.compile("[a-z0-9_.]+");
 
   public ScrollConfig {
-    SpellLook.requireModelKey("scroll.model", model);
-    Checks.between("scroll.readSeconds", readSeconds, 0.05, 10);
+    SpellLook.requireModelKey("items.scroll.model", model);
+    Checks.between("items.scroll.readSeconds", readSeconds, 0.05, 10);
     if (!SOUND.matcher(sound).matches()) {
-      throw new IllegalArgumentException("scroll.sound must be a sound event key: " + sound);
+      throw new IllegalArgumentException("items.scroll.sound must be a sound event key: " + sound);
     }
-    Checks.between("scroll.maxStack", maxStack, 1, 99);
+    Checks.between("items.scroll.maxStack", maxStack, 1, 99);
   }
 }

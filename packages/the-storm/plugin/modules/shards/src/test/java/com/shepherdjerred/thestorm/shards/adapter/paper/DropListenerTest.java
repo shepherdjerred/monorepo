@@ -3,11 +3,14 @@ package com.shepherdjerred.thestorm.shards.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.world.PlacedBlocks;
+import com.shepherdjerred.thestorm.core.world.RareFinds;
 import com.shepherdjerred.thestorm.shards.domain.DropRule;
 import com.shepherdjerred.thestorm.shards.domain.DropsConfig;
 import com.shepherdjerred.thestorm.shards.domain.ShardDrops;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -36,18 +39,21 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 final class DropListenerTest {
 
   private final Harness harness = new Harness();
+  private final RareFinds finds = new RareFinds();
   private final PlacedBlocks placed =
       new PlacedBlocks(new NamespacedKey(harness.plugin, "placed_sources"));
   private final DropListener listener =
       new DropListener(
-          new ShardDrops(
-              new DropsConfig(
-                  Map.of(harness.world.getKey().asString(), 1.0, "minecraft:arena", 1.0),
-                  List.of("SPAWNER"),
-                  Map.of("ZOMBIE", new DropRule(1, 1, 1)),
-                  Map.of("DIAMOND_ORE", new DropRule(1, 2, 2)))),
+          new DropListener.ShardOdds(
+              new ShardDrops(
+                  new DropsConfig(
+                      Map.of(harness.world.getKey().asString(), 1.0, "minecraft:arena", 1.0),
+                      List.of("SPAWNER"),
+                      Map.of("ZOMBIE", new DropRule(1, 1, 1)),
+                      Map.of("DIAMOND_ORE", new DropRule(1, 2, 2)))),
+              finds),
           placed,
-          harness.kit(0.0),
+          harness.kit(0.5),
           new DropListener.ProvenanceKeys(
               new NamespacedKey(harness.plugin, "excluded_shard_origin"),
               new NamespacedKey(harness.plugin, "fresh_shard_chunk")));
@@ -126,6 +132,16 @@ final class DropListenerTest {
     mine(oldOre);
 
     assertThat(shardsOnTheGround()).isZero();
+  }
+
+  @Test
+  void shardsAreRarerOutsideTheirHome() {
+    finds.home(Optional.of(new RareFinds.Home("skylands", 0.1, Set.of())));
+    mine(ore(0));
+    assertThat(shardsOnTheGround()).isZero();
+    finds.home(Optional.of(new RareFinds.Home(harness.world.getName(), 0.1, Set.of())));
+    mine(ore(1));
+    assertThat(shardsOnTheGround()).isPositive();
   }
 
   @Test
