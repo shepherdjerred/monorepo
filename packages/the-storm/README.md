@@ -5551,3 +5551,19 @@ servers and tests leave it unset, so several servers can share a host. The game-
 (`rules/games/minecraft-tsmc.ts` under the homelab monitoring rules) cover tick time, TPS,
 keepalive-timeout spikes, a stalled main thread, and `TsmcMetricsTargetDown` when a ready server's
 `/metrics` scrape fails or is missing; all stay quiet while the StatefulSet is scaled to zero.
+
+## Automaton war demo
+
+`plugin/modules/war` runs a demo war for a town, captured chunk by chunk, with Search and Destroy's
+bots fighting on both sides. It drives them through `sndbots.app.battle`, which the `battlebots`
+module provides without needing `snd`. Both modules are off in the shipped `config.yml` and on in the
+`storm-dev` sandbox. `war.yml` holds the rules and the battlefield, which is Asterism from the
+February 2016 world archive.
+
+1. Download and unpack `asterism-2016-02.zip` from the world archive. Copy it without `playerdata`
+   and `stats`.
+2. Run `toolkit mc sandbox up --profile storm-dev --world-dir <absolute path>`. Start the daemon with
+   `MC_SANDBOX_MEMORY=6G`; the default 2 GB has not been tried.
+3. Mapping the town takes about a minute after boot. The log says `war: mapped` when it is done.
+4. As an operator, run `/battle demo attack|defend|watch [size] [gear]`, and `/battle demo stop` to
+   end it. The log reports the war every ten seconds.

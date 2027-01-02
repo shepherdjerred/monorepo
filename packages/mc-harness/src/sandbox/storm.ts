@@ -75,6 +75,7 @@ export const STORM_DEV_WITH_CREATIVE = [
   "creative",
   "stats",
   "battlebots",
+  "war",
 ] as const;
 
 /**
