@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.landmarks.domain.Spot;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Boss;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Climb;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Guards;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Halls;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Reach;
@@ -88,6 +89,25 @@ final class ShippedSpotsTest {
       var throne = at(site, "throne").getFirst();
       assertThat(at(site, "add")).as(site).hasSize(4);
       assertThat(at(site, "add")).as(site).allMatch(add -> boss.ground().holds(throne, add));
+    }
+  }
+
+  /** The way up ends above everything that falls, and the chest has room for the fight. */
+  @Test
+  void everyTitanHasAClimbAndAHeartWithShelter() {
+    var climb = step("frozen-titan", Climb.class);
+    var boss = step("frozen-titan", Boss.class);
+    for (var site : spots.keySet()) {
+      if (!site.startsWith("frozen-titan-")) continue;
+      var rest = at(site, climb.goal().spot()).getFirst();
+      assertThat(at(site, Climb.STRIKE)).as(site).hasSizeGreaterThan(10);
+      assertThat(at(site, Climb.STRIKE)).as(site).allMatch(strike -> strike.y() < rest.y());
+      var heart = at(site, "heart").getFirst();
+      assertThat(boss.ground().holds(heart, rest)).as(site).isFalse();
+      for (var name : List.of("ember", "add")) {
+        assertThat(at(site, name)).as(site).hasSize(3);
+        assertThat(at(site, name)).as(site).allMatch(spot -> boss.ground().holds(heart, spot));
+      }
     }
   }
 

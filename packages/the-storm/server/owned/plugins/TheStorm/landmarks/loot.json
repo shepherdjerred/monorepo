@@ -1067,6 +1067,256 @@
         ]
       }
     ],
+    "frozen-titan-first": [
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "storm_core",
+            "weight": 15,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "nothing",
+            "weight": 85,
+            "min": 0,
+            "max": 0
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "shard",
+            "weight": 1,
+            "min": 7,
+            "max": 10
+          }
+        ]
+      },
+      {
+        "min": 2,
+        "max": 2,
+        "entries": [
+          {
+            "item": "book:2",
+            "weight": 60,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "book:3",
+            "weight": 40,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "skyglass",
+            "weight": 1,
+            "min": 24,
+            "max": 36
+          }
+        ]
+      },
+      {
+        "min": 3,
+        "max": 4,
+        "entries": [
+          {
+            "item": "minecraft:gold_ingot",
+            "weight": 30,
+            "min": 3,
+            "max": 8
+          },
+          {
+            "item": "minecraft:iron_ingot",
+            "weight": 30,
+            "min": 4,
+            "max": 10
+          },
+          {
+            "item": "minecraft:lapis_lazuli",
+            "weight": 15,
+            "min": 6,
+            "max": 14
+          },
+          {
+            "item": "minecraft:emerald",
+            "weight": 15,
+            "min": 2,
+            "max": 6
+          },
+          {
+            "item": "minecraft:diamond",
+            "weight": 12,
+            "min": 1,
+            "max": 3
+          },
+          {
+            "item": "minecraft:golden_apple",
+            "weight": 8,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "minecraft:experience_bottle",
+            "weight": 20,
+            "min": 4,
+            "max": 10
+          },
+          {
+            "item": "minecraft:ender_pearl",
+            "weight": 15,
+            "min": 2,
+            "max": 5
+          },
+          {
+            "item": "minecraft:name_tag",
+            "weight": 4,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      }
+    ],
+    "frozen-titan-again": [
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "storm_core",
+            "weight": 2,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "nothing",
+            "weight": 98,
+            "min": 0,
+            "max": 0
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "shard",
+            "weight": 1,
+            "min": 1,
+            "max": 2
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "book:2",
+            "weight": 18,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "book:3",
+            "weight": 7,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "nothing",
+            "weight": 75,
+            "min": 0,
+            "max": 0
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 1,
+        "entries": [
+          {
+            "item": "skyglass",
+            "weight": 1,
+            "min": 5,
+            "max": 9
+          }
+        ]
+      },
+      {
+        "min": 1,
+        "max": 2,
+        "entries": [
+          {
+            "item": "minecraft:gold_ingot",
+            "weight": 30,
+            "min": 3,
+            "max": 8
+          },
+          {
+            "item": "minecraft:iron_ingot",
+            "weight": 30,
+            "min": 4,
+            "max": 10
+          },
+          {
+            "item": "minecraft:lapis_lazuli",
+            "weight": 15,
+            "min": 6,
+            "max": 14
+          },
+          {
+            "item": "minecraft:emerald",
+            "weight": 15,
+            "min": 2,
+            "max": 6
+          },
+          {
+            "item": "minecraft:diamond",
+            "weight": 12,
+            "min": 1,
+            "max": 3
+          },
+          {
+            "item": "minecraft:golden_apple",
+            "weight": 8,
+            "min": 1,
+            "max": 1
+          },
+          {
+            "item": "minecraft:experience_bottle",
+            "weight": 20,
+            "min": 4,
+            "max": 10
+          },
+          {
+            "item": "minecraft:ender_pearl",
+            "weight": 15,
+            "min": 2,
+            "max": 5
+          },
+          {
+            "item": "minecraft:name_tag",
+            "weight": 4,
+            "min": 1,
+            "max": 1
+          }
+        ]
+      }
+    ],
     "wreck-vault": [
       {
         "min": 1,
@@ -1760,6 +2010,10 @@
     "inverted-keep": {
       "first": "inverted-keep-first",
       "again": "inverted-keep-again"
+    },
+    "frozen-titan": {
+      "first": "frozen-titan-first",
+      "again": "frozen-titan-again"
     }
   },
   "containers": {

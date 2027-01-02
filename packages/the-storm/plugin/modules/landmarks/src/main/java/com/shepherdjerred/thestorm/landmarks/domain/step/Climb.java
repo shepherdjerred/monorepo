@@ -5,16 +5,16 @@ import java.time.Duration;
 import java.util.Set;
 
 /**
- * Reach a spot while lightning strikes the floors on the way.
+ * Reach a spot while something strikes the floors on the way.
  *
  * @param goal done when somebody is this near
  * @param lesson the first floor, where the rule is learnt
  */
 public record Climb(String id, Near goal, Strikes strikes, Lesson lesson) implements Step {
-  /** Spots that lightning may strike. */
+  /** Spots that may be struck. */
   public static final String STRIKE = "strike";
 
-  /** Spots under a lightning rod. */
+  /** Spots that are always safe: under a lightning rod, or a roof. */
   public static final String ROD = "rod";
 
   @Override
@@ -23,17 +23,36 @@ public record Climb(String id, Near goal, Strikes strikes, Lesson lesson) implem
   }
 
   /**
-   * How lightning strikes the floors.
+   * How the floors are struck.
    *
    * @param every time between two volleys on a floor
    * @param warning how long a ring shows before the strike
    * @param share how many of a floor's spots one volley strikes, besides those nearest to players
    */
-  public record Strikes(Duration every, Duration warning, double share, Blow blow) {
+  public record Strikes(Duration every, Duration warning, double share, Bolt bolt) {
     public Strikes {
       Checks.positive("warning", warning);
       Checks.share("share", share);
       Checks.that(every.compareTo(warning) > 0, "a volley must land before the next is shown");
+    }
+  }
+
+  /** What comes down. */
+  public enum Kind {
+    LIGHTNING,
+    ICE
+  }
+
+  /**
+   * One strike.
+   *
+   * @param damage at mob level 0, before armour
+   * @param radius who it reaches, in blocks
+   */
+  public record Bolt(Kind kind, double damage, double radius) {
+    public Bolt {
+      Checks.positive("damage", damage);
+      Checks.positive("radius", radius);
     }
   }
 

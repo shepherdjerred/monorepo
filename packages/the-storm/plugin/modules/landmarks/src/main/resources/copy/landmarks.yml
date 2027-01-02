@@ -8,6 +8,8 @@ step:
     - "reading-hall = The Last Reading Hall"
     - "halls = The Inverted Keep"
     - "castellan = The Castellan"
+    - "marrow = Climb inside the Titan"
+    - "heartkeeper = The Heartkeeper"
   hints:
     - "climb = Lightning strikes the glowing rings. Stand under a lightning rod to be safe."
     - "waves = Something is coming out of the burrows."
@@ -16,6 +18,8 @@ step:
     - "reading-hall = The keepers of the books are waking up."
     - "halls = Every gate on the way down opens when the guards of its hall fall."
     - "castellan = Nothing hurts him while one of his guards lives."
+    - "marrow = Ice falls on the ringed spots. The copper lamps in the floor are safe."
+    - "heartkeeper = When the cold comes, run to a soul lantern."
 
 event:
   too_late: "This fight has already started. You can take part in the next one."
@@ -24,8 +28,12 @@ event:
   resting: "All quiet here. The challenge returns in {minutes} min."
 
 climb:
-  rod: "Sheltered: the rod takes the lightning"
-  top: "The storm has drawn back to the summit. Everyone can climb safely now."
+  safe:
+    - "climb = Sheltered: the rod takes the lightning"
+    - "marrow = Sheltered: the ice breaks above you"
+  tops:
+    - "climb = The storm has drawn back to the summit. Everyone can climb safely now."
+    - "marrow = The ice has stopped falling. Something moves in the chest below."
 
 wave:
   bar: "Wave {wave} of {waves}: {left} left"
@@ -67,6 +75,9 @@ mob:
     - "archer = Crossbowman"
     - "halberdier = Halberdier"
     - "castellan = The Castellan"
+    - "rimeguard = Rime Guard"
+    - "rimebow = Rime Bow"
+    - "heartkeeper = The Heartkeeper"
   plates: "{name} {plates}"
 
 rooms:
@@ -102,6 +113,7 @@ boss:
   call: "More guards!"
   rings: "The red rings are about to be struck. Move!"
   shove: "It draws breath. Stand back!"
+  freeze: "The cold is coming. Get to a soul lantern!"
 
 storm:
   name: "The Tempest"

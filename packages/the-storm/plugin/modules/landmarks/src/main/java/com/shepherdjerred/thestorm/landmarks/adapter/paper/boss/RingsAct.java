@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Color;
-import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 
@@ -72,17 +71,9 @@ final class RingsAct implements Act {
 
   private void strike() {
     for (var ring : rings) {
-      scene
-          .world()
-          .spawnParticle(
-              Particle.BLOCK,
-              scene.location(ring).add(0, 0.5, 0),
-              30,
-              0.6,
-              0.6,
-              0.6,
-              0,
-              Material.POLISHED_BLACKSTONE_BRICKS.createBlockData());
+      var at = scene.location(ring);
+      var floor = at.clone().subtract(0, 1, 0).getBlock().getBlockData();
+      scene.world().spawnParticle(Particle.BLOCK, at.add(0, 0.5, 0), 30, 0.6, 0.6, 0.6, 0, floor);
     }
     scene.sound(middle, Sound.ENTITY_GENERIC_EXPLODE, 0.8F);
     for (var player : scene.fighters()) {

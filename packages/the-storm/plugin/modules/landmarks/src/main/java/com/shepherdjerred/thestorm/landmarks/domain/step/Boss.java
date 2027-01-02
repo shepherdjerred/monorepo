@@ -71,12 +71,33 @@ public record Boss(String id, Ground ground, Foe foe, List<Move> moves) implemen
   }
 
   /**
-   * Calls its guards. They come at once when the fight begins, and nothing hurts the boss while one
-   * of them lives.
+   * Cold that takes a share of the full health of everybody in the room who is not near a shelter.
+   * It hurts badly, but never kills somebody who was well.
+   *
+   * @param share of a player's full health
+   * @param shelter the spots where it does nothing
+   */
+  public record Freeze(Duration every, Duration warning, double share, Near shelter)
+      implements Move {
+    public Freeze {
+      Checks.positive("warning", warning);
+      Checks.that(every.compareTo(warning) > 0, "the cold must come before the next is announced");
+      Checks.that(share > 0 && share < 1, "the cold must leave a healthy player alive: " + share);
+    }
+
+    @Override
+    public Set<String> spots() {
+      return Set.of(shelter.spot());
+    }
+  }
+
+  /**
+   * Calls its guards. They come at once when the fight begins.
    *
    * @param from the spots they come from
+   * @param shields whether nothing hurts the boss while one of them lives
    */
-  public record Call(Duration every, String from, Guards guards) implements Move {
+  public record Call(Duration every, String from, boolean shields, Guards guards) implements Move {
     public Call {
       Checks.positive("every", every);
     }

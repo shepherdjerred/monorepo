@@ -1,5 +1,11 @@
 {
-  "kinds": ["storm-spire", "root-hollow", "sunken-library", "inverted-keep"],
+  "kinds": [
+    "storm-spire",
+    "root-hollow",
+    "sunken-library",
+    "inverted-keep",
+    "frozen-titan"
+  ],
   "pauses": { "empty": "PT1M", "rest": "PT30M" },
   "difficulty": {
     "crowd": { "health": 0.3, "count": 0.35, "boss": 0.75 },

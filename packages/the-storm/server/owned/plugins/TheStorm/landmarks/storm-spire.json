@@ -10,7 +10,7 @@
         "every": "PT4S",
         "warning": "PT1.5S",
         "share": 0.3,
-        "blow": { "damage": 9.0, "radius": 1.7 }
+        "bolt": { "kind": "LIGHTNING", "damage": 9.0, "radius": 1.7 }
       },
       "lesson": { "parts": 1, "warning": "PT2.5S", "damage": 0.5 }
     },
