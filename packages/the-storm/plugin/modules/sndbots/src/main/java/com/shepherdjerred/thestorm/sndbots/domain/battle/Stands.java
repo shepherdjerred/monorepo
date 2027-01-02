@@ -1,7 +1,9 @@
 package com.shepherdjerred.thestorm.sndbots.domain.battle;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Reach;
+import com.shepherdjerred.thestorm.sndbots.domain.tactics.Planner;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -18,50 +20,71 @@ import java.util.stream.Stream;
  */
 final class Stands {
   /** How far from the nearest place a bot may stand. */
-  private static final int ABOUT = 5;
+  private static final int ABOUT = 6;
 
   /** A nearest place that has moved no further than this is still the one it stands by. */
-  private static final double SAME = 8;
+  private static final double SAME = 9;
 
-  /** Nearer than this two bodies are in each other's way. */
-  private static final double CROWDED = 2;
+  /** Bots that hold a position push each other further apart than this. */
+  private static final double CROWDED = Planner.COVER_ROOM;
 
   /** How long a bot that does not ask keeps its cell. */
   private static final long KEPT_TICKS = 100;
 
+  /** How long what it waited for has to have been in reach before it leaves. */
+  private static final long LATELY_TICKS = 40;
+
   private record Stand(BlockPos cell, long tick) {}
+
+  /** To get to {@code end}, with the nearest place to it. */
+  private record Wait(Vec3 end, BlockPos nearest, Reach around) {
+    boolean unhurt(BlockPos cell) {
+      return around.harm(cell).filter(harm -> harm == 0).isPresent();
+    }
+  }
 
   private final Map<CombatantId, Stand> stands = new HashMap<>();
 
   /**
-   * Where {@code bot} is to wait.
+   * Where {@code bot} is to wait, if it can get anywhere.
    *
-   * @param nearest the nearest place to where it would go
+   * @param end where it would go
    * @param around everywhere it can get to
    */
-  synchronized BlockPos take(CombatantId bot, BlockPos nearest, Reach around, long tick) {
+  synchronized Optional<BlockPos> take(CombatantId bot, Vec3 end, Reach around, long tick) {
+    return around.nearest(end).map(nearest -> take(bot, new Wait(end, nearest, around), tick));
+  }
+
+  /** Where {@code bot} waited until a moment before {@code tick}, if it did. */
+  synchronized Optional<BlockPos> lately(CombatantId bot, long tick) {
+    return Optional.ofNullable(stands.get(bot))
+        .filter(stand -> tick - stand.tick() <= LATELY_TICKS)
+        .map(Stand::cell);
+  }
+
+  private BlockPos take(CombatantId bot, Wait wait, long tick) {
     stands.values().removeIf(stand -> tick - stand.tick() > KEPT_TICKS);
     var cell =
         Optional.ofNullable(stands.get(bot))
             .map(Stand::cell)
-            .filter(now -> unhurt(around, now) && apart(now, nearest) <= SAME)
-            .orElseGet(() -> free(bot, nearest, around));
+            .filter(now -> wait.unhurt(now) && apart(now, wait.nearest()) <= SAME)
+            .orElseGet(() -> free(bot, wait));
     stands.put(bot, new Stand(cell, tick));
     return cell;
   }
 
-  private BlockPos free(CombatantId bot, BlockPos nearest, Reach around) {
+  private BlockPos free(CombatantId bot, Wait wait) {
     var friends =
         stands.entrySet().stream()
             .filter(stand -> !stand.getKey().equals(bot))
             .map(stand -> stand.getValue().cell())
             .toList();
-    return about(nearest)
-        .filter(cell -> unhurt(around, cell) && !friends.contains(cell))
+    return about(wait.nearest())
+        .filter(cell -> wait.unhurt(cell) && !friends.contains(cell))
         .min(
             Comparator.comparingLong((BlockPos cell) -> crowd(friends, cell))
-                .thenComparingDouble(cell -> apart(cell, nearest)))
-        .orElse(nearest);
+                .thenComparingDouble(cell -> cell.feet().distance(wait.end())))
+        .orElseGet(wait::nearest);
   }
 
   private static long crowd(List<BlockPos> friends, BlockPos cell) {
@@ -74,10 +97,6 @@ final class Stands {
     return IntStream.range(0, 3 * side * side)
         .mapToObj(
             n -> nearest.offset(n % side - ABOUT, n / (side * side) - 1, n / side % side - ABOUT));
-  }
-
-  private static boolean unhurt(Reach around, BlockPos cell) {
-    return around.harm(cell).filter(harm -> harm == 0).isPresent();
   }
 
   private static double apart(BlockPos one, BlockPos other) {

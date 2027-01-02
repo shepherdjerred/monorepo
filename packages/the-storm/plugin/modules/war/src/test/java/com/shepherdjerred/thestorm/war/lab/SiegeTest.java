@@ -98,7 +98,8 @@ final class SiegeTest {
    */
   private record Siege(double away, long positions, boolean dead, int reached) {}
 
-  private static WarLab.Ground field(Consumer<Landscape> build) {
+  /** Flat ground with something built on it, and a map that shows it. */
+  static WarLab.Ground field(Consumer<Landscape> build) {
     var town = Town.hamlet();
     var land = town.land().copy();
     var size = land.bounds();

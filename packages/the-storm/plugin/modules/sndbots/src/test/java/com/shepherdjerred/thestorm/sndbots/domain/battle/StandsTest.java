@@ -33,20 +33,22 @@ final class StandsTest {
     return new Flood(ground).from(ground, request);
   }
 
+  /** Where a bot waits for somebody on the other side of the wall from {@code nearest}. */
   private BlockPos take(int bot, BlockPos nearest, long tick) {
-    return stands.take(new CombatantId(bot), nearest, around, tick);
+    var beyond = nearest.offset(3, 0, 0).feet();
+    return stands.take(new CombatantId(bot), beyond, around, tick).orElseThrow();
   }
 
   @Test
   void eachHasAPlaceOfItsOwnOnTheNearSide() {
     var taken = new ArrayList<BlockPos>();
-    for (var bot = 0; bot < 8; bot++) {
+    for (var bot = 0; bot < 5; bot++) {
       var cell = take(bot, NEAREST, 1);
       assertThat(around.contains(cell.x(), cell.y(), cell.z())).isTrue();
-      assertThat(cell.feet().distance(NEAREST.feet())).isLessThan(7);
+      assertThat(cell.feet().distance(NEAREST.feet())).isLessThan(9);
       assertThat(taken)
           .allSatisfy(
-              other -> assertThat(other.feet().distance(cell.feet())).isGreaterThanOrEqualTo(2));
+              other -> assertThat(other.feet().distance(cell.feet())).isGreaterThanOrEqualTo(3));
       taken.add(cell);
     }
     assertThat(taken).first().isEqualTo(NEAREST);
@@ -66,5 +68,13 @@ final class StandsTest {
     take(1, NEAREST, 1);
     assertThat(take(2, NEAREST, 50)).isNotEqualTo(NEAREST);
     assertThat(take(3, NEAREST, 200)).isEqualTo(NEAREST);
+  }
+
+  @Test
+  void whereItWaitedIsKnownForAMoment() {
+    var cell = take(1, NEAREST, 1);
+    assertThat(stands.lately(new CombatantId(1), 30)).contains(cell);
+    assertThat(stands.lately(new CombatantId(1), 60)).isEmpty();
+    assertThat(stands.lately(new CombatantId(2), 30)).isEmpty();
   }
 }

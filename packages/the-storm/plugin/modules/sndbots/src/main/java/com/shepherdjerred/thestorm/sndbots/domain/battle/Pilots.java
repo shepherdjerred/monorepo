@@ -63,6 +63,9 @@ public final class Pilots implements Wayfinder {
   private final LongAdder led = new LongAdder();
   private final LongAdder kept = new LongAdder();
 
+  /** A bot whose player is further off than this goes to them, whoever else there is to fight. */
+  private static final double LEFT_BEHIND = 15;
+
   /** Where a bot is being sent, and whether that is its post. */
   private record Sent(Errand errand, boolean home) {}
 
@@ -116,12 +119,12 @@ public final class Pilots implements Wayfinder {
     var decision = thought.decision();
     var post = post(situation).map(Errand::new);
     var onFoot = scene(decision, situation, false);
-    var follows = leader(situation).isPresent();
-    var digs = !follows || pilot.shutIn(sent.errand(), onFoot, Pockets.SMALL);
+    var player = leader(situation).map(CombatantView::pos).map(Errand::new);
+    var digs = player.isEmpty() || pilot.shutIn(sent.errand(), onFoot, Pockets.SMALL);
     UnaryOperator<Errand> home =
         errand -> {
-          if (!follows) return errand;
-          return digs ? out(errand, onFoot) : near(pilot, errand, onFoot);
+          if (player.isEmpty()) return errand;
+          return digs ? out(errand, onFoot) : beside(pilot, player.orElseThrow(), errand, onFoot);
         };
     if (sent.home() || post.isEmpty()) {
       var scene = scene(decision, situation, digs && sent.home());
@@ -141,14 +144,28 @@ public final class Pilots implements Wayfinder {
         pilot.lead(home.apply(post.orElseThrow()), atHome), thought.cutOff(end, situation.now()));
   }
 
-  /** {@code errand}, or a place to wait as near it as a bot can get that is not to dig. */
-  private Errand near(Pilot pilot, Errand errand, Pilot.Scene scene) {
-    var around = pilot.around(errand, scene);
-    return around
-        .flatMap(reach -> reach.nearest(errand.end()))
-        .map(cell -> stands.take(scene.self().id(), cell, around.orElseThrow(), scene.tick()))
-        .map(cell -> new Errand(cell.feet()))
+  /**
+   * Where a bot that is not to dig goes to be with {@code player}: {@code errand}, which is its
+   * place at their side, if it can get to them. It does not leave where it waits near them for that
+   * until they have been in reach for a while.
+   */
+  private Errand beside(Pilot pilot, Errand player, Errand errand, Pilot.Scene scene) {
+    return wait(pilot, player, scene)
+        .or(() -> wait(pilot, errand, scene))
+        .or(() ->
+            stands
+                .lately(scene.self().id(), scene.tick())
+                .map(cell -> new Errand(cell.feet()))
+                .filter(stand -> stand.end().distance(player.end()) <= BY_THEM))
         .orElse(errand);
+  }
+
+  /** If a bot cannot walk to {@code errand}, where it waits, as near it as it can get. */
+  private Optional<Errand> wait(Pilot pilot, Errand errand, Pilot.Scene scene) {
+    return pilot
+        .around(errand, scene)
+        .flatMap(reach -> stands.take(scene.self().id(), errand.end(), reach, scene.tick()))
+        .map(cell -> new Errand(cell.feet()));
   }
 
   /**
@@ -223,6 +240,12 @@ public final class Pilots implements Wayfinder {
         .filter(CombatantView::alive);
   }
 
+  private static boolean leftBehind(Situation situation) {
+    return leader(situation)
+        .filter(player -> player.pos().distance(situation.self().pos()) > LEFT_BEHIND)
+        .isPresent();
+  }
+
   /** Where a bot belongs: by the player it goes along with, or where its slot is. */
   private static Optional<Vec3> post(Situation situation) {
     return leader(situation).map(CombatantView::pos).or(() -> situation.slot().map(Slot::pos));
@@ -246,6 +269,7 @@ public final class Pilots implements Wayfinder {
     if (lost)
       return chase
           .on(situation)
+          .filter(enemy -> !leftBehind(situation))
           .map(enemy -> new Sent(new Errand(enemy), false))
           .or(() -> post.map(Errand::new).map(errand -> new Sent(errand, true)));
     var goal =

@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.sim.SimBattle;
+import com.shepherdjerred.thestorm.war.domain.Gear;
 import com.shepherdjerred.thestorm.war.domain.Side;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -108,16 +109,26 @@ final class SquadmateOutOfReachTest {
     private final List<UUID> bots = new ArrayList<>();
     private final long before;
 
+    /** Where the map shows a hamlet and there is nothing but what {@code build} puts there. */
     private Squad(List<Spot> spots, Spot player, Consumer<Landscape> build) {
-      var ground = WarLab.Ground.of(Town.hamlet(), LabMain.SHIPPED);
+      this(
+          WarLab.Ground.of(Town.hamlet(), LabMain.SHIPPED),
+          spots,
+          player,
+          land -> {
+            var size = land.bounds();
+            var low = size.origin();
+            land.fill(
+                at(low.x(), GROUND, low.z()),
+                low.offset(size.sizeX() - 1, size.sizeY() - 1, size.sizeZ() - 1),
+                Stuff.AIR);
+            build.accept(land);
+          });
+    }
+
+    private Squad(WarLab.Ground ground, List<Spot> spots, Spot player, Consumer<Landscape> change) {
       land = ground.town().land().copy();
-      var size = land.bounds();
-      var low = size.origin();
-      land.fill(
-          at(low.x(), GROUND, low.z()),
-          low.offset(size.sizeX() - 1, size.sizeY() - 1, size.sizeZ() - 1),
-          Stuff.AIR);
-      build.accept(land);
+      change.accept(land);
       battle = new SimBattle(ground.brains(), ground.survey(), land.blocks(), 1);
       for (var spot : spots) {
         var id = battle.enlist(new BattleBots.Recruit(Side.ATTACKERS.key(), false, 0.5)).id();
@@ -199,6 +210,23 @@ final class SquadmateOutOfReachTest {
     }
   }
 
+  @Test
+  void theyStandStillWhileThePlayerHopsOnAndOffAPillar() {
+    try (var squad = Perch.PILLAR.squad(3)) {
+      squad.pass(SETTLED);
+      var was = squad.places();
+      for (var hop = 0; hop < 30; hop++) {
+        var up = hop % 2 != 0;
+        squad.battle.spawn(PLAYER, up ? Perch.PILLAR.player() : new Spot(3.5, GROUND, 26.5));
+        squad.pass(20);
+      }
+      var now = squad.places();
+      assertThat(squad.bots)
+          .allSatisfy(bot -> assertThat(now.get(bot).distance(was.get(bot))).isLessThan(3));
+      assertThat(squad.worked()).isZero();
+    }
+  }
+
   @ParameterizedTest
   @ValueSource(ints = {1, 3, 5})
   void theyGoAlongAgainOnceThePlayerIsDown(int size) {
@@ -250,6 +278,35 @@ final class SquadmateOutOfReachTest {
             })) {
       assertThat(squad.apart(1200)).isLessThan(WITH_THEM);
       assertThat(squad.worked()).isZero();
+    }
+  }
+
+  /**
+   * Their tactics are at a loss in a cellar that the map shows as shut, and the enemy in there is
+   * replaced as soon as they fall.
+   */
+  @Test
+  void theyLeaveAFightWhenThePlayerGoesFarOff() {
+    var cellar = SiegeTest.Refuge.CELLAR;
+    var spots = new ArrayList<Spot>();
+    for (var z = 24; z < 27; z++) spots.add(new Spot(23.5, GROUND - 3, z + 0.5));
+    var enemy = new UUID(0, 98);
+    var stand = new Spot(27.5, GROUND - 3, 26.5);
+    try (var squad =
+        new Squad(
+            SiegeTest.field(cellar::build),
+            spots,
+            new Spot(24.5, GROUND - 3, 26.5),
+            cellar::blow)) {
+      for (var bot : squad.bots) squad.battle.arm(bot, Armory.arms(Gear.IRON), 0);
+      squad.battle.join(enemy, Side.DEFENDERS.key());
+      squad.battle.spawn(enemy, stand);
+      for (var tick = 0; tick < 1000; tick++) {
+        if (tick == 300) squad.battle.spawn(PLAYER, new Spot(-10.5, GROUND, 26.5));
+        if (!squad.battle.alive(enemy)) squad.battle.spawn(enemy, stand);
+        squad.battle.tick();
+      }
+      assertThat(squad.apart(0)).isLessThan(NEAR);
     }
   }
 
