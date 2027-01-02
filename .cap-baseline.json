@@ -1100,7 +1100,7 @@
     "packages/scout-for-lol/packages/app/src/components/player/player-rank-history.tsx": 436,
     "packages/scout-for-lol/packages/app/src/components/report/report-data-explorer.tsx": 465,
     "packages/scout-for-lol/packages/app/src/components/report/report-result-table.tsx": 438,
-    "packages/scout-for-lol/packages/app/src/lib/routes/route-loaders.ts": 420,
+    "packages/scout-for-lol/packages/app/src/lib/routes/route-loaders.ts": 413,
     "packages/scout-for-lol/packages/app/src/router.tsx": 440,
     "packages/scout-for-lol/packages/app/src/routes/competitions/competition-form.tsx": 415,
     "packages/scout-for-lol/packages/app/src/routes/competitions/duel-series.tsx": 404,

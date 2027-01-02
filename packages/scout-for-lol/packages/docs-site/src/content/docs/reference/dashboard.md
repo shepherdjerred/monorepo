@@ -78,11 +78,11 @@ read is not shown. Every member holds the Player role, so **Players**,
 
 ## Players
 
-- Search by alias.
-- **Add a player**, on Manage server, takes one or more channels, a region, a
-  Riot ID, and a name, optionally linking a Discord user and restricting
-  queues up front.
-- **My linked player** jumps to the player linked to your own Discord account.
+- Search by name.
+- **Add a player**, on the list and on Manage server, takes one or more
+  channels, a region, a Riot ID, and a name, optionally linking a Discord user
+  and restricting queues up front.
+- **My player** jumps to the player linked to your own Discord account.
 - Add further Riot accounts to an existing player.
 - Rename, merge, and delete players.
 - Link and unlink a Discord user.

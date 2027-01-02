@@ -52,7 +52,7 @@ not two players. That way their games aggregate into one leaderboard row.
 2. Under **Riot accounts**, choose **Add an account**.
 3. Enter the second Riot ID and its region.
 
-![The Players table listing aliases with their linked Discord user, account count, subscribed channels, and last update.](../../../assets/dashboard-players.png)
+![The Players page listing each player with their Riot accounts and where they post.](../../../assets/dashboard-players.png)
 
 Both accounts now feed the same alias. Any subscription for that player covers
 matches on either account.

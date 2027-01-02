@@ -21,7 +21,10 @@ import {
   PersonParamSchema,
 } from "#src/lib/routes/route-params.ts";
 import { queryClient } from "#src/lib/query/query-client.ts";
-import { fetchEverySubscription } from "#src/lib/query/every-subscription-preload.ts";
+import {
+  fetchEveryPlayer,
+  fetchEverySubscription,
+} from "#src/lib/query/preload-every.ts";
 import { trpcOptions } from "#src/lib/query/trpc-options.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { PROTECTED_QUERY_OPTIONS } from "#src/lib/query/protected-query-options.ts";
@@ -328,17 +331,7 @@ export function subscriptionsLoader({ params }: LoaderFunctionArgs): null {
 export function playersLoader({ params }: LoaderFunctionArgs): null {
   const { guildId } = params;
   if (guildId === undefined) return null;
-  void preloadQuery(
-    queryClient.infiniteQuery(
-      trpcOptions.player.listPlayers.infiniteQueryOptions(
-        { guildId, limit: 50 },
-        {
-          getNextPageParam: (lastPage) => lastPage.nextCursor,
-          staleTime: STALE_TIME_SLOW_LIST,
-        },
-      ),
-    ),
-  );
+  void preloadQuery(fetchEveryPlayer(guildId));
   return null;
 }
 
