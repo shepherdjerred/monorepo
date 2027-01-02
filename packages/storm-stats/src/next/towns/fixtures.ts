@@ -28,6 +28,7 @@ function settlement(
     owner: person(n, `Sample_${String(n)}`),
     members: 1,
     claims,
+    land: [],
     founded: "2026-12-08",
     listedMembers: 1,
     skillPower: 100 * n,
@@ -37,6 +38,15 @@ function settlement(
 }
 
 const exampleton = settlement(1, "Exampleton", 93, {
+  land: [
+    {
+      world: "frontier",
+      chunks: [
+        { x: 6, z: -3 },
+        { x: 7, z: -3 },
+      ],
+    },
+  ],
   members: 7,
   listedMembers: 3,
   skillPower: 3670,

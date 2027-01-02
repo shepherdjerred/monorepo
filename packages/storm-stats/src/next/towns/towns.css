@@ -234,3 +234,18 @@
   outline: 2px solid var(--storm-focus-color);
   outline-offset: 2px;
 }
+
+.townsCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 14px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.townsCards a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

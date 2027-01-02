@@ -175,3 +175,7 @@ p.stormPanel.statsWorldsNote {
 .statsWorldTiles {
   padding: 14px 20px;
 }
+
+.statsTowerPicture {
+  max-width: 640px;
+}

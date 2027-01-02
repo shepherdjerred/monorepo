@@ -9,6 +9,10 @@ const config: ViteUserConfig = {
     include: ["src/**/*.browser.test.{ts,tsx}"],
   }),
   plugins: [react()],
+  // A made-up map picture has no file, so Vite answers its request with
+  // index.html and finds the current client's imports there. Without these
+  // listed, it prepares them mid-run and reloads the page under the tests.
+  optimizeDeps: { include: ["lucide-react", "react-dom/client"] },
 };
 
 export default config;

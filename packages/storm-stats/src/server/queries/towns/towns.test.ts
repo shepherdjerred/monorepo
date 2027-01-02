@@ -228,13 +228,13 @@ test("a town's page has its members, skills and rounded neighbours", async () =>
 function keys(value: unknown): string[] {
   if (value === null || typeof value !== "object") return [];
   return Object.entries(value).flatMap(([key, inner]) =>
-    key === "landMiddle" ? [] : [key, ...keys(inner)],
+    key === "landMiddle" || key === "land" ? [] : [key, ...keys(inner)],
   );
 }
 
 // Allowed: the middle of claimed land, which the LiveMap shows. Not allowed: a
 // position for a town without land, for a neighbour or for a player.
-test("the only position is the middle of a town's claimed land", async () => {
+test("the only positions are a town's claimed land and its middle", async () => {
   const { towns } = TownsResponseSchema.parse(await answer(TOWNS_API_PATH));
   expect(
     Object.fromEntries(towns.map(({ name, landMiddle }) => [name, landMiddle])),
@@ -248,4 +248,37 @@ test("the only position is the middle of a town's claimed land", async () => {
     expect(
       keys(await answer(path)).filter((key) => /^[xyz]$|home/iu.test(key)),
     ).toEqual([]);
+});
+
+test("a town carries its claimed chunks, a camp none", async () => {
+  const { store, publicApp, setRedesignEnabled } = openSeededTestApps(NOW);
+  setRedesignEnabled(true);
+  store.read((db) => {
+    fill(db);
+    db.run("DELETE FROM town_details");
+    db.run("DELETE FROM town_land");
+    addTown(db, { name: "Bedroll", kind: "camp", at: [0, 0] });
+    for (const [id, name, kind] of [
+      ["1", "Farther", "town"],
+      ["2", "Bedroll", "camp"],
+    ] as const) {
+      db.run(
+        "INSERT INTO town_details (town_id, name, kind) VALUES (?, ?, ?)",
+        [id, name, kind],
+      );
+      db.run(
+        "INSERT INTO town_land (town_id, world, chunks_json) VALUES (?, 'frontier', ?)",
+        [id, '[{"x":1,"z":-2}]'],
+      );
+    }
+  });
+  const { towns } = TownsResponseSchema.parse(
+    await requestJson(publicApp, TOWNS_API_PATH),
+  );
+  store.close();
+  const land = new Map(towns.map((entry) => [entry.name, entry.land]));
+  expect(land.get("Farther")).toEqual([
+    { world: "frontier", chunks: [{ x: 1, z: -2 }] },
+  ]);
+  expect(land.get("Bedroll")).toEqual([]);
 });

@@ -200,6 +200,7 @@ export const highlights: HighlightsResponse = {
       text: "Join in: Light the Lamps, Lost Parcels, and Calendar Doors. Light the Lamps has reached its goal of 1,500.",
       href: "/events",
       action: "See the event",
+      backdrop: { kind: "season" },
       player: null,
     },
     {
@@ -208,6 +209,7 @@ export const highlights: HighlightsResponse = {
       text: "On Dec 26. Tier IV or better has been forged 2 times.",
       href: "/adventure#shards",
       action: "Storm Shards",
+      backdrop: { kind: "world", world: "world", fromAbove: false },
       player: alex,
     },
     {
@@ -216,6 +218,7 @@ export const highlights: HighlightsResponse = {
       text: "It holds 93 chunks. Example Hollow is next with 86.",
       href: "/towns/Sampleton",
       action: "Visit the town page",
+      backdrop: { kind: "town", name: "Exampleton", world: "frontier" },
       player: robin,
     },
   ],

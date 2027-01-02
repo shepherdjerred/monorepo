@@ -7,6 +7,8 @@ import {
   TOWNS_API_PATH,
   townApiAddress,
 } from "@shepherdjerred/storm-stats/shared/next/towns.ts";
+import { MAP_PICTURES_API_PATH } from "@shepherdjerred/storm-stats/shared/map-pictures.ts";
+import { pictureOf } from "@shepherdjerred/storm-stats/next/maps/fixtures.ts";
 import { ODD_NAME, town, towns } from "./fixtures.ts";
 
 const LIST = {
@@ -133,4 +135,52 @@ test("an unknown or renamed town says so", async () => {
     .element(page.getByRole("link", { name: "All towns" }).first())
     .toBeVisible();
   await expectAccessible();
+});
+
+const PICTURES = {
+  [MAP_PICTURES_API_PATH]: {
+    body: {
+      pictures: [
+        pictureOf("world-frontier", "frontier"),
+        pictureOf("town-00000000-0000-4000-8000-000000000001", "Exampleton"),
+      ],
+    },
+  },
+};
+
+test.each([
+  ["light", 1440],
+  ["dark", 390],
+] as const)(
+  "shows the map, the town cards and a town's close-up, in %s at %s",
+  async (mode, width) => {
+    await page.viewport(width, 900);
+    const router = await openSite("/towns", {
+      mode,
+      answers: { ...detail("Exampleton", town), ...PICTURES },
+    });
+    await expect.element(region("Where people live")).toBeVisible();
+    const card = region("Towns from above").getByRole("link", {
+      name: /^Exampleton/u,
+    });
+    await expectAccessible();
+    expect(document.documentElement.scrollWidth).toBe(window.innerWidth);
+    await card.click();
+    expect(router.state.location.pathname).toBe("/towns/Exampleton");
+    await expect
+      .element(
+        page.getByRole("img", {
+          name: "Exampleton from above, with its land outlined",
+        }),
+      )
+      .toBeInTheDocument();
+    await expectAccessible();
+  },
+);
+
+test("without pictures there is no map and no card", async () => {
+  await openSite("/towns", { answers: LIST });
+  await expect.element(region("Who holds the land")).toBeVisible();
+  await expect.element(region("Where people live")).not.toBeInTheDocument();
+  await expect.element(region("Towns from above")).not.toBeInTheDocument();
 });

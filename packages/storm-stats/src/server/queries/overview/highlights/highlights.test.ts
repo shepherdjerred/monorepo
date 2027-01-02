@@ -267,6 +267,7 @@ const candidate = (
     href,
     action: "",
     player: null,
+    backdrop: { kind: "season" },
   },
 });
 
@@ -281,4 +282,15 @@ test("the event leads, then newest and rarest, never two alike in a row", () => 
   const order = arrange(list).map(({ kind }) => kind);
   expect(order).toEqual(["event", "forge", "newTown", "peak", "biggestTown"]);
   expect(arrange(list.toReversed()).map(({ kind }) => kind)).toEqual(order);
+});
+
+test("every slide says what to show behind it", () => {
+  const db = emptyDb((database) => {
+    addTown(database, { name: "Exampleton", claims: 9, owner: "Alex" });
+    addTown(database, { name: "Riverbend", claims: 4, owner: "Robin" });
+  });
+  expect(loadHighlights(db, NOW).highlights[0]?.backdrop).toMatchObject({
+    kind: "town",
+    name: "Exampleton",
+  });
 });
