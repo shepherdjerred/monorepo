@@ -107,13 +107,15 @@ export function SearchField({
   debounceMs = DEFAULT_DEBOUNCE_MS,
   onChange,
 }: SearchFieldProps) {
-  const [text, setText] = useState(query);
   const { key } = useLocation();
-  const [sync, setSync] = useState({ key, asked: query });
-  if (sync.key !== key) {
-    setSync({ key, asked: query });
-    if (sync.asked !== query) setText(query);
-  }
+  const [draft, setDraft] = useState<{
+    readonly text: string;
+    readonly key: string;
+    readonly asked: string;
+  } | null>(null);
+  const matchesDraft =
+    draft !== null && (draft.key === key || draft.asked === query);
+  const text = matchesDraft ? draft.text : query;
   const latest = useRef({ debounceMs, onChange });
   const controller = useRef<ReturnType<typeof createSearchDebounce> | null>(
     null,
@@ -123,7 +125,9 @@ export function SearchField({
     controller.current ??= createSearchDebounce({
       debounceMs: () => latest.current.debounceMs,
       onFlush: (trimmed) => {
-        setSync((current) => ({ ...current, asked: trimmed }));
+        setDraft((current) =>
+          current === null ? null : { ...current, asked: trimmed },
+        );
         latest.current.onChange(trimmed);
       },
     });
@@ -149,7 +153,15 @@ export function SearchField({
         enterKeyHint="search"
         onChange={(event) => {
           const next = event.target.value;
-          setText(next);
+          setDraft((current) => ({
+            text: next,
+            key,
+            asked:
+              current !== null &&
+              (current.key === key || current.asked === query)
+                ? current.asked
+                : query,
+          }));
           const { nativeEvent } = event;
           getController().onChange(
             next,

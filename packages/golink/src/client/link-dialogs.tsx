@@ -275,28 +275,31 @@ export function LinkFormDialog({
   onSave: (short: string, targetUrl: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submission, setSubmission] = useState<{
+    readonly forRequest: LinkFormRequest | null;
+    readonly isSubmitting: boolean;
+    readonly error: string | null;
+  } | null>(null);
 
-  // A new opening starts clean: adjust during render, not in an effect.
-  const [seen, setSeen] = useState<LinkFormRequest | null>(null);
-  if (seen !== request) {
-    setSeen(request);
-    setIsSubmitting(false);
-    setSubmitError(null);
-  }
+  const activeSubmission =
+    submission?.forRequest === request ? submission : null;
+  const isSubmitting = activeSubmission?.isSubmitting ?? false;
+  const submitError = activeSubmission?.error ?? null;
 
   const mode = request?.mode ?? { kind: "create" };
 
   const save = async (values: LinkFormValues): Promise<void> => {
     if (isSubmitting || !writesEnabled) return;
-    setIsSubmitting(true);
-    setSubmitError(null);
+    setSubmission({ forRequest: request, isSubmitting: true, error: null });
     try {
       await onSave(normalizeShortSlug(values.short), values.targetUrl.trim());
     } catch (error) {
-      setSubmitError(errorMessage(error, "Unable to save shortlink."));
-      setIsSubmitting(false);
+      const message = errorMessage(error, "Unable to save shortlink.");
+      setSubmission((previous) =>
+        previous?.forRequest === request
+          ? { forRequest: request, isSubmitting: false, error: message }
+          : previous,
+      );
     }
   };
 
@@ -339,7 +342,11 @@ export function LinkFormDialog({
           writesEnabled={writesEnabled}
           submitError={submitError}
           onChange={() => {
-            setSubmitError(null);
+            setSubmission((previous) =>
+              previous?.forRequest === request
+                ? { ...previous, error: null }
+                : previous,
+            );
           }}
           onSubmit={save}
         />

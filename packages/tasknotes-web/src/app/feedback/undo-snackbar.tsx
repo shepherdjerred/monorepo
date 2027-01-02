@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Icon } from "#ui/icons.tsx";
 import type { UndoAction } from "./undo.ts";
 
@@ -173,6 +179,63 @@ export type UndoSnackbarProps = {
   exitDurationMs?: number;
 };
 
+function createExitRetentionStore() {
+  let remembered: UndoAction | null = null;
+  let exiting: UndoAction | null = null;
+  let exitTimer: ReturnType<typeof setTimeout> | undefined;
+  const subscribers = new Set<() => void>();
+  const notify = () => {
+    subscribers.forEach((fn) => {
+      fn();
+    });
+  };
+  const stopExitTimer = () => {
+    if (exitTimer !== undefined) {
+      globalThis.clearTimeout(exitTimer);
+      exitTimer = undefined;
+    }
+  };
+  return {
+    getSnapshot: () => exiting,
+    subscribe: (fn: () => void) => {
+      subscribers.add(fn);
+      return () => {
+        subscribers.delete(fn);
+        if (subscribers.size === 0) stopExitTimer();
+      };
+    },
+    sync: (
+      undo: UndoAction | null,
+      shouldAnimateExit: boolean,
+      exitDurationMs: number,
+    ) => {
+      stopExitTimer();
+      if (undo !== null) {
+        remembered = undo;
+        if (exiting !== null) {
+          exiting = null;
+          notify();
+        }
+        return;
+      }
+      if (shouldAnimateExit && remembered !== null) {
+        exiting = remembered;
+        notify();
+        exitTimer = globalThis.setTimeout(() => {
+          exitTimer = undefined;
+          remembered = null;
+          exiting = null;
+          notify();
+        }, exitDurationMs);
+      } else if (exiting !== null) {
+        remembered = null;
+        exiting = null;
+        notify();
+      }
+    },
+  };
+}
+
 export function UndoSnackbar(props: UndoSnackbarProps) {
   const {
     undo,
@@ -182,11 +245,13 @@ export function UndoSnackbar(props: UndoSnackbarProps) {
     exitDurationMs = DEFAULT_UNDO_EXIT_MS,
   } = props;
   const shouldAnimateExit = exitDurationMs > 0 && !prefersReducedMotion();
-  const [lastUndo, setLastUndo] = useState<UndoAction | null>(undo);
-  if (undo !== null && undo !== lastUndo) {
-    setLastUndo(undo);
-  }
-  const rendered = undo ?? (shouldAnimateExit ? lastUndo : null);
+  const [exitStore] = useState(createExitRetentionStore);
+  const exitingUndo = useSyncExternalStore(
+    exitStore.subscribe,
+    exitStore.getSnapshot,
+    () => null,
+  );
+  const rendered = undo ?? (shouldAnimateExit ? exitingUndo : null);
   const exiting = undo === null && rendered !== null;
   const hoveredRef = useRef(false);
   const focusedRef = useRef(false);
@@ -204,14 +269,8 @@ export function UndoSnackbar(props: UndoSnackbarProps) {
   }, []);
 
   useEffect(() => {
-    if (undo !== null || lastUndo === null || !shouldAnimateExit) return;
-    const handle = setTimeout(() => {
-      setLastUndo(null);
-    }, exitDurationMs);
-    return () => {
-      clearTimeout(handle);
-    };
-  }, [exitDurationMs, lastUndo, shouldAnimateExit, undo]);
+    exitStore.sync(undo, shouldAnimateExit, exitDurationMs);
+  }, [exitDurationMs, exitStore, shouldAnimateExit, undo]);
 
   useEffect(() => {
     if (undo === null) {

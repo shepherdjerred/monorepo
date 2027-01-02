@@ -126,11 +126,11 @@ export function useUpdateSearch(): (
 /** How long typing pauses before the filter is written to the URL. */
 export const SEARCH_URL_DELAY_MS = 250;
 
-type SearchTextState = {
+type SearchTextDraft = {
   /** What the field shows and the list filters by. */
   readonly text: string;
-  /** The URL's value when this state last looked at it. */
-  readonly seen: string;
+  /** The URL's value when this draft was typed. */
+  readonly baseUrl: string;
   /** The last value this field wrote to the URL. */
   readonly written: string | undefined;
 };
@@ -149,34 +149,35 @@ export function useSearchText(
   const router = useRouter();
   const update = useUpdateSearch();
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [state, setState] = useState<SearchTextState>({
-    text: urlValue,
-    seen: urlValue,
-    written: undefined,
-  });
-  let current = state;
-  if (state.seen !== urlValue) {
-    current = {
-      text: urlValue === state.written ? state.text : urlValue,
-      seen: urlValue,
-      written: state.written,
-    };
-    setState(current);
-  }
+  const [draft, setDraft] = useState<SearchTextDraft | null>(null);
+  const matchesDraft =
+    draft !== null &&
+    (urlValue === draft.baseUrl || urlValue === draft.written);
+  const text = matchesDraft ? draft.text : urlValue;
   function change(next: string): void {
-    setState((previous) => ({ ...previous, text: next }));
+    setDraft((previous) => ({
+      text: next,
+      baseUrl: urlValue,
+      written:
+        previous !== null &&
+        (urlValue === previous.baseUrl || urlValue === previous.written)
+          ? previous.written
+          : undefined,
+    }));
     clearTimeout(pending.current);
     const pathname = router.state.location.pathname;
     pending.current = setTimeout(() => {
       if (router.state.location.pathname !== pathname) return;
-      setState((previous) => ({ ...previous, written: next }));
+      setDraft((previous) =>
+        previous === null ? null : { ...previous, written: next },
+      );
       update(
         { [param]: next.length === 0 ? undefined : next },
         { replace: true },
       );
     }, SEARCH_URL_DELAY_MS);
   }
-  return [current.text, change] as const;
+  return [text, change] as const;
 }
 
 type RouterLinkProps = Omit<ComponentPropsWithRef<"a">, "href"> & {

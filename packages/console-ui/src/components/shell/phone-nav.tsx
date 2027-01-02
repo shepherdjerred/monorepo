@@ -107,7 +107,7 @@ export function PhoneNav({
     sidebarShows,
     () => false,
   );
-  if (open && (wide || forceClosed)) setOpen(false);
+  const effectiveOpen = open && !wide && !forceClosed;
 
   const close = (): void => {
     setOpen(false);
@@ -120,7 +120,12 @@ export function PhoneNav({
   ).replace(/\/+$/u, "");
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Root
+      open={effectiveOpen}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen && !wide && !forceClosed);
+      }}
+    >
       <header className="ui-topbar">
         <Dialog.Trigger className="ui-topbar-btn" aria-label="Open navigation">
           <MenuIcon aria-hidden="true" />

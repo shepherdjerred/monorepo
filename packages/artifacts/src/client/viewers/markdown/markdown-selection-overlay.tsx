@@ -34,24 +34,26 @@ function useMarkdownTextReview(props: MarkdownSelectionOverlayProps) {
     shellRef,
   } = props;
   const [highlights, setHighlights] = useState<readonly ThreadHighlight[]>([]);
-  const [draft, setDraft] = useState<SelectionDraft | null>(null);
+  const [draftState, setDraftState] = useState<{
+    readonly key: string;
+    readonly draft: SelectionDraft;
+  } | null>(null);
   const canSelect =
     mode === "focus" && review !== null && !review.commentMode && text !== null;
   const selKey = `${String(canSelect)}:${artifactId}:${versionId}`;
-  const [prevSelKey, setPrevSelKey] = useState(selKey);
-  if (selKey !== prevSelKey) {
-    setPrevSelKey(selKey);
-    setDraft(null);
-  }
+  const draft =
+    canSelect && draftState?.key === selKey ? draftState.draft : null;
   useEffect(() => {
     if (!canSelect) return;
     return observeTextSelection({
       entryPath,
       getContent: () => contentRef.current,
       getShell: () => shellRef.current,
-      onDraft: setDraft,
+      onDraft: (next) => {
+        setDraftState(next === null ? null : { key: selKey, draft: next });
+      },
     });
-  }, [canSelect, entryPath, contentRef, shellRef]);
+  }, [canSelect, entryPath, contentRef, shellRef, selKey]);
 
   const pins = mode === "focus" ? review?.pins : undefined;
   const selectedId = review?.selectedId ?? null;
@@ -80,11 +82,11 @@ function useMarkdownTextReview(props: MarkdownSelectionOverlayProps) {
   ]);
 
   const clearDraft = useCallback(() => {
-    setDraft(null);
+    setDraftState(null);
   }, []);
   return {
     highlights: canHighlight ? highlights : [],
-    draft: canSelect ? draft : null,
+    draft,
     clearDraft,
   };
 }

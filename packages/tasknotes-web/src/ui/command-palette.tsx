@@ -41,7 +41,7 @@ function fuzzyScore(text: string, query: string): number {
   return 20;
 }
 
-export function CommandPalette(props: {
+type CommandPaletteProps = {
   open: boolean;
   data: WorkspaceData;
   canWrite: boolean;
@@ -53,230 +53,229 @@ export function CommandPalette(props: {
   onOpenSettings: () => void;
   onToggleSidebar: () => void;
   onOpenShortcuts: () => void;
-}) {
+};
+
+export function CommandPalette(props: CommandPaletteProps) {
+  if (!props.open) return null;
+  return <OpenCommandPalette {...props} />;
+}
+
+function buildPaletteItems(
+  props: Omit<CommandPaletteProps, "open">,
+  query: string,
+): PaletteItem[] {
+  const actions: PaletteItem[] = [
+    ...(props.canWrite
+      ? [
+          {
+            id: "action.add",
+            group: "Actions",
+            label: "Add task",
+            shortcut: "Q",
+            icon: "plus" as const,
+            run: () => {
+              props.onClose();
+              props.onCapture();
+            },
+          },
+        ]
+      : []),
+    {
+      id: "go.inbox",
+      group: "Views",
+      label: "Go to Inbox",
+      shortcut: "G I",
+      icon: "tray",
+      run: () => {
+        props.onClose();
+        props.onDestination({ kind: "section", section: "inbox" });
+      },
+    },
+    {
+      id: "go.today",
+      group: "Views",
+      label: "Go to Today",
+      shortcut: "G T",
+      icon: "calendar",
+      run: () => {
+        props.onClose();
+        props.onDestination({ kind: "section", section: "today" });
+      },
+    },
+    {
+      id: "go.upcoming",
+      group: "Views",
+      label: "Go to Upcoming",
+      shortcut: "G U",
+      icon: "calendar",
+      run: () => {
+        props.onClose();
+        props.onDestination({ kind: "section", section: "upcoming" });
+      },
+    },
+    {
+      id: "go.board",
+      group: "Views",
+      label: "Go to Priority Board",
+      shortcut: "G B",
+      icon: "board",
+      run: () => {
+        props.onClose();
+        props.onDestination({ kind: "section", section: "board" });
+      },
+    },
+    {
+      id: "go.completed",
+      group: "Views",
+      label: "Go to Completed",
+      shortcut: "G C",
+      icon: "check",
+      run: () => {
+        props.onClose();
+        props.onDestination({ kind: "section", section: "completed" });
+      },
+    },
+    {
+      id: "go.search",
+      group: "Actions",
+      label: "Open Search",
+      shortcut: "/",
+      icon: "search",
+      run: () => {
+        props.onClose();
+        props.onOpenSearch();
+      },
+    },
+    {
+      id: "action.sidebar",
+      group: "Actions",
+      label: "Toggle sidebar",
+      shortcut: "M",
+      icon: "panel-left",
+      run: () => {
+        props.onClose();
+        props.onToggleSidebar();
+      },
+    },
+    {
+      id: "go.settings",
+      group: "Actions",
+      label: "Open Settings",
+      icon: "settings",
+      run: () => {
+        props.onClose();
+        props.onOpenSettings();
+      },
+    },
+    {
+      id: "action.shortcuts",
+      group: "Actions",
+      label: "Keyboard shortcuts",
+      shortcut: "?",
+      icon: "keyboard",
+      run: () => {
+        props.onClose();
+        props.onOpenShortcuts();
+      },
+    },
+  ];
+
+  const projects = activeProjects(props.data.projects)
+    .filter((project) => !project.is_inbox)
+    .map<PaletteItem>((project) => ({
+      id: `project.${project.id}`,
+      group: "Projects",
+      label: project.name,
+      icon: "hash",
+      swatch: swatchColor(project.color),
+      run: () => {
+        props.onClose();
+        props.onDestination({ kind: "project", id: project.id });
+      },
+    }));
+
+  const labels = activeLabels(props.data.labels).map<PaletteItem>((label) => ({
+    id: `label.${label.id}`,
+    group: "Labels",
+    label: `@${label.name}`,
+    icon: "tag",
+    swatch: swatchColor(label.color),
+    run: () => {
+      props.onClose();
+      props.onDestination({ kind: "label", id: label.id });
+    },
+  }));
+
+  const filters = activeFilters(props.data.filters).map<PaletteItem>(
+    (filter) => ({
+      id: `filter.${filter.id}`,
+      group: "Filters",
+      label: filter.name,
+      icon: "filter",
+      swatch: swatchColor(filter.color),
+      run: () => {
+        props.onClose();
+        props.onDestination({ kind: "filter", id: filter.id });
+      },
+    }),
+  );
+
+  const inactive = inactiveProjectIds(props.data.projects);
+  const projectMap = new Map(
+    props.data.projects.map((project) => [project.id, project.name]),
+  );
+  const tasks = props.data.tasks
+    .filter(
+      (task) =>
+        !task.is_deleted && !task.completed && !inactive.has(task.project_id),
+    )
+    .sort(sortTasks)
+    .map<PaletteItem>((task) => ({
+      id: `task.${task.id}`,
+      group: "Tasks",
+      label: task.title,
+      meta: projectMap.get(task.project_id) ?? "Inbox",
+      icon: "check",
+      run: () => {
+        props.onClose();
+        props.onOpenTask(task);
+      },
+    }));
+
+  const all = [...actions, ...projects, ...labels, ...filters, ...tasks];
+  if (query.trim() === "") {
+    return [...actions, ...projects.slice(0, 6), ...tasks.slice(0, 6)];
+  }
+  return all
+    .map((item) => ({
+      item,
+      score: Math.max(
+        fuzzyScore(item.label, query),
+        item.meta === undefined ? 0 : fuzzyScore(item.meta, query) * 0.5,
+      ),
+    }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 20)
+    .map((entry) => entry.item);
+}
+
+function OpenCommandPalette(props: Omit<CommandPaletteProps, "open">) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const [wasOpen, setWasOpen] = useState(props.open);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  if (props.open !== wasOpen) {
-    setWasOpen(props.open);
-    if (props.open) {
-      setQuery("");
-      setActiveIndex(0);
-    }
-  }
-
   useEffect(() => {
-    if (!props.open) return;
     const timer = globalThis.setTimeout(() => {
       inputRef.current?.focus();
     }, 0);
     return () => {
       globalThis.clearTimeout(timer);
     };
-  }, [props.open]);
+  }, []);
 
-  const items = useMemo<PaletteItem[]>(() => {
-    const actions: PaletteItem[] = [
-      ...(props.canWrite
-        ? [
-            {
-              id: "action.add",
-              group: "Actions",
-              label: "Add task",
-              shortcut: "Q",
-              icon: "plus" as const,
-              run: () => {
-                props.onClose();
-                props.onCapture();
-              },
-            },
-          ]
-        : []),
-      {
-        id: "go.inbox",
-        group: "Views",
-        label: "Go to Inbox",
-        shortcut: "G I",
-        icon: "tray",
-        run: () => {
-          props.onClose();
-          props.onDestination({ kind: "section", section: "inbox" });
-        },
-      },
-      {
-        id: "go.today",
-        group: "Views",
-        label: "Go to Today",
-        shortcut: "G T",
-        icon: "calendar",
-        run: () => {
-          props.onClose();
-          props.onDestination({ kind: "section", section: "today" });
-        },
-      },
-      {
-        id: "go.upcoming",
-        group: "Views",
-        label: "Go to Upcoming",
-        shortcut: "G U",
-        icon: "calendar",
-        run: () => {
-          props.onClose();
-          props.onDestination({ kind: "section", section: "upcoming" });
-        },
-      },
-      {
-        id: "go.board",
-        group: "Views",
-        label: "Go to Priority Board",
-        shortcut: "G B",
-        icon: "board",
-        run: () => {
-          props.onClose();
-          props.onDestination({ kind: "section", section: "board" });
-        },
-      },
-      {
-        id: "go.completed",
-        group: "Views",
-        label: "Go to Completed",
-        shortcut: "G C",
-        icon: "check",
-        run: () => {
-          props.onClose();
-          props.onDestination({ kind: "section", section: "completed" });
-        },
-      },
-      {
-        id: "go.search",
-        group: "Actions",
-        label: "Open Search",
-        shortcut: "/",
-        icon: "search",
-        run: () => {
-          props.onClose();
-          props.onOpenSearch();
-        },
-      },
-      {
-        id: "action.sidebar",
-        group: "Actions",
-        label: "Toggle sidebar",
-        shortcut: "M",
-        icon: "panel-left",
-        run: () => {
-          props.onClose();
-          props.onToggleSidebar();
-        },
-      },
-      {
-        id: "go.settings",
-        group: "Actions",
-        label: "Open Settings",
-        icon: "settings",
-        run: () => {
-          props.onClose();
-          props.onOpenSettings();
-        },
-      },
-      {
-        id: "action.shortcuts",
-        group: "Actions",
-        label: "Keyboard shortcuts",
-        shortcut: "?",
-        icon: "keyboard",
-        run: () => {
-          props.onClose();
-          props.onOpenShortcuts();
-        },
-      },
-    ];
+  const items = useMemo(() => buildPaletteItems(props, query), [props, query]);
 
-    const projects = activeProjects(props.data.projects)
-      .filter((project) => !project.is_inbox)
-      .map<PaletteItem>((project) => ({
-        id: `project.${project.id}`,
-        group: "Projects",
-        label: project.name,
-        icon: "hash",
-        swatch: swatchColor(project.color),
-        run: () => {
-          props.onClose();
-          props.onDestination({ kind: "project", id: project.id });
-        },
-      }));
-
-    const labels = activeLabels(props.data.labels).map<PaletteItem>(
-      (label) => ({
-        id: `label.${label.id}`,
-        group: "Labels",
-        label: `@${label.name}`,
-        icon: "tag",
-        swatch: swatchColor(label.color),
-        run: () => {
-          props.onClose();
-          props.onDestination({ kind: "label", id: label.id });
-        },
-      }),
-    );
-
-    const filters = activeFilters(props.data.filters).map<PaletteItem>(
-      (filter) => ({
-        id: `filter.${filter.id}`,
-        group: "Filters",
-        label: filter.name,
-        icon: "filter",
-        swatch: swatchColor(filter.color),
-        run: () => {
-          props.onClose();
-          props.onDestination({ kind: "filter", id: filter.id });
-        },
-      }),
-    );
-
-    const inactive = inactiveProjectIds(props.data.projects);
-    const projectMap = new Map(
-      props.data.projects.map((project) => [project.id, project.name]),
-    );
-    const tasks = props.data.tasks
-      .filter(
-        (task) =>
-          !task.is_deleted && !task.completed && !inactive.has(task.project_id),
-      )
-      .sort(sortTasks)
-      .map<PaletteItem>((task) => ({
-        id: `task.${task.id}`,
-        group: "Tasks",
-        label: task.title,
-        meta: projectMap.get(task.project_id) ?? "Inbox",
-        icon: "check",
-        run: () => {
-          props.onClose();
-          props.onOpenTask(task);
-        },
-      }));
-
-    const all = [...actions, ...projects, ...labels, ...filters, ...tasks];
-    if (query.trim() === "") {
-      return [...actions, ...projects.slice(0, 6), ...tasks.slice(0, 6)];
-    }
-    return all
-      .map((item) => ({
-        item,
-        score: Math.max(
-          fuzzyScore(item.label, query),
-          item.meta === undefined ? 0 : fuzzyScore(item.meta, query) * 0.5,
-        ),
-      }))
-      .filter((entry) => entry.score > 0)
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 20)
-      .map((entry) => entry.item);
-  }, [props, query]);
-
-  if (!props.open) return null;
   const boundedIndex =
     items.length === 0 ? 0 : Math.min(activeIndex, items.length - 1);
 

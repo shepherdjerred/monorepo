@@ -93,15 +93,19 @@ export function IssueDetail({
  * under it.
  */
 function IssueTitle({ issue }: { issue: IssueDetailData }) {
-  const [title, setTitle] = useState(issue.title);
-  const [savedTitle, setSavedTitle] = useState(issue.title);
-  const [typingTitle, setTypingTitle] = useState(false);
-  if (issue.title !== savedTitle) {
-    setSavedTitle(issue.title);
-    if (!typingTitle || title === savedTitle) {
-      setTitle(issue.title);
+  const [draft, setDraft] = useState<[string, string, boolean] | null>(null);
+  const title =
+    draft !== null && (draft[2] || draft[1] === issue.title)
+      ? draft[0]
+      : issue.title;
+  const commit = () => {
+    if (title.trim() === "" || title === issue.title) {
+      setDraft(null);
+      return;
     }
-  }
+    setDraft([title, issue.title, false]);
+    void editIssue(issue.identifier, { kind: "title", title });
+  };
   return (
     <h2 className="detail-title-heading">
       <textarea
@@ -110,30 +114,18 @@ function IssueTitle({ issue }: { issue: IssueDetailData }) {
         aria-label="Issue title"
         value={title}
         onChange={(e) => {
-          setTitle(e.target.value);
+          const text = e.target.value;
+          setDraft(text === issue.title ? null : [text, issue.title, true]);
         }}
-        onFocus={() => {
-          setTypingTitle(true);
-        }}
-        onBlur={() => {
-          setTypingTitle(false);
-          if (title.trim() === "") {
-            setTitle(issue.title);
-          } else if (title !== issue.title) {
-            void editIssue(issue.identifier, { kind: "title", title });
-          }
-        }}
+        onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            // That Enter may be confirming an IME conversion instead.
             if (!isComposing(e.nativeEvent)) e.currentTarget.blur();
-          }
-          // Escape takes back an unsaved title before it closes anything.
-          if (e.key === "Escape" && title !== issue.title) {
+          } else if (e.key === "Escape" && title !== issue.title) {
             e.preventDefault();
             e.stopPropagation();
-            setTitle(issue.title);
+            setDraft(null);
           }
         }}
       />

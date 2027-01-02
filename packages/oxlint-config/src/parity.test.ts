@@ -483,6 +483,35 @@ describe("Graduated probation lint gates", () => {
     expect(good.exitCode).toBe(0);
   });
 
+  it("enables custom-rules/no-render-phase-updates directly under recommended()", async () => {
+    expect(
+      recommended({ typeAware: false }).rules?.[
+        "custom-rules/no-render-phase-updates"
+      ],
+    ).toBe("error");
+    const badSetState = await runRecommendedOxlint(
+      "src/hooks/use-bad-render.ts",
+      'import { useState } from "react";\nexport function useSynced(next: number): number {\n  const [value, setValue] = useState(0);\n  if (value !== next) { setValue(next); }\n  return value;\n}\n',
+    );
+    expect(badSetState.exitCode).not.toBe(0);
+    expect(badSetState.output).toContain(
+      "custom-rules(no-render-phase-updates)",
+    );
+    const badSchedule = await runRecommendedOxlint(
+      "src/hooks/use-bad-schedule.ts",
+      "export function useScheduled(n: number): number {\n  queueMicrotask(() => {});\n  return n;\n}\n",
+    );
+    expect(badSchedule.exitCode).not.toBe(0);
+    expect(badSchedule.output).toContain(
+      "custom-rules(no-render-phase-updates)",
+    );
+    const good = await runRecommendedOxlint(
+      "src/hooks/use-good-render.ts",
+      'import { useState } from "react";\nexport function useCounter(): [number, () => void] {\n  const [value, setValue] = useState(0);\n  return [value, () => { setValue((c) => c + 1); }];\n}\n',
+    );
+    expect(good.exitCode).toBe(0);
+  });
+
   it("enables react/immutability, react/purity, and react/set-state-in-effect across .ts files", async () => {
     const base = recommended({ typeAware: false }).rules;
     const cases = [
