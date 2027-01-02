@@ -3,9 +3,9 @@
 ## [1.20.6](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.5...astro-opengraph-images-v1.20.6) (2027-01-02)
 
 
-### Bug Fixes
+No public API changes.
 
-* **deps:** give both image examples an exact Roboto pin ([#7958](https://github.com/shepherdjerred/monorepo/issues/7958)) ([12681fe](https://github.com/shepherdjerred/monorepo/commit/12681fe45315bd494659af11fcec691c277e6b8e))
+- Runtime dep `satori` updated to `^0.64.2` ([11f9c8cc](https://github.com/shepherdjerred/monorepo/commit/11f9c8cc2aa980cfdcc2774fe10d019e5ad0824c))
 
 ## [1.20.5](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.4...astro-opengraph-images-v1.20.5) (2026-12-27)
 

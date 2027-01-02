@@ -5,9 +5,12 @@ All notable changes to this package are documented in this file.
 ## [0.1.3](https://github.com/shepherdjerred/monorepo/compare/home-assistant-v0.1.2...home-assistant-v0.1.3) (2027-01-02)
 
 
-### Bug Fixes
+REST clients can now inspect available services and query the full logbook, with improved request reliability and Bun packaging.
 
-* **dotfiles-windows:** build agent-statusline as a native Go binary ([#8001](https://github.com/shepherdjerred/monorepo/issues/8001)) ([3c12a1c](https://github.com/shepherdjerred/monorepo/commit/3c12a1c778a6cf883e6a1c0530515a9b30ce4df9))
+- Added typed `getServices` REST support, including exported `HaServiceDomain` and `HaServiceInfo` schemas and types ([e6a0aa3](https://github.com/shepherdjerred/monorepo/commit/e6a0aa32c19a8a881c4b4ae30e8b7d91dbfe5883))
+- `getLogbook` now accepts an omitted entity ID to retrieve the full logbook ([e6a0aa3](https://github.com/shepherdjerred/monorepo/commit/e6a0aa32c19a8a881c4b4ae30e8b7d91dbfe5883))
+- Code-generation requests now time out after 30 seconds ([f7b174d](https://github.com/shepherdjerred/monorepo/commit/f7b174d3bba66147572aa7ebcff531b789826898))
+- Bun consumers can import the package directly from its shipped source files ([e6a0aa3](https://github.com/shepherdjerred/monorepo/commit/e6a0aa32c19a8a881c4b4ae30e8b7d91dbfe5883))
 
 ## [0.1.2](https://github.com/shepherdjerred/monorepo/compare/home-assistant-v0.1.1...home-assistant-v0.1.2) (2026-12-27)
 
