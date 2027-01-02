@@ -36,6 +36,7 @@ store.read((db) => {
     [id(2), "Tester2", "2026-12-11", { governor: 1 }, 0],
     [id(3), "Gone", "2026-03-01", { mechanic: 5 }, 6],
     [id(9), "Tester4", "2026-12-12", {}, 1],
+    [id(8), id(8), "2026-12-12", {}, 4],
   ] as const) {
     const at = `${played}T20:00:00.000Z`;
     player.run(uuid, name, at);
@@ -118,8 +119,9 @@ test("usage counts chest shop trades and towns with land", () => {
 
 test("Stargates count every current owner's gates", () => {
   const data = store.read((db) => loadPerkStargates(db, NOW));
-  // Tester4 owns a gate without Mechanic. Gone's six don't count.
-  expect(data.total).toBe(3);
+  // Tester4 owns a gate without Mechanic. An owner with no known name counts
+  // but isn't listed. Gone's six don't count.
+  expect(data.total).toBe(7);
   expect(data.trips).toEqual([{ from: "frontier", to: "world", trips: 2 }]);
   expect(
     data.builders.map(({ player, gates }) => [player.name, gates]),

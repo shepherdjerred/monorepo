@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { countedPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
+import { playedSinceRecordsBegan } from "@shepherdjerred/storm-stats/server/next/rules/records-began.ts";
 import { sinceStatsStart } from "@shepherdjerred/storm-stats/server/next/rules/since-2026.ts";
 import {
   addCalendarDays,
@@ -39,21 +40,24 @@ function loadTrips(db: Database, now: Date): PerkStargatesResponse["trips"] {
 }
 
 /**
- * How many gates each listed player owns. Every stored gate has an owner, so
- * these add up to every gate a current player holds.
+ * Gates each current player owns. Every stored gate has an owner, so all of
+ * them add up to every gate a current player holds.
  */
+function loadGates(db: Database): ReadonlyMap<string, number> {
+  const rows = db
+    .query<{ uuid: string; gates: number }, []>(
+      `SELECT player_uuid AS uuid, stargate_count AS gates FROM player_world_extras
+       WHERE ${playedSinceRecordsBegan("player_world_extras.player_uuid")}`,
+    )
+    .all();
+  return new Map(countedPlayers(rows).map((row) => [row.uuid, row.gates]));
+}
+
+/** How many gates each listed player owns. */
 function loadOwners(
-  db: Database,
   people: readonly PerkPerson[],
+  gates: ReadonlyMap<string, number>,
 ): PerkStargatesResponse["builders"] {
-  const gates = new Map(
-    db
-      .query<{ uuid: string; gates: number }, []>(
-        "SELECT player_uuid AS uuid, stargate_count AS gates FROM player_world_extras",
-      )
-      .all()
-      .map((row) => [row.uuid, row.gates]),
-  );
   return people
     .flatMap(({ player, tracks }) => {
       const level = tracks["mechanic"] ?? 0;
@@ -67,10 +71,11 @@ export function loadPerkStargates(
   db: Database,
   now: Date,
 ): PerkStargatesResponse {
-  const builders = loadOwners(db, loadPerkPeople(db));
+  const gates = loadGates(db);
   return PerkStargatesResponseSchema.parse({
-    total: builders.reduce((sum, { gates }) => sum + gates, 0),
+    // Owners without a name aren't listed, but their gates are still standing.
+    total: [...gates.values()].reduce((sum, owned) => sum + owned, 0),
     trips: loadTrips(db, now),
-    builders,
+    builders: loadOwners(loadPerkPeople(db), gates),
   });
 }
