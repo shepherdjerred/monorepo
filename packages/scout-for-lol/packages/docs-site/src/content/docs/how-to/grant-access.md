@@ -29,7 +29,7 @@ have it inherently.
   subscriptions and channels to what every Player sees.
 - **Manager** — full day-to-day management, but cannot change who has access.
 
-![The Access page listing a member with a custom role and the individual permissions it grants.](../../../assets/dashboard-access.png)
+![The Access page listing a Discord admin and a person who can manage players and reports, beside the Give access panel.](../../../assets/dashboard-access.png)
 
 **Manager** is the right default for someone helping you run the server. It
 covers players, subscriptions, competitions, reports, and History, while
