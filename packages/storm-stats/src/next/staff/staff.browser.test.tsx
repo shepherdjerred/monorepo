@@ -94,6 +94,22 @@ describe("staff pages", () => {
     expect(router.state.location.searchStr).toBe("?town=Example+Town");
   });
 
+  test("groups written with spaces in the address stay ticked", async () => {
+    await openSite("/staff/query?activityGroups=regular,%20active", {
+      answers: {
+        ...STAFF_ANSWERS,
+        "/api/staff/query?activityGroups=regular%2C+active":
+          STAFF_ANSWERS["/api/staff/query"],
+        "/api/staff/query?activityGroups=regular,%20active":
+          STAFF_ANSWERS["/api/staff/query"],
+      },
+    });
+    for (const name of ["Regular", "Active"])
+      await expect
+        .element(page.getByRole("checkbox", { name, exact: true }))
+        .toBeChecked();
+  });
+
   test("only staff see joins by address", async () => {
     const acquisition = {
       web: { visits: 120, copies: 14, coverage: "complete" },
