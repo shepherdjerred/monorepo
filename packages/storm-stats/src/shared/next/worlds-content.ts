@@ -61,7 +61,7 @@ export const WORLD_FACTS: Readonly<Record<WorldId, WorldFacts>> = {
     blurb:
       "Floating islands above the void. Ride a launch tower into the sky and glide to the next island.",
     radius: 3000,
-    mobScale: 1,
+    mobScale: 6.25,
     oldBuilds: 0,
     questGivers: 0,
   },
