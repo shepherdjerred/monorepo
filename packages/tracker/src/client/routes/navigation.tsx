@@ -1,10 +1,15 @@
-import { useMemo, useRef, useState, type ComponentProps } from "react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+} from "react";
 import {
   Link,
   Navigate,
   useNavigate,
   useRouter,
-  useRouterState,
   type AnyRouter,
 } from "@tanstack/react-router";
 import { z } from "zod";
@@ -147,9 +152,26 @@ export type PageLocation = z.infer<typeof PageLocationSchema>;
  * reads the address it is for.
  */
 export function usePageLocation(): PageLocation {
-  const page: unknown = useRouterState({
-    select: (state) => state.resolvedLocation ?? state.location,
+  const router = useRouter();
+  const [store] = useState(() => {
+    let shown: unknown = router.state.location;
+    return {
+      getSnapshot: () => shown,
+      subscribe: (listener: () => void) => {
+        const sync = () => {
+          if (router.state.status === "pending") return;
+          const next: unknown = router.state.location;
+          if (next !== shown) {
+            shown = next;
+            listener();
+          }
+        };
+        sync();
+        return router.subscribe("onResolved", sync);
+      },
+    };
   });
+  const page = useSyncExternalStore(store.subscribe, store.getSnapshot);
   return useMemo(() => PageLocationSchema.parse(page), [page]);
 }
 

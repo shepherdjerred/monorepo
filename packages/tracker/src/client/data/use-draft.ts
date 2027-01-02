@@ -53,6 +53,7 @@ function createDraftController(key: string, initialBaseline: string) {
   let noticed = false;
   let landingTimer: ReturnType<typeof setTimeout> | undefined;
   let landingStarted = false;
+  let rechecking = false;
   const listeners = new Set<() => void>();
 
   const emit = () => {
@@ -68,6 +69,7 @@ function createDraftController(key: string, initialBaseline: string) {
     if (landingTimer !== undefined) {
       clearTimeout(landingTimer);
       landingTimer = undefined;
+      landingStarted = false;
     }
   };
 
@@ -81,20 +83,9 @@ function createDraftController(key: string, initialBaseline: string) {
     },
   ) => {
     listeners.add(listener);
-    if (state.held !== undefined) {
-      if (!landingStarted && state.landing) {
-        landingStarted = true;
-        const delay = Math.max(0, settleMs - (Date.now() - state.held.sentAt));
-        landingTimer = setTimeout(() => {
-          landingTimer = undefined;
-          void (async () => {
-            await options.recheck();
-            if (state.landing) {
-              setState({ ...state, landing: false });
-            }
-          })();
-        }, delay);
-      } else if (options.decision !== "wait") {
+    if (!rechecking && state.held !== undefined) {
+      if (options.decision !== "wait") {
+        clearLandingTimer();
         const draft = drafts.settle(key, options.decision, options.baseline);
         const next = draft ?? { text: options.baseline, attachments: [] };
         setState({
@@ -107,6 +98,23 @@ function createDraftController(key: string, initialBaseline: string) {
           noticed = true;
           notify(options.notice);
         }
+      } else if (!landingStarted && state.landing) {
+        landingStarted = true;
+        const delay = Math.max(0, settleMs - (Date.now() - state.held.sentAt));
+        landingTimer = setTimeout(() => {
+          landingTimer = undefined;
+          rechecking = true;
+          void (async () => {
+            try {
+              await options.recheck();
+            } finally {
+              rechecking = false;
+            }
+            if (state.landing) {
+              setState({ ...state, landing: false });
+            }
+          })();
+        }, delay);
       }
     }
     return () => {
@@ -154,13 +162,18 @@ function createDraftController(key: string, initialBaseline: string) {
     if (fate === "unknown") {
       // No answer came: it may be saved all the same. Look before deciding.
       landingStarted = true;
+      rechecking = true;
       setState({
         draft: during,
         held: drafts.pending(key),
         landing: true,
         restored: false,
       });
-      await options.reconcile.recheck();
+      try {
+        await options.reconcile.recheck();
+      } finally {
+        rechecking = false;
+      }
       setState({ ...state, landing: false });
     }
     return outcome;
