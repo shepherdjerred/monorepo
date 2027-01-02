@@ -664,6 +664,29 @@
         "!**/node_modules/**"
       ]
     },
+    "//#check-toml-lint": {
+      "inputs": [
+        "scripts/checks/toml/**",
+        "scripts/checks/lib/file-content-check.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "**/*.toml",
+        "!sandbox/**",
+        "!**/node_modules/**"
+      ]
+    },
+    "//#check-terraform-format": {
+      "inputs": [
+        "scripts/checks/terraform/**",
+        "scripts/checks/lib/file-content-check.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "**/*.{tf,tfvars,hcl}",
+        "!**/.terraform.lock.hcl",
+        "!sandbox/**",
+        "!**/node_modules/**"
+      ]
+    },
     // Selects shell by name and shebang over `git ls-files`, so like the other
     // tree scanners it never caches and hashes only its own files (see
     // //#check-language-coverage).

@@ -10,6 +10,8 @@
  *   bun run check-yaml-lint
  */
 
+import path from "node:path";
+
 import { parseAllDocuments } from "yaml";
 
 import {
@@ -19,15 +21,13 @@ import {
   REPO_ROOT,
   validateTextHygiene,
 } from "../lib/file-content-check.ts";
-import { extensionOf } from "../../tools/quality-ratchet-files.ts";
 
-export const YAML_EXTENSIONS: ReadonlySet<string> = new Set(["yaml", "yml"]);
+const YAML_EXTENSIONS: ReadonlySet<string> = new Set([".yaml", ".yml"]);
 
 /** True when `filePath` is a tracked YAML file that must pass YAML lint. */
 export function isYamlLintCandidate(filePath: string): boolean {
   if (filePath.startsWith("sandbox/")) return false;
-  const extension = extensionOf(filePath);
-  return extension !== undefined && YAML_EXTENSIONS.has(extension);
+  return YAML_EXTENSIONS.has(path.extname(filePath).toLowerCase());
 }
 
 /** Return an error message when `content` fails YAML syntax or hygiene checks, else undefined. */

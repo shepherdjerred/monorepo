@@ -921,8 +921,10 @@ describe("unwiredRootTools", () => {
       "check-css-lint": "x",
       "check-js-lint": "x",
       "check-html-lint": "x",
+      "check-toml-lint": "x",
+      "check-terraform-format": "x",
     };
     expect(unwiredRootTools(scripts, Object.keys(scripts))).toEqual([]);
-    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(19);
+    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(22);
   });
 });

@@ -10,6 +10,7 @@ const FORMATTED_SHELL = "#!/bin/sh\nif true; then\n  echo hi\nfi\n";
 const UNFORMATTED_SHELL = "#!/bin/sh\nif true; then\n      echo hi\nfi\n";
 const FORMATTED_FISH = "if true\n    echo hi\nend\n";
 const UNFORMATTED_FISH = "if true\necho hi\nend\n";
+const INVALID_SYNTAX_FISH = "if true\n    echo hi\n";
 
 let scratch: string;
 beforeEach(async () => {
@@ -100,6 +101,15 @@ describe("checkShellFormat", () => {
     ];
 
     await expect(checkShellFormat(tracked)).rejects.toThrow("bad.fish");
+  });
+
+  test("fails on a fish file with a syntax error via fish --no-execute", async () => {
+    const tracked = [
+      await file("a.sh", FORMATTED_SHELL),
+      await file("broken.fish", INVALID_SYNTAX_FISH),
+    ];
+
+    await expect(checkShellFormat(tracked)).rejects.toThrow("broken.fish");
   });
 
   test("fails when a formatter is not installed", async () => {

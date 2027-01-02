@@ -56,6 +56,8 @@ export const ROOT_GATES: ReadonlyMap<string, string> = new Map([
   ["check-css-lint", "bun run check-css-lint"],
   ["check-js-lint", "bun run check-js-lint"],
   ["check-html-lint", "bun run check-html-lint"],
+  ["check-toml-lint", "bun run check-toml-lint"],
+  ["check-terraform-format", "bun run check-terraform-format"],
   ["check-single-owners", "bun run check-single-owners"],
   ["check-platform-conventions", "bun run check-platform-conventions"],
   ["check-retired-services", "bun run check-retired-services"],
