@@ -62,7 +62,8 @@ final class SimCombat {
     attacker.lastSwing = tick;
     attacker.stomach.tire(Stomach.ATTACKING);
     var falling = !body.onGround && body.fallDistance > 0 && !body.sprinting;
-    var damage = attacker.arms.damage() * (0.2 + charge * charge * 0.8) * (falling ? CRITICAL : 1);
+    var damage =
+        attacker.arms.blade().damage() * (0.2 + charge * charge * 0.8) * (falling ? CRITICAL : 1);
     if (!hurt(new Blow(Optional.of(attacker.body), victim, damage, SimBody.Cause.MELEE), tick))
       return;
     knock(victim.body, victim.body.pos.minus(body.pos), KNOCKBACK);
@@ -115,7 +116,7 @@ final class SimCombat {
 
   private static double charge(SimFighter attacker, long tick) {
     if (attacker.lastSwing < 0) return 1;
-    var full = 20 / attacker.arms.swingsPerSecond();
+    var full = 20 / attacker.arms.blade().swingsPerSecond();
     return Math.clamp((tick - attacker.lastSwing + 0.5) / full, 0, 1);
   }
 

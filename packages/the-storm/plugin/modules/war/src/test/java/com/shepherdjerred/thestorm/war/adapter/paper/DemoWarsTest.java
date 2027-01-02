@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.war.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.destroystokyo.paper.event.block.BlockDestroyEvent;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.war.domain.Gear;
@@ -26,6 +27,7 @@ import org.bukkit.entity.Cow;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TNTPrimed;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
@@ -241,6 +243,60 @@ final class DemoWarsTest {
     arsenal.turrets().taken(new Tile(3, 0), Side.DEFENDERS);
     assertThat(turret.getType()).isEqualTo(Material.AIR);
     assertThat(bots.changed).contains(new Spot(60, Y, 12));
+  }
+
+  @Test
+  void whatAutomatonsDigAndBuildIsPutBackAndBeyondTheEdgeTheyMayNot() {
+    listen();
+    var console = grounds.server.getConsoleSender();
+    begin(console, DemoWars.Role.WATCH, 2);
+    var automaton = Objects.requireNonNull(grounds.server.getPlayer(bots.living.iterator().next()));
+    var dug = ground();
+    var was = dug.getType();
+    var built = grounds.world.getBlockAt(20, Y, 3);
+
+    assertThat(new BlockBreakEvent(grounds.world.getBlockAt(70, 3, 3), automaton).callEvent())
+        .isFalse();
+    assertThat(new BlockBreakEvent(dug, automaton).callEvent()).isTrue();
+    dug.setType(Material.AIR);
+    built.setType(Material.COBBLESTONE);
+    wars.stop(console);
+    pass(20);
+
+    assertThat(dug.getType()).isEqualTo(was);
+    assertThat(built.getType()).isEqualTo(Material.AIR);
+  }
+
+  @Test
+  void whatHungOnADugBlockDoesNotDrop() {
+    listen();
+    begin(grounds.server.getConsoleSender(), DemoWars.Role.WATCH, 2);
+    assertThat(drops(20)).isFalse();
+    assertThat(drops(200)).isTrue();
+  }
+
+  private boolean drops(int x) {
+    var torch = grounds.world.getBlockAt(x, Y, 3);
+    var air = Material.AIR.createBlockData();
+    var event = new BlockDestroyEvent(torch, air, air, 0, true);
+    event.callEvent();
+    return event.willDrop();
+  }
+
+  @Test
+  void automatonsCarryToolsToMatchTheirSwords() {
+    begin(grounds.server.getConsoleSender(), DemoWars.Role.WATCH, 2);
+    for (var id : bots.living) {
+      var items = Objects.requireNonNull(grounds.server.getPlayer(id)).getInventory();
+      var sword = Objects.requireNonNull(items.getItem(0)).getType().name();
+      assertThat(
+              List.of(8, 7, 6).stream()
+                  .map(slot -> Objects.requireNonNull(items.getItem(slot)).getType().name()))
+          .containsExactly(
+              sword.replace("SWORD", "PICKAXE"),
+              sword.replace("SWORD", "SHOVEL"),
+              sword.replace("SWORD", "AXE"));
+    }
   }
 
   @Test

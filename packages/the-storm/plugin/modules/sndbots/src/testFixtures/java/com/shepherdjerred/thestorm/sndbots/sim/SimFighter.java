@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.sndbots.app.BotProfile;
 import com.shepherdjerred.thestorm.sndbots.app.Loadouts;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.ActiveJump;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.Loadout;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.MotionRecovery;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexInput;
@@ -79,6 +80,16 @@ final class SimFighter {
     fighting = false;
     recoveryRequested = false;
     stuck.reset();
+  }
+
+  /** Keeps a jump that is really under way; one that {@code tick} was to begin is off. */
+  void balk(long tick) {
+    reflex =
+        reflex.withActiveJump(
+            reflex
+                .activeJump()
+                .filter(jump ->
+                    jump.stage() != ActiveJump.Stage.AIRBORNE || jump.launchTick() != tick));
   }
 
   Loadout hands() {

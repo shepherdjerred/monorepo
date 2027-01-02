@@ -427,7 +427,7 @@ final class SimWorld {
       }
       case BodyCommand.Sneak(var sneaking) -> body.sneaking = sneaking;
       case BodyCommand.SelectSlot(var slot) -> body.heldSlot = slot;
-      case BodyCommand.Swing _ -> {}
+      case BodyCommand.Swing _, BodyCommand.Break _, BodyCommand.Place _ -> {}
       case BodyCommand.Attack(var target) -> attack(body, target);
       case BodyCommand.StartUse _ -> {
         body.usingItem = true;

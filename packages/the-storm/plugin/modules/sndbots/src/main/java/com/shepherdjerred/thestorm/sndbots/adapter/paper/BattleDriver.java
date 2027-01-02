@@ -46,6 +46,7 @@ final class BattleDriver {
   private final Map<UUID, Boolean> grounded = new HashMap<>();
   private final StuckWatch stuck;
   private List<Danger> dangers = List.of();
+  private Optional<BattleWork> work = Optional.empty();
   private long tick;
   private int frozen;
   private int rescued;
@@ -66,6 +67,11 @@ final class BattleDriver {
   /** Replaces what is about to blow up. */
   void avoid(List<Danger> next) {
     dangers = List.copyOf(next);
+  }
+
+  /** Lets the bots dig and build. */
+  void work(BattleWork tools) {
+    work = Optional.of(tools);
   }
 
   void tick(List<BotBody> bots, MatchState state) {
@@ -139,6 +145,7 @@ final class BattleDriver {
             step.commands(),
             new BodyDriver.Navigation(
                 parts.session().ids(), tick, Optional.of(nav.graph().bounds())));
+    work.ifPresent(tools -> tools.tick(bot.uuid(), step.commands(), tick));
   }
 
   /** Has a bot stuck on its way rethink, and moves it to walkable ground if that fails too. */

@@ -48,6 +48,7 @@ final class LiveWorldFeed implements AutoCloseable {
   private final BlockStates states;
   private final BlockWatch watch = new BlockWatch(this::changing);
   private final Rounds rounds;
+  private final Makeup makeup;
 
   private Set<BlockPos> touched = new LinkedHashSet<>();
   private boolean comparing;
@@ -58,6 +59,7 @@ final class LiveWorldFeed implements AutoCloseable {
   LiveWorldFeed(Host host, World world, BlockView surveyed, List<Cell> chunks) {
     this.host = host;
     this.world = world;
+    makeup = new Makeup(world);
     grid = new BlockGrid(surveyed);
     states = new BlockStates();
     // The survey may be minutes old, so the rounds begin with every chunk due.
@@ -68,6 +70,11 @@ final class LiveWorldFeed implements AutoCloseable {
   /** The blocks as of the last tick. Any thread may ask. */
   BlockView now() {
     return grid.now();
+  }
+
+  /** What the blocks are exactly. Any thread may ask. */
+  Makeup makeup() {
+    return makeup;
   }
 
   /** How many cells are to be read next tick. */
@@ -115,6 +122,7 @@ final class LiveWorldFeed implements AutoCloseable {
       touched.add(cell);
       return;
     }
+    makeup.set(cell, data);
     grid.set(cell, states.find(data).orElseThrow(() -> unknown(cell, data)));
   }
 
@@ -131,8 +139,9 @@ final class LiveWorldFeed implements AutoCloseable {
     var copies = new HashMap<Cell, ChunkSnapshot>();
     for (var chunk : chunks) {
       if (loaded(chunk)) {
-        copies.put(
-            chunk, world.getChunkAt(chunk.x(), chunk.z()).getChunkSnapshot(false, false, false));
+        var copy = world.getChunkAt(chunk.x(), chunk.z()).getChunkSnapshot(false, false, false);
+        copies.put(chunk, copy);
+        makeup.copied(chunk, copy);
       }
     }
     if (copies.isEmpty()) return;
