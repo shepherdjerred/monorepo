@@ -59,7 +59,6 @@ public final class Block {
           "bamboo",
           "sugar_cane",
           "cactus",
-          "melon",
           "pumpkin",
           "sweet_berry_bush",
           "dead_bush",

@@ -21,7 +21,7 @@ final class IslesChunkTest {
    */
   @ParameterizedTest(name = "{0}")
   @CsvSource({
-    "giant-beanstalk, 51, 85, 20608 68c6c6f",
+    "giant-beanstalk, 51, 85, 20644 465255f6",
     "skyport, -2, 5, 11901 8ee3887c",
     "village, -5, -8, 17228 dc793668",
     "great-bridge, -9, -1, 8875 4ee93b19",
@@ -44,6 +44,15 @@ final class IslesChunkTest {
   })
   void matchesTheApprovedWorldBlockForBlock(String place, int cx, int cz, String expected) {
     assertThat(blocks(ISLES.chunk(cx, cz))).as(place).isEqualTo(expected);
+  }
+
+  /** Melons are part of the wall of the hollow pod on a beanstalk, and nothing is below some. */
+  @Test
+  void theHollowPodHasNoHolesInItsWall() {
+    var wall = ISLES.chunk(14, 54);
+    for (var y = 141; y <= 149; y++) {
+      assertThat(wall.get(235, y, 873)).as("height %s", y).isEqualTo(Block.of("melon"));
+    }
   }
 
   @Test
