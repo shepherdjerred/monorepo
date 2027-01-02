@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.discord.DiscordModule;
 import com.shepherdjerred.thestorm.economy.EconomyModule;
 import com.shepherdjerred.thestorm.essentials.EssentialsModule;
 import com.shepherdjerred.thestorm.friends.FriendsModule;
+import com.shepherdjerred.thestorm.landmarks.LandmarksModule;
 import com.shepherdjerred.thestorm.mail.MailModule;
 import com.shepherdjerred.thestorm.mechanics.MechanicsModule;
 import com.shepherdjerred.thestorm.mechanics.StargatesModule;
@@ -54,7 +55,8 @@ import java.util.List;
  * Destroy), skills and seasonal post through discord when it is on, so they come after it; arena
  * and rwf also need economy. Rwfbots provides rwf's bot roster and so comes after rwf. World loads
  * before qol, which teleports into those worlds. Advancements awards milestones the other modules
- * have already saved. Settings reads the registry every module binds while enabling. Stats comes
+ * have already saved. Landmarks follows shards, spells, mobs and skygear, which make its rewards
+ * and level its mobs. Settings reads the registry every module binds while enabling. Stats comes
  * last, sampling sessions and progression across the enabled gameplay modules.
  */
 final class Modules {
@@ -97,6 +99,7 @@ final class Modules {
         new QolModule(),
         new SkytravelModule(),
         new SkygearModule(),
+        new LandmarksModule(),
         new ResetModule(),
         new AdvancementsModule(),
         new VoiceModule(),

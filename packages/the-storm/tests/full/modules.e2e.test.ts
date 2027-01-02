@@ -20,6 +20,7 @@ const modules = [
   "mechanics",
   "stargates",
   "messages",
+  "landmarks",
   "mail",
   "mobs",
   "npcs",
