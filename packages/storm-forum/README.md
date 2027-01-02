@@ -508,6 +508,12 @@ one, counts as staff.
 for good, because sessions outlive the switch. Without the client secret "Stay
 logged in" no longer counts, so staff log in again for each browser session.
 
+Disable the `storm_account` provider first. The forum then stops offering the
+sign-in and the link to `/accounts/forum/remove`, which the account site no longer
+answers once it is off too. Bans and new passwords still end Storm sessions while
+the provider is off. Password emails that were already sent keep the link, and it
+leads to a 404 until sign-in is back on.
+
 **An older image has no such check.** Before one serves a page, turn sign-in off
 and then end every session. Do it again after restoring a database backup, which
 brings its sessions back:

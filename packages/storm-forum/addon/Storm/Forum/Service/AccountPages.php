@@ -45,11 +45,11 @@ final class AccountPages
             && \XF::visitor()->user_id !== 0;
     }
 
-    /** For templates: how to take a forum account off a Storm account. Empty while sign-in is off. */
+    /** For templates: how to take a forum account off a Storm account. Empty while sign-in is not offered. */
     public static function getRemovalHelp(): string
     {
         return ErrorBoundary::run(__METHOD__, static function (): string {
-            if (AccountSignIn::origin() === null) {
+            if (!AccountSignIn::isOffered()) {
                 return '';
             }
             $url = htmlspecialchars(AccountSignIn::removalUrl(), ENT_QUOTES, 'UTF-8');
@@ -59,7 +59,7 @@ final class AccountPages
     }
 
     /**
-     * For templates: what to do about a stranger with access. Empty while sign-in is off.
+     * For templates: what to do about a stranger with access. Empty while sign-in is not offered.
      *
      * The order matters. While the link is there, its owner can sign in again
      * after every password change.
@@ -67,7 +67,7 @@ final class AccountPages
     public static function getRecoverySteps(): string
     {
         return ErrorBoundary::run(__METHOD__, static function (): string {
-            if (AccountSignIn::origin() === null) {
+            if (!AccountSignIn::isOffered()) {
                 return '';
             }
             $remove = htmlspecialchars(AccountSignIn::removalUrl(), ENT_QUOTES, 'UTF-8');
