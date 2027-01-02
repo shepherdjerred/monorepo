@@ -30,12 +30,12 @@ import { createAppRouter } from "./routes.tsx";
 import type { TrackerTerminal } from "@shepherdjerred/ops-model/support/tracker-lifecycle.ts";
 import { TRPCProvider } from "./trpc.ts";
 
-const publicCase: CaseDetail = {
+const scoutCase: CaseDetail = {
   id: "SUP-23",
   revision: 7,
   product: "scout",
   environment: "prod",
-  channel: "github-issue",
+  channel: "scout-discord",
   title: "Ranked and ARAM filters",
   requester: "Demo requester",
   state: "needs-reply",
@@ -48,7 +48,7 @@ const publicCase: CaseDetail = {
   hasDraft: true,
   deliveryProblem: false,
   updatedAt: "2026-12-28T12:00:00.000Z",
-  destination: { label: "Public GitHub issue #752", public: true },
+  destination: { label: "Scout web and Discord DM" },
   draft: {
     body: "Open Subscriptions and edit the filters.",
     author: "agent/demo",
@@ -80,7 +80,7 @@ const publicCase: CaseDetail = {
 };
 
 const linkedCase = {
-  ...publicCase,
+  ...scoutCase,
   id: "SUP-51",
   title: "Separate Scout support request",
   messages: [],
@@ -165,8 +165,8 @@ test("only fetches a flagged screenshot after the operator chooses to reveal it"
     });
   });
   await mount("/?case=SUP-23", {
-    ...publicCase,
-    messages: publicCase.messages.map((message) =>
+    ...scoutCase,
+    messages: scoutCase.messages.map((message) =>
       message.kind === "inbound"
         ? {
             ...message,
@@ -199,7 +199,7 @@ test("only fetches a flagged screenshot after the operator chooses to reveal it"
 
 async function mount(
   route = "/?case=SUP-23",
-  initial = publicCase,
+  initial = scoutCase,
   terminal: TrackerTerminal | "missing" | null = null,
 ) {
   let record = initial;
@@ -276,7 +276,7 @@ async function mount(
                     revision: record.revision + 1,
                     hasDraft: true,
                     draft: {
-                      ...publicCase.draft,
+                      ...scoutCase.draft,
                       author: "test-operator",
                       topic: "Product question",
                       body: "Open account settings to manage match notifications.",
@@ -388,7 +388,7 @@ async function mount(
 test("searches Tracker from a case and links the chosen existing issue", async () => {
   await setViewport(VIEWPORTS.desktop);
   const { trackerCreates, trackerSearches } = await mount(undefined, {
-    ...publicCase,
+    ...scoutCase,
     trackerId: null,
   });
   await page.getByRole("button", { name: "Link Tracker issue" }).click();
@@ -411,7 +411,7 @@ test("searches Tracker from a case and links the chosen existing issue", async (
 test("previews a separate engineering summary before creating and linking Tracker work", async () => {
   await setViewport(VIEWPORTS.mobile);
   const { trackerCreates } = await mount(undefined, {
-    ...publicCase,
+    ...scoutCase,
     trackerId: null,
   });
   await page.getByRole("button", { name: "Link Tracker issue" }).click();
@@ -488,9 +488,9 @@ test("cues only the linked case still waiting after Tracker completion", async (
   const { approvals } = await mount(
     "/?case=SUP-23",
     {
-      ...publicCase,
+      ...scoutCase,
       messages: [
-        ...publicCase.messages,
+        ...scoutCase.messages,
         {
           id: "reply-after-completion",
           kind: "reply",
@@ -516,7 +516,7 @@ test("cues only the linked case still waiting after Tracker completion", async (
 
 test("keeps linked cases visible when Tracker has no lifecycle record", async () => {
   await setViewport(VIEWPORTS.mobile);
-  await mount("/?case=SUP-23", publicCase, "missing");
+  await mount("/?case=SUP-23", scoutCase, "missing");
   await page.getByRole("button", { name: "Review linked cases" }).click();
   const dialog = page.getByRole("dialog", { name: "Follow-ups for AI-301" });
   await expect
@@ -558,7 +558,7 @@ test("reviews Tracker follow-ups across pages without approving a reply", async 
 test("generates a draft from a separate product question and opens it for editing", async () => {
   await setViewport(VIEWPORTS.desktop);
   const { approvals, codeDrafts } = await mount("/?case=SUP-23", {
-    ...publicCase,
+    ...scoutCase,
     draft: null,
     hasDraft: false,
   });
@@ -619,11 +619,11 @@ test("keeps the most recent conversation message in view", async () => {
     kind: "inbound",
     body: "Follow-up about the reported issue.",
     author: "Demo requester",
-    createdAt: publicCase.updatedAt,
+    createdAt: scoutCase.updatedAt,
     delivery: null,
   } satisfies CaseDetail["messages"][number];
   const { simulateInbound } = await mount("/?case=SUP-23", {
-    ...publicCase,
+    ...scoutCase,
     messages: Array.from({ length: 24 }, (_, index) => ({
       ...message,
       id: String(index),
@@ -647,22 +647,22 @@ test.each(THEMES)(
     await setViewport(VIEWPORTS.desktop);
     await mount();
     await expect
-      .element(page.getByRole("heading", { name: publicCase.title ?? "" }))
+      .element(page.getByRole("heading", { name: scoutCase.title ?? "" }))
       .toBeVisible();
     expectNoHorizontalOverflow();
     await expectNoAxeViolations();
   },
 );
 
-test("reviews exact public destination and text on mobile, with no private note", async () => {
+test("reviews the Scout reply destination and text on mobile, with no private note", async () => {
   setTheme("light");
   await setViewport(VIEWPORTS.mobile);
   const { approvals, simulateDraft } = await mount();
   await page.getByLabelText("Reply text").fill("Select Edit filters.");
-  await page.getByRole("button", { name: "Review public comment" }).click();
-  const review = page.getByRole("dialog", { name: "Review public comment" });
+  await page.getByRole("button", { name: "Review reply" }).click();
+  const review = page.getByRole("dialog", { name: "Review reply" });
   await expect
-    .element(review.getByText("Public GitHub issue #752", { exact: true }))
+    .element(review.getByText("Scout web and Discord DM", { exact: true }))
     .toBeVisible();
   await expect
     .element(review.getByText("Select Edit filters.", { exact: true }))
@@ -672,7 +672,7 @@ test("reviews exact public destination and text on mobile, with no private note"
     .not.toBeInTheDocument();
   expectNoHorizontalOverflow();
   await expectNoAxeViolations();
-  await review.getByRole("button", { name: "Approve public comment" }).click();
+  await review.getByRole("button", { name: "Approve and queue" }).click();
   await expect
     .element(page.getByText("Reply approved and queued for delivery."))
     .toBeVisible();
@@ -685,7 +685,7 @@ test("reviews exact public destination and text on mobile, with no private note"
     },
   ]);
   await expect.element(page.getByLabelText("Reply text")).toHaveValue("");
-  const draft = publicCase.draft;
+  const draft = scoutCase.draft;
   if (draft === null) throw new Error("Expected a fixture draft");
   await simulateDraft({ ...draft, body: "New draft after approval." });
   await expect
@@ -696,11 +696,11 @@ test("reviews exact public destination and text on mobile, with no private note"
 test("requires a fresh review after the case revision changes", async () => {
   await setViewport(VIEWPORTS.desktop);
   const { approvals, simulateInbound } = await mount();
-  await page.getByRole("button", { name: "Review public comment" }).click();
+  await page.getByRole("button", { name: "Review reply" }).click();
   await simulateInbound();
-  const review = page.getByRole("dialog", { name: "Review public comment" });
+  const review = page.getByRole("dialog", { name: "Review reply" });
   await expect
-    .element(review.getByRole("button", { name: "Approve public comment" }))
+    .element(review.getByRole("button", { name: "Approve and queue" }))
     .toBeDisabled();
   expect(approvals).toEqual([]);
 });

@@ -18,16 +18,12 @@ import { temporalRuntimeEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/
 import { createTemporalWorkerHttpServices } from "./worker-http-services.ts";
 import { MAIL_API_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { seaweedfsS3 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { SUPPORT_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
-import { supportGitHubBridgeCredentials } from "@shepherdjerred/homelab/cdk8s/src/resources/support/github-credentials.ts";
 
 export function createTemporalIngressWorkers(
   chart: Chart,
   props: {
     serverServiceName: string;
     secret: ISecret;
-    supportGitHubActive: boolean;
   },
 ) {
   const gatewayDeployment = createTemporalDomainWorker(chart, {
@@ -64,9 +60,6 @@ export function createTemporalIngressWorkers(
         key: "GITHUB_WEBHOOK_SECRET",
       }),
       GITHUB_WEBHOOK_PORT: EnvValue.fromValue("9466"),
-      ...(props.supportGitHubActive
-        ? supportGitHubBridgeCredentials(chart, ["SUPPORT_GITHUB_INGEST_TOKEN"])
-        : {}),
       ...sleepWebhookEnv(props.secret),
       XCODE_CLOUD_WEBHOOK_PORT: EnvValue.fromValue("9468"),
       XCODE_CLOUD_WEBHOOK_TOKEN: EnvValue.fromSecretValue({
@@ -91,19 +84,6 @@ export function createTemporalIngressWorkers(
       labels: { component: "gateway" },
     }),
   );
-  if (props.supportGitHubActive) {
-    new KubeNetworkPolicy(chart, "temporal-gateway-support-egress", {
-      metadata: { name: "temporal-gateway-support-egress" },
-      spec: {
-        podSelector: { matchLabels: { component: "gateway" } },
-        policyTypes: ["Egress"],
-        egress: [
-          { to: [SUPPORT_ENDPOINT.peer()], ports: [SUPPORT_ENDPOINT.tcp()] },
-        ],
-      },
-    });
-  }
-
   // Keeps the default Recreate strategy: runs the singleton Home Assistant
   // WebSocket event bridge (`runsEventBridge: true`), whose in-process
   // handlers directly execute non-idempotent HA REST actions (Hue room

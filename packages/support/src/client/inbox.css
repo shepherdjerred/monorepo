@@ -89,7 +89,6 @@
   }
 
   .support-queue-product svg,
-  .support-public svg,
   .support-back svg,
   .support-evidence strong svg {
     inline-size: 14px;
@@ -210,27 +209,6 @@
     margin: 0;
   }
 
-  .support-public,
-  .support-evidence {
-    padding: var(--ui-space-3);
-    border: 1px solid var(--ui-line);
-    border-radius: var(--ui-radius-md);
-    overflow-wrap: anywhere;
-  }
-
-  .support-public {
-    display: flex;
-    align-items: center;
-    gap: var(--ui-space-2);
-    margin-block-start: var(--ui-space-3);
-    background: var(--ui-sev-warning-soft);
-    color: var(--ui-sev-warning-text);
-  }
-
-  .support-public p {
-    margin: 0;
-  }
-
   .support-thread {
     flex: 1;
     min-block-size: 132px;
@@ -271,7 +249,11 @@
     display: grid;
     gap: var(--ui-space-2);
     margin-block-end: var(--ui-space-4);
+    padding: var(--ui-space-3);
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-md);
     background: var(--ui-head);
+    overflow-wrap: anywhere;
   }
 
   .support-evidence p {

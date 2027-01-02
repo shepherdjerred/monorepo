@@ -2,8 +2,6 @@ import { z } from "zod";
 
 export const TASK_QUEUES = {
   STREAMBOT: "streambot",
-  /** Human-approved Support comments, isolated with their dedicated GitHub App. */
-  SUPPORT_GITHUB: "support-github",
   /** The Storm promotion agents and guarded publishing tools. */
   PROMOTION: "storm-promotion",
   /** Quick status/pause/dispatch work stays available while a browser agent runs. */
@@ -76,7 +74,6 @@ export type TaskQueue = (typeof TASK_QUEUES)[keyof typeof TASK_QUEUES];
 
 export const TaskQueueSchema = z.enum([
   TASK_QUEUES.STREAMBOT,
-  TASK_QUEUES.SUPPORT_GITHUB,
   TASK_QUEUES.PROMOTION,
   TASK_QUEUES.PROMOTION_CONTROL,
   TASK_QUEUES.WORKFLOWS,

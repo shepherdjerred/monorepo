@@ -43,6 +43,7 @@ export const DELETED_SCHEDULE_IDS = [
   "storm-forum-beta-housekeeping",
   // Finance replaced Monarch, so its daily export no longer runs.
   "monarch-export-daily",
+  "support-github-replies",
 ] as const;
 
 /**
@@ -95,6 +96,7 @@ const RETIRED_WORKFLOW_TYPES: readonly RetiredWorkflowType[] = [
   { workflowType: "deliverReportWorkflow", namespace: "prod" },
   // Drain the retired Monarch export, whose activity queue has no worker.
   { workflowType: "runMonarchExportWorkflow", namespace: "prod" },
+  { workflowType: "dispatchSupportGitHubReply", namespace: "prod" },
 ] as const;
 
 export async function terminateRetiredWorkflowExecutions(

@@ -16,14 +16,6 @@
     }
   ],
   "resource": {
-    "github_issue_label": {
-      "scout_support": {
-        "color": "0e8a86",
-        "description": "Routes a public Scout for LoL issue to Support",
-        "name": "scout-support",
-        "repository": "${github_repository.monorepo.name}"
-      }
-    },
     "github_repository": {
       "monorepo": {
         "allow_auto_merge": false,

@@ -51,10 +51,6 @@ import {
 } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { llmDedicatedKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
-import {
-  SUPPORT_GITHUB_WORKER_COMPONENT,
-  supportGitHubBridgeCredentials,
-} from "./github-credentials.ts";
 
 const ingressName = "support-ingress";
 const ingressIdentityDir = "/var/run/support-ingress";
@@ -118,10 +114,7 @@ function supportEgress(
   ];
 }
 
-export function createSupportDeployment(
-  chart: Chart,
-  supportGitHubActive: boolean,
-) {
+export function createSupportDeployment(chart: Chart) {
   const feedback = publicHostnameOfService(feedbackService);
   const database = singleAppDatabase(chart, {
     app: "support",
@@ -183,12 +176,6 @@ export function createSupportDeployment(
             "o3vuu6wqvzdw7tulqsdpfv4efa",
           ),
           ...supportTsmcCredentials(chart),
-          ...(supportGitHubActive
-            ? supportGitHubBridgeCredentials(chart, [
-                "SUPPORT_GITHUB_INGEST_TOKEN",
-                "SUPPORT_GITHUB_DELIVERY_TOKEN",
-              ])
-            : {}),
           ...scoutSupportReceiverEnvironment(chart),
           ...supportModerationEnvironment(chart),
           ...flagsEnv({ deployment: "support/prod" }),
@@ -255,14 +242,6 @@ export function createSupportDeployment(
                 ...nsPeer("media"),
                 podSelector: { matchLabels: { app: "streambot" } },
               },
-              ...(supportGitHubActive
-                ? ["gateway", SUPPORT_GITHUB_WORKER_COMPONENT].map(
-                    (component) => ({
-                      ...nsPeer("temporal"),
-                      podSelector: { matchLabels: { component } },
-                    }),
-                  )
-                : []),
               moderationWorkerPeer(),
             ],
             ports: [tcp(SUPPORT_ENDPOINT.port)],
@@ -282,12 +261,6 @@ export function createSupportDeployment(
     serviceName: feedbackService,
     port: feedbackPort,
   });
-  if (supportGitHubActive) {
-    service.deployment.metadata.addAnnotation(
-      "operator.1password.io/auto-restart",
-      "true",
-    );
-  }
   createTailscaleIngressObserver(service.deployment, {
     accountConstructId: "support-ingress-observer-account",
     accountName: "support-ingress-observer",

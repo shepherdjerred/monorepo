@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeftIcon,
   CheckIcon,
-  GlobeIcon,
   LockIcon,
   RotateCcwIcon,
 } from "lucide-react";
@@ -231,12 +230,6 @@ function CaseRecordView({
           )}
         <CaseControls record={record} actions={actions} scope={scope} />
         <Context record={record} />
-        {record.destination?.public === true && (
-          <div className="support-public">
-            <GlobeIcon aria-hidden="true" />
-            <p>{record.destination.label}. Approved comments are public.</p>
-          </div>
-        )}
         {record.deliveryProblem && (
           <Banner severity="warning">
             Check delivery before replying again.

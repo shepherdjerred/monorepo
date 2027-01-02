@@ -39,7 +39,7 @@ function ReplyReviewContents({
     <>
       <div className="ui-dialog-body">
         <dl className="support-review-target">
-          {review.requester !== null && !review.destination.public && (
+          {review.requester !== null && (
             <div>
               <dt>To</dt>
               <dd>{review.requester}</dd>
@@ -50,9 +50,6 @@ function ReplyReviewContents({
             <dd>{review.destination.label}</dd>
           </div>
         </dl>
-        {review.destination.public && (
-          <p>This comment will be public on the original GitHub issue.</p>
-        )}
         <p className="support-review-body">{review.body}</p>
         {stale ? (
           <State kind="error">
@@ -81,11 +78,7 @@ function ReplyReviewContents({
             );
           }}
         >
-          {actions.busy
-            ? "Queueing…"
-            : review.destination.public
-              ? "Approve public comment"
-              : "Approve and queue"}
+          {actions.busy ? "Queueing…" : "Approve and queue"}
         </Button>
       </div>
     </>
@@ -146,12 +139,6 @@ function DraftEvidence({
   );
 }
 
-function reviewLabel(destination: CaseDetail["destination"]): string {
-  return destination?.public === true
-    ? "Review public comment"
-    : "Review reply";
-}
-
 function ReplyReviewDialog({
   dialog,
   review,
@@ -183,7 +170,7 @@ function ReplyReviewDialog({
     >
       <div className="ui-dialog-head">
         <h1 className="ui-dialog-title" id={title}>
-          {reviewLabel(review?.destination ?? null)}
+          Review reply
         </h1>
       </div>
       {review === undefined ? null : (
@@ -333,7 +320,7 @@ export function CaseComposer({
         isNote={isNote}
         reply={reply}
         readyToSubmit={valid.success}
-        submitLabel={reviewLabel(record.destination)}
+        submitLabel="Review reply"
         notice={notice}
         onDraft={() => {
           setNotice("Draft generated. Review the sources and edit the reply.");

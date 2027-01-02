@@ -1,6 +1,5 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { mapGitHubSupportEvent } from "./adapters/github.ts";
 import {
   hubScope,
   requireAdapter,
@@ -19,7 +18,6 @@ import {
   DiscardDraftSchema,
   DraftFromCodeSchema,
   DraftSchema,
-  EnvironmentSchema,
   InboundSchema,
   LinkSchema,
   ListSchema,
@@ -91,12 +89,6 @@ const adapters = router({
   scoutNotifications: scoutNotificationRouter,
   ingest: publicProcedure.input(InboundSchema).mutation(({ ctx, input }) => {
     requireRequesterAdapter(ctx.identity, input);
-    if (input.channel === "github-issue") {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: "Use the GitHub event endpoint",
-      });
-    }
     if (
       (input.channel === "scout-web" || input.channel === "scout-discord") &&
       ScoutRequesterSchema.safeParse(input.requesterId).success
@@ -108,27 +100,6 @@ const adapters = router({
     }
     return perform(() => ctx.store.ingest(input));
   }),
-  githubEvent: publicProcedure
-    .input(
-      z.object({
-        environment: EnvironmentSchema,
-        event: z.string().min(1).max(80),
-        payload: z.unknown(),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      requireAdapter(
-        ctx.identity,
-        {
-          product: "scout",
-          channel: "github-issue",
-          environment: input.environment,
-        },
-        "ingest",
-      );
-      const inbound = mapGitHubSupportEvent(input);
-      return inbound === null ? null : perform(() => ctx.store.ingest(inbound));
-    }),
   history: publicProcedure
     .input(RequesterHistorySchema)
     .query(({ ctx, input }) => {

@@ -48,7 +48,12 @@ test("scopes adapter input and keeps anonymous intake one-way", () => {
     InboundSchema.safeParse({ ...anonymous, caseId: "SUP-42" }).success,
   ).toBe(false);
   expect(
-    InboundSchema.safeParse({ ...anonymous, channel: "github-issue" }).success,
+    InboundSchema.safeParse({
+      ...anonymous,
+      product: "scout",
+      requesterId: "fixture",
+      channel: "github-issue",
+    }).success,
   ).toBe(false);
   const invalidScoutIntake = InboundSchema.safeParse({
     ...anonymous,

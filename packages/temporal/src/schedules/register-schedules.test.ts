@@ -625,6 +625,7 @@ test("terminates workflows for schedules being removed", async () => {
     'WorkflowType = "agentTaskWorkflow" AND ExecutionStatus = "Running"',
     'WorkflowType = "deliverReportWorkflow" AND ExecutionStatus = "Running"',
     'WorkflowType = "runMonarchExportWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "dispatchSupportGitHubReply" AND ExecutionStatus = "Running"',
   ]);
 });
 

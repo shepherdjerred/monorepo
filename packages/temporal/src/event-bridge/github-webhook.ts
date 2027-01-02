@@ -6,11 +6,6 @@ import {
   type CancelStartFn,
 } from "./pr-closed.ts";
 import { jsonLog } from "./webhook-log.ts";
-import {
-  createSupportEventSink,
-  type SupportEventSink,
-  handleSupportEvent,
-} from "./github/support-forward.ts";
 import { verifyWebhookSignature } from "./github/signature.ts";
 import { pullRequestTarget } from "#lib/pull-request-target.ts";
 import {
@@ -243,7 +238,6 @@ export type WebhookHooks = {
   startConflictCheckPr?: ConflictCheckPrStartFn;
   startCodeReviewPr?: CodeReviewPrStartFn;
   stopCodeReviewPr?: CodeReviewPrStopFn;
-  forwardSupportEvent?: SupportEventSink;
 };
 
 /**
@@ -289,17 +283,6 @@ export function buildWebhookApp(
         signature,
         deliveryId,
         startConflictCheckMain,
-      });
-    }
-
-    if (event === "issues" || event === "issue_comment") {
-      return handleSupportEvent({
-        event,
-        secret,
-        payload,
-        signature,
-        deliveryId,
-        forward: hooks.forwardSupportEvent,
       });
     }
 
@@ -384,12 +367,7 @@ export function startGithubWebhook(client: Client): WebhookHandle {
     Bun.env["GITHUB_WEBHOOK_PORT"] ?? String(DEFAULT_PORT),
     10,
   );
-  const supportToken = Bun.env["SUPPORT_GITHUB_INGEST_TOKEN"];
-
   const app = buildWebhookApp(secret, {
-    ...(supportToken === undefined
-      ? {}
-      : { forwardSupportEvent: createSupportEventSink(supportToken) }),
     startCancel: (input) => startCancelCiPipelines(client, input),
     startConflictCheckMain: (args) =>
       startCheckPrMergeConflictsForMain(client, args),

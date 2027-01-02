@@ -126,7 +126,6 @@ const destinations = {
   manual: "Manual intake",
   "scout-discord": "Scout web and Discord DM",
   "scout-web": "Scout web",
-  "github-issue": "Public GitHub issue",
   media: "Media member history",
   "streambot-web": "Streambot web remote",
   minecraft: "Minecraft ticket",
@@ -189,10 +188,9 @@ export function detail(row: DetailRow, moderated: boolean): CaseDetail {
         ? null
         : {
             label:
-              channel === "github-issue" || channel === "minecraft"
+              channel === "minecraft"
                 ? `${destinations[channel]} · ${row.conversationId}`
                 : destinations[channel],
-            public: channel === "github-issue",
           },
     messages: row.messages.map(
       ({ id, kind, author, body, createdAt, delivery, scoutAttachments }) => {
