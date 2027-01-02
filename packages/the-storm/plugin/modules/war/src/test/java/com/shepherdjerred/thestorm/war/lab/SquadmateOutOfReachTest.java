@@ -310,6 +310,26 @@ final class SquadmateOutOfReachTest {
     }
   }
 
+  /**
+   * Its feet are held up by a sliver, over two blocks of air, with a wall in the corner between: a
+   * block put up against a bot on the edge of a ledge does that.
+   */
+  @ParameterizedTest
+  @ValueSource(doubles = {6.5, -24.5})
+  void itDropsOffALedgeThatOnlyJustHoldsIt(double player) {
+    try (var squad =
+        new Squad(
+            new Spot(-9.288, GROUND + 2, 26.714),
+            new Spot(player, GROUND, 26.5),
+            land -> {
+              land.fill(at(-9, GROUND, 23), at(-6, GROUND + 1, 29), Stuff.RUBBLE);
+              land.fill(at(-9, GROUND + 2, 26), at(-9, GROUND + 2, 26), Stuff.RUBBLE);
+            })) {
+      assertThat(squad.apart(200)).isLessThan(BESIDE);
+      assertThat(squad.worked()).isZero();
+    }
+  }
+
   private static void pit(Landscape land) {
     land.fill(at(-8, GROUND - 4, 25), at(-6, GROUND - 1, 27), Stuff.AIR);
   }

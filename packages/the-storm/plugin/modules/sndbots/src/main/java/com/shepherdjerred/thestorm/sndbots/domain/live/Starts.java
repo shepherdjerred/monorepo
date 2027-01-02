@@ -88,11 +88,26 @@ final class Starts {
     var found = false;
     for (var column : columns()) {
       var cell = standing(column);
-      if (cell == null) continue;
+      if (cell == null || cutOff(column)) continue;
       sink.start(cell, Hop.WALK, feet.horizontalDistance(cell.feet()) / MovementMotor.WALK_SPEED);
       found = true;
     }
     return found;
+  }
+
+  /**
+   * Whether a wall fills the corner between the body and a column diagonal to its own. Its feet may
+   * be held up there, but it cannot walk over: what it can do is drop off.
+   */
+  private boolean cutOff(BlockPos column) {
+    return column.x() != base.x()
+        && column.z() != base.z()
+        && (walled(new BlockPos(column.x(), base.y(), base.z()))
+            || walled(new BlockPos(base.x(), base.y(), column.z())));
+  }
+
+  private boolean walled(BlockPos column) {
+    return standing(column) == null && !(passable(column) && passable(column.up()));
   }
 
   private BlockPos[] columns() {
