@@ -2,12 +2,16 @@ package com.shepherdjerred.thestorm.skygear.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.flight.FlightChecks;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.protection.SettledLand;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.ui.menu.Menus;
 import com.shepherdjerred.thestorm.core.world.ArenaSessions;
 import com.shepherdjerred.thestorm.core.world.AuditedBlockChanges;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
+import com.shepherdjerred.thestorm.core.world.HeldBlockGuard;
+import com.shepherdjerred.thestorm.core.world.HeldBlockReplaceGuard;
 import com.shepherdjerred.thestorm.core.world.PlacedBlocks;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
@@ -19,6 +23,8 @@ import com.shepherdjerred.thestorm.skygear.domain.GearConfig;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.bukkit.Location;
 import org.bukkit.event.Listener;
 
@@ -29,6 +35,7 @@ public final class SkygearPaper {
   public static final String TRADE_ACTION = "skygear.trade";
 
   private static final Duration TICK = Duration.ofMillis(50);
+  private static final Duration DELIVERY = Duration.ofSeconds(5);
 
   private final ModuleContext context;
   private final Hooks hooks;
@@ -51,8 +58,17 @@ public final class SkygearPaper {
             config,
             context.hud().actionBars());
     var changes = services.require(BlockChanges.class);
+    var blocks = new BuildBlocks(runtime, changes);
+    var builds = new Builds(runtime, items, store, blocks);
     var travellers = new Travellers(runtime, store);
+    var buildUse =
+        new BuildUse(
+            runtime,
+            builds,
+            blocks,
+            new BuildUse.Neighbours(services.find(SettledLand.class), PlayerNames.from(context)));
     var hooks = new Hooks(runtime, services.require(CombatStatus.class), FlightChecks.on(server));
+    var updrafts = new Updrafts(runtime, blocks.book());
     var glass =
         new SkyglassListener(
             runtime,
@@ -64,19 +80,25 @@ public final class SkygearPaper {
     }
     var desk = new TradeDesk(runtime, items, travellers, services.require(Menus.class));
     services.require(NpcActions.class).register(TRADE_ACTION, (player, _) -> desk.open(player));
+    // A break of a bridge is answered before the guard refuses every other change to it.
     listen(
         context,
         List.of(
+            buildUse,
+            new HeldBlockGuard(block -> builds.holding(block).isPresent()),
+            new HeldBlockReplaceGuard(block -> builds.holding(block).isPresent()),
             new ItemGuard(items),
             glass,
             new FlightLimiter(runtime),
             hooks,
             new WindCharms(runtime, items, travellers),
-            new UseListener(runtime, items, hooks)));
+            new UseListener(runtime, items, new UseListener.Uses(hooks, buildUse, updrafts))));
     var paper = new SkygearPaper(context, hooks);
-    paper.load(store, travellers);
-    context.scheduler().repeatOnMainThread(TICK, TICK, hooks::tick);
-    services.require(PlayerResetRegistry.class).register("skygear", travellers::reset);
+    paper.load(store, builds, travellers);
+    paper.repeat(builds, updrafts);
+    services
+        .require(PlayerResetRegistry.class)
+        .register("skygear", player -> paper.reset(player, builds, travellers));
     return paper;
   }
 
@@ -109,17 +131,30 @@ public final class SkygearPaper {
     listeners.forEach(listener -> plugins.registerEvents(listener, context.plugin()));
   }
 
-  private void load(SkygearStore store, Travellers travellers) {
+  private void load(SkygearStore store, Builds builds, Travellers travellers) {
     var main = context.scheduler().mainThread();
     var _ =
         store
             .travellers()
             .thenAcceptAsync(travellers::load, main)
+            .thenCompose(ignored -> store.deployments())
+            .thenAcceptAsync(builds::load, main)
             .whenComplete((_, failure) -> {
               if (failure != null) {
                 context.logger().error("Could not load Skylands item data", failure);
               }
             });
+  }
+
+  private void repeat(Builds builds, Updrafts updrafts) {
+    var scheduler = context.scheduler();
+    scheduler.repeatOnMainThread(TICK, TICK, hooks::tick);
+    scheduler.repeatOnMainThread(TICK, TICK.multipliedBy(Updrafts.PERIOD), updrafts::tick);
+    scheduler.repeatOnMainThread(DELIVERY, DELIVERY, builds::deliver);
+  }
+
+  private CompletableFuture<Void> reset(UUID player, Builds builds, Travellers travellers) {
+    return builds.reset(player).thenCompose(ignored -> travellers.reset(player));
   }
 
   /** Lets everyone off their rope and gives the anti-cheat its checks back. */
