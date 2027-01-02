@@ -7,6 +7,7 @@ import {
   checkHtmlFiles,
   checkRepository,
   isHtmlLintCandidate,
+  runCli,
   validateAstroContent,
   validateHtmlContent,
 } from "./check-html-lint.ts";
@@ -143,6 +144,23 @@ describe("validateHtmlContent", () => {
     expect(problem).toContain("no-javascript-url");
   });
 
+  test("ignores javascript: text inside HTML comments, scripts, and styles", async () => {
+    const html = `<!doctype html>
+<html lang="en">
+  <head>
+    <title>Safe</title>
+    <style>/* href="javascript:void(0)" */</style>
+    <script>const sample = 'href="javascript:alert(1)"';</script>
+  </head>
+  <body>
+    <!-- <a href="javascript:alert(1)">commented out</a> -->
+    <a href="https://example.com">Safe link</a>
+  </body>
+</html>
+`;
+    expect(await validateHtmlContent(html, "safe.html")).toBeUndefined();
+  });
+
   test("rejects unclosed tags and buttons missing type", async () => {
     const unclosed = `<!doctype html>
 <html lang="en">
@@ -187,12 +205,37 @@ describe("validateAstroContent", () => {
     expect(validateAstroContent("<button>Click</button>")).toContain(
       "no-implicit-button-type",
     );
+    expect(validateAstroContent('<iframe src="/x"></iframe>')).toContain(
+      "element-required-attributes",
+    );
     expect(
       validateAstroContent('<a href="javascript:alert(1)">Bad</a>'),
     ).toContain("no-javascript-url");
     expect(
+      validateAstroContent('<a href={"javascript:alert(1)"}>Bad</a>'),
+    ).toContain("no-javascript-url");
+    expect(
+      validateAstroContent("<a href={`javascript:alert(1)`}>Bad</a>"),
+    ).toContain("no-javascript-url");
+    expect(
       validateAstroContent('<div id="same"></div><div id="same"></div>'),
     ).toContain("no-dup-id");
+    expect(
+      validateAstroContent('<div id={"same"}></div><div id={`same`}></div>'),
+    ).toContain("no-dup-id");
+  });
+
+  test("accepts Astro spread attributes and dynamic expression attributes", () => {
+    const astro = `---
+const props = { alt: "Dynamic" };
+const dynamicHref = "/docs";
+---
+
+<img src="/a.png" {...props} />
+<button {...props}>Go</button>
+<a href={dynamicHref}>Docs</a>
+`;
+    expect(validateAstroContent(astro)).toBeUndefined();
   });
 });
 
@@ -223,6 +266,18 @@ describe("checkHtmlFiles, checkRepository & CLI negative fixtures", () => {
     await expect(checkRepository(["README.md"], scratch)).rejects.toThrow(
       "discovery rules are broken",
     );
+
+    const logs: string[] = [];
+    const errors: string[] = [];
+    const io = {
+      log: (line: string) => logs.push(line),
+      error: (line: string) => errors.push(line),
+    };
+    expect(await runCli(["valid.html"], scratch, io)).toBe(0);
+    expect(logs).toEqual(["check-html-lint: OK (1 files)"]);
+    expect(await runCli(["valid.html", "bad.astro"], scratch, io)).toBe(1);
+    expect(errors.some((line) => line.includes("bad.astro"))).toBe(true);
+    expect(errors.some((line) => line.includes("1 of 2 files"))).toBe(true);
   });
 
   test("CLI exits non-zero on seeded HTML/Astro violations and zero on valid fixtures", async () => {

@@ -321,20 +321,38 @@ export async function checkRepository(
   });
 }
 
-if (import.meta.main) {
-  const cliFiles = process.argv.slice(2);
+type CliIo = {
+  readonly log: (line: string) => void;
+  readonly error: (line: string) => void;
+};
+
+const DEFAULT_CLI_IO: CliIo = {
+  log: console.log,
+  error: console.error,
+};
+
+export async function runCli(
+  cliFiles: readonly string[],
+  rootDir = REPO_ROOT,
+  io: CliIo = DEFAULT_CLI_IO,
+): Promise<number> {
   const { checked, failures } =
     cliFiles.length > 0
-      ? await checkHtmlFiles(cliFiles)
-      : await checkRepository();
+      ? await checkHtmlFiles(cliFiles, rootDir)
+      : await checkRepository(undefined, rootDir);
   if (failures.length > 0) {
     for (const failure of failures) {
-      console.error(`FAIL ${failure}`);
+      io.error(`FAIL ${failure}`);
     }
-    console.error(
+    io.error(
       `\ncheck-html-lint: FAIL (${failures.length.toString()} of ${checked.toString()} files)`,
     );
-    process.exit(1);
+    return 1;
   }
-  console.log(`check-html-lint: OK (${checked.toString()} files)`);
+  io.log(`check-html-lint: OK (${checked.toString()} files)`);
+  return 0;
+}
+
+if (import.meta.main) {
+  process.exit(await runCli(process.argv.slice(2)));
 }
