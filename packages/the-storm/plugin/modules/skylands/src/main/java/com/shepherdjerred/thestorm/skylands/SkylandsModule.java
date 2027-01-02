@@ -6,11 +6,13 @@ import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.core.world.WorldEntry;
+import com.shepherdjerred.thestorm.skylands.adapter.paper.PlaceNames;
 import com.shepherdjerred.thestorm.skylands.adapter.paper.SkylandsWorlds;
 import com.shepherdjerred.thestorm.skylands.adapter.paper.WorldEntryListener;
 import com.shepherdjerred.thestorm.skylands.adapter.remote.FlagsSkylandsAccess;
 import com.shepherdjerred.thestorm.skylands.app.AccessList;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsAssets;
+import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsWorld;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsConfig;
 import java.time.Duration;
@@ -27,6 +29,7 @@ public final class SkylandsModule implements StormModule {
   private static final Duration ACCESS_REFRESH = Duration.ofSeconds(10);
 
   private @Nullable Cancellable refreshing;
+  private @Nullable Cancellable naming;
 
   @Override
   public String id() {
@@ -44,6 +47,10 @@ public final class SkylandsModule implements StormModule {
         SkylandsWorlds.install(
             context.plugin(), config, context.services().require(SkylandsAssets.class));
     context.services().provide(SkylandsWorld.class, new SkylandsWorld(world.getName()));
+    context
+        .services()
+        .find(SkylandsPlaces.class)
+        .ifPresent(places -> naming = PlaceNames.start(context, world, places));
     guardEntry(context, world.getName());
     context
         .logger()
@@ -92,6 +99,10 @@ public final class SkylandsModule implements StormModule {
 
   @Override
   public void disable() {
+    if (naming != null) {
+      naming.cancel();
+      naming = null;
+    }
     if (refreshing != null) {
       refreshing.cancel();
       refreshing = null;

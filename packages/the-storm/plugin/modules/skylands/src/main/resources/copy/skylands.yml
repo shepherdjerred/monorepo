@@ -149,3 +149,10 @@ places:
   broken: "The Broken {name}"
   # What every bridge is a part of.
   skyway: "The Great Skyway"
+# Shown as a player walks into and out of a named place.
+place:
+  leaving: "Leaving {name}"
+  line: "{name} · {about}"
+  hub_about: "The village at the heart of Skylands"
+  road: "The Great Skyway"
+  road_about: "The main road through Skylands"
