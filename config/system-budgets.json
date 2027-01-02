@@ -1112,9 +1112,9 @@
       "baseline": {
         "sourceLines": 193800,
         "modules": 1225,
-        "transitivePairs": 17990,
+        "transitivePairs": 18000,
         "edgesPerModule": 3.09,
-        "exports": 5456,
+        "exports": 5457,
         "entryPoints": 0,
         "versionedIds": 56,
         "workspaceDeps": 37
