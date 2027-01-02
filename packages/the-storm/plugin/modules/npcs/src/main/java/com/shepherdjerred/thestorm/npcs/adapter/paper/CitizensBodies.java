@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.npcs.domain.npc.Mount;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcPose;
 import com.shepherdjerred.thestorm.npcs.domain.reconcile.Reconciler.Spawned;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -33,7 +34,6 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.Server;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -43,19 +43,19 @@ import org.bukkit.entity.Mannequin;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.jspecify.annotations.Nullable;
 
 /** Uses upstream Citizens APIs without copying its implementation. Owns only tagged Storm NPCs. */
 public final class CitizensBodies implements NpcBodies, Listener {
-  private static final String OWNER = "thestorm-scripted-id";
-  private static final String MOUNT_OWNER = "thestorm-mount-owner";
+  static final String OWNER = "thestorm-scripted-id";
+  static final String MOUNT_OWNER = "thestorm-mount-owner";
   private static final String MOUNT_TYPE = "thestorm-mount-type";
   private static final String FINGERPRINT = "thestorm-fingerprint";
   private static final String HOME = "thestorm-home";
   private static final String COMPLETED_FOOT_PATH = "thestorm-completed-foot-path";
+  private static final Duration CITIZENS_DEADLINE = Duration.ofMinutes(1);
   private static final double FOOT_DISTANCE_MARGIN = 0.15;
   private static final double HORSE_DISTANCE_MARGIN = 0.6;
   private static final double MOUNTED_ARRIVE_HORIZONTAL = 0.9;
@@ -89,10 +89,20 @@ public final class CitizensBodies implements NpcBodies, Listener {
     reconcile = action;
     rebind = onChunkLoad;
     reconcileIfReady();
+    var _ =
+        scheduler.runOnMainThreadLater(
+            CITIZENS_DEADLINE,
+            () -> {
+              if (ready()) return;
+              logger.error(
+                  "Citizens has not loaded its NPCs after {} s, so the town has no NPCs",
+                  CITIZENS_DEADLINE.toSeconds());
+            });
   }
 
   @EventHandler
   public void onCitizensReady(CitizensEnableEvent event) {
+    registry = CitizensAPI.getNPCRegistry();
     reconcileIfReady();
   }
 
@@ -174,10 +184,9 @@ public final class CitizensBodies implements NpcBodies, Listener {
   }
 
   private void reconcileIfReady() {
-    if (!CitizensAPI.hasImplementation()) return;
-    registry = CitizensAPI.getNPCRegistry();
+    // Citizens has a registry from the start, but it is empty until the saved NPCs are in it.
     var action = reconcile;
-    if (action != null) action.run();
+    if (ready() && action != null) action.run();
   }
 
   @Override
@@ -302,7 +311,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
         }
       }
       case Mount.Boat boat -> {
-        var mountNpc = prepareMount(definition.id(), boatType(boat.wood()));
+        var mountNpc = prepareMount(definition.id(), CitizensMounts.boatType(boat.wood()));
         configureBoat(mountNpc);
         spawnAndMount(definition.id(), riderNpc, mountNpc, at);
       }
@@ -377,7 +386,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
     modifiers.setSaddle(null);
     modifiers.setColor(Horse.Color.valueOf(horse.color().name()));
     modifiers.setStyle(Horse.Style.valueOf(horse.style().name()));
-    modifiers.setArmor(horseArmor(horse.armor()));
+    modifiers.setArmor(CitizensMounts.horseArmor(horse.armor()));
   }
 
   private static void configureBoat(NPC boatNpc) {
@@ -411,31 +420,6 @@ public final class CitizensBodies implements NpcBodies, Listener {
     // Protection and spells recognize the mount's current Bukkit body as part of the story NPC.
     mountEntity.addScoreboardTag("storm_scripted_npc");
     mountEntity.getPersistentDataContainer().set(keys.mount(), PersistentDataType.STRING, riderId);
-  }
-
-  private static @Nullable ItemStack horseArmor(Mount.Horse.Armor armor) {
-    return switch (armor) {
-      case NONE -> null;
-      case LEATHER -> new ItemStack(Material.LEATHER_HORSE_ARMOR);
-      case IRON -> new ItemStack(Material.IRON_HORSE_ARMOR);
-      case GOLD -> new ItemStack(Material.GOLDEN_HORSE_ARMOR);
-      case DIAMOND -> new ItemStack(Material.DIAMOND_HORSE_ARMOR);
-    };
-  }
-
-  private static EntityType boatType(Mount.Boat.Wood wood) {
-    return switch (wood) {
-      case OAK -> EntityType.OAK_BOAT;
-      case SPRUCE -> EntityType.SPRUCE_BOAT;
-      case BIRCH -> EntityType.BIRCH_BOAT;
-      case JUNGLE -> EntityType.JUNGLE_BOAT;
-      case ACACIA -> EntityType.ACACIA_BOAT;
-      case DARK_OAK -> EntityType.DARK_OAK_BOAT;
-      case MANGROVE -> EntityType.MANGROVE_BOAT;
-      case CHERRY -> EntityType.CHERRY_BOAT;
-      case PALE_OAK -> EntityType.PALE_OAK_BOAT;
-      case BAMBOO -> EntityType.BAMBOO_RAFT;
-    };
   }
 
   @Override
@@ -522,10 +506,7 @@ public final class CitizensBodies implements NpcBodies, Listener {
   @Override
   public void remove(LivingEntity entity) {
     var rider = require(entity);
-    String id = rider.data().get(OWNER);
-    if (id != null) {
-      cleanupMount(id);
-    }
+    CitizensMounts.leavingWith(rider, registry()).forEach(NPC::destroy);
     rider.destroy();
   }
 
