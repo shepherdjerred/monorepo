@@ -4,9 +4,11 @@ import { log } from "#observability/log.ts";
 import {
   CI_RAM_POOL,
   CI_RAM_POOL_NODE,
+  type CiRamPoolTrimActivities,
   type RamPoolTrimObservation,
+  type RamPoolTrimRequest,
   type RamPoolTrimStatus,
-  type RamTrimRecord,
+  type TrimSample,
   postTrimDrift,
 } from "#shared/ci-ram/ci-ram-pool-trim.ts";
 import { CI_WORKSPACE_ROUTE_CONFIG_MAP } from "#shared/ci-ram/ci-workspace-route.ts";
@@ -143,8 +145,6 @@ export async function observeRamPoolTrim(
   };
 }
 
-export type RamPoolTrimRequest = "started" | "running" | "suspended";
-
 /**
  * Starts a trim on liskov's RAM pool unless one is already running or an
  * operator suspended one. Checking first makes a retry after a lost response
@@ -167,10 +167,6 @@ export async function requestRamPoolTrim(
   ]);
   return "started";
 }
-
-type TrimSample = Required<
-  Pick<RamTrimRecord, "finishedAt" | "residualDriftBytes">
->;
 
 /**
  * Observe the first measurement *taken* after idle. The status writer and
@@ -232,8 +228,6 @@ function clusterDependencies(): CiRamPoolTrimDependencies {
   };
 }
 
-export type CiRamPoolTrimActivities = typeof ciRamPoolTrimActivities;
-
 export const ciRamPoolTrimActivities = {
   async sampleCiRamPoolTrim(poolGuid: string): Promise<TrimSample | null> {
     const context = Context.current();
@@ -255,4 +249,4 @@ export const ciRamPoolTrimActivities = {
     log("info", "CI RAM pool trim requested", { ...input, outcome });
     return outcome;
   },
-};
+} satisfies CiRamPoolTrimActivities;

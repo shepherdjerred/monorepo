@@ -1,7 +1,9 @@
 import { patched, proxyActivities } from "@temporalio/workflow";
-import type { CiRamPoolTrimActivities } from "#activities/maintenance/ci-ram/ci-ram-pool-trim.ts";
 import type { MaintenanceState } from "#shared/ci-maintenance.ts";
-import { evaluateRamPoolTrim } from "#shared/ci-ram/ci-ram-pool-trim.ts";
+import {
+  evaluateRamPoolTrim,
+  type CiRamPoolTrimActivities,
+} from "#shared/ci-ram/ci-ram-pool-trim.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
 /**

@@ -46,6 +46,7 @@ export const RAM_TRIM_ROUTE_MAX_AGE_MS = 5 * 60_000;
 
 /** Whether a manual trim is running on the pool's vdev, from `zpool status -t`. */
 export type RamPoolTrimStatus = "running" | "suspended" | "idle";
+export type RamPoolTrimRequest = "started" | "running" | "suspended";
 
 /** One read of the RAM pool, taken by the trim observe activity. */
 export type RamPoolTrimObservation = {
@@ -81,6 +82,19 @@ export type RamTrimRecord = {
    * stranded extents only ever shrink as they are reused.
    */
   residualDriftBytes?: number;
+};
+
+export type TrimSample = Required<
+  Pick<RamTrimRecord, "finishedAt" | "residualDriftBytes">
+>;
+
+export type CiRamPoolTrimActivities = {
+  sampleCiRamPoolTrim: (poolGuid: string) => Promise<TrimSample | null>;
+  observeCiRamPoolTrim: () => Promise<RamPoolTrimObservation>;
+  requestCiRamPoolTrim: (input: {
+    poolGuid: string;
+    driftBytes: number;
+  }) => Promise<RamPoolTrimRequest>;
 };
 
 export type RamTrimEvaluation = {
