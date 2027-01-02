@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
+import com.shepherdjerred.thestorm.core.world.RareFinds;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.core.world.WorldEntry;
 import com.shepherdjerred.thestorm.skylands.adapter.db.JooqBossKillStore;
@@ -21,13 +22,16 @@ import com.shepherdjerred.thestorm.skylands.app.SkylandsAssets;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsSpots;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsWorld;
+import com.shepherdjerred.thestorm.skylands.domain.RareFindsConfig;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsConfig;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsCopy;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsFormat;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.jspecify.annotations.Nullable;
 
@@ -134,6 +138,8 @@ public final class SkylandsModule implements StormModule {
         new WorldEntryListener(entry, services.require(SealedWorlds.class), SkylandsModule::move);
     var plugin = context.plugin();
     plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+    var finds = services.require(RareFinds.class);
+    var home = rareFindsHome(context, world);
     var flags = new FlagsSkylandsAccess(services.require(FlagSnapshots.class));
     refreshing =
         context
@@ -147,13 +153,23 @@ public final class SkylandsModule implements StormModule {
                       flags
                           .read()
                           .whenComplete((current, failure) -> {
-                            if (failure == null) access.update(current);
-                            else
+                            if (failure != null) {
                               context
                                   .logger()
                                   .warn("Could not read the Skylands access list", failure);
+                              return;
+                            }
+                            access.update(current);
+                            finds.home(current.open() ? Optional.of(home) : Optional.empty());
                           });
                 });
+  }
+
+  private static RareFinds.Home rareFindsHome(ModuleContext context, String world) {
+    var config = context.loadConfig("rare-finds.yml", RareFindsConfig.class);
+    var kept =
+        config.kept().stream().map(EntityType::valueOf).collect(Collectors.toUnmodifiableSet());
+    return new RareFinds.Home(world, config.elsewhere(), kept);
   }
 
   private static void move(Player player, Location destination) {

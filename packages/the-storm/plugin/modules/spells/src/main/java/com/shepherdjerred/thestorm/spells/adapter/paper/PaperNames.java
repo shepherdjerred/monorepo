@@ -45,9 +45,10 @@ public final class PaperNames {
   /** Every problem with the config's Paper names; empty when all resolve. */
   public static List<String> problems(SpellsConfig config) {
     var problems = new ArrayList<String>();
-    itemModel(config.scroll().model()).ifPresent(p -> problems.add("scroll.model: " + p));
-    if (sound(config.scroll().sound()).isEmpty()) {
-      problems.add("scroll.sound: unknown sound " + config.scroll().sound());
+    itemModel(config.items().scroll().model())
+        .ifPresent(p -> problems.add("items.scroll.model: " + p));
+    if (sound(config.items().scroll().sound()).isEmpty()) {
+      problems.add("items.scroll.sound: unknown sound " + config.items().scroll().sound());
     }
     for (var name : config.immuneEntities()) {
       if (entityType(name).isEmpty()) {

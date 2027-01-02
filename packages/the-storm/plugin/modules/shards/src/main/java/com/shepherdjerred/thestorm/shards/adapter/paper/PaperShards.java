@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.shards.adapter.paper;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.core.world.PlacedBlocks;
+import com.shepherdjerred.thestorm.core.world.RareFinds;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.shards.app.StormShards;
@@ -61,7 +62,8 @@ public final class PaperShards {
     List<Listener> listeners =
         List.of(
             new DropListener(
-                new ShardDrops(config.drops()),
+                new DropListener.ShardOdds(
+                    new ShardDrops(config.drops()), context.services().require(RareFinds.class)),
                 placed,
                 kit,
                 new DropListener.ProvenanceKeys(

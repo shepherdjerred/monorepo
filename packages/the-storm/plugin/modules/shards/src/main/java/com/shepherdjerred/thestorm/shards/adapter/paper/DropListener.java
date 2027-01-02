@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.shards.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.world.PlacedBlocks;
+import com.shepherdjerred.thestorm.core.world.RareFinds;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.shards.domain.BlockBreak;
 import com.shepherdjerred.thestorm.shards.domain.DropOutcome;
@@ -43,16 +44,21 @@ final class DropListener implements Listener {
   private final RandomGenerator random;
   private final ProvenanceKeys keys;
   private final SealedWorlds sealed;
+  private final RareFinds finds;
+
+  /** What can drop shards, and where they are rarer. */
+  record ShardOdds(ShardDrops drops, RareFinds finds) {}
 
   record ProvenanceKeys(NamespacedKey excludedOrigin, NamespacedKey freshChunk) {}
 
-  DropListener(ShardDrops drops, PlacedBlocks placed, ShardKit kit, ProvenanceKeys keys) {
-    this.drops = drops;
+  DropListener(ShardOdds odds, PlacedBlocks placed, ShardKit kit, ProvenanceKeys keys) {
+    this.drops = odds.drops();
     this.placed = placed;
     this.shards = kit.shards();
     this.text = kit.text();
     this.random = kit.random();
     this.sealed = kit.sealed();
+    this.finds = odds.finds();
     this.keys = keys;
   }
 
@@ -136,7 +142,8 @@ final class DropListener implements Listener {
             event.isDropItems()
                 && player.getGameMode() != GameMode.CREATIVE
                 && !block.getDrops(tool, player).isEmpty());
-    if (drops.evaluate(broken, random) instanceof DropOutcome.Dropped(var amount)) {
+    if (drops.evaluate(broken, random) instanceof DropOutcome.Dropped(var amount)
+        && finds.given(block.getWorld(), random)) {
       drop(block.getLocation().toCenterLocation(), amount, player);
     }
   }
@@ -155,7 +162,9 @@ final class DropListener implements Listener {
     var kill =
         new MobKill(
             type, entity.getWorld().getKey().asString(), spawnReason(entity), killer != null);
-    if (killer != null && drops.evaluate(kill, random) instanceof DropOutcome.Dropped(var amount)) {
+    if (killer != null
+        && drops.evaluate(kill, random) instanceof DropOutcome.Dropped(var amount)
+        && finds.left(entity, random)) {
       event.getDrops().add(shards.create(amount));
       flourish(entity.getLocation(), amount, killer);
     }

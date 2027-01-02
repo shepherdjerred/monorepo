@@ -1,44 +1,20 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
-import com.shepherdjerred.thestorm.core.module.Services;
-import java.util.List;
-import java.util.random.RandomGenerator;
-import org.bukkit.entity.Monster;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 
-/** Spellbook discoveries from hostile mobs and permanent learning. */
+/** Reading a spellbook, which teaches its spell for good. */
 final class DiscoveryListener implements Listener {
   private final SpellItems items;
   private final Say say;
-  private final RandomGenerator random;
   private final DuelMagic duels;
 
-  DiscoveryListener(SpellItems items, Say say, RandomGenerator random) {
-    this(items, say, random, new DuelMagic(new Services()));
-  }
-
-  DiscoveryListener(SpellItems items, Say say, RandomGenerator random, DuelMagic duels) {
+  DiscoveryListener(SpellItems items, Say say, DuelMagic duels) {
     this.items = items;
     this.say = say;
-    this.random = random;
     this.duels = duels;
-  }
-
-  @EventHandler(ignoreCancelled = true)
-  void onDeath(EntityDeathEvent event) {
-    if (!(event.getEntity() instanceof Monster)
-        || event.getEntity().getKiller() == null
-        || random.nextInt(200) != 0) {
-      return;
-    }
-    List<String> ids = items.discoverableSpellIds().stream().sorted().toList();
-    if (!ids.isEmpty()) {
-      event.getDrops().add(items.book(ids.get(random.nextInt(ids.size())), 1).orElseThrow());
-    }
   }
 
   // Honor earlier consume vetoes, then take over consumption. Paper saves the inventory and

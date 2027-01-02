@@ -1,0 +1,9 @@
+# Once Skylands is open to everybody, it is the place to look for Storm Shards and
+# spell books, and they become rarer everywhere else. Until then this changes
+# nothing. The usual chances are in shards.yml, spells.yml and skills.yml.
+
+# The share of the usual chance left outside Skylands: 0.1 = 90% rarer.
+elsewhere: 0.1
+
+# These keep their usual chance in every world.
+kept: [ENDER_DRAGON, WITHER, ELDER_GUARDIAN]

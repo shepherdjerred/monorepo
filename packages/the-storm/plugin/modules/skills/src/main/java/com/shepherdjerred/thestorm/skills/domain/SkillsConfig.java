@@ -2,10 +2,7 @@ package com.shepherdjerred.thestorm.skills.domain;
 
 /** Strict repository-owned settings for skill progression. */
 public record SkillsConfig(
-    int leaderboardSize,
-    int acrobaticsCooldownSeconds,
-    XpMultipliersConfig multipliers,
-    XpValuesConfig xpValues) {
+    int leaderboardSize, int acrobaticsCooldownSeconds, XpConfig xp, TreasureConfig treasure) {
 
   public SkillsConfig {
     if (leaderboardSize < 1 || leaderboardSize > 50) {
@@ -16,18 +13,16 @@ public record SkillsConfig(
     }
   }
 
-  /** Baseline values matching the repository's {@code skills.yml}. */
-  public static SkillsConfig defaults() {
-    return new SkillsConfig(
-        10,
-        60,
-        new XpMultipliersConfig(0.25, 0.15, 0.04, 0.25, 0.15),
-        new XpValuesConfig(
-            new GatheringXpConfig(new MiningXpConfig(15, 30, 80), 12, 4, 8),
-            new CombatXpConfig(8, 16, 120, 25),
-            new CraftXpConfig(25, 6, 20, 8),
-            new AdventureXpConfig(20, 10, 24, new TravelXpConfig(12, 10, 15))));
+  public XpMultipliersConfig multipliers() {
+    return xp.multipliers();
   }
+
+  public XpValuesConfig xpValues() {
+    return xp.values();
+  }
+
+  /** How much experience players earn. */
+  public record XpConfig(XpMultipliersConfig multipliers, XpValuesConfig values) {}
 
   /** Contextual XP multipliers and additive bonuses. */
   public record XpMultipliersConfig(

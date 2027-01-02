@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.world.RareFinds;
 import com.shepherdjerred.thestorm.skills.app.BlockPosition;
 import com.shepherdjerred.thestorm.skills.domain.ActiveAbility;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
@@ -264,12 +265,24 @@ final class GatheringListener implements Listener {
             && ("giga_drill".equals(active.id())
                 || "earth_sieve".equals(active.id())
                 || "archaeology_surge".equals(active.id()));
-    TreasureTable.rollExcavation(level, boosted, runtime.context().random())
-        .ifPresent(drop -> {
-          var item = runtime.treasureMaterializer().materialize(drop, runtime.context().random());
-          snap.block().getWorld().dropItemNaturally(snap.block().getLocation(), item);
-        });
+    treasure(
+        runtime.config().treasure().excavation(),
+        new Roll(level, boosted, snap.block().getLocation()));
   }
+
+  private void treasure(TreasureTable table, Roll roll) {
+    var random = runtime.context().random();
+    var finds = runtime.context().services().require(RareFinds.class);
+    var world = roll.at().getWorld();
+    table
+        .roll(roll.level(), roll.boosted(), random)
+        .filter(drop -> !drop.kind().rare() || finds.given(world, random))
+        .ifPresent(drop ->
+            world.dropItemNaturally(
+                roll.at(), runtime.treasureMaterializer().materialize(drop, random)));
+  }
+
+  private record Roll(int level, boolean boosted, Location at) {}
 
   private void applyHerbalism(BreakSnapshot snap) {
     if (!SkillActivities.isCrop(snap.material())) {
@@ -434,11 +447,8 @@ final class GatheringListener implements Listener {
       if (runtime.context().random().nextDouble() < SkillPerks.extraDropChance(level)) {
         caught.getWorld().dropItemNaturally(caught.getLocation(), caught.getItemStack().clone());
       }
-      TreasureTable.rollFishing(level, boosted, runtime.context().random())
-          .ifPresent(drop -> {
-            var item = runtime.treasureMaterializer().materialize(drop, runtime.context().random());
-            caught.getWorld().dropItemNaturally(caught.getLocation(), item);
-          });
+      treasure(
+          runtime.config().treasure().fishing(), new Roll(level, boosted, caught.getLocation()));
     }
   }
 

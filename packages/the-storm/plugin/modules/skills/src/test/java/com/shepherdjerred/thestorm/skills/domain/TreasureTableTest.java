@@ -9,6 +9,8 @@ import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
 
 final class TreasureTableTest {
+  private static final TreasureTable EXCAVATION = ShippedSkills.config().treasure().excavation();
+  private static final TreasureTable FISHING = ShippedSkills.config().treasure().fishing();
 
   @Test
   void lowLevelRollsOnlyProduceMaterials() {
@@ -16,12 +18,12 @@ final class TreasureTableTest {
     int excHits = 0;
     int fishHits = 0;
     for (int i = 0; i < 2000; i++) {
-      var exc = TreasureTable.rollExcavation(0, true, rng);
+      var exc = EXCAVATION.roll(0, true, rng);
       if (exc.isPresent()) {
         excHits++;
         assertThat(exc.get().kind()).isEqualTo(TreasureTable.DropKind.MATERIAL);
       }
-      var fish = TreasureTable.rollFishing(0, true, rng);
+      var fish = FISHING.roll(0, true, rng);
       if (fish.isPresent()) {
         fishHits++;
         assertThat(fish.get().kind()).isEqualTo(TreasureTable.DropKind.MATERIAL);
@@ -44,18 +46,18 @@ final class TreasureTableTest {
     var rngBase = new SplittableRandom(1234L);
     var rngBoosted = new SplittableRandom(1234L);
     for (int i = 0; i < 5000; i++) {
-      if (TreasureTable.rollExcavation(1000, false, rngBase).isPresent()) {
+      if (EXCAVATION.roll(1000, false, rngBase).isPresent()) {
         excBase++;
       }
-      var eb = TreasureTable.rollExcavation(1000, true, rngBoosted);
+      var eb = EXCAVATION.roll(1000, true, rngBoosted);
       if (eb.isPresent()) {
         excBoosted++;
         excKinds.add(eb.get().kind());
       }
-      if (TreasureTable.rollFishing(1000, false, rngBase).isPresent()) {
+      if (FISHING.roll(1000, false, rngBase).isPresent()) {
         fishBase++;
       }
-      var fb = TreasureTable.rollFishing(1000, true, rngBoosted);
+      var fb = FISHING.roll(1000, true, rngBoosted);
       if (fb.isPresent()) {
         fishBoosted++;
         fishKinds.add(fb.get().kind());
@@ -74,8 +76,7 @@ final class TreasureTableTest {
     var itemKeys = new HashSet<String>();
     for (int level : new int[] {0, 100, 1000}) {
       for (int i = 0; i < 5000; i++) {
-        TreasureTable.rollExcavation(level, true, rng)
-            .ifPresent(drop -> itemKeys.add(drop.itemKey()));
+        EXCAVATION.roll(level, true, rng).ifPresent(drop -> itemKeys.add(drop.itemKey()));
       }
     }
     assertThat(itemKeys).contains("iron_nugget", "diamond").doesNotContain("glowstone_dust");
@@ -84,9 +85,9 @@ final class TreasureTableTest {
   @Test
   void rejectsInvalidLevelAndDropArguments() {
     var rng = new SplittableRandom(7L);
-    assertThatThrownBy(() -> TreasureTable.rollExcavation(-1, false, rng))
+    assertThatThrownBy(() -> EXCAVATION.roll(-1, false, rng))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> TreasureTable.rollFishing(1001, false, rng))
+    assertThatThrownBy(() -> FISHING.roll(1001, false, rng))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(
             () -> new TreasureTable.TreasureDrop(" ", 1, TreasureTable.DropKind.MATERIAL))

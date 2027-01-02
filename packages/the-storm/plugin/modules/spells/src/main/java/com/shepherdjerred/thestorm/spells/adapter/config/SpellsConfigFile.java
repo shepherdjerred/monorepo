@@ -6,8 +6,8 @@ import com.shepherdjerred.thestorm.core.config.Problem;
 import com.shepherdjerred.thestorm.core.config.StrictYaml;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
-import com.shepherdjerred.thestorm.spells.domain.config.ScrollConfig;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellEntry;
+import com.shepherdjerred.thestorm.spells.domain.config.SpellItemsConfig;
 import com.shepherdjerred.thestorm.spells.domain.config.Spellbook;
 import com.shepherdjerred.thestorm.spells.domain.config.SpellsConfig;
 import java.util.ArrayList;
@@ -26,13 +26,13 @@ import org.jspecify.annotations.Nullable;
  * strictness. An unknown spell, a missing spell and any bad entry are all reported together.
  *
  * @param label the message label
- * @param scroll how scrolls look and read
+ * @param items the scrolls and books that hold a spell
  * @param immuneEntities entity type names no spell affects
  * @param spells each spell id's entry, still plain values
  */
 public record SpellsConfigFile(
     String label,
-    ScrollConfig scroll,
+    SpellItemsConfig items,
     List<String> immuneEntities,
     Map<String, @Nullable Object> spells) {
 
@@ -78,7 +78,7 @@ public record SpellsConfigFile(
       return Result.err(List.copyOf(problems));
     }
     try {
-      return Result.ok(new SpellsConfig(label, scroll, immuneEntities, new Spellbook(entries)));
+      return Result.ok(new SpellsConfig(label, items, immuneEntities, new Spellbook(entries)));
     } catch (IllegalArgumentException invalid) {
       var message =
           Objects.requireNonNull(invalid.getMessage(), "a spells.yml check without a message");

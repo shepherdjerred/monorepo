@@ -85,7 +85,7 @@ final class SpellItems implements SpellScrolls {
 
   /** {@code amount} single-use scrolls of {@code spell}. */
   ItemStack scrollOf(SpellKind spell, int amount) {
-    var scroll = config.scroll();
+    var scroll = config.items().scroll();
     if (amount < 1 || amount > scroll.maxStack()) {
       throw new IllegalArgumentException("scrolls stack 1.." + scroll.maxStack() + ": " + amount);
     }

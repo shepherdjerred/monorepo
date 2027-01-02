@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.skills.adapter.paper;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.skills.domain.ShippedSkills;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import java.lang.reflect.Proxy;
 import org.bukkit.Material;
@@ -72,7 +73,8 @@ final class SkillActivitiesTest {
       assertThat(SkillActivities.isFarmablePlant(plant)).as(plant.name()).isTrue();
       block.setType(plant);
       assertThat(SkillActivities.block(block)).as(plant.name()).contains(Skill.HERBALISM);
-      assertThat(SkillActivities.blockExperience(Skill.HERBALISM, plant)).isPositive();
+      assertThat(SkillActivities.blockExperience(Skill.HERBALISM, plant, ShippedSkills.config()))
+          .isPositive();
     }
     assertThat(SkillActivities.isFarmablePlant(Material.WHEAT)).isFalse();
     assertThat(SkillActivities.isFarmablePlant(Material.OAK_LOG)).isFalse();

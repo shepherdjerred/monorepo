@@ -176,7 +176,7 @@ final class DuelSpellTest extends SpellScene {
     var other = scene.other();
     other.getInventory().setItemInOffHand(book);
     var event = new PlayerItemConsumeEvent(other, book, EquipmentSlot.OFF_HAND);
-    new DiscoveryListener(items, harness.say, tools.random(), duels).onRead(event);
+    new DiscoveryListener(items, harness.say, duels).onRead(event);
     assertThat(event.isCancelled()).isTrue();
     assertThat(other.getInventory().getItemInOffHand()).isEqualTo(book);
     assertThat(Access.learned(other, SpellKind.BLINK)).isFalse();

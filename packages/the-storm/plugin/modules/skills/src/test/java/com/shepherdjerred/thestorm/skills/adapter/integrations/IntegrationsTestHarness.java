@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
+import com.shepherdjerred.thestorm.core.world.RareFinds;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.skills.adapter.paper.AbilityManager;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillRuntime;
@@ -20,10 +21,10 @@ import com.shepherdjerred.thestorm.skills.app.SkillPreferencesStore;
 import com.shepherdjerred.thestorm.skills.app.SkillProgress;
 import com.shepherdjerred.thestorm.skills.app.SkillSignals;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
+import com.shepherdjerred.thestorm.skills.domain.ShippedSkills;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
 import com.shepherdjerred.thestorm.skills.domain.SkillPreferences;
-import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -64,6 +65,7 @@ final class IntegrationsTestHarness implements AutoCloseable {
     var plugin = MockBukkit.createMockPlugin("TheStorm");
     this.database = StormDatabase.open(directory.resolve("t.db"));
     var services = new Services();
+    services.provide(RareFinds.class, new RareFinds());
     services.provide(SealedWorlds.class, sealed);
     services.provide(GameCounters.class, new GameCounters(clock));
     services.provide(SkillLevels.class, levels);
@@ -83,7 +85,7 @@ final class IntegrationsTestHarness implements AutoCloseable {
             plugin.getComponentLogger(),
             ProductAnalytics.disabled());
     this.runtime =
-        SkillsPaper.installListeners(context, levels, SkillsConfig.defaults(), signals::publish);
+        SkillsPaper.installListeners(context, levels, ShippedSkills.config(), signals::publish);
     this.abilities = services.require(AbilityManager.class);
   }
 

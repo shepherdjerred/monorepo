@@ -110,7 +110,7 @@ final class SpellsCommand {
                                 .executes(context -> scroll(context, 1))
                                 .then(
                                     Commands.argument(
-                                            AMOUNT, integer(1, config.scroll().maxStack()))
+                                            AMOUNT, integer(1, config.items().scroll().maxStack()))
                                         .executes(context ->
                                             scroll(context, getInteger(context, AMOUNT)))))))
         .then(
@@ -126,7 +126,7 @@ final class SpellsCommand {
                                 .executes(context -> book(context, 1))
                                 .then(
                                     Commands.argument(
-                                            AMOUNT, integer(1, config.scroll().maxStack()))
+                                            AMOUNT, integer(1, config.items().scroll().maxStack()))
                                         .executes(context ->
                                             book(context, getInteger(context, AMOUNT)))))))
         .build();

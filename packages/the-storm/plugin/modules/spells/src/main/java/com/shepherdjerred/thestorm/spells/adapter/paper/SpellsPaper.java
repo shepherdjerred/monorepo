@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.core.world.DuelReadiness;
 import com.shepherdjerred.thestorm.core.world.HeldBlockGuard;
 import com.shepherdjerred.thestorm.core.world.HeldBlockReplaceGuard;
+import com.shepherdjerred.thestorm.core.world.RareFinds;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Spells;
 import com.shepherdjerred.thestorm.spells.adapter.paper.spell.Toolbox;
@@ -192,8 +193,14 @@ public final class SpellsPaper {
                     || !state.buffs().active(player, context.time().instant()).isEmpty());
     var plugins = server.getPluginManager();
     plugins.registerEvents(new CastListener(items, state, flow, say), context.plugin());
+    plugins.registerEvents(new DiscoveryListener(items, say, duels), context.plugin());
     plugins.registerEvents(
-        new DiscoveryListener(items, say, context.random(), duels), context.plugin());
+        new BookDrops(
+            items,
+            config.items().book(),
+            context.services().require(RareFinds.class),
+            context.random()),
+        context.plugin());
     plugins.registerEvents(harm, context.plugin());
     plugins.registerEvents(
         new SpellEffectsListener(
