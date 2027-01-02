@@ -20,6 +20,22 @@ const client = () =>
 
 afterEach(() => vi.restoreAllMocks());
 
+describe("MineSkin skin variants", () => {
+  it.each([undefined, "classic", "slim"] as const)(
+    "submits %s arms",
+    async (variant) => {
+      const fetch = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(signed());
+      await client().generate(new Uint8Array([1]), "fixture", variant);
+      const form = await new Response(
+        fetch.mock.calls[0]?.[1]?.body,
+      ).formData();
+      expect(form.get("variant")).toBe(variant ?? "classic");
+    },
+  );
+});
+
 describe("MineSkin documented server failures", () => {
   it("honours the hourly Retry-After before submitting again", async () => {
     vi.spyOn(Date, "now").mockReturnValue(1000);

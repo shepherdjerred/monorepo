@@ -49,6 +49,7 @@
         "tests/capacity/native-readiness.test.ts",
         "tools/capacity",
         "scripts/bots/mineskin.test.ts",
+        "scripts/npc-skins/canvas.test.ts",
         "scripts/bots/expanded-kit-weights.test.ts",
         "scripts/bots/archery.test.ts",
         "scripts/check-managed-flags.test.ts",

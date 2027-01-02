@@ -27,6 +27,8 @@
     "#health-wire": "./plugin/dist/src/e2e/resources/rwf-health-proof.json",
     "#authored-combat-wire": "./plugin/dist/src/e2e/resources/rwf-authored-combat.json",
     "#pursuit-wire": "./plugin/dist/src/e2e/resources/rwf-pursuit.json",
+    "#npc-skins/*": "./scripts/npc-skins/*",
+    "#bots/*": "./scripts/bots/*",
     "#client/*": "./tools/client/*",
     "#captures/*": "./tools/captures/*",
     "#client-duel-video-wire": "./client/src/main/resources/storm-duel-video.json",

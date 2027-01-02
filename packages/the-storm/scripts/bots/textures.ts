@@ -5,7 +5,7 @@
  */
 import path from "node:path";
 import { z } from "zod";
-import type { MineSkin } from "./mineskin.ts";
+import type { MineSkin, SkinVariant } from "./mineskin.ts";
 import {
   IdentitySchema,
   ManifestSchema,
@@ -68,6 +68,7 @@ export type UnsignedSkin = {
   name: string;
   png: Uint8Array<ArrayBuffer>;
   skinSha256: string;
+  variant?: SkinVariant;
 };
 
 export type SignedSkin = {
@@ -115,7 +116,11 @@ export async function signSkin(
     );
   }
   console.error(`  skin ${unsigned.id}: asking MineSkin (${progress})`);
-  const texture = await signer.mineskin.generate(unsigned.png, unsigned.name);
+  const texture = await signer.mineskin.generate(
+    unsigned.png,
+    unsigned.name,
+    unsigned.variant,
+  );
   const signed: CachedTexture = {
     value: texture.value,
     signature: texture.signature,
