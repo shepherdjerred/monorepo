@@ -54,6 +54,9 @@ export function mirrored(ctx: BuildContext): BuildContext {
       const state = typeof material === "string" ? material : material(x, y, z);
       ctx.set(-x, y, z, reflect(state));
     },
+    spot: (name, x, y, z) => {
+      ctx.spot(name, -x, y, z);
+    },
     get: (x, y, z) => reflect(ctx.get(-x, y, z)),
   };
 }

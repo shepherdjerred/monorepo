@@ -347,3 +347,32 @@ const FACES: readonly Cell[] = [
   [0, 0, 1],
   [0, 0, -1],
 ];
+
+/** A cell where an event puts somebody. */
+export type Stand = readonly [name: string, x: number, y: number, z: number];
+
+/** Cells that leave room for a body, as do cells the build leaves alone. */
+const ROOM = /^minecraft:(?:light\[|.*carpet|.*pressure_plate)/u;
+/** Blocks that do not carry anybody, or that nobody can step off. */
+const UNSAFE =
+  /^minecraft:(?:water|light\[|.*(?:_wall|fence|pane|bars|chain|(?<!sea_)lantern|candle|button|campfire))/u;
+
+/**
+ * Names `spots`, feet first. Call it when the building is finished: a cell where
+ * nobody can stand fails the build, so moving a wall cannot break an event.
+ */
+export function stand(ctx: BuildContext, spots: readonly Stand[]): void {
+  const open = (x: number, y: number, z: number) => {
+    const block = ctx.get(x, y, z);
+    return block === ctx.AIR || block === ctx.KEEP || ROOM.test(block);
+  };
+  for (const [name, x, y, z] of spots) {
+    const floor = ctx.get(x, y - 1, z);
+    const firm = floor !== ctx.AIR && floor !== ctx.KEEP && !UNSAFE.test(floor);
+    if (!firm || !open(x, y, z) || !open(x, y + 1, z))
+      throw new Error(
+        `Nobody can stand at ${name} ${[x, y, z].join(" ")}: ${[y - 1, y, y + 1].map((v) => ctx.get(x, v, z)).join(", ")}`,
+      );
+    ctx.spot(name, x, y, z);
+  }
+}

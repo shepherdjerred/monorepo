@@ -21,6 +21,7 @@ import {
   lineCells,
   platform,
   porthole,
+  stand,
   variant,
 } from "@shepherdjerred/mc-build/components/skyworks/index.ts";
 import { fitSolid } from "@shepherdjerred/mc-build/components/solids/index.ts";
@@ -553,4 +554,18 @@ describe("limbs", () => {
     const { findings } = lintGrid(read().grid, { registry });
     expect(findings.filter((f) => f.severity === "error")).toEqual([]);
   });
+});
+
+test("stand names only cells where somebody can stand", () => {
+  const { ctx, spots } = createBuildContext({ registry, seed: 1, site: null });
+  ctx.set(0, 0, 0, "stone");
+  ctx.set(3, 0, 0, "stone");
+  ctx.set(3, 2, 0, "stone");
+  ctx.set(6, 0, 0, "oak_fence");
+  stand(ctx, [["guard", 0, 1, 0]]);
+  expect(spots).toEqual([{ name: "guard", x: 0, y: 1, z: 0 }]);
+  for (const x of [3, 6, 9])
+    expect(() => {
+      stand(ctx, [["guard", x, 1, 0]]);
+    }).toThrow(/Nobody can stand at guard/u);
 });

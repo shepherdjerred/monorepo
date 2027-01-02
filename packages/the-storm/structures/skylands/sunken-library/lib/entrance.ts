@@ -249,4 +249,5 @@ export const entrance: Part = (ctx, place) => {
   buried(f);
   ruins(f);
   glow(f);
+  f.spots(["start", 0, 0, 3], ["door", 0, 0, 12]);
 };

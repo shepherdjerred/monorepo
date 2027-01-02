@@ -16,6 +16,7 @@ import {
   KEEP,
   type Box,
   type Material,
+  type NamedSpot,
   type Region,
   type Site,
   type Vec3,
@@ -27,6 +28,11 @@ export type BuildContext = {
   get: (x: number, y: number, z: number) => string;
   fill: (region: Region | Box, material: Material) => void;
   clear: (region: Region | Box) => void;
+  /**
+   * Names a cell, such as where a guard stands. Exporters may store it beside
+   * the blocks. Names are lower-case words joined with `-` or `_`.
+   */
+  spot: (name: string, x: number, y: number, z: number) => void;
   geo: Geo;
   mat: Mat;
   craft: Craft;
@@ -89,9 +95,10 @@ export function createBuildContext(options: {
   seed: number;
   site: Site | null;
   log?: (message: string) => void;
-}): { ctx: BuildContext; canvas: BuildCanvas } {
+}): { ctx: BuildContext; canvas: BuildCanvas; spots: NamedSpot[] } {
   const canvas = new BuildCanvas(options.registry);
   const mat = createMat(options.registry, options.seed);
+  const spots: NamedSpot[] = [];
   let counter = 0;
   const ctx: BuildContext = {
     set: (x, y, z, material) => {
@@ -103,6 +110,16 @@ export function createBuildContext(options: {
     },
     clear: (region) => {
       canvas.clear(region);
+    },
+    spot: (name, x, y, z) => {
+      if (
+        !/^[a-z][\d_a-z-]*$/u.test(name) ||
+        ![x, y, z].every((v) => Number.isInteger(v))
+      )
+        throw new Error(
+          `A spot needs a plain name and a whole cell: ${JSON.stringify({ name, x, y, z })}`,
+        );
+      spots.push({ name, x, y, z });
     },
     geo,
     mat,
@@ -118,5 +135,5 @@ export function createBuildContext(options: {
     KEEP,
     AIR,
   };
-  return { ctx, canvas };
+  return { ctx, canvas, spots };
 }

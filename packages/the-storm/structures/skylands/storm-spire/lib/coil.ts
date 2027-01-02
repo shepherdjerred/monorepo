@@ -10,6 +10,7 @@ import {
   SPARK,
   type Part,
 } from "./pen.ts";
+import { rods, strikes } from "./storm.ts";
 
 /** Copper tracks in black stone, like the plates of a great switch. */
 function floor(x: number, z: number, r: number): string {
@@ -68,6 +69,11 @@ export const coil: Part = (ctx, dy = 0) => {
     [6, 10],
   );
   porch(p);
+  rods(p, [
+    [5, -3, 0],
+    [-5, 4, 0],
+  ]);
+  strikes(p, 3);
   helix(p, { side: 1, from: 0, rise: 16 });
   p.halo(14, 13);
   p.glow(0, 14, 17);

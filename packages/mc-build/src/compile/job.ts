@@ -33,6 +33,14 @@ export const CompileResultSchema = z.strictObject({
       d: z.number().int(),
     }),
   ),
+  spots: z.array(
+    z.strictObject({
+      name: z.string(),
+      x: z.number().int(),
+      y: z.number().int(),
+      z: z.number().int(),
+    }),
+  ),
   logs: z.array(z.string()),
   blocks: z.number().int(),
 });

@@ -130,4 +130,14 @@ export const stacks: Part = (ctx, place) => {
   fallen(f);
   lamps(f);
   tables(f);
+  f.spots(
+    ["riddle", 13, 0, -8],
+    ["mark", 17, 0, 4],
+    ["mark", 5, 0, -3],
+    ["mark", 20, 0, -8],
+    ["mark", 6, 0, -13],
+    ["guard", 20, 0, 1],
+    ["guard", 5, 0, -6],
+    ["guard", 20, 0, -13],
+  );
 };

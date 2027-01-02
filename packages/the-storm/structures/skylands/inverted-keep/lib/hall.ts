@@ -8,6 +8,7 @@ import {
   warderStair,
   type StairStyle,
 } from "./stair.ts";
+import { garrison } from "./posts.ts";
 
 const STYLE: StairStyle = {
   tread: "polished_deepslate_slab",
@@ -285,4 +286,10 @@ export const hall: Part = (ctx, dy = 0) => {
   glazedBay(k);
   stairHead(k, -16, STYLE, false);
   warderStair(k, -16, STYLE);
+  garrison(k, [
+    [-4, 7],
+    [4, 8],
+    [-5, -5],
+    [5, -5],
+  ]);
 };

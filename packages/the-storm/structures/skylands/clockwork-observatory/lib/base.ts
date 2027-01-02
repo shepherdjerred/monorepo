@@ -14,6 +14,7 @@ import {
   rubble,
 } from "./stuff.ts";
 import { hall } from "./hall.ts";
+import { stand } from "@shepherdjerred/mc-build/components/skyworks/index.ts";
 import { vault } from "./vault.ts";
 import { kerb, well } from "./well.ts";
 
@@ -121,4 +122,5 @@ export function base(ctx: BuildContext): void {
   instruments(b);
   bench(b);
   glow(b, [1, 9]);
+  stand(ctx, [["start", 0, 6, 8]]);
 }

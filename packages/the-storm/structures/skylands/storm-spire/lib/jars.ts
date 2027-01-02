@@ -11,6 +11,7 @@ import {
   SPARK,
   type Part,
 } from "./pen.ts";
+import { rods, strikes } from "./storm.ts";
 
 /** White and black tiles: the cleanest room of the spire. */
 function floor(x: number, z: number): string {
@@ -111,6 +112,21 @@ export const jars: Part = (ctx, dy = 0) => {
     [8, 10],
   );
   porch(p);
+  rods(p, [
+    [0, -6, 0],
+    [3, 1, 0],
+    [0, -4, 8],
+    [3, 5, 8],
+  ]);
+  strikes(p, 3);
+  for (const [x, z] of [
+    [0, -7],
+    [0, -1],
+    [0, 2],
+    [0, 5],
+    [5, 5],
+  ] as const)
+    p.spot("strike", x, 8, z);
   helix(p, { side: -1, from: 8, rise: 8 });
   p.halo(14, 13);
   p.glow(0, 14, 17);

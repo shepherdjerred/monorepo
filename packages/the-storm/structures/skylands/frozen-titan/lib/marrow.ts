@@ -47,6 +47,7 @@ export function boots(f: Forge, z: number, well: number): void {
   put(X + 1, 0, -6, "chest[facing=west]");
   put(X + 2, 0, -5, "barrel[facing=up]");
   put(X + 2, 1, -5, "lantern");
+  f.spots(["start", X, 0, z + 5]);
 }
 
 /** The knee: a round room about a great axle with toothed wheels. */
@@ -97,6 +98,19 @@ function shin(f: Forge, z: number): void {
   f.box([X + 4, X + 4], [13, 13], [z + 3, z + 6], RAIL);
 }
 
+/** Ice falls in the round room of the knee. Call it when the stairs are in. */
+function kneeIce(f: Forge, z: number): void {
+  f.icy(
+    [X + 2, 13, z + 2],
+    [
+      [X - 2, 13, z + 1],
+      [X, 13, z + 2],
+      [X + 5, 13, z + 1],
+      [X + 6, 13, z + 3],
+    ],
+  );
+}
+
 /** Floor of the belly: it belongs to the hips, because the way in differs. */
 function bellyFloor(f: Forge, y: number): void {
   for (let cx = -9; cx <= 9; cx += 1)
@@ -113,6 +127,18 @@ function bellyFloor(f: Forge, y: number): void {
       [step - 13, -9],
       step === 0 ? "bone_block" : TRIM,
     );
+  // Ice falls here too. The room above is part of the trunk, so nothing can
+  // check from here that these cells are free.
+  f.set([0, y, 4], "waxed_copper_bulb[lit=true]");
+  f.ctx.spot("rod", 0, y + 1, 4);
+  for (const [x, z] of [
+    [-2, -4],
+    [1, -5],
+    [-2, 0],
+    [1, 2],
+    [4, 4],
+  ] as const)
+    f.ctx.spot("strike", x, y + 1, z);
   // The belly leaves the cells above the way in to us.
   const [xs, , zs] = HATCH;
   f.hollow(xs, [y + 1, y + 1], zs);
@@ -127,6 +153,7 @@ export function standWay(f: Forge): void {
   f.box([-8, -4], [30, 30], [-1, -1], RAIL);
   f.box([-4, -4], [30, 30], [0, 2], RAIL);
   f.box([-8, -7], [30, 30], [2, 2], RAIL);
+  kneeIce(f, 3);
 }
 
 /** Up the kneeling leg: boot, shin, knee, along the thigh, belly (y 17). */
@@ -160,4 +187,5 @@ export function kneeWay(f: Forge): void {
       `${TRIM}_stairs[facing=north,half=bottom]`,
     );
   }
+  kneeIce(f, 11);
 }

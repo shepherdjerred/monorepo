@@ -11,6 +11,7 @@
 import type { BuildProgram } from "@shepherdjerred/mc-build/dsl/context.ts";
 import { hideLights } from "@shepherdjerred/mc-build/components/skyworks/index.ts";
 import { arena } from "./lib/arena.ts";
+import { brood } from "./lib/brood.ts";
 import { crown } from "./lib/crown.ts";
 import { dig } from "./lib/dig.ts";
 import { fungus } from "./lib/fungus.ts";
@@ -35,6 +36,7 @@ const build = ((ctx) => {
   arena(t, hollow);
   for (const side of bothSides(t)) ROOMS[plan.rooms[side.index]](side);
   heart(t);
+  brood(t);
   hideLights(ctx, [-24, -40, -24, 24, 34, 24]);
 }) satisfies BuildProgram;
 export default build;

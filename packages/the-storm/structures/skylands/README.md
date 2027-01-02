@@ -43,6 +43,27 @@ how the piece is mounted:
 - Nothing that falls, burns or flows out on its own. Leaves are `persistent=true`.
 - Blocks must survive in a vanilla world: connected, supported, correct states.
 
+## Named spots
+
+Events need to know where their burrows, rods and arenas are. Name such a cell
+with `ctx.spot("burrow-1", x, y, z)`. The export keeps the names, and the
+generator turns them with the piece. A file without names has no `spots` list.
+Vaults, chests and barrels need no name.
+
+- Name the cell of the feet, with two open cells above a floor. `stand` from
+  `skyworks` names such cells and fails the build when nobody can stand there.
+- Storm Spire: `start`, `strike`, `rod`, `rest`, `summit`, `cover`, `spark`.
+- Root Hollow: `floor`, `burrow-1` to `burrow-6`, `pool`, `web`.
+- Sunken Library: `start`, `door`; a task's centre `riddle` or `echo`, with
+  `mark` and `guard`; in the last room `hall`, `reader` and `rise`.
+- Inverted Keep: `start`; per floor `hall`, `guard` and `gate` (the doorway that
+  stays barred); in the tip `throne` and `add`.
+- Frozen Titan: `start`, `strike`, `rod`, `rest`; in the chest `heart`, `ember`
+  (shelter from the cold) and `add`.
+- Clockwork Observatory: `start`, `dial-1` to `dial-3`, `guard`.
+- Sky Leviathan: `start` on the tail, `skull` in the head.
+- The settings that use them are in `server/owned/plugins/TheStorm/landmarks/`.
+
 ## Design rules
 
 These come from reviews of the first three structures.

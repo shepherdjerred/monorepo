@@ -7,6 +7,7 @@ import {
   hideLights,
   lantern,
   porthole,
+  stand,
   variant,
 } from "@shepherdjerred/mc-build/components/skyworks/index.ts";
 import { skeleton, type Skeleton } from "./bone.ts";
@@ -264,4 +265,5 @@ export function skull(ctx: BuildContext): void {
   hoard(s);
   hayrick(s);
   hideLights(ctx, [-13, -3, -15, 13, 26, 19]);
+  stand(ctx, [["skull", 0, 6, -6]]);
 }

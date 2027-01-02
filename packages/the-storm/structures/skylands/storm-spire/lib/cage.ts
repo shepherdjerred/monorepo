@@ -9,6 +9,7 @@ import {
   SPARK,
   type Part,
 } from "./pen.ts";
+import { rods, strikes } from "./storm.ts";
 
 /** Grates with the void under them, and plates to step on between. */
 function floor(x: number, z: number, r: number): string {
@@ -88,6 +89,11 @@ export const cage: Part = (ctx, dy = 0) => {
   climber(p);
   stubs(p);
   porch(p);
+  rods(p, [
+    [4, -2, 0],
+    [-4, 1, 0],
+  ]);
+  strikes(p, 3);
   helix(p, { side: -1, from: 0, rise: 16 });
   p.halo(13, 14);
   p.glow(0, 14, 17);

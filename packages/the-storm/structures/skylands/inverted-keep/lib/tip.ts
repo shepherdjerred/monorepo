@@ -1,6 +1,7 @@
 import type { Dir, Material } from "@shepherdjerred/mc-build/dsl/types.ts";
 import { FACES, kit, onFace, type Kit, type Part } from "./kit.ts";
 import { arrival, type StairStyle } from "./stair.ts";
+import { name } from "./posts.ts";
 
 const STYLE: StairStyle = {
   tread: "polished_blackstone_slab",
@@ -310,4 +311,11 @@ export const tip: Part = (ctx, dy = 0) => {
   treasure(k);
   canopy(k);
   roomLamps(k);
+  name(k, [
+    ["throne", 0, -16, 0],
+    ["add", -6, -16, 2],
+    ["add", -5, -16, -5],
+    ["add", 5, -16, 5],
+    ["add", 4, -16, -4],
+  ]);
 };

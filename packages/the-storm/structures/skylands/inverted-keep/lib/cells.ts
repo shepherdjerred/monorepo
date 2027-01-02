@@ -18,6 +18,7 @@ import {
   warderStair,
   type StairStyle,
 } from "./stair.ts";
+import { garrison } from "./posts.ts";
 
 const STYLE: StairStyle = {
   tread: "cobbled_deepslate_slab",
@@ -253,4 +254,10 @@ export const cells: Part = (ctx, dy = 0) => {
   stairHead(k, -16, STYLE, false);
   warderStair(k, -16, STYLE);
   cageBooms(k);
+  garrison(k, [
+    [-5, 1],
+    [5, 1],
+    [6, -4],
+    [-5, -5],
+  ]);
 };

@@ -273,6 +273,7 @@ export function kit(ctx: BuildContext, dy = 0) {
   };
 
   return {
+    dy,
     ctx,
     mat,
     set,

@@ -6,6 +6,10 @@
  */
 import type { BuildContext } from "@shepherdjerred/mc-build/dsl/context.ts";
 import type { Material } from "@shepherdjerred/mc-build/dsl/types.ts";
+import {
+  stand,
+  type Stand,
+} from "@shepherdjerred/mc-build/components/skyworks/index.ts";
 
 export type Range = readonly [from: number, to: number];
 export type Place = { dy?: number; turned?: boolean };
@@ -48,10 +52,17 @@ export function frame(ctx: BuildContext, place: Place = {}) {
       for (let y = ys[0]; y <= ys[1]; y += 1) put(x, y, z, material);
     });
   };
+  /** Names where somebody stands, once the room is finished. */
+  const spots = (...at: readonly Stand[]): void => {
+    stand(
+      ctx,
+      at.map(([name, x, y, z]): Stand => [name, x * sign, y + dy, z * sign]),
+    );
+  };
   /** Roughness that stays with the room, whichever way it is turned. */
   const grain = (x: number, z: number, scale = 4): number =>
     ctx.noise(x * sign + 300, z * sign, { scale, octaves: 2 });
-  return { ctx, mat: ctx.mat, air: ctx.AIR, put, fill, grain };
+  return { ctx, mat: ctx.mat, air: ctx.AIR, put, fill, grain, spots };
 }
 
 /** Visits every column of a rectangle. */

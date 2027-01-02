@@ -15,6 +15,7 @@ import {
 } from "./stuff.ts";
 import { opening } from "./flight.ts";
 import { telescope } from "./telescope.ts";
+import { stand } from "@shepherdjerred/mc-build/components/skyworks/index.ts";
 
 const SHELL = 13.7;
 const HOLLOW = 12.4;
@@ -128,4 +129,12 @@ export function dome(ctx: BuildContext): void {
   telescope(b);
   furnish(b);
   glow(b, [LOFT + 1, 46], (x, _, z) => Math.hypot(x, z) < WALK);
+  stand(ctx, [
+    ["dial-1", 13, 27, -9],
+    ["dial-2", 15, 27, 0],
+    ["dial-3", 13, 27, 9],
+    ["guard", 8, 27, -14],
+    ["guard", 8, 27, 14],
+    ["guard", -15, 27, 0],
+  ]);
 }

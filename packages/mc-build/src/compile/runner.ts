@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { BlockGrid, type Vec3 } from "#src/core/grid.ts";
-import type { Box } from "#src/dsl/types.ts";
+import type { Box, NamedSpot } from "#src/dsl/types.ts";
 import { CompileResultSchema, type CompileJob } from "./job.ts";
 import { BuildProgramError, scanModuleGraph } from "./scan.ts";
 
@@ -14,6 +14,8 @@ export type CompileOutput = {
   grid: BlockGrid;
   /** Local boxes to clear to air before pasting. */
   clears: Box[];
+  /** Cells the program named with `ctx.spot`, in local coordinates. */
+  spots: NamedSpot[];
   logs: string[];
   blocks: number;
 };
@@ -74,6 +76,7 @@ export async function compileProgram(options: {
       min: result.min,
       grid: BlockGrid.fromIndices(result.size, result.palette, indices),
       clears: result.clears,
+      spots: result.spots,
       logs: result.logs,
       blocks: result.blocks,
     };
