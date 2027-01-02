@@ -18,6 +18,8 @@ namespace Storm\Forum\Entity {
 
     class XFCP_UserProfile extends \XF\Entity\UserProfile {}
 
+    class XFCP_ConnectedAccountProvider extends \XF\Entity\ConnectedAccountProvider {}
+
     class XFCP_UserConnectedAccount extends \XF\Entity\UserConnectedAccount {}
 }
 

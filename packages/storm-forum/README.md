@@ -493,9 +493,9 @@ site who is signed in to the forum.
 
 No deployed stage has this sign-in. It needs `STORM_FORUM_ACCOUNT_ORIGIN` (an
 exact `https` origin), `STORM_FORUM_ACCOUNT_CLIENT_SECRET`,
-`STORM_FORUM_ACCOUNT_PASS_KEY`, a provider row that only the fixture creates, and
-the account site's origin in the `form-action` of `runtime/nginx.conf`. Without
-that origin, Chrome and Safari block the redirects.
+`STORM_FORUM_ACCOUNT_PASS_KEY`, the provider switched on, and the account site's
+origin in the `form-action` of `runtime/nginx.conf`. Without that origin, Chrome
+and Safari block the redirects.
 
 While it is on, staff are guests on the public forum unless their session, or the
 "Stay logged in" that started it, began with their forum password or a passkey.
@@ -504,15 +504,26 @@ turned on do not count, so staff log in once more. The same rule decides who get
 a pass. Being able to see a staff forum, or other people's threads in a private
 one, counts as staff.
 
+**The switch** is in the admin panel under Setup, Connected accounts, Storm
+account: tick "Let members sign in with a Storm account" and save. It takes the
+"Manage users and moderators" permission. The add-on creates the provider switched
+off, and later releases leave it as it is. It cannot be switched on while the
+settings above are missing or the keys are shorter than 32 characters. To switch
+it off, clear the box and save. That works without the settings too, when XenForo's
+own "Deactivate" does not.
+
+If the settings go away while the box is ticked, sign-in stops, and it starts again
+when they come back.
+
 **Turning it off** is safe: from the first Storm sign-in the staff check stays on
 for good, because sessions outlive the switch. Without the client secret "Stay
 logged in" no longer counts, so staff log in again for each browser session.
 
-Disable the `storm_account` provider first. The forum then stops offering the
-sign-in and the link to `/accounts/forum/remove`, which the account site no longer
-answers once it is off too. Bans and new passwords still end Storm sessions while
-the provider is off. Password emails that were already sent keep the link, and it
-leads to a 404 until sign-in is back on.
+Clear the box first. The forum then stops offering the sign-in and the link to
+`/accounts/forum/remove`, which the account site no longer answers once it is off
+too. Bans and new passwords still end Storm sessions while the box is clear.
+Password emails that were already sent keep the link, and it leads to a 404 until
+sign-in is back on.
 
 **An older image has no such check.** Before one serves a page, turn sign-in off
 and then end every session. Do it again after restoring a database backup, which

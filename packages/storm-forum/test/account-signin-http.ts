@@ -30,6 +30,7 @@ import { linkCases } from "./account-signin-links.ts";
 import { passkeyCases } from "./account-signin-passkeys.ts";
 import { safetyCases } from "./account-signin-safety.ts";
 import { staffCases } from "./account-signin-staff.ts";
+import { switchCases } from "./account-signin-switch.ts";
 
 /**
  * Signs made-up members in to the disposable forum through the fake Storm account
@@ -211,8 +212,9 @@ const cases: Cases = {
   },
 };
 
-// The staff and link cases change who may sign in, so the plain ones come first.
+// Installing leaves sign-in off, and the switch cases end with it on. The staff and link cases change who may sign in, so the plain ones come first.
 const all = {
+  ...switchCases,
   ...cases,
   ...staffCases,
   ...linkCases,
@@ -226,7 +228,7 @@ const members = [
   "PromptStorm PromptTyped PromptMixed Passwordless Hashed",
   "Reported Silent Refused Unlinked Named Merged Deleted Linked Owner Changer Kept",
   "Keyed KeyedTwoStep Keyless Bare SwitchStorm SwitchTyped Ended",
-  "EndBan EndPassword EndReset EndAdmin EndLogin EndOthers EndState EndDelete EndMerge EndKept EndSlow EndOff EndLocked OfferOff OfferOn OfferAgain",
+  "EndBan EndPassword EndReset EndAdmin EndLogin EndOthers EndState EndDelete EndMerge EndKept EndSlow EndOff EndLocked OfferOff OfferOn OfferAgain SwitchMember SwitchHelper SwitchManager",
 ].join(" ");
 await startMail();
 const ids = z

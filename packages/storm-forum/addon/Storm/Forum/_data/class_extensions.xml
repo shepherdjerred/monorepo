@@ -12,4 +12,5 @@
   <extension from_class="XF\Entity\UserConnectedAccount" to_class="Storm\Forum\Entity\UserConnectedAccount" execute_order="10" active="1" />
   <extension from_class="XF\Entity\UserBan" to_class="Storm\Forum\Entity\UserBan" execute_order="10" active="1" />
   <extension from_class="XF\Entity\UserProfile" to_class="Storm\Forum\Entity\UserProfile" execute_order="10" active="1" />
+  <extension from_class="XF\Entity\ConnectedAccountProvider" to_class="Storm\Forum\Entity\ConnectedAccountProvider" execute_order="10" active="1" />
 </class_extensions>

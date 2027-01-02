@@ -48,6 +48,23 @@ final class Setup extends AbstractSetup
         }, __FILE__, __LINE__);
     }
 
+    /**
+     * Adds the sign-in provider, switched off. A row that is already there keeps its state.
+     *
+     * XenForo's admin panel can switch a provider but cannot add one.
+     */
+    public function installStep3(): void
+    {
+        ErrorBoundary::run(__METHOD__, function (): void {
+            $this->db()->query(
+                "INSERT INTO xf_connected_account_provider (provider_id, provider_class, display_order, options)
+                    VALUES ('storm_account', ?, 1, '[]')
+                    ON DUPLICATE KEY UPDATE provider_id = provider_id",
+                'Storm\Forum:Provider\StormAccount',
+            );
+        }, __FILE__, __LINE__);
+    }
+
     public function upgrade4011470Step1(): void
     {
         ErrorBoundary::run(__METHOD__, function (): void {
@@ -62,11 +79,25 @@ final class Setup extends AbstractSetup
         }, __FILE__, __LINE__);
     }
 
+    public function upgrade4012170Step1(): void
+    {
+        ErrorBoundary::run(__METHOD__, function (): void {
+            $this->installStep3();
+        }, __FILE__, __LINE__);
+    }
+
     public function uninstallStep1(): void
     {
         ErrorBoundary::run(__METHOD__, function (): void {
             $this->schemaManager()->dropTable('xf_storm_minecraft_code');
             $this->schemaManager()->dropTable('xf_storm_minecraft_link');
+        }, __FILE__, __LINE__);
+    }
+
+    public function uninstallStep2(): void
+    {
+        ErrorBoundary::run(__METHOD__, static function (): void {
+            \XF::app()->find('XF:ConnectedAccountProvider', 'storm_account')?->delete();
         }, __FILE__, __LINE__);
     }
 }

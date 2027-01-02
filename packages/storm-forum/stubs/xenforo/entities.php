@@ -251,5 +251,8 @@ class UserProfile extends Entity {}
 
 class Widget extends Entity {}
 
-/** @property array<string, mixed> $options */
+/**
+ * @property array<string, mixed> $options
+ * @property string $provider_id
+ */
 class ConnectedAccountProvider extends Entity {}
