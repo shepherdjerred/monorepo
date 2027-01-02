@@ -42,7 +42,8 @@ const TAB_ART: Readonly<Record<Unlock["tab"], string | undefined>> = {
 function UnlockList({ rows }: { readonly rows: readonly Unlock[] }) {
   return (
     <ul className="adventureUnlocks">
-      {rows.map(({ id, at, player, tab, title, more }) => {
+      {rows.map((unlock) => {
+        const { id, at, player, tab, title, more } = unlock;
         const picture = TAB_ART[tab];
         return (
           <li key={id}>
