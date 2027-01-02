@@ -1,7 +1,10 @@
-import type { StargateNetworkSnapshot } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import type { IngestStargateNetwork } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import { DEMO_PLAYERS, playerUuidFor } from "./profiles.ts";
 import type { SeasonalSnapshot } from "@shepherdjerred/storm-stats/shared/ingest/seasonal-schemas.ts";
 
-export const DEMO_STARGATE_NETWORKS: readonly StargateNetworkSnapshot[] = [
+type DemoNetwork = Omit<IngestStargateNetwork, "gateOwners">;
+
+const NETWORKS: readonly DemoNetwork[] = [
   {
     name: "central",
     kind: "public",
@@ -12,21 +15,21 @@ export const DEMO_STARGATE_NETWORKS: readonly StargateNetworkSnapshot[] = [
   {
     name: "altaria-express",
     kind: "town",
-    ownerName: "Jerred",
+    ownerName: null,
     townName: "Altaria",
     gateCount: 6,
   },
   {
     name: "karthil-skyline",
     kind: "town",
-    ownerName: "AetherialKite",
+    ownerName: null,
     townName: "Karthil",
     gateCount: 5,
   },
   {
     name: "frost-circuit",
     kind: "town",
-    ownerName: "ValkyrieFrost",
+    ownerName: null,
     townName: "Frost Falls",
     gateCount: 4,
   },
@@ -38,6 +41,34 @@ export const DEMO_STARGATE_NETWORKS: readonly StargateNetworkSnapshot[] = [
     gateCount: 3,
   },
 ];
+
+/** Who built each network's gates, by demo player. */
+const BUILDERS: Readonly<Record<string, string>> = {
+  "altaria-express": "Jerred",
+  "karthil-skyline": "AetherialKite",
+  "frost-circuit": "ValkyrieFrost",
+  "nether-rail": "NetherNomad",
+};
+
+/** The newest gate in each network was built days apart. */
+export const DEMO_STARGATE_NETWORKS: readonly IngestStargateNetwork[] =
+  NETWORKS.map((network, index) => {
+    const builder = DEMO_PLAYERS.find(
+      ({ name }) => name === BUILDERS[network.name],
+    );
+    return builder === undefined
+      ? network
+      : {
+          ...network,
+          gateOwners: [
+            {
+              ownerUuid: playerUuidFor(builder.index),
+              gates: network.gateCount,
+              newestBuiltAt: `2026-12-${String(20 - 3 * index).padStart(2, "0")}T20:00:00.000Z`,
+            },
+          ],
+        };
+  });
 
 type PlayerRef = { readonly uuid: string; readonly name: string };
 

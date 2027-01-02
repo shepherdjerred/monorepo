@@ -15,6 +15,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-api.ts";
 import { TRACKS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-catalog.ts";
 import { tripCount } from "./in-use.tsx";
+import { NetworkList, NewestGates } from "./networks.tsx";
 
 type Builder = PerkStargatesResponse["builders"][number];
 
@@ -56,10 +57,10 @@ function Builders({ builders }: { readonly builders: readonly Builder[] }) {
 }
 
 function Content({ data }: { readonly data: PerkStargatesResponse }) {
-  const { total, trips, builders } = data;
+  const { total, trips, builders, newest, networks, networkCount } = data;
   const owners = builders.filter((builder) => hasSomethingToSay(builder));
   const mechanics = builders.filter(({ level }) => level > 0).length;
-  if (total === 0 && trips.length === 0)
+  if (total === 0 && trips.length === 0 && networks.length === 0)
     return <EmptyState>Nobody has built a Stargate yet.</EmptyState>;
   return (
     <>
@@ -121,6 +122,8 @@ function Content({ data }: { readonly data: PerkStargatesResponse }) {
             someone can be over the limit.
           </p>
         </DataPanel>
+        <NewestGates gates={newest} of={networkCount} />
+        <NetworkList networks={networks} of={networkCount} />
       </div>
     </>
   );

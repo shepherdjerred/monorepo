@@ -10,6 +10,7 @@ import {
   PerkStargatesResponseSchema,
   type PerkStargatesResponse,
 } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-api.ts";
+import { loadNetworks, loadNewestGates } from "./networks.ts";
 import { loadPerkPeople, type PerkPerson } from "./people.ts";
 
 const TRIP_DAYS = 7;
@@ -72,10 +73,13 @@ export function loadPerkStargates(
   now: Date,
 ): PerkStargatesResponse {
   const gates = loadGates(db);
+  const people = loadPerkPeople(db);
   return PerkStargatesResponseSchema.parse({
     // Owners without a name aren't listed, but their gates are still standing.
     total: [...gates.values()].reduce((sum, owned) => sum + owned, 0),
     trips: loadTrips(db, now),
-    builders: loadOwners(loadPerkPeople(db), gates),
+    builders: loadOwners(people, gates),
+    ...loadNetworks(db),
+    newest: loadNewestGates(db, people),
   });
 }
