@@ -1,0 +1,60 @@
+frost-cottage-1 1 1 1 -2
+frost-cottage-2 1 -2 1 0
+frost-cottage-3 1 1 1 -2
+frost-cottage-4 1 -1 1 -2
+frost-farm-1 1 -3 0 3
+frost-farm-2 1 -3 0 3
+frost-hall-1 2 0 1 -5 3 1 -5
+frost-hall-2 2 0 1 -5 3 1 -5
+frost-house-1 1 0 1 -3
+frost-house-2 1 -3 1 0
+frost-house-3 1 0 1 -3
+frost-house-4 1 1 1 -3
+growth-cottage-1 1 2 2 -1
+growth-cottage-2 1 2 2 -1
+growth-cottage-3 1 -3 2 -1
+growth-cottage-4 1 3 2 -1
+growth-farm-1 1 -3 0 4
+growth-farm-2 1 -3 0 4
+growth-hall-1 2 -5 2 -3 -5 2 0
+growth-hall-2 2 6 2 -4 -5 2 0
+growth-house-1 1 3 2 0
+growth-house-2 1 -4 2 0
+growth-house-3 1 -2 2 2
+growth-house-4 1 3 2 0
+ruins-cottage-1 1 1 0 -2
+ruins-cottage-2 1 1 0 -2
+ruins-cottage-3 1 -2 0 -1
+ruins-cottage-4 1 1 0 -2
+ruins-farm-1 1 -3 0 4
+ruins-farm-2 1 -3 0 4
+ruins-hall-1 2 0 0 -5 3 0 -5
+ruins-hall-2 2 0 0 -4 3 0 -4
+ruins-house-1 1 0 0 -3
+ruins-house-2 1 -2 0 2
+ruins-house-3 1 3 0 -2
+ruins-house-4 1 0 0 -3
+storm-cottage-1 1 1 1 -2
+storm-cottage-2 1 1 1 -2
+storm-cottage-3 1 2 1 0
+storm-cottage-4 1 -1 1 -2
+storm-farm-1 1 -4 0 3
+storm-farm-2 1 -4 0 3
+storm-hall-1 2 0 1 -2 -5 1 0
+storm-hall-2 2 -1 1 -5 2 1 -5
+storm-house-1 1 0 1 -3
+storm-house-2 1 -2 1 2
+storm-house-3 1 -3 1 0
+storm-house-4 1 -2 1 1
+temperate-cottage-1 1 2 1 -1
+temperate-cottage-2 1 -1 1 -2
+temperate-cottage-3 1 -2 1 -2
+temperate-cottage-4 1 0 1 2
+temperate-farm-1 1 -4 -1 3
+temperate-farm-2 1 -4 -1 3
+temperate-hall-1 2 0 1 -5 3 1 -5
+temperate-hall-2 2 0 1 -5 3 1 -5
+temperate-house-1 1 0 1 -3
+temperate-house-2 1 -1 1 1
+temperate-house-3 1 -3 1 -1
+temperate-house-4 1 1 1 -3
