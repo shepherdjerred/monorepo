@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
+import { GameItemLink } from "@shepherdjerred/storm-stats/next/items/item-link.tsx";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import {
-  ItemLink,
   PlayerLink,
   TownLink,
 } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
@@ -24,7 +24,7 @@ const FIRST_LISTINGS = 10;
 function Offered({ shop }: { readonly shop: Shop }): ReactNode {
   return (
     <span className="economyShopName">
-      <ItemLink id={shop.material} />
+      <GameItemLink id={shop.material} />
       {shop.special ? <span className="stormMuted">custom</span> : null}
       <span className="economyShopOwner">
         {shop.owner.kind === "town" ? (

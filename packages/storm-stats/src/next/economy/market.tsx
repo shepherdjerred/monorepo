@@ -8,7 +8,7 @@ import {
   type DataSort,
 } from "@shepherdjerred/storm-theme/react";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
-import { ItemLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
+import { GameItemLink } from "@shepherdjerred/storm-stats/next/items/item-link.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import type { EconomyMarketResponse } from "@shepherdjerred/storm-stats/shared/next/economy.ts";
 import {
@@ -59,7 +59,7 @@ const COLUMNS: readonly DataColumn<Item>[] = [
     rowHeader: true,
     cell: (item) => (
       <>
-        <ItemLink id={item.material} />
+        <GameItemLink id={item.material} />
         <span className="economyItemMore stormMuted">
           {formatInt(item.bought)} bought, {formatInt(item.sold)} sold,{" "}
           {formatCount(item.quantity, "item")}
