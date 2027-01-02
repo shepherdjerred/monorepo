@@ -1,6 +1,6 @@
 {
-  "packages/astro-opengraph-images": "1.20.5",
-  "packages/webring": "1.12.1",
+  "packages/astro-opengraph-images": "1.20.6",
+  "packages/webring": "1.13.0",
   "packages/homelab/src/helm-types": "2.0.0",
-  "packages/home-assistant": "0.1.2"
+  "packages/home-assistant": "0.1.3"
 }

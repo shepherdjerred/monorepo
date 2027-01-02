@@ -2,6 +2,13 @@
 
 All notable changes to this package are documented in this file.
 
+## [0.1.3](https://github.com/shepherdjerred/monorepo/compare/home-assistant-v0.1.2...home-assistant-v0.1.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* **dotfiles-windows:** build agent-statusline as a native Go binary ([#8001](https://github.com/shepherdjerred/monorepo/issues/8001)) ([3c12a1c](https://github.com/shepherdjerred/monorepo/commit/3c12a1c778a6cf883e6a1c0530515a9b30ce4df9))
+
 ## [0.1.2](https://github.com/shepherdjerred/monorepo/compare/home-assistant-v0.1.1...home-assistant-v0.1.2) (2026-12-27)
 
 More controllable REST requests and clearer package documentation.

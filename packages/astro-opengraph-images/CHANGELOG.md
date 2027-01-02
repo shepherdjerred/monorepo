@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.6](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.5...astro-opengraph-images-v1.20.6) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** give both image examples an exact Roboto pin ([#7958](https://github.com/shepherdjerred/monorepo/issues/7958)) ([12681fe](https://github.com/shepherdjerred/monorepo/commit/12681fe45315bd494659af11fcec691c277e6b8e))
+
 ## [1.20.5](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.4...astro-opengraph-images-v1.20.5) (2026-12-27)
 
 Rendering reliability and packaging improvements for Open Graph image generation.

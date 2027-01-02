@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0](https://github.com/shepherdjerred/monorepo/compare/webring-v1.12.1...webring-v1.13.0) (2027-01-02)
+
+
+### Features
+
+* **root:** add repository-wide CSS and first-party JS lint gates (D-W1, D-W2) ([#8400](https://github.com/shepherdjerred/monorepo/issues/8400)) ([e21fc37](https://github.com/shepherdjerred/monorepo/commit/e21fc3780c695bffd82faaa13b668b85b1ca61e9))
+
+
+### Bug Fixes
+
+* **deps:** patch streaming, HTML processing and CI tooling ([#7954](https://github.com/shepherdjerred/monorepo/issues/7954)) ([b238468](https://github.com/shepherdjerred/monorepo/commit/b23846844fbd2e71717c68bc71cfa669068b52d9))
+
 ## [1.12.1](https://github.com/shepherdjerred/monorepo/compare/webring-v1.12.0...webring-v1.12.1) (2026-12-27)
 
 Small feed-preview correctness improvements.
