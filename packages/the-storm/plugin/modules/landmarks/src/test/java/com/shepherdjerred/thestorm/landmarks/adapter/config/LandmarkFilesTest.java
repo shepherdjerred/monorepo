@@ -29,6 +29,7 @@ final class LandmarkFilesTest {
     assertThat(((Waves) steps("root-hollow").getFirst()).horde().waves()).hasSize(5);
     assertThat(steps("sunken-library")).hasExactlyElementsOfTypes(Rooms.class, Waves.class);
     assertThat(steps("inverted-keep")).hasExactlyElementsOfTypes(Halls.class, Boss.class);
+    assertThat(steps("frozen-titan")).hasExactlyElementsOfTypes(Climb.class, Boss.class);
   }
 
   private List<Step> steps(String kind) {

@@ -11,6 +11,8 @@ public final class Texts {
 
   public static final Texts STEPS = new Texts(LandmarksCopy.stepNames());
   public static final Texts STEP_HINTS = new Texts(LandmarksCopy.stepHints());
+  public static final Texts SAFE = new Texts(LandmarksCopy.climbSafe());
+  public static final Texts TOPS = new Texts(LandmarksCopy.climbTops());
   public static final Texts WAVES = new Texts(LandmarksCopy.waveNames());
   public static final Texts WAVE_HINTS = new Texts(LandmarksCopy.waveHints());
   public static final Texts MOBS = new Texts(LandmarksCopy.mobNames());

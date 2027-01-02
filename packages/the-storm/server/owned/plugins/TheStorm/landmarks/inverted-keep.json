@@ -99,6 +99,7 @@
           "move": "call",
           "every": "PT32S",
           "from": "add",
+          "shields": true,
           "guards": {
             "mobs": {
               "footman": {

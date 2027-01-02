@@ -56,6 +56,7 @@ public record LandmarkFiles(LandmarksConfig config, List<Landmark> landmarks, Lo
   @JsonSubTypes({
     @JsonSubTypes.Type(value = Boss.Rings.class, name = "rings"),
     @JsonSubTypes.Type(value = Boss.Shove.class, name = "shove"),
+    @JsonSubTypes.Type(value = Boss.Freeze.class, name = "freeze"),
     @JsonSubTypes.Type(value = Boss.Call.class, name = "call")
   })
   private interface MoveKinds {}

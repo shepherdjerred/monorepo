@@ -1,0 +1,120 @@
+{
+  "kind": "frozen-titan",
+  "start": {
+    "spot": "start",
+    "radius": 9.0
+  },
+  "steps": [
+    {
+      "step": "climb",
+      "id": "marrow",
+      "goal": {
+        "spot": "rest",
+        "radius": 6.0
+      },
+      "strikes": {
+        "every": "PT4S",
+        "warning": "PT1.5S",
+        "share": 0.4,
+        "bolt": {
+          "kind": "ICE",
+          "damage": 9.0,
+          "radius": 1.7
+        }
+      },
+      "lesson": {
+        "parts": 1,
+        "warning": "PT2.5S",
+        "damage": 0.5
+      }
+    },
+    {
+      "step": "boss",
+      "id": "heartkeeper",
+      "ground": {
+        "centre": "heart",
+        "radius": 13.0,
+        "up": 12.0,
+        "down": 2.0
+      },
+      "foe": {
+        "name": "heartkeeper",
+        "entity": "IRON_GOLEM",
+        "wears": "AIR",
+        "body": {
+          "health": 380.0,
+          "damage": 8.0,
+          "speed": 0.27,
+          "scale": 1.2
+        }
+      },
+      "moves": [
+        {
+          "move": "freeze",
+          "every": "PT26S",
+          "warning": "PT3.5S",
+          "share": 0.6,
+          "shelter": {
+            "spot": "ember",
+            "radius": 3.0
+          }
+        },
+        {
+          "move": "call",
+          "every": "PT30S",
+          "from": "add",
+          "shields": false,
+          "guards": {
+            "mobs": {
+              "rimeguard": {
+                "entity": "ZOMBIE",
+                "wears": "PACKED_ICE",
+                "body": {
+                  "health": 20.0,
+                  "damage": 4.0,
+                  "speed": 0.24,
+                  "scale": 1.0
+                },
+                "trait": {
+                  "trait": "plain"
+                }
+              },
+              "rimebow": {
+                "entity": "STRAY",
+                "wears": "BLUE_ICE",
+                "body": {
+                  "health": 16.0,
+                  "damage": 3.0,
+                  "speed": 0.25,
+                  "scale": 1.0
+                },
+                "trait": {
+                  "trait": "plain"
+                }
+              }
+            },
+            "wakes": [
+              {
+                "rimeguard": 2
+              },
+              {
+                "rimeguard": 2,
+                "rimebow": 1
+              }
+            ]
+          }
+        },
+        {
+          "move": "rings",
+          "every": "PT8S",
+          "warning": "PT1.5S",
+          "more": 7,
+          "blow": {
+            "damage": 9.0,
+            "radius": 2.2
+          }
+        }
+      ]
+    }
+  ]
+}

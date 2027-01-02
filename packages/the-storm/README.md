@@ -1212,7 +1212,8 @@ limits on a disposable Paper server; build `TheStorm.jar` first.
 ### Skylands landmark events and loot
 
 The `landmarks` module plays an event in each Storm Spire, Root Hollow, Sunken
-Library and Inverted Keep, and owns everything found in Skylands. `landmarks.json` has the difficulty and the timing,
+Library, Inverted Keep and Frozen Titan, and owns everything found in Skylands.
+`landmarks.json` has the difficulty and the timing,
 `landmarks/<kind>.json` the steps of each event, and `landmarks/loot.json` the tables.
 Text is in the module's `copy/landmarks.yml`.
 
@@ -1231,9 +1232,14 @@ Text is in the module's `copy/landmarks.yml`.
   Guards can follow players between the rooms, but never up to the door.
 - **Halls** wake their guards when somebody enters. The gate to the next hall is shut until
   they fall. Only players see its bars, so no block changes and a crash leaves nothing shut.
-- **A boss** is put together from moves in its settings: `rings`, `shove` and `call`. Each
-  is announced, and only one at a time asks players to watch it. Nothing hurts a boss while
-  guards from `call` live. `scene.Champion` keeps it in its room.
+- **A climb** ends at a spot near the top. Until then something strikes ringed spots on
+  every floor with people: lightning in a Storm Spire, ice in a Frozen Titan.
+- **A boss** is put together from moves in its settings: `rings`, `shove`, `freeze` and
+  `call`. Each is announced, and only one at a time asks players to watch it. With
+  `shields`, nothing hurts a boss while guards from its `call` live. `scene.Champion`
+  keeps it in its room.
+- **The cold** of the Frozen Titan (`freeze`) takes a fixed share of a player's full
+  health, so it never kills somebody who was well. Near a soul lantern it does nothing.
 - **Spots** come from the buildings: see `ctx.spot` in `structures/skylands`. A spot
   that a step needs and the building lacks stops the module at startup.
 - **Difficulty** grows with the players, up to four, and with the mob level of the

@@ -46,6 +46,7 @@ public final class BossStage implements Stage {
     return switch (move) {
       case Boss.Rings rings -> new RingsAct(rings, rules.ground(), scene);
       case Boss.Shove shove -> new ShoveAct(shove, scene);
+      case Boss.Freeze freeze -> new FreezeAct(freeze, rules.ground(), scene);
       case Boss.Call call -> new CallAct(call, rules.ground(), scene);
     };
   }

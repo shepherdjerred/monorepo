@@ -10,7 +10,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 
-/** Guards that keep every hit off the boss while they live. */
+/** Guards, which may keep every hit off the boss while they live. */
 final class CallAct implements Act {
   private final Boss.Call rules;
   private final Scene scene;
@@ -38,7 +38,7 @@ final class CallAct implements Act {
   @Override
   public void tick(Spot boss) {
     troop.tick();
-    if (troop.size() > 0 && scene.beat(60)) {
+    if (shields() && scene.beat(60)) {
       scene.hint(LandmarksCopy.bossShielded(), NamedTextColor.RED);
     }
   }
@@ -50,7 +50,7 @@ final class CallAct implements Act {
 
   @Override
   public boolean shields() {
-    return troop.size() > 0;
+    return rules.shields() && troop.size() > 0;
   }
 
   @Override
