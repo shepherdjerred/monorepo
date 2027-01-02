@@ -8,6 +8,8 @@ import com.shepherdjerred.thestorm.sndbots.app.DecisionGate;
 import com.shepherdjerred.thestorm.sndbots.app.ThinkLoop;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Danger;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.KeepClear;
+import com.shepherdjerred.thestorm.sndbots.domain.battle.Pilots;
+import com.shepherdjerred.thestorm.sndbots.domain.battle.Shift;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.PerceptionState;
@@ -35,8 +37,14 @@ final class BattleDriver {
   /** What a battle's bots run on. */
   record Parts(Minds minds, Limbs limbs, MatchSession session, ComponentLogger logger) {}
 
-  /** What decides for them, what a decision must pass to be followed, and the ground as it is. */
-  record Minds(ThinkLoop loop, DecisionGate gate, Supplier<BlockView> ground) {}
+  /**
+   * What decides for them.
+   *
+   * @param gate what a decision must pass to be followed
+   * @param pilots what leads them over the ground
+   * @param ground the ground as it is
+   */
+  record Minds(ThinkLoop loop, DecisionGate gate, Pilots pilots, Supplier<BlockView> ground) {}
 
   /** Their bodies, and what moves them. */
   record Limbs(Bodies bodies, BodyDriver driver) {}
@@ -123,8 +131,15 @@ final class BattleDriver {
             .orElseGet(() -> new Percept(PerceptionState.EMPTY, List.of(), tick));
     var nav = parts.session().nav();
     var ground = parts.minds().ground().get();
+    var shift =
+        Shift.of(
+            parts.minds().pilots().toil(profile.id()),
+            decision,
+            new Shift.Body(self.orElseThrow(), percept, loop.epoch(profile.id())),
+            ground);
     var input =
-        ReflexInput.of(self.orElseThrow(), frame.snapshot(), decision, percept).fresh(ground);
+        ReflexInput.of(self.orElseThrow(), frame.snapshot(), shift.decision(), percept)
+            .fresh(ground);
     var context =
         new ReflexContext(
             ground,
@@ -135,7 +150,7 @@ final class BattleDriver {
             Optional.of(nav));
     var step =
         KeepClear.heed(
-            Reflex.tick(bot.reflex(), input, context, bot.random()),
+            shift.over(bot.reflex(), Reflex.tick(bot.reflex(), input, context, bot.random())),
             self.orElseThrow().pos(),
             KeepClear.feared(dangers, bot.uuid()),
             ground);

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.adapter.paper;
 
 import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockState;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockTable;
 import java.util.Map;
 import java.util.Optional;
@@ -22,8 +23,10 @@ final class BlockStates {
         .map(found ->
             new Block(
                 found.shape(),
-                found.blocksSight(),
-                BlockTable.slowsMovement(state),
+                new Block.Traits(
+                    found.blocksSight(),
+                    BlockTable.slowsMovement(state),
+                    BlockState.parse(state).waterlogged()),
                 BlockTable.halfStepQuarters(state)));
   }
 }

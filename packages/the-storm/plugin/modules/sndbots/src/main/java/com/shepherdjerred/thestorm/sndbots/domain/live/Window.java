@@ -20,7 +20,7 @@ final class Window implements Footing.Cells {
   private static final int CODE = (1 << CellCode.BITS) - 1;
   private static final int TRAIL = 1 << CellCode.BITS;
   private static final int LAID = TRAIL << 1;
-  private static final int STAMP = 16;
+  private static final int STAMP = 17;
   private static final int LAST_STAMP = (1 << 15) - 1;
 
   // The stamp of the search that read a cell, over its code and this class's marks.

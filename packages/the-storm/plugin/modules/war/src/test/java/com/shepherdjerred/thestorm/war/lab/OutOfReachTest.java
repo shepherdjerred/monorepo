@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
 import com.shepherdjerred.thestorm.sndbots.sim.SimBattle;
 import com.shepherdjerred.thestorm.war.domain.Side;
 import java.util.List;
@@ -143,14 +144,11 @@ final class OutOfReachTest {
   }
 
   @Test
-  void aBotWaitsOutsideASealedPostAndGoesInOnceItCan() {
+  void aBotDigsItsWayIntoASealedPost() {
     var sent =
         new Sent(
             FIELD, WEST, land -> ring(land, at(31, Town.GROUND, 15), at(40, Town.GROUND + 7, 24)));
-    assertThat(sent.near(8, 2000)).as("at %s", sent.feet()).isGreaterThan(1500);
-    assertThat(sent.near(3, 200)).as("inside").isZero();
-    sent.land.fill(at(31, Town.GROUND, 18), at(31, Town.GROUND + 3, 21), Stuff.AIR);
-    assertThat(sent.near(3, 400)).as("at %s", sent.feet()).isGreaterThan(200);
+    assertThat(sent.near(3, 800)).as("at %s", sent.feet()).isGreaterThan(300);
   }
 
   /** 30 a side is as much as a small search sees all of. */
@@ -176,13 +174,102 @@ final class OutOfReachTest {
     assertThat(sent.near(4, 1500)).as("at %s", sent.feet()).isGreaterThan(900);
   }
 
-  @Test
-  void aBotStaysOnAPillarItCannotAffordToFallFrom() {
-    var top = new Spot(0.5, Town.GROUND + 8, 26.5);
+  @ParameterizedTest
+  @ValueSource(ints = {8, 12})
+  void aBotOnAPillarItCannotAffordToFallFromDigsItselfDown(int height) {
+    var top = Town.GROUND + height;
     var pillared =
-        ground(land -> land.fill(at(0, Town.GROUND, 26), at(0, Town.GROUND + 7, 26), Stuff.RUBBLE));
-    var sent = new Sent(pillared, top, land -> {});
-    sent.near(4, 600);
-    assertThat(sent.feet().y()).isEqualTo(Town.GROUND + 8);
+        ground(land -> land.fill(at(0, Town.GROUND, 26), at(0, top - 1, 26), Stuff.RUBBLE));
+    var sent = new Sent(pillared, new Spot(0.5, top, 26.5), land -> {});
+    assertThat(sent.near(4, 1200)).as("at %s", sent.feet()).isGreaterThan(600);
+  }
+
+  @Test
+  void aBotBridgesATrenchThatCutsTheFieldInTwo() {
+    var low = FIELD.town().land().bounds().origin();
+    var size = FIELD.town().land().bounds().sizeZ();
+    var sent =
+        new Sent(
+            FIELD,
+            WEST,
+            land ->
+                land.fill(
+                    at(6, low.y(), low.z()),
+                    at(12, Town.GROUND - 1, low.z() + size - 1),
+                    Stuff.AIR));
+    assertThat(sent.near(4, 1200)).as("at %s", sent.feet()).isGreaterThan(600);
+  }
+
+  /** A blast of power 10, where nobody is, every five seconds. */
+  @Test
+  void aBotThatIsCutOffDigsOnThroughShellingElsewhere() {
+    var low = FIELD.town().land().bounds().origin();
+    var size = FIELD.town().land().bounds().sizeZ();
+    var sent =
+        new Sent(
+            FIELD,
+            WEST,
+            land -> {
+              var wall = at(8, Town.GROUND, low.z());
+              land.wall(wall, wall.offset(0, 0, size - 1), 8);
+            });
+    var near = 0;
+    for (var shell = 0; shell < 12; shell++) {
+      var z = (int) WEST.z() + (shell % 2 == 0 ? -14 : 14);
+      sent.land.crater(
+          at((int) WEST.x() + shell % 5, Town.GROUND - 1, z), 10 * Course.Shelling.HOLE_PER_POWER);
+      near += sent.near(4, 100);
+    }
+    assertThat(near).as("at %s", sent.feet()).isGreaterThan(600);
+  }
+
+  private static long air(Landscape land, BlockPos low, BlockPos high) {
+    var now = land.blocks().publish();
+    return land.within(low, high).stream().filter(cell -> now.at(cell).equals(Block.AIR)).count();
+  }
+
+  @Test
+  void aSquadMakesOneHoleInAWall() {
+    var land = FIELD.town().land().copy();
+    var battle = new SimBattle(FIELD.brains(), FIELD.survey(), land.blocks(), 1);
+    var bounds = land.bounds();
+    for (var n = 0; n < 5; n++) {
+      var bot = battle.enlist(new BattleBots.Recruit(Side.ATTACKERS.key(), false, 0.5)).id();
+      battle.spawn(bot, new Spot(WEST.x(), WEST.y(), WEST.z() - 4 + 2 * n));
+    }
+    var wall = at(8, Town.GROUND, bounds.origin().z());
+    var end = wall.offset(0, 0, bounds.sizeZ() - 1);
+    land.wall(wall, end, 8);
+    var spot = FIELD.survey().posts().getOrDefault(FAR, List.of()).getFirst();
+    battle.orders(
+        Side.ATTACKERS.key(),
+        List.of(new Order(new Order.Ground(FAR, spot), 5, false, Optional.empty())));
+    for (var tick = 0; tick < 1200; tick++) battle.tick();
+    assertThat(battle.sightings())
+        .allSatisfy(bot -> assertThat(bot.stance().pos().x()).isGreaterThan(9));
+    assertThat(air(land, wall, end.offset(0, 7, 0))).as("blocks out of the wall").isBetween(1L, 3L);
+  }
+
+  /** An enemy walled in with a window to be seen through is not dug out. */
+  @Test
+  void nobodyDigsAfterAnEnemy() {
+    var land = FIELD.town().land().copy();
+    var battle = new SimBattle(FIELD.brains(), FIELD.survey(), land.blocks(), 1);
+    var bot = battle.enlist(new BattleBots.Recruit(Side.ATTACKERS.key(), false, 0.5)).id();
+    var enemy = battle.enlist(new BattleBots.Recruit(Side.DEFENDERS.key(), false, 0.5)).id();
+    var low = at(0, Town.GROUND, 20);
+    var high = at(8, Town.GROUND + 7, 32);
+    var inside = new Spot(4.5, Town.GROUND, 26.5);
+    battle.spawn(bot, WEST);
+    battle.spawn(enemy, inside);
+    ring(land, low, high);
+    land.fill(at(0, Town.GROUND + 1, 22), at(0, Town.GROUND + 1, 30), Stuff.AIR);
+    var before = air(land, low, high);
+    var cell = Cell.at((int) Math.floor(WEST.x()), (int) Math.floor(WEST.z()));
+    battle.orders(
+        Side.ATTACKERS.key(),
+        List.of(new Order(new Order.Ground(cell, inside), 1, false, Optional.empty())));
+    for (var tick = 0; tick < 1200; tick++) battle.tick();
+    assertThat(air(land, low, high)).isEqualTo(before);
   }
 }

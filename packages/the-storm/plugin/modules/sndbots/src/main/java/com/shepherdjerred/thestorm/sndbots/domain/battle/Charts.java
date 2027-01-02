@@ -1,22 +1,29 @@
 package com.shepherdjerred.thestorm.sndbots.domain.battle;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.live.Claim;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Goal;
 import com.shepherdjerred.thestorm.sndbots.domain.live.LivePath;
 import com.shepherdjerred.thestorm.sndbots.domain.live.LocalSearch;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Pilot;
+import com.shepherdjerred.thestorm.sndbots.domain.live.Reach;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Recheck;
 import com.shepherdjerred.thestorm.sndbots.domain.live.SearchRequest;
 import com.shepherdjerred.thestorm.sndbots.domain.live.ShortRange;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
-/** Searches, each used by one thread at a time, and how many large ones are left this tick. */
+/**
+ * Searches, each used by one thread at a time, how many large ones are left this tick, where bots
+ * were lately found to be cut off and who is digging a way out.
+ */
 final class Charts implements Pilot.Chartroom {
   static final int LARGE_SEARCHES = 3;
 
@@ -26,22 +33,24 @@ final class Charts implements Pilot.Chartroom {
   private final Optional<Guides> guides;
   private long rationed = -1;
   private int left;
+  private final Crossings crossings;
+  private final Floods floods = new Floods();
 
-  /** For bots with no map. */
-  Charts() {
-    guides = Optional.empty();
-  }
-
-  Charts(NavGraph map) {
-    guides = Optional.of(new Guides(map));
+  /**
+   * @param map the ground as it was, if there is a map of it
+   * @param alive whether a bot is alive
+   */
+  Charts(Optional<NavGraph> map, Predicate<CombatantId> alive) {
+    guides = map.map(Guides::new);
+    crossings = new Crossings(alive);
   }
 
   long searches() {
-    return searches.sum();
+    return searches.sum() + floods.begun();
   }
 
   long positions() {
-    return positions.sum();
+    return positions.sum() + floods.looked();
   }
 
   /**
@@ -71,6 +80,31 @@ final class Charts implements Pilot.Chartroom {
     searches.increment();
     positions.add(path.effort().expanded());
     return path;
+  }
+
+  @Override
+  public Optional<Reach> reach(Pilot.Scene scene, SearchRequest request) {
+    return floods.ask(scene, request);
+  }
+
+  @Override
+  public Optional<Reach> cutOff(Pilot.Scene scene, SearchRequest request) {
+    return floods.known(scene, request);
+  }
+
+  @Override
+  public boolean taken(Claim claim, long tick) {
+    return crossings.taken(claim, tick);
+  }
+
+  @Override
+  public boolean claim(Claim claim, long tick, long until) {
+    return crossings.claim(claim, tick, until);
+  }
+
+  /** {@code bot} has nothing to dig or build. */
+  void leave(CombatantId bot) {
+    crossings.leave(bot);
   }
 
   @Override

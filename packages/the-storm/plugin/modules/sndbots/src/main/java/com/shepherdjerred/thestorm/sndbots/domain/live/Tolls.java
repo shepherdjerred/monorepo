@@ -21,6 +21,21 @@ public record Tolls(Ground ground, Whim whim, Trail trail) {
     float ticks(int x, int y, int z);
   }
 
+  /** What a step costs for the ground between its ends: a leap over a bad place is no way by it. */
+  float over(BlockPos from, int toX, int toZ) {
+    var far = toX - from.x();
+    var wide = toZ - from.z();
+    var span = Math.max(Math.abs(far), Math.abs(wide));
+    var toll = 0f;
+    for (var cell = 1; cell < span; cell++)
+      toll +=
+          ground.ticks(
+              from.x() + Math.round((float) far * cell / span),
+              from.y(),
+              from.z() + Math.round((float) wide * cell / span));
+    return toll;
+  }
+
   /**
    * One automaton's own view of the ground.
    *

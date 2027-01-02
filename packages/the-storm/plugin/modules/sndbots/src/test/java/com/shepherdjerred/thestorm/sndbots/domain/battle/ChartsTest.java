@@ -2,11 +2,12 @@ package com.shepherdjerred.thestorm.sndbots.domain.battle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /** How many large searches a battle's bots may make between them. */
 final class ChartsTest {
-  private final Charts charts = new Charts();
+  private final Charts charts = new Charts(Optional.empty(), bot -> true);
 
   private int granted(long... ticks) {
     var granted = 0;

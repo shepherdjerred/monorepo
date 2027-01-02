@@ -1,12 +1,14 @@
 package com.shepherdjerred.thestorm.sndbots.domain.map;
 
+import java.util.stream.IntStream;
+
 /**
  * One cell as the movement rules see it, packed into the low {@link #BITS} bits of an int: the
  * shape's code, the quarters of its top that are half steps, and a bit for each thing a rule asks.
  */
 public final class CellCode {
   /** How many low bits a code uses; a holder may keep its own marks above them. */
-  public static final int BITS = 14;
+  public static final int BITS = 15;
 
   static final int SHAPE = 15;
   static final int SLOW = 1 << 8;
@@ -23,12 +25,18 @@ public final class CellCode {
   static final int SWIM = 1 << 12;
   static final int CLIMB = 1 << 13;
 
+  /** A block with water in it, which no movement rule asks about. */
+  static final int WATERLOGGED = 1 << 14;
+
   private static final int HALF_STEPS = 4;
 
   /** What lies outside the bounds: a wall nobody stands on. */
   public static final int OUTSIDE = BlockShape.FULL.code() | BLOCKS | HOLDS;
 
   private static final int[] SHAPES = shapes();
+
+  /** By the code of a {@link Block}. */
+  private static final int[] BLOCKS_BY_CODE = blocks();
 
   private CellCode() {}
 
@@ -44,6 +52,26 @@ public final class CellCode {
     return codes;
   }
 
+  private static int[] blocks() {
+    return IntStream.range(0, Block.CODES)
+        .map(code -> Block.known((byte) code).map(CellCode::of).orElse(OUTSIDE))
+        .toArray();
+  }
+
+  private static int of(Block block) {
+    return SHAPES[block.shape().code()]
+        | (block.halfSteps() << HALF_STEPS)
+        | (block.slow() ? SLOW : 0)
+        | (block.waterlogged() ? WATERLOGGED : 0);
+  }
+
+  /** The cell at world coordinates, in or out of the bounds: the quick way. */
+  public static int of(Blocks blocks, int x, int y, int z) {
+    return blocks.bounds().contains(x, y, z)
+        ? BLOCKS_BY_CODE[Byte.toUnsignedInt(blocks.code(x, y, z))]
+        : OUTSIDE;
+  }
+
   /** A plain block of {@code shape}. */
   public static int of(BlockShape shape) {
     return SHAPES[shape.code()];
@@ -54,7 +82,8 @@ public final class CellCode {
     if (!blocks.bounds().contains(x, y, z)) return OUTSIDE;
     return SHAPES[blocks.shape(x, y, z).code()]
         | (blocks.halfStepQuarters(x, y, z) << HALF_STEPS)
-        | (blocks.slowsMovement(x, y, z) ? SLOW : 0);
+        | (blocks.slowsMovement(x, y, z) ? SLOW : 0)
+        | (blocks.waterlogged(x, y, z) ? WATERLOGGED : 0);
   }
 
   public static boolean blocks(int code) {
@@ -67,6 +96,10 @@ public final class CellCode {
 
   public static boolean swims(int code) {
     return (code & SWIM) != 0;
+  }
+
+  public static boolean waterlogged(int code) {
+    return (code & WATERLOGGED) != 0;
   }
 
   public static boolean climbs(int code) {

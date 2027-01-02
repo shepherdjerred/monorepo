@@ -17,6 +17,7 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.FrontDealer;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.KeepClear;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.Pilots;
+import com.shepherdjerred.thestorm.sndbots.domain.battle.Shift;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
@@ -151,7 +152,7 @@ public final class SimBattle implements BattleBots.Battle {
     mover = new SimMover(blocks);
     combat = new SimCombat(blocks, fighters.values(), sounds, random.split());
     work = new SimWork(ground, combat);
-    pilots = new Pilots(blocks::now, survey.nav().graph());
+    pilots = new Pilots(blocks::now, survey.nav().graph(), this::work);
     loop.beginMatch(
         seed, survey.nav(), new Doctrine(Optional.of(dealer), pilots, Optional.of(blocks())));
   }
@@ -379,16 +380,17 @@ public final class SimBattle implements BattleBots.Battle {
             .map(BotThought::percept)
             .orElseGet(() -> new Percept(PerceptionState.EMPTY, List.of(), tick));
     var ground = blocks.now();
-    var input =
-        ReflexInput.of(frame.snapshot().require(id), frame.snapshot(), decision, percept)
-            .fresh(ground);
+    var self = frame.snapshot().require(id);
+    var shift =
+        Shift.of(pilots.toil(id), decision, new Shift.Body(self, percept, loop.epoch(id)), ground);
+    var input = ReflexInput.of(self, frame.snapshot(), shift.decision(), percept).fresh(ground);
     var habits = ReflexContext.Habits.of(bot.profile.archetype(), bot.profile.quirks());
     var context =
         new ReflexContext(
             ground, bot.profile.levers(), bot.loadout(), habits, Optional.of(survey.nav()));
     var step =
         KeepClear.heed(
-            Reflex.tick(bot.reflex, input, context, bot.random),
+            shift.over(bot.reflex, Reflex.tick(bot.reflex, input, context, bot.random)),
             bot.body.pos,
             KeepClear.feared(dangers, bot.uuid),
             ground);
@@ -432,9 +434,7 @@ public final class SimBattle implements BattleBots.Battle {
     FrozenWatch.rescue(step.frozen().orElseThrow(), input.self().pos(), survey.nav().graph())
         .ifPresent(feet -> {
           rescued.add(bot.uuid);
-          bot.body.pos = feet;
-          bot.body.previousPos = feet;
-          bot.stillness = FrozenWatch.State.START;
+          bot.rescue(feet);
         });
   }
 

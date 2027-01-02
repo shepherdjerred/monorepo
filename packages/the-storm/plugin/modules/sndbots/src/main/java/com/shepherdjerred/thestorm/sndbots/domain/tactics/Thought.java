@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.sndbots.domain.tactics;
 
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.RouteResult;
 import com.shepherdjerred.thestorm.sndbots.domain.record.DecisionTrace;
 import com.shepherdjerred.thestorm.sndbots.domain.team.TeamNote;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
@@ -13,5 +15,11 @@ public record Thought(TacticsState state, Decision decision, DecisionTrace trace
   /** The same thought, carried out as {@code led}. */
   public Thought withDecision(Decision led) {
     return led.equals(decision) ? this : new Thought(state, led, trace, note);
+  }
+
+  /** The same thought, had at {@code tick}, with nothing leading to {@code goal}. */
+  public Thought cutOff(Vec3 goal, long tick) {
+    return new Thought(
+        state.cutOff(goal, tick), decision, trace.failing(RouteResult.Problem.DISCONNECTED), note);
   }
 }

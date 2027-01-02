@@ -31,4 +31,12 @@ public interface BlockClassification {
   default boolean slowsMovement(int x, int y, int z) {
     return false;
   }
+
+  /**
+   * Whether the cell at world coordinates holds a block with water in it, such as a stair under
+   * water. False for water itself, and by default.
+   */
+  default boolean waterlogged(int x, int y, int z) {
+    return false;
+  }
 }

@@ -20,6 +20,9 @@ public record TacticsState(
     RewindClock rewind,
     TacticalMemory memory) {
 
+  /** A way that ends this near where a plan goes was for that plan. */
+  private static final double THERE = 3;
+
   public static TacticsState fresh(int lifeEpoch) {
     return new TacticsState(
         Optional.empty(), -1, lifeEpoch, -1, RewindClock.UNSTARTED, TacticalMemory.EMPTY);
@@ -31,17 +34,7 @@ public record TacticsState(
    * do or recovers instead of taking the same plan again.
    */
   public TacticsState abandon(long tick) {
-    var goal =
-        plan.flatMap(current ->
-            switch (current.current()) {
-              case PlanStep.Route route -> Optional.of(route.goal());
-              case PlanStep.Hold hold -> Optional.of(hold.pos());
-              case PlanStep.Cover cover -> Optional.of(cover.pos());
-              case PlanStep.Heal heal -> Optional.of(heal.cover());
-              case PlanStep.Flee flee -> Optional.of(flee.goal());
-              case PlanStep.Pickup pickup -> Optional.of(pickup.cell());
-              default -> Optional.<Vec3>empty();
-            });
+    var goal = goal();
     return new TacticsState(
         Optional.empty(),
         lastThinkTick,
@@ -49,6 +42,35 @@ public record TacticsState(
         bornTick,
         rewind,
         goal.map(point -> memory.blocked(point, tick)).orElse(memory));
+  }
+
+  /**
+   * After it was found that nothing leads to {@code goal}: that is kept out of reach as long, and
+   * the plan dropped if it goes there. One to fight somebody there is kept, as that needs no way.
+   */
+  public TacticsState cutOff(Vec3 goal, long tick) {
+    var planned = goal().filter(point -> point.distance(goal) <= THERE);
+    return new TacticsState(
+        planned.isPresent() ? Optional.empty() : plan,
+        lastThinkTick,
+        lifeEpoch,
+        bornTick,
+        rewind,
+        memory.blocked(planned.orElse(goal), tick));
+  }
+
+  /** Where the plan goes now. */
+  private Optional<Vec3> goal() {
+    return plan.flatMap(current ->
+        switch (current.current()) {
+          case PlanStep.Route route -> Optional.of(route.goal());
+          case PlanStep.Hold hold -> Optional.of(hold.pos());
+          case PlanStep.Cover cover -> Optional.of(cover.pos());
+          case PlanStep.Heal heal -> Optional.of(heal.cover());
+          case PlanStep.Flee flee -> Optional.of(flee.goal());
+          case PlanStep.Pickup pickup -> Optional.of(pickup.cell());
+          default -> Optional.<Vec3>empty();
+        });
   }
 
   /**

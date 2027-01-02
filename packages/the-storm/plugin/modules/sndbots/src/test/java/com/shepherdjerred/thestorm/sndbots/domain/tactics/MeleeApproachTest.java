@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Boxes;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavArtifact;
 import com.shepherdjerred.thestorm.sndbots.domain.map.SyntheticMap;
 import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
@@ -45,12 +46,6 @@ final class MeleeApproachTest {
     return MeleeApproach.needsRoute(context, combatant(1, RED, from), to);
   }
 
-  private void fill(BlockPos low, BlockPos high, Block block) {
-    for (var x = low.x(); x <= high.x(); x++)
-      for (var y = low.y(); y <= high.y(); y++)
-        for (var z = low.z(); z <= high.z(); z++) ground.set(new BlockPos(x, y, z), block);
-  }
-
   private TacticsContext now() {
     return baked.over(ground.publish());
   }
@@ -63,14 +58,14 @@ final class MeleeApproachTest {
 
   @Test
   void aCraterBetweenThemIsWalkedRound() {
-    fill(new BlockPos(8, 0, 4), new BlockPos(9, 0, 6), Block.AIR);
+    Boxes.fill(ground, new BlockPos(8, 0, 4), new BlockPos(9, 0, 6), Block.AIR);
     assertThat(needsRoute(now(), HERE, THERE)).isTrue();
     assertThat(needsRoute(baked, HERE, THERE)).as("on the baked map").isFalse();
   }
 
   @Test
   void aNewWallBetweenThemIsWalkedRound() {
-    fill(new BlockPos(9, 1, 3), new BlockPos(9, 2, 8), Block.SOLID);
+    Boxes.fill(ground, new BlockPos(9, 1, 3), new BlockPos(9, 2, 8), Block.SOLID);
     assertThat(needsRoute(now(), HERE, THERE)).isTrue();
   }
 
@@ -79,14 +74,14 @@ final class MeleeApproachTest {
     var from = new Vec3(15.5, 1, 20.5);
     var to = new Vec3(17.5, 1, 20.5);
     assertThat(needsRoute(now(), from, to)).isTrue();
-    fill(new BlockPos(16, 1, 19), new BlockPos(16, 3, 21), Block.AIR);
+    Boxes.fill(ground, new BlockPos(16, 1, 19), new BlockPos(16, 3, 21), Block.AIR);
     assertThat(needsRoute(now(), from, to)).isFalse();
     assertThat(needsRoute(baked, from, to)).as("on the baked map").isTrue();
   }
 
   @Test
   void rubbleTheMapKnowsNothingOfIsGroundToFightOn() {
-    fill(new BlockPos(3, 1, 4), new BlockPos(14, 1, 6), Block.SOLID);
+    Boxes.fill(ground, new BlockPos(3, 1, 4), new BlockPos(14, 1, 6), Block.SOLID);
     var up = new Vec3(0, 1, 0);
     assertThat(needsRoute(now(), HERE.plus(up), THERE.plus(up))).isFalse();
     assertThat(needsRoute(baked, HERE.plus(up), THERE.plus(up))).as("on the baked map").isTrue();

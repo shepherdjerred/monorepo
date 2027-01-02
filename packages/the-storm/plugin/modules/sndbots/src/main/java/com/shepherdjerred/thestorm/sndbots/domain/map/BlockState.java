@@ -64,6 +64,11 @@ public record BlockState(String id, Map<String, String> properties) {
     return value;
   }
 
+  /** Whether it is a block with water in it, such as a stair under water. */
+  public boolean waterlogged() {
+    return "true".equals(properties.get("waterlogged"));
+  }
+
   public boolean idEndsWith(String suffix) {
     return id.endsWith(suffix);
   }

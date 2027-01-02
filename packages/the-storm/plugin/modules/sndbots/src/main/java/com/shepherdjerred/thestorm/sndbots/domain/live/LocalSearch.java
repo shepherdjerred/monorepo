@@ -28,6 +28,7 @@ public final class LocalSearch implements ShortRange {
   private int expanded;
   private float gone;
   private int harm;
+  private BlockPos here = new BlockPos(0, 0, 0);
   private boolean leftWindow;
   private @Nullable BlockPos unseen;
 
@@ -143,6 +144,7 @@ public final class LocalSearch implements ShortRange {
     var x = space.window.x(cell);
     var y = space.window.y(cell);
     var z = space.window.z(cell);
+    here = new BlockPos(x, y, z);
     space.changes.layAll(records.changes[record]);
     gone = records.gone[record];
     harm = records.damage[record];
@@ -191,7 +193,8 @@ public final class LocalSearch implements ShortRange {
     var y = moves.y(move);
     var z = moves.z(move);
     var damage = records.damage[record] + moves.damage(move);
-    if (damage > request.abilities().injury().most() || unheld(record, moves, move)) return false;
+    if (damage > request.abilities().injury().most()) return false;
+    if (Ladders.unheld(space.footing, here, moves, move)) return false;
     var index = space.window.index(x, y, z);
     if (index < 0) {
       leftWindow = true;
@@ -215,25 +218,8 @@ public final class LocalSearch implements ShortRange {
 
   private float tolled(float ticks, Moves moves, int move) {
     return costs.entering(moves.x(move), moves.y(move), moves.z(move), ticks)
+        + request.tolls().over(here, moves.x(move), moves.z(move))
         + moves.damage(move) * request.abilities().injury().ticksPerHealth();
-  }
-
-  /**
-   * Whether a step is a level diagonal between two ladders past a corner that holds nothing up: the
-   * map has such steps, and a body that tries one falls, so no planner uses them.
-   */
-  private boolean unheld(int record, Moves moves, int move) {
-    if (moves.hop(move) != Hop.WALK) return false;
-    var from = records.cell[record];
-    var x = space.window.x(from);
-    var y = space.window.y(from);
-    var z = space.window.z(from);
-    var toX = moves.x(move);
-    var toZ = moves.z(move);
-    if (toX == x || toZ == z || moves.y(move) != y) return false;
-    return space.footing.climbs(x, y, z)
-        && space.footing.climbs(toX, y, toZ)
-        && !(space.footing.node(toX, y, z) && space.footing.node(x, y, toZ));
   }
 
   /** What steps cost this body by its pace and its tolls. */

@@ -1215,7 +1215,7 @@ public final class ThinkLoop {
                 situation,
                 doctrine.plans(mind.tacticsContext).withWorkspace(workspace),
                 randomFor(cycle.current(), id, cycle.tick() + 2));
-        return new Proposal(mind, thought.withDecision(doctrine.ways().lead(thought, situation)));
+        return new Proposal(mind, doctrine.ways().lead(thought, situation));
       } finally {
         measurement.close();
       }

@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockShape;
 import com.shepherdjerred.thestorm.sndbots.domain.map.TestBlocks;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Hop;
 import java.util.HashSet;
 import java.util.List;
 import java.util.SplittableRandom;
@@ -162,6 +163,43 @@ final class SearchTest {
                 .with(new Tolls(fuse, Tolls.NONE.whim(), Tolls.NONE.trail())));
     assertThat(path.complete()).isTrue();
     assertThat(path.steps()).allMatch(step -> fuse.ticks(step.cell().x(), 0, step.cell().z()) == 0);
+  }
+
+  /** A passage one block wide with a trench across it from x = 20, bridged as far as it says. */
+  private static TestBlocks trench(int width, int bridged) {
+    return TestBlocks.ground(64, 16, 8)
+        .fill(new BlockPos(4, 3, 32), new BlockPos(59, 7, 32), BlockShape.PASSABLE)
+        .fill(new BlockPos(20, 0, 32), new BlockPos(19 + width, 2, 32), BlockShape.PASSABLE)
+        .fill(new BlockPos(20, 2, 32), new BlockPos(19 + bridged, 2, 32), BlockShape.FULL);
+  }
+
+  private static LivePath across(TestBlocks world, Tolls.Ground toll) {
+    return find(
+        world,
+        SearchRequest.of(new Vec3(12.5, 3, 32.5), Goal.at(new BlockPos(32, 3, 32)))
+            .with(new Tolls(toll, Tolls.NONE.whim(), Tolls.NONE.trail())));
+  }
+
+  /** It was held up on a block of the bridge, and leapt over that and off the end. */
+  @Test
+  void aBadPlaceOnABridgeIsNotLeaptOver() {
+    for (var bad = 20; bad < 27; bad++) {
+      var held = bad;
+      var path = across(trench(7, 7), (x, y, z) -> x == held && y == 3 && z == 32 ? 60 : 0);
+      assertThat(path.complete()).isTrue();
+      assertThat(path.steps())
+          .as("held up at %d", bad)
+          .noneMatch(step -> step.waypoint().hop() == Hop.LEAP)
+          .extracting(Step::cell)
+          .contains(new BlockPos(bad, 3, 32));
+    }
+  }
+
+  @Test
+  void aBadPlaceIsLeaptOverWhenThereIsNoOtherWay() {
+    var path = across(trench(3, 0), (x, y, z) -> x >= 16 && x <= 24 ? 60 : 0);
+    assertThat(path.complete()).isTrue();
+    assertThat(path.steps()).anyMatch(step -> step.waypoint().hop() == Hop.LEAP);
   }
 
   @Test

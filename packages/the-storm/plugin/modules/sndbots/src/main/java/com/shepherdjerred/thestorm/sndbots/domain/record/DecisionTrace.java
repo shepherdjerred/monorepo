@@ -67,6 +67,24 @@ public record DecisionTrace(
       Optional<RouteResult.Problem> routeFailure,
       Recovery recovery) {}
 
+  /** The same step, for which nothing was found to lead where it was going. */
+  public DecisionTrace failing(RouteResult.Problem problem) {
+    return new DecisionTrace(
+        bot,
+        snapshotTick,
+        features,
+        utilities,
+        choice,
+        temperature,
+        randomDraw,
+        new Movement(
+            movement.pos(),
+            movement.fallDistance(),
+            movement.onGround(),
+            Optional.of(problem),
+            movement.recovery()));
+  }
+
   /** A quantized input, such as {@code health=7} or {@code enemyDistance=12}. */
   public record Feature(String name, int quantized) {
 

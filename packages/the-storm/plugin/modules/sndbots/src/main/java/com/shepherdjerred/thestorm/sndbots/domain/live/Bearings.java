@@ -59,11 +59,6 @@ final class Bearings {
     return (x, y, z) -> Math.max(lore.ticks(x, y, z), share * guide.ticks(x, y, z));
   }
 
-  /** Whether everywhere there is to go has been looked at, and the errand's end is not there. */
-  boolean atALoss() {
-    return atALoss;
-  }
-
   private Aim aim(Errand errand, Pilot.Scene scene) {
     var feet = scene.self().pos();
     detour = detour.filter(now -> !now.over(errand.end(), feet));
@@ -91,10 +86,15 @@ final class Bearings {
     return lastResort() && detour.filter(Detour::baffled).isPresent();
   }
 
+  /** Whether nothing that was asked for leads on towards the errand's end. */
+  boolean atALoss() {
+    return atALoss;
+  }
+
   /** Takes in what came of asking for {@link #request}. */
   Verdict learn(LivePath found, Errand errand, Pilot.Scene scene) {
     lore.learn(found.effort().lessons(), scene.tick());
-    atALoss = target == Target.END && !found.complete() && found.effort().shutIn();
+    atALoss = target == Target.PLACE || !found.complete();
     return switch (target) {
       case PLACE -> returned(found, scene);
       case END -> ended(found, errand, scene);

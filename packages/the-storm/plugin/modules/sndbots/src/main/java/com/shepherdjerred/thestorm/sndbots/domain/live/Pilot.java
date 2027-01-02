@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Waypoint;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Takes one automaton where it is sent over the blocks as they are now. It keeps its path from one
@@ -34,6 +35,12 @@ public final class Pilot {
 
   private static final long BOGGED_TICKS = 30;
 
+  /** How many times longer than it should digging may take. */
+  private static final int SLOWLY = 2;
+
+  /** An errand that has moved further than this is worth digging another way for. */
+  private static final double ELSEWHERE = 24;
+
   private static final int DEEP = 5;
   private static final float WHIM = 0.1f;
   private static final float TRAIL = 0.05f;
@@ -53,6 +60,32 @@ public final class Pilot {
 
     LivePath find(BlockView blocks, SearchRequest request);
 
+    /**
+     * Everywhere that can be walked to, or up to the goal. Empty if there is no time for all of it
+     * now: whoever asks again soon is told in the end.
+     */
+    default Optional<Reach> reach(Scene scene, SearchRequest request) {
+      return Optional.of(new Flood(scene.blocks()).from(scene.blocks(), request));
+    }
+
+    /**
+     * Everywhere that can be walked to, if that is known already and is not the goal. It may hold
+     * some that no longer can be, but leaves out none that can.
+     */
+    default Optional<Reach> cutOff(Scene scene, SearchRequest request) {
+      return Optional.empty();
+    }
+
+    /** Whether a friend is making a way that would serve {@code claim}. */
+    default boolean taken(Claim claim, long tick) {
+      return false;
+    }
+
+    /** Takes {@code claim} until {@code until}; false if a friend has been before it. */
+    default boolean claim(Claim claim, long tick, long until) {
+      return true;
+    }
+
     Recheck recheck(BlockView blocks, ShortRange.Ahead ahead);
 
     /**
@@ -70,26 +103,43 @@ public final class Pilot {
    * @param self its body
    * @param tick now
    * @param blocks the ground now
-   * @param fighting whether it may be standing where it is to fight
+   * @param hands what it may be doing there
    */
-  public record Scene(CombatantView self, long tick, BlockView blocks, boolean fighting) {}
+  public record Scene(CombatantView self, long tick, BlockView blocks, Hands hands) {
+
+    /** The same for one that can neither dig nor build. */
+    public Scene(CombatantView self, long tick, BlockView blocks, boolean fighting) {
+      this(self, tick, blocks, new Hands(fighting, Optional::empty));
+    }
+  }
+
+  /**
+   * What an automaton does with its hands.
+   *
+   * @param fighting whether it may be standing where it is to fight
+   * @param work what it can dig and build
+   */
+  public record Hands(boolean fighting, Supplier<Optional<BlockWork>> work) {}
 
   private final long id;
   private final Chartroom charts;
   private final Mires mires = new Mires();
   private final Bearings bearings;
+  private final Breakout breakout;
   private Optional<Course> course = Optional.empty();
   private Vec3 anchor = Vec3.ZERO;
   private long anchored = -1;
   private long tried = Long.MIN_VALUE / 2;
   private boolean bogged;
   private boolean hopeless;
-  private Optional<Loss> loss = Optional.empty();
+  private boolean opened;
+  private Optional<Labour> cleared = Optional.empty();
 
   public Pilot(long id, Chartroom charts) {
     this.id = id;
     this.charts = charts;
     bearings = new Bearings(charts);
+    breakout = new Breakout(charts);
   }
 
   /** Forgets the path: the automaton is not being sent anywhere. */
@@ -97,6 +147,7 @@ public final class Pilot {
     hopeless = false;
     course = Optional.empty();
     bearings.rest();
+    breakout.rest();
     anchored = -1;
   }
 
@@ -105,18 +156,37 @@ public final class Pilot {
    * empty when no way was found. One that can get no nearer is there already.
    */
   public Optional<List<Waypoint>> lead(Errand errand, Scene scene) {
-    course = course.map(now -> now.behind(scene.self()));
+    var digging = digging();
+    course = course.map(now -> now.behind(scene.self(), scene.blocks()));
+    opened |= digging && !digging();
     watch(scene);
     if (due(errand, scene)) plan(errand, scene);
+    else if (breakout.pending(scene.tick()) && !flying(scene)) dig(errand, scene);
     return course.map(Course::waypoints);
   }
 
   /**
-   * Whether {@code errand} is known to be out of reach on foot: everywhere the body can get to has
+   * Whether it is known that {@code errand} cannot be walked to: everywhere the body can get to has
    * been looked at, and it is not there. A search that stopped short is not enough.
    */
   public boolean atALoss(Errand errand, Scene scene) {
-    return loss.filter(known -> known.holds(errand.end(), scene)).isPresent();
+    return breakout.atALoss(toTheEnd(errand, scene), scene);
+  }
+
+  private boolean digging() {
+    return course.filter(Course::labours).isPresent();
+  }
+
+  /** The way it is on, if it has to dig or build for it, in its life number {@code life}. */
+  public Optional<Toil> toil(int life) {
+    return course
+        .filter(Course::labours)
+        .map(now -> new Toil(life, now.from().cell(), now.steps(), cleared));
+  }
+
+  /** The steps it is about to make. */
+  public List<Step> ahead() {
+    return course.map(Course::steps).orElseGet(List::of).stream().limit(STEPS_CHECKED).toList();
   }
 
   /** Notices a body getting nowhere, and holds it against the step it is at. */
@@ -124,15 +194,18 @@ public final class Pilot {
     var at = scene.self().pos();
     bogged = false;
     var still = anchored >= 0 && at.distance(anchor) <= PROGRESS;
-    if (!still || scene.fighting() || course.filter(now -> !now.steps().isEmpty()).isEmpty()) {
+    if (!still
+        || scene.hands().fighting()
+        || course.filter(now -> !now.steps().isEmpty()).isEmpty()) {
       anchor = at;
       anchored = scene.tick();
       return;
     }
-    if (scene.tick() - anchored < BOGGED_TICKS) return;
+    var next = course.orElseThrow().steps().getFirst();
+    if (scene.tick() - anchored < BOGGED_TICKS + (long) SLOWLY * next.labourTicks()) return;
     bogged = true;
     anchored = scene.tick();
-    mires.add(course.orElseThrow().steps().getFirst().cell(), scene.tick());
+    mires.add(next.cell(), scene.tick());
   }
 
   private boolean due(Errand errand, Scene scene) {
@@ -142,7 +215,8 @@ public final class Pilot {
     if (since < HASTE_TICKS) return false;
     if (bogged) return true;
     if (flying(scene)) return false;
-    if (bearings.due(scene)) return true;
+    // Each block broken or put down may have been the last it needed.
+    if (opened || now.labours() || bearings.due(scene)) return true;
     if (now.astray(scene.self()) || broken(now, scene)) return true;
     var moved = now.errand().distance(errand.end()) > SAME_ERRAND;
     if (moved && scene.self().pos().distance(errand.end()) <= CLOSE) return true;
@@ -156,17 +230,25 @@ public final class Pilot {
     return !scene.self().onGround() && !shape.swim() && !shape.climbable();
   }
 
+  /** Whether the next steps can no longer be made. */
   private boolean broken(Course now, Scene scene) {
+    if (now.labours()) return blocked(now, scene, now.log().abilities().with(scene.hands().work()));
     var next = now.steps().subList(0, Math.min(STEPS_CHECKED, now.steps().size()));
     if (next.isEmpty()) return false;
     var box = Stretch.around(now.from().cell(), next);
     if (!scene.blocks().changedSince(now.log().revision(), box.low(), box.high())) return false;
-    var ahead = new ShortRange.Ahead(now.from().cell(), next, STEPS_CHECKED, now.log().abilities());
+    return blocked(now, scene, now.log().abilities());
+  }
+
+  private boolean blocked(Course now, Scene scene, Abilities abilities) {
+    var ahead = new ShortRange.Ahead(now.from().cell(), now.steps(), STEPS_CHECKED, abilities);
     return charts.recheck(scene.blocks(), ahead).verdict() == Recheck.Verdict.BLOCKED;
   }
 
   private void plan(Errand errand, Scene scene) {
     tried = scene.tick();
+    if (digsOn(errand, scene)) return;
+    opened = false;
     var before = course;
     var trail = before.map(Course::steps).orElseGet(List::of);
     var verdict = Bearings.Verdict.AGAIN;
@@ -177,14 +259,58 @@ public final class Pilot {
       var whole = verdict == Bearings.Verdict.WHOLE;
       course = hopeless ? Optional.empty() : Optional.of(course(answer, whole, errand, scene));
     }
-    loss =
-        Optional.of(new Loss(errand.end(), scene.tick(), scene.blocks().revision()))
-            .filter(now -> bearings.atALoss() && !falls(errand, scene));
     if (before.isPresent() && course.isPresent() && !bogged) {
       var old = before.orElseThrow();
       var keep = old.outweighs(course.orElseThrow());
       if (keep && !old.astray(scene.self()) && !broken(old, scene)) course = before;
     }
+    if (bearings.atALoss()) dig(errand, scene);
+  }
+
+  /**
+   * Whether to go on digging: that is still the way, and nothing has opened one on foot. Each block
+   * broken or put down may have.
+   */
+  private boolean digsOn(Errand errand, Scene scene) {
+    if (bogged || !digging()) return false;
+    var now = course.orElseThrow();
+    if (now.errand().distance(errand.end()) > ELSEWHERE) return false;
+    if (now.astray(scene.self()) || broken(now, scene)) return false;
+    var onFoot = breakout.onFoot(toTheEnd(errand, scene), scene);
+    if (onFoot == Breakout.OnFoot.YES || !breakout.keepsTurn(scene.tick())) return false;
+    if (onFoot == Breakout.OnFoot.NO) clear(scene);
+    return true;
+  }
+
+  /** Lets the body work on the next block, as it cannot do without. */
+  private void clear(Scene scene) {
+    cleared = toil(0).flatMap(toil -> toil.next(scene.blocks()).labour());
+  }
+
+  /**
+   * What to ask to find out whether the end can be walked to, by falls it can afford if need be.
+   */
+  private SearchRequest toTheEnd(Errand errand, Scene scene) {
+    var able = abilities(scene.self());
+    var harm = new Abilities.Injury(spare(scene.self()), TICKS_PER_HEALTH);
+    return SearchRequest.of(scene.self().pos(), Aim.end(errand, scene.blocks()).goal())
+        .with(new Abilities(able.pace(), harm, able.work()))
+        .with(new Tolls(mires.tolls(scene.tick()), Tolls.NONE.whim(), Tolls.NONE.trail()));
+  }
+
+  /** Takes up a way that has to be dug or built, if that is the only kind there is. */
+  private void dig(Errand errand, Scene scene) {
+    var aim = Aim.end(errand, scene.blocks());
+    breakout
+        .way(aim, toTheEnd(errand, scene), scene)
+        .ifPresent(way -> {
+          course = Optional.of(course(way, false, errand, scene));
+          clear(scene);
+        });
+    if (!breakout.opens()) return;
+    // It was waiting for this, perhaps far from where a friend has come through.
+    bearings.rest();
+    opened = true;
   }
 
   /**
@@ -211,9 +337,6 @@ public final class Pilot {
             new Tolls(
                 mires.tolls(scene.tick()), new Tolls.Whim(id, WHIM), Tolls.Trail.of(trail, TRAIL)));
   }
-
-  /** A way, and what it takes the body to be able to do. */
-  private record Answer(LivePath path, Abilities abilities) {}
 
   /**
    * The way on. What is too large for one search to see all of takes a large one to tell that there
@@ -244,7 +367,7 @@ public final class Pilot {
    * stays and fights from there.
    */
   private Optional<Answer> hurt(SearchRequest request, Scene scene) {
-    var spare = Math.min(MOST_INJURY, (int) scene.self().effectiveHealth() - HEALTH_KEPT);
+    var spare = spare(scene.self());
     if (spare < 1) return Optional.empty();
     var able = request.abilities();
     var harm = new Abilities.Injury(spare, TICKS_PER_HEALTH);
@@ -253,14 +376,9 @@ public final class Pilot {
         .filter(way -> way.path().outcome() != LivePath.Outcome.NONE);
   }
 
-  /**
-   * Whether a body that can get nearer unhurt, and so was not asked to, could fall its way there.
-   */
-  private boolean falls(Errand errand, Scene scene) {
-    if (course.filter(now -> !now.steps().isEmpty()).isEmpty()) return false;
-    var goal = Aim.end(errand, scene.blocks()).goal();
-    var request = SearchRequest.of(scene.self().pos(), goal).with(abilities(scene.self()));
-    return hurt(request, scene).filter(way -> way.path().complete()).isPresent();
+  /** How much health a fall may cost it. */
+  private static int spare(CombatantView self) {
+    return Math.clamp((int) self.effectiveHealth() - HEALTH_KEPT, 0, MOST_INJURY);
   }
 
   /** On foot and unhurt. */

@@ -124,11 +124,15 @@ final class BattleRuntime implements BattleBots.Battle {
                 player -> Optional.empty(), context.time(), Grounding.FOOTPRINT));
     var id = new UUID(context.random().nextLong(), context.random().nextLong());
     session = new MatchSession(id, MatchSession.seedOf(id), survey.nav(), ids, capture);
+    var pilots = new Pilots(this::ground, survey.nav().graph(), this::work);
     driver =
         new BattleDriver(
             new BattleDriver.Parts(
                 new BattleDriver.Minds(
-                    loop, new DecisionGate(config.think().maxDecisionAgeTicks()), this::ground),
+                    loop,
+                    new DecisionGate(config.think().maxDecisionAgeTicks()),
+                    pilots,
+                    this::ground),
                 new BattleDriver.Limbs(
                     parts.bodies(),
                     new BodyDriver(
@@ -151,10 +155,7 @@ final class BattleRuntime implements BattleBots.Battle {
     loop.beginMatch(
         session.seed(),
         survey.nav(),
-        new Doctrine(
-            Optional.of(dealer),
-            new Pilots(this::ground, survey.nav().graph()),
-            Optional.of(this::ground)));
+        new Doctrine(Optional.of(dealer), pilots, Optional.of(this::ground)));
     clock = context.scheduler().repeatOnMainThread(TICK, TICK, this::tick);
     // Last, so that its listener cannot be left behind by something else that fails to start.
     feed =

@@ -1,8 +1,10 @@
 package com.shepherdjerred.thestorm.sndbots.domain.live;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Waypoint;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * One step of a path.
@@ -20,5 +22,10 @@ public record Step(BlockPos cell, Waypoint waypoint, double ticks, List<Labour> 
   /** How much of {@link #ticks} is breaking and placing. */
   public int labourTicks() {
     return labour.stream().mapToInt(Labour::ticks).sum();
+  }
+
+  /** The first of its labour still to be done. */
+  Optional<Labour> next(BlockView blocks) {
+    return labour.stream().filter(work -> !work.done(blocks)).findFirst();
   }
 }

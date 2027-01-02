@@ -135,6 +135,7 @@ final class SimPhysics {
 
   private void land(SimBody body, long tick) {
     if (body.fallDistance > 0 && !water(body.pos)) {
+      body.fallDistance = ground.fell(body.fallDistance);
       var damage = FallRisk.damage(new Waypoint(body.pos, Hop.DROP), body.view(tick), tick);
       if (damage > 0) body.hurt(damage, tick, SimBody.Cause.FALL);
     }
