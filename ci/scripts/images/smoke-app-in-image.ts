@@ -302,7 +302,7 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   agents: {
-    command: "hc --version && /usr/local/bin/agents --smoke",
+    command: "/usr/local/bin/agents-smoke",
     env: {},
   },
   "storm-account": {
