@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.sndbots.sim.Sighting;
 import com.shepherdjerred.thestorm.war.domain.Gear;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -115,8 +116,17 @@ final class TrialTest {
     var mining = hand.body.seconds();
     hand.walkTo(hand.start.x() + 3);
     assertThat(hand.body.seconds()).isLessThan(mining + 5);
+  }
+
+  @Test
+  @Tag("simulation")
+  void theTimeToMineOutOfAStoneCellIsWhatItTakesByHand() {
+    var hand = new Hand(Trial.WALLED);
+    var wall = BlockPos.of(Site.at(hand.start)).offset(2, 0, 0);
+    hand.breakAt(wall);
+    hand.breakAt(wall.up());
     var run = new TrialRun(GROUND, Trial.WALLED, 1).run();
-    assertThat(run.quarrying()).isEqualTo(mining);
+    assertThat(run.quarrying()).isEqualTo(hand.body.seconds());
   }
 
   @Test
@@ -148,6 +158,7 @@ final class TrialTest {
   }
 
   @Test
+  @Tag("simulation")
   void aWalkIsMeasuredAgainstTheBestWay() {
     var result = new TrialRun(GROUND, Trial.WALK, 1).run();
     assertThat(result.trips()).hasSize(1);
