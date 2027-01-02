@@ -94,20 +94,22 @@ describe("staff pages", () => {
     expect(router.state.location.searchStr).toBe("?town=Example+Town");
   });
 
-  test("groups written with spaces in the address stay ticked", async () => {
-    await openSite("/staff/query?activityGroups=regular,%20active", {
-      answers: {
-        ...STAFF_ANSWERS,
-        "/api/staff/query?activityGroups=regular%2C+active":
-          STAFF_ANSWERS["/api/staff/query"],
-        "/api/staff/query?activityGroups=regular,%20active":
-          STAFF_ANSWERS["/api/staff/query"],
+  test("the address's filters are trimmed before they are shown and asked", async () => {
+    await openSite(
+      "/staff/query?activityGroups=regular,%20active&countryCode=%20us%20",
+      {
+        answers: {
+          ...STAFF_ANSWERS,
+          "/api/staff/query?countryCode=US&activityGroups=regular%2Cactive":
+            STAFF_ANSWERS["/api/staff/query"],
+        },
       },
-    });
+    );
     for (const name of ["Regular", "Active"])
       await expect
         .element(page.getByRole("checkbox", { name, exact: true }))
         .toBeChecked();
+    await expect.element(heading(2, "Matched players")).toBeVisible();
   });
 
   test("only staff see joins by address", async () => {
