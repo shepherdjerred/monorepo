@@ -153,15 +153,16 @@ public final class VanillaPlayerDataReader implements VanillaPlayerData {
   }
 
   /** {@code null} for a file removed since the directory was listed, as a player reset does. */
-  private static @Nullable FileVersion version(Path file) {
+  private @Nullable FileVersion version(Path file) {
     try {
       var attributes = Files.readAttributes(file, BasicFileAttributes.class);
       return new FileVersion(attributes.lastModifiedTime(), attributes.size());
     } catch (NoSuchFileException gone) {
-      return null;
+      logger.debug("Vanilla stats file {} was removed before it was read", file, gone);
     } catch (IOException e) {
       throw new UncheckedIOException("Could not read vanilla stats file " + file, e);
     }
+    return null;
   }
 
   private Set<UUID> scanStatsUuids() {

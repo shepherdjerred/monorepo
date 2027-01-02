@@ -82,14 +82,36 @@ export const UNDECLARED_READERS: readonly {
     // Stats commits what the server says about tracks and tests the copy
     // against these files. A workspace edge would put the game server in its
     // image.
+    input: "packages/the-storm/server/owned/plugins/TheStorm/tracks.yml",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
+    input: "packages/the-storm/server/owned/plugins/TheStorm/stargates.yml",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
     input:
-      "packages/the-storm/{server/owned/plugins/TheStorm/{tracks,stargates}.yml,plugin/modules/tracks/src/main/resources/copy/tracks.yml}",
+      "packages/the-storm/plugin/modules/tracks/src/main/resources/copy/tracks.yml",
     readers: ["@shepherdjerred/storm-stats"],
   },
   {
     // The same for the skills and everything each one unlocks.
     input:
-      "packages/the-storm/plugin/modules/skills/src/main/{resources/copy/skills.yml,java/com/shepherdjerred/thestorm/skills/domain/{Skill,SkillTier,PerkKind,AbilityRules,*Perks}.java}",
+      "packages/the-storm/plugin/modules/skills/src/main/resources/copy/skills.yml",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
+    input:
+      "packages/the-storm/plugin/modules/skills/src/main/java/com/shepherdjerred/thestorm/skills/domain/{Skill,SkillTier,PerkKind,AbilityRules,*Perks}.java",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
+    // The same for the spells and collections the Adventure page names.
+    input: "packages/the-storm/server/owned/plugins/TheStorm/spells.yml",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
+    input: "packages/the-storm/server/owned/plugins/TheStorm/collections.yml",
     readers: ["@shepherdjerred/storm-stats"],
   },
   {

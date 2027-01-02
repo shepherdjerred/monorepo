@@ -175,6 +175,19 @@ describe("the Adventure page", () => {
     await expectNoSidewaysScroll();
   });
 
+  test.each(["spells", "mobs"])(
+    "the %s columns fit the narrowest phone",
+    async (id) => {
+      await page.viewport(300, 700);
+      await openSite(`/adventure#${id}`, { answers: { ...ANSWERS } });
+      await expect
+        .element(page.getByRole("heading", { level: 2 }).first())
+        .toBeVisible();
+      for (const grid of document.querySelectorAll(".adventureColumns"))
+        expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth);
+    },
+  );
+
   test("a phone keeps the column quests are sorted by", async () => {
     await page.viewport(390, 844);
     await openSite("/adventure#quests", { answers: { ...ANSWERS } });

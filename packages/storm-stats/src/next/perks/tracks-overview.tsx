@@ -119,8 +119,7 @@ function Spend({ spend }: { readonly spend: PerkTracksResponse["spend"] }) {
       />
       <p className="stormMuted">
         {recent.toLocaleString("en-US")} in 14 days.{" "}
-        {spend.total.toLocaleString("en-US")} in{" "}
-        {spend.days.at(-1)?.day.slice(0, 4)}.
+        {spend.total.toLocaleString("en-US")} since 2026.
       </p>
     </DataPanel>
   );

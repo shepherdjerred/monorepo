@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { afterEach, expect, test } from "vitest";
 import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
+import { HighlightSchema } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
 import {
   NOW,
   addArenaRun,
@@ -30,6 +31,19 @@ function emptyDb(fill?: (db: Database) => void): Database {
     return db;
   });
 }
+
+test("a highlight can't link off the site", () => {
+  const href = HighlightSchema.shape.href;
+  expect(href.safeParse("/events").success).toBe(true);
+  for (const away of [
+    "//example.com/a",
+    String.raw`/\example.com`,
+    "/\t/example.com",
+    "/\n/example.com",
+    "https://x.test",
+  ])
+    expect(href.safeParse(away).success).toBe(false);
+});
 
 test("an empty server has nothing to say", () => {
   const db = emptyDb();

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PlayerUuidSchema } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { AdvancementTabSchema } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 
 // What the Adventure page reads, one answer per part of the page.
@@ -16,7 +17,7 @@ export const ADVENTURE_API = {
 const count = z.number().int().nonnegative();
 
 export const AdventurePlayerSchema = z.object({
-  uuid: z.string(),
+  uuid: PlayerUuidSchema,
   name: z.string(),
   skinHash: z.string().nullable(),
 });
@@ -24,7 +25,7 @@ export type AdventurePlayer = z.infer<typeof AdventurePlayerSchema>;
 
 const player = AdventurePlayerSchema;
 /** A Pacific day, as `2026-12-24`. */
-const day = z.string();
+const day = z.iso.date();
 
 export const FirstSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -74,7 +75,7 @@ export const RecordsResponseSchema = z.object({
 
 export const UnlockSchema = z.object({
   id: z.string(),
-  at: z.string(),
+  at: z.iso.datetime(),
   player,
   tab: AdvancementTabSchema,
   title: z.string(),

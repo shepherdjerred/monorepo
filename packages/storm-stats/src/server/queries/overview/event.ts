@@ -18,9 +18,10 @@ export function loadOverviewEvent(
     .filter(({ firstDay }) => firstDay > today)
     .toSorted((a, b) => a.firstDay.localeCompare(b.firstDay))[0];
   return {
-    // A snapshot the server stopped sending must not keep an event running.
+    // The game still sends an ended event during its grace period, and a
+    // snapshot it stopped sending must not keep one running.
     events: (snapshot?.activeEvents ?? [])
-      .filter((event) => event.inGracePeriod || event.lastDay >= today)
+      .filter((event) => event.lastDay >= today)
       .map((event) => ({
         id: event.id,
         title: event.title,

@@ -106,7 +106,8 @@ beforeAll(() => {
       captured_at: person.started,
       crystals: index === 3 ? 9999 : 100,
       town_name: "Sampleton",
-      skills_json: JSON.stringify({ swords: 10 }),
+      // Bex is a level ahead of the others on less experience than Cyd.
+      skills_json: JSON.stringify({ swords: person.uuid === bex ? 11 : 10 }),
     });
     insert("player_progression", {
       player_uuid: person.uuid,
@@ -145,6 +146,21 @@ beforeAll(() => {
     weapon: "iron_sword",
     world: "world",
   });
+  // Ada kills Bex twice and Bex answers once.
+  for (const [event, killer, victim] of [
+    ["rematch", ada, bex],
+    ["answer", bex, ada],
+  ] as const) {
+    insert("combat_events", {
+      event_id: event,
+      occurred_at: "2026-12-04T21:00:00.000Z",
+      combat_kind: "pvp",
+      killer_uuid: killer,
+      victim_uuid: victim,
+      weapon: "iron_sword",
+      world: "world",
+    });
+  }
   insert("combat_events", {
     event_id: "mob",
     occurred_at: "2026-12-04T20:00:00.000Z",
@@ -195,7 +211,7 @@ describe("leaderboards", () => {
   });
 
   test("a skill ranks by level and then experience", async () => {
-    expect(await names("skills?skill=swords")).toEqual(["Cyd", "Ada", "Bex"]);
+    expect(await names("skills?skill=swords")).toEqual(["Bex", "Cyd", "Ada"]);
     expect(await names("skills?skill=mining")).toEqual([]);
     expect(await names("skills")).toEqual([]);
   });
@@ -210,9 +226,10 @@ describe("leaderboards", () => {
     expect(await board("kills")).toMatchObject([
       {
         name: "Ada",
-        value: 1,
-        details: { deaths: 0, kdr: 1, weapon: "iron_sword" },
+        value: 2,
+        details: { deaths: 1, kdr: 2, weapon: "iron_sword" },
       },
+      { name: "Bex", value: 1, details: { deaths: 2, kdr: 0.5 } },
     ]);
   });
 

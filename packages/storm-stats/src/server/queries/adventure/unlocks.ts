@@ -16,6 +16,7 @@ type Totals = {
   uuid: string;
   name: string;
   total: number;
+  storm: number;
   groups: string;
 };
 
@@ -36,6 +37,7 @@ export function queryUnlocks(db: Database): UnlocksResponse {
       .query<Totals, []>(
         `SELECT p.uuid, p.name,
                 g.advancements_storm_count + g.advancements_vanilla_count AS total,
+                g.advancements_storm_count AS storm,
                 g.advancements_by_tab_json AS groups
          FROM player_progression AS g
          JOIN players AS p ON p.uuid = g.player_uuid`,
@@ -43,7 +45,13 @@ export function queryUnlocks(db: Database): UnlocksResponse {
       .all(),
   ).filter(({ total }) => total > 0);
   const byTab = totals.map((row) => parseNumberRecordJson(row.groups));
-  const [best] = who.top(totals.toSorted(byCount((row) => row.total)), 1);
+  const ranked = totals.toSorted(
+    byCount(
+      (row) => row.total,
+      (row) => row.storm,
+    ),
+  );
+  const [best] = who.top(ranked, 1);
   const events = db
     .query<Event, []>(
       `SELECT event_id AS id, occurred_at AS at, player_uuid AS uuid,
