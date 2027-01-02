@@ -21,6 +21,7 @@ import com.shepherdjerred.thestorm.skygear.app.SkyMaterials;
 import com.shepherdjerred.thestorm.skygear.app.SkygearStore;
 import com.shepherdjerred.thestorm.skygear.domain.GearConfig;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -99,6 +100,12 @@ public final class SkygearPaper {
     services
         .require(PlayerResetRegistry.class)
         .register("skygear", player -> paper.reset(player, builds, travellers));
+    var command = new SkygearCommand(items, desk);
+    context
+        .lifecycle()
+        .registerEventHandler(
+            LifecycleEvents.COMMANDS,
+            event -> context.commands(event.registrar()).register(command.node()));
     return paper;
   }
 
