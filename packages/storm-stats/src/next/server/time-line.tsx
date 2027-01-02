@@ -68,7 +68,8 @@ export function TimeLine({
   readonly label: string;
   readonly slots: readonly TimeSlot[];
   readonly format?: (value: number) => string;
-  readonly onPin: (at: string) => void;
+  /** Null lets the pinned moment go. */
+  readonly onPin: (at: string | null) => void;
   readonly pinned: string | null;
 }) {
   const [measure, width] = useMeasuredWidth();
@@ -164,12 +165,12 @@ export function TimeLine({
                     // Choosing a moment pins it, so each is a toggle button.
                     role="button"
                     onClick={() => {
-                      onPin(at);
+                      onPin(isPinned(index) ? null : at);
                     }}
                     onKeyDown={(event) => {
                       if (event.key !== "Enter" && event.key !== " ") return;
                       event.preventDefault();
-                      onPin(at);
+                      onPin(isPinned(index) ? null : at);
                     }}
                   />
                 ),
