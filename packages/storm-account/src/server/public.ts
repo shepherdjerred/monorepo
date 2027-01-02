@@ -16,6 +16,7 @@ import { addSubmitOnce } from "./oauth/pages.ts";
 import { addOAuthRoutes } from "./oauth/routes.ts";
 import { addLoginRoutes } from "./login.ts";
 import type { Forum } from "./trips/forum.ts";
+import { addForumEndedRoute } from "./trips/forum-ended.ts";
 import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
 import {
   Connections,
@@ -200,6 +201,7 @@ export function publicApp(options: PublicOptions) {
     const switches = await connections.switches();
     return switches.forum;
   };
+  addForumEndedRoute(app, { ...shared, forum: forum?.site, enabled: forumOn });
   if (forum !== undefined && options.forumClientSecret !== undefined) {
     addOAuthRoutes(app, {
       ...shared,

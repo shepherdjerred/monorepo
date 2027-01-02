@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { readSigned } from "#account/server/auth.ts";
 import type { Identity } from "#account/server/identity.ts";
+import type { Ending } from "#account/server/sessions.ts";
 
 export const FORUM_CALLBACK_PATH = "/login/forum/callback";
 /** The forum's own limit on a pass. A longer one did not come from that code. */
@@ -15,6 +16,9 @@ export type ForumLinkReport = {
   nonce: string;
   expiresAt: number;
 };
+
+/** The forum's word that a member's older sessions must end. */
+type ForumEnded = Ending & { identity: Pass["identity"]; reason: string };
 
 /**
  * A username as it may be shown, or null if it has nothing to see or is too long.
@@ -37,6 +41,8 @@ type Pass = {
   username: string | null;
   state: string;
   nonce: string;
+  /** On the forum's clock. */
+  issuedAt: number;
 };
 
 /**
@@ -48,6 +54,7 @@ export class Forum {
   readonly #key: Uint8Array;
   readonly #claims;
   readonly #reportClaims;
+  readonly #endedClaims;
 
   constructor(options: {
     passKey: string;
@@ -65,7 +72,7 @@ export class Forum {
       exp: z.int(),
     };
     const UserId = z.int().min(1).max(9_999_999_999);
-    // One key signs both, so each says what it is for and the other refuses it.
+    // One key signs them all, so each says what it is for and the others refuse it.
     this.#claims = z.strictObject({
       ...common,
       purpose: z.literal("storm-account-login"),
@@ -78,6 +85,19 @@ export class Forum {
       purpose: z.literal("storm-account-forum-link"),
       sub: z.string().regex(/^[\w-]{43}$/u),
       forum_user_id: UserId,
+    });
+    this.#endedClaims = z.strictObject({
+      ...common,
+      purpose: z.literal("storm-account-forum-ended"),
+      sub: UserId,
+      reason: z.enum([
+        "banned",
+        "password_changed",
+        "disabled",
+        "signed_out",
+        "deleted",
+      ]),
+      through: z.int().min(0),
     });
   }
 
@@ -103,9 +123,11 @@ export class Forum {
           username: shownName(claims.username),
           state: claims.state,
           nonce: claims.nonce,
+          issuedAt: claims.iat,
         }
       : null;
   }
+
   /** A current report of a link. The caller checks that it is new. */
   readReport(report: string | undefined, now: number): ForumLinkReport | null {
     const claims = readSigned(this.#reportClaims, report, this.#key);
@@ -115,6 +137,27 @@ export class Forum {
           identity: { kind: "forum", subject: String(claims.forum_user_id) },
           nonce: claims.nonce,
           expiresAt: claims.exp,
+        }
+      : null;
+  }
+
+  /** Whose sessions a current message ends. It may come more than once. */
+  readEnded(report: string | undefined, now: number): ForumEnded | null {
+    const claims = readSigned(this.#endedClaims, report, this.#key);
+    return claims !== null &&
+      isCurrent(claims, now) &&
+      // A time still to come would refuse passes nobody has asked for yet.
+      claims.through <= claims.iat
+      ? {
+          identity: { kind: "forum", subject: String(claims.sub) },
+          reason: claims.reason,
+          issuedThrough: claims.through,
+          // A pass works only before its end, so its session began before that.
+          // A repeat that comes late must not end a session from a newer pass.
+          startedBefore: claims.through + PASS_SECONDS,
+          // Someone with a stolen forum login can sign out other browsers again
+          // and again. That must not keep the owner from taking the user off.
+          endsRemovals: claims.reason !== "signed_out",
         }
       : null;
   }

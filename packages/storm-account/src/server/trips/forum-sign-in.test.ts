@@ -230,7 +230,12 @@ describe("a pass that is refused", () => {
     const pass = await browser.startForum(MEMBER);
     store.accounts.endSessionsFrom(
       { kind: "forum", subject: String(MEMBER) },
-      { issuedThrough: world.clock, now: world.clock },
+      {
+        issuedThrough: world.clock,
+        startedBefore: world.clock + 1,
+        endsRemovals: true,
+      },
+      world.clock,
     );
     expect(await browser.go(pass)).toBe(EXPIRED);
     expect(browser.session()).toBeNull();

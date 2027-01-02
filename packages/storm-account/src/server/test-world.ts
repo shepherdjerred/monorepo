@@ -124,6 +124,17 @@ export class World {
     return browser;
   }
 
+  /** A player who connected this forum user. */
+  async forumPlayer(member: number): Promise<Browser> {
+    const browser = await this.player();
+    await browser.rpc().forum.startLink.mutate();
+    await browser.go(this.link("/connect"));
+    await browser.go(await browser.proveForum(member));
+    const status = await browser.confirmChange();
+    if (status !== "linked") throw new Error(`Not connected: ${status}`);
+    return browser;
+  }
+
   /** Someone signed in with Discord. */
   async discordUser(id = DISCORD_ID, username = "made_up"): Promise<Browser> {
     this.user = { id, username };

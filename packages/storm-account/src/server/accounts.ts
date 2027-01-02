@@ -13,7 +13,13 @@ import { Identity, type IdentityKind, type Proof } from "./identity.ts";
 import { IdentityEvents } from "./identity-events.ts";
 import { PlayerNotices } from "./player-notices.ts";
 import { prune } from "./retention.ts";
-import type { EndReason, FreshSession, Session, Sessions } from "./sessions.ts";
+import type {
+  Ending,
+  EndReason,
+  FreshSession,
+  Session,
+  Sessions,
+} from "./sessions.ts";
 
 const Name = z.object({ name: z.string().nullable() });
 
@@ -407,25 +413,21 @@ export class Accounts {
   }
 
   /**
-   * Ends every session this identity started, and refuses its proofs issued up
-   * to `issuedThrough`, so one handed out before a ban cannot start another.
-   * Returns how many sessions ended.
+   * Ends the sessions this identity started before `startedBefore`, and refuses
+   * its proofs issued up to `issuedThrough`, so one handed out before a ban cannot
+   * start another. Returns how many sessions ended. It changes nothing else, and
+   * may be repeated.
    *
    * `issuedThrough` must come from the clock of whoever issues the proofs, such
    * as the time the forum recorded for the ban. `now` is this server's clock.
    * The two can differ, and using `now` for both would let a proof from a fast
    * issuer through.
    */
-  endSessionsFrom(
-    input: Identity,
-    { issuedThrough, now }: { issuedThrough: number; now: number },
-  ): number {
-    const identity = Identity.parse(input);
+  endSessionsFrom(input: Identity, ending: Ending, now: number): number {
     return this.#db
       .transaction(() => {
         prune(this.#db, now);
-        this.#sessions.cutOffWithRemovals(identity, issuedThrough);
-        return this.#sessions.endFrom(identity);
+        return this.#sessions.endOlder(Identity.parse(input), ending);
       })
       .immediate();
   }
