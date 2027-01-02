@@ -850,7 +850,7 @@
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/paper/BondRuntime.java": 929,
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/paper/BotChat.java": 886,
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/paper/BotTicker.java": 661,
-    "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/app/ThinkLoop.java": 1360,
+    "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/app/ThinkLoop.java": 1357,
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/bond/BondTracker.java": 676,
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/chat/ChatDirector.java": 853,
     "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/map/BlockTable.java": 558,

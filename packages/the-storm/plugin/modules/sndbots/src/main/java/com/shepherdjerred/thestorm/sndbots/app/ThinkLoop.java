@@ -67,9 +67,6 @@ import org.jspecify.annotations.Nullable;
  */
 public final class ThinkLoop {
 
-  /** A layer that has never run. */
-  static final long NEVER = Long.MIN_VALUE;
-
   /** Mixed into a bot's seed for its match-long route noise and quirk timing. */
   static final long ROUTE_SALT = 0x5EED_0F_A11L;
 
@@ -414,10 +411,10 @@ public final class ThinkLoop {
     TacticsState tacticsState;
     @Nullable Percept percept;
     @Nullable Decision decision;
-    long lastPerceived = NEVER;
-    long lastThought = NEVER;
-    long awaitingSince = NEVER;
-    long lastReportTick = NEVER;
+    long lastPerceived = Cadence.NEVER;
+    long lastThought = Cadence.NEVER;
+    long awaitingSince = Cadence.NEVER;
+    long lastReportTick = Cadence.NEVER;
 
     Mind(BotProfile profile, ThinkMatch match, int epoch) {
       var nav = match.nav();
@@ -470,8 +467,8 @@ public final class ThinkLoop {
               before.quirks(),
               before.seed(),
               null);
-      lastPerceived = NEVER;
-      lastThought = NEVER;
+      lastPerceived = Cadence.NEVER;
+      lastThought = Cadence.NEVER;
     }
 
     /**
@@ -487,7 +484,7 @@ public final class ThinkLoop {
               perceptionState.memory(),
               perceptionState.suspicion(),
               Math.max(heardThrough, perceptionState.heardThrough()));
-      lastPerceived = NEVER;
+      lastPerceived = Cadence.NEVER;
     }
   }
 
@@ -496,7 +493,7 @@ public final class ThinkLoop {
     Blackboard board;
     RetakeAdmission.State admission = RetakeAdmission.State.EMPTY;
     final TeamCallouts callouts = new TeamCallouts();
-    long lastTick = NEVER;
+    long lastTick = Cadence.NEVER;
 
     Team(Blackboard board) {
       this.board = board;
@@ -569,7 +566,7 @@ public final class ThinkLoop {
             return batches.map(
                 flight(cycle, "team-prepare"), orderedTeams, team -> prepareTeam(cycle, team));
           })
-          .thenCompose(pending -> dealTeams(cycle, pending))
+          .thenCompose(pending -> dealTeams(cycle, turns(cycle, pending)))
           .thenCompose(plans -> {
             if (!current(cycle)) return CompletableFuture.completedFuture(List.<Proposal>of());
             var teamCommit = ThinkFlight.section(flight(cycle, "team-commit"), plans.size());
@@ -640,13 +637,14 @@ public final class ThinkLoop {
     private List<Mind> selectSensing(Cycle cycle, List<Mind> active) {
       var sensing = new ArrayList<>(active);
       sensing.sort(
-          Comparator.comparingLong((Mind m) -> m.percept == null ? NEVER : m.percept.tick())
+          Comparator.comparingLong((Mind m) -> m.percept == null ? Cadence.NEVER : m.percept.tick())
               .thenComparingInt(m -> m.profile.slot()));
       var selected = new ArrayList<Mind>();
       var counters = cycle.counters();
       var period = rates.perceptionEveryTicks() * cycle.multiplier();
       for (var mind : sensing) {
-        if (mind.percept != null && !due(mind.lastPerceived, cycle.tick(), period)) continue;
+        if (mind.percept != null && !Cadence.due(mind.lastPerceived, cycle.tick(), period))
+          continue;
         var rays =
             rayEstimate(
                 cycle.snapshot().require(mind.profile.id()),
@@ -839,7 +837,7 @@ public final class ThinkLoop {
                   : snapshot.stimuli().getLast().sequence());
         }
         mind.observeNavigation(current);
-        if (mind.awaitingSince == NEVER) mind.awaitingSince = snapshot.tick();
+        if (mind.awaitingSince == Cadence.NEVER) mind.awaitingSince = snapshot.tick();
         team(current, profile.team());
         active.add(mind);
       }
@@ -879,7 +877,7 @@ public final class ThinkLoop {
       mind.perceptionState = percept.state();
       mind.percept = percept;
       mind.lastPerceived =
-          aligned(
+          Cadence.aligned(
               cycle.tick(), mind.profile.slot(), rates.perceptionEveryTicks() * cycle.multiplier());
       cycle.counters().perceived++;
       share(cycle.current(), mind, percept, cycle.snapshot());
@@ -889,7 +887,7 @@ public final class ThinkLoop {
       var reports = reports(mind.profile.id(), percept, snapshot.tick());
       if (reports.isEmpty()) return;
       if (composedCommunication) {
-        if (mind.lastReportTick == NEVER || snapshot.tick() - mind.lastReportTick >= 40) {
+        if (mind.lastReportTick == Cadence.NEVER || snapshot.tick() - mind.lastReportTick >= 40) {
           mind.lastReportTick = snapshot.tick();
           var team = mind.profile.team();
           var humans = humans(snapshot, team);
@@ -993,7 +991,7 @@ public final class ThinkLoop {
       if (views.isEmpty()
           || (!unassigned
               && !retakeInvalidated(team, snapshot)
-              && !due(team.lastTick, snapshot.tick(), period))) {
+              && !Cadence.due(team.lastTick, snapshot.tick(), period))) {
         return new PendingTeam(unchanged, Optional.empty());
       }
       var current = cycle.current();
@@ -1047,6 +1045,16 @@ public final class ThinkLoop {
                 cycle.tick(),
                 randomFor(cycle.current(), reporter.id(), cycle.tick() + 3));
       }
+    }
+
+    /** {@code pending} without the deals that have to wait for a later cycle. */
+    private static List<PendingTeam> turns(Cycle cycle, List<PendingTeam> pending) {
+      var wanting = pending.stream().filter(team -> team.prepared().isPresent()).toList();
+      var now = cycle.current().doctrine().turns(wanting, team -> team.unchanged().tick());
+      return pending.stream()
+          .map(team ->
+              now.contains(team) ? team : new PendingTeam(team.unchanged(), Optional.empty()))
+          .toList();
     }
 
     private CompletableFuture<List<TeamStep>> dealTeams(Cycle cycle, List<PendingTeam> pending) {
@@ -1159,16 +1167,14 @@ public final class ThinkLoop {
       var pending = completion.pending();
       if (pending.prepared().isEmpty()) return pending.unchanged();
       var team = pending.unchanged().team();
+      var id = pending.unchanged().board().team();
       var random =
-          new SplittableRandom(
-              seed(
-                  cycle.current().seed(),
-                  pending.unchanged().board().team().value().hashCode(),
-                  cycle.tick()));
+          new SplittableRandom(seed(cycle.current().seed(), id.value().hashCode(), cycle.tick()));
+      var period = rates.teamEveryTicks() * cycle.multiplier();
       return new TeamStep(
           team,
           pending.prepared().orElseThrow().finish(completion.distances(), random),
-          cycle.tick(),
+          cycle.current().doctrine().dealt(id, teams.keySet(), cycle.tick(), period),
           team.admission);
     }
 
@@ -1180,7 +1186,11 @@ public final class ThinkLoop {
         var forced = replans.contains(id) || mind.decision == null;
         if (!valid(mind)
             || mind.percept == null
-            || (!forced && !due(mind.lastThought, cycle.tick(), period))) continue;
+            || cycle
+                .current()
+                .doctrine()
+                .waits(team(cycle.current(), mind.profile.team()).board, id)
+            || (!forced && !Cadence.due(mind.lastThought, cycle.tick(), period))) continue;
         replans.remove(id);
         if (abandons.remove(id)) mind.tacticsState = mind.tacticsState.abandon(cycle.tick());
         selected.add(new TacticsWork(mind, team(cycle.current(), mind.profile.team()).board));
@@ -1248,7 +1258,7 @@ public final class ThinkLoop {
       mind.decision = thought.decision();
       team.board = team.board.note(id, thought.note());
       mind.lastThought =
-          aligned(
+          Cadence.aligned(
               cycle.tick(), mind.profile.slot(), rates.tacticsEveryTicks() * cycle.multiplier());
       cycle.counters().thought++;
       traces.record(thought.trace(), thought.decision());
@@ -1291,19 +1301,6 @@ public final class ThinkLoop {
             origin.x() + bounds.sizeX() / 2.0,
             origin.y() + bounds.sizeY() / 2.0,
             origin.z() + bounds.sizeZ() / 2.0));
-  }
-
-  /** Whether a layer last run at {@code last} is due at {@code tick} with {@code period}. */
-  static boolean due(long last, long tick, int period) {
-    return last == NEVER || tick - last >= period;
-  }
-
-  /**
-   * The latest grid point at or before {@code tick} for a bot in {@code slot}: layers run when
-   * {@code (tick + slot) % period == 0}, so bots with different slots think on different ticks.
-   */
-  static long aligned(long tick, int slot, int period) {
-    return tick - Math.floorMod(tick + slot, period);
   }
 
   /** Three rays per living enemy inside the awareness radius. */
