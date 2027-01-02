@@ -10,7 +10,7 @@ import type {
   Settlement,
   TownDetail,
 } from "@shepherdjerred/storm-stats/shared/next/towns.ts";
-import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 /** The Frontier with its towns. Not there until there is a picture. */
 export function WherePeopleLive({

@@ -19,6 +19,7 @@ const settlement = (
   owner: null,
   members: 1,
   claims: 1,
+  land: [],
   founded: null,
   listedMembers: 0,
   skillPower: 0,
