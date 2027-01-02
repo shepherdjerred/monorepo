@@ -103,6 +103,11 @@ export const LongName: Story = {
   },
 };
 
+export const LongNamePhone: Story = {
+  ...LongName,
+  decorators: [phoneFrame],
+};
+
 export const Disabled: Story = { args: { disabled: true } };
 
 export const ErrorState: Story = {
