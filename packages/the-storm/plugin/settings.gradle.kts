@@ -107,6 +107,7 @@ val modules =
         "agent",
         "snd",
         "sndbots",
+        "war",
         "advancements",
         "titles",
         "stats",

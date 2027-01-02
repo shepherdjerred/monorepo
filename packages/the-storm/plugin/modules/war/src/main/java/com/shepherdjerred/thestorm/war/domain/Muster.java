@@ -1,0 +1,71 @@
+package com.shepherdjerred.thestorm.war.domain;
+
+import java.util.ArrayDeque;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+/**
+ * Where reinforcements join: behind their own side's front, so nobody spawns in a fight. Defenders
+ * join further back than attackers, so a gap in their line stays open for a moment without costing
+ * them the walk from their base.
+ */
+public final class Muster {
+
+  private Muster() {}
+
+  /**
+   * How reinforcements get to the front.
+   *
+   * @param depth how many chunks behind the nearest one the enemy could take they join
+   * @param roads how far the walk from there is
+   */
+  public record Way(int depth, Roads roads) {}
+
+  /**
+   * The held chunk nearest the front that is far enough behind it with no enemy in it or beside it,
+   * and a way on foot to the front, and of those the shortest walk from it; nothing when the side
+   * should come from its base instead.
+   */
+  public static Optional<Tile> ground(
+      Conquest conquest, Side side, Map<Tile, Headcount> standing, Way way) {
+    var depth = new HashMap<Tile, Integer>();
+    var queue = new ArrayDeque<Tile>();
+    var front = conquest.front(side.other());
+    for (var tile : front) {
+      depth.put(tile, 0);
+      queue.add(tile);
+    }
+    while (!queue.isEmpty()) {
+      var tile = queue.remove();
+      for (var next : tile.neighbours()) {
+        if (!conquest.holds(side, next) || depth.containsKey(next)) continue;
+        depth.put(next, depth.getOrDefault(tile, 0) + 1);
+        queue.add(next);
+      }
+    }
+    return depth.entrySet().stream()
+        .filter(entry -> entry.getValue() >= way.depth())
+        .filter(entry -> quiet(entry.getKey(), side, standing))
+        .filter(entry -> Double.isFinite(walk(entry.getKey(), front, way.roads())))
+        .min(
+            Comparator.<Map.Entry<Tile, Integer>, Integer>comparing(Map.Entry::getValue)
+                .thenComparingDouble(entry -> walk(entry.getKey(), front, way.roads()))
+                .thenComparingInt(entry -> entry.getKey().x())
+                .thenComparingInt(entry -> entry.getKey().z()))
+        .map(Map.Entry::getKey);
+  }
+
+  private static double walk(Tile from, List<Tile> front, Roads roads) {
+    return front.stream().mapToDouble(tile -> roads.walk(from, tile)).min().orElse(0);
+  }
+
+  /** Whether no enemy of {@code side} is in {@code tile} or beside it. */
+  private static boolean quiet(Tile tile, Side side, Map<Tile, Headcount> standing) {
+    return Stream.concat(Stream.of(tile), tile.neighbours().stream())
+        .allMatch(near -> standing.getOrDefault(near, Headcount.NOBODY).of(side.other()) == 0);
+  }
+}
