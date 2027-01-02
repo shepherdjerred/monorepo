@@ -80,8 +80,8 @@ confirmation that the subscription is live.
 
 ## 5. Look at the same subscription in the dashboard
 
-Return to the [Scout dashboard](/app/), choose your server, and open the
-**Subscriptions** tab.
+Return to the [Scout dashboard](/app/), choose your server, open **Manage
+server**, and then your channel.
 
 The row you created with `/track` is here too — same alias, same channel. The
 Discord command and the dashboard are two views of one subscription; nothing you

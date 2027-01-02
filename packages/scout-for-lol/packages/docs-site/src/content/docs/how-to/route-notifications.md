@@ -11,33 +11,33 @@ ranked games in one channel and ARAM in another.
 
 ## Post one player into an extra channel
 
-1. Open **Subscriptions**.
-2. Find the player's row and choose **Add channel**.
+1. Open **Manage server**, then a channel the player posts in.
+2. Choose **Change** on the player, then **Add channel**.
 3. Pick the channel.
 
 The player now posts to both. The two subscriptions are independent: filtering
 or muting one leaves the other alone.
 
-![The Subscriptions table listing each player, their Riot accounts, destination channel, and current queue filters.](../../../assets/dashboard-subscriptions.png)
+![A channel's page listing its players, the games posted there, and what else posts in the channel.](../../../assets/dashboard-subscriptions.png)
 
 ## Restrict a channel to certain queues
 
 By default a subscription posts every queue Scout recognizes.
 
-1. Open **Subscriptions** and choose **Edit filters** on the row you want to
-   restrict.
+1. Open **Manage server** and the channel, then choose **Change** on the player
+   and **Edit filters**.
 2. Tick the queues that channel should receive.
 3. Save.
 
-![The queue picker open, with an All queues option checked and individual queues such as ranked solo, ranked flex, clash, and ARAM below it.](../../../assets/dashboard-queue-filter.png)
+![The games picker open, with Every game ticked and queues such as ranked solo, ranked flex, clash and ARAM below it.](../../../assets/dashboard-queue-filter.png)
 
-To apply the same filter to every subscription in one channel at once, use
-**Set filters for a channel** at the top of the page instead. You can also set
-the filter up front when adding a subscription, under **Notify for**.
+To apply the same filter to every player in a channel, use **Games posted
+here** on the channel's page instead. You can also set the filter up front when
+adding a player, under **Games**.
 
 The filter is an allow-list: a match posts only if its queue is ticked. Ticking
 nothing at all means _no filter_ — every queue posts — which is why the summary
-reads **All queues** rather than showing an empty list.
+reads **Every game** rather than showing an empty list.
 
 Limited-time queues that are not currently live are hidden from the picker.
 Tick **Show unavailable queues** to see and select them ahead of time.
@@ -60,7 +60,8 @@ Each channel now receives only what it asked for.
 
 ## Move a subscription to a different channel
 
-1. Open **Subscriptions** and choose **Move** on the row.
+1. Open **Manage server** and the channel, then choose **Change** on the player
+   and **Move to another channel**.
 2. Pick the destination channel.
 
 Filters and mute state travel with it. Use this rather than delete-and-recreate,
@@ -68,7 +69,7 @@ which loses both.
 
 ## Mute without deleting
 
-Choose **Mute** on a subscription to stop it posting while keeping the
+Choose **Change** on a player, then **Mute**, to stop it posting while keeping the
 subscription, its filters, and its history. Choose it again to unmute.
 
 Mute when someone is on a break, or when a channel is being used for something
@@ -76,7 +77,7 @@ else that week. Delete only when you genuinely want the subscription gone.
 
 ## Remove a subscription
 
-Choose **Remove** on the row. The player stays; only the delivery to that
+Choose **Change** on the player, then **Remove**. The player stays; only the delivery to that
 channel goes away. To remove the player entirely, see [Add and organize tracked
 players](/docs/how-to/add-players/).
 

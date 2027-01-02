@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "The overview, the channel page and Your servers are one navigation change: the tabs go, Manage server becomes the way to each section, and the channel page is where the overview's channel rows lead. Splitting the channel page off would ship rows with nowhere to go, or keep the old tabbed management beside the new pages.",
+  "addedSourceLines": 4051,
+  "createdWorkspaces": [],
+  "checks": {
+    "bun run verify": {
+      "result": "`bun run verify -- --filter=@scout-for-lol/app --filter=@scout-for-lol/backend --filter=@scout-for-lol/design-audit --filter=@scout-for-lol/design-system --filter=@scout-for-lol/docs-site --filter=//` on a Mac at 24485c3aee, the top of the stack on main a3f5b9d4fc: exit 1, 162 of 164 tasks passed, Turbo replaying cached results for unchanged inputs. check-large-change failed because that run compared the whole stack with main; it passes on each branch against its parent. psscriptanalyzer failed because the Mac has no pwsh, as it does on main. script-coverage passed from cache. Two of its tests had failed in an earlier run, so both were run without the cache on main 984468f9b7 and on this stack: refiner-checkout fails on both, because the Mac's global git config sets diff.external=difft (it passes with that config ignored); golangci-lint passes on both, so its earlier 5 s timeout was a flake. Restacked onto cccaeb031f afterwards; patches identical."
+    },
+    "bun run verify:extended": {
+      "result": "`bun run verify:extended -- --filter=@scout-for-lol/app --filter=@scout-for-lol/backend --filter=@scout-for-lol/design-audit --filter=@scout-for-lol/design-system --filter=@scout-for-lol/docs-site` at fa22b4b53e, the top of the stack on main 984468f9b7: exit 0, 38 of 38 tasks, including the backend database suite (1595 tests) on a PostgreSQL started for the run. Restacked onto cccaeb031f afterwards; patches identical."
+    },
+    "bun run e2e:affected": {
+      "result": "`bun run e2e:affected` at fbdada7a84, the top of the stack on main a3f5b9d4fc: exit 0; it selected the app browser suite (338 tests) and the design-system browser suite (2083 tests). Only budget numbers changed on the stack afterwards, and it was restacked onto cccaeb031f. With --linux it did not start, at an earlier head: `pull access denied for shepherdjerred/ci-playwright, repository does not exist or may require 'docker login'` (exit 125)."
+    }
+  }
+}

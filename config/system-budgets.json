@@ -774,16 +774,16 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 80549,
-        "modules": 568,
-        "transitivePairs": 6464,
-        "edgesPerModule": 2.9,
-        "exports": 1963,
+        "sourceLines": 84075,
+        "modules": 605,
+        "transitivePairs": 8325,
+        "edgesPerModule": 3.02,
+        "exports": 2079,
         "entryPoints": 0,
         "versionedIds": 1,
         "workspaceDeps": 10
       },
-      "reason": "Explore is rebuilt around the chat: its landing, thread, chats sheet, match, shared-chat and confirmation views are separate components, with the facts and progress wording behind them in lib/explore. The shared pieces come from the design system; no module in this app drew a chat, or turned a prepared competition or report into facts. Deleted in exchange: the Explore console header, the chat list in the app menu, the separate confirmation bodies for each kind of thing, and the second position map. The last rise lets a Dare show as a card again. It uses the same card and schema as the rest, and its stake wording and action switches are deleted. Nothing larger can go, because saved chats with an old stake still have to open."
+      "reason": "Someone running a server can now see which channels get which players, open a channel to change which games post there, add players to it, move it or stop posting there, and reach every section they may open from Manage server. The closest module, the tabbed subscriptions page and its table, listed one row per player and channel and could not show a channel; its add dialog is still used here and stays until the add-player page replaces it in the next change. The pages are built from the design system's rows, panels, face stack and switch row, in small panels and hooks to stay within the file limits. Deleted in exchange: the subscriptions page and the subscriptions table."
     },
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",

@@ -24,9 +24,14 @@ export const ManageServers = lazyRoute("manage-servers", () =>
     default: m.ManageServers,
   })),
 );
-export const GuildSubscriptions = lazyRoute("guild-subscriptions", () =>
-  import("#src/routes/guild/guild-subscriptions.tsx").then((m) => ({
-    default: m.GuildSubscriptions,
+export const GuildOverview = lazyRoute("guild-overview", () =>
+  import("#src/routes/guild/guild-overview.tsx").then((m) => ({
+    default: m.GuildOverview,
+  })),
+);
+export const GuildChannel = lazyRoute("guild-channel", () =>
+  import("#src/routes/guild/guild-channel.tsx").then((m) => ({
+    default: m.GuildChannel,
   })),
 );
 export const GuildAudit = lazyRoute("guild-audit", () =>

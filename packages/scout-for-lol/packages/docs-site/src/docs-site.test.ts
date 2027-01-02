@@ -313,7 +313,7 @@ describe("cross-package facts the prose depends on", () => {
     ].map((match) => match[1] ?? "");
     expect(labels).toEqual([
       "Customs",
-      "Subscriptions",
+      "Manage server",
       "Players",
       "Competitions",
       "Reports",

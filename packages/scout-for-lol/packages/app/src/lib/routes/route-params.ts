@@ -10,6 +10,7 @@ import {
   PlayerIdSchema,
   SELF_PERSON_REF,
   ReportIdSchema,
+  DiscordChannelIdSchema,
   DiscordGuildIdSchema,
   type DiscordGuildId,
 } from "@scout-for-lol/data";
@@ -23,6 +24,11 @@ import {
  */
 
 export const GuildParamsSchema = z.object({ guildId: DiscordGuildIdSchema });
+
+export const GuildChannelParamsSchema = z.object({
+  guildId: DiscordGuildIdSchema,
+  channelId: DiscordChannelIdSchema,
+});
 
 export const PlayerParamsSchema = z.object({
   guildId: DiscordGuildIdSchema,
@@ -127,6 +133,12 @@ function parseRouteParams<TSchema extends z.ZodType>(
 
 export function useGuildParams(): z.infer<typeof GuildParamsSchema> {
   return parseRouteParams(GuildParamsSchema, useParams());
+}
+
+export function useGuildChannelParams(): z.infer<
+  typeof GuildChannelParamsSchema
+> {
+  return parseRouteParams(GuildChannelParamsSchema, useParams());
 }
 
 export function usePlayerParams(): z.infer<typeof PlayerParamsSchema> {

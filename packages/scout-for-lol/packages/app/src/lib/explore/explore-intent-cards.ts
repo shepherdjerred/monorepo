@@ -204,7 +204,7 @@ export function createdEntityLink(created: CreatedEntity): {
       // Subscriptions have no per-row page; the list is where one is managed.
       return {
         href: `${guildPath}/subscriptions`,
-        label: "Open subscriptions",
+        label: "Open Manage server",
       };
   }
 }

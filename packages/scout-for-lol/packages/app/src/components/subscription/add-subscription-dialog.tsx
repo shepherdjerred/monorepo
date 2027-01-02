@@ -46,7 +46,13 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdded: () => void;
+  /** The channel the form starts on. Defaults to the first one. */
+  initialChannelId?: DiscordChannelId;
 };
+
+function startChannel(props: Props): string {
+  return props.initialChannelId ?? props.channels[0]?.id ?? "";
+}
 
 export function AddSubscriptionDialog(props: Props) {
   const formElement = useRef<HTMLFormElement>(null);
@@ -61,7 +67,7 @@ export function AddSubscriptionDialog(props: Props) {
 
   const form = useScoutForm({
     ...subscriptionFormOptions,
-    defaultValues: emptySubscriptionFormValue(props.channels[0]?.id ?? ""),
+    defaultValues: emptySubscriptionFormValue(startChannel(props)),
     validationLogic: submitThenChangeValidation,
     validators: { onDynamic: SubscriptionFormSchema },
     onSubmit: ({ value }) => {
@@ -80,12 +86,12 @@ export function AddSubscriptionDialog(props: Props) {
     if (wasOpen.current) return;
     wasOpen.current = true;
     clearError();
-    form.reset(emptySubscriptionFormValue(props.channels[0]?.id ?? ""));
-  }, [clearError, form, props.channels, props.open]);
+    form.reset(emptySubscriptionFormValue(startChannel(props)));
+  }, [clearError, form, props]);
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overscroll-contain">
+      <DialogContent className="scout-friendly max-h-[calc(100dvh-2rem)] overscroll-contain">
         <form.AppForm>
           <form
             ref={formElement}
@@ -98,8 +104,7 @@ export function AddSubscriptionDialog(props: Props) {
             <DialogHeader>
               <DialogTitle>Add subscription</DialogTitle>
               <DialogDescription>
-                Track a League account and send its match reports to a Discord
-                channel.
+                Match reports for one League account.
               </DialogDescription>
             </DialogHeader>
 
@@ -145,6 +150,7 @@ export function AddSubscriptionDialogFromQuery(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdded: () => void;
+  initialChannelId?: DiscordChannelId;
 }) {
   return (
     <AddSubscriptionDialog
@@ -155,6 +161,9 @@ export function AddSubscriptionDialogFromQuery(props: {
       open={props.open}
       onOpenChange={props.onOpenChange}
       onAdded={props.onAdded}
+      {...(props.initialChannelId === undefined
+        ? {}
+        : { initialChannelId: props.initialChannelId })}
     />
   );
 }

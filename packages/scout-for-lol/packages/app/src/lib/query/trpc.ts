@@ -72,4 +72,5 @@ export const trpcClient = createTRPCClient({
   ],
 });
 
-export const { TRPCProvider, useTRPC } = createTRPCContext<AppRouter>();
+export const { TRPCProvider, useTRPC, useTRPCClient } =
+  createTRPCContext<AppRouter>();

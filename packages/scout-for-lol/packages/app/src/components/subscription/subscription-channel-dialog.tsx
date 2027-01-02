@@ -111,8 +111,8 @@ function dialogCopy(
       title: "Move feeds to another channel",
       description:
         action.fromChannelId === undefined
-          ? "Move all subscriptions (or every subscription from one channel) to a different channel."
-          : `Move every subscription currently posting to ${channelLabel(channels, action.fromChannelId)}.`,
+          ? "All channels, or one."
+          : `Everything posting to ${channelLabel(channels, action.fromChannelId)}.`,
       targetLabel: "Destination channel",
       submitLabel: "Move feeds",
       pendingLabel: "Moving...",
@@ -121,7 +121,7 @@ function dialogCopy(
   if (action.kind === "move") {
     return {
       title: "Move subscription",
-      description: `Move "${action.alias}" from ${channelLabel(channels, action.fromChannelId)}.`,
+      description: `"${action.alias}", now in ${channelLabel(channels, action.fromChannelId)}.`,
       targetLabel: "Destination channel",
       submitLabel: "Save",
       pendingLabel: "Saving...",
@@ -129,7 +129,7 @@ function dialogCopy(
   }
   return {
     title: "Add channel",
-    description: `Subscribe "${action.alias}" in another channel.`,
+    description: `"${action.alias}"`,
     targetLabel: "Channel",
     submitLabel: "Save",
     pendingLabel: "Saving...",
@@ -298,6 +298,7 @@ function SubscriptionChannelDialogContent(props: ContentProps) {
       <form.AppForm>
         <SemanticDialogForm
           formRef={formElement}
+          dialogClassName="scout-friendly"
           title={copy.title}
           description={copy.description}
           pending={pending}

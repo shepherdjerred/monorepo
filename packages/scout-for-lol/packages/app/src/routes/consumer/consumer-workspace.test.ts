@@ -180,7 +180,7 @@ describe("guild navigation", () => {
   test("keeps the permission-filtered server sections in product order", () => {
     expect(GUILD_NAVIGATION_ITEMS.map((item) => item.label)).toEqual([
       "Customs",
-      "Subscriptions",
+      "Manage server",
       "Players",
       "Competitions",
       "Reports",

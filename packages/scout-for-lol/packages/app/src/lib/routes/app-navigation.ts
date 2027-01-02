@@ -167,7 +167,7 @@ export const GUILD_NAVIGATION_ITEMS: readonly GuildNavigationItem[] = [
   },
   {
     to: "subscriptions",
-    label: "Subscriptions",
+    label: "Manage server",
     permission: { resource: "subscriptions", action: "read" },
   },
   {

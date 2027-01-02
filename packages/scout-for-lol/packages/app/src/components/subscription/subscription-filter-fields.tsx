@@ -82,7 +82,7 @@ function entryAvailable(entry: PickerEntry): boolean {
 function entryNote(entry: PickerEntry): string | undefined {
   return entryAvailable(entry)
     ? undefined
-    : "Limited-time mode — not currently live";
+    : "Limited-time mode, not currently live";
 }
 
 function EntryRow(props: {

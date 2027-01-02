@@ -29,7 +29,7 @@ Dares where those are on. Your accounts and Help are in the account menu, top ri
 
 | Route                      | Contents                                                |
 | -------------------------- | ------------------------------------------------------- |
-| `/app/`                    | Home, or the server picker if you share no server       |
+| `/app/`                    | Home, or Your servers if you share no server            |
 | `/app/welcome`             | Guided onboarding wizard                                |
 | `/app/installed`           | Landing page after adding Scout to a server             |
 | `/app/explore`             | Persistent Explore conversations and contract authoring |
@@ -63,18 +63,18 @@ Each section requires the corresponding `read` permission; a section you cannot
 read is not shown. Every member holds the Player role, so **Players**,
 **Competitions**, and **Reports** are readable by anyone in the server.
 
-| Section           | Route           | Contents                                                               |
-| ----------------- | --------------- | ---------------------------------------------------------------------- |
-| **Subscriptions** | `subscriptions` | Every player-to-channel delivery, with filters, mute, move, and remove |
-| **Players**       | `players`       | Tracked players, their Riot accounts, and their Discord links          |
-| **Competitions**  | `competitions`  | Competitions, participants, and standings                              |
-| **Reports**       | `reports`       | Saved ScoutQL reports, schedules, and run history                      |
-| **Hall of Fame**  | `hall-of-fame`  | Enabled queue families, records, baseline state, and delivery channel  |
-| **Audit**         | `audit`         | Who changed what, and when                                             |
-| **Access**        | `access`        | Who has Scout access, and what they hold                               |
+| Section           | Route           | Contents                                                              |
+| ----------------- | --------------- | --------------------------------------------------------------------- |
+| **Manage server** | `subscriptions` | Channels and who posts in them, players, competitions, and reports    |
+| **Players**       | `players`       | Tracked players, their Riot accounts, and their Discord links         |
+| **Competitions**  | `competitions`  | Competitions, participants, and standings                             |
+| **Reports**       | `reports`       | Saved ScoutQL reports, schedules, and run history                     |
+| **Hall of Fame**  | `hall-of-fame`  | Enabled queue families, records, baseline state, and delivery channel |
+| **Audit**         | `audit`         | Who changed what, and when                                            |
+| **Access**        | `access`        | Who has Scout access, and what they hold                              |
 
-Every page also offers a **Setup guide** link and a **Change guild** link in
-the header.
+**Manage server**'s channel pages are at
+`channels/<channel id>`.
 
 ## Players
 
@@ -87,16 +87,27 @@ the header.
 - Link and unlink a Discord user.
 - Edit, transfer, and delete individual accounts.
 
-## Subscriptions
+## Manage server
 
-- One row per player-to-channel delivery, showing its Riot accounts, channel,
-  and current queue filters.
-- **+ Add subscription** adds a channel for a player.
-- **Edit filters** sets a queue filter on one subscription; **Set filters for a
-  channel** applies one to every subscription in a channel.
-- Mute and unmute.
-- Move a subscription to another channel.
-- Remove a subscription.
+- **Channels** lists each channel Scout posts to, and opens its page.
+- **Add a player** starts tracking someone; **Add a channel** adds players to a
+  channel.
+- **Every channel at once** holds **Exclude ARAM for all**, **Set games for a
+  channel**, and **Move channel**.
+- **More** holds **Setup guide** and leads to what has no panel on the page:
+  **Hall settings**, **Customs**, **Duels**, and **Dares**, each only where it
+  is on.
+
+A channel's page lists its **Players**. **Change** on a player offers **Edit
+filters**, **Move to another channel**, **Mute** or **Unmute**, **Add channel**,
+and **Remove**.
+
+- **Add players** adds people to the channel.
+- **Games posted here** sets the queue filter the whole channel shares.
+- **Also posts here** lists the channel's reports and running competitions.
+- **Move everything to another channel** moves every player.
+- **Stop posting here** removes every player from the channel. Reports and
+  competitions there keep posting.
 
 ## Competitions
 

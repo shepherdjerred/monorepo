@@ -38,20 +38,20 @@ Two common surprises:
   past it.
 
 `/list` shows at most 25 subscriptions. If the server has more, check the
-**Subscriptions** tab in the dashboard instead.
+**Manage server** page in the dashboard instead.
 
 ## 4. Check mute
 
-Open **Subscriptions** in the dashboard. A muted subscription posts nothing at
-all and gives no other symptom. Unmute it.
+Open **Manage server** in the dashboard, then the channel. A muted subscription
+posts nothing at all and gives no other symptom. Unmute it.
 
 ## 5. Check the queue filter
 
-Still on that row, open **Filters**.
+Still on the channel's page, look at what the player's row says is posted.
 
-- If it reads **All queues**, the filter is not the cause.
-- Otherwise, confirm the queue that was actually played is ticked. Ranked flex
-  is not solo; ARAM is not ARAM Clash.
+- If it reads **Every game**, the filter is not the cause.
+- Otherwise, choose **Change**, then **Edit filters**, and confirm the queue
+  that was actually played is ticked. Ranked flex is not solo; ARAM is not ARAM Clash.
 
 :::caution
 If the missing game was a **brand-new game mode**, a queue filter is the likely

@@ -1,147 +1,121 @@
-import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Loaded } from "@shepherdjerred/loaded";
-import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { StaleState } from "@scout-for-lol/design-system/domain/states";
-import { Plus, Settings } from "lucide-react";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { PageTitle } from "@scout-for-lol/design-system/domain/page/page-title";
+import { PageState } from "@scout-for-lol/design-system/domain/profile/page-states";
+import { Link } from "react-router";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@scout-for-lol/design-system/components/card";
+  FriendlyPage,
+  FriendlyPageLoading,
+  FriendlyPageUnavailable,
+} from "#src/components/friendly-page.tsx";
+import { ServerCard } from "#src/components/manage-server/server-card.tsx";
 import { trackOutboundClick } from "#src/lib/analytics.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
+import { plural } from "#src/lib/server/manage.ts";
 
 const INSTALL_URL = "/api/discord/install?surface=manage_servers";
 
+/** Servers with a community page this viewer can open. */
+function useLadderServers(): ReadonlySet<string> {
+  const trpc = useTRPC();
+  const status = useQuery(
+    trpc.consumerPlayer.status.queryOptions(undefined, { retry: 2 }),
+  );
+  // The list refuses someone with no shared server, so it waits for the probe
+  // that answers the same question without an error.
+  const shared = useQuery(
+    trpc.consumerGuild.list.queryOptions(undefined, {
+      enabled: status.data?.state === "available",
+      staleTime: STALE_TIME_SLOW_LIST,
+    }),
+  );
+  return new Set(shared.data?.map((guild) => guild.id));
+}
+
+function AddScout() {
+  return (
+    <a
+      href={INSTALL_URL}
+      className={chipVariants({ variant: "go" })}
+      onClick={(clickEvent) => {
+        trackOutboundClick(clickEvent, "bot_install_click", INSTALL_URL, {
+          surface: "manage_servers",
+        });
+      }}
+    >
+      Add Scout to a server
+    </a>
+  );
+}
+
 export function ManageServers() {
   const trpc = useTRPC();
+  const query = useQuery(
+    trpc.guild.listManageable.queryOptions(undefined, {
+      staleTime: STALE_TIME_SLOW_LIST,
+    }),
+  );
+  const ladders = useLadderServers();
   // `guild.listManageable` is the set of guilds this viewer may administer, so
   // a stale copy lists servers they may no longer manage. Access-bearing, and
   // therefore strict.
-  const guildsValue = Loaded.strict(
-    Loaded.fromQuery(
-      useQuery(
-        trpc.guild.listManageable.queryOptions(undefined, {
-          staleTime: STALE_TIME_SLOW_LIST,
-        }),
-      ),
-      ["listManageable"],
-    ),
+  if (query.isError) {
+    return (
+      <FriendlyPageUnavailable
+        id="servers-unavailable"
+        title="Your servers didn’t load"
+        lead="Scout could not read your server list."
+        onRetry={() => void query.refetch()}
+      />
+    );
+  }
+  if (query.data === undefined) return <FriendlyPageLoading rows={3} />;
+  const guilds = query.data;
+  const setupGuide = (
+    <Link to="/welcome" className={chipVariants({ variant: "ghost" })}>
+      Setup guide
+    </Link>
   );
-
   return (
-    <LoadingBlock values={{ guilds: guildsValue }}>
-      {({ guilds }, meta) => (
-        <>
-          <StaleState errors={meta.errors} />
-          <div className="mx-auto max-w-5xl space-y-6 px-6 py-8 sm:px-8 sm:py-12">
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-primary">Administration</p>
-              <h1 className="text-3xl font-semibold tracking-tight">
-                Manage Scout
-              </h1>
-              <p className="max-w-2xl text-scout-subtle">
-                Configure Scout for servers you can manage, or begin setup for a
-                new Discord server.
-              </p>
-            </div>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Plus className="h-5 w-5" aria-hidden="true" />
-                  Set up a new server
-                </CardTitle>
-                <CardDescription>
-                  Sign in to Discord&apos;s installation flow, choose a server,
-                  then finish tracking your first player in Scout.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-wrap gap-2">
-                <Button asChild>
-                  <a
-                    href={INSTALL_URL}
-                    onClick={(clickEvent) => {
-                      trackOutboundClick(
-                        clickEvent,
-                        "bot_install_click",
-                        INSTALL_URL,
-                        { surface: "manage_servers" },
-                      );
-                    }}
-                  >
-                    Set up a new server
-                  </a>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link to="/welcome">Open setup guide</Link>
-                </Button>
-              </CardContent>
-            </Card>
-
-            <section className="space-y-4" aria-labelledby="manageable-servers">
-              <div className="flex items-center gap-2">
-                <Settings
-                  className="h-5 w-5 text-scout-subtle"
-                  aria-hidden="true"
-                />
-                <h2 id="manageable-servers" className="text-xl font-semibold">
-                  Existing servers
-                </h2>
-              </div>
-              {guilds.length === 0 ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">
-                      No manageable servers
-                    </CardTitle>
-                    <CardDescription>
-                      You can still set up Scout for a server where Discord
-                      allows you to install apps.
-                    </CardDescription>
-                  </CardHeader>
-                </Card>
-              ) : (
-                <ul className="grid gap-3 sm:grid-cols-2">
-                  {guilds.map((guild) => (
-                    <li key={guild.id}>
-                      <Link
-                        to={`/g/${guild.id}`}
-                        className="flex items-center gap-3 rounded-lg border border-border bg-scout-surface p-4 text-scout-ink transition-colors hover:border-primary/50 hover:bg-scout-hover"
-                      >
-                        {guild.icon === null ? (
-                          <div className="h-10 w-10 shrink-0 rounded-md bg-scout-hover" />
-                        ) : (
-                          <img
-                            src={`https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=64`}
-                            alt=""
-                            width={40}
-                            height={40}
-                            className="h-10 w-10 shrink-0 rounded-md"
-                          />
-                        )}
-                        <span className="min-w-0 flex-1 truncate font-medium">
-                          {guild.name}
-                        </span>
-                        {guild.isOwner ? (
-                          <span className="text-xs text-scout-subtle">
-                            owner
-                          </span>
-                        ) : null}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
-        </>
+    <FriendlyPage>
+      <PageTitle
+        title="Your servers"
+        {...(guilds.length === 0
+          ? {}
+          : {
+              facts: `Scout is in ${plural(guilds.length, "server")} you manage.`,
+            })}
+        actions={
+          guilds.length === 0 ? undefined : (
+            <>
+              {setupGuide}
+              <AddScout />
+            </>
+          )
+        }
+      />
+      {guilds.length === 0 ? (
+        <PageState
+          kind="empty"
+          id="no-servers"
+          title="No servers to manage"
+          actions={
+            <>
+              <AddScout />
+              {setupGuide}
+            </>
+          }
+        />
+      ) : (
+        <ul className="m-0 grid list-none gap-7 p-0 min-[900px]:grid-cols-2">
+          {guilds.map((guild) => (
+            <li key={guild.id} className="grid min-w-0">
+              <ServerCard guild={guild} hasLadder={ladders.has(guild.id)} />
+            </li>
+          ))}
+        </ul>
       )}
-    </LoadingBlock>
+    </FriendlyPage>
   );
 }

@@ -30,7 +30,12 @@ export type SubscriptionFilterAction =
       channelId: DiscordChannelId;
       initial: SubscriptionFilterSpec | null;
     }
-  | { kind: "bulk" };
+  | {
+      kind: "bulk";
+      /** Start on this channel, with the filter its players share. */
+      channelId?: DiscordChannelId;
+      initial?: SubscriptionFilterSpec | null;
+    };
 
 type Props = {
   guildId: DiscordGuildId;
@@ -45,7 +50,7 @@ export function SubscriptionFilterDialog(props: Props) {
   const actionKey =
     props.action.kind === "edit"
       ? `edit:${props.action.alias}:${props.action.channelId}`
-      : "bulk";
+      : `bulk:${props.action.channelId ?? ""}`;
   return (
     <SubscriptionFilterDialogContent
       key={actionKey}
@@ -104,8 +109,8 @@ function SubscriptionFilterDialogContent(props: ContentProps) {
 
   const form = useScoutForm({
     defaultValues: {
-      filters: action.kind === "edit" ? action.initial : null,
-      channelId: action.kind === "edit" ? action.channelId : firstChannel,
+      filters: action.initial ?? null,
+      channelId: action.channelId ?? firstChannel,
     },
     validationLogic: submitThenChangeValidation,
     validators: { onDynamic: SubscriptionFiltersFormSchema },
@@ -146,11 +151,12 @@ function SubscriptionFilterDialogContent(props: ContentProps) {
       <form.AppForm>
         <SemanticDialogForm
           formRef={formElement}
-          title={isBulk ? "Set filters for a channel" : "Edit filters"}
+          dialogClassName="scout-friendly"
+          title={isBulk ? "Games posted" : "Edit filters"}
           description={
             isBulk
-              ? "Apply these queue filters to every subscription in the chosen channel."
-              : `Choose which queues notify "${action.alias}" in this channel. Empty = all queues.`
+              ? "For every player in the channel."
+              : `"${action.alias}" in this channel.`
           }
           pending={pending}
           pendingStatus="Saving subscription filters…"
