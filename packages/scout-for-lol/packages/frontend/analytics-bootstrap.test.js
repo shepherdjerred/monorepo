@@ -2,6 +2,12 @@ import { expect, test } from "vitest";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
+async function flushMicrotasks(turns = 6) {
+  for (let i = 0; i < turns; i += 1) {
+    await Promise.resolve();
+  }
+}
+
 function createMemoryStorage(initial = {}) {
   const store = new Map(Object.entries(initial));
   return {
@@ -140,7 +146,7 @@ test("stores a bounded Pinterest touch only after a successful privacy-enabled b
     search: "?utm_source=Pinterest&utm_campaign=winter-ads&click_id=private",
   });
   await ctx.fetchDone;
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushMicrotasks();
   const touch = JSON.parse(ctx.sessionStorage.getItem("scout_install_touch"));
   expect(touch).toEqual({
     source: "pinterest",
@@ -197,7 +203,7 @@ test("reconciles stale signed-in identity before loading first-party /t.js and r
   });
 
   await ctx.fetchDone;
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushMicrotasks();
 
   expect(ctx.fetchCalls).toEqual([
     {
@@ -272,7 +278,7 @@ test("preserves anonymous distinct id when visitor is signed out and not previou
   });
 
   await ctx.fetchDone;
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushMicrotasks();
 
   expect(ctx.localStorage.getItem("_sj_aid")).toBe("anon-visitor-1");
   expect(JSON.parse(ctx.sessionStorage.getItem("_sj_sprops"))).toEqual({
@@ -294,7 +300,7 @@ test("identifies signed-in user after resetting a different persisted account", 
   });
 
   await ctx.fetchDone;
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushMicrotasks();
 
   expect(ctx.localStorage.getItem("_sj_aid")).toBeNull();
   expect(ctx.insertedScripts).toHaveLength(1);
@@ -318,7 +324,7 @@ test("skips fetching session and loading t.js when DNT or GPC is enabled", async
     sessionPayload: { result: { data: { user: null } } },
     navigator: { doNotTrack: "1" },
   });
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushMicrotasks();
   expect(dntCtx.fetchCalls).toHaveLength(0);
   expect(dntCtx.insertedScripts).toHaveLength(0);
 
@@ -327,7 +333,7 @@ test("skips fetching session and loading t.js when DNT or GPC is enabled", async
     sessionPayload: { result: { data: { user: null } } },
     navigator: { globalPrivacyControl: true },
   });
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushMicrotasks();
   expect(gpcCtx.fetchCalls).toHaveLength(0);
   expect(gpcCtx.insertedScripts).toHaveLength(0);
 });
@@ -343,7 +349,7 @@ test("clears ambiguous cookie-only _sj_aid before identifying a signed-in user",
   });
 
   await ctx.fetchDone;
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushMicrotasks();
 
   expect(ctx.document.cookie).toContain("_sj_aid=;");
   expect(ctx.insertedScripts).toHaveLength(1);
@@ -359,7 +365,7 @@ test("captures sanitized first-touch entry attribution for ChatGPT and UTMs into
   });
 
   await ctx.fetchDone;
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushMicrotasks();
 
   const sessionRecord = JSON.parse(
     ctx.sessionStorage.getItem("scout_entry_attribution"),
@@ -396,7 +402,7 @@ test("ignores discord.com and same-site referrers and preserves existing first-t
   });
 
   await ctx.fetchDone;
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushMicrotasks();
 
   expect(
     JSON.parse(ctx.sessionStorage.getItem("scout_entry_attribution")),
@@ -408,7 +414,7 @@ test("ignores discord.com and same-site referrers and preserves existing first-t
     referrer: "https://discord.com/channels/123",
   });
   await discordOnly.fetchDone;
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await flushMicrotasks();
   expect(
     discordOnly.sessionStorage.getItem("scout_entry_attribution"),
   ).toBeNull();

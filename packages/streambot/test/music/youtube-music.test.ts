@@ -317,6 +317,7 @@ describe("calls", () => {
   test("concurrent upstream calls are bounded", async () => {
     let inFlight = 0;
     let peak = 0;
+    const gates: (() => void)[] = [];
     const answer = responses()[SONG_SEARCH];
     const provider = new YouTubeMusicProvider({
       session: "local",
@@ -325,16 +326,30 @@ describe("calls", () => {
           return Response.json(answer);
         inFlight += 1;
         peak = Math.max(peak, inFlight);
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await new Promise<void>((resolve) => {
+          gates.push(resolve);
+        });
         inFlight -= 1;
         return Response.json(answer);
       },
     });
-    await Promise.all(
+    const pending = Promise.all(
       Array.from({ length: 10 }, (_, index) =>
         provider.search("song", "query " + String(index), signal()),
       ),
     );
+    await vi.waitFor(() => {
+      expect(inFlight).toBe(4);
+    });
+    let released = 0;
+    while (released < 10) {
+      await vi.waitFor(() => {
+        expect(gates.length).toBeGreaterThan(0);
+      });
+      gates.shift()?.();
+      released += 1;
+    }
+    await pending;
     expect(peak).toBeLessThanOrEqual(4);
     expect(peak).toBeGreaterThan(1);
   });
@@ -442,6 +457,8 @@ describe("artwork is validated apart from the item", () => {
 describe("upstream protection inside the adapter", () => {
   test("identical concurrent requests share one upstream call", async () => {
     let calls = 0;
+    const entered = Promise.withResolvers<undefined>();
+    const release = Promise.withResolvers<undefined>();
     const answer = responses()[SONG_SEARCH];
     const provider = new YouTubeMusicProvider({
       session: "local",
@@ -449,11 +466,12 @@ describe("upstream protection inside the adapter", () => {
         if (!requestUrl(input).includes("/search"))
           return Response.json(answer);
         calls += 1;
-        await new Promise((resolve) => setTimeout(resolve, 30));
+        entered.resolve(undefined);
+        await release.promise;
         return Response.json(answer);
       },
     });
-    const pages = await Promise.all(
+    const pending = Promise.all(
       Array.from({ length: 12 }, (_, index) =>
         provider.search(
           "song",
@@ -462,24 +480,32 @@ describe("upstream protection inside the adapter", () => {
         ),
       ),
     );
+    await entered.promise;
+    release.resolve(undefined);
+    const pages = await pending;
     expect(calls).toBe(1);
     expect(pages.every((page) => page.items.length === 3)).toBe(true);
   });
 
   test("one caller leaving does not cancel the shared call", async () => {
+    const entered = Promise.withResolvers<undefined>();
+    const release = Promise.withResolvers<undefined>();
     const answer = responses()[SONG_SEARCH];
     const provider = new YouTubeMusicProvider({
       session: "local",
       fetch: async () => {
-        await new Promise((resolve) => setTimeout(resolve, 30));
+        entered.resolve(undefined);
+        await release.promise;
         return Response.json(answer);
       },
     });
     const leaver = new AbortController();
     const leaving = provider.search("song", "get lucky", leaver.signal);
     const staying = provider.search("song", "get lucky", signal());
+    await entered.promise;
     leaver.abort();
     await expect(leaving).rejects.not.toBeInstanceOf(MusicSearchError);
+    release.resolve(undefined);
     const page = await staying;
     expect(page.items).toHaveLength(3);
   });

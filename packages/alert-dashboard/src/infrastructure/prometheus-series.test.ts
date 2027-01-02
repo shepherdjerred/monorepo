@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { UpstreamUnavailableError } from "#application/ops-errors";
 import type { SeriesRangeRequest } from "#application/ports";
@@ -97,14 +97,19 @@ describe("PrometheusSeries", () => {
       series.range(makeRequest(`metric_${String(index)}`)),
     );
 
-    await Bun.sleep(10);
-    expect(active).toBe(6);
+    await vi.waitFor(() => {
+      expect(active).toBe(6);
+    });
     expect(maxObserved).toBe(6);
 
-    while (gates.length > 0) {
+    let released = 0;
+    while (released < 10) {
+      await vi.waitFor(() => {
+        expect(gates.length).toBeGreaterThan(0);
+      });
       const release = gates.shift();
       release?.();
-      await Bun.sleep(5);
+      released += 1;
     }
 
     await Promise.all(pending);
@@ -137,8 +142,9 @@ describe("PrometheusSeries", () => {
     // Saturate both semaphore slots.
     const slot1 = series.range(makeRequest("slot_1"));
     const slot2 = series.range(makeRequest("slot_2"));
-    await Bun.sleep(10);
-    expect(calls).toBe(2);
+    await vi.waitFor(() => {
+      expect(calls).toBe(2);
+    });
 
     // Queue a third request and abort it before releasing slots.
     const queuedController = new AbortController();
@@ -146,7 +152,7 @@ describe("PrometheusSeries", () => {
       makeRequest("queued_cancelled"),
       queuedController.signal,
     );
-    await Bun.sleep(5);
+    await Promise.resolve();
     queuedController.abort();
     await expect(queued).rejects.toBeInstanceOf(UpstreamUnavailableError);
 

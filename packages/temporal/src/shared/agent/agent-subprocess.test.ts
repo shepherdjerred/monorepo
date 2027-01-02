@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   SOFT_KILL_BEFORE_MS,
   bumpOutputState,
@@ -103,25 +103,37 @@ describe("OutputState tracking", () => {
     expect(state.firstOutputAt).toBe(firstAt);
   });
 
-  it("tracks the longest silence gap as the running maxIdleMs", async () => {
-    const state = newOutputState(Date.now());
-    bumpOutputState(state, "early line");
-    const firstIdle = state.maxIdleMs;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    bumpOutputState(state, "after gap");
-    expect(state.maxIdleMs).toBeGreaterThan(firstIdle);
-    expect(state.maxIdleMs).toBeGreaterThanOrEqual(40);
+  it("tracks the longest silence gap as the running maxIdleMs", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(10_000);
+      const state = newOutputState(Date.now());
+      bumpOutputState(state, "early line");
+      const firstIdle = state.maxIdleMs;
+      vi.advanceTimersByTime(50);
+      bumpOutputState(state, "after gap");
+      expect(state.maxIdleMs).toBeGreaterThan(firstIdle);
+      expect(state.maxIdleMs).toBe(50);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("does not regress maxIdleMs when a later gap is smaller", async () => {
-    const state = newOutputState(Date.now());
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    bumpOutputState(state, "after long gap");
-    const longestSoFar = state.maxIdleMs;
-    expect(longestSoFar).toBeGreaterThanOrEqual(50);
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    bumpOutputState(state, "after short gap");
-    expect(state.maxIdleMs).toBe(longestSoFar);
+  it("does not regress maxIdleMs when a later gap is smaller", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(10_000);
+      const state = newOutputState(Date.now());
+      vi.advanceTimersByTime(60);
+      bumpOutputState(state, "after long gap");
+      const longestSoFar = state.maxIdleMs;
+      expect(longestSoFar).toBe(60);
+      vi.advanceTimersByTime(10);
+      bumpOutputState(state, "after short gap");
+      expect(state.maxIdleMs).toBe(longestSoFar);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

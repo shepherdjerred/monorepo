@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { GoalManager } from "#src/goal/goal-manager.ts";
 import type { GoalProcess } from "#src/goal/goal-types.ts";
 import {
@@ -57,9 +57,9 @@ async function noopSendMessage(): Promise<void> {
 }
 
 async function waitForRelease(tracker: LeaseTracker): Promise<void> {
-  for (let attempt = 0; attempt < 200 && tracker.held; attempt += 1) {
-    await Bun.sleep(1);
-  }
+  await vi.waitFor(() => {
+    expect(tracker.held).toBe(false);
+  });
 }
 
 const START_INPUT = {
@@ -247,15 +247,18 @@ describe("GoalManager input lease", () => {
     const busyBeforeExit = await manager.startGoal(START_INPUT);
     expect(busyBeforeExit.kind).toBe("busy");
     first.finish(143);
-    await Bun.sleep(0);
+    await Promise.resolve();
     expect(tracker.held).toBe(true);
     const busyBeforeDrain = await manager.startGoal(START_INPUT);
     expect(busyBeforeDrain.kind).toBe("busy");
 
     finishControl();
     await waitForRelease(tracker);
-    await Bun.sleep(10);
-    const restarted = await manager.startGoal(START_INPUT);
+    const restarted = await vi.waitFor(async () => {
+      const result = await manager.startGoal(START_INPUT);
+      expect(result.kind).toBe("started");
+      return result;
+    });
     expect(restarted.kind).toBe("started");
     await manager.shutdown();
   });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AloneInVoiceWatcher } from "@shepherdjerred/discord-stream-lifecycle/session/auto-leave";
 
 function makeSession(guildId: string, voiceChannelId: string) {
@@ -6,7 +6,15 @@ function makeSession(guildId: string, voiceChannelId: string) {
 }
 
 describe("AloneInVoiceWatcher", () => {
-  it("does not fire when humans are present", async () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("does not fire when humans are present", () => {
     const watcher = new AloneInVoiceWatcher({ aloneGraceMs: 20 });
     let fired = false;
     watcher.evaluate(
@@ -17,11 +25,11 @@ describe("AloneInVoiceWatcher", () => {
       },
     );
     expect(watcher.isArmed()).toBe(false);
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    vi.advanceTimersByTime(40);
     expect(fired).toBe(false);
   });
 
-  it("fires after the grace period when channel goes empty", async () => {
+  it("fires after the grace period when channel goes empty", () => {
     const watcher = new AloneInVoiceWatcher({ aloneGraceMs: 20 });
     let fired = false;
     watcher.evaluate(
@@ -32,12 +40,12 @@ describe("AloneInVoiceWatcher", () => {
       },
     );
     expect(watcher.isArmed()).toBe(true);
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    vi.advanceTimersByTime(20);
     expect(fired).toBe(true);
     expect(watcher.isArmed()).toBe(false);
   });
 
-  it("cancels the timer when a human rejoins", async () => {
+  it("cancels the timer when a human rejoins", () => {
     const watcher = new AloneInVoiceWatcher({ aloneGraceMs: 40 });
     let fired = false;
     const session = makeSession("g1", "c1");
@@ -57,7 +65,7 @@ describe("AloneInVoiceWatcher", () => {
       },
     );
     expect(watcher.isArmed()).toBe(false);
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    vi.advanceTimersByTime(60);
     expect(fired).toBe(false);
   });
 
@@ -82,7 +90,7 @@ describe("AloneInVoiceWatcher", () => {
     expect(fired).toBe(false);
   });
 
-  it("manual cancel() stops the timer", async () => {
+  it("manual cancel() stops the timer", () => {
     const watcher = new AloneInVoiceWatcher({ aloneGraceMs: 20 });
     let fired = false;
     watcher.evaluate(
@@ -94,7 +102,7 @@ describe("AloneInVoiceWatcher", () => {
     );
     watcher.cancel();
     expect(watcher.isArmed()).toBe(false);
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    vi.advanceTimersByTime(40);
     expect(fired).toBe(false);
   });
 });
