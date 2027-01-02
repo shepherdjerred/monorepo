@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.shards.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.world.PlacedBlocks;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.shards.domain.BlockBreak;
 import com.shepherdjerred.thestorm.shards.domain.DropOutcome;
@@ -98,17 +99,10 @@ final class DropListener implements Listener {
     markMoved(event.getBlocks(), event.getDirection());
   }
 
-  /**
-   * A piston could launder a placed ore into an unmarked position, so any source block a piston
-   * moves counts as placed. Both neighbours along the axis are marked because the retract event's
-   * direction is not the direction of travel on every server version; over-marking only costs a
-   * natural ore its roll.
-   */
   private void markMoved(List<Block> moved, BlockFace direction) {
     for (var block : moved) {
       if (drops.isBlockSource(block.getType().name())) {
-        placed.markPlaced(block.getRelative(direction));
-        placed.markPlaced(block.getRelative(direction.getOppositeFace()));
+        placed.markMoved(block, direction);
       }
     }
   }

@@ -1,6 +1,7 @@
-package com.shepherdjerred.thestorm.skytravel.app;
+package com.shepherdjerred.thestorm.core.flight;
 
 import java.util.UUID;
+import org.bukkit.Server;
 
 /** Narrow movement-check ownership during server-assisted travel; combat checks remain enabled. */
 public interface FlightChecks {
@@ -12,6 +13,16 @@ public interface FlightChecks {
   void endAssistance(UUID player);
 
   void stop();
+
+  /**
+   * The checks of the anti-cheat on {@code server}, or none when it is not installed. Each caller
+   * keeps its own: one that pauses a check another already paused leaves it to the other.
+   */
+  static FlightChecks on(Server server) {
+    return server.getPluginManager().getPlugin("GrimAC") == null
+        ? absent()
+        : new GrimFlightChecks();
+  }
 
   static FlightChecks absent() {
     return new FlightChecks() {

@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.shards.domain;
+package com.shepherdjerred.thestorm.core.world;
 
 import java.util.Arrays;
 

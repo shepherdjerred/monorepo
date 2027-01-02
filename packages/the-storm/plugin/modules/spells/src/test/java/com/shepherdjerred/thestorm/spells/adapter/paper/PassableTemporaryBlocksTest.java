@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.spells.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.shepherdjerred.thestorm.core.world.HeldBlockReplaceGuard;
 import com.shepherdjerred.thestorm.spells.adapter.paper.TemporaryBlocksWorldTest.MemoryStore;
 import com.shepherdjerred.thestorm.spells.domain.temporary.Replaceability;
 import java.time.Duration;
@@ -140,7 +141,7 @@ final class PassableTemporaryBlocksTest {
 
   @Test
   void nothingCanReplaceAHeldPassableBlock() {
-    var guard = new PassableBlockGuard(blocks);
+    var guard = new HeldBlockReplaceGuard(blocks::holds);
     var web = air(-3);
     placeWeb(List.of(web));
     var player = harness.server.addPlayer();

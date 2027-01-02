@@ -1,6 +1,7 @@
-package com.shepherdjerred.thestorm.spells.adapter.paper;
+package com.shepherdjerred.thestorm.core.world;
 
 import java.util.List;
+import java.util.function.Predicate;
 import org.bukkit.block.Block;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -15,70 +16,74 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 
 /**
- * Keeps temporary blocks exactly as placed until they revert: nothing breaks, burns, melts, moves
- * or blows them up, so they never drop an item and their revert always finds them.
+ * Keeps blocks a module put up for a while exactly as placed: nothing breaks, burns, melts, moves
+ * or blows them up, so they never drop an item and taking them down always finds them. {@link
+ * HeldBlockReplaceGuard} stops the ways they could be replaced instead.
  */
-final class TemporaryBlockGuard implements Listener {
+public final class HeldBlockGuard implements Listener {
 
-  private final TemporaryBlocks blocks;
+  private final Predicate<Block> held;
 
-  TemporaryBlockGuard(TemporaryBlocks blocks) {
-    this.blocks = blocks;
+  /**
+   * @param held whether a block is one of the guarded ones
+   */
+  public HeldBlockGuard(Predicate<Block> held) {
+    this.held = held;
   }
 
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-  void onBreak(BlockBreakEvent event) {
-    if (blocks.holds(event.getBlock())) {
+  public void onBreak(BlockBreakEvent event) {
+    if (held.test(event.getBlock())) {
       event.setCancelled(true);
     }
   }
 
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-  void onBurn(BlockBurnEvent event) {
-    if (blocks.holds(event.getBlock())) {
+  public void onBurn(BlockBurnEvent event) {
+    if (held.test(event.getBlock())) {
       event.setCancelled(true);
     }
   }
 
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-  void onFade(BlockFadeEvent event) {
-    if (blocks.holds(event.getBlock())) {
+  public void onFade(BlockFadeEvent event) {
+    if (held.test(event.getBlock())) {
       event.setCancelled(true);
     }
   }
 
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-  void onEntityChange(EntityChangeBlockEvent event) {
-    if (blocks.holds(event.getBlock())) {
+  public void onEntityChange(EntityChangeBlockEvent event) {
+    if (held.test(event.getBlock())) {
       event.setCancelled(true);
     }
   }
 
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-  void onPistonPush(BlockPistonExtendEvent event) {
+  public void onPistonPush(BlockPistonExtendEvent event) {
     if (anyHeld(event.getBlocks())) {
       event.setCancelled(true);
     }
   }
 
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-  void onPistonPull(BlockPistonRetractEvent event) {
+  public void onPistonPull(BlockPistonRetractEvent event) {
     if (anyHeld(event.getBlocks())) {
       event.setCancelled(true);
     }
   }
 
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-  void onBlockExplode(BlockExplodeEvent event) {
-    event.blockList().removeIf(blocks::holds);
+  public void onBlockExplode(BlockExplodeEvent event) {
+    event.blockList().removeIf(held);
   }
 
   @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-  void onEntityExplode(EntityExplodeEvent event) {
-    event.blockList().removeIf(blocks::holds);
+  public void onEntityExplode(EntityExplodeEvent event) {
+    event.blockList().removeIf(held);
   }
 
   private boolean anyHeld(List<Block> moved) {
-    return moved.stream().anyMatch(blocks::holds);
+    return moved.stream().anyMatch(held);
   }
 }
