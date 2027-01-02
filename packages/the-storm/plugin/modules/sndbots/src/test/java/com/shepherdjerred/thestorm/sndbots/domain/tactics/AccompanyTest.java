@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -56,5 +57,20 @@ final class AccompanyTest {
             180);
     before.forEach((bot, at) ->
         assertThat(after.getOrDefault(bot, Led.OPEN).horizontalDistance(at)).isLessThan(3.5));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {3, 5})
+  void anOddSquadKeepsToItsSidesWhenTheLeaderTurnsRound(int size) {
+    var crowd = IntStream.range(0, size).mapToObj(n -> Led.OPEN.plus(n - 2.2, 0, -2));
+    var before = places(Led.squad(crowd.toArray(Vec3[]::new)), 0);
+    var standing =
+        IntStream.range(0, size)
+            .mapToObj(n -> before.getOrDefault(new CombatantId(n), Led.OPEN))
+            .toArray(Vec3[]::new);
+    var after = places(Led.squad(standing), 180);
+    before.forEach((bot, at) ->
+        assertThat((after.getOrDefault(bot, Led.OPEN).x() - Led.OPEN.x()) * (at.x() - Led.OPEN.x()))
+            .isPositive());
   }
 }

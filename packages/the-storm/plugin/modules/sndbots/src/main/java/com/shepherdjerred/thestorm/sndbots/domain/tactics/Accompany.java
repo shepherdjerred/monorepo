@@ -51,7 +51,8 @@ final class Accompany {
           new Place(-4, 3.5),
           new Place(5.5, 1.5),
           new Place(-5.5, 1.5),
-          new Place(6.5, 4));
+          new Place(6.5, 4),
+          new Place(-6.5, 4));
 
   private Accompany() {}
 
@@ -85,9 +86,9 @@ final class Accompany {
   private record Way(CombatantId bot, int place, double length) {}
 
   /**
-   * The bot's place by {@code leader}. Everybody led works out the same: as many places as there
-   * are of them, each to whoever is nearest. So when the leader turns round nobody has to cross to
-   * the other side of them.
+   * The bot's place by {@code leader}. Everybody led works out the same: each place to whoever is
+   * nearest. There are as many on either side, one more than an odd squad needs, so that when the
+   * leader turns round nobody has to cross to the other side of them.
    */
   private static Place place(Situation situation, CombatantView leader) {
     var squad =
@@ -96,9 +97,10 @@ final class Accompany {
             .flatMap(slot -> slot.owner().flatMap(situation.snapshot()::combatant).stream())
             .filter(CombatantView::alive)
             .toList();
+    var open = Math.min(squad.size() + squad.size() % 2, PLACES.size());
     var ways = new ArrayList<Way>();
     for (var bot : squad) {
-      for (var n = 0; n < Math.min(squad.size(), PLACES.size()); n++) {
+      for (var n = 0; n < open; n++) {
         var at = PLACES.get(n).from(leader);
         ways.add(new Way(bot.id(), n, at.horizontalDistance(bot.pos())));
       }
