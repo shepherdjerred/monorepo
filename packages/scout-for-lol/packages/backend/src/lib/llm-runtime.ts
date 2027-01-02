@@ -19,10 +19,6 @@ export function getLlmRuntime(): LlmRuntime | undefined {
   return cachedRuntime;
 }
 
-export function resetLlmRuntimeForTests(): void {
-  cachedRuntime = undefined;
-}
-
 /**
  * Return `{ temperature }` only when the catalog model declares temperature
  * support. Most reasoning models reject `temperature` with HTTP 400.

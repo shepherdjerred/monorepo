@@ -39,14 +39,6 @@ export const foundations = {
       to: everythingExcept("league", "lib"),
     },
     {
-      name: "alerts-read-metrics-only",
-      comment:
-        "`alerts/` turns provider failures into metric values that alert rules watch. A feature " +
-        "import would make reporting a failure depend on the feature that failed.",
-      from: "alerts",
-      to: everythingExcept("alerts", "metrics"),
-    },
-    {
       name: "config-is-below-the-features-it-switches",
       comment:
         "`config/` reads live flags during startup and nearly every feature asks it for one. A " +
@@ -68,9 +60,9 @@ export const foundations = {
       comment:
         "Metric definitions are cross-cutting: every layer records to them. Reaching into a " +
         "feature to compute a metric couples the registry to that feature's startup order. " +
-        "`database/` is permitted for pool gauges and `alerts/` for the rules built on top.",
+        "`database/` is permitted for pool gauges.",
       from: "metrics",
-      to: everythingExcept("metrics", "alerts", "configuration", "database"),
+      to: everythingExcept("metrics", "configuration", "database"),
     },
     {
       name: "lib-does-not-import-discord-or-http",

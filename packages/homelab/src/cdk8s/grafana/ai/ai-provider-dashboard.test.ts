@@ -30,7 +30,7 @@ const DashboardSchema = z
   .loose();
 
 describe("AI Provider Health Grafana dashboard", () => {
-  test("preserves existing provider and LLM panels alongside the LLM Gateway row", () => {
+  test("keeps the LLM panels alongside the LLM Gateway row", () => {
     const exported = exportAiProviderDashboardJson()
       .replaceAll('{{ print "{{" }}', "{{")
       .replaceAll('{{ print "}}" }}', "}}");
@@ -39,7 +39,6 @@ describe("AI Provider Health Grafana dashboard", () => {
     expect(parsed.uid).toBe("ai-provider-health");
     const titles = parsed.panels.map((panel) => panel.title ?? "");
 
-    expect(titles).toContain("Overview");
     expect(titles).toContain("LLM Runtime");
     expect(titles).toContain("Provider-Billed Spend");
     expect(titles).toContain("LLM Gateway");

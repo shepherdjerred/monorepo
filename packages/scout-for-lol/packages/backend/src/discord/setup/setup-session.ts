@@ -184,7 +184,6 @@ export type SetupSessionStore = {
   get: (guildId: string, userId: string) => SetupSession | undefined;
   set: (session: SetupSession) => void;
   delete: (guildId: string, userId: string) => void;
-  clear: () => void;
 };
 
 function sessionKey(guildId: string, userId: string): string {
@@ -229,9 +228,6 @@ export function createSetupSessionStore(opts?: {
     },
     delete(guildId, userId) {
       sessions.delete(sessionKey(guildId, userId));
-    },
-    clear() {
-      sessions.clear();
     },
   };
 }

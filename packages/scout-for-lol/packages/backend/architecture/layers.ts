@@ -4,7 +4,6 @@
  * naming it covers every rule below.
  */
 export const layers = [
-  "alerts",
   "analytics",
   "coach",
   "dares",

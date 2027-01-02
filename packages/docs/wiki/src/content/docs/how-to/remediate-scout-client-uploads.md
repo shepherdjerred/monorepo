@@ -44,9 +44,6 @@ with the same database and object-store environment, plus `toolkit` for Temporal
 3. To find client-supplied matches without a match id, query the report lake:
    `SELECT match_id FROM matches WHERE data_source = 'SCOUT_CLIENT'`.
 
-The same lookup is the backend function `lookupMatchContributors` in
-`packages/scout-for-lol/packages/backend/src/scout-client/remediation/contributor-lookup.ts`.
-
 :::caution[Timelines do not record their observation]
 An archived timeline carries no observation id. The second query lists the
 candidates a client timeline came from, not the one chosen.

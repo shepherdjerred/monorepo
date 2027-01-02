@@ -115,24 +115,6 @@ export function getScoutRuleGroups(): PrometheusRuleSpecGroups[] {
       name: "scout-postmatch-reports",
       rules: [
         {
-          alert: "ScoutAiProviderIssueActive",
-          annotations: {
-            summary: escapePrometheusTemplate(
-              "Scout AI provider {{ $labels.provider }} has an issue",
-            ),
-            description: escapePrometheusTemplate(
-              "Scout {{ $labels.environment }} is hitting a {{ $labels.kind }} issue with AI provider {{ $labels.provider }} ({{ $labels.source }}), degrading AI-generated match and report commentary. Check provider billing, quota limits, and Scout logs.",
-            ),
-          },
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            'max by (environment, app, provider, kind, source) (ai_provider_issue_active{app="scout-for-lol"}) == 1',
-          ),
-          for: "10m",
-          labels: {
-            severity: "warning",
-          },
-        },
-        {
           // Postmatch report rendering is the last step before posting to
           // Discord; failures silently advance the polling cursor and
           // permanently lose the match. Catching a sustained failure rate

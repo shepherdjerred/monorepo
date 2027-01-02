@@ -51,10 +51,6 @@ const logger = createLogger("discord-interactive-setup");
 
 const defaultSessionStore = createSetupSessionStore();
 
-export function clearSetupSessionsForTests(): void {
-  defaultSessionStore.clear();
-}
-
 function defaultSetupDeps(): SetupDeps {
   return {
     sessions: defaultSessionStore,

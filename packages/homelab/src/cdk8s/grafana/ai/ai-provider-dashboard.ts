@@ -1,7 +1,6 @@
 import * as dashboard from "@grafana/grafana-foundation-sdk/dashboard";
 import { addLlmGatewayPanels } from "./ai-provider-dashboard-gateway.ts";
 import { addLlmPanels } from "./ai-provider-dashboard-llm.ts";
-import { addProviderIssuePanels } from "./ai-provider-dashboard-legacy.ts";
 import { PROMETHEUS_DATASOURCE } from "./ai-provider-dashboard-panels.ts";
 import { exportDashboardWithHelmEscaping } from "@shepherdjerred/homelab/cdk8s/grafana/dashboard-export.ts";
 
@@ -21,36 +20,6 @@ function createVariable(options: {
 
 function addVariables(builder: dashboard.DashboardBuilder): void {
   builder
-    .withVariable(
-      createVariable({
-        name: "app",
-        label: "App",
-        query: "label_values(ai_provider_issue_active, app)",
-      }),
-    )
-    .withVariable(
-      createVariable({
-        name: "provider",
-        label: "Provider",
-        query: 'label_values(ai_provider_errors_total{app=~"$app"}, provider)',
-      }),
-    )
-    .withVariable(
-      createVariable({
-        name: "kind",
-        label: "Kind",
-        query:
-          'label_values(ai_provider_errors_total{app=~"$app",provider=~"$provider"}, kind)',
-      }),
-    )
-    .withVariable(
-      createVariable({
-        name: "source",
-        label: "Source",
-        query:
-          'label_values(ai_provider_errors_total{app=~"$app",provider=~"$provider",kind=~"$kind"}, source)',
-      }),
-    )
     .withVariable(
       createVariable({
         name: "service",
@@ -109,7 +78,6 @@ export function createAiProviderDashboard() {
     .editable();
 
   addVariables(builder);
-  addProviderIssuePanels(builder);
   addLlmPanels(
     builder,
     'service=~"$service",workload=~"$workload",model=~"$model"',
