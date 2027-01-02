@@ -8,7 +8,7 @@ import {
   type Region,
 } from "@scout-for-lol/data";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { getCompetitionById } from "#src/database/competition/queries.ts";
+import { getGuildCompetitionById } from "#src/database/competition/queries.ts";
 import type { RankLookup } from "#src/league/competition/current-ranks.ts";
 import { calculateStandings } from "#src/league/competition/leaderboard.ts";
 import { saveMatchRankHistory } from "#src/league/model/rank-history.ts";
@@ -28,7 +28,7 @@ import {
 } from "#src/testing/competition-fixtures.ts";
 import { holdTestClock } from "#src/testing/riot/test-clock.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testPuuid } from "#src/testing/test-ids.ts";
+import { testGuildId, testPuuid } from "#src/testing/test-ids.ts";
 
 const { prisma: db } = createTestDatabase("climb-resets");
 
@@ -382,7 +382,11 @@ function minutesAfter(at: string, minutes: number): string {
 
 /** Who the standings list now, and who they say has no rank yet. */
 async function standingsNow(id: CompetitionId) {
-  const competition = await getCompetitionById(db, id);
+  const competition = await getGuildCompetitionById(
+    db,
+    id,
+    testGuildId("123456789012345678"),
+  );
   if (competition === undefined) throw new Error("no competition");
   const { entries, unrecorded } = await calculateStandings(
     db,

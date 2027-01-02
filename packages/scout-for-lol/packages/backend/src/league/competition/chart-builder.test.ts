@@ -50,7 +50,7 @@ vi.doMock("@scout-for-lol/report", () => ({
   },
 }));
 
-const { buildCompetitionChartAttachment } =
+const { renderCompetitionChartBuffer } =
   await import("#src/league/competition/chart-builder.ts");
 
 const NOW = new Date("2026-04-25T00:00:00Z");
@@ -140,11 +140,11 @@ function setRankTrendSnapshots(day0: Date, day1: Date) {
   ];
 }
 
-describe("buildCompetitionChartAttachment", () => {
+describe("renderCompetitionChartBuffer", () => {
   test("returns null when leaderboard is empty", async () => {
     s3Mock.loaded = [];
     reportRenderCalls.image = 0;
-    const result = await buildCompetitionChartAttachment(
+    const result = await renderCompetitionChartBuffer(
       competitionWith({ type: "MOST_GAMES_PLAYED", queues: ["ALL"] }),
       [],
     );
@@ -155,7 +155,7 @@ describe("buildCompetitionChartAttachment", () => {
   test("MOST_GAMES_PLAYED renders bar standings without needing snapshots", async () => {
     s3Mock.loaded = []; // bar mode never reads S3
     reportRenderCalls.image = 0;
-    const result = await buildCompetitionChartAttachment(
+    const result = await renderCompetitionChartBuffer(
       competitionWith({ type: "MOST_GAMES_PLAYED", queues: ["ALL"] }),
       [
         {
@@ -168,7 +168,7 @@ describe("buildCompetitionChartAttachment", () => {
     );
     expect(result).not.toBeNull();
     expect(reportRenderCalls.image).toBe(1);
-    expect(result?.name).toBe("competition-123-standings.png");
+    expect(result?.chartType).toBe("bar");
   });
 
   test("HIGHEST_RANK line chart returns null when fewer than 2 snapshots exist", async () => {
@@ -189,7 +189,7 @@ describe("buildCompetitionChartAttachment", () => {
       ]),
     ];
     reportRenderCalls.image = 0;
-    const result = await buildCompetitionChartAttachment(
+    const result = await renderCompetitionChartBuffer(
       competitionWith({
         type: "HIGHEST_RANK",
         aggregation: "MAX",
@@ -218,7 +218,7 @@ describe("buildCompetitionChartAttachment", () => {
     const result = await buildTwoDayRankTrendChart();
     expect(result).not.toBeNull();
     expect(reportRenderCalls.image).toBe(1);
-    expect(result?.name).toBe("competition-123-trend.png");
+    expect(result?.chartType).toBe("line");
   });
 
   test("rankToLeaguePoints monotonic across rank tiers", async () => {
@@ -238,7 +238,7 @@ async function buildTwoDayRankTrendChart() {
   const day1 = new Date(START.valueOf() + 86_400_000);
   setRankTrendSnapshots(day0, day1);
   reportRenderCalls.image = 0;
-  return buildCompetitionChartAttachment(
+  return renderCompetitionChartBuffer(
     competitionWith({
       type: "HIGHEST_RANK",
       aggregation: "MAX",

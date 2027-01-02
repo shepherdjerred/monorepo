@@ -2,7 +2,6 @@ import { describe, test, expect } from "vitest";
 import {
   truncateDiscordMessage,
   truncateEmbedFieldValue,
-  truncateEmbedDescription,
   splitMessageIntoChunks,
 } from "#src/discord/utils/message.ts";
 
@@ -43,20 +42,6 @@ describe("truncateEmbedFieldValue", () => {
     const text = "a".repeat(1100);
     const result = truncateEmbedFieldValue(text);
     expect(result.length).toBe(1007); // 1004 + "..."
-    expect(result.endsWith("...")).toBe(true);
-  });
-});
-
-describe("truncateEmbedDescription", () => {
-  test("does not truncate short text", () => {
-    const text = "Short description";
-    expect(truncateEmbedDescription(text)).toBe(text);
-  });
-
-  test("truncates text exceeding 4096 character limit", () => {
-    const text = "a".repeat(5000);
-    const result = truncateEmbedDescription(text);
-    expect(result.length).toBe(4079); // 4076 + "..."
     expect(result.endsWith("...")).toBe(true);
   });
 });
@@ -239,15 +224,10 @@ describe("grapheme-safe cuts", () => {
     expect(result.isWellFormed()).toBe(true);
   });
 
-  test("embed truncators never leave half an emoji", () => {
+  test("embed field truncation never leaves half an emoji", () => {
     const field = truncateEmbedFieldValue(`${"a".repeat(1003)}${EMOJI}b`);
     expect(field).toBe(`${"a".repeat(1003)}...`);
     expect(field.isWellFormed()).toBe(true);
-    const description = truncateEmbedDescription(
-      `${"a".repeat(4075)}${EMOJI}b`,
-    );
-    expect(description).toBe(`${"a".repeat(4075)}...`);
-    expect(description.isWellFormed()).toBe(true);
   });
 
   test("splitting a long line keeps emoji whole across chunks", () => {

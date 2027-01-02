@@ -330,30 +330,6 @@ export const LaneDeltaFrameSchema = z.object({
 
 export type LaneDeltaFrame = z.infer<typeof LaneDeltaFrameSchema>;
 
-export async function fetchTimelineFramesAtIndex(options: {
-  matchId: RiotMatchId;
-  frameIndex: number;
-  lakeDir?: string;
-}): Promise<LaneDeltaFrame[]> {
-  return await withLakeQueryRetry(
-    options.lakeDir ?? resolveLakeDir(),
-    async (files) => {
-      const source = buildTimelineParticipantFramesSource(files, {
-        sql: "match_id = ? AND frame_index = ?",
-        params: [scalarParam(options.matchId), scalarParam(options.frameIndex)],
-      });
-      if (source === undefined) return [];
-      return await runSource({
-        source,
-        sql:
-          `SELECT participant_id, frame_timestamp_ms, total_gold, minions_killed, jungle_minions_killed, xp ` +
-          `FROM (${source.sql}) ORDER BY participant_id`,
-        schema: LaneDeltaFrameSchema,
-      });
-    },
-  );
-}
-
 const TIMELINE_FRAME_COLUMNS = Object.keys(TimelineFrameReadSchema.shape).join(
   ", ",
 );

@@ -1470,10 +1470,10 @@ deadline, `scout-client-end-of-game-deadline-seconds` (default 360, sized
 from beta's bundle lag), and only once Riot definitively lacks the game or
 never publishes its queue. Disagreeing records are a conflict and produce no
 record. The pick is frozen in the same `ScoutClientCanonicalMatch` row as a
-bundle, and never upgraded. `resolveCompleteMatch` reports a frozen record as
-unavailable. Stored-match readers (the archive, competitions' S3 query, lake
-rebuild, Explore review, showcase, scripts) parse `CanonicalMatchSchema`, and
-the lake writes the record's rows with `coverage = 'end_of_game'`.
+bundle, and never upgraded. Stored-match readers (the archive, competitions'
+S3 query, lake rebuild, Explore review, showcase, scripts) parse
+`CanonicalMatchSchema`, and the lake writes the record's rows with
+`coverage = 'end_of_game'`.
 
 The producer is the ordinary client dispatch (`scout-client/end-of-game/dispatch.ts`,
 merged into ingress's selection). An accepted end-of-game-only upload that
@@ -1654,11 +1654,11 @@ and drain. A replay patch preserves the original single signal for discovery
 histories recorded before chunking.
 
 Riot gets two minutes of first refusal: ingress dispatches a client post-game
-with `readyAt` two minutes out, and `resolveLocalCanonicalMatch` selects only
-observations that old. A game Riot will not publish under its live id — a
-user-created custom lobby, live Clash (published later under a different
-Match-V5 id, see below), or a queue `queue-post-match.ts` marks `never` —
-skips the wait (`queueResultSource`, `riotWithholdsMatchResult`). Tournament
+with `readyAt` two minutes out, and `readLocalCanonicalCandidates` marks each
+observation eligible only from then. A game Riot will not publish under its
+live id — a user-created custom lobby, live Clash (published later under a
+different Match-V5 id, see below), or a queue `queue-post-match.ts` marks
+`never` — skips the wait (`queueResultSource`, `riotWithholdsMatchResult`). Tournament
 games are published under their own id, so they wait. Both sources are read
 independently and Riot wins when it does publish under the same id. A payload must field at least two sides, so an old client's
 one-player history row is never published as the match.

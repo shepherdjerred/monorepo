@@ -11,7 +11,8 @@ import {
   fetchGuildAccountCounts,
   fetchGuildMatchRows,
 } from "#src/reports/duckdb/community/community-lake.ts";
-import { fetchHistoryRosters } from "#src/reports/duckdb/community/history-roster.ts";
+import { readHistoryRosters } from "#src/reports/duckdb/community/history-roster.ts";
+import { withLakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { fetchMatchLoadoutRows } from "#src/reports/duckdb/consumer/match-loadout-lake-reads.ts";
 import { fetchPlayerMatchHistory } from "#src/reports/duckdb/lake-reads.ts";
 import { resolvePlayerIdentities } from "#src/reports/identity.ts";
@@ -136,10 +137,11 @@ describe("lake reads over partial records", () => {
   });
 
   test("match-history rosters and Explore loadouts read an unnumbered participant", async () => {
-    const rosters = await fetchHistoryRosters({
-      matchIds: [endOfGameId],
+    const rosters = await withLakePage(
       lakeDir,
-    });
+      async (page) =>
+        await readHistoryRosters(page, { matchIds: [endOfGameId] }),
+    );
     expect(
       rosters.map((row) => [row.participant_id, row.champion_name]),
     ).toEqual([

@@ -428,27 +428,6 @@ export async function appendExploreAnswer(
   return toMessage(row, versionsOf(siblings, row.id));
 }
 
-/** Load speech text without adding it to the public transcript contract. */
-export async function loadExploreSpokenContent(
-  prisma: ExtendedPrismaClient,
-  input: {
-    conversationId: string;
-    messageId: ExploreMessage["id"];
-    userId: ScoutUserId;
-  },
-): Promise<string | null> {
-  const row = await prisma.exploreMessage.findFirst({
-    where: {
-      id: input.messageId,
-      conversationId: input.conversationId,
-      role: "assistant",
-      conversation: { userId: input.userId },
-    },
-    select: { spokenContent: true },
-  });
-  return row?.spokenContent ?? null;
-}
-
 /**
  * Load the chart one persisted answer carries, for a surface that draws it
  * as an image. Any answer the owner can reach counts, not only the branch on

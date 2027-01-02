@@ -45,10 +45,10 @@ const { isScoutClientEnabledFor, isScoutClientLive } =
   await import("./access/policy.ts");
 const {
   readSelectedLocalCanonicalMatch,
-  resolveLocalCanonicalMatch,
-  readTimelineSelection,
+  readClientTimelineCandidates,
+  readLocalCanonicalCandidates,
 } = await import("./canonical-match.ts");
-const { readClientPrematch } = await import("./prematch-evidence.ts");
+const { readClientPrematchEvidence } = await import("./prematch-evidence.ts");
 const { resolvePrematch: getActiveGameWithClientEvidence } =
   await import("#src/evidence/prematch.ts");
 const { readClientGameResults, projectClientGameResult } =
@@ -240,9 +240,11 @@ test("a Flags false closes every owner decision without a guild lookup", async (
 
 test("a Flags false ignores stored client artifacts and writes none", async () => {
   expect(await readSelectedLocalCanonicalMatch(matchId)).toBeNull();
-  expect(await resolveLocalCanonicalMatch(matchId)).toBeNull();
-  expect(await readTimelineSelection(matchId)).toEqual({ source: "RIOT" });
-  expect(await readClientPrematch(puuid, "AMERICA_NORTH")).toBeNull();
+  expect(await readLocalCanonicalCandidates(matchId)).toEqual([]);
+  expect(await readClientTimelineCandidates(matchId)).toEqual([]);
+  expect(
+    await readClientPrematchEvidence(puuid, "AMERICA_NORTH", new Date()),
+  ).toBeNull();
   expect(await readClientGameResults(owner, 20)).toEqual({
     results: [],
     conflicts: [],

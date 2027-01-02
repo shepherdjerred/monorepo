@@ -311,6 +311,88 @@ test("initial history drains incomplete pages across Continue-As-New and accepts
   await expect(handle.result()).rejects.toThrow();
 });
 
+async function startPublishingImport(
+  workflowId: string,
+  runReportLakeJob: () => void,
+) {
+  const cursors: (string | undefined)[] = [];
+  await workers.start(await workflowWorker());
+  await workers.start(
+    await Worker.create({
+      connection: environment.nativeConnection,
+      taskQueue: "scout-dev-background",
+      activities: {
+        fetchInitialHistoryPage: (input: { cursor?: string }) => {
+          cursors.push(input.cursor);
+          return Promise.resolve(
+            input.cursor === "lake-folded"
+              ? { persistedMatches: 0, complete: true }
+              : {
+                  nextCursor: "lake-folded",
+                  persistedMatches: 0,
+                  complete: false,
+                  nextAction: "fold-lake",
+                },
+          );
+        },
+      },
+    }),
+  );
+  await workers.start(
+    await Worker.create({
+      connection: environment.nativeConnection,
+      taskQueue: "scout-dev-lake",
+      activities: { runReportLakeJob },
+    }),
+  );
+  const handle = await environment.client.workflow.start(
+    scoutInitialHistoryWorkflow,
+    {
+      taskQueue: "scout-dev",
+      workflowId,
+      args: [
+        {
+          stage: "dev",
+          puuid: "puuid_123",
+          pagesProcessed: 0,
+          pagesInCurrentRun: 0,
+        },
+      ],
+    },
+  );
+  return { cursors, handle };
+}
+
+test("initial history folds the lake before it asks for the completing page", async () => {
+  const pagesBeforeFold: number[] = [];
+  const { cursors, handle } = await startPublishingImport(
+    "initial-history-fold",
+    () => {
+      pagesBeforeFold.push(cursors.length);
+    },
+  );
+  await expect
+    .poll(() => cursors, { timeout: 10_000 })
+    .toEqual([undefined, "lake-folded"]);
+  expect(pagesBeforeFold).toEqual([1]);
+  await handle.cancel();
+  await expect(handle.result()).rejects.toThrow();
+});
+
+test("initial history never completes an import whose lake fold failed", async () => {
+  let folds = 0;
+  const { cursors, handle } = await startPublishingImport(
+    "initial-history-fold-failure",
+    () => {
+      folds += 1;
+      throw new Error("fold failed");
+    },
+  );
+  await expect(handle.result()).rejects.toThrow();
+  expect(folds).toBe(3);
+  expect(cursors).toEqual([undefined]);
+});
+
 test("ingestion reconciliation recovers pending interactive work", async () => {
   const interactive: string[] = [];
   let coachReconciliations = 0;

@@ -1,13 +1,4 @@
-import type {
-  VOICE_SPEECH_MODEL,
-  VOICE_TRANSCRIPTION_MODEL,
-} from "@shepherdjerred/voice-assistant/openai-audio.ts";
-import type { ExploreRateLimitIdentity } from "#src/explore/rate-limit.ts";
-import type { ExploreAudioReservation } from "#src/explore/spending/ledger.ts";
 import {
-  holdAudio as holdVoiceAudio,
-  releaseAudio as releaseVoiceAudio,
-  settleAudio as settleVoiceAudio,
   speakHeld as speakHeldVoice,
   type SpeechResult,
 } from "#src/lib/voice-audio-spend.ts";
@@ -21,28 +12,6 @@ import {
  * so Desktop Coach Voice and the Discord Voice Assistant enforce the same
  * monthly Explore spend allowance.
  */
-
-export async function holdAudio(
-  payer: ExploreRateLimitIdentity,
-  model: typeof VOICE_TRANSCRIPTION_MODEL | typeof VOICE_SPEECH_MODEL,
-  audioMs: number,
-): Promise<ExploreAudioReservation | null> {
-  return await holdVoiceAudio(payer, model, audioMs);
-}
-
-export async function settleAudio(
-  reservation: ExploreAudioReservation,
-  runId: string,
-  audioMs: number,
-): Promise<void> {
-  await settleVoiceAudio(reservation, runId, audioMs);
-}
-
-export async function releaseAudio(
-  reservation: ExploreAudioReservation,
-): Promise<void> {
-  await releaseVoiceAudio(reservation);
-}
 
 export async function speakHeld(
   input: Parameters<typeof speakHeldVoice>[0],

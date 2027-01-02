@@ -36,6 +36,7 @@ import {
 
 // Create a temporary database for testing
 const { prisma } = createTestDatabase("leaderboard-test");
+const FIXTURE_GUILD_ID = testGuildId("000000");
 const lakeDir = resolveLakeDir();
 const mostSoloGamesCriteria: CompetitionCriteria = {
   type: "MOST_GAMES_PLAYED",
@@ -210,12 +211,14 @@ describe("calculateLeaderboard integration tests - Scoring", () => {
 
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competition.id,
       playerId: player1.id,
       status: "JOINED",
     });
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competition.id,
       playerId: player2.id,
       status: "JOINED",
@@ -270,12 +273,14 @@ describe("calculateLeaderboard - HIGHEST_RANK Criteria", () => {
 
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competition.id,
       playerId: player1.id,
       status: "JOINED",
     });
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competition.id,
       playerId: player2.id,
       status: "JOINED",
@@ -549,18 +554,21 @@ describe("calculateLeaderboard integration tests - Filters", () => {
     // Add participants with different statuses
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competition.id,
       playerId: player1.id,
       status: "JOINED",
     });
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competition.id,
       playerId: player2.id,
       status: "INVITED",
     }); // Should not appear because joinedAt is null
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId: competition.id,
       playerId: player3.id,
       status: "JOINED",

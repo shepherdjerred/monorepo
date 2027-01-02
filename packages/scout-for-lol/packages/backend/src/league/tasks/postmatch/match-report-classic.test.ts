@@ -14,7 +14,6 @@ import { classicMatchToSvg } from "@scout-for-lol/report";
 import { createGuildTrackedRoster } from "#src/database/tenancy/scope.ts";
 import { buildClassicMatch } from "./match-report-classic.ts";
 import {
-  generateMatchReport,
   attachPreparedMatchReport,
   prepareMatchReport,
   type GenerateMatchReportDependencies,
@@ -463,7 +462,27 @@ describe("buildClassicMatch roster handling", () => {
   });
 });
 
-describe("generateMatchReport with a pre-rendered image", () => {
+/** Prepare a report, then attach an image rendered elsewhere, as delivery does. */
+async function reportWith(
+  rawMatch: RawMatch,
+  trackedPlayer: z.infer<typeof PlayerConfigEntrySchema>,
+  prerenderedImage: Uint8Array,
+) {
+  const prepared = await prepareMatchReport(
+    rawMatch,
+    createGuildTrackedRoster(TEST_GUILD_ID, [trackedPlayer]),
+  );
+  if (prepared === undefined || "notice" in prepared) {
+    throw new Error("The fixture did not prepare a report image");
+  }
+  return await attachPreparedMatchReport(
+    prepared,
+    rawMatch.metadata.matchId,
+    prerenderedImage,
+  );
+}
+
+describe("a report with a pre-rendered image", () => {
   test("attaches the bytes it was handed and renders nothing", async () => {
     // The V2 notification lane's seam: the render Activity already produced
     // and attested this match's PNG, and the delivery hands those bytes in.
@@ -486,16 +505,9 @@ describe("generateMatchReport with a pre-rendered image", () => {
     });
     const prerenderedImage = new Uint8Array([...PNG_SIGNATURE, 42, 42, 42]);
 
-    const result = await generateMatchReport(
-      rawMatch,
-      createGuildTrackedRoster(TEST_GUILD_ID, [trackedPlayer]),
-      {
-        prerenderedImage,
-      },
-    );
+    const result = await reportWith(rawMatch, trackedPlayer, prerenderedImage);
 
-    expect(result).toBeDefined();
-    const files = z.array(z.instanceof(AttachmentBuilder)).parse(result?.files);
+    const files = z.array(z.instanceof(AttachmentBuilder)).parse(result.files);
     expect(files).toHaveLength(1);
     const attachment = z.instanceof(Uint8Array).parse(files[0]?.attachment);
     expect(new Uint8Array(attachment)).toEqual(prerenderedImage);
@@ -514,23 +526,21 @@ async function reportFor(rawMatch: RawMatch) {
       leagueAccount: { puuid: tracked.puuid, region: "AMERICA_NORTH" },
     },
   });
-  return await generateMatchReport(
+  return await reportWith(
     rawMatch,
-    createGuildTrackedRoster(TEST_GUILD_ID, [trackedPlayer]),
-    {
-      prerenderedImage: new Uint8Array([...PNG_SIGNATURE, 1]),
-    },
+    trackedPlayer,
+    new Uint8Array([...PNG_SIGNATURE, 1]),
   );
 }
 
-describe("generateMatchReport match links", () => {
+describe("match report links", () => {
   test("a Classic report links to the match page", async () => {
     const rawMatch = await classicMatchFixture();
     const result = await reportFor(rawMatch);
 
-    expect(result?.content).toMatch(/finished a .+ game/);
+    expect(result.content).toMatch(/finished a .+ game/);
     expect(
-      result?.content?.endsWith(
+      result.content?.endsWith(
         `\n\n${inlineMatchLink(rawMatch.metadata.matchId)}`,
       ),
     ).toBe(true);
@@ -540,12 +550,12 @@ describe("generateMatchReport match links", () => {
     const input: unknown = await Bun.file(arenaFixtureUrl).json();
     const result = await reportFor(RawMatchSchema.parse(input));
 
-    expect(result?.content).toBeDefined();
-    expect(result?.content).not.toContain("View match");
+    expect(result.content).toBeDefined();
+    expect(result.content).not.toContain("View match");
   });
 });
 
-describe("generateMatchReport Classic routing", () => {
+describe("prepareMatchReport Classic routing", () => {
   test("allows ordinary CLASSIC queues through the standard match converter", async () => {
     const rawMatch = await ordinaryClassicMatchFixture();
     const trackedParticipant = rawMatch.info.participants[0];

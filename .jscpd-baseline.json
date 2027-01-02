@@ -872,14 +872,6 @@
       "clones": 1,
       "tokens": 65
     },
-    "packages/scout-for-lol/packages/backend/src/database/competition/participants.integration.test.ts|packages/scout-for-lol/packages/backend/src/database/competition/participants.integration.test.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
-    "packages/scout-for-lol/packages/backend/src/database/competition/queries.integration.test.ts|packages/scout-for-lol/packages/backend/src/database/competition/queries.integration.test.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
     "packages/scout-for-lol/packages/backend/src/database/competition/rate-limit.test.ts|packages/scout-for-lol/packages/backend/src/database/competition/rate-limit.test.ts": {
       "clones": 1,
       "tokens": 67
@@ -924,17 +916,9 @@
       "clones": 2,
       "tokens": 130
     },
-    "packages/scout-for-lol/packages/backend/src/league/initial-history/worker.integration.test.ts|packages/scout-for-lol/packages/backend/src/league/initial-history/worker.integration.test.ts": {
-      "clones": 1,
-      "tokens": 66
-    },
     "packages/scout-for-lol/packages/backend/src/league/tasks/cleanup/prune-players.test.ts|packages/scout-for-lol/packages/backend/src/league/tasks/cleanup/prune-players.test.ts": {
       "clones": 1,
       "tokens": 67
-    },
-    "packages/scout-for-lol/packages/backend/src/league/tasks/competition/daily-update.integration.test.ts|packages/scout-for-lol/packages/backend/src/league/tasks/competition/daily-update.integration.test.ts": {
-      "clones": 5,
-      "tokens": 332
     },
     "packages/scout-for-lol/packages/backend/src/league/tasks/prematch/__tests__/loading-screen-builder.integration.test.ts|packages/scout-for-lol/packages/backend/src/league/tasks/prematch/__tests__/loading-screen-builder.integration.test.ts": {
       "clones": 2,

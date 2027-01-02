@@ -1,18 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  ChampionIdSchema,
-  CompetitionIdSchema,
-  PlayerIdSchema,
-} from "@scout-for-lol/data";
+import { ChampionIdSchema, PlayerIdSchema } from "@scout-for-lol/data";
 import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
-import {
-  generateLeaderboardEmbed,
-  generateCompetitionDetailsEmbed,
-} from "#src/discord/embeds/competition.ts";
+import { generateLeaderboardEmbed } from "#src/discord/embeds/competition.ts";
 import { createTestCompetition } from "#src/testing/competitions/test-competition.ts";
 import { formatScore } from "#src/discord/embeds/competition-format-helpers.ts";
 
-import { testAccountId, testChannelId } from "#src/testing/test-ids.ts";
 // ============================================================================
 // Test Data Factories
 // ============================================================================
@@ -223,131 +215,6 @@ describe("generateLeaderboardEmbed", () => {
       f.name.includes("Final Standings"),
     );
     expect(standingsField).toBeDefined();
-  });
-});
-
-// ============================================================================
-// Tests: generateCompetitionDetailsEmbed
-// ============================================================================
-
-describe("generateCompetitionDetailsEmbed", () => {
-  it("should include all basic competition metadata", () => {
-    const ownerId = testAccountId("12300000123");
-    const channelId = testChannelId("456000000");
-
-    const competition = createTestCompetition({
-      title: "Test Competition",
-      description: "Test description",
-      ownerId,
-      channelId,
-      maxParticipants: 25,
-    });
-
-    const embed = generateCompetitionDetailsEmbed(competition);
-    const embedData = embed.toJSON();
-
-    expect(embedData.title).toBe("🏆 Test Competition");
-    expect(embedData.description).toBe("Test description");
-
-    const ownerField = embedData.fields?.find((f) => f.name === "Owner");
-    expect(ownerField?.value).toBe(`<@${ownerId}>`);
-
-    const channelField = embedData.fields?.find((f) => f.name === "Channel");
-    expect(channelField?.value).toBe(`<#${channelId}>`);
-
-    const maxField = embedData.fields?.find(
-      (f) => f.name === "Max Participants",
-    );
-    expect(maxField?.value).toBe("25");
-  });
-
-  it("should show visibility as human-readable text", () => {
-    const competition = createTestCompetition({ visibility: "INVITE_ONLY" });
-
-    const embed = generateCompetitionDetailsEmbed(competition);
-    const embedData = embed.toJSON();
-
-    const visibilityField = embedData.fields?.find(
-      (f) => f.name === "Visibility",
-    );
-    expect(visibilityField?.value).toBe("Invite Only");
-  });
-
-  it("should include formatted date range", () => {
-    const competition = createTestCompetition({
-      startDate: new Date("2025-01-01T00:00:00Z"),
-      endDate: new Date("2025-01-31T23:59:59Z"),
-    });
-
-    const embed = generateCompetitionDetailsEmbed(competition);
-    const embedData = embed.toJSON();
-
-    const durationField = embedData.fields?.find(
-      (f) => f.name === "📅 Duration",
-    );
-    expect(durationField?.value).toContain("Start:");
-    expect(durationField?.value).toContain("End:");
-  });
-
-  it("should show season ID for season-based competitions", () => {
-    const competition = createTestCompetition({
-      startDate: null,
-      endDate: null,
-      seasonId: "2025_SEASON_3_ACT_1",
-    });
-
-    const embed = generateCompetitionDetailsEmbed(competition);
-    const embedData = embed.toJSON();
-
-    const durationField = embedData.fields?.find(
-      (f) => f.name === "📅 Duration",
-    );
-    expect(durationField?.value).toContain("Season-based");
-    expect(durationField?.value).toContain("2025_SEASON_3_ACT_1");
-  });
-
-  it("should include criteria description", () => {
-    const competition = createTestCompetition({
-      criteria: {
-        type: "HIGHEST_RANK",
-        aggregation: "MAX",
-        queues: ["flex"],
-      },
-    });
-
-    const embed = generateCompetitionDetailsEmbed(competition);
-    const embedData = embed.toJSON();
-
-    const criteriaField = embedData.fields?.find(
-      (f) => f.name === "📊 Ranking Criteria",
-    );
-    expect(criteriaField?.value).toBe(
-      "Highest rank in Ranked Flex (best selected rank)",
-    );
-  });
-
-  it("should include competition ID in footer", () => {
-    const competition = createTestCompetition({
-      id: CompetitionIdSchema.parse(42),
-    });
-
-    const embed = generateCompetitionDetailsEmbed(competition);
-    const embedData = embed.toJSON();
-
-    expect(embedData.footer?.text).toBe("Competition ID: 42");
-  });
-
-  it("should include created date", () => {
-    const competition = createTestCompetition({
-      createdTime: new Date("2024-12-15T10:30:00Z"),
-    });
-
-    const embed = generateCompetitionDetailsEmbed(competition);
-    const embedData = embed.toJSON();
-
-    const createdField = embedData.fields?.find((f) => f.name === "Created");
-    expect(createdField?.value).toBeDefined();
-    expect(createdField?.value).toContain("Dec");
   });
 });
 

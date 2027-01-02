@@ -34,7 +34,6 @@ export type NotificationType =
   | "COMPETITION_STARTED"
   | "COMPETITION_ENDED"
   | "DAILY_LEADERBOARD"
-  | "SNAPSHOT_ERROR"
   | "CRON_TRIGGER"
   | "LEADERBOARD_CHART_FAILED";
 
@@ -87,7 +86,6 @@ export function logNotification(
     COMPETITION_STARTED: "🎯",
     COMPETITION_ENDED: "🏆",
     DAILY_LEADERBOARD: "📊",
-    SNAPSHOT_ERROR: "⚠️",
     CRON_TRIGGER: "⏰",
     LEADERBOARD_CHART_FAILED: "📉",
   }[type];

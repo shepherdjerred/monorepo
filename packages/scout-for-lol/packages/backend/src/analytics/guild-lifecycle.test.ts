@@ -2,7 +2,6 @@ import {
   captureFirstSubscriptionCreated,
   captureGuildRemoval,
   captureGuildRemovalForInstallation,
-  deliverTrackedCoreOutput,
   memberCountBucket,
   recordCoreOutputDelivered,
   recordCoreOutputsDelivered,
@@ -202,54 +201,6 @@ describe("core output delivery", () => {
         properties: { output_kind: "report_scheduled" },
       },
     );
-  });
-
-  test("records a multi-chunk output only after every chunk succeeds", async () => {
-    await seedInstall();
-    const { analytics, capture } = createAnalyticsFixture();
-    const deliveredChunks: string[] = [];
-
-    await deliverTrackedCoreOutput({
-      serverId: SERVER_ID,
-      outputKind: "report_manual",
-      db: prisma,
-      analytics,
-      async deliver() {
-        for (const chunk of ["first", "second", "third"]) {
-          deliveredChunks.push(chunk);
-        }
-      },
-    });
-
-    expect(deliveredChunks).toEqual(["first", "second", "third"]);
-    expect(capture).toHaveBeenCalledWith(expect.anything(), {
-      event: "core_output_delivered",
-      properties: { output_kind: "report_manual" },
-    });
-  });
-
-  test("does not record a multi-chunk output when a later chunk fails", async () => {
-    await seedInstall();
-    const { analytics, capture } = createAnalyticsFixture();
-
-    await expect(
-      deliverTrackedCoreOutput({
-        serverId: SERVER_ID,
-        outputKind: "pairing_weekly",
-        db: prisma,
-        analytics,
-        async deliver() {
-          await Promise.resolve();
-          throw new Error("second chunk failed");
-        },
-      }),
-    ).rejects.toThrow("second chunk failed");
-
-    expect(capture).not.toHaveBeenCalled();
-    const install = await prisma.guildInstall.findUnique({
-      where: { serverId: SERVER_ID },
-    });
-    expect(install?.firstCoreOutputAt).toBeNull();
   });
 
   test("processes every guild across multiple output batches", async () => {

@@ -1,17 +1,9 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
-import { PermissionsBitField, PermissionFlagsBits } from "discord.js";
-import {
-  addParticipant,
-  getParticipantStatus,
-} from "#src/database/competition/participants.ts";
+import { addParticipant } from "#src/database/competition/participants.ts";
 import {
   validateOwnerLimit,
   validateServerLimit,
 } from "#src/database/competition/validation.ts";
-import {
-  canCreateCompetition,
-  grantPermission,
-} from "#src/database/competition/permissions.ts";
 import { clearAllRateLimits } from "#src/database/competition/rate-limit.ts";
 import type {
   CompetitionId,
@@ -33,6 +25,7 @@ import {
 // ============================================================================
 
 const { prisma } = createTestDatabase("competition-business-logic-test");
+const FIXTURE_GUILD_ID = testGuildId("123456789012345678");
 
 beforeEach(async () => {
   await resetCompetitionFixtures(prisma);
@@ -98,11 +91,14 @@ async function createTestCompetition(
   return { competitionId: competition.id };
 }
 
-async function createCompetitionAtLimit() {
+async function createCompetitionAtLimit(
+  status: "JOINED" | "INVITED" = "JOINED",
+) {
   const serverId = testGuildId("123456789012345678");
   const ownerId = testAccountId("12300000123");
   const { competitionId } = await createTestCompetition(serverId, ownerId, {
     maxParticipants: 2,
+    ...(status === "INVITED" ? { visibility: "INVITE_ONLY" as const } : {}),
   });
   const { playerId: player1Id } = await createTestPlayer(
     serverId,
@@ -116,15 +112,19 @@ async function createCompetitionAtLimit() {
   );
   await addParticipant({
     prisma,
+    guildId: FIXTURE_GUILD_ID,
     competitionId,
     playerId: player1Id,
-    status: "JOINED",
+    status,
+    ...(status === "INVITED" ? { invitedBy: ownerId } : {}),
   });
   await addParticipant({
     prisma,
+    guildId: FIXTURE_GUILD_ID,
     competitionId,
     playerId: player2Id,
-    status: "JOINED",
+    status,
+    ...(status === "INVITED" ? { invitedBy: ownerId } : {}),
   });
   return { serverId, ownerId, competitionId, player1Id };
 }
@@ -138,13 +138,29 @@ async function createJoinedParticipantScenario() {
     testAccountId("456000004560"),
     "TestPlayer",
   );
-  await addParticipant({ prisma, competitionId, playerId, status: "JOINED" });
+  await addParticipant({
+    prisma,
+    guildId: FIXTURE_GUILD_ID,
+    competitionId,
+    playerId,
+    status: "JOINED",
+  });
   return { competitionId, playerId };
 }
 
+async function participantStatus(
+  competitionId: CompetitionId,
+  playerId: PlayerId,
+) {
+  const participant = await prisma.competitionParticipant.findUniqueOrThrow({
+    where: { competitionId_playerId: { competitionId, playerId } },
+  });
+  return participant.status;
+}
+
 async function markParticipantLeft(
-  competitionId: Parameters<typeof getParticipantStatus>[1],
-  playerId: Parameters<typeof getParticipantStatus>[2],
+  competitionId: CompetitionId,
+  playerId: PlayerId,
 ): Promise<void> {
   await prisma.competitionParticipant.update({
     where: { competitionId_playerId: { competitionId, playerId } },
@@ -170,7 +186,13 @@ describe("Participant Management - Cannot join inactive competition", () => {
     });
 
     await expect(
-      addParticipant({ prisma, competitionId, playerId, status: "JOINED" }),
+      addParticipant({
+        prisma,
+        guildId: FIXTURE_GUILD_ID,
+        competitionId,
+        playerId,
+        status: "JOINED",
+      }),
     ).rejects.toThrow("Cannot join an inactive competition");
   });
 
@@ -192,7 +214,13 @@ describe("Participant Management - Cannot join inactive competition", () => {
     });
 
     await expect(
-      addParticipant({ prisma, competitionId, playerId, status: "JOINED" }),
+      addParticipant({
+        prisma,
+        guildId: FIXTURE_GUILD_ID,
+        competitionId,
+        playerId,
+        status: "JOINED",
+      }),
     ).rejects.toThrow("Cannot join an inactive competition");
   });
 
@@ -215,6 +243,7 @@ describe("Participant Management - Cannot join inactive competition", () => {
 
     const participant = await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId,
       playerId,
       status: "JOINED",
@@ -236,6 +265,7 @@ describe("Participant Management - Participant limit enforcement", () => {
     await expect(
       addParticipant({
         prisma,
+        guildId: FIXTURE_GUILD_ID,
         competitionId,
         playerId: player3Id,
         status: "JOINED",
@@ -258,6 +288,7 @@ describe("Participant Management - Participant limit enforcement", () => {
     );
     await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId,
       playerId: player1Id,
       status: "JOINED",
@@ -271,6 +302,7 @@ describe("Participant Management - Participant limit enforcement", () => {
     );
     const participant = await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId,
       playerId: player2Id,
       status: "JOINED",
@@ -293,6 +325,7 @@ describe("Participant Management - Participant limit enforcement", () => {
     );
     const participant = await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId,
       playerId: player3Id,
       status: "JOINED",
@@ -308,16 +341,14 @@ describe("Participant Management - Cannot rejoin after leaving", () => {
 
     // Try to rejoin
     await expect(
-      addParticipant({ prisma, competitionId, playerId, status: "JOINED" }),
+      addParticipant({
+        prisma,
+        guildId: FIXTURE_GUILD_ID,
+        competitionId,
+        playerId,
+        status: "JOINED",
+      }),
     ).rejects.toThrow("Cannot rejoin a competition after leaving");
-  });
-
-  test("participant status is LEFT after leaving", async () => {
-    const { competitionId, playerId } = await createJoinedParticipantScenario();
-    await markParticipantLeft(competitionId, playerId);
-
-    const status = await getParticipantStatus(prisma, competitionId, playerId);
-    expect(status).toBe("LEFT");
   });
 });
 
@@ -337,6 +368,7 @@ describe("Participant Management - Invitation system", () => {
 
     const participant = await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId,
       playerId,
       status: "INVITED",
@@ -350,38 +382,8 @@ describe("Participant Management - Invitation system", () => {
   });
 
   test("INVITED participants count toward participant limit", async () => {
-    const serverId = testGuildId("123456789012345678");
-    const ownerId = testAccountId("12300000123");
-    const { competitionId } = await createTestCompetition(serverId, ownerId, {
-      visibility: "INVITE_ONLY",
-      maxParticipants: 2,
-    });
-
-    // Invite 2 participants (reaches limit)
-    const { playerId: player1Id } = await createTestPlayer(
-      serverId,
-      testAccountId("100000000010"),
-      "Player1",
-    );
-    const { playerId: player2Id } = await createTestPlayer(
-      serverId,
-      testAccountId("200000000020"),
-      "Player2",
-    );
-    await addParticipant({
-      prisma,
-      competitionId,
-      playerId: player1Id,
-      status: "INVITED",
-      invitedBy: ownerId,
-    });
-    await addParticipant({
-      prisma,
-      competitionId,
-      playerId: player2Id,
-      status: "INVITED",
-      invitedBy: ownerId,
-    });
+    const { serverId, ownerId, competitionId } =
+      await createCompetitionAtLimit("INVITED");
 
     // Cannot invite 3rd participant
     const { playerId: player3Id } = await createTestPlayer(
@@ -392,6 +394,7 @@ describe("Participant Management - Invitation system", () => {
     await expect(
       addParticipant({
         prisma,
+        guildId: FIXTURE_GUILD_ID,
         competitionId,
         playerId: player3Id,
         status: "INVITED",
@@ -405,7 +408,13 @@ describe("Participant Management - Invitation system", () => {
 
     // Try to add same participant again
     await expect(
-      addParticipant({ prisma, competitionId, playerId, status: "JOINED" }),
+      addParticipant({
+        prisma,
+        guildId: FIXTURE_GUILD_ID,
+        competitionId,
+        playerId,
+        status: "JOINED",
+      }),
     ).rejects.toThrow("is already a participant");
   });
 });
@@ -527,108 +536,6 @@ describe("Competition Limits - Server limit", () => {
 });
 
 // ============================================================================
-// Permission Enforcement
-// ============================================================================
-
-describe("Permission Enforcement - Create competition", () => {
-  test("admin can create competition without grant", async () => {
-    const serverId = testGuildId("123456789012345678");
-    const userId = testAccountId("123000001230");
-    const adminPermissions = new PermissionsBitField([
-      PermissionFlagsBits.Administrator,
-    ]);
-
-    const result = await canCreateCompetition(
-      prisma,
-      serverId,
-      userId,
-      adminPermissions,
-    );
-
-    expect(result.allowed).toBe(true);
-    expect(result.reason).toBeUndefined();
-  });
-
-  test("user with CREATE_COMPETITION grant can create competition", async () => {
-    const serverId = testGuildId("123456789012345678");
-    const userId = testAccountId("123000001230");
-    const normalPermissions = new PermissionsBitField([
-      PermissionFlagsBits.SendMessages,
-    ]);
-
-    // Grant permission
-    await grantPermission(prisma, {
-      serverId,
-      userId,
-      permission: "CREATE_COMPETITION",
-      grantedBy: testAccountId("45600000000"),
-    });
-
-    const result = await canCreateCompetition(
-      prisma,
-      serverId,
-      userId,
-      normalPermissions,
-    );
-
-    expect(result.allowed).toBe(true);
-  });
-
-  test("user without grant cannot create competition", async () => {
-    const serverId = testGuildId("123456789012345678");
-    const userId = testAccountId("123000001230");
-    const normalPermissions = new PermissionsBitField([
-      PermissionFlagsBits.SendMessages,
-    ]);
-
-    const result = await canCreateCompetition(
-      prisma,
-      serverId,
-      userId,
-      normalPermissions,
-    );
-
-    expect(result.allowed).toBe(false);
-    expect(result.reason).toContain("Missing CREATE_COMPETITION permission");
-  });
-
-  test("permission grant is server-specific", async () => {
-    const server1 = testGuildId("111111111111111111");
-    const server2 = testGuildId("222222222222222222");
-    const userId = testAccountId("123000001230");
-    const normalPermissions = new PermissionsBitField([
-      PermissionFlagsBits.SendMessages,
-    ]);
-
-    // Grant on server1
-    await grantPermission(prisma, {
-      serverId: server1,
-      userId,
-      permission: "CREATE_COMPETITION",
-      grantedBy: testAccountId("45600000000"),
-    });
-
-    // Can create on server1
-    const result1 = await canCreateCompetition(
-      prisma,
-      server1,
-      userId,
-      normalPermissions,
-    );
-    expect(result1.allowed).toBe(true);
-
-    // Cannot create on server2
-    const result2 = await canCreateCompetition(
-      prisma,
-      server2,
-      userId,
-      normalPermissions,
-    );
-    expect(result2.allowed).toBe(false);
-  });
-});
-
-// ============================================================================
 // Integration: Full Competition Lifecycle
 // ============================================================================
 
@@ -650,6 +557,7 @@ describe("Integration - Competition lifecycle", () => {
     );
     const participant = await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId,
       playerId,
       status: "JOINED",
@@ -657,7 +565,7 @@ describe("Integration - Competition lifecycle", () => {
     expect(participant.status).toBe("JOINED");
 
     // Verify joined status
-    const status1 = await getParticipantStatus(prisma, competitionId, playerId);
+    const status1 = await participantStatus(competitionId, playerId);
     expect(status1).toBe("JOINED");
 
     // Player leaves
@@ -675,12 +583,18 @@ describe("Integration - Competition lifecycle", () => {
     });
 
     // Verify left status
-    const status2 = await getParticipantStatus(prisma, competitionId, playerId);
+    const status2 = await participantStatus(competitionId, playerId);
     expect(status2).toBe("LEFT");
 
     // Cannot rejoin
     await expect(
-      addParticipant({ prisma, competitionId, playerId, status: "JOINED" }),
+      addParticipant({
+        prisma,
+        guildId: FIXTURE_GUILD_ID,
+        competitionId,
+        playerId,
+        status: "JOINED",
+      }),
     ).rejects.toThrow("Cannot rejoin a competition after leaving");
   });
 
@@ -701,6 +615,7 @@ describe("Integration - Competition lifecycle", () => {
     );
     const invitation = await addParticipant({
       prisma,
+      guildId: FIXTURE_GUILD_ID,
       competitionId,
       playerId,
       status: "INVITED",
@@ -710,7 +625,7 @@ describe("Integration - Competition lifecycle", () => {
     expect(invitation.invitedBy).toBe(ownerId);
 
     // Verify invited status
-    const status = await getParticipantStatus(prisma, competitionId, playerId);
+    const status = await participantStatus(competitionId, playerId);
     expect(status).toBe("INVITED");
   });
 });

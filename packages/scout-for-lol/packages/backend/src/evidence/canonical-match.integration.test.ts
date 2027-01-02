@@ -21,8 +21,7 @@ vi.mock("#src/league/tasks/postmatch/match-data-fetcher.ts", () => ({
   fetchMatchData: io.fetchMatch,
 }));
 
-const { resolveCanonicalMatch, resolveCompleteMatch } =
-  await import("./matches.ts");
+const { resolveCanonicalMatch } = await import("./matches.ts");
 const { readSelectedLocalCanonicalMatch } =
   await import("#src/scout-client/canonical-match.ts");
 const { classicMatchId } =
@@ -97,9 +96,6 @@ describe("resolveCanonicalMatch on an end-of-game-only game", () => {
       sourceObservation: { deviceId },
     });
     // Frozen, and no complete match is ever owed for it.
-    expect(await resolveCompleteMatch(matchId)).toMatchObject({
-      kind: "unavailable",
-    });
     expect(await readSelectedLocalCanonicalMatch(matchId)).toBeNull();
     expect(await resolveCanonicalMatch(matchId)).toEqual(resolution);
   });

@@ -17,7 +17,6 @@ import {
   listExploreConversations,
   loadExploreRunResult,
   loadExploreTranscript,
-  loadExploreSpokenContent,
   loadSharedExploreTranscript,
   renameExploreConversation,
   resolveRegenerateTarget,
@@ -27,7 +26,7 @@ import {
   startExploreTurn,
   titleFromQuestion,
 } from "#src/explore/store.ts";
-import { rollbackUnstartedExploreTurn } from "#src/explore/rollback.ts";
+import { rollbackUnstartedExploreTurnInTransaction } from "#src/explore/rollback.ts";
 import {
   applyGeneratedTitle,
   rollbackGeneratedTitle,
@@ -236,20 +235,11 @@ describe("explore store — voice", () => {
       trace: [],
     });
     expect(message).not.toHaveProperty("spokenContent");
-    await expect(
-      loadExploreSpokenContent(prisma, {
-        conversationId: started.conversationId,
-        messageId: message.id,
-        userId,
-      }),
-    ).resolves.toBe("Short spoken summary.");
-    await expect(
-      loadExploreSpokenContent(prisma, {
-        conversationId: started.conversationId,
-        messageId: message.id,
-        userId: otherUserId,
-      }),
-    ).resolves.toBeNull();
+    const stored = await prisma.exploreMessage.findUniqueOrThrow({
+      where: { id: message.id },
+      select: { spokenContent: true },
+    });
+    expect(stored.spokenContent).toBe("Short spoken summary.");
   });
 
   test("loads the answer produced by the run after the visible branch changes", async () => {
@@ -360,9 +350,11 @@ describe("explore store", () => {
       attach: { kind: "leaf" },
     });
 
-    await rollbackUnstartedExploreTurn(prisma, {
-      ...started,
-      userId,
+    await prisma.$transaction(async (tx) => {
+      await rollbackUnstartedExploreTurnInTransaction(tx, {
+        ...started,
+        userId,
+      });
     });
 
     expect(await path(first.conversationId)).toEqual([
@@ -388,9 +380,11 @@ describe("explore store", () => {
       attach: { kind: "leaf" },
     });
 
-    await rollbackUnstartedExploreTurn(prisma, {
-      ...started,
-      userId,
+    await prisma.$transaction(async (tx) => {
+      await rollbackUnstartedExploreTurnInTransaction(tx, {
+        ...started,
+        userId,
+      });
     });
 
     await expect(

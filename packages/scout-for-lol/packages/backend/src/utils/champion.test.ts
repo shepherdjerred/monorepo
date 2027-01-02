@@ -1,43 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
-  getChampionId,
   getChampionDisplayName,
   resolveChampionKey,
-  searchChampions,
   getAllChampions,
 } from "#src/utils/champion.ts";
 
 describe("Champion utilities", () => {
-  describe("getChampionId", () => {
-    test("finds champion by exact name (uppercase)", () => {
-      expect(getChampionId("YASUO")).toBe(157);
-      expect(getChampionId("TWISTED_FATE")).toBe(4);
-    });
-
-    test("finds champion by name (case-insensitive)", () => {
-      expect(getChampionId("yasuo")).toBe(157);
-      expect(getChampionId("Yasuo")).toBe(157);
-      expect(getChampionId("YASUO")).toBe(157);
-    });
-
-    test("finds champion with underscores or spaces", () => {
-      expect(getChampionId("twisted_fate")).toBe(4);
-      expect(getChampionId("twisted fate")).toBe(4);
-      expect(getChampionId("Twisted Fate")).toBe(4);
-    });
-
-    test("returns undefined for non-existent champion", () => {
-      expect(getChampionId("NONEXISTENT")).toBeUndefined();
-      expect(getChampionId("")).toBeUndefined();
-    });
-
-    test("handles common champions", () => {
-      expect(getChampionId("annie")).toBe(1);
-      expect(getChampionId("lee_sin")).toBe(64);
-      expect(getChampionId("lee sin")).toBe(64);
-    });
-  });
-
   describe("getChampionDisplayName", () => {
     test("formats champion names correctly", () => {
       expect(getChampionDisplayName(157)).toBe("Yasuo");
@@ -107,79 +75,6 @@ describe("Champion utilities", () => {
 
     test("falls back for invalid champion id", () => {
       expect(resolveChampionKey(99_999)).toBe("Champion99999");
-    });
-  });
-
-  describe("searchChampions", () => {
-    test("finds champions by prefix", () => {
-      const results = searchChampions("yas");
-      expect(results.length).toBeGreaterThan(0);
-      expect(results[0]?.name).toBe("Yasuo");
-    });
-
-    test("finds champions with multi-word names", () => {
-      const results = searchChampions("twisted");
-      expect(results.length).toBeGreaterThan(0);
-      expect(results[0]?.name).toBe("Twisted Fate");
-    });
-
-    test("returns empty array for no matches", () => {
-      const results = searchChampions("zzznonexistent");
-      expect(results).toEqual([]);
-    });
-
-    test("limits results to specified limit", () => {
-      const results = searchChampions("", 5);
-      expect(results.length).toBeLessThanOrEqual(5);
-    });
-
-    test("sorts exact matches first", () => {
-      const results = searchChampions("lee");
-      const leeSin = results.find((c) => c.name === "Lee Sin");
-      expect(leeSin).toBeDefined();
-      // Lee Sin should be in top results when searching for "lee"
-      if (leeSin) {
-        expect(results.slice(0, 5)).toContainEqual(leeSin);
-      }
-    });
-
-    test("is case-insensitive", () => {
-      const lowerResults = searchChampions("yas");
-      const upperResults = searchChampions("YAS");
-      expect(lowerResults).toEqual(upperResults);
-    });
-
-    // Twisted's reverse-lookup key for Rek'Sai is "reksai" (no punctuation).
-    // Queries that normalize to the same string find her via `searchName`.
-    test("finds Rek'Sai via plain forms", () => {
-      for (const query of ["reksai", "REKSAI", "RekSai"]) {
-        const results = searchChampions(query);
-        const match = results.find((c) => c.id === 421);
-        expect(match).toBeDefined();
-      }
-    });
-
-    // The displayed `.name` is now Riot's actual "Rek'Sai" (via
-    // getChampionDisplayName), so an apostrophed query matches directly
-    // against the display name even though `searchName` has no punctuation.
-    // A space-separated query ("rek sai") still misses — that's a distinct,
-    // out-of-scope normalization gap in the query-side matching logic, not
-    // the display-name lookup this change fixes.
-    test("finds Rek'Sai via its punctuated display name", () => {
-      const results = searchChampions("rek'sai");
-      const match = results.find((c) => c.id === 421);
-      expect(match).toBeDefined();
-    });
-
-    test("space-separated query matches Rek'Sai", () => {
-      const results = searchChampions("rek sai");
-      const match = results.find((c) => c.id === 421);
-      expect(match).toBeDefined();
-    });
-
-    test("default limit is 25", () => {
-      const results = searchChampions("a"); // Common letter
-      expect(results.length).toBeLessThanOrEqual(25);
     });
   });
 

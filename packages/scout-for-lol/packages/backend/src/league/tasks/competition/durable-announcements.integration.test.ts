@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from "vitest";
-import { getCompetitionById } from "#src/database/competition/queries.ts";
+import { getGuildCompetitionById } from "#src/database/competition/queries.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import {
   createCompetitionFixture,
@@ -19,13 +19,17 @@ afterAll(async () => await db.$disconnect());
 
 async function createCompetition() {
   const created = await createCompetitionFixture(db, { startDate: now });
-  const competition = await getCompetitionById(db, created.id);
+  const competition = await getGuildCompetitionById(
+    db,
+    created.id,
+    created.serverId,
+  );
   if (competition === undefined) throw new Error("Expected seeded competition");
   return competition;
 }
 
 async function expectNoOccurrence(
-  id: Parameters<typeof getCompetitionById>[1],
+  id: Parameters<typeof getGuildCompetitionById>[1],
 ) {
   const saved = await db.competition.findUniqueOrThrow({ where: { id } });
   expect(saved.startProcessedAt).toBeNull();

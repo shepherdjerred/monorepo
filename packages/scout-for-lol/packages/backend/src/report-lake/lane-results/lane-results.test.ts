@@ -1,3 +1,9 @@
+import { buildLaneResultsSource } from "#src/reports/duckdb/lake/lane-results-source.ts";
+import { runSource } from "#src/reports/duckdb/lake/statement.ts";
+import {
+  LANE_RESULT_READ_COLUMNS_SQL,
+  LaneResultReadRowSchema,
+} from "#src/report-lake/lane-results/lane-result-columns.ts";
 import path from "node:path";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,8 +32,9 @@ import {
   fetchFullMatch,
   fetchTimelineCheckpointFrames,
 } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
-import { fetchLaneResultsForMatches } from "#src/reports/duckdb/lake/lane-results-reads.ts";
-import { resolveLakeFiles } from "#src/reports/duckdb/lake.ts";
+import { withLakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
+import { readLaneResultsOnPage } from "#src/reports/duckdb/consumer/pages/lane-results-page-reads.ts";
+import { listParam, resolveLakeFiles } from "#src/reports/duckdb/lake.ts";
 import {
   buildRoleMatchups,
   LANE_DELTA_CHECKPOINT_MS,
@@ -237,10 +244,21 @@ async function derive(
   });
 }
 
+/**
+ * Every laner's row in the fixture's matches, ordered by match and slot. Read
+ * from the lake source, because a page looks rows up by player and a bot's row
+ * names none.
+ */
 async function laneRows(lakeDir: string): Promise<LaneResultReadRow[]> {
-  return await fetchLaneResultsForMatches({
-    matchIds: ALL_MATCHES,
-    lakeDir,
+  const source = buildLaneResultsSource(await resolveLakeFiles(lakeDir), {
+    sql: "match_id IN (SELECT unnest(?))",
+    params: [listParam([...ALL_MATCHES])],
+  });
+  if (source === undefined) throw new Error("no lane results");
+  return await runSource({
+    source,
+    sql: `SELECT ${LANE_RESULT_READ_COLUMNS_SQL} FROM (${source.sql}) ORDER BY match_id, participant_id`,
+    schema: LaneResultReadRowSchema,
   });
 }
 
@@ -479,11 +497,16 @@ describe("lane_results", () => {
     expect(await laneRows(folded)).toEqual(await laneRows(rebuilt));
   });
 
-  test("a lake with nothing derived yet reads as no rows", async () => {
+  test("a lake with nothing derived yet reads as unavailable", async () => {
     const lakeDir = await fixtureLake({ lateTimeline: false });
     await recordFingerprint(lakeDir, lakeSchemaFingerprint());
-    expect(
-      await fetchLaneResultsForMatches({ matchIds: [ranked], lakeDir }),
-    ).toEqual([]);
+    const read = await withLakePage(
+      lakeDir,
+      async (page) =>
+        await readLaneResultsOnPage(page, {
+          anyOf: { puuid: [testPuuid(`${ranked}-1`)] },
+        }),
+    );
+    expect(read).toEqual({ status: "unavailable" });
   });
 });

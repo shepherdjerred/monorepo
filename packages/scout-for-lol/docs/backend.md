@@ -122,14 +122,13 @@ gantt
 
 ### Task Definitions
 
-| Task                        | Schedule         | Description                       |
-| --------------------------- | ---------------- | --------------------------------- |
-| `checkPostMatch`            | `0 * * * * *`    | Poll match history for new games  |
-| `runLifecycleCheck`         | `0 */15 * * * *` | Check competition start/end dates |
-| `runDataValidation`         | `0 0 * * * *`    | Clean orphaned data               |
-| `runDailyLeaderboardUpdate` | `0 0 0 * * *`    | Post daily leaderboards           |
-| `runPlayerPruning`          | `0 0 3 * * *`    | Remove inactive players           |
-| `runAbandonedGuildCleanup`  | `0 0 4 * * *`    | Identify inactive servers         |
+| Task                       | Schedule         | Description                       |
+| -------------------------- | ---------------- | --------------------------------- |
+| `checkPostMatch`           | `0 * * * * *`    | Poll match history for new games  |
+| `runLifecycleCheck`        | `0 */15 * * * *` | Check competition start/end dates |
+| `runDataValidation`        | `0 0 * * * *`    | Clean orphaned data               |
+| `runPlayerPruning`         | `0 0 3 * * *`    | Remove inactive players           |
+| `runAbandonedGuildCleanup` | `0 0 4 * * *`    | Identify inactive servers         |
 
 ### Match Polling Flow
 

@@ -26,7 +26,7 @@ vi.doMock("#src/league/api/api.ts", () => ({
 }));
 
 const { ingestObservationBatch } = await import("./ingress.ts");
-const { readTimelineSelection } = await import("./canonical-match.ts");
+const { readClientTimelineCandidates } = await import("./canonical-match.ts");
 const { drainAliasAttempts } =
   await import("./alias-attempts/identity-alias-attempts.ts");
 const { learnAliasesFromRiotMatch } =
@@ -454,34 +454,25 @@ describe("client-sourced match timelines", () => {
       batch(accountProfile(), postGameWithTimeline()),
     );
     await drainAliasAttempts(new Date());
-    const source = await prisma.scoutClientObservation.findFirstOrThrow({
-      where: { kind: "post_game" },
-    });
-    const riotMatchId = RiotMatchIdSchema.parse("NA1_5653248720");
-    await prisma.scoutClientCanonicalMatch.create({
-      data: {
-        riotMatchId,
-        sourceObservationId: source.observationId,
-        payloadDigest: source.bodyDigest,
-        selectedAt: new Date(),
-      },
-    });
 
-    const selection = await readTimelineSelection(riotMatchId);
+    const candidates = await readClientTimelineCandidates(
+      RiotMatchIdSchema.parse("NA1_5653248720"),
+    );
 
-    expect(selection.source).toBe("SCOUT_CLIENT");
-    const timeline =
-      selection.source === "SCOUT_CLIENT" ? selection.timeline : null;
+    expect(candidates).toHaveLength(1);
+    const timeline = candidates[0]?.timeline;
     expect(timeline?.metadata.participants).toEqual([SELF_PUUID, FRIEND_PUUID]);
     const kill = timeline?.info.frames[1]?.events[0];
     expect(kill).toMatchObject({ killerId: 1, victimId: 2 });
     expect(kill?.itemId).toBeUndefined();
   });
 
-  test("leaves a match nobody selected from a client to Riot", async () => {
+  test("has no client timeline for a match no client sent", async () => {
     expect(
-      await readTimelineSelection(RiotMatchIdSchema.parse("NA1_5653248720")),
-    ).toEqual({ source: "RIOT" });
+      await readClientTimelineCandidates(
+        RiotMatchIdSchema.parse("NA1_5653248720"),
+      ),
+    ).toEqual([]);
   });
 });
 

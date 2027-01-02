@@ -4,10 +4,7 @@ import {
 } from "@scout-for-lol/domain/identity/brands.ts";
 import { z } from "zod";
 import { buildMatchIdsSource } from "#src/reports/duckdb/community/match-source.ts";
-import {
-  withLakePage,
-  type LakePage,
-} from "#src/reports/duckdb/consumer/pages/lake-page.ts";
+import type { LakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { runSource } from "#src/reports/duckdb/lake/statement.ts";
 
 const LakeInt = z.union([z.number(), z.bigint()]).transform(Number);
@@ -37,16 +34,4 @@ export async function readHistoryRosters(
       `FROM (${source.sql}) ORDER BY match_id, team_id, participant_id, champion_name`,
     schema: HistoryRosterRowSchema,
   });
-}
-
-export async function fetchHistoryRosters(options: {
-  matchIds: RiotMatchId[];
-  lakeDir?: string;
-}) {
-  return options.matchIds.length === 0
-    ? []
-    : await withLakePage(
-        options.lakeDir,
-        async (page) => await readHistoryRosters(page, options),
-      );
 }

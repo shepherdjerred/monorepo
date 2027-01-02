@@ -198,20 +198,6 @@ export async function recordCoreOutputsDelivered(
   }
 }
 
-export async function deliverTrackedCoreOutput(params: {
-  serverId: DiscordGuildId;
-  outputKind: CoreOutputKind;
-  deliver: () => Promise<void>;
-  db?: ExtendedPrismaClient;
-  analytics?: ProductAnalytics;
-}): Promise<void> {
-  await params.deliver();
-  await recordCoreOutputDelivered(params.serverId, params.outputKind, {
-    ...(params.db === undefined ? {} : { db: params.db }),
-    ...(params.analytics === undefined ? {} : { analytics: params.analytics }),
-  });
-}
-
 type GuildRemovalOptions = {
   db?: ExtendedPrismaClient;
   analytics?: ProductAnalytics;

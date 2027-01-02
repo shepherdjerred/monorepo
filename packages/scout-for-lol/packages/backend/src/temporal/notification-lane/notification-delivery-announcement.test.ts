@@ -15,7 +15,7 @@ const stubs = vi.hoisted(() => ({
   readAttestedPostmatchArtifact: vi.fn(),
   readAttestedPrematchArtifact: vi.fn(),
   resolveScoutObservedMatchContext: vi.fn(),
-  generateMatchReport: vi.fn(),
+  prepareMatchReport: vi.fn(),
   fetchChannelForDelivery: vi.fn(),
   send: vi.fn(),
   isPolicyEnabled: vi.fn(),
@@ -55,7 +55,7 @@ vi.mock("#src/temporal/match/match-context.ts", () => ({
   resolveScoutObservedMatchContext: stubs.resolveScoutObservedMatchContext,
 }));
 vi.mock("#src/league/tasks/postmatch/match-report-generator.ts", () => ({
-  generateMatchReport: stubs.generateMatchReport,
+  prepareMatchReport: stubs.prepareMatchReport,
 }));
 vi.mock("#src/discord/utils/channel.ts", () => ({
   fetchChannelForDelivery: stubs.fetchChannelForDelivery,

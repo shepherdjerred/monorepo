@@ -20,7 +20,6 @@ import {
   fetchTimelineEventPage,
   fetchTimelineFramePage,
   fetchTimelineCheckpointFrames,
-  fetchTimelineFramesAtIndex,
 } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
 import { fetchChampionComparisons } from "#src/reports/duckdb/consumer/profile-champion-comparison.ts";
 import { fetchMatchLoadoutRows } from "#src/reports/duckdb/consumer/match-loadout-lake-reads.ts";
@@ -395,18 +394,6 @@ describe("consumer profile lake reads", () => {
       lakeDir,
     });
     expect(laterFrames.map((row) => row.participant_id)).toEqual([2]);
-  });
-
-  test("selects the minute-15 frame despite Riot timestamp jitter", async () => {
-    expect(
-      await fetchTimelineFramesAtIndex({
-        matchId: matchId,
-        frameIndex: 15,
-        lakeDir,
-      }),
-    ).toEqual([
-      expect.objectContaining({ participant_id: 2, minions_killed: 10 }),
-    ]);
   });
 
   describe("15:00 checkpoint frames", () => {

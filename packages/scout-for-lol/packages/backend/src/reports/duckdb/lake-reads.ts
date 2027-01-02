@@ -274,17 +274,6 @@ export async function readPlayerChampionPool(
   });
 }
 
-export async function fetchPlayerChampionPool(
-  options: PlayerChampionPoolOptions,
-): Promise<LakeChampionPoolRow[]> {
-  return options.puuids.length === 0
-    ? []
-    : await withLakePage(
-        options.lakeDir,
-        async (page) => await readPlayerChampionPool(page, options),
-      );
-}
-
 const TeamTotalsRowSchema = z.object({
   match_id: RiotMatchIdSchema,
   team_id: LakeIntSchema,
@@ -325,18 +314,6 @@ export async function readTeamTotalsForMatches(
       `FROM (${source.sql}) GROUP BY match_id, team_id`,
     schema: TeamTotalsRowSchema,
   });
-}
-
-export async function fetchTeamTotalsForMatches(options: {
-  matchIds: RiotMatchId[];
-  lakeDir?: string;
-}): Promise<LakeTeamTotalsRow[]> {
-  return options.matchIds.length === 0
-    ? []
-    : await withLakePage(
-        options.lakeDir,
-        async (page) => await readTeamTotalsForMatches(page, options),
-      );
 }
 
 const ChampionRecentFormRowSchema = z.object({

@@ -104,7 +104,7 @@ export const scoutScheduledReportLastSuccessTimestamp = new Gauge({
  * Scheduled runs that failed because their stored ScoutQL no longer compiles.
  *
  * Separated from generic run failures because this one is silent and systemic:
- * `runDueReports` catches, Sentries, and still advances `nextScheduledRunAt`,
+ * `runScheduledReportOccurrence` has already advanced `nextScheduledRunAt`,
  * so a report that stops compiling simply never posts again and looks exactly
  * like a quiet week. A language change that breaks stored queries shows up
  * here as a step change rather than as a customer report.

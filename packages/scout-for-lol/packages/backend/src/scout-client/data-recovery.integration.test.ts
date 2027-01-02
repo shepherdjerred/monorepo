@@ -40,7 +40,7 @@ const { upsertClashGameSighting } =
   await import("#src/league/clash/sighting.ts");
 const { readClashHistoryForGuild } =
   await import("#src/league/clash/history.ts");
-const { readClientPrematch } = await import("./prematch-evidence.ts");
+const { readClientPrematchEvidence } = await import("./prematch-evidence.ts");
 const { resolvePrematch: getActiveGameWithClientEvidence } =
   await import("#src/evidence/prematch.ts");
 
@@ -637,7 +637,9 @@ test("client prematch expires and a terminal session invalidates a started roste
     { resource: "gameflow_session", data },
     { platformId: "NA1", capturedAt: at },
   );
-  expect(await readClientPrematch(PLAYER, "AMERICA_NORTH", at)).not.toBeNull();
+  expect(
+    await readClientPrematchEvidence(PLAYER, "AMERICA_NORTH", at),
+  ).toMatchObject({ game: { gameId: 7101 } });
   expect(
     await getActiveGameWithClientEvidence(PLAYER, "AMERICA_NORTH"),
   ).toMatchObject({
@@ -648,7 +650,7 @@ test("client prematch expires and a terminal session invalidates a started roste
     },
   });
   expect(
-    await readClientPrematch(
+    await readClientPrematchEvidence(
       PLAYER,
       "AMERICA_NORTH",
       new Date(at.getTime() + 91_000),
@@ -660,10 +662,10 @@ test("client prematch expires and a terminal session invalidates a started roste
     { platformId: "NA1", capturedAt: new Date(at.getTime() + 1000) },
   );
   expect(
-    await readClientPrematch(
+    await readClientPrematchEvidence(
       PLAYER,
       "AMERICA_NORTH",
       new Date(at.getTime() + 2000),
     ),
-  ).toBeNull();
+  ).toEqual({ game: null, identities: null });
 });

@@ -1,15 +1,10 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import type { AccountUser } from "#src/lib/account-user.ts";
-import type { Environment } from "#src/configuration.ts";
 import configuration from "#src/configuration.ts";
 import {
   exploreGuildAllowlist,
   isDynamicConfigReady,
 } from "#src/config/dynamic.ts";
-import {
-  eligibleConsumerGuildIds,
-  resolveConsumerAccess,
-} from "#src/consumer/access.ts";
 import { resolveViewerScope } from "#src/consumer/viewer/resolve-viewer.ts";
 import type { ExploreRateLimitIdentity } from "#src/explore/rate-limit.ts";
 import {
@@ -58,43 +53,6 @@ export function isExploreGuildAllowed(guildId: DiscordGuildId): boolean {
 /** Guilds that receive beta's guild-scoped `/scout` registration. */
 export function exploreGuildCommandGuildIds(): string[] {
   return configuration.environment === "prod" ? [] : exploreAllowlist();
-}
-
-export function eligibleExploreGuildIds(
-  allowedGuildIds: Iterable<string>,
-  userGuildIds: DiscordGuildId[],
-): DiscordGuildId[] {
-  return eligibleConsumerGuildIds(allowedGuildIds, userGuildIds);
-}
-
-export type ExploreAccessResult = ReturnType<typeof resolveConsumerAccess>;
-
-export function resolveExploreAccess(
-  environment: Environment,
-  allowlist: string[],
-  userGuildIds: DiscordGuildId[],
-  connectedGuildIds: Iterable<string> | undefined,
-): ExploreAccessResult {
-  return resolveConsumerAccess(
-    environment,
-    allowlist,
-    userGuildIds,
-    connectedGuildIds,
-  );
-}
-
-/**
- * The access decision itself, separated from fetching the user's servers so
- * it can be tested without a Discord double.
- *
- * An empty allowlist denies rather than admits: this is the whole gate, so
- * "not configured" has to mean "nobody", never "everybody".
- */
-export function isExploreAllowed(
-  allowlist: string[],
-  userGuildIds: DiscordGuildId[],
-): boolean {
-  return eligibleExploreGuildIds(allowlist, userGuildIds).length > 0;
 }
 
 /**

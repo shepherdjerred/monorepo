@@ -58,21 +58,6 @@ export function bodyDigest(observation: ScoutClientObservation): string {
     .digest("hex");
 }
 
-/**
- * Select only complete, identity-consistent local matches for dispatch.
- * Match-history discoveries are backfills even when the LCU happened to
- * return enough fields to promote them; only an observed end-of-game bundle
- * is a live completion.
- */
-export function acceptedClientMatchDispatches(
-  batch: ScoutClientObservationBatch,
-  receipts: readonly Receipt[],
-  now = new Date(),
-  identities: IdentityMap = new Map(),
-): readonly ScoutClientMatchDispatchItem[] {
-  return evaluateClientPostGames(batch, receipts, now, identities).dispatches;
-}
-
 export type PostGameEvaluation = {
   readonly observationId: string;
   readonly outcome: ScoutClientPostGameOutcome;

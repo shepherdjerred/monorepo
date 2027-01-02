@@ -1,5 +1,3 @@
-import type { AttachmentBuilder } from "discord.js";
-import { AttachmentBuilder as DiscordAttachmentBuilder } from "discord.js";
 import { match } from "ts-pattern";
 import * as Sentry from "@sentry/bun";
 import { z } from "zod";
@@ -310,7 +308,7 @@ export async function renderCompetitionChartBuffer(
     });
     logNotification(
       "LEADERBOARD_CHART_FAILED",
-      "chart-builder:buildCompetitionChartAttachment",
+      "chart-builder:renderCompetitionChartBuffer",
       {
         competitionId: competition.id,
         competitionTitle: competition.title,
@@ -319,27 +317,4 @@ export async function renderCompetitionChartBuffer(
     );
     return null;
   }
-}
-
-/**
- * Build a Discord PNG attachment of the competition's leaderboard chart.
- *
- * Thin wrapper over {@link renderCompetitionChartBuffer} that wraps the raw
- * bytes in a Discord {@link AttachmentBuilder}. Returns `null` whenever the
- * underlying render is skipped or fails (see that function's contract).
- */
-export async function buildCompetitionChartAttachment(
-  competition: CompetitionWithCriteria,
-  currentLeaderboard: RankedLeaderboardEntry[],
-): Promise<AttachmentBuilder | null> {
-  const rendered = await renderCompetitionChartBuffer(
-    competition,
-    currentLeaderboard,
-  );
-  if (rendered === null) {
-    return null;
-  }
-  return new DiscordAttachmentBuilder(rendered.data, {
-    name: `competition-${competition.id.toString()}-${rendered.chartType === "bar" ? "standings" : "trend"}.png`,
-  });
 }

@@ -65,24 +65,6 @@ export function truncateEmbedFieldValue(text: string): string {
 }
 
 /**
- * Truncate text for embed descriptions (4096 character limit)
- *
- * Discord embed descriptions have a limit of 4096 characters.
- *
- * @param text The text to truncate
- * @returns Truncated text with ellipsis if needed
- */
-export function truncateEmbedDescription(text: string): string {
-  const MAX_DESCRIPTION_LENGTH = 4096;
-  const DESCRIPTION_BUFFER = 20;
-  const maxLength = MAX_DESCRIPTION_LENGTH - DESCRIPTION_BUFFER;
-
-  return text.length <= maxLength
-    ? text
-    : `${graphemePrefix(text, maxLength)}...`;
-}
-
-/**
  * Split a long line into chunks by character count
  */
 function splitLongLine(

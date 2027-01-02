@@ -68,19 +68,6 @@ export const progressionEvidenceCodec = defineVersionedCodec({
   }),
 });
 
-export type SettlementEvidence = Parameters<
-  typeof settlementEvidenceCodec.serialize
->[0];
-
-/** Sort and deduplicate an identity list so replayed evidence compares equal. */
-export function canonicalIdentities<T extends string | number>(
-  values: readonly T[],
-): T[] {
-  return [...new Set(values)].toSorted((left, right) =>
-    String(left).localeCompare(String(right)),
-  );
-}
-
 /**
  * The receipt table's `evidence` column: the codec envelope, serialized. Kept
  * here so every producer writes the same wire form the reader expects.

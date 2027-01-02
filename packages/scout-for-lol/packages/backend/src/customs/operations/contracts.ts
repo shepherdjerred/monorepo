@@ -28,9 +28,6 @@ export const CustomOperationPayloadSchema = z.strictObject({
     })
     .optional(),
 });
-export type CustomOperationPayload = z.infer<
-  typeof CustomOperationPayloadSchema
->;
 export const CustomOperationProgressSchema = z.strictObject({
   version: z.literal(1),
   step: z.string().min(1),
@@ -43,6 +40,3 @@ export const CustomOperationProgressSchema = z.strictObject({
   deleted: z.array(DiscordChannelIdSchema),
   expiredAt: z.iso.datetime().optional(),
 });
-export type CustomOperationProgress = z.infer<
-  typeof CustomOperationProgressSchema
->;

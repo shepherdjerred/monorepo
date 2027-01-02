@@ -134,21 +134,3 @@ export function renderExploreSkillBody(skill: ExploreSkillFile): string {
     },
   );
 }
-
-/**
- * One skill's rendered body, for eval scripts — which hash this exact text
- * into their reports, so it must be the same text `load_skill(name)` returns
- * to the agent.
- */
-export function exploreSkillBody(name: string): string {
-  const skill = EXPLORE_SKILLS.find((candidate) => candidate.name === name);
-  if (skill === undefined) {
-    throw new Error(`The '${name}' skill file is missing.`);
-  }
-  return renderExploreSkillBody(skill);
-}
-
-/** The dare skill's rendered body. See `exploreSkillBody`. */
-export function dareSkillBody(): string {
-  return exploreSkillBody("dares");
-}

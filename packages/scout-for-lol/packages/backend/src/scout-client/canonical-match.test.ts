@@ -28,7 +28,8 @@ vi.mock("#src/database/index.ts", () => ({
 const {
   localCanonicalMatchesAgree,
   parseLocalCanonicalMatch,
-  resolveLocalCanonicalMatch,
+  readLocalCanonicalCandidates,
+  selectLocalCanonicalMatch,
 } = await import("./canonical-match.ts");
 
 const fixture = RawMatchSchema.parse(
@@ -384,7 +385,7 @@ describe("localCanonicalMatchesAgree", () => {
   });
 });
 
-describe("resolveLocalCanonicalMatch", () => {
+describe("local canonical candidates", () => {
   test("filters by platform before selecting from every promotable candidate", async () => {
     const valid = candidate({ data: fixture });
     const nonParticipant = LeaguePuuidSchema.parse("q".repeat(78));
@@ -396,9 +397,11 @@ describe("resolveLocalCanonicalMatch", () => {
     mocks.findMany.mockResolvedValue([...invalid, valid]);
     mocks.upsert.mockResolvedValue({ sourceObservation: valid });
 
-    await expect(resolveLocalCanonicalMatch(riotMatchId)).resolves.toEqual(
-      asClientMatch(fixture),
-    );
+    const candidates = await readLocalCanonicalCandidates(riotMatchId);
+    expect(candidates).toHaveLength(1);
+    await expect(
+      selectLocalCanonicalMatch(riotMatchId, candidates),
+    ).resolves.toEqual(asClientMatch(fixture));
     expect(mocks.findMany).toHaveBeenCalledWith({
       where: {
         kind: "post_game",
@@ -420,10 +423,8 @@ describe("resolveLocalCanonicalMatch", () => {
       { ...candidate({ data: fixture }), receivedAt: now },
     ]);
 
-    await expect(
-      resolveLocalCanonicalMatch(riotMatchId, now),
-    ).resolves.toBeNull();
-    expect(mocks.upsert).not.toHaveBeenCalled();
+    const [waiting] = await readLocalCanonicalCandidates(riotMatchId);
+    expect(waiting?.eligibleAt).toEqual(new Date(now.getTime() + 120_000));
   });
 
   test("uses a custom's client payload as soon as it arrives", async () => {
@@ -436,10 +437,9 @@ describe("resolveLocalCanonicalMatch", () => {
     const fresh = { ...candidate({ data: custom }), receivedAt: now };
     mocks.findUnique.mockResolvedValue(null);
     mocks.findMany.mockResolvedValue([fresh]);
-    mocks.upsert.mockResolvedValue({ sourceObservation: fresh });
 
-    await expect(resolveLocalCanonicalMatch(riotMatchId, now)).resolves.toEqual(
-      asClientMatch(custom),
-    );
+    const [ready] = await readLocalCanonicalCandidates(riotMatchId);
+    expect(ready?.match).toEqual(asClientMatch(custom));
+    expect(ready?.eligibleAt.getTime()).toBeLessThanOrEqual(now.getTime());
   });
 });
