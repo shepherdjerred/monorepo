@@ -184,8 +184,9 @@ public record Situation(
         .toList();
   }
 
+  /** Whether the team stands or falls with this bot: nobody else lives, and nobody is coming. */
   public boolean isLastAlive() {
-    return livingAllies().isEmpty();
+    return !board.reinforced() && livingAllies().isEmpty();
   }
 
   /** The playbook slot the bot holds, if one has been dealt. */

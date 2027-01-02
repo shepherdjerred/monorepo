@@ -858,7 +858,7 @@ public final class ThinkLoop {
                 patience.orElse(0.5),
                 members.size(),
                 new SplittableRandom(current.seed() ^ id.value().hashCode()));
-        team = new Team(Blackboard.open(id, strategy));
+        team = new Team(current.board(id, strategy));
         teams.put(id, team);
       }
       return team;

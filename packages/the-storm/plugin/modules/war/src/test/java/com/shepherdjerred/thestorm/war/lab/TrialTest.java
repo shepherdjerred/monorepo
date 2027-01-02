@@ -169,6 +169,17 @@ final class TrialTest {
     assertThat(result.trouble().toil().needless()).isZero();
   }
 
+  /**
+   * The last of a side in a bomb match creeps; one alone in a battle is not the last of anything.
+   */
+  @Test
+  @Tag("simulation")
+  void oneSentAloneRuns() {
+    var trip = new TrialRun(GROUND, Trial.WALK, 1).run().trips().getFirst();
+    var walking = 4.3;
+    assertThat(trip.blocks() / trip.seconds()).isGreaterThan(walking * 1.1);
+  }
+
   /** Whoever keeps a position paces about it, and has arrived for all that. */
   @Test
   void aPositionIsReachedByWhoeverKeepsToItMovingOrNot() {
