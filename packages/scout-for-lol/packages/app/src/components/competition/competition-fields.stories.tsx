@@ -1,9 +1,8 @@
 import {
   DiscordChannelIdSchema,
-  type CompetitionGameVariant,
   type CompetitionQueueType,
 } from "@scout-for-lol/data";
-import { useState, type ComponentProps } from "react";
+import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   handleFormSubmit,
@@ -11,35 +10,14 @@ import {
   useScoutForm,
 } from "#src/components/semantic-form.tsx";
 import { CompetitionFormValueSchema } from "#src/lib/form-schemas.ts";
+import { queueOptionsForVariant } from "#src/lib/competitions/criteria-options.ts";
+import { CompetitionFormFields } from "./competition-form-fields.tsx";
 import {
-  CompetitionCriteriaFields,
-  queueOptionsForVariant,
-  type CriteriaState,
-} from "./competition-criteria-fields.tsx";
-import {
-  CompetitionDatesFields,
-  type DatesState,
-} from "./competition-dates-fields.tsx";
-import {
-  CompetitionFormFields,
-  EMPTY_STATE,
   competitionFormOptions,
+  EMPTY_STATE,
   type FormState,
-} from "./competition-form-fields.tsx";
+} from "#src/lib/competitions/competition-form-defaults.ts";
 import { CompetitionQueueFields } from "./competition-queue-fields.tsx";
-
-type CriteriaErrors = ComponentProps<
-  typeof CompetitionCriteriaFields
->["errors"];
-
-const NO_CRITERIA_ERRORS: CriteriaErrors = {
-  gameVariant: undefined,
-  criteriaType: undefined,
-  queues: undefined,
-  aggregation: undefined,
-  championId: undefined,
-  minGames: undefined,
-};
 
 const CHANNELS = [
   {
@@ -55,48 +33,6 @@ const CHANNELS = [
 const noop = () => {
   // Default args exist only so Storybook controls have a shape to show.
 };
-
-/** The criteria fields are fully controlled, so the story owns their state. */
-function CriteriaHarness(props: {
-  initial: CriteriaState;
-  initialGameVariant: CompetitionGameVariant;
-  errors?: Partial<CriteriaErrors>;
-}) {
-  const [value, setValue] = useState(props.initial);
-  const [gameVariant, setGameVariant] = useState(props.initialGameVariant);
-  return (
-    <CompetitionCriteriaFields
-      value={value}
-      gameVariant={gameVariant}
-      errors={{ ...NO_CRITERIA_ERRORS, ...props.errors }}
-      onChange={setValue}
-      onGameVariantChange={setGameVariant}
-    />
-  );
-}
-
-function DatesHarness(props: {
-  initial: DatesState;
-  initialTimezone: string;
-  errors?: Partial<Record<"startDate" | "endDate" | "seasonId", string>>;
-}) {
-  const [value, setValue] = useState(props.initial);
-  const [timezone, setTimezone] = useState(props.initialTimezone);
-  return (
-    <CompetitionDatesFields
-      value={value}
-      timezone={timezone}
-      errors={{
-        startDate: undefined,
-        endDate: undefined,
-        seasonId: undefined,
-        ...props.errors,
-      }}
-      onChange={setValue}
-      onTimezoneChange={setTimezone}
-    />
-  );
-}
 
 function QueuesHarness(props: {
   initial: CompetitionQueueType[];
@@ -142,6 +78,7 @@ function FormFieldsHarness(props: { locked: boolean; values: FormState }) {
         <CompetitionFormFields
           form={form}
           locked={props.locked}
+          lockedSummary="December 9 to January 9 · Most wins · Ranked Flex · Open to everyone"
           channels={CHANNELS}
         />
       </form>
@@ -151,116 +88,30 @@ function FormFieldsHarness(props: { locked: boolean; values: FormState }) {
 
 const meta = {
   title: "Competition/Fields",
-  component: CompetitionCriteriaFields,
+  component: CompetitionQueueFields,
   tags: ["autodocs"],
-} satisfies Meta<typeof CompetitionCriteriaFields>;
+} satisfies Meta<typeof CompetitionQueueFields>;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const CRITERIA_ARGS = {
-  value: {
-    criteriaType: "MOST_GAMES_PLAYED",
-    queues: ["ALL"],
-    aggregation: "MAX",
-    championId: "",
-    minGames: "10",
-  },
-  gameVariant: "MODERN",
-  errors: NO_CRITERIA_ERRORS,
+const QUEUE_ARGS = {
+  name: "criteria.queues",
+  value: ["solo"],
+  options: queueOptionsForVariant("MODERN"),
+  error: undefined,
+  onBlur: noop,
   onChange: noop,
-  onGameVariantChange: noop,
 } satisfies StoryObj<typeof meta>["args"];
 
-export const CriteriaMostGames: Story = {
-  args: CRITERIA_ARGS,
-  render: () => (
-    <CriteriaHarness
-      initial={{
-        criteriaType: "MOST_GAMES_PLAYED",
-        queues: ["solo", "flex"],
-        aggregation: "MAX",
-        championId: "",
-        minGames: "10",
-      }}
-      initialGameVariant="MODERN"
-    />
-  ),
-};
-
-export const CriteriaRankClimb: Story = {
-  args: CRITERIA_ARGS,
-  render: () => (
-    <CriteriaHarness
-      initial={{
-        criteriaType: "MOST_RANK_CLIMB",
-        queues: ["solo", "flex"],
-        aggregation: "SUM",
-        championId: "",
-        minGames: "10",
-      }}
-      initialGameVariant="MODERN"
-      errors={{ aggregation: "Pick how the two ladders combine." }}
-    />
-  ),
-};
-
-export const CriteriaChampionWins: Story = {
-  args: CRITERIA_ARGS,
-  render: () => (
-    <CriteriaHarness
-      initial={{
-        criteriaType: "MOST_WINS_CHAMPION",
-        queues: ["solo"],
-        aggregation: "MAX",
-        championId: "103",
-        minGames: "10",
-      }}
-      initialGameVariant="MODERN"
-    />
-  ),
-};
-
-export const FixedDates: Story = {
-  args: CRITERIA_ARGS,
-  render: () => (
-    <DatesHarness
-      initial={{
-        mode: "FIXED_DATES",
-        startDate: "2026-09-14",
-        endDate: "2026-09-13",
-        seasonId: "",
-      }}
-      initialTimezone="America/Los_Angeles"
-      errors={{ endDate: "End date must be after the start date." }}
-    />
-  ),
-};
-
-export const SeasonDates: Story = {
-  args: CRITERIA_ARGS,
-  render: () => (
-    <DatesHarness
-      initial={{
-        mode: "SEASON",
-        startDate: "",
-        endDate: "",
-        seasonId: "",
-      }}
-      initialTimezone="America/Los_Angeles"
-      errors={{ seasonId: "Pick the season this competition runs in." }}
-    />
-  ),
-};
-
 export const QueueMultiselect: Story = {
-  args: CRITERIA_ARGS,
+  args: QUEUE_ARGS,
   render: () => <QueuesHarness initial={["solo"]} error={undefined} />,
 };
 
 export const FullFormFields: Story = {
-  args: CRITERIA_ARGS,
+  args: QUEUE_ARGS,
   render: () => (
     <FormFieldsHarness
       locked={false}
@@ -283,7 +134,7 @@ export const FullFormFields: Story = {
 };
 
 export const LockedFormFields: Story = {
-  args: CRITERIA_ARGS,
+  args: QUEUE_ARGS,
   render: () => (
     <FormFieldsHarness
       locked={true}

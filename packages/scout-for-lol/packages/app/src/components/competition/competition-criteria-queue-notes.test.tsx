@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { CompetitionCriteriaFields } from "#src/components/competition/competition-criteria-fields.tsx";
+import { CompetitionQueueFields } from "#src/components/competition/competition-queue-fields.tsx";
+import { queueOptionsForVariant } from "#src/lib/competitions/criteria-options.ts";
 
 /**
  * The queue checkboxes are the last thing between someone and a competition
@@ -15,29 +16,15 @@ const noop = () => {
   /* render-only tests never submit */
 };
 
-const NO_ERRORS = {
-  gameVariant: undefined,
-  criteriaType: undefined,
-  queues: undefined,
-  aggregation: undefined,
-  championId: undefined,
-  minGames: undefined,
-};
-
 function renderQueues(gameVariant: "MODERN" | "CLASSIC"): string {
   return renderToStaticMarkup(
-    <CompetitionCriteriaFields
-      value={{
-        criteriaType: "MOST_WINS_PLAYER",
-        queues: ["ALL"],
-        aggregation: "MAX",
-        championId: "",
-        minGames: "10",
-      }}
-      gameVariant={gameVariant}
-      errors={NO_ERRORS}
+    <CompetitionQueueFields
+      name="criteria.queues"
+      value={["ALL"]}
+      options={queueOptionsForVariant(gameVariant)}
+      error={undefined}
+      onBlur={noop}
       onChange={noop}
-      onGameVariantChange={noop}
     />,
   );
 }

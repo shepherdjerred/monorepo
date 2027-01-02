@@ -84,10 +84,7 @@ export function GuildWorkspace() {
     location.pathname,
   );
   // Redesigned pages head themselves; the older sections share this heading.
-  // The competition forms still rely on the shared heading.
-  const ownHeading =
-    OWN_HEADING.has(activeSection) &&
-    !/\/competitions\/(?:new|[^/]+\/edit)$/.test(location.pathname);
+  const ownHeading = OWN_HEADING.has(activeSection);
   return (
     <div
       className={

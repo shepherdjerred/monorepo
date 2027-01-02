@@ -67,6 +67,7 @@ export function AskBar({
           aria-describedby={error === undefined ? undefined : errorId}
           aria-invalid={error === undefined ? undefined : true}
           placeholder={placeholder}
+          name="question"
           value={text}
           maxLength={maxLength}
           disabled={disabled}

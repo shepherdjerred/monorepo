@@ -323,7 +323,7 @@ export const CompetitionStep: Story = {
     <OnboardingCompetitionStep
       guildId={GUILD_ID}
       channels={CHANNELS}
-      exampleId="games-sprint"
+      exampleId="wins"
       onCreated={noop}
       onBack={noop}
       onSkip={noop}
@@ -337,7 +337,7 @@ export const CompetitionStepLoading: Story = {
     <OnboardingCompetitionStep
       guildId={GUILD_ID}
       channels={CHANNELS}
-      exampleId="games-sprint"
+      exampleId="wins"
       onCreated={noop}
       onBack={noop}
       onSkip={noop}

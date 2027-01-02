@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { zoneName } from "#src/lib/competitions/when.ts";
 import { Combobox } from "@scout-for-lol/design-system/components/forms/combobox";
 
 type Zone = {
@@ -92,14 +93,20 @@ export function labelForValue(value: string): string {
 // leaves no items, and the combobox hides its popover when the list is empty.
 // So the resting text means "no query", and typed text matches against the
 // label so an offset fragment finds zones too.
-export function zonesForQuery(query: string, selectedLabel: string): Zone[] {
+export function zonesForQuery(
+  query: string,
+  selectedLabel: string,
+  searchPlainNames = false,
+): Zone[] {
   const trimmed = query.trim();
   if (trimmed.length === 0 || trimmed === selectedLabel.trim()) {
     return SEARCHABLE_ZONES;
   }
   const needle = trimmed.toLowerCase();
-  return SEARCHABLE_ZONES.filter((zone) =>
-    zone.label.toLowerCase().includes(needle),
+  return SEARCHABLE_ZONES.filter(
+    (zone) =>
+      zone.label.toLowerCase().includes(needle) ||
+      (searchPlainNames && zoneName(zone.id).toLowerCase().includes(needle)),
   );
 }
 
@@ -136,8 +143,13 @@ export function TimezoneSelect(props: {
   ariaInvalid?: boolean;
   ariaDescribedBy?: string;
   onBlur?: () => void;
+  /** Shows the chosen zone by its everyday name, "Pacific time". */
+  plain?: boolean;
 }) {
-  const selectedLabel = labelForValue(props.value);
+  const plain = props.plain === true;
+  const selectedLabel = plain
+    ? zoneName(props.value)
+    : labelForValue(props.value);
   // Keyed on selectedLabel so external changes to props.value (initial default,
   // editing an existing report) resync the displayed text without an effect.
   const [queryState, setQueryState] = useState({
@@ -153,8 +165,8 @@ export function TimezoneSelect(props: {
   };
 
   const items = useMemo(
-    () => zonesForQuery(query, selectedLabel),
-    [query, selectedLabel],
+    () => zonesForQuery(query, selectedLabel, plain),
+    [query, selectedLabel, plain],
   );
 
   return (
@@ -200,7 +212,8 @@ export function TimezoneSelect(props: {
       renderItem={(zone) => zone.label}
       onSelect={(zone) => {
         props.onChange(zone.id);
-        setQueryState({ selectedLabel: zone.label, query: zone.label });
+        const label = plain ? zoneName(zone.id) : zone.label;
+        setQueryState({ selectedLabel: label, query: label });
       }}
     />
   );

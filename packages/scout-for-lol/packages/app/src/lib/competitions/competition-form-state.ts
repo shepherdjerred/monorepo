@@ -3,7 +3,8 @@ import {
   SeasonIdSchema,
   type CompetitionCriteria,
 } from "@scout-for-lol/data";
-import type { FormState } from "#src/components/competition/competition-form-fields.tsx";
+import { rankResetNotice } from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
+import type { FormState } from "#src/lib/competitions/competition-form-defaults.ts";
 import { fixedDateRangeInTimezone } from "#src/lib/competitions/competition-time.ts";
 import {
   CompetitionFormValueSchema,
@@ -81,6 +82,18 @@ export function buildDates(
   }
 }
 
+/** What a yearly rank reset during the competition means for it. */
+export function competitionResetNotice(state: {
+  criteriaType: FormState["criteria"]["criteriaType"];
+  dates: FormState["dates"];
+  timezone: string;
+}): string | null {
+  const dates = buildDates(state.dates, state.timezone);
+  return dates.ok && dates.value.type === "FIXED_DATES"
+    ? rankResetNotice(state.criteriaType, dates.value)
+    : null;
+}
+
 export function validateForm(state: CompetitionFormValue):
   | {
       ok: true;
@@ -111,5 +124,34 @@ export function validateForm(state: CompetitionFormValue):
     maxParticipants,
     criteria: criteria.value,
     dates: dates.value,
+  };
+}
+
+function criteriaKey(state: FormState): string {
+  return JSON.stringify(buildCriteria(state.criteria, state.gameVariant));
+}
+
+/**
+ * What an edit actually changed. Scoring and dates go back to the server only
+ * then: the form holds whole days and known fields, so resending an untouched
+ * competition would reset the times it was made with.
+ */
+export function changedScoring(
+  saved: FormState,
+  edited: FormState,
+): { dates: boolean; criteria: boolean; gameVariant: boolean } {
+  const movesDays =
+    edited.dates.mode === "FIXED_DATES" &&
+    (edited.analysisTimezone !== saved.analysisTimezone ||
+      edited.dates.startDate !== saved.dates.startDate ||
+      edited.dates.endDate !== saved.dates.endDate);
+  return {
+    dates:
+      edited.dates.mode !== saved.dates.mode ||
+      movesDays ||
+      (edited.dates.mode === "SEASON" &&
+        edited.dates.seasonId !== saved.dates.seasonId),
+    criteria: criteriaKey(edited) !== criteriaKey(saved),
+    gameVariant: edited.gameVariant !== saved.gameVariant,
   };
 }

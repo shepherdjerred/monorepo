@@ -1,20 +1,25 @@
 import type { DiscordGuildId, DiscordChannelId } from "@scout-for-lol/data";
 import { useState } from "react";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { CompetitionBuilder } from "#src/components/competition/competition-builder.tsx";
 import { OnboardingStepFrame } from "#src/components/onboarding/onboarding-step-frame.tsx";
 import { useUnsavedFormTransition } from "#src/hooks/use-unsaved-form.tsx";
+import { CompetitionKindSchema } from "#src/lib/competitions/new-competition.ts";
+import type { PickerChannel } from "#src/lib/server/manage.ts";
 
 const TITLE = "Start a competition";
 
 export function OnboardingCompetitionStep(props: {
   guildId: DiscordGuildId;
-  channels: { id: DiscordChannelId; name: string }[];
+  channels: (PickerChannel & { id: DiscordChannelId })[];
+  /** The channel picked earlier in setup. */
+  preferredChannelId?: DiscordChannelId | undefined;
   exampleId: string | null;
   onCreated: (competitionId: number) => void;
   onBack: () => void;
   onSkip: () => void;
 }) {
+  const example = CompetitionKindSchema.safeParse(props.exampleId);
   const [builderDirty, setBuilderDirty] = useState(false);
   const [creating, setCreating] = useState(false);
   // While the create request is in flight, step navigation is refused: the
@@ -32,28 +37,27 @@ export function OnboardingCompetitionStep(props: {
         transition.request(props.onSkip);
       }}
     >
-      <div className="space-y-3">
+      <div className="grid gap-3">
         <CompetitionBuilder
           guildId={props.guildId}
           channels={props.channels}
-          {...(props.exampleId === null
-            ? {}
-            : { initialScenarioId: props.exampleId })}
+          preferredChannelId={props.preferredChannelId}
+          {...(example.success ? { initialKind: example.data } : {})}
           onCreated={props.onCreated}
           onDirtyChange={setBuilderDirty}
           onPendingChange={setCreating}
           isNavigationAllowed={transition.isNavigationAllowed}
         />
-        <Button
+        <Chip
           variant="ghost"
-          type="button"
+          className="justify-self-start"
           disabled={creating}
           onClick={() => {
             transition.request(props.onBack);
           }}
         >
           Back
-        </Button>
+        </Chip>
         {transition.dialog}
       </div>
     </OnboardingStepFrame>

@@ -19,6 +19,7 @@
 
 select.scout-control:is(.scout-friendly, .scout-friendly *) {
   block-size: 3.25rem;
+  font-weight: 600;
 }
 
 /* The chevron: two strokes drawn as backgrounds, so it takes a theme colour.
@@ -54,6 +55,19 @@ select.scout-control:not([multiple]):is(.scout-friendly, .scout-friendly *) {
   }
 }
 
+/* A picker beside the shared select: the same inset and chevron. */
+:is(.scout-friendly, .scout-friendly *).scout-multi-select--field
+  .scout-multi-select__trigger {
+  padding-inline: 1.25rem;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-multi-select--field
+  .scout-multi-select__trigger
+  > svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
 button.scout-control:is(.scout-friendly, .scout-friendly *) {
   font-weight: 600;
 }
@@ -81,6 +95,24 @@ button.scout-control:is(.scout-friendly, .scout-friendly *) {
 :is(.scout-friendly, .scout-friendly *).scout-form-section {
   padding: 0;
   border: 0;
+}
+
+/* A legend ignores margins until it floats; the content then clears it. */
+:is(.scout-friendly, .scout-friendly *).scout-form-section__legend {
+  float: inline-start;
+  width: 100%;
+  margin: 0;
+  padding: 0 0 1rem;
+  font-size: 1.375rem;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-form-section__content {
+  clear: both;
+}
+
+:is(.scout-friendly, .scout-friendly *).scout-form-section
+  ~ .scout-form-section {
+  margin-top: 1.5rem;
 }
 
 :is(.scout-friendly, .scout-friendly *).scout-button {

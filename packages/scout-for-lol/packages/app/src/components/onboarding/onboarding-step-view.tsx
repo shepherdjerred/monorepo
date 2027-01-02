@@ -311,6 +311,7 @@ export function OnboardingWizardStepView(props: StepViewProps): ReactElement {
         <OnboardingCompetitionStep
           guildId={guildId}
           channels={channels}
+          preferredChannelId={props.self?.channelId}
           exampleId={state.selectedExampleId}
           onCreated={(competitionId) => {
             props.onFinishTo(
