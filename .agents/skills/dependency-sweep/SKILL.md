@@ -119,13 +119,12 @@ Load `monorepo-delivery` before creating branches or PRs.
    For targets requiring native verification (e.g. Cargo, Gradle, mise), record
    `applied` or `superseded` with the exact source, resolved version and check.
    Include release dates and applicability evidence for early security fixes.
-   If a newer npm version passed 30 days after capture, give a `superseded`
-   decision with `replacementVersion` and its release evidence. Every workspace
-   must actually resolve that version. For a Bun target with an integrity
-   hash, also set `replacementIntegrity` to the newer release's SHA-512
-   integrity from the npm registry. The checker compares it with each
-   workspace resolution. A decision cannot override a failed
-   machine check as applied. If a single catalog image advisory lacks a digest,
+   For npm releases reaching 30 days after capture, record `superseded` with
+   release evidence and `replacementVersion`. For hashed Bun targets include
+   `replacementIntegrity` from the npm registry (SHA-512). For groups with
+   distinct versions or hashes put those fields under `replacements` keyed by
+   package name. Every workspace must resolve the exact version and hash.
+   Decisions cannot override failed checks. If a catalog image advisory lacks a digest,
    look up the exact tag in the upstream registry. An `applied` decision can
    include `verifiedImage` with the full SHA-256 `digest` and UTC `publishedAt`
    from that lookup. The digest must match the catalog and the publication
