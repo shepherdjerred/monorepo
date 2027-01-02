@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.messages.adapter.grim;
 
 import ac.grim.grimac.shaded.packetevents.protocol.nbt.NBT;
+import ac.grim.grimac.shaded.packetevents.protocol.nbt.NBTByte;
 import ac.grim.grimac.shaded.packetevents.protocol.nbt.NBTCompound;
 import ac.grim.grimac.shaded.packetevents.protocol.nbt.NBTList;
 import ac.grim.grimac.shaded.packetevents.protocol.nbt.NBTString;
@@ -14,24 +15,28 @@ final class SystemChatStyle {
   private SystemChatStyle() {}
 
   static NBT render(NBT message) {
-    if (message instanceof NBTCompound line) {
-      var literal = line.getStringTagValueOrNull("text");
-      if (literal != null && (literal.startsWith(" ") || literal.matches("\\[[^\\]]+\\].*"))) {
-        return message;
-      }
-      if (line.getTagOfTypeOrNull(
-                  "bold", ac.grim.grimac.shaded.packetevents.protocol.nbt.NBTByte.class)
-              != null
-          && BRAND.equalsIgnoreCase(line.getStringTagValueOrNull("color"))) return message;
-      var children = line.getTagOfTypeOrNull("extra", NBTList.class);
-      if (children != null && !children.isEmpty()) {
-        if (HouseStyle.CHANNEL_TRANSLATION.equals(line.getStringTagValueOrNull("translate"))
-            && children.size() == 1) return children.getTag(0);
-        if ("[".equals(line.getStringTagValueOrNull("text"))
-            && children.getTag(0) instanceof NBTCompound label
-            && BRAND.equalsIgnoreCase(label.getStringTagValueOrNull("color"))) return message;
-      }
+    if (!(message instanceof NBTCompound line)) return frame(message);
+    if (alreadyStyled(line)) return line;
+    var children = line.getTagOfTypeOrNull("extra", NBTList.class);
+    if (children == null || children.isEmpty()) return frame(line);
+    if (HouseStyle.CHANNEL_TRANSLATION.equals(line.getStringTagValueOrNull("translate"))
+        && children.size() == 1) return children.getTag(0);
+    if ("[".equals(line.getStringTagValueOrNull("text"))
+        && children.getTag(0) instanceof NBTCompound label
+        && BRAND.equalsIgnoreCase(label.getStringTagValueOrNull("color"))) return line;
+    return frame(line);
+  }
+
+  private static boolean alreadyStyled(NBTCompound line) {
+    var literal = line.getStringTagValueOrNull("text");
+    if (literal != null && (literal.startsWith(" ") || literal.matches("\\[[^\\]]+\\].*"))) {
+      return true;
     }
+    return line.getTagOfTypeOrNull("bold", NBTByte.class) != null
+        && BRAND.equalsIgnoreCase(line.getStringTagValueOrNull("color"));
+  }
+
+  private static NBTCompound frame(NBT message) {
     var frame = text("[", "dark_gray");
     var children = NBTList.createCompoundList();
     children.addTag(text(MessagesCopy.labelServer(), BRAND));
