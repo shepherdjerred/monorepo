@@ -41,7 +41,7 @@ final class CombatListener implements Listener {
       new NamespacedKey("thestorm", "arena_entity");
   private static final double AOE_RADIUS = 3.0;
 
-  private record Hit(UUID playerId, Skill skill) {}
+  private record Hit(UUID playerId, Skill skill, long revision) {}
 
   private final SkillRuntime runtime;
   private final AbilityManager abilities;
@@ -85,7 +85,7 @@ final class CombatListener implements Listener {
     }
     var attacker = resolvePlayerAttacker(event);
     if (attacker == null
-        || !runtime.survival(attacker)
+        || !runtime.combatEligible(attacker)
         || ineligibleMob(victim, runtime.inArena(attacker))) {
       return;
     }
@@ -116,16 +116,22 @@ final class CombatListener implements Listener {
     if (event.getDamager() instanceof Tameable pet
         && pet.getOwner() instanceof Player owner
         && runtime.survival(owner)) {
-      lastHits.put(victim, new Hit(owner.getUniqueId(), Skill.TAMING));
+      lastHits.put(
+          victim,
+          new Hit(owner.getUniqueId(), Skill.TAMING, runtime.revision(owner.getUniqueId())));
       return;
     }
     var attacker = resolvePlayerAttacker(event);
-    if (attacker == null || !runtime.survival(attacker)) {
+    if (attacker == null || !runtime.combatEligible(attacker)) {
       return;
     }
     SkillActivities.combat(event, attacker.getInventory().getItemInMainHand())
         .ifPresentOrElse(
-            skill -> lastHits.put(victim, new Hit(attacker.getUniqueId(), skill)),
+            skill ->
+                lastHits.put(
+                    victim,
+                    new Hit(
+                        attacker.getUniqueId(), skill, runtime.revision(attacker.getUniqueId()))),
             () -> lastHits.remove(victim));
   }
 
@@ -138,7 +144,8 @@ final class CombatListener implements Listener {
     }
     var killer = resolveKiller(victim, hit);
     if (killer == null
-        || !runtime.survival(killer)
+        || hit.revision() != runtime.revision(hit.playerId())
+        || !runtime.combatEligible(killer)
         || ineligibleMob(victim, runtime.inArena(killer))) {
       return;
     }
@@ -312,7 +319,7 @@ final class CombatListener implements Listener {
     var attacker = resolvePlayerAttacker(event);
     var duel =
         attacker != null && weaponHit(event) && runtime.arenas.duelOpponent(defender, attacker);
-    if (!duel && !runtime.survival(defender)) {
+    if (!duel && !runtime.combatEligible(defender)) {
       return;
     }
     var id = defender.getUniqueId();
@@ -352,6 +359,7 @@ final class CombatListener implements Listener {
   }
 
   private void scheduleBleed(LivingEntity victim, Player source, int ticks) {
+    var sourceRevision = runtime.revision(source.getUniqueId());
     var sourceLife = runtime.arenas.duel(source.getUniqueId());
     var victimLife = runtime.arenas.duel(victim.getUniqueId());
     var remaining = new AtomicInteger(ticks);
@@ -365,6 +373,9 @@ final class CombatListener implements Listener {
                 Duration.ofSeconds(1),
                 () -> {
                   if (!victim.isValid()
+                      || !source.isOnline()
+                      || source.isDead()
+                      || sourceRevision != runtime.revision(source.getUniqueId())
                       || victim.isDead()
                       || remaining.decrementAndGet() < 0
                       || !sourceLife.equals(runtime.arenas.duel(source.getUniqueId()))
@@ -396,7 +407,12 @@ final class CombatListener implements Listener {
     }
     if (runtime.context().random().nextDouble()
         < SkillPerks.arrowRetrievalChance(runtime.perkLevel(id, Skill.ARCHERY))) {
-      killer.getInventory().addItem(new ItemStack(Material.ARROW, 1));
+      if (runtime.survival(killer)) SkillReturns.ARROW.give(killer, 1);
+      else if (killer.getInventory().firstEmpty() != -1) {
+        killer
+            .getInventory()
+            .setItem(killer.getInventory().firstEmpty(), ItemStack.of(Material.ARROW));
+      }
     }
   }
 
@@ -433,6 +449,7 @@ final class CombatListener implements Listener {
     if (isArenaEntity(victim)) {
       return !playerInArena;
     }
+    if (playerInArena) return true;
     var reason = victim.getEntitySpawnReason();
     return reason == null || FARMED_SPAWNS.contains(reason.name());
   }

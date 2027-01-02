@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.snapshot.Experience;
 import com.shepherdjerred.thestorm.core.snapshot.ItemData;
 import com.shepherdjerred.thestorm.core.snapshot.Position;
 import com.shepherdjerred.thestorm.core.snapshot.Snapshot;
+import com.shepherdjerred.thestorm.core.snapshot.SnapshotOwnership;
 import com.shepherdjerred.thestorm.core.snapshot.SnapshotStore;
 import com.shepherdjerred.thestorm.core.snapshot.Vitals;
 import com.shepherdjerred.thestorm.snd.adapter.db.generated.tables.records.SndSnapshotEffectsRecord;
@@ -31,8 +32,11 @@ public final class JooqSnapshotStore implements SnapshotStore {
 
   @Override
   public CompletableFuture<Void> save(Snapshot snapshot) {
-    return Writes.done(
-        database.write(dsl -> {
+    return SnapshotOwnership.save(
+        database,
+        snapshot,
+        "snd",
+        dsl -> {
           var player = snapshot.player().toString();
           dsl.deleteFrom(SND_SNAPSHOTS).where(SND_SNAPSHOTS.PLAYER.eq(player)).execute();
           var position = snapshot.position();
@@ -61,6 +65,7 @@ public final class JooqSnapshotStore implements SnapshotStore {
               .set(SND_SNAPSHOTS.PROGRESS, (double) experience.progress())
               .set(SND_SNAPSHOTS.TOTAL_EXPERIENCE, experience.total())
               .set(SND_SNAPSHOTS.INVENTORY, snapshot.inventory().bytes())
+              .set(SND_SNAPSHOTS.SURVIVAL_STATE, snapshot.state())
               .set(SND_SNAPSHOTS.TAKEN_AT, snapshot.takenAt().toEpochMilli())
               .execute();
           var effects = snapshot.effects();
@@ -77,19 +82,22 @@ public final class JooqSnapshotStore implements SnapshotStore {
                 .set(SND_SNAPSHOT_EFFECTS.ICON, effect.icon())
                 .execute();
           }
-          return true;
-        }));
+        });
   }
 
   @Override
   public CompletableFuture<Boolean> markRestored(UUID player, Instant at) {
-    return database.write(dsl ->
-        dsl.update(SND_SNAPSHOTS)
-                .set(SND_SNAPSHOTS.RESTORED_AT, at.toEpochMilli())
-                .where(SND_SNAPSHOTS.PLAYER.eq(player.toString()))
-                .and(SND_SNAPSHOTS.RESTORED_AT.isNull())
-                .execute()
-            > 0);
+    return database.write(dsl -> {
+      var marked =
+          dsl.update(SND_SNAPSHOTS)
+                  .set(SND_SNAPSHOTS.RESTORED_AT, at.toEpochMilli())
+                  .where(SND_SNAPSHOTS.PLAYER.eq(player.toString()))
+                  .and(SND_SNAPSHOTS.RESTORED_AT.isNull())
+                  .execute()
+              > 0;
+      if (marked) SnapshotOwnership.release(dsl, player.toString(), "snd");
+      return marked;
+    });
   }
 
   @Override
@@ -125,16 +133,15 @@ public final class JooqSnapshotStore implements SnapshotStore {
 
   private static Snapshot toSnapshot(
       SndSnapshotsRecord row, List<SndSnapshotEffectsRecord> effects) {
-    return new Snapshot(
-        UUID.fromString(row.getPlayer()),
-        row.getScope(),
+    var survivalLocation =
         new Position(
             row.getWorld(),
             row.getX(),
             row.getY(),
             row.getZ(),
             row.getYaw().floatValue(),
-            row.getPitch().floatValue()),
+            row.getPitch().floatValue());
+    var vitals =
         new Vitals(
             new Vitals.Condition(
                 row.getHealth(),
@@ -145,11 +152,18 @@ public final class JooqSnapshotStore implements SnapshotStore {
             new Vitals.Flight(
                 row.getAllowFlight(), row.getFlying(), row.getFlySpeed().floatValue()),
             row.getMaximumNoDamageTicks(),
-            row.getVitalsVersion()),
+            row.getVitalsVersion());
+    var potions = effects.stream().map(JooqSnapshotStore::toEffect).toList();
+    return new Snapshot(
+        UUID.fromString(row.getPlayer()),
+        row.getScope(),
+        survivalLocation,
+        vitals,
         new Experience(row.getLevel(), row.getProgress().floatValue(), row.getTotalExperience()),
         ItemData.of(row.getInventory()),
-        effects.stream().map(JooqSnapshotStore::toEffect).toList(),
-        Instant.ofEpochMilli(row.getTakenAt()));
+        potions,
+        Instant.ofEpochMilli(row.getTakenAt()),
+        row.getSurvivalState());
   }
 
   private static EffectRecord toEffect(SndSnapshotEffectsRecord row) {

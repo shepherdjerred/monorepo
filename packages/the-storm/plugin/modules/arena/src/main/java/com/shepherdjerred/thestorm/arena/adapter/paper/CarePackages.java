@@ -50,7 +50,7 @@ final class CarePackages {
   }
 
   boolean isMenu(Inventory inventory) {
-    return menu.isMenu(inventory);
+    return CarePackageMenu.isMenu(inventory);
   }
 
   boolean ownsMenu(UUID player, Inventory inventory) {

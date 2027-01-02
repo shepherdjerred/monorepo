@@ -37,6 +37,9 @@ public final class JooqBodyStore implements BodyStore {
         database.write(dsl -> {
           var player = body.snapshot().player().toString();
           var role = body.role().wire();
+          if (body.role() == BodyRole.SURVIVAL)
+            com.shepherdjerred.thestorm.core.snapshot.SnapshotOwnership.acquire(
+                dsl, player, "creative");
           dsl.deleteFrom(CREATIVE_BODIES)
               .where(CREATIVE_BODIES.PLAYER.eq(player))
               .and(CREATIVE_BODIES.ROLE.eq(role))
@@ -68,6 +71,7 @@ public final class JooqBodyStore implements BodyStore {
               .set(CREATIVE_BODIES.TOTAL_EXPERIENCE, experience.total())
               .set(CREATIVE_BODIES.INVENTORY, body.snapshot().inventory().bytes())
               .set(CREATIVE_BODIES.ENDER_CHEST, body.enderChest().bytes())
+              .set(CREATIVE_BODIES.SURVIVAL_STATE, body.snapshot().state())
               .set(CREATIVE_BODIES.TAKEN_AT, body.snapshot().takenAt().toEpochMilli())
               .execute();
           var effects = body.snapshot().effects();
@@ -121,20 +125,27 @@ public final class JooqBodyStore implements BodyStore {
   @Override
   public CompletableFuture<Void> delete(UUID player) {
     return done(
-        database.write(dsl ->
-            dsl.deleteFrom(CREATIVE_BODIES)
-                .where(CREATIVE_BODIES.PLAYER.eq(player.toString()))
-                .execute()));
+        database.write(dsl -> {
+          com.shepherdjerred.thestorm.core.snapshot.SnapshotOwnership.release(
+              dsl, player.toString(), "creative");
+          return dsl.deleteFrom(CREATIVE_BODIES)
+              .where(CREATIVE_BODIES.PLAYER.eq(player.toString()))
+              .execute();
+        }));
   }
 
   @Override
   public CompletableFuture<Void> delete(UUID player, BodyRole role) {
     return done(
-        database.write(dsl ->
-            dsl.deleteFrom(CREATIVE_BODIES)
-                .where(CREATIVE_BODIES.PLAYER.eq(player.toString()))
-                .and(CREATIVE_BODIES.ROLE.eq(role.wire()))
-                .execute()));
+        database.write(dsl -> {
+          if (role == BodyRole.SURVIVAL)
+            com.shepherdjerred.thestorm.core.snapshot.SnapshotOwnership.release(
+                dsl, player.toString(), "creative");
+          return dsl.deleteFrom(CREATIVE_BODIES)
+              .where(CREATIVE_BODIES.PLAYER.eq(player.toString()))
+              .and(CREATIVE_BODIES.ROLE.eq(role.wire()))
+              .execute();
+        }));
   }
 
   private static EffectKey effectKey(CreativeBodyEffectsRecord row) {
@@ -176,7 +187,8 @@ public final class JooqBodyStore implements BodyStore {
                 column(row.getTotalExperience(), "total_experience")),
             ItemData.of(column(row.getInventory(), "inventory")),
             effects.stream().map(JooqBodyStore::toEffect).toList(),
-            Instant.ofEpochMilli(column(row.getTakenAt(), "taken_at")));
+            Instant.ofEpochMilli(column(row.getTakenAt(), "taken_at")),
+            column(row.getSurvivalState(), "survival_state"));
     return new VisitBody(role, snapshot, ItemData.of(column(row.getEnderChest(), "ender_chest")));
   }
 

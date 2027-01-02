@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.seasonal.domain.Signal;
 import java.util.HashMap;
 import java.util.Map;
@@ -42,6 +43,7 @@ final class MetricSignals implements Listener {
     var signal = new Signal.BlockPlaced(event.getBlockPlaced().getType().name());
     if (!runtime.live().live()
         || !runtime.eligible(event.getPlayer())
+        || CustomItems.isCustom(event.getItemInHand())
         || !contributions.counts(signal)) {
       return;
     }
@@ -73,7 +75,8 @@ final class MetricSignals implements Listener {
     if (!runtime.live().live()
         || !runtime.eligible(event.getPlayer())
         || event.getState() != PlayerFishEvent.State.CAUGHT_FISH
-        || !(event.getCaught() instanceof Item caught)) {
+        || !(event.getCaught() instanceof Item caught)
+        || CustomItems.isCustom(caught.getItemStack())) {
       return;
     }
     var coldWater = event.getHook().getLocation().getBlock().getTemperature() < SNOW_BELOW;

@@ -11,12 +11,12 @@ import java.util.UUID;
 /**
  * The snapshots of players inside a game, and the restores still being cleaned up.
  *
- * <p>A snapshot enters the book the moment it is taken (the player is emptied in the same tick) and
- * leaves it exactly once, when it is taken for restoring, so a player is never restored twice in a
- * run. Restoring leaves the database copy intact until saved player data confirms that the restored
- * inventory and its marker reached disk together. Until the mark lands the player is {@link
- * #cleaning}: a new snapshot may not be taken meanwhile. A cleaning player whose saved data could
- * not be confirmed automatically is also {@link #stalled}: only a later login can confirm it.
+ * <p>A snapshot enters the book the moment it is taken and leaves it exactly once, when it is taken
+ * for restoring, so a player is never restored twice in a run. Restoring leaves the database copy
+ * intact until saved player data confirms that the restored inventory and its marker reached disk
+ * together. Until the mark lands the player is {@link #cleaning}: a new snapshot may not be taken
+ * meanwhile. A cleaning player whose saved data could not be confirmed automatically is also {@link
+ * #stalled}: only a later login can confirm it.
  *
  * <p>After a crash the book starts empty and not {@link #loaded}; nobody may join a game until the
  * stored snapshots are read back, so a stale kit can never overwrite a real snapshot.

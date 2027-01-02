@@ -122,7 +122,8 @@ final class JooqStoresTest {
         new Experience(30, 0.5f, 1395),
         ItemData.of(new byte[] {10, 20, 30, 40}),
         effects,
-        T0);
+        T0,
+        "");
   }
 
   @Test
@@ -206,7 +207,7 @@ final class JooqStoresTest {
   }
 
   @Test
-  void savingAgainReplacesThePlayersSnapshot() {
+  void onlyAConfirmedRestoreAllowsReplacement() {
     var store = new JooqSnapshotStore(database);
     store
         .save(
@@ -216,7 +217,11 @@ final class JooqStoresTest {
                 List.of(new EffectRecord("minecraft:speed", 1, 60, false, true, true))))
         .join();
     var newer = snapshot(ALICE, "maze", List.of());
-
+    var original = store.loadAll().join().getFirst();
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> store.save(newer).join())
+        .hasCauseInstanceOf(org.jooq.exception.IntegrityConstraintViolationException.class);
+    assertThat(store.loadAll().join()).containsExactly(original);
+    assertThat(store.markRestored(ALICE, T0).join()).isTrue();
     store.save(newer).join();
 
     assertThat(store.loadAll().join()).containsExactly(newer);

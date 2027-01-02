@@ -80,6 +80,38 @@ public final class PaperHarness implements AutoCloseable {
     return start(directory, wallets, services -> {});
   }
 
+  private static final class SavedMarkers
+      implements com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData {
+    private final java.util.Map<java.util.UUID, java.util.Map<org.bukkit.NamespacedKey, String>>
+        saved = new java.util.HashMap<>();
+
+    @Override
+    public boolean available() {
+      return true;
+    }
+
+    @Override
+    public java.util.concurrent.CompletableFuture<Void> save(org.bukkit.entity.Player player) {
+      var markers = new java.util.HashMap<org.bukkit.NamespacedKey, String>();
+      var data = player.getPersistentDataContainer();
+      for (var key : data.getKeys()) {
+        if (data.has(key, org.bukkit.persistence.PersistentDataType.STRING)) {
+          var token = data.get(key, org.bukkit.persistence.PersistentDataType.STRING);
+          if (token != null) markers.put(key, token);
+        }
+      }
+      saved.put(player.getUniqueId(), markers);
+      return java.util.concurrent.CompletableFuture.completedFuture(null);
+    }
+
+    @Override
+    public java.util.concurrent.CompletableFuture<java.util.Optional<String>> marker(
+        java.util.UUID owner, org.bukkit.NamespacedKey key) {
+      return java.util.concurrent.CompletableFuture.completedFuture(
+          java.util.Optional.ofNullable(saved.getOrDefault(owner, java.util.Map.of()).get(key)));
+    }
+  }
+
   /** {@link #start(Path, Wallets)}, with {@code extra} services provided before the module. */
   public static PaperHarness start(Path directory, Wallets wallets, Consumer<Services> extra) {
     var server = MockBukkit.mock();
@@ -111,6 +143,8 @@ public final class PaperHarness implements AutoCloseable {
         com.shepherdjerred.thestorm.core.world.TravelIntents.class,
         new com.shepherdjerred.thestorm.core.world.TravelIntents(java.time.InstantSource.system()));
     services.provide(SealedWorlds.class, harness.sealed);
+    services.provide(
+        com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData.class, new SavedMarkers());
     services.provide(WorldExits.class, harness.exits);
     services.provide(
         com.shepherdjerred.thestorm.core.world.WorldEntry.class,

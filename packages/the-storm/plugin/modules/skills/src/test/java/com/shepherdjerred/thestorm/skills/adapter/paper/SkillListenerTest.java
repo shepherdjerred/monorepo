@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.BlockFace;
 import org.bukkit.enchantments.Enchantment;
@@ -19,18 +20,14 @@ import org.bukkit.event.block.BlockCookEvent;
 import org.bukkit.event.enchantment.EnchantItemEvent;
 import org.bukkit.event.entity.EntityTameEvent;
 import org.bukkit.event.inventory.BrewEvent;
-import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.FurnaceExtractEvent;
-import org.bukkit.event.inventory.InventoryAction;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemMendEvent;
 import org.bukkit.inventory.BrewerInventory;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.MerchantInventory;
+import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +41,7 @@ final class SkillListenerTest {
 
   private SkillsTestHarness harness;
   private CraftUtilityListener craft;
+  private MachineSkillListener machines;
   private CombatListener combat;
   private AdventureArcaneListener adventure;
 
@@ -51,6 +49,7 @@ final class SkillListenerTest {
   void start() {
     harness = new SkillsTestHarness(directory);
     craft = new CraftUtilityListener(harness.runtime, harness.abilities);
+    machines = new MachineSkillListener(harness.runtime, harness.abilities);
     combat = new CombatListener(harness.runtime, harness.abilities);
     adventure = new AdventureArcaneListener(harness.runtime, harness.abilities);
   }
@@ -108,6 +107,58 @@ final class SkillListenerTest {
   }
 
   @Test
+  void partialPerkReturnSurvivesAFullInventoryAndCannotBeClaimedTwice() {
+    var player = harness.playerIn(harness.world, "Alice");
+    var inventory = player.getInventory();
+    for (int slot = 0; slot < 36; slot++) inventory.setItem(slot, ItemStack.of(Material.STONE, 64));
+    inventory.setItem(0, ItemStack.of(Material.LAPIS_LAZULI, 63));
+    SkillReturns.LAPIS.give(player, 3);
+    assertThat(inventory.getItem(0)).isEqualTo(ItemStack.of(Material.LAPIS_LAZULI, 64));
+    inventory.clear(1);
+    SkillReturns.retry(player);
+    SkillReturns.retry(player);
+    assertThat(inventory.getItem(1)).isEqualTo(ItemStack.of(Material.LAPIS_LAZULI, 2));
+    assertThat(inventory.contains(Material.LAPIS_LAZULI, 67)).isFalse();
+  }
+
+  @Test
+  void netheriteUpgradeReturnsAtMostOneIngot() {
+    for (var type :
+        List.of(
+            Material.NETHERITE_CHESTPLATE,
+            Material.NETHERITE_PICKAXE,
+            Material.NETHERITE_BOOTS,
+            Material.NETHERITE_SWORD)) {
+      assertThat(SalvageMaterials.spec(type).orElseThrow())
+          .isEqualTo(new SalvageMaterials.Spec(Material.NETHERITE_INGOT, 1));
+    }
+    assertThat(SalvageMaterials.spec(Material.DIAMOND_CHESTPLATE).orElseThrow().baseCount())
+        .isEqualTo(8);
+  }
+
+  @Test
+  void salvageCannotTurnAnIssuedTokenIntoRawMaterials() {
+    var world = harness.server.getWorld("world");
+    var alice = harness.playerIn(world, "Alice");
+    harness.setLevel(alice, Skill.SALVAGE, 500);
+    var token = ItemStack.of(Material.IRON_PICKAXE);
+    token.editMeta(meta ->
+        meta.getPersistentDataContainer()
+            .set(
+                new NamespacedKey("thestorm", "seasonal_item"), PersistentDataType.STRING, "pick"));
+    alice.getInventory().setItemInMainHand(token);
+    var gold = world.getBlockAt(1, 5, 1);
+    gold.setType(Material.GOLD_BLOCK);
+    craft.onBlockInteract(
+        new PlayerInteractEvent(
+            alice, Action.RIGHT_CLICK_BLOCK, token, gold, BlockFace.UP, EquipmentSlot.HAND));
+
+    assertThat(alice.getInventory().getItemInMainHand()).isEqualTo(token);
+    assertThat(alice.getInventory().contains(Material.IRON_INGOT)).isFalse();
+    assertThat(harness.levels.awards).isEmpty();
+  }
+
+  @Test
   void stormTierSalvageIsBlockedBelowLevel500() {
     var world = harness.server.getWorld("world");
     var alice = harness.playerIn(world, "Alice");
@@ -140,9 +191,9 @@ final class SkillListenerTest {
     var furnaceBlock = world.getBlockAt(2, 5, 2);
     furnaceBlock.setType(Material.FURNACE);
 
-    craft.onFurnaceExtract(
+    machines.onFurnaceExtract(
         new FurnaceExtractEvent(alice, furnaceBlock, new ItemStack(Material.IRON_INGOT), 2, 1));
-    craft.onFurnaceExtract(
+    machines.onFurnaceExtract(
         new FurnaceExtractEvent(alice, furnaceBlock, new ItemStack(Material.COOKED_BEEF), 1, 1));
 
     var campfire = world.getBlockAt(3, 5, 3);
@@ -164,9 +215,35 @@ final class SkillListenerTest {
   }
 
   @Test
+  void extractionOnlyAwardsUncreditedItemsEvenForAnotherPlayer() {
+    var furnaceBlock = harness.world.getBlockAt(5, 5, 2);
+    furnaceBlock.setType(Material.FURNACE);
+    var furnace = (org.bukkit.block.Furnace) furnaceBlock.getState();
+    var alice = harness.playerIn(harness.world, "Alice");
+    var bob = harness.playerIn(harness.world, "Bob");
+    furnace
+        .getPersistentDataContainer()
+        .set(
+            new NamespacedKey("thestorm", "skills_furnace_input"),
+            PersistentDataType.STRING,
+            alice.getUniqueId().toString());
+    furnace
+        .getPersistentDataContainer()
+        .set(new NamespacedKey("thestorm", "skills_paid_output"), PersistentDataType.INTEGER, 3);
+    furnace.update();
+    machines.onFurnaceExtract(
+        new FurnaceExtractEvent(bob, furnaceBlock, ItemStack.of(Material.IRON_INGOT), 2, 1));
+    assertThat(harness.levels.awards).isEmpty();
+    machines.onFurnaceExtract(
+        new FurnaceExtractEvent(alice, furnaceBlock, ItemStack.of(Material.IRON_INGOT), 2, 1));
+    assertThat(harness.levels.awards).containsExactly("Alice:SMELTING:6");
+  }
+
+  @Test
   void alchemyBrewAwardsAlchemyXp() {
     var world = harness.server.getWorld("world");
     var alice = harness.playerIn(world, "Alice");
+    var bob = harness.playerIn(world, "Bob");
     var standBlock = world.getBlockAt(4, 5, 4);
     standBlock.setType(Material.BREWING_STAND);
     var brewerInv =
@@ -176,9 +253,26 @@ final class SkillListenerTest {
                 new Class<?>[] {BrewerInventory.class},
                 (_, method, _) -> "getViewers".equals(method.getName()) ? List.of(alice) : null);
 
-    craft.onBrew(new BrewEvent(standBlock, brewerInv, List.of(new ItemStack(Material.POTION)), 10));
+    machines.onBrew(
+        new BrewEvent(standBlock, brewerInv, List.of(new ItemStack(Material.POTION)), 10));
+    assertThat(harness.levels.awards).isEmpty();
+    var stand = (org.bukkit.block.BrewingStand) standBlock.getState();
+    stand
+        .getPersistentDataContainer()
+        .set(
+            new NamespacedKey("thestorm", "skills_brewer_input"),
+            PersistentDataType.STRING,
+            alice.getUniqueId() + "," + bob.getUniqueId());
+    stand.update();
+    machines.onBrew(
+        new BrewEvent(standBlock, brewerInv, List.of(new ItemStack(Material.POTION)), 10));
 
     assertThat(harness.levels.awards).containsExactly("Alice:ALCHEMY:25");
+    machines.onBrew(
+        new BrewEvent(standBlock, brewerInv, List.of(new ItemStack(Material.POTION)), 10));
+    machines.onBrew(
+        new BrewEvent(standBlock, brewerInv, List.of(new ItemStack(Material.POTION)), 10));
+    assertThat(harness.levels.awards).containsExactly("Alice:ALCHEMY:25", "Bob:ALCHEMY:25");
   }
 
   @Test
@@ -209,40 +303,24 @@ final class SkillListenerTest {
     var wolf = world.spawn(alice.getLocation(), Wolf.class);
     combat.onTame(new EntityTameEvent(wolf, alice));
 
-    var merchantInv =
-        (MerchantInventory)
+    var merchant =
+        (org.bukkit.inventory.Merchant)
             Proxy.newProxyInstance(
-                MerchantInventory.class.getClassLoader(),
-                new Class<?>[] {MerchantInventory.class},
-                (_, method, _) ->
-                    switch (method.getName()) {
-                      case "getType" -> InventoryType.MERCHANT;
-                      case "getSize" -> 3;
-                      case "getItem" -> new ItemStack(Material.EMERALD);
-                      default -> null;
-                    });
-    var merchantView =
-        (InventoryView)
-            Proxy.newProxyInstance(
-                InventoryView.class.getClassLoader(),
-                new Class<?>[] {InventoryView.class},
-                (_, method, _) ->
-                    switch (method.getName()) {
-                      case "getTopInventory" -> merchantInv;
-                      case "getBottomInventory" -> alice.getInventory();
-                      case "getPlayer" -> alice;
-                      case "getType" -> InventoryType.MERCHANT;
-                      case "convertSlot" -> 2;
-                      case "getItem" -> new ItemStack(Material.EMERALD);
-                      default -> null;
-                    });
-    adventure.onMerchantTrade(
-        new InventoryClickEvent(
-            merchantView,
-            InventoryType.SlotType.RESULT,
-            2,
-            ClickType.LEFT,
-            InventoryAction.PICKUP_ALL));
+                org.bukkit.inventory.Merchant.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.inventory.Merchant.class},
+                (proxy, method, args) -> null);
+    var trade =
+        new io.papermc.paper.event.player.PlayerPurchaseEvent(
+            alice,
+            merchant,
+            new org.bukkit.inventory.MerchantRecipe(ItemStack.of(Material.EMERALD), 1),
+            true,
+            true);
+    trade.setCancelled(true);
+    adventure.onMerchantTrade(trade);
+    assertThat(harness.levels.awards).containsExactly("Alice:ARCANA:24", "Alice:TAMING:25");
+    trade.setCancelled(false);
+    adventure.onMerchantTrade(trade);
 
     assertThat(harness.levels.awards)
         .containsExactly("Alice:ARCANA:24", "Alice:TAMING:25", "Alice:TRADING:15");

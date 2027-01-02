@@ -60,16 +60,31 @@ final class SafeLocations {
    * side of the Nether bedrock roof while keeping its facing.
    */
   static Optional<Location> nearestSafe(Location target) {
+    return nearestSafe(target, ignored -> true);
+  }
+
+  static Optional<Location> nearestSafe(
+      Location target, java.util.function.Predicate<Location> permitted) {
     var world = target.getWorld();
     var at = BlockPos.of(Positions.of(target));
-    return SafeSpots.find(view(world, at), range(world, at), at)
+    var terrain = view(world, at);
+    SafeSpots.BlockView allowed =
+        (x, y, z) -> {
+          var ground = terrain.at(x, y, z);
+          if (ground == Ground.FLOOR
+              && !permitted.test(new Location(world, x + 0.5, y + 1, z + 0.5)))
+            return Ground.HAZARD;
+          return ground;
+        };
+    return SafeSpots.find(allowed, range(world, at), at)
         .map(spot -> {
           var safe = target.clone();
           if (spot.x() != target.getBlockX()) safe.setX(spot.x() + 0.5);
           if (spot.z() != target.getBlockZ()) safe.setZ(spot.z() + 0.5);
           safe.setY(spot.y());
           return safe;
-        });
+        })
+        .filter(permitted);
   }
 
   /** Whether the chunk holding {@code location} is loaded, so its blocks can be read at once. */

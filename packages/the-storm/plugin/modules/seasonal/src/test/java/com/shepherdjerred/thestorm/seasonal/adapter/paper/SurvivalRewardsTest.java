@@ -34,11 +34,9 @@ import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.GameMode;
@@ -142,7 +140,7 @@ final class SurvivalRewardsTest {
             new RewardGiver.Ports(
                 Optional.of(wallet), Optional.empty(), Optional.empty(), Optional.of(titles)));
     giver.validate(runtime.config());
-    var deliveries = new Deliveries(runtime, giver);
+    var deliveries = TestDeliveries.create(runtime, giver);
     var player = server.addPlayer();
     record(
         runtime,
@@ -192,7 +190,7 @@ final class SurvivalRewardsTest {
     assertThat(count(rejoined)).isZero();
     wallet.succeed();
     finishDelivery();
-    finishDelivery();
+    main.runNext();
     assertThat(count(player)).isZero();
     assertThat(count(rejoined)).isEqualTo(2);
     assertThat(wallet.requests.getFirst()).isEqualTo(wallet.requests.getLast());
@@ -223,6 +221,34 @@ final class SurvivalRewardsTest {
     main.runNext();
     finishDelivery();
     assertThat(count(player)).isEqualTo(2);
+  }
+
+  @Test
+  void fullInventoryKeepsRewardPendingAndConcurrentRetriesDeliverOnce() {
+    var runtime = runtime(new Metric.BlocksPlaced(Set.of("LANTERN")));
+    var deliveries = deliveries(runtime, new SeasonalTestPayments(NOW));
+    var player = server.addPlayer();
+    recordItems(runtime, player);
+    for (int slot = 0; slot < 36; slot++) {
+      player.getInventory().setItem(slot, ItemStack.of(Material.DIRT, 64));
+    }
+    deliveries.deliver(player);
+    // A separate database reader is not a barrier for the in-flight claim lookup.
+    finishDelivery();
+    assertThat(count(player)).isZero();
+    assertThat(store.pending(player.getUniqueId()).join()).hasSize(1);
+    player.getInventory().clear(0);
+    deliveries.deliver(player);
+    deliveries.deliver(player);
+    // Both lookups and at least one grant must complete. Join the writer before
+    // inspecting the stored claim, then drain callbacks to catch duplicate grants.
+    main.runNext();
+    main.runNext();
+    main.runNext();
+    database.write(dsl -> true).join();
+    main.drain();
+    assertThat(count(player)).isEqualTo(2);
+    assertThat(store.pending(player.getUniqueId()).join()).isEmpty();
   }
 
   @Test
@@ -345,7 +371,7 @@ final class SurvivalRewardsTest {
   @Test
   void questContributionUsesTheSavedEligibilityWithoutLookingUpThePlayer() {
     var runtime = runtime(new Metric.QuestsCompleted(Set.of("hunt")));
-    var quests = new Quests();
+    var quests = new TestQuestCompletions();
     var services = new Services();
     services.provide(SealedWorlds.class, sealed);
     services.provide(QuestCompletions.class, quests);
@@ -381,7 +407,7 @@ final class SurvivalRewardsTest {
   }
 
   private Deliveries deliveries(SeasonalRuntime runtime, SeasonalTestPayments wallet) {
-    return new Deliveries(
+    return TestDeliveries.create(
         runtime,
         new RewardGiver(
             new RewardGiver.Ports(
@@ -430,31 +456,6 @@ final class SurvivalRewardsTest {
     return player.getInventory().all(Material.BREAD).values().stream()
         .mapToInt(ItemStack::getAmount)
         .sum();
-  }
-
-  private static final class Quests implements QuestCompletions {
-    private Consumer<Completed> completion = _ -> {};
-
-    @Override
-    public Subscription subscribe(Consumer<QuestCompletions.Standing> listener) {
-      throw new AssertionError("Seasonal activities subscribe to completions");
-    }
-
-    @Override
-    public OptionalInt counted(UUID player) {
-      return OptionalInt.empty();
-    }
-
-    @Override
-    public boolean hasQuest(String id) {
-      return id.equals("hunt");
-    }
-
-    @Override
-    public Subscription onCompletion(Consumer<Completed> listener) {
-      completion = listener;
-      return () -> completion = _ -> {};
-    }
   }
 
   private static final class Titles implements TitleGrants {

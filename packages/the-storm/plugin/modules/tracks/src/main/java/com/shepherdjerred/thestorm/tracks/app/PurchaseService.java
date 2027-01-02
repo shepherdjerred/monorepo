@@ -26,15 +26,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 
 /**
- * Buying track levels. The level is written only after the economy has taken payment; if it then
- * cannot be written, the payment is refunded with a compensating transfer, so a player is never
- * charged for a level they do not get. One purchase per player runs at a time.
- *
- * <p>On shutdown, {@link #shutdown} refuses new purchases and waits for running ones to finish
- * before the database closes. One window remains: if the process dies between the charge and the
- * level write (a crash or kill, not a clean stop), the ledger holds a {@code track:<id>:<level>}
- * payment with no level and no refund. The operator's remedy is {@code /perks admin set <player>
- * <track> <level>} for the paid level.
+ * Serializes purchases per player. The SQLite settlement commits the debit and level together.
+ * Detached stores use a compensating refund on storage failure.
  */
 public final class PurchaseService implements TrackPurchases {
 
@@ -44,6 +37,19 @@ public final class PurchaseService implements TrackPurchases {
   private final Wallets wallets;
   private final PurchaseRules rules;
   private final BooleanSupplier groupsReady;
+
+  @FunctionalInterface
+  public interface Settlement {
+    CompletableFuture<Result<Recorded, List<PurchaseProblem>>> commit(
+        UUID player, Quote quote, TrackProgress before, TrackProgress after);
+  }
+
+  private Optional<Settlement> settlement = Optional.empty();
+
+  public void settleWith(Settlement settlement) {
+    this.settlement = Optional.of(settlement);
+  }
+
   private TrackSignals signals = new TrackSignals();
 
   /** Each player's running purchase, completed once it has been paid and stored or refunded. */
@@ -227,6 +233,14 @@ public final class PurchaseService implements TrackPurchases {
           completedFuture(Result.err(problems));
       case Result.Ok<Quote, List<PurchaseProblem>>(var current) when !current.equals(offered) ->
           completedFuture(Result.err(List.of(new PurchaseProblem.QuoteChanged(offered, current))));
+      case Result.Ok<Quote, List<PurchaseProblem>>(var current) when settlement.isPresent() ->
+          settlement
+              .orElseThrow()
+              .commit(
+                  player,
+                  current,
+                  progress,
+                  progress.purchased(current.track(), current.level(), runtime.time().instant()));
       case Result.Ok<Quote, List<PurchaseProblem>>(var current) ->
           wallets
               .transfer(account(player), SERVER, Money.crystals(current.cost()), reason(current))
@@ -356,7 +370,7 @@ public final class PurchaseService implements TrackPurchases {
   }
 
   /** A purchase that is paid for and stored. */
-  private record Recorded(TrackProgress progress, Purchase purchase) {}
+  public record Recorded(TrackProgress progress, Purchase purchase) {}
 
   /** What became of storing a paid-for level. */
   private sealed interface SaveOutcome {}

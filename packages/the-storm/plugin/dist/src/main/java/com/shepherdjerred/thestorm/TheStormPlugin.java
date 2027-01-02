@@ -11,6 +11,8 @@ import com.shepherdjerred.thestorm.core.config.Problem;
 import com.shepherdjerred.thestorm.core.config.StrictYaml;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.hud.Hud;
+import com.shepherdjerred.thestorm.core.item.CustomItemInventoryGuard;
+import com.shepherdjerred.thestorm.core.item.CustomItemWorldGuard;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.ModuleRegistry;
 import com.shepherdjerred.thestorm.core.module.Services;
@@ -140,6 +142,8 @@ public final class TheStormPlugin extends JavaPlugin {
         com.shepherdjerred.thestorm.core.commands.CatalogCommands.load(getClassLoader()));
     services.provide(ChunkTickets.class, new ChunkTickets(this));
     services.provide(SealedWorlds.class, new SealedWorlds());
+    com.shepherdjerred.thestorm.core.snapshot.SnapshotFreeze.register(
+        this, services.require(SealedWorlds.class).sessions());
     services.provide(WorldExits.class, new WorldExits());
     services.provide(
         com.shepherdjerred.thestorm.core.world.WorldEntry.class,
@@ -173,6 +177,8 @@ public final class TheStormPlugin extends JavaPlugin {
         .registerEvents(
             new PlayerDirectoryListener(players, InstantSource.system(), getComponentLogger()),
             this);
+    getServer().getPluginManager().registerEvents(new CustomItemInventoryGuard(), this);
+    getServer().getPluginManager().registerEvents(new CustomItemWorldGuard(), this);
     var productAnalytics = new AnalyticsRuntime(db, InstantSource.system(), getComponentLogger());
     var context =
         new ModuleContext(
@@ -229,6 +235,7 @@ public final class TheStormPlugin extends JavaPlugin {
       module.enable(context);
       enabled.add(module);
     }
+    services.require(SealedWorlds.class).sessions().reconcile(context);
     resets.complete(ModuleRegistry.ids(selected));
     services
         .require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class)

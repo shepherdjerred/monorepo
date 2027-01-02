@@ -34,6 +34,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
@@ -53,8 +54,8 @@ import org.bukkit.potion.PotionEffectType;
  * on, cannot attack, use, break, place, pick up, drop or cast anything, and ends when its body is
  * hurt.
  *
- * <p>Every flight ends with its {@link Grounding} applied: game mode and flight flags as they were,
- * a spirit back at its body, other players seeing it again, and a glide with fall protection after
+ * <p>Every flight ends with its {@link Grounding} applied: flight flags for the same game mode, a
+ * spirit back at its body, other players seeing it again, and a glide with fall protection after
  * Skyfall. That happens when time runs out and when the flier leaves (a kick included), dies,
  * changes worlds, is silenced, enters a sealed world or an arena, runs a command (a spirit), and at
  * shutdown. While a flight lasts the grounding is also stored as a marker on the player, saved with
@@ -243,13 +244,17 @@ public final class SpellFlight implements Listener {
    */
   private void restore(Player player, Grounding grounding, boolean moveBack) {
     var mode = GameMode.valueOf(grounding.gameMode());
-    if (player.getGameMode() != mode) {
-      player.setGameMode(mode);
-    }
-    player.setFlying(false);
-    player.setAllowFlight(grounding.allowFlight());
-    if (grounding.allowFlight() && grounding.flying()) {
-      player.setFlying(true);
+    // Flight never changes game mode. An old marker cannot grant creative or spectator mode.
+    if (player.getGameMode() == mode) {
+      player.setFlying(false);
+      player.setAllowFlight(grounding.allowFlight());
+      if (grounding.allowFlight() && grounding.flying()) {
+        player.setFlying(true);
+      }
+    } else if (player.getGameMode() == GameMode.SURVIVAL
+        || player.getGameMode() == GameMode.ADVENTURE) {
+      player.setFlying(false);
+      player.setAllowFlight(false);
     }
     if (grounding.hidden()) {
       for (var other : parts.clock().server().getOnlinePlayers()) {
@@ -352,6 +357,11 @@ public final class SpellFlight implements Listener {
 
   @EventHandler(priority = EventPriority.MONITOR)
   void onWorldChange(PlayerChangedWorldEvent event) {
+    end(event.getPlayer(), false);
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  void onModeChange(PlayerGameModeChangeEvent event) {
     end(event.getPlayer(), false);
   }
 

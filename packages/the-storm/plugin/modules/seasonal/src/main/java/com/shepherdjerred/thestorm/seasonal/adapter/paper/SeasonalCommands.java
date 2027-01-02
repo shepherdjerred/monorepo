@@ -6,6 +6,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 import com.mojang.brigadier.Command;
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.domain.Activity;
@@ -422,7 +423,7 @@ final class SeasonalCommands {
     var held = player.getInventory().getItemInMainHand();
     var material = held.getType();
     var targets =
-        material == Material.AIR
+        material == Material.AIR || CustomItems.isCustom(held)
             ? List.<SeasonalRuntime.Active<? extends Activity>>of()
             : contributions.deliverableTo(material.name());
     if (targets.isEmpty()) {

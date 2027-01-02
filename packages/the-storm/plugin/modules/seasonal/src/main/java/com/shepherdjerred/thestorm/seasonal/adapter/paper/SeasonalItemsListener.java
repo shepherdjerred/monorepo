@@ -24,9 +24,9 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -175,6 +175,15 @@ final class SeasonalItemsListener implements Listener {
     }
   }
 
+  /** The reusable snowball chills enemies. It must not deal vanilla projectile damage. */
+  @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+  public void onProjectileDamage(EntityDamageByEntityEvent event) {
+    if (event.getDamager() instanceof Snowball snowball
+        && snowball.getPersistentDataContainer().has(projectileKey, PersistentDataType.BYTE)) {
+      event.setCancelled(true);
+    }
+  }
+
   @EventHandler(priority = EventPriority.MONITOR)
   public void onProjectileHit(ProjectileHitEvent event) {
     if (!(event.getEntity() instanceof Snowball snowball)) {
@@ -190,12 +199,6 @@ final class SeasonalItemsListener implements Listener {
       target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 100, 1, true, true));
       target.setFreezeTicks(Math.max(target.getFreezeTicks(), 120));
     }
-  }
-
-  @EventHandler
-  public void onQuit(PlayerQuitEvent event) {
-    var prefix = event.getPlayer().getUniqueId() + "/";
-    cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
   }
 
   private void useCocoa(Player player) {
@@ -291,6 +294,8 @@ final class SeasonalItemsListener implements Listener {
       SeasonalText.info(player, "Winter Vigil", SeasonalCopy.itemCooldown(remaining, label));
       return false;
     }
+    // Keep active cooldowns across reconnects, retaining entries only for recent uses.
+    cooldowns.values().removeIf(expiry -> !now.isBefore(expiry));
     cooldowns.put(key, now.plus(duration));
     return true;
   }

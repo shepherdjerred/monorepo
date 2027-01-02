@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.skills.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.skills.app.BlockPosition;
 import com.shepherdjerred.thestorm.skills.domain.ActiveAbility;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
@@ -230,6 +231,9 @@ final class GatheringListener implements Listener {
 
   private void dropAutoSmelted(Location location, List<ItemStack> drops) {
     for (var drop : drops) {
+      if (CustomItems.isCustom(drop)) {
+        continue;
+      }
       SkillActivities.autoSmeltOutput(drop.getType())
           .ifPresent(ingot ->
               location
@@ -413,7 +417,8 @@ final class GatheringListener implements Listener {
       applyMasterAngler(player, event);
       return;
     }
-    if (event.getState() != PlayerFishEvent.State.CAUGHT_FISH) {
+    if (event.getState() != PlayerFishEvent.State.CAUGHT_FISH
+        || (event.getCaught() instanceof Item item && CustomItems.isCustom(item.getItemStack()))) {
       return;
     }
     abilities.triggerIfArmed(player, Skill.FISHING);
@@ -473,7 +478,9 @@ final class GatheringListener implements Listener {
     }
     var location = target.location();
     for (var drop : target.drops()) {
-      location.getWorld().dropItemNaturally(location, drop);
+      if (!CustomItems.isCustom(drop)) {
+        location.getWorld().dropItemNaturally(location, drop);
+      }
     }
   }
 

@@ -40,7 +40,7 @@ abstract class GenerateLegacyItemKeys : DefaultTask() {
     file.parentFile.mkdirs()
     val rows =
         entries.joinToString(",\n") { (key, value) ->
-          "    java.util.Map.entry(\"$key\", \"$value\")"
+          "    java.util.Map.<String, String>entry(\"$key\", \"$value\")"
         }
     file.writeText(
         """
@@ -49,7 +49,7 @@ abstract class GenerateLegacyItemKeys : DefaultTask() {
       |@org.jspecify.annotations.NullMarked
       |public final class LegacyItemKeys {
       |  private LegacyItemKeys() {}
-      |  private static final java.util.Map<String, String> ITEMS = java.util.Map.ofEntries(
+      |  private static final java.util.Map<String, String> ITEMS = java.util.Map.<String, String>ofEntries(
       |$rows);
       |  public static java.util.Optional<String> resolve(String text) {
       |    var key = text.strip();

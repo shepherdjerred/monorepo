@@ -25,6 +25,18 @@ public final class PlayerStates {
 
   private PlayerStates() {}
 
+  /** Only a normal survival body can enter a temporary mode. */
+  public static boolean eligible(Player player) {
+    return player.isOnline()
+        && !player.isDead()
+        && player.getGameMode() == GameMode.SURVIVAL
+        && !com.shepherdjerred.thestorm.core.paper.Invulnerability.marked(player)
+        && !player.isGlowing()
+        && !player.isInvisible()
+        && player.isCollidable()
+        && player.getWalkSpeed() == 0.2f;
+  }
+
   /** A snapshot of {@code player} right now, taken for {@code scope}. */
   public static Snapshot capture(Player player, String scope, Instant now) {
     var location = at(player);
@@ -66,22 +78,25 @@ public final class PlayerStates {
             player.getLevel(), Math.clamp(player.getExp(), 0f, 1f), player.getTotalExperience()),
         ItemData.of(ItemStack.serializeItemsAsBytes(contents)),
         effects,
-        now);
+        Instant.ofEpochMilli(now.toEpochMilli()),
+        SurvivalState.capture(player));
   }
 
-  /**
-   * Puts {@code snapshot} back exactly. Returns false, having restored everything but the position,
-   * if the snapshot's world no longer exists.
-   */
+  /** Expose belongings only after verifying both mode and destination. */
   public static boolean apply(Player player, Snapshot snapshot, Server server) {
-    player.setGameMode(GameMode.valueOf(snapshot.vitals().gameMode()));
-    var position = snapshot.position();
-    var world = server.getWorld(position.world());
-    if (world != null) {
-      player.teleport(
-          new Location(
-              world, position.x(), position.y(), position.z(), position.yaw(), position.pitch()));
+    if (!snapshot.player().equals(player.getUniqueId())) {
+      throw new IllegalArgumentException("Snapshot belongs to a different player");
     }
+    // A disconnected ghost can miss the normal RWF spectator teardown.
+    player.setInvulnerable(false);
+    player.setCollidable(true);
+    player.setGlowing(false);
+    player.setInvisible(false);
+    var mode = GameMode.valueOf(snapshot.vitals().gameMode());
+    if (player.getGameMode() != mode) player.setGameMode(mode);
+    if (player.getGameMode() != mode
+        || !ReturnLanding.move(player, snapshot, server)
+        || player.getGameMode() != mode) return false;
     player.getInventory().clear();
     player
         .getInventory()
@@ -103,7 +118,8 @@ public final class PlayerStates {
     player.setSaturation(vitals.saturation());
     player.setExhaustion(vitals.exhaustion());
     player.setFireTicks(0);
-    return world != null;
+    if (!snapshot.state().isEmpty()) SurvivalState.decode(snapshot.state()).restore(player);
+    return true;
   }
 
   /**
@@ -143,6 +159,11 @@ public final class PlayerStates {
     }
     player.getInventory().clear();
     player.clearActivePotionEffects();
+    player.setAbsorptionAmount(0);
+    player.setFallDistance(0);
+    player.setFreezeTicks(0);
+    player.setRemainingAir(player.getMaximumAir());
+    player.setCooldown(org.bukkit.Material.SHIELD, 0);
     player.setLevel(0);
     player.setExp(0);
     player.setTotalExperience(0);

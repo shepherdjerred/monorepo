@@ -116,8 +116,7 @@ public final class SkillRuntime implements Listener {
   private final Map<UUID, SkillPreferences> onlinePreferences = new HashMap<>();
   private final Map<UUID, CompletableFuture<SkillPreferences>> preferenceWrites = new HashMap<>();
   private final Set<UUID> hintsPending = new HashSet<>();
-  private final List<XpMultiplier> xpMultipliers = new ArrayList<>();
-  private final List<ActivityGuard> activityGuards = new ArrayList<>();
+  private final SkillAwards awards;
   private final List<Consumer<Player>> quitHooks = new ArrayList<>();
   private final SkillHud hud;
   private final SkillFx fx;
@@ -132,6 +131,7 @@ public final class SkillRuntime implements Listener {
     this.config = config;
     this.hooks = hooks;
     this.arenas = new SkillArenas(this);
+    this.awards = new SkillAwards(this);
     this.hud = new SkillHud(context.hud().actionBars(), this::preferences);
     this.fx = new SkillFx(context.hud(), this::preferences);
     this.blockBreakGuard = hooks.blockBreakGuard();
@@ -159,11 +159,11 @@ public final class SkillRuntime implements Listener {
   }
 
   public void addXpMultiplier(XpMultiplier multiplier) {
-    xpMultipliers.add(multiplier);
+    awards.addXpMultiplier(multiplier);
   }
 
   public void addActivityGuard(ActivityGuard guard) {
-    activityGuards.add(guard);
+    awards.addActivityGuard(guard);
   }
 
   public void addQuitHook(Consumer<Player> hook) {
@@ -192,7 +192,26 @@ public final class SkillRuntime implements Listener {
 
   /** Only ordinary survival play earns skill progress. */
   public boolean survival(Player player) {
-    return arenas.survival(player);
+    return arenas.survival(player)
+        && !hooks.sealed().sessions().occupied(player.getUniqueId())
+        && !hooks.sealed().sessions().frozen(player.getUniqueId());
+  }
+
+  public long revision(UUID id) {
+    return hooks.sealed().sessions().revision(id);
+  }
+
+  boolean combatEligible(Player player) {
+    var id = player.getUniqueId();
+    return arenas.survival(player)
+        && !hooks.sealed().sessions().frozen(id)
+        && (!hooks.sealed().sessions().occupied(id)
+            || (arenas.inArena(player)
+                && !hooks
+                    .sealed()
+                    .sessions()
+                    .blocked(
+                        com.shepherdjerred.thestorm.core.snapshot.PlayerSessions.Mode.ARENA, id)));
   }
 
   public boolean inArena(Player player) {
@@ -307,62 +326,19 @@ public final class SkillRuntime implements Listener {
     }
   }
 
-  /** Awards skill XP after survival, sealed-world, activity-guard, and multiplier checks. */
   public void award(Player player, Skill skill, int baseXp, XpContext xpContext) {
-    if (baseXp <= 0 || !survival(player)) {
-      return;
-    }
-    for (var guard : activityGuards) {
-      if (!guard.allows(player, xpContext)) {
-        return;
-      }
-    }
-    int finalXp = scaledXp(player, baseXp, xpContext);
-    if (finalXp <= 0) {
-      return;
-    }
-    var id = player.getUniqueId();
-    awardUnfiltered(id, player.getName(), skill, finalXp);
+    awards.award(player, skill, baseXp, xpContext);
   }
 
-  /**
-   * Awards skill XP directly without world-sealing or multiplier filters (used for post-match
-   * settled rewards such as Search &amp; Destroy).
-   */
+  public void awardArenaMilestone(Player player, Skill skill, int xp, String source) {
+    awards.awardArenaMilestone(player, skill, xp, source);
+  }
+
   public void awardUnfiltered(UUID playerId, String playerName, Skill skill, int xp) {
-    if (xp <= 0) {
-      return;
-    }
-    var _ =
-        stores
-            .levels()
-            .award(playerId, playerName, skill, xp)
-            .whenCompleteAsync(
-                (progress, failure) -> {
-                  if (failure != null || progress == null) {
-                    context
-                        .logger()
-                        .error("Could not award {} experience to {}", skill, playerId, failure);
-                    return;
-                  }
-                  var online = context.plugin().getServer().getPlayer(playerId);
-                  if (online != null) {
-                    applyAwardProgress(online, skill, xp, progress);
-                  }
-                },
-                context.scheduler().mainThread());
+    awards.awardUnfiltered(playerId, playerName, skill, xp);
   }
 
-  private int scaledXp(Player player, int baseXp, XpContext xpContext) {
-    double factor = 1.0;
-    for (var multiplier : xpMultipliers) {
-      factor *= Math.max(0.0, multiplier.multiplier(player, xpContext));
-    }
-    return (int) Math.round(baseXp * factor);
-  }
-
-  private void applyAwardProgress(
-      Player player, Skill skill, int awardedXp, SkillProgress progress) {
+  void applyAwardProgress(Player player, Skill skill, int awardedXp, SkillProgress progress) {
     if (!player.isOnline()) {
       return;
     }
@@ -407,6 +383,13 @@ public final class SkillRuntime implements Listener {
                   context.logger().error("Could not record the skills hint for {}", id, failure);
                 }
               });
+    }
+  }
+
+  @EventHandler
+  void onClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
+    if (event.getPlayer() instanceof Player player && !player.isDead() && survival(player)) {
+      SkillReturns.retry(player);
     }
   }
 

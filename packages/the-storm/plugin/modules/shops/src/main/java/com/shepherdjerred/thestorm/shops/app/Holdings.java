@@ -45,7 +45,12 @@ public interface Holdings {
    */
   void add(int quantity);
 
-  /** Gives back items taken earlier: whatever does not fit is dropped where the holder stands. */
+  /** A failed sale may need durable item recovery if direct return is unsafe. */
+  default boolean canReturn(int quantity) {
+    return true;
+  }
+
+  /** Gives back items taken earlier after a successful return check. */
   void addOrDrop(int quantity);
 
   /**

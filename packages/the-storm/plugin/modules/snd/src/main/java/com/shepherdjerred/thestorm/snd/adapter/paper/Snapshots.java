@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.snapshot.PlayerSessions;
 import com.shepherdjerred.thestorm.core.snapshot.RestoreMarker;
 import com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData;
 import com.shepherdjerred.thestorm.core.snapshot.SnapshotBook;
@@ -40,7 +41,15 @@ final class Snapshots {
                 runtime.time(),
                 store,
                 new RestoreMarker(runtime.plugin(), "rwf_restored_snapshot"),
-                saved));
+                saved),
+            runtime.sealed().sessions(),
+            PlayerSessions.Mode.RWF,
+            id ->
+                runtime
+                    .services()
+                    .find(com.shepherdjerred.thestorm.core.world.DuelReadiness.class)
+                    .filter(gate -> gate.pending(id))
+                    .isPresent());
   }
 
   /**

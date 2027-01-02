@@ -319,22 +319,26 @@ final class StaffCommands {
             return;
           }
           var request = new Request(this, actor, name, input);
-          request.require("thestorm.essentials." + name);
-          if (actor instanceof Player player && sealed.isSealed(player.getWorld()))
-            throw new IllegalArgumentException(EssentialsCopy.adminStaffSealedWorld());
+          authorize(request);
           if (!confirm(request)) return;
           var targets = snapshot(request);
           complete(
               actor,
               state.commit(List.of(), audit(request)),
               _ -> {
-                request.require("thestorm.essentials." + name);
+                authorize(request);
                 if (CONFIRMED.contains(name) && !targets.equals(snapshot(request)))
                   throw new IllegalArgumentException(EssentialsCopy.adminStaffTargetsChanged());
                 requireNonNull(definitions.get(name)).handler().accept(request);
               });
         });
     return 1;
+  }
+
+  private void authorize(Request request) {
+    request.require("thestorm.essentials." + request.command());
+    if (request.actor() instanceof Player player && isolated(player))
+      throw new IllegalArgumentException(EssentialsCopy.adminStaffSealedWorld());
   }
 
   private boolean confirm(Request request) {
@@ -368,7 +372,11 @@ final class StaffCommands {
   boolean available(Player player, String permission) {
     return player.isOnline()
         && player.hasPermission("thestorm.essentials." + permission)
-        && !sealed.isSealed(player.getWorld());
+        && !isolated(player);
+  }
+
+  boolean isolated(Player player) {
+    return sealed.isSealed(player.getWorld()) || sealed.sessions().occupied(player.getUniqueId());
   }
 
   private List<String> snapshot(Request request) {
@@ -380,11 +388,11 @@ final class StaffCommands {
         .forEach(player -> targets.add(player.getUniqueId().toString()));
     if (request.actor() instanceof Player player) {
       if (POSITION_CONFIRMATIONS.contains(request.command())) {
-        targets.add("origin:" + exactPosition(Positions.current(player)));
+        targets.add("origin:" + Positions.exact(Positions.current(player)));
         var block =
             player.getTargetBlockExact(
                 settings.effectRadius(), org.bukkit.FluidCollisionMode.ALWAYS);
-        if (block != null) targets.add("block:" + exactPosition(block.getLocation()));
+        if (block != null) targets.add("block:" + Positions.exact(block.getLocation()));
       }
       if (Set.of("remove", "kill").contains(request.command()))
         player
@@ -395,20 +403,6 @@ final class StaffCommands {
     return targets.stream().sorted().toList();
   }
 
-  private static String exactPosition(Location location) {
-    return location.getWorld().getUID()
-        + ":"
-        + location.getX()
-        + ","
-        + location.getY()
-        + ","
-        + location.getZ()
-        + ","
-        + location.getYaw()
-        + ","
-        + location.getPitch();
-  }
-
   Player player(CommandSender actor, String name) {
     var target =
         PlayerHandles.online(
@@ -416,7 +410,7 @@ final class StaffCommands {
             .orElse(null);
     if (target == null || !PlayerVisibility.visibleTo(actor, target))
       throw new IllegalArgumentException(EssentialsCopy.adminStaffPlayerNotOnline());
-    if (sealed.isSealed(target.getWorld()))
+    if (isolated(target))
       throw new IllegalArgumentException(EssentialsCopy.adminStaffPlayerWorldSealed());
     return target;
   }
@@ -453,7 +447,7 @@ final class StaffCommands {
             .orElseThrow(
                 () -> new IllegalArgumentException(EssentialsCopy.adminStaffNoSafeLanding()));
     request.require("thestorm.essentials." + request.command());
-    if (sealed.isSealed(mover.getWorld()) || sealed.isSealed(location))
+    if (isolated(mover) || sealed.isSealed(location))
       throw new IllegalArgumentException(EssentialsCopy.adminStaffWorldSealed());
     if (!mover.isOnline())
       throw new IllegalArgumentException(EssentialsCopy.adminStaffPlayerLeft());

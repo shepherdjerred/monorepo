@@ -279,8 +279,8 @@ final class Waves {
   }
 
   /**
-   * Resets the arena if a game was running, restores the remaining spectators and anyone still
-   * joining (already emptied), and empties the arena.
+   * Resets the arena if a game was running, restores remaining spectators, and cancels pending
+   * joins.
    */
   static void close(Draft draft) {
     if (draft.phase.running()) {

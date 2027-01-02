@@ -35,12 +35,7 @@ final class EffectRunner {
       return CompletableFuture.completedFuture(false);
     }
     return switch (action) {
-      case Action.Give(var item, var amount) -> {
-        world.give(player, item, amount);
-        yield CompletableFuture.completedFuture(true);
-      }
-      case Action.Take(var item, var amount) ->
-          CompletableFuture.completedFuture(world.take(player, item, amount));
+      case Action.Give _, Action.Take _ -> world.items(player, effect, action);
       case Action.Crystals(var amount) -> pay(effect, quest, amount);
       case Action.Currency(var currency, var amount) ->
           payCurrency(effect, quest, currency, amount);

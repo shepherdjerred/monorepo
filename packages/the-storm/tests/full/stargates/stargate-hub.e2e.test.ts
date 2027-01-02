@@ -3,7 +3,12 @@ import { expect } from "vitest";
 import type { Bot } from "mineflayer";
 import type { RconClient } from "#e2e/harness/rcon.ts";
 import { test } from "#e2e/fixtures.ts";
-import { waitForMessage, waitUntil } from "#e2e/harness/bot.ts";
+import {
+  connectBot,
+  disconnectBot,
+  waitForMessage,
+  waitUntil,
+} from "#e2e/harness/bot.ts";
 import { activateStargateControl } from "#e2e/harness/stargates/gates.ts";
 
 async function buildHub(rcon: RconClient): Promise<void> {
@@ -286,6 +291,48 @@ async function enterCreativeByCommand(
   );
 }
 
+test(
+  "creative disconnect restores the exact survival landing and inventory once",
+  { timeout: 90_000 },
+  async ({ bot, server, rcon }) => {
+    const name = bot.username;
+    await rcon.command("forceload add 979 4");
+    await rcon.command("fill 978 72 3 980 72 5 minecraft:stone");
+    await rcon.command("fill 978 73 3 980 75 5 minecraft:air");
+    await rcon.command(`tp ${name} 979.25 73 4.625 73 -12`);
+    await rcon.command(`clear ${name} minecraft:diamond`);
+    await rcon.command(`give ${name} minecraft:diamond 1`);
+    const home = new Vec3(979.25, 73, 4.625);
+    await waitUntil(
+      "survival start",
+      () =>
+        bot.entity.position.distanceTo(home) < 0.001 &&
+        bot.inventory.items().some((item) => item.name === "diamond"),
+    );
+    const { yaw, pitch } = bot.entity;
+    await enterCreativeByCommand(bot, rcon);
+    await disconnectBot(bot);
+    const returned = await connectBot({
+      host: server.host,
+      port: server.gamePort,
+      username: name,
+    });
+    try {
+      await waitForSurvival(returned, "reconnect");
+      expect(returned.game.gameMode).toBe("survival");
+      expect(returned.entity.position.distanceTo(home)).toBeLessThan(0.001);
+      expect(returned.entity.yaw).toBeCloseTo(yaw, 4);
+      expect(returned.entity.pitch).toBeCloseTo(pitch, 4);
+      expect(
+        returned.inventory.items().filter((item) => item.name === "diamond"),
+      ).toHaveLength(1);
+    } finally {
+      await disconnectBot(returned);
+      await rcon.command("forceload remove 979 4");
+    }
+  },
+);
+
 test("world gate requires riders to dismount before entering Creative", async ({
   bot,
   rcon,
@@ -345,6 +392,7 @@ test(
         15_000,
       );
     }
+    const beforeEntry = messages.length;
     await enterHub(bot, rcon, "Creative");
     await waitUntil(
       "creative arrival",
@@ -355,7 +403,12 @@ test(
         return result.includes("Test passed");
       },
       15_000,
-    );
+    ).catch((error: unknown) => {
+      throw new Error(
+        `Creative gate failed: ${messages.slice(beforeEntry).join(" | ")}`,
+        { cause: error },
+      );
+    });
     expect(bot.inventory.items().some((item) => item.name === "diamond")).toBe(
       false,
     );

@@ -172,12 +172,16 @@ public final class SpellsPaper {
             config.spells(),
             tools,
             new CastFlow.Dependencies(context.scheduler(), context.analytics(), hooks.casts()));
+    context
+        .services()
+        .find(com.shepherdjerred.thestorm.core.item.ItemReturns.class)
+        .ifPresent(flow::returns);
     var binder =
         new Binder(
             items,
             state,
             config.spells(),
-            new Binder.Wiring(new Binder.Storage(store, async), focusSupport));
+            new Binder.Wiring(new Binder.Storage(store, async, tools.sealed()), focusSupport));
     context
         .services()
         .provide(
@@ -190,6 +194,7 @@ public final class SpellsPaper {
                     || !state.buffs().active(player, context.time().instant()).isEmpty());
     var plugins = server.getPluginManager();
     plugins.registerEvents(new CastListener(items, state, flow, say), context.plugin());
+    plugins.registerEvents(new FocusRetention(tools.sealed()), context.plugin());
     plugins.registerEvents(
         new DiscoveryListener(items, say, context.random(), duels), context.plugin());
     plugins.registerEvents(harm, context.plugin());

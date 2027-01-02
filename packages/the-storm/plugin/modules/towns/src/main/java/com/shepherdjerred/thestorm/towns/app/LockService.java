@@ -101,19 +101,13 @@ public final class LockService {
     public static final Requested PRIVATE = new Requested(LockType.PRIVATE, "");
   }
 
-  /**
-   * Locks the container made of {@code blocks} for {@code player}, as a private lock that opens for
-   * the town, camp mates and friends their preferences say.
-   */
+  /** Creates a private lock using the owner's sharing preferences. */
   public Result<Change<Lock>, List<LockProblem>> lock(
       UUID player, List<BlockPos> blocks, LockAttempt.Standing standing) {
     return lock(player, blocks, standing, Requested.PRIVATE);
   }
 
-  /**
-   * Locks the container made of {@code blocks} for {@code player} as {@code requested}. The
-   * password is kept only when the type is a password lock.
-   */
+  /** Creates the requested lock, retaining a password only for password locks. */
   public Result<Change<Lock>, List<LockProblem>> lock(
       UUID player, List<BlockPos> blocks, LockAttempt.Standing standing, Requested requested) {
     var type = requested.type();
@@ -157,6 +151,11 @@ public final class LockService {
         .map(found -> {
           return persistUnlock(found);
         });
+  }
+
+  /** A delayed refusal follows the billed lock, even if its blocks moved or were reused. */
+  public void unpaid(Lock lock) {
+    whenSettled(lock, () -> book.byId(lock.id()).ifPresent(current -> persistUnlock(current)));
   }
 
   /** Keep the old lock authoritative until storage confirms its deletion. */

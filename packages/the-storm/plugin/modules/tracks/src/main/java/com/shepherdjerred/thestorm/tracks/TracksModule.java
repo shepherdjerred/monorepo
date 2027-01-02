@@ -82,6 +82,11 @@ public final class TracksModule implements StormModule {
             wallets,
             PurchaseRules.standard(config.pricing(), config.purchaseCooldown()),
             groups::ready);
+    service.settleWith(
+        store.settlement(
+            context
+                .services()
+                .require(com.shepherdjerred.thestorm.economy.app.TransactionalPayments.class)));
     var signals = new TrackSignals();
     service.watch(signals);
     purchases = service;

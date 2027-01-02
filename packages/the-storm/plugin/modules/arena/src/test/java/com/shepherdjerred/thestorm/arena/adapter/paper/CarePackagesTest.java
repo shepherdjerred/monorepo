@@ -49,6 +49,14 @@ final class CarePackagesTest {
   }
 
   @Test
+  void ordinaryJoinRetainsSurvivalAbsorption() {
+    var player = server.addPlayer("Alice");
+    player.setAbsorptionAmount(4);
+    new CarePackageAttributes(MockBukkit.createMockPlugin("Other")).sweep(player);
+    assertThat(player.getAbsorptionAmount()).isEqualTo(4);
+  }
+
+  @Test
   void carePackageDropsTaggedCrateOpensMenuRerollsClaimsAndCleansUp() {
     var alice = server.addPlayer("Alice");
 

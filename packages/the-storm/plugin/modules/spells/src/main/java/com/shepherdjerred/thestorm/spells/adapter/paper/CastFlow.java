@@ -54,6 +54,12 @@ final class CastFlow {
   private final Scheduler scheduler;
   private final ProductAnalytics analytics;
   private final SpellCasts casts;
+  private Optional<com.shepherdjerred.thestorm.core.item.ItemReturns> returns = Optional.empty();
+
+  void returns(com.shepherdjerred.thestorm.core.item.ItemReturns sink) {
+    returns = Optional.of(sink);
+  }
+
   private final Set<CooldownKey> pending = new HashSet<>();
 
   /** Schedules scroll returns and reports casts that went off. */
@@ -104,11 +110,12 @@ final class CastFlow {
       tools.say().refusal(caster, new Refusal.Loading());
       return Optional.empty();
     }
-    if (tools.sealed().isSealed(caster.getWorld())) {
+    var life = tools.guard().duels().life(caster.getUniqueId());
+    if (tools.sealed().isSealed(caster.getWorld())
+        || (life.isEmpty() && tools.sealed().sessions().occupied(caster.getUniqueId()))) {
       tools.say().refusal(caster, new Refusal.SealedWorld());
       return Optional.empty();
     }
-    var life = tools.guard().duels().life(caster.getUniqueId());
     if (life.isPresent() && !DuelMagic.allowed(life.orElseThrow(), kind)) {
       tools.say().error(caster, SpellsCopy.refusalDuel());
       return Optional.empty();
@@ -213,21 +220,40 @@ final class CastFlow {
   }
 
   boolean usable(Player caster, ItemStack item) {
-    return tools.guard().duels().participating(caster.getUniqueId()) == DuelMagic.copied(item);
+    var id = caster.getUniqueId();
+    if (tools.guard().duels().participating(id)) return DuelMagic.copied(item);
+    return !tools.sealed().sessions().occupied(id) && !DuelMagic.copied(item);
   }
 
   boolean pending(UUID player) {
     return pending.stream().anyMatch(key -> key.player().equals(player));
   }
 
-  private static void refund(Player caster, PlayerInventory inventory, List<ItemStack> items) {
-    Reagents.refund(inventory, items)
-        .values()
-        .forEach(leftover ->
-            caster
-                .getWorld()
-                .dropItem(caster.getEyeLocation(), leftover)
-                .setOwner(caster.getUniqueId()));
+  private void refund(Player caster, PlayerInventory inventory, List<ItemStack> items) {
+    var id = caster.getUniqueId();
+    var remaining =
+        caster.isOnline() && !caster.isDead() && !tools.sealed().sessions().occupied(id)
+            ? List.copyOf(Reagents.refund(inventory, items).values())
+            : items;
+    if (remaining.isEmpty()) return;
+    var _ =
+        returns
+            .orElseThrow()
+            .send(
+                UUID.randomUUID(),
+                id,
+                SpellsCopy.castRefunded(),
+                remaining.stream().map(ItemStack::serializeAsBytes).toList())
+            .whenComplete((ok, error) -> {
+              if (error != null)
+                caster
+                    .getServer()
+                    .getLogger()
+                    .log(
+                        java.util.logging.Level.SEVERE,
+                        "Could not mail spell refund for " + id,
+                        error);
+            });
   }
 
   private void applyCommitted(Prepared cast, ItemStack item) {

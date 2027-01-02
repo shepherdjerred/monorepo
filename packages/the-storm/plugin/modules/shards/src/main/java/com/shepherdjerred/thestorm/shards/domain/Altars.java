@@ -34,6 +34,11 @@ public final class Altars {
     return locations.stream().anyMatch(altar -> altar.is(block, material));
   }
 
+  public boolean ready(UUID player, Instant now) {
+    var last = lastAttempt.get(player);
+    return last == null || !now.isBefore(last.plus(cooldown));
+  }
+
   /**
    * Claims {@code player}'s attempt at {@code now}: true when the last claimed attempt is at least
    * the cooldown ago (or there was none), false while still cooling down. A refused claim does not

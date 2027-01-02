@@ -21,10 +21,8 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
-import org.bukkit.block.data.Lightable;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Snowball;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
@@ -408,6 +406,12 @@ final class SpellGuardTest extends SpellScene {
     assertThat(caster.isDead()).isTrue();
     var feet = caster.getLocation();
     var afterDeath = ReagentPlan.held(Reagents.stacks(caster.getInventory(), cost));
+    var mailbox = new ArrayList<byte[]>();
+    flow.returns((operation, owner, title, items) -> {
+      assertThat(owner).isEqualTo(caster.getUniqueId());
+      mailbox.addAll(items);
+      return CompletableFuture.completedFuture(operation).thenAccept(ignored -> {});
+    });
 
     store.gate.complete(true);
 
@@ -422,6 +426,14 @@ final class SpellGuardTest extends SpellScene {
                     new CooldownKey(caster.getUniqueId(), terms.cooldownGroup()),
                     harness.clock.instant()))
         .isZero();
+    assertThat(ReagentPlan.held(Reagents.stacks(caster.getInventory(), cost)))
+        .isEqualTo(afterDeath);
+    assertThat(mailbox).isNotEmpty();
+    for (var bytes : mailbox) {
+      assertThat(
+              caster.getInventory().addItem(org.bukkit.inventory.ItemStack.deserializeBytes(bytes)))
+          .isEmpty();
+    }
     var refunded = ReagentPlan.held(Reagents.stacks(caster.getInventory(), cost));
     cost.amounts()
         .forEach((material, amount) ->
@@ -520,28 +532,5 @@ final class SpellGuardTest extends SpellScene {
             caster, caster.getInventory().getItemInMainHand(), EquipmentSlot.HAND);
     harness.server.getPluginManager().callEvent(event);
     assertThat(event.isCancelled()).isFalse();
-  }
-
-  private Scene sceneFor(SpellKind kind, int x) {
-    var scene = scene(x);
-    switch (kind) {
-      case KINDLE -> {
-        var campfire = world.getBlockAt(x + 5, FLOOR + 2, 0);
-        campfire.setType(Material.CAMPFIRE);
-        var data = (Lightable) campfire.getBlockData();
-        data.setLit(false);
-        campfire.setBlockData(data);
-      }
-      case LASTRITES ->
-          scene.caster().setLastDeathLocation(new Location(world, x - 4, FLOOR + 1, 2));
-      case BRIDGE -> {
-        for (var step = 1; step <= 12; step++) {
-          world.getBlockAt(x + step, FLOOR, 0).setType(Material.AIR);
-        }
-      }
-      case DASH -> scene.caster().teleport(new Location(world, x + 0.5, FLOOR + 1, 0.5, 90, 0));
-      default -> {}
-    }
-    return scene;
   }
 }

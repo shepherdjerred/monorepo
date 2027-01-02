@@ -44,6 +44,8 @@ public final class RestoreMarker {
    * file holding it proves that this snapshot, not an earlier one, was applied before the save.
    */
   public static String fingerprint(Snapshot snapshot) {
+    if (!snapshot.state().isEmpty())
+      return SurvivalState.decode(snapshot.state()).session().toString();
     try {
       var digest = MessageDigest.getInstance("SHA-256");
       digest.update(snapshot.player().toString().getBytes(StandardCharsets.UTF_8));

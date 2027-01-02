@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.shops.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.shepherdjerred.thestorm.core.item.FieldGuideItems;
 import com.shepherdjerred.thestorm.shops.domain.trade.Stockpile;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
@@ -74,6 +75,17 @@ final class ItemsAndHoldingsTest extends ShopsFixture {
 
     assertThat(decoded.getAmount()).isEqualTo(1);
     assertThat(decoded.isSimilar(enchanted(2))).isTrue();
+  }
+
+  @Test
+  void personalItemsCannotBeTradedInsideBundles() {
+    var guide = ItemStack.of(Material.WRITTEN_BOOK);
+    FieldGuideItems.mark(guide);
+    assertThat(ItemTemplates.containsPersonalItem(guide)).isTrue();
+    var bundle = ItemStack.of(Material.BUNDLE);
+    bundle.editMeta(org.bukkit.inventory.meta.BundleMeta.class, meta -> meta.addItem(guide));
+    assertThat(ItemTemplates.containsPersonalItem(bundle)).isTrue();
+    assertThat(ItemTemplates.containsPersonalItem(ItemStack.of(Material.WRITTEN_BOOK))).isFalse();
   }
 
   @Test

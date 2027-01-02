@@ -97,9 +97,10 @@ final class SndKitPrefsTest {
     assertThat(click(harness, alice, ClickType.LEFT, 27).isCancelled())
         .as("the fuse stays put")
         .isTrue();
-    var sword = editor.getItem(28);
-    editor.setItem(28, editor.getItem(29));
-    editor.setItem(29, sword);
+    assertThat(click(harness, alice, ClickType.LEFT, 28).isCancelled()).isTrue();
+    assertThat(click(harness, alice, ClickType.LEFT, 29).isCancelled()).isTrue();
+    assertThat(alice.getItemOnCursor().isEmpty()).isTrue();
+    assertThat(requireNonNull(editor.getItem(29)).getType()).isEqualTo(Material.IRON_SWORD);
     alice.closeInventory();
 
     harness.until(() ->

@@ -1,6 +1,6 @@
 package com.shepherdjerred.thestorm.quests.adapter.paper;
 
-import com.shepherdjerred.thestorm.core.item.FieldGuideItems;
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.quests.domain.model.ItemFacts;
 import com.shepherdjerred.thestorm.quests.domain.model.ItemMatch;
 import io.papermc.paper.registry.RegistryAccess;
@@ -135,14 +135,15 @@ final class ItemStacks {
   }
 
   private static boolean matches(ItemStack stack, ItemMatch match) {
-    if (stack.getType().isAir() || FieldGuideItems.isGuide(stack)) {
+    if (stack.getType().isAir() || CustomItems.isCustom(stack)) {
       return false;
     }
     if (!stack.getType().name().equals(match.material())) {
       return false;
     }
-    return match.hasComponents()
-        ? match.matches(facts(stack))
-        : stack.isSimilar(ItemStack.of(stack.getType()));
+    // Automatic hand-ins must never choose a more valuable variant of the requested stack.
+    var expected = ItemStack.of(stack.getType());
+    if (match.hasComponents()) decorate(expected, match);
+    return stack.isSimilar(expected);
   }
 }

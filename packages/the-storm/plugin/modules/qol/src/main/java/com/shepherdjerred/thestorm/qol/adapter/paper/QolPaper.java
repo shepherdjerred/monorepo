@@ -97,7 +97,7 @@ public final class QolPaper {
 
   public static QolPaper start(
       ModuleContext context, QolConfig config, App app, CategoryCatalog categories) {
-    return start(context, config, app, new Boot(categories, ServerHooks.PAPER));
+    return start(context, config, app, new Boot(categories, ServerHooks.paper(context)));
   }
 
   /** {@link #start(ModuleContext, QolConfig, App, CategoryCatalog)} with the given server calls. */

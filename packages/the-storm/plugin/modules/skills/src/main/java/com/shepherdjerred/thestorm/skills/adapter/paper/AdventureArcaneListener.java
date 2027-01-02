@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import org.bukkit.Material;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -20,11 +19,8 @@ import org.bukkit.event.enchantment.EnchantItemEvent;
 import org.bukkit.event.entity.EntityAirChangeEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.world.LootGenerateEvent;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.MerchantInventory;
 
 /** Handles Arcana, Exploration, Seafaring, and Trading progression and perks. */
 final class AdventureArcaneListener implements Listener {
@@ -32,7 +28,6 @@ final class AdventureArcaneListener implements Listener {
   private static final int MAX_TRACKED_CHUNKS = 256;
   private static final long EXPLORATION_COOLDOWN_SECONDS = 5;
   private static final long SEAFARING_COOLDOWN_SECONDS = 5;
-  private static final int MERCHANT_RESULT_SLOT = 2;
 
   private final SkillRuntime runtime;
   private final AbilityManager abilities;
@@ -81,9 +76,7 @@ final class AdventureArcaneListener implements Listener {
     if (runtime.isPerkActive(id, Skill.ARCANA, "arcana_lapis_saver")) {
       double chance = (level / 2500.0) + (insight ? 0.25 : 0.0);
       if (runtime.context().random().nextDouble() < chance) {
-        player
-            .getInventory()
-            .addItem(new ItemStack(Material.LAPIS_LAZULI, event.whichButton() + 1));
+        SkillReturns.LAPIS.give(player, event.whichButton() + 1);
       }
     }
     if (runtime.isPerkActive(id, Skill.ARCANA, "arcana_spec1_enchanter")) {
@@ -108,6 +101,7 @@ final class AdventureArcaneListener implements Listener {
     if (!runtime.survival(player)) {
       return;
     }
+    SkillReturns.retry(player);
     handleExplorationChunk(
         player, to.getWorld().getUID(), to.getBlockX() >> 4, to.getBlockZ() >> 4);
     if (player.isSwimming() || player.getVehicle() instanceof Boat) {
@@ -235,17 +229,9 @@ final class AdventureArcaneListener implements Listener {
   // --- Trading ---
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-  void onMerchantTrade(InventoryClickEvent event) {
-    if (!(event.getInventory() instanceof MerchantInventory)
-        || event.getRawSlot() != MERCHANT_RESULT_SLOT
-        || !(event.getWhoClicked() instanceof Player player)
-        || !runtime.survival(player)) {
-      return;
-    }
-    var current = event.getCurrentItem();
-    if (current == null || current.getType().isAir()) {
-      return;
-    }
+  void onMerchantTrade(io.papermc.paper.event.player.PlayerPurchaseEvent event) {
+    var player = event.getPlayer();
+    if (!runtime.survival(player) || event.isCancelled()) return;
     var id = player.getUniqueId();
     int xp = runtime.config().xpValues().adventure().travel().tradingDeal();
     runtime.award(
@@ -256,7 +242,7 @@ final class AdventureArcaneListener implements Listener {
     if (runtime.isPerkActive(id, Skill.TRADING, "trading_haggler")
         && runtime.context().random().nextDouble()
             < SkillPerks.tradingDiscountFraction(runtime.perkLevel(id, Skill.TRADING))) {
-      player.getInventory().addItem(new ItemStack(Material.EMERALD, 1));
+      SkillReturns.EMERALD.give(player, 1);
     }
   }
 }

@@ -88,8 +88,7 @@ final class Roster {
   }
 
   /**
-   * The snapshot could not be stored; the adapter has already put the player back from memory, so
-   * they only leave the arena.
+   * The adapter released the player with their survival inventory intact. Remove the pending entry.
    */
   static void failed(Draft draft, UUID player) {
     draft.member(player).filter(Pending.class::isInstance).ifPresent(m -> draft.remove(player));
@@ -147,8 +146,8 @@ final class Roster {
   }
 
   /**
-   * A member leaves or disconnects: restored now, wherever they were in the flow. A player still
-   * joining was already emptied when their snapshot was taken, so they are restored too.
+   * A member leaves or disconnects. Ask the adapter to cancel a pending join or restore their
+   * survival state.
    */
   static void leave(Draft draft, Member member) {
     switch (member) {

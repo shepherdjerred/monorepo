@@ -1,6 +1,6 @@
 package com.shepherdjerred.thestorm.shops.adapter.paper;
 
-import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.module.ModuleContext;
 
 /**
  * The Paper helpers several listeners share.
@@ -10,4 +10,4 @@ import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
  * @param replies messages and main-thread completion
  */
 record PaperTools(
-    ShopBlocks blocks, ItemTemplates templates, Replies replies, ProductAnalytics analytics) {}
+    ShopBlocks blocks, ItemTemplates templates, Replies replies, ModuleContext context) {}

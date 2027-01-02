@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.quests.adapter.paper;
 
+import static com.shepherdjerred.thestorm.quests.adapter.paper.QuestsTestPlugin.messages;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
@@ -12,16 +13,14 @@ import com.shepherdjerred.thestorm.quests.domain.engine.PickupCredit;
 import com.shepherdjerred.thestorm.quests.domain.state.PlayerQuests;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.LivingEntity;
@@ -30,6 +29,7 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.ItemMergeEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -74,10 +74,6 @@ final class QuestsPaperTest {
     return Objects.requireNonNull(loaded, "plugin");
   }
 
-  private static String plain(Component component) {
-    return PlainTextComponentSerializer.plainText().serialize(component);
-  }
-
   /** Ticks until {@code condition} holds (database work completes off the main thread). */
   private void await(String what, java.util.function.BooleanSupplier condition)
       throws InterruptedException {
@@ -107,16 +103,6 @@ final class QuestsPaperTest {
 
   private PlayerQuests state(PlayerMock player) {
     return plugin().service().state(player.getUniqueId()).orElseThrow();
-  }
-
-  private List<String> messages(PlayerMock player) {
-    var lines = new ArrayList<String>();
-    for (var message = player.nextComponentMessage();
-        message != null;
-        message = player.nextComponentMessage()) {
-      lines.add(plain(message));
-    }
-    return lines;
   }
 
   private void clickAction(PlayerMock player, String npc, Predicate<String> action) {
@@ -352,6 +338,15 @@ final class QuestsPaperTest {
     Item dropped = world.dropItem(at, new ItemStack(Material.IRON_INGOT, 6));
     server.getPluginManager().callEvent(new PlayerDropItemEvent(alice, dropped));
     server.getPluginManager().callEvent(new EntityPickupItemEvent(alice, dropped, 0));
+    assertThat(state(alice).active("collect").orElseThrow().progress()).containsExactly(0);
+
+    var shard = new ItemStack(Material.IRON_INGOT, 6);
+    shard.editMeta(meta ->
+        meta.getPersistentDataContainer()
+            .set(new NamespacedKey("thestorm", "shard"), PersistentDataType.BOOLEAN, true));
+    server
+        .getPluginManager()
+        .callEvent(new EntityPickupItemEvent(alice, world.dropItem(at, shard), 0));
     assertThat(state(alice).active("collect").orElseThrow().progress()).containsExactly(0);
 
     Item natural = world.dropItem(at, new ItemStack(Material.IRON_INGOT, 6));

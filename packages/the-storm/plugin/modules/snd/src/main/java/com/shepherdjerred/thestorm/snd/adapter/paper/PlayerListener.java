@@ -98,6 +98,9 @@ final class PlayerListener implements Listener {
     items.sweep(player.getInventory());
     items.sweep(player.getEnderChest());
     if (runner.memberOf(player.getUniqueId()).isEmpty()) {
+      PlayerAttributes.removeAttackSpeed(player);
+      var health = player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+      if (health != null) health.removeModifier(Keys.KIT_HEALTH);
       snapshots.recover(player);
     }
   }

@@ -5,12 +5,22 @@ import static com.shepherdjerred.thestorm.tracks.adapter.db.generated.Tables.TRA
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.economy.app.AccountId;
+import com.shepherdjerred.thestorm.economy.app.EconomyError;
+import com.shepherdjerred.thestorm.economy.app.KeyedTransfer;
+import com.shepherdjerred.thestorm.economy.app.Money;
+import com.shepherdjerred.thestorm.economy.app.Receipt;
+import com.shepherdjerred.thestorm.economy.app.TransactionalPayments;
+import com.shepherdjerred.thestorm.tracks.app.Purchase;
+import com.shepherdjerred.thestorm.tracks.app.PurchaseProblem;
+import com.shepherdjerred.thestorm.tracks.app.PurchaseService;
 import com.shepherdjerred.thestorm.tracks.app.Track;
 import com.shepherdjerred.thestorm.tracks.app.TrackStore;
 import com.shepherdjerred.thestorm.tracks.domain.TrackIds;
 import com.shepherdjerred.thestorm.tracks.domain.TrackLevel;
 import com.shepherdjerred.thestorm.tracks.domain.TrackProgress;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -51,6 +61,38 @@ public final class JooqTrackStore implements TrackStore {
             return fetch(dsl, id);
           });
     });
+  }
+
+  /** Compare, charge and store inside the same writer transaction. */
+  public PurchaseService.Settlement settlement(TransactionalPayments payments) {
+    return (player, quote, before, after) ->
+        database.write(dsl -> {
+          var id = player.toString();
+          if (!fetch(dsl, id).equals(before)) {
+            return Result.err(List.of(new PurchaseProblem.NotRecorded(quote)));
+          }
+          var charge =
+              new KeyedTransfer(
+                  UUID.randomUUID(),
+                  new AccountId.Player(player),
+                  new AccountId.Server(),
+                  Money.crystals(quote.cost()),
+                  PurchaseService.reason(quote));
+          return switch (payments.transferOnce(dsl, charge)) {
+            case Result.Ok<Receipt, EconomyError>(var receipt) -> {
+              store(dsl, id, after);
+              var purchase =
+                  new Purchase(quote, before.primary().isEmpty(), receipt.transactionId());
+              yield Result.ok(new PurchaseService.Recorded(fetch(dsl, id), purchase));
+            }
+            case Result.Err<Receipt, EconomyError>(
+                    EconomyError.InsufficientFunds(var _, var balance, var required)) ->
+                Result.err(
+                    List.of(new PurchaseProblem.CannotAfford(required.amount(), balance.amount())));
+            case Result.Err<Receipt, EconomyError>(var problem) ->
+                throw new IllegalStateException("Invalid track payment: " + problem);
+          };
+        });
   }
 
   private static TrackProgress fetch(DSLContext dsl, String id) {

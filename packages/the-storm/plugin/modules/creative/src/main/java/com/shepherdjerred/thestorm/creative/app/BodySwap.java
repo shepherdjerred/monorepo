@@ -14,16 +14,13 @@ public final class BodySwap {
   public enum Arrival {
     /** No survival body is stored. */
     NONE,
-    /** The player is still in creative. Keep that visit and do not apply survival. */
-    RESUME,
-    /** The player is outside. Put the survival body back and drop the creative one. */
+    /** Leaving or disconnecting always restores survival. */
     RESTORE
   }
 
   /** Why an enter command is refused, or how the visit opens. */
   public enum Verdict {
     OPEN_AT_SPAWN,
-    OPEN_HERE,
     ALREADY,
     RESTORE_FIRST,
     BUSY,
@@ -48,11 +45,11 @@ public final class BodySwap {
       boolean otherWorldSealed) {}
 
   /** Login while {@code survivalStored} may still need to be put back. */
-  public static Arrival onJoin(boolean inCreative, boolean survivalStored) {
+  public static Arrival onJoin(boolean survivalStored) {
     if (!survivalStored) {
       return Arrival.NONE;
     }
-    return inCreative ? Arrival.RESUME : Arrival.RESTORE;
+    return Arrival.RESTORE;
   }
 
   /** The enter command. A held survival body blocks a second visit until it is restored. */
@@ -73,7 +70,7 @@ public final class BodySwap {
       return Verdict.SEALED;
     }
     if (attempt.inCreative()) {
-      return Verdict.OPEN_HERE;
+      return Verdict.RESTORE_FIRST;
     }
     return Verdict.OPEN_AT_SPAWN;
   }

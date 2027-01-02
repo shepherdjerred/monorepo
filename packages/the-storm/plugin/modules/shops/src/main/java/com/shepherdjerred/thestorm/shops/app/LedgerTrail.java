@@ -11,9 +11,25 @@ import java.util.List;
 public final class LedgerTrail {
 
   private final List<String> events = new ArrayList<>();
+  private final java.util.UUID operation = java.util.UUID.randomUUID();
+  private boolean unknown;
   private boolean escrowHeld;
   private boolean paymentCommitted;
   private boolean refundCommitted;
+
+  java.util.UUID transferKey(String purpose) {
+    return java.util.UUID.nameUUIDFromBytes(
+        (operation + ":" + purpose).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  }
+
+  synchronized void uncertain(java.util.UUID key) {
+    unknown = true;
+    events.add("unable to verify transfer " + key);
+  }
+
+  synchronized boolean uncertain() {
+    return unknown;
+  }
 
   synchronized void record(String event) {
     events.add(event);

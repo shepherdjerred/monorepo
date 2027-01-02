@@ -19,11 +19,9 @@ final class BodySwapTest {
   private static final UUID PLAYER = UUID.fromString("00000000-0000-0000-0000-000000000004");
 
   @Test
-  void loginResumesInsideAndRestoresOutside() {
-    assertThat(BodySwap.onJoin(true, true)).isEqualTo(BodySwap.Arrival.RESUME);
-    assertThat(BodySwap.onJoin(false, true)).isEqualTo(BodySwap.Arrival.RESTORE);
-    assertThat(BodySwap.onJoin(true, false)).isEqualTo(BodySwap.Arrival.NONE);
-    assertThat(BodySwap.onJoin(false, false)).isEqualTo(BodySwap.Arrival.NONE);
+  void loginEndsAnyOutstandingVisit() {
+    assertThat(BodySwap.onJoin(true)).isEqualTo(BodySwap.Arrival.RESTORE);
+    assertThat(BodySwap.onJoin(false)).isEqualTo(BodySwap.Arrival.NONE);
   }
 
   @Test
@@ -31,7 +29,7 @@ final class BodySwapTest {
     assertThat(BodySwap.enter(new BodySwap.Attempt(false, false, false, false, false)))
         .isEqualTo(BodySwap.Verdict.OPEN_AT_SPAWN);
     assertThat(BodySwap.enter(new BodySwap.Attempt(true, false, false, false, false)))
-        .isEqualTo(BodySwap.Verdict.OPEN_HERE);
+        .isEqualTo(BodySwap.Verdict.RESTORE_FIRST);
     assertThat(BodySwap.enter(new BodySwap.Attempt(true, true, false, false, false)))
         .isEqualTo(BodySwap.Verdict.ALREADY);
     assertThat(BodySwap.enter(new BodySwap.Attempt(false, true, false, false, false)))
@@ -95,7 +93,8 @@ final class BodySwapTest {
             new Experience(experience, 0, experience),
             ItemData.of(inventory),
             List.of(),
-            Instant.EPOCH),
+            Instant.EPOCH,
+            ""),
         ItemData.of(enderChest));
   }
 }

@@ -5,7 +5,21 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /** A paid teleport whose ledger charge or refund may need reconciliation. */
-public record TeleportAttempt(UUID id, UUID payer, TeleportKind kind, long cost) {
+public record TeleportAttempt(UUID id, Travelers travelers, TeleportKind kind, long cost) {
+
+  public record Travelers(UUID payer, UUID mover) {}
+
+  public UUID payer() {
+    return travelers.payer();
+  }
+
+  public UUID mover() {
+    return travelers.mover();
+  }
+
+  public TeleportAttempt(UUID id, UUID payer, TeleportKind kind, long cost) {
+    this(id, new Travelers(payer, payer), kind, cost);
+  }
 
   public TeleportAttempt {
     if (cost <= 0) {

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.spells.app.FocusReceipts;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
 import com.shepherdjerred.thestorm.spells.app.SpellStore;
@@ -48,7 +49,7 @@ final class Binder {
    * @param store the spells store
    * @param async logs a failed write
    */
-  record Storage(SpellStore store, Async async) {}
+  record Storage(SpellStore store, Async async, SealedWorlds sealed) {}
 
   record FocusSupport(SpellCasts casts, FocusReceipts receipts) {}
 
@@ -65,6 +66,9 @@ final class Binder {
 
   /** Whether {@code player} may bind (and so cast by focus) {@code spell}. */
   Optional<Refusal> access(Player player, SpellKind spell) {
+    if (isolated(player)) {
+      return Optional.of(new Refusal.SealedWorld());
+    }
     var caster =
         new CasterState(
             Access.tier(player),
@@ -141,7 +145,7 @@ final class Binder {
                 completed.accept(false);
                 return;
               }
-              if (!player.isOnline()) {
+              if (!player.isOnline() || isolated(player)) {
                 rollback(key, generation, player, completed);
                 return;
               }
@@ -179,6 +183,11 @@ final class Binder {
               completed.accept(false);
             });
     return Optional.empty();
+  }
+
+  private boolean isolated(Player player) {
+    return storage.sealed().isSealed(player.getWorld())
+        || storage.sealed().sessions().occupied(player.getUniqueId());
   }
 
   private void rollback(FocusKey key, long generation, Player player, Consumer<Boolean> completed) {

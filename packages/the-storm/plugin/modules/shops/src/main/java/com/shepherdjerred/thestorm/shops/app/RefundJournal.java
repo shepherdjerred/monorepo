@@ -73,6 +73,18 @@ public final class RefundJournal {
             payment.to(), payment.from(), payment.amount(), reason, held, time.instant()));
   }
 
+  /** A confirmed failed sale owes the exact item variant to its original customer. */
+  void returnHeld(Deal deal) {
+    record(
+        new RefundFailure(
+            deal.shop().account(),
+            deal.customer().account(),
+            Money.zero(deal.price().currency()),
+            "return sale escrow: " + deal.reason(),
+            Optional.of(new HeldItems(deal.goods(), deal.quantity())),
+            time.instant()));
+  }
+
   private void record(RefundFailure failure) {
     Background.logFailure(
         store.recordRefundFailure(failure), logger, "log the refund failure " + failure.reason());

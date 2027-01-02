@@ -59,7 +59,8 @@ final class JooqBodyStoreTest {
             new Experience(experience, 0.25f, experience),
             ItemData.of(inventory),
             List.of(new EffectRecord("minecraft:speed", 1, 40, false, true, true)),
-            Instant.parse("2026-10-18T00:00:00Z")),
+            Instant.parse("2026-10-18T00:00:00Z"),
+            ""),
         ItemData.of(ender));
   }
 }

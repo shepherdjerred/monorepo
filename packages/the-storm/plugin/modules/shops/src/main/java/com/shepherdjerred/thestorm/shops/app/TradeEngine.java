@@ -33,10 +33,10 @@ import java.util.function.Supplier;
  *
  * <p>Items only ever move on the main thread, after the ledger has answered, and a customer who
  * logged off in the meantime is treated as having no room: buys are refunded and returned items
- * drop where they traded. A ledger call that throws counts as a failed payment. Callers lock the
- * shop's container for the whole trade, so no other trade or open inventory changes its stock or
- * room between the checks. Call {@link #execute} on the main thread; the returned future completes
- * on the main thread.
+ * remain in recovery storage. A failed ledger answer is checked against its receipt. Callers lock
+ * the shop's container for the whole trade, so no other trade or open inventory changes its stock
+ * or room between the checks. Call {@link #execute} on the main thread; the returned future
+ * completes on the main thread.
  */
 public final class TradeEngine {
 
@@ -152,6 +152,13 @@ public final class TradeEngine {
             mainThread);
   }
 
+  private void returnEscrow(Deal deal, LedgerTrail trail) {
+    var holdings = deal.customer().holdings();
+    if (holdings.canReturn(deal.quantity())) holdings.addOrDrop(deal.quantity());
+    else refunds.returnHeld(deal);
+    trail.escrowReleased();
+  }
+
   private CompletableFuture<TradeOutcome> sell(Deal deal, LedgerTrail trail) {
     var escrow = deal.customer().holdings();
     escrow.remove(deal.quantity());
@@ -164,14 +171,14 @@ public final class TradeEngine {
             attempt ->
                 switch (attempt) {
                   case Result.Err<Result<Receipt, EconomyError>, Throwable>(var error) -> {
-                    escrow.addOrDrop(deal.quantity());
-                    trail.escrowReleased();
+                    if (trail.uncertain() || trail.hasCommittedPayment())
+                      refunds.unsettled(deal, trail);
+                    else returnEscrow(deal, trail);
                     yield CompletableFuture.failedFuture(error);
                   }
                   case Result.Ok<Result<Receipt, EconomyError>, Throwable>(
                           Result.Err<Receipt, EconomyError>(var refusal)) -> {
-                    escrow.addOrDrop(deal.quantity());
-                    trail.escrowReleased();
+                    returnEscrow(deal, trail);
                     yield completedFuture(refused(deal, refusal));
                   }
                   case Result.Ok<Result<Receipt, EconomyError>, Throwable>(
@@ -196,10 +203,7 @@ public final class TradeEngine {
           new Refund(
               deal.reason(),
               new TradeProblem.ShopFull(room, quantity),
-              () -> {
-                deal.customer().holdings().addOrDrop(quantity);
-                trail.escrowReleased();
-              },
+              () -> returnEscrow(deal, trail),
               Optional.of(new HeldItems(deal.goods(), quantity))),
           trail,
           deal);
@@ -307,11 +311,27 @@ public final class TradeEngine {
 
   private record Payment(AccountId from, AccountId to, Money amount, String reason) {}
 
+  private CompletableFuture<Result<Receipt, EconomyError>> transfer(
+      Payment payment, LedgerTrail trail) {
+    var key = trail.transferKey(payment.reason());
+    var request =
+        new com.shepherdjerred.thestorm.economy.app.KeyedTransfer(
+            key, payment.from(), payment.to(), payment.amount(), payment.reason());
+    return ledger(() -> wallets.transferOnce(request))
+        .exceptionallyCompose(failure ->
+            ledger(() -> wallets.receiptFor(key))
+                .whenComplete((_, error) -> {
+                  if (error != null) trail.uncertain(key);
+                })
+                .thenCompose(saved ->
+                    saved.isPresent()
+                        ? completedFuture(Result.ok(saved.orElseThrow()))
+                        : CompletableFuture.failedFuture(failure)));
+  }
+
   private CompletableFuture<Result<Receipt, EconomyError>> move(
       Payment payment, LedgerTrail trail) {
-    var paymentResult =
-        ledger(() ->
-            wallets.transfer(payment.from(), payment.to(), payment.amount(), payment.reason()));
+    var paymentResult = transfer(payment, trail);
     note(paymentResult, "payment", trail);
     return paymentResult;
   }
@@ -325,7 +345,7 @@ public final class TradeEngine {
           new TradeOutcome.Refunded(refund.problem()), new TaxRefund(deal, refund, trail, reason));
     }
     var transfer =
-        ledger(() -> wallets.transfer(receipt.to(), receipt.from(), receipt.amount(), reason));
+        transfer(new Payment(receipt.to(), receipt.from(), receipt.amount(), reason), trail);
     note(transfer, "refund", trail);
     return transfer
         .handleAsync(
@@ -358,8 +378,8 @@ public final class TradeEngine {
       return completedFuture(outcome);
     }
     var taxBack =
-        ledger(() ->
-            wallets.transfer(TREASURY, deal.payer().account(), deal.taxMoney(), reason + ":tax"));
+        transfer(
+            new Payment(TREASURY, deal.payer().account(), deal.taxMoney(), reason + ":tax"), trail);
     note(taxBack, "refund", trail);
     return taxBack.handleAsync(
         (result, error) -> {

@@ -139,6 +139,9 @@ public class ShopsTestPlugin extends JavaPlugin {
         CatalogCommands.class, CatalogCommands.load(ShopsTestPlugin.class.getClassLoader()));
     services.provide(Wallets.class, wallets);
     services.provide(
+        com.shepherdjerred.thestorm.core.world.SealedWorlds.class,
+        new com.shepherdjerred.thestorm.core.world.SealedWorlds());
+    services.provide(
         CrystalRebalance.class, () -> CompletableFuture.completedFuture(Optional.empty()));
     services.provide(
         com.shepherdjerred.thestorm.core.world.ChunkTickets.class,

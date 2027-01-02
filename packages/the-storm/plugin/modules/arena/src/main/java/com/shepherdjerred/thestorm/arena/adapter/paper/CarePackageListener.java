@@ -61,10 +61,11 @@ final class CarePackageListener implements Listener {
       return;
     }
     var top = event.getView().getTopInventory();
+    if (!CarePackageMenu.isMenu(top)) return;
+    event.setCancelled(true);
     runnerOf(player)
-        .filter(runner -> runner.carePackages().isMenu(top))
+        .filter(runner -> runner.isFighter(player.getUniqueId()))
         .ifPresent(runner -> {
-          event.setCancelled(true);
           if (event.getClickedInventory() != null
               && event.getClickedInventory().equals(top)
               && claims(event.getClick())) {
@@ -86,13 +87,7 @@ final class CarePackageListener implements Listener {
 
   @EventHandler(priority = EventPriority.HIGHEST)
   void onDrag(InventoryDragEvent event) {
-    if (!(event.getWhoClicked() instanceof Player player)) {
-      return;
-    }
-    var top = event.getView().getTopInventory();
-    runnerOf(player)
-        .filter(runner -> runner.carePackages().isMenu(top))
-        .ifPresent(_ -> event.setCancelled(true));
+    if (CarePackageMenu.isMenu(event.getView().getTopInventory())) event.setCancelled(true);
   }
 
   @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)

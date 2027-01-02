@@ -79,6 +79,11 @@ final class KitItems {
         WrittenBookContent.writtenBookContent(content.title(), content.author())
             .addPages(pages(content))
             .build());
+    item.editPersistentDataContainer(data ->
+        data.set(
+            new org.bukkit.NamespacedKey("thestorm", "kit_book"),
+            org.bukkit.persistence.PersistentDataType.BOOLEAN,
+            true));
     return item;
   }
 

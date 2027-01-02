@@ -58,6 +58,22 @@ final class LockServiceTest {
   }
 
   @Test
+  void lateFeeRefusalCannotRemoveAReplacementAtTheSameBlock() {
+    var original = ok(locks.lock(OWNER, List.of(LEFT), MINE));
+    store.succeed();
+    ok(locks.unlock(LEFT, true));
+    store.succeed();
+    var replacement = ok(locks.lock(OWNER, List.of(LEFT), MINE));
+    store.succeed();
+    locks.unpaid(original);
+    assertThat(locks.isSettling()).isFalse();
+    assertThat(locks.book().lockAt(LEFT)).contains(replacement);
+    locks.unpaid(replacement);
+    store.succeed();
+    assertThat(locks.book().lockAt(LEFT)).isEmpty();
+  }
+
+  @Test
   void aLockProtectsAtOnceAndIsSaved() {
     var lock = ok(locks.lock(OWNER, List.of(LEFT, RIGHT), MINE));
 

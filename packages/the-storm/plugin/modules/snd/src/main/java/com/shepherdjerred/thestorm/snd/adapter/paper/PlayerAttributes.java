@@ -60,7 +60,7 @@ final class PlayerAttributes {
       throw new IllegalStateException("players always have attack speed");
     }
     attribute.removeModifier(Keys.ATTACK_SPEED);
-    attribute.addModifier(
+    attribute.addTransientModifier(
         new AttributeModifier(
             Keys.ATTACK_SPEED,
             CombatRules.ATTACK_SPEED_MODIFIER,

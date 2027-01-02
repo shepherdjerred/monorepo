@@ -50,6 +50,30 @@ final class WatcherPreferenceAdmissionTest {
     return harness;
   }
 
+  @Test
+  void aRefusedCaptureCannotEquipTheLobbyKitOrWipeTheOriginals() {
+    var harness = start();
+    var player = harness.loadedPlayer("Alice");
+    var runner = (MatchRunner) harness.view();
+    player.getInventory().setItem(0, org.bukkit.inventory.ItemStack.of(Material.DIAMOND));
+    var home = player.getWorld();
+    harness
+        .sealed
+        .sessions()
+        .register(
+            com.shepherdjerred.thestorm.core.snapshot.PlayerSessions.Mode.ARENA,
+            player.getUniqueId()::equals);
+    assertThat(runner.admit(player)).isPresent();
+    // Also drive the domain step directly, as if ownership changed after preflight.
+    var id =
+        new com.shepherdjerred.thestorm.snd.domain.combatant.CombatantId.Human(
+            player.getUniqueId());
+    assertThat(runner.handle(new MatchEvent.Join(id, player.getName(), runner.now()))).isEmpty();
+    assertThat(harness.inMatch(player)).isFalse();
+    assertThat(player.getWorld()).isEqualTo(home);
+    assertThat(player.getInventory().contains(Material.DIAMOND)).isTrue();
+  }
+
   private static PlayerMock queueDuringLive(SndHarness harness) {
     harness.goLive(harness.loadedPlayer("Alice"));
     var bob = harness.loadedPlayer("Bob");

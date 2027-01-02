@@ -16,10 +16,18 @@ import org.bukkit.persistence.PersistentDataType;
 final class SkillGiftReceipts {
   private final ModuleContext context;
   private final NamespacedKey key;
+  private final NamespacedKey last;
+  private final com.shepherdjerred.thestorm.core.snapshot.DeliveryProof proof;
 
   SkillGiftReceipts(ModuleContext context) {
     this.context = context;
+    this.proof = com.shepherdjerred.thestorm.core.snapshot.DeliveryProof.paced(context);
+    this.last = new NamespacedKey(context.plugin(), "last_skill_gift");
     this.key = new NamespacedKey(context.plugin(), "skill_gift_receipts");
+  }
+
+  boolean available() {
+    return proof.available();
   }
 
   Predicate<MilestoneClaim> unclaimed(Player player) {
@@ -31,6 +39,18 @@ final class SkillGiftReceipts {
     var receipts = new ArrayList<>(ids(player));
     receipts.add(id(claim));
     write(player, receipts);
+    player.getPersistentDataContainer().set(last, PersistentDataType.STRING, id(claim));
+    var playerId = player.getUniqueId();
+    var _ =
+        proof
+            .save(player, last, id(claim))
+            .whenComplete((ignored, failure) -> {
+              if (failure != null) {
+                context
+                    .logger()
+                    .warn("Awaiting login proof for skill gift to {}", playerId, failure);
+              }
+            });
   }
 
   /** Only loaded player data can prove an earlier handoff survived a save. */

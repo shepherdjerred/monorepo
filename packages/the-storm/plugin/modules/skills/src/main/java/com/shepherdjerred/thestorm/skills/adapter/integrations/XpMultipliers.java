@@ -100,7 +100,9 @@ public final class XpMultipliers implements SkillRuntime.XpMultiplier {
     }
 
     double total = additive;
-    if (isInArena(player)) {
+    if (isInArena(player)
+        || "arena_wave".equals(xpContext.source())
+        || "arena_victory".equals(xpContext.source())) {
       double arenaFactor = config.arenaXpMultiplier();
       total *= arenaFactor;
       factors.put("arena", arenaFactor);

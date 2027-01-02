@@ -24,9 +24,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The "Leave Creative" door in a visitor's hotbar. Right-clicking it leaves creative; dropping it
- * deletes it until the next visit; it never places as a block. A creative player may copy it with
- * middle-click, and every copy works the same way. The creative body is discarded on leave, so the
- * item never reaches survival.
+ * deletes it until the next visit; it never places as a block. The creative body is discarded on
+ * leave, so the item never reaches survival.
  */
 public final class CreativeExitItem implements Listener {
 

@@ -7,6 +7,56 @@ import {
   waitUntil,
 } from "#e2e/harness/bot.ts";
 
+test("a bound focus stays with its player through a drop and death", async ({
+  bot,
+  rcon,
+}) => {
+  const player = bot.username;
+  await rcon.command("forceload add 2400 1700");
+  await rcon.command("fill 2398 100 1699 2402 100 1704 minecraft:stone");
+  await rcon.command("fill 2398 101 1699 2402 104 1704 minecraft:air");
+  await rcon.command(`minecraft:tp ${player} 2400.5 101 1700.5`);
+  await rcon.command(`clear ${player} minecraft:paper`);
+  await rcon.command(
+    `lp user ${player} permission set thestorm.track.spellcaster.1 true`,
+  );
+  const bound = waitForMessage(bot, /Your haste focus is ready/u);
+  bot.chat("/spells bind haste");
+  await bound;
+  await waitUntil("bound focus arrives", () =>
+    bot.inventory.items().some((item) => item.name === "paper"),
+  );
+  const focus = bot.inventory.items().find((item) => item.name === "paper");
+  if (focus === undefined) throw new Error("Bound focus is missing");
+  await bot.equip(focus, "hand");
+  const focusSlot = bot.quickBarSlot;
+  await bot.clickWindow(36 + focusSlot, 1, 4);
+  await bot.waitForTicks(4);
+  expect(
+    await rcon.command(
+      `execute if items entity ${player} weapon.mainhand minecraft:paper`,
+    ),
+  ).toContain("Test passed");
+
+  let died = false;
+  bot.once("death", () => {
+    died = true;
+  });
+  await rcon.command(`kill ${player}`);
+  await waitUntil(
+    "respawned with exactly one focus",
+    () =>
+      died &&
+      bot.health > 0 &&
+      bot.inventory.items().filter((item) => item.name === "paper").length ===
+        1,
+  );
+  expect(await rcon.command(`clear ${player} minecraft:paper 0`)).toContain(
+    "Found 1 matching item",
+  );
+  await rcon.command("forceload remove 2400 1700");
+});
+
 describe("spellbook discovery on Paper", () => {
   test("a book teaches permanently, consumes once, and preserves duplicates", async ({
     bot,

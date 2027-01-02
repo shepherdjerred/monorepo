@@ -112,9 +112,9 @@ final class ArenaPaperTest {
   private void assertRestored(PlayerMock player) {
     assertThat(player.getInventory().contains(Material.DIAMOND, 5)).isTrue();
     assertThat(player.getInventory().getHelmet()).isEqualTo(ItemStack.of(Material.IRON_HELMET));
-    assertThat(player.getLevel()).isEqualTo(7);
-    assertThat(player.getExp()).isEqualTo(0.5f);
-    assertThat(player.getTotalExperience()).isEqualTo(160);
+    var experience =
+        new Experience(player.getLevel(), player.getExp(), player.getTotalExperience());
+    assertThat(experience).isEqualTo(new Experience(7, 0.5f, 160));
     assertThat(player.getHealth()).isEqualTo(13);
     assertThat(player.getFoodLevel()).isEqualTo(15);
     assertThat(player.getPotionEffect(PotionEffectType.SPEED)).isNotNull();
@@ -131,9 +131,7 @@ final class ArenaPaperTest {
     enter(alice, "arena join colosseum");
     harness.until(() -> inLobby(alice));
 
-    assertThat(stored())
-        .singleElement()
-        .satisfies(s -> assertThat(s.player()).isEqualTo(alice.getUniqueId()));
+    assertThat(stored()).extracting(Snapshot::player).containsExactly(alice.getUniqueId());
     assertThat(alice.getLevel()).isZero();
     assertThat(alice.getActivePotionEffects()).isEmpty();
     assertThat(alice.getLocation().getX()).isEqualTo(1010.5);
@@ -256,6 +254,7 @@ final class ArenaPaperTest {
       return alice.getLocation().getX() == 1030.5;
     });
 
+    assertThat(presence().activeFighter(alice.getUniqueId())).isTrue();
     assertThat(alice.getLocation().getX()).isEqualTo(1030.5);
     assertThat(alice.getLocation().getZ()).isEqualTo(1025.5);
     assertThat(harness.chunks.kept).isPositive();
@@ -281,6 +280,7 @@ final class ArenaPaperTest {
     enter(dave, "arena spec colosseum");
     harness.until(() -> dave.getGameMode() == GameMode.SPECTATOR);
 
+    assertThat(presence().activeFighter(dave.getUniqueId())).isFalse();
     assertThat(dave.getLocation().getY()).isEqualTo(80);
     dave.performCommand("arena leave");
     assertRestored(dave);
@@ -292,16 +292,20 @@ final class ArenaPaperTest {
     var alice = harness.server.addPlayer("Alice");
     var belongings =
         new ItemStack[] {ItemStack.of(Material.EMERALD, 12), ItemStack.of(Material.BREAD, 3)};
+    var survivalPosition = new Position("world", 5.5, 70, 5.5, 0, 0);
+    var survivalVitals = new Vitals(new Vitals.Condition(9, 11, 1, 0), "SURVIVAL");
+    var effects = List.of(new EffectRecord("minecraft:haste", 0, 400, false, true, true));
     var snapshot =
         new Snapshot(
             alice.getUniqueId(),
             "colosseum",
-            new Position("world", 5.5, 70, 5.5, 0, 0),
-            new Vitals(new Vitals.Condition(9, 11, 1, 0), "SURVIVAL"),
+            survivalPosition,
+            survivalVitals,
             new Experience(3, 0.25f, 40),
             ItemData.of(ItemStack.serializeItemsAsBytes(belongings)),
-            List.of(new EffectRecord("minecraft:haste", 0, 400, false, true, true)),
-            Samples.T0);
+            effects,
+            Samples.T0,
+            "");
     new JooqSnapshotStore(harness.database).save(snapshot).join();
     alice.getInventory().addItem(ItemStack.of(Material.DIAMOND_SWORD));
 

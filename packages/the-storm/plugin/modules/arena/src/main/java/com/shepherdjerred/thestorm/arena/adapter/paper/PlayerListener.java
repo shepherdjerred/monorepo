@@ -49,7 +49,7 @@ final class PlayerListener implements Listener {
     items.sweep(player.getInventory());
     items.sweep(player.getEnderChest());
     if (arenas.arenaOf(player.getUniqueId()).isEmpty()) {
-      CarePackageAttributes.sweep(player);
+      new CarePackageAttributes(context.plugin()).sweep(player);
       snapshots.recover(player);
     }
   }

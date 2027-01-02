@@ -7,6 +7,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.entity.ExperienceOrb;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -32,7 +33,7 @@ public final class CreativeGuard implements Listener {
     this.world = world;
   }
 
-  @EventHandler
+  @EventHandler(priority = EventPriority.LOWEST)
   void join(PlayerJoinEvent event) {
     if (Humans.isHuman(event.getPlayer())) {
       sessions.joined(event.getPlayer());
@@ -48,7 +49,7 @@ public final class CreativeGuard implements Listener {
 
   @EventHandler
   void exp(PlayerExpChangeEvent event) {
-    if (inside(event.getPlayer())) {
+    if (inside(event.getPlayer()) || sessions.frozen(event.getPlayer().getUniqueId())) {
       event.setAmount(0);
     }
   }
@@ -86,6 +87,11 @@ public final class CreativeGuard implements Listener {
 
   @EventHandler
   void teleport(PlayerTeleportEvent event) {
+    var id = event.getPlayer().getUniqueId();
+    if (sessions.transitioning(id) && !sessions.allowsCross(id)) {
+      event.setCancelled(true);
+      return;
+    }
     var from = event.getFrom().getWorld();
     var destination = event.getTo();
     var to = destination == null ? null : destination.getWorld();

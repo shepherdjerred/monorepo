@@ -7,11 +7,13 @@ import com.shepherdjerred.thestorm.arena.domain.game.GameError;
 import com.shepherdjerred.thestorm.arena.domain.game.GameEvent;
 import com.shepherdjerred.thestorm.arena.domain.game.Member;
 import com.shepherdjerred.thestorm.arena.domain.survival.PassiveRecovery;
+import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalBlueprint;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalClass;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalGame;
 import com.shepherdjerred.thestorm.arena.domain.survival.Survivor;
 import com.shepherdjerred.thestorm.arena.domain.wave.WaveTable;
+import com.shepherdjerred.thestorm.core.paper.Teleports;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
 import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
@@ -356,9 +358,7 @@ final class SurvivalRunner implements ArenaRunner {
             .enabled(id)
             .whenCompleteAsync(
                 (enabled, failure) -> {
-                  if (game.player(id).isEmpty()) {
-                    return;
-                  }
+                  if (game.player(id).isEmpty()) return;
                   if (failure != null || !enabled) {
                     game.leave(id);
                     spectators.remove(id);
@@ -426,16 +426,20 @@ final class SurvivalRunner implements ArenaRunner {
       return;
     }
     context().activity().joined(id);
-    if (spectators.contains(id)) {
-      PlayerStates.wipe(player, GameMode.SPECTATOR);
-      player.teleport(Places.location(world.world(), world.definition().spectator()));
-    } else {
-      items.equip(player, SurvivalClass.FIGHTER, false);
-      player.teleport(Places.location(world.world(), world.definition().lobby()));
-      if (game.debug()) Texts.info(player, ArenaCopy.survivalRunnerDebugLobby(game.startRound()));
-      Texts.info(player, ArenaCopy.survivalRunnerLobbyWelcome());
-      announcements.joined(player);
+    var watching = spectators.contains(id);
+    if (watching) PlayerStates.wipe(player, GameMode.SPECTATOR);
+    var mode = watching ? GameMode.SPECTATOR : GameMode.SURVIVAL;
+    var spawn = watching ? world.definition().spectator() : world.definition().lobby();
+    if (player.getGameMode() != mode
+        || !Teleports.toBlock(player, Places.location(world.world(), spawn))) {
+      leave(id);
+      return;
     }
+    if (watching) return;
+    items.equip(player, SurvivalClass.FIGHTER, false);
+    if (game.debug()) Texts.info(player, ArenaCopy.survivalRunnerDebugLobby(game.startRound()));
+    Texts.info(player, ArenaCopy.survivalRunnerLobbyWelcome());
+    announcements.joined(player);
   }
 
   private Optional<GameError> select(UUID id, String name) {
@@ -528,14 +532,10 @@ final class SurvivalRunner implements ArenaRunner {
     var _ =
         context()
             .compute()
-            .submit(() ->
-                com.shepherdjerred.thestorm.arena.domain.survival.SurvivalBlueprint.blocks(
-                    map.content()))
+            .submit(() -> SurvivalBlueprint.blocks(map.content()))
             .whenCompleteAsync(
                 (blueprint, failure) -> {
-                  if (startup.isDone()) {
-                    return;
-                  }
+                  if (startup.isDone()) return;
                   if (failure != null) {
                     startup.completeExceptionally(failure);
                     return;
@@ -705,22 +705,20 @@ final class SurvivalRunner implements ArenaRunner {
     if (!game.revive(player.getUniqueId())) return;
     count.revived(player.getUniqueId());
     player.setGameMode(GameMode.SURVIVAL);
-    player.setHealth(
-        Math.min(
-            health,
-            java.util.Objects.requireNonNull(
-                    player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH))
-                .getValue()));
+    player.setHealth(Math.min(health, maxHealth(player)));
     player.setGlowing(false);
     player.setNoDamageTicks(40);
   }
 
+  private static double maxHealth(Player player) {
+    return java.util.Objects.requireNonNull(
+            player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH))
+        .getValue();
+  }
+
   private void recover(Player player) {
     var health = player.getHealth();
-    var maxHealth =
-        java.util.Objects.requireNonNull(
-                player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH))
-            .getValue();
+    var maxHealth = maxHealth(player);
     var next =
         recovery.recover(player.getUniqueId(), context().time().instant(), health, maxHealth);
     if (next > health) {

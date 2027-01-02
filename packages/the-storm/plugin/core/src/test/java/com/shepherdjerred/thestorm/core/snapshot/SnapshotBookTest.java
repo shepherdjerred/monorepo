@@ -25,7 +25,8 @@ final class SnapshotBookTest {
         new Experience(12, 0.25f, 300),
         ItemData.of(new byte[] {1, 2, 3}),
         List.of(new EffectRecord("minecraft:speed", 1, 600, false, true, true)),
-        T0);
+        T0,
+        "");
   }
 
   @Test

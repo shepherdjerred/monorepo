@@ -277,7 +277,11 @@ final class QolHarness implements AutoCloseable {
                   new QolPaper.Boot(
                       categories,
                       new ServerHooks(
-                          GraveFace.PLAIN, player -> harness.saved.add(player.getUniqueId()))));
+                          GraveFace.PLAIN,
+                          player -> harness.saved.add(player.getUniqueId()),
+                          (player, key, value) ->
+                              CompletableFuture.completedFuture(player)
+                                  .thenAccept(saved -> harness.saved.add(saved.getUniqueId())))));
         };
     try {
       MockBukkit.loadWith(

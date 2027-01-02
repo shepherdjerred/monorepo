@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.core.material.LegacyItemKeys;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
@@ -131,18 +132,18 @@ record CircuitAccess(ModuleContext context, Kit kit, Protection protection) {
 
   void emit(Visit visit, Block destination, Collection<ItemStack> items) {
     var inventory = inventory(visit, destination);
-    Collection<ItemStack> left =
-        inventory.isPresent()
-            ? inventory
-                .orElseThrow()
-                .addItem(items.stream().map(ItemStack::clone).toArray(ItemStack[]::new))
-                .values()
-            : items;
-    for (var item : left)
-      visit
-          .block()
-          .getWorld()
-          .dropItemNaturally(visit.block().getLocation().toCenterLocation(), item.clone());
+    for (var item : items) {
+      int remaining =
+          inventory.isPresent()
+              ? CustomItems.insert(inventory.orElseThrow(), item)
+              : item.getAmount();
+      if (remaining > 0)
+        visit
+            .block()
+            .getWorld()
+            .dropItemNaturally(
+                visit.block().getLocation().toCenterLocation(), item.asQuantity(remaining));
+    }
   }
 
   void set(Visit visit, Block block, org.bukkit.block.data.BlockData data) {

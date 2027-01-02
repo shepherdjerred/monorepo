@@ -1,12 +1,17 @@
 package com.shepherdjerred.thestorm.shards.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.ui.dialog.DialogText;
+import com.shepherdjerred.thestorm.core.ui.dialog.Dialogs;
 import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.shards.domain.AltarSky;
 import com.shepherdjerred.thestorm.shards.domain.Altars;
 import com.shepherdjerred.thestorm.shards.domain.BlockPos;
+import com.shepherdjerred.thestorm.shards.domain.ShardsCopy;
+import com.shepherdjerred.thestorm.shards.domain.TierRule;
 import com.shepherdjerred.thestorm.shards.domain.UpgradeOutcome;
 import com.shepherdjerred.thestorm.shards.domain.UpgradeRefusal;
 import com.shepherdjerred.thestorm.shards.domain.UpgradeRequest;
@@ -27,13 +32,19 @@ import org.bukkit.inventory.ItemStack;
 
 /**
  * The windmill ritual: right-click an altar block in the rain while holding gear, and the storm
- * spends shards from your inventory to upgrade it. The whole attempt runs synchronously inside the
- * event, so the item and shards cannot change between the check and the result.
+ * spends shards from your inventory to upgrade it. Risky attempts revalidate their quoted terms
+ * before committing.
  */
 final class AltarListener implements Listener {
 
   private static final Duration BOLT_INTERVAL = Duration.ofSeconds(1);
 
+  @FunctionalInterface
+  interface Prompt {
+    void ask(Player player, DialogText text, Runnable confirm);
+  }
+
+  private final Prompt prompt;
   private final Altars altars;
   private final Upgrades upgrades;
   private final Scheduler scheduler;
@@ -46,6 +57,17 @@ final class AltarListener implements Listener {
   }
 
   AltarListener(AltarSetup setup, ShardKit kit, ShardUpgrades reachedTiers) {
+    this(
+        setup,
+        kit,
+        reachedTiers,
+        (player, text, confirm) ->
+            new Dialogs(player.getServer(), setup.scheduler(), Duration.ofSeconds(20))
+                .confirm(player, text, _ -> confirm.run(), _ -> {}));
+  }
+
+  AltarListener(AltarSetup setup, ShardKit kit, ShardUpgrades reachedTiers, Prompt prompt) {
+    this.prompt = prompt;
     this.altars = setup.altars();
     this.upgrades = setup.upgrades();
     this.scheduler = setup.scheduler();
@@ -65,19 +87,113 @@ final class AltarListener implements Listener {
     if (event.getAction() != Action.RIGHT_CLICK_BLOCK || block == null || !isAltar(block)) {
       return;
     }
+    boolean denied =
+        event.useInteractedBlock() == org.bukkit.event.Event.Result.DENY
+            || event.useItemInHand() == org.bukkit.event.Event.Result.DENY;
     event.setCancelled(true);
     var player = event.getPlayer();
-    if (event.getHand() != EquipmentSlot.HAND
-        || !altars.tryAttempt(player.getUniqueId(), kit.time().instant())) {
-      return;
-    }
+    if (denied
+        || event.getHand() != EquipmentSlot.HAND
+        || !eligible(player)
+        || !altars.ready(player.getUniqueId(), kit.time().instant())) return;
     var item = player.getInventory().getItemInMainHand();
-    var request =
-        new UpgradeRequest(
-            kit.gear().categoryOf(item),
-            kit.gear().tierOf(item),
-            kit.shards().count(player.getInventory()),
-            sky.apply(block).raining());
+    if (CustomItems.isCustom(item)
+        && (kit.gear().tierOf(item).isEmpty()
+            || CustomItems.isRestricted(item)
+            || CustomItems.isPersonal(item))) return;
+    offer(player, item, block);
+  }
+
+  private void offer(Player player, ItemStack item, Block block) {
+    var request = request(player, item, block);
+    switch (upgrades.quote(request)) {
+      case Result.Err<TierRule, UpgradeRefusal>(var refusal) -> refuse(player, refusal);
+      case Result.Ok<TierRule, UpgradeRefusal>(var rule) -> {
+        if (rule.breakChance() > 0
+            || request.current().isPresent()
+            || !item.getEnchantments().isEmpty()
+            || item.getItemMeta().hasCustomName()) preview(player, item, block, rule);
+        else commit(player, block);
+      }
+    }
+  }
+
+  private UpgradeRequest request(Player player, ItemStack item, Block block) {
+    return new UpgradeRequest(
+        kit.gear().categoryOf(item),
+        kit.gear().tierOf(item),
+        kit.shards().count(player.getInventory()),
+        sky.apply(block).raining());
+  }
+
+  private boolean eligible(Player player) {
+    return player.isOnline()
+        && !player.isDead()
+        && player.getGameMode() == org.bukkit.GameMode.SURVIVAL
+        && !kit.sealed().isSealed(player.getWorld())
+        && !kit.sealed().sessions().occupied(player.getUniqueId())
+        && !kit.sealed().sessions().frozen(player.getUniqueId());
+  }
+
+  private void preview(Player player, ItemStack item, Block block, TierRule rule) {
+    var expected = item.clone();
+    var slot = player.getInventory().getHeldItemSlot();
+    var revision = kit.sealed().sessions().revision(player.getUniqueId());
+    var name = item.getItemMeta().customName();
+    var label =
+        name == null
+            ? item.getType().name()
+            : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                .serialize(name);
+    int damage =
+        item.getItemMeta() instanceof org.bukkit.inventory.meta.Damageable damaged
+            ? damaged.getDamage()
+            : 0;
+    var description =
+        ShardsCopy.upgradeDetail(
+            label,
+            item.getType().getMaxDurability() - damage,
+            item.getType().getMaxDurability(),
+            item.getEnchantments());
+    var body =
+        ShardsCopy.upgradeBody(
+            description,
+            rule.cost(),
+            percent(rule.successChance()),
+            percent(rule.failChance()),
+            percent(rule.breakChance()));
+    prompt.ask(
+        player,
+        new DialogText(ShardsCopy.upgradeTitle(), body, ShardsCopy.upgradeAccept()),
+        () -> {
+          if (eligible(player)
+              && kit.sealed().sessions().revision(player.getUniqueId()) == revision
+              && player.getWorld().equals(block.getWorld())
+              && ((org.bukkit.entity.Entity) player)
+                      .getLocation()
+                      .distanceSquared(block.getLocation().toCenterLocation())
+                  <= 36
+              && player.getInventory().getHeldItemSlot() == slot
+              && expected.equals(player.getInventory().getItemInMainHand())
+              && isAltar(block)) {
+            commit(player, block);
+          }
+        });
+  }
+
+  private static String percent(double probability) {
+    return java.math.BigDecimal.valueOf(probability)
+        .movePointRight(2)
+        .setScale(4, java.math.RoundingMode.HALF_UP)
+        .stripTrailingZeros()
+        .toPlainString();
+  }
+
+  private void commit(Player player, Block block) {
+    var item = player.getInventory().getItemInMainHand();
+    var request = request(player, item, block);
+    if (!upgrades.quote(request).isOk()
+        || !altars.tryAttempt(player.getUniqueId(), kit.time().instant())) return;
     switch (upgrades.attempt(request, kit.random())) {
       case Result.Ok<UpgradeOutcome, UpgradeRefusal>(var outcome) ->
           resolve(player, item, block, outcome);

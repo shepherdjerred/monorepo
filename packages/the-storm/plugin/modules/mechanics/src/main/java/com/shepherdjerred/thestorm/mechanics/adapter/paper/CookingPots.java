@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import com.shepherdjerred.thestorm.mechanics.domain.sign.Feature;
@@ -36,6 +37,7 @@ final class CookingPots {
       return;
     }
     var held = player.getInventory().getItemInMainHand();
+    if (CustomItems.isCustom(held)) return;
     var fuel = kit.signs().fuel(sign, config.maxFuel());
     if (held.isEmpty()) {
       Replies.info(player, Feature.COOKING_POT, MechanicsCopy.cookingPotStatus(fuel));

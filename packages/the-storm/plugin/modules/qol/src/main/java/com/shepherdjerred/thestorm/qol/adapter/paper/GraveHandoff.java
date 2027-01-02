@@ -29,7 +29,8 @@ import org.bukkit.persistence.PersistentDataType;
 final class GraveHandoff {
 
   private static final NamespacedKey DEATH = new NamespacedKey("thestorm", "grave_death_handoff");
-  private static final NamespacedKey RECEIPT = new NamespacedKey("thestorm", "grave_claim_receipt");
+  static final NamespacedKey DEATH_ID = new NamespacedKey("thestorm", "grave_death_id");
+  static final NamespacedKey RECEIPT = new NamespacedKey("thestorm", "grave_claim_receipt");
   private static final int VERSION = 1;
   private static final int MAX_ITEMS = 256;
   private static final int MAX_ITEM_BYTES = 1_048_576;
@@ -51,6 +52,7 @@ final class GraveHandoff {
 
   static void clearDeath(Player player) {
     player.getPersistentDataContainer().remove(DEATH);
+    player.getPersistentDataContainer().remove(DEATH_ID);
   }
 
   static void receipt(Player player, UUID token) {

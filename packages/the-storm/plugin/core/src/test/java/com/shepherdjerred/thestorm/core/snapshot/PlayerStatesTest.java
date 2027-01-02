@@ -96,4 +96,17 @@ final class PlayerStatesTest {
     assertThat(player.isFlying()).isFalse();
     assertThat(player.getMaximumNoDamageTicks()).isEqualTo(20);
   }
+
+  @Test
+  void sessionIdentityIsStableAtDatabasePrecisionAndSeparateAcrossCaptures() {
+    var player = server.addPlayer();
+    var instant = Instant.parse("2026-09-25T12:00:00.999123456Z");
+    var original = PlayerStates.capture(player, "rwf", instant);
+    var duplicateTime = PlayerStates.capture(player, "rwf", instant);
+    assertThat(original.takenAt()).isEqualTo(Instant.ofEpochMilli(instant.toEpochMilli()));
+    assertThat(RestoreMarker.fingerprint(original))
+        .isNotEqualTo(RestoreMarker.fingerprint(duplicateTime));
+    assertThat(SurvivalState.decode(original.state()).world())
+        .isEqualTo(player.getWorld().getUID());
+  }
 }

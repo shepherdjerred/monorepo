@@ -43,12 +43,7 @@ final class CreativeGateEntry {
       tell(player, MechanicsCopy.stargateHubCannotEnterCreative());
       return;
     }
-    creative.enter(player);
-    // Entry can still be refused; it has moved the player by the time it returns if it was not.
-    var world = location.getWorld();
-    if (player.getWorld().equals(world)) {
-      counted.arrivedInWorld(player, gate, world);
-    }
+    creative.enter(player, () -> counted.arrivedInWorld(player, gate, location.getWorld()));
   }
 
   private static void tell(Player player, String message) {

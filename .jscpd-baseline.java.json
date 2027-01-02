@@ -102,7 +102,7 @@
     },
     "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/db/JooqSnapshotStore.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/db/JooqSnapshotStore.java": {
       "clones": 1,
-      "tokens": 212
+      "tokens": 87
     },
     "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/ItemFactory.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/KitFactory.java": {
       "clones": 1,
@@ -110,7 +110,7 @@
     },
     "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/ItemGuard.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/ItemGuard.java": {
       "clones": 2,
-      "tokens": 344
+      "tokens": 338
     },
     "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/LegendaryCombat.java|packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/LegendaryCombat.java": {
       "clones": 1,
@@ -160,14 +160,6 @@
       "clones": 1,
       "tokens": 104
     },
-    "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/adapter/db/JooqStoresTest.java|packages/the-storm/plugin/modules/snd/src/test/java/com/shepherdjerred/thestorm/snd/adapter/db/JooqStoresTest.java": {
-      "clones": 1,
-      "tokens": 94
-    },
-    "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/adapter/db/SnapshotMigrationTest.java|packages/the-storm/plugin/modules/snd/src/test/java/com/shepherdjerred/thestorm/snd/adapter/db/SnapshotMigrationTest.java": {
-      "clones": 3,
-      "tokens": 415
-    },
     "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/adapter/remote/FlagsSurvivalGateTest.java|packages/the-storm/plugin/modules/mechanics/src/test/java/com/shepherdjerred/thestorm/mechanics/adapter/remote/FlagsStargatesGateTest.java": {
       "clones": 1,
       "tokens": 193
@@ -208,14 +200,6 @@
       "clones": 1,
       "tokens": 110
     },
-    "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/ArenaPaperTest.java|packages/the-storm/plugin/modules/snd/src/test/java/com/shepherdjerred/thestorm/snd/SndPaperTest.java": {
-      "clones": 3,
-      "tokens": 277
-    },
-    "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/ArenaPaperTest.java|packages/the-storm/plugin/modules/snd/src/test/java/com/shepherdjerred/thestorm/snd/SndWatchTest.java": {
-      "clones": 2,
-      "tokens": 160
-    },
     "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/domain/arena/ArenaDefinitionTest.java|packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/domain/arena/ArenaDefinitionTest.java": {
       "clones": 1,
       "tokens": 75
@@ -234,7 +218,7 @@
     },
     "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/testing/FakeWallets.java|packages/the-storm/plugin/modules/shops/src/test/java/com/shepherdjerred/thestorm/shops/app/FakeWallets.java": {
       "clones": 1,
-      "tokens": 95
+      "tokens": 84
     },
     "packages/the-storm/plugin/modules/arena/src/test/java/com/shepherdjerred/thestorm/arena/testing/FakeWallets.java|packages/the-storm/plugin/modules/snd/src/test/java/com/shepherdjerred/thestorm/snd/testing/FakeWallets.java": {
       "clones": 2,
@@ -569,8 +553,8 @@
       "tokens": 90
     },
     "packages/the-storm/plugin/modules/qol/src/test/java/com/shepherdjerred/thestorm/qol/adapter/paper/GravesPaperTest.java|packages/the-storm/plugin/modules/qol/src/test/java/com/shepherdjerred/thestorm/qol/adapter/paper/GravesPaperTest.java": {
-      "clones": 3,
-      "tokens": 253
+      "clones": 2,
+      "tokens": 159
     },
     "packages/the-storm/plugin/modules/qol/src/test/java/com/shepherdjerred/thestorm/qol/adapter/paper/SortPaperTest.java|packages/the-storm/plugin/modules/qol/src/test/java/com/shepherdjerred/thestorm/qol/adapter/paper/SortPaperTest.java": {
       "clones": 1,
@@ -669,8 +653,8 @@
       "tokens": 84
     },
     "packages/the-storm/plugin/modules/skills/src/test/java/com/shepherdjerred/thestorm/skills/adapter/integrations/IntegrationsTestHarness.java|packages/the-storm/plugin/modules/skills/src/test/java/com/shepherdjerred/thestorm/skills/adapter/paper/SkillsTestHarness.java": {
-      "clones": 4,
-      "tokens": 612
+      "clones": 3,
+      "tokens": 530
     },
     "packages/the-storm/plugin/modules/skills/src/test/java/com/shepherdjerred/thestorm/skills/adapter/integrations/IntegrationsTestHarness.java|packages/the-storm/plugin/modules/titles/src/test/java/com/shepherdjerred/thestorm/titles/adapter/paper/TitlePaperTest.java": {
       "clones": 1,
@@ -878,7 +862,7 @@
     },
     "packages/the-storm/plugin/modules/snd/src/test/java/com/shepherdjerred/thestorm/snd/SndPaperTest.java|packages/the-storm/plugin/modules/snd/src/test/java/com/shepherdjerred/thestorm/snd/SndWatchTest.java": {
       "clones": 1,
-      "tokens": 167
+      "tokens": 87
     },
     "packages/the-storm/plugin/modules/snd/src/test/java/com/shepherdjerred/thestorm/snd/SndShowcaseTest.java|packages/the-storm/plugin/modules/snd/src/test/java/com/shepherdjerred/thestorm/snd/SndShowcaseTest.java": {
       "clones": 1,

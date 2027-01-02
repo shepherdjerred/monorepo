@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.HashMap;
 import java.util.List;
@@ -96,8 +97,9 @@ final class StaffEntities implements Listener {
     tools.add(
         "powertool",
         request -> {
-          var item = request.self().getInventory().getItemInMainHand().getType();
-          if (item.isAir())
+          var held = request.self().getInventory().getItemInMainHand();
+          var item = held.getType();
+          if (item.isAir() || CustomItems.isCustom(held))
             throw new IllegalArgumentException(EssentialsCopy.adminEntitiesHoldItem());
           var playerCommands =
               commands.computeIfAbsent(request.self().getUniqueId(), _ -> new HashMap<>());
@@ -163,6 +165,7 @@ final class StaffEntities implements Listener {
     var player = event.getPlayer();
     var id = player.getUniqueId();
     var held = player.getInventory().getItemInMainHand().clone();
+    if (CustomItems.isCustom(held)) return;
     var slot = player.getInventory().getHeldItemSlot();
     boolean refill =
         unlimited.contains(id) && tools.available(player, "unlimited") && !held.getType().isAir();
@@ -244,8 +247,9 @@ final class StaffEntities implements Listener {
 
   private void applyUse(Player player, Use use) {
     if (!player.isOnline() || player.getInventory().getHeldItemSlot() != use.slot()) return;
+    var current = player.getInventory().getItemInMainHand();
+    if (CustomItems.isCustom(current)) return;
     if (use.refill() && tools.available(player, "unlimited")) {
-      var current = player.getInventory().getItemInMainHand();
       if (current.getType().isAir() || current.isSimilar(use.held())) {
         var item = use.held().clone();
         item.setAmount(item.getMaxStackSize());

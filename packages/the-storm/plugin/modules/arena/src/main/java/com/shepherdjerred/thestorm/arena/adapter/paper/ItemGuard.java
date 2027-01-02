@@ -131,7 +131,7 @@ final class ItemGuard implements Listener {
     }
     var type = inventory.getType();
     if (type == InventoryType.PLAYER || type == InventoryType.CRAFTING) {
-      return true;
+      return inventory.getHolder() instanceof Player owner && owner.getUniqueId().equals(player);
     }
     return LootAccess.allowed(runner, player, inventory);
   }

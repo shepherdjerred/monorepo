@@ -53,10 +53,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.random.RandomGenerator;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 /**
  * Wires the quests like the real module with a real SQLite store, and fakes for the NPC markers,
@@ -69,6 +71,17 @@ public class QuestsTestPlugin extends JavaPlugin {
   static @Nullable Path directory;
 
   static final ItemMatch IRON = ItemMatch.of("IRON_INGOT");
+
+  static List<String> messages(PlayerMock player) {
+    var lines = new ArrayList<String>();
+    var serializer = PlainTextComponentSerializer.plainText();
+    for (var message = player.nextComponentMessage();
+        message != null;
+        message = player.nextComponentMessage()) {
+      lines.add(serializer.serialize(message));
+    }
+    return lines;
+  }
 
   static final QuestContent CONTENT =
       new QuestContent(
@@ -159,6 +172,8 @@ public class QuestsTestPlugin extends JavaPlugin {
     db.migrate("quests", getClass().getClassLoader());
     var services = new Services();
     services.provide(SealedWorlds.class, sealed);
+    services.provide(
+        com.shepherdjerred.thestorm.core.snapshot.SavedPlayerData.class, new QuestSavedData());
     services.provide(com.shepherdjerred.thestorm.core.counters.GameCounters.class, counters);
     services.provide(ArenaPresence.class, new Arenas());
     services.provide(

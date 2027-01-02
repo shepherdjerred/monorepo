@@ -52,8 +52,7 @@ final class LockFee {
     if (outcome.failure() == null && outcome.result() instanceof Result.Ok) {
       return;
     }
-    var block = outcome.lock().blocks().iterator().next();
-    bill.service().unlock(block, true);
+    bill.service().unpaid(outcome.lock());
     bill.player()
         .sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockFeeUnaffordable(outcome.cost())));
   }

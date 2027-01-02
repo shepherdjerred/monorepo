@@ -242,4 +242,27 @@ abstract class SpellScene {
         .getPluginManager()
         .registerEvents(new CastListener(items, state, flow, harness.say), harness.plugin);
   }
+
+  Scene sceneFor(SpellKind kind, int x) {
+    var scene = scene(x);
+    switch (kind) {
+      case KINDLE -> {
+        var campfire = world.getBlockAt(x + 5, FLOOR + 2, 0);
+        campfire.setType(Material.CAMPFIRE);
+        var data = (org.bukkit.block.data.Lightable) campfire.getBlockData();
+        data.setLit(false);
+        campfire.setBlockData(data);
+      }
+      case LASTRITES ->
+          scene.caster().setLastDeathLocation(new Location(world, x - 4, FLOOR + 1, 2));
+      case BRIDGE -> {
+        for (var step = 1; step <= 12; step++) {
+          world.getBlockAt(x + step, FLOOR, 0).setType(Material.AIR);
+        }
+      }
+      case DASH -> scene.caster().teleport(new Location(world, x + 0.5, FLOOR + 1, 0.5, 90, 0));
+      default -> {}
+    }
+    return scene;
+  }
 }

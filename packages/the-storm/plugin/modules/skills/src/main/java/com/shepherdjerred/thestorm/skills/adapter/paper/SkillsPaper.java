@@ -86,6 +86,7 @@ public final class SkillsPaper {
     pluginManager.registerEvents(new GatheringListener(runtime, abilities), plugin);
     pluginManager.registerEvents(new CombatListener(runtime, abilities), plugin);
     pluginManager.registerEvents(new CraftUtilityListener(runtime, abilities), plugin);
+    pluginManager.registerEvents(new MachineSkillListener(runtime, abilities), plugin);
     pluginManager.registerEvents(new AdventureArcaneListener(runtime, abilities), plugin);
     return runtime;
   }

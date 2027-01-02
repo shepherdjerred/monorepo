@@ -322,7 +322,7 @@ public final class SndPaper {
     var _ = runner.subscribe(notification -> productEvents.accept(notification, runner.match()));
     var hats = new Hats(runner, context);
     var _ = runner.subscribe(hats::accept);
-    var guard = new ItemGuard(runner, keys);
+    var guard = new ItemGuard(runner, keys, watchers);
     var spectating = new Spectating(runner, watchers, keys, context);
     // The dead's star opens the layout editor for the kit they fought with, as the kit menu's
     // right-click does.

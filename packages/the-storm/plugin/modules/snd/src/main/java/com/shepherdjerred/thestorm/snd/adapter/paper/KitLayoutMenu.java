@@ -33,8 +33,28 @@ final class KitLayoutMenu implements InventoryHolder {
 
   private final Inventory inventory;
   private final KitSpec kit;
+  private final java.util.UUID viewer;
+  private int selected = -1;
 
-  private KitLayoutMenu(Server server, KitFactory items, Layout layout) {
+  boolean owns(Player player) {
+    return viewer.equals(player.getUniqueId());
+  }
+
+  /** Swap virtual icons only. The player's real cursor never participates. */
+  void select(int slot) {
+    if (slot < 0 || slot >= SIZE || slot == FUSE) return;
+    if (selected < 0) {
+      if (inventory.getItem(slot) != null) selected = slot;
+      return;
+    }
+    var prior = inventory.getItem(slot);
+    inventory.setItem(slot, inventory.getItem(selected));
+    inventory.setItem(selected, prior);
+    selected = -1;
+  }
+
+  private KitLayoutMenu(Server server, KitFactory items, Layout layout, Player player) {
+    viewer = player.getUniqueId();
     this.kit = layout.kit();
     this.inventory =
         server.createInventory(
@@ -59,7 +79,7 @@ final class KitLayoutMenu implements InventoryHolder {
 
   /** Opens the editor for {@code layout}'s kit. */
   static KitLayoutMenu open(Server server, KitFactory items, Player player, Layout layout) {
-    var menu = new KitLayoutMenu(server, items, layout);
+    var menu = new KitLayoutMenu(server, items, layout, player);
     player.openInventory(menu.inventory);
     return menu;
   }

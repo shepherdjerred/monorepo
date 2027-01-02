@@ -30,7 +30,7 @@ public final class Menus {
       plugin.getServer().getPluginManager().registerEvents(new MenuListener(scheduler), plugin);
       listening = true;
     }
-    var holder = new MenuHolder(page.buttons());
+    var holder = new MenuHolder(player.getUniqueId(), page.buttons());
     var inventory = plugin.getServer().createInventory(holder, page.size(), page.title());
     holder.bind(inventory);
     page.buttons().forEach((slot, button) -> inventory.setItem(slot, button.icon()));

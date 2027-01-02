@@ -57,7 +57,9 @@ final class GraveDeaths {
   void died(PlayerDeathEvent event) {
     if (!com.shepherdjerred.thestorm.core.players.Humans.isHuman(event.getEntity())) return;
     var player = event.getEntity();
-    if (event.getKeepInventory() || parts.sealed().isSealed(player.getWorld())) {
+    if (event.getKeepInventory()
+        || parts.sealed().sessions().occupied(player.getUniqueId())
+        || parts.sealed().isSealed(player.getWorld())) {
       return;
     }
     if (parts.protection().isPreserved(Blocks.at(player))) {
@@ -81,7 +83,7 @@ final class GraveDeaths {
       Say.error(player, Say.GRAVES, QolCopy.gravesErrorStillSettling());
       return;
     }
-    if (!parts.registry().isLoaded()) {
+    if (!parts.registry().isLoaded() || !parts.hooks().proof().available()) {
       runtime.logger().warn("Graves are not loaded; {} drops their items", player.getName());
       return;
     }
@@ -136,14 +138,16 @@ final class GraveDeaths {
   }
 
   private void persistThenCreate(Player player, GraveContents contents) {
-    try {
-      parts.hooks().saveData().accept(player);
-    } catch (RuntimeException failure) {
-      runtime.report("saving player data before grave creation", failure);
-      return;
-    }
+    var id = contents.grave().id().toString();
+    player
+        .getPersistentDataContainer()
+        .set(GraveHandoff.DEATH_ID, org.bukkit.persistence.PersistentDataType.STRING, id);
     runtime.onMain(
-        parts.store().create(contents),
+        parts
+            .hooks()
+            .proof()
+            .save(player, GraveHandoff.DEATH_ID, id)
+            .thenCompose(ignored -> parts.store().create(contents)),
         "saving " + player.getName() + "'s grave",
         done -> saved(contents),
         failure -> notSaved(contents));
@@ -166,7 +170,10 @@ final class GraveDeaths {
             parts.registry().release(grave.pos());
           }
           var player = runtime.server().getPlayer(grave.owner());
-          if (player != null) {
+          if (player != null
+              && GraveHandoff.death(player)
+                  .filter(current -> current.grave().id().equals(grave.id()))
+                  .isPresent()) {
             GraveHandoff.clearDeath(player);
             parts.hooks().saveData().accept(player);
             if (stored.isPresent()) {

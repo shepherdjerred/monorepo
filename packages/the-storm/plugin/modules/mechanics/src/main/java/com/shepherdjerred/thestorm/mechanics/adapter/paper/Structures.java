@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -129,6 +130,7 @@ final class Structures {
       return;
     }
     var held = player.getInventory().getItemInMainHand();
+    if (CustomItems.isCustom(held)) return;
     var bound = binder.resolve(use.site(records(use.grid()))).mapError(Structures::explain);
     var depositing =
         bound instanceof Result.Ok<StructureBinder.Bound, Component>(var structure)

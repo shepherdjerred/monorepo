@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena;
 
+import static com.shepherdjerred.thestorm.arena.ArenaHarness.diamonds;
 import static com.shepherdjerred.thestorm.arena.ArenaHarness.messages;
 import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,7 +47,6 @@ import org.bukkit.event.entity.EntityTargetEvent.TargetReason;
 import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -59,10 +59,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.entity.LivingEntityMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
-/**
- * Items and players cannot leak into or out of an arena, restores survive crashes, and arena mobs
- * stay arena mobs (MockBukkit).
- */
+/** MockBukkit coverage for arena isolation, mob ownership and crash recovery. */
 final class ArenaSafetyTest {
 
   private static final NamespacedKey ITEM_TAG = new NamespacedKey("thestorm", "arena_item");
@@ -90,41 +87,15 @@ final class ArenaSafetyTest {
   }
 
   private ArenaPresence presence() {
-    return harness().services.require(ArenaPresence.class);
+    return harness().presence();
   }
 
   private PlayerMock player(String name) {
-    var player = harness().server.addPlayer(name);
-    player.teleport(new Location(harness().world, 50.5, 70, -20.5));
-    player.getInventory().addItem(ItemStack.of(Material.DIAMOND, 5));
-    return player;
-  }
-
-  private static int diamonds(PlayerMock player) {
-    return player.getInventory().all(Material.DIAMOND).values().stream()
-        .mapToInt(ItemStack::getAmount)
-        .sum();
-  }
-
-  /** Joins, returning as soon as the arena accepts the player (while they are still joining). */
-  private void join(PlayerMock player, String command) {
-    harness()
-        .until(() -> {
-          player.performCommand(command);
-          return presence().arenaOf(player.getUniqueId()).isPresent();
-        });
-  }
-
-  private boolean inLobby(PlayerMock player) {
-    var at = player.getLocation();
-    return presence().arenaOf(player.getUniqueId()).isPresent()
-        && at.getX() == 1010.5
-        && at.getZ() == 1010.5;
+    return harness().survivalPlayer(name);
   }
 
   private void lobby(PlayerMock player) {
-    join(player, "arena join colosseum");
-    harness().until(() -> inLobby(player));
+    harness().enterLobby(player);
   }
 
   private void fight(PlayerMock player) {
@@ -157,64 +128,6 @@ final class ArenaSafetyTest {
   private <T extends Event> T call(T event) {
     harness().server.getPluginManager().callEvent(event);
     return event;
-  }
-
-  // P0: the pending window.
-
-  @Test
-  void aJoiningPlayerIsEmptiedAtOnceSoNothingTheyDoWhileJoiningDuplicates() {
-    var harness = start();
-    var alice = player("Alice");
-
-    join(alice, "arena join colosseum");
-
-    assertThat(diamonds(alice)).as("emptied in the same tick").isZero();
-    var loose = harness.world.dropItem(alice.getLocation(), ItemStack.of(Material.DIAMOND, 5));
-    assertThat(call(new PlayerDropItemEvent(alice, loose)).isCancelled()).isTrue();
-    assertThat(call(new EntityPickupItemEvent(alice, loose, 0)).isCancelled()).isTrue();
-    var before = alice.getLocation();
-    alice.teleport(outside());
-    assertThat(alice.getLocation()).isEqualTo(before);
-    loose.remove();
-
-    harness.until(() -> inLobby(alice));
-    alice.performCommand("arena leave");
-
-    assertThat(diamonds(alice)).isEqualTo(5);
-  }
-
-  @Test
-  void aSnapshotThatCannotBeStoredPutsThePlayerBackAtOnce() {
-    var harness = start();
-    var alice = player("Alice");
-    // A first game proves the stored snapshots are loaded and cleans up after itself.
-    lobby(alice);
-    alice.performCommand("arena leave");
-    harness.rejoinAfterSave(alice);
-    harness.until(() -> new JooqSnapshotStore(harness.database).loadAll().join().isEmpty());
-    harness
-        .database
-        .write(dsl -> {
-          dsl.execute("DROP TABLE arena_snapshot_effects");
-          return dsl.execute("DROP TABLE arena_snapshots");
-        })
-        .join();
-    messages(alice);
-
-    join(alice, "arena join colosseum");
-    assertThat(diamonds(alice)).as("emptied while the write runs").isZero();
-    // Pushed while joining (knockback, water): the restore must still take them back.
-    alice.setLocation(new Location(harness.world, 70.5, 70, -30.5));
-
-    var seen = new ArrayList<String>();
-    harness.until(() -> {
-      seen.addAll(messages(alice));
-      return seen.stream().anyMatch(m -> m.contains("could not be saved"));
-    });
-
-    assertThat(presence().arenaOf(alice.getUniqueId())).isEmpty();
-    assertThat(diamonds(alice)).isEqualTo(5);
-    assertThat(alice.getLocation().getX()).isEqualTo(50.5);
   }
 
   // P1: kit items escaping, outsiders looting.
@@ -328,7 +241,7 @@ final class ArenaSafetyTest {
     assertThat(ArenaHarness.messages(alice))
         .anyMatch(message -> message.contains("still being saved"))
         .noneMatch(message -> message.contains("Reconnect"));
-    harness.until(() -> inLobby(alice));
+    harness.until(() -> harness.inLobby(alice));
     alice.performCommand("arena leave");
     harness.until(() -> new JooqSnapshotStore(harness.database).loadAll().join().isEmpty());
     assertThat(diamonds(alice)).isEqualTo(5);
@@ -551,6 +464,7 @@ final class ArenaSafetyTest {
                 alice.getUniqueId(), 70, LocalDate.of(2026, 9, 25), loot, Samples.T0))
         .join();
 
+    harness.saved.dropWrites = true;
     harness.enable(directory);
     harness.until(() -> alice.getInventory().contains(Material.NETHERITE_INGOT, 2));
     alice.performCommand("arena list");
@@ -561,8 +475,11 @@ final class ArenaSafetyTest {
                 .mapToInt(ItemStack::getAmount)
                 .sum())
         .isEqualTo(2);
-    assertThat(new JooqRewardStore(harness.database).pending(alice.getUniqueId()).join())
-        .hasSize(1);
+    var rewards = new JooqRewardStore(harness.database);
+    assertThat(rewards.pending(alice.getUniqueId()).join()).hasSize(1);
+    harness.saved.dropWrites = false;
+    harness.until(() -> rewards.pending(alice.getUniqueId()).join().isEmpty());
+    assertThat(alice.getInventory().contains(Material.NETHERITE_INGOT, 2)).isTrue();
   }
 
   // Polish: graves, rollbacks, staff, views, stuck restores, strays, dying while joining.
@@ -611,7 +528,8 @@ final class ArenaSafetyTest {
                 ItemStack.serializeItemsAsBytes(
                     new ItemStack[] {ItemStack.of(Material.EMERALD, 12)})),
             List.of(),
-            Samples.T0);
+            Samples.T0,
+            "");
     var store = new JooqSnapshotStore(harness.database);
     store.save(old).join();
     store.markRestored(alice.getUniqueId(), Samples.T0).join();

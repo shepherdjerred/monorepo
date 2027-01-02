@@ -64,9 +64,13 @@ final class DialogServerShops implements ServerShops {
   private final Scheduler scheduler;
   private final int maxDistance;
   private final ProductAnalytics analytics;
+  private final com.shepherdjerred.thestorm.core.world.SealedWorlds sealed;
 
   record Controls(
-      Scheduler scheduler, ProductAnalytics analytics, ShopSpecialOffers specialOffers) {}
+      Scheduler scheduler,
+      ProductAnalytics analytics,
+      com.shepherdjerred.thestorm.core.world.SealedWorlds sealed,
+      ShopSpecialOffers specialOffers) {}
 
   /**
    * @param maxDistance how far, in blocks, a player may be from where the shop was opened
@@ -76,6 +80,7 @@ final class DialogServerShops implements ServerShops {
     this.replies = replies;
     this.specialOffers = controls.specialOffers();
     this.scheduler = controls.scheduler();
+    this.sealed = controls.sealed();
     this.analytics = controls.analytics();
     this.maxDistance = maxDistance;
   }
@@ -86,7 +91,7 @@ final class DialogServerShops implements ServerShops {
    * @param catalog the catalog
    * @param at where it was opened: the shopkeeper, or the player for {@code /shop}
    */
-  private record Visit(Catalog catalog, Location at) {}
+  private record Visit(Catalog catalog, Location at, CustomerHoldings.Visit customer) {}
 
   @Override
   public void open(Player player, String catalogId) {
@@ -104,7 +109,9 @@ final class DialogServerShops implements ServerShops {
           Replies.error(ShopTexts.outOfSeason(catalog.name(), catalog.season().orElseThrow())));
       return;
     }
-    player.showDialog(menu(new Visit(catalog, shopkeeper.clone())));
+    var customer = new CustomerHoldings.Visit(player, sealed);
+    if (!customer.valid(player)) return;
+    player.showDialog(menu(new Visit(catalog, shopkeeper.clone(), customer)));
     analytics.interaction(player.getUniqueId(), ProductAnalytics.Action.SHOP_OPENED);
   }
 
@@ -353,13 +360,19 @@ final class DialogServerShops implements ServerShops {
 
   private void executeTrade(Player player, TradePlan plan) {
     var pick = plan.pick();
+    if (!near(player, pick.visit())) return;
     var catalog = pick.visit().catalog();
     var entry = pick.entry();
     var direction = plan.order().direction();
     var lots = plan.order().lots();
     var order =
         new CatalogTrades.Order(
-            catalog, entry, direction, lots, customer(player), plan.customerHoldings());
+            catalog,
+            entry,
+            direction,
+            lots,
+            customer(player),
+            new CustomerHoldings(pick.visit().customer(), plan.customerHoldings()));
     replies.whenDone(
         trades.trade(order),
         player.getUniqueId(),
@@ -444,7 +457,7 @@ final class DialogServerShops implements ServerShops {
 
   private boolean near(Player player, Visit visit) {
     var at = ShopBlocks.locationOf(player);
-    return player.isOnline()
+    return visit.customer().valid(player)
         && Objects.equals(at.getWorld(), visit.at().getWorld())
         && at.distanceSquared(visit.at()) <= (double) maxDistance * maxDistance;
   }

@@ -77,6 +77,7 @@ public final class QuestsPaper {
             sidebars,
             context.hud().actionBars(),
             presence(),
+            com.shepherdjerred.thestorm.core.snapshot.DeliveryProof.paced(context),
             Duration.ofSeconds(config.spawnedMobSeconds()),
             context.services().require(ActiveSeasons.class)));
   }
@@ -97,6 +98,15 @@ public final class QuestsPaper {
   public Cancellable install(
       QuestService service, BiConsumer<Player, Journal.View> journal, PlacedBlockStore placed) {
     var server = context.plugin().getServer();
+    context
+        .services()
+        .require(SealedWorlds.class)
+        .sessions()
+        .onReturn(id -> {
+          if (service.state(id).isEmpty() && !service.handoverPending(id)) {
+            var _ = service.join(id);
+          } else service.resume(id);
+        });
     var placedBlocks =
         new PlacedBlockEvents(
             placed,

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.qol.app.SortBook;
 import com.shepherdjerred.thestorm.qol.app.store.SortStore;
@@ -7,7 +8,6 @@ import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.config.QolConfig;
 import com.shepherdjerred.thestorm.qol.domain.sort.SortSwitches;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -26,11 +26,11 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.jspecify.annotations.Nullable;
@@ -157,6 +157,11 @@ final class SortBehavior implements Listener {
     if (sortsOnClose()) {
       autoContainer(player, event.getInventory());
     }
+  }
+
+  @EventHandler(priority = EventPriority.HIGH)
+  void onDrag(InventoryDragEvent event) {
+    if (event.getInventory().getHolder() instanceof SortScreen) event.setCancelled(true);
   }
 
   @EventHandler(priority = EventPriority.HIGH)
@@ -497,39 +502,17 @@ final class SortBehavior implements Listener {
 
   private static void moveSlot(Carry carry, Set<Material> wanted, int slot) {
     var stack = carry.from().getItem(slot);
-    if (stack == null || stack.isEmpty() || InventorySorter.pinned(stack)) {
+    if (stack == null
+        || stack.isEmpty()
+        || InventorySorter.pinned(stack)
+        || CustomItems.isPersonal(stack)) {
       return;
     }
     if (!carry.everything() && !wanted.contains(stack.getType())) {
       return;
     }
-    var leftovers = new ArrayList<>(carry.to().addItem(stack.clone()).values());
-    if (leftovers.isEmpty()) {
-      carry.from().setItem(slot, null);
-      return;
-    }
-    carry.from().setItem(slot, leftovers.getFirst());
-    for (var extra : leftovers.subList(1, leftovers.size())) {
-      carry.from().addItem(extra);
-    }
-  }
-
-  /** The settings screen. Its holder is how a click knows it is not a chest to sort. */
-  static final class SortScreen implements InventoryHolder {
-
-    private @Nullable Inventory inventory;
-
-    void attach(Inventory inventory) {
-      this.inventory = inventory;
-    }
-
-    @Override
-    public Inventory getInventory() {
-      var inventory = this.inventory;
-      if (inventory == null) {
-        throw new IllegalStateException("the sorting screen has no inventory");
-      }
-      return inventory;
-    }
+    int remaining = CustomItems.insert(carry.to(), stack);
+    if (remaining == stack.getAmount()) return;
+    carry.from().setItem(slot, remaining == 0 ? null : stack.asQuantity(remaining));
   }
 }

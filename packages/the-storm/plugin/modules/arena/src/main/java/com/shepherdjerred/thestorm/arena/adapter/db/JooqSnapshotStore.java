@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.core.snapshot.Experience;
 import com.shepherdjerred.thestorm.core.snapshot.ItemData;
 import com.shepherdjerred.thestorm.core.snapshot.Position;
 import com.shepherdjerred.thestorm.core.snapshot.Snapshot;
+import com.shepherdjerred.thestorm.core.snapshot.SnapshotOwnership;
 import com.shepherdjerred.thestorm.core.snapshot.SnapshotStore;
 import com.shepherdjerred.thestorm.core.snapshot.Vitals;
 import java.time.Instant;
@@ -31,8 +32,11 @@ public final class JooqSnapshotStore implements SnapshotStore {
 
   @Override
   public CompletableFuture<Void> save(Snapshot snapshot) {
-    return Writes.done(
-        database.write(dsl -> {
+    return SnapshotOwnership.save(
+        database,
+        snapshot,
+        "arena",
+        dsl -> {
           var player = snapshot.player().toString();
           dsl.deleteFrom(ARENA_SNAPSHOTS).where(ARENA_SNAPSHOTS.PLAYER.eq(player)).execute();
           var position = snapshot.position();
@@ -61,6 +65,7 @@ public final class JooqSnapshotStore implements SnapshotStore {
               .set(ARENA_SNAPSHOTS.PROGRESS, (double) experience.progress())
               .set(ARENA_SNAPSHOTS.TOTAL_EXPERIENCE, experience.total())
               .set(ARENA_SNAPSHOTS.INVENTORY, snapshot.inventory().bytes())
+              .set(ARENA_SNAPSHOTS.SURVIVAL_STATE, snapshot.state())
               .set(ARENA_SNAPSHOTS.TAKEN_AT, snapshot.takenAt().toEpochMilli())
               .execute();
           var effects = snapshot.effects();
@@ -77,19 +82,22 @@ public final class JooqSnapshotStore implements SnapshotStore {
                 .set(ARENA_SNAPSHOT_EFFECTS.ICON, effect.icon())
                 .execute();
           }
-          return true;
-        }));
+        });
   }
 
   @Override
   public CompletableFuture<Boolean> markRestored(UUID player, Instant at) {
-    return database.write(dsl ->
-        dsl.update(ARENA_SNAPSHOTS)
-                .set(ARENA_SNAPSHOTS.RESTORED_AT, at.toEpochMilli())
-                .where(ARENA_SNAPSHOTS.PLAYER.eq(player.toString()))
-                .and(ARENA_SNAPSHOTS.RESTORED_AT.isNull())
-                .execute()
-            > 0);
+    return database.write(dsl -> {
+      var marked =
+          dsl.update(ARENA_SNAPSHOTS)
+                  .set(ARENA_SNAPSHOTS.RESTORED_AT, at.toEpochMilli())
+                  .where(ARENA_SNAPSHOTS.PLAYER.eq(player.toString()))
+                  .and(ARENA_SNAPSHOTS.RESTORED_AT.isNull())
+                  .execute()
+              > 0;
+      if (marked) SnapshotOwnership.release(dsl, player.toString(), "arena");
+      return marked;
+    });
   }
 
   @Override
@@ -149,7 +157,8 @@ public final class JooqSnapshotStore implements SnapshotStore {
         new Experience(row.getLevel(), row.getProgress().floatValue(), row.getTotalExperience()),
         ItemData.of(row.getInventory()),
         effects.stream().map(JooqSnapshotStore::toEffect).toList(),
-        Instant.ofEpochMilli(row.getTakenAt()));
+        Instant.ofEpochMilli(row.getTakenAt()),
+        row.getSurvivalState());
   }
 
   private static EffectRecord toEffect(ArenaSnapshotEffectsRecord row) {

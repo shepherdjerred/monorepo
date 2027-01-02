@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.item.CustomItems;
 import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.HashMap;
 import java.util.List;
@@ -67,7 +68,8 @@ final class StaffInventories implements Listener {
                     edit
                         ? EssentialsCopy.adminInventoryTitleEdit(target.getName())
                         : EssentialsCopy.adminInventoryTitleView(target.getName())));
-    actor.openInventory(display);
+    if (actor.openInventory(display) == null
+        || !actor.getOpenInventory().getTopInventory().equals(display)) return;
     views.put(actor.getUniqueId(), new View(target.getUniqueId(), source, display, edit, command));
     refresh(source, display);
   }
@@ -75,7 +77,7 @@ final class StaffInventories implements Listener {
   @EventHandler
   void click(InventoryClickEvent event) {
     var view = views.get(event.getWhoClicked().getUniqueId());
-    if (view == null) return;
+    if (view == null || !event.getView().getTopInventory().equals(view.display())) return;
     event.setCancelled(true);
     int slot = event.getRawSlot();
     if (!view.edit()
@@ -85,9 +87,9 @@ final class StaffInventories implements Listener {
         || event.isShiftClick()) return;
     var actor = (Player) event.getWhoClicked();
     var id = actor.getUniqueId();
-    if (!busy.add(id)) return;
     var cursor = copy(actor.getItemOnCursor());
     var previous = copy(view.source().getItem(slot));
+    if (CustomItems.isCustom(cursor) || CustomItems.isCustom(previous) || !busy.add(id)) return;
     var edit = new Edit(actor, id, view, slot, cursor, previous);
     var audit =
         new com.shepherdjerred.thestorm.essentials.app.StaffStore.Audit(
@@ -145,7 +147,9 @@ final class StaffInventories implements Listener {
     return Boolean.TRUE.equals(enabled)
         && tools.available(edit.actor(), edit.view().command())
         && target != null
+        && !tools.isolated(target)
         && StaffCommands.Request.allowsOthers(edit.actor(), edit.view().command(), target)
+        && edit.actor().getOpenInventory().getTopInventory().equals(edit.view().display())
         && Objects.equals(views.get(edit.actorId()), edit.view())
         && edit.actor().hasPermission("thestorm.essentials." + edit.view().command() + ".edit");
   }
@@ -161,11 +165,15 @@ final class StaffInventories implements Listener {
 
   @EventHandler
   void drag(InventoryDragEvent event) {
-    if (views.containsKey(event.getWhoClicked().getUniqueId())) event.setCancelled(true);
+    var view = views.get(event.getWhoClicked().getUniqueId());
+    if (view != null && event.getView().getTopInventory().equals(view.display()))
+      event.setCancelled(true);
   }
 
   @EventHandler
   void close(InventoryCloseEvent event) {
-    views.remove(event.getPlayer().getUniqueId());
+    var id = event.getPlayer().getUniqueId();
+    var view = views.get(id);
+    if (view != null && event.getInventory().equals(view.display())) views.remove(id);
   }
 }

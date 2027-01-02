@@ -136,7 +136,8 @@ public final class ArenaPaper {
                 app.rewards(),
                 texts,
                 module.services().require(SavedPlayerData.class),
-                module.services().require(SealedWorlds.class)));
+                module.services().require(SealedWorlds.class),
+                com.shepherdjerred.thestorm.core.snapshot.DeliveryProof.paced(module)));
     var services =
         new GameRunner.Services(
             context,

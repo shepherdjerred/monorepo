@@ -7,12 +7,12 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Stored snapshots of players inside a game. Each module implements this over its own table, so two
- * games never share rows. A restore marks its row restored only after a fresh player login proves
- * the matching marker and belongings were saved together in player data.
+ * games never share rows. A restore marks its row restored only after a disk read or fresh login
+ * proves the matching marker and belongings were saved together in player data.
  */
 public interface SnapshotStore {
 
-  /** Stores {@code snapshot} unrestored, replacing any earlier one of the same player. */
+  /** Reserves exclusive ownership and stores the original. Only retired rows may be replaced. */
   CompletableFuture<Void> save(Snapshot snapshot);
 
   /**

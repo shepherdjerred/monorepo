@@ -112,6 +112,11 @@ public final class ShopLocks {
     return containers.contains(block);
   }
 
+  /** A customer with escrow or a pending delivery cannot lend their inventory to a game. */
+  public boolean trading(UUID customer) {
+    return customers.contains(customer);
+  }
+
   /** Whether any trade is in flight. */
   public boolean idle() {
     return held.isEmpty();
