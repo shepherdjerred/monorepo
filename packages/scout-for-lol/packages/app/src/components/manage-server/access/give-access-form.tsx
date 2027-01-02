@@ -13,7 +13,7 @@ import {
   Label,
 } from "@scout-for-lol/design-system/components/forms/field";
 import { useSelector } from "@tanstack/react-form";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { DiscordMemberCombobox } from "#src/components/discord-member-combobox.tsx";
 import { AccessChoices } from "#src/components/manage-server/access/access-choices.tsx";
 import type {
@@ -69,6 +69,9 @@ export function GiveAccessForm(props: {
   const element = useRef<HTMLFormElement>(null);
   // Whose current access the choices hold, so it is never silently replaced.
   const loaded = useRef<string>(null);
+  // The browser remembers that a field was submitted, and would edge the
+  // emptied required field in red, so each success starts a new one.
+  const [given, setGiven] = useState(0);
   const memberOf = (id: string) =>
     props.members.find((member) => member.discordUserId === id);
   const form = useScoutForm({
@@ -89,6 +92,7 @@ export function GiveAccessForm(props: {
       const done = () => {
         loaded.current = null;
         form.reset();
+        setGiven((count) => count + 1);
       };
       if (member === undefined) {
         props.onGive(
@@ -156,6 +160,7 @@ export function GiveAccessForm(props: {
                   <Field>
                     <Label htmlFor={NEW_MEMBER_ID}>Person</Label>
                     <DiscordMemberCombobox
+                      key={given}
                       id={NEW_MEMBER_ID}
                       name={field.name}
                       guildId={props.guildId}

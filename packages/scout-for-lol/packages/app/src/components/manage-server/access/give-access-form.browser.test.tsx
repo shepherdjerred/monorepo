@@ -113,3 +113,26 @@ describe("Give access to someone who already has it", () => {
       .toBeEnabled();
   });
 });
+
+describe("Give access after it worked", () => {
+  test("leaves the emptied Person field without an error edge", async () => {
+    const screen = await render(
+      form(new QueryClient(), {
+        onGive: (_id, _permissions, done) => {
+          done();
+        },
+      }),
+    );
+    const person = screen.getByLabelText("Person");
+
+    await person.fill("100000000000000104");
+    await screen.getByRole("button", { name: "Reports" }).click();
+    await screen.getByRole("button", { name: "Give access" }).click();
+
+    await expect.element(person).toHaveValue("");
+    await expect
+      .element(screen.getByRole("button", { name: "Give access" }))
+      .toBeDisabled();
+    expect(person.element().matches(":user-invalid")).toBe(false);
+  });
+});
