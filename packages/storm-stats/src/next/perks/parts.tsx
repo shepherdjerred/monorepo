@@ -49,6 +49,3 @@ export function Pips({
     </span>
   );
 }
-
-export const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count.toLocaleString("en-US")} ${count === 1 ? one : many}`;

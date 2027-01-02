@@ -1,3 +1,4 @@
+import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
 import { iconFile } from "@shepherdjerred/storm-theme/art";
 import {
   BarList,
@@ -15,7 +16,7 @@ import type {
   TrackHolder,
 } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-api.ts";
 import { TRACKS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-catalog.ts";
-import { Pips, plural, TrackColors, trackPaint } from "./parts.tsx";
+import { Pips, TrackColors, trackPaint } from "./parts.tsx";
 
 const { numerals, tracks: TRACKS } = TRACKS_CATALOG;
 
@@ -34,7 +35,7 @@ function TrackCards({ players }: { readonly players: readonly TrackHolder[] }) {
                 <span className="stormMuted">
                   {holders.length === 0
                     ? "Nobody yet"
-                    : `${plural(holders.length, "player")} · highest level ${numerals[highest - 1] ?? ""}`}
+                    : `${formatCount(holders.length, "player")} · highest level ${numerals[highest - 1] ?? ""}`}
                 </span>
                 <Pips track={id} level={highest} max={MAX_TRACK_LEVEL} />
               </span>
@@ -57,7 +58,7 @@ function spread(players: readonly TrackHolder[]): string {
     .toSorted(([a], [b]) => a - b)
     .map(
       ([tracks, count]) =>
-        `${plural(count, "player")} with ${plural(tracks, "track")}`,
+        `${formatCount(count, "player")} with ${formatCount(tracks, "track")}`,
     )
     .join(", ")}.`;
 }

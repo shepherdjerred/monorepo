@@ -239,3 +239,101 @@
     justify-items: start;
   }
 }
+
+.statsSkillGroup h3 {
+  margin: 0 0 8px;
+  color: var(--storm-minor-heading-text-color);
+  font:
+    15px/1.4 Georgia,
+    "Times New Roman",
+    serif;
+}
+
+.statsSkillGroup + .statsSkillGroup {
+  margin-block-start: 16px;
+}
+
+.statsSkillGroup ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsSkillCard {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.statsSkillText {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.statsUnlockRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsUnlockRow {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0;
+  padding: 10px 20px;
+  border-block-end: 1px solid var(--storm-border-color);
+}
+
+.statsUnlockRow:last-child {
+  border-block-end: 0;
+}
+
+.statsUnlockText,
+.statsUnlockLevel {
+  display: grid;
+}
+
+.statsUnlockLevel {
+  margin-inline-start: auto;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.statsUnlockRow[data-held="false"] b {
+  color: var(--storm-text-color-muted);
+}
+
+.statsSpecializations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+
+.statsSpecialization {
+  border-inline-end: 1px solid var(--storm-border-color);
+}
+
+.statsSpecializationTitle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 10px 20px;
+  border-block-end: 1px solid var(--storm-border-color);
+}
+
+.statsSpecializationTitle h3 {
+  margin: 0;
+  color: var(--storm-minor-heading-text-color);
+  font:
+    15px/1.4 Georgia,
+    "Times New Roman",
+    serif;
+}

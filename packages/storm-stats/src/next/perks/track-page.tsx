@@ -1,3 +1,4 @@
+import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { iconFile, itemPictureFile } from "@shepherdjerred/storm-theme/art";
 import { Panel, StatTiles } from "@shepherdjerred/storm-theme/react";
@@ -18,7 +19,7 @@ import {
 import { TRACKS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-catalog.ts";
 import type { TrackDefinition } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-catalog-schema.ts";
 import { InUse } from "./in-use.tsx";
-import { plural, TrackColors, trackPaint } from "./parts.tsx";
+import { TrackColors, trackPaint } from "./parts.tsx";
 
 const { numerals } = TRACKS_CATALOG;
 const HEADS_SHOWN = 6;
@@ -39,7 +40,9 @@ function Holders({ holders }: { readonly holders: readonly TrackHolder[] }) {
           </SiteLink>
         ))}
       </span>
-      <span className="stormMuted">{plural(holders.length, "player")}</span>
+      <span className="stormMuted">
+        {formatCount(holders.length, "player")}
+      </span>
     </span>
   );
 }
@@ -119,7 +122,7 @@ export function TrackPage({ track }: { readonly track: TrackDefinition }) {
               items={[
                 {
                   key: "holders",
-                  label: `of ${plural(data.players.length, "player")} with any track`,
+                  label: `of ${formatCount(data.players.length, "player")} with any track`,
                   value: data.players.filter(
                     ({ levels }) => levels[track.id] > 0,
                   ).length,

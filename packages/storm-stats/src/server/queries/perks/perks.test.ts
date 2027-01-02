@@ -1,5 +1,7 @@
 import { afterAll, expect, test } from "vitest";
 import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
+import { SKILLS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/skills-catalog.ts";
+import { loadPerkSkill, loadPerkSkills } from "./skills.ts";
 import { loadPerkStargates } from "./stargates.ts";
 import { loadPerkTracks } from "./tracks.ts";
 import { loadPerkUsage } from "./usage.ts";
@@ -128,5 +130,32 @@ test("Stargates count every current owner's gates", () => {
   ).toEqual([
     ["Tester1", 2],
     ["Tester4", 1],
+  ]);
+});
+
+test("skills rank and count those who still play", () => {
+  store.read((db) => {
+    const levels = db.query(
+      "UPDATE player_gameplay SET skills_json = ? WHERE player_uuid = ?",
+    );
+    levels.run('{"mining":260}', id(1));
+    levels.run('{"mining":40}', id(2));
+    levels.run('{"mining":900}', id(3));
+  });
+  const { skills } = store.read(loadPerkSkills);
+  expect(
+    skills.find(({ skill }) => skill === "mining")?.best?.player.name,
+  ).toBe("Tester1");
+  expect(skills.find(({ skill }) => skill === "cooking")?.best).toBeNull();
+
+  const mining = SKILLS_CATALOG.skills.find((skill) => skill.id === "mining");
+  if (mining === undefined) throw new Error("No mining in the catalog");
+  const data = store.read((db) => loadPerkSkill(db, mining));
+  expect(data.best.map(({ level }) => level)).toEqual([260, 40]);
+  // Tester4 has played but never mined, which is still a first-tier rank.
+  expect(data.mastery).toEqual({ players: 3, tiers: [2, 0, 0, 1, 0, 0, 0] });
+  expect(data.reached.slice(0, 2)).toEqual([
+    { level: 25, players: 2 },
+    { level: 50, players: 1 },
   ]);
 });

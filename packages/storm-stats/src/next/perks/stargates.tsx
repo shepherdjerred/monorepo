@@ -1,3 +1,4 @@
+import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
 import { iconFile, itemPictureFile } from "@shepherdjerred/storm-theme/art";
 import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { StatTiles } from "@shepherdjerred/storm-theme/react";
@@ -14,7 +15,6 @@ import {
 } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-api.ts";
 import { TRACKS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-catalog.ts";
 import { tripCount } from "./in-use.tsx";
-import { plural } from "./parts.tsx";
 
 type Builder = PerkStargatesResponse["builders"][number];
 
@@ -25,7 +25,7 @@ function limitSentence(): string {
   const first = stargateLimits.findIndex((limit) => limit > 0);
   const later = stargateLimits.slice(first + 1);
   const list = new Intl.ListFormat("en-GB");
-  return `You can build ${plural(stargateLimits[first] ?? 0, "gate")} at Mechanic ${numerals[first] ?? ""}, then ${list.format(later.map(String))} at levels ${list.format(numerals.slice(first + 1))}.`;
+  return `You can build ${formatCount(stargateLimits[first] ?? 0, "gate")} at Mechanic ${numerals[first] ?? ""}, then ${list.format(later.map(String))} at levels ${list.format(numerals.slice(first + 1))}.`;
 }
 
 /** "0 of 0" says nothing: someone who can't build yet and owns none. */
@@ -46,7 +46,7 @@ function Builders({ builders }: { readonly builders: readonly Builder[] }) {
           </span>
           <b>
             {level === 0
-              ? plural(gates, "gate")
+              ? formatCount(gates, "gate")
               : `${String(gates)} of ${String(stargateLimits[level - 1])}`}
           </b>
         </li>

@@ -31,6 +31,24 @@ const ANSWERS: SiteAnswers = {
       land: { towns: 2, claimed: 24 },
     },
   },
+  "/api/v1/perks/skills": {
+    body: {
+      skills: [
+        { skill: "mining", best: { player, level: 260 } },
+        { skill: "cooking", best: null },
+      ],
+    },
+  },
+  "/api/v1/perks/skills/mining": {
+    body: {
+      best: [{ player, level: 260 }],
+      mastery: { players: 1, tiers: [0, 0, 0, 1, 0, 0, 0] },
+      reached: [25, 50, 100, 150, 250, 400, 500, 600].map((level) => ({
+        level,
+        players: level <= 260 ? 1 : 0,
+      })),
+    },
+  },
   "/api/v1/perks/stargates": {
     body: {
       total: 4,
@@ -64,6 +82,24 @@ test("the whole page shows the tracks and who has them", async () => {
     .toMatchTextContent(/Mechanic1 player · highest level III/u);
   await expect.element(region("Who has what")).toMatchTextContent(/Tester1/u);
   await expect.element(region("Perks in use")).toBeVisible();
+  await expect
+    .element(region("Skills"))
+    .toMatchTextContent(/Mining260Tester1/u);
+  await expectAccessible();
+});
+
+test("a skill page shows the best, and each perk with who reached it", async () => {
+  await openSite("/perks/mining", { answers: ANSWERS });
+  await expect.element(heading("Mining")).toBeVisible();
+  await expect
+    .element(region("Best at mining"))
+    .toMatchTextContent(/Journeyman 260/u);
+  await expect
+    .element(region("Always on"))
+    .toMatchTextContent(/Deep Vein Mastery.*Level 400Nobody yet/u);
+  await expect
+    .element(region("Specializations"))
+    .toMatchTextContent(/First, at level 1501 player can choose/u);
   await expectAccessible();
 });
 

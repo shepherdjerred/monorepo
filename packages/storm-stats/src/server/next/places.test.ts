@@ -7,6 +7,7 @@ import { afterAll, expect, test } from "vitest";
 import { seedDemoData } from "@shepherdjerred/storm-stats/seed-demo.ts";
 import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
 import {
+  STORM_SKILLS,
   WORLD_BUCKETS,
   WORLD_LABELS,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
@@ -68,6 +69,8 @@ function addresses(path: string): readonly Record<string, string>[] {
   if (!path.includes(":")) return [{}];
   if (path.startsWith("/api/v1/player-page/") || path === GAMES_API.player)
     return players.map((id) => ({ id }));
+  if (path === "/api/v1/perks/skills/:skill")
+    return STORM_SKILLS.map((skill) => ({ skill }));
   if (path === GAMES_API.match)
     return column("SELECT match_id AS value FROM rwf_matches").map((id) => ({
       id,
