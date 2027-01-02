@@ -17,12 +17,7 @@ export function QueryForm({
   readonly onRun: (search: string) => void;
 }) {
   const params = new URLSearchParams(search);
-  const groups = new Set(
-    params
-      .getAll("activityGroups")
-      // The server reads the address with each name trimmed, so the boxes do too.
-      .flatMap((value) => value.split(",").map((group) => group.trim())),
-  );
+  const groups = new Set(params.get("activityGroups")?.split(","));
   const platform = params.get("platform") ?? "all";
   return (
     <search>

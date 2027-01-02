@@ -38,3 +38,20 @@ export function querySearch(form: FormData): string {
   const text = params.toString();
   return text === "" ? "" : `?${text}`;
 }
+
+/**
+ * An address's filters as the form would write them. The server reads one value
+ * a name, as typed, so repeated groups are joined and text is trimmed first.
+ */
+export function addressSearch(search: string): string {
+  const form = new FormData();
+  for (const [name, value] of new URLSearchParams(search)) {
+    const values =
+      name === "activityGroups"
+        ? value.split(",").map((group) => group.trim())
+        : [value];
+    for (const each of values.filter((item) => item !== ""))
+      form.append(name, each);
+  }
+  return querySearch(form);
+}
