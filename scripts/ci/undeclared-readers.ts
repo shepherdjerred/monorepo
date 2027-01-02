@@ -49,6 +49,12 @@ export const UNDECLARED_READERS: readonly {
     readers: ["@shepherdjerred/the-storm"],
   },
   {
+    // The forum signs the messages in this file, and the account site checks
+    // them. A workspace edge would tie the forum to every account site change.
+    input: "packages/storm-account/src/server/trips/forum-ended.vectors.json",
+    readers: ["@shepherdjerred/storm-forum"],
+  },
+  {
     // Stats commits the game's kit and map names and tests the copy against
     // these files. A workspace edge would put the game server in its image.
     input: "packages/the-storm/server/owned/plugins/TheStorm/snd/kits.yml",
