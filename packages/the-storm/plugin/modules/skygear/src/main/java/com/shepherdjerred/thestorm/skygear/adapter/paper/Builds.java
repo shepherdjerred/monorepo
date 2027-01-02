@@ -196,15 +196,26 @@ final class Builds {
                     GearRuntime.tell(player, SkygearCopy.refusedStorage());
                     return;
                   }
-                  if (book.standing(built.id()).isEmpty()) {
-                    return;
-                  }
-                  book.owe(built);
-                  blocks.clear(built);
-                  runtime.bar(player, SkygearCopy.doneRolledUp());
-                  deliver();
+                  rollUp(player, built);
                 },
                 runtime.scheduler().mainThread());
+  }
+
+  /** The record says it is owed; now the blocks may go, if nobody stepped on them meanwhile. */
+  private void rollUp(Player player, Deployment built) {
+    if (book.standing(built.id()).isEmpty()) {
+      return;
+    }
+    if (blocks.occupied(built)) {
+      runtime.refuse(player, SkygearCopy.refusedOccupied());
+      // If this fails, the next start takes the blocks away and the owner still gets the item.
+      var _ = store.keep(new Kept(built, true)).whenComplete((_, e) -> runtime.report(e));
+      return;
+    }
+    book.owe(built);
+    blocks.clear(built);
+    runtime.bar(player, SkygearCopy.doneRolledUp());
+    deliver();
   }
 
   /** Hands over every item that waits for its owner, when they are here and have room. */
