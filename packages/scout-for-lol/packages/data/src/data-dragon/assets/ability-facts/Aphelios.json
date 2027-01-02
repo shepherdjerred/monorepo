@@ -232,7 +232,7 @@
       },
       "resolvedDescription": "Aphelios fires a concentrated blast of moonlight that explodes when it hits a champion, dealing 125/175/225 (+20% bonus AD) (+100% AP) physical damage to surrounding enemies. Then, Aphelios attacks all champions hit with his main-hand weapon. {{ Spell_ApheliosR_WeaponMod_{{ f1 }} }}",
       "unresolved": [
-        "Spell_ApheliosR_WeaponMod_{{ f1"
+        "f1"
       ],
       "mechanics": {
         "targeting": "Direction",
