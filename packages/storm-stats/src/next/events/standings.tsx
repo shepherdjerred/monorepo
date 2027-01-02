@@ -12,7 +12,7 @@ import {
   formatCount,
   formatDateTime,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { ACTIVITY_LOOKS } from "./event-art.ts";
 
 function GoalProgress({
