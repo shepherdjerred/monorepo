@@ -2780,7 +2780,7 @@
         "remeda": "^2.21.2",
         "sharp": "catalog:",
         "ts-pattern": "^5.7.0",
-        "tslog": "^5.1.0",
+        "tslog": "^5.5.2",
         "uuid": "^14.0.0",
         "zod": "^4.4.3",
       },
@@ -9389,7 +9389,7 @@
 
     "tslib": ["tslib@2.9.1", "", {}, "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="],
 
-    "tslog": ["tslog@5.5.0", "", { "bin": { "tslog": "esm/subpaths/cli.js" } }, "sha512-GgdyKPwUtVMKDSHFtZJg3taWUHyL8pV262AfVlak00gE4qwpCpTEZT1tQ/ZS/FQsiTWqjvAD/viTt1vDmNhQ4A=="],
+    "tslog": ["tslog@5.5.2", "", { "bin": { "tslog": "esm/subpaths/cli.js" } }, "sha512-ZqjHJMFgpFYu2YFFuo6BFMYqVGun50mYJ1MdbXi+KGGgH+xRs9qiszsTigYot424sQEuZePj2HdGY7QnSE2isA=="],
 
     "tsrs": ["tsrs@7.1.0", "", { "optionalDependencies": { "@tsrs/darwin-arm64": "7.1.0", "@tsrs/darwin-x64": "7.1.0", "@tsrs/linux-arm64-gnu": "7.1.0", "@tsrs/linux-arm64-musl": "7.1.0", "@tsrs/linux-x64-gnu": "7.1.0", "@tsrs/linux-x64-musl": "7.1.0", "@tsrs/win32-arm64": "7.1.0", "@tsrs/win32-x64": "7.1.0" }, "bin": { "tsrs": "./bin/tsrs", "tsrs-lint": "./bin/tsrs-lint" } }, "sha512-6jCusprYTL125HEU/mbIkbNgGSz7WUCS5Hc6hWdRMffyNhJLOp/C0g83wl6To6woL+zIc7PKpHbMWSkQU+1DFA=="],
 
