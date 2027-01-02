@@ -188,16 +188,18 @@ export function useSearch(
             ),
           );
           const data = groupData(results);
-          setRetainedState((prev) => ({
-            scope,
-            entries: {
-              ...(prev.scope === scope ? prev.entries : {}),
-              [group.key]: data,
-            },
-          }));
+          if (!signal.aborted) {
+            setRetainedState((prev) => ({
+              scope,
+              entries: {
+                ...(prev.scope === scope ? prev.entries : {}),
+                [group.key]: data,
+              },
+            }));
+          }
           return { kind: "allowed", data };
         } catch (error) {
-          if (isAuthorizationFailure(error)) {
+          if (!signal.aborted && isAuthorizationFailure(error)) {
             dropRetained();
           }
           if (error instanceof RequestFailure && isAuthorizationFailure(error))
