@@ -1,0 +1,150 @@
+package com.shepherdjerred.thestorm.sndbots.domain.battle;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.shepherdjerred.thestorm.sndbots.domain.Fixtures;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.live.Goal;
+import com.shepherdjerred.thestorm.sndbots.domain.live.Pilot;
+import com.shepherdjerred.thestorm.sndbots.domain.live.Reach;
+import com.shepherdjerred.thestorm.sndbots.domain.live.SearchRequest;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+
+/** Finding out where bots are cut off, and how much of it is done at a time. */
+final class FloodsTest {
+  private static final Vec3 NEAR = new Vec3(5.5, 3, 5.5);
+  private static final Vec3 FAR = new Vec3(5.5, 3, 125.5);
+  private static final BlockPos OVER = new BlockPos(5, 3, 100);
+  private static final BlockPos BACK = new BlockPos(5, 3, 5);
+  private static final int BANK = 256 * 62;
+
+  /** The steps out of one cell, which may be one too many. */
+  private static final int SLACK = 40;
+
+  private final Floods floods = new Floods();
+  private final BlockGrid ground = banks();
+
+  /** Two banks of 256 by 62 blocks with a gap between them that is too wide to leap. */
+  private static BlockGrid banks() {
+    return BlockGrid.of(
+        new GridBounds(new BlockPos(0, 0, 0), 256, 16, 128),
+        (x, y, z) -> y < 3 && (z < 62 || z > 65) ? Block.SOLID : Block.AIR);
+  }
+
+  private Optional<Reach> ask(int bot, Vec3 from, BlockPos to, long tick) {
+    var self = Fixtures.combatant(bot, Fixtures.RED, from);
+    return floods.ask(
+        new Pilot.Scene(self, tick, ground.publish(), false), SearchRequest.of(from, Goal.at(to)));
+  }
+
+  /** Asks every few ticks from {@code tick} until there is an answer, and gives when that was. */
+  private long answered(int bot, Vec3 from, BlockPos to, long tick) {
+    var now = tick;
+    while (ask(bot, from, to, now).isEmpty()) {
+      assertThat(floods.looked()).isLessThanOrEqualTo(Floods.CELLS_A_TICK * (now + 5) + SLACK);
+      now += 5;
+    }
+    return now;
+  }
+
+  /** A bot cut off on one bank takes a few thoughts to find that out, and then all there know. */
+  @Test
+  void oneLookAtWhatIsCutOffServesEverybodyThere() {
+    assertThat(answered(1, NEAR, OVER, 1)).isGreaterThan(1);
+    assertThat(floods.looked()).isEqualTo(BANK);
+    for (var bot = 2; bot < 22; bot++)
+      assertThat(ask(bot, new Vec3(bot + 10.5, 3, 40.5), OVER, 1)).isPresent();
+    assertThat(floods.looked()).isEqualTo(BANK);
+  }
+
+  @Test
+  void noTickSeesMoreThanItsShareHoweverManyAsk() {
+    for (var tick = 1; tick < 40; tick++) {
+      var before = floods.looked();
+      for (var bot = 0; bot < 40; bot++) {
+        var near = bot % 2 == 0;
+        ask(bot, near ? NEAR : FAR, near ? OVER : BACK, tick);
+      }
+      assertThat(floods.looked() - before)
+          .as("tick %d", tick)
+          .isLessThanOrEqualTo((tick == 1 ? Floods.CELLS_AT_ONCE : Floods.CELLS_A_TICK) + SLACK);
+    }
+    assertThat(floods.looked()).as("each bank once").isEqualTo(2 * BANK);
+  }
+
+  @Test
+  void severalWorkersAskingAtOnceSeeNoMoreThanOneWould() {
+    var asking =
+        IntStream.range(0, 8)
+            .mapToObj(bot ->
+                CompletableFuture.runAsync(() -> {
+                  for (var n = 0; n < 50; n++)
+                    ask(
+                        bot,
+                        new Vec3(5.5, 3, bot % 2 == 0 ? 5.5 : 100.5),
+                        bot % 2 == 0 ? OVER : BACK,
+                        1);
+                }))
+            .toList();
+    asking.forEach(CompletableFuture::join);
+    assertThat(floods.looked()).isLessThanOrEqualTo(Floods.CELLS_AT_ONCE + SLACK);
+  }
+
+  /** Or whoever is cut off elsewhere would wait for a bot that has been killed. */
+  @Test
+  void aLookNobodyGoesOnWithIsGivenUp() {
+    assertThat(ask(1, NEAR, OVER, 1)).isEmpty();
+    assertThat(answered(2, FAR, BACK, 2)).isLessThan(2 + Floods.GIVEN_UP_TICKS + 20);
+  }
+
+  @Test
+  void whatChangesWhileItLooksIsInTheAnswer() {
+    assertThat(ask(1, NEAR, OVER, 1)).isEmpty();
+    bridge(5);
+    var now = answered(1, NEAR, OVER, 6);
+    assertThat(ask(1, NEAR, OVER, now + 5).orElseThrow().met()).isTrue();
+  }
+
+  private void bridge(int x) {
+    for (var z = 62; z <= 65; z++) ground.set(new BlockPos(x, 2, z), Block.SOLID);
+  }
+
+  @Test
+  void aBridgeMakesThemLookAgain() {
+    var now = answered(1, NEAR, OVER, 1);
+    assertThat(ask(1, NEAR, OVER, now).orElseThrow().met()).isFalse();
+    bridge(60);
+    now = answered(1, NEAR, OVER, now + 5);
+    assertThat(floods.looked()).isGreaterThan(BANK);
+    assertThat(now).isLessThan(60);
+  }
+
+  private void crater(BlockPos middle) {
+    for (var x = -5; x <= 5; x++)
+      for (var z = -5; z <= 5; z++)
+        for (var y = -2; y <= 0; y++)
+          if (x * x + 4 * y * y + z * z <= 25) ground.set(middle.offset(x, y, z), Block.AIR);
+  }
+
+  /** With a crater every five seconds the same answer has to do, or nobody would ever dig. */
+  @Test
+  void shellingElsewhereDoesNotMakeThemLookAtEverythingAgain() {
+    answered(1, NEAR, OVER, 1);
+    var looked = floods.looked();
+    for (var shell = 1; shell <= 16; shell++) {
+      var middle = new BlockPos(20 + 6 * shell, 2, 15 + 2 * shell);
+      crater(middle);
+      var answer = ask(1, NEAR, OVER, 1);
+      assertThat(answer).as("shell %d", shell).isPresent();
+      assertThat(answer.orElseThrow().met()).isFalse();
+    }
+    assertThat(floods.looked() - looked).isLessThan(16 * 600);
+  }
+}

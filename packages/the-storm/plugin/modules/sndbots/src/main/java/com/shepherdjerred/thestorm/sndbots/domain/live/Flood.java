@@ -29,6 +29,7 @@ public final class Flood implements Reckoning {
   private Reach reach;
   private Goal goal = Goal.at(new BlockPos(0, 0, 0));
   private int spent;
+  private int looked;
   private int most;
 
   /** A cell to go on from, and how far it is from the goal. */
@@ -53,10 +54,36 @@ public final class Flood implements Reckoning {
    * than it puts up with. Stops if it comes to the goal.
    */
   public Reach from(BlockView world, SearchRequest request) {
+    start(world, request);
+    goOn(Integer.MAX_VALUE);
+    return reach;
+  }
+
+  /** Makes ready for the same, to be done a part at a time by {@link #goOn}. */
+  public void start(BlockView world, SearchRequest request) {
     begin(new Reach(world, request.abilities().injury().most()), world, request.journey().goal());
     new Starts(footing, (cell, hop, ticks) -> visit(cell, 0)).find(request.journey().from());
-    run();
+  }
+
+  /** Looks at some {@code cells} more; whether that was all there is, or came to the goal. */
+  public boolean goOn(int cells) {
+    most = (int) Math.min(Integer.MAX_VALUE, (long) looked + cells);
+    while (spent < walks.size()) {
+      spend();
+      if (over()) return reach.met();
+      spent++;
+    }
+    return true;
+  }
+
+  /** What it has come to so far. */
+  public Reach reach() {
     return reach;
+  }
+
+  /** How many cells it has looked at, over and over if need be. */
+  public int looked() {
+    return looked;
   }
 
   /**
@@ -68,8 +95,8 @@ public final class Flood implements Reckoning {
    */
   public Optional<Reach> again(Reach before, BlockView world, Goal sought, int limit) {
     begin(before.over(world), world, sought);
-    most = before.count() + limit;
     for (var cell : before.unsettled(world)) {
+      looked++;
       if (!footing.node(cell.x(), cell.y(), cell.z())) {
         reach.drop(cell);
         continue;
@@ -77,15 +104,16 @@ public final class Flood implements Reckoning {
       spent = before.known(cell.x(), cell.y(), cell.z()) - 1;
       expand(cell, rules.at(cell.x(), cell.y(), cell.z()).useful(this));
     }
-    run();
-    return reach.met() || reach.count() > most ? Optional.empty() : Optional.of(reach);
+    spent = 0;
+    return goOn(limit) && !reach.met() ? Optional.of(reach) : Optional.empty();
   }
 
   private void begin(Reach fresh, BlockView world, Goal sought) {
     blocks = world;
     goal = sought;
     reach = fresh;
-    most = Integer.MAX_VALUE;
+    spent = 0;
+    looked = 0;
     walks.clear();
     leaps.clear();
     for (var level = 0; level <= fresh.most(); level++) {
@@ -94,12 +122,8 @@ public final class Flood implements Reckoning {
     }
   }
 
-  private void run() {
-    for (spent = 0; spent < walks.size() && !over(); spent++) spend();
-  }
-
   private boolean over() {
-    return reach.met() || reach.count() > most;
+    return reach.met() || looked >= most;
   }
 
   /** Goes everywhere that costs as much as is now spent. */
@@ -125,6 +149,7 @@ public final class Flood implements Reckoning {
 
   private void visit(BlockPos cell, int harm) {
     if (!reach.add(cell, harm)) return;
+    looked++;
     if (goal.reached(cell.x(), cell.y(), cell.z())) reach.meets();
     walks.get(harm).add(new Open(cell, goal.apart(cell.x(), cell.y(), cell.z())));
   }

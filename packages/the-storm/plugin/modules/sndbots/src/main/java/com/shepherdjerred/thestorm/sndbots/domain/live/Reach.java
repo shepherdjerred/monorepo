@@ -133,10 +133,9 @@ public final class Reach {
 
   /** Whether any cell it came to is at {@code goal}. */
   public boolean leadsTo(Goal goal) {
-    return met
-        || cubes.keySet().stream()
-            .filter(cube -> near(cube, goal))
-            .anyMatch(cube -> leadsTo(goal, cube));
+    return cubes.keySet().stream()
+        .filter(cube -> near(cube, goal))
+        .anyMatch(cube -> leadsTo(goal, cube));
   }
 
   private static boolean near(Cube cube, Goal goal) {

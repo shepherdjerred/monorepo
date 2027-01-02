@@ -9,6 +9,7 @@ public final class TestBlocks implements BlockClassification {
   private final BlockShape[] shapes;
   private final int[] halfSteps;
   private final boolean[] slow;
+  private final boolean[] soaked;
 
   public TestBlocks(GridBounds bounds) {
     this.bounds = bounds;
@@ -16,6 +17,7 @@ public final class TestBlocks implements BlockClassification {
     Arrays.fill(shapes, BlockShape.PASSABLE);
     halfSteps = new int[bounds.volume()];
     slow = new boolean[bounds.volume()];
+    soaked = new boolean[bounds.volume()];
   }
 
   /** Empty space from the origin up. */
@@ -34,6 +36,7 @@ public final class TestBlocks implements BlockClassification {
     shapes[index] = shape;
     halfSteps[index] = 0;
     slow[index] = false;
+    soaked[index] = false;
     return this;
   }
 
@@ -54,6 +57,12 @@ public final class TestBlocks implements BlockClassification {
   public TestBlocks cobweb(BlockPos cell) {
     set(cell, BlockShape.PASSABLE);
     slow[bounds.index(cell)] = true;
+    return this;
+  }
+
+  /** Puts water in the block there. */
+  public TestBlocks soak(BlockPos cell) {
+    soaked[bounds.index(cell)] = true;
     return this;
   }
 
@@ -84,5 +93,10 @@ public final class TestBlocks implements BlockClassification {
   @Override
   public boolean slowsMovement(int x, int y, int z) {
     return slow[bounds.index(x, y, z)];
+  }
+
+  @Override
+  public boolean waterlogged(int x, int y, int z) {
+    return soaked[bounds.index(x, y, z)];
   }
 }

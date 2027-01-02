@@ -45,8 +45,8 @@ final class BreakoutTest {
     }
 
     @Override
-    public Optional<Reach> reach(BlockView blocks, SearchRequest request, long now) {
-      return time ? Optional.of(reach(blocks, request)) : Optional.empty();
+    public Optional<Reach> reach(Pilot.Scene scene, SearchRequest request) {
+      return time ? Pilot.Chartroom.super.reach(scene, request) : Optional.empty();
     }
 
     @Override

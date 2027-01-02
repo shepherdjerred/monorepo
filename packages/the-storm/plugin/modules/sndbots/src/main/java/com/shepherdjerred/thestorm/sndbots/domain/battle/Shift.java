@@ -58,7 +58,8 @@ public final class Shift {
     return at(now, ahead, body.self());
   }
 
-  private static boolean beset(Body body) {
+  /** Whether an enemy is upon it, so that it has to put its work down. */
+  static boolean beset(Body body) {
     var feet = body.self().pos();
     return body.percept().visible().stream()
         .anyMatch(enemy -> enemy.pos().distance(feet) <= ReflexInput.CONTACT);

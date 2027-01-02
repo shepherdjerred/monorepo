@@ -58,11 +58,11 @@ public final class BlockGrid extends Blocks {
   /** The blocks {@code source} gives over {@code bounds}, as revision 0. */
   public static BlockGrid of(GridBounds bounds, Source source) {
     var grid = new BlockGrid(bounds);
-    var uniform = new byte[Byte.MAX_VALUE + 1][];
+    var uniform = new byte[Block.CODES][];
     uniform[Block.AIR.code()] = EMPTY;
     for (var n = 0; n < grid.cubes.length; n++) {
       var cube = read(bounds, source, grid.layout.at(n).low());
-      var first = cube[0];
+      var first = Byte.toUnsignedInt(cube[0]);
       if (!uniform(cube)) {
         grid.cubes[n] = cube;
       } else {

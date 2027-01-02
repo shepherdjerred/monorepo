@@ -82,4 +82,9 @@ public abstract sealed class Blocks implements BlockClassification, CellGrid
   public final boolean slowsMovement(int x, int y, int z) {
     return cell(x, y, z).slow();
   }
+
+  @Override
+  public final boolean waterlogged(int x, int y, int z) {
+    return cell(x, y, z).waterlogged();
+  }
 }

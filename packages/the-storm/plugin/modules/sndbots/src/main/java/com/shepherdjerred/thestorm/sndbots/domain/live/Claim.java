@@ -17,9 +17,13 @@ public record Claim(CombatantView digger, Reach here, Reach beyond, BlockPos end
   /** Ends this near each other are behind the same wall, if neither can be stood on. */
   private static final double BESIDE = 8;
 
+  /** Who is further than this from a friend's way is sooner through one of its own. */
+  static final double NEARBY = 32;
+
   /** Whether {@code other}, by a friend, is for a way that would serve this one as well. */
   public boolean sameWayAs(Claim other) {
     return digger.team().equals(other.digger.team())
+        && digger.pos().distance(other.digger.pos()) <= NEARBY
         && holds(here, other.digger)
         && holds(other.here, digger)
         && (holds(beyond, other.end) || end.feet().distance(other.end.feet()) <= BESIDE);

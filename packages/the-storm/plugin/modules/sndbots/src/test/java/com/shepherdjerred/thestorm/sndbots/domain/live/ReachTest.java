@@ -7,16 +7,19 @@ import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Boxes;
 import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.map.RandomWorlds;
 import com.shepherdjerred.thestorm.sndbots.domain.map.TestBlocks;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** A flood comes to just those cells the map's steps lead to. */
 final class ReachTest {
@@ -124,6 +127,60 @@ final class ReachTest {
     var all = flood.again(shut, open, NOWHERE, 10_000).orElseThrow();
     assertThat(all.leadsTo(over)).isTrue();
     assertThat(shut.leadsTo(over)).as("the old answer is as it was").isFalse();
+  }
+
+  /** How high the ground is this side of x = 30 and that, and how wide a gap is between them. */
+  private record Levels(int near, int far, int gap) {}
+
+  /**
+   * Blocks that open a way from one level to the other.
+   *
+   * @param from one end of them
+   * @param to the other
+   * @param becomes what they become
+   */
+  private record Opening(Levels levels, BlockPos from, BlockPos to, Block becomes) {
+
+    private BlockGrid ground() {
+      return BlockGrid.of(
+          new GridBounds(new BlockPos(0, 0, 0), 64, 32, 64),
+          (x, y, z) -> y < height(x) ? Block.SOLID : Block.AIR);
+    }
+
+    private int height(int x) {
+      if (x < 30) return levels.near();
+      return x < 30 + levels.gap() ? 0 : levels.far();
+    }
+  }
+
+  private static List<Opening> openings() {
+    var ledge = new BlockPos(29, 3, 40);
+    var stump = new BlockPos(30, 3, 40);
+    return List.of(
+        // A step up a ledge.
+        new Opening(new Levels(3, 5, 0), ledge, ledge, Block.SOLID),
+        // A run-up as high as the far side of a gap.
+        new Opening(new Levels(3, 4, 3), ledge.offset(-3, 0, 0), ledge, Block.SOLID),
+        // A ledge broken down.
+        new Opening(new Levels(3, 5, 0), stump.up(), stump.up(), Block.AIR),
+        // A landing halfway down a drop.
+        new Opening(new Levels(12, 3, 0), stump, stump.offset(0, 3, 0), Block.SOLID));
+  }
+
+  @MethodSource("openings")
+  @ParameterizedTest
+  void anythingThatOpensAWayEndsTheAnswer(Opening opening) {
+    var ground = opening.ground();
+    var over = Goal.at(new BlockPos(50, opening.levels().far(), 20));
+    var flood = new Flood(ground.now());
+    var asked = ask(new Vec3(5.5, opening.levels().near(), 5.5), 4, over);
+    var shut = flood.from(ground.now(), asked);
+    assertThat(shut.met()).isFalse();
+    Boxes.fill(ground, opening.from(), opening.to(), opening.becomes());
+    var now = ground.publish();
+    assertThat(flood.from(now, asked).met()).as("there is a way").isTrue();
+    assertThat(shut.holds(now)).isFalse();
+    assertThat(flood.again(shut, now, over, 10_000)).isEmpty();
   }
 
   /** It may keep what can no longer be got to, but never misses what can. */

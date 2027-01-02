@@ -22,6 +22,11 @@ interface SimGround {
   /** Whether a body at {@code feet} walks up a whole block into the cell {@code ahead}. */
   boolean stairAhead(Vec3 feet, BlockPos ahead);
 
+  /** How far a body that fell {@code distance} is hurt for. */
+  default double fell(double distance) {
+    return distance;
+  }
+
   /** The lowest height there are blocks at. */
   int bottom();
 }

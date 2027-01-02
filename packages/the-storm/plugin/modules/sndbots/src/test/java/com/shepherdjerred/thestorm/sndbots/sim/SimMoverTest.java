@@ -79,4 +79,21 @@ final class SimMoverTest {
     assertThat(bot.body.pos.y()).isEqualTo(9.5);
     assertThat(jumps(bot)).isGreaterThan(1.2);
   }
+
+  @Test
+  void aFallHurtsByWholeBlocksAsTheServerCountsThem() {
+    blocks.set(LEDGE.offset(0, -8, 0), Block.SOLID);
+    assertThat(hurtBy(4.0)).isEqualTo(1);
+    assertThat(hurtBy(7.0)).isEqualTo(4);
+    assertThat(hurtBy(7.9)).isEqualTo(4);
+    assertThat(hurtBy(8.0)).isEqualTo(5);
+  }
+
+  private double hurtBy(double fall) {
+    var bot = at(8.5, 1 + fall);
+    var health = bot.body.health;
+    for (var tick = 1; tick < 40; tick++) mover.settle(bot, tick);
+    assertThat(bot.body.pos.y()).isEqualTo(1);
+    return health - bot.body.health;
+  }
 }

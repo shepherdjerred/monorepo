@@ -118,6 +118,32 @@ final class WorkTest {
     assertThat(labour(path)).extracting(Labour::cell).doesNotContain(START.offset(2, 1, 0));
   }
 
+  @EnumSource(names = {"FULL", "STAIRS", "SLAB_TOP", "FENCE", "PANE"})
+  @ParameterizedTest
+  void aBlockWithWaterInItIsLeftAloneAndSoIsOneBesideIt(BlockShape shape) {
+    var ahead = START.offset(2, 1, 0);
+    assertThat(labour(carriedOut(holding(shape, ahead), new Tools(8, 0), START.offset(4, 0, 0))))
+        .as("dry")
+        .extracting(Labour::cell)
+        .contains(ahead);
+    var within = holding(shape, ahead).soak(ahead);
+    assertThat(labour(carriedOut(within, new Tools(8, 0), START.offset(4, 0, 0))))
+        .as("water in it")
+        .extracting(Labour::cell)
+        .doesNotContain(ahead, ahead.offset(-1, 0, 0), ahead.offset(1, 0, 0), ahead.down());
+    for (var beside : List.of(ahead.up(), ahead.offset(0, 0, 1), ahead.offset(0, 0, -1))) {
+      var world = holding(shape, beside).soak(beside);
+      assertThat(labour(carriedOut(world, new Tools(8, 0), START.offset(4, 0, 0))))
+          .as("water in %s", beside)
+          .extracting(Labour::cell)
+          .doesNotContain(ahead, beside);
+    }
+  }
+
+  private static TestBlocks holding(BlockShape shape, BlockPos cell) {
+    return sealed().set(cell, shape);
+  }
+
   @Test
   void sandThatDropsInIsDugTooAndNeverOntoTheBody() {
     var world = sealed();

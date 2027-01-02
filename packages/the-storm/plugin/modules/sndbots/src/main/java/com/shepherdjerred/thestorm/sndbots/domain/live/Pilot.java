@@ -61,15 +61,11 @@ public final class Pilot {
     LivePath find(BlockView blocks, SearchRequest request);
 
     /**
-     * Everywhere that can be walked to, or up to the goal; empty if there is no time for it now.
+     * Everywhere that can be walked to, or up to the goal. Empty if there is no time for all of it
+     * now: whoever asks again soon is told in the end.
      */
-    default Optional<Reach> reach(BlockView blocks, SearchRequest request, long tick) {
-      return Optional.of(reach(blocks, request));
-    }
-
-    /** The same, whether or not there is time. */
-    default Reach reach(BlockView blocks, SearchRequest request) {
-      return new Flood(blocks).from(blocks, request);
+    default Optional<Reach> reach(Scene scene, SearchRequest request) {
+      return Optional.of(new Flood(scene.blocks()).from(scene.blocks(), request));
     }
 
     /**
@@ -281,8 +277,9 @@ public final class Pilot {
     if (now.errand().distance(errand.end()) > ELSEWHERE) return false;
     if (now.astray(scene.self()) || broken(now, scene)) return false;
     var onFoot = breakout.onFoot(toTheEnd(errand, scene), scene);
+    if (onFoot == Breakout.OnFoot.YES || !breakout.keepsTurn(scene.tick())) return false;
     if (onFoot == Breakout.OnFoot.NO) clear(scene);
-    return onFoot != Breakout.OnFoot.YES;
+    return true;
   }
 
   /** Lets the body work on the next block, as it cannot do without. */

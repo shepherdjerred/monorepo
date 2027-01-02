@@ -51,6 +51,12 @@ record GridGround(BlockGrid blocks) implements SimGround {
     return entered != 0 && (stair.halfSteps() & entered) == entered;
   }
 
+  /** Whole blocks, as the server counts them: a part of one does no harm. */
+  @Override
+  public double fell(double distance) {
+    return Math.floor(distance + 1e-6);
+  }
+
   @Override
   public int bottom() {
     return blocks.bounds().origin().y();

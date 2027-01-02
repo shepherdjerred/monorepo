@@ -126,14 +126,16 @@ final class BlockGridTest {
   @Test
   void everyBlockSurvivesItsCode() {
     for (var shape : BlockShape.values()) {
-      for (var marks = 0; marks < 4; marks++) {
-        var block = new Block(shape, (marks & 1) != 0, (marks & 2) != 0, 0);
+      for (var marks = 0; marks < 8; marks++) {
+        var traits = new Block.Traits((marks & 1) != 0, (marks & 2) != 0, (marks & 4) != 0);
+        var block = new Block(shape, traits, 0);
         assertThat(Block.of(block.code())).isEqualTo(block);
       }
     }
     for (var half = 1; half <= StairQuarters.ALL; half++) {
       var stair = new Block(BlockShape.STAIRS, true, false, half);
       assertThat(Block.of(stair.code())).isEqualTo(stair);
+      assertThat(Block.of(stair.soaked().code())).isEqualTo(stair.soaked());
     }
   }
 

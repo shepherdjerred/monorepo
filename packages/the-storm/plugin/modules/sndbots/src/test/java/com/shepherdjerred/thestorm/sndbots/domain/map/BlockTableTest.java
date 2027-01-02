@@ -138,6 +138,15 @@ final class BlockTableTest {
   }
 
   @Test
+  void aBlockMayHaveWaterInIt() {
+    assertThat(BlockState.parse("minecraft:oak_fence[east=false,waterlogged=true]").waterlogged())
+        .isTrue();
+    assertThat(BlockState.parse("minecraft:oak_fence[east=false,waterlogged=false]").waterlogged())
+        .isFalse();
+    assertThat(BlockState.parse("minecraft:stone").waterlogged()).isFalse();
+  }
+
+  @Test
   void unknownStateIsAHardErrorNamingTheState() {
     assertThat(BlockTable.find("minecraft:sculk_shrieker[can_summon=false]")).isEmpty();
     assertThatThrownBy(() -> BlockTable.classify("minecraft:sculk_shrieker[can_summon=false]"))

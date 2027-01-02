@@ -81,37 +81,41 @@ public final class Pilots implements Wayfinder {
   }
 
   @Override
-  public Decision lead(Thought thought, Situation situation) {
+  public Thought lead(Thought thought, Situation situation) {
     var decision = thought.decision();
     var pilot = pilot(decision);
-    var errand = errand(thought, situation);
-    if (errand.isEmpty()) {
-      pilot.rest();
-      publish(pilot, decision);
-      return decision;
-    }
-    var way = go(pilot, errand.orElseThrow(), decision, situation);
-    publish(pilot, decision);
-    (way.isPresent() ? led : kept).increment();
-    return way.map(decision::going).orElse(decision);
+    var sent = errand(thought, situation);
+    if (sent.isEmpty()) pilot.rest();
+    var going = sent.map(to -> go(pilot, to, thought, situation)).orElse(thought);
+    publish(pilot, decision, new Shift.Body(situation.self(), situation.percept()));
+    return going;
   }
 
   /**
    * The way to where a bot is sent. If that cannot be walked to it goes to its post instead, and
    * only for that may it dig: nobody tunnels after an enemy.
    */
-  private Optional<List<Waypoint>> go(
-      Pilot pilot, Sent sent, Decision decision, Situation situation) {
+  private Thought go(Pilot pilot, Sent sent, Thought thought, Situation situation) {
+    var decision = thought.decision();
     var post = situation.slot().map(Slot::pos).map(Errand::new);
     var onFoot = scene(decision, situation, false);
-    if (sent.home() || post.isEmpty())
-      return pilot.lead(sent.errand(), sent.home() ? scene(decision, situation, true) : onFoot);
+    if (sent.home() || post.isEmpty()) {
+      var scene = sent.home() ? scene(decision, situation, true) : onFoot;
+      return by(pilot.lead(sent.errand(), scene), thought);
+    }
     if (!pilot.atALoss(sent.errand(), onFoot)) {
       var way = pilot.lead(sent.errand(), onFoot);
-      if (!pilot.atALoss(sent.errand(), onFoot)) return way;
+      if (!pilot.atALoss(sent.errand(), onFoot)) return by(way, thought);
       pilot.rest();
     }
-    return pilot.lead(post.orElseThrow(), scene(decision, situation, true));
+    return by(
+        pilot.lead(post.orElseThrow(), scene(decision, situation, true)),
+        thought.cutOff(sent.errand().end(), situation.now()));
+  }
+
+  private Thought by(Optional<List<Waypoint>> way, Thought thought) {
+    (way.isPresent() ? led : kept).increment();
+    return way.map(thought.decision()::going).map(thought::withDecision).orElse(thought);
   }
 
   private Pilot.Scene scene(Decision decision, Situation situation, boolean digs) {
@@ -134,17 +138,15 @@ public final class Pilots implements Wayfinder {
     return new Pilot.Scene(self, situation.now(), blocks.get(), hands);
   }
 
-  /** Tells the body what work there is, and its friends which way it is going. */
-  private void publish(Pilot pilot, Decision decision) {
+  /**
+   * Tells the body what work there is, and its friends which way it is going. They do not wait for
+   * one that has put its work down to fight.
+   */
+  private void publish(Pilot pilot, Decision decision, Shift.Body body) {
     var bot = decision.bot();
-    pilot
-        .toil(decision.lifeEpoch())
-        .ifPresentOrElse(
-            toil -> toils.put(bot, toil),
-            () -> {
-              toils.remove(bot);
-              charts.leave(bot);
-            });
+    var toil = pilot.toil(decision.lifeEpoch());
+    toil.ifPresentOrElse(work -> toils.put(bot, work), () -> toils.remove(bot));
+    if (toil.isEmpty() || Shift.beset(body)) charts.leave(bot);
     byways.take(bot, pilot.ahead());
   }
 

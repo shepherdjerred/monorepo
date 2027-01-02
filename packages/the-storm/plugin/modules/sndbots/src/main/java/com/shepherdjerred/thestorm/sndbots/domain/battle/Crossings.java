@@ -27,8 +27,9 @@ final class Crossings {
 
   /** Whether somebody else is at a way that would serve {@code claim}. */
   synchronized boolean taken(Claim claim, long tick) {
-    held.values().removeIf(now -> now.until() <= tick || !alive.test(now.claim().digger().id()));
+    held.keySet().removeIf(digger -> !alive.test(digger));
     return held.values().stream()
+        .filter(now -> now.until() > tick)
         .map(Held::claim)
         .anyMatch(
             other -> !other.digger().id().equals(claim.digger().id()) && other.sameWayAs(claim));
@@ -36,7 +37,7 @@ final class Crossings {
 
   /**
    * Takes {@code claim} until {@code until}, unless somebody else has; says whether it did. Who
-   * starts again on the same way gets no longer for it.
+   * starts again on the same way gets no longer for it, and once that is up holds nobody.
    */
   synchronized boolean claim(Claim claim, long tick, long until) {
     if (taken(claim, tick)) return false;

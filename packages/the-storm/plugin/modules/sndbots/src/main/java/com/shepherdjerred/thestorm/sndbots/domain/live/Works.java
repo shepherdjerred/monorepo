@@ -161,6 +161,7 @@ final class Works {
         && !CellCode.is(code, BlockShape.HAZARD)
         && space.window.index(atX, atY, atZ) >= 0
         && !laid(atX, atY, atZ)
+        && !CellCode.waterlogged(code)
         && dry(atX, atY, atZ)
         && work.mayBreak(atX, atY, atZ)
         && work.breakTicks(atX, atY, atZ) >= 0;
@@ -177,7 +178,9 @@ final class Works {
   private boolean flows(int atX, int atY, int atZ) {
     var code = space.footing.at(atX, atY, atZ);
     // Lava and fire share a shape, so the block beside a fire is left alone too.
-    return CellCode.swims(code) || CellCode.is(code, BlockShape.HAZARD);
+    return CellCode.swims(code)
+        || CellCode.waterlogged(code)
+        || CellCode.is(code, BlockShape.HAZARD);
   }
 
   /** Puts a block in an open or flooded cell that touches another. */

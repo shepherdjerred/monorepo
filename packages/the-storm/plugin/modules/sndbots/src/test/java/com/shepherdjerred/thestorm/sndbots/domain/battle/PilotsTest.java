@@ -107,7 +107,7 @@ final class PilotsTest {
     var trace =
         new DecisionTrace(self.id(), tick, List.of(), List.of(), decision.option(), 1, 0, movement);
     var thought = new Thought(TacticsState.fresh(0), decision, trace, TeamNote.NONE);
-    return pilots.lead(thought, situation).waypoints().getLast().pos();
+    return pilots.lead(thought, situation).decision().waypoints().getLast().pos();
   }
 
   @Test

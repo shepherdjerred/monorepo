@@ -45,6 +45,10 @@ final class Breakout {
   private boolean shut;
   private boolean opened;
   private boolean able;
+  private Optional<Turn> turn = Optional.empty();
+
+  /** Its claim to the way it is digging, and until when. */
+  private record Turn(Claim claim, long until) {}
 
   Breakout(Pilot.Chartroom charts) {
     this.charts = charts;
@@ -59,6 +63,15 @@ final class Breakout {
     pending = false;
     shut = false;
     around = Optional.empty();
+    turn = Optional.empty();
+  }
+
+  /**
+   * Whether the way it is digging is still its to dig. While it was fighting, or if it has taken
+   * far too long, a friend may have begun on one.
+   */
+  boolean keepsTurn(long tick) {
+    return turn.filter(mine -> charts.claim(mine.claim(), tick, mine.until())).isPresent();
   }
 
   /** Whether a way on foot has opened since it was last asked about here; says so once. */
@@ -84,7 +97,7 @@ final class Breakout {
         around
             .filter(reach -> reach.speaksFor(request.journey().from(), harm))
             .filter(reach -> reach.holds(scene.blocks()) && !reach.leadsTo(goal))
-            .or(() -> charts.reach(scene.blocks(), request, scene.tick()));
+            .or(() -> charts.reach(scene, request));
     return around.map(reach -> reach.met() ? OnFoot.YES : OnFoot.NO).orElse(OnFoot.UNKNOWN);
   }
 
@@ -111,7 +124,9 @@ final class Breakout {
     if (onFoot == OnFoot.UNKNOWN) return later(scene, RESPITE_TICKS);
     shut = true;
     if (tools.isEmpty()) return Optional.empty();
-    var claim = new Claim(scene.self(), around.orElseThrow(), home(aim, scene), aim.cell());
+    var home = home(aim, scene);
+    if (home.isEmpty()) return later(scene, RESPITE_TICKS);
+    var claim = new Claim(scene.self(), around.orElseThrow(), home.orElseThrow(), aim.cell());
     if (charts.taken(claim, scene.tick())) return later(scene, TURN_TICKS);
     if (!charts.large(scene.tick())) return later(scene, RESPITE_TICKS);
     var abilities = request.abilities().with(() -> tools);
@@ -127,7 +142,8 @@ final class Breakout {
       return Optional.empty();
     }
     var until = scene.tick() + GRACE_TICKS + SLOWLY * (long) Math.ceil(found.ticks());
-    return charts.claim(claim, scene.tick(), until)
+    turn = Optional.of(new Turn(claim, until));
+    return keepsTurn(scene.tick())
         ? Optional.of(new Answer(found, abilities))
         : later(scene, TURN_TICKS);
   }
@@ -138,11 +154,10 @@ final class Breakout {
     return Optional.empty();
   }
 
-  /** Everywhere that can be walked to from the end. */
-  private Reach home(Aim aim, Pilot.Scene scene) {
+  /** Everywhere that can be walked to from the end; empty if there was no time to find out. */
+  private Optional<Reach> home(Aim aim, Pilot.Scene scene) {
     var cell = aim.cell();
-    return charts.reach(
-        scene.blocks(), SearchRequest.of(cell.feet(), Goal.in(cell, cell, NOWHERE)));
+    return charts.reach(scene, SearchRequest.of(cell.feet(), Goal.in(cell, cell, NOWHERE)));
   }
 
   /** Somewhere that can be walked to from the end but not from here. */
