@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.skyplay.adapter.paper;
 import com.shepherdjerred.thestorm.skyplay.domain.fishing.Line;
 import java.util.Optional;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FishHook;
@@ -23,7 +24,6 @@ final class Cast {
 
   private final Player angler;
   private final FishHook hook;
-  private final EquipmentSlot hand;
   private final int lure;
   private final int luck;
   private @Nullable Hanging hanging;
@@ -33,7 +33,6 @@ final class Cast {
   Cast(Player angler, FishHook hook, EquipmentSlot hand) {
     this.angler = angler;
     this.hook = hook;
-    this.hand = hand;
     var rod = angler.getInventory().getItem(hand);
     this.lure = level(rod, Enchantment.LURE);
     this.luck = level(rod, Enchantment.LUCK_OF_THE_SEA);
@@ -51,8 +50,11 @@ final class Cast {
     return hook;
   }
 
+  /** The hand that holds the rod now: players may swap it to the other one while they wait. */
   EquipmentSlot hand() {
-    return hand;
+    return angler.getInventory().getItemInMainHand().getType() == Material.FISHING_ROD
+        ? EquipmentSlot.HAND
+        : EquipmentSlot.OFF_HAND;
   }
 
   int lure() {

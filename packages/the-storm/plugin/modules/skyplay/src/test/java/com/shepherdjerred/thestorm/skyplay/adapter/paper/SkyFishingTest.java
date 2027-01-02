@@ -196,8 +196,26 @@ final class SkyFishingTest {
     assertThat(caught).singleElement().extracting(PlayerFishEvent::getCaught).isEqualTo(item);
     assertThat(all(ExperienceOrb.class)).hasSize(1);
     assertThat(angler.wear).isEqualTo(1);
+    assertThat(angler.worn).isEqualTo(EquipmentSlot.HAND);
     assertThat(hook.isDead()).isTrue();
     assertThat(all(ItemDisplay.class)).isEmpty();
+  }
+
+  @Test
+  void aRodSwappedToTheOtherHandIsStillTheOneThatWears() {
+    var hook = cast(8, EDGE - 10);
+    fishing.tick();
+    awaitBite();
+    angler.getInventory().setItemInMainHand(ItemStack.of(Material.DIAMOND_PICKAXE));
+    angler.getInventory().setItemInOffHand(ItemStack.of(Material.FISHING_ROD));
+
+    event(hook, State.CAUGHT_ENTITY);
+
+    assertThat(angler.worn).isEqualTo(EquipmentSlot.OFF_HAND);
+    assertThat(caught)
+        .singleElement()
+        .extracting(PlayerFishEvent::getHand)
+        .isEqualTo(EquipmentSlot.OFF_HAND);
   }
 
   @Test
@@ -275,6 +293,7 @@ final class SkyFishingTest {
   /** What MockBukkit leaves out of a player: wearing out what they hold. */
   private static final class Angler extends PlayerMock {
     private int wear;
+    private @Nullable EquipmentSlot worn;
 
     Angler(ServerMock server) {
       super(server, "Angler");
@@ -282,7 +301,7 @@ final class SkyFishingTest {
 
     @Override
     public void damageItemStack(EquipmentSlot slot, int amount) {
-      assertThat(slot).isEqualTo(EquipmentSlot.HAND);
+      worn = slot;
       wear += amount;
     }
   }
