@@ -314,10 +314,8 @@
           1
         ]
       },
-      "resolvedDescription": "{{ Spell_AkshanW_Tooltip_{{ gamemodeinteger }} }}",
-      "unresolved": [
-        "Spell_AkshanW_Tooltip_{{ gamemodeinteger"
-      ],
+      "resolvedDescription": "{{ Spell_AkshanW_Tooltip_1 }}",
+      "unresolved": [],
       "mechanics": {
         "targeting": "Self",
         "castTime": 0.5,

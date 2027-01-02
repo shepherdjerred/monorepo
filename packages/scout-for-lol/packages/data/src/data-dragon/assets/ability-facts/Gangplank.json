@@ -112,10 +112,8 @@
           500
         ]
       },
-      "resolvedDescription": "{{Spell_GangplankQWrapper_Tooltip_{{ gamemodeinteger }}}}",
-      "unresolved": [
-        "Spell_GangplankQWrapper_Tooltip_{{ gamemodeinteger"
-      ],
+      "resolvedDescription": "{{Spell_GangplankQWrapper_Tooltip_1}}",
+      "unresolved": [],
       "mechanics": {
         "targeting": null,
         "castTime": null,
