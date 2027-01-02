@@ -431,7 +431,8 @@ final class GatheringListener implements Listener {
                 || "deep_trawl".equals(active.id())
                 || "storm_lure".equals(active.id()));
     if (event.getCaught() instanceof Item caught) {
-      if (runtime.context().random().nextDouble() < SkillPerks.extraDropChance(level)) {
+      if (doubles(caught.getItemStack())
+          && runtime.context().random().nextDouble() < SkillPerks.extraDropChance(level)) {
         caught.getWorld().dropItemNaturally(caught.getLocation(), caught.getItemStack().clone());
       }
       TreasureTable.rollFishing(level, boosted, runtime.context().random())
@@ -440,6 +441,15 @@ final class GatheringListener implements Listener {
             caught.getWorld().dropItemNaturally(caught.getLocation(), item);
           });
     }
+  }
+
+  /**
+   * Whether a second one of {@code caught} may drop. Items the plugin makes carry its data and are
+   * never copied, except its fish, which are still ordinary fish.
+   */
+  private static boolean doubles(ItemStack caught) {
+    return Tag.ITEMS_FISHES.isTagged(caught.getType())
+        || caught.getPersistentDataContainer().isEmpty();
   }
 
   private void applyMasterAngler(Player player, PlayerFishEvent event) {

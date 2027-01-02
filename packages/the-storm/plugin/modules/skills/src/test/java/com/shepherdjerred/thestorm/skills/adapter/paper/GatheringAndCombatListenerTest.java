@@ -6,7 +6,9 @@ import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillLoadout;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.UUID;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.TreeType;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -15,15 +17,20 @@ import org.bukkit.entity.Item;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockFertilizeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerHarvestBlockEvent;
 import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockbukkit.mockbukkit.block.BlockMock;
+import org.mockbukkit.mockbukkit.entity.FishHookMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 /** Covers PvE-only combat isolation, block provenance, and Herbalism/Woodcutting gathering. */
@@ -99,6 +106,34 @@ final class GatheringAndCombatListenerTest {
 
     assertThat(oreProtected.getType()).isEqualTo(Material.IRON_ORE);
     assertThat(logProtected.getType()).isEqualTo(Material.OAK_LOG);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "COD, false, 2",
+    "COD, true, 2",
+    "SADDLE, false, 2",
+    "ENCHANTED_BOOK, true, 1",
+    "POPPED_CHORUS_FRUIT, true, 1",
+  })
+  void theExtraCatchNeverCopiesAnItemThePluginMade(Material material, boolean made, int drops) {
+    var angler = harness.playerIn(harness.world, "Alice");
+    harness.setLevel(angler, Skill.FISHING, 1000);
+    var stack = ItemStack.of(material);
+    if (made) {
+      stack.editPersistentDataContainer(data ->
+          data.set(new NamespacedKey("thestorm", "kind"), PersistentDataType.STRING, "made"));
+    }
+    var caught = harness.world.dropItem(angler.getLocation(), stack);
+    var hook = new FishHookMock(harness.server, UUID.randomUUID());
+
+    gathering.onFish(
+        new PlayerFishEvent(
+            angler, caught, hook, EquipmentSlot.HAND, PlayerFishEvent.State.CAUGHT_FISH));
+
+    assertThat(harness.world.getEntitiesByClass(Item.class))
+        .filteredOn(item -> item.getItemStack().equals(stack))
+        .hasSize(drops);
   }
 
   @Test
