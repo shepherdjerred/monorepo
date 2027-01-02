@@ -1211,8 +1211,8 @@ limits on a disposable Paper server; build `TheStorm.jar` first.
 
 ### Skylands landmark events and loot
 
-The `landmarks` module plays an event in each Storm Spire, Root Hollow and Sunken
-Library and owns everything found in Skylands. `landmarks.json` has the difficulty and the timing,
+The `landmarks` module plays an event in each Storm Spire, Root Hollow, Sunken
+Library and Inverted Keep, and owns everything found in Skylands. `landmarks.json` has the difficulty and the timing,
 `landmarks/<kind>.json` the steps of each event, and `landmarks/loot.json` the tables.
 Text is in the module's `copy/landmarks.yml`.
 
@@ -1220,7 +1220,7 @@ Text is in the module's `copy/landmarks.yml`.
   boss appears, and starts over when its players have been gone for a minute. After a
   win the site rests for half an hour. A restart drops a run but keeps the rests and
   every reward that nobody has taken yet.
-- **Steps** are `climb`, `rooms`, `waves` and `storm`. To add a kind, add a record under
+- **Steps** are `boss`, `climb`, `halls`, `rooms`, `waves` and `storm`. To add a kind, add a record under
   `domain.step`, a stage under `adapter.paper`, and its name in `LandmarkFiles` and
   `Stages`. Mobs of a stage come from `scene.Troop` or `Scene.spawn`.
 - **Mobs stay in their building.** One that gets out is back where it came from
@@ -1229,6 +1229,11 @@ Text is in the module's `copy/landmarks.yml`.
   on a mark, or notes to repeat. A wrong answer wakes the guards of the room. The riddles
   and their answers are in `copy/landmarks.yml`; they must stay true when the game changes.
   Guards can follow players between the rooms, but never up to the door.
+- **Halls** wake their guards when somebody enters. The gate to the next hall is shut until
+  they fall. Only players see its bars, so no block changes and a crash leaves nothing shut.
+- **A boss** is put together from moves in its settings: `rings`, `shove` and `call`. Each
+  is announced, and only one at a time asks players to watch it. Nothing hurts a boss while
+  guards from `call` live. `scene.Champion` keeps it in its room.
 - **Spots** come from the buildings: see `ctx.spot` in `structures/skylands`. A spot
   that a step needs and the building lacks stops the module at startup.
 - **Difficulty** grows with the players, up to four, and with the mob level of the

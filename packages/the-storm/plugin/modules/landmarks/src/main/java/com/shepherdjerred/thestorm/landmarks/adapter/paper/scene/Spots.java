@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.landmarks.adapter.paper.scene;
 
 import com.shepherdjerred.thestorm.landmarks.domain.Spot;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Reach;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsSpots;
 import java.util.ArrayList;
@@ -39,6 +40,11 @@ public final class Spots {
         .filter(placed -> placed.part() < parts)
         .map(Placed::at)
         .toList();
+  }
+
+  /** Those in the room around {@code middle}. */
+  public List<Spot> near(String name, Spot middle, Reach reach) {
+    return all(name).stream().filter(spot -> reach.holds(middle, spot)).toList();
   }
 
   /** The only spot with this name. */

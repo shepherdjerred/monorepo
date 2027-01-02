@@ -9,8 +9,8 @@ interface Task {
   /** How a task stands after a look at it. */
   enum Result {
     OPEN,
-    /** A wrong answer. */
-    WRONG,
+    /** The guards of the room wake up. */
+    WAKE,
     SOLVED
   }
 
@@ -19,6 +19,9 @@ interface Task {
 
   /** Takes everything it shows out of the world. It is shown again at the next tick. */
   void hide();
+
+  /** What players read when it wakes the guards. */
+  String alarm();
 
   /** How much of it is done, 0 to 1. */
   default double progress() {

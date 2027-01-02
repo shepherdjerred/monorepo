@@ -4,7 +4,6 @@ import com.shepherdjerred.thestorm.landmarks.domain.Checks;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -16,9 +15,6 @@ import java.util.Set;
 public record Rooms(String id, List<Task> tasks, Reach reach, Rules rules) implements Step {
   /** Spots that answer a riddle or ring a note when somebody stands on them. */
   public static final String MARK = "mark";
-
-  /** Spots where the guards of a room appear. */
-  public static final String GUARD = "guard";
 
   /** What has to be done in a room. */
   public enum Task {
@@ -45,10 +41,10 @@ public record Rooms(String id, List<Task> tasks, Reach reach, Rules rules) imple
     Checks.that(new HashSet<>(tasks).size() == tasks.size(), "a task is listed twice");
   }
 
-  /** Every building has a guard and a mark, but not every one has each kind of room. */
+  /** With several kinds of room, a building may lack one of them. */
   @Override
   public Set<String> spots() {
-    return Set.of(MARK, GUARD);
+    return Set.of(MARK, Guards.SPOT);
   }
 
   public record Rules(Puzzle puzzle, Guards guards) {}
@@ -68,24 +64,6 @@ public record Rooms(String id, List<Task> tasks, Reach reach, Rules rules) imple
       Checks.that(!notes.isEmpty(), "an echo needs a round");
       for (var count : notes) {
         Checks.that(count >= 2 && count <= 8, "a round has 2 to 8 notes: " + count);
-      }
-    }
-  }
-
-  /**
-   * Who comes when an answer is wrong.
-   *
-   * @param wake how many of each, for one player
-   */
-  public record Guards(Map<String, MobSpec> mobs, Map<String, Integer> wake) {
-    public Guards {
-      mobs = Map.copyOf(mobs);
-      wake = Map.copyOf(wake);
-      Checks.that(!wake.isEmpty(), "somebody has to guard the rooms");
-      for (var one : wake.entrySet()) {
-        Checks.that(mobs.containsKey(one.getKey()), "no mob is called " + one.getKey());
-        var count = one.getValue();
-        Checks.that(count >= 1 && count <= 8, "count must be 1 to 8: " + count);
       }
     }
   }

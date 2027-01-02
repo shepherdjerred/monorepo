@@ -6,7 +6,9 @@ import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.landmarks.domain.Checks;
 import com.shepherdjerred.thestorm.landmarks.domain.LandmarksConfig;
 import com.shepherdjerred.thestorm.landmarks.domain.loot.LootFile;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Boss;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Climb;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Halls;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Landmark;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Rooms;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Step;
@@ -21,11 +23,19 @@ import java.util.Set;
 /** All the settings of the landmarks: {@code landmarks.json} and the files it names. */
 public record LandmarkFiles(LandmarksConfig config, List<Landmark> landmarks, LootFile loot) {
   private static final Map<Class<?>, Class<?>> KINDS =
-      Map.of(Step.class, StepKinds.class, Trait.class, TraitKinds.class);
+      Map.of(
+          Step.class,
+          StepKinds.class,
+          Trait.class,
+          TraitKinds.class,
+          Boss.Move.class,
+          MoveKinds.class);
 
   @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "step")
   @JsonSubTypes({
+    @JsonSubTypes.Type(value = Boss.class, name = "boss"),
     @JsonSubTypes.Type(value = Climb.class, name = "climb"),
+    @JsonSubTypes.Type(value = Halls.class, name = "halls"),
     @JsonSubTypes.Type(value = Rooms.class, name = "rooms"),
     @JsonSubTypes.Type(value = Waves.class, name = "waves"),
     @JsonSubTypes.Type(value = StormBoss.class, name = "storm")
@@ -41,6 +51,14 @@ public record LandmarkFiles(LandmarksConfig config, List<Landmark> landmarks, Lo
     @JsonSubTypes.Type(value = Trait.Brooding.class, name = "brooding")
   })
   private interface TraitKinds {}
+
+  @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "move")
+  @JsonSubTypes({
+    @JsonSubTypes.Type(value = Boss.Rings.class, name = "rings"),
+    @JsonSubTypes.Type(value = Boss.Shove.class, name = "shove"),
+    @JsonSubTypes.Type(value = Boss.Call.class, name = "call")
+  })
+  private interface MoveKinds {}
 
   /** Reads and checks every file under {@code folder}, or throws naming what is wrong. */
   public static LandmarkFiles load(Path folder) {

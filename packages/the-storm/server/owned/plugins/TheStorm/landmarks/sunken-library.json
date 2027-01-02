@@ -64,11 +64,18 @@
               }
             }
           },
-          "wake": {
-            "warden": 1,
-            "scribe": 1,
-            "page": 2
-          }
+          "wakes": [
+            {
+              "warden": 1,
+              "scribe": 1,
+              "page": 2
+            },
+            {
+              "warden": 1,
+              "scribe": 2,
+              "page": 2
+            }
+          ]
         }
       }
     },
