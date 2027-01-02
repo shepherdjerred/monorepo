@@ -134,3 +134,14 @@ test("a database from before milestones gains the columns", () => {
     activities: [{ milestones_json: "[100,240]", prized_places: 0 }],
   });
 });
+
+test("a database that stopped between the two new columns gets the second", () => {
+  db.run("ALTER TABLE seasonal_result_activities DROP COLUMN prized_places");
+
+  initializeSchema(db);
+  sendResult("2027-01-01T12:00:00.000Z", false, goal("Lights", [[ALICE, 90]]));
+
+  expect(stored()).toMatchObject({
+    activities: [{ name: "Lights", prized_places: 0 }],
+  });
+});

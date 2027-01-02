@@ -30,8 +30,12 @@ export function migrateLegacyColumns(db: Database): void {
   const results = columnNamesFor(db, "seasonal_result_activities");
   if (!results.has("milestones_json")) {
     db.run(
-      `ALTER TABLE seasonal_result_activities ADD COLUMN milestones_json TEXT NOT NULL DEFAULT '[]';
-       ALTER TABLE seasonal_result_activities ADD COLUMN prized_places INTEGER NOT NULL DEFAULT 0;`,
+      "ALTER TABLE seasonal_result_activities ADD COLUMN milestones_json TEXT NOT NULL DEFAULT '[]';",
+    );
+  }
+  if (!results.has("prized_places")) {
+    db.run(
+      "ALTER TABLE seasonal_result_activities ADD COLUMN prized_places INTEGER NOT NULL DEFAULT 0;",
     );
   }
   // After the column exists, which an older database gains just above.
