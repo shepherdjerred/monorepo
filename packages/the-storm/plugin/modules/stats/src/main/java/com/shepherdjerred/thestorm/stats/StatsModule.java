@@ -131,7 +131,8 @@ public final class StatsModule implements StormModule {
     var service =
         new StatsService(
             new StatsService.Dependencies(config, store, transport, exportGate(context)),
-            new StatsService.Clocks(context.time(), () -> randomUuid(context), context.logger()));
+            new StatsService.Clocks(
+                context.time(), () -> ModuleUuids.random(context), context.logger()));
 
     context.services().provide(StatsService.class, service);
     context
@@ -309,7 +310,7 @@ public final class StatsModule implements StormModule {
                 context.database(),
                 stateReader,
                 context.time(),
-                () -> randomUuid(context),
+                () -> ModuleUuids.random(context),
                 context.logger()));
     server.getPluginManager().registerEvents(kickEvidence, context.plugin());
     server.getPluginManager().registerEvents(kickExemptions, context.plugin());
@@ -344,7 +345,12 @@ public final class StatsModule implements StormModule {
     var scheduler = context.scheduler();
     var snapshotPeriod = Duration.ofSeconds(config.snapshotIntervalSeconds());
     var samplerTask = scheduler.repeatOnMainThread(snapshotPeriod, snapshotPeriod, sampler::sample);
-    var exports = new StatsExports(context, service, () -> randomUuid(context), ports.analytics());
+    var exports =
+        new StatsExports(
+            context,
+            service,
+            () -> ModuleUuids.random(context),
+            new StatsExports.Reads(ports.analytics(), vanillaReader));
     exports.sample();
     var healthTask =
         scheduler.repeatOnMainThread(
@@ -552,16 +558,6 @@ public final class StatsModule implements StormModule {
                     .warn(
                         "Flag provider unavailable for {}; retaining default true",
                         ManagedGameplay.STATS_EXPORT));
-  }
-
-  private static UUID randomUuid(ModuleContext context) {
-    var rng = context.random();
-    long msb = (rng.nextLong() & ~0xf000L) | 0x4000L;
-    long lsb = (rng.nextLong() & 0x3fffffffffffffffL) | 0x8000000000000000L;
-    if ((msb >>> 32) == 0L) {
-      msb |= 0x0000000100000000L;
-    }
-    return new UUID(msb, lsb);
   }
 
   private record Bootstrap(

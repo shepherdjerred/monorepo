@@ -4,8 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
+import com.shepherdjerred.thestorm.stats.app.VanillaPlayerData;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -20,6 +24,8 @@ final class VanillaPlayerDataReaderTest {
   private static final UUID ALICE = UUID.fromString("11111111-1111-4111-8111-111111111111");
   private static final UUID CORRUPT = UUID.fromString("22222222-2222-4222-8222-222222222222");
   private static final UUID OVERSIZED = UUID.fromString("33333333-3333-4333-8333-333333333333");
+
+  private static final Instant SAVED = Instant.parse("2026-12-31T12:00:00Z");
 
   @TempDir Path tempDir;
 
@@ -190,5 +196,73 @@ final class VanillaPlayerDataReaderTest {
     var oversizedData = reader.readPlayer(OVERSIZED).get();
     assertThat(oversizedData.vanillaStats()).isNull();
     assertThat(oversizedData.resources()).isNull();
+  }
+
+  @Test
+  void miningLeavesOutZerosAndGroupsUnlistedBlocks() throws Exception {
+    var file =
+        write(
+            ALICE,
+            mined("\"minecraft:stone\": 40, \"minecraft:dirt\": 0, \"minecraft:bookshelf\": 2"));
+    Files.setLastModifiedTime(file, FileTime.from(SAVED));
+
+    assertThat(reader().readMining().get())
+        .containsExactly(
+            new VanillaPlayerData.SavedMining(ALICE, SAVED, Map.of("stone", 40L, "other", 2L)));
+  }
+
+  @Test
+  void miningReadsNothingWithoutStatisticsAndSkipsAFileItCannotParse() throws Exception {
+    var reader = reader();
+    assertThat(reader.readMining().get()).isEmpty();
+
+    write(CORRUPT, "{ half a fi");
+    assertThat(reader.readMining().get()).isEmpty();
+  }
+
+  @Test
+  void miningSkipsOnlyAFileThatVanishedAfterItWasListed() throws Exception {
+    var file = write(ALICE, mined("\"minecraft:stone\": 40"));
+    Files.setLastModifiedTime(file, FileTime.from(SAVED));
+    // A link to nothing is listed but can't be opened, like a file removed in between.
+    Files.createSymbolicLink(
+        file.resolveSibling(CORRUPT + ".json"), tempDir.resolve("removed.json"));
+
+    assertThat(reader().readMining().get())
+        .containsExactly(new VanillaPlayerData.SavedMining(ALICE, SAVED, Map.of("stone", 40L)));
+  }
+
+  @Test
+  void anUnchangedStatisticsFileIsNotParsedAgain() throws Exception {
+    var file = write(ALICE, mined("\"minecraft:stone\": 40"));
+    Files.setLastModifiedTime(file, FileTime.from(SAVED));
+    var reader = reader();
+    var first = reader.readMining().get();
+
+    // Same size and time: only reading it again would show the new count.
+    Files.writeString(file, mined("\"minecraft:stone\": 99"));
+    Files.setLastModifiedTime(file, FileTime.from(SAVED));
+    assertThat(reader.readMining().get()).isEqualTo(first);
+
+    Files.setLastModifiedTime(file, FileTime.from(SAVED.plusSeconds(60)));
+    assertThat(reader.readMining().get())
+        .containsExactly(
+            new VanillaPlayerData.SavedMining(ALICE, SAVED.plusSeconds(60), Map.of("stone", 99L)));
+
+    Files.delete(file);
+    assertThat(reader.readMining().get()).isEmpty();
+  }
+
+  private VanillaPlayerDataReader reader() {
+    return new VanillaPlayerDataReader(tempDir, new DirectComputePool(), LOG);
+  }
+
+  private Path write(UUID player, String json) throws IOException {
+    var directory = Files.createDirectories(tempDir.resolve(Path.of("players", "stats")));
+    return Files.writeString(directory.resolve(player + ".json"), json);
+  }
+
+  private static String mined(String counts) {
+    return "{\"stats\": {\"minecraft:mined\": {" + counts + "}}}";
   }
 }

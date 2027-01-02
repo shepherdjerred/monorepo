@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.jspecify.annotations.Nullable;
@@ -99,7 +100,11 @@ public final class ShopsModule implements StormModule {
                 new com.shepherdjerred.thestorm.shops.adapter.db.JooqTradeNoticeStore(
                     context.database())));
     context.services().provide(ServerShops.class, installed.serverShops());
-    context.services().provide(ShopStatsRead.class, new JooqShopStatsRead(context.database()));
+    context
+        .services()
+        .provide(
+            ShopStatsRead.class,
+            new JooqShopStatsRead(context.database(), () -> closedShops(context, registry)));
     com.shepherdjerred.thestorm.shops.adapter.paper.HistoricalShopOperations.install(
         context,
         config,
@@ -161,6 +166,17 @@ public final class ShopsModule implements StormModule {
                   }
                 },
                 context.scheduler().mainThread());
+  }
+
+  /** Closures live only in the registry, which only the main thread may read. */
+  private static CompletableFuture<Set<Long>> closedShops(
+      ModuleContext context, ShopRegistry registry) {
+    return CompletableFuture.supplyAsync(
+        () -> {
+          if (!registry.isReady()) throw new IllegalStateException("Shops are loading");
+          return Set.copyOf(registry.closed().keySet());
+        },
+        context.scheduler().mainThread());
   }
 
   private static void closeInterrupted(

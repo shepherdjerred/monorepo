@@ -18,8 +18,10 @@ import com.shepherdjerred.thestorm.shops.domain.trade.TradeRecord;
 import com.shepherdjerred.thestorm.shops.domain.trade.TradeSite;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -42,6 +44,7 @@ final class JooqShopStatsReadTest {
   @TempDir Path directory;
 
   private StormDatabase database;
+  private final Set<Long> closed = new HashSet<>();
   private JooqShopStore store;
   private JooqShopStatsRead stats;
 
@@ -50,7 +53,7 @@ final class JooqShopStatsReadTest {
     database = StormDatabase.open(directory.resolve("shops-stats.db"));
     database.migrate("shops", JooqShopStatsReadTest.class.getClassLoader());
     store = new JooqShopStore(database);
-    stats = new JooqShopStatsRead(database);
+    stats = new JooqShopStatsRead(database, () -> CompletableFuture.completedFuture(closed));
   }
 
   @AfterEach

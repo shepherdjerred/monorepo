@@ -16,9 +16,12 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
@@ -38,9 +41,49 @@ public final class JooqShopStatsRead implements ShopStatsRead {
   private static final String SELL = "sell";
 
   private final StormDatabase database;
+  private final Supplier<CompletableFuture<Set<Long>>> closedShops;
 
-  public JooqShopStatsRead(StormDatabase database) {
+  /**
+   * @param closedShops the ids of shops that are closed to trade, which storage does not record
+   */
+  public JooqShopStatsRead(
+      StormDatabase database, Supplier<CompletableFuture<Set<Long>>> closedShops) {
     this.database = database;
+    this.closedShops = closedShops;
+  }
+
+  @Override
+  public CompletableFuture<List<Listing>> listings() {
+    return closedShops
+        .get()
+        .thenCompose(closed ->
+            database.read(dsl ->
+                readListings(dsl).stream()
+                    .filter(listing -> !closed.contains(listing.shopId()))
+                    .toList()));
+  }
+
+  private static List<Listing> readListings(DSLContext dsl) {
+    return dsl.selectFrom(SHOPS_SHOP)
+        .where(
+            SHOPS_SHOP.ITEM_MATERIAL.isNotNull(),
+            SHOPS_SHOP.ID.notIn(
+                select(SHOPS_HISTORICAL_IMPORT.SHOP_ID).from(SHOPS_HISTORICAL_IMPORT)))
+        .orderBy(SHOPS_SHOP.ID)
+        .fetch(row -> {
+          var ownerId = row.getOwnerId();
+          return new Listing(
+              row.getId().longValue(),
+              new ListingOwner(
+                  OwnerKind.valueOf(row.getOwnerKind().toUpperCase(Locale.ROOT)),
+                  ownerId == null ? null : UUID.fromString(ownerId),
+                  row.getOwnerName()),
+              new ListingItem(
+                  requireColumn(row.getItemMaterial()),
+                  requireColumn(row.getItemSpecial()) != 0,
+                  row.getQuantity()),
+              new ListingPrices(row.getBuyPrice(), row.getSellPrice()));
+        });
   }
 
   @Override

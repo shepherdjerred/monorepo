@@ -5,18 +5,27 @@ import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.app.VanillaPlayerData;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementClassifier;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementNamespace;
+import com.shepherdjerred.thestorm.stats.domain.MinedBlocks;
 import com.shepherdjerred.thestorm.stats.domain.ResourceGroups;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Material;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -64,6 +73,13 @@ public final class VanillaPlayerDataReader implements VanillaPlayerData {
           "minecraft:warden",
           "minecraft:elder_guardian");
 
+  /** Mining already read, so an unchanged file is not parsed again. */
+  private final Map<UUID, ReadMining> readMining = new ConcurrentHashMap<>();
+
+  private record FileVersion(FileTime modified, long size) {}
+
+  private record ReadMining(FileVersion version, SavedMining mining) {}
+
   private final Path worldDir;
   private final ComputePool compute;
   private final Logger logger;
@@ -82,6 +98,70 @@ public final class VanillaPlayerDataReader implements VanillaPlayerData {
   @Override
   public CompletableFuture<SavedPlayerData> readPlayer(UUID playerUuid) {
     return compute.submit(() -> readPlayerSync(playerUuid));
+  }
+
+  @Override
+  public CompletableFuture<List<SavedMining>> readMining() {
+    return compute.submit(this::readMiningSync);
+  }
+
+  private List<SavedMining> readMiningSync() {
+    var statsDir = resolveSubdir("stats");
+    if (statsDir == null) {
+      return List.of();
+    }
+    var players = scanStatsUuids();
+    readMining.keySet().retainAll(players);
+    var mining = new ArrayList<SavedMining>();
+    for (var player : players) {
+      var saved = readMining(statsDir.resolve(player + ".json"), player);
+      if (saved != null) {
+        mining.add(saved);
+      }
+    }
+    return mining;
+  }
+
+  private @Nullable SavedMining readMining(Path file, UUID player) {
+    var version = version(file);
+    if (version == null) {
+      return null;
+    }
+    var last = readMining.get(player);
+    if (last != null && last.version().equals(version)) {
+      return last.mining();
+    }
+    // A file the server is still writing fails to parse; the next read gets it.
+    var root = readBoundedJson(file, "vanilla stats");
+    if (root == null) {
+      return null;
+    }
+    var mined = new TreeMap<String, Long>();
+    for (var entry : root.path("stats").path("minecraft:mined").properties()) {
+      long count = entry.getValue().asLong();
+      if (count > 0L) {
+        mined.put(entry.getKey().replaceFirst("^" + MINECRAFT_PREFIX, ""), count);
+      }
+    }
+    var mining =
+        new SavedMining(
+            player,
+            version.modified().toInstant().truncatedTo(ChronoUnit.MILLIS),
+            MinedBlocks.grouped(mined));
+    readMining.put(player, new ReadMining(version, mining));
+    return mining;
+  }
+
+  /** {@code null} for a file removed since the directory was listed, as a player reset does. */
+  private static @Nullable FileVersion version(Path file) {
+    try {
+      var attributes = Files.readAttributes(file, BasicFileAttributes.class);
+      return new FileVersion(attributes.lastModifiedTime(), attributes.size());
+    } catch (NoSuchFileException gone) {
+      return null;
+    } catch (IOException e) {
+      throw new UncheckedIOException("Could not read vanilla stats file " + file, e);
+    }
   }
 
   private Set<UUID> scanStatsUuids() {
