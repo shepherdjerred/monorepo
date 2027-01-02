@@ -1347,7 +1347,7 @@
     "packages/temporal/src/activities/maintenance/ci-maintenance-client.ts": 424,
     "packages/temporal/src/activities/maintenance/ci-workspace-golden.ts": 490,
     "packages/temporal/src/activities/maintenance/deps-summary/deps-summary-release-notes.ts": 402,
-    "packages/temporal/src/activities/maintenance/deps-summary/deps-summary-remediation.ts": 470,
+    "packages/temporal/src/activities/maintenance/deps-summary/deps-summary-remediation.ts": 455,
     "packages/temporal/src/activities/maintenance/link-rot/link-rot-remediation.ts": 460,
     "packages/temporal/src/activities/maintenance/workflow-failure/workflow-failure-watch-stability.ts": 493,
     "packages/temporal/src/activities/maintenance/workflow-failure/workflow-failure-watch.ts": 483,

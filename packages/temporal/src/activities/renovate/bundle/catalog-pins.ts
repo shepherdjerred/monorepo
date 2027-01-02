@@ -1,9 +1,11 @@
 import type { RenovateTarget } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod/v4";
+import { ArchiveDigestSchema } from "#activities/remediation/version-catalog-schema.ts";
 
 const CatalogEntrySchema = z.looseObject({
   name: z.string().min(1),
   value: z.string().min(1),
+  digest: ArchiveDigestSchema.optional(),
   artifactType: z.enum(["image", "helm-chart", "package", "source"]),
   management: z.discriminatedUnion("managed", [
     z.looseObject({ managed: z.literal(false) }),
@@ -74,7 +76,8 @@ export function expectedVersionCatalog(
     return undefined;
   for (const target of targets) {
     const entry = entries.get(target.packageName);
-    if (entry === undefined) return undefined;
+    // Version-only edits would keep the previous chart archive checksum.
+    if (entry === undefined || entry.digest !== undefined) return undefined;
     const next = replacementValue(entry, target);
     if (next === undefined) return undefined;
     entry.value = next;

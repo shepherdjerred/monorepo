@@ -20,10 +20,13 @@ export const ReleaseNotesOverrideSchema = z.strictObject({
 });
 export type ReleaseNotesOverride = z.infer<typeof ReleaseNotesOverrideSchema>;
 
+export const ArchiveDigestSchema = z.string().regex(/^sha256:[a-f0-9]{64}$/u);
+
 export const StrictCatalogEntrySchema = z
   .strictObject({
     name: z.string().min(1),
     value: z.string().min(1),
+    digest: ArchiveDigestSchema.optional(),
     category: z.enum(["upstream", "internal-image"]),
     artifactType: z.enum(["image", "helm-chart", "package", "source"]),
     management: z.discriminatedUnion("managed", [

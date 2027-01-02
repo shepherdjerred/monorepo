@@ -104,6 +104,23 @@ describe("verifyCatalogReleaseNoteDiff", () => {
   });
 
   test("rejects modifying non-override fields or non-missing entries or adding/removing entries", async () => {
+    const changedDigest = MutableCatalogSchema.parse(JSON.parse(BASE_CATALOG));
+    changedDigest.entries[1] = {
+      ...changedDigest.entries[1],
+      digest: `sha256:${"a".repeat(64)}`,
+    };
+    const digestResult = await verifyCatalogReleaseNoteDiff({
+      beforeCatalogText: BASE_CATALOG,
+      afterCatalogText: JSON.stringify(changedDigest),
+      changes: CHANGES,
+      missing: MISSING,
+      verifyHttp200: () => Promise.resolve(true),
+    });
+    expect(digestResult).toMatchObject({
+      valid: false,
+      reason: "Non-override field modified on catalog entry 'other/pkg'.",
+    });
+
     const mutatedVersion = MutableCatalogSchema.parse(JSON.parse(BASE_CATALOG));
     mutatedVersion.entries[0] = {
       ...mutatedVersion.entries[0],

@@ -174,6 +174,22 @@ describe("exact catalog pins", () => {
       value: "1.5.0",
     };
     expect(
+      expectedVersionCatalog(
+        JSON.stringify(catalog([{ ...chart, digest: oldDigest }])),
+        [
+          dockerTarget({
+            datasource: "helm",
+            packageName: chart.name,
+            lookupName: chart.name,
+            currentValue: chart.value,
+            targetValue: "1.5.1",
+            currentDigest: null,
+            digest: null,
+          }),
+        ],
+      ),
+    ).toBeUndefined();
+    expect(
       expectedVersionCatalog(JSON.stringify(catalog([chart])), [
         dockerTarget({
           datasource: "helm",
