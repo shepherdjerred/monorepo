@@ -1194,8 +1194,8 @@
     "packages/the-storm:non-ts": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 435046,
-        "modules": 4246,
+        "sourceLines": 478105,
+        "modules": 4672,
         "transitivePairs": 0,
         "edgesPerModule": 0,
         "exports": 0,
@@ -1203,7 +1203,7 @@
         "versionedIds": 0,
         "workspaceDeps": 0
       },
-      "reason": "1. Requirement: extend system-budgets sourceLines and modules ceilings to non-TS source files (.rs, .go, .swift, .cs, .java, .php, .py) so native packages are governed alongside TS workspaces. 2. Existing module: check-system-budgets previously measured only TypeScript/JavaScript module graphs and skipped or under-counted non-TS code; this records the existing codebase as its initial baseline without raising any TS row. 3. Deleted in exchange: nothing deleted because this establishes initial governance over pre-existing non-TS source files."
+      "reason": "1. Requirement: bring the planner of the isles-v1 Skylands into the repository, so that the stored plan of the world can be made again and checked. Until now it existed only as a prototype outside the repository. 2. Size: main has 4,622 of these files after earlier Storm features used most of the 424 allowed above the first baseline. The planner adds 69 in the stack of #8481 to #8486, 50 of them up to #8483. It reuses the Skylands module's terrain, piece and plan code, and lives in its own planner source set, which the plugin does not ship. Files stay small because of the PMD limits on class and method size. 3. Deleted in exchange: nothing, because the planner replaces no code in the repository."
     },
     "packages/toolkit": {
       "mode": "frozen",
