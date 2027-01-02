@@ -11,15 +11,13 @@
  *   bun run check-js-lint
  */
 
-import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { z } from "zod";
 
 import { type FileCheckResult, REPO_ROOT } from "../lib/file-content-check.ts";
 import { trackedExistingFiles } from "../../lib/tracked-files.ts";
 import { extensionOf } from "../../tools/quality-ratchet-files.ts";
-
-const localRequire = createRequire(import.meta.url);
 
 export const JS_EXTENSIONS: ReadonlySet<string> = new Set(["js", "mjs", "cjs"]);
 
@@ -46,7 +44,7 @@ const OxlintJsonOutputSchema = z.object({
 
 /** Resolve the pinned `oxlint` CLI entry point from `@shepherdjerred/root-scripts`. */
 export function resolveOxlintBin(): string {
-  const pkgPath = localRequire.resolve("oxlint/package.json");
+  const pkgPath = fileURLToPath(import.meta.resolve("oxlint/package.json"));
   return path.join(path.dirname(pkgPath), "bin", "oxlint");
 }
 
