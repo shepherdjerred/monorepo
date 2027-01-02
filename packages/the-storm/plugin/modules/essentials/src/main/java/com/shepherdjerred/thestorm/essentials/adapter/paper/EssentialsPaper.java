@@ -268,6 +268,7 @@ public final class EssentialsPaper {
               staff.register(commands);
             });
 
+    var newcomers = new NewcomerStart(server, context.logger(), config.newcomerSpawn());
     var afkListener = new AfkListener(runtime, app.afk(), playerCommands);
     List<Listener> listeners =
         List.of(
@@ -281,6 +282,7 @@ public final class EssentialsPaper {
                 app.stores().homes(),
                 beds,
                 new BedListener.Policy(config.homeLimit(), homes, generated)),
+            newcomers,
             new StrandedPlayers(server, destinations, app.savedRespawns()),
             new ReturnListener(
                 context,
@@ -294,8 +296,7 @@ public final class EssentialsPaper {
                 runtime,
                 app.players(),
                 new SessionListener.Presence(app.afk(), tpa, flow, safe),
-                new SessionListener.Arrival(
-                    config.newcomerSpawn(), kits, placements, legacyWelcome(context))),
+                new SessionListener.Arrival(newcomers, kits, placements, legacyWelcome(context))),
             afkListener);
     listeners.forEach(
         listener -> server.getPluginManager().registerEvents(listener, context.plugin()));

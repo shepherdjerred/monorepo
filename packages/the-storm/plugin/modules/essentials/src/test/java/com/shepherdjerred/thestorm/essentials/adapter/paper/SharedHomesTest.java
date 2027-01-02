@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.essentials.testing.FakeWallets;
 import com.shepherdjerred.thestorm.essentials.testing.MovingPlayer;
 import com.shepherdjerred.thestorm.essentials.testing.PaperHarness;
 import java.nio.file.Path;
+import org.bukkit.Location;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,8 +45,6 @@ final class SharedHomesTest {
     wallets.deposit(new AccountId.Player(alice.getUniqueId()), 100);
     var known = new JooqPlayerStore(harness.database);
     harness.until(() -> known.all().join().size() == 2);
-    // A first join ends with a trip to the newcomer spawn; tests start once both have made it.
-    harness.until(() -> atNewcomerSpawn(alice) && atNewcomerSpawn(bob));
     homes.set(alice.getUniqueId(), new Home(new PlaceName("farm"), FARM), 5).join();
     messages(alice);
     messages(bob);
@@ -54,6 +53,9 @@ final class SharedHomesTest {
   private PlayerMock join(String name) {
     var player = new MovingPlayer(harness.server, name);
     harness.server.addPlayer(player);
+    // PaperHarness's newcomer spawn, where the server starts a new player; MockBukkit has no login
+    // that could.
+    player.teleport(new Location(harness.server.getWorld("world"), 0.5, 5, 0.5));
     return player;
   }
 
@@ -68,12 +70,6 @@ final class SharedHomesTest {
 
   private long balance(PlayerMock player) {
     return wallets.balanceOf(new AccountId.Player(player.getUniqueId()));
-  }
-
-  /** PaperHarness puts the newcomer spawn at 0.5, 5, 0.5. */
-  private static boolean atNewcomerSpawn(PlayerMock player) {
-    var at = player.getLocation();
-    return at.getX() == 0.5 && at.getY() == 5 && at.getZ() == 0.5;
   }
 
   private static void assertAtFarm(PlayerMock player) {
@@ -114,7 +110,7 @@ final class SharedHomesTest {
   void aHomeCalledShareStillWorksAsAnOwnHome() {
     homes.set(alice.getUniqueId(), new Home(new PlaceName("share"), FARM), 5).join();
     // Away from spawn, so the trip home is paid (leaving spawn itself is free).
-    alice.teleport(new org.bukkit.Location(alice.getWorld(), 500, 64, 500));
+    alice.teleport(new Location(alice.getWorld(), 500, 64, 500));
 
     alice.performCommand("home share");
 
@@ -198,7 +194,7 @@ final class SharedHomesTest {
     homes.share(alice.getUniqueId(), new PlaceName("farm"), true).join();
     alice.disconnect();
     // Away from spawn, so the visit is paid (leaving spawn itself is free).
-    bob.teleport(new org.bukkit.Location(bob.getWorld(), 500, 64, 500));
+    bob.teleport(new Location(bob.getWorld(), 500, 64, 500));
     messages(bob);
 
     bob.performCommand("home Alice farm");
