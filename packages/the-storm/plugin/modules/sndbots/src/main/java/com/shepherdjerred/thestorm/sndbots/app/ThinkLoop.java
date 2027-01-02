@@ -866,13 +866,10 @@ public final class ThinkLoop {
 
     private Observation observe(Cycle cycle, Mind mind) {
       var random = randomFor(cycle.current(), mind.profile.id(), cycle.tick());
+      var senses = cycle.current().doctrine().senses(mind.perception);
+      var self = cycle.snapshot().require(mind.profile.id());
       return new Observation(
-          mind,
-          mind.perception.perceive(
-              mind.perceptionState,
-              cycle.snapshot().require(mind.profile.id()),
-              cycle.snapshot(),
-              random));
+          mind, senses.perceive(mind.perceptionState, self, cycle.snapshot(), random));
     }
 
     private void commitObservation(Cycle cycle, Observation observation) {

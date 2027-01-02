@@ -4,6 +4,7 @@ import static java.util.Comparator.comparingDouble;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
@@ -29,8 +30,9 @@ import java.util.random.RandomGenerator;
  * with an error that grows with range. That places the attacker in memory and starts a {@link
  * Grudge}; where it goes afterwards the bot learns only by seeing or hearing it. Hostile killstreak
  * creatures are seen by the same sight rules; a creature's blow starts a grudge against the
- * creature, never its owner. A bot with wallhacks knows every revealed enemy within its awareness
- * radius exactly, through walls and behind it, and sees (so fights) those a real line reaches.
+ * creature, never its owner. Where the ground changes, sight goes by what stands now and not by
+ * regions. A bot with wallhacks knows every revealed enemy within its awareness radius exactly,
+ * through walls and behind it, and sees (so fights) those a real line reaches.
  */
 public final class Perception {
 
@@ -96,6 +98,11 @@ public final class Perception {
 
   public SenseContext context() {
     return context;
+  }
+
+  /** The same senses over the ground as it is {@code now}, where that changes. */
+  public Perception over(BlockView now) {
+    return new Perception(context.over(now));
   }
 
   /** What {@code self} perceives of {@code snapshot}, carrying {@code state} forward. */
@@ -248,6 +255,8 @@ public final class Perception {
   }
 
   private boolean regionsMightSee(CombatantView self, CombatantView other) {
+    // Any wall the table was worked out from may be gone.
+    if (!context.asBaked()) return true;
     var water = context.graph().water();
     // A submerged position may be far above or below its compressed portal's sampled region.
     if (water.contains(BlockPos.of(self.pos())) || water.contains(BlockPos.of(other.pos()))) {

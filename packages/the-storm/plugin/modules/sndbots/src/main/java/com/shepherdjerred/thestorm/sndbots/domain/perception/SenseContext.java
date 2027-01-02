@@ -1,16 +1,18 @@
 package com.shepherdjerred.thestorm.sndbots.domain.perception;
 
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.Levers;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.map.CellGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.map.Regions;
+import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import java.util.Set;
 
 /**
  * What perception needs that does not change during a match.
  *
- * @param grid the map's sight layer
+ * @param grid what blocks sight: the map as it was baked, or the ground as it is now
  * @param graph the nav graph, to place combatants in regions
  * @param regions the region visibility table used to skip hopeless ray casts
  * @param levers the bot's levers; awareness radius matters here
@@ -28,6 +30,16 @@ public record SenseContext(
   public SenseContext {
     clouds = java.util.List.copyOf(clouds);
     revealed = Set.copyOf(revealed);
+  }
+
+  /** The same, but seeing over the ground as it is {@code now}. */
+  SenseContext over(BlockView now) {
+    return new SenseContext(now, graph, regions, levers, clouds, revealed);
+  }
+
+  /** Whether what was worked out from the baked map still says who can see whom. */
+  boolean asBaked() {
+    return grid instanceof VoxelGrid;
   }
 
   public SenseContext(CellGrid grid, NavGraph graph, Regions regions, Levers levers) {

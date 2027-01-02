@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
 import com.shepherdjerred.thestorm.sndbots.domain.map.Cube;
 import com.shepherdjerred.thestorm.sndbots.sim.SimBattle;
+import com.shepherdjerred.thestorm.war.domain.Gear;
 import com.shepherdjerred.thestorm.war.domain.Side;
 import java.util.List;
 import java.util.Optional;
@@ -48,6 +49,13 @@ final class LivingGroundTest {
         List.of(new Order(new Order.Ground(FAR, watch), 1, false, Optional.empty())));
   }
 
+  /** Has {@code side} hold the ground it is on and look towards {@code watch}. */
+  private void hold(Side side, Spot watch) {
+    battle.orders(
+        side.key(),
+        List.of(new Order(new Order.Ground(new Cell(0, 1), watch), 1, false, Optional.empty())));
+  }
+
   @Test
   @Tag("simulation")
   void aBotWalksToWhereItIsSent() {
@@ -66,6 +74,23 @@ final class LivingGroundTest {
     land.crater(BlockPos.of(at()), 3);
     run(15);
     assertThat(at().y()).isLessThan(Town.GROUND - 1);
+  }
+
+  @Test
+  @Tag("simulation")
+  void enemiesInTheSameCraterFight() {
+    var enemy = battle.enlist(new BattleBots.Recruit(Side.DEFENDERS.key(), false, 0.5)).id();
+    var depth = Town.GROUND - 4;
+    land.fill(new BlockPos(1, depth, 20), new BlockPos(9, Town.GROUND - 1, 28), Stuff.AIR);
+    var west = new Spot(2.5, depth, 24.5);
+    var east = new Spot(8.5, depth, 24.5);
+    battle.spawn(bot, west);
+    battle.spawn(enemy, east);
+    for (var id : List.of(bot, enemy)) battle.arm(id, Armory.arms(Gear.IRON), 0);
+    hold(Side.ATTACKERS, east);
+    hold(Side.DEFENDERS, west);
+    run(450);
+    assertThat(battle.alive(bot) && battle.alive(enemy)).as("both alive").isFalse();
   }
 
   @Test
