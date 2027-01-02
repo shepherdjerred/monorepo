@@ -111,7 +111,7 @@ final class BattleRuntime implements BattleBots.Battle {
                 governor,
                 TraceSink.none(),
                 System::nanoTime));
-    dealer = new FrontDealer(survey.ground().posts());
+    dealer = new FrontDealer(survey.ground().posts(), bot -> bot(bot).profile().orElseThrow().id());
     stimuli = new StimulusCollector(new BattleSoundLog(context.time()), context.time());
     var ids = new IdMap();
     beasts = new BattleBeasts(context.plugin().getServer());

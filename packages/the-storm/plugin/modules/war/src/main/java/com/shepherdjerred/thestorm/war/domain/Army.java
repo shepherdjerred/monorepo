@@ -37,6 +37,11 @@ public final class Army {
     return size - fallen;
   }
 
+  /** Automatons that have yet to be sent in. */
+  public int waiting() {
+    return size - sent;
+  }
+
   public boolean canSend() {
     return sent < size && live() < liveCap;
   }

@@ -25,8 +25,9 @@ record Scorecard(Outcome outcome, Losses losses, Tally bots, Pace pace) {
    * @param ending why it was over
    * @param seconds how long it was fought
    * @param captured how many times attackers took a chunk
+   * @param teamwork how well the squads kept together
    */
-  record Outcome(War.Ending ending, double seconds, int captured) {}
+  record Outcome(War.Ending ending, double seconds, int captured, Teamwork teamwork) {}
 
   record Losses(int attackers, int defenders, Toil toil) {}
 
@@ -55,6 +56,7 @@ record Scorecard(Outcome outcome, Losses losses, Tally bots, Pace pace) {
     scores.put("Dug", losses.toil().dug());
     scores.put("Built", losses.toil().built());
     scores.put("Needlessly", losses.toil().needless());
+    scores.putAll(outcome.teamwork().scores());
     return scores;
   }
 

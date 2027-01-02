@@ -36,6 +36,48 @@ final class RoleAssignmentTest {
     }
   }
 
+  @Test
+  void aSlotMeantForOneBotGoesToItHoweverFarAwayItIs() {
+    var nav = MapBaker.bake("assignment", new SyntheticMap(true), SyntheticMap.sites());
+    var far = nav.graph().feet(nav.graph().nodeCount() - 1);
+    var near = nav.graph().feet(0);
+    var bots = List.of(Fixtures.combatant(1, RED, near), Fixtures.combatant(2, RED, far));
+    var members = new HashMap<CombatantId, SlotFit.Member>();
+    var slots = new ArrayList<Slot>();
+    for (var bot : bots) {
+      members.put(
+          bot.id(),
+          new SlotFit.Member(Archetype.TACTICIAN, Set.of(), Map.of(Role.DEFEND, 1.0), Kit.TROOPER));
+      var at = bot.pos().equals(near) ? far : near;
+      var key = Slot.ownKey(bot.id(), "post");
+      slots.add(new Slot(key, SlotKind.ANCHOR, Role.DEFEND, at, at, -1, -1, Optional.empty(), 0));
+    }
+    var snapshot =
+        new WorldSnapshot(
+            1,
+            MatchPhase.LIVE,
+            bots,
+            List.of(),
+            PoisonView.NONE,
+            nav.mapId(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of());
+    var situation = new TeamBrain.TeamSituation(nav, snapshot, bots, members);
+    SlotDealer dealer = (board, now, alive) -> slots;
+    var prepared =
+        TeamBrain.prepare(Blackboard.open(RED, Strategy.RUSH), situation, Optional.of(dealer));
+    var rows = new ArrayList<float[]>();
+    for (var row = 0; row < prepared.distanceRows(); row++) {
+      rows.add(prepared.distances(row, nav.graph().workspace()));
+    }
+    var assigned = prepared.finish(rows, new SplittableRandom(1)).plan().assignment();
+    assertThat(assigned)
+        .allSatisfy((bot, key) -> assertThat(key).isEqualTo(Slot.ownKey(bot, "post")));
+  }
+
   private static void compareAssignment(NavArtifact nav, SplittableRandom random, int sample) {
     var graph = nav.graph();
     var bots = new ArrayList<CombatantView>();

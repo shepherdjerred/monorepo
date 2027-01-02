@@ -8,9 +8,11 @@ import com.shepherdjerred.thestorm.war.domain.Muster;
 import com.shepherdjerred.thestorm.war.domain.Side;
 import com.shepherdjerred.thestorm.war.domain.Tile;
 import com.shepherdjerred.thestorm.war.domain.WarConfig;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.bukkit.Location;
 import org.bukkit.block.BlockFace;
 
@@ -58,8 +60,14 @@ final class Battlefield {
 
   /** Where the next of {@code side} joins the war. */
   Location muster(Conquest conquest, Side side, Map<Tile, Headcount> standing) {
+    return muster(conquest, side, standing, Optional.empty());
+  }
+
+  /** Where the next of {@code side} joins the war to walk to {@code rally}, if it is anywhere. */
+  Location muster(
+      Conquest conquest, Side side, Map<Tile, Headcount> standing, Optional<Tile> rally) {
     var depth = setup.config().rules().joining().depth(side);
-    var way = new Muster.Way(depth, this::walk);
+    var way = new Muster.Way(depth, this::walk, rally);
     var spots = Muster.ground(conquest, side, standing, way).map(posts::get);
     if (spots.isEmpty()) return base(side);
     var choices = spots.orElseThrow().stream().filter(this::stands).toList();
@@ -96,6 +104,14 @@ final class Battlefield {
           var base = setup.config().demo().bases().of(side.other());
           return new Spot(base.x(), base.y(), base.z());
         });
+  }
+
+  /** Where in {@code tile} to wait before going into {@code target}: the post nearest to it. */
+  Spot edge(Tile tile, Tile target) {
+    var middle = location(posts(target).getFirst()).toVector();
+    return posts(tile).stream()
+        .min(Comparator.comparingDouble(spot -> location(spot).toVector().distanceSquared(middle)))
+        .orElseThrow();
   }
 
   Location location(WarConfig.Block block) {

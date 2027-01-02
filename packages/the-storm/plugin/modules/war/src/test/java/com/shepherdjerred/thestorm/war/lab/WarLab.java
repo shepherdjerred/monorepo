@@ -11,10 +11,10 @@ import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.sim.SimBattle;
 import com.shepherdjerred.thestorm.war.domain.Army;
 import com.shepherdjerred.thestorm.war.domain.Conquest;
-import com.shepherdjerred.thestorm.war.domain.Deployment;
 import com.shepherdjerred.thestorm.war.domain.Gear;
 import com.shepherdjerred.thestorm.war.domain.Headcount;
 import com.shepherdjerred.thestorm.war.domain.Muster;
+import com.shepherdjerred.thestorm.war.domain.Scene;
 import com.shepherdjerred.thestorm.war.domain.Side;
 import com.shepherdjerred.thestorm.war.domain.Tile;
 import com.shepherdjerred.thestorm.war.domain.Toll;
@@ -28,18 +28,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 
 /**
- * A whole war without a server. The rules are the plugin's own ({@link War}, {@link Muster}, {@link
- * Deployment}); this moves them on in the order {@code DemoWar} does, four times a second.
+ * A whole war without a server. The rules are the plugin's own ({@link War}, {@link Muster} and
+ * those of {@link Headquarters}); this moves them on in the order {@code DemoWar} does, four times
+ * a second.
  */
 final class WarLab {
 
-  private static final double STEP_SECONDS = 0.25;
+  static final double STEP_SECONDS = 0.25;
+
   private static final int TICKS_PER_STEP = 5;
-  private static final int STEPS_PER_ORDERS = 8;
   private static final double BODY_REST_SECONDS = 3;
 
   /**
@@ -64,6 +66,21 @@ final class WarLab {
     WarConfig.Rules rules() {
       return config.rules();
     }
+
+    /** How far it is to walk between two chunks. */
+    double walk(Tile from, Tile to) {
+      var start = new Cell(from.x(), from.z());
+      var end = new Cell(to.x(), to.z());
+      var posts = survey.posts();
+      return posts.containsKey(start) && posts.containsKey(end)
+          ? survey.walk(start, end)
+          : Double.POSITIVE_INFINITY;
+    }
+
+    /** Where somebody can stand in {@code tile}. */
+    List<Spot> posts(Tile tile) {
+      return survey.posts().getOrDefault(new Cell(tile.x(), tile.z()), List.of());
+    }
   }
 
   /**
@@ -71,9 +88,23 @@ final class WarLab {
    *
    * @param course the course
    * @param gear what its automatons wear
-   * @param seconds when to stop at the latest, if that is before the rules would
+   * @param terms what is different from a war on a server
    */
-  record Fight(Course course, Gear gear, double seconds) {}
+  record Fight(Course course, Gear gear, Terms terms) {
+
+    Fight(Course course, Gear gear, double seconds) {
+      this(course, gear, new Terms(seconds, true, Set.of()));
+    }
+  }
+
+  /**
+   * What may be changed about a fight to find something out.
+   *
+   * @param seconds when to stop at the latest, if that is before the rules would
+   * @param craters whether blasts dig holes, or only hurt
+   * @param lone the sides whose automatons fight without squads, as they did before there were any
+   */
+  record Terms(double seconds, boolean craters, Set<Side> lone) {}
 
   /** A finished battle. */
   record Result(long seed, Scorecard card, long hash, Replay replay) {}
@@ -102,7 +133,7 @@ final class WarLab {
   private final Map<Side, List<Vec3>> goals = new EnumMap<>(Side.class);
   private final Map<Tile, List<Spot>> posts = new HashMap<>();
   private final War war;
-  private final Map<Side, Deployment> deployments = new EnumMap<>(Side.class);
+  private final Headquarters headquarters;
   private final Map<UUID, Body> bodies = new LinkedHashMap<>();
   private final SplittableRandom random;
   private final Sappers sappers;
@@ -127,7 +158,7 @@ final class WarLab {
         .forEach((cell, spots) -> posts.put(new Tile(cell.x(), cell.z()), spots));
     war = war();
     replay = new Replay(fight.course(), seed, land, war.conquest());
-    for (var side : Side.values()) deployments.put(side, new Deployment(side, this::walk));
+    headquarters = new Headquarters(ground, war, fight.terms().lone());
     for (var n = 0; n < Army.liveCap(fight.course().size()); n++) {
       enlist(Side.ATTACKERS, n);
       if (fight.course().defended()) enlist(Side.DEFENDERS, n);
@@ -150,13 +181,7 @@ final class WarLab {
         new Conquest(tiles, edge, rules.capture().seconds(), rules.capture().winShare()),
         new Army(size, cap),
         new Army(fight.course().defended() ? size : 0, cap),
-        Math.min(rules.length().seconds(size), fight.seconds()));
-  }
-
-  private double walk(Tile from, Tile to) {
-    return posts.containsKey(from) && posts.containsKey(to)
-        ? ground.survey().walk(new Cell(from.x(), from.z()), new Cell(to.x(), to.z()))
-        : Double.POSITIVE_INFINITY;
+        Math.min(rules.length().seconds(size), fight.terms().seconds()));
   }
 
   private void enlist(Side side, int number) {
@@ -165,6 +190,7 @@ final class WarLab {
         battle.enlist(
             new BattleBots.Recruit(side.key(), archer, ground.rules().automatons().skill()));
     bodies.put(soldier.id(), new Body(soldier.id(), side, archer));
+    headquarters.enlist(soldier.id(), side, archer);
     replay.cast(soldier.id(), side, archer);
   }
 
@@ -185,7 +211,8 @@ final class WarLab {
     var tally = battle.tally();
     var card =
         new Scorecard(
-            new Scorecard.Outcome(ending.orElseThrow(), step * STEP_SECONDS, captured),
+            new Scorecard.Outcome(
+                ending.orElseThrow(), step * STEP_SECONDS, captured, headquarters.teamwork()),
             new Scorecard.Losses(
                 lost(Side.ATTACKERS), lost(Side.DEFENDERS), works.toil(alive * STEP_SECONDS)),
             tally,
@@ -238,8 +265,10 @@ final class WarLab {
     reinforce(standing);
     if (fight.course().shelling().due(step * STEP_SECONDS, STEP_SECONDS)) shell();
     sap();
-    if (step % STEPS_PER_ORDERS == 1) {
-      for (var side : Side.values()) order(side, standing);
+    for (var side : Side.values()) {
+      if (war.army(side).live() == 0) continue;
+      var scene = new Scene(war, standing, living(side), List.of());
+      headquarters.orders(side, scene, step).ifPresent(next -> order(side, next));
     }
     return Optional.empty();
   }
@@ -270,11 +299,23 @@ final class WarLab {
     return standing;
   }
 
+  /** Where the living of {@code side} are, those who have only just joined too. */
+  private Map<UUID, Tile> living(Side side) {
+    var living = new LinkedHashMap<UUID, Tile>();
+    for (var seen : battle.sightings()) {
+      var body = body(seen.id());
+      if (!body.fighting || body.side != side) continue;
+      var feet = BlockPos.of(seen.stance().pos());
+      living.put(body.id, Tile.at(feet.x(), feet.z()));
+    }
+    return living;
+  }
+
   private void reinforce(Map<Tile, Headcount> standing) {
     for (var body : bodies.values()) {
       var army = war.army(body.side);
       if (body.fighting || body.rest > 0 || !army.canSend()) continue;
-      var at = muster(body.side, standing);
+      var at = muster(body, standing);
       var number = army.send();
       battle.spawn(body.id, at);
       var gear = fight.gear().of(number);
@@ -286,11 +327,14 @@ final class WarLab {
     }
   }
 
-  /** Where the next of {@code side} joins: a post behind its front, or its base. */
-  private Spot muster(Side side, Map<Tile, Headcount> standing) {
-    var depth = ground.rules().joining().depth(side);
+  /** Where {@code body} joins: a post behind its side's front, or its base. */
+  private Spot muster(Body body, Map<Tile, Headcount> standing) {
+    var side = body.side;
+    var way =
+        new Muster.Way(
+            ground.rules().joining().depth(side), ground::walk, headquarters.rally(side, body.id));
     var choices =
-        Muster.ground(war.conquest(), side, standing, new Muster.Way(depth, this::walk))
+        Muster.ground(war.conquest(), side, standing, way)
             .map(tile -> posts(tile).stream().filter(this::stands).toList())
             .filter(spots -> !spots.isEmpty())
             .orElseGet(() -> base(side));
@@ -343,24 +387,12 @@ final class WarLab {
   private void blast(Vec3 at, double power, Optional<UUID> carrier) {
     battle.blast(at, power, carrier);
     replay.blast(now(), at, Toll.reach(power));
+    if (!fight.terms().craters()) return;
     replay.changed(now(), land.crater(BlockPos.of(at), power * Course.Shelling.HOLE_PER_POWER));
   }
 
-  private void order(Side side, Map<Tile, Headcount> standing) {
-    var live = war.army(side).live();
-    if (live == 0) return;
-    var orders =
-        Optional.ofNullable(deployments.get(side))
-            .orElseThrow()
-            .plan(war.conquest(), standing, live, List.of())
-            .stream()
-            .map(post -> order(side, post))
-            .toList();
+  private void order(Side side, List<Order> orders) {
     battle.orders(side.key(), orders);
-    sent(side, orders);
-  }
-
-  private void sent(Side side, List<Order> orders) {
     goals.put(
         side,
         orders.stream()
@@ -378,22 +410,5 @@ final class WarLab {
             .findFirst()
             .orElseThrow();
     return new Groundwork.Errand(seen.stance().pos(), goals.getOrDefault(body(id).side, List.of()));
-  }
-
-  private Order order(Side side, Deployment.Post post) {
-    return new Order(
-        new Order.Ground(new Cell(post.tile().x(), post.tile().z()), watch(side, post.tile())),
-        post.bots(),
-        post.assault(),
-        Optional.empty());
-  }
-
-  /** What to look out for from {@code tile}: the nearest enemy ground, or their base. */
-  private Spot watch(Side side, Tile tile) {
-    return tile.neighbours().stream()
-        .filter(next -> war.conquest().holds(side.other(), next))
-        .map(next -> posts(next).getFirst())
-        .findFirst()
-        .orElseGet(() -> spot(side.other()));
   }
 }

@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
@@ -46,11 +46,12 @@ final class Soldiers {
   }
 
   /** Makes body {@code number} of {@code side}'s. */
-  void enlist(Side side, int number) {
+  BattleBots.Soldier enlist(Side side, int number) {
     var rules = setup.automatons();
     var archer = rules.archer(number);
     var soldier = battle.enlist(new BattleBots.Recruit(side.key(), archer, rules.skill()));
     bodies.put(soldier.id(), new Body(soldier, side));
+    return soldier;
   }
 
   boolean has(UUID fighter) {
@@ -67,6 +68,16 @@ final class Soldiers {
         .filter(body -> body.fighting && body.side == side)
         .flatMap(body -> entity(body).stream())
         .toList();
+  }
+
+  /** Where the living of {@code side} are. */
+  Map<UUID, Tile> tiles(Side side) {
+    var tiles = new LinkedHashMap<UUID, Tile>();
+    for (var body : of(side)) {
+      var at = requireNonNull(body.getLocation());
+      tiles.put(body.getUniqueId(), Tile.at(at.getBlockX(), at.getBlockZ()));
+    }
+    return tiles;
   }
 
   private Optional<Player> entity(Body body) {
@@ -89,12 +100,12 @@ final class Soldiers {
     }
   }
 
-  /** Sends in the next of each pool whose body is free, where {@code muster} says. */
-  void reinforce(War war, Function<Side, Location> muster) {
+  /** Sends in the next of each pool whose body is free, where {@code muster} says that one goes. */
+  void reinforce(War war, BiFunction<Side, UUID, Location> muster) {
     for (var body : bodies.values()) {
       var army = war.army(body.side);
       if (body.fighting || body.rest > 0 || !army.canSend()) continue;
-      var at = muster.apply(body.side);
+      var at = muster.apply(body.side, body.soldier.id());
       var number = army.send();
       battle.spawn(body.soldier.id(), new Spot(at.getX(), at.getY(), at.getZ()));
       var entity = setup.context().plugin().getServer().getEntity(body.soldier.id());

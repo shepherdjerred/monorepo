@@ -37,6 +37,17 @@ public record Slot(
    */
   public static final String SUPPORT = "support-";
 
+  /**
+   * The prefix of the key of a slot meant for one bot: {@code own-<bot>-<position>} goes to the bot
+   * {@code <bot>} and nobody else.
+   */
+  public static final String OWN = "own-";
+
+  /** The key of the slot at {@code position} that only {@code bot} may hold. */
+  public static String ownKey(CombatantId bot, String position) {
+    return OWN + bot.value() + "-" + position;
+  }
+
   /** The key of the {@code n}th support slot accompanying {@code human}. */
   public static String supportKey(CombatantId human, int n) {
     return SUPPORT + human.value() + "-" + n;
@@ -65,10 +76,20 @@ public record Slot(
    * them instead of with the planter.
    */
   public Optional<CombatantId> buddy() {
-    if (!key.startsWith(SUPPORT)) return Optional.empty();
-    var named = key.substring(SUPPORT.length());
+    return named(SUPPORT);
+  }
+
+  /** The bot this slot is meant for; empty when whoever suits it best may hold it. */
+  public Optional<CombatantId> owner() {
+    return named(OWN);
+  }
+
+  /** The combatant named after {@code prefix} in the key, if it starts with that. */
+  private Optional<CombatantId> named(String prefix) {
+    if (!key.startsWith(prefix)) return Optional.empty();
+    var named = key.substring(prefix.length());
     var end = named.indexOf('-');
-    if (end <= 0) throw new IllegalStateException("a support slot's key names its human: " + key);
+    if (end <= 0) throw new IllegalStateException("the slot's key names nobody: " + key);
     return Optional.of(new CombatantId(Integer.parseInt(named.substring(0, end))));
   }
 

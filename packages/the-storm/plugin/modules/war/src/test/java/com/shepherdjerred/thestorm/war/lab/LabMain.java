@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.war.lab;
 
 import com.shepherdjerred.thestorm.war.domain.Gear;
+import com.shepherdjerred.thestorm.war.domain.Side;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,6 +47,8 @@ public final class LabMain {
             "every",
             "radius",
             "town",
+            "lone",
+            "craters",
             "seconds");
 
     static Asked of(String[] words) {
@@ -71,8 +74,28 @@ public final class LabMain {
       return Optional.ofNullable(options.get(name)).map(Double::parseDouble).orElse(otherwise);
     }
 
+    boolean yes(String name, boolean otherwise) {
+      return switch (options.getOrDefault(name, otherwise ? "yes" : "no")) {
+        case "yes" -> true;
+        case "no" -> false;
+        default -> throw new IllegalArgumentException(name + " is yes or no");
+      };
+    }
+
     Optional<Path> path(String name) {
       return Optional.ofNullable(options.get(name)).map(Path::of);
+    }
+
+    /** Who fights without squads: {@code attackers}, {@code defenders} or {@code both}. */
+    Set<Side> lone() {
+      var who = options.getOrDefault("lone", "nobody");
+      return switch (who) {
+        case "nobody" -> Set.of();
+        case "attackers" -> Set.of(Side.ATTACKERS);
+        case "defenders" -> Set.of(Side.DEFENDERS);
+        case "both" -> Set.of(Side.values());
+        default -> throw new IllegalArgumentException("no side called " + who);
+      };
     }
 
     WarLab.Fight fight() {
@@ -86,7 +109,8 @@ public final class LabMain {
           named.sized(number("size", named.size())).shelled(shells),
           Gear.named(gear)
               .orElseThrow(() -> new IllegalArgumentException("no gear called " + gear)),
-          decimal("seconds", Double.POSITIVE_INFINITY));
+          new WarLab.Terms(
+              decimal("seconds", Double.POSITIVE_INFINITY), yes("craters", true), lone()));
     }
   }
 
@@ -118,6 +142,13 @@ public final class LabMain {
       for (var battle : running) {
         var fought = battle.get();
         cards.put(fought.seed(), fought.card());
+        var outcome = fought.card().outcome();
+        out.printf(
+            Locale.ROOT,
+            "Seed %d: %s after %.0f s%n",
+            fought.seed(),
+            outcome.ending(),
+            outcome.seconds());
       }
     }
     out.print(table(cards));
