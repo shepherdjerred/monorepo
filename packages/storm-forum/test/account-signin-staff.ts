@@ -235,7 +235,7 @@ export const staffCases: Cases = {
     }
     const exact = "https://account.example.com";
     assert.equal(await fixtureWithOrigin(exact, "origin"), exact);
-    assert.equal(await fixtureWithOrigin(exact, "origin", "4011770"), null);
+    assert.equal(await fixtureWithOrigin(exact, "origin", "4011970"), null);
   },
 
   "13. A staff member cannot link a Storm account later": async () => {

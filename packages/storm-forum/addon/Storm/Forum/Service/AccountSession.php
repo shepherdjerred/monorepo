@@ -33,6 +33,7 @@ final class AccountSession
     private const SIGN_IN_SECONDS = 60;
 
     private static bool $storm = false;
+    private static bool $endingOthers = false;
 
     /** Nothing from before a Storm sign-in may count towards the session it starts. */
     public static function beginStormSignIn(): void
@@ -220,12 +221,23 @@ final class AccountSession
         $stays = \XF::app()->request()->getCookie('user') !== false;
         $profile = $user->Profile ?? throw new \RuntimeException('The member has no profile');
         $profile->password_date = max(time(), $profile->password_date + 1);
-        $profile->save();
+        self::$endingOthers = true;
+        try {
+            $profile->save();
+        } finally {
+            self::$endingOthers = false;
+        }
         \XF::db()->query('DELETE FROM xf_user_remember WHERE user_id = ?', $user->user_id);
         $login->logoutVisitor();
         \XF::session()->changeUser($user);
         self::passwordAccepted($user->user_id);
         $login->completeLogin($user, $stays);
+    }
+
+    /** Whether the member's password date is moving without a new password. */
+    public static function isEndingOthers(): bool
+    {
+        return self::$endingOthers;
     }
 
     private static function applies(): bool

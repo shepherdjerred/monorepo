@@ -25,6 +25,7 @@ import {
   startMail,
   takeMail,
 } from "./account-signin-fixture.ts";
+import { endedCases } from "./account-signin-ended.ts";
 import { linkCases } from "./account-signin-links.ts";
 import { passkeyCases } from "./account-signin-passkeys.ts";
 import { safetyCases } from "./account-signin-safety.ts";
@@ -217,6 +218,7 @@ const all = {
   ...linkCases,
   ...passkeyCases,
   ...safetyCases,
+  ...endedCases,
 };
 const members = [
   "Member TwoStep Banned Admin Moderator Badge HiddenMod Plain",
@@ -224,6 +226,7 @@ const members = [
   "PromptStorm PromptTyped PromptMixed Passwordless Hashed",
   "Reported Silent Refused Unlinked Named Merged Deleted Linked Owner Changer Kept",
   "Keyed KeyedTwoStep Keyless Bare SwitchStorm SwitchTyped Ended",
+  "EndBan EndPassword EndReset EndAdmin EndLogin EndOthers EndState EndDelete EndMerge EndKept EndSlow EndOff",
 ].join(" ");
 await startMail();
 const ids = z

@@ -14,6 +14,10 @@ namespace Storm\Forum\Entity {
 
     class XFCP_UserAuth extends \XF\Entity\UserAuth {}
 
+    class XFCP_UserBan extends \XF\Entity\UserBan {}
+
+    class XFCP_UserProfile extends \XF\Entity\UserProfile {}
+
     class XFCP_UserConnectedAccount extends \XF\Entity\UserConnectedAccount {}
 }
 

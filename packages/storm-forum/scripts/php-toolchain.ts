@@ -231,6 +231,14 @@ async function php(
   return { exitCode, stdout };
 }
 
+/** Runs one of the package's own PHP scripts, which needs no Composer tool. */
+export async function runPhpScript(
+  args: readonly string[],
+  env: Readonly<Record<string, string>> = {},
+): Promise<PhpResult> {
+  return php(await pinnedTool("frankenphp"), args, env);
+}
+
 /**
  * Composer downloads packages through api.github.com, whose anonymous quota CI
  * exhausts, so CI lends it the download-only identity mise uses.
