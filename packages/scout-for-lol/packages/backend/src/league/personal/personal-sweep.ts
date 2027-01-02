@@ -8,8 +8,10 @@ const HOUR_MS = 60 * 60_000;
 const UNLISTED_GRACE_MS = HOUR_MS;
 /** How long a page's request, and the timeline file made for it, are kept. */
 const REQUEST_KEEP_MS = 24 * HOUR_MS;
+/** Deletes that fail in a row before the sweep takes the bucket to be down. */
+const FAILURES_IN_A_ROW = 5;
 
-export type PersonalSweepInput = {
+type PersonalSweepInput = {
   prisma: ExtendedPrismaClient;
   objects: Pick<PersonalObjectStore, "delete">;
   now: Date;
@@ -18,7 +20,7 @@ export type PersonalSweepInput = {
   abortSignal?: AbortSignal | undefined;
 };
 
-export type PersonalSweepResult = {
+type PersonalSweepResult = {
   /** Games no list holds any more, and saves that never finished. */
   gamesDropped: number;
   requestsExpired: number;
@@ -64,6 +66,9 @@ export async function sweepPersonalGames(
 const DroppedSchema = z.array(z.object({ count: z.number() })).length(1);
 
 /**
+ * A game listed from the main store doesn't need the file, so only 'personal'
+ * lines count.
+ *
  * A save locks the file's row before it adds the game to a list, and so does
  * this. So either the save is first, and the second look finds its line, or
  * the row goes first, and the save finds no row and starts again later.
@@ -78,6 +83,7 @@ async function dropUnlistedGames(input: PersonalSweepInput): Promise<number> {
           AND NOT EXISTS (
             SELECT 1 FROM "PersonalMatch" AS listed
             WHERE listed."riotMatchId" = object."riotMatchId"
+              AND listed."store" = 'personal'
           )
         ORDER BY object."saveStartedAt"
         LIMIT ${input.limit}
@@ -92,6 +98,7 @@ async function dropUnlistedGames(input: PersonalSweepInput): Promise<number> {
             AND NOT EXISTS (
               SELECT 1 FROM "PersonalMatch" AS listed
               WHERE listed."riotMatchId" = object."riotMatchId"
+                AND listed."store" = 'personal'
             )
           RETURNING object."objectKey"
         ), queued AS (
@@ -105,7 +112,11 @@ async function dropUnlistedGames(input: PersonalSweepInput): Promise<number> {
   });
 }
 
-/** A name a row still holds is never deleted; the daily check reports it. */
+/**
+ * A name a row still holds is never deleted; the daily check reports it. A file
+ * that can't be deleted keeps its name, goes to the end of the list so it never
+ * stands in front of the others, and fails the sweep once the rest are done.
+ */
 async function deleteQueuedFiles(input: PersonalSweepInput): Promise<number> {
   const before = new Date(input.now.getTime() - PERSONAL_SAVE_LEASE_MS);
   const queued = z.array(z.object({ objectKey: z.string() })).parse(
@@ -115,15 +126,35 @@ async function deleteQueuedFiles(input: PersonalSweepInput): Promise<number> {
         SELECT 1 FROM "PersonalMatchObject" AS object
         WHERE object."objectKey" = queued."objectKey"
       )
-      ORDER BY queued."createdAt"
+      ORDER BY queued."createdAt", queued."objectKey"
       LIMIT ${input.limit}`,
   );
+  const failures: unknown[] = [];
+  let inARow = 0;
   for (const { objectKey } of queued) {
     input.abortSignal?.throwIfAborted();
-    await input.objects.delete(objectKey);
+    try {
+      await input.objects.delete(objectKey, input.abortSignal);
+    } catch (error) {
+      failures.push(error);
+      await input.prisma.personalObjectDeletion.updateMany({
+        where: { objectKey },
+        data: { createdAt: input.now },
+      });
+      inARow += 1;
+      if (inARow === FAILURES_IN_A_ROW) break;
+      continue;
+    }
+    inARow = 0;
     await input.prisma.personalObjectDeletion.deleteMany({
       where: { objectKey },
     });
+  }
+  if (failures.length > 0) {
+    throw new AggregateError(
+      failures,
+      `${failures.length.toString()} of ${queued.length.toString()} saved files couldn't be deleted`,
+    );
   }
   return queued.length;
 }

@@ -11,7 +11,7 @@ import {
   personalTestMatch,
   personalTestName,
   personalTestPlayer,
-} from "#src/testing/personal/personal-match.ts";
+} from "#src/testing/personal/personal-fixtures.ts";
 import {
   cleanPersonalMatch,
   decodePersonalMatch,

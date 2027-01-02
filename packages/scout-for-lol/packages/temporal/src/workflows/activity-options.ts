@@ -19,6 +19,7 @@ import {
   type ScoutStage,
 } from "#src/contracts.ts";
 import { scoutReportTaskQueue, scoutTaskQueues } from "#src/identifiers.ts";
+import { scoutPersonalStoreTaskQueue } from "#src/personal-store-contracts.ts";
 
 const NON_RETRYABLE_FAILURES = [
   "InvalidSavedQuery",
@@ -186,6 +187,29 @@ export function lakeActivities(stage: ScoutStage) {
   return proxyActivities<ScoutTemporalActivities>({
     taskQueue: scoutTaskQueues(stage).lake,
     ...LAKE_ACTIVITY_OPTIONS,
+  });
+}
+
+/**
+ * Each job starts where the last one stopped, and the next scheduled run is
+ * the real retry, so this tries twice and then lets go of the queue's one
+ * place. An hour covers a full rebuild that waits for main builds.
+ */
+export const PERSONAL_STORE_ACTIVITY_OPTIONS = {
+  startToCloseTimeout: "1 hour",
+  scheduleToCloseTimeout: "3 hours",
+  heartbeatTimeout: "30 seconds",
+  retry: {
+    maximumAttempts: 2,
+    initialInterval: "1 minute",
+    nonRetryableErrorTypes: [...NON_RETRYABLE_FAILURES],
+  },
+} satisfies QueueActivityOptions;
+
+export function personalStoreActivities(stage: ScoutStage) {
+  return proxyActivities<Pick<ScoutTemporalActivities, "runPersonalStoreJob">>({
+    taskQueue: scoutPersonalStoreTaskQueue(stage),
+    ...PERSONAL_STORE_ACTIVITY_OPTIONS,
   });
 }
 

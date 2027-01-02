@@ -1,11 +1,11 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { RiotMatchIdSchema } from "@scout-for-lol/data";
 import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
-import { MemoryPersonalObjects } from "#src/testing/personal/memory-personal-objects.ts";
 import {
+  MemoryPersonalObjects,
   personalTestMatch,
   personalTestPlayer,
-} from "#src/testing/personal/personal-match.ts";
+} from "#src/testing/personal/personal-fixtures.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 import { checkPersonalStore } from "./personal-check.ts";
@@ -82,6 +82,7 @@ async function check(minutes = 0) {
 const NO_PROBLEMS = {
   trackingWithoutOwner: 0,
   filesWithoutName: 0,
+  gamesWithoutFile: 0,
   neededFilesQueued: 0,
   timelinesKeptTooLong: 0,
 };
@@ -180,12 +181,64 @@ describe("the sweep", () => {
     await unlink(ANA);
     await sweep(120);
     objects.beforeDelete = () => Promise.reject(new Error("bucket down"));
-    await expect(sweep(123)).rejects.toThrow("bucket down");
+    await expect(sweep(123)).rejects.toThrow("1 of 1 saved files");
     expect(await check()).toEqual(NO_PROBLEMS);
 
     objects.beforeDelete = undefined;
-    expect(await sweep(123)).toMatchObject({ filesDeleted: 1 });
+    expect(await sweep(126)).toMatchObject({ filesDeleted: 1 });
     expect(objects.files.size).toBe(0);
+  });
+
+  test("goes on past a file it can't delete, and then fails", async () => {
+    for (const number of [1, 2, 3]) await save(ANA, number);
+    await unlink(ANA);
+    await sweep(120);
+    const [stuck] = objects.files.keys();
+    objects.beforeDelete = (key) =>
+      key === stuck ? Promise.reject(new Error("denied")) : Promise.resolve();
+    await expect(sweep(123)).rejects.toThrow("1 of 3 saved files");
+    expect([...objects.files.keys()]).toEqual([stuck]);
+    expect(await check()).toEqual(NO_PROBLEMS);
+  });
+
+  test("files it can't delete never stand in front of newer ones", async () => {
+    for (const number of [1, 2, 3]) await save(ANA, number);
+    await unlink(ANA);
+    await sweep(120);
+    const stuck = new Set([...objects.files.keys()].toSorted().slice(0, 2));
+    objects.beforeDelete = (key) =>
+      stuck.has(key) ? Promise.reject(new Error("denied")) : Promise.resolve();
+    await expect(sweep(123, 2)).rejects.toThrow("2 of 2 saved files");
+    expect(await sweep(124, 2)).toMatchObject({ filesDeleted: 1 });
+    expect(new Set(objects.files.keys())).toEqual(stuck);
+  });
+
+  test("stops after a few failures in a row, so a dead bucket doesn't keep it", async () => {
+    for (const number of [1, 2, 3, 4, 5, 6, 7]) await save(ANA, number);
+    await unlink(ANA);
+    await sweep(120);
+    let tries = 0;
+    objects.beforeDelete = () => {
+      tries += 1;
+      return Promise.reject(new Error("bucket down"));
+    };
+    await expect(sweep(123)).rejects.toThrow("5 of 7 saved files");
+    expect(tries).toBe(5);
+  });
+
+  test("drops an unfinished file of a game now listed from the main store", async () => {
+    objects.duringPut = () => Promise.reject(new Error("stopped"));
+    await expect(save(ANA)).rejects.toThrow("stopped");
+    await prisma.personalMatch.create({
+      data: {
+        puuid: ANA.puuid,
+        riotMatchId: game(1),
+        gameEndAt: SAVED_AT,
+        store: "main",
+      },
+    });
+    expect(await sweep(61)).toMatchObject({ gamesDropped: 1 });
+    expect(await prisma.personalMatch.count()).toBe(1);
   });
 
   test("says when there is more to do", async () => {
@@ -264,6 +317,12 @@ describe("the daily check", () => {
       filesWithoutName: 1,
       timelinesKeptTooLong: 1,
     });
+  });
+
+  test("finds a saved game whose file is gone", async () => {
+    await save(ANA);
+    objects.files.clear();
+    expect(await check()).toEqual({ ...NO_PROBLEMS, gamesWithoutFile: 1 });
   });
 
   test("finds tracking whose link has no owner", async () => {

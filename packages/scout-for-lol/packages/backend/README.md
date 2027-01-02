@@ -14,6 +14,13 @@ Scheduled report Activities use a dedicated `scout-{stage}-reports` queue and
 worker slot, independent of serialized ingestion reconciliation. The legacy
 background queue retains report registration for open Workflow histories.
 
+The store of people's own saved games has its own `scout-{stage}-personal-store`
+queue with one place, in the process that serves `lake`. Both stores are built
+under one lock that works inside a process, and the personal build gives way to
+the main one. No Schedule starts its jobs yet (`report-lake/personal/`). Its
+worker is optional: if it can't start or stops, that is reported and the other
+workers keep running. The release canary doesn't check this queue.
+
 Report-lake Activities pass Temporal cancellation into S3 reads, row writers,
 and DuckDB compaction. The rebuild also keeps its 75-minute deadline. Row
 buffers yield to the event loop so heartbeat and cancellation timers can run

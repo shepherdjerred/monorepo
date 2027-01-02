@@ -52,3 +52,14 @@ export async function scoutPrebuiltWorkflowOptions(
     sinks: sinks ?? NOOP_WORKFLOW_EXPORTER_SINK,
   };
 }
+
+export function workflowsPath(): string {
+  return new URL(import.meta.resolve("@scout-for-lol/temporal/workflows"))
+    .pathname;
+}
+
+export function workflowUiInterceptorPath(): string {
+  return new URL(
+    import.meta.resolve("@scout-for-lol/temporal/workflow-ui-interceptor"),
+  ).pathname;
+}

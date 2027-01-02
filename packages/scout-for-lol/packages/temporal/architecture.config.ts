@@ -37,6 +37,7 @@ export const layers = [
   "match-receipts",
   "notification-suppression-result",
   "pipeline-contracts",
+  "personal-store-contracts",
   "rank-refresh-contracts",
   "signals",
   "silent-postmatch-backfill",
@@ -52,6 +53,7 @@ const contractModules = [
   "notification-suppression-result",
   "activity-contracts",
   "workflow-contracts",
+  "personal-store-contracts",
   "rank-refresh-contracts",
   "explore-history",
   "match-receipts",
@@ -86,6 +88,13 @@ export default defineArchitecture({
         "bundle, needed or not, so import the module itself.",
       from: "workflows",
       to: ["index"],
+    },
+    {
+      name: "personal-store-contracts-is-contracts-only",
+      comment:
+        "The personal store's Workflow, Activity and Schedules share these schemas, so they may depend on the contracts only.",
+      from: "personal-store-contracts",
+      to: everythingExcept("personal-store-contracts", "contracts"),
     },
     {
       name: "rank-refresh-contracts-is-contracts-only",

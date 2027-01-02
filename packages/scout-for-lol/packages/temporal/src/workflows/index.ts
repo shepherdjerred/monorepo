@@ -90,6 +90,12 @@ import {
   scoutCrawlFrontierPruneWorkflow as crawlFrontierPrune,
   scoutParticipantCrawlWorkflow as participantCrawl,
 } from "./crawl.ts";
+import {
+  ScoutPersonalStoreInputSchema,
+  type ScoutPersonalStoreInput,
+} from "#src/personal-store-contracts.ts";
+import { personalStoreActivities } from "./activity-options.ts";
+import { setWorkflowPhase } from "#src/workflow-ui-interceptor.ts";
 import { scoutRankRefreshWorkflow as rankRefresh } from "./rank-refresh/rank-refresh.ts";
 import type {
   ScoutRankRefreshInput,
@@ -155,6 +161,19 @@ export async function scoutReportLakeWorkflow(
   input: ScoutReportLakeInput,
 ): Promise<ScoutWorkflowStatus> {
   return await reportLake(input);
+}
+
+/**
+ * One job on the store of people's own saved games. The Activity decides what
+ * there is to do, so a run with nothing new ends at once.
+ */
+export async function scoutPersonalStoreWorkflow(
+  rawInput: ScoutPersonalStoreInput,
+): Promise<ScoutWorkflowStatus> {
+  const input = ScoutPersonalStoreInputSchema.parse(rawInput);
+  setWorkflowPhase(`**Phase:** personal store ${input.kind}`);
+  await personalStoreActivities(input.stage).runPersonalStoreJob(input);
+  return "completed";
 }
 
 export async function scoutReportRunWorkflow(

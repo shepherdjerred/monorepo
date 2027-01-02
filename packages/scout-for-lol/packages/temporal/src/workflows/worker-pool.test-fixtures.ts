@@ -2,7 +2,13 @@ import { afterEach, beforeEach } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { scoutTaskQueues } from "#src/identifiers.ts";
+import {
+  SCOUT_PERSONAL_STORE_STOP,
+  scoutPersonalStoreTaskQueue,
+} from "#src/personal-store-contracts.ts";
 import { workflowBundleFor } from "#src/workflows/testing/test-bundle.ts";
+
+const SCHEDULED = { trigger: "schedule" };
 
 /**
  * The workers one test started, and the shutdown they all need.
@@ -51,7 +57,13 @@ export type ScoutScheduledWorkflowHarness = {
     activities: Record<string, (input: unknown) => unknown>,
   ) => Promise<void>;
   /** Run a Schedule-started Workflow type to completion, as the Schedule starts it. */
-  run: (workflowType: string, workflowId: string) => Promise<unknown>;
+  run: (
+    workflowType: string,
+    workflowId: string,
+    input?: object,
+  ) => Promise<unknown>;
+  /** Stop the workers and wait until they have stopped. */
+  stop: () => Promise<void>;
 };
 
 /**
@@ -60,7 +72,7 @@ export type ScoutScheduledWorkflowHarness = {
  * `{ stage, trigger: "schedule" }`. Call it at the top of a test file.
  */
 export function useScoutScheduledWorkflowHarness(
-  queue: "background" | "crawl",
+  queue: "background" | "crawl" | "personal-store",
 ): ScoutScheduledWorkflowHarness {
   const queues = scoutTaskQueues("dev");
   const workers = createScoutWorkerPool();
@@ -77,6 +89,7 @@ export function useScoutScheduledWorkflowHarness(
     await current().teardown();
   });
   return {
+    stop: workers.drain,
     start: async (activities) => {
       await workers.start(
         await Worker.create({
@@ -90,16 +103,20 @@ export function useScoutScheduledWorkflowHarness(
       await workers.start(
         await Worker.create({
           connection: current().nativeConnection,
-          taskQueue: queues[queue],
+          taskQueue:
+            queue === "personal-store"
+              ? scoutPersonalStoreTaskQueue("dev")
+              : queues[queue],
           activities,
+          ...(queue === "personal-store" ? SCOUT_PERSONAL_STORE_STOP : {}),
         }),
       );
     },
-    run: (workflowType, workflowId) =>
+    run: (workflowType, workflowId, input = SCHEDULED) =>
       current().client.workflow.execute(workflowType, {
         workflowId,
         taskQueue: queues.workflow,
-        args: [{ stage: "dev", trigger: "schedule" }],
+        args: [{ stage: "dev", ...input }],
       }),
   };
 }

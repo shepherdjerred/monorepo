@@ -8,6 +8,10 @@ import {
   type ScoutStage,
 } from "@scout-for-lol/temporal";
 import type { ScoutTemporalActivities } from "@scout-for-lol/temporal/activities";
+import {
+  SCOUT_PERSONAL_STORE_STOP,
+  scoutPersonalStoreTaskQueue,
+} from "@scout-for-lol/temporal/personal-store-contracts";
 import type {
   ScoutQueueCanaryProbeInput,
   ScoutQueueCanaryProbeResult,
@@ -33,6 +37,7 @@ export type ScoutActivityWorkerGroups = Readonly<
       { readonly probeQueue: ProbeQueue }
     > & {
       readonly background: Pick<ScoutTemporalActivities, "runReport">;
+      readonly lake: Pick<ScoutTemporalActivities, "runPersonalStoreJob">;
     }
 >;
 
@@ -44,6 +49,11 @@ export type ScoutActivityWorkerPlan = {
   readonly maxConcurrentActivityTaskExecutions: number;
   /** For a reserved probe worker, the work queue whose worker it attests. */
   readonly attestsTaskQueue?: string;
+  /**
+   * The process works without this worker (`workers/optional-workers.ts`), and
+   * waits for it this long at most when it stops.
+   */
+  readonly optional?: typeof SCOUT_PERSONAL_STORE_STOP;
 };
 
 /**
@@ -164,6 +174,18 @@ export function scoutActivityWorkerPlans(
       taskQueue: scoutReportTaskQueue(stage),
       activities: { runReport: activities.background.runReport },
       maxConcurrentActivityTaskExecutions: 1,
+    });
+  }
+  // The personal store is built under the main build's lock, which works
+  // inside one process, so the process that serves `lake` serves this too. Its
+  // own place lets it wait for a main build without standing in front of one.
+  if (queueClasses.has("lake")) {
+    plans.push({
+      queueClass: "lake",
+      taskQueue: scoutPersonalStoreTaskQueue(stage),
+      activities: { runPersonalStoreJob: activities.lake.runPersonalStoreJob },
+      maxConcurrentActivityTaskExecutions: 1,
+      optional: SCOUT_PERSONAL_STORE_STOP,
     });
   }
   return plans;

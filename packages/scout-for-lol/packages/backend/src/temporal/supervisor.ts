@@ -21,6 +21,7 @@ import {
   type ConnectedRuntime,
   type ScoutTemporalSupervisorOptions,
 } from "./connected-runtime.ts";
+import { runOptionalWorker } from "./workers/optional-workers.ts";
 
 const logger = createLogger("temporal-supervisor");
 
@@ -257,6 +258,7 @@ export class ScoutTemporalSupervisor {
     const runs = runtime.workers.map(async (worker) => {
       await worker.run();
     });
+    const optionalRuns = runtime.optionalWorkers.map(runOptionalWorker);
     try {
       await awaitWorkerExitOrShutdown(
         runs,
@@ -265,7 +267,7 @@ export class ScoutTemporalSupervisor {
       );
     } finally {
       this.#active = undefined;
-      await stopConnectedRuntime(runtime, runs);
+      await stopConnectedRuntime(runtime, [...runs, ...optionalRuns]);
     }
   }
 

@@ -77,6 +77,7 @@ import type {
   ScoutRecoveryTransitionResult,
   ScoutTournamentResultResult,
 } from "./activity-contracts.ts";
+import type { ScoutPersonalStoreInput } from "./personal-store-contracts.ts";
 import type {
   ScoutRankRefreshBatchInput,
   ScoutRankRefreshBatchResult,
@@ -116,6 +117,7 @@ export type ScoutTemporalActivities = {
     input: ScoutChampionMasteryRefreshInput,
   ) => Promise<void>;
   runReportLakeJob: (input: ScoutReportLakeInput) => Promise<void>;
+  runPersonalStoreJob: (input: ScoutPersonalStoreInput) => Promise<void>;
   drainReportScheduleOutbox: (
     input: ScoutReportScheduleReconcilerInput,
   ) => Promise<ReportScheduleDrainResult>;

@@ -30,12 +30,12 @@ import {
 } from "#src/report-lake/personal/personal-lake.ts";
 import { withDuckDBConnection } from "#src/reports/duckdb/instance.ts";
 import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
-import { MemoryPersonalObjects } from "#src/testing/personal/memory-personal-objects.ts";
 import {
+  MemoryPersonalObjects,
   personalTestMatch,
   personalTestName,
   personalTestPlayer,
-} from "#src/testing/personal/personal-match.ts";
+} from "#src/testing/personal/personal-fixtures.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 

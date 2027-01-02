@@ -3,11 +3,11 @@ import { RiotMatchIdSchema } from "@scout-for-lol/data";
 import { puuidHash } from "#src/league/crawl/crawl-config.ts";
 import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
 import {
+  MemoryPersonalObjects,
   personalTestMatch,
   personalTestName,
   personalTestPlayer,
-} from "#src/testing/personal/personal-match.ts";
-import { MemoryPersonalObjects } from "#src/testing/personal/memory-personal-objects.ts";
+} from "#src/testing/personal/personal-fixtures.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import {
   testAccountId,

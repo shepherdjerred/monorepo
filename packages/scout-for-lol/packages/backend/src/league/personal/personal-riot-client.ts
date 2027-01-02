@@ -32,7 +32,7 @@ const PERSONAL_REQUEST: RateLimitedRequestOptions = {
 
 const PERSONAL_REQUEST_CONCURRENCY = 8;
 
-export type PersonalRiotClientOptions = {
+type PersonalRiotClientOptions = {
   apiKey: string;
   /** The process's shared ledger (`league/api/riot-budget-ledger.ts`). */
   ledger: RiotBudgetLedger;
@@ -42,12 +42,12 @@ export type PersonalRiotClientOptions = {
 };
 
 /** Where an account plays; `unsupported` is a platform Scout has no region for. */
-export type PersonalAccountRegion =
+type PersonalAccountRegion =
   | { kind: "supported"; region: Region }
   | { kind: "unsupported"; platform: PlatformRoute };
 
 /** Each read rejects only with a `PersonalRiotError`. */
-export type PersonalRiotApi = {
+type PersonalRiotApi = {
   matchIds: (
     puuid: LeaguePuuid,
     regionalRoute: RegionalRoute,
