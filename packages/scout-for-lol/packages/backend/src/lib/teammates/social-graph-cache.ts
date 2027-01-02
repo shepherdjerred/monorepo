@@ -45,7 +45,6 @@ export type ScannedMatchRound = {
 export type ParticipantCache = {
   get: (matchId: RiotMatchId) => CachedMatchSummary | undefined;
   set: (summary: CachedMatchSummary) => void;
-  clear: () => void;
   size: () => number;
 };
 
@@ -88,9 +87,6 @@ export function createParticipantCache(opts?: {
         expiresAt: now() + ttlMs,
         value: summary,
       });
-    },
-    clear(): void {
-      entries.clear();
     },
     size(): number {
       return entries.size;

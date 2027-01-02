@@ -113,10 +113,6 @@ export type ExpandSocialGraphResult = z.infer<
 
 const sharedParticipantCache = createParticipantCache();
 
-export function clearSocialGraphParticipantCache(): void {
-  sharedParticipantCache.clear();
-}
-
 type MatchIdEntry = { readonly matchId: RiotMatchId; readonly region: Region };
 type NormalizedSeed = { puuid: LeaguePuuid; region: Region; alias: string };
 

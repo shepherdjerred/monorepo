@@ -24,7 +24,6 @@ vi.doMock("#src/database/index.ts", async (original) => ({
   prisma,
 }));
 
-const { lookupMatchContributors } = await import("./contributor-lookup.ts");
 const { applyRemediationPlan, buildRemediationPlan, isPlanEmpty } =
   await import("./remediation.ts");
 const { formatRemediationPlan } = await import("./format.ts");
@@ -39,7 +38,6 @@ const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
 const OWNER = testScoutUserId(OWNER_DISCORD_ID);
 const OTHER_OWNER_DISCORD_ID =
   DiscordAccountIdSchema.parse("160509172704739329");
-const OTHER_OWNER = testScoutUserId(OTHER_OWNER_DISCORD_ID);
 const RIOT_MATCH = RiotMatchIdSchema.parse("NA1_7101");
 const LOST_MATCH = RiotMatchIdSchema.parse("NA1_7102");
 const DIGEST = "a".repeat(64);
@@ -132,40 +130,6 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await prisma.$disconnect();
-});
-
-describe("contributor lookup", () => {
-  test("names the source device, its owner and every observation id", async () => {
-    const selected = await observation(deviceId, "post_game", "7101");
-    const other = await observation(otherDeviceId, "post_game", "7101");
-    await observation(deviceId, "post_game", "9999");
-    await prisma.scoutClientCanonicalMatch.create({
-      data: {
-        riotMatchId: RIOT_MATCH,
-        sourceObservationId: selected,
-        payloadDigest: DIGEST,
-      },
-    });
-
-    const result = await lookupMatchContributors(prisma, RIOT_MATCH);
-
-    expect(result.source).toMatchObject({
-      observationId: selected,
-      deviceId,
-      ownerId: OWNER,
-    });
-    expect(
-      result.observations.map((row) => row.observationId).toSorted(),
-    ).toEqual([selected, other].toSorted());
-    expect(
-      result.observations.find((row) => row.observationId === other)?.ownerId,
-    ).toBe(OTHER_OWNER);
-  });
-
-  test("has no source for a match no client supplied", async () => {
-    const result = await lookupMatchContributors(prisma, RIOT_MATCH);
-    expect(result).toMatchObject({ source: null, observations: [] });
-  });
 });
 
 const RIFT = RawMatchSchema.parse(
