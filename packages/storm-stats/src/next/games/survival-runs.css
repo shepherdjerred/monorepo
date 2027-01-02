@@ -1,0 +1,38 @@
+/* The list of survival runs only. */
+.gamesRuns {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.gamesRuns li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+
+.gamesRuns li + li {
+  border-top: 1px solid var(--storm-border-color-light);
+}
+
+.gamesRunWho {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gamesRunTeam {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+/* Team members are links side by side, each tall enough to tap. */
+.gamesRunTeam a {
+  min-block-size: 24px;
+}

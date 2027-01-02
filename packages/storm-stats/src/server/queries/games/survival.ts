@@ -11,6 +11,7 @@ import {
   type ArenaRun,
 } from "./arena-runs.ts";
 import { playerView, sum, type ToPlayer } from "./people.ts";
+import { latestRuns, survivalTotals } from "./survival-runs.ts";
 
 const BEST = 10;
 /** The first round of each band after the first. */
@@ -114,6 +115,8 @@ export function querySurvival(
   const { classes, fighters } = classNumbers(db, runs);
   return {
     runs: runs.length,
+    latest: latestRuns(db, arenaId, runs),
+    totals: survivalTotals(db, arenaId),
     bestRounds: bestRounds(db, runs, toPlayer),
     endRounds: endRounds(runs),
     classes,

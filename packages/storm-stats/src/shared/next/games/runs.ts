@@ -84,8 +84,38 @@ export const ColosseumSchema = z.strictObject({
 });
 export type Colosseum = z.infer<typeof ColosseumSchema>;
 
+/**
+ * What this arena's runs add up to. Spending and causes of death are totals
+ * across runs, never one run's or one player's.
+ */
+const SurvivalTotalsSchema = z.strictObject({
+  endings: z.strictObject({ fallen: count, left: count }),
+  emeraldsSpent: z.array(z.strictObject({ on: z.string(), emeralds: count })),
+  /** How many runs opened each district before any other. */
+  openedFirst: z.array(z.strictObject({ district: z.string(), runs: count })),
+  /** Null until enough runs record causes that none stands out. */
+  deathCauses: z
+    .array(z.strictObject({ cause: z.string(), deaths: count }))
+    .nullable(),
+});
+export type SurvivalTotals = z.infer<typeof SurvivalTotalsSchema>;
+
 export const SurvivalSchema = z.strictObject({
   runs: count,
+  /** The newest runs: who played, the round reached and how it ended. */
+  latest: z.array(
+    z.strictObject({
+      runId: z.string(),
+      endedAt: z.iso.datetime({ offset: true }),
+      /** Those who can be listed; `others` counts the rest. */
+      team: z.array(PlayerSchema),
+      others: count,
+      round: count,
+      /** Null for runs saved before endings were recorded. */
+      ending: z.enum(["fallen", "left"]).nullable(),
+    }),
+  ),
+  totals: SurvivalTotalsSchema,
   bestRounds: z.array(
     z.strictObject({ player: PlayerSchema, round: count, others: count }),
   ),

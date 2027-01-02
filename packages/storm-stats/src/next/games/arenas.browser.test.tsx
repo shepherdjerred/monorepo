@@ -57,8 +57,26 @@ const colosseum = {
   ],
 };
 
+const totals = {
+  endings: { fallen: 1, left: 0 },
+  emeraldsSpent: [{ on: "boxes", emeralds: 40 }],
+  openedFirst: [{ district: "wharf", runs: 1 }],
+  deathCauses: [{ cause: "unknown", deaths: 3 }],
+};
+
 const survival = {
   runs: 1,
+  latest: [
+    {
+      runId: "sample-run",
+      endedAt: "2026-12-02T20:00:00.000Z",
+      team: [player],
+      others: 1,
+      round: 9,
+      ending: "fallen",
+    },
+  ],
+  totals,
   bestRounds: [{ player, round: 9, others: 1 }],
   endRounds: [0, 0, 1, 0, 0],
   classes: [{ id: "medic", picks: 1 }],
@@ -72,6 +90,13 @@ const survival = {
 /** A new arena: nothing has been played in it. */
 const unplayed = {
   runs: 0,
+  latest: [],
+  totals: {
+    endings: { fallen: 0, left: 0 },
+    emeraldsSpent: [],
+    openedFirst: [],
+    deathCauses: null,
+  },
   bestRounds: [],
   endRounds: [0, 0, 0, 0, 0],
   classes: [],
@@ -164,4 +189,20 @@ test("sorting the Colosseum keeps the address", async () => {
   await expect
     .poll(() => router.state.location.href)
     .toBe("/games?board=arena&order=runs&direction=descending#colosseum");
+});
+
+test("survival runs show who played and how it ended, with totals apart", async () => {
+  await page.viewport(390, 844);
+  await openSite("/games#settlement", { answers });
+  await expect
+    .element(page.getByRole("region", { name: "Every run" }))
+    .toMatchTextContent(/and 1 other.*Team fell.*Round 9/u);
+  await expect
+    .element(page.getByRole("region", { name: "What people die to" }))
+    .toMatchTextContent(/Unknown.*3/u);
+  await expect
+    .element(page.getByRole("region", { name: "District opened first" }))
+    .toMatchTextContent(/Smugglers' Wharf/u);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  await expectAccessible();
 });
