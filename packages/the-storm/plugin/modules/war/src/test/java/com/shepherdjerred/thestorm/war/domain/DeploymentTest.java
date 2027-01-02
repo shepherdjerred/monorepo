@@ -2,7 +2,6 @@ package com.shepherdjerred.thestorm.war.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,15 +9,8 @@ import org.junit.jupiter.api.Test;
 
 final class DeploymentTest {
 
-  private static final Roads FLAT =
-      (from, to) -> 16.0 * (Math.abs(from.x() - to.x()) + Math.abs(from.z() - to.z()));
-
   private static Conquest field() {
-    var tiles = new ArrayList<Tile>();
-    for (var x = 0; x < 6; x++) {
-      for (var z = 0; z < 6; z++) tiles.add(new Tile(x, z));
-    }
-    return new Conquest(tiles, tiles.stream().filter(tile -> tile.x() == 0).toList(), 20, 0.5);
+    return Plain.field(20);
   }
 
   private static void take(Conquest conquest, int column) {
@@ -34,7 +26,7 @@ final class DeploymentTest {
       for (var x = 0; x < columns; x++) take(conquest, x);
       for (var side : Side.values()) {
         for (var bots = 1; bots <= 20; bots++) {
-          var posts = new Deployment(side, FLAT).plan(conquest, Map.of(), bots);
+          var posts = new Deployment(side, Plain.FLAT).plan(conquest, Map.of(), bots);
           assertThat(posts.stream().mapToInt(Deployment.Post::bots).sum()).isBetween(1, bots);
           assertThat(posts)
               .allSatisfy(post -> {
@@ -52,7 +44,7 @@ final class DeploymentTest {
 
   @Test
   void attackersOpenWithAnAssault() {
-    var posts = new Deployment(Side.ATTACKERS, FLAT).plan(field(), Map.of(), 10);
+    var posts = new Deployment(Side.ATTACKERS, Plain.FLAT).plan(field(), Map.of(), 10);
     assertThat(posts).allMatch(Deployment.Post::assault);
   }
 
@@ -62,16 +54,16 @@ final class DeploymentTest {
     var tile = new Tile(0, 4);
     var standing = Map.of(tile, new Headcount(5, 0));
     conquest.advance(standing, 5);
-    var first = new Deployment(Side.DEFENDERS, FLAT).plan(conquest, standing, 10).getFirst();
+    var first = new Deployment(Side.DEFENDERS, Plain.FLAT).plan(conquest, standing, 10).getFirst();
     assertThat(first).isEqualTo(new Deployment.Post(tile, 5, false));
   }
 
   @Test
   void chunksThatAreALongClimbAwayAreLeftForLast() {
     var hill = new Tile(0, 2);
-    Roads hilly = (from, to) -> to.equals(hill) ? 300 : FLAT.walk(from, to);
+    Roads hilly = (from, to) -> to.equals(hill) ? 300 : Plain.FLAT.walk(from, to);
     var standing = Map.of(new Tile(-1, 2), new Headcount(8, 0));
-    assertThat(new Deployment(Side.ATTACKERS, FLAT).plan(field(), standing, 6))
+    assertThat(new Deployment(Side.ATTACKERS, Plain.FLAT).plan(field(), standing, 6))
         .extracting(Deployment.Post::tile)
         .contains(hill);
     assertThat(new Deployment(Side.ATTACKERS, hilly).plan(field(), standing, 6))
@@ -86,7 +78,7 @@ final class DeploymentTest {
         (from, to) ->
             to.equals(island) || from.equals(island)
                 ? Double.POSITIVE_INFINITY
-                : FLAT.walk(from, to);
+                : Plain.FLAT.walk(from, to);
     var standing = Map.of(new Tile(-1, 2), new Headcount(8, 0));
     assertThat(new Deployment(Side.ATTACKERS, cut).plan(field(), standing, 6))
         .extracting(Deployment.Post::tile)
@@ -100,7 +92,7 @@ final class DeploymentTest {
   @Test
   void pairsTakeEmptyChunksAndBiggerSquadsContestedOnes() {
     var conquest = field();
-    var deployment = new Deployment(Side.ATTACKERS, FLAT);
+    var deployment = new Deployment(Side.ATTACKERS, Plain.FLAT);
     var opening = deployment.plan(conquest, Map.of(), 8);
     assertThat(opening).extracting(Deployment.Post::bots).contains(2);
     var contested = opening.getFirst().tile();
@@ -116,7 +108,7 @@ final class DeploymentTest {
   @Test
   void aShareGoesAlongWithThePlayersAndTheRestFightOn() {
     var player = new Tile(3, 3);
-    var deployment = new Deployment(Side.ATTACKERS, FLAT);
+    var deployment = new Deployment(Side.ATTACKERS, Plain.FLAT);
     var posts = deployment.plan(field(), Map.of(), 10, List.of(player));
     assertThat(posts.getFirst()).isEqualTo(new Deployment.Post(player, 4, true));
     assertThat(posts.stream().mapToInt(Deployment.Post::bots).sum()).isBetween(5, 10);
@@ -129,32 +121,37 @@ final class DeploymentTest {
   @Test
   void reinforcementsJoinBehindTheFrontOrFromTheBase() {
     var conquest = field();
-    assertThat(Muster.ground(conquest, Side.ATTACKERS, Map.of(), new Muster.Way(1, FLAT)))
+    assertThat(Muster.ground(conquest, Side.ATTACKERS, Map.of(), new Muster.Way(1, Plain.FLAT)))
         .isEmpty();
     assertThat(
-            Muster.ground(conquest, Side.DEFENDERS, Map.of(), new Muster.Way(2, FLAT)).map(Tile::x))
+            Muster.ground(conquest, Side.DEFENDERS, Map.of(), new Muster.Way(2, Plain.FLAT))
+                .map(Tile::x))
         .contains(2);
     for (var x = 0; x < 3; x++) take(conquest, x);
     assertThat(
-            Muster.ground(conquest, Side.ATTACKERS, Map.of(), new Muster.Way(1, FLAT)).map(Tile::x))
+            Muster.ground(conquest, Side.ATTACKERS, Map.of(), new Muster.Way(1, Plain.FLAT))
+                .map(Tile::x))
         .contains(1);
     assertThat(
-            Muster.ground(conquest, Side.DEFENDERS, Map.of(), new Muster.Way(2, FLAT)).map(Tile::x))
+            Muster.ground(conquest, Side.DEFENDERS, Map.of(), new Muster.Way(2, Plain.FLAT))
+                .map(Tile::x))
         .contains(5);
     var raided = new HashMap<Tile, Headcount>();
     for (var z = 0; z < 6; z++) {
       raided.put(new Tile(0, z), new Headcount(0, 1));
       raided.put(new Tile(5, z), new Headcount(1, 0));
     }
-    assertThat(Muster.ground(conquest, Side.ATTACKERS, raided, new Muster.Way(1, FLAT))).isEmpty();
-    assertThat(Muster.ground(conquest, Side.DEFENDERS, raided, new Muster.Way(2, FLAT))).isEmpty();
+    assertThat(Muster.ground(conquest, Side.ATTACKERS, raided, new Muster.Way(1, Plain.FLAT)))
+        .isEmpty();
+    assertThat(Muster.ground(conquest, Side.DEFENDERS, raided, new Muster.Way(2, Plain.FLAT)))
+        .isEmpty();
   }
 
   @Test
   void reinforcementsAvoidALongClimbToTheFront() {
     var hill = new Tile(2, 0);
-    Roads hilly = (from, to) -> from.equals(hill) ? 300 : FLAT.walk(from, to);
-    assertThat(Muster.ground(field(), Side.DEFENDERS, Map.of(), new Muster.Way(2, FLAT)))
+    Roads hilly = (from, to) -> from.equals(hill) ? 300 : Plain.FLAT.walk(from, to);
+    assertThat(Muster.ground(field(), Side.DEFENDERS, Map.of(), new Muster.Way(2, Plain.FLAT)))
         .contains(hill);
     assertThat(Muster.ground(field(), Side.DEFENDERS, Map.of(), new Muster.Way(2, hilly)))
         .contains(new Tile(2, 1));

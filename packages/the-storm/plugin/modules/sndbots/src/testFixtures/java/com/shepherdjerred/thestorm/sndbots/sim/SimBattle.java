@@ -143,7 +143,7 @@ public final class SimBattle implements BattleBots.Battle {
                 (trace, decision) -> hash = hash.add(trace).add(decision),
                 System::nanoTime));
     gate = new DecisionGate(config.think().maxDecisionAgeTicks());
-    dealer = new FrontDealer(survey.ground().posts());
+    dealer = new FrontDealer(survey.ground().posts(), id -> fighter(id).profile.id());
     var random = new SplittableRandom(seed);
     var roster = new ArrayList<>(brains.personalities().active());
     Collections.shuffle(roster, Random.from(random.split()));

@@ -22,13 +22,20 @@ public final class Muster {
    *
    * @param depth how many chunks behind the nearest one the enemy could take they join
    * @param roads how far the walk from there is
+   * @param rally the chunk they are to walk to; the front when there is none
    */
-  public record Way(int depth, Roads roads) {}
+  public record Way(int depth, Roads roads, Optional<Tile> rally) {
+
+    public Way(int depth, Roads roads) {
+      this(depth, roads, Optional.empty());
+    }
+  }
 
   /**
-   * The held chunk nearest the front that is far enough behind it with no enemy in it or beside it,
-   * and a way on foot to the front, and of those the shortest walk from it; nothing when the side
-   * should come from its base instead.
+   * The held chunk with the shortest walk to the rallying chunk, or else the one nearest the front,
+   * that is far enough behind it with no enemy in it or beside it and a way on foot to the front,
+   * and of those the shortest walk from it; nothing when the side should come from its base
+   * instead.
    */
   public static Optional<Tile> ground(
       Conquest conquest, Side side, Map<Tile, Headcount> standing, Way way) {
@@ -52,11 +59,18 @@ public final class Muster {
         .filter(entry -> quiet(entry.getKey(), side, standing))
         .filter(entry -> Double.isFinite(walk(entry.getKey(), front, way.roads())))
         .min(
-            Comparator.<Map.Entry<Tile, Integer>, Integer>comparing(Map.Entry::getValue)
+            Comparator.<Map.Entry<Tile, Integer>>comparingDouble(
+                    entry -> rallying(entry.getKey(), way))
+                .thenComparing(Map.Entry::getValue)
                 .thenComparingDouble(entry -> walk(entry.getKey(), front, way.roads()))
                 .thenComparingInt(entry -> entry.getKey().x())
                 .thenComparingInt(entry -> entry.getKey().z()))
         .map(Map.Entry::getKey);
+  }
+
+  /** The walk from {@code tile} to where they rally, if they do. */
+  private static double rallying(Tile tile, Way way) {
+    return way.rally().isEmpty() ? 0 : way.roads().walk(tile, way.rally().orElseThrow());
   }
 
   private static double walk(Tile from, List<Tile> front, Roads roads) {

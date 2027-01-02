@@ -8,7 +8,13 @@ rules:
   # How many chunks behind its front a side's reinforcements join. Fewer is a shorter walk.
   joining: { respawnSeconds: 5, attackers: 1, defenders: 3 }
   # Engineers fill craters and build turrets.
-  automatons: { skill: 0.5, archerEvery: 4, sapperEvery: 6, engineerEvery: 5 }
+  automatons:
+    skill: 0.5
+    trades: { archerEvery: 4, sapperEvery: 6, engineerEvery: 5 }
+    # A squad gathers a chunk behind the front and goes in once four in five are there, or after
+    # gatherSeconds. Below haltBelow of its strength it stops advancing; below retreatBelow it pulls
+    # back.
+    squads: { size: 5, gatherSeconds: 6, haltBelow: 0.75, retreatBelow: 0.5 }
 arms:
   # Blast powers are on the scale where TNT is 4. Blasts hurt both sides.
   explosives:

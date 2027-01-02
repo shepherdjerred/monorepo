@@ -6,10 +6,13 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.BattleBots;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.war.domain.Army;
+import com.shepherdjerred.thestorm.war.domain.Commander;
 import com.shepherdjerred.thestorm.war.domain.Conquest;
 import com.shepherdjerred.thestorm.war.domain.Deployment;
 import com.shepherdjerred.thestorm.war.domain.Headcount;
+import com.shepherdjerred.thestorm.war.domain.Scene;
 import com.shepherdjerred.thestorm.war.domain.Side;
+import com.shepherdjerred.thestorm.war.domain.Task;
 import com.shepherdjerred.thestorm.war.domain.Tile;
 import com.shepherdjerred.thestorm.war.domain.War;
 import com.shepherdjerred.thestorm.war.domain.WarCopy;
@@ -21,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -37,7 +41,6 @@ final class DemoWar {
   /** How often the rules move on. */
   static final double STEP_SECONDS = 0.25;
 
-  private static final int STEPS_PER_ORDERS = 8;
   private static final int STEPS_PER_BORDERS = 2;
   private static final int STEPS_PER_BEASTS = 2;
   private static final int STEPS_PER_REPORT = 40;
@@ -49,7 +52,7 @@ final class DemoWar {
   private final Battlefield field;
   private final Soldiers soldiers;
   private final Recruits recruits;
-  private final Map<Side, Deployment> deployments = new EnumMap<>(Side.class);
+  private final Map<Side, Commander> commanders = new EnumMap<>(Side.class);
   private final WarDisplay display;
   private final Arsenal arsenal;
   private final Map<Side, Location> goals = new EnumMap<>(Side.class);
@@ -60,7 +63,8 @@ final class DemoWar {
   DemoWar(Setup setup) {
     this.setup = setup;
     field = new Battlefield(setup);
-    for (var side : Side.values()) deployments.put(side, new Deployment(side, field::walk));
+    var squads = setup.automatons().squads();
+    for (var side : Side.values()) commanders.put(side, new Commander(side, field::walk, squads));
     var size = setup.forces().size();
     var cap = Army.liveCap(size);
     war =
@@ -88,10 +92,19 @@ final class DemoWar {
   /** Raises both armies, {@code cap} bodies each, or only the attackers' in a drill. */
   private void raise(int cap) {
     for (var n = 0; n < cap; n++) {
-      soldiers.enlist(Side.ATTACKERS, n);
-      if (!setup.forces().drill()) soldiers.enlist(Side.DEFENDERS, n);
+      enlist(Side.ATTACKERS, n);
+      if (!setup.forces().drill()) enlist(Side.DEFENDERS, n);
     }
     if (!setup.forces().drill()) fortify();
+  }
+
+  private void enlist(Side side, int number) {
+    var soldier = soldiers.enlist(side, number);
+    commander(side).enlist(soldier.id(), soldier.hands().bow().isPresent());
+  }
+
+  private Commander commander(Side side) {
+    return Optional.ofNullable(commanders.get(side)).orElseThrow();
   }
 
   /** Gives the defenders their turrets, in chunks of their own picked at random. */
@@ -203,13 +216,13 @@ final class DemoWar {
     announce(war.advance(standing, STEP_SECONDS));
     var ending = war.ending();
     if (ending.isPresent()) return ending;
-    soldiers.reinforce(war, side -> field.muster(war.conquest(), side, standing));
+    soldiers.reinforce(
+        war,
+        (side, bot) -> field.muster(war.conquest(), side, standing, commander(side).rally(bot)));
     recruits.reinforce(STEP_SECONDS, side -> field.muster(war.conquest(), side, standing));
     fight(standing);
-    if (step % STEPS_PER_ORDERS == 1) {
-      order(Side.ATTACKERS, standing);
-      order(Side.DEFENDERS, standing);
-    }
+    order(Side.ATTACKERS, standing);
+    order(Side.DEFENDERS, standing);
     show(standing);
     if (step % STEPS_PER_REPORT == 0) report();
     return Optional.empty();
@@ -258,16 +271,16 @@ final class DemoWar {
   }
 
   private void order(Side side, Map<Tile, Headcount> standing) {
-    var live = war.army(side).live();
-    if (live == 0) return;
+    if (war.army(side).live() == 0) return;
     var players = players(side);
+    var scene = new Scene(war, standing, soldiers.tiles(side), List.copyOf(players.keySet()));
+    var plan = commander(side).plan(scene, STEP_SECONDS);
     var orders =
-        Optional.ofNullable(deployments.get(side))
-            .orElseThrow()
-            .plan(war.conquest(), standing, live, List.copyOf(players.keySet()))
-            .stream()
-            .map(post -> order(side, post, players))
+        Stream.concat(
+                plan.tasks().stream().map(task -> order(side, task, players)),
+                plan.posts().stream().map(post -> order(side, post, players)))
             .toList();
+    if (orders.isEmpty()) return;
     goals.put(side, field.location(field.posts(goal(orders)).getFirst()));
     battle.orders(side.key(), orders);
     log.orders(side, orders, standing);
@@ -275,11 +288,26 @@ final class DemoWar {
 
   private Order order(Side side, Deployment.Post post, Map<Tile, Spot> players) {
     return new Order(
-        new Order.Ground(
-            Battlefield.cell(post.tile()), field.watch(war.conquest(), post.tile(), side)),
+        ground(side, post.tile()),
         post.bots(),
         post.assault(),
         Optional.ofNullable(players.get(post.tile())));
+  }
+
+  private Order order(Side side, Task task, Map<Tile, Spot> players) {
+    var beside =
+        task.job() == Task.Job.STAY
+            ? Optional.ofNullable(players.get(task.tile()))
+            : task.facing().map(target -> field.edge(task.tile(), target));
+    return new Order(
+        ground(side, task.tile()),
+        Order.Troops.of(task.bots()),
+        task.assault(war.conquest(), side),
+        beside);
+  }
+
+  private Order.Ground ground(Side side, Tile tile) {
+    return new Order.Ground(Battlefield.cell(tile), field.watch(war.conquest(), tile, side));
   }
 
   /** Where a side's creatures head: the first chunk it is taking, or else its first order. */

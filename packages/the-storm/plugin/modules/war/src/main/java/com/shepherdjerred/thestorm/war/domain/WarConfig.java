@@ -228,31 +228,66 @@ public record WarConfig(Rules rules, Arms arms, Demo demo, Physics physics) {
    * What an army's automatons are.
    *
    * @param skill how well they fight, 0 to 1
-   * @param archerEvery one in this many carries a bow
-   * @param sapperEvery one in this many is a sapper
-   * @param engineerEvery one in this many is an engineer
+   * @param trades what some of them do besides fight
+   * @param squads how they fight together
    */
-  public record Automatons(double skill, int archerEvery, int sapperEvery, int engineerEvery) {
+  public record Automatons(double skill, Trades trades, Squads squads) {
 
     public Automatons {
-      if (skill < 0 || skill > 1 || archerEvery < 2 || sapperEvery < 2 || engineerEvery < 2) {
-        throw new IllegalArgumentException("invalid automaton rules");
-      }
+      if (skill < 0 || skill > 1) throw new IllegalArgumentException("invalid automaton skill");
     }
 
     /** Whether body {@code number} of an army is an archer's. */
     public boolean archer(int number) {
-      return number % archerEvery == archerEvery - 1;
+      return number % trades.archerEvery() == trades.archerEvery() - 1;
     }
 
     /** Whether the army's {@code number}th automaton, an {@code archer} or not, is a sapper. */
     public boolean sapper(int number, boolean archer) {
-      return !archer && number % sapperEvery == sapperEvery / 2;
+      return !archer && number % trades.sapperEvery() == trades.sapperEvery() / 2;
     }
 
     /** Whether the army's {@code number}th automaton is an engineer; no sapper is one. */
     public boolean engineer(int number, boolean archer) {
-      return !sapper(number, archer) && number % engineerEvery == engineerEvery / 2;
+      return !sapper(number, archer)
+          && number % trades.engineerEvery() == trades.engineerEvery() / 2;
+    }
+  }
+
+  /**
+   * How common each trade is.
+   *
+   * @param archerEvery one in this many carries a bow
+   * @param sapperEvery one in this many is a sapper
+   * @param engineerEvery one in this many is an engineer
+   */
+  public record Trades(int archerEvery, int sapperEvery, int engineerEvery) {
+
+    public Trades {
+      if (archerEvery < 2 || sapperEvery < 2 || engineerEvery < 2) {
+        throw new IllegalArgumentException("invalid automaton trades");
+      }
+    }
+  }
+
+  /**
+   * How automatons fight together.
+   *
+   * @param size how many make a squad
+   * @param gatherSeconds how long a squad waits for its last few before it goes in without them
+   * @param haltBelow the share of a squad below which it stops advancing, 0 to 1
+   * @param retreatBelow the share below which it pulls back
+   */
+  public record Squads(int size, double gatherSeconds, double haltBelow, double retreatBelow) {
+
+    public Squads {
+      if (size < 2
+          || gatherSeconds < 0
+          || retreatBelow <= 0
+          || haltBelow < retreatBelow
+          || haltBelow > 1) {
+        throw new IllegalArgumentException("invalid squad rules");
+      }
     }
   }
 

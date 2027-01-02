@@ -8,20 +8,26 @@ import com.shepherdjerred.thestorm.sndbots.domain.team.Slot;
 import com.shepherdjerred.thestorm.sndbots.domain.team.SlotDealer;
 import com.shepherdjerred.thestorm.sndbots.domain.team.SlotKind;
 import com.shepherdjerred.thestorm.sndbots.domain.team.TeamBrain;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.TeamId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Deals a side's orders as positions in the chunks they name. Most bots sent to take a chunk stand
  * in it, and every third one hunts the enemy from there, so an even standoff inside a chunk does
- * not last. Orders arrive on the main thread and are read on the think workers.
+ * not last. An order that names its bots is carried out by those and no others. Orders arrive on
+ * the main thread and are read on the think workers.
  */
 public final class FrontDealer implements SlotDealer {
 
@@ -29,11 +35,20 @@ public final class FrontDealer implements SlotDealer {
   static final int HUNTER_EVERY = 3;
 
   private final Map<Cell, List<Vec3>> posts;
-  private final Map<TeamId, List<Order>> orders = new ConcurrentHashMap<>();
+  private final Function<UUID, CombatantId> ids;
+  private final Map<TeamId, List<Told>> orders = new ConcurrentHashMap<>();
 
-  public FrontDealer(Map<Cell, List<Vec3>> posts) {
+  /**
+   * @param posts where bots may stand in each chunk
+   * @param ids who the bots that orders name are; asked on the main thread only
+   */
+  public FrontDealer(Map<Cell, List<Vec3>> posts, Function<UUID, CombatantId> ids) {
     this.posts = Map.copyOf(posts);
+    this.ids = ids;
   }
+
+  /** An order, and the bots it names. */
+  private record Told(Order order, List<CombatantId> bots) {}
 
   /** Replaces {@code side}'s orders, most important first; each must name ground with posts. */
   public void orders(TeamId side, List<Order> next) {
@@ -42,33 +57,57 @@ public final class FrontDealer implements SlotDealer {
         throw new IllegalArgumentException("nobody can stand in " + order.cell());
       }
     }
-    orders.put(side, List.copyOf(next));
+    orders.put(
+        side,
+        next.stream()
+            .map(order -> new Told(order, order.troops().named().stream().map(ids).toList()))
+            .toList());
   }
 
   @Override
   public List<Slot> deal(
       Blackboard board, TeamBrain.TeamSituation situation, List<CombatantView> alive) {
     var wanted = orders.getOrDefault(board.team(), List.of());
-    return wanted.isEmpty() ? muster(alive) : deal(wanted, alive.size());
+    if (wanted.isEmpty()) return muster(alive);
+    var used = new HashMap<Cell, Integer>();
+    var slots = named(wanted, alive, used);
+    var any = wanted.stream().filter(told -> told.bots().isEmpty()).map(Told::order).toList();
+    for (var order : any) {
+      for (var n = 0; n < order.bots() && slots.size() < alive.size(); n++) {
+        slots.add(slot(order, used));
+      }
+    }
+    for (var n = 0; slots.size() < alive.size(); n++) {
+      slots.add(slot(wanted.get(n % wanted.size()).order(), used));
+    }
+    return slots;
   }
 
-  /** {@code bots} slots: the orders' own numbers first, then everyone left over in turn. */
-  private List<Slot> deal(List<Order> wanted, int bots) {
+  /** A slot of its own for each of {@code alive} that an order names, in the first that does. */
+  private List<Slot> named(List<Told> wanted, List<CombatantView> alive, Map<Cell, Integer> used) {
     var slots = new ArrayList<Slot>();
-    var used = new HashMap<Cell, Integer>();
-    for (var order : wanted) {
-      for (var n = 0; n < order.bots() && slots.size() < bots; n++) slots.add(slot(order, used));
+    var waiting =
+        alive.stream().map(CombatantView::id).collect(Collectors.toCollection(HashSet::new));
+    for (var told : wanted) {
+      for (var bot : told.bots()) {
+        // The fallen keep their places, so the others do not all shift round when one drops.
+        var index = used.merge(told.order().cell(), 1, Integer::sum) - 1;
+        if (waiting.remove(bot)) slots.add(slot(told.order(), index, Optional.of(bot)));
+      }
     }
-    for (var n = 0; slots.size() < bots; n++) slots.add(slot(wanted.get(n % wanted.size()), used));
     return slots;
   }
 
   private Slot slot(Order order, Map<Cell, Integer> used) {
-    var index = used.merge(order.cell(), 1, Integer::sum) - 1;
+    return slot(order, used.merge(order.cell(), 1, Integer::sum) - 1, Optional.empty());
+  }
+
+  private Slot slot(Order order, int index, Optional<CombatantId> owner) {
     var ground = ground(order);
     var watch = new Vec3(order.watch().x(), order.watch().y(), order.watch().z());
+    var position = "cell-" + order.cell().x() + "." + order.cell().z() + "-" + index;
     return stand(
-        "cell-" + order.cell().x() + "." + order.cell().z() + "-" + index,
+        owner.map(bot -> Slot.ownKey(bot, position)).orElse(position),
         kind(order, index),
         ground.get(index % ground.size()),
         watch);
