@@ -173,6 +173,7 @@ final class TrialTest {
    * The last of a side in a bomb match creeps; one alone in a battle is not the last of anything.
    */
   @Test
+  @Tag("simulation")
   void oneSentAloneRuns() {
     var trip = new TrialRun(GROUND, Trial.WALK, 1).run().trips().getFirst();
     var walking = 4.3;
