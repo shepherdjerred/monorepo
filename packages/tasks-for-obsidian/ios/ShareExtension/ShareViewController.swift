@@ -1,4 +1,5 @@
 import SwiftUI
+import TaskNotesKit
 import UIKit
 
 @objc(ShareViewController)
@@ -7,6 +8,7 @@ final class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        TaskNotesErrorReporting.start(component: "ios-share-extension")
 
         let rootView = ShareExtensionView(
             model: captureModel,
