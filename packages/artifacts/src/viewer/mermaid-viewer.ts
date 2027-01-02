@@ -165,7 +165,9 @@ async function main(): Promise<void> {
   if (source === undefined || !(root instanceof HTMLElement)) return;
   let text = "";
   try {
-    const response = await fetch(source);
+    const response = await fetch(source, {
+      signal: AbortSignal.timeout(15_000),
+    });
     if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
     text = await response.text();
     const dark = globalThis.matchMedia("(prefers-color-scheme: dark)").matches;

@@ -136,6 +136,7 @@ export class LeetCodeClient {
           method: "POST",
           headers: HEADERS,
           body: JSON.stringify({ query, variables }),
+          signal: AbortSignal.timeout(30_000),
         });
       } catch (error) {
         await this.handleNetworkError(error, attempt, maxRetries);

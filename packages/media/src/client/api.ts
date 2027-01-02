@@ -246,6 +246,7 @@ export async function writeApi<T>(input: {
         "Idempotency-Key": command.key,
       },
       body: JSON.stringify(input.body),
+      signal: session.signal,
     });
     const result = await parseResponse(response, input.schema);
     session.assertCurrent();
@@ -300,6 +301,7 @@ export async function logout(): Promise<void> {
     method: "POST",
     credentials: "same-origin",
     headers: { "X-CSRF-Token": csrfToken() },
+    signal: session.signal,
   });
   session.assertCurrent();
   if (!response.ok)

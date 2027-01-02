@@ -39,6 +39,7 @@ export function OperatorRequest({
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ requestId: request.id, answers }),
+          signal: AbortSignal.timeout(30_000),
         },
       );
       if (!response.ok) {

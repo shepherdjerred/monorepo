@@ -39,8 +39,8 @@ async function waitForReady(): Promise<void> {
     }
     try {
       const [health, ready] = await Promise.all([
-        fetch(`${baseUrl}/healthz`),
-        fetch(`${baseUrl}/readyz`),
+        fetch(`${baseUrl}/healthz`, { signal: AbortSignal.timeout(5000) }),
+        fetch(`${baseUrl}/readyz`, { signal: AbortSignal.timeout(5000) }),
       ]);
       if (health.ok && ready.ok) return;
       lastDetail = `health=${String(health.status)} ready=${String(ready.status)} body=${await ready.text()}`;
@@ -55,10 +55,11 @@ async function waitForReady(): Promise<void> {
 try {
   await waitForReady();
   const [metricsRes, unauthRes, authRes] = await Promise.all([
-    fetch(`${baseUrl}/metrics`),
-    fetch(`${baseUrl}/trpc/status`),
+    fetch(`${baseUrl}/metrics`, { signal: AbortSignal.timeout(5000) }),
+    fetch(`${baseUrl}/trpc/status`, { signal: AbortSignal.timeout(5000) }),
     fetch(`${baseUrl}/trpc/status`, {
       headers: { authorization: `Bearer ${SMOKE_TOKEN}` },
+      signal: AbortSignal.timeout(5000),
     }),
   ]);
   const metricsText = await metricsRes.text();

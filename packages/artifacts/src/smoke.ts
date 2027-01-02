@@ -74,6 +74,7 @@ export async function runArtifactsSmoke(
         host: contentHost,
         "tailscale-user-login": "smoke@example.test",
       },
+      signal: AbortSignal.timeout(5000),
     });
     if (!bridge.ok) {
       throw new Error(

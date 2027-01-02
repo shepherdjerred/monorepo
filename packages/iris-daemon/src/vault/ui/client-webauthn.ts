@@ -58,6 +58,7 @@ export async function postJson(
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
   });
   let parsed: unknown;
   try {

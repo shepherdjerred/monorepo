@@ -18,6 +18,7 @@ const usagePath = `${directory}/usage.json`;
 const run = (async () => {
   const response = await fetch(
     `http://127.0.0.1:${String(provider.port)}/fake-provider`,
+    { signal: AbortSignal.timeout(10_000) },
   );
   const usage: unknown = await response.json();
   await Bun.write(usagePath, JSON.stringify(usage));

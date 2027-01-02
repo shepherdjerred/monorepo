@@ -228,6 +228,7 @@ async function handleOperatorAnswerRequest(
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(answer),
+        signal: AbortSignal.timeout(15_000),
       },
     );
     return new Response(response.body, {

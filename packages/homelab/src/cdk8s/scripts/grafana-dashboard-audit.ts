@@ -86,7 +86,10 @@ const headers = {
 };
 
 async function getJson(url: string): Promise<unknown> {
-  const response = await fetch(url, { headers });
+  const response = await fetch(url, {
+    headers,
+    signal: AbortSignal.timeout(30_000),
+  });
   const text = await response.text();
 
   if (!response.ok) {

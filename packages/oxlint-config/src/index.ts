@@ -107,7 +107,7 @@ export function baseJsPlugins(): ExternalPluginEntry[] {
 
 /**
  * `custom-rules/no-direct-env-access`, `custom-rules/no-use-effect`,
- * `custom-rules/no-render-phase-updates`, `custom-rules/require-fetch-signal`,
+ * `custom-rules/no-render-phase-updates`,
  * and `custom-rules/no-hardcoded-infra-hosts` are deliberately absent: their
  * findings are counted per file by the root lint ratchet
  * (`bun run lint-ratchet`), not banned or warned about here.
@@ -137,6 +137,7 @@ export function buildCustomRuleSettings(): DummyRuleMap {
     // Always on — zero-baseline security & determinism gates
     "custom-rules/no-unsafe-security-patterns": "error",
     "custom-rules/no-nondeterministic-domain": "error",
+    "custom-rules/require-fetch-signal": "error",
     // Always on — Zod (`no-redundant-zod-parse` and TypeChecker `zod-schema-naming` run via `oxlint-run`)
     "custom-rules/prefer-zod-validation": "error",
   };

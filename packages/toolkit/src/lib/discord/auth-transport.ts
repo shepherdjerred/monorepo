@@ -34,6 +34,7 @@ export function discordAuthenticationTransport(
         method: "POST",
         headers,
         body: init.body,
+        signal: AbortSignal.timeout(30_000),
       });
     },
     close: () => {

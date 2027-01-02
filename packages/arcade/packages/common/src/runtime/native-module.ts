@@ -30,6 +30,7 @@ export function remoteDisc(size: number) {
           throw new Error("Disc read is out of bounds");
         const response = await fetch("/melee/disc.iso", {
           headers: { Range: `bytes=${String(start)}-${String(end - 1)}` },
+          signal: AbortSignal.timeout(30_000),
         });
         if (response.status !== 206)
           throw new Error("Disc server did not honor a range read");

@@ -60,7 +60,6 @@ export const PROBATION_RULES: readonly string[] = [
   "custom-rules/no-swallowed-catch",
   "custom-rules/no-use-effect",
   "custom-rules/no-zod-as-cast",
-  "custom-rules/require-fetch-signal",
   "custom-rules/require-zod-at-json-boundary",
   "jsx-a11y/media-has-caption",
   "jsx-a11y/no-autofocus",

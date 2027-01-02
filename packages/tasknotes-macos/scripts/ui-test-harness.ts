@@ -68,6 +68,7 @@ export async function runUiTests(run: UiTestRun): Promise<number> {
       try {
         const response = await fetch(`${baseURL}/api/health`, {
           headers: { authorization: `Bearer ${authToken}` },
+          signal: AbortSignal.timeout(5000),
         });
         if (response.ok) {
           return;
@@ -91,6 +92,7 @@ export async function runUiTests(run: UiTestRun): Promise<number> {
         authorization: `Bearer ${authToken}`,
         "content-type": "application/json",
       },
+      signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         commands: [
           {

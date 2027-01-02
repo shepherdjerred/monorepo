@@ -73,8 +73,12 @@ export async function runAnalyticsSmoke(
       verifyConsoleSpaSmoke({
         origin: `http://127.0.0.1:${String(adminPort)}`,
       }),
-      fetch(`http://127.0.0.1:${String(ingestPort)}/healthz`),
-      fetch(`http://127.0.0.1:${String(ingestPort)}/t.js`),
+      fetch(`http://127.0.0.1:${String(ingestPort)}/healthz`, {
+        signal: AbortSignal.timeout(5000),
+      }),
+      fetch(`http://127.0.0.1:${String(ingestPort)}/t.js`, {
+        signal: AbortSignal.timeout(5000),
+      }),
     ]);
     if (!ingestHealth.ok) {
       throw new Error(

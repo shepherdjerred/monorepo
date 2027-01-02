@@ -74,7 +74,9 @@ export function isHealthResponse(response: Response): boolean {
 
 export async function probeHealth(url: string): Promise<boolean> {
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(5000),
+    });
     await response.body?.cancel();
     return isHealthResponse(response);
   } catch {

@@ -207,6 +207,7 @@ export class MineSkin {
         method: "POST",
         headers: this.headers(),
         body: form,
+        signal: AbortSignal.timeout(30_000),
       });
       const body = await this.parse(response);
       if (response.status === 200 || response.status === 202) {
@@ -252,7 +253,7 @@ export class MineSkin {
       await Bun.sleep(POLL_MS);
       const response = await fetch(
         `${BASE_URL}/v2/queue/${encodeURIComponent(jobId)}`,
-        { headers: this.headers() },
+        { headers: this.headers(), signal: AbortSignal.timeout(30_000) },
       );
       const body = await this.parse(response);
       if (response.status === 429) {

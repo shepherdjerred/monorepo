@@ -41,6 +41,7 @@ async function logout() {
     await fetch("/api/auth/logout", {
       method: "POST",
       credentials: "include",
+      signal: AbortSignal.timeout(10_000),
     });
   } finally {
     globalThis.location.assign("/app/login");

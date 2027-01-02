@@ -53,8 +53,8 @@ export async function runMailSmoke(
     await verifyConsoleSpaSmoke({ origin: adminBase });
 
     const [ready, metrics] = await Promise.all([
-      fetch(`${adminBase}/readyz`),
-      fetch(`${adminBase}/metrics`),
+      fetch(`${adminBase}/readyz`, { signal: AbortSignal.timeout(5000) }),
+      fetch(`${adminBase}/metrics`, { signal: AbortSignal.timeout(5000) }),
     ]);
     if (!ready.ok || !metrics.ok) {
       throw new Error("mail /readyz or /metrics check failed");
@@ -66,6 +66,7 @@ export async function runMailSmoke(
         "content-type": "application/json",
         authorization: `Bearer ${SMOKE_TOKEN}`,
       },
+      signal: AbortSignal.timeout(5000),
       body: JSON.stringify({
         to: ["ops@sjer.red"],
         from: "Smoke <alerts@sjer.red>",
@@ -83,6 +84,7 @@ export async function runMailSmoke(
     const sent = SendMessageResponseSchema.parse(await sendRes.json());
     const receiptRes = await fetch(`${apiBase}/v1/messages/${sent.id}`, {
       headers: { authorization: `Bearer ${SMOKE_TOKEN}` },
+      signal: AbortSignal.timeout(5000),
     });
     if (!receiptRes.ok) {
       throw new Error(

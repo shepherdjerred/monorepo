@@ -338,26 +338,27 @@ describe("Zero-baseline security lint gates", () => {
     expect([okDomain.exitCode, okServer.exitCode]).toEqual([0, 0]);
   });
 
-  it("rejects unbounded fetch() calls under custom-rules/require-fetch-signal and accepts explicit signal", async () => {
-    const rule = { "custom-rules/require-fetch-signal": "error" as const };
+  it("enables custom-rules/require-fetch-signal and rejects unbounded fetch() calls while accepting explicit signal", async () => {
+    expect(
+      recommended({ typeAware: false }).rules?.[
+        "custom-rules/require-fetch-signal"
+      ],
+    ).toBe("error");
     const bad = await runRecommendedOxlint(
       "src/server/unbounded.ts",
       'export async function load(): Promise<Response> {\n  return await fetch("https://example.com");\n}\n',
-      rule,
     );
     expect(bad.exitCode).not.toBe(0);
     expect(bad.output).toContain("custom-rules(require-fetch-signal)");
     const nullSignal = await runRecommendedOxlint(
       "src/server/null-signal.ts",
       'export async function load(): Promise<Response> {\n  return await fetch("https://example.com", { signal: null });\n}\n',
-      rule,
     );
     expect(nullSignal.exitCode).not.toBe(0);
     expect(nullSignal.output).toContain("custom-rules(require-fetch-signal)");
     const good = await runRecommendedOxlint(
       "src/server/bounded.ts",
       'export async function load(): Promise<Response> {\n  return await fetch("https://example.com", { signal: AbortSignal.timeout(5000) });\n}\n',
-      rule,
     );
     expect(good.exitCode).toBe(0);
   });

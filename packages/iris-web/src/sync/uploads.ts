@@ -104,6 +104,7 @@ export async function uploadSessionFile(
     {
       method: "POST",
       body: form,
+      signal: AbortSignal.timeout(60_000),
     },
   );
   if (!response.ok) {

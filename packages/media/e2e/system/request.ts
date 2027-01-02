@@ -29,7 +29,9 @@ export async function requestSystemMovie(
   const pin = z
     .object({ id: z.uuid(), authorizationUrl: z.url() })
     .parse(await json(started, 201));
-  const authorized = await fetch(pin.authorizationUrl);
+  const authorized = await fetch(pin.authorizationUrl, {
+    signal: AbortSignal.timeout(10_000),
+  });
   if (!authorized.ok)
     throw new Error("External synthetic authorization failed");
   const poll = await browser.request(`/api/v1/auth/plex/poll/${pin.id}`, {

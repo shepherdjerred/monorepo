@@ -141,6 +141,7 @@ async function fetchJson<T>(
 ): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     const text = await response.text().catch(() => "");

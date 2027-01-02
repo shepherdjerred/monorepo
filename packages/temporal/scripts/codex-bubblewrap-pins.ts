@@ -59,7 +59,9 @@ async function helperDigest(
 ) {
   const basename = locked.name.split("/").at(-1) ?? locked.name;
   const tarballUrl = `${REGISTRY}/${locked.name}/-/${basename}-${locked.version}.tgz`;
-  const response = await fetch(tarballUrl);
+  const response = await fetch(tarballUrl, {
+    signal: AbortSignal.timeout(60_000),
+  });
   if (!response.ok) {
     throw new Error(
       `Registry returned ${String(response.status)} for ${tarballUrl}`,

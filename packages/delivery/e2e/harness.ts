@@ -94,7 +94,7 @@ export async function serveHarness(options: {
               ? {}
               : { body: await request.arrayBuffer() }),
           }),
-          { redirect: "manual" },
+          { redirect: "manual", signal: AbortSignal.timeout(30_000) },
         );
       },
     });

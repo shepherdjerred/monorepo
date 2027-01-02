@@ -162,6 +162,7 @@ export async function fetchOfficialPatchNotes(
         "Mozilla/5.0 (compatible; ScoutForLoL/1.0; +https://scout-for-lol.com)",
       Accept: "text/html",
     },
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     throw new Error(

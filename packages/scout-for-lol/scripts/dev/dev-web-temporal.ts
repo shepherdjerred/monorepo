@@ -17,6 +17,7 @@ async function waitForTemporal(
     try {
       const response = await fetch(
         `http://127.0.0.1:${temporalUiPort.toString()}/`,
+        { signal: AbortSignal.timeout(5000) },
       );
       if (response.ok) return;
       lastFailure = new Error(

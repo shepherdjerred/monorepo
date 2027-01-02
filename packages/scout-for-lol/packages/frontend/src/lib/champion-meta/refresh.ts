@@ -92,7 +92,9 @@ async function fetchMetaSource(
   include: { matchups: boolean },
 ): Promise<MetaSource | undefined> {
   const resolved = {
-    fetch: options.fetch ?? ((url: string) => fetch(url)),
+    fetch:
+      options.fetch ??
+      ((url: string) => fetch(url, { signal: AbortSignal.timeout(30_000) })),
     sleep:
       options.sleep ??
       (async (milliseconds: number) => {

@@ -75,7 +75,9 @@ async function waitForBackend(
       );
     }
     try {
-      const response = await fetch(`${backendOrigin}/api/version`);
+      const response = await fetch(`${backendOrigin}/api/version`, {
+        signal: AbortSignal.timeout(5000),
+      });
       if (response.ok) return;
       lastFailure = new Error(
         `Scout backend readiness returned HTTP ${response.status.toString()}`,

@@ -78,6 +78,7 @@ export function SettingsAvatarRow({ hostName }: { readonly hostName: string }) {
         method: "POST",
         headers: { "Content-Type": file.type || "image/jpeg" },
         body: file,
+        signal: AbortSignal.timeout(30_000),
       });
       if (!res.ok) {
         const parsed = AvatarErrorSchema.safeParse(

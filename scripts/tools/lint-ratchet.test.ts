@@ -169,11 +169,6 @@ const SEEDED_SOURCES: readonly [rule: string, file: string, source: string][] =
       'import { z } from "zod";\nexport const CastSchema = z.custom<string>();\n',
     ],
     [
-      "custom-rules/require-fetch-signal",
-      "src/http.ts",
-      'export async function load(): Promise<Response> {\n  return await fetch("https://example.com");\n}\n',
-    ],
-    [
       "custom-rules/require-zod-at-json-boundary",
       "src/json-boundary.ts",
       "export function parse(raw: string): unknown {\n  return JSON.parse(raw);\n}\n",
@@ -390,7 +385,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 11 rules, expected 17/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 10 rules, expected 16/u);
   });
 
   test("a plugin without a probation rule fails the probe", async () => {

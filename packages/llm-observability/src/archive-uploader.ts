@@ -30,12 +30,14 @@ export async function readArchiveObject(
   config: ArchiveConfig,
   key: string,
 ): Promise<string | undefined> {
+  const signal = AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS);
   const response = await fetch(
     createSignedS3Request(config, {
       method: "GET",
       key,
-      signal: AbortSignal.timeout(S3_REQUEST_TIMEOUT_MS),
+      signal,
     }),
+    { signal },
   );
   if (response.status === 404) return undefined;
   if (!response.ok) {

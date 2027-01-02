@@ -19,7 +19,10 @@ export async function resetAndSeed(
   baseURL: string | undefined,
 ): Promise<SeededBoards> {
   if (baseURL === undefined) throw new Error("baseURL is not configured");
-  const response = await fetch(`${baseURL}/api/_e2e/reset`, { method: "POST" });
+  const response = await fetch(`${baseURL}/api/_e2e/reset`, {
+    method: "POST",
+    signal: AbortSignal.timeout(10_000),
+  });
   expect(response.status).toBe(204);
   return seedBoard(baseURL, await sharedFixtures());
 }

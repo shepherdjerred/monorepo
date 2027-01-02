@@ -149,6 +149,7 @@ async function seedMail(apiPort: number): Promise<Record<string, string>> {
           authorization: `Bearer ${MAIL_TOKEN}`,
           "content-type": "application/json",
         },
+        signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           to: ["operator@example.com"],
           from: "Hub <hub@example.com>",
@@ -161,11 +162,10 @@ async function seedMail(apiPort: number): Promise<Record<string, string>> {
     );
     const body: unknown = await response.json();
     const accepted = AcceptedSchema.safeParse(body);
-    if (response.status !== 202 || !accepted.success) {
+    if (response.status !== 202 || !accepted.success)
       throw new Error(
         `mail seed failed: ${String(response.status)} ${JSON.stringify(body)}`,
       );
-    }
     seeded[message.key] = accepted.data.id;
   }
   return seeded;
@@ -175,13 +175,14 @@ const IssuesSchema = z.object({
   items: z.array(z.object({ id: z.string() })).min(1),
 });
 
+const timeout = (): AbortSignal => AbortSignal.timeout(10_000);
+
 async function firstErrorsIssue(origin: string): Promise<string> {
-  const response = await fetch(`${origin}/api/v1/issues`);
-  const body: unknown = await response.json();
+  const res = await fetch(`${origin}/api/v1/issues`, { signal: timeout() });
+  const body: unknown = await res.json();
   const issues = IssuesSchema.safeParse(body);
-  if (!issues.success) {
+  if (!issues.success)
     throw new Error(`errors fixture has no issue: ${JSON.stringify(body)}`);
-  }
   const [first] = issues.data.items;
   if (first === undefined) throw new Error("errors fixture has no issue");
   return first.id;
@@ -198,9 +199,8 @@ async function firstArtifact(origin: string): Promise<string> {
   const input = encodeURIComponent(JSON.stringify({ board: "demo" }));
   const deadline = Date.now() + READY_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    const response = await fetch(
-      `${origin}/trpc/artifacts.list?input=${input}`,
-    );
+    const url = `${origin}/trpc/artifacts.list?input=${input}`;
+    const response = await fetch(url, { signal: timeout() });
     const parsed = ArtifactListSchema.safeParse(await response.json());
     const concept = parsed.success
       ? parsed.data.result.data.find((item) => item.title === "Concept A")

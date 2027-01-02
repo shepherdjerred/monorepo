@@ -430,7 +430,7 @@ function encodeBinaryDatabase(
 }
 
 async function fetchFeed(url: string): Promise<string> {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!response.ok) {
     throw new Error(
       `Failed to fetch ${url}: HTTP ${response.status.toString()}`,

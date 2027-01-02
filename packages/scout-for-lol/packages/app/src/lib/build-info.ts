@@ -51,7 +51,10 @@ export type VersionResponse = z.infer<typeof VersionResponseSchema>;
 
 /** Fetch the deployed backend's build/debug metadata from GET /api/version. */
 export async function fetchBackendVersion(): Promise<VersionResponse> {
-  const response = await fetch("/api/version", { credentials: "include" });
+  const response = await fetch("/api/version", {
+    credentials: "include",
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!response.ok) {
     throw new Error(`GET /api/version failed: ${response.status.toString()}`);
   }

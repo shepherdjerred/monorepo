@@ -116,6 +116,7 @@ async function resolveFieldFromVault(
         "X-Iris-Browser-Token": token,
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10_000),
     });
   };
 

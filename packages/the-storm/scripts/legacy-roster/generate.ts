@@ -71,6 +71,7 @@ async function fetchArchive(
   console.error(`Downloading ${world.id} (${String(world.bytes)} bytes)`);
   const response = await fetch(world.download, {
     headers: { "User-Agent": "StormLegacyRoster/1.0" },
+    signal: AbortSignal.timeout(300_000),
   });
   if (!response.ok) {
     throw new Error(`${world.download}: HTTP ${String(response.status)}`);

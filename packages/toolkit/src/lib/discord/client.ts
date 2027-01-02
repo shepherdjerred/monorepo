@@ -80,6 +80,7 @@ export async function daemonRequest<Schema extends z.ZodType>(
       unix: discordDaemonPaths(identity).socket,
       method: body === undefined ? "GET" : "POST",
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(60_000),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

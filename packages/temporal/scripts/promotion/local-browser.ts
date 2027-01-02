@@ -20,6 +20,7 @@ export async function connectLocalPromotionBrowser(
     });
   const status = await fetch("http://localhost/status", {
     unix: socketPath,
+    signal: AbortSignal.timeout(5000),
   }).catch(() => null);
   if (status?.ok !== true)
     throw new Error(

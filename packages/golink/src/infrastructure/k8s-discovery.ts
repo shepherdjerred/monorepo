@@ -143,6 +143,7 @@ async function fetchK8sJson(
       Accept: "application/json",
     },
     tls: { ca: caCert },
+    signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
     throw new Error(

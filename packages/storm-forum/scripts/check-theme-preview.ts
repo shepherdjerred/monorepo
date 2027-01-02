@@ -101,7 +101,9 @@ const assets = new Set([
   "logo.svg",
 ]);
 for (const asset of assets) {
-  const response = await fetch(`${origin}/styles/storm/${asset}`);
+  const response = await fetch(`${origin}/styles/storm/${asset}`, {
+    signal: AbortSignal.timeout(10_000),
+  });
   assert.equal(response.status, 200, `Asset failed: ${asset}`);
   await response.arrayBuffer();
 }

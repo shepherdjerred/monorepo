@@ -88,6 +88,7 @@ async function liveResourceState(
   }
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(30_000),
   });
   if (response.status === 404) return undefined;
   if (!response.ok) {
@@ -193,6 +194,7 @@ async function assertApplySafe(
   );
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
     const text = await response.text();

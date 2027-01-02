@@ -174,6 +174,7 @@ async function lookupGitHubRelease(
 ): Promise<Release | undefined> {
   const res = await fetch(
     `https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`,
+    { signal: AbortSignal.timeout(30_000) },
   );
   if (!res.ok) return undefined;
   const parsed = GitHubReleaseSchema.safeParse(await res.json());
@@ -189,7 +190,7 @@ async function lookupNpmRelease(
   version: string,
 ): Promise<Release | undefined> {
   const url = `https://registry.npmjs.org/${encodeURIComponent(pkg)}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) return undefined;
   const parsed = NpmRegistrySchema.safeParse(await res.json());
   const published = parsed.success ? parsed.data.time[version] : undefined;
@@ -203,7 +204,7 @@ async function lookupNugetRelease(
   version: string,
 ): Promise<Release | undefined> {
   const url = `https://api.nuget.org/v3/registration5-gz-semver2/${name.toLowerCase()}/${version.toLowerCase()}.json`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) return undefined;
   const parsed = NugetRegistrationSchema.safeParse(await res.json());
   return parsed.success
@@ -219,7 +220,10 @@ async function lookupGradleLinterRelease(
   if (coord === undefined) return undefined;
   const groupPath = coord.group.replaceAll(".", "/");
   const url = `${coord.repo}/${groupPath}/${coord.artifact}/${version}/${coord.artifact}-${version}.pom`;
-  const res = await fetch(url, { method: "HEAD" });
+  const res = await fetch(url, {
+    method: "HEAD",
+    signal: AbortSignal.timeout(30_000),
+  });
   const lastModified = res.ok ? res.headers.get("last-modified") : null;
   return lastModified === null
     ? undefined
@@ -232,7 +236,7 @@ async function lookupStormForumPhpRelease(
   const [tag, expectedDigest] = version.split("@");
   if (tag === undefined) return undefined;
   const url = `https://hub.docker.com/v2/repositories/library/php/tags/${encodeURIComponent(tag)}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) return undefined;
   const parsed = DockerHubTagSchema.safeParse(await res.json());
   if (!parsed.success) return undefined;

@@ -421,10 +421,10 @@ export function itemBattleUse(id: number): ItemBattleUse {
 }
 
 async function fetchText(rawRoot: string, path: string): Promise<string> {
-  const response = await fetch(`${rawRoot}/${path}`);
-  if (!response.ok) {
+  const signal = AbortSignal.timeout(30_000);
+  const response = await fetch(`${rawRoot}/${path}`, { signal });
+  if (!response.ok)
     throw new Error(`failed to fetch ${path}: ${String(response.status)}`);
-  }
   return response.text();
 }
 

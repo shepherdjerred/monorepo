@@ -6,6 +6,7 @@ import configuration from "./configuration.ts";
 try {
   const response = await fetch(
     `http://127.0.0.1:${String(configuration.port)}/live`,
+    { signal: AbortSignal.timeout(5000) },
   );
   assert.ok(response.ok);
   console.warn("[Health] Health check passed");

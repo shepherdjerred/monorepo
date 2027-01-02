@@ -55,6 +55,7 @@ async function uploadAttachment(file: File) {
       ...requestIdHeader(),
     },
     body: form,
+    signal: AbortSignal.timeout(60_000),
   });
   if (!response.ok)
     throw new Error(`Upload failed (${String(response.status)})`);

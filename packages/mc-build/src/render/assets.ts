@@ -43,7 +43,7 @@ async function download(
   url: string,
   expectedSha1: string,
 ): Promise<Uint8Array> {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!response.ok) {
     throw new Error(`GET ${url} failed: HTTP ${response.status.toString()}`);
   }
@@ -70,7 +70,9 @@ export async function ensureAssets(
   log?.(
     `fetching Minecraft ${version} client assets from Mojang (first render only)…`,
   );
-  const manifestResponse = await fetch(MANIFEST_URL);
+  const manifestResponse = await fetch(MANIFEST_URL, {
+    signal: AbortSignal.timeout(30_000),
+  });
   if (!manifestResponse.ok) {
     throw new Error(
       `GET ${MANIFEST_URL} failed: HTTP ${manifestResponse.status.toString()}`,

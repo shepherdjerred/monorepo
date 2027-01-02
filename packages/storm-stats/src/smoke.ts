@@ -96,7 +96,9 @@ async function probeListenerIsolation(): Promise<void> {
     throw new Error("Smoke: admin viewer endpoint did not return staff role");
   }
 
-  const staffOnPublic = await fetch(`${PUBLIC}/api/staff/network`);
+  const staffOnPublic = await fetch(`${PUBLIC}/api/staff/network`, {
+    signal: AbortSignal.timeout(10_000),
+  });
   const contentType = staffOnPublic.headers.get("content-type") ?? "";
   if (
     staffOnPublic.status !== 404 ||

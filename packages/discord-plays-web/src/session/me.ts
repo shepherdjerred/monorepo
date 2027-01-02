@@ -64,6 +64,7 @@ export function useSignOut(socket: Socket): () => Promise<void> {
         method: "POST",
         credentials: "same-origin",
         redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) {
         throw new Error(`Could not sign out (${String(response.status)}).`);

@@ -278,7 +278,12 @@ export function createObjectStore(
     accessKeyId: config.AWS_ACCESS_KEY_ID,
     secretAccessKey: config.AWS_SECRET_ACCESS_KEY,
   });
-  const doFetch = options.fetch ?? ((request: Request) => fetch(request));
+  const doFetch =
+    options.fetch ??
+    ((request: Request) =>
+      fetch(request, {
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]),
+      }));
   const now = options.now ?? (() => new Date());
   return {
     read: (key) => client.file(key).stream(),

@@ -25,7 +25,10 @@ export class MojangNames {
       await this.pace();
       const response = await fetch(
         `${PROFILE_URL}${encodeURIComponent(name)}`,
-        { headers: { "User-Agent": this.options.userAgent } },
+        {
+          headers: { "User-Agent": this.options.userAgent },
+          signal: AbortSignal.timeout(15_000),
+        },
       );
       this.lastRequestAt = Date.now();
       if (response.status === 200) {

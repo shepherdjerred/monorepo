@@ -19,7 +19,7 @@ export const SMOKE_ENVIRONMENT = {
 } as const;
 
 async function fetchOk(url: string): Promise<string> {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
   if (!response.ok)
     throw new Error(`Smoke: ${url} returned ${String(response.status)}`);
   return response.text();

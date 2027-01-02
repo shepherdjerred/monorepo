@@ -15,7 +15,9 @@ const REF = await readOttohgSha();
 const RAW = `https://raw.githubusercontent.com/ottohg/pokeemerald-wasm/${REF}`;
 
 async function fetchText(path: string): Promise<string> {
-  const response = await fetch(`${RAW}/${path}`);
+  const response = await fetch(`${RAW}/${path}`, {
+    signal: AbortSignal.timeout(30_000),
+  });
   if (!response.ok) {
     throw new Error(`failed to fetch ${path}: ${String(response.status)}`);
   }

@@ -163,7 +163,7 @@ export function contextRejection(
 }
 
 async function fetchJson(url: string): Promise<unknown> {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   if (!res.ok) {
     throw new Error(
       `fetch ${url} failed: ${String(res.status)} ${res.statusText}`,

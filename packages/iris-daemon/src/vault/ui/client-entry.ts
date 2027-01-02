@@ -263,7 +263,10 @@ async function deleteRow(btn: object, id: string, act: string): Promise<void> {
   const url = `${prefix}${encodeURIComponent(id)}`;
   let ok: boolean;
   try {
-    const res = await fetch(url, { method: "DELETE" });
+    const res = await fetch(url, {
+      method: "DELETE",
+      signal: AbortSignal.timeout(15_000),
+    });
     ok = res.ok;
   } catch {
     ok = false;

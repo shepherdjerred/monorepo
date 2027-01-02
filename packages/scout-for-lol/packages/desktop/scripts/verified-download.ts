@@ -10,7 +10,7 @@ export async function download(
   url: string,
   expected: string,
 ): Promise<Uint8Array> {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!response.ok) {
     throw new Error(`${url} returned HTTP ${String(response.status)}`);
   }

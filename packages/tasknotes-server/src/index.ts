@@ -54,8 +54,8 @@ async function runTaskNotesSmoke(migrationsDir: string): Promise<void> {
   try {
     const origin = `http://127.0.0.1:${String(server.port)}`;
     const [health, page] = await Promise.all([
-      fetch(`${origin}/api/health`),
-      fetch(`${origin}/`),
+      fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(5000) }),
+      fetch(`${origin}/`, { signal: AbortSignal.timeout(5000) }),
     ]);
     const html = await page.text();
     if (!health.ok || !page.ok || !html.includes('<div id="root">')) {
@@ -67,7 +67,9 @@ async function runTaskNotesSmoke(migrationsDir: string): Promise<void> {
     if (asset === undefined) {
       throw new Error("tasknotes-server HTML shell missing JS bundle script");
     }
-    const assetRes = await fetch(new URL(asset, origin));
+    const assetRes = await fetch(new URL(asset, origin), {
+      signal: AbortSignal.timeout(5000),
+    });
     if (!assetRes.ok) {
       throw new Error(
         `tasknotes-server JS bundle ${asset} returned ${String(assetRes.status)}`,

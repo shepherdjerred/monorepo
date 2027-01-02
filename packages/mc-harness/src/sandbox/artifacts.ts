@@ -26,7 +26,7 @@ export async function writeThrottleFreeBukkitYml(file: string): Promise<void> {
 }
 
 async function download(url: string): Promise<Uint8Array> {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!response.ok) {
     throw new Error(`GET ${url} failed: ${response.status.toString()}`);
   }

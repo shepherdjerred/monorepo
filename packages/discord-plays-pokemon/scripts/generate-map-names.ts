@@ -24,7 +24,9 @@ type MapGroupsJson = {
 };
 
 async function fetchMapGroups(path: string): Promise<MapGroupsJson> {
-  const response = await fetch(`${RAW}/${path}`);
+  const response = await fetch(`${RAW}/${path}`, {
+    signal: AbortSignal.timeout(30_000),
+  });
   if (!response.ok) {
     throw new Error(`failed to fetch ${path}: ${String(response.status)}`);
   }
