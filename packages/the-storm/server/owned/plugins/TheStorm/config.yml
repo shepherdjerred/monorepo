@@ -36,6 +36,7 @@ modules:
   skytravel: true
   # Skyglass, the movement items it buys and the flight limits in Skylands.
   skygear: true
+  landmarks: true
   world: true
   tickets: true
   agent: true

@@ -19,6 +19,7 @@
     "vitest.stargate-restart.config.ts",
     "vitest.quest-restart.config.ts",
     "vitest.skygear-restart.config.ts",
+    "vitest.landmarks-restart.config.ts",
     "vitest.load.config.ts",
     "vitest.capacity.config.ts",
     "vitest.capacity-native.config.ts",

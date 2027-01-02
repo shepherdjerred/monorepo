@@ -9,6 +9,12 @@ step:
     - "waves = Something is coming out of the burrows."
     - "tempest = The storm is waiting at the top."
 
+event:
+  too_late: "This fight has already started. You can take part in the next one."
+  abandoned: "Everyone left. The challenge starts over."
+  won: "You did it! The vault is open for you."
+  resting: "All quiet here. The challenge returns in {minutes} min."
+
 climb:
   rod: "Sheltered: the rod takes the lightning"
   top: "The storm has drawn back to the summit. Everyone can climb safely now."
@@ -53,3 +59,13 @@ storm:
   gale_hint: "Gale! Get behind a conductor. The edge is charged."
   spark_hint: "Sparks! They blow up beside you. Make it happen next to the Tempest."
   broken: "Its shield is broken. Hit it now!"
+
+vault:
+  guarded: "The vault is sealed until its guardian is beaten."
+  sealed: "This vault does not open yet."
+  emptied: "You have already emptied this vault."
+  reward: "From the vault:"
+  wait: "The vault is still turning. Try again in a moment."
+
+chest:
+  title: "Found here"

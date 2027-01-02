@@ -1209,6 +1209,38 @@ Staff use `/skygear give <player> <item> [amount]` and `/skygear trade`.
 and a replaced Skylands world, Skyglass from generated glass only, and the flight
 limits on a disposable Paper server; build `TheStorm.jar` first.
 
+### Skylands landmark events and loot
+
+The `landmarks` module plays an event in each Storm Spire and Root Hollow and owns
+everything found in Skylands. `landmarks.json` has the difficulty and the timing,
+`landmarks/<kind>.json` the steps of each event, and `landmarks/loot.json` the tables.
+Text is in the module's `copy/landmarks.yml`.
+
+- **A run** starts when a player comes near, takes in everyone who enters until the
+  boss appears, and starts over when its players have been gone for a minute. After a
+  win the site rests for half an hour. A restart drops a run but keeps the rests and
+  every reward that nobody has taken yet.
+- **Steps** are `climb`, `waves` and `storm`. To add a kind, add a record under
+  `domain.step`, a stage under `adapter.paper`, and its name in `LandmarkFiles` and
+  `Stages`. Mobs of a stage come from `scene.Troop` or `Scene.spawn`.
+- **Mobs stay in their building.** One that gets out is back where it came from
+  within a fifth of a second (`EventMobs.leash`).
+- **Spots** come from the buildings: see `ctx.spot` in `structures/skylands`. A spot
+  that a step needs and the building lacks stops the module at startup.
+- **Difficulty** grows with the players, up to four, and with the mob level of the
+  place. Four players never face more than four times as much as one.
+- **The gale** of the Tempest takes at most the share `most` of a player's full
+  health, so it never kills somebody who was well. Its warning, damage and the shield
+  are in `landmarks/storm-spire.json`.
+- **Vaults** of these landmarks pay for wins: the first at each site in full, later
+  ones much less. Every other vault, chest and barrel pays each player once.
+- **Worth** in `loot.json` only compares tables. `LandmarkFilesTest` prints what each
+  table gives on average.
+
+`tests/full/skylands/landmarks.e2e.test.ts` plays both events on a disposable Paper
+server, and leaves one halfway. `bun run test:landmarks-restart` stops the server in
+the middle of a fight. They prove that the events work, not that they are fun or fair.
+
 ## NPCs and the town watch
 
 The NPC module reads strict content from `server/owned/plugins/TheStorm/npcs/`

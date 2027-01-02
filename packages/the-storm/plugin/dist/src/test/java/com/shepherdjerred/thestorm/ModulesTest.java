@@ -33,6 +33,7 @@ final class ModulesTest {
           "economy",
           "essentials",
           "friends",
+          "landmarks",
           "mail",
           "mechanics",
           "messages",
@@ -88,7 +89,7 @@ final class ModulesTest {
     var config = ConfigFiles.load(SHIPPED_CONFIG, PluginConfig.class);
     var registered = ModuleRegistry.ids(Modules.all());
 
-    assertThat(registered).hasSize(38);
+    assertThat(registered).hasSize(39);
     assertThat(config.modules().keySet()).containsExactlyInAnyOrderElementsOf(registered);
     assertThat(
             config.modules().entrySet().stream()
