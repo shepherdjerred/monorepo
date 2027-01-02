@@ -24,6 +24,7 @@ import {
   formatInt,
   formatPercent,
 } from "@shepherdjerred/storm-stats/shared/format/format.ts";
+import { DEATH_CAUSE_LABELS } from "@shepherdjerred/storm-stats/shared/format/death-causes.ts";
 import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
 import { art, mobArt } from "./pictures.tsx";
 import { formatWhen } from "./words.ts";
@@ -31,16 +32,14 @@ import { formatWhen } from "./words.ts";
 const GLANCE_ROWS = 6;
 const DEADLY = "var(--adventure-deadly)";
 
-const CAUSES: Readonly<
-  Record<DeathCause, { readonly label: string; readonly item: string }>
-> = {
-  mobs: { label: "Mobs", item: "bone" },
-  players: { label: "Other players", item: "iron_sword" },
-  falling: { label: "Falling", item: "feather" },
-  fire: { label: "Lava and fire", item: "lava_bucket" },
-  void: { label: "The void", item: "ender_pearl" },
-  drowning: { label: "Drowning", item: "bucket" },
-  other: { label: "Something else", item: "totem_of_undying" },
+const CAUSE_PICTURES: Readonly<Record<DeathCause, string>> = {
+  mobs: "bone",
+  players: "iron_sword",
+  falling: "feather",
+  fire: "lava_bucket",
+  void: "ender_pearl",
+  drowning: "bucket",
+  other: "totem_of_undying",
 };
 
 function weaponArt(weapon: string): string | undefined {
@@ -208,10 +207,10 @@ function Causes({ causes, deaths }: MobsResponse): ReactNode {
       <BarList
         rows={causes.map(({ cause, count }) => ({
           key: cause,
-          label: CAUSES[cause].label,
+          label: DEATH_CAUSE_LABELS[cause],
           value: count,
           display: formatPercent((count / deaths) * 100),
-          icon: art(itemArt(CAUSES[cause].item), 16),
+          icon: art(itemArt(CAUSE_PICTURES[cause]), 16),
           color: DEADLY,
         }))}
       />

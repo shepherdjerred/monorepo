@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import arenaArt from "@shepherdjerred/storm-theme/mob-arena.jpg";
 import { Carousel } from "@shepherdjerred/storm-theme/react";
 import { resolveTheme } from "@shepherdjerred/storm-theme";
 import { eventScenery } from "@shepherdjerred/storm-stats/next/events/event-art.ts";
@@ -47,13 +46,6 @@ function backdropImage(
       : backdrop.kind === "world" && backdrop.fromAbove
         ? pictures.world(backdrop.world)
         : undefined;
-  if (backdrop.kind === "arena")
-    // A narrow slide crops the sides; this keeps the picture's watermark.
-    return {
-      image: arenaArt,
-      imagePosition: "right",
-      imageSize: { width: 720, height: 405 },
-    };
   if (above !== undefined)
     return {
       image: above.url,
@@ -65,10 +57,20 @@ function backdropImage(
   return { image: eventScenery(season, "desktop") };
 }
 
-/** The item a slide is about, or else the head of the person. */
+/** Whose slide it is, and beside them the item if it is about one. */
 function slotPicture({ item, player }: Highlight): ReactNode {
-  if (item !== null) return <ItemIcon id={item} size={32} />;
-  return player === null ? undefined : <Head player={player} />;
+  const head = player === null ? undefined : <Head player={player} />;
+  if (item === null) return head;
+  return (
+    <>
+      {head === undefined ? null : (
+        <span className="overviewSlidePerson">{head}</span>
+      )}
+      <span className="overviewSlideItem">
+        <ItemIcon id={item} size={32} />
+      </span>
+    </>
+  );
 }
 
 export function Highlights({

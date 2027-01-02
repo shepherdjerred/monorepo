@@ -7,6 +7,7 @@ import {
   type DeathCause,
   type MobsResponse,
 } from "@shepherdjerred/storm-stats/shared/next/adventure.ts";
+import { damageGroup } from "@shepherdjerred/storm-stats/shared/format/death-causes.ts";
 import { byCount, people } from "./people.ts";
 import { bossKills } from "@shepherdjerred/storm-stats/server/queries/leaderboards/vanilla.ts";
 
@@ -15,19 +16,6 @@ const MOBS_LISTED = 14;
 const WEAPONS_LISTED = 8;
 const FIGHTS_LISTED = 10;
 const SLAYERS_LISTED = 20;
-
-/** The game's damage causes, grouped. Anything else is "other". */
-const ENVIRONMENT: ReadonlyMap<string, DeathCause> = new Map([
-  ["FALL", "falling"],
-  ["FLY_INTO_WALL", "falling"],
-  ["LAVA", "fire"],
-  ["FIRE", "fire"],
-  ["FIRE_TICK", "fire"],
-  ["HOT_FLOOR", "fire"],
-  ["CAMPFIRE", "fire"],
-  ["VOID", "void"],
-  ["DROWNING", "drowning"],
-]);
 
 type Combat = {
   id: string;
@@ -75,7 +63,7 @@ function mobCounts(events: readonly Combat[]) {
 function cause({ kind, weapon }: Combat): DeathCause {
   if (kind === "pve_death") return "mobs";
   if (kind === "pvp") return "players";
-  return ENVIRONMENT.get(weapon) ?? "other";
+  return damageGroup(weapon);
 }
 
 /** Boss kills from Minecraft's own statistics, which are all time. */

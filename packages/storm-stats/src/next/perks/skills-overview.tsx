@@ -1,6 +1,6 @@
 import { iconFile } from "@shepherdjerred/storm-theme/art";
 import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
-import { Panel } from "@shepherdjerred/storm-theme/react";
+import { Panel, Tooltip } from "@shepherdjerred/storm-theme/react";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
@@ -42,16 +42,20 @@ function Skills({ data }: { readonly data: PerkSkillsResponse }) {
                     )}
                   </span>
                   {holder === null || holder === undefined ? null : (
-                    <SiteLink
-                      className="statsEntity statsSkillHolder"
-                      href={`/player/${holder.player.uuid}`}
-                    >
-                      <PlayerAvatar
-                        seed={holder.player.uuid}
-                        skinHash={holder.player.skinHash}
-                      />
-                      {holder.player.name}
-                    </SiteLink>
+                    <Tooltip content={holder.player.name}>
+                      <SiteLink
+                        className="statsEntity statsSkillHolder"
+                        href={`/player/${holder.player.uuid}`}
+                      >
+                        <PlayerAvatar
+                          seed={holder.player.uuid}
+                          skinHash={holder.player.skinHash}
+                        />
+                        <span className="statsSkillName">
+                          {holder.player.name}
+                        </span>
+                      </SiteLink>
+                    </Tooltip>
                   )}
                 </li>
               );
