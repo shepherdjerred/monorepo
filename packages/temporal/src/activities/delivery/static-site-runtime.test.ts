@@ -160,12 +160,12 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-async function fixture(extraFiles = 0) {
+async function fixture(
+  extraFiles = 0,
+  html = "<html>exact selected release</html>",
+) {
   const source = path.join(directory, "source");
-  await Bun.write(
-    path.join(source, "index.html"),
-    "<html>exact selected release</html>",
-  );
+  await Bun.write(path.join(source, "index.html"), html);
   await Promise.all(
     Array.from({ length: extraFiles }, (_, index) =>
       Bun.write(
@@ -523,6 +523,75 @@ test("native verification refuses stale public HTML even when its activation mar
   await expect(verifyStaticSiteDetail(detail, runtime)).rejects.toThrow(
     "Public static entrypoint differs from selected archive",
   );
+});
+
+/** Publish a page naming `/asset-0.js`, which `script` serves. */
+async function publishPageWithScript(script: (url: URL) => Response) {
+  const detail = await fixture(1, '<script src="/asset-0.js"></script>');
+  const others = globalThis.fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: string | URL, init?: RequestInit) => {
+      const url = new URL(input);
+      if (url.pathname !== "/asset-0.js") return others(input, init);
+      // Asking before the upload would make the CDN keep the 404.
+      expect(io.sync).toHaveBeenCalled();
+      return Promise.resolve(script(url));
+    }),
+  );
+  return await activateStaticSelection(
+    SelectionModule.staticSiteSelection(detail),
+    runtime,
+    LIVE_STATIC_SITE_IO,
+    () => Promise.resolve(),
+  );
+}
+
+test("a release whose page names a script that never loads fails after the upload", async () => {
+  retryWait.mockResolvedValue(undefined);
+  await expect(
+    publishPageWithScript(() => new Response(null, { status: 404 })),
+  ).rejects.toThrow(
+    "Static site wiki-sjer-red: page https://wiki.sjer.red/ needs the script https://wiki.sjer.red/asset-0.js",
+  );
+  expect(remote.get("asset-0.js")).toBe("selected asset");
+});
+
+test.each([
+  ["a malformed address", '<script src="http://"></script>', "no browser can"],
+  [
+    "too many files",
+    Array.from(
+      { length: 201 },
+      (_, index) => `<script src="/${String(index)}.js"></script>`,
+    ).join(""),
+    "at most 200 are checked",
+  ],
+])(
+  "a page with %s is refused before anything changes",
+  async (_, html, reason) => {
+    const detail = await fixture(0, html);
+    await expect(applyStaticSiteDetail(detail, runtime)).rejects.toThrow(
+      reason,
+    );
+    expect(io.sync).not.toHaveBeenCalled();
+    expect(receipt).toBeNull();
+    expect(cloudflarePurge).not.toHaveBeenCalled();
+  },
+);
+
+test("a 404 the CDN saved before the release is purged and does not fail it", async () => {
+  const script = "https://wiki.sjer.red/asset-0.js";
+  const evidence = await publishPageWithScript((url) => {
+    const purged = cloudflarePurge.mock.calls.some(([{ body }]) =>
+      JSON.stringify(body).includes(script),
+    );
+    return purged || url.search !== ""
+      ? new Response("", { headers: { "content-type": "text/javascript" } })
+      : new Response(null, { status: 404 });
+  });
+  expect(evidence.map(({ kind }) => kind)).toContain("acceptance");
+  expect(retryWait).not.toHaveBeenCalled();
 });
 
 test.each([applyStaticSiteDetail, verifyStaticSiteDetail])(
