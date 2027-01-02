@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.shards.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.shards.domain.AltarLocation;
 import com.shepherdjerred.thestorm.shards.domain.ShardsConfig;
 import java.util.ArrayList;
@@ -33,14 +34,14 @@ final class PaperNames {
   }
 
   /** Every name or world problem available without loading a chunk. */
-  static List<String> problems(ShardsConfig config, Server server) {
+  static List<String> problems(ShardsConfig config, Server server, GeneratedWorlds generated) {
     var problems = new ArrayList<String>();
     check(problems, "item.material", List.of(config.item().material()), PaperNames::isItem);
     check(
         problems,
         "drops.worlds",
         config.drops().worlds().keySet(),
-        name -> world(server, name) != null);
+        name -> world(server, name) != null || closed(generated, name));
     check(problems, "drops.mobs", config.drops().mobs().keySet(), PaperNames::isEntityType);
     check(problems, "drops.blocks", config.drops().blocks().keySet(), PaperNames::isBlock);
     if (isItem(config.item().material())) {
@@ -143,6 +144,12 @@ final class PaperNames {
 
   private static String where(AltarLocation altar) {
     return altar.world() + " " + altar.x() + " " + altar.y() + " " + altar.z();
+  }
+
+  /** A generated world that could not be loaded is no fault of the shard settings. */
+  private static boolean closed(GeneratedWorlds generated, String name) {
+    var key = NamespacedKey.fromString(name);
+    return key != null && generated.isMissing(key.getKey());
   }
 
   private static @Nullable World world(Server server, String name) {
