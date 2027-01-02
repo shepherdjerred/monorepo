@@ -1033,8 +1033,7 @@ in `shards.yml`, `spells.yml` (`items.book.dropChance`) and `skills.yml` (`treas
 
 `SkylandsProgress` tells other modules which places a player reaches and who has earned
 the way in. It says nothing while `open` is false, so testers earn no Skylands advancement
-and nobody reads about one in chat. Those advancements are `hidden` in the datapack, which
-keeps them from every client until they are earned. `Catalog.HIDDEN` names them.
+and nobody reads about one in chat.
 
 `skylands.json` declares the world name, seed, format (`isles-v1`) and
 `reset`, a counter that replaces the world when it rises. It is shared

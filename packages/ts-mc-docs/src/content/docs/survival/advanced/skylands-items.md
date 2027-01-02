@@ -1,7 +1,6 @@
 ---
 title: Skylands travel items
 description: What the Skywright makes, what it costs, and how each item works.
-draft: true
 ---
 
 The Skywright stands beside the World Gate at Spawn and shows every trade from the start. Click a trade to pay for it from your inventory. These items work in every survival world, except where you may not build.

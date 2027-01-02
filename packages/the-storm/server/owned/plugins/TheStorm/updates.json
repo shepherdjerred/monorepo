@@ -15,6 +15,135 @@
   "releases": [
     {
       "meta": {
+        "id": "skylands-launch",
+        "date": "2027-01-02",
+        "headline": "Skylands is open",
+        "url": "https://ts-mc.net/"
+      },
+      "inGame": {
+        "banners": {
+          "motdLine": "<#4DCCC4>New:</#4DCCC4> <gray>Skylands is open!</gray>",
+          "tabLine": "<#4DCCC4>New:</#4DCCC4> <gray>Skylands is open · /whatsnew</gray>",
+          "joinLine": "Skylands is open: floating islands, seven kinds of landmark and new ways to cross the sky"
+        },
+        "mail": {
+          "enabled": true,
+          "body": "Skylands is open!\n\n- It is a new world of floating islands, with strong monsters and seven kinds of landmark to take on.\n- To get in, help defeat a Wither and an Ender Dragon. If you landed the last hit on one before, it already counts. Then use the World Gate at Spawn or /worlds.\n- Talk to the Skywright beside the World Gate first. Your first Wind Charm is free, and it saves you from the void once.\n- Storm Shards and spellbooks are now much rarer in the other worlds and much more common in Skylands. The Ender Dragon, Wither and Elder Guardian drop shards as before. Everything you already own stays as it is.\n- Skylands is permanent, and camps and towns can claim land there.\n\nRead the guide before you jump: https://docs.ts-mc.net/survival/skylands/\n"
+        },
+        "tips": [
+          {
+            "text": "Skylands is open! Help defeat a Wither and an Ender Dragon, then use the World Gate or <#4DCCC4>/worlds</#4DCCC4>.",
+            "expiresAt": ""
+          },
+          {
+            "text": "Elytra wear out 8 times faster in Skylands, and rockets are weaker. Ask the Skywright beside the World Gate for other ways across.",
+            "expiresAt": ""
+          }
+        ]
+      },
+      "content": {
+        "media": [],
+        "mediaWaiver": "Launch day: replace with screenshots taken after the final world reset.",
+        "sections": [
+          {
+            "title": "Skylands is open",
+            "bullets": [
+              {
+                "text": "Skylands is open: a new world of floating islands for after the End",
+                "sub": [
+                  "about 450 places to find, from hermits' huts to seven kinds of landmark",
+                  "monsters get stronger the further out you go",
+                  "it's permanent, and camps and towns can claim land there"
+                ]
+              },
+              {
+                "text": "help kill a Wither and an Ender Dragon to get in, then use the World Gate or `/worlds`",
+                "sub": [
+                  "everyone who helps gets credit, and old last hits count"
+                ]
+              },
+              {
+                "text": "guide: https://docs.ts-mc.net/survival/skylands/",
+                "sub": []
+              }
+            ]
+          },
+          {
+            "title": "Crossing the sky",
+            "bullets": [
+              {
+                "text": "the Skywright beside the World Gate trades Skyglass for grappling hooks, rope bridges and updrafts",
+                "sub": [
+                  "your first Wind Charm is free. it saves you from the void once"
+                ]
+              },
+              {
+                "text": "elytra wear out 8x faster in Skylands and rockets are weaker",
+                "sub": []
+              }
+            ]
+          },
+          {
+            "title": "Things to do",
+            "bullets": [
+              {
+                "text": "take on landmarks like the Storm Spire and the Sunken Library",
+                "sub": [
+                  "loot is per player, so nobody can empty a place before you get there"
+                ]
+              },
+              {
+                "text": "fish in the void, or race gliders on three courses",
+                "sub": []
+              }
+            ]
+          },
+          {
+            "title": "Storm Shards and spellbooks",
+            "bullets": [
+              {
+                "text": "Storm Shards and spellbooks are now easiest to find in Skylands",
+                "sub": [
+                  "they're about 90% rarer everywhere else",
+                  "the Ender Dragon, Wither and Elder Guardian drop shards as before",
+                  "everything you already own stays as it is"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "distribution": {
+        "promotion": {
+          "redditBullets": [
+            "Skylands: a new endgame world of floating islands with seven kinds of landmark",
+            "Grappling hooks, rope bridges and updrafts for crossing the sky",
+            "Fishing in the void and glider races"
+          ]
+        },
+        "review": {
+          "docsChecked": {
+            "website": true,
+            "inGameBooks": true,
+            "notes": "New pages: Skylands, Skylands travel items, Skylands landmarks. Updated worlds, livemap, stargates, finding-shards, shards, spells and advancements. The in-game books link to the worlds page and need no change."
+          },
+          "affectedPlayersMailed": {
+            "status": "general-update-letter",
+            "notes": "Every returning player gets the letter, which names the rarer shards and spellbooks elsewhere."
+          },
+          "crossSystemImpact": {
+            "checked": true,
+            "notes": "The live map and the map pictures on the Stats site pick Skylands up again once its map is rendered."
+          },
+          "systemEffects": {
+            "checked": true,
+            "notes": "BlueMap renders the whole new world once after this is deployed."
+          }
+        }
+      }
+    },
+    {
+      "meta": {
         "id": "2026-12-29",
         "date": "2026-12-29",
         "headline": "Voice chat, Shop Avenue, Diamond Exchange & survival fixes",

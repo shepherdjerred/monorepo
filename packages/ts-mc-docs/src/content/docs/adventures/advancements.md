@@ -20,4 +20,4 @@ Storm milestones recognize achievements across the server. Your [quest journal](
 | Mob Arena          | Waves, bosses, and classes in [Mob Arena](/games/mob-arena/)                              |
 | Search and Destroy | Matches, combat, and objectives in your [Search and Destroy](/search-and-destroy/) career |
 
-The Storm tab includes milestones for collecting field notes, completing regional stories and board quests, travelling through Stargates, and trading with other players. It also recognizes creative plots, town life, mechanisms, and levelled monsters. Each advancement describes its own requirement in the game.
+The Storm tab includes milestones for collecting field notes, completing regional stories and board quests, travelling through Stargates, and trading with other players. It also recognizes creative plots, town life, mechanisms, and levelled monsters. Earn your way into [Skylands](/survival/skylands/), then look for its places and its seven kinds of landmark. Each advancement describes its own requirement in the game.

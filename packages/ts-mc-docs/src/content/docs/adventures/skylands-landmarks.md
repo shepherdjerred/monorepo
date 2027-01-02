@@ -1,7 +1,6 @@
 ---
 title: Skylands landmarks
 description: The seven kinds of landmark in Skylands, what waits in each, and how their rewards work.
-draft: true
 ---
 
 Landmarks are the largest places in [Skylands](/survival/skylands/). Each kind stands in several spots, with its own name over the door.
