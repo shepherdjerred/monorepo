@@ -226,7 +226,7 @@ const members = [
   "PromptStorm PromptTyped PromptMixed Passwordless Hashed",
   "Reported Silent Refused Unlinked Named Merged Deleted Linked Owner Changer Kept",
   "Keyed KeyedTwoStep Keyless Bare SwitchStorm SwitchTyped Ended",
-  "EndBan EndPassword EndReset EndAdmin EndLogin EndOthers EndState EndDelete EndMerge EndKept EndSlow EndOff EndLocked",
+  "EndBan EndPassword EndReset EndAdmin EndLogin EndOthers EndState EndDelete EndMerge EndKept EndSlow EndOff EndLocked OfferOff OfferOn OfferAgain",
 ].join(" ");
 await startMail();
 const ids = z

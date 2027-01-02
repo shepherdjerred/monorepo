@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { Browser, field, forum } from "./account-signin-browser.ts";
+import { account, Browser, field, forum } from "./account-signin-browser.ts";
 import {
   askForPass,
   type Cases,
@@ -8,6 +8,7 @@ import {
   events,
   fixture,
   inAdminPanel,
+  linksOf,
   memberId,
   passStatus,
   password,
@@ -216,6 +217,42 @@ export const endedCases: Cases = {
     assert.ok(sent.every(({ member }) => member === id));
     assert.equal(await hurry(), 0);
     assert.equal(await takeErrors(), "");
+  },
+
+  "40. The removal link shows only while the sign-in is offered": async () => {
+    const provider = "connected-accounts/storm_account";
+    const removal = `href="${account}/accounts/forum/remove"`;
+    for (const [name, offered] of [
+      ["OfferOff", false],
+      ["OfferOn", true],
+      ["OfferAgain", false],
+    ] as const) {
+      await (offered
+        ? inAdminPanel(`${provider}/edit`, `${provider}/save`, {
+            "options[enabled]": "1",
+          })
+        : inAdminPanel(`${provider}/deactivate`, `${provider}/deactivate`, {}));
+      await told();
+      const id = await memberId(name);
+      const browser = new Browser(password);
+      await browser.logIn(name);
+      const page = await browser.open(`${forum}/account/security`);
+      assert.equal(page.includes(removal), offered, `${name}: page`);
+
+      await changePassword(name);
+      const mail = await takeMail();
+      assert.match(mail, /^Subject: .*password/imu, name);
+      assert.equal(mail.includes(removal), offered, `${name}: email`);
+      await ban(name);
+      assert.deepEqual(await reasons(), [
+        [id, "password_changed"],
+        [id, "banned"],
+      ]);
+      assert.deepEqual(await linksOf(name), [`sub-${name}`]);
+    }
+    await inAdminPanel(`${provider}/edit`, `${provider}/save`, {
+      "options[enabled]": "1",
+    });
   },
 
   "39. Removing a link tells nothing, nor does anything while off":

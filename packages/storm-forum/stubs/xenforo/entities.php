@@ -251,4 +251,5 @@ class UserProfile extends Entity {}
 
 class Widget extends Entity {}
 
+/** @property array<string, mixed> $options */
 class ConnectedAccountProvider extends Entity {}

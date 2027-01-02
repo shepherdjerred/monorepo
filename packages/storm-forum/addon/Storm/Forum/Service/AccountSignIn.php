@@ -55,6 +55,22 @@ final class AccountSignIn
         return self::$origin;
     }
 
+    /**
+     * Whether members see the sign-in: it is configured, and its provider is enabled.
+     *
+     * The account site's removal page answers only after its own switch is on, and
+     * the provider is enabled after that and disabled before it. Everything that
+     * protects members goes by origin() alone.
+     */
+    public static function isOffered(): bool
+    {
+        if (self::origin() === null) {
+            return false;
+        }
+        $provider = \XF::app()->find('XF:ConnectedAccountProvider', self::PROVIDER_ID);
+        return $provider !== null && ($provider->options['enabled'] ?? '') === '1';
+    }
+
     public static function requireOrigin(): string
     {
         return self::origin() ?? throw new \LogicException('Storm account sign-in is not configured');
