@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { load } from "cheerio";
+import { bodyText, selectAll, selectOne } from "./html-select.ts";
+import { DomUtils, parseDocument } from "htmlparser2";
 import { z } from "zod";
 import {
   endpoint,
@@ -70,25 +71,26 @@ export class SubhdProvider {
 }
 
 export function parseSubhdSearch(html: string): SubtitlePageCandidate[] {
-  const doc = load(html);
+  const doc = parseDocument(html);
   if (
-    doc("#challenge-running,iframe[src*='challenges']").length > 0 ||
-    /Just a moment/iu.test(doc("title").text())
+    selectOne("#challenge-running,iframe[src*='challenges']", doc) !== null ||
+    /Just a moment/iu.test(DomUtils.textContent(selectAll("title", doc)))
   )
     throw new IntegrationError("subhd", "interaction-required");
   const results: SubtitlePageCandidate[] = [];
-  for (const block of doc("div.bg-white")) {
-    const card = doc(block);
-    const href = card.find("a[href^='/a/']").first().attr("href");
+  const cards = selectAll("div.bg-white", doc);
+  for (const card of cards) {
+    const href = selectOne("a[href^='/a/']", card)?.attribs["href"];
     const id = href?.match(/^\/a\/([a-z\d]+)$/iu)?.[1];
-    const release = card.find("div.view-text").text().trim();
+    const release = DomUtils.textContent(
+      selectAll("div.view-text", card),
+    ).trim();
     if (id === undefined || release === "") continue;
-    const text = card.text();
+    const text = DomUtils.textContent(card);
     const labels = new Set(
-      card
-        .find("div.text-truncate span")
-        .toArray()
-        .map((span) => doc(span).text().trim()),
+      selectAll("div.text-truncate span", card).map((span) =>
+        DomUtils.textContent(span).trim(),
+      ),
     );
     if (
       isMachineLabelled(text) ||
@@ -106,11 +108,7 @@ export function parseSubhdSearch(html: string): SubtitlePageCandidate[] {
       simplifiedLabel: true,
     });
   }
-  if (
-    results.length === 0 &&
-    doc("div.bg-white").length === 0 &&
-    !/没有|暂无|未找到/u.test(doc("body").text())
-  )
+  if (cards.length === 0 && !/没有|暂无|未找到/u.test(bodyText(doc)))
     throw new IntegrationError("subhd", "invalid-response");
   return results;
 }
@@ -290,19 +288,17 @@ export class ZimukuProvider {
     z.string().trim().min(1).max(200).parse(query);
     const url = endpoint(this.baseUrl, "search");
     url.search = new URLSearchParams({ q: query }).toString();
-    const doc = load(await this.html(url, signal));
-    const results = doc("div.item p.tt.clearfix a")
-      .toArray()
-      .map((anchor) => {
-        const href = doc(anchor).attr("href");
-        if (href === undefined)
-          throw new IntegrationError("zimuku", "invalid-response");
-        return {
-          title: doc(anchor).text().trim(),
-          pageUrl: sameOriginUrl(href, this.baseUrl).href,
-        };
-      });
-    if (results.length === 0 && !/没有|暂无|未找到/u.test(doc("body").text()))
+    const doc = parseDocument(await this.html(url, signal));
+    const results = selectAll("div.item p.tt.clearfix a", doc).map((anchor) => {
+      const href = anchor.attribs["href"];
+      if (href === undefined)
+        throw new IntegrationError("zimuku", "invalid-response");
+      return {
+        title: DomUtils.textContent(anchor).trim(),
+        pageUrl: sameOriginUrl(href, this.baseUrl).href,
+      };
+    });
+    if (results.length === 0 && !/没有|暂无|未找到/u.test(bodyText(doc)))
       throw new IntegrationError("zimuku", "invalid-response");
     return results;
   }
@@ -311,52 +307,52 @@ export class ZimukuProvider {
     pageUrl: string,
     signal?: AbortSignal,
   ): Promise<SubtitlePageCandidate[]> {
-    const doc = load(
+    const doc = parseDocument(
       await this.html(sameOriginUrl(pageUrl, this.baseUrl), signal),
     );
-    if (doc("tbody").length === 0)
+    // The HTML parser does not insert an implicit tbody around direct rows.
+    if (selectOne("tbody, table > tr", doc) === null)
       throw new IntegrationError("zimuku", "invalid-response");
-    return doc("tbody tr")
-      .toArray()
-      .flatMap((row): SubtitlePageCandidate[] => {
-        const element = doc(row);
-        if (isMachineLabelled(element.text())) return [];
-        const link = element.find("a").first();
-        const href = link.attr("href");
-        if (href === undefined)
+    return selectAll("tbody tr, table > tr", doc).flatMap(
+      (row): SubtitlePageCandidate[] => {
+        if (isMachineLabelled(DomUtils.textContent(row))) return [];
+        const link = selectOne("a", row);
+        const href = link?.attribs["href"];
+        if (link === null || href === undefined)
           throw new IntegrationError("zimuku", "invalid-response");
         const url = sameOriginUrl(href, this.baseUrl);
-        const images = element.find("td.tac.lang img").toArray();
+        const images = selectAll("td.tac.lang img", row);
         const simplifiedLabel = images.some((image) => {
-          const src = doc(image).attr("src") ?? "";
+          const src = image.attribs["src"] ?? "";
           return src.includes("china") && !src.includes("hongkong");
         });
         return [
           {
             id: url.pathname,
-            release: link.text().trim(),
+            release: DomUtils.textContent(link).trim(),
             pageUrl: url.href,
             provenance: "unknown",
             simplifiedLabel,
           },
         ];
-      });
+      },
+    );
   }
 
   async download(
     pageUrl: string,
     signal?: AbortSignal,
   ): Promise<Uint8Array<ArrayBuffer>> {
-    const first = load(
+    const first = parseDocument(
       await this.html(sameOriginUrl(pageUrl, this.baseUrl), signal),
     );
-    const next = first("a#down1").attr("href");
+    const next = selectOne("a#down1", first)?.attribs["href"];
     if (next === undefined)
       throw new IntegrationError("zimuku", "invalid-response");
-    const second = load(
+    const second = parseDocument(
       await this.html(sameOriginUrl(next, this.baseUrl), signal),
     );
-    const final = second("a[rel='nofollow']").attr("href");
+    const final = selectOne("a[rel='nofollow']", second)?.attribs["href"];
     if (final === undefined)
       throw new IntegrationError("zimuku", "invalid-response");
     const approved = allowedSubtitleUrl(

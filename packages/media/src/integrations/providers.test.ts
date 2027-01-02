@@ -312,6 +312,12 @@ describe("TPB recent feed", () => {
 });
 
 describe("legacy public parsing contracts", () => {
+  it("extracts text from deeply nested provider markup without recursion", () => {
+    const html =
+      "<div>".repeat(12_000) + "No results" + "</div>".repeat(12_000);
+    expect(parseMagnetDownloadSearch(html)).toEqual([]);
+  });
+
   it("parses MagnetDownload rows and refuses challenge pages or ambiguous hashes", () => {
     const html =
       '<table><tr><td class="x-item"><a href="/info/42" title="Fixture &amp; Film">Title</a><div class="tail">Files: 1 size: 1.5 GiB Type: video</div></td></tr></table>';
