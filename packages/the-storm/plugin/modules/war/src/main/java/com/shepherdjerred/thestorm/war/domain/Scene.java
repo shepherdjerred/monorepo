@@ -5,7 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -35,12 +34,12 @@ public record Scene(
         .sum();
   }
 
-  /** The chunk most of {@code some} are in, of those that are {@code ground}, if any are. */
-  Optional<Tile> most(Collection<UUID> some, Predicate<Tile> ground) {
+  /** The chunk most of {@code some} are in, if any of them live. */
+  Optional<Tile> most(Collection<UUID> some) {
     var counts = new LinkedHashMap<Tile, Integer>();
     for (var bot : some) {
       var at = bots.get(bot);
-      if (at != null && ground.test(at)) counts.merge(at, 1, Integer::sum);
+      if (at != null) counts.merge(at, 1, Integer::sum);
     }
     return counts.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey);
   }

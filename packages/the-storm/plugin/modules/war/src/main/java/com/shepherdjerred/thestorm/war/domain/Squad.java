@@ -26,7 +26,7 @@ final class Squad {
   private static final double CALM_SECONDS = 10;
 
   private final int id;
-  private final Roads roads;
+  private final Footing footing;
   private final WarConfig.Squads rules;
   private final Set<UUID> roster = new LinkedHashSet<>();
   private Optional<Aim> aim = Optional.empty();
@@ -39,9 +39,9 @@ final class Squad {
   private boolean moved;
   private Cause why = Cause.RECOVERED;
 
-  Squad(int id, Roads roads, WarConfig.Squads rules) {
+  Squad(int id, Footing footing, WarConfig.Squads rules) {
     this.id = id;
-    this.roads = roads;
+    this.footing = footing;
     this.rules = rules;
   }
 
@@ -91,15 +91,15 @@ final class Squad {
   }
 
   /**
-   * The chunk most of it is in, of those somebody can stand in; where it was to gather when none of
-   * it lives or is in one.
+   * The chunk most of it is in, or the nearest of its side's own when nobody can stand there; where
+   * it was to gather when none of it lives.
    */
   Optional<Tile> where(Scene scene) {
     return most(scene, roster).or(() -> rally);
   }
 
   private Optional<Tile> most(Scene scene, Collection<UUID> bots) {
-    return scene.most(bots, roads::standable);
+    return scene.most(bots).flatMap(at -> footing.near(at, scene.conquest()));
   }
 
   /** Sets how many it is when whole. */

@@ -178,19 +178,19 @@ final class CommanderTest extends Maneuvers {
   }
 
   @Test
-  void aPushHaltedWhereNobodyCanStandFallsBackToWhereItGathered() {
+  void aPushHaltedWhereNobodyCanStandWaitsInItsSidesNearestChunk() {
     raise(5, CommanderTest::cliff);
     var tasks = plan();
     while (doing(tasks, Job.TAKE).isEmpty()) {
       march(tasks);
       tasks = plan();
     }
-    var rally = commander.rally(bot(0)).orElseThrow();
+    hold(new Tile(0, 4));
     bots.replaceAll((bot, at) -> CLIFF);
     bots.remove(bot(0));
     plan();
     bots.remove(bot(1));
-    assertThat(doing(plan(), Job.HOLD)).extracting(Task::tile).containsExactly(rally);
+    assertThat(doing(plan(), Job.HOLD)).extracting(Task::tile).containsExactly(new Tile(0, 4));
   }
 
   @Test

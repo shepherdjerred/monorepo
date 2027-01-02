@@ -20,17 +20,17 @@ import org.jspecify.annotations.Nullable;
  */
 final class Rosters {
 
-  private final Roads roads;
+  private final Footing footing;
   private final WarConfig.Squads rules;
   private final Map<UUID, Boolean> archers = new LinkedHashMap<>();
   private final Companions companions;
   private List<Squad> squads = List.of();
   private int dealt;
 
-  Rosters(Roads roads, WarConfig.Squads rules) {
-    this.roads = roads;
+  Rosters(Footing footing, WarConfig.Squads rules) {
+    this.footing = footing;
     this.rules = rules;
-    companions = new Companions(roads, rules);
+    companions = new Companions(footing.roads(), rules);
   }
 
   void enlist(UUID bot, boolean archer) {
@@ -63,7 +63,7 @@ final class Rosters {
   private void deal() {
     var count = Math.max(1, Math.round((float) archers.size() / rules.size()));
     var next = new ArrayList<Squad>();
-    for (var n = 0; n < count; n++) next.add(new Squad(dealt++, roads, rules));
+    for (var n = 0; n < count; n++) next.add(new Squad(dealt++, footing, rules));
     // So that every squad gets its share of archers.
     var dealing = archersFirst(archers.keySet());
     for (var n = 0; n < dealing.size(); n++) next.get(n % count).roster().add(dealing.get(n));
@@ -82,7 +82,7 @@ final class Rosters {
   }
 
   private void form(Collection<UUID> bots, Cause cause) {
-    var squad = new Squad(dealt++, roads, rules);
+    var squad = new Squad(dealt++, footing, rules);
     squad.release(cause);
     squad.roster().addAll(bots);
     squads = Stream.concat(squads.stream(), Stream.of(squad)).toList();
