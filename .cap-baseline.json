@@ -844,7 +844,7 @@
     "packages/alert-dashboard/e2e/ops.spec.ts": 490,
     "packages/alert-dashboard/e2e/shell.spec.ts": 417,
     "packages/alert-dashboard/src/application/ops-digest-service.ts": 461,
-    "packages/alert-dashboard/src/application/reports/report-service.ts": 493,
+    "packages/alert-dashboard/src/application/reports/report-service.ts": 488,
     "packages/alert-dashboard/src/client/dashboard-page.tsx": 420,
     "packages/alert-dashboard/src/client/kit/kit-data.tsx": 415,
     "packages/alert-dashboard/src/client/ops/new-service/new-service-page.tsx": 444,

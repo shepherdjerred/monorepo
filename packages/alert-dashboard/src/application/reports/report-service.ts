@@ -16,6 +16,7 @@ import type { DigestService } from "#application/ops-digest-service";
 import {
   buildFallbackArchivedDigestReport,
   buildFeedCandidates,
+  countQuietHeartbeats,
   digestSubjectFallback,
   digestToLatestRunSummary,
   incidentStatusOf,
@@ -203,17 +204,11 @@ export class ReportService {
     const autoPrCount7d = windowReportRuns.filter(
       (run) => run.completedAtNs >= sevenDaysAgoNs && run.prUrl !== null,
     ).length;
-    const quietSkips7d =
-      windowReportRuns.filter(
-        (run) =>
-          run.completedAtNs >= sevenDaysAgoNs &&
-          run.deliveryStatus === "skipped",
-      ).length +
-      windowDigestRuns.filter(
-        (digest) =>
-          (digest.sentAtNs ?? digest.createdAtNs) >= sevenDaysAgoNs &&
-          digest.status === "skipped",
-      ).length;
+    const quietSkips7d = countQuietHeartbeats(
+      windowReportRuns,
+      windowDigestRuns,
+      sevenDaysAgoNs,
+    );
 
     return {
       kpis: {
