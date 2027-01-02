@@ -194,7 +194,7 @@ export function hubModuleRegistrationEdits(
         const withImport = insertBefore(
           text,
           'import { coreModule } from "./core-module.ts";',
-          `import { ${camel}ClientModule } from "../modules/${name}/client.tsx";\n`,
+          `import { ${camel}ClientModule } from "#modules/${name}/client.tsx";\n`,
           `${HUB_ROOT}/src/client/modules.ts`,
         );
         return withImport.replaceAll(
@@ -231,8 +231,8 @@ export function hubModuleRegistrationEdits(
       apply: (text) => {
         const withImport = insertBefore(
           text,
-          'import { createTrackerServerModule } from "../modules/tracker/server.ts";',
-          `import { create${pascal}ServerModule } from "../modules/${name}/server.ts";\n`,
+          'import { createTrackerServerModule } from "#modules/tracker/server.ts";',
+          `import { create${pascal}ServerModule } from "#modules/${name}/server.ts";\n`,
           `${HUB_ROOT}/src/server/modules.ts`,
         );
         return insertBefore(

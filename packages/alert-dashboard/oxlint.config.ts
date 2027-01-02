@@ -5,12 +5,6 @@ import {
 
 export default recommended({
   react: true,
-  extraIgnores: [
-    "dist/**",
-    "generated/**",
-    "playwright-report/**",
-    "test-results/**",
-  ],
   overrides: [
     {
       files: ["src/**/*.ts", "src/**/*.tsx"],
@@ -43,15 +37,6 @@ export default recommended({
     {
       files: ["playwright.config.ts", "prisma.config.ts"],
       rules: { "custom-rules/prefer-bun-apis": "off" },
-    },
-    {
-      files: [
-        "src/client/modules.ts",
-        "src/server/modules.ts",
-        "e2e/server.ts",
-      ],
-      // These files use relative imports to mount existing feature modules.
-      rules: { "custom-rules/no-parent-imports": "off" },
     },
   ],
 });

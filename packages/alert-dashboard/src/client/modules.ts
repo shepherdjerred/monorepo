@@ -1,11 +1,11 @@
-import { agentsClientModule } from "../modules/agents/client.tsx";
-import { browsersClientModule } from "../modules/browser/client.tsx";
-import { experimentsClientModule } from "../modules/experiments/client.tsx";
-import { incidentsClientModule } from "../modules/incidents/client.tsx";
-import { llmClientModule } from "../modules/llm/client.tsx";
-import { mergeClientModule } from "../modules/merge/client.tsx";
-import { securityClientModule } from "../modules/security/client.tsx";
-import { trackerClientModule } from "../modules/tracker/client.tsx";
+import { agentsClientModule } from "#modules/agents/client.tsx";
+import { browsersClientModule } from "#modules/browser/client.tsx";
+import { experimentsClientModule } from "#modules/experiments/client.tsx";
+import { incidentsClientModule } from "#modules/incidents/client.tsx";
+import { llmClientModule } from "#modules/llm/client.tsx";
+import { mergeClientModule } from "#modules/merge/client.tsx";
+import { securityClientModule } from "#modules/security/client.tsx";
+import { trackerClientModule } from "#modules/tracker/client.tsx";
 import { coreModule } from "./core-module.ts";
 import { resolveModules } from "./platform/module.ts";
 

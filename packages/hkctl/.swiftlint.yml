@@ -4,7 +4,6 @@ excluded:
   - .build
   - .swiftpm
   - hkctl.xcodeproj
-  - App/Info.plist
 
 allow_zero_lintable_files: false
 

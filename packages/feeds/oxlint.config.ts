@@ -2,7 +2,6 @@ import { recommended } from "@shepherdjerred/oxlint-config";
 
 export default recommended({
   react: true,
-  extraIgnores: ["generated/**", "dist/**"],
   overrides: [
     {
       files: ["prisma.config.ts"],
