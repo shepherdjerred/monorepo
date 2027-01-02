@@ -2,6 +2,10 @@
  * How the titan is shaped: every part of the body is a tapered limb between two
  * points, with a rounded, box-like section. Rooms are limbs too, cut out again.
  */
+import {
+  stand,
+  type Stand,
+} from "@shepherdjerred/mc-build/components/skyworks/index.ts";
 import type { BuildContext } from "@shepherdjerred/mc-build/dsl/context.ts";
 import type { Material } from "@shepherdjerred/mc-build/dsl/types.ts";
 
@@ -120,6 +124,9 @@ export function cells(
       visit([xs[0] + (i % wide), y, zs[0] + Math.floor(i / wide)]);
 }
 
+/** A lit plate in the floor, as in the Storm Spire: whoever stands on it is safe. */
+const SAFE = "waxed_copper_bulb[lit=true]";
+
 /** Writes into the world at the height where this part of the body goes. */
 export class Forge {
   constructor(
@@ -157,6 +164,23 @@ export class Forge {
       const what = paint(spot);
       if (what !== null) this.set(spot.at, what);
     });
+  }
+
+  /** Names where somebody stands, once the part is finished. */
+  spots(...at: readonly Stand[]): void {
+    stand(
+      this.ctx,
+      at.map(([name, x, y, z]): Stand => [name, x, y + this.lift, z]),
+    );
+  }
+
+  /** A room where ice falls: the cells it falls on, and a plate that is safe. */
+  icy(safe: Point, under: readonly Point[]): void {
+    this.set([safe[0], safe[1] - 1, safe[2]], SAFE);
+    this.spots(
+      ["rod", ...safe],
+      ...under.map((at): Stand => ["strike", ...at]),
+    );
   }
 
   /** Smooth noise that does not depend on the height the part is mounted at. */

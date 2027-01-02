@@ -8,6 +8,7 @@ import {
   warderStair,
   type StairStyle,
 } from "./stair.ts";
+import { garrison } from "./posts.ts";
 import { turrets } from "./turret.ts";
 
 const STYLE: StairStyle = {
@@ -119,4 +120,10 @@ export const armoury: Part = (ctx, dy = 0) => {
   warderStair(k, -16, STYLE);
   turrets(k);
   armsAndForge(k);
+  garrison(k, [
+    [-6, 4],
+    [6, 4],
+    [5, -5],
+    [0, -7],
+  ]);
 };

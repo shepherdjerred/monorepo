@@ -130,5 +130,13 @@ export const last: Part = (ctx, place) => {
   reader(f);
   f.put(16, GALLERY_LAMP, 12, "ochre_froglight");
   f.put(8, GALLERY_LAMP, 12, "ochre_froglight");
+  f.spots(
+    ["hall", 13, 0, -6],
+    ["reader", 13, 1, -15],
+    ["rise", 5, 0, -4],
+    ["rise", 21, 0, -4],
+    ["rise", 5, 0, -11],
+    ["rise", 21, 0, -11],
+  );
 };
 const GALLERY_LAMP = 12;

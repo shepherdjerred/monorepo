@@ -256,4 +256,24 @@ export function rooms(f: Forge): void {
   f.box([4, 5], [30, 30], [0, 2], "smooth_quartz");
   f.box([5, 5], [30, 30], [0, 2], `${TRIM}_stairs[facing=west,half=bottom]`);
   throat(f);
+  f.icy(
+    [17, 22, -2],
+    [
+      [16, 22, -5],
+      [19, 22, -4],
+      [18, 22, 0],
+      [16, 22, 1],
+    ],
+  );
+  f.spots(
+    ["heart", 0, 11, 0],
+    ["ember", 8, 11, -5],
+    ["ember", -7, 11, 5],
+    ["ember", 7, 11, 5],
+    ["add", -9, 11, 0],
+    ["add", 9, 11, 0],
+    ["add", 4, 11, -6],
+  );
+  // The floor of the head is ours, and the air above it is the head's.
+  f.ctx.spot("rest", 0, 31 + f.lift, -3);
 }

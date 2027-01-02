@@ -1,3 +1,4 @@
+import { name } from "./posts.ts";
 import type { Dir } from "@shepherdjerred/mc-build/dsl/types.ts";
 import {
   FACES,
@@ -106,4 +107,5 @@ export const crown: Part = (ctx, dy = 0) => {
   shaftLining(k, 0);
   shaftTurn(k, 0);
   court(k);
+  name(k, [["start", 0, -16, 8]]);
 };

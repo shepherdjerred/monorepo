@@ -152,4 +152,14 @@ export const orrery: Part = (ctx, place) => {
   engine(f);
   watcher(f);
   for (const x of [6, 13, 20]) f.put(x, 12, 13, "sea_lantern");
+  f.spots(
+    ["echo", 13, 0, -9],
+    ["mark", 6, 0, -9],
+    ["mark", 13, 0, -14],
+    ["mark", 20, 0, -5],
+    ["mark", 13, 0, 1],
+    ["guard", 4, 0, -11],
+    ["guard", 22, 0, -4],
+    ["guard", 5, 0, 1],
+  );
 };

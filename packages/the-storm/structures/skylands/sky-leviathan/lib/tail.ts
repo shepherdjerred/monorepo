@@ -3,6 +3,7 @@ import type { BuildContext } from "@shepherdjerred/mc-build/dsl/context.ts";
 import {
   hideLights,
   lantern,
+  stand,
 } from "@shepherdjerred/mc-build/components/skyworks/index.ts";
 import { skeleton, type Skeleton } from "./bone.ts";
 
@@ -78,4 +79,5 @@ export function tail(ctx: BuildContext): void {
   joints(s);
   camp(s);
   hideLights(ctx, [-18, -1, -3, 18, 20, 12]);
+  stand(ctx, [["start", 0, 2, 3]]);
 }

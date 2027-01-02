@@ -14,6 +14,7 @@
     "gable(ctx, { x, z, w, d, y }, { ridge, kit, infill }) — a steep gable roof one block thick over walls",
     "fitPosed(ctx, { at, yaw?, pitch?, roll? }, { bounds, inside, kit }) — fitSolid for something lying at an angle; toLocal gives its own coordinates",
     "footings(ctx, bounds, material, depth?) — columns under everything standing at y = 0",
-    "hideLights(ctx, bounds, isRock?) — dim light blocks where mobs could stand in the dark; call last"
+    "hideLights(ctx, bounds, isRock?) — dim light blocks where mobs could stand in the dark; call last",
+    "stand(ctx, [[name, x, y, z], …]) — name the cells where an event puts somebody; a cell nobody can stand in fails the build"
   ]
 }

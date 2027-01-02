@@ -149,4 +149,14 @@ export const cistern: Part = (ctx, place) => {
   raft(f);
   for (const x of [5, 13, 21])
     for (const z of [13, 6, -12]) f.put(x, 11, z, "lantern[hanging=true]");
+  f.spots(
+    ["echo", 13, 2, 3],
+    ["mark", 18, 2, 1],
+    ["mark", 8, 2, 1],
+    ["mark", 6, 2, -4],
+    ["mark", 9, 2, -10],
+    ["guard", 14, 2, 3],
+    ["guard", 20, 2, 2],
+    ["guard", 7, 2, -7],
+  );
 };

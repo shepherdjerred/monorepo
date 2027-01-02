@@ -173,4 +173,14 @@ export const chart: Part = (ctx, place) => {
   );
   bridge(f);
   draughting(f);
+  f.spots(
+    ["riddle", 5, 0, -9],
+    ["mark", 5, 0, 8],
+    ["mark", 17, 0, 9],
+    ["mark", 22, 0, -8],
+    ["mark", 9, 0, -14],
+    ["guard", 22, 0, 3],
+    ["guard", 17, 0, -14],
+    ["guard", 4, 0, -13],
+  );
 };

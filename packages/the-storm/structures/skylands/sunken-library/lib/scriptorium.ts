@@ -124,4 +124,14 @@ export const scriptorium: Part = (ctx, place) => {
     f.put(x, 0, z, rail);
     f.put(x, 1, z, "lantern");
   }
+  f.spots(
+    ["riddle", 13, 0, -5],
+    ["mark", 16, 0, 1],
+    ["mark", 16, 0, -5],
+    ["mark", 16, 0, -11],
+    ["mark", 10, 0, 1],
+    ["guard", 13, 0, -12],
+    ["guard", 5, 0, -9],
+    ["guard", 22, 0, -8],
+  );
 };
