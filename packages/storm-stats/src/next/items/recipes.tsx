@@ -3,7 +3,7 @@ import {
   ITEM_RECIPES_API_PATH,
   ItemRecipesResponseSchema,
   type Recipe,
-} from "@shepherdjerred/storm-stats/shared/next/items-recipes.ts";
+} from "@shepherdjerred/storm-stats/shared/next/items/recipes.ts";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { GameItemLink } from "./item-link.tsx";

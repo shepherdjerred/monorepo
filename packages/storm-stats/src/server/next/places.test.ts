@@ -21,7 +21,7 @@ import {
   WORLD_IDS,
   WORLDS_API_PATH,
 } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
-import { ITEM_RECIPES_API_PATH } from "@shepherdjerred/storm-stats/shared/next/items-recipes.ts";
+import { ITEM_RECIPES_API_PATH } from "@shepherdjerred/storm-stats/shared/next/items/recipes.ts";
 import { EVENTS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/events.ts";
 import { currentOrNextOccurrence } from "@shepherdjerred/storm-stats/shared/next/events-dates.ts";
 import { EVENT_CONTENT } from "./events/content.ts";

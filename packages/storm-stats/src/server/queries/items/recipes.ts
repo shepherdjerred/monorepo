@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import {
   RecipeSchema,
   type ItemRecipesResponse,
-} from "@shepherdjerred/storm-stats/shared/next/items-recipes.ts";
+} from "@shepherdjerred/storm-stats/shared/next/items/recipes.ts";
 
 type Row = {
   readonly makes: number;

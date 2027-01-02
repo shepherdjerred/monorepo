@@ -5,7 +5,7 @@ import { ITEMS_TRADES_API } from "@shepherdjerred/storm-stats/shared/next/items.
 import {
   ITEM_RECIPES_API_PATH,
   type ItemRecipesResponse,
-} from "@shepherdjerred/storm-stats/shared/next/items-recipes.ts";
+} from "@shepherdjerred/storm-stats/shared/next/items/recipes.ts";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 
 // Every recipe here is made up.

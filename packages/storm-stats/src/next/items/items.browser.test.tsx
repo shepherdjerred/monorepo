@@ -5,7 +5,7 @@ import {
   ITEMS_TRADES_API,
   type ItemTradesResponse,
 } from "@shepherdjerred/storm-stats/shared/next/items.ts";
-import { ITEM_RECIPES_API_PATH } from "@shepherdjerred/storm-stats/shared/next/items-recipes.ts";
+import { ITEM_RECIPES_API_PATH } from "@shepherdjerred/storm-stats/shared/next/items/recipes.ts";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 
 const trades: ItemTradesResponse = {
