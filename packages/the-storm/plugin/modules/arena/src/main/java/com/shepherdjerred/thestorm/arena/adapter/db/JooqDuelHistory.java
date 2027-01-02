@@ -3,8 +3,10 @@ package com.shepherdjerred.thestorm.arena.adapter.db;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_DUEL_HISTORY;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_DUEL_ROSTER;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.shepherdjerred.thestorm.arena.app.store.DuelHistory;
 import com.shepherdjerred.thestorm.arena.domain.duel.DuelReport;
+import com.shepherdjerred.thestorm.arena.domain.duel.DuelTally;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import java.time.Instant;
 import java.util.List;
@@ -14,7 +16,28 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Keep the event timeline out of gameplay reads. The match and all seats commit together. */
 public final class JooqDuelHistory implements DuelHistory {
-  private static final JsonMapper JSON = JsonMapper.builder().build();
+  // Persist and export the same flat shape. The grouping in the domain stays independent of JSON.
+  private record MatchShape(
+      @JsonUnwrapped DuelReport.Venue venue,
+      @JsonUnwrapped DuelReport.Outcome outcome,
+      @JsonUnwrapped DuelReport.Roster roster) {}
+
+  private record OutcomeShape(@JsonUnwrapped DuelReport.Score score) {}
+
+  private record RosterShape(@JsonUnwrapped DuelReport.Audience audience) {}
+
+  private record EventShape(
+      @JsonUnwrapped DuelReport.Moment moment,
+      @JsonUnwrapped DuelTally.Action action,
+      @JsonUnwrapped DuelReport.Point point) {}
+
+  static final JsonMapper JSON =
+      JsonMapper.builder()
+          .addMixIn(DuelReport.class, MatchShape.class)
+          .addMixIn(DuelReport.Outcome.class, OutcomeShape.class)
+          .addMixIn(DuelReport.Roster.class, RosterShape.class)
+          .addMixIn(DuelReport.Event.class, EventShape.class)
+          .build();
   private final StormDatabase database;
 
   public JooqDuelHistory(StormDatabase database) {

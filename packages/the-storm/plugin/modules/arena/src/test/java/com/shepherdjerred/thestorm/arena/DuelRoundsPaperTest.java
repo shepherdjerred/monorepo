@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.arena.app.DuelResults;
 import java.nio.file.Path;
 import java.time.Duration;
 import org.bukkit.GameMode;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -16,6 +17,7 @@ final class DuelRoundsPaperTest {
   @TempDir Path directory;
 
   @Test
+  @Tag("simulation")
   void celebrationsLockCombatBeforeTheNextRoundAndTheReturnHome() {
     try (var harness = ArenaHarness.start(directory)) {
       var red = harness.server.addPlayer("Alice");

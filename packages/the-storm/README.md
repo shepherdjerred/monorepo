@@ -166,16 +166,18 @@ the `excludedSuites` of `ci-tests.json`, outside both the `ci` and `extended`
 test tiers of the repository-wide rule (root `AGENTS.md`): they need a real
 Paper server or native client, which neither tier starts.
 
-The headless whole-match bot simulations carry the JUnit tag `simulation`.
-Gradle's PR `test` task excludes the tag, while `:sndbots:simulationTest` and
-`:war:simulationTest` run in the `extended` tier (`test:extended:jvm`, nightly
+Whole-match bot, war and duel simulations carry the JUnit tag `simulation`.
+Gradle's PR `test` task excludes the tag. The `:sndbots:simulationTest`,
+`:war:simulationTest` and `:arena:simulationTest` tasks run in the
+`extended` tier (`test:extended:jvm`, nightly
 `ci-extended-verify` on `main`). Run them locally only when a change to bot
-behavior, rwf match rules, kits or shipped maps needs a whole match to prove it:
+behavior, match rules, kits or shipped maps needs a whole match to prove it.
 
 ```bash
 cd packages/the-storm/plugin
 mise exec -- gradle :sndbots:simulationTest
 mise exec -- gradle :war:simulationTest
+mise exec -- gradle :arena:simulationTest
 ```
 
 Tag a new test `simulation` when it plays whole matches or long scenarios

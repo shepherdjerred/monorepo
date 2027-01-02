@@ -1,9 +1,7 @@
-package com.shepherdjerred.thestorm.arena;
+package com.shepherdjerred.thestorm.arena.adapter.db;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.shepherdjerred.thestorm.arena.adapter.db.JooqDuelHistory;
-import com.shepherdjerred.thestorm.arena.adapter.db.JooqPlayerReset;
 import com.shepherdjerred.thestorm.arena.domain.duel.Duel;
 import com.shepherdjerred.thestorm.arena.domain.duel.DuelReport;
 import com.shepherdjerred.thestorm.arena.domain.duel.DuelReport.Point;
@@ -69,8 +67,15 @@ final class DuelHistoryTest {
       assertThat(exported).hasSize(1);
       var row = exported.getFirst();
       assertThat(row.matchId()).isEqualTo(id);
-      assertThat(JsonMapper.builder().build().readValue(row.json(), DuelReport.class))
-          .isEqualTo(result);
+      assertThat(JooqDuelHistory.JSON.readValue(row.json(), DuelReport.class)).isEqualTo(result);
+      var exportedMatch = JsonMapper.builder().build().readTree(row.json());
+      assertThat(exportedMatch.required("winner").asString())
+          .isEqualTo(result.outcome().score().winner());
+      assertThat(exportedMatch.required("host").asString()).isEqualTo(red.toString());
+      var hit = exportedMatch.required("events").required(0);
+      assertThat(hit.required("kind").asString()).isEqualTo("hit");
+      assertThat(hit.required("x").asInt()).isEqualTo(CENTER.x());
+      assertThat(hit.required("target").asString()).isEqualTo(blue.toString());
       assertThat(history.after(row.sequence(), 10).join()).isEmpty();
       new JooqPlayerReset(db).reset(red).join();
       assertThat(history.visible(blue, true).join()).isEmpty();
