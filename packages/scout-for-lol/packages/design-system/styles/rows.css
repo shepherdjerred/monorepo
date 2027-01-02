@@ -19,12 +19,19 @@
 }
 
 /* In a panel, what a row shows lines up with the heading; only its highlight
-   reaches into the panel's padding. */
-.scout-soft-panel--panel .scout-row-list--stack {
+   reaches into the panel's padding. A list of anything else has no highlight,
+   so it stays put. */
+.scout-soft-panel--panel
+  .scout-row-list--stack:has(
+    > li > :is(.scout-sentence-row, .scout-switch-row, .scout-standings-row)
+  ) {
   margin-inline: -0.875rem;
 }
 
-.scout-soft-panel--open .scout-row-list--stack {
+.scout-soft-panel--open
+  .scout-row-list--stack:has(
+    > li > :is(.scout-sentence-row, .scout-switch-row, .scout-standings-row)
+  ) {
   margin-inline: -0.75rem;
 }
 
