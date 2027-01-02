@@ -9,5 +9,7 @@ commands:
         does: "Start a demo war and join a side. Size is 50 to 200 automatons a side; gear is none, leather, copper, iron, diamond or mixed."
       - syntax: "/battle demo watch [size] [gear]"
         does: "Start a demo war between automatons and watch it."
+      - syntax: "/battle demo drill [size]"
+        does: "Send attackers against an empty town and see how long they take. Size is 50 to 200 automatons, 50 if left out."
       - syntax: "/battle demo stop"
         does: "End the demo war."

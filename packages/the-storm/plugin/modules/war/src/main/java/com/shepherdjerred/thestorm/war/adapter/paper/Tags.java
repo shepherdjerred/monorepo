@@ -1,9 +1,11 @@
 package com.shepherdjerred.thestorm.war.adapter.paper;
 
 import com.shepherdjerred.thestorm.war.domain.Side;
+import com.shepherdjerred.thestorm.war.domain.Tnt;
 import com.shepherdjerred.thestorm.war.domain.WarConfig;
 import com.shepherdjerred.thestorm.war.domain.WarCopy;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -12,6 +14,7 @@ import org.bukkit.Color;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.jspecify.annotations.Nullable;
@@ -25,8 +28,15 @@ final class Tags {
   private final NamespacedKey arm;
   private final NamespacedKey side;
   private final NamespacedKey bomb;
+  private final Plugin plugin;
+  private final Tnt tnt;
 
-  Tags(Plugin plugin) {
+  /**
+   * @param tnt what explosives cost, for their names
+   */
+  Tags(Plugin plugin, Tnt tnt) {
+    this.plugin = plugin;
+    this.tnt = tnt;
     arm = new NamespacedKey(plugin, "war_arm");
     side = new NamespacedKey(plugin, "war_side");
     bomb = new NamespacedKey(plugin, "war_bomb");
@@ -45,17 +55,30 @@ final class Tags {
     var bow =
         item(
             Arm.BOMB_BOW,
-            WarCopy.armBombBow(String.valueOf(potency.times()), String.valueOf(potency.tnt())));
+            WarCopy.armBombBow(
+                String.valueOf(potency.times()), String.valueOf(tnt.cost(potency.times()))));
     bow.editMeta(meta -> {
       meta.getPersistentDataContainer().set(bomb, PersistentDataType.INTEGER, level);
-      // Its own group, so the plain bow stays ready while this one cools down.
-      var cooldown = meta.getUseCooldown();
-      cooldown.setCooldownSeconds(1);
-      cooldown.setCooldownGroup(arm);
-      meta.setUseCooldown(cooldown);
+      rest(meta, Arm.BOMB_BOW);
       meta.setUnbreakable(true);
     });
     return bow;
+  }
+
+  /** A satchel, which is thrown again and again: what it takes is TNT. */
+  ItemStack satchel() {
+    var satchel = item(Arm.SATCHEL, WarCopy.armSatchel(String.valueOf(tnt.cost(1))));
+    satchel.editMeta(meta -> rest(meta, Arm.SATCHEL));
+    return satchel;
+  }
+
+  /** Has {@code kind} cool down by itself, so plain bows and TNT stay ready meanwhile. */
+  private void rest(ItemMeta meta, Arm kind) {
+    var cooldown = meta.getUseCooldown();
+    cooldown.setCooldownSeconds(1);
+    cooldown.setCooldownGroup(
+        new NamespacedKey(plugin, "war_" + kind.name().toLowerCase(Locale.ROOT)));
+    meta.setUseCooldown(cooldown);
   }
 
   /** The potency a Bomb Bow is set to. */

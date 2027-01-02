@@ -62,7 +62,7 @@ final class WarDisplay {
                 clock(war.secondsLeft()))));
   }
 
-  private static String clock(double seconds) {
+  static String clock(double seconds) {
     var whole = (int) Math.ceil(seconds);
     var rest = whole % 60;
     return whole / 60 + (rest < 10 ? ":0" : ":") + rest;

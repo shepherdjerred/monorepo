@@ -6,6 +6,8 @@ import com.shepherdjerred.thestorm.war.domain.WarConfig;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
+import java.util.stream.DoubleStream;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -44,27 +46,34 @@ final class Turrets {
 
   private final WarConfig.Turret rules;
   private final Ranks ranks;
-  private final Scars scars;
   private final Tags tags;
+  private final Predicate<Block> ground;
   private final List<Turret> turrets = new ArrayList<>();
 
-  Turrets(WarConfig.Turret rules, Ranks ranks, Scars scars, Tags tags) {
+  /**
+   * @param ground where they may stand: only what a war may change is put back after it
+   */
+  Turrets(WarConfig.Turret rules, Ranks ranks, Tags tags, Predicate<Block> ground) {
     this.rules = rules;
     this.ranks = ranks;
-    this.scars = scars;
     this.tags = tags;
+    this.ground = ground;
   }
 
-  /** Puts a turret at {@code block}; false when something is in the way. */
+  /** Puts a turret at {@code block}; false when something is in the way or it is off the ground. */
   boolean place(Side side, Block block) {
-    if (!block.isReplaceable() || block.isLiquid()) return false;
+    if (!allows(block) || !block.isReplaceable() || block.isLiquid()) return false;
     var mine = turrets.stream().filter(turret -> turret.side == side).toList();
     if (mine.size() >= rules.fielded().perSide()) remove(mine.getFirst());
-    scars.remember(block);
     block.setType(Material.DISPENSER);
     block.getWorld().playSound(block.getLocation(), Sound.BLOCK_ANVIL_LAND, 0.6F, 1.4F);
     turrets.add(new Turret(block, side, rules.shots()));
     return true;
+  }
+
+  /** Whether {@code block} is on ground where turrets may stand. */
+  boolean allows(Block block) {
+    return ground.test(block);
   }
 
   boolean is(Block block) {
@@ -76,17 +85,16 @@ final class Turrets {
     return count(side) < rules.fielded().perSide();
   }
 
-  boolean ownNear(Side side, Location from, double range) {
-    return turrets.stream()
-        .anyMatch(turret ->
-            turret.side == side && turret.muzzle().distanceSquared(from) <= range * range);
+  /** Whether a turret of {@code side} stands within {@code range} of {@code from}. */
+  boolean near(Side side, Location from, double range) {
+    return distances(side, from).anyMatch(distance -> distance <= range);
   }
 
-  /** Whether an enemy turret of {@code side} stands within {@code range} of {@code from}. */
-  boolean foeNear(Side side, Location from, double range) {
+  /** How far each of {@code side}'s turrets is from {@code from}. */
+  DoubleStream distances(Side side, Location from) {
     return turrets.stream()
-        .anyMatch(turret ->
-            turret.side != side && turret.muzzle().distanceSquared(from) <= range * range);
+        .filter(turret -> turret.side == side)
+        .mapToDouble(turret -> turret.muzzle().distance(from));
   }
 
   /** The ground in {@code tile} went to {@code side}, and the other's turrets there with it. */

@@ -87,7 +87,7 @@ final class Engineers {
   private boolean wanted(LivingEntity engineer, Side side) {
     var at = engineer.getLocation();
     return turrets.room(side)
-        && !turrets.ownNear(side, at, TURRET_SPACING)
+        && !turrets.near(side, at, TURRET_SPACING)
         && ranks.nearestFoe(side, at, QUIET).isEmpty();
   }
 

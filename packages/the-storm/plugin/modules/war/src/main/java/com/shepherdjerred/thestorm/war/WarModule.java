@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.sndbots.app.battle.BattleBots;
 import com.shepherdjerred.thestorm.war.adapter.paper.ArmsListener;
 import com.shepherdjerred.thestorm.war.adapter.paper.DemoWars;
+import com.shepherdjerred.thestorm.war.adapter.paper.GroundListener;
 import com.shepherdjerred.thestorm.war.adapter.paper.WarCommand;
 import com.shepherdjerred.thestorm.war.adapter.paper.WarListener;
 import com.shepherdjerred.thestorm.war.domain.WarConfig;
@@ -37,6 +38,7 @@ public final class WarModule implements StormModule {
     var manager = context.plugin().getServer().getPluginManager();
     manager.registerEvents(new WarListener(demo), context.plugin());
     manager.registerEvents(new ArmsListener(demo), context.plugin());
+    manager.registerEvents(new GroundListener(demo), context.plugin());
     context.scheduler().runOnMainThread(demo::prepare);
     var command = new WarCommand(demo);
     command.registerPermission(manager);
@@ -51,7 +53,7 @@ public final class WarModule implements StormModule {
   public void disable() {
     var current = wars;
     if (current != null) {
-      current.stop();
+      current.close();
       wars = null;
     }
   }

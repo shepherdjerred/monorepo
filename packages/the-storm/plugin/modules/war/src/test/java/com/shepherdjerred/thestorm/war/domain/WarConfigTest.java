@@ -25,7 +25,7 @@ final class WarConfigTest {
   void potencyReachesFurtherButHurtsFightersOnlyALittleMore() {
     var bow =
         new WarConfig.BombBow(
-            3, 8, List.of(new WarConfig.Potency(1, 5, 2, 1), new WarConfig.Potency(2, 10, 4, 1.2)));
+            3, 8, List.of(new WarConfig.Potency(1, 2, 1), new WarConfig.Potency(2, 4, 1.2)));
     // Twice the power would double the damage; this leaves a fifth more.
     assertThat(bow.harm(0)).isEqualTo(1);
     assertThat(4.0 / 2 * bow.harm(1)).isEqualTo(1.2);
@@ -33,7 +33,7 @@ final class WarConfigTest {
 
   @Test
   void theLeastPotencyIsTheMeasureOfTheOthers() {
-    var potencies = List.of(new WarConfig.Potency(1, 5, 2, 2));
+    var potencies = List.of(new WarConfig.Potency(1, 2, 2));
     assertThatThrownBy(() -> new WarConfig.BombBow(3, 8, potencies))
         .isInstanceOf(IllegalArgumentException.class);
   }

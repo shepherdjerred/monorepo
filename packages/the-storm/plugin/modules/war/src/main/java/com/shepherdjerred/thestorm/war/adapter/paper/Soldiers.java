@@ -131,8 +131,9 @@ final class Soldiers {
     }
   }
 
-  /** Whether the enemy could take the ground {@code body} stands on next. */
-  private static boolean front(War war, Body body, Player worker) {
+  /** Whether {@code body} stands on ground the enemy could take next; a drill has no enemy. */
+  private boolean front(War war, Body body, Player worker) {
+    if (setup.forces().drill()) return false;
     var at = requireNonNull(worker.getLocation());
     return war.conquest().open(body.side.other(), Tile.at(at.getBlockX(), at.getBlockZ()));
   }

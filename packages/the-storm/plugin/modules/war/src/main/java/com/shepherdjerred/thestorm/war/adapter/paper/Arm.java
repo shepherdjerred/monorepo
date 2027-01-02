@@ -8,7 +8,7 @@ import org.bukkit.Material;
 /** The unusual things a player brings to a war. */
 enum Arm {
   BOMB_BOW(Material.BOW, 1),
-  SATCHEL(Material.TNT, 6),
+  SATCHEL(Material.TNT, 1),
   TURRET(Material.DISPENSER, 2),
   GOLEM(Material.CARVED_PUMPKIN, 1),
   WOLVES(Material.BONE, 1);
@@ -29,11 +29,10 @@ enum Arm {
     return amount;
   }
 
-  /** Its name; the Bomb Bow's depends on its potency. */
+  /** Its name; an explosive's tells its price. */
   String title() {
     return switch (this) {
-      case BOMB_BOW -> throw new IllegalStateException("a Bomb Bow is named for its potency");
-      case SATCHEL -> WarCopy.armSatchel();
+      case BOMB_BOW, SATCHEL -> throw new IllegalStateException(this + " is named for its price");
       case TURRET -> WarCopy.armTurret();
       case GOLEM -> WarCopy.armGolem();
       case WOLVES -> WarCopy.armWolves();
