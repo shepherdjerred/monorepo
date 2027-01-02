@@ -39,6 +39,11 @@ to finish before calling `bootstrap`. The caller's launchd session can differ
 from that GUI domain, especially over SSH. The GUI login must exist before the
 hook can load its agents.
 
+On all macOS profiles, `chezmoi apply` checks Spotlight indexing on every
+mounted volume. If indexing is enabled, the hook tries to turn it off without
+prompting. If administrator access is required, it prints `sudo mdutil -a -i off`
+for you to run. Verify the volume statuses with `mdutil -as`.
+
 ## Anthropic API access in Fish
 
 On the workstation, run `with-anthropic <command> [args...]` for an external

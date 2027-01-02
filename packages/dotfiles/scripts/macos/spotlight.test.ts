@@ -5,7 +5,7 @@ import path from "node:path";
 
 const templateFile = path.resolve(
   import.meta.dir,
-  "../../run_after_configure-spotlight-exclusions.sh.tmpl",
+  "../../run_after_configure-spotlight.sh.tmpl",
 );
 
 const spotlightTemplateRenderer = String.raw`package main
@@ -14,7 +14,6 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"strconv"
 	"text/template"
 )
 
@@ -27,9 +26,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	t := template.Must(template.New("spotlight").Option("missingkey=error").Funcs(template.FuncMap{
-		"quote": strconv.Quote,
-	}).Parse(string(raw)))
+	t := template.Must(template.New("spotlight").Option("missingkey=error").Parse(string(raw)))
 	if err := t.Execute(os.Stdout, payload); err != nil {
 		panic(err)
 	}
@@ -70,10 +67,6 @@ beforeAll(async () => {
     [findGoBinary(), "build", "-o", rendererBin, "main.go"],
     {
       cwd: compilerDir,
-      env: {
-        ...Bun.env,
-        GOCACHE: Bun.env["GOCACHE"] ?? path.join(compilerDir, "gocache"),
-      },
       stdout: "pipe",
       stderr: "pipe",
       windowsHide: true,
@@ -82,7 +75,7 @@ beforeAll(async () => {
   if (compiled.exitCode !== 0) {
     throw new Error(new TextDecoder().decode(compiled.stderr));
   }
-});
+}, 30_000);
 
 afterAll(async () => {
   if (compilerDir.length > 0) {
@@ -98,24 +91,9 @@ afterEach(async () => {
   );
 });
 
-function renderTemplate(input: {
-  os: "darwin" | "linux";
-  profile: "workstation" | "agent-host" | "assistant-host";
-  excludedHomeDirs?: readonly string[];
-  excludedSystemDirs?: readonly string[];
-}): string {
+function renderTemplate(os: "darwin" | "linux"): string {
   const res = Bun.spawnSync(
-    [
-      rendererBin,
-      JSON.stringify({
-        chezmoi: { os: input.os },
-        profile: input.profile,
-        spotlight: {
-          excludedHomeDirs: input.excludedHomeDirs ?? ["git", ".cache"],
-          excludedSystemDirs: input.excludedSystemDirs ?? [],
-        },
-      }),
-    ],
+    [rendererBin, JSON.stringify({ chezmoi: { os } })],
     {
       stdin: new TextEncoder().encode(templateSource),
       stdout: "pipe",
@@ -129,8 +107,7 @@ function renderTemplate(input: {
   return new TextDecoder().decode(res.stdout);
 }
 
-async function runHeadlessScript(options: {
-  profile: "agent-host" | "assistant-host";
+async function runSpotlightScript(options: {
   mdutilStatus: string;
   sudoBehavior: "ok" | "password-required";
 }) {
@@ -157,10 +134,7 @@ async function runHeadlessScript(options: {
   await chmod(sudoMock, 0o700);
 
   const scriptPath = path.join(work, "spotlight.sh");
-  await Bun.write(
-    scriptPath,
-    renderTemplate({ os: "darwin", profile: options.profile }),
-  );
+  await Bun.write(scriptPath, renderTemplate("darwin"));
 
   const run = Bun.spawnSync(["/bin/bash", scriptPath], {
     env: {
@@ -184,70 +158,48 @@ async function runHeadlessScript(options: {
 }
 
 describe.skipIf(process.platform === "win32")(
-  "run_after_configure-spotlight-exclusions.sh.tmpl",
+  "run_after_configure-spotlight.sh.tmpl",
   () => {
     test("renders empty output on non-darwin hosts", () => {
-      expect(renderTemplate({ os: "linux", profile: "agent-host" })).toBe("");
+      expect(renderTemplate("linux")).toBe("");
     });
 
-    test("keeps workstation .metadata_never_index behavior without disabling Spotlight globally", () => {
-      const rendered = renderTemplate({
-        os: "darwin",
-        profile: "workstation",
-        excludedHomeDirs: ["git", ".cache"],
-        excludedSystemDirs: ["/private/var/tmp"],
+    test("skips sudo when no mounted volume has indexing enabled", async () => {
+      const result = await runSpotlightScript({
+        mdutilStatus:
+          "/:\n\tIndexing disabled.\n/Volumes/Backup:\n\tIndexing and searching disabled.",
+        sudoBehavior: "password-required",
       });
-      expect(rendered).toContain('marker="$target/.metadata_never_index"');
-      expect(rendered).toContain('"/private/var/tmp"/.metadata_never_index');
-      expect(rendered).not.toContain("mdutil -a -i off");
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toBe("");
+      expect(result.calls).toBe("mdutil -as");
     });
 
-    test.each(["agent-host", "assistant-host"] as const)(
-      "%s skips sudo when Spotlight indexing is already disabled",
-      async (profile) => {
-        const result = await runHeadlessScript({
-          profile,
-          mdutilStatus: "/:\n\tIndexing disabled.",
-          sudoBehavior: "password-required",
-        });
-        expect(result.exitCode).toBe(0);
-        expect(result.stdout).toBe("");
-        expect(result.stderr).toBe("");
-        expect(result.calls).toBe("mdutil -s /");
-      },
-    );
+    test("disables indexing when a secondary volume still has it enabled", async () => {
+      const result = await runSpotlightScript({
+        mdutilStatus:
+          "/:\n\tIndexing disabled.\n/Volumes/Work:\n\tIndexing enabled.",
+        sudoBehavior: "ok",
+      });
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(
+        "spotlight: disabled indexing on all volumes",
+      );
+      expect(result.stderr).toBe("");
+      expect(result.calls).toBe("mdutil -as\nsudo -n mdutil -a -i off");
+    });
 
-    test.each(["agent-host", "assistant-host"] as const)(
-      "%s disables Spotlight on all volumes via non-interactive sudo when cached",
-      async (profile) => {
-        const result = await runHeadlessScript({
-          profile,
-          mdutilStatus: "/:\n\tIndexing enabled.",
-          sudoBehavior: "ok",
-        });
-        expect(result.exitCode).toBe(0);
-        expect(result.stdout).toContain(
-          `spotlight: disabled indexing on all volumes (${profile})`,
-        );
-        expect(result.stderr).toBe("");
-        expect(result.calls).toBe("mdutil -s /\nsudo -n mdutil -a -i off");
-      },
-    );
-
-    test.each(["agent-host", "assistant-host"] as const)(
-      "%s warns with exact one-time command without failing when sudo requires a password",
-      async (profile) => {
-        const result = await runHeadlessScript({
-          profile,
-          mdutilStatus: "/:\n\tIndexing enabled.",
-          sudoBehavior: "password-required",
-        });
-        expect(result.exitCode).toBe(0);
-        expect(result.stdout).toBe("");
-        expect(result.stderr).toContain("sudo: a password is required");
-        expect(result.stderr).toContain("run 'sudo mdutil -a -i off'");
-        expect(result.calls).toBe("mdutil -s /\nsudo -n mdutil -a -i off");
-      },
-    );
+    test("prints the manual command when sudo requires a password", async () => {
+      const result = await runSpotlightScript({
+        mdutilStatus: "/:\n\tIndexing enabled.",
+        sudoBehavior: "password-required",
+      });
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toContain("sudo: a password is required");
+      expect(result.stderr).toContain("run 'sudo mdutil -a -i off'");
+      expect(result.calls).toBe("mdutil -as\nsudo -n mdutil -a -i off");
+    });
   },
 );

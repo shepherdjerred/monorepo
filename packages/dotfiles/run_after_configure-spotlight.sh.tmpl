@@ -1,0 +1,20 @@
+{{- if eq .chezmoi.os "darwin" -}}
+#!/bin/bash
+set -euo pipefail
+
+# Check every mounted volume so a newly mounted volume can be picked up on
+# the next apply even when the startup volume is already disabled.
+if spotlight_status=$(LC_ALL=C mdutil -as 2>&1) &&
+    [[ "$spotlight_status" != *"Indexing enabled."* ]] &&
+    [[ "$spotlight_status" == *"Indexing disabled."* ||
+       "$spotlight_status" == *"Indexing and searching disabled."* ]]; then
+    exit 0
+fi
+
+# Unattended applies must not block on a password prompt.
+if sudo_error=$(sudo -n mdutil -a -i off 2>&1); then
+    echo "spotlight: disabled indexing on all volumes"
+else
+    echo "spotlight: skipped disabling indexing (${sudo_error:-sudo unavailable}); run 'sudo mdutil -a -i off'" >&2
+fi
+{{ end -}}
