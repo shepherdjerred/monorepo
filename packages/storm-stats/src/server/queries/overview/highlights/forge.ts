@@ -47,6 +47,7 @@ export const forgeHighlight: HighlightSource = (db, now) => {
         action: "Storm Shards",
         player,
         backdrop: { kind: "world", world: "world", fromAbove: false },
+        item: forge.material.toLowerCase(),
       },
     };
   }

@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
+import arenaArt from "@shepherdjerred/storm-theme/mob-arena.jpg";
 import { Carousel } from "@shepherdjerred/storm-theme/react";
 import { resolveTheme } from "@shepherdjerred/storm-theme";
 import { eventScenery } from "@shepherdjerred/storm-stats/next/events/event-art.ts";
+import { ItemIcon } from "@shepherdjerred/storm-stats/next/items/item-icon.tsx";
 import { useMapPictures } from "@shepherdjerred/storm-stats/next/maps/use-map-pictures.ts";
 import { BANNERS } from "@shepherdjerred/storm-stats/next/worlds/banners.ts";
 import type {
   Backdrop,
+  Highlight,
   HighlightsResponse,
 } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
 import type { OverviewWeekResponse } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
@@ -44,6 +47,8 @@ function backdropImage(
       : backdrop.kind === "world" && backdrop.fromAbove
         ? pictures.world(backdrop.world)
         : undefined;
+  if (backdrop.kind === "arena")
+    return { image: arenaArt, imageSize: { width: 720, height: 405 } };
   if (above !== undefined)
     return {
       image: above.url,
@@ -53,6 +58,12 @@ function backdropImage(
     return { image: BANNERS[backdrop.world] };
   const season = resolveTheme("auto", true, new Date());
   return { image: eventScenery(season, "desktop") };
+}
+
+/** The item a slide is about, or else the head of the person. */
+function slotPicture({ item, player }: Highlight): ReactNode {
+  if (item !== null) return <ItemIcon id={item} size={32} />;
+  return player === null ? undefined : <Head player={player} />;
 }
 
 export function Highlights({
@@ -78,10 +89,7 @@ export function Highlights({
           title: highlight.title,
           text: highlight.text,
           action: { label: highlight.action, href: highlight.href },
-          icon:
-            highlight.player === null ? undefined : (
-              <Head player={highlight.player} />
-            ),
+          icon: slotPicture(highlight),
         }))}
       />
     </div>

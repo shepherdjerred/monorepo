@@ -71,6 +71,7 @@ export const newTownHighlight: HighlightSource = (db, now) => {
       href: townHref(town.name),
       action: "Visit the town page",
       player: owner,
+      item: null,
       backdrop: townBackdrop(town),
     },
   };
@@ -94,6 +95,7 @@ export const biggestTownHighlight: HighlightSource = (db) => {
       href: townHref(town.name),
       action: "Visit the town page",
       player: ownerOf(db, town),
+      item: null,
       backdrop: townBackdrop(town),
     },
   };

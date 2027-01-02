@@ -206,27 +206,31 @@
   font-size: 17px;
 }
 
-/* The highlights have no photos yet, so a slide is lower and its backdrop is
-   drawn from the theme. Every slide is as tall as the tallest, so nothing
-   moves between them. */
+/* Every slide is as tall as the tallest, so nothing moves between them. */
 .overviewHighlights {
   overflow: hidden;
   padding: 0;
 }
 
+/* What shows behind the words until a picture arrives, or if none does: a
+   block grid lit from one corner in the season's colour. */
 .overviewHighlights .stormSlide {
-  min-height: 210px;
+  min-height: 270px;
   background:
     radial-gradient(
       120% 140% at 85% 0%,
-      color-mix(in srgb, var(--storm-accent) 30%, transparent),
-      transparent 60%
+      color-mix(in srgb, var(--storm-accent) 55%, transparent),
+      transparent 65%
     ),
+    repeating-conic-gradient(#ffffff0a 0 25%, transparent 0 50%) 0 0 / 48px 48px,
     #101a17;
 }
 
+/* The words start only where the shade behind them is nearly solid, so they
+   read over a bright picture too. */
 .overviewHighlights .stormSlideContent {
-  padding-top: 48px;
+  padding-top: 64px;
+  background: linear-gradient(#101a1700, #101a17d9 56px, #101a17f2);
 }
 
 .overviewHighlights .stormSlot .mc-head {
