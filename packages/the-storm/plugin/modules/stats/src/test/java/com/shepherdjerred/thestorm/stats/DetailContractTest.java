@@ -72,8 +72,11 @@ final class DetailContractTest {
     assertThat(GateWire.MAX_OWNERS).isEqualTo(contract.required("maxGateOwners").asInt());
     // IngestContractTest covers the types up to and including the gameplay totals.
     var types = strings(contract.required("eventTypes"));
+    // ArenaRunExportTest checks the duel envelope separately from the detail records.
+    var afterTotals = new ArrayList<>(DetailsWire.TYPES);
+    afterTotals.add("duel_match_completed");
     assertThat(types.subList(types.indexOf(GameCounterWire.TYPE) + 1, types.size()))
-        .containsExactlyElementsOf(DetailsWire.TYPES);
+        .containsExactlyElementsOf(afterTotals);
     assertThat(BODIES.keySet()).containsExactlyInAnyOrderElementsOf(DetailsWire.TYPES);
     BODIES.forEach((type, body) -> {
       var fields = new ArrayList<>(List.of("type", "eventId", "occurredAt"));
