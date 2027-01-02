@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { finishStoredResets } from "./details/player-reset.ts";
 import { SURVIVAL_RUN_COLUMNS } from "./ingest/arena-runs.ts";
 
 // Column migrations for databases created before a column existed or changed. Each one is guarded,
@@ -46,6 +47,7 @@ export function migrateLegacyColumns(db: Database): void {
   db.run(
     "CREATE INDEX IF NOT EXISTS idx_shop_trades_shop ON shop_trades(shop_id, occurred_at);",
   );
+  finishStoredResets(db);
 }
 
 function migrateSurvivalRunColumns(db: Database): void {

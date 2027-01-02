@@ -185,6 +185,9 @@ function replaceShopMarket(
   capturedAt: string,
   market: ShopMarketSnapshot,
 ): void {
+  const topMerchants = market.topMerchants.filter(
+    ({ uuid }) => !wasReset(db, uuid, capturedAt),
+  );
   db.query(
     `INSERT OR REPLACE INTO shop_market_state (
       id, captured_at, window_days, active_chest_shops,
@@ -197,7 +200,7 @@ function replaceShopMarket(
     market.totalTrades,
     market.totalVolume,
     JSON.stringify(market.topItems),
-    JSON.stringify(market.topMerchants),
+    JSON.stringify(topMerchants),
   );
 
   db.query("DELETE FROM shop_merchants").run();
@@ -206,7 +209,7 @@ function replaceShopMarket(
       uuid, name, shops_count, trades, revenue
     ) VALUES (?, ?, ?, ?, ?)`,
   );
-  for (const m of market.topMerchants) {
+  for (const m of topMerchants) {
     insertMerchant.run(m.uuid, m.name, m.shopsCount, m.trades, m.revenue);
   }
 }
@@ -256,7 +259,10 @@ function replaceDomainTables(db: Database, snap: DomainSnapshots): void {
         biome, world_x, world_z, avg_rating, rating_count, trusted_count
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
-    for (const p of snap.creativePlots) {
+    const plots = snap.creativePlots.filter(
+      ({ ownerUuid }) => !wasReset(db, ownerUuid, snap.capturedAt),
+    );
+    for (const p of plots) {
       insertPlot.run(
         p.plotX,
         p.plotZ,
