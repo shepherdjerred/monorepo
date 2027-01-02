@@ -1,10 +1,10 @@
-/** What the village squares share: the program and the roofs. */
+/** What the village squares share: the program, and the roofs and benches. */
 import { fitSolid } from "@shepherdjerred/mc-build/components/solids/index.ts";
 import type {
   BuildContext,
   BuildProgram,
 } from "@shepherdjerred/mc-build/dsl/context.ts";
-import type { Place } from "./ground.ts";
+import { bench, type Place, turns } from "./ground.ts";
 import { choose } from "./home.ts";
 import { safeLight } from "./lights.ts";
 import type { Roof } from "./roofs.ts";
@@ -33,4 +33,9 @@ export function cover({ ctx, palette }: Place, roof: Roof): void {
     kit: (x, _y, z) =>
       roof.trim(x + 0.5, z + 0.5) ? palette.trim : (roof.kit ?? palette.roof),
   });
+}
+
+/** A bench on each side, backs outwards. */
+export function benches(place: Place, out: number): void {
+  for (const [x, z, away] of turns([0, out])) bench(place, [x, z], away);
 }
