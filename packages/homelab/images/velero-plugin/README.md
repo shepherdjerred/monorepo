@@ -1,7 +1,8 @@
 # Maintained Velero ZFS plugin
 
-This image pins OpenEBS Velero plugin 3.6.0 and applies `chain.patch` before
-building. The snapshot format and legacy storage locations remain readable.
+This image pins OpenEBS Velero plugin 3.6.0 and applies the local patches
+before building. The snapshot format and legacy storage locations remain
+readable.
 
 `stream.patch` preserves cloud read errors and requires an actual EOF with
 exact expected, read and sent byte counts before a restore transfer completes.
@@ -57,6 +58,43 @@ snapshot locations to another bucket. When the schedule+volume family has no
 completed stream in the configured bucket, the next backup is a full, so the
 first backup after a move starts a chain where it can be restored. Once the
 family has streams there, a previous backup missing from it still fails.
+
+## Shared encrypted history
+
+Deploy the reader and expiry protection on every Velero server before
+enabling shared writes. By default writers continue to use independent
+schedules. Readers and the expiry sweep always follow encrypted ancestry
+across `6hourly-backup-v2`, `daily-backup-v2`, `weekly-backup-v2` and
+`monthly-backup-v2` within one bucket, backup path, file prefix and volume.
+The restore uses the target's volume metadata and downloads each ancestor
+from its own schedule. Legacy plaintext, manual and other scheduled backups
+keep their existing boundaries.
+
+Set `chainMode: shared-v2` on encrypted VolumeSnapshotLocations to enable
+sharing. The plugin selects the newest earlier recovery point that has both
+a completed, non-deleting ZFSBackup and an accessible stream at this
+location. A schedule can use its own snapshots or longer-lived snapshots.
+For example, daily backups may depend on a weekly stream, but a monthly
+backup cannot depend on a six-hourly stream. The per-location
+`incrBackupCount` limits consecutive snapshots in the same schedule.
+The complete path is capped at 11 increments and less than 90 days since
+the full. With no eligible parent the writer takes a full.
+
+The version 2 `.chain.json` records the schedule, UTC recovery point,
+parent key for increments, encryption and integrity format alongside the
+original fields. The authenticated ZFS header determines the actual parent.
+Recovery still works if a manifest is lost. Expiry requires a matching
+manifest for every protected cross-schedule dependency.
+
+For the first native recovery test, use an isolated Velero installation,
+a separate `backupPathPrefix`, synthetic data and the same schedule names.
+Create a monthly full followed by weekly, daily and six-hourly changes.
+Verify the recorded parent keys, expire the parent, then restore the
+six-hourly recovery point into a fresh volume and compare its contents
+and application integrity to the source. Repeat with `chainMode` removed.
+Only enable production writes after this passes. To stop sharing, remove
+`chainMode` and keep the compatible reader and sweep installed. The first
+independent write after a cross-schedule chain starts a new full.
 
 ## Client-side encryption
 
@@ -114,6 +152,11 @@ A backup is retained while any of these name it:
 
 The deleted backup is also retained while another backup of its schedule has
 not settled, because that backup may already have chosen it as a parent.
+For shared encrypted families the plugin protects the entire volume while
+any of the four schedules is unsettled. A pending or running Velero restore
+also holds all streams. The inventory precedes a fresh read
+of the retention records. A missing storage location or incomplete listing
+blocks deletion.
 Retention comes only from these records, never from object age: an upload in
 progress has an unsettled Velero Backup and a ZFSBackup naming it, so it stays
 retained without a time-based hold. Retained streams protect
@@ -136,6 +179,35 @@ backup is deleted too. Every storage location must share the snapshot bucket
 and endpoint, or the sweep fails rather than ignore its metadata. The plugin
 uses Velero's `cloud-credentials` and the Velero server's cluster role.
 
+### Retry expired streams for retired volumes
+
+This option is independent of shared writes and disabled by default.
+After reviewing the initial cleanup candidates and verifying recovery,
+set `expiryRetry: ttl-v1` on the encrypted snapshot locations. For a
+scheduled backup already in `Deleting` past its recorded expiration, the
+plugin writes an age-encrypted ticket under
+`<backupPathPrefix>/expiry/v1/` before the sweep. A successful deletion
+removes that ticket. Early explicit deletions and historical orphans
+without a live expiry record cannot issue tickets.
+
+Each later deletion callback checks at most one prior ticket, even for a
+volume no longer being backed up. It repeats the inventory, live retention
+checks and ancestry resolution. Every Backup and metadata entry counts as
+retained during a retry, including those still deleting. Only the specific
+ticketed stream and its siblings can be removed. The bucket, key, volume,
+schedule, stream GUIDs and size must still match. S3 retries require both
+the ETag and VersionId of the stream and each surviving sidecar. A
+protected ticket goes to the back of the queue. An unreadable or inconsistent
+ticket blocks retry and requires inspection. Remove `expiryRetry` to stop
+processing and preserve the queue.
+
+Enabling shared writes or expiry retry also serializes these callbacks with
+the `velero-zfs-expiry` Lease in Velero's namespace. Configure all four
+locations together. The storage client stops 30 seconds before the five-minute
+lease ends. A later callback can reclaim an abandoned lease after expiry.
+The service account needs to list Restores and create, get, update and
+delete Leases in that namespace.
+
 ## Installation
 
 The init-container entrypoint atomically installs the plugin into `/target`.
@@ -143,7 +215,7 @@ It runs as UID/GID 65532; Velero's pod sets `fsGroup: 65532` so its plugins
 EmptyDir is group-writable without granting the init container root access.
 
 ```bash
-docker buildx build --load -t velero-plugin:dev packages/homelab/images/velero-plugin
+docker buildx build --target image --build-context errors-go=packages/errors-go --load -t velero-plugin:dev packages/homelab/images/velero-plugin
 docker run --rm --tmpfs /target:uid=0,gid=65532,mode=2775 velero-plugin:dev
 ```
 

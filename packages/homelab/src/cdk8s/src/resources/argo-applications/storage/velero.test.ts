@@ -15,6 +15,7 @@ import {
   VELERO_OBJECT_STORE,
   VELERO_STORAGE_LOCATION,
   ZFS_STREAM_PART_SIZE,
+  zfsRecoveryOptions,
 } from "./velero.ts";
 
 const PLUGIN_SOURCE = path.resolve(
@@ -156,6 +157,23 @@ describe("Velero object store", () => {
 });
 
 describe("Velero ZFS stream uploads", () => {
+  test("ships readers first and restricts both independent switches to age locations", () => {
+    const both = { sharedWrites: true, retryExpired: true };
+    expect(zfsRecoveryOptions(false, both)).toEqual({});
+    expect(zfsRecoveryOptions(true, both)).toEqual({
+      encryption: "age",
+      chainMode: "shared-v2",
+      expiryRetry: "ttl-v1",
+    });
+    expect(zfsRecoveryOptions(true, { ...both, retryExpired: false })).toEqual({
+      encryption: "age",
+      chainMode: "shared-v2",
+    });
+    for (const { config } of veleroConfiguration().volumeSnapshotLocation) {
+      expect(config).not.toHaveProperty("chainMode");
+      expect(config).not.toHaveProperty("expiryRetry");
+    }
+  });
   test("every ZFS snapshot location streams with the shared part size", () => {
     const locations = veleroConfiguration().volumeSnapshotLocation;
     expect(locations.length).toBeGreaterThan(1);

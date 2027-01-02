@@ -2,6 +2,8 @@
 package plugin
 
 import (
+	"time"
+
 	cloud "github.com/openebs/velero-plugin/pkg/clouduploader"
 	"github.com/openebs/velero-plugin/pkg/velero"
 	"github.com/openebs/velero-plugin/pkg/zfs/utils"
@@ -70,14 +72,33 @@ func retainedZFSBackups(volume, current, schedule string, backups []velerov1api.
 // retainedBackups reads the live retention records for volume. The current
 // ZFSBackup is deleted first, so a backup that starts later cannot choose it
 // as a parent.
-func (p *Plugin) retainedBackups(volume, current, schedule string) (map[string]bool, error) {
+func (p *Plugin) retainedBackups(volume, current, schedule string, streams []cloud.ZFSStream, proof *string) (map[string]bool, error) {
 	backups, err := velero.ListBackups()
 	if err != nil {
 		return nil, err
 	}
+	if proof != nil && p.cl.ExpiryRetry(schedule) {
+		backup, err := expiredBackup(backups, schedule, current, time.Now())
+		if err != nil {
+			return nil, err
+		}
+		if backup != nil {
+			for _, stream := range streams {
+				if stream.Schedule == schedule && stream.Backup == current {
+					*proof, err = p.cl.RecordExpiry(stream, string(backup.UID), backup.Status.Expiration.Time)
+					if err != nil {
+						return nil, err
+					}
+				}
+			}
+		}
+	}
 	locations, err := velero.ListBackupStorageLocations()
 	if err != nil {
 		return nil, err
+	}
+	if len(locations) == 0 {
+		return nil, errors.New("zfs: no backup storage locations available to verify retention")
 	}
 	metadata := []string{}
 	for _, location := range locations {
@@ -96,7 +117,71 @@ func (p *Plugin) retainedBackups(volume, current, schedule string) (map[string]b
 	if err != nil {
 		return nil, errors.Wrap(err, "zfs: listing ZFSBackups")
 	}
-	return retainedZFSBackups(volume, current, schedule, backups, metadata, zfsBackups.Items), nil
+	retained := retainedZFSBackups(volume, current, schedule, backups, metadata, zfsBackups.Items)
+	if current == "" {
+		// Retries have no deleting backup of their own. Even a deleting
+		// Backup or its metadata is reason to defer the queued stream.
+		for _, backup := range backups {
+			retained[backup.Name] = true
+		}
+		for _, name := range metadata {
+			retained[name] = true
+		}
+	}
+	restores, err := velero.ListRestores()
+	if err != nil {
+		return nil, err
+	}
+	if unsettledRestore(restores) || (p.cl.SharedZFSFamily(schedule) && unsettledSharedBackup(backups, p.cl.SharedZFSFamily)) {
+		// A concurrent TTL deletion may have removed the chosen parent's
+		// ZFSBackup before the child recorded its prevSnapName.
+		for _, stream := range streams {
+			retained[stream.Backup] = true
+		}
+	}
+	return retained, nil
+}
+
+func unsettledRestore(restores []velerov1api.Restore) bool {
+	for _, restore := range restores {
+		switch restore.Status.Phase {
+		case velerov1api.RestorePhaseCompleted, velerov1api.RestorePhaseFailed,
+			velerov1api.RestorePhaseFailedValidation, velerov1api.RestorePhasePartiallyFailed:
+			continue
+		default:
+			return true
+		}
+	}
+	return false
+}
+
+// An explicit DeleteSnapshot before TTL or an orphan stream without the
+// matching live Velero record cannot create a retry ticket.
+func expiredBackup(backups []velerov1api.Backup, schedule, current string, now time.Time) (*velerov1api.Backup, error) {
+	var found *velerov1api.Backup
+	for i := range backups {
+		if backups[i].Name == current {
+			if found != nil {
+				return nil, errors.Errorf("ambiguous backup %s", current)
+			}
+			found = &backups[i]
+		}
+	}
+	if found == nil || found.UID == "" || found.Status.Phase != velerov1api.BackupPhaseDeleting ||
+		found.Labels[velerov1api.ScheduleNameLabel] != schedule || !cloud.ScheduledBackupName(schedule, current) ||
+		found.Status.Expiration == nil || found.Status.Expiration.IsZero() || found.Status.Expiration.Time.After(now) {
+		return nil, nil
+	}
+	return found, nil
+}
+
+func unsettledSharedBackup(backups []velerov1api.Backup, member func(string) bool) bool {
+	for _, backup := range backups {
+		if !settledBackupPhases[backup.Status.Phase] && member(backup.Labels[velerov1api.ScheduleNameLabel]) {
+			return true
+		}
+	}
+	return false
 }
 
 // deleteSnapshot removes one backup's ZFSBackup, then sweeps its family's
@@ -107,19 +192,36 @@ func (p *Plugin) deleteSnapshot(snapshotID string) error {
 	if err != nil {
 		return err
 	}
+	if p.cl.SharedZFSWrites(schdname) || p.cl.ExpiryRetry(schdname) {
+		return p.withSweepLease(pvname, schdname, snapname)
+	}
+	return p.deleteAndSweep(pvname, schdname, snapname)
+}
+
+func (p *Plugin) deleteAndSweep(pvname, schdname, snapname string) error {
 	bkpname := utils.GenerateResourceName(pvname, snapname)
-	err = bkpbuilder.NewKubeclient().WithNamespace(p.namespace).Delete(bkpname)
+	err := bkpbuilder.NewKubeclient().WithNamespace(p.namespace).Delete(bkpname)
 	if err != nil && !k8serrors.IsNotFound(err) {
 		return errors.Wrapf(err, "zfs: deleting ZFSBackup %s", bkpname)
 	}
-	retained, err := p.retainedBackups(pvname, snapname, schdname)
-	if err != nil {
-		return err
-	}
-	sweep, err := p.cl.SweepZFSFamily(pvname, schdname, snapname, retained)
+	var proof string
+	sweep, err := p.cl.SweepLiveZFSFamily(pvname, schdname, snapname, func(streams []cloud.ZFSStream) (map[string]bool, error) {
+		return p.retainedBackups(pvname, snapname, schdname, streams, &proof)
+	})
 	if err != nil {
 		return errors.Wrapf(err, "zfs: sweeping schedule %q volume %s", schdname, pvname)
 	}
 	p.Log.Infof("zfs: swept schedule %q volume %s: deleted %v, protected %d", schdname, pvname, sweep.Deleted, len(sweep.Protected))
-	return nil
+	deleted := false
+	for _, name := range sweep.Deleted {
+		if name == snapname {
+			deleted = true
+		}
+	}
+	if !p.cl.ExpiryRetry(schdname) {
+		return nil
+	}
+	return p.cl.RetryExpiry(proof, deleted, func(volume, schedule string, streams []cloud.ZFSStream) (map[string]bool, error) {
+		return p.retainedBackups(volume, "", schedule, streams, nil)
+	})
 }

@@ -2,16 +2,27 @@
 package clouduploader
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 	"time"
 
+	"gocloud.dev/blob"
 	"gocloud.dev/gcerrors"
 )
 
 // scheduleTimestamp is the suffix Velero appends to scheduled backup names.
 const scheduleTimestamp = "20060102150405"
+
+// Only the sweep gets the lease deadline. Never change another RPC's context
+// on a reused plugin instance.
+func (c *Conn) WithSweepContext(ctx context.Context) *Conn {
+	copy := *c
+	copy.ctx = ctx
+	return &copy
+}
 
 // ZFSSweep reports what one family sweep kept and removed.
 type ZFSSweep struct {
@@ -42,7 +53,12 @@ func ScheduledBackupName(schedule, name string) bool {
 // backups (or, without a schedule, the current backup) are ever deleted.
 func PlanZFSSweep(streams []ZFSStream, schedule, current string, retained map[string]bool) (map[string]bool, []string, error) {
 	protected := map[string]bool{}
+	seenNames, seenGUIDs := map[string]bool{}, map[string]bool{}
 	for _, stream := range streams {
+		if seenNames[stream.Backup] || seenGUIDs[stream.ToGUID] {
+			return nil, nil, fmt.Errorf("ambiguous ZFS stream %s GUID %s", stream.Backup, stream.ToGUID)
+		}
+		seenNames[stream.Backup], seenGUIDs[stream.ToGUID] = true, true
 		if !retained[stream.Backup] {
 			continue
 		}
@@ -56,7 +72,7 @@ func PlanZFSSweep(streams []ZFSStream, schedule, current string, retained map[st
 	}
 	deletions := []string{}
 	for _, stream := range streams {
-		if protected[stream.Backup] {
+		if protected[stream.Backup] || stream.Schedule != schedule {
 			continue
 		}
 		owned := ScheduledBackupName(schedule, stream.Backup)
@@ -85,59 +101,133 @@ func (c *Conn) readFamilyStream(volume, schedule, backup string) (ZFSStream, boo
 	return stream, true, nil
 }
 
-// ZFSFamily lists the completed streams of one schedule+volume family: the
-// same universe ZFSChain resolves restores from. Every candidate is confirmed
-// at its exact key, so a listing match on a shared prefix is never a member.
+// ZFSFamily returns the same universe for restore and GC, even after rolling
+// the writer back to independent schedules. Deletion ownership stays narrow.
 func (c *Conn) ZFSFamily(volume, schedule, current string, retained map[string]bool) ([]ZFSStream, error) {
-	names := []string{current}
-	if schedule != "" {
-		var err error
-		names, err = c.GetSnapListFromCloud(c.GetFileNameWithSchd(volume, schedule), schedule)
+	schedules := []string{schedule}
+	if c.SharedZFSFamily(schedule) {
+		schedules = sharedSchedules
+	}
+	var streams []ZFSStream
+	for _, member := range schedules {
+		listed, err := c.scheduleStreams(volume, member, current)
 		if err != nil {
 			return nil, err
 		}
+		streams = append(streams, listed...)
+	}
+	if err := c.verifyRetainedListing(volume, schedule, streams, retained); err != nil {
+		return nil, err
+	}
+	return streams, nil
+}
+
+func (c *Conn) scheduleStreams(volume, schedule, current string) ([]ZFSStream, error) {
+	if schedule == "" {
+		stream, ok, err := c.readFamilyStream(volume, schedule, current)
+		if err != nil || !ok {
+			return nil, err
+		}
+		return []ZFSStream{stream}, nil
+	}
+	// List the cadence once. GetSnapListFromCloud issues another list per
+	// backup directory, plus checking for a stream would need a HEAD per PV.
+	base := c.bkpPathPrefix("")
+	objects := c.bucket.List(&blob.ListOptions{Prefix: base + schedule})
+	streams := []ZFSStream{}
+	for {
+		obj, err := objects.Next(c.ctx)
+		if err == io.EOF {
+			return streams, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		name := strings.SplitN(strings.TrimPrefix(obj.Key, base), "/", 2)[0]
+		if obj.Key != c.GenerateRemoteFileWithSchd(volume, schedule, name) {
+			continue // A .zfsvol alone is an incomplete or in-flight upload.
+		}
+		stream, err := c.readSizedStream(volume, schedule, name, obj.Key, obj.Size)
+		if err != nil {
+			return nil, err
+		}
+		streams = append(streams, stream)
+	}
+}
+
+// Look again at retained keys absent from the listing. Metadata alone could
+// be an incomplete upload or a lost child with unknown dependencies.
+func (c *Conn) verifyRetainedListing(volume, schedule string, streams []ZFSStream, retained map[string]bool) error {
+	if len(retained) == 0 || schedule == "" {
+		return nil
 	}
 	listed := map[string]bool{}
-	streams := []ZFSStream{}
-	for _, name := range names {
+	for _, stream := range streams {
+		listed[stream.Backup] = true
+	}
+	schedules := []string{schedule}
+	if c.SharedZFSFamily(schedule) {
+		schedules = sharedSchedules
+	}
+	for name := range retained {
 		if listed[name] {
 			continue
 		}
-		listed[name] = true
-		stream, ok, err := c.readFamilyStream(volume, schedule, name)
-		if err != nil {
-			return nil, err
-		}
-		if ok { // A .zfsvol alone is an incomplete or in-flight upload.
-			streams = append(streams, stream)
-		}
-	}
-	// A retained stream the listing should have returned but did not would
-	// leave its ancestors unprotected, so treat that listing as unusable.
-	for name := range retained {
-		if listed[name] || schedule == "" || !strings.HasPrefix(name, schedule) {
-			continue
-		}
-		if _, ok, err := c.readFamilyStream(volume, schedule, name); err != nil {
-			return nil, err
-		} else if ok {
-			return nil, fmt.Errorf("listing omitted retained ZFS stream %s", name)
+		for _, member := range schedules {
+			if !strings.HasPrefix(name, member) {
+				continue
+			}
+			key := c.GenerateRemoteFileWithSchd(volume, member, name)
+			if ok, err := c.bucket.Exists(c.ctx, key); err != nil {
+				return err
+			} else if ok {
+				return fmt.Errorf("listing omitted retained ZFS stream %s", name)
+			}
+			if c.SharedZFSFamily(member) {
+				if ok, err := c.bucket.Exists(c.ctx, key+".chain.json"); err != nil {
+					return err
+				} else if ok {
+					return fmt.Errorf("retained ZFS manifest without stream %s", name)
+				}
+			}
 		}
 	}
-	return streams, nil
+	return nil
 }
 
 // SweepZFSFamily deletes every unprotected stream of one schedule+volume
 // family with its .zfsvol and .chain.json siblings. It converges whatever
 // order Velero expires backups in, and a repeated run is a no-op.
 func (c *Conn) SweepZFSFamily(volume, schedule, current string, retained map[string]bool) (ZFSSweep, error) {
+	return c.SweepLiveZFSFamily(volume, schedule, current, func([]ZFSStream) (map[string]bool, error) {
+		return retained, nil
+	})
+}
+
+// Take the stream inventory before reading live roots. A backup started after
+// that read cannot introduce an unrecorded stream into this sweep's candidates.
+func (c *Conn) SweepLiveZFSFamily(volume, schedule, current string, retention func([]ZFSStream) (map[string]bool, error)) (ZFSSweep, error) {
+	return c.sweepZFSFamily(volume, schedule, current, retention, nil)
+}
+
+func (c *Conn) sweepZFSFamily(volume, schedule, current string, retention func([]ZFSStream) (map[string]bool, error), retry *expiryProof) (ZFSSweep, error) {
 	sweep := ZFSSweep{}
-	streams, err := c.ZFSFamily(volume, schedule, current, retained)
+	streams, err := c.ZFSFamily(volume, schedule, current, nil)
 	if err != nil {
+		return sweep, err
+	}
+	retained, err := retention(streams)
+	if err != nil {
+		return sweep, err
+	}
+	if err := c.verifyRetainedListing(volume, schedule, streams, retained); err != nil {
 		return sweep, err
 	}
 	protected, deletions, err := PlanZFSSweep(streams, schedule, current, retained)
 	if err != nil {
+		return sweep, err
+	}
+	if err := c.checkSharedEdges(streams, protected); err != nil {
 		return sweep, err
 	}
 	for name := range protected {
@@ -145,9 +235,27 @@ func (c *Conn) SweepZFSFamily(volume, schedule, current string, retained map[str
 	}
 	sort.Strings(sweep.Protected)
 	for _, name := range deletions {
+		if retry != nil {
+			if name != retry.Stream.Backup {
+				continue
+			}
+			// A ticket is never authority to delete a replacement object.
+			if err := c.confirmExpiryIdentity(*retry); err != nil {
+				return sweep, err
+			}
+		}
 		key := c.GenerateRemoteFileWithSchd(volume, schedule, name)
 		// The stream goes last, so an interrupted sweep is rediscovered.
 		for _, object := range []string{key + ".chain.json", key + ".zfsvol", key} {
+			if retry != nil {
+				if object == key+".chain.json" && retry.Objects.Manifest == (expiryIdentity{}) ||
+					object == key+".zfsvol" && retry.Objects.Volume == (expiryIdentity{}) {
+					continue
+				}
+			}
+			if err := c.ctx.Err(); err != nil {
+				return sweep, err
+			}
 			if err := c.bucket.Delete(c.ctx, object); err != nil && gcerrors.Code(err) != gcerrors.NotFound {
 				return sweep, fmt.Errorf("deleting %s: %w", object, err)
 			}
