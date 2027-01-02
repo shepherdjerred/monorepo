@@ -50,13 +50,13 @@ command line is the wrong shape for editing structured configuration.
 ## What the browser is actually better at
 
 Forms with validation as you type, tables that show every subscription at once,
-a query editor with completion and inline errors, a preview of what a report
-will produce before you save it, and an interface that can display a permission
-matrix without inventing a syntax for it.
+ready-made reports you can turn on in three choices, a conversation that
+prepares a change and shows it before you confirm it, and an interface that can
+display a permission matrix without inventing a syntax for it.
 
 A dashboard also lets Scout add capability without adding command vocabulary.
 Creating and maintaining saved reports or ScoutQL is still the wrong shape for a
-slash command; as a page with an editor and a preview, it is ordinary. Explore
+slash command; as pages and a conversation, it is ordinary. Explore
 keeps one narrow Discord entry point because natural-language input is already
 one field. Its conversation history, follow-ups, branches, traces, and sharing
 remain in the web UI.

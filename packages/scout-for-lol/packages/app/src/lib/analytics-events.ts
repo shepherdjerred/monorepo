@@ -16,14 +16,7 @@ const SCOUT_ANALYTICS_EVENTS = [
   "report_deleted",
   "report_run",
   "report_enabled_toggled",
-  // ScoutQL editor
   "report_preset_used",
-  "data_explorer_action",
-  // AI editor
-  "ai_edit_started",
-  "ai_edit_applied",
-  "ai_edit_cancelled",
-  "ai_edit_error",
   // Subscriptions
   "subscription_add",
   "subscription_removed",

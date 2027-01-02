@@ -1,6 +1,6 @@
 ---
 title: Schedule reports and deliver them
-description: Put a report on a cron schedule in the right timezone, run one on demand, read its run history, and pause it without deleting it.
+description: Put a report on a schedule, run one on demand, read its run history, and pause it without deleting it.
 sidebar:
   order: 6
 ---
@@ -12,35 +12,23 @@ come.
 ## Put a report on a schedule
 
 1. Open **Reports** and create or edit a report.
-2. Under **Schedule**, pick a preset:
-   - Daily — midnight, 9am, or noon
-   - Weekly — Sunday or Monday midnight
-   - Monthly — 1st at midnight
-3. Set the **timezone**.
-4. Save.
+2. Under **When**, pick a time:
+   - Every day at 9 AM
+   - Sundays at 9 AM
+   - Mondays at 9 AM
+   - 1st of the month at 9 AM
+3. Choose **Turn it on**, or **Save** for an existing report.
 
-The panel previews the next few fire times. Read it before saving — it is the
-fastest way to catch a schedule that does not mean what you thought.
+## Use another time or timezone
 
-## Set the timezone deliberately
+A schedule fires in **its own timezone**, not UTC and not the reader's. A new
+report takes the timezone of the browser that created it, which is not
+necessarily where your members are.
 
-A schedule fires in **its own timezone**, not UTC and not the reader's. The
-field defaults to the timezone of whichever browser created the report, which is
-not necessarily where your members are.
-
-For a server that is mostly in one place, set the report's timezone to that
-place so "daily at 9am" means 9am to the people reading it.
-
-## Use a custom schedule
-
-Choose **Custom cron** and enter a standard five-field cron expression. Invalid
-expressions are rejected when you save.
-
-Examples:
-
-- `0 20 * * 5` — Fridays at 20:00.
-- `0 9 * * 1-5` — weekdays at 09:00.
-- `30 22 1 * *` — the 1st of each month at 22:30.
+For any other time or timezone, ask [Explore](/app/explore), for example
+"move my weekly report to Fridays at 8 PM in Europe/London". Where your server
+has this enabled, Scout shows the change for you to confirm. A report that
+already has its own time or timezone keeps it when you edit its name or channel.
 
 ## Run a report on demand
 
@@ -78,7 +66,7 @@ its query, schedule, and history. Re-enable it when you want it back.
 
 ## Change where it posts
 
-Edit the report and choose a different **Channel**. Confirm Scout can post there
+Edit the report and choose a different channel under **Send to**. Confirm Scout can post there
 — reports render as image attachments, so the channel needs **Attach Files** as
 well as **Send Messages**.
 

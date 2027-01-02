@@ -308,7 +308,7 @@ export const ReportStep: Story = {
     <OnboardingReportStep
       guildId={GUILD_ID}
       channels={CHANNELS}
-      exampleId="games"
+      exampleId="best-duos"
       onCreated={noop}
       onBack={noop}
       onSkip={noop}

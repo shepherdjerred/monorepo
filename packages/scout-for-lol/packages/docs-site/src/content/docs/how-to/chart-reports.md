@@ -9,6 +9,9 @@ Any report can render as a chart by ending its query with `RENDER <kind>` and
 configuring it with `WITH (...)`. A query with no `RENDER` clause renders as a
 table.
 
+To change a saved report's query, paste the new one into [Explore](/app/explore)
+and ask Scout to update that report.
+
 ![A Scout report rendered as a horizontal bar chart, ranking ten players by damage to champions.](../../../assets/report-bar-chart.png)
 
 ## Pick a kind that suits the shape of your data

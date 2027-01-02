@@ -1,6 +1,6 @@
 /** The words a report's schedule and runs are said in. */
 import { computeNextScheduledUpdateAt } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
-import { dayOf } from "#src/lib/competitions/when.ts";
+import { dayOf, zoneName } from "#src/lib/competitions/when.ts";
 import { plural } from "#src/lib/server/manage.ts";
 
 const DAY_MS = 86_400_000;
@@ -89,4 +89,10 @@ function lettersOf(text: string): string {
 /** True when a description only says the title again. */
 export function repeatsTitle(description: string, title: string): boolean {
   return lettersOf(description) === lettersOf(title);
+}
+
+/** "When", naming the report's own time zone when it isn't the viewer's. */
+export function whenLabel(timezone: string, viewerTimezone: string): string {
+  const zone = zoneName(timezone);
+  return zone === zoneName(viewerTimezone) ? "When" : `When (${zone})`;
 }

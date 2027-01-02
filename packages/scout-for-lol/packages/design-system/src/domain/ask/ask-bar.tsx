@@ -60,9 +60,11 @@ export function AskBar({
           ask(text);
         }}
       >
-        <input
-          type="text"
-          className="scout-ask__input"
+        {/* A textarea so that a long placeholder wraps on a narrow screen;
+            it still takes one line of text and sends on Enter. */}
+        <textarea
+          rows={1}
+          className="scout-ask__input scout-ask__oneline"
           aria-label={label}
           aria-describedby={error === undefined ? undefined : errorId}
           aria-invalid={error === undefined ? undefined : true}
@@ -74,8 +76,15 @@ export function AskBar({
           enterKeyHint="send"
           autoComplete="off"
           onChange={(event) => {
-            setOwnText(event.target.value);
-            onValueChange?.(event.target.value);
+            const typed = event.target.value.replaceAll(/[\r\n]+/g, " ");
+            setOwnText(typed);
+            onValueChange?.(typed);
+          }}
+          onKeyDown={(event) => {
+            // Committing an IME candidate also presses Enter.
+            if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.currentTarget.form?.requestSubmit();
           }}
         />
       </AskBarFrame>

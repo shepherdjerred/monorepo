@@ -117,14 +117,14 @@ export const ReportDetail = lazyRoute("report-detail", () =>
     default: m.ReportDetail,
   })),
 );
-export const ReportForm = lazyRoute("report-form", () =>
-  import("#src/routes/reports/report-form.tsx").then((m) => ({
-    default: m.ReportForm,
+export const NewReport = lazyRoute("new-report", () =>
+  import("#src/routes/reports/new-report.tsx").then((m) => ({
+    default: m.NewReport,
   })),
 );
-export const ReportHelp = lazyRoute("report-help", () =>
-  import("#src/routes/reports/report-help.tsx").then((m) => ({
-    default: m.ReportHelp,
+export const ReportEdit = lazyRoute("report-edit", () =>
+  import("#src/routes/reports/report-edit.tsx").then((m) => ({
+    default: m.ReportEdit,
   })),
 );
 export const Explore = lazyRoute("explore", () =>

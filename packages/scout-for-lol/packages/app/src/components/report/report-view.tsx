@@ -174,9 +174,7 @@ export function ReportView(props: ViewProps) {
             />
           </section>
           <div className="grid gap-3">
-            {perms.can("reports", "run") ? (
-              <AnotherPeriod {...props} editable={editable} />
-            ) : null}
+            {perms.can("reports", "run") ? <AnotherPeriod {...props} /> : null}
             <HowWorkedOut guildId={guildId} report={report} debug={debug} />
             {!report.isSystemManaged && perms.can("reports", "delete") ? (
               <DeleteReport {...props} />
@@ -189,7 +187,7 @@ export function ReportView(props: ViewProps) {
 }
 
 /** A preview over other dates. It never changes the saved report. */
-function AnotherPeriod(props: ViewProps & { editable: boolean }) {
+function AnotherPeriod(props: ViewProps) {
   const { report } = props;
   const [opened, setOpened] = useState(false);
   const [queryText, setQueryText] = useState(report.queryText);
@@ -212,14 +210,6 @@ function AnotherPeriod(props: ViewProps & { editable: boolean }) {
             >
               Reset
             </Chip>
-            {props.editable ? (
-              <Link
-                to={`/g/${props.guildId}/reports/${props.reportId.toString()}/edit`}
-                className={chipVariants({ variant: "ghost" })}
-              >
-                Apply through editor
-              </Link>
-            ) : null}
           </div>
           <ReportQueryPreview
             guildId={props.guildId}

@@ -774,16 +774,16 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 85658,
-        "modules": 648,
-        "transitivePairs": 9370,
-        "edgesPerModule": 3.06,
-        "exports": 2201,
+        "sourceLines": 81900,
+        "modules": 633,
+        "transitivePairs": 8950,
+        "edgesPerModule": 3.07,
+        "exports": 2131,
         "entryPoints": 0,
         "versionedIds": 1,
         "workspaceDeps": 10
       },
-      "reason": "Requirement: the approved redesign of the report list and a report's page, which show results as ranked bars and say runs and schedules in plain words. The existing result table and run history are kept and reused; new code is the list and page views, the bar list, and the wording and bar rules as testable modules. Deleted in exchange: no file, because the report editor behind these pages is replaced in the change after this one; the old list and detail views inside the routes are gone."
+      "reason": "Requirement: the approved redesign makes a report from three choices and one of four kinds, and an existing report's edit page never touches its query. The old editor's form, data explorer and AI box do not fit that and are not reused; new code is the new-report form, its choices and the edit page. Deleted in exchange: the query editor, data explorer, AI draft box, query docs, schedule fields, start tabs, the Monaco ScoutQL language support and their tests."
     },
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",

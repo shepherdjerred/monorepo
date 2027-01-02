@@ -68,7 +68,9 @@ select.scout-control:not([multiple]):is(.scout-friendly, .scout-friendly *) {
   block-size: 1rem;
 }
 
+/* A long value is cut short in its control instead of widening the field. */
 button.scout-control:is(.scout-friendly, .scout-friendly *) {
+  min-width: 0;
   font-weight: 600;
 }
 
@@ -89,6 +91,8 @@ button.scout-control:is(.scout-friendly, .scout-friendly *) {
 }
 
 :is(.scout-friendly, .scout-friendly *).scout-field {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 
@@ -128,7 +132,7 @@ button.scout-control:is(.scout-friendly, .scout-friendly *) {
 }
 
 :is(.scout-friendly, .scout-friendly *).scout-select-content {
-  padding: 0.75rem;
+  padding: 0.5rem;
   border: 0;
   border-radius: var(--scout-radius-panel);
   background: var(--scout-color-surface);
@@ -136,11 +140,32 @@ button.scout-control:is(.scout-friendly, .scout-friendly *) {
   font-size: 1rem;
 }
 
+/* The list scrolls, so it clips: leave the focus ring room to show whole. */
+:is(.scout-friendly, .scout-friendly *).scout-select-content
+  .scout-select-viewport {
+  padding: 0.375rem;
+}
+
 :is(.scout-friendly, .scout-friendly *).scout-select-item {
+  position: relative;
   min-height: 2.75rem;
-  padding: 0.5rem 0.875rem;
+  padding: 0.5rem 0.875rem 0.5rem 2.375rem;
   border-radius: var(--scout-radius-panel);
   font-size: 1rem;
+}
+
+/* The check mark sits in space that every row keeps, so the names line up. */
+:is(.scout-friendly, .scout-friendly *).scout-select-item
+  > [aria-hidden="true"] {
+  position: absolute;
+  inset-inline-start: 0.875rem;
+  display: flex;
+}
+
+/* A long name wraps inside its row. */
+:is(.scout-friendly, .scout-friendly *).scout-select-item > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 :is(.scout-friendly, .scout-friendly *).scout-select-item:focus {

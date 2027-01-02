@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ReportIdSchema, type ReportResultColumn } from "@scout-for-lol/data";
 import { ReportResultTable } from "./report-result-table.tsx";
 import { ReportRunHistory } from "./report-run-history.tsx";
-import { ReportQueryDocs } from "./report-query-docs.tsx";
 
 function noop(): void {
   // Story callbacks are deliberately inert.
@@ -235,9 +234,4 @@ export const RunHistoryEmpty: Story = {
       debug={false}
     />
   ),
-};
-
-export const QueryDocs: Story = {
-  args: { columns: COLUMNS, rows: [] },
-  render: () => <ReportQueryDocs />,
 };

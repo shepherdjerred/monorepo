@@ -58,12 +58,13 @@ import {
   OperationsMatches,
   OperationsWorkspace,
   ReportDetail,
-  ReportForm,
-  ReportHelp,
+  NewReport,
+  ReportEdit,
   ReportList,
   ScoutClientHistory,
   ScoutClientPairing,
 } from "#src/routes/lazy-routes.ts";
+import { reportHelpRoute } from "#src/routes/reports/report-help.ts";
 import { mineRoutes } from "#src/routes/mine-routes.tsx";
 import { RouteErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
 import { GUILD_ACTION_ROUTE_PERMISSIONS } from "#src/lib/player/guild-route-permissions.ts";
@@ -142,18 +143,14 @@ const guildChildren: RouteObject[] = [
     loader: reportsLoader,
     errorElement: <RouteErrorPanel />,
   },
-  {
-    path: "reports/help",
-    element: <ReportHelp />,
-    errorElement: <RouteErrorPanel />,
-  },
+  reportHelpRoute,
   {
     path: "reports/new",
     element: (
       <GuildPermissionsGate
         permissions={GUILD_ACTION_ROUTE_PERMISSIONS.reportCreate}
       >
-        <ReportForm />
+        <NewReport />
       </GuildPermissionsGate>
     ),
     errorElement: <RouteErrorPanel />,
@@ -170,7 +167,7 @@ const guildChildren: RouteObject[] = [
       <GuildPermissionsGate
         permissions={GUILD_ACTION_ROUTE_PERMISSIONS.reportEdit}
       >
-        <ReportForm />
+        <ReportEdit />
       </GuildPermissionsGate>
     ),
     errorElement: <RouteErrorPanel />,
