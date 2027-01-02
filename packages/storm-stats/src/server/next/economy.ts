@@ -3,7 +3,7 @@ import {
   ECONOMY_MARKET_API_PATH,
   ECONOMY_WEALTH_API_PATH,
 } from "@shepherdjerred/storm-stats/shared/next/economy.ts";
-import { ECONOMY_SHOPS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/economy-shops.ts";
+import { ECONOMY_SHOPS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/economy/shops.ts";
 import { loadEconomyShops } from "@shepherdjerred/storm-stats/server/queries/economy/shops.ts";
 import { loadEconomyFlows } from "@shepherdjerred/storm-stats/server/queries/economy/flows.ts";
 import { loadEconomyMarket } from "@shepherdjerred/storm-stats/server/queries/economy/market.ts";

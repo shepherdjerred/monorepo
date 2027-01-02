@@ -11,7 +11,7 @@ import {
   EconomyShopsResponseSchema,
   type EconomyShopsResponse,
   type Shop,
-} from "@shepherdjerred/storm-stats/shared/next/economy-shops.ts";
+} from "@shepherdjerred/storm-stats/shared/next/economy/shops.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCount,
