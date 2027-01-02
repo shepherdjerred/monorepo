@@ -25,7 +25,7 @@ function ns(iso: string): bigint {
 const DAILY_KEY: DigestRunKey = {
   kind: "daily",
   periodKey: "2026-11-27",
-  messageId: "<ops-digest-daily-2026-11-27@sjer.red>",
+  messageId: "<ops-digest-daily-2026-11-27@example.com>",
 };
 
 const contractCases: readonly OpsContractCase[] = [
@@ -93,7 +93,7 @@ const contractCases: readonly OpsContractCase[] = [
       const weekly: DigestRunKey = {
         kind: "weekly",
         periodKey: "2026-W48",
-        messageId: "<ops-digest-weekly-2026-W48@sjer.red>",
+        messageId: "<ops-digest-weekly-2026-W48@example.com>",
       };
       expect(await h.store.claimDigestRun(weekly, 700n, 0n)).toEqual({
         outcome: "claimed",
@@ -219,12 +219,12 @@ const contractCases: readonly OpsContractCase[] = [
       const d1: DigestRunKey = {
         kind: "daily",
         periodKey: "2026-11-25",
-        messageId: "<d1@sjer.red>",
+        messageId: "<d1@example.com>",
       };
       const d2: DigestRunKey = {
         kind: "daily",
         periodKey: "2026-11-26",
-        messageId: "<d2@sjer.red>",
+        messageId: "<d2@example.com>",
       };
       await h.store.claimDigestRun(d1, 100n, 0n);
       await h.store.markDigestSent(d1, {

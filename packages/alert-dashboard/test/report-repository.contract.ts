@@ -107,15 +107,15 @@ function makeReportItem(options: {
     },
     subject: `Subject ${options.id}`,
     eyebrow: "OPS",
-    mailboxFrom: "ops@sjer.red",
-    mailboxTo: "jerred@sjer.red",
+    mailboxFrom: "ops@example.com",
+    mailboxTo: "recipient@example.com",
     deliveryStatus,
     ...(options.skipReason === undefined
       ? {}
       : { skipReason: options.skipReason }),
     ...(deliveryStatus === "sent"
       ? {
-          messageId: `<${options.id}@sjer.red>`,
+          messageId: `<${options.id}@example.com>`,
           acceptedAt: completed.add({ seconds: 1 }).toString(),
         }
       : {}),
@@ -287,7 +287,7 @@ const contractCases: readonly ReportContractCase[] = [
             reportType: "link-rot-scan",
             verdict: "changed",
             deliveryStatus: "sent",
-            prUrl: "https://github.com/shepherdjerred/monorepo/pull/9999",
+            prUrl: "https://github.com/example/repo/pull/9999",
             completedAt: t,
           }),
           makeReportItem({

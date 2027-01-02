@@ -19,7 +19,7 @@ import type { FlagsRepository } from "@shepherdjerred/flags/repository.ts";
 type FlagsContractCase = StoreContractCase<FlagsRepository>;
 
 const SYSTEM_ACTOR: FlagsActor = { kind: "system", id: "seed" };
-const HUMAN_ACTOR: FlagsActor = { kind: "human", id: "jerred" };
+const HUMAN_ACTOR: FlagsActor = { kind: "human", id: "operator" };
 
 function boolFlag(key: string, defaultValue: boolean): FlagValue {
   return {
