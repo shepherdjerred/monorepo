@@ -84,7 +84,7 @@ final class EchoTask implements Task {
       case WRONG -> {
         scene.sound(marks.spots().get(mark), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.6F);
         listen(now);
-        yield Result.WRONG;
+        yield Result.WAKE;
       }
       case DONE -> Result.SOLVED;
     };
@@ -104,6 +104,11 @@ final class EchoTask implements Task {
               Particle.DUST, at.x(), at.y() + up, at.z(), 6, 0.35, 0.05, 0.35, 0, dust(mark, 2.4F));
     }
     scene.sound(at, Sound.BLOCK_NOTE_BLOCK_BELL, PITCHES.get(mark));
+  }
+
+  @Override
+  public String alarm() {
+    return LandmarksCopy.roomsWrong();
   }
 
   @Override

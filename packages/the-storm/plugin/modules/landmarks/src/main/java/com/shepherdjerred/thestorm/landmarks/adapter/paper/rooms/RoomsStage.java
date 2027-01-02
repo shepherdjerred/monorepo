@@ -6,16 +6,13 @@ import com.shepherdjerred.thestorm.landmarks.adapter.paper.scene.Texts;
 import com.shepherdjerred.thestorm.landmarks.adapter.paper.scene.Troop;
 import com.shepherdjerred.thestorm.landmarks.domain.LandmarksCopy;
 import com.shepherdjerred.thestorm.landmarks.domain.Spot;
-import com.shepherdjerred.thestorm.landmarks.domain.puzzle.Echo;
-import com.shepherdjerred.thestorm.landmarks.domain.puzzle.Marks;
-import com.shepherdjerred.thestorm.landmarks.domain.puzzle.Riddle;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Guards;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Halls;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Reach;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Rooms;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Deque;
 import java.util.List;
-import java.util.Random;
+import java.util.function.Function;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Sound;
@@ -29,68 +26,63 @@ public final class RoomsStage implements Stage {
   private static final class Room {
     private final Spot middle;
     private final List<Spot> guards;
+    private final Gate gate;
     private final Task task;
     private boolean solved;
 
-    Room(Spot middle, List<Spot> guards, Task task) {
+    Room(Spot middle, List<Spot> guards, Gate gate, Task task) {
       this.middle = middle;
       this.guards = guards;
+      this.gate = gate;
       this.task = task;
     }
   }
 
-  private final Rooms rules;
+  /** What all kinds of rooms have in common. */
+  private record Setup(String id, Reach reach, Guards guards) {}
+
+  private final Setup setup;
   private final Scene scene;
   private final Troop troop;
   private final List<Room> rooms = new ArrayList<>();
-  private final Deque<String> riddles = new ArrayDeque<>();
 
-  public RoomsStage(Rooms rules, Scene scene) {
-    this.rules = rules;
+  /** How often guards have come. */
+  private int wakes;
+
+  private RoomsStage(Setup setup, Scene scene) {
+    this.setup = setup;
     this.scene = scene;
-    for (var task : rules.tasks()) {
-      for (var middle : scene.spots().all(task.spot())) rooms.add(room(task, middle));
-    }
-    if (rooms.isEmpty()) throw new IllegalStateException("no room for the step " + rules.id());
     var range = Troop.Range.of(at -> rooms.stream().anyMatch(room -> in(room, at)));
-    troop = new Troop(rules.rules().guards().mobs(), range, scene);
-    scene.title(Texts.STEPS.of(rules.id()), Texts.STEP_HINTS.of(rules.id()));
+    troop = new Troop(setup.guards().mobs(), range, scene);
+    scene.title(Texts.STEPS.of(setup.id()), Texts.STEP_HINTS.of(setup.id()));
   }
 
-  private Room room(Rooms.Task kind, Spot middle) {
-    var puzzle = rules.rules().puzzle();
-    var marks = new Marks(near(Rooms.MARK, middle), puzzle.stand());
-    var task =
-        switch (kind) {
-          case RIDDLE -> new RiddleTask(scene, middle, marks, this::riddle);
-          case ECHO ->
-              new EchoTask(
-                  scene,
-                  marks,
-                  new Echo(puzzle.notes(), marks.spots().size(), scene.random()),
-                  puzzle.note());
-        };
-    return new Room(middle, near(Rooms.GUARD, middle), task);
+  /** Rooms with a puzzle in each. */
+  public static RoomsStage of(Rooms rules, Scene scene) {
+    var guards = rules.rules().guards();
+    var stage = new RoomsStage(new Setup(rules.id(), rules.reach(), guards), scene);
+    var puzzles = new Puzzles(rules, scene);
+    for (var kind : rules.tasks()) stage.add(kind.spot(), at -> puzzles.set(kind, at));
+    return stage;
   }
 
-  private List<Spot> near(String name, Spot middle) {
-    return scene.spots().all(name).stream()
-        .filter(spot -> rules.reach().holds(middle, spot))
-        .toList();
+  /** Halls with nothing but guards. */
+  public static RoomsStage of(Halls rules, Scene scene) {
+    var stage = new RoomsStage(new Setup(rules.id(), rules.reach(), rules.guards()), scene);
+    stage.add(Halls.HALL, _ -> new GuardsTask());
+    return stage;
   }
 
-  /** None comes again before all have been asked. */
-  private Riddle riddle() {
-    if (riddles.isEmpty()) {
-      var all = new ArrayList<>(LandmarksCopy.roomsRiddles());
-      Collections.shuffle(all, Random.from(scene.random()));
-      riddles.addAll(all);
+  private void add(String centre, Function<Spot, Task> task) {
+    for (var middle : scene.spots().all(centre)) {
+      var guards = scene.spots().near(Guards.SPOT, middle, setup.reach());
+      var gate = new Gate(scene.spots().near(Halls.GATE, middle, setup.reach()), scene);
+      rooms.add(new Room(middle, guards, gate, task.apply(middle)));
     }
-    return Riddle.parse(riddles.remove(), scene.random());
   }
 
   private boolean in(Room room, Spot at) {
-    return rules.reach().holds(room.middle, at);
+    return setup.reach().holds(room.middle, at);
   }
 
   @Override
@@ -98,6 +90,7 @@ public final class RoomsStage implements Stage {
     troop.tick();
     for (var room : rooms) {
       if (room.solved) continue;
+      room.gate.tick();
       var inside = scene.fighters().stream().filter(player -> in(room, Scene.at(player))).toList();
       if (inside.isEmpty() || troop.size() > 0) room.task.hide();
       else answer(room, inside);
@@ -112,15 +105,17 @@ public final class RoomsStage implements Stage {
       case OPEN -> {
         // They are still at it.
       }
-      case WRONG -> {
+      case WAKE -> {
         room.task.hide();
-        rules.rules().guards().wake().forEach((mob, count) -> troop.bring(mob, count, room.guards));
-        scene.title(LandmarksCopy.roomsWrong(), LandmarksCopy.roomsGuards());
+        var guards = setup.guards();
+        guards.wake(wakes++).forEach((mob, count) -> troop.bring(mob, count, room.guards));
+        scene.title(room.task.alarm(), LandmarksCopy.roomsGuards());
         scene.sound(room.middle, Sound.ENTITY_EVOKER_PREPARE_SUMMON, 0.8F);
       }
       case SOLVED -> {
         room.solved = true;
         room.task.hide();
+        room.gate.open();
         scene.title(LandmarksCopy.roomsSolved(), LandmarksCopy.roomsBar(solved(), rooms.size()));
         scene.sound(room.middle, Sound.BLOCK_ENCHANTMENT_TABLE_USE, 1);
       }
@@ -132,7 +127,7 @@ public final class RoomsStage implements Stage {
     for (var player : scene.fighters()) {
       var at = Scene.at(player);
       if (rooms.stream().noneMatch(room -> !room.solved && in(room, at))) {
-        scene.hint(player, Texts.STEP_HINTS.of(rules.id()), NamedTextColor.YELLOW);
+        scene.hint(player, Texts.STEP_HINTS.of(setup.id()), NamedTextColor.YELLOW);
       }
     }
   }
@@ -148,7 +143,10 @@ public final class RoomsStage implements Stage {
 
   @Override
   public void stop() {
-    rooms.forEach(room -> room.task.hide());
+    for (var room : rooms) {
+      room.task.hide();
+      room.gate.open();
+    }
     troop.stop();
   }
 

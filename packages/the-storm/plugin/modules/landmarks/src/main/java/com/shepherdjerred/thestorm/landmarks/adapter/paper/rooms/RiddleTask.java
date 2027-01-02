@@ -54,7 +54,7 @@ final class RiddleTask implements Task {
     scene.sound(marks.spots().get(answer.getAsInt()), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, 0.6F);
     // Another one, so that nobody gets through by trying all four.
     riddle = riddles.get();
-    return Result.WRONG;
+    return Result.WAKE;
   }
 
   private void show() {
@@ -64,6 +64,11 @@ final class RiddleTask implements Task {
           marks.spots().get(k).plus(0, 2.1, 0), riddle.answers().get(k), NamedTextColor.WHITE);
     }
     scene.hint(LandmarksCopy.roomsRiddle(), NamedTextColor.YELLOW);
+  }
+
+  @Override
+  public String alarm() {
+    return LandmarksCopy.roomsWrong();
   }
 
   @Override

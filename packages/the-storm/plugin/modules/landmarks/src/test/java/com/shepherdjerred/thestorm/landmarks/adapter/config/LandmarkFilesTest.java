@@ -3,7 +3,9 @@ package com.shepherdjerred.thestorm.landmarks.adapter.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.landmarks.domain.loot.LootFile;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Boss;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Climb;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Halls;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Rooms;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Step;
 import com.shepherdjerred.thestorm.landmarks.domain.step.StormBoss;
@@ -26,6 +28,7 @@ final class LandmarkFilesTest {
     assertThat(steps("root-hollow")).hasExactlyElementsOfTypes(Waves.class);
     assertThat(((Waves) steps("root-hollow").getFirst()).horde().waves()).hasSize(5);
     assertThat(steps("sunken-library")).hasExactlyElementsOfTypes(Rooms.class, Waves.class);
+    assertThat(steps("inverted-keep")).hasExactlyElementsOfTypes(Halls.class, Boss.class);
   }
 
   private List<Step> steps(String kind) {

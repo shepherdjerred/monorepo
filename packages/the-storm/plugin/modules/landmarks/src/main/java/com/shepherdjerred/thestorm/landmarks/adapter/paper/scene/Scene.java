@@ -177,6 +177,11 @@ public final class Scene {
     world().playSound(location(at), Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 0.8F, 1.3F);
   }
 
+  /** A blow that armour weakens. */
+  public void strike(Player player, double damage) {
+    player.damage(damage, DamageSource.builder(DamageType.MOB_ATTACK).build());
+  }
+
   public void shock(Player player, double damage) {
     player.damage(damage, DamageSource.builder(DamageType.LIGHTNING_BOLT).build());
   }

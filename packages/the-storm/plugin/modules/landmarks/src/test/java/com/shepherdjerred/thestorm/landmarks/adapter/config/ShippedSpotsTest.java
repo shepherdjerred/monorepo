@@ -3,6 +3,10 @@ package com.shepherdjerred.thestorm.landmarks.adapter.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.landmarks.domain.Spot;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Boss;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Guards;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Halls;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Reach;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Rooms;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Step;
 import com.shepherdjerred.thestorm.skylands.adapter.resource.IslesResources;
@@ -60,16 +64,35 @@ final class ShippedSpotsTest {
       var middles = rooms.tasks().stream().flatMap(task -> at(site, task.spot()).stream()).toList();
       assertThat(middles).as(site).hasSizeBetween(2, 3);
       for (var middle : middles) {
-        assertThat(near(rooms, middle, at(site, Rooms.MARK))).as(site).isEqualTo(4);
-        assertThat(near(rooms, middle, at(site, Rooms.GUARD))).as(site).isEqualTo(3);
-        assertThat(near(rooms, middle, at(site, "door"))).as(site).isZero();
-        assertThat(near(rooms, middle, at(site, "start"))).as(site).isZero();
+        assertThat(near(rooms.reach(), middle, at(site, Rooms.MARK))).as(site).isEqualTo(4);
+        assertThat(near(rooms.reach(), middle, at(site, Guards.SPOT))).as(site).isEqualTo(3);
+        assertThat(near(rooms.reach(), middle, at(site, "door"))).as(site).isZero();
+        assertThat(near(rooms.reach(), middle, at(site, "start"))).as(site).isZero();
       }
     }
   }
 
-  private static long near(Rooms rooms, Spot middle, List<Spot> spots) {
-    return spots.stream().filter(spot -> rooms.reach().holds(middle, spot)).count();
+  @Test
+  void everyHallOfTheKeepHasItsGarrisonAndItsGate() {
+    var halls = step("inverted-keep", Halls.class);
+    var boss = step("inverted-keep", Boss.class);
+    for (var site : spots.keySet()) {
+      if (!site.startsWith("inverted-keep-")) continue;
+      var middles = at(site, "hall");
+      assertThat(middles).as(site).hasSize(3);
+      for (var middle : middles) {
+        assertThat(near(halls.reach(), middle, at(site, Guards.SPOT))).as(site).isEqualTo(4);
+        assertThat(near(halls.reach(), middle, at(site, Halls.GATE))).as(site).isEqualTo(2);
+        assertThat(near(halls.reach(), middle, at(site, "throne"))).as(site).isZero();
+      }
+      var throne = at(site, "throne").getFirst();
+      assertThat(at(site, "add")).as(site).hasSize(4);
+      assertThat(at(site, "add")).as(site).allMatch(add -> boss.ground().holds(throne, add));
+    }
+  }
+
+  private static long near(Reach reach, Spot middle, List<Spot> spots) {
+    return spots.stream().filter(spot -> reach.holds(middle, spot)).count();
   }
 
   private <T extends Step> T step(String kind, Class<T> type) {

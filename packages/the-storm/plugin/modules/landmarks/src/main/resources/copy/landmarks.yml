@@ -6,12 +6,16 @@ step:
     - "tempest = The Tempest"
     - "rooms = The Sunken Library"
     - "reading-hall = The Last Reading Hall"
+    - "halls = The Inverted Keep"
+    - "castellan = The Castellan"
   hints:
     - "climb = Lightning strikes the glowing rings. Stand under a lightning rod to be safe."
     - "waves = Something is coming out of the burrows."
     - "tempest = The storm is waiting at the top."
     - "rooms = Every room on the way down has a puzzle. Solve them all."
     - "reading-hall = The keepers of the books are waking up."
+    - "halls = Every gate on the way down opens when the guards of its hall fall."
+    - "castellan = Nothing hurts him while one of his guards lives."
 
 event:
   too_late: "This fight has already started. You can take part in the next one."
@@ -59,6 +63,10 @@ mob:
     - "scribe = Silent Scribe"
     - "page = Loose Page"
     - "librarian = The Last Librarian"
+    - "footman = Footman"
+    - "archer = Crossbowman"
+    - "halberdier = Halberdier"
+    - "castellan = The Castellan"
   plates: "{name} {plates}"
 
 rooms:
@@ -66,7 +74,8 @@ rooms:
   listen: "Watch the marks light up, and remember the order."
   repeat: "Your turn. Stand on the marks in the same order."
   wrong: "Wrong"
-  guards: "The guardians are awake. Beat them before you answer again."
+  garrison: "The garrison"
+  guards: "Beat the guards to go on."
   solved: "Solved"
   awake: "Guardians: {left} left"
   bar: "Rooms solved: {done} of {rooms}"
@@ -84,6 +93,15 @@ rooms:
     - "What does a Root Claw improve? = A Grappling Hook | A glider | A shield | A boat"
     - "Where do the Rootlings live? = In the Root Hollow | In the Storm Spire | In the Sunken Library | In the villages"
     - "How do you let go of a Grappling Hook? = Sneak | Jump twice | Drop it | Close your eyes"
+
+boss:
+  waiting: "Step into the room to begin"
+  gathers: "Something stirs"
+  guarded: "{name} (guarded)"
+  shielded: "Nothing hurts it while a guard lives. Beat them first."
+  call: "More guards!"
+  rings: "The red rings are about to be struck. Move!"
+  shove: "It draws breath. Stand back!"
 
 storm:
   name: "The Tempest"

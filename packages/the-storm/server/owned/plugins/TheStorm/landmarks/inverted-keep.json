@@ -1,0 +1,177 @@
+{
+  "kind": "inverted-keep",
+  "start": {
+    "spot": "start",
+    "radius": 9.0
+  },
+  "steps": [
+    {
+      "step": "halls",
+      "id": "halls",
+      "reach": {
+        "radius": 15.0,
+        "up": 7.0,
+        "down": 1.5
+      },
+      "guards": {
+        "mobs": {
+          "footman": {
+            "entity": "ZOMBIE",
+            "wears": "POLISHED_BLACKSTONE_BRICKS",
+            "body": {
+              "health": 22.0,
+              "damage": 5.0,
+              "speed": 0.26,
+              "scale": 1.0
+            },
+            "trait": {
+              "trait": "plain"
+            }
+          },
+          "archer": {
+            "entity": "SKELETON",
+            "wears": "LIGHT_BLUE_STAINED_GLASS",
+            "body": {
+              "health": 16.0,
+              "damage": 3.0,
+              "speed": 0.25,
+              "scale": 1.0
+            },
+            "trait": {
+              "trait": "plain"
+            }
+          },
+          "halberdier": {
+            "entity": "WITHER_SKELETON",
+            "wears": "CHISELED_POLISHED_BLACKSTONE",
+            "body": {
+              "health": 34.0,
+              "damage": 7.0,
+              "speed": 0.24,
+              "scale": 1.2
+            },
+            "trait": {
+              "trait": "barked",
+              "plates": 4
+            }
+          }
+        },
+        "wakes": [
+          {
+            "footman": 4,
+            "archer": 1
+          },
+          {
+            "footman": 2,
+            "archer": 2,
+            "halberdier": 1
+          },
+          {
+            "footman": 2,
+            "archer": 2,
+            "halberdier": 2
+          }
+        ]
+      }
+    },
+    {
+      "step": "boss",
+      "id": "castellan",
+      "ground": {
+        "centre": "throne",
+        "radius": 11.0,
+        "up": 11.0,
+        "down": 2.0
+      },
+      "foe": {
+        "name": "castellan",
+        "entity": "VINDICATOR",
+        "wears": "AIR",
+        "body": {
+          "health": 320.0,
+          "damage": 9.0,
+          "speed": 0.3,
+          "scale": 1.7
+        }
+      },
+      "moves": [
+        {
+          "move": "call",
+          "every": "PT32S",
+          "from": "add",
+          "guards": {
+            "mobs": {
+              "footman": {
+                "entity": "ZOMBIE",
+                "wears": "POLISHED_BLACKSTONE_BRICKS",
+                "body": {
+                  "health": 22.0,
+                  "damage": 5.0,
+                  "speed": 0.26,
+                  "scale": 1.0
+                },
+                "trait": {
+                  "trait": "plain"
+                }
+              },
+              "archer": {
+                "entity": "SKELETON",
+                "wears": "LIGHT_BLUE_STAINED_GLASS",
+                "body": {
+                  "health": 16.0,
+                  "damage": 3.0,
+                  "speed": 0.25,
+                  "scale": 1.0
+                },
+                "trait": {
+                  "trait": "plain"
+                }
+              },
+              "halberdier": {
+                "entity": "WITHER_SKELETON",
+                "wears": "CHISELED_POLISHED_BLACKSTONE",
+                "body": {
+                  "health": 34.0,
+                  "damage": 7.0,
+                  "speed": 0.24,
+                  "scale": 1.2
+                },
+                "trait": {
+                  "trait": "barked",
+                  "plates": 4
+                }
+              }
+            },
+            "wakes": [
+              {
+                "footman": 2,
+                "archer": 1
+              },
+              {
+                "halberdier": 1,
+                "archer": 1
+              }
+            ]
+          }
+        },
+        {
+          "move": "rings",
+          "every": "PT7S",
+          "warning": "PT1.5S",
+          "more": 8,
+          "blow": {
+            "damage": 10.0,
+            "radius": 2.0
+          }
+        },
+        {
+          "move": "shove",
+          "every": "PT17S",
+          "warning": "PT1.5S",
+          "radius": 6.0,
+          "push": 1.1
+        }
+      ]
+    }
+  ]
+}
