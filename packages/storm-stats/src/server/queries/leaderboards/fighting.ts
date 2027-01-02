@@ -47,22 +47,20 @@ export function kills(db: Database): Entry[] {
     }));
 }
 
-/** The highest mob level each person has slain. */
+/**
+ * The highest mob level each person has slain. Only kills since records began:
+ * the career figure on a player has no date.
+ */
 export function mobs(db: Database): Entry[] {
   return db
     .query<{ uuid: string; name: string; level: number; slain: number }, []>(
       `SELECT p.uuid, p.name,
-              MAX(COALESCE(g.highest_mob_level_slain, 0),
-                  COALESCE(k.level, 0)) AS level,
-              COALESCE(k.slain, 0) AS slain
-       FROM players AS p
-       LEFT JOIN player_progression AS g ON g.player_uuid = p.uuid
-       LEFT JOIN (
-         SELECT killer_uuid, MAX(mob_level) AS level, COUNT(*) AS slain
-         FROM combat_events
-         WHERE combat_kind = 'pve_kill' AND ${sinceStatsStart("occurred_at")}
-         GROUP BY killer_uuid
-       ) AS k ON k.killer_uuid = p.uuid`,
+              COALESCE(MAX(e.mob_level), 0) AS level,
+              COUNT(*) AS slain
+       FROM combat_events AS e
+       JOIN players AS p ON p.uuid = e.killer_uuid
+       WHERE e.combat_kind = 'pve_kill' AND ${sinceStatsStart("e.occurred_at")}
+       GROUP BY p.uuid`,
     )
     .all()
     .map(({ uuid, name, level, slain }) => ({

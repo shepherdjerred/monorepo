@@ -131,6 +131,8 @@ beforeAll(() => {
       player_uuid: person.uuid,
       captured_at: person.started,
       skill_xp_json: JSON.stringify({ swords: person.uuid === cyd ? 900 : 50 }),
+      // A career best from an unknown date.
+      highest_mob_level_slain: 99,
     });
     insert("player_vanilla_stats", {
       player_uuid: person.uuid,
@@ -159,6 +161,15 @@ beforeAll(() => {
     combat_kind: "pvp",
     killer_uuid: ada,
     victim_uuid: bex,
+    weapon: "iron_sword",
+    world: "world",
+  });
+  insert("combat_events", {
+    event_id: "mob",
+    occurred_at: "2026-12-04T20:00:00.000Z",
+    combat_kind: "pve_kill",
+    killer_uuid: ada,
+    mob_level: 7,
     weapon: "iron_sword",
     world: "world",
   });
@@ -221,6 +232,12 @@ describe("leaderboards", () => {
         value: 1,
         details: { deaths: 0, kdr: 1, weapon: "iron_sword" },
       },
+    ]);
+  });
+
+  test("the toughest mob counts only kills since records began", async () => {
+    expect(await board("mobs")).toMatchObject([
+      { name: "Ada", value: 7, details: { slain: 1 } },
     ]);
   });
 
