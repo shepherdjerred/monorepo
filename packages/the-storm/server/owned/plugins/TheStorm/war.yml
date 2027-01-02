@@ -1,0 +1,46 @@
+# Automaton wars. The module is off on the live server: only the demo command exists, and it needs a
+# disposable world with the town below in it.
+rules:
+  # A side takes a chunk by outnumbering the other inside it for this many seconds. Attackers win by
+  # holding more than winShare of the chunks.
+  capture: { seconds: 5, winShare: 0.5 }
+  length: { baseMinutes: 12, automatonsPerMinute: 25 }
+  # How many chunks behind its front a side's reinforcements join. Fewer is a shorter walk.
+  joining: { respawnSeconds: 5, attackers: 1, defenders: 3 }
+  # Engineers fill craters and build turrets.
+  automatons: { skill: 0.5, archerEvery: 4, sapperEvery: 6, engineerEvery: 5 }
+arms:
+  # Blast powers are on the scale where TNT is 4.
+  bombBow:
+    seconds: 3
+    # One arrow in this many from an automaton archer is a bomb.
+    automatonEvery: 8
+    # More potency reaches further and breaks tougher blocks, but hurts fighters only a little more.
+    potencies:
+      - { times: 1, tnt: 5, power: 2, harm: 1 }
+      - { times: 3, tnt: 15, power: 6, harm: 1.1 }
+      - { times: 5, tnt: 25, power: 10, harm: 1.2 }
+      - { times: 10, tnt: 50, power: 20, harm: 1.4 }
+  satchel: { power: 3, fuseSeconds: 1.5 }
+  turret:
+    range: 20
+    everySeconds: 1
+    shots: 80
+    fielded: { perSide: 4, defenders: 3 }
+  # What each army sends by itself, and the most a side may have with its players' own.
+  beasts:
+    sent: { golems: 1, wolves: 2 }
+    everySeconds: 30
+    most: { golems: 3, wolves: 8 }
+demo:
+  # Asterism, from the February 2016 world archive.
+  town: { world: world, name: Asterism }
+  # Armies of wholeFrom automatons a side or more fight over all of it, smaller ones its centre.
+  ground:
+    whole: { from: { x: 8, z: -3 }, to: { x: 17, z: 6 } }
+    centre: { from: { x: 9, z: -4 }, to: { x: 15, z: 1 } }
+    wholeFrom: 100
+  walk: { margin: 3, minY: 60, maxY: 250 }
+  bases:
+    attackers: { x: 104, y: 124, z: 8 }
+    defenders: { x: 272, y: 130, z: 8 }
