@@ -35,6 +35,25 @@ describe("the skills catalog", () => {
     ).toThrow("Perks differ");
   });
 
+  test("refuses a repeated definition and one for no skill", async () => {
+    const files = await readSkillsFiles();
+    expect(() =>
+      parseSkillsCatalog({
+        ...files,
+        abilities: files.abilities.replace(
+          /reg\.tier\d\(\s*Skill\.[A-Z]+,\s*"[a-z0-9_]+",\s*SkillsCopy\.\w+\(\),\s*SkillsCopy\.\w+\(\)\)/u,
+          "$&;\n    $&",
+        ),
+      }),
+    ).toThrow("defined twice");
+    expect(() =>
+      parseSkillsCatalog({
+        ...files,
+        abilities: files.abilities.replace(/Skill\.MINING\b/u, "Skill.SAILING"),
+      }),
+    ).toThrow("No such skill");
+  });
+
   test("the committed copy matches the server's files", async () => {
     // Out of date? Run `bun src/server/next/perks/generate-catalog.ts`.
     await expect(Bun.file(SKILLS_CATALOG_FILE).json()).resolves.toEqual(

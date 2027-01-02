@@ -180,9 +180,27 @@ function sameIds(
 ): void {
   const unused = written.filter((id) => !defined.includes(id));
   const unwritten = defined.filter((id) => !written.includes(id));
+  const repeated = defined.filter((id, at) => defined.indexOf(id) !== at);
+  if (repeated.length > 0) {
+    throw new Error(`${what} defined twice in code: ${repeated.join(", ")}`);
+  }
   if (unused.length > 0 || unwritten.length > 0) {
     throw new Error(
       `${what} differ between code and copy: ${[...unused, ...unwritten].join(", ")}`,
+    );
+  }
+}
+
+/** A perk or ability of a skill that doesn't exist would be silently dropped. */
+function checkSkills(
+  skills: readonly { readonly id: string }[],
+  defined: readonly { readonly id: string; readonly skill: string }[],
+): void {
+  const known = new Set(skills.map(({ id }) => id));
+  const lost = defined.filter(({ skill }) => !known.has(skill));
+  if (lost.length > 0) {
+    throw new Error(
+      `No such skill for: ${lost.map(({ id, skill }) => `${id} (${skill})`).join(", ")}`,
     );
   }
 }
@@ -215,6 +233,7 @@ export function parseSkillsCatalog(files: SkillsFiles): SkillsCatalog {
   );
 
   const skills = parseSkills(files.skill);
+  checkSkills(skills, [...perks, ...abilities]);
   const words = (prefix: "perk" | "ability", id: string) =>
     Entry.parse(copy[prefix][id]);
   const categories = [...new Set(skills.map(({ category }) => category))];
