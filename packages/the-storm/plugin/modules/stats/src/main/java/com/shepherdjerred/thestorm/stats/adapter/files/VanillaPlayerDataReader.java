@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.stats.domain.ResourceGroups;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
@@ -123,6 +124,9 @@ public final class VanillaPlayerDataReader implements VanillaPlayerData {
 
   private @Nullable SavedMining readMining(Path file, UUID player) {
     var version = version(file);
+    if (version == null) {
+      return null;
+    }
     var last = readMining.get(player);
     if (last != null && last.version().equals(version)) {
       return last.mining();
@@ -148,10 +152,13 @@ public final class VanillaPlayerDataReader implements VanillaPlayerData {
     return mining;
   }
 
-  private static FileVersion version(Path file) {
+  /** {@code null} for a file removed since the directory was listed, as a player reset does. */
+  private static @Nullable FileVersion version(Path file) {
     try {
       var attributes = Files.readAttributes(file, BasicFileAttributes.class);
       return new FileVersion(attributes.lastModifiedTime(), attributes.size());
+    } catch (NoSuchFileException gone) {
+      return null;
     } catch (IOException e) {
       throw new UncheckedIOException("Could not read vanilla stats file " + file, e);
     }

@@ -221,6 +221,18 @@ final class VanillaPlayerDataReaderTest {
   }
 
   @Test
+  void miningSkipsOnlyAFileThatVanishedAfterItWasListed() throws Exception {
+    var file = write(ALICE, mined("\"minecraft:stone\": 40"));
+    Files.setLastModifiedTime(file, FileTime.from(SAVED));
+    // A link to nothing is listed but can't be opened, like a file removed in between.
+    Files.createSymbolicLink(
+        file.resolveSibling(CORRUPT + ".json"), tempDir.resolve("removed.json"));
+
+    assertThat(reader().readMining().get())
+        .containsExactly(new VanillaPlayerData.SavedMining(ALICE, SAVED, Map.of("stone", 40L)));
+  }
+
+  @Test
   void anUnchangedStatisticsFileIsNotParsedAgain() throws Exception {
     var file = write(ALICE, mined("\"minecraft:stone\": 40"));
     Files.setLastModifiedTime(file, FileTime.from(SAVED));
