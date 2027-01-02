@@ -132,3 +132,12 @@ test("Storm hashes the client resource at build time and ingest contracts only a
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a nested advancement selects Stats, which reads the whole catalog", () => {
+  const catalog =
+    "packages/the-storm/plugin/modules/advancements/src/main/resources/datapacks/quiet-iron-pick/data/thestorm/advancement";
+  for (const file of ["a_survival.json", "d_spells/first.json"])
+    expect(undeclaredReaderFilters([`${catalog}/${file}`])).toContain(
+      "--filter=@shepherdjerred/storm-stats",
+    );
+});

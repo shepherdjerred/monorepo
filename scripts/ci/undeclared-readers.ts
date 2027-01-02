@@ -138,7 +138,7 @@ export const UNDECLARED_READERS: readonly {
     // Stats tests which advancements only open a tab against the plugin's
     // catalog. A workspace edge would put the game server in its image.
     input:
-      "packages/the-storm/plugin/modules/advancements/src/main/resources/datapacks/quiet-iron-pick/data/thestorm/advancement/*.json",
+      "packages/the-storm/plugin/modules/advancements/src/main/resources/datapacks/quiet-iron-pick/data/thestorm/advancement/**/*.json",
     readers: ["@shepherdjerred/storm-stats"],
   },
   {
