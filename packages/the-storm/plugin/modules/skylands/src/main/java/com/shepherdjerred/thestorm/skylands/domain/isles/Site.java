@@ -18,7 +18,8 @@ public record Site(Kind kind, Lands lands, Line line, Stand stand) {
 
   /**
    * @param turn clockwise quarter turns from facing south
-   * @param floor for a hanging piece, where it hangs from; 1 for a broken bridge, 0 for a whole one
+   * @param floor for a building, the height of the ground it stands on or hangs under; for a
+   *     structure that crosses a gap, 1 for a broken bridge and otherwise 0
    */
   record Stand(int turn, int floor, long seed) {}
 

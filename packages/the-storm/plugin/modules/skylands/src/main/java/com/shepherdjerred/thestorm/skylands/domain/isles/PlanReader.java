@@ -59,6 +59,10 @@ final class PlanReader {
     return new IslesPlan.Lands(islands, large, arches);
   }
 
+  /**
+   * An island, named by its place in the list. That is not its id, which only seeds its ores and
+   * has gaps where the planner dropped an island.
+   */
   private Island known() {
     return islands.get(in.integer());
   }
@@ -108,8 +112,7 @@ final class PlanReader {
   }
 
   private Quay quay() {
-    return new Quay(
-        in.spot(), in.integer(), in.integer(), new Quay.Depth(in.integer(), in.integer()));
+    return new Quay(in.spot(), turn(), in.integer(), new Quay.Depth(in.integer(), in.integer()));
   }
 
   private Arch arch() {
@@ -129,7 +132,7 @@ final class PlanReader {
       var site = site();
       var lots = new ArrayList<Lot>();
       for (var n = in.count("lots"); n > 0; n--) {
-        lots.add(new Lot(in.spot(), in.integer(), in.integer()));
+        lots.add(new Lot(in.spot(), turn(), in.integer()));
       }
       if (site.kind() == Kind.VILLAGE) villages.add(new Village(site, lots));
       structures.add(structure(site));
@@ -147,7 +150,7 @@ final class PlanReader {
         kind,
         lands,
         new Site.Line(in.spot(), in.spot()),
-        new Site.Stand(in.integer(), in.integer(), in.longer()));
+        new Site.Stand(turn(), in.integer(), in.longer()));
   }
 
   private Structure structure(Site site) {
@@ -158,10 +161,17 @@ final class PlanReader {
     return new Structure(site, site.spans() ? shaped() : null, stamps, people);
   }
 
+  /** Quarter turns, where geometry and block states agree only from 0 to 3. */
+  private int turn() {
+    var turn = in.integer();
+    if (turn < 0 || turn > 3) throw new IllegalArgumentException("Not a quarter turn: " + turn);
+    return turn;
+  }
+
   private Stamp stamp() {
     var name = in.next();
     var at = in.spot();
-    var turn = in.integer();
+    var turn = turn();
     var piece = pieces.get(name);
     var blocks = turned.computeIfAbsent(new Facing(name, turn), k -> piece.turned(turn));
     return new Stamp(piece, at, turn, blocks);
@@ -185,7 +195,8 @@ final class PlanReader {
         (high - low + 1) * BlockChunk.LAYER,
         Shaped.SKIP,
         (from, to, value) -> {
-          if (value >= palette) throw new IllegalArgumentException("Not in the palette: " + value);
+          if (value < Shaped.SKIP || value >= palette)
+            throw new IllegalArgumentException("Not in the palette: " + value);
           runs.add(value);
           runs.add(to - from);
         });
