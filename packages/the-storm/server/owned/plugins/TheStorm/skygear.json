@@ -1,0 +1,220 @@
+{
+  "skylands": {
+    "world": "skylands",
+    "glass": {
+      "block": "minecraft:light_blue_stained_glass",
+      "least": 1,
+      "most": 3,
+      "perFortune": 1
+    },
+    "mobs": { "base": 0.02, "perLevel": 0.002, "most": 0.2 },
+    "flight": { "elytraWear": 8, "boostShare": 0.25, "boostRest": "PT5S" }
+  },
+  "movement": {
+    "charm": { "recharge": "PT10M" },
+    "hooks": {
+      "GRAPPLING_HOOK_1": { "range": 16, "recharge": "PT8S" },
+      "GRAPPLING_HOOK_2": { "range": 28, "recharge": "PT6S" },
+      "GRAPPLING_HOOK_3": { "range": 48, "recharge": "PT4S" }
+    },
+    "pull": {
+      "speed": 1.1,
+      "arrive": 1.2,
+      "longest": "PT4S",
+      "softLanding": "PT10S"
+    },
+    "updraft": {
+      "height": 24,
+      "radius": 1.5,
+      "rise": { "level": 4, "glide": 0.08 },
+      "jar": { "life": "PT1M", "reach": 12 }
+    }
+  },
+  "building": {
+    "bridges": {
+      "ROPE_BRIDGE_SHORT": 16,
+      "ROPE_BRIDGE_MEDIUM": 32,
+      "ROPE_BRIDGE_LONG": 48
+    },
+    "parts": {
+      "slab": "minecraft:spruce_slab",
+      "fence": "minecraft:spruce_fence"
+    },
+    "vents": {
+      "block": "minecraft:waxed_oxidized_copper_grate",
+      "perPlayer": 3,
+      "apart": 64
+    }
+  },
+  "goods": {
+    "looks": {
+      "SKYGLASS": {
+        "model": "minecraft:prismarine_crystals",
+        "stack": 64,
+        "glint": true
+      },
+      "ROOT_CLAW": {
+        "model": "minecraft:hanging_roots",
+        "stack": 64,
+        "glint": true
+      },
+      "STORM_CORE": {
+        "model": "minecraft:heart_of_the_sea",
+        "stack": 64,
+        "glint": true
+      },
+      "SKYSHIP_ROPE": {
+        "model": "minecraft:lead",
+        "stack": 64,
+        "glint": true
+      },
+      "BOTTLED_GUST": {
+        "model": "minecraft:dragon_breath",
+        "stack": 64,
+        "glint": true
+      },
+      "WIND_CHARM": {
+        "model": "minecraft:wind_charge",
+        "stack": 1,
+        "glint": true
+      },
+      "SPENT_WIND_CHARM": {
+        "model": "minecraft:firework_star",
+        "stack": 1,
+        "glint": false
+      },
+      "GRAPPLING_HOOK_1": {
+        "model": "minecraft:tripwire_hook",
+        "stack": 1,
+        "glint": false
+      },
+      "GRAPPLING_HOOK_2": {
+        "model": "minecraft:fishing_rod",
+        "stack": 1,
+        "glint": false
+      },
+      "GRAPPLING_HOOK_3": {
+        "model": "minecraft:crossbow",
+        "stack": 1,
+        "glint": true
+      },
+      "ROPE_BRIDGE_SHORT": {
+        "model": "minecraft:ladder",
+        "stack": 1,
+        "glint": false
+      },
+      "ROPE_BRIDGE_MEDIUM": {
+        "model": "minecraft:ladder",
+        "stack": 1,
+        "glint": false
+      },
+      "ROPE_BRIDGE_LONG": {
+        "model": "minecraft:ladder",
+        "stack": 1,
+        "glint": true
+      },
+      "UPDRAFT_JAR": {
+        "model": "minecraft:ominous_bottle",
+        "stack": 16,
+        "glint": false
+      },
+      "UPDRAFT_VENT": {
+        "model": "minecraft:waxed_oxidized_copper_grate",
+        "stack": 1,
+        "glint": true
+      }
+    },
+    "trades": [
+      {
+        "gives": "WIND_CHARM",
+        "amount": 1,
+        "costs": [
+          { "item": "SKYGLASS", "count": 12 },
+          { "item": "minecraft:feather", "count": 4 }
+        ]
+      },
+      {
+        "gives": "WIND_CHARM",
+        "amount": 1,
+        "costs": [
+          { "item": "SPENT_WIND_CHARM", "count": 1 },
+          { "item": "SKYGLASS", "count": 2 }
+        ]
+      },
+      {
+        "gives": "GRAPPLING_HOOK_1",
+        "amount": 1,
+        "costs": [
+          { "item": "SKYGLASS", "count": 8 },
+          { "item": "minecraft:iron_ingot", "count": 6 },
+          { "item": "minecraft:string", "count": 8 }
+        ]
+      },
+      {
+        "gives": "GRAPPLING_HOOK_2",
+        "amount": 1,
+        "costs": [
+          { "item": "GRAPPLING_HOOK_1", "count": 1 },
+          { "item": "ROOT_CLAW", "count": 1 },
+          { "item": "SKYGLASS", "count": 16 },
+          { "item": "minecraft:gold_ingot", "count": 8 }
+        ]
+      },
+      {
+        "gives": "GRAPPLING_HOOK_3",
+        "amount": 1,
+        "costs": [
+          { "item": "GRAPPLING_HOOK_2", "count": 1 },
+          { "item": "STORM_CORE", "count": 1 },
+          { "item": "SKYGLASS", "count": 32 },
+          { "item": "minecraft:diamond", "count": 4 }
+        ]
+      },
+      {
+        "gives": "ROPE_BRIDGE_SHORT",
+        "amount": 1,
+        "costs": [
+          { "item": "SKYSHIP_ROPE", "count": 1 },
+          { "item": "SKYGLASS", "count": 8 },
+          { "item": "minecraft:spruce_planks", "count": 32 }
+        ]
+      },
+      {
+        "gives": "ROPE_BRIDGE_MEDIUM",
+        "amount": 1,
+        "costs": [
+          { "item": "SKYSHIP_ROPE", "count": 2 },
+          { "item": "SKYGLASS", "count": 16 },
+          { "item": "minecraft:spruce_planks", "count": 64 }
+        ]
+      },
+      {
+        "gives": "ROPE_BRIDGE_LONG",
+        "amount": 1,
+        "costs": [
+          { "item": "SKYSHIP_ROPE", "count": 3 },
+          { "item": "SKYGLASS", "count": 24 },
+          { "item": "minecraft:spruce_planks", "count": 96 }
+        ]
+      },
+      {
+        "gives": "UPDRAFT_JAR",
+        "amount": 2,
+        "costs": [
+          { "item": "BOTTLED_GUST", "count": 1 },
+          { "item": "SKYGLASS", "count": 2 },
+          { "item": "minecraft:glass_bottle", "count": 2 }
+        ]
+      },
+      {
+        "gives": "UPDRAFT_VENT",
+        "amount": 1,
+        "costs": [
+          { "item": "STORM_CORE", "count": 1 },
+          { "item": "SKYGLASS", "count": 32 },
+          { "item": "minecraft:copper_ingot", "count": 32 }
+        ]
+      }
+    ]
+  }
+}
