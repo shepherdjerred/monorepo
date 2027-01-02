@@ -304,6 +304,18 @@ describe("town visits", () => {
     ]);
   });
 
+  test("a database that counted visits keeps its weeks and takes new ones", () => {
+    db.run("ALTER TABLE town_visits RENAME COLUMN visitors TO visits");
+    db.run("INSERT INTO town_visits VALUES (?, '2026-11-23', 8)", [TOWN]);
+
+    initializeSchema(db);
+    send([visits("2026-12-07T08:00:00.000Z", "2026-11-30", 9)]);
+
+    expect(
+      rows("SELECT visitors FROM town_visits ORDER BY week_start"),
+    ).toEqual([{ visitors: 8 }, { visitors: 9 }]);
+  });
+
   test("a number small enough to give away who came is refused", () => {
     expect(() => visits("2026-12-08T08:00:00.000Z", "2026-11-30", 4)).toThrow(
       "visitors",
