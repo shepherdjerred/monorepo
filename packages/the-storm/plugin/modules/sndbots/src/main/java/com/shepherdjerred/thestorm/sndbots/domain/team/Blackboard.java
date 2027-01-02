@@ -31,6 +31,8 @@ import java.util.random.RandomGenerator;
  * @param workers the fuse each bot works
  * @param sensor the latest sensor clue
  * @param engaged since when each bot tied up in a fight has been fighting
+ * @param reinforced whether others take the place of those who fall, so that nobody is ever the
+ *     last of the team
  */
 public record Blackboard(
     TeamId team,
@@ -44,7 +46,8 @@ public record Blackboard(
     Map<CombatantId, Set<Integer>> paths,
     Map<CombatantId, BombId> workers,
     Optional<SensorClue> sensor,
-    Map<CombatantId, Long> engaged) {
+    Map<CombatantId, Long> engaged,
+    boolean reinforced) {
 
   /** A bot fighting this long, in ticks, counts as stuck: its fuse goes to a teammate. */
   public static final long PINNED_TICKS = 60;
@@ -80,7 +83,26 @@ public record Blackboard(
         Map.of(),
         Map.of(),
         Optional.empty(),
-        Map.of());
+        Map.of(),
+        false);
+  }
+
+  /** The same board for a team whose fallen are replaced. */
+  public Blackboard withReinforcements() {
+    return new Blackboard(
+        team,
+        strategy,
+        sightings,
+        roles,
+        claimedCover,
+        rolesAssignedTick,
+        plan,
+        chasing,
+        paths,
+        workers,
+        sensor,
+        engaged,
+        true);
   }
 
   /**
@@ -122,7 +144,8 @@ public record Blackboard(
         paths,
         workers,
         sensor,
-        engaged);
+        engaged,
+        reinforced);
   }
 
   /**
@@ -164,7 +187,8 @@ public record Blackboard(
         paths,
         workers,
         sensor,
-        engaged);
+        engaged,
+        reinforced);
   }
 
   /** Drops the claims, chases and paths of teammates for whom {@code gone} holds. */
@@ -198,7 +222,8 @@ public record Blackboard(
         walking,
         objectives,
         sensor,
-        fighting);
+        fighting,
+        reinforced);
   }
 
   public Optional<Role> roleOf(CombatantId bot) {
@@ -218,7 +243,8 @@ public record Blackboard(
         paths,
         workers,
         sensor,
-        engaged);
+        engaged,
+        reinforced);
   }
 
   /** A new deal: the plan and the roles its slots carry. */
@@ -239,7 +265,8 @@ public record Blackboard(
         paths,
         workers,
         sensor,
-        engaged);
+        engaged,
+        reinforced);
   }
 
   /** The slot {@code bot} holds, if the playbook has dealt it one. */
@@ -271,7 +298,8 @@ public record Blackboard(
         paths,
         workers,
         sensor,
-        engaged);
+        engaged,
+        reinforced);
   }
 
   public Blackboard releaseCover(CombatantId bot) {
@@ -292,7 +320,8 @@ public record Blackboard(
         paths,
         workers,
         sensor,
-        engaged);
+        engaged,
+        reinforced);
   }
 
   /** Whether some other bot already holds cover {@code node}. */
@@ -334,7 +363,8 @@ public record Blackboard(
         walking,
         objectives,
         sensor,
-        fighting);
+        fighting,
+        reinforced);
   }
 
   /**
@@ -359,7 +389,8 @@ public record Blackboard(
         paths,
         workers,
         Optional.of(clue),
-        engaged);
+        engaged,
+        reinforced);
   }
 
   /** How many teammates other than {@code except} are fighting {@code enemy}. */
