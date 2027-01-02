@@ -1212,8 +1212,11 @@ any horse or boat, because players never carry that tag. Horses take damage
 like their riders and drop nothing; a rider whose horse falls goes on foot for
 the rest of the day and remounts at the next dawn.
 
-`npcs-presentation.yml` defines cosmetic outfits and pets. Watch uniforms and
-worker tools use equipment slots without adding combat attributes or drops.
+Every NPC wears its own signed skin, drawn in `scripts/npc-skins` and baked into
+`npcs/skins.yml`; see [its README](scripts/npc-skins/README.md) to add or change
+one. `npcs-presentation.yml` defines held items and pets. Watch swords and worker
+tools use equipment slots without adding combat attributes or drops, and armor is
+drawn into the skins instead of worn.
 Nat's cat stays at the tavern. Rowan's dog follows him during the day and rests
 near his home in the evening.
 

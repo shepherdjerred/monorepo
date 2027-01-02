@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.npcs.domain.content.ContentRules;
 import com.shepherdjerred.thestorm.npcs.domain.geo.Spot;
 import com.shepherdjerred.thestorm.npcs.domain.movement.MovementSettings;
 import com.shepherdjerred.thestorm.npcs.domain.npc.NpcDefinition;
+import com.shepherdjerred.thestorm.npcs.domain.npc.Skin;
 import com.shepherdjerred.thestorm.npcs.domain.schedule.Activity;
 import com.shepherdjerred.thestorm.npcs.domain.schedule.TimeOfDay;
 import com.shepherdjerred.thestorm.tracks.app.Track;
@@ -203,6 +204,17 @@ final class ShippedContentTest {
             .isFalse();
       });
     }
+  }
+
+  @Test
+  void everyNpcWearsItsOwnSignedSkin() {
+    // Built-in skins repeat around town, and Bedrock players cannot see them.
+    assertThat(
+            shipped().npcs().values().stream()
+                .filter(npc ->
+                    !(npc.skin() instanceof Skin.Signed signed && signed.id().equals(npc.id())))
+                .map(NpcDefinition::id))
+        .isEmpty();
   }
 
   @Test

@@ -436,7 +436,7 @@ npcs:
   market-guard:
     name: Town Guard · Market Watch
     description: Defends the townsfolk from attackers and monsters
-    skin: vanilla:wide/efe
+    skin: market-guard
     home:
       world: minecraft:overworld
       x: -10.5
@@ -454,7 +454,7 @@ npcs:
   tavern-guard:
     name: Town Guard · Tavern Watch
     description: Defends the townsfolk from attackers and monsters
-    skin: vanilla:slim/sunny
+    skin: tavern-guard
     home:
       world: minecraft:overworld
       x: -3.5
@@ -472,7 +472,7 @@ npcs:
   windmill-guard:
     name: Town Guard · Windmill Watch
     description: Defends the townsfolk from attackers and monsters
-    skin: vanilla:wide/zuri
+    skin: windmill-guard
     home:
       world: minecraft:overworld
       x: 65.5
@@ -490,7 +490,7 @@ npcs:
   north-guard:
     name: Town Guard · North Watch
     description: Defends the townsfolk from attackers and monsters
-    skin: vanilla:wide/noor
+    skin: north-guard
     home:
       world: minecraft:overworld
       x: -1.5
@@ -508,7 +508,7 @@ npcs:
   southeast-guard:
     name: Town Guard · Southeast Watch
     description: Defends the townsfolk from attackers and monsters
-    skin: vanilla:wide/makena
+    skin: southeast-guard
     home:
       world: minecraft:overworld
       x: 34.5
@@ -526,7 +526,7 @@ npcs:
   gate-guard:
     name: Town Guard · Gate Watch
     description: Defends the south gate and Welcome Plaza approach
-    skin: vanilla:wide/ari
+    skin: gate-guard
     home:
       world: minecraft:overworld
       x: 16.5
@@ -544,7 +544,7 @@ npcs:
   shop-guard:
     name: Town Guard · Shop Avenue Watch
     description: Patrols the player shop avenues north of the bridge
-    skin: vanilla:slim/alex
+    skin: shop-guard
     home:
       world: minecraft:overworld
       x: 95.5
@@ -562,7 +562,7 @@ npcs:
   harbor-guard:
     name: Town Guard · Harbor Watch
     description: Keeps watch along the northern docks and piers
-    skin: vanilla:wide/kai
+    skin: harbor-guard
     home:
       world: minecraft:overworld
       x: -27.5
@@ -580,7 +580,7 @@ npcs:
   shop-outrider:
     name: Town Outrider · Shop Perimeter
     description: Rides the outer avenues around the Shop District
-    skin: vanilla:wide/steve
+    skin: shop-outrider
     home:
       world: minecraft:overworld
       x: 85.5
@@ -598,7 +598,7 @@ npcs:
   west-outrider:
     name: Town Outrider · West Perimeter
     description: Rides the western road and southern tavern bend
-    skin: vanilla:wide/noor
+    skin: west-outrider
     home:
       world: minecraft:overworld
       x: -60.5
@@ -616,7 +616,7 @@ npcs:
   east-outrider:
     name: Town Outrider · East Causeway
     description: Rides between the Colosseum, Shop Bridge, and East Watch
-    skin: vanilla:wide/makena
+    skin: east-outrider
     home:
       world: minecraft:overworld
       x: 85.5

@@ -157,12 +157,8 @@ places:
     yaw: 90.0
     pitch: 0.0
 
-# Signed skin textures, referred to by id from `skin:`. Copy `value` and
-# `signature` from
-# https://sessionserver.mojang.com/session/minecraft/profile/<uuid>?unsigned=false
-# Skins are baked here; nothing is fetched while the server runs. Until each
-# NPC has one, it wears a built-in skin (`vanilla:<wide|slim>/<name>`), which
-# Bedrock players see as a default skin.
+# Signed skins, referred to by id from `skin:`, are all in skins.yml, which
+# scripts/npc-skins/generate.ts writes. Nothing is fetched while the server runs.
 skins: {}
 
 # Daily routines. Slots use in-game time (HH:MM, 06:00 is sunrise), may wrap
@@ -351,7 +347,7 @@ npcs:
   stan:
     name: Stan · Shopkeeper Trainer
     description: Teaches the Shopkeeper track
-    skin: vanilla:wide/steve
+    skin: stan
     home:
       world: minecraft:overworld
       x: -12.5
@@ -369,7 +365,7 @@ npcs:
   darren:
     name: Darren · Mechanic Trainer
     description: Teaches the Mechanic track
-    skin: vanilla:wide/kai
+    skin: darren
     home:
       world: minecraft:overworld
       x: -44.5
@@ -387,7 +383,7 @@ npcs:
   lynn:
     name: Lynn · Spellcaster Trainer
     description: Teaches the Spellcaster track
-    skin: vanilla:slim/alex
+    skin: lynn
     home:
       world: minecraft:overworld
       x: -28.5
@@ -405,7 +401,7 @@ npcs:
   aldric:
     name: Aldric · Governor Trainer
     description: Teaches the Governor track
-    skin: vanilla:wide/noor
+    skin: aldric
     home:
       world: minecraft:overworld
       x: -3.5
@@ -423,7 +419,7 @@ npcs:
   braxton:
     name: Braxton · Crystal Bank
     description: Banker
-    skin: vanilla:wide/zuri
+    skin: braxton
     home:
       world: minecraft:overworld
       x: 61.5
@@ -441,7 +437,7 @@ npcs:
   nat:
     name: Nat · Tavern Keeper
     description: Runs the tavern
-    skin: vanilla:slim/sunny
+    skin: nat
     home:
       world: minecraft:overworld
       x: -11.5
@@ -459,7 +455,7 @@ npcs:
   thomas:
     name: Thomas · Blacksmith
     description: Works the forge
-    skin: vanilla:wide/makena
+    skin: thomas
     home:
       world: minecraft:overworld
       x: -49.5
@@ -477,7 +473,7 @@ npcs:
   east-guard:
     name: Town Guard · East Watch
     description: Patrols and defends Spawn
-    skin: vanilla:wide/steve
+    skin: east-guard
     home:
       world: minecraft:overworld
       x: 54.5
@@ -495,7 +491,7 @@ npcs:
   west-guard:
     name: Town Guard · West Watch
     description: Patrols and defends Spawn
-    skin: vanilla:wide/kai
+    skin: west-guard
     home:
       world: minecraft:overworld
       x: -64.5

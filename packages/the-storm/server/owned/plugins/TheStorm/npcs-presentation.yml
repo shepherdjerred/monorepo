@@ -1,8 +1,10 @@
 # Cosmetic equipment belongs to each named NPC and never drops as loot.
 outfits:
-  town-watch:
+  # Armor is drawn into the Watch's skins (scripts/npc-skins), so none is worn.
+  watch:
     npcs:
       [
+        guard-captain,
         market-guard,
         tavern-guard,
         windmill-guard,
@@ -13,28 +15,11 @@ outfits:
         harbor-guard,
         east-guard,
         west-guard,
+        shop-outrider,
+        west-outrider,
+        east-outrider,
       ]
-    items:
-      { HAND: IRON_SWORD, CHEST: CHAINMAIL_CHESTPLATE, FEET: LEATHER_BOOTS }
-  outriders:
-    npcs: [shop-outrider, west-outrider, east-outrider]
-    items:
-      {
-        HAND: IRON_SWORD,
-        HEAD: LEATHER_HELMET,
-        CHEST: CHAINMAIL_CHESTPLATE,
-        LEGS: CHAINMAIL_LEGGINGS,
-        FEET: IRON_BOOTS,
-      }
-  captain:
-    npcs: [guard-captain]
-    items:
-      {
-        HAND: IRON_SWORD,
-        CHEST: IRON_CHESTPLATE,
-        LEGS: CHAINMAIL_LEGGINGS,
-        FEET: CHAINMAIL_BOOTS,
-      }
+    items: { HAND: IRON_SWORD }
   field-workers:
     npcs: [hale, martha]
     items: { HAND: IRON_HOE }
@@ -46,7 +31,7 @@ outfits:
     items: { HAND: IRON_PICKAXE, OFF_HAND: LANTERN }
   smith:
     npcs: [thomas]
-    items: { HAND: LANTERN, FEET: LEATHER_BOOTS }
+    items: { HAND: LANTERN }
   fisherman:
     npcs: [finn]
     items: { HAND: FISHING_ROD }
