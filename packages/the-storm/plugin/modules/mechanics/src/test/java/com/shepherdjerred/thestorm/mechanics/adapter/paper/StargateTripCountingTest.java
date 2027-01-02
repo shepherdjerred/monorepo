@@ -10,6 +10,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.core.counters.GameCounter;
@@ -25,7 +26,9 @@ import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.world.AuditedBlockChanges;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.core.world.WorldEntry;
 import com.shepherdjerred.thestorm.creative.app.CreativeEntry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
@@ -91,6 +94,7 @@ final class StargateTripCountingTest {
   private final CreativeEntry creative = mock(CreativeEntry.class);
   private final StargateBook book = mock(StargateBook.class);
   private final ModuleContext context = mock(ModuleContext.class);
+  private final Services services = new Services();
 
   @Captor
   private ArgumentCaptor<Supplier<CompletableFuture<Result<TeleportTravel.Landing, Component>>>>
@@ -126,7 +130,6 @@ final class StargateTripCountingTest {
     doReturn(read).when(named).getWorld("world");
     doReturn(read).when(named).getWorld(uid);
     player = server.addPlayer("alice");
-    var services = new Services();
     services.provide(GameCounters.class, counters);
     services.provide(TeleportTravel.class, travel);
     services.provide(TeleportGuards.class, mock(TeleportGuards.class));
@@ -244,6 +247,38 @@ final class StargateTripCountingTest {
 
     assertThat(counters.drain().counts()).isEmpty();
     PlayerVisibility.set(player, false);
+  }
+
+  @Test
+  void aGeneratedWorldIsEnteredAtItsOwnSpawn() {
+    world.setSpawnLocation(-30, 90, 12);
+    var gate =
+        openWorldGate(
+            new ServerGate.Destination("Sky", "world", ServerGate.Kind.SPAWN, new Pos(0, 1, 2)));
+    gate.enter().run();
+
+    assertThat(landing().location().toVector())
+        .isEqualTo(new org.bukkit.util.Vector(-29.5, 91, 14.5));
+  }
+
+  @Test
+  void aGeneratedWorldThatStaysClosedTellsTheTravellerWhy() {
+    var generated = new GeneratedWorlds();
+    generated.missing("sky");
+    services.provide(GeneratedWorlds.class, generated);
+    var entry = new WorldEntry();
+    entry.restrict(
+        "sky", _ -> Optional.of(new WorldEntry.Refusal(Component.text("Under repair"), true)));
+    services.provide(WorldEntry.class, entry);
+    var gate =
+        openWorldGate(
+            new ServerGate.Destination("Sky", "sky", ServerGate.Kind.SPAWN, new Pos(0, 0, 0)));
+    while (player.nextComponentMessage() != null) {}
+
+    gate.enter().run();
+
+    assertThat(player.nextComponentMessage()).isEqualTo(Component.text("Under repair"));
+    verifyNoInteractions(travel);
   }
 
   private record Opened(StargateServerHub hub, UUID id, Runnable enter) {}

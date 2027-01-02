@@ -97,8 +97,7 @@ final class TownsConfigTest {
             "rustworks",
             "the-pit",
             "copper-gulch",
-            "fort-ember",
-            "skylands-towers");
+            "fort-ember");
     assertThat(config.claims().worlds())
         .containsExactlyInAnyOrder("world", "frontier", "map2", "skylands");
     assertThat(config.claims().defaultFlags()).containsExactly(ClaimFlag.PVP);

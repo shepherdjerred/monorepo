@@ -10,6 +10,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -44,8 +45,14 @@ public final class SavedRespawn {
   /** A player file whose respawn could not be read. */
   public record Problem(String file, Throwable failure) {}
 
-  /** Every respawn under {@code directory}, plus the files that could not be read. */
-  public record Scan(List<Found> found, List<Problem> problems) {}
+  /**
+   * What a directory of player files says.
+   *
+   * @param found every respawn
+   * @param worlds the id of the world each player was last saved in
+   * @param problems the files that could not be read
+   */
+  public record Scan(List<Found> found, Map<UUID, UUID> worlds, List<Problem> problems) {}
 
   /** All directory discovery and reading run on the compute pool. */
   public static CompletableFuture<Scan> load(Path level, ComputePool compute) {
@@ -63,35 +70,46 @@ public final class SavedRespawn {
 
   static Scan readAll(Path directory) throws IOException {
     var found = new ArrayList<Found>();
+    var worlds = new HashMap<UUID, UUID>();
     var problems = new ArrayList<Problem>();
     try (var files = Files.newDirectoryStream(directory)) {
       for (var file : files) {
-        readOne(file, found, problems);
+        var player = owner(file);
+        if (player.isEmpty()) {
+          continue;
+        }
+        var id = player.orElseThrow();
+        try {
+          var root = decode(file);
+          world(root).ifPresent(world -> worlds.put(id, world));
+          read(root).ifPresent(spot -> found.add(new Found(id, spot)));
+        } catch (UncheckedIOException | IllegalStateException failure) {
+          problems.add(new Problem(file.toString(), failure));
+        }
       }
     }
-    return new Scan(List.copyOf(found), List.copyOf(problems));
+    return new Scan(List.copyOf(found), Map.copyOf(worlds), List.copyOf(problems));
   }
 
-  private static void readOne(Path file, List<Found> found, List<Problem> problems) {
+  /** Whose file this is; empty when it is not a player file. */
+  private static Optional<UUID> owner(Path file) {
     var name = file.getFileName().toString();
     if (!name.endsWith(".dat")) {
-      return;
+      return Optional.empty();
     }
-    UUID player;
     try {
-      player = UUID.fromString(name.substring(0, name.length() - 4));
+      return Optional.of(UUID.fromString(name.substring(0, name.length() - 4)));
     } catch (IllegalArgumentException ignored) {
-      return;
-    }
-    try {
-      read(file).ifPresent(spot -> found.add(new Found(player, spot)));
-    } catch (UncheckedIOException | IllegalStateException failure) {
-      problems.add(new Problem(file.toString(), failure));
+      return Optional.empty();
     }
   }
 
   /** The respawn in {@code file}, or empty when the player has never set one. */
   static Optional<Spot> read(Path file) {
+    return read(decode(file));
+  }
+
+  private static Map<String, Object> decode(Path file) {
     try (var in =
         new DataInputStream(
             new BufferedInputStream(new GZIPInputStream(Files.newInputStream(file))))) {
@@ -99,10 +117,18 @@ public final class SavedRespawn {
       if (in.read() != -1) {
         throw new IOException("data follows the root compound");
       }
-      return read(root);
+      return root;
     } catch (IOException failure) {
       throw new UncheckedIOException("could not read saved player data " + file, failure);
     }
+  }
+
+  /** The id Paper saved for the world the player was in; empty in files from before Paper. */
+  static Optional<UUID> world(Map<String, Object> root) {
+    return root.get("WorldUUIDMost") instanceof Long most
+            && root.get("WorldUUIDLeast") instanceof Long least
+        ? Optional.of(new UUID(most, least))
+        : Optional.empty();
   }
 
   /** The respawn in a decoded player file, or empty when {@code respawn} is absent. */

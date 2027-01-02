@@ -5,6 +5,8 @@ import static org.jooq.impl.DSL.table;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -20,13 +22,25 @@ public final class ReplacedWorldData {
   private static final Field<String> OWNER = field("owner", String.class);
   private static final Field<String> WORLD = field("world", String.class);
   private static final Field<String> GENERATION = field("generation", String.class);
+  private static final Field<String> WORLD_ID = field("world_id", String.class);
 
   /** One module's stored data about worlds. */
   @FunctionalInterface
   public interface Data {
-    /** Deletes the rows about the world named {@code world}, and returns how many there were. */
-    int clear(DSLContext sql, String world);
+    /**
+     * Deletes the rows about {@code old}, and returns how many there were. It may only match rows
+     * by the name or the id given here: a world that is not loaded is not a replaced one.
+     */
+    int clear(DSLContext sql, Replaced old);
   }
+
+  /**
+   * The world that was replaced.
+   *
+   * @param name its name, which the new world has too
+   * @param id its id at its last start; empty when it never started with a version that noted ids
+   */
+  public record Replaced(String name, Optional<UUID> id) {}
 
   private final StormDatabase database;
   private final GeneratedWorlds worlds;
@@ -62,8 +76,8 @@ public final class ReplacedWorldData {
 
   /**
    * Clears {@code data} for every loaded world that changed since {@code owner} last asked. The
-   * clearing and the note of it commit together. Reads and writes requested after this call see the
-   * result.
+   * clearing and the note of it, with the id of the loaded world, commit together. Reads and writes
+   * requested after this call see the result.
    *
    * @return how many rows were cleared
    */
@@ -80,17 +94,27 @@ public final class ReplacedWorldData {
   private static int clear(
       DSLContext sql, Key key, GeneratedWorlds.Generation generation, Data data) {
     var row = OWNER.eq(key.owner()).and(WORLD.eq(key.world()));
-    var recorded = sql.select(GENERATION).from(GENERATIONS).where(row).fetchOptional(GENERATION);
-    if (recorded.filter(generation.id()::equals).isPresent()) {
-      return 0;
+    var recorded = sql.select(GENERATION, WORLD_ID).from(GENERATIONS).where(row).fetchOptional();
+    var cleared = 0;
+    if (recorded.isEmpty()) {
+      // Before the first note, only the original world can be the one the rows are about.
+      if (!generation.original()) {
+        cleared = data.clear(sql, new Replaced(key.world(), Optional.empty()));
+      }
+    } else if (!generation.id().equals(recorded.orElseThrow().get(GENERATION))) {
+      // The id of the world that is loaded now never names an old one.
+      var old =
+          Optional.of(UUID.fromString(recorded.orElseThrow().get(WORLD_ID)))
+              .filter(known -> !known.equals(generation.world()));
+      cleared = data.clear(sql, new Replaced(key.world(), old));
     }
-    // Before the first note, only the original world can be the one the rows are about.
-    var cleared = recorded.isEmpty() && generation.original() ? 0 : data.clear(sql, key.world());
-    sql.insertInto(GENERATIONS, OWNER, WORLD, GENERATION)
-        .values(key.owner(), key.world(), generation.id())
+    var id = generation.world().toString();
+    sql.insertInto(GENERATIONS, OWNER, WORLD, GENERATION, WORLD_ID)
+        .values(key.owner(), key.world(), generation.id(), id)
         .onConflict(OWNER, WORLD)
         .doUpdate()
         .set(GENERATION, generation.id())
+        .set(WORLD_ID, id)
         .execute();
     return cleared;
   }

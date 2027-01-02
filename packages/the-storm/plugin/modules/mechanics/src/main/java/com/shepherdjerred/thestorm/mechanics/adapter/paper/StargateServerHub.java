@@ -10,7 +10,6 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
-import com.shepherdjerred.thestorm.creative.app.CreativeEntry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
@@ -78,7 +77,7 @@ final class StargateServerHub implements Listener {
   private final ChunkTickets tickets;
   private final TeleportTravel travel;
   private final TeleportGuards guards;
-  private final CreativeEntry creative;
+  private final WorldGateDestinations destinations;
   private final List<Hub> hubs;
   private final Map<UUID, Integer> selection = new HashMap<>();
   private final Map<UUID, Open> active = new HashMap<>();
@@ -102,7 +101,7 @@ final class StargateServerHub implements Listener {
     this.tickets = context.services().require(ChunkTickets.class);
     this.travel = context.services().require(TeleportTravel.class);
     this.guards = context.services().require(TeleportGuards.class);
-    this.creative = context.services().require(CreativeEntry.class);
+    this.destinations = new WorldGateDestinations(context);
     this.guards.add(this::tripRefusal);
     this.counted = new GateTrips(context.services().require(GameCounters.class));
     this.creativeEntry = new CreativeGateEntry(context, counted);
@@ -121,20 +120,7 @@ final class StargateServerHub implements Listener {
     var world = context.plugin().getServer().getWorld(config.world());
     if (world == null)
       throw new IllegalStateException("server Stargate world is not loaded: " + config.world());
-    for (var destination : config.destinations()) {
-      if (context.plugin().getServer().getWorld(destination.world()) == null) {
-        throw new IllegalStateException(
-            "server Stargate destination is not loaded: " + destination.world());
-      }
-      if (destination.kind() == ServerGate.Kind.CREATIVE) {
-        var entry = creative.destination();
-        if (!entry.getWorld().getName().equals(destination.world())
-            || !PaperGrid.pos(entry).equals(destination.landing())) {
-          throw new IllegalStateException(
-              "server Stargate creative destination does not match creative entry");
-        }
-      }
-    }
+    destinations.require(config);
     var id = UUID.nameUUIDFromBytes(("thestorm:server-gate:" + config.id()).getBytes(UTF_8));
     var networkName = MechanicsCopy.stargateServerGateNetwork();
     var network = new StargateNetwork(id, networkName, new NetworkAccess.Public());
@@ -315,7 +301,7 @@ final class StargateServerHub implements Listener {
   private void world(Player player, Hub hub, ServerGate.Destination destination) {
     var world = context.plugin().getServer().getWorld(destination.world());
     if (world == null) {
-      tell(player, MechanicsCopy.stargateHubWorldUnloaded());
+      player.sendMessage(destinations.closed(player, destination.world()));
       return;
     }
     var mount = player.getVehicle();
@@ -323,7 +309,7 @@ final class StargateServerHub implements Listener {
       tell(player, MechanicsCopy.stargateTravelDismount());
       return;
     }
-    var target = new WorldTrip(world, destination, mount);
+    var target = new WorldTrip(world, WorldGateDestinations.landing(world, destination), mount);
     com.shepherdjerred.thestorm.core.world.TravelIntents.mark(
         context.services(),
         player.getUniqueId(),
@@ -333,12 +319,12 @@ final class StargateServerHub implements Listener {
 
   private record WorldTrip(
       World world,
-      ServerGate.Destination destination,
+      Pos landing,
       org.bukkit.entity.@org.jspecify.annotations.Nullable Entity mount) {}
 
   private CompletableFuture<Result<TeleportTravel.Landing, Component>> prepare(
       Player player, Hub hub, WorldTrip target) {
-    var spawn = target.destination().landing();
+    var spawn = target.landing();
     var world = target.world();
     var radius = StargateMount.landingRadius(player, target.mount());
     var chunks = landingChunks(spawn, radius);
