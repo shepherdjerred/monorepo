@@ -125,6 +125,22 @@ describe("staff pages", () => {
     await expect.element(heading(2, "Matched players")).toBeVisible();
   });
 
+  test("a forum moderator who isn't staff gets Moderation in the side list", async () => {
+    await openSite("/server", {
+      answers: { ...SERVER_ANSWERS, ...MODERATOR },
+    });
+    await expect
+      .poll(
+        () =>
+          document.querySelectorAll('.statsSideNav a[href="/moderation"]')
+            .length,
+      )
+      .toBe(1);
+    expect(
+      document.querySelectorAll('.statsSideNav a[href^="/staff"]').length,
+    ).toBe(0);
+  });
+
   test("only staff see joins by address", async () => {
     const acquisition = {
       web: { visits: 120, copies: 14, coverage: "complete" },
