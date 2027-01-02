@@ -275,6 +275,26 @@ final class DiggersTest {
     assertThat(walk.state().memory().blockedUntil()).isEmpty();
   }
 
+  /**
+   * It walks to its post meanwhile, and shells fall about it: finding a way there is one search.
+   */
+  @Test
+  void aGoalThatStaysWhereNobodyCanWalkIsNotSearchedForAgain() {
+    var goal = new Vec3(50.5, FLOOR, 30.5);
+    first.post = new Vec3(10.5, FLOOR, 60.5);
+    first.feet = new Vec3(WALL - 0.5, FLOOR, 30.5);
+    for (; lead(first, goal).trace().movement().routeFailure().isEmpty(); tick += 5)
+      assertThat(tick).isLessThan(SOON);
+    var searches = pilots.tally().searches();
+    for (var thought = 0; thought < 60; thought++, tick += 5) {
+      ground.set(new BlockPos(2 + thought % 20, FLOOR - 1, 80 + thought / 20), Block.AIR);
+      var way = lead(first, goal).decision().waypoints();
+      if (!way.isEmpty()) first.feet = way.getFirst().pos();
+      assertThat(pilots.tally().searches()).as("thought %d", thought).isEqualTo(searches);
+    }
+    assertThat(first.feet.distance(first.post)).isLessThan(2);
+  }
+
   /** In a shut room two blocks from its post, to which it can walk. */
   @Test
   void nobodyDigsToAnEnemyBesideItsPost() {
