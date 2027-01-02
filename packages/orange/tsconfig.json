@@ -8,6 +8,7 @@
   },
   "include": [
     "src",
+    "test",
     "e2e",
     "oxlint.config.ts",
     "prisma.config.ts",

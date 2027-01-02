@@ -12,6 +12,7 @@
       "tier": "extended",
       "args": [
         "src/postgres-store.integration.test.ts",
+        "src/flags-repository.postgres.contract.integration.test.ts",
         "src/readiness/database.integration.test.ts",
         "src/readiness/read-recovery.integration.test.ts",
         "--testTimeout",

@@ -9,7 +9,8 @@
   },
   "imports": {
     "#architecture": "./architecture.config.ts",
-    "#generated/*": "./generated/*"
+    "#generated/*": "./generated/*",
+    "#test/*": "./test/*"
   },
   "scripts": {
     "generate": "prisma generate",

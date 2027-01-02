@@ -39,6 +39,7 @@
     "#server/*": "./src/server/*.ts",
     "#shared/*": "./src/shared/*.ts",
     "#styles/*": "./src/styles/*",
+    "#test/*": "./test/*",
     "#test-fixtures/*": "./src/test-fixtures/*.ts"
   },
   "dependencies": {
