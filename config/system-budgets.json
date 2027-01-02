@@ -774,16 +774,16 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 85500,
-        "modules": 633,
-        "transitivePairs": 8884,
-        "edgesPerModule": 3.04,
-        "exports": 2143,
+        "sourceLines": 86398,
+        "modules": 639,
+        "transitivePairs": 9019,
+        "edgesPerModule": 3.05,
+        "exports": 2183,
         "entryPoints": 0,
         "versionedIds": 1,
         "workspaceDeps": 10
       },
-      "reason": "Requirement: after someone is invited to a competition, the emptied member field must not show the browser's invalid red edge. The participants panel already owns this form, so the field moves into a small component inside that file and gets a new key after each success. Deleted in exchange: nothing; it is a fix to one form and no module already does it."
+      "reason": "Requirement: the approved redesign of the competition list and page, where a member sees what they are in, the standings, rank-reset notes and players with no rank recorded. The design system's rows, panels and StandingsRow draw them; what is new is the list and page views, the standings and date words they share, and their stories. Deleted in exchange: the leaderboard panel, the official standings table, the criteria summary and the old panel stories."
     },
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",

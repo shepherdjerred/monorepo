@@ -27,3 +27,16 @@
   color: var(--scout-color-text);
   font: 700 0.875rem/1 var(--scout-font-display);
 }
+
+/* The larger discs of a podium. */
+.scout-person[data-size="xl"] .scout-person__initial {
+  width: 76px;
+  height: 76px;
+  font-size: 30px;
+}
+
+.scout-person[data-size="2xl"] .scout-person__initial {
+  width: 104px;
+  height: 104px;
+  font-size: 40px;
+}

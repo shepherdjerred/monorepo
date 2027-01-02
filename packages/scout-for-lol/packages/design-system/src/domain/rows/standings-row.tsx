@@ -4,8 +4,11 @@ import { PersonInitial } from "#src/domain/profile/person-initial.tsx";
 import { cn } from "#src/lib/cn.ts";
 
 export type StandingsRowProps = {
-  /** The place shown. Left out for a list that is not ranked. */
-  place?: number;
+  /**
+   * The place shown. Left out for a list that is not ranked; `null` for someone
+   * without a place in a ranked one, who stays in line with the others.
+   */
+  place?: number | null;
   name: string;
   /** A second line under the name. */
   detail?: ReactNode;

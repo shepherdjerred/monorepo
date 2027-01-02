@@ -1,10 +1,30 @@
 import type { MouseEvent } from "react";
-import { useHref, useNavigate } from "react-router";
+import { useHref, useNavigate, type NavigateFunction } from "react-router";
 
 type SpaLinkProps = {
   href: string;
   onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
 };
+
+/** Takes a plain click over, leaving new-tab clicks to the browser. */
+export function followInApp(
+  event: MouseEvent<HTMLAnchorElement>,
+  navigate: NavigateFunction,
+  to: string,
+): void {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return;
+  }
+  event.preventDefault();
+  void navigate(to);
+}
 
 /**
  * `href` and `onClick` for a design-system row that renders its own anchor.
@@ -19,18 +39,7 @@ export function useSpaLink(to: string): SpaLinkProps {
   return {
     href,
     onClick(event) {
-      if (
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey
-      ) {
-        return;
-      }
-      event.preventDefault();
-      void navigate(to);
+      followInApp(event, navigate, to);
     },
   };
 }

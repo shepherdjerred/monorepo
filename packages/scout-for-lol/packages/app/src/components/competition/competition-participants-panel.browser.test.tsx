@@ -59,6 +59,7 @@ describe("Inviting to a competition", () => {
             competitionId={CompetitionIdSchema.parse(7)}
             status="ACTIVE"
             visibility="INVITE_ONLY"
+            maxParticipants={100}
             participants={[]}
             onChanged={onChanged}
           />
