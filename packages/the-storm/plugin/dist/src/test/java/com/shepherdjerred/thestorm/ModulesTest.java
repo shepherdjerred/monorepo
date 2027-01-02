@@ -55,6 +55,7 @@ final class ModulesTest {
           "skills",
           "skygear",
           "skylands",
+          "skyplay",
           "skytravel",
           "spells",
           "stargates",
@@ -91,7 +92,7 @@ final class ModulesTest {
     var config = ConfigFiles.load(SHIPPED_CONFIG, PluginConfig.class);
     var registered = ModuleRegistry.ids(Modules.all());
 
-    assertThat(registered).hasSize(40);
+    assertThat(registered).hasSize(41);
     assertThat(config.modules().keySet()).containsExactlyInAnyOrderElementsOf(registered);
     assertThat(
             config.modules().entrySet().stream()

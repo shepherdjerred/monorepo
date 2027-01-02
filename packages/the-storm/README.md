@@ -1237,6 +1237,21 @@ Staff use `/skygear give <player> <item> [amount]` and `/skygear trade`.
 and a replaced Skylands world, Skyglass from generated glass only, and the flight
 limits on a disposable Paper server; build `TheStorm.jar` first.
 
+### Skylands activities
+
+The `skyplay` module owns things to do in Skylands for their own sake. Its numbers are
+in the strict `skyplay.json` and its messages in `copy/skyplay.yml`.
+
+- **Sky fishing:** a hook that has dropped `depth` blocks below its angler over open
+  void hangs there, hooked to an invisible float, and something bites after a while. Reeling in during the
+  bite draws one entry of `catches` by weight. Luck of the Sea makes entries marked
+  `treasure` likelier, and Lure and the Fishing skill shorten the wait. A catch is
+  announced as an ordinary caught fish, so skills, quests and seasons count it.
+  The Fishing skill's extra catch never copies an item the plugin made, except its fish.
+  A hook above an island behaves as vanilla's does.
+
+`tests/full/skylands/fishing.e2e.test.ts` tries it on a real server.
+
 ## NPCs and the town watch
 
 The NPC module reads strict content from `server/owned/plugins/TheStorm/npcs/`
