@@ -124,6 +124,7 @@ final class ReachTest {
     assertThat(shut.holds(open)).isFalse();
     assertThat(flood.again(shut, open, over, 10_000)).as("it leads to the goal").isEmpty();
     assertThat(flood.again(shut, open, NOWHERE, 100)).as("that is too much new").isEmpty();
+    assertThat(flood.looked()).as("old and new together").isLessThan(100 + 10);
     var all = flood.again(shut, open, NOWHERE, 10_000).orElseThrow();
     assertThat(all.leadsTo(over)).isTrue();
     assertThat(shut.leadsTo(over)).as("the old answer is as it was").isFalse();

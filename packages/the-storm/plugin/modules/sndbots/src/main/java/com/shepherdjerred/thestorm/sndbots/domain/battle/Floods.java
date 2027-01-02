@@ -33,12 +33,6 @@ final class Floods {
   /** How many answers are kept. Most of those cut off are so in the same few places. */
   private static final int ANSWERS = 8;
 
-  /**
-   * How many cells changed ground may add to an answer before it is better to start afresh: a few
-   * craters do not come to it.
-   */
-  private static final int ADDED_CELLS = 2000;
-
   private final Deque<Reach> answers = new ArrayDeque<>();
   private Optional<Look> look = Optional.empty();
   private long latest = -1;
@@ -179,7 +173,7 @@ final class Floods {
     if (room <= 0) return Optional.empty();
     answers.remove(reach);
     var flood = new Flood(blocks);
-    var now = flood.again(reach, blocks, goal, ADDED_CELLS);
+    var now = flood.again(reach, blocks, goal, CELLS_AT_ONCE);
     charge(flood.looked(), flood.leapt());
     now.ifPresent(answers::addFirst);
     return now;

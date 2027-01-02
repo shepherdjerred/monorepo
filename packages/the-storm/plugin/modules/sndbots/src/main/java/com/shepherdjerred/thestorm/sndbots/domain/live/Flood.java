@@ -103,8 +103,8 @@ public final class Flood implements Reckoning {
    * What is left of {@code before}, which came to no goal, now that the blocks have changed: it
    * goes on only from the cells whose steps may have, so shelling does not make everybody look at
    * everything again. It may keep cells that can no longer be got to, if they can be stood in, but
-   * leaves out none that can. Empty if it comes to {@code sought}, or to more than {@code limit}
-   * new cells, or if the steps from more than that may have changed.
+   * leaves out none that can. Empty if it comes to {@code sought}, or if there are more than {@code
+   * limit} cells to look at, new ones and those whose steps may have changed together.
    */
   public Optional<Reach> again(Reach before, BlockView world, Goal sought, int limit) {
     begin(before.over(world), world, sought);
@@ -120,7 +120,7 @@ public final class Flood implements Reckoning {
       expand(cell, rules.at(cell.x(), cell.y(), cell.z()).useful(this));
     }
     spent = 0;
-    return goOn(limit) && !reach.met() ? Optional.of(reach) : Optional.empty();
+    return goOn(limit - looked) && !reach.met() ? Optional.of(reach) : Optional.empty();
   }
 
   private void begin(Reach fresh, BlockView world, Goal sought) {
