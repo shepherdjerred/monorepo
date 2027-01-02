@@ -3,9 +3,8 @@ package com.shepherdjerred.thestorm.sndbots.domain.live;
 import java.util.Optional;
 
 /**
- * What an automaton is making for, and what it has learned of the ground on the way. It follows its
- * tactics' planned way a stretch at a time; if a stretch cannot be got to, it makes a {@link
- * Detour}.
+ * What an automaton is making for, and what it has learned of the ground on the way. It makes
+ * straight for its errand's end; if a search does not get it there, it makes a {@link Detour}.
  */
 final class Bearings {
   /** What to make of a search. */
@@ -20,8 +19,6 @@ final class Bearings {
 
   /** What the last request was for. */
   private enum Target {
-    /** Part of the planned way. */
-    STRETCH,
     /** The errand's end. */
     END,
     /** Somewhere to wait. */
@@ -57,10 +54,8 @@ final class Bearings {
       target = Target.PLACE;
       return Aim.cell(place.orElseThrow());
     }
-    var aim =
-        detour.isEmpty() ? Aim.at(errand, feet, scene.blocks()) : Aim.end(errand, scene.blocks());
-    target = aim.last() ? Target.END : Target.STRETCH;
-    return aim;
+    target = Target.END;
+    return Aim.end(errand, scene.blocks());
   }
 
   /** Whether the last request was for the errand's end, so that there is no other to make. */
@@ -77,16 +72,9 @@ final class Bearings {
   Verdict learn(LivePath found, Errand errand, Pilot.Scene scene) {
     lore.learn(found.effort().lessons(), scene.tick());
     return switch (target) {
-      case STRETCH -> stretched(found, errand, scene);
       case PLACE -> returned(found, scene);
       case END -> ended(found, errand, scene);
     };
-  }
-
-  private Verdict stretched(LivePath found, Errand errand, Pilot.Scene scene) {
-    if (found.complete()) return Verdict.PART;
-    begin(errand, scene);
-    return Verdict.AGAIN;
   }
 
   private Verdict returned(LivePath found, Pilot.Scene scene) {

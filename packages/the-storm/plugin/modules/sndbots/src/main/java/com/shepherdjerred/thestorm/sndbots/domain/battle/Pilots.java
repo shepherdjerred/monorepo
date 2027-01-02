@@ -87,6 +87,8 @@ public final class Pilots implements Wayfinder {
   /**
    * Where a bot is being sent. One whose tactics are at a loss on their map is sent to its post:
    * the steps they have it take to get back onto the map lead nowhere once the ground has changed.
+   * Of a way they planned only the end counts: the points on it are from the map as it was, and may
+   * be where nobody can get to now, or a long way round.
    */
   private static Optional<Errand> errand(Thought thought, Situation situation) {
     var decision = thought.decision();
@@ -94,7 +96,9 @@ public final class Pilots implements Wayfinder {
         decision.option() == Option.RECOVER
             || decision.routeFailure().isPresent()
             || thought.trace().movement().recovery() != DecisionTrace.Recovery.NONE;
-    if (lost) return situation.slot().map(Slot::pos).map(Errand::to);
-    return Optional.of(decision.waypoints()).filter(way -> !way.isEmpty()).map(Errand::along);
+    if (lost) return situation.slot().map(Slot::pos).map(Errand::new);
+    return Optional.of(decision.waypoints())
+        .filter(way -> !way.isEmpty())
+        .map(way -> new Errand(way.getLast().pos()));
   }
 }

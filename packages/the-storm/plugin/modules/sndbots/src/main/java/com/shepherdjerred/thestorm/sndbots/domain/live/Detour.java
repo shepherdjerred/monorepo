@@ -7,11 +7,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Making for an errand's end by whatever way there is, since the planned way is no use. It is over
- * once the automaton is nearer the end than where it began, as by then it is past whatever was in
- * the way. If it comes no nearer for too long there may be no way at all, and it goes to wait at
- * the nearest place it has come across rather than wander the map. Nor does it wander at all when
- * there is no way out of where the end is, and so most likely none in.
+ * Making for an errand's end that one search could not get to. It is over once the automaton is
+ * nearer the end than where it began, as by then it is past whatever was in the way. If it comes no
+ * nearer for too long there may be no way at all, and it goes to wait at the nearest place it has
+ * come across rather than wander the map. Nor does it wander at all when there is no way out of
+ * where the end is, and so most likely none in.
  */
 final class Detour {
   /** How long to look for a way round: more than the longest walls tried take. */

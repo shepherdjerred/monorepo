@@ -7,16 +7,13 @@ import com.shepherdjerred.thestorm.sndbots.domain.map.Block;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.map.TestBlocks;
-import com.shepherdjerred.thestorm.sndbots.domain.world.Hop;
 import com.shepherdjerred.thestorm.sndbots.domain.world.TeamId;
-import com.shepherdjerred.thestorm.sndbots.domain.world.Waypoint;
 import java.util.List;
 import java.util.function.IntFunction;
-import java.util.stream.IntStream;
 
 /**
- * A pilot and a body that does whatever it says, two steps every quarter of a second, while the
- * tactics plan straight to the end over everything in between.
+ * A pilot and a body that does whatever it says, two steps every quarter of a second, whatever is
+ * in between.
  */
 final class Expedition implements Pilot.Chartroom {
   private static final int THOUGHT = 5;
@@ -61,15 +58,6 @@ final class Expedition implements Pilot.Chartroom {
     return search.recheck(blocks, ahead);
   }
 
-  static Errand straight(Vec3 feet, Vec3 end) {
-    var length = Math.max(1, (int) Math.ceil(feet.distance(end)));
-    return Errand.along(
-        IntStream.rangeClosed(1, length)
-            .mapToObj(n -> BlockPos.of(feet.lerp(end, (double) n / length)).feet())
-            .map(point -> new Waypoint(point, Hop.WALK))
-            .toList());
-  }
-
   /** Thinks once and goes as far as the next thought. */
   void go(Errand errand) {
     tick += THOUGHT;
@@ -102,7 +90,7 @@ final class Expedition implements Pilot.Chartroom {
     while (tick < most) {
       var now = end.apply(tick);
       if (feet.distance(now) <= 2) return true;
-      go(straight(feet, now));
+      go(new Errand(now));
     }
     return false;
   }
