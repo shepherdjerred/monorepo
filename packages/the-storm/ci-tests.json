@@ -124,6 +124,10 @@
       "reason": "The committer runs placed-block quest acceptance with an owned disposable Paper server using test:quest-restart. This extended Minecraft restart suite does not run in CI."
     },
     {
+      "path": "tests/skygear-restart",
+      "reason": "The committer runs the Skylands movement items on an owned disposable Paper server using test:skygear-restart: trade, hook, charm, a bridge across a restart and a replaced Skylands world, Skyglass from generated glass only, and the flight limits. This extended Minecraft restart suite does not run in CI."
+    },
+    {
       "path": "tests/load",
       "reason": "The committer runs the 20/50/100-bot rwf load profile locally through test:load on a 4-CPU, 8G-heap Paper container when applicable; it measures tick time and does not run in CI."
     },
