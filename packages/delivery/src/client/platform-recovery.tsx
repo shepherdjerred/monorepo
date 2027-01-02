@@ -63,7 +63,8 @@ function RecoveryPlan({
         </Fact>
         <Fact label="Plan changes">
           Create {plan.changes.create} · update {plan.changes.update} · delete{" "}
-          {plan.changes.delete} · replace {plan.changes.replace}
+          {plan.changes.delete} · replace {plan.changes.replace} · import{" "}
+          {plan.changes.import ?? "unknown"}
         </Fact>
         <Fact label="Original recovery plan Job" mono>
           {plan.nativeJob.name}

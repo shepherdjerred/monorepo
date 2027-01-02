@@ -32,6 +32,7 @@ export type DeliveryTofuChanges = {
   update: number;
   delete: number;
   replace: number;
+  import: number;
 };
 type CommandResult = { stdout: string; exitCode: number };
 export type DeliveryTofuContext = {
@@ -111,6 +112,7 @@ export function deliveryTofuChanges(input: unknown): DeliveryTofuChanges {
         .array(
           z.object({
             change: z.object({
+              importing: z.object({}).nullish(),
               actions: z.array(
                 z.enum([
                   "no-op",
@@ -127,10 +129,11 @@ export function deliveryTofuChanges(input: unknown): DeliveryTofuChanges {
         .default([]),
     })
     .parse(input);
-  const counts = { create: 0, update: 0, delete: 0, replace: 0 };
+  const counts = { create: 0, update: 0, delete: 0, replace: 0, import: 0 };
   for (const {
-    change: { actions },
+    change: { actions, importing },
   } of plan.resource_changes) {
+    if (importing != null) counts.import++;
     if (actions.includes("create") && actions.includes("delete"))
       counts.replace++;
     else if (actions.includes("create")) counts.create++;

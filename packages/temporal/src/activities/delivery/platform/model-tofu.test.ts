@@ -265,7 +265,7 @@ describe("model tofu zero-change settlement and deferred lock (AI-907)", () => {
       ...saved,
       receipt: {
         ...saved.receipt,
-        changes: { create: 0, update: 0, delete: 0, replace: 0 },
+        changes: { create: 0, update: 0, delete: 0, replace: 0, import: 0 },
       },
     };
     api.responses.set(plansPath, zeroChanges);
@@ -284,6 +284,32 @@ describe("model tofu zero-change settlement and deferred lock (AI-907)", () => {
           }),
         ],
       }),
+    ]);
+  });
+
+  it.each([
+    ["an import-only plan", { import: 1 }],
+    ["a legacy plan with unknown imports", {}],
+  ])("waits for approval for %s", async (_label, importCount) => {
+    current([{ key: "step-plan", status: "succeeded" }]);
+    api.responses.set(plansPath, {
+      ...saved,
+      receipt: {
+        ...saved.receipt,
+        changes: {
+          create: 0,
+          update: 0,
+          delete: 0,
+          replace: 0,
+          ...importCount,
+        },
+      },
+    });
+    expect(
+      await runDeliveryModelPlatformStep("deployment/1", "step-approve"),
+    ).toEqual({ waiting: true });
+    expect(stageWrites()).toEqual([
+      expect.objectContaining({ key: "step-approve", status: "running" }),
     ]);
   });
 

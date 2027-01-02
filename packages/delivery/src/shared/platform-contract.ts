@@ -89,6 +89,8 @@ export const SavedPlanFieldsSchema = z
         update: z.number().int().nonnegative(),
         delete: z.number().int().nonnegative(),
         replace: z.number().int().nonnegative(),
+        // Old receipts did not track imports. Missing means unknown, not zero.
+        import: z.number().int().nonnegative().optional(),
       })
       .strict(),
   })
