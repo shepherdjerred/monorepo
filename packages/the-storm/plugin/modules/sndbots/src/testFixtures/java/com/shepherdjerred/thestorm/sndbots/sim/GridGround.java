@@ -1,0 +1,50 @@
+package com.shepherdjerred.thestorm.sndbots.sim;
+
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockGrid;
+import com.shepherdjerred.thestorm.sndbots.domain.map.BlockShape;
+import com.shepherdjerred.thestorm.sndbots.domain.map.StairQuarters;
+
+/** The ground as its blocks are at this moment, so a crater is a hole as soon as it is dug. */
+record GridGround(BlockGrid blocks) implements SimGround {
+
+  @Override
+  public double top(BlockPos block) {
+    var top = Double.NEGATIVE_INFINITY;
+    for (var box : BlockBoxes.of(blocks.at(block))) top = Math.max(top, box.max().y());
+    // A body is only ever checked against the cells it is in, so a fence counts as one block here.
+    return block.y() + Math.min(1, top);
+  }
+
+  @Override
+  public boolean outside(BlockPos block) {
+    var bounds = blocks.bounds();
+    return block.y() >= bounds.origin().y() && !bounds.contains(block);
+  }
+
+  @Override
+  public boolean water(BlockPos block) {
+    return blocks.shape(block).swim();
+  }
+
+  @Override
+  public boolean climbable(BlockPos block) {
+    return blocks.shape(block).climbable();
+  }
+
+  /** Whether {@code ahead} has a stair that is half a block high on the side it is entered from. */
+  @Override
+  public boolean stairAhead(Vec3 feet, BlockPos ahead) {
+    var here = BlockPos.of(feet);
+    var stair = blocks.at(new BlockPos(ahead.x(), here.y(), ahead.z()));
+    if (stair.shape() != BlockShape.STAIRS) return false;
+    var entered = StairQuarters.entered(ahead.x() - here.x(), ahead.z() - here.z());
+    return entered != 0 && (stair.halfSteps() & entered) == entered;
+  }
+
+  @Override
+  public int bottom() {
+    return blocks.bounds().origin().y();
+  }
+}

@@ -15,7 +15,6 @@ import com.shepherdjerred.thestorm.sndbots.domain.personality.Archetype;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Quirk;
 import com.shepherdjerred.thestorm.sndbots.domain.personality.Style;
 import com.shepherdjerred.thestorm.sndbots.domain.record.TraceHash;
-import com.shepherdjerred.thestorm.sndbots.domain.reflex.BowSolver;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.Loadout;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexContext;
@@ -73,9 +72,6 @@ final class SimWorld {
   /** A loosed arrow's damage at full draw, before armour (a vanilla bow's 3 blocks a tick, x2). */
   static final double ARROW_DAMAGE = 6;
 
-  /** How long an arrow flies before the sim drops it. */
-  private static final int ARROW_LIFE_TICKS = 200;
-
   /** Where a combatant enters the match. */
   record Spawn(int id, TeamId team, Kit kit, Vec3 pos) {}
 
@@ -90,23 +86,6 @@ final class SimWorld {
     RWF
   }
 
-  /** An arrow in flight, loosed from its shooter's eye. */
-  static final class Arrow {
-    final SimBody shooter;
-    final double damage;
-    final long loosed;
-    Vec3 pos;
-    Vec3 vel;
-
-    Arrow(SimBody shooter, Vec3 vel, double damage, long loosed) {
-      this.shooter = shooter;
-      this.pos = shooter.pos.plus(0, CombatantView.EYE_HEIGHT, 0);
-      this.vel = vel;
-      this.damage = damage;
-      this.loosed = loosed;
-    }
-  }
-
   final NavArtifact nav;
   final SimPhysics physics;
   final long seed;
@@ -118,7 +97,7 @@ final class SimWorld {
   long tick;
   long poisonStart = -1;
   Combat combat = Combat.LEGACY;
-  final List<Arrow> arrows = new ArrayList<>();
+  final List<SimArrow> arrows = new ArrayList<>();
 
   /** Whether bots skip the think step and always fight the nearest enemy where they stand. */
   boolean engageOnly;
@@ -531,7 +510,7 @@ final class SimWorld {
     var power = Math.min(1.0, (drawn * drawn + 2 * drawn) / 3);
     if (power < 0.1) return;
     var speed = ranged.projectileSpeed() * power;
-    arrows.add(new Arrow(body, body.look.direction().scale(speed), ARROW_DAMAGE * power, tick));
+    arrows.add(new SimArrow(body, body.look.direction().scale(speed), ARROW_DAMAGE * power, tick));
     stimuli.add(Stimulus.by(Stimulus.Kind.BOW_SHOT, body.pos, tick, body.id));
   }
 
@@ -539,44 +518,22 @@ final class SimWorld {
   private void flyArrows() {
     for (var it = arrows.iterator(); it.hasNext(); ) {
       var arrow = it.next();
-      var next = arrow.pos.plus(arrow.vel);
-      var wall = nav.grid().raycast(arrow.pos, next, VoxelGrid.Layer.MOVEMENT);
-      var reach = wall.isPresent() ? 0 : arrow.vel.length();
-      var struck = struck(arrow, reach);
-      if (struck.isPresent()) {
-        var victim = struck.orElseThrow();
-        if (victim.lastHurt < 0 || tick - victim.lastHurt >= RWF_HIT_WINDOW_TICKS) {
-          victim.struck(arrow.shooter.id, tick, arrow.shooter.pos);
-          victim.hurt(arrow.damage * (1 - victim.armor / 25.0), tick, SimBody.Cause.ARROW);
-          stimuli.add(Stimulus.hit(victim.pos, tick, arrow.shooter.id, victim.id));
-          knock(victim, victim.pos.minus(arrow.vel.horizontal()), 0);
-        }
-        it.remove();
-        continue;
-      }
-      if (wall.isPresent() || tick - arrow.loosed > ARROW_LIFE_TICKS) {
-        it.remove();
-        continue;
-      }
-      arrow.pos = next;
-      arrow.vel = arrow.vel.scale(BowSolver.DRAG).plus(0, -BowSolver.GRAVITY, 0);
+      var flight = arrow.fly(bodies.values(), this::walled, tick);
+      flight.struck().ifPresent(victim -> pierce(arrow, victim));
+      if (flight.over()) it.remove();
     }
   }
 
-  /** The first living enemy of the arrow's shooter its path meets within {@code reach}. */
-  private Optional<SimBody> struck(Arrow arrow, double reach) {
-    var direction = arrow.vel.normalized();
-    SimBody first = null;
-    var nearest = reach;
-    for (var body : bodies.values()) {
-      if (!body.alive || body.team.equals(arrow.shooter.team)) continue;
-      var entry = body.view(tick).box().rayEntry(arrow.pos, direction);
-      if (entry.isPresent() && entry.getAsDouble() <= nearest) {
-        nearest = entry.getAsDouble();
-        first = body;
-      }
-    }
-    return Optional.ofNullable(first);
+  private boolean walled(Vec3 from, Vec3 to) {
+    return nav.grid().raycast(from, to, VoxelGrid.Layer.MOVEMENT).isPresent();
+  }
+
+  private void pierce(SimArrow arrow, SimBody victim) {
+    if (victim.lastHurt >= 0 && tick - victim.lastHurt < RWF_HIT_WINDOW_TICKS) return;
+    victim.struck(arrow.shooter.id, tick, arrow.shooter.pos);
+    victim.hurt(arrow.damage * (1 - victim.armor / 25.0), tick, SimBody.Cause.ARROW);
+    stimuli.add(Stimulus.hit(victim.pos, tick, arrow.shooter.id, victim.id));
+    knock(victim, victim.pos.minus(arrow.vel.horizontal()), 0);
   }
 
   private void release(SimBody body) {

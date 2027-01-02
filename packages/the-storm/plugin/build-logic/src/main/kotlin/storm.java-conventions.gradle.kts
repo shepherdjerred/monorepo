@@ -179,7 +179,7 @@ val noSkippedTests =
     }
 
 tasks.test {
-  // Headless whole-match simulations run in the extended tier (:sndbots:simulationTest),
+  // Headless whole-match simulations run in the extended tier (each module's simulationTest),
   // not the PR unit suite.
   useJUnitPlatform { excludeTags("simulation") }
   // sqlite-jdbc loads a native library; JDK 25 warns unless native access is granted.

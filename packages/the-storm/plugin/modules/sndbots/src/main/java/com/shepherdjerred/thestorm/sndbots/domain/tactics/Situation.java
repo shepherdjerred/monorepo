@@ -86,7 +86,9 @@ public record Situation(
       }
     }
     var list = new ArrayList<>(known.values());
-    list.sort(comparingDouble(enemy -> enemy.pos().distanceSquared(self.pos())));
+    list.sort(
+        comparingDouble((KnownEnemy enemy) -> enemy.pos().distanceSquared(self.pos()))
+            .thenComparing(KnownEnemy::id));
     return list;
   }
 

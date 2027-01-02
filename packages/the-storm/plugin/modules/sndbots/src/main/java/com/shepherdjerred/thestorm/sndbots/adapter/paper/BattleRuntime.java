@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Danger;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.FrontDealer;
+import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.difficulty.LeverCurves;
 import com.shepherdjerred.thestorm.sndbots.domain.director.Rating;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Facing;
@@ -62,7 +63,7 @@ final class BattleRuntime implements BattleBots.Battle {
   private record Member(String side, String name, Optional<BotBody> bot) {}
 
   private final Parts parts;
-  private final BattleField.Surveyed survey;
+  private final Surveyed survey;
   private final World world;
   private final ThinkLoop loop;
   private final FrontDealer dealer;
@@ -77,7 +78,7 @@ final class BattleRuntime implements BattleBots.Battle {
   private final BattleBeasts beasts;
   private boolean closed;
 
-  BattleRuntime(Parts parts, BattleField.Surveyed survey, World world) {
+  BattleRuntime(Parts parts, Surveyed survey, World world) {
     this.parts = parts;
     this.survey = survey;
     this.world = world;

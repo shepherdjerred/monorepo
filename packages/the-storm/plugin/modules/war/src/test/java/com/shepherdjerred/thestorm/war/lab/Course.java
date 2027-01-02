@@ -1,0 +1,53 @@
+package com.shepherdjerred.thestorm.war.lab;
+
+import java.util.List;
+
+/**
+ * What a battle in the lab is.
+ *
+ * @param name what it is asked for by
+ * @param size how many automatons each side has
+ * @param defended whether the defenders turn up
+ * @param shelling how the ground is broken up while they fight
+ */
+record Course(String name, int size, boolean defended, Shelling shelling) {
+
+  /**
+   * Blasts on the ground attackers are heading for, which break blocks and hurt nobody.
+   *
+   * @param everySeconds how long between them; no blasts at all when 0
+   * @param radius how far each reaches, in blocks
+   */
+  record Shelling(double everySeconds, double radius) {
+    static final Shelling NONE = new Shelling(0, 0);
+
+    /** Whether one falls at the end of {@code seconds}, which move on by {@code step}. */
+    boolean due(double seconds, double step) {
+      return everySeconds > 0 && seconds % everySeconds < step;
+    }
+  }
+
+  private static final List<Course> ALL =
+      List.of(
+          new Course("drill", 50, false, Shelling.NONE),
+          new Course("craters", 50, false, new Shelling(4, 3)),
+          new Course("battle", 50, true, Shelling.NONE),
+          new Course("shelled", 50, true, new Shelling(4, 3)));
+
+  static Course named(String name) {
+    return ALL.stream()
+        .filter(course -> course.name.equals(name))
+        .findFirst()
+        .orElseThrow(() ->
+            new IllegalArgumentException(
+                "no course " + name + "; there are " + ALL.stream().map(Course::name).toList()));
+  }
+
+  Course shelled(Shelling shells) {
+    return new Course(name, size, defended, shells);
+  }
+
+  Course sized(int automatons) {
+    return new Course(name, automatons, defended, shelling);
+  }
+}

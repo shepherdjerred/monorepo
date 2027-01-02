@@ -14,7 +14,6 @@ import com.shepherdjerred.thestorm.sndbots.app.ThinkStats;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
-import com.shepherdjerred.thestorm.sndbots.domain.perception.Perception;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.PerceptionState;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ActiveJump;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.DoorShut;
@@ -27,7 +26,6 @@ import com.shepherdjerred.thestorm.sndbots.domain.tactics.FrozenWatch;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CrateView;
-import com.shepherdjerred.thestorm.sndbots.domain.world.SummonView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.WorldSnapshot;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -486,41 +484,9 @@ public final class BotTicker {
     return activity.typing(bot.uuid());
   }
 
-  /**
-   * Refreshes a previously visible target, and every perceived enemy, only while the current sight
-   * line remains clear. The perceived enemies are re-ordered nearest first by where they stand now.
-   */
+  /** {@link ReflexInput#fresh}. */
   static ReflexInput freshTarget(ReflexInput input, VoxelGrid grid) {
-    var self = input.self().pos();
-    return new ReflexInput(
-        input.self(),
-        input.snapshot(),
-        input.decision(),
-        input.target().flatMap(seen -> fresh(seen, input, grid)),
-        input.gapplesLeft(),
-        input.perceived().stream()
-            .flatMap(seen -> fresh(seen, input, grid).stream())
-            .sorted(java.util.Comparator.comparingDouble(enemy -> enemy.pos().distance(self)))
-            .toList(),
-        input.threat());
-  }
-
-  private static Optional<CombatantView> fresh(
-      CombatantView seen, ReflexInput input, VoxelGrid grid) {
-    // A killstreak creature is fought where it stands this tick, like a player.
-    return input
-        .snapshot()
-        .combatant(seen.id())
-        .or(() -> input.snapshot().summon(seen.id()).map(SummonView::asTarget))
-        .filter(CombatantView::alive)
-        .filter(enemy ->
-            !enemy.invisible()
-                || enemy.armorValue() > 0
-                || enemy.pos().distance(input.self().pos()) <= Perception.INVISIBLE_NOTICE_RANGE
-                || (enemy.lastHurtTick() >= 0
-                    && input.snapshot().tick() - enemy.lastHurtTick()
-                        <= Perception.HIT_FLASH_TICKS))
-        .filter(enemy -> Perception.hasLineOfSight(grid, input.self().eye(), enemy));
+    return input.fresh(grid);
   }
 
   private static ReflexInput obscureTarget(

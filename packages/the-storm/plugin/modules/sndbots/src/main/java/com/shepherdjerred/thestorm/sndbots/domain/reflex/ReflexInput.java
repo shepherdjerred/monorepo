@@ -1,7 +1,9 @@
 package com.shepherdjerred.thestorm.sndbots.domain.reflex;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.map.VoxelGrid;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
+import com.shepherdjerred.thestorm.sndbots.domain.perception.Perception;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Stance;
@@ -81,7 +83,10 @@ public record ReflexInput(
     var seen = contact(self, percept.visible());
     if (seen.isPresent()) return seen;
     var now = percept.tick();
-    return percept.state().memory().sightings().values().stream()
+    // By enemy first, so that of two equally near the choice never depends on how the map iterates.
+    return percept.state().memory().sightings().entrySet().stream()
+        .sorted(java.util.Map.Entry.comparingByKey())
+        .map(java.util.Map.Entry::getValue)
         .filter(sighting -> now - sighting.tick() <= CONTACT_MEMORY_TICKS)
         .map(sighting -> sighting.predictedPos(now))
         .filter(pos -> pos.horizontalDistance(self.pos()) <= CONTACT)
@@ -203,6 +208,39 @@ public record ReflexInput(
       case AGGRESSIVE, CAUTIOUS -> Reflex.MELEE_ALERT;
       case STEALTH, EVASIVE -> Reflex.REACH;
     };
+  }
+
+  /**
+   * Refreshes a previously visible target, and every perceived enemy, only while the current sight
+   * line remains clear. The perceived enemies are re-ordered nearest first by where they stand now.
+   */
+  public ReflexInput fresh(VoxelGrid grid) {
+    return new ReflexInput(
+        self,
+        snapshot,
+        decision,
+        target.flatMap(seen -> fresh(seen, grid)),
+        gapplesLeft,
+        perceived.stream()
+            .flatMap(seen -> fresh(seen, grid).stream())
+            .sorted(java.util.Comparator.comparingDouble(enemy -> enemy.pos().distance(self.pos())))
+            .toList(),
+        threat);
+  }
+
+  private Optional<CombatantView> fresh(CombatantView seen, VoxelGrid grid) {
+    // A killstreak creature is fought where it stands this tick, like a player.
+    return snapshot
+        .combatant(seen.id())
+        .or(() -> snapshot.summon(seen.id()).map(SummonView::asTarget))
+        .filter(CombatantView::alive)
+        .filter(enemy ->
+            !enemy.invisible()
+                || enemy.armorValue() > 0
+                || enemy.pos().distance(self.pos()) <= Perception.INVISIBLE_NOTICE_RANGE
+                || (enemy.lastHurtTick() >= 0
+                    && snapshot.tick() - enemy.lastHurtTick() <= Perception.HIT_FLASH_TICKS))
+        .filter(enemy -> Perception.hasLineOfSight(grid, self.eye(), enemy));
   }
 
   public ReflexInput withGapples(int count) {

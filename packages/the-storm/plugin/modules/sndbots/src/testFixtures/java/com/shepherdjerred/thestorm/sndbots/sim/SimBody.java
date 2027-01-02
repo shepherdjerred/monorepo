@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Kit;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Quiver;
 import com.shepherdjerred.thestorm.sndbots.domain.world.TeamId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.TraversalState;
 import java.util.ArrayList;
@@ -71,6 +72,10 @@ final class SimBody {
   boolean disguised;
   long lastHurt = -1;
   int gapples;
+
+  /** What its bow has left to shoot. */
+  Quiver quiver = Quiver.ENDLESS;
+
   Optional<Vec3> moveTarget = Optional.empty();
   long jumpTick = -100;
 
@@ -129,7 +134,7 @@ final class SimBody {
         invisible,
         lastHurt,
         capabilities(),
-        com.shepherdjerred.thestorm.sndbots.domain.world.Quiver.ENDLESS,
+        quiver,
         sneaking,
         kit.isInvisibleKit(),
         usingItem && (drawingBow || drawsBow()));

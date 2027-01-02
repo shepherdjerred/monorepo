@@ -31,8 +31,9 @@ layout, layering table and commands.
   the result (see README.md). Paper suites stay in `excludedSuites`, outside both test
   tiers of the repository-wide rule in the root `AGENTS.md`.
 - Tag tests that play whole matches or long scenarios `@Tag("simulation")`.
-  PR `test` excludes the tag; `:sndbots:simulationTest` runs in the `extended`
-  tier (`test:extended:jvm`, nightly on `main`).
+  PR `test` excludes the tag; `:sndbots:simulationTest` and
+  `:war:simulationTest` run in the `extended` tier (`test:extended:jvm`,
+  nightly on `main`).
 - Keep test assertions intact; MockBukkit gaps are fixed by moving logic into
   the pure domain or covered by committer-run real-server integration tests.
 - No `@SuppressWarnings`, `NOPMD` or `CHECKSTYLE:OFF`; the repository

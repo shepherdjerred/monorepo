@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.geom.AABB;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.map.GridBounds;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.Bank;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.MovementSafety;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Waypoint;
 import java.util.ArrayList;
@@ -322,16 +323,8 @@ final class MovementTerrain implements MovementSafety.Terrain {
 
   /** A nearby dry bank, including its whole landing footprint, never the open water surface. */
   Optional<Vec3> bankExit(Vec3 from, Vec3 target) {
-    var heading = target.minus(from).horizontal();
-    if (heading.isZero()) return Optional.empty();
-    var direction = heading.normalized();
-    var height = Math.floor(from.y()) + 1;
-    for (var distance = 0.4; distance <= Math.min(1.4, heading.length()); distance += 0.2) {
-      var bank = from.plus(direction.scale(distance)).withY(height);
-      if (inside(bank) && clear(bank) && !hazardous(bank) && dryLanding(bank))
-        return Optional.of(bank);
-    }
-    return Optional.empty();
+    return Bank.towards(
+        from, target, bank -> inside(bank) && clear(bank) && !hazardous(bank) && dryLanding(bank));
   }
 
   private boolean dryLanding(Vec3 feet) {
