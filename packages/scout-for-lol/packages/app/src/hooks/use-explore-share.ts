@@ -1,5 +1,9 @@
-import { useCallback, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState, useSyncExternalStore } from "react";
+import {
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import {
   exploreShareLink,
   mintedAfterPersisted,
@@ -15,7 +19,6 @@ type ConversationShareState = {
   readonly showShareLink: boolean;
   readonly copied: boolean;
   readonly error: PageFailure | null;
-  readonly mintedToken: string | null;
 };
 
 const EMPTY_SHARE_STATE: ConversationShareState = {
@@ -23,8 +26,97 @@ const EMPTY_SHARE_STATE: ConversationShareState = {
   showShareLink: false,
   copied: false,
   error: null,
-  mintedToken: null,
 };
+
+type MintedBridgeSnapshot = {
+  readonly conversationId: string | null;
+  readonly token: string | null;
+};
+
+const EMPTY_MINTED_BRIDGE: MintedBridgeSnapshot = {
+  conversationId: null,
+  token: null,
+};
+
+type MintedBridgeStore = {
+  readonly subscribe: (onChange: () => void) => () => void;
+  readonly snapshot: () => MintedBridgeSnapshot;
+  readonly set: (conversationId: string, token: string) => void;
+  readonly clear: () => void;
+  readonly reconcile: (
+    conversationId: string,
+    persisted: string | null,
+  ) => void;
+};
+
+function createMintedBridgeStore(
+  queryClient: QueryClient,
+  readPersistedToken: (conversationId: string) => string | null,
+): MintedBridgeStore {
+  let current: MintedBridgeSnapshot = EMPTY_MINTED_BRIDGE;
+  const listeners = new Set<() => void>();
+
+  const notify = (): void => {
+    for (const listener of listeners) listener();
+  };
+
+  const reconcile = (
+    conversationId: string,
+    persisted: string | null,
+  ): void => {
+    if (current.conversationId !== conversationId || current.token === null) {
+      return;
+    }
+    const nextToken = mintedAfterPersisted({
+      minted: current.token,
+      persisted,
+    });
+    if (nextToken === current.token) {
+      return;
+    }
+    current =
+      nextToken === null
+        ? EMPTY_MINTED_BRIDGE
+        : { conversationId, token: nextToken };
+    notify();
+  };
+
+  return {
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+      const unsubscribeQueryCache = queryClient
+        .getQueryCache()
+        .subscribe(() => {
+          if (current.conversationId === null || current.token === null) {
+            return;
+          }
+          reconcile(
+            current.conversationId,
+            readPersistedToken(current.conversationId),
+          );
+        });
+      return () => {
+        listeners.delete(onChange);
+        unsubscribeQueryCache();
+      };
+    },
+    snapshot: () => current,
+    set: (conversationId, token) => {
+      current = { conversationId, token };
+      notify();
+    },
+    clear: () => {
+      if (current === EMPTY_MINTED_BRIDGE) {
+        return;
+      }
+      current = EMPTY_MINTED_BRIDGE;
+      notify();
+    },
+    reconcile,
+  };
+}
+
+const serverMintedSnapshot = (): MintedBridgeSnapshot => EMPTY_MINTED_BRIDGE;
 
 /**
  * TS types `navigator.clipboard` as always present, but insecure origins and
@@ -68,6 +160,26 @@ export function useExploreShare(params: {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [state, setState] = useState<ConversationShareState>(EMPTY_SHARE_STATE);
+  const readPersistedToken = useCallback(
+    (conversationId: string): string | null => {
+      const data = queryClient.getQueryData(
+        trpc.explore.get.queryKey({
+          conversationId,
+          version: EXPLORE_TRANSCRIPT_VERSION,
+        }),
+      );
+      return data?.conversation.shareToken ?? null;
+    },
+    [queryClient, trpc.explore.get],
+  );
+  const [mintedBridge] = useState(() =>
+    createMintedBridgeStore(queryClient, readPersistedToken),
+  );
+  const minted = useSyncExternalStore(
+    mintedBridge.subscribe,
+    mintedBridge.snapshot,
+    serverMintedSnapshot,
+  );
   const shareMutation = useMutation(trpc.explore.share.mutationOptions());
   const revokeMutation = useMutation(
     trpc.explore.revokeShare.mutationOptions(),
@@ -75,12 +187,13 @@ export function useExploreShare(params: {
 
   const active =
     state.conversationId === params.conversationId ? state : EMPTY_SHARE_STATE;
-  // Drop the bridge as soon as the query catches up, so the persisted value is
-  // the only thing keeping the link alive from then on.
-  const activeMintedToken = mintedAfterPersisted({
-    minted: active.mintedToken,
-    persisted: params.shareToken,
-  });
+  const activeMintedToken =
+    minted.conversationId === params.conversationId
+      ? mintedAfterPersisted({
+          minted: minted.token,
+          persisted: params.shareToken,
+        })
+      : null;
 
   const refresh = useCallback(
     async (conversationId: string): Promise<void> => {
@@ -138,19 +251,30 @@ export function useExploreShare(params: {
             didCopy = false;
           }
         }
+        mintedBridge.set(conversationId, result.shareToken);
         setState({
           conversationId,
           copied: didCopy,
-          mintedToken: result.shareToken,
           showShareLink: true,
           error: null,
         });
         await refresh(conversationId);
+        mintedBridge.reconcile(
+          conversationId,
+          readPersistedToken(conversationId),
+        );
       } catch (shareError) {
         setErrorFor(conversationId, pageFailure(shareError));
       }
     })();
-  }, [params.conversationId, refresh, setErrorFor, shareMutation]);
+  }, [
+    mintedBridge,
+    params.conversationId,
+    readPersistedToken,
+    refresh,
+    setErrorFor,
+    shareMutation,
+  ]);
 
   const revoke = useCallback((): void => {
     const conversationId = params.conversationId;
@@ -162,13 +286,20 @@ export function useExploreShare(params: {
       try {
         await revokeMutation.mutateAsync({ conversationId });
         track("explore_share_revoked");
+        mintedBridge.clear();
         setState({ ...EMPTY_SHARE_STATE, conversationId });
         await refresh(conversationId);
       } catch (revokeError) {
         setErrorFor(conversationId, pageFailure(revokeError));
       }
     })();
-  }, [params.conversationId, refresh, revokeMutation, setErrorFor]);
+  }, [
+    mintedBridge,
+    params.conversationId,
+    refresh,
+    revokeMutation,
+    setErrorFor,
+  ]);
 
   return {
     shareLink: exploreShareLink(
