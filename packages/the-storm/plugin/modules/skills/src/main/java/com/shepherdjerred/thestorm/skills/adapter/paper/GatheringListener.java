@@ -436,7 +436,8 @@ final class GatheringListener implements Listener {
                 || "deep_trawl".equals(active.id())
                 || "storm_lure".equals(active.id()));
     if (event.getCaught() instanceof Item caught) {
-      if (runtime.context().random().nextDouble() < SkillPerks.extraDropChance(level)) {
+      if (ExtraCatch.allowed(caught.getItemStack())
+          && runtime.context().random().nextDouble() < SkillPerks.extraDropChance(level)) {
         caught.getWorld().dropItemNaturally(caught.getLocation(), caught.getItemStack().clone());
       }
       TreasureTable.rollFishing(level, boosted, runtime.context().random())

@@ -102,6 +102,7 @@ val modules =
         "seasonal",
         "skylands",
         "skygear",
+        "skyplay",
         "skytravel",
         "world",
         "tickets",
