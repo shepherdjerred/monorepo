@@ -217,13 +217,13 @@ export async function standInSkylands(
   );
   await inSkylands(rcon, "fill 993 250 993 1004 250 1007 minecraft:stone");
   await inSkylands(rcon, "fill 1017 250 993 1023 250 1007 minecraft:stone");
-  await inSkylands(rcon, `minecraft:tp ${bot.username} 1000.5 251 1000.5`);
-  await waitUntil(
-    "the player stands in Skylands",
-    () =>
-      bot.entity.position.distanceTo(new Vec3(1000.5, 251, 1000.5)) < 0.5 &&
-      bot.entity.onGround,
-  );
+  // The server keeps a player in place until their saved state is ready, so a first try can fail.
+  const bank = new Vec3(1000.5, 251, 1000.5);
+  await waitUntil("the player stands in Skylands", async () => {
+    if (bot.entity.position.distanceTo(bank) < 0.5) return bot.entity.onGround;
+    await inSkylands(rcon, `minecraft:tp ${bot.username} 1000.5 251 1000.5`);
+    return false;
+  });
 }
 
 /** Moves the saved Skylands aside, as the server does when its world is replaced. */
