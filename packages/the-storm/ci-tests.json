@@ -125,7 +125,7 @@
     },
     {
       "path": "tests/skygear-restart",
-      "reason": "The committer runs the Skylands movement items on an owned disposable Paper server using test:skygear-restart: trade, hook, charm, and a bridge across a restart. This extended Minecraft restart suite does not run in CI."
+      "reason": "The committer runs the Skylands movement items on an owned disposable Paper server using test:skygear-restart: trade, hook, charm, a bridge across a restart and a replaced Skylands world, Skyglass from generated glass only, and the flight limits. This extended Minecraft restart suite does not run in CI."
     },
     {
       "path": "tests/load",
