@@ -5,6 +5,7 @@ import type {
   EconomyMarketResponse,
   EconomyWealthResponse,
 } from "@shepherdjerred/storm-stats/shared/next/economy.ts";
+import type { EconomyShopsResponse } from "@shepherdjerred/storm-stats/shared/next/economy/shops.ts";
 
 const day = (n: number) =>
   new Date(Date.UTC(2026, 10, 1) + n * 86_400_000).toISOString().slice(0, 10);
@@ -118,4 +119,33 @@ export const market: EconomyMarketResponse = {
     line("potato", [0.6, 0.7, 0.9, 0.8, 0.8]),
     line("oak_log", [0.8, 0.8, 0.7, 0.6, 0.6]),
   ],
+};
+
+export const shops: EconomyShopsResponse = {
+  windowDays: 30,
+  busiest: [
+    {
+      shopId: 1,
+      owner: { kind: "town", name: "Sampleton" },
+      material: "bread",
+      special: false,
+      trades: 9,
+      crystals: 90,
+    },
+  ],
+  listings: Array.from({ length: 12 }, (_, index) => ({
+    shopId: index + 1,
+    owner: {
+      kind: "player" as const,
+      uuid: id(1),
+      name: "Sample_1",
+      skinHash: null,
+    },
+    material: "oak_log",
+    special: index === 1,
+    quantity: 16,
+    buyPrice: 12 + index,
+    sellPrice: index === 0 ? 4 : null,
+    stock: index,
+  })),
 };
