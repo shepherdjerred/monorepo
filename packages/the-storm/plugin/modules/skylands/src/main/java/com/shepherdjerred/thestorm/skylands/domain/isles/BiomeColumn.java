@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
  * The biomes of one column. The air takes the biome of the nearest ground above or below, and open
  * sky that of the nearest land. Belongs to the thread that asked for it.
  */
-public final class BiomeColumn {
+final class BiomeColumn {
   private final List<Span> spans;
   private final @Nullable IsleBiome[] found;
   private final Ground ground;
@@ -24,8 +24,12 @@ public final class BiomeColumn {
     found = new @Nullable IsleBiome[spans.size()];
   }
 
+  boolean stands(int atX, int atZ) {
+    return x == atX && z == atZ;
+  }
+
   /** The biome at a height. */
-  public IsleBiome at(int y) {
+  IsleBiome at(int y) {
     var best = -1;
     var near = 1e9;
     for (var k = 0; k < spans.size(); k++) {

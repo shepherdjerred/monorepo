@@ -21,6 +21,11 @@ public final class Isles {
   private final RoadPainter road;
   private final Hangings hangings;
   private final Woods woods;
+  private final Life life;
+
+  /** The columns a thread asked about last. Servers ask for one column in many slices. */
+  private final ThreadLocal<@Nullable BiomeColumn[]> columns =
+      ThreadLocal.withInitial(() -> new @Nullable BiomeColumn[64]);
 
   Isles(IslesPlan plan) {
     this.plan = plan;
@@ -37,6 +42,7 @@ public final class Isles {
     hangings = new Hangings(ground);
     var sites = plan.built().structures().stream().map(Structure::site).toList();
     woods = new Woods(ground, villages, plan.road(), sites);
+    life = new Life(ground, plan.built().structures());
   }
 
   /**
@@ -112,8 +118,49 @@ public final class Isles {
     return woods.trees(cx, cz);
   }
 
-  /** The biomes of one column, for the thread that asks. */
-  public BiomeColumn biomes(int x, int z) {
+  /** Whether a block is in or right beside a structure. */
+  public boolean built(Spot at) {
+    for (var s : plan.built().structures()) {
+      var site = s.site();
+      if (Math.abs(at.y() - site.y()) < 40
+          && Math.hypot(at.x() - site.x(), at.z() - site.z()) < site.kind().radius()) return true;
+    }
+    return false;
+  }
+
+  /** Who lives where from the start. */
+  public Life life() {
+    return life;
+  }
+
+  /** Every structure, in the order of the plan, which never changes for this world. */
+  public List<Sight> sights() {
+    return plan.built().structures().stream().map(Sight::of).toList();
+  }
+
+  /** The road on land, in one box for each chunk it touches. */
+  public List<Bounds> road() {
+    return plan.road().boxes();
+  }
+
+  /** Where somebody new to the world arrives. */
+  public Arrival arrival() {
+    return Arrival.find(this);
+  }
+
+  /** The biome of a block. */
+  public IsleBiome biome(int x, int y, int z) {
+    var mine = columns.get();
+    var slot = (x >> 2 & 7) * 8 + (z >> 2 & 7);
+    var column = mine[slot];
+    if (column == null || !column.stands(x, z)) {
+      column = biomes(x, z);
+      mine[slot] = column;
+    }
+    return column.at(y);
+  }
+
+  BiomeColumn biomes(int x, int z) {
     return new BiomeColumn(ground, sky(x, z), x, z);
   }
 
