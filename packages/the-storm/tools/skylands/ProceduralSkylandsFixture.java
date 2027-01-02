@@ -3,6 +3,7 @@ package dev.tsmc.skylands;
 import com.google.gson.GsonBuilder;
 import com.shepherdjerred.thestorm.skylands.adapter.paper.LayeredSkylandsGenerator;
 import com.shepherdjerred.thestorm.skylands.adapter.paper.NativeSkyTemplates;
+import com.shepherdjerred.thestorm.skylands.adapter.paper.SkylandsTerrain;
 import com.shepherdjerred.thestorm.skylands.adapter.paper.SkylandsWorlds;
 import com.shepherdjerred.thestorm.skylands.domain.SkyCell;
 import com.shepherdjerred.thestorm.skylands.domain.SkyPlan;
@@ -53,7 +54,8 @@ public final class ProceduralSkylandsFixture extends JavaPlugin {
   private void prepare() {
     long seed = Long.parseLong(System.getProperty("sky.fixture.seed"));
     String name = "sky_generated";
-    world = SkylandsWorlds.install(this, new SkylandsConfig(name, seed, SkylandsConfig.FORMAT), assets);
+    var config = new SkylandsConfig(name, seed, "layered-v1", 0);
+    world = SkylandsWorlds.open(this, config, () -> SkylandsTerrain.of(this, config, assets)).orElseThrow();
     generator = (LayeredSkylandsGenerator) world.getGenerator();
     write("startup.json", Map.of("generator", generator.getClass().getName(),
         "world", world.getName(), "seed", world.getSeed(), "uuid", world.getUID().toString(),

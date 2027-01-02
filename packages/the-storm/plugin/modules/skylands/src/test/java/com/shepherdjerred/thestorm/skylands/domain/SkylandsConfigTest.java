@@ -19,6 +19,7 @@ final class SkylandsConfigTest {
       world: skylands
       seed: 1731
       format: layered-v1
+      reset: 0
       """;
 
   static List<Problem> problems(String yaml) {
@@ -35,7 +36,7 @@ final class SkylandsConfigTest {
                 found -> {
                   throw new AssertionError(found);
                 });
-    assertThat(config).isEqualTo(new SkylandsConfig("skylands", 1731L, SkylandsConfig.FORMAT));
+    assertThat(config).isEqualTo(new SkylandsConfig("skylands", 1731L, "layered-v1", 0));
     assertThat(LayeredSpawn.find(new LayeredLandscape(config.seed())).y())
         .isBetween(SkylandsConfig.MIN_Y + 1, SkylandsConfig.MAX_Y - 2);
   }
@@ -46,7 +47,7 @@ final class SkylandsConfigTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"format: layered-v1\n", "seed: 1731\n", "world: skylands\n"})
+  @ValueSource(strings = {"format: layered-v1\n", "reset: 0\n", "seed: 1731\n", "world: skylands\n"})
   void everyIdentityKeyIsRequired(String line) {
     assertThat(problems(VALID.replace(line, ""))).isNotEmpty();
   }

@@ -32,14 +32,24 @@ Scheduled Velero backups are the only backup. There is no verified-restore
 mode, preservation controller, or operator restore procedure in this
 repository.
 
-The layered Skylands image has an additional pre-start gate. It compares the
-shipped `plugins/TheStorm/skylands.json` identity with
-`.the-storm-skylands-generation.json` on the data volume before syncing files or
-starting Paper. Existing classic Skylands terrain has no such identity and stops
-startup until its offline replacement is complete. A genuinely absent dimension
-receives the identity without pre-creating its directory. Restarts require the
-same world, seed and format. This gate performs no world or BlueMap deletion;
-publishing this image does not authorize an automatic reset.
+The image has an additional pre-start gate for Skylands. It compares the shipped
+`plugins/TheStorm/skylands.json` identity (world, seed, format and the `reset`
+counter) with `.the-storm-skylands-generation.json` on the data volume before
+syncing files or starting Paper. A genuinely absent dimension receives the identity
+without pre-creating its directory, and a restart requires the same identity.
+
+One change is allowed: an `isles-v1` identity whose `reset` is higher than the
+recorded one replaces the world. The gate writes its plan to
+`.the-storm-skylands-replacement.json`, renames the old dimension to
+`/data/.storm-maintenance/skylands-retired/<format>-<reset>/` and its rendered map to
+`/data/livemap/skylands-retired/<format>-<reset>/`, and only then records the new
+identity. A stop at any point resumes from the plan at the next start. Nothing is
+deleted, and every other difference, unknown terrain, symbolic link or taken
+destination stops startup.
+
+The retired folders stay until an operator removes them. To make the world again,
+raise `reset` by one and deploy. The plugin then clears homes, warps, `/back`
+positions, Marks and player Stargates of the old world once for the new identity.
 
 ### Skylands transfer
 

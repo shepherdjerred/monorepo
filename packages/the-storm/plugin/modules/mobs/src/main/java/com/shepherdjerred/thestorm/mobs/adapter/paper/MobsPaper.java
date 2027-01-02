@@ -84,8 +84,7 @@ public final class MobsPaper {
     var regions =
         config.adminRegions().anchors().isEmpty()
             ? AdminRegionIndex.none(context.logger())
-            : AdminRegionIndex.of(
-                server, config.adminRegions(), protection.get(), context.logger());
+            : AdminRegionIndex.of(context, config.adminRegions(), protection.get());
     var levels =
         new LevelApplier(
             config.scaling(),

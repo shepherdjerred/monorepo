@@ -3,6 +3,7 @@ label: "Skylands"
 
 entry:
   rebuilding: "Skylands is being rebuilt. It will open again soon."
+  closed: "Skylands is closed while a fault is being fixed. Please try again later."
 
 places:
   # What each kind of structure is called, as "kind = name".

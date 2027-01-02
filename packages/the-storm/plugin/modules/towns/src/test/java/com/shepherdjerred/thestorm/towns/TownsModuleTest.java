@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.towns;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
@@ -7,6 +9,8 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
+import com.shepherdjerred.thestorm.towns.adapter.paper.NamedWorlds;
 import com.shepherdjerred.thestorm.towns.adapter.paper.TownsTestPlugin;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -97,6 +101,25 @@ final class TownsModuleTest {
     assertThatThrownBy(() -> new TownsModule().enable(context()))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("atlantis");
+  }
+
+  @Test
+  void aGeneratedWorldThatStaysClosedDoesNotStopTheServer() {
+    var config =
+        com.shepherdjerred.thestorm.core.config.ConfigFiles.load(
+            SHIPPED, com.shepherdjerred.thestorm.towns.domain.TownsConfig.class);
+    var parcels =
+        new com.shepherdjerred.thestorm.towns.domain.parcel.ParcelsConfig(java.util.List.of());
+    var context = context();
+    assertThat(plugin.getServer().unloadWorld("skylands", false)).isTrue();
+    assertThatThrownBy(() -> NamedWorlds.require(context, config, parcels))
+        .hasMessageContaining("skylands");
+
+    var generated = new GeneratedWorlds();
+    generated.missing("skylands");
+    context.services().provide(GeneratedWorlds.class, generated);
+
+    assertThatCode(() -> NamedWorlds.require(context, config, parcels)).doesNotThrowAnyException();
   }
 
   @Test

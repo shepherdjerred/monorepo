@@ -1,7 +1,10 @@
 package com.shepherdjerred.thestorm.skylands.adapter.paper;
 
-import com.shepherdjerred.thestorm.skylands.app.SkylandsAssets;
+import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsConfig;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
@@ -15,12 +18,43 @@ public final class SkylandsWorlds {
 
   private SkylandsWorlds() {}
 
+  /** A world that loaded, and what stands where in it when its format knows. */
+  public record Opened(World world, Optional<SkylandsPlaces> places) {}
+
   /**
-   * Creates or loads the layered world before worlds tick. The image's pre-start guard must approve
-   * its saved generation identity first; classic worlds require an offline replacement. Nothing
-   * else (Multiverse or bukkit.yml) may load this world before the module.
+   * Creates or loads the world, or leaves it absent. A fault in this one world must not stop the
+   * server, so it is logged and the world stays closed until the next start.
+   *
+   * @param terrain prepares the generator; its faults count as the world's
    */
-  public static World install(Plugin plugin, SkylandsConfig config, SkylandsAssets assets) {
+  public static Optional<Opened> open(
+      Plugin plugin, SkylandsConfig config, Supplier<SkylandsTerrain> terrain) {
+    // Runs here and now. The future only catches what the work throws, whatever it is.
+    return CompletableFuture.supplyAsync(() -> install(plugin, config, terrain), Runnable::run)
+        .handle((opened, fault) -> {
+          if (fault == null) return Optional.of(opened);
+          plugin.getComponentLogger().error("Skylands stays closed: it could not be loaded", fault);
+          unload(plugin.getServer(), config.world());
+          return Optional.<Opened>empty();
+        })
+        .getNow(Optional.empty());
+  }
+
+  /** A world whose checks failed may already be loaded. Nothing was changed in it, or saved. */
+  private static void unload(Server server, String name) {
+    var world = server.getWorld(name);
+    if (world != null && !server.unloadWorld(world, false)) {
+      throw new IllegalStateException("The faulty world " + name + " could not be unloaded");
+    }
+  }
+
+  /**
+   * Creates or loads the world before worlds tick. The image's pre-start guard must approve its
+   * saved generation identity first. Nothing else (Multiverse or bukkit.yml) may load this world
+   * before the module.
+   */
+  private static Opened install(
+      Plugin plugin, SkylandsConfig config, Supplier<SkylandsTerrain> source) {
     var server = plugin.getServer();
     if (!server.isPrimaryThread()) {
       throw new IllegalStateException("Skylands world creation requires the primary server thread");
@@ -34,15 +68,15 @@ public final class SkylandsWorlds {
     if (server.isTickingWorlds()) {
       throw new IllegalStateException("Skylands world creation must run before worlds tick");
     }
-    // Register the layered structure policy before WorldCreator can generate chunks.
-    var generator = LayeredSkylandsGenerator.create(plugin, config.world(), config.seed(), assets);
-    var world = create(server, config, generator);
-    placeSpawn(world, generator.spawnLocation(world));
-    return world;
+    // The terrain registers its structure policy before WorldCreator can generate chunks.
+    var terrain = source.get();
+    var world = create(server, config, terrain);
+    placeSpawn(world, terrain.spawn().apply(world));
+    return new Opened(world, terrain.places());
   }
 
-  private static World create(
-      Server server, SkylandsConfig config, LayeredSkylandsGenerator generator) {
+  private static World create(Server server, SkylandsConfig config, SkylandsTerrain terrain) {
+    var generator = terrain.generator();
     var key = NamespacedKey.minecraft(config.world());
     var world =
         server.createWorld(
@@ -50,14 +84,14 @@ public final class SkylandsWorlds {
                 .environment(World.Environment.NORMAL)
                 .seed(config.seed())
                 .generator(generator)
-                .generateStructures(true));
+                .generateStructures(terrain.vanillaStructures()));
     if (world == null) {
       throw new IllegalStateException("Paper could not create or load the skylands world " + key);
     }
     if (!world.getName().equals(config.world()) || !world.getKey().equals(key)) {
       throw new IllegalStateException("Skylands world identity does not match " + key);
     }
-    if (world.getGenerator() != generator) {
+    if (!generator.equals(world.getGenerator())) {
       throw new IllegalStateException("Skylands world " + key + " is not using its generator");
     }
     if (world.getSeed() != config.seed()) {

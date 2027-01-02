@@ -1,5 +1,6 @@
 {
   "world": "skylands",
   "seed": 1731,
-  "format": "layered-v1"
+  "format": "layered-v1",
+  "reset": 0
 }

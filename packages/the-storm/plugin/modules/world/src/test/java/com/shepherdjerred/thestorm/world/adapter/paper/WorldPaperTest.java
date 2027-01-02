@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.world.domain.WorldConfig;
 import java.nio.file.Path;
 import org.junit.jupiter.api.AfterEach;
@@ -37,7 +38,7 @@ final class WorldPaperTest {
             "world", "world_nether", "world_the_end", "frontier", "map2", "skylands", "creative")) {
       server.addSimpleWorld(name);
     }
-    WorldPaper.install(server, config);
+    WorldPaper.install(server, config, new GeneratedWorlds());
     for (var spec : config.borders()) {
       var world = java.util.Objects.requireNonNull(server.getWorld(spec.world()));
       assertThat(world.getWorldBorder().getSize()).isEqualTo(spec.size());
@@ -49,10 +50,22 @@ final class WorldPaperTest {
   @Test
   void doesNotCreateAbsentResourceWorlds() {
     server.addSimpleWorld("world");
-    assertThatThrownBy(() -> WorldPaper.install(server, config))
+    assertThatThrownBy(() -> WorldPaper.install(server, config, new GeneratedWorlds()))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("frontier must be provisioned");
     assertThat(server.getWorld("frontier")).isNull();
+  }
+
+  @Test
+  void carriesOnWithoutAGeneratedWorldThatStaysClosed() {
+    for (var name :
+        java.util.List.of("world", "world_nether", "world_the_end", "frontier", "map2", "creative"))
+      server.addSimpleWorld(name);
+    var generated = new GeneratedWorlds();
+    generated.missing("skylands");
+    var worlds = WorldPaper.install(server, config, generated);
+    assertThat(worlds.named("skylands")).isEmpty();
+    assertThat(worlds.named("frontier")).isPresent();
   }
 
   @Test
@@ -60,7 +73,7 @@ final class WorldPaperTest {
     for (var spec : config.worlds()) {
       server.addSimpleWorld(spec.name());
     }
-    assertThatThrownBy(() -> WorldPaper.install(server, config))
+    assertThatThrownBy(() -> WorldPaper.install(server, config, new GeneratedWorlds()))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("border world world_nether must be loaded");
   }
