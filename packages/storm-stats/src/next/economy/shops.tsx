@@ -16,7 +16,7 @@ import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCount,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import "./shops.css";
 
 const FIRST_LISTINGS = 10;
