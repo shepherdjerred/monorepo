@@ -4,7 +4,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import ExitStack
+from collections.abc import Callable, Iterable, Mapping
+from contextlib import AbstractContextManager, ExitStack
 from pathlib import Path
 from unittest import mock
 
@@ -101,23 +102,23 @@ class SkylandsReplacementTest(unittest.TestCase):
         self.intent = self.data / skylands.INTENT
         self.live(LAYERED, b"old")
 
-    def live(self, identity, content):
+    def live(self, identity: Mapping[str, object], content: bytes):
         """What a running server leaves behind for `identity`."""
         for path in (self.dimension / "region/r.0.0.mca", self.map / "tiles/0/x0z0.prbm.gz"):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
         self.marker.write_text(json.dumps(identity))
 
-    def start(self, identity):
+    def start(self, identity: Mapping[str, object]):
         self.config.write_text(json.dumps(identity))
         skylands.require_generation(self.data, self.config)
 
-    def retired(self, name):
+    def retired(self, name: str):
         world = self.data / ".storm-maintenance/skylands-retired" / name / "region/r.0.0.mca"
         pictures = self.data / "livemap/skylands-retired" / name / "tiles/0/x0z0.prbm.gz"
         return world.read_bytes(), pictures.read_bytes()
 
-    def assert_replaced(self, identity, name, content):
+    def assert_replaced(self, identity: Mapping[str, object], name: str, content: bytes):
         self.assertEqual(json.loads(self.marker.read_bytes()), identity)
         self.assertFalse(self.intent.exists())
         self.assertFalse(self.dimension.exists())
@@ -199,13 +200,18 @@ class SkylandsReplacementTest(unittest.TestCase):
                 self.assertTrue(self.dimension.exists())
                 self.assertEqual(json.loads(self.marker.read_bytes()), LAYERED)
 
-    def steps(self, kill_at):
+    def steps(self, kill_at: int):
         """Kills the process just before its `kill_at`th change to the disk, or just after it."""
         count = 0
-        real = {"save": files.save, "rename": Path.rename, "unlink": Path.unlink, "mkdir": Path.mkdir}
+        real: dict[str, Callable[..., object]] = {
+            "save": files.save,
+            "rename": Path.rename,
+            "unlink": Path.unlink,
+            "mkdir": Path.mkdir,
+        }
 
-        def counted(name):
-            def step(*arguments, **options):
+        def counted(name: str):
+            def step(*arguments: object, **options: object):
                 nonlocal count
                 count += 1
                 if count == kill_at:
@@ -240,7 +246,7 @@ class SkylandsReplacementTest(unittest.TestCase):
                 kills += 1
         self.assertGreaterEqual(kills, 12)
 
-    def enter_all(self, patches):
+    def enter_all(self, patches: Iterable[AbstractContextManager[object]]):
         stack = ExitStack()
         for patch in patches:
             stack.enter_context(patch)
