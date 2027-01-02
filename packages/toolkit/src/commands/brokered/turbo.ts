@@ -1,11 +1,13 @@
-import { access, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import {
   resolveCredentialValues,
   withoutServiceAccountToken,
 } from "#lib/credentials.ts";
 import type { CredentialDeps } from "#lib/credentials.ts";
-import { lookupExecutable } from "#lib/passthrough.ts";
+import {
+  findNativeTurboBinary,
+  isMonorepoCheckout,
+} from "./turbo-workspace.ts";
 
 /**
  * `toolkit turbo …` (and multi-call `turbo` / `turbo.exe` shim via
@@ -18,14 +20,6 @@ export const HOMELAB_TURBO_API = "https://ci-cache.tailnet-1a49.ts.net";
 export const HOMELAB_TURBO_TEAM = "monorepo";
 export const DEFAULT_TURBO_CACHE_MODE = "local:rw,remote:r";
 export const DEFAULT_TURBO_REMOTE_CACHE_TIMEOUT = "8";
-
-const MONOREPO_MARKER = path.join(
-  "packages",
-  "woodpecker-config-extension",
-  "src",
-  "pipeline",
-  "turbo-cache.ts",
-);
 
 const REMOTE_ACCESS_MODES = new Set(["r", "w", "rw", "wr"]);
 
@@ -164,146 +158,6 @@ export function isHomelabTurboApi(apiUrl: string | undefined): boolean {
   }
 }
 
-async function pathExists(filePath: string): Promise<boolean> {
-  try {
-    await access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function isRegularFile(filePath: string): Promise<boolean> {
-  try {
-    const info = await stat(filePath);
-    return info.isFile();
-  } catch {
-    return false;
-  }
-}
-
-/** True when `startDir` (or an ancestor) is a checkout of this monorepo. */
-export async function isMonorepoCheckout(startDir: string): Promise<boolean> {
-  let current = path.resolve(startDir);
-  for (;;) {
-    if (
-      (await pathExists(path.join(current, "turbo.json"))) &&
-      (await pathExists(path.join(current, MONOREPO_MARKER)))
-    ) {
-      return true;
-    }
-    const parent = path.dirname(current);
-    if (parent === current) return false;
-    current = parent;
-  }
-}
-
-function platformBinaryRelativePaths(
-  platform: NodeJS.Platform,
-  arch: string,
-): readonly string[] {
-  const turboPlatform =
-    platform === "win32"
-      ? "windows"
-      : platform === "darwin"
-        ? "darwin"
-        : platform === "linux"
-          ? "linux"
-          : null;
-  if (turboPlatform === null) return [];
-  const turboArch = arch === "x64" ? "64" : arch;
-  const ext = platform === "win32" ? ".exe" : "";
-  const archCandidates =
-    turboArch === "arm64" &&
-    (turboPlatform === "darwin" || turboPlatform === "windows")
-      ? ["arm64", "64"]
-      : [turboArch];
-
-  const relativePaths: string[] = [];
-  for (const candidateArch of archCandidates) {
-    relativePaths.push(
-      path.join(
-        "@turbo",
-        `${turboPlatform}-${candidateArch}`,
-        "bin",
-        `turbo${ext}`,
-      ),
-      path.join(
-        `turbo-${turboPlatform}-${candidateArch}`,
-        "bin",
-        `turbo${ext}`,
-      ),
-    );
-  }
-  return relativePaths;
-}
-
-async function searchRootsForTurboPackage(
-  nodeModules: string,
-  turboPackage: string,
-): Promise<readonly string[]> {
-  const roots = [nodeModules];
-  try {
-    const isolatedNodeModules = path.dirname(await realpath(turboPackage));
-    if (isolatedNodeModules !== nodeModules) {
-      roots.unshift(isolatedNodeModules);
-    }
-  } catch {
-    // Ignore broken symlink and continue checking standard node_modules.
-  }
-  return roots;
-}
-
-async function findBinaryInNodeModules(
-  nodeModules: string,
-  relatives: readonly string[],
-): Promise<string | null> {
-  const turboPackage = path.join(nodeModules, "turbo");
-  if (!(await pathExists(path.join(turboPackage, "package.json")))) {
-    return null;
-  }
-  const roots = await searchRootsForTurboPackage(nodeModules, turboPackage);
-  for (const root of roots) {
-    for (const rel of relatives) {
-      const candidate = path.join(root, rel);
-      if (await isRegularFile(candidate)) return candidate;
-    }
-  }
-  return null;
-}
-
-/**
- * Locate the real platform-native Rust `turbo` binary for `startDir`,
- * checking the workspace's installed `node_modules` first (including Bun's
- * isolated `.bun/` store via `realpath`), then falling back to PATH with
- * shim and `node_modules/.bin` directories removed.
- */
-export async function findNativeTurboBinary(options: {
-  readonly startDir: string;
-  readonly pathEnv?: string | undefined;
-  readonly home?: string | undefined;
-  readonly platform?: NodeJS.Platform | undefined;
-  readonly arch?: string | undefined;
-}): Promise<string | null> {
-  const platform = options.platform ?? process.platform;
-  const arch = options.arch ?? process.arch;
-  const relatives = platformBinaryRelativePaths(platform, arch);
-
-  let current = path.resolve(options.startDir);
-  for (;;) {
-    const found = await findBinaryInNodeModules(
-      path.join(current, "node_modules"),
-      relatives,
-    );
-    if (found !== null) return found;
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-
-  return lookupExecutable("turbo", options.pathEnv, options.home);
-}
-
 function hasNonEmpty(
   env: Readonly<Record<string, string | undefined>>,
   key: string,
@@ -401,6 +255,35 @@ async function attachRemoteCredentials(
   }
 }
 
+/** Only explicitly targeted Storm builds need the extra read-only credential. */
+async function attachGradleReader(
+  args: readonly string[],
+  env: PreparedTurboInvocation["env"],
+  options: TurboBrokerOptions,
+): Promise<boolean> {
+  const storm = "@shepherdjerred/the-storm";
+  if (
+    !turboCacheUsesRemote(env["TURBO_CACHE"]) ||
+    Object.keys(env).some((key) => key.startsWith("GRADLE_BUILD_CACHE_")) ||
+    (readFlagValue(args, "--env-mode") ?? env["TURBO_ENV_MODE"]) === "loose" ||
+    (readFlagValue(args, "--filter") !== storm &&
+      !argsBeforeBoundary(args).some((arg) => arg.startsWith(`${storm}#`)))
+  )
+    return false;
+  const key = "GRADLE_BUILD_CACHE_READER";
+  try {
+    const resolve = options.resolveCredentials ?? resolveCredentialValues;
+    const resolved = await resolve([key], options.credentialDeps);
+    env[key] = resolved[key];
+    return true;
+  } catch {
+    (options.warn ?? console.error)(
+      "toolkit turbo: Gradle reader unavailable, using local Gradle cache",
+    );
+    return false;
+  }
+}
+
 export async function prepareTurboInvocation(
   args: readonly string[],
   options: TurboBrokerOptions = {},
@@ -424,13 +307,12 @@ export async function prepareTurboInvocation(
   delete env["TURBO_BINARY_PATH"];
   delete env["__TURBO_WINDOWS_CTRL_C_FD"];
 
-  const usedBrokeredCredentials = (await shouldBrokerRemoteCache(
-    args,
-    env,
-    effectiveCwd,
-  ))
-    ? await attachRemoteCredentials(env, options)
-    : false;
+  let usedBrokeredCredentials = false;
+  if (await shouldBrokerRemoteCache(args, env, effectiveCwd)) {
+    usedBrokeredCredentials = await attachRemoteCredentials(env, options);
+    usedBrokeredCredentials =
+      (await attachGradleReader(args, env, options)) || usedBrokeredCredentials;
+  }
 
   return {
     executable,

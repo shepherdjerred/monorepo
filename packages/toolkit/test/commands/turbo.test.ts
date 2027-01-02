@@ -15,14 +15,16 @@ import {
   DEFAULT_TURBO_REMOTE_CACHE_TIMEOUT,
   HOMELAB_TURBO_API,
   HOMELAB_TURBO_TEAM,
-  findNativeTurboBinary,
   isCredentialFreeTurboArgs,
   isHomelabTurboApi,
-  isMonorepoCheckout,
   isTurboBinaryAlias,
   prepareTurboInvocation,
   turboCacheUsesRemote,
 } from "#commands/brokered/turbo.ts";
+import {
+  findNativeTurboBinary,
+  isMonorepoCheckout,
+} from "#commands/brokered/turbo-workspace.ts";
 
 const tempDirs: string[] = [];
 
@@ -198,6 +200,46 @@ describe("turbo broker helpers", () => {
 });
 
 describe("prepareTurboInvocation", () => {
+  test("only targeted Storm builds get the Gradle reader, preserving explicit cache settings", async () => {
+    const { root } = await createFakeWorkspace({ isMonorepo: true });
+    const storm = "--filter=@shepherdjerred/the-storm";
+    const prepare = (args: string[], extra: Record<string, string> = {}) =>
+      prepareTurboInvocation(["run", ...args], {
+        cwd: root,
+        platform: "darwin",
+        arch: "arm64",
+        env: {
+          TURBO_TOKEN: "fixture",
+          TURBO_REMOTE_CACHE_SIGNATURE_KEY: "fixture",
+          ...extra,
+        },
+        resolveCredentials: async (names) => {
+          expect(names).toEqual(["GRADLE_BUILD_CACHE_READER"]);
+          return { GRADLE_BUILD_CACHE_READER: "reader" };
+        },
+      });
+    const key = "GRADLE_BUILD_CACHE_READER";
+    const result = await prepare(["build", storm]);
+    expect(result?.env[key]).toBe("reader");
+    expect(result?.env["GRADLE_BUILD_CACHE_WRITE_PASSWORD"]).toBeUndefined();
+    const task = await prepare(["@shepherdjerred/the-storm#lint:jvm"]);
+    expect(task?.env[key]).toBe("reader");
+    for (const args of [
+      ["build"],
+      ["build", "--", storm],
+      ["build", storm, "--dry=json"],
+      ["build", storm, "--env-mode=loose"],
+      ["build", storm, "--cache=local:rw"],
+    ]) {
+      const skipped = await prepare(args);
+      expect(skipped?.env[key]).toBeUndefined();
+    }
+    const custom = await prepare(["build", storm], {
+      GRADLE_BUILD_CACHE_URL: "https://example.com",
+    });
+    expect(custom?.env[key]).toBeUndefined();
+  });
+
   test("brokers credentials inside monorepo and strips TURBO_BINARY_PATH, OP token, and Windows Ctrl-C fd", async () => {
     const { root, nativeBinary } = await createFakeWorkspace({
       isMonorepo: true,

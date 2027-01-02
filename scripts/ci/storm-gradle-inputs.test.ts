@@ -21,6 +21,7 @@ function hashes(cwd: string) {
     [
       TURBO,
       "run",
+      "build",
       "test",
       "test:ci:jvm",
       `--filter=${storm}`,
@@ -88,8 +89,10 @@ test("Storm hashes the client resource at build time and ingest contracts only a
       const after = hashes(dir);
       for (const task of [
         "build",
-        "typecheck:jvm",
-        "lint:jvm",
+        "typecheck:plugin",
+        "lint:plugin",
+        "typecheck:client",
+        "lint:client",
         "test:ci:jvm",
         "test",
       ]) {
@@ -100,6 +103,28 @@ test("Storm hashes the client resource at build time and ingest contracts only a
         expect(after.get(id) !== before.get(id), `${file} → ${id}`).toBe(
           changed,
         );
+      }
+      before = after;
+    }
+    for (const [file, affected] of [
+      ["plugin/modules/shards/src/main/java/Shards.java", ["plugin"]],
+      ["client/src/main/java/Client.java", ["client"]],
+      ["plugin/build-logic/src/main/kotlin/Build.kt", ["client", "plugin"]],
+      [
+        "client/src/main/java/com/shepherdjerred/thestorm/client/wire/Codec.java",
+        ["client", "plugin"],
+      ],
+    ] as const) {
+      await write(`packages/the-storm/${file}`, {});
+      const after = hashes(dir);
+      for (const target of ["plugin", "client"]) {
+        for (const step of ["build", "typecheck", "lint"]) {
+          const id = `${storm}#${step}:${target}`;
+          expect(before.has(id) && after.has(id)).toBe(true);
+          expect(after.get(id) !== before.get(id), `${file} → ${id}`).toBe(
+            affected.some((part) => part === target),
+          );
+        }
       }
       before = after;
     }

@@ -22,6 +22,7 @@ import {
   planUpdate,
 } from "./ratchet.ts";
 import { parseArguments, unownedBaselines } from "./arguments.ts";
+import { readScan } from "./scan.ts";
 
 type Measured = [language: string, clones: Clone[]][];
 
@@ -93,7 +94,11 @@ async function main(): Promise<void> {
     ),
     languages.map((language) => baselineFile(language)),
   );
-  const results = await Promise.all(scans.map((scan) => runScan(scan)));
+  // Turbo restores every scan report through dependsOn. Direct checks and
+  // baseline updates always measure the sources themselves.
+  const measure =
+    !options.update && Bun.env["TURBO_HASH"] !== undefined ? readScan : runScan;
+  const results = await Promise.all(scans.map((scan) => measure(scan)));
   const measured = results.flatMap((result) => [...result]);
   const failures = [
     ...unowned,

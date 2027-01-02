@@ -211,10 +211,35 @@ async function scanGitCandidates(
   rules: readonly RetiredServiceRule[],
 ): Promise<ScannedFile[]> {
   const combined = rules.flatMap((r) => r.gitGrepPatterns).join("|");
-  const proc = Bun.spawnSync(
-    ["git", "grep", "-liI", "-E", "-z", combined, "--", ...GIT_GREP_EXCLUDES],
-    { cwd: root, stdout: "pipe", stderr: "pipe", windowsHide: true },
-  );
+  // Our candidate patterns are ASCII and work in both ERE and PCRE2.
+  // Avoid locale-aware folding across the tree. JS judges exact matches.
+  const grep = (engine: "-P" | "-E") =>
+    Bun.spawnSync(
+      [
+        "git",
+        "grep",
+        "-liI",
+        engine,
+        "-z",
+        combined,
+        "--",
+        ...GIT_GREP_EXCLUDES,
+      ],
+      {
+        cwd: root,
+        env: { ...Bun.env, LC_ALL: "C" },
+        stdout: "pipe",
+        stderr: "pipe",
+        windowsHide: true,
+      },
+    );
+  let proc = grep("-P");
+  // Some distributions build Git without optional PCRE2 support.
+  if (
+    proc.exitCode === 128 &&
+    proc.stderr.toString().includes("not compiled with USE_LIBPCRE")
+  )
+    proc = grep("-E");
   if (proc.exitCode !== 0 && proc.exitCode !== 1) {
     throw new Error(
       `git grep failed (exit ${String(proc.exitCode)}): ${proc.stderr.toString().trim()}`,

@@ -206,7 +206,7 @@ tasks.test {
       .file(rwfRoot.resolve("nav-manifest.json"))
       .withPropertyName("navManifest")
       .withPathSensitivity(PathSensitivity.RELATIVE)
-  systemProperty("thestorm.rwf.root", rwfRoot.absolutePath)
-  systemProperty("thestorm.rwf.maps", mapsRoot.absolutePath)
-  systemProperty("thestorm.rwf.lobby", lobbyFolder.absolutePath)
+  systemProperty("thestorm.rwf.root", rwfRoot.relativeTo(workingDir).path)
+  systemProperty("thestorm.rwf.maps", mapsRoot.relativeTo(workingDir).path)
+  systemProperty("thestorm.rwf.lobby", lobbyFolder.relativeTo(workingDir).path)
 }

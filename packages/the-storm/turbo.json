@@ -2,35 +2,23 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    // Two independent chains, so each cache key covers only what its work
-    // reads.
-    // The shared Gradle settings use GRADLE_BUILD_CACHE_* to select cache
-    // access. Task outputs are independent of those credentials.
-    //
-    // JVM: build → typecheck:jvm → lint:jvm → test:ci:jvm. We hash the files
-    // Gradle reads outside plugin/ and client/ directly, without a ^build
-    // edge to unrelated TypeScript sources. Each step runs a
-    // separate Gradle process on the same project directory, and concurrent
-    // Gradle builds overwrite each other's class files (CI build 17316: "bad
-    // class file ... NoSuchFileException"), so the chain stays serial.
-    //
-    // No task reads Markdown, so README and docs edits never re-run a suite.
-    //
-    // TS tools: typecheck:ts, lint:ts and test:ci:tools never start Gradle.
-    // They import mc-harness and mc-build source, so they keep ^build to hash
-    // those packages.
-    //
-    // typecheck, lint and test:ci have no package script: they are transit
-    // tasks that run both chains. MISE_DATA_DIR and JAVA_HOME must pass
-    // through or strict env mode hides the mise-managed JDK/Gradle.
+    // Gradle invocations in the same directory must stay serial (CI 17316).
+    // Each typecheck and lint inherits the corresponding build hash, including
+    // the tool digest. Only the combined test suite needs both lint results.
+    // The TS tools keep ^build for mc-harness and mc-build.
     "build": {
-      // The JVM tasks depend on this build. Standalone Turbo also hashes
-      // .mise.toml globally, while verify supplies the scoped tool digest.
+      "env": ["VERIFY_GRADLE_SHA256"],
+      "dependsOn": ["build:plugin", "build:client"],
+      "inputs": ["package.json"],
+      "outputs": []
+    },
+    "build:plugin": {
       "env": ["VERIFY_GRADLE_SHA256"],
       "dependsOn": [],
       "inputs": [
-        "client/**",
+        "package.json",
         "plugin/**",
+        "client/src/main/java/com/shepherdjerred/thestorm/client/wire/**",
         "server/owned/plugins/TheStorm/**",
         "server/patches/coreprotect.json",
         "public-status.json",
@@ -42,9 +30,7 @@
         "contracts/**",
         "!**/*.md",
         "!plugin/**/build/**",
-        "!plugin/**/.gradle/**",
-        "!client/**/build/**",
-        "!client/**/.gradle/**"
+        "!plugin/**/.gradle/**"
       ],
       "outputs": ["plugin/dist/build/libs/TheStorm.jar"],
       "passThroughEnv": [
@@ -55,26 +41,34 @@
         "GRADLE_BUILD_CACHE_*"
       ]
     },
-    "typecheck:jvm": {
-      "dependsOn": ["build"],
+    "build:client": {
+      "env": ["VERIFY_GRADLE_SHA256"],
+      "dependsOn": [],
       "inputs": [
+        "package.json",
         "client/**",
-        "plugin/**",
-        "server/owned/plugins/TheStorm/**",
-        "server/patches/coreprotect.json",
-        "public-status.json",
-        "tools/learning/evaluation.json",
-        "tools/learning/maps/protocol.json",
+        "plugin/build-logic/**",
+        "plugin/gradle/**",
+        "plugin/config/pmd/**",
         "$TURBO_ROOT$/packages/mc-harness/src/protocol/client-ui.json",
-        "$TURBO_ROOT$/packages/mc-harness/src/protocol/evidence-contract.json",
-        "$TURBO_ROOT$/packages/storm-brain/contracts/**",
-        "contracts/**",
         "!**/*.md",
         "!plugin/**/build/**",
         "!plugin/**/.gradle/**",
         "!client/**/build/**",
         "!client/**/.gradle/**"
       ],
+      "outputs": ["client/build/libs/the-storm-client-1.0.0.jar"],
+      "passThroughEnv": [
+        "MISE_DATA_DIR",
+        "JAVA_HOME",
+        "GRADLE_USER_HOME",
+        "GRADLE_OPTS",
+        "GRADLE_BUILD_CACHE_*"
+      ]
+    },
+    "typecheck:plugin": {
+      "dependsOn": ["build:plugin"],
+      "inputs": ["package.json"],
       "outputs": [],
       "passThroughEnv": [
         "MISE_DATA_DIR",
@@ -84,30 +78,33 @@
         "GRADLE_BUILD_CACHE_*"
       ]
     },
-    "lint:jvm": {
-      "dependsOn": ["typecheck:jvm"],
-      "inputs": [
-        // pmd-ratchet.ts compares the pmdRatchet* reports with
-        // plugin/config/pmd/ratchet-baseline.json (already under plugin/**).
-        "scripts/pmd-ratchet.ts",
-        "scripts/lint-migrations.ts",
-        "client/**",
-        "plugin/**",
-        "server/owned/plugins/TheStorm/**",
-        "server/patches/coreprotect.json",
-        "public-status.json",
-        "tools/learning/evaluation.json",
-        "tools/learning/maps/protocol.json",
-        "$TURBO_ROOT$/packages/mc-harness/src/protocol/client-ui.json",
-        "$TURBO_ROOT$/packages/mc-harness/src/protocol/evidence-contract.json",
-        "$TURBO_ROOT$/packages/storm-brain/contracts/**",
-        "contracts/**",
-        "!**/*.md",
-        "!plugin/**/build/**",
-        "!plugin/**/.gradle/**",
-        "!client/**/build/**",
-        "!client/**/.gradle/**"
-      ],
+    "lint:plugin": {
+      "dependsOn": ["typecheck:plugin"],
+      "inputs": ["scripts/lint-migrations.ts", "scripts/pmd-ratchet.ts"],
+      "outputs": [],
+      "passThroughEnv": [
+        "MISE_DATA_DIR",
+        "JAVA_HOME",
+        "GRADLE_USER_HOME",
+        "GRADLE_OPTS",
+        "GRADLE_BUILD_CACHE_*"
+      ]
+    },
+    "typecheck:client": {
+      "dependsOn": ["build:client"],
+      "inputs": ["package.json"],
+      "outputs": [],
+      "passThroughEnv": [
+        "MISE_DATA_DIR",
+        "JAVA_HOME",
+        "GRADLE_USER_HOME",
+        "GRADLE_OPTS",
+        "GRADLE_BUILD_CACHE_*"
+      ]
+    },
+    "lint:client": {
+      "dependsOn": ["typecheck:client"],
+      "inputs": ["package.json"],
       "outputs": [],
       "passThroughEnv": [
         "MISE_DATA_DIR",
@@ -120,7 +117,7 @@
     // The plugin's archive and world-maintenance tests run Python from
     // server/ inside the tools/learning uv project.
     "test:ci:jvm": {
-      "dependsOn": ["lint:jvm"],
+      "dependsOn": ["lint:plugin", "lint:client"],
       "env": ["NODE_ENV"],
       "inputs": [
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
@@ -227,16 +224,16 @@
       "passThroughEnv": ["MISE_DATA_DIR"]
     },
     "typecheck": {
-      "dependsOn": ["typecheck:jvm", "typecheck:ts"]
+      "dependsOn": ["typecheck:plugin", "typecheck:client", "typecheck:ts"]
     },
     "lint": {
-      "dependsOn": ["lint:jvm", "lint:ts"]
+      "dependsOn": ["lint:plugin", "lint:client", "lint:ts"]
     },
     "test:ci": {
       "dependsOn": ["test:ci:jvm", "test:ci:tools"]
     },
     "test:extended:jvm": {
-      "dependsOn": ["lint:jvm"],
+      "dependsOn": ["lint:plugin", "lint:client"],
       "cache": false,
       "env": ["NODE_ENV"],
       "passThroughEnv": [

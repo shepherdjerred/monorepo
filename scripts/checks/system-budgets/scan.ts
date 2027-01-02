@@ -5,6 +5,7 @@ import {
   measureNonTsWorkspace,
   measureTsWorkspace,
   NON_TS_SUFFIX,
+  workspaceOf,
   type WorkspaceInput,
 } from "./measure.ts";
 import { BudgetNumbersSchema, type BudgetNumbers } from "./schema.ts";
@@ -22,15 +23,23 @@ const results = z.array(
 );
 
 // Each dependency-cruiser instance measures one workspace at a time. Both
-// threads need the full list to assign nested files to the deepest workspace.
+// threads use the full list for ownership, then scan only each owner's files.
 export async function measureHalf(
   snapshot: Snapshot,
   offset: 0 | 1,
 ): Promise<ScanEntry[]> {
   const rows: ScanEntry[] = [];
+  const owned = Map.groupBy(snapshot.tracked, (file) =>
+    workspaceOf(file, snapshot.workspaces),
+  );
   for (const [i, workspace] of snapshot.workspaces.entries()) {
     if (i % 2 !== offset) continue;
-    const input = { ...snapshot, workspace };
+    const input = {
+      repoRoot: snapshot.repoRoot,
+      workspace,
+      workspaces: [workspace],
+      tracked: new Set(owned.get(workspace)),
+    };
     const tsResult = await measureTsWorkspace(input);
     if ("unmeasured" in tsResult) {
       const nonTs = await measureNonTsWorkspace({

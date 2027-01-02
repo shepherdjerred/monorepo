@@ -11,6 +11,9 @@ dependencies {
 val shippedConfig = file("../../../server/owned/plugins/TheStorm/spells.yml")
 
 tasks.test {
-  inputs.file(shippedConfig).withPropertyName("shippedConfig")
-  systemProperty("thestorm.spells.config", shippedConfig.absolutePath)
+  inputs
+      .file(shippedConfig)
+      .withPropertyName("shippedConfig")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+  systemProperty("thestorm.spells.config", shippedConfig.relativeTo(workingDir).path)
 }

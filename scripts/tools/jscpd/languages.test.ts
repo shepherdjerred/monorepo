@@ -12,6 +12,7 @@ import {
   runScan,
 } from "./languages.ts";
 import { type Clone, evaluateBaseline } from "./ratchet.ts";
+import { readScan, scanName, writeScan } from "./scan.ts";
 
 /**
  * Names for generated statements. `seed` keeps two files different; the same
@@ -425,30 +426,84 @@ async function scannedFiles(): Promise<string[]> {
 }
 
 describe("repository wiring", () => {
+  test("restores a scan report and rejects a different language", async () => {
+    const scan = scans.find((candidate) => scanName(candidate) === "java");
+    if (scan === undefined) throw new Error("The Java scan is missing");
+    const root = await mkdtemp(path.join(tmpdir(), "jscpd-cached-"));
+    try {
+      for (const directory of scan.paths) {
+        await mkdir(path.join(root, directory), { recursive: true });
+      }
+      const file = path.join(root, ".cache", "jscpd", "java.json");
+      await Bun.write(
+        path.join(root, "packages", "Fixture.java"),
+        `class Fixture {
+${Array.from({ length: 30 }, (_, index) => `int field${String(index)} = ${String(index)};`).join("\n")}
+}\n`,
+      );
+      await writeScan("java", root);
+      expect(await readScan(scan, root)).toEqual(new Map([["java", []]]));
+      await expect(writeScan("unknown", root)).rejects.toThrow(
+        "Unknown jscpd scan",
+      );
+      await Bun.write(file, '{"typescript":[]}');
+      await expect(readScan(scan, root)).rejects.toThrow(
+        "Unexpected languages",
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
   const TurboSchema = z.object({
-    tasks: z.object({
-      "//#jscpd": z.object({ inputs: z.array(z.string()) }),
-    }),
+    tasks: z.record(
+      z.string(),
+      z.object({
+        inputs: z.array(z.string()).optional(),
+        dependsOn: z.array(z.string()).optional(),
+        outputs: z.array(z.string()).optional(),
+      }),
+    ),
   });
 
   test("every scanned file is a Turbo input, or a cached pass hides its change", async () => {
-    const { inputs } = TurboSchema.parse(
+    const { tasks } = TurboSchema.parse(
       Bun.JSONC.parse(
         await readFile(path.join(REPO_ROOT, "turbo.json"), "utf8"),
       ),
-    ).tasks["//#jscpd"];
-    const isIncluded = matcher(inputs.filter((glob) => !glob.startsWith("!")));
-    const isExcluded = matcher(
-      inputs
-        .filter((glob) => glob.startsWith("!"))
-        .map((glob) => glob.slice(1)),
+    );
+    expect(tasks["//#jscpd"]?.dependsOn).toEqual(
+      scans.map((scan) => "//#jscpd:" + scanName(scan)),
     );
     const files = await scannedFiles();
-
     expect(files).toContain("packages/the-storm/plugin/dist/build.gradle.kts");
-    expect(
-      files.filter((file) => !isIncluded(file) || isExcluded(file)),
-    ).toEqual([]);
+    for (const scan of scans) {
+      const name = scanName(scan);
+      const task = tasks["//#jscpd:" + name];
+      expect(task?.outputs).toEqual([`.cache/jscpd/${name}.json`]);
+      const inputs = task?.inputs ?? [];
+      const includes = matcher(inputs.filter((glob) => !glob.startsWith("!")));
+      const excludes = matcher(
+        inputs
+          .filter((glob) => glob.startsWith("!"))
+          .map((glob) => glob.slice(1)),
+      );
+      const suffixes = new Set(
+        Object.values(scan.languages).flatMap(
+          (language) => language.extensions,
+        ),
+      );
+      const targets =
+        name === "typescript"
+          ? ["scripts/example.ts", "packages/example/file.tsx"]
+          : files;
+      expect(
+        targets.filter(
+          (file) =>
+            (includes(file) && !excludes(file)) !==
+            suffixes.has(path.extname(file).slice(1)),
+        ),
+      ).toEqual([]);
+    }
   });
 
   test("every scanned file and config starts the pre-commit hook", async () => {

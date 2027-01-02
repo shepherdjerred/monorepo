@@ -1207,6 +1207,13 @@ binary directly. Credential-free invocations (`--help`, `--version`, `--dry`,
 `query`, `prune`, or `TURBO_CACHE=local:rw`) skip credential lookup; if
 credentials are unavailable, it warns once and falls back to `local:rw`.
 
+In strict mode, explicitly selecting `--filter=@shepherdjerred/the-storm`
+or a fully qualified Storm task also brokers `GRADLE_BUILD_CACHE_READER`
+for Gradle. The plugin and client use this credential only to read from the
+homelab cache. Explicit Gradle cache settings take precedence. For a focused
+local test from the repository root, run
+`toolkit run --env GRADLE_BUILD_CACHE_READER -- mise exec -- gradle -p packages/the-storm/plugin :shards:test --tests '*ShardsConfigTest'`.
+
 Toolkit looks up native binaries on `PATH` minus relative entries,
 `node_modules` bin directories, and the shim directory
 `~/.local/share/toolkit/shims`, so a dependency's same-named binary never

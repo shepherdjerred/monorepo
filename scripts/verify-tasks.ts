@@ -5,7 +5,7 @@ export const VERIFY_TASKS = [
   "test:ci",
   "coverage:portable:check",
   "lint",
-  "check-suppressions",
+  "check-suppressions", // Includes the full quality ratchet.
   "check-agent-guidance",
   "check-directory-file-counts",
   "check-flag-usage",
@@ -47,7 +47,6 @@ export const VERIFY_TASKS = [
   "knip",
   "gitleaks",
   "jscpd",
-  "quality-ratchet",
   "cap-ratchet",
   "lint-ratchet",
   "dotnet-metrics-ratchet",
