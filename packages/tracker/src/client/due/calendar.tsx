@@ -79,22 +79,35 @@ export function MonthCalendar({
   onPick: (day: CalendarDay) => void;
 }) {
   const id = useId();
-  const [focused, setFocused] = useState(value ?? today);
+  const [nav, setNav] = useState<{
+    readonly focused: CalendarDay;
+    readonly shift: "next" | "previous" | undefined;
+  }>({ focused: value ?? today, shift: undefined });
+  const { focused, shift } = nav;
   // Focus follows the keyboard, not a render caused by anything else.
   const moving = useRef(false);
   const weeks = monthWeeks(focused);
   // A new month slides in from the side it came from; the first one does not.
   const month = firstOfMonth(focused);
-  const [shownMonth, setShownMonth] = useState(month);
-  const [shift, setShift] = useState<"next" | "previous">();
-  if (month !== shownMonth) {
-    setShift(month > shownMonth ? "next" : "previous");
-    setShownMonth(month);
-  }
   const header = weeks[0] ?? [];
+  const focusDay = (next: CalendarDay) => {
+    setNav((previous) => {
+      const prevMonth = firstOfMonth(previous.focused);
+      const nextMonth = firstOfMonth(next);
+      return {
+        focused: next,
+        shift:
+          nextMonth === prevMonth
+            ? previous.shift
+            : nextMonth > prevMonth
+              ? "next"
+              : "previous",
+      };
+    });
+  };
   const move = (next: CalendarDay) => {
     moving.current = true;
-    setFocused(next);
+    focusDay(next);
   };
   function keydown(event: KeyboardEvent) {
     if (event.key === "Enter" || event.key === " ") {
@@ -116,7 +129,7 @@ export function MonthCalendar({
           className="tracker-icon-btn"
           aria-label="Previous month"
           onClick={() => {
-            setFocused(addMonths(focused, -1));
+            focusDay(addMonths(focused, -1));
           }}
         >
           <ChevronLeft size={15} />
@@ -129,7 +142,7 @@ export function MonthCalendar({
           className="tracker-icon-btn"
           aria-label="Next month"
           onClick={() => {
-            setFocused(addMonths(focused, 1));
+            focusDay(addMonths(focused, 1));
           }}
         >
           <ChevronRight size={15} />
@@ -173,7 +186,7 @@ export function MonthCalendar({
                   aria-label={dueFullLabel(day)}
                   data-outside={sameMonth(day, focused) ? undefined : ""}
                   onClick={() => {
-                    setFocused(day);
+                    focusDay(day);
                     onPick(day);
                   }}
                 >

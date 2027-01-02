@@ -37,14 +37,14 @@ export function DiscordMemberCombobox(props: {
   ariaDescribedBy?: string;
 }) {
   const trpc = useTRPC();
-  const [query, setQuery] = useState("");
-  const [prevValue, setPrevValue] = useState(props.value);
-  if (props.value !== prevValue) {
-    setPrevValue(props.value);
-    if (props.value.length === 0) {
-      setQuery("");
-    }
-  }
+  const [draft, setDraft] = useState<{
+    readonly text: string;
+    readonly forValue: string;
+  } | null>(null);
+  const query =
+    draft === null || (props.value.length === 0 && draft.forValue.length > 0)
+      ? ""
+      : draft.text;
   const debounced = useDebouncedValue(query);
 
   const search = useQuery(
@@ -61,10 +61,11 @@ export function DiscordMemberCombobox(props: {
     <Combobox<Member>
       value={query}
       onValueChange={(text) => {
-        setQuery(text);
         // Preserve raw-ID entry: a pasted snowflake is a valid value even
         // without selecting a search result.
-        props.onChange(SNOWFLAKE.test(text.trim()) ? text.trim() : "");
+        const nextValue = SNOWFLAKE.test(text.trim()) ? text.trim() : "";
+        setDraft({ text, forValue: nextValue });
+        props.onChange(nextValue);
       }}
       // Hide stale results for a superseded query — both while the input is
       // still debouncing (query !== debounced, so the query key hasn't caught
@@ -79,7 +80,7 @@ export function DiscordMemberCombobox(props: {
       getKey={(member) => member.id}
       onSelect={(member) => {
         props.onChange(member.id);
-        setQuery(member.displayName);
+        setDraft({ text: member.displayName, forValue: member.id });
       }}
       disabled={props.disabled}
       placeholder={props.placeholder ?? "Search members or paste a user ID"}

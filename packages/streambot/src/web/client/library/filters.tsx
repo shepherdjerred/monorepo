@@ -30,13 +30,16 @@ export function TextFilter(props: {
 }) {
   const { value, onApply } = props;
   const auto = props.auto === true;
-  const [draft, setDraft] = useState(value);
-  const [appliedValue, setAppliedValue] = useState(value);
-  if (appliedValue !== value) {
-    // The address changed elsewhere (Back, a link); a draft that already means it is kept as typed.
-    setAppliedValue(value);
-    if (draft.trim() !== value) setDraft(value);
-  }
+  const [draftState, setDraftState] = useState<{
+    readonly text: string;
+    readonly baseValue: string;
+  } | null>(null);
+  // When the address changes elsewhere (Back, a link), follow it unless the draft already means it.
+  const draft =
+    draftState !== null &&
+    (draftState.baseValue === value || draftState.text.trim() === value)
+      ? draftState.text
+      : value;
   const typing = useRef(false);
   // The latest callback, so a parent re-render (room updates arrive often) never restarts the wait.
   const apply = useRef(onApply);
@@ -73,7 +76,7 @@ export function TextFilter(props: {
           placeholder={props.placeholder}
           value={draft}
           onChange={(event) => {
-            setDraft(event.target.value);
+            setDraftState({ text: event.target.value, baseValue: value });
           }}
           onBlur={() => {
             typing.current = false;

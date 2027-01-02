@@ -323,21 +323,19 @@ export function UserFeedDialog({
   onUpdate,
 }: UserFeedDialogProps): React.JSX.Element {
   const editingFeed = state.kind === "edit" ? state.feed : undefined;
-  const [submitError, setSubmitError] = useState<string | undefined>(undefined);
-  const [isSaving, setIsSaving] = useState(false);
+  const [submission, setSubmission] = useState<{
+    readonly forState: UserFeedDialogState;
+    readonly isSaving: boolean;
+    readonly error: string | undefined;
+  } | null>(null);
 
-  // A new dialog state starts clean: adjust during render, not in an effect.
-  const [formState, setFormState] = useState(state);
-  if (formState !== state) {
-    setFormState(state);
-    setSubmitError(undefined);
-    setIsSaving(false);
-  }
+  const activeSubmission = submission?.forState === state ? submission : null;
+  const isSaving = activeSubmission?.isSaving ?? false;
+  const submitError = activeSubmission?.error;
 
   async function save(draft: UserFeedDraft): Promise<void> {
     if (isSaving) return;
-    setIsSaving(true);
-    setSubmitError(undefined);
+    setSubmission({ forState: state, isSaving: true, error: undefined });
     try {
       await (editingFeed === undefined
         ? onCreate(toCreateUserFeedBody(draft))
@@ -345,9 +343,18 @@ export function UserFeedDialog({
       onClose();
     } catch (error: unknown) {
       const parsed = z.object({ message: z.string() }).safeParse(error);
-      setSubmitError(parsed.success ? parsed.data.message : "Save failed.");
+      const message = parsed.success ? parsed.data.message : "Save failed.";
+      setSubmission((previous) =>
+        previous?.forState === state
+          ? { forState: state, isSaving: false, error: message }
+          : previous,
+      );
     } finally {
-      setIsSaving(false);
+      setSubmission((previous) =>
+        previous?.forState === state
+          ? { ...previous, isSaving: false }
+          : previous,
+      );
     }
   }
 
@@ -383,7 +390,11 @@ export function UserFeedDialog({
         userCategories={categories.filter((category) => !category.managed)}
         submitError={submitError}
         onChange={() => {
-          setSubmitError(undefined);
+          setSubmission((previous) =>
+            previous?.forState === state
+              ? { ...previous, error: undefined }
+              : previous,
+          );
         }}
         onSubmit={save}
       />

@@ -828,10 +828,6 @@
       "clones": 1,
       "tokens": 65
     },
-    "packages/scout-for-lol/packages/app/src/components/discord-member-combobox.tsx|packages/scout-for-lol/packages/app/src/components/player/player-alias-combobox.tsx": {
-      "clones": 1,
-      "tokens": 65
-    },
     "packages/scout-for-lol/packages/app/src/components/match/match-review-timeline.tsx|packages/scout-for-lol/packages/app/src/components/match/match-review-timeline.tsx": {
       "clones": 1,
       "tokens": 66

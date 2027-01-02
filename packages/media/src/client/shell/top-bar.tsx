@@ -41,29 +41,33 @@ function SearchField() {
   const location = useLocation();
   const navigate = useNavigate();
   const shown = shownSearch(location.pathname, location.search);
-  const [text, setText] = useState(shown);
-  // The search this field last asked for. Arriving on another page, or at an
-  // address that shows any other search (Back, a link), gives the field that
-  // address's text. An address on the same page that shows this search
-  // leaves the field alone, because the typing may already be ahead of it.
-  const [asked, setAsked] = useState(shown);
-  const [synced, setSynced] = useState({
-    key: location.key,
-    pathname: location.pathname,
-  });
-  if (synced.key !== location.key) {
-    setSynced({ key: location.key, pathname: location.pathname });
-    if (asked !== shown || synced.pathname !== location.pathname) {
-      setAsked(shown);
-      setText(shown);
-    }
-  }
+  // Arriving on another page, or at an address that shows any other search
+  // (Back, a link), gives the field that address's text. An address on the
+  // same page that shows the search this field last asked for leaves the field
+  // alone, because the typing may already be ahead of it.
+  const [draft, setDraft] = useState<{
+    readonly text: string;
+    readonly key: string;
+    readonly pathname: string;
+    readonly asked: string;
+  } | null>(null);
+  const matchesDraft =
+    draft !== null &&
+    (draft.key === location.key ||
+      (draft.pathname === location.pathname && draft.asked === shown));
+  const text = matchesDraft ? draft.text : shown;
   const pause = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   function search(value: string) {
     globalThis.clearTimeout(pause.current);
     const { pathname, search: current } = globalThis.location;
-    setAsked(readSearch(new URLSearchParams({ q: value })));
+    const nextAsked = readSearch(new URLSearchParams({ q: value }));
+    setDraft((previous) => ({
+      text: previous?.text ?? value,
+      key: location.key,
+      pathname: location.pathname,
+      asked: nextAsked,
+    }));
     void navigate(searchAddress(value), {
       // A search that refines the one on screen rewrites its history entry;
       // the first one adds an entry, so Back returns to what was there.
@@ -113,7 +117,19 @@ function SearchField() {
         placeholder="Search films and series"
         value={text}
         onChange={(event) => {
-          setText(event.target.value);
+          const next = event.target.value;
+          setDraft((previous) => ({
+            text: next,
+            key: location.key,
+            pathname: location.pathname,
+            asked:
+              previous !== null &&
+              (previous.key === location.key ||
+                (previous.pathname === location.pathname &&
+                  previous.asked === shown))
+                ? previous.asked
+                : shown,
+          }));
           // Text an input method is still composing is not a search yet, and
           // neither any longer is what was typed just before it: sending
           // that now would search for half of what the reader is writing.
@@ -122,7 +138,7 @@ function SearchField() {
             dropPendingSearch();
             return;
           }
-          searchSoon(event.target.value);
+          searchSoon(next);
         }}
         onCompositionStart={dropPendingSearch}
         onCompositionEnd={(event) => {

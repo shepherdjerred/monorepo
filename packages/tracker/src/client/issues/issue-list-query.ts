@@ -1,4 +1,10 @@
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   keepPreviousData,
   skipToken,
@@ -221,6 +227,34 @@ function buildUrlListInput(
   });
 }
 
+type RememberedList = {
+  readonly input: IssueListInput;
+  readonly whole: boolean;
+};
+
+function createRememberedListStore() {
+  let value: RememberedList | undefined;
+  let key: string | undefined;
+  const listeners = new Set<() => void>();
+  return {
+    getSnapshot: () => value,
+    subscribe: (
+      listener: () => void,
+      nextKey: string | undefined,
+      next: RememberedList | undefined,
+    ) => {
+      listeners.add(listener);
+      if (nextKey !== undefined && next !== undefined && key !== nextKey) {
+        key = nextKey;
+        value = next;
+      }
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
 /**
  * The issues behind the list, board and project views. An issue page keeps
  * the list it was reached from, so previous/next follow that list.
@@ -228,22 +262,28 @@ function buildUrlListInput(
 export function useIssueList(route: RouteInfo, teamKey: string | undefined) {
   const search = useListSearch();
   const actor = useCurrentActor();
-  const [remembered, setRemembered] = useState<{
-    input: IssueListInput;
-    whole: boolean;
-  }>();
+  const [store] = useState(createRememberedListStore);
   const fromUrl =
     teamKey !== undefined && route.isList
       ? buildUrlListInput(route, teamKey, search, actor.key)
       : undefined;
   const fromUrlWhole = route.view === "board" || fromUrl?.sort === "board";
-  if (
-    fromUrl !== undefined &&
-    (remembered?.whole !== fromUrlWhole ||
-      JSON.stringify(fromUrl) !== JSON.stringify(remembered.input))
-  ) {
-    setRemembered({ input: fromUrl, whole: fromUrlWhole });
-  }
+  const fromUrlKey =
+    fromUrl === undefined
+      ? undefined
+      : `${String(fromUrlWhole)}:${JSON.stringify(fromUrl)}`;
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      store.subscribe(
+        listener,
+        fromUrlKey,
+        fromUrl === undefined
+          ? undefined
+          : { input: fromUrl, whole: fromUrlWhole },
+      ),
+    [store, fromUrl, fromUrlKey, fromUrlWhole],
+  );
+  const remembered = useSyncExternalStore(subscribe, store.getSnapshot);
   const fallback =
     teamKey !== undefined && route.view === "issue"
       ? (remembered ?? {

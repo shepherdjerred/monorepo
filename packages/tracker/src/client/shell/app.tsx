@@ -19,7 +19,7 @@ import {
 import { queryClient, useTRPC, type BootstrapData } from "#client/data/api.ts";
 import { invalidateForActorChange } from "#client/data/cache.ts";
 import { ErrorNotice } from "#client/ui/ui.tsx";
-import { NewIssue, type IssuePrefill } from "#client/issues/issue-form.tsx";
+import { NewIssue } from "#client/issues/issue-form.tsx";
 import { ControlsLayer } from "#client/controls/bulk-bar.tsx";
 import { SearchPickerHost } from "#client/controls/search-picker.tsx";
 import { selectionScope } from "#client/controls/selection.ts";
@@ -57,7 +57,6 @@ import {
   DetailSkeleton,
   SettingsSkeleton,
 } from "#client/ui/skeleton.tsx";
-import { feedback } from "#client/feedback/index.ts";
 import { ShellProvider, type ShellContext } from "./shell-context.ts";
 import {
   useGo,
@@ -65,9 +64,10 @@ import {
   usePageLocation,
 } from "#client/routes/navigation.tsx";
 import { DuePickerHost } from "#client/due/due-picker.tsx";
-import { useCreateRequests } from "#client/hierarchy/hierarchy-actions.ts";
+import { clearCreateRequest } from "#client/hierarchy/hierarchy-actions.ts";
 import { ParentDialog } from "#client/hierarchy/parent-field.tsx";
 import { useVisibleViews } from "#client/saved-views/view-params.ts";
+import { openNewIssue, useOverlay, useShownPeek } from "./shell-overlay.ts";
 
 subscribeActor(() => {
   invalidateForActorChange(queryClient);
@@ -228,41 +228,6 @@ function WorkspaceSkeleton({ route }: { route: RouteInfo }) {
   }
 }
 
-/**
- * The peek shown while its dialog is open and while it animates closed, so
- * it leaves with its content rather than as an empty frame.
- */
-function useShownPeek(identifier: string | undefined) {
-  const [shown, setShown] = useState(identifier);
-  if (identifier !== undefined && identifier !== shown) {
-    setShown(identifier);
-  }
-  return identifier ?? shown;
-}
-
-/**
- * The shell's one open overlay. The shell's search buttons open the palette
- * through its store, and the palette closes itself through it; the overlay
- * follows both ways.
- */
-function useOverlay() {
-  const [overlay, setOverlayState] = useState<Overlay>();
-  const setOverlay = (next: Overlay | undefined) => {
-    if (next === "palette" && overlay !== "palette") {
-      feedback("palette");
-    }
-    paletteStore.setOpen(next === "palette");
-    setOverlayState(next);
-  };
-  const paletteOpen = paletteStore.useOpen();
-  if (paletteOpen && overlay !== "palette") {
-    setOverlay("palette");
-  } else if (!paletteOpen && overlay === "palette") {
-    setOverlayState(undefined);
-  }
-  return [overlay, setOverlay] as const;
-}
-
 /** The issue peeked from a list, over it. */
 function PeekDialog({
   peek,
@@ -301,6 +266,10 @@ function PeekDialog({
   );
 }
 
+const newIssue = () => {
+  openNewIssue();
+};
+
 /** The persistent layout: navigation, overlays and shortcuts outlive every route. */
 export function Shell() {
   const trpc = useTRPC();
@@ -321,14 +290,9 @@ export function Shell() {
   );
   const recordTitle = pageIssue.data?.title ?? threadTitle;
   useLiveUpdates(data?.liveUpdatesEnabled === true);
-  const [overlay, setOverlay] = useOverlay();
+  const [overlay, setOverlay, draft] = useOverlay();
   const shownPeek = useShownPeek(peek.identifier);
   const [current, setCurrent] = useState<string>();
-  // Each New issue opens fresh, with the fields the caller filled in.
-  const [draft, setDraft] = useState<{ id: number; prefill: IssuePrefill }>({
-    id: 0,
-    prefill: {},
-  });
   const actor = useCurrentActor();
   const scope = route.isList ? selectionScope(pathname, search) : "";
   const prefill = viewPrefill(search, {
@@ -336,11 +300,6 @@ export function Shell() {
     projectSlug: route.projectSlug,
     me: actor.key,
   });
-  const create = (next: IssuePrefill = {}) => {
-    setDraft((known) => ({ id: known.id + 1, prefill: next }));
-    setOverlay("create");
-  };
-  useCreateRequests(create);
   const views = useVisibleViews(data, teamKey);
   const shellState: ShellState = {
     route,
@@ -351,7 +310,7 @@ export function Shell() {
     overlay,
     setOverlay,
     selectionScope: scope,
-    create,
+    create: openNewIssue,
     prefill,
     views,
     teamKey,
@@ -365,9 +324,6 @@ export function Shell() {
   const closeOverlay = () => {
     setOverlay(undefined);
   };
-  const newIssue = () => {
-    create();
-  };
   const context: ShellContext | undefined =
     data === undefined || teamKey === undefined
       ? undefined
@@ -379,7 +335,7 @@ export function Shell() {
           current,
           setCurrent,
           openPeek: peek.open,
-          create,
+          create: openNewIssue,
           selectionScope: scope,
         };
   return (
@@ -440,7 +396,7 @@ export function Shell() {
               if (view) {
                 // The new issue's page takes over the screen at once; the
                 // dialog it came from does not linger over it.
-                setDraft((known) => ({ id: known.id + 1, prefill: {} }));
+                clearCreateRequest();
                 navigate(`/issues/${value}`);
               }
             }}
@@ -474,7 +430,7 @@ export function Shell() {
                 to.startsWith("/issues/") || to.startsWith("/forum"),
             });
           }}
-          create={create}
+          create={openNewIssue}
         />
       )}
       <ShortcutSheet

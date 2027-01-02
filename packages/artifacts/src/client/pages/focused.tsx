@@ -71,6 +71,89 @@ function versionParam(
     ? undefined
     : String(number);
 }
+type FocusedPageLocalState = {
+  readonly artifactId: string;
+  readonly active: boolean;
+  readonly placement: Placement | null;
+  readonly diffMode: boolean;
+  readonly diffBaseNumber: number | undefined;
+};
+
+function defaultFocusedPageState(
+  artifactId: string,
+  active: boolean,
+): FocusedPageLocalState {
+  return {
+    artifactId,
+    active,
+    placement: null,
+    diffMode: false,
+    diffBaseNumber: undefined,
+  };
+}
+
+function useFocusedPageState(artifactId: string, commentMode: boolean) {
+  const [pageState, setPageState] = useState<FocusedPageLocalState>(() =>
+    defaultFocusedPageState(artifactId, true),
+  );
+  const current =
+    pageState.artifactId === artifactId
+      ? pageState
+      : defaultFocusedPageState(artifactId, !commentMode);
+
+  const update = useCallback(
+    (updater: (state: FocusedPageLocalState) => FocusedPageLocalState) => {
+      setPageState((previous) =>
+        updater(
+          previous.artifactId === artifactId
+            ? previous
+            : defaultFocusedPageState(artifactId, !commentMode),
+        ),
+      );
+    },
+    [artifactId, commentMode],
+  );
+
+  const setActive = useCallback(
+    (next: boolean | ((previous: boolean) => boolean)) => {
+      update((state) => ({
+        ...state,
+        active: typeof next === "function" ? next(state.active) : next,
+      }));
+    },
+    [update],
+  );
+  const setPlacement = useCallback(
+    (next: Placement | null) => {
+      update((state) => ({ ...state, placement: next }));
+    },
+    [update],
+  );
+  const setDiffMode = useCallback(
+    (next: boolean | ((previous: boolean) => boolean)) => {
+      update((state) => ({
+        ...state,
+        diffMode: typeof next === "function" ? next(state.diffMode) : next,
+      }));
+    },
+    [update],
+  );
+  const setDiffBaseNumber = useCallback(
+    (next: number | undefined) => {
+      update((state) => ({ ...state, diffBaseNumber: next }));
+    },
+    [update],
+  );
+
+  return {
+    ...current,
+    setActive,
+    setPlacement,
+    setDiffMode,
+    setDiffBaseNumber,
+  };
+}
+
 export function FocusedPage(): React.JSX.Element {
   const artifactId = artifactIdOf(useParams({ strict: false }));
   const navigate = useNavigate();
@@ -82,12 +165,19 @@ export function FocusedPage(): React.JSX.Element {
 
   const [filter, setFilter] = useThreadFilter();
   const [commentMode, setCommentMode] = useState(false);
-  const [active, setActive] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [placement, setPlacement] = useState<Placement | null>(null);
   const [presetChoice, setPreset] = useState<PresetId | null>(null);
-  const [diffMode, setDiffMode] = useState(false);
-  const [diffBaseNumber, setDiffBaseNumber] = useState<number | undefined>();
+  const {
+    active,
+    placement,
+    diffMode,
+    diffBaseNumber,
+    setActive,
+    setPlacement,
+    setDiffMode,
+    setDiffBaseNumber,
+  } = useFocusedPageState(artifactId, commentMode);
+
   const adapterRef = useRef<AnchorAdapter | null>(null);
   const [pane, setPane] = useState<HTMLElement | null>(null);
   const create = useCreateThread();
@@ -96,15 +186,6 @@ export function FocusedPage(): React.JSX.Element {
   const wide = !globalThis.matchMedia(NARROW_QUERY).matches;
   usePanelInset(wide && !panel.collapsed ? panel.width : 0);
   const { expand } = panel;
-
-  const [prevArtifactId, setPrevArtifactId] = useState(artifactId);
-  if (artifactId !== prevArtifactId) {
-    setPrevArtifactId(artifactId);
-    setPlacement(null);
-    setDiffMode(false);
-    setDiffBaseNumber(undefined);
-    setActive(!commentMode);
-  }
 
   const numbered = useMemo(
     () => new Map(all.map((thread, position) => [thread.id, position + 1])),
@@ -139,7 +220,7 @@ export function FocusedPage(): React.JSX.Element {
       );
       setPlacement(null);
     },
-    [artifact.data, updateSearch],
+    [artifact.data, setPlacement, updateSearch],
   );
 
   const selectSibling = useCallback(
@@ -150,7 +231,7 @@ export function FocusedPage(): React.JSX.Element {
       setDiffBaseNumber(undefined);
       void navigate({ href: `/a/${targetId}` });
     },
-    [artifactId, navigate],
+    [artifactId, navigate, setDiffBaseNumber, setDiffMode, setPlacement],
   );
 
   const kind = artifact.data?.kind;
@@ -219,7 +300,7 @@ export function FocusedPage(): React.JSX.Element {
         },
       );
     },
-    [create, placement, setFilter],
+    [create, placement, setFilter, setPlacement],
   );
 
   // Keep one <main> mounted across loading, error, and ready states so route focus persists.

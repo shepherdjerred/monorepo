@@ -260,26 +260,25 @@ function useThreadCollapsed(
   selected: boolean,
   collapseSignal: CollapseSignal | undefined,
 ): readonly [boolean, () => void] {
-  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
-  const [prevSelected, setPrevSelected] = useState(selected);
-  const [prevCollapseSeq, setPrevCollapseSeq] = useState(
-    collapseSignal?.seq ?? 0,
-  );
-
-  if (selected !== prevSelected) {
-    setPrevSelected(selected);
-    if (selected) setCollapsed(false);
-  }
-
-  if (collapseSignal !== undefined && collapseSignal.seq !== prevCollapseSeq) {
-    setPrevCollapseSeq(collapseSignal.seq);
-    setCollapsed(collapseSignal.collapsed);
-  }
-
+  const seq = collapseSignal?.seq ?? 0;
+  const [initialSeq] = useState(seq);
+  const [override, setOverride] = useState<{
+    readonly collapsed: boolean;
+    readonly seq: number;
+    readonly whileSelected: boolean;
+  } | null>(null);
+  const collapsed =
+    override?.seq === seq
+      ? selected && !override.whileSelected
+        ? false
+        : override.collapsed
+      : collapseSignal !== undefined && seq !== initialSeq
+        ? collapseSignal.collapsed
+        : !selected && initiallyCollapsed;
   return [
     collapsed,
     () => {
-      setCollapsed((value) => !value);
+      setOverride({ collapsed: !collapsed, seq, whileSelected: selected });
     },
   ];
 }
