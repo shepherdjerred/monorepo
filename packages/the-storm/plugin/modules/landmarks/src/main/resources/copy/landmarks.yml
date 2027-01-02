@@ -1,0 +1,55 @@
+# Human-visible copy for the landmarks module. Lists pair an id from the settings with its text.
+step:
+  names:
+    - "climb = Climb the Spire"
+    - "waves = Clear the Root"
+    - "tempest = The Tempest"
+  hints:
+    - "climb = Lightning strikes the glowing rings. Stand under a lightning rod to be safe."
+    - "waves = Something is coming out of the burrows."
+    - "tempest = The storm is waiting at the top."
+
+climb:
+  rod: "Sheltered: the rod takes the lightning"
+  top: "The storm has drawn back to the summit. Everyone can climb safely now."
+
+wave:
+  bar: "Wave {wave} of {waves}: {left} left"
+  next: "Wave {wave} of {waves} is coming"
+  names:
+    - "runners = Rootlings"
+    - "snarers = Snarers"
+    - "guards = Bark Guards"
+    - "tenders = Sap Tenders"
+    - "mother = The Brood Mother"
+  hints:
+    - "runners = Small and fast. Keep your back to a wall."
+    - "snarers = Their arrows root you in place. Block them or keep moving."
+    - "guards = Count your hits: each one breaks a plate of bark. Axes break two."
+    - "tenders = They heal everything near them. Kill them first."
+    - "mother = She calls her young. Finish her before they fill the room."
+  pool: "A sap pool heals them. Stand in it to close it."
+  closing: "Closing the pool: {percent}%"
+  closed: "Pool closed"
+
+mob:
+  names:
+    - "runner = Rootling"
+    - "snarer = Snarer"
+    - "guard = Bark Guard"
+    - "tender = Sap Tender"
+    - "mother = Brood Mother"
+  plates: "{name} {plates}"
+
+storm:
+  name: "The Tempest"
+  spark: "Live Spark"
+  waiting: "Step into the globe to begin"
+  gathers: "The storm gathers"
+  shielded: "The Tempest (shielded)"
+  open: "The Tempest (shield broken)"
+  shield_hint: "Its shield takes most of your damage. Lead a spark into it."
+  floor_hint: "The glowing floor is about to be struck. Move!"
+  gale_hint: "Gale! Get behind a conductor. The edge is charged."
+  spark_hint: "Sparks! They blow up beside you. Make it happen next to the Tempest."
+  broken: "Its shield is broken. Hit it now!"
