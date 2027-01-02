@@ -28,6 +28,25 @@ Layer boundaries are enforced by `architecture.config.ts` and verified by
 - `server/`: Service orchestration, tRPC router, Hono SSE stream (`/events/stream`), Tailscale viewer attribution, and fixture seeding.
 - `client/`: Browser UI and search param parsers (imports `#shared/contract.ts` only).
 
+## Triage
+
+Hub Reports holds the daily Trivy inventory. Security lists audit findings and
+assessed risks. The reserved fingerprint prefixes `trivy:fs:` and `trivy:img:`
+identify historical scanner records. Normal queries, search and coverage counts
+exclude them. Exact SEC references still resolve. The scanner reads the archive
+with `listFindings({ includeArchived: true })` to preserve earlier suppressions.
+
+The operator records priorities, time-limited deferrals or risk acceptances,
+dismissals and reassessment requests through `decideFinding`. Supply the
+finding reference, current `expectedUpdatedAt`, action and rationale. Only
+defer and accept require a future `until` timestamp. The server verifies the
+Hub operator and rejects stale writes. Decision history remains attached to
+the finding. Deferred and accepted items stay unresolved and return for review
+on expiration or changed assessment evidence.
+
+Copy a remediation brief to direct an agent yourself. Decisions never start
+remediation or authorize a merge.
+
 ## Retention
 
 Old completed scans and old resolved/dismissed unlinked findings can be pruned
@@ -61,7 +80,8 @@ via either the `runRetention` tRPC mutation or the REST endpoint
 
 - **Never deleted:** projects, submodules, security points, point connections,
   learnings, and actors.
-- **Findings protected:** `open`, `in_progress`, and `accepted_risk` findings,
+- **Findings protected:** archived scanner records, findings with decision history,
+  `open`, `in_progress`, and `accepted_risk` findings,
   any finding linked to a Tracker issue (`trackerIssueKey` set), and any
   finding with `updatedAt >= cutoff`. Only unlinked `fixed` and
   `false_positive` findings older than `retentionDays` are eligible.

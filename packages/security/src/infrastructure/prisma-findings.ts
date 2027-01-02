@@ -9,10 +9,10 @@ import {
 } from "#infrastructure/prisma-mapping.ts";
 import {
   NotFoundError,
+  ConflictError,
   type CreateScanData,
   type FindingRecord,
   type LearningRecord,
-  type ListFindingsFilter,
   type ListLearningsFilter,
   type ScanRecord,
   type UpdateFindingData,
@@ -30,34 +30,7 @@ type Tx = Prisma.TransactionClient;
 
 const TRANSACTION_OPTIONS = { timeout: 15_000, maxWait: 15_000 } as const;
 
-function findingsWhere(filter: ListFindingsFilter): Prisma.FindingWhereInput {
-  const search = filter.search?.trim();
-  return {
-    ...(filter.projectId === undefined ? {} : { projectId: filter.projectId }),
-    ...(filter.submoduleId === undefined
-      ? {}
-      : { submoduleId: filter.submoduleId }),
-    ...(filter.statuses === undefined
-      ? {}
-      : { status: { in: [...filter.statuses] } }),
-    ...(filter.severities === undefined
-      ? {}
-      : { severity: { in: [...filter.severities] } }),
-    ...(filter.category === undefined
-      ? {}
-      : { category: { equals: filter.category, mode: "insensitive" } }),
-    ...(search === undefined || search === ""
-      ? {}
-      : {
-          OR: [
-            { title: { contains: search, mode: "insensitive" } },
-            { category: { contains: search, mode: "insensitive" } },
-            { description: { contains: search, mode: "insensitive" } },
-            { cwe: { contains: search, mode: "insensitive" } },
-          ],
-        }),
-  };
-}
+import { findingsWhere } from "./prisma-finding-filter.ts";
 
 async function replaceFindingPoints(
   tx: Tx,
@@ -125,7 +98,7 @@ async function upsertFindingIn(
               fingerprint: data.fingerprint,
             },
           },
-          select: { id: true },
+          select: { id: true, status: true, evidenceKey: true },
         })
       : null;
 
@@ -142,6 +115,15 @@ async function upsertFindingIn(
       where: { id: findingId },
       data: {
         ...findingUpdatePatch(data),
+        ...(data.evidenceKey === undefined
+          ? {}
+          : { evidenceKey: data.evidenceKey }),
+        ...(data.evidenceKey !== undefined &&
+        data.evidenceKey !== existing.evidenceKey &&
+        existing.status === "false_positive"
+          ? { status: "open" }
+          : {}),
+        reassessmentRequested: false,
         ...(data.scanId === undefined ? {} : { scanId: data.scanId }),
       },
     });
@@ -257,10 +239,25 @@ export function createPrismaFindingsAndRecords(
         });
         if (existing === null)
           throw new NotFoundError(`Finding ${id} not found`);
-        await tx.finding.update({
-          where: { id },
-          data: findingUpdatePatch(data),
+        const updated = await tx.finding.updateMany({
+          where: {
+            id,
+            ...(data.expectedUpdatedAt === undefined
+              ? {}
+              : { updatedAt: data.expectedUpdatedAt }),
+          },
+          data: {
+            ...findingUpdatePatch(data),
+            ...(data.decisions === undefined
+              ? {}
+              : { decisions: data.decisions }),
+            ...(data.reassessmentRequested === undefined
+              ? {}
+              : { reassessmentRequested: data.reassessmentRequested }),
+          },
         });
+        if (updated.count !== 1)
+          throw new ConflictError("Finding changed. Refresh before deciding.");
         if (data.pointIds !== undefined) {
           await replaceFindingPoints(tx, id, data.pointIds);
         }

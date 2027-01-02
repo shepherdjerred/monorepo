@@ -1,7 +1,9 @@
+import { isScannerArchive } from "#shared/contract.ts";
 import { pruneInMemoryRetention } from "#infrastructure/in-memory-retention.ts";
 import type { InMemorySecurityStore } from "#infrastructure/in-memory-state.ts";
 import {
   NotFoundError,
+  ConflictError,
   type FindingRecord,
   type LearningRecord,
   type ListFindingsFilter,
@@ -17,12 +19,27 @@ import {
   type FindingsAndRecordsMethods,
 } from "#infrastructure/repository-helpers.ts";
 
+function matchesInventory(
+  finding: FindingRecord,
+  filter: ListFindingsFilter,
+): boolean {
+  if (filter.includeArchived !== true && isScannerArchive(finding.fingerprint))
+    return false;
+  if (filter.projectId !== undefined && finding.projectId !== filter.projectId)
+    return false;
+  if (
+    filter.reassessmentRequested !== undefined &&
+    (finding.reassessmentRequested ?? false) !== filter.reassessmentRequested
+  )
+    return false;
+  return true;
+}
+
 function matchesFindingFilter(
   finding: FindingRecord,
   filter: ListFindingsFilter,
 ): boolean {
-  if (filter.projectId !== undefined && finding.projectId !== filter.projectId)
-    return false;
+  if (!matchesInventory(finding, filter)) return false;
   if (
     filter.submoduleId !== undefined &&
     finding.submoduleId !== filter.submoduleId
@@ -56,6 +73,15 @@ function matchesFindingFilter(
     if (!haystack.includes(search)) return false;
   }
   return true;
+}
+
+function decisionFields(data: UpdateFindingData) {
+  return {
+    ...(data.decisions === undefined ? {} : { decisions: data.decisions }),
+    ...(data.reassessmentRequested === undefined
+      ? {}
+      : { reassessmentRequested: data.reassessmentRequested }),
+  };
 }
 
 function applyFindingPatch(
@@ -170,6 +196,15 @@ export function createInMemoryFindingsAndRecords(
       if (existing !== null) {
         const updated: FindingRecord = {
           ...applyFindingPatch(existing, data),
+          ...(data.evidenceKey === undefined
+            ? {}
+            : { evidenceKey: data.evidenceKey }),
+          ...(data.evidenceKey !== undefined &&
+          data.evidenceKey !== existing.evidenceKey &&
+          existing.status === "false_positive"
+            ? { status: "open" }
+            : {}),
+          reassessmentRequested: false,
           scanId: data.scanId === undefined ? existing.scanId : data.scanId,
         };
         store.findings.set(updated.id, updated);
@@ -190,7 +225,17 @@ export function createInMemoryFindingsAndRecords(
       const existing = store.findings.get(id);
       if (existing === undefined)
         return Promise.reject(new NotFoundError(`Finding ${id} not found`));
-      const updated = applyFindingPatch(existing, data);
+      if (
+        data.expectedUpdatedAt !== undefined &&
+        existing.updatedAt.getTime() !== data.expectedUpdatedAt.getTime()
+      )
+        return Promise.reject(
+          new ConflictError("Finding changed. Refresh before deciding."),
+        );
+      const updated = {
+        ...applyFindingPatch(existing, data),
+        ...decisionFields(data),
+      };
       store.findings.set(id, updated);
       return Promise.resolve(updated);
     },

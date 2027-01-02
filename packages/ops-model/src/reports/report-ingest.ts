@@ -10,7 +10,11 @@ export const ReportDeliveryStatusSchema = z.enum([
 ]);
 export type ReportDeliveryStatus = z.infer<typeof ReportDeliveryStatusSchema>;
 
-export const ReportSkipReasonSchema = z.enum(["unchanged", "superseded"]);
+export const ReportSkipReasonSchema = z.enum([
+  "unchanged",
+  "superseded",
+  "archived",
+]);
 export type ReportSkipReason = z.infer<typeof ReportSkipReasonSchema>;
 
 export const ReportRunIngestItemSchema = z.object({

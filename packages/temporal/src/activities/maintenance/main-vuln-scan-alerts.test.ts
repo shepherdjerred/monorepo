@@ -1,10 +1,19 @@
+import {
+  buildHubReportIngestItem,
+  HUB_REPORT_INGEST_BATCH_BYTES,
+} from "#activities/reports/report-hub-ingest.ts";
+import { buildMainVulnScanReport } from "#shared/reports/main-vuln-scan-report.ts";
+import { inventoryRows } from "./vuln/archive.ts";
 import { describe, expect, test, vi } from "vitest";
 import {
   HubSecurityTrpcError,
   type HubSecurityClient,
   type HubSecurityFindingSummary,
 } from "#lib/security/client.ts";
-import { syncMainVulnFindingsToHubSecurity } from "./main-vuln-scan-alerts.ts";
+import {
+  needsSecurityReview,
+  syncMainVulnFindingsToHubSecurity,
+} from "./main-vuln-scan-alerts.ts";
 import {
   createInMemoryVulnSpillStore,
   spillClusterImageVulnerabilities,
@@ -12,6 +21,34 @@ import {
 import type { MainVulnScanResult } from "#shared/reports/main-vuln-scan-report.ts";
 
 const REPO_SHA = "d9ea9584e0123456789abcdef0123456789abcde";
+
+test("review notifications respect current operator choices and evidence", () => {
+  const now = new Date("2027-01-01T00:00:00Z");
+  const item = { category: "assessed-decision", severity: "high" as const };
+  const later = {
+    ...item,
+    decisions: [
+      {
+        action: "defer" as const,
+        actor: "human:test",
+        rationale: "Waiting for upstream",
+        until: "2027-01-02T00:00:00Z",
+        at: now.toISOString(),
+      },
+    ],
+  };
+  expect(needsSecurityReview(item, now)).toBe(true);
+  expect(needsSecurityReview({ ...item, category: "assessed-risk" }, now)).toBe(
+    false,
+  );
+  expect(needsSecurityReview(later, now)).toBe(false);
+  expect(needsSecurityReview({ ...later, decisionStale: true }, now)).toBe(
+    true,
+  );
+  expect(needsSecurityReview(later, new Date("2027-01-02T00:00:00Z"))).toBe(
+    true,
+  );
+});
 
 function makeScanResult(
   vulnerabilities: MainVulnScanResult["vulnerabilities"],
@@ -29,6 +66,43 @@ function makeScanResult(
 }
 
 describe("syncMainVulnFindingsToHubSecurity", () => {
+  test("archives over ten thousand observations in one searchable report without rendering a giant email", () => {
+    const observations = Array.from({ length: 10_500 }, (_, index) => ({
+      vulnerabilityId: "CVE-2026-" + String(10_000 + (index % 3500)),
+      pkgName: "libexample",
+      installedVersion: "2.0.2",
+      fixedVersion: "2.0.4",
+      severity: "HIGH" as const,
+      target: "debian 12",
+      source: "image" as const,
+      imageRepo: "registry.example.com/service-" + String(index % 150),
+      imageDigest: "sha256:" + String(index).padStart(64, "0"),
+    }));
+    const result = makeScanResult(observations);
+    const report = buildMainVulnScanReport(result.observedAt, result);
+    const item = buildHubReportIngestItem({
+      addresses: {
+        sender: "Temporal Reports <reports@sjer.red>",
+        recipient: "test@example.com",
+      },
+      delivery: { deliveryStatus: "skipped", skipReason: "archived" },
+      report: {
+        ...report,
+        findings: inventoryRows(observations, new Set()),
+        schemaVersion: 1,
+        reportRunId: "test-scan",
+        completedAt: result.observedAt,
+        provenance: { workflowId: "test", runId: "run" },
+      },
+    });
+    expect(item.report.findings).toHaveLength(3500);
+    expect(item.report.findings.at(-1)?.detail).toContain(
+      observations.at(-1)?.imageDigest,
+    );
+    expect(Buffer.byteLength(JSON.stringify({ items: [item] }))).toBeLessThan(
+      HUB_REPORT_INGEST_BATCH_BYTES,
+    );
+  });
   test("falls back gracefully when OPS_DASHBOARD_URL is unconfigured", async () => {
     const result = await syncMainVulnFindingsToHubSecurity(
       {
@@ -55,10 +129,7 @@ describe("syncMainVulnFindingsToHubSecurity", () => {
     });
   });
 
-  test("logs scan, upserts findings without status, preserves suppressed statuses, and marks vanished trivy findings fixed", async () => {
-    const upsertedInputs: unknown[] = [];
-    const updatedInputs: unknown[] = [];
-
+  test("logs coverage and honors archived suppressions without any finding writes", async () => {
     const client: HubSecurityClient = {
       upsertProject: vi.fn(),
       logScan: vi.fn(async () => ({
@@ -70,95 +141,31 @@ describe("syncMainVulnFindingsToHubSecurity", () => {
         scope: "main fs + 1 cluster images",
         summary: "test excerpt",
       })),
-      upsertFinding: vi.fn(async (input) => {
-        upsertedInputs.push(input);
-        const status =
-          input.fingerprint === "trivy:fs:CVE-2026-2:accepted-pkg:bun.lock"
-            ? "accepted_risk"
-            : "open";
-        return {
-          id: `finding-${String(upsertedInputs.length)}`,
-          number: upsertedInputs.length,
-          identifier: `SEC-${String(upsertedInputs.length)}`,
-          projectSlug: "monorepo",
-          fingerprint: input.fingerprint ?? null,
-          title: input.title,
-          severity: input.severity,
-          category: input.category,
-          status,
-          commit: REPO_SHA,
-        } satisfies HubSecurityFindingSummary;
-      }),
-      listFindings: vi.fn(async (): Promise<HubSecurityFindingSummary[]> => [
-        // Still active -> should NOT be marked fixed
-        {
-          id: "existing-active",
-          number: 1,
-          identifier: "SEC-1",
-          projectSlug: "monorepo",
-          fingerprint: "trivy:fs:CVE-2026-1:left-pad:bun.lock",
-          title: "active",
-          severity: "critical",
-          category: "dependency-vulnerability",
-          status: "open",
-          commit: REPO_SHA,
-        },
-        // Vanished trivy finding -> SHOULD be marked fixed
-        {
-          id: "existing-vanished",
-          number: 2,
-          identifier: "SEC-2",
-          projectSlug: "monorepo",
-          fingerprint: "trivy:fs:CVE-2025-9999:old-pkg:bun.lock",
-          title: "vanished",
-          severity: "high",
-          category: "dependency-vulnerability",
-          status: "open",
-          commit: "oldsha",
-        },
-        // Non-trivy manual finding -> should NOT be touched
-        {
-          id: "existing-manual",
-          number: 3,
-          identifier: "SEC-3",
-          projectSlug: "monorepo",
-          fingerprint: "manual:auth-bypass",
-          title: "manual",
-          severity: "high",
-          category: "access-control",
-          status: "open",
-          commit: "oldsha",
-        },
-        // Image finding whose repo had a scan warning -> should NOT be marked fixed
-        {
-          id: "existing-warned-img",
-          number: 4,
-          identifier: "SEC-4",
-          projectSlug: "monorepo",
-          fingerprint:
-            "trivy:img:CVE-2026-8:openssl:ghcr.io/siderolabs/flaky-image",
-          title: "warned image",
-          severity: "critical",
-          category: "container-vulnerability",
-          status: "open",
-          commit: "oldsha",
-        },
-      ]),
-      updateFinding: vi.fn(
-        async (input): Promise<HubSecurityFindingSummary> => {
-          updatedInputs.push(input);
-          return {
-            id: input.ref,
-            number: 2,
-            identifier: "SEC-2",
+      upsertFinding: vi.fn(),
+      updateFinding: vi.fn(),
+      listFindings: vi.fn(
+        async (input): Promise<HubSecurityFindingSummary[]> => {
+          expect(input.includeArchived).toBe(true);
+          const row: HubSecurityFindingSummary = {
+            id: "archive",
+            number: 1,
+            identifier: "SEC-1",
             projectSlug: "monorepo",
-            fingerprint: "trivy:fs:CVE-2025-9999:old-pkg:bun.lock",
-            title: "vanished",
-            severity: "high",
+            fingerprint: "manual:example",
+            title: "fixture",
+            severity: "critical",
             category: "dependency-vulnerability",
-            status: "fixed",
+            status: "accepted_risk",
             commit: REPO_SHA,
           };
+          return input.offset === 0
+            ? Array.from({ length: 500 }, () => row)
+            : [
+                {
+                  ...row,
+                  fingerprint: "trivy:fs:CVE-2026-2:accepted-pkg:bun.lock",
+                },
+              ];
         },
       ),
     };
@@ -207,32 +214,16 @@ describe("syncMainVulnFindingsToHubSecurity", () => {
     );
 
     expect(summary).toEqual({
-      // 1 active CRITICAL from this run + 1 retained warned CRITICAL image finding.
-      activeCriticalCount: 2,
+      activeCriticalCount: 1,
       suppressedCriticalCount: 1,
       syncedCount: 3,
       suppressedFingerprints: ["trivy:fs:CVE-2026-2:accepted-pkg:bun.lock"],
       hubSynced: true,
     });
 
-    // Verify status is omitted on every upsert so accepted_risk/false_positive are preserved.
-    for (const call of upsertedInputs) {
-      expect(call).not.toHaveProperty("status");
-    }
-    expect(upsertedInputs[2]).toMatchObject({
-      fingerprint:
-        "trivy:img:CVE-2026-3:openssl:docker.io/shepherdjerred/temporal-worker",
-      category: "container-vulnerability",
-    });
-
-    // Only the vanished trivy finding (not manual, not active, not warned image) is marked fixed.
-    expect(updatedInputs).toEqual([
-      expect.objectContaining({
-        ref: "existing-vanished",
-        status: "fixed",
-        commit: REPO_SHA,
-      }),
-    ]);
+    expect(client.upsertFinding).not.toHaveBeenCalled();
+    expect(client.updateFinding).not.toHaveBeenCalled();
+    expect(client.listFindings).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -310,7 +301,6 @@ describe("syncMainVulnFindingsToHubSecurity project bootstrap", () => {
       store: spillStore,
     });
 
-    const upsertedFingerprints: string[] = [];
     const client: HubSecurityClient = {
       upsertProject: vi.fn(),
       logScan: vi.fn(async (input) => ({
@@ -322,23 +312,7 @@ describe("syncMainVulnFindingsToHubSecurity project bootstrap", () => {
         scope: input.scope ?? null,
         summary: input.summary ?? null,
       })),
-      upsertFinding: vi.fn(async (input) => {
-        if (input.fingerprint !== undefined) {
-          upsertedFingerprints.push(input.fingerprint);
-        }
-        return {
-          id: `f-${String(upsertedFingerprints.length)}`,
-          number: upsertedFingerprints.length,
-          identifier: `SEC-${String(upsertedFingerprints.length)}`,
-          projectSlug: "monorepo",
-          fingerprint: input.fingerprint ?? null,
-          title: input.title,
-          severity: input.severity,
-          category: input.category,
-          status: "open" as const,
-          commit: REPO_SHA,
-        };
-      }),
+      upsertFinding: vi.fn(),
       listFindings: vi.fn(async () => []),
       updateFinding: vi.fn(),
     };
@@ -374,10 +348,11 @@ describe("syncMainVulnFindingsToHubSecurity project bootstrap", () => {
       suppressedFingerprints: [],
       hubSynced: true,
     });
-    expect(upsertedFingerprints).toEqual([
-      "trivy:fs:CVE-2026-0001:left-pad:bun.lock",
-      "trivy:img:CVE-2026-8001:openssl:docker.io/shepherdjerred/temporal-worker",
-      "trivy:img:CVE-2026-8002:curl:ghcr.io/siderolabs/talos",
-    ]);
+    expect(client.upsertFinding).not.toHaveBeenCalled();
+    const rows = inventoryRows(spilledImageVulns, new Set());
+    expect(rows.map((row) => row.summary)).toContain(
+      "CVE-2026-8002 · curl@8.0.0",
+    );
+    expect(rows[1]?.detail).toContain("ghcr.io/siderolabs/talos");
   });
 });

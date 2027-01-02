@@ -6,6 +6,7 @@ import type { ActivityReportInput } from "#shared/reports/report.ts";
 import { buildScannerRemediationArtifacts } from "#shared/reports/scanner-remediation-report.ts";
 
 export type ClusterImageRef = {
+  workloads?: string[];
   /** Canonical digest-pinned image reference: `registry/repo@sha256:<64-hex>`. */
   imageRef: string;
   /** Normalized repository without digest (e.g. `docker.io/shepherdjerred/temporal-worker`). */
@@ -17,6 +18,7 @@ export type ClusterImageRef = {
 };
 
 export type MainVulnScanVulnerability = {
+  workloads?: string[];
   vulnerabilityId: string;
   pkgName: string;
   installedVersion: string;
@@ -261,7 +263,7 @@ function buildScanLimitations(
     ...(spillRef === undefined
       ? []
       : [
-          `Full cluster-image vulnerability list (${String(spillRef.groupedCount)} grouped advisories across ${String(spillRef.totalCount)} rows) archived at s3://${spillRef.bucket}/${spillRef.key} and synced to Hub Security; ${String(inlineImageGroupCount)} fixable image advisories included inline.`,
+          `Full cluster-image vulnerability list (${String(spillRef.groupedCount)} grouped advisories across ${String(spillRef.totalCount)} rows) archived at s3://${spillRef.bucket}/${spillRef.key} for the Reports worker; ${String(inlineImageGroupCount)} fixable image advisories included inline.`,
         ]),
     ...(result.warnings ?? []),
     ...(remediation?.outcome === "partial" && remediation.summary !== undefined

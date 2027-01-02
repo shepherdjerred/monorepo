@@ -1,6 +1,8 @@
 import type { GatewayWorkload } from "@shepherdjerred/llm-policy/workloads";
+import { gatewayWorkloadKey } from "@shepherdjerred/llm-runtime/credentials";
 
 export const OPENAI_WORKLOAD_CREDENTIALS = {
+  "security-assessment": "OPENAI_API_KEY_SECURITY_ASSESSMENT",
   "deps-summary": "OPENAI_API_KEY_DEPS_SUMMARY",
   "glitter-context": "OPENAI_API_KEY_GLITTER_CONTEXT",
   "homelab-audit": "OPENAI_API_KEY_HOMELAB_AUDIT",
@@ -18,6 +20,7 @@ export type OpenAiWorkload = keyof typeof OPENAI_WORKLOAD_CREDENTIALS;
 
 /** The llm-policy key that each job uses once it has moved off the shared one. */
 export const GATEWAY_WORKLOAD_OF = {
+  "security-assessment": "temporal-security-assessment",
   "deps-summary": "temporal-deps-summary",
   "glitter-context": "temporal-glitter-context",
   "homelab-audit": "temporal-homelab-audit",
@@ -52,7 +55,7 @@ export function openAiWorkloadKey(
 
 export function requireOpenAiWorkloadKey(
   workload: OpenAiWorkload,
-  env: CredentialEnvironment = Bun.env,
+  env?: CredentialEnvironment,
 ): string {
   const key = openAiWorkloadKey(workload, env);
   if (key === undefined)
@@ -60,4 +63,12 @@ export function requireOpenAiWorkloadKey(
       `${OPENAI_WORKLOAD_CREDENTIALS[workload]} is required for ${workload}`,
     );
   return key;
+}
+
+/** Only a dedicated gateway key enforces the workload's own budget. */
+export function hasDedicatedGatewayKey(
+  workload: OpenAiWorkload,
+  env: CredentialEnvironment = Bun.env,
+): boolean {
+  return gatewayWorkloadKey(GATEWAY_WORKLOAD_OF[workload], env) !== undefined;
 }

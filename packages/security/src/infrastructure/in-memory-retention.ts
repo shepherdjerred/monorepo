@@ -1,3 +1,4 @@
+import { isScannerArchive } from "#shared/contract.ts";
 import type { InMemorySecurityStore } from "#infrastructure/in-memory-state.ts";
 import type {
   FindingRecord,
@@ -9,6 +10,11 @@ import type {
 type CategoryResult = PruneRetentionResult["scans"];
 
 function isProtectedFinding(finding: FindingRecord): boolean {
+  if (
+    isScannerArchive(finding.fingerprint) ||
+    (finding.decisions?.length ?? 0) > 0
+  )
+    return true;
   if (
     finding.status === "open" ||
     finding.status === "in_progress" ||

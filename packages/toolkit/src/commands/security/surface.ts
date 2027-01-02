@@ -1,12 +1,12 @@
 import { z } from "zod";
 import {
   UpsertPointItemSchema,
-  type FindingSeverity,
   type SecurityPointSummary,
   type UpsertPointItem,
 } from "@shepherdjerred/security/contract";
 import { findStalePoints } from "#lib/security/stale.ts";
 import type { SecurityCommandContext } from "./context.ts";
+import { countOpenFindings } from "./finding-counts.ts";
 import {
   formatConnection,
   formatDeleted,
@@ -57,26 +57,11 @@ export async function summaryCommand(
     options.project ?? positionals[0],
     "--project <slug>",
   );
-  const [surface, openFindings, recentScans] = await Promise.all([
+  const [surface, openFindingsBySeverity, recentScans] = await Promise.all([
     context.api.attackSurfaceMap(projectSlug),
-    context.api.listFindings({
-      projectSlug,
-      statuses: ["open", "in_progress"],
-      limit: 500,
-    }),
+    countOpenFindings(context.api.listFindings, projectSlug),
     context.api.listScans({ projectSlug, limit: 5 }),
   ]);
-
-  const counts: Record<FindingSeverity, number> = {
-    critical: 0,
-    high: 0,
-    medium: 0,
-    low: 0,
-    info: 0,
-  };
-  for (const finding of openFindings) {
-    counts[finding.severity] += 1;
-  }
 
   const report: SecuritySummaryReport = {
     project: surface.project,
@@ -92,10 +77,7 @@ export async function summaryCommand(
       totalCount: sub.totalCount,
       openFindingCount: sub.openFindingCount,
     })),
-    openFindingsBySeverity: {
-      ...counts,
-      total: openFindings.length,
-    },
+    openFindingsBySeverity,
     recentScans,
     learningsCount: surface.project.learningCount,
   };

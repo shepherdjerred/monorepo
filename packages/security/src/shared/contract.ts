@@ -26,6 +26,46 @@ export function parseFindingNumber(value: string): number | null {
   const match = /^(?:sec-)?([1-9]\d*)$/iu.exec(value.trim());
   return match?.[1] === undefined ? null : Number(match[1]);
 }
+const DecisionActionSchema = z.enum([
+  "prioritize",
+  "defer",
+  "accept",
+  "dismiss",
+  "reassess",
+]);
+export const FindingDecisionSchema = z.object({
+  evidenceKey: z.string().optional(),
+  action: DecisionActionSchema,
+  rationale: z.string().trim().min(1).max(2000),
+  actor: z.string().min(1),
+  until: z.iso.datetime().nullable(),
+  at: z.iso.datetime(),
+});
+export type FindingDecision = z.infer<typeof FindingDecisionSchema>;
+export function isScannerArchive(fingerprint: string | null): boolean {
+  return (
+    fingerprint?.startsWith("trivy:img:") === true ||
+    fingerprint?.startsWith("trivy:fs:") === true
+  );
+}
+export const FindingRefSchema = z.string().min(1).max(64);
+export const DecideFindingInputSchema = FindingDecisionSchema.pick({
+  action: true,
+  rationale: true,
+})
+  .extend({
+    ref: FindingRefSchema,
+    until: z.iso.datetime().optional(),
+    expectedUpdatedAt: z.iso.datetime(),
+  })
+  .strict()
+  .refine(
+    (input) =>
+      (input.action === "defer" || input.action === "accept") ===
+      (input.until !== undefined),
+    "Only defer and accept require an expiration",
+  );
+export type DecideFindingInput = z.input<typeof DecideFindingInputSchema>;
 
 /**
  * Normalize a repository-relative file path to forward slashes without leading
@@ -272,6 +312,11 @@ export type PointConnectionSummary = z.infer<
 >;
 
 export const FindingSummarySchema = z.object({
+  evidenceKey: z.string().optional(),
+  decisionStale: z.boolean().optional(),
+  decisions: FindingDecisionSchema.array().optional(),
+  archived: z.boolean().optional(),
+  reassessmentRequested: z.boolean().optional(),
   id: z.string(),
   number: z.number().int().positive(),
   identifier: z.string().regex(FINDING_IDENTIFIER_PATTERN),
@@ -462,7 +507,6 @@ export type SecurityStreamFrame = z.infer<typeof SecurityStreamFrameSchema>;
 // ---------------------------------------------------------------------------
 
 const UuidSchema = z.uuid();
-export const FindingRefSchema = z.string().min(1).max(64);
 const CommitSchema = z.string().min(4).max(64);
 const JsonInputSchema = z.record(z.string(), z.json());
 
@@ -474,111 +518,96 @@ export type DeleteResult = z.infer<typeof DeleteResultSchema>;
 
 // Projects
 
-export const GetProjectInputSchema = z
-  .object({ slug: ProjectSlugSchema })
-  .strict();
+export const GetProjectInputSchema = z.strictObject({
+  slug: ProjectSlugSchema,
+});
 
-export const UpsertProjectInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    slug: ProjectSlugSchema,
-    name: z.string().min(1).max(200),
-    repoUrl: z.url().nullable().optional(),
-    defaultBranch: z.string().min(1).max(120).optional(),
-    description: z.string().max(10_000).optional(),
-  })
-  .strict();
+export const UpsertProjectInputSchema = z.strictObject({
+  actor: ActorInputSchema,
+  slug: ProjectSlugSchema,
+  name: z.string().min(1).max(200),
+  repoUrl: z.url().nullable().optional(),
+  defaultBranch: z.string().min(1).max(120).optional(),
+  description: z.string().max(10_000).optional(),
+});
 export type UpsertProjectInput = z.input<typeof UpsertProjectInputSchema>;
 
-export const DeleteProjectInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    slug: ProjectSlugSchema,
-  })
-  .strict();
+export const DeleteProjectInputSchema = z.strictObject({
+  actor: ActorInputSchema,
+  slug: ProjectSlugSchema,
+});
 
 // Submodules
 
-export const ListSubmodulesInputSchema = z
-  .object({ projectSlug: ProjectSlugSchema })
-  .strict();
+export const ListSubmodulesInputSchema = z.strictObject({
+  projectSlug: ProjectSlugSchema,
+});
 
-export const UpsertSubmoduleInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    projectSlug: ProjectSlugSchema,
-    slug: SubmoduleSlugSchema,
-    name: z.string().min(1).max(200),
-    description: z.string().max(10_000).optional(),
-    exposure: ExposureLevelSchema.optional(),
-    pathGlobs: z.array(z.string().min(1).max(300)).max(100).optional(),
-    sortOrder: z.number().int().min(-1000).max(100_000).optional(),
-  })
-  .strict();
+export const UpsertSubmoduleInputSchema = z.strictObject({
+  actor: ActorInputSchema,
+  projectSlug: ProjectSlugSchema,
+  slug: SubmoduleSlugSchema,
+  name: z.string().min(1).max(200),
+  description: z.string().max(10_000).optional(),
+  exposure: ExposureLevelSchema.optional(),
+  pathGlobs: z.array(z.string().min(1).max(300)).max(100).optional(),
+  sortOrder: z.number().int().min(-1000).max(100_000).optional(),
+});
 export type UpsertSubmoduleInput = z.input<typeof UpsertSubmoduleInputSchema>;
 
-export const DeleteSubmoduleInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    projectSlug: ProjectSlugSchema,
-    slug: SubmoduleSlugSchema,
-  })
-  .strict();
+export const DeleteSubmoduleInputSchema = z.strictObject({
+  actor: ActorInputSchema,
+  projectSlug: ProjectSlugSchema,
+  slug: SubmoduleSlugSchema,
+});
 
 // Security points & connections
 
-export const ListPointsInputSchema = z
-  .object({
-    projectSlug: ProjectSlugSchema,
-    submoduleSlug: SubmoduleSlugSchema.optional(),
-    lane: SecurityLaneSchema.optional(),
-    status: PointStatusSchema.optional(),
-    search: z.string().max(200).optional(),
-    limit: z.number().int().min(1).max(1000).default(500),
-  })
-  .strict();
+export const ListPointsInputSchema = z.strictObject({
+  projectSlug: ProjectSlugSchema,
+  submoduleSlug: SubmoduleSlugSchema.optional(),
+  lane: SecurityLaneSchema.optional(),
+  status: PointStatusSchema.optional(),
+  search: z.string().max(200).optional(),
+  limit: z.number().int().min(1).max(1000).default(500),
+});
 export type ListPointsInput = z.input<typeof ListPointsInputSchema>;
 
-export const GetPointInputSchema = z.object({ id: UuidSchema }).strict();
+export const GetPointInputSchema = z.strictObject({ id: UuidSchema });
 
-export const UpsertPointItemSchema = z
-  .object({
-    submoduleSlug: SubmoduleSlugSchema,
-    submoduleName: z.string().min(1).max(200).optional(),
-    key: z.string().min(1).max(300).optional(),
-    lane: SecurityLaneSchema,
-    title: z.string().min(1).max(300),
-    description: z.string().max(20_000).optional(),
-    filePath: z.string().min(1).max(500),
-    symbol: z.string().min(1).max(300).nullable().optional(),
-    lineStart: z.number().int().positive().nullable().optional(),
-    lineEnd: z.number().int().positive().nullable().optional(),
-    status: PointStatusSchema.optional(),
-    verifiedCommit: CommitSchema.nullable().optional(),
-    notes: z.string().max(20_000).optional(),
-    metadata: JsonInputSchema.nullable().optional(),
-  })
-  .strict();
+export const UpsertPointItemSchema = z.strictObject({
+  submoduleSlug: SubmoduleSlugSchema,
+  submoduleName: z.string().min(1).max(200).optional(),
+  key: z.string().min(1).max(300).optional(),
+  lane: SecurityLaneSchema,
+  title: z.string().min(1).max(300),
+  description: z.string().max(20_000).optional(),
+  filePath: z.string().min(1).max(500),
+  symbol: z.string().min(1).max(300).nullable().optional(),
+  lineStart: z.number().int().positive().nullable().optional(),
+  lineEnd: z.number().int().positive().nullable().optional(),
+  status: PointStatusSchema.optional(),
+  verifiedCommit: CommitSchema.nullable().optional(),
+  notes: z.string().max(20_000).optional(),
+  metadata: JsonInputSchema.nullable().optional(),
+});
 export type UpsertPointItem = z.input<typeof UpsertPointItemSchema>;
 
-export const UpsertPointsInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    projectSlug: ProjectSlugSchema,
-    points: z.array(UpsertPointItemSchema).min(1).max(500),
-  })
-  .strict();
+export const UpsertPointsInputSchema = z.strictObject({
+  actor: ActorInputSchema,
+  projectSlug: ProjectSlugSchema,
+  points: z.array(UpsertPointItemSchema).min(1).max(500),
+});
 export type UpsertPointsInput = z.input<typeof UpsertPointsInputSchema>;
 
 export const MarkPointsStaleInputSchema = z
-  .object({
+  .strictObject({
     actor: ActorInputSchema,
     projectSlug: ProjectSlugSchema,
     pointIds: z.array(UuidSchema).max(500).optional(),
     changedFiles: z.array(z.string().min(1).max(500)).max(2000).optional(),
     reason: z.string().max(2000).optional(),
   })
-  .strict()
   .refine(
     (value) =>
       (value.pointIds !== undefined && value.pointIds.length > 0) ||
@@ -593,36 +622,31 @@ export const MarkPointsStaleResultSchema = z.object({
 });
 export type MarkPointsStaleResult = z.infer<typeof MarkPointsStaleResultSchema>;
 
-export const DeletePointInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    id: UuidSchema,
-  })
-  .strict();
+const DeleteByIdSchema = z.strictObject({
+  actor: ActorInputSchema,
+  id: UuidSchema,
+});
 
-export const ConnectPointsInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    projectSlug: ProjectSlugSchema,
-    fromPointId: UuidSchema,
-    toPointId: UuidSchema,
-    relation: z.string().min(1).max(100).default("flows_to"),
-    note: z.string().max(5000).default(""),
-  })
-  .strict();
+export const DeletePointInputSchema = DeleteByIdSchema;
+
+export const ConnectPointsInputSchema = z.strictObject({
+  actor: ActorInputSchema,
+  projectSlug: ProjectSlugSchema,
+  fromPointId: UuidSchema,
+  toPointId: UuidSchema,
+  relation: z.string().min(1).max(100).default("flows_to"),
+  note: z.string().max(5000).default(""),
+});
 export type ConnectPointsInput = z.input<typeof ConnectPointsInputSchema>;
 
-export const DisconnectPointsInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    id: UuidSchema,
-  })
-  .strict();
+export const DisconnectPointsInputSchema = DeleteByIdSchema;
 
 // Findings
 
 export const ListFindingsInputSchema = z
-  .object({
+  .strictObject({
+    includeArchived: z.boolean().optional(),
+    reassessmentRequested: z.boolean().optional(),
     projectSlug: ProjectSlugSchema.optional(),
     submoduleSlug: SubmoduleSlugSchema.optional(),
     status: FindingStatusSchema.optional(),
@@ -635,7 +659,6 @@ export const ListFindingsInputSchema = z
     limit: z.number().int().min(1).max(500).default(200),
     offset: z.number().int().min(0).optional(),
   })
-  .strict()
   .refine(
     (value) =>
       value.submoduleSlug === undefined || value.projectSlug !== undefined,
@@ -643,9 +666,7 @@ export const ListFindingsInputSchema = z
   );
 export type ListFindingsInput = z.input<typeof ListFindingsInputSchema>;
 
-export const GetFindingInputSchema = z
-  .object({ ref: FindingRefSchema })
-  .strict();
+export const GetFindingInputSchema = z.strictObject({ ref: FindingRefSchema });
 
 const FindingMutationOptionalFields = {
   submoduleSlug: SubmoduleSlugSchema.nullable().optional(),
@@ -661,112 +682,89 @@ const FindingMutationOptionalFields = {
   pointIds: z.array(UuidSchema).max(200).optional(),
 };
 
-export const UpsertFindingInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    projectSlug: ProjectSlugSchema,
-    scanId: UuidSchema.nullable().optional(),
-    fingerprint: z.string().min(1).max(300).nullable().optional(),
-    title: z.string().min(1).max(300),
-    severity: FindingSeveritySchema,
-    category: z.string().min(1).max(120),
-    ...FindingMutationOptionalFields,
-  })
-  .strict();
+export const UpsertFindingInputSchema = z.strictObject({
+  evidenceKey: z.string().min(1).max(128).optional(),
+  actor: ActorInputSchema,
+  projectSlug: ProjectSlugSchema,
+  scanId: UuidSchema.nullable().optional(),
+  fingerprint: z.string().min(1).max(300).nullable().optional(),
+  title: z.string().min(1).max(300),
+  severity: FindingSeveritySchema,
+  category: z.string().min(1).max(120),
+  ...FindingMutationOptionalFields,
+});
 export type UpsertFindingInput = z.input<typeof UpsertFindingInputSchema>;
 
-export const UpdateFindingInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    ref: FindingRefSchema,
-    title: z.string().min(1).max(300).optional(),
-    severity: FindingSeveritySchema.optional(),
-    category: z.string().min(1).max(120).optional(),
-    ...FindingMutationOptionalFields,
-  })
-  .strict();
+export const UpdateFindingInputSchema = z.strictObject({
+  actor: ActorInputSchema,
+  ref: FindingRefSchema,
+  title: z.string().min(1).max(300).optional(),
+  severity: FindingSeveritySchema.optional(),
+  category: z.string().min(1).max(120).optional(),
+  ...FindingMutationOptionalFields,
+});
 export type UpdateFindingInput = z.input<typeof UpdateFindingInputSchema>;
 
-export const DeleteFindingInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    ref: FindingRefSchema,
-  })
-  .strict();
+export const DeleteFindingInputSchema = z.strictObject({
+  actor: ActorInputSchema,
+  ref: FindingRefSchema,
+});
 
 // Scans
 
-export const ListScansInputSchema = z
-  .object({
-    projectSlug: ProjectSlugSchema,
-    limit: z.number().int().min(1).max(200).default(50),
-    offset: z.number().int().min(0).optional(),
-  })
-  .strict();
+export const ListScansInputSchema = z.strictObject({
+  projectSlug: ProjectSlugSchema,
+  limit: z.number().int().min(1).max(200).default(50),
+  offset: z.number().int().min(0).optional(),
+});
 export type ListScansInput = z.input<typeof ListScansInputSchema>;
 
-export const GetScanInputSchema = z.object({ id: UuidSchema }).strict();
+export const GetScanInputSchema = z.strictObject({ id: UuidSchema });
 
-export const LogScanInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    projectSlug: ProjectSlugSchema,
-    kind: z.string().min(1).max(100).default("custom"),
-    title: z.string().min(1).max(300),
-    commit: CommitSchema.nullable().optional(),
-    prNumber: z.number().int().positive().nullable().optional(),
-    scope: z.string().max(5000).default(""),
-    summary: z.string().max(50_000).default(""),
-    stats: JsonInputSchema.nullable().optional(),
-    startedAt: z.iso.datetime({ offset: true }).optional(),
-    finishedAt: z.iso.datetime({ offset: true }).nullable().optional(),
-  })
-  .strict();
+export const LogScanInputSchema = z.strictObject({
+  actor: ActorInputSchema,
+  projectSlug: ProjectSlugSchema,
+  kind: z.string().min(1).max(100).default("custom"),
+  title: z.string().min(1).max(300),
+  commit: CommitSchema.nullable().optional(),
+  prNumber: z.number().int().positive().nullable().optional(),
+  scope: z.string().max(5000).default(""),
+  summary: z.string().max(50_000).default(""),
+  stats: JsonInputSchema.nullable().optional(),
+  startedAt: z.iso.datetime({ offset: true }).optional(),
+  finishedAt: z.iso.datetime({ offset: true }).nullable().optional(),
+});
 export type LogScanInput = z.input<typeof LogScanInputSchema>;
 
-export const DeleteScanInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    id: UuidSchema,
-  })
-  .strict();
+export const DeleteScanInputSchema = DeleteByIdSchema;
 
 // Learnings
 
-export const ListLearningsInputSchema = z
-  .object({
-    projectSlug: ProjectSlugSchema,
-    submoduleSlug: SubmoduleSlugSchema.optional(),
-    tag: z.string().min(1).max(100).optional(),
-    search: z.string().max(200).optional(),
-    limit: z.number().int().min(1).max(200).default(100),
-    offset: z.number().int().min(0).optional(),
-  })
-  .strict();
+export const ListLearningsInputSchema = z.strictObject({
+  projectSlug: ProjectSlugSchema,
+  submoduleSlug: SubmoduleSlugSchema.optional(),
+  tag: z.string().min(1).max(100).optional(),
+  search: z.string().max(200).optional(),
+  limit: z.number().int().min(1).max(200).default(100),
+  offset: z.number().int().min(0).optional(),
+});
 export type ListLearningsInput = z.input<typeof ListLearningsInputSchema>;
 
-export const UpsertLearningInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    id: UuidSchema.optional(),
-    projectSlug: ProjectSlugSchema,
-    submoduleSlug: SubmoduleSlugSchema.nullable().optional(),
-    title: z.string().min(1).max(300),
-    body: z.string().min(1).max(50_000),
-    tags: z.array(z.string().min(1).max(80)).max(50).optional(),
-  })
-  .strict();
+export const UpsertLearningInputSchema = z.strictObject({
+  actor: ActorInputSchema,
+  id: UuidSchema.optional(),
+  projectSlug: ProjectSlugSchema,
+  submoduleSlug: SubmoduleSlugSchema.nullable().optional(),
+  title: z.string().min(1).max(300),
+  body: z.string().min(1).max(50_000),
+  tags: z.array(z.string().min(1).max(80)).max(50).optional(),
+});
 export type UpsertLearningInput = z.input<typeof UpsertLearningInputSchema>;
 
-export const DeleteLearningInputSchema = z
-  .object({
-    actor: ActorInputSchema,
-    id: UuidSchema,
-  })
-  .strict();
+export const DeleteLearningInputSchema = DeleteByIdSchema;
 
 // Attack surface map
 
-export const AttackSurfaceMapInputSchema = z
-  .object({ projectSlug: ProjectSlugSchema })
-  .strict();
+export const AttackSurfaceMapInputSchema = z.strictObject({
+  projectSlug: ProjectSlugSchema,
+});

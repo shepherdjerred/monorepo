@@ -81,9 +81,11 @@ describe("listRunningClusterImagesFromApi", () => {
           metadata: { continue: "page-2" },
           items: [
             {
+              metadata: { namespace: "sample" },
               status: {
                 containerStatuses: [
                   {
+                    name: "worker",
                     image: "shepherdjerred/temporal-worker:sha-123",
                     imageID: `docker-pullable://docker.io/shepherdjerred/temporal-worker@${DIGEST_A}`,
                   },
@@ -103,9 +105,11 @@ describe("listRunningClusterImagesFromApi", () => {
         metadata: {},
         items: [
           {
+            metadata: { namespace: "other" },
             status: {
               containerStatuses: [
                 {
+                  name: "worker",
                   image: "shepherdjerred/temporal-worker:sha-123",
                   imageID: `docker-pullable://docker.io/shepherdjerred/temporal-worker@${DIGEST_A}`,
                 },
@@ -137,6 +141,7 @@ describe("listRunningClusterImagesFromApi", () => {
         repository: "docker.io/shepherdjerred/temporal-worker",
         digest: DIGEST_A,
         isFirstParty: true,
+        workloads: ["other/worker", "sample/worker"],
       },
     ]);
   });

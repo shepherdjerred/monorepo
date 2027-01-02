@@ -4,6 +4,13 @@
  */
 export const SECURITY_BASE_PATH = "/security";
 
+export function projectTriagePath(
+  projectSlug: string,
+  tab: "overview" | "decisions",
+): string {
+  return `${projectSurfacePath(projectSlug)}/${tab}`;
+}
+
 export function allFindingsPath(): string {
   return `${SECURITY_BASE_PATH}/findings`;
 }

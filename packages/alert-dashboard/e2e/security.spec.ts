@@ -85,6 +85,12 @@ test("navigates to /security via sidebar and renders KPIs and submodule tile mat
   ).toHaveCount(0);
 
   const main = page.getByRole("main");
+  await expect(main).toContainText("What to work on");
+  await expect(main).toContainText("Coverage");
+  await expect(
+    main.getByRole("link", { name: "Decisions", exact: true }),
+  ).toBeVisible();
+  await main.getByRole("link", { name: "Attack surface" }).click();
   await expect(main).toContainText("Scout API");
   await expect(main).toContainText("Hub (Alert Dashboard)");
   await expect(main).toContainText("Toolkit CLI");
@@ -305,6 +311,8 @@ const SECURITY_VIEWPORT_PATHS = [
   "/security",
   "/security/findings",
   "/security/monorepo",
+  "/security/monorepo/overview",
+  "/security/monorepo/decisions",
   "/security/monorepo/findings",
   "/security/monorepo/findings/SEC-1",
   "/security/monorepo/scans",

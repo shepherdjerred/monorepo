@@ -24,6 +24,14 @@ describe("buildMainVulnScanAlert", () => {
     );
   });
 
+  test("incomplete coverage cannot clear a critical alert", () => {
+    const alert = buildMainVulnScanAlert(
+      { criticalCount: 0, repoSha: REPO_SHA, coverageIncomplete: true },
+      NOW,
+    );
+    expect(alert.endsAt).not.toBe(alert.startsAt);
+    expect(alert.annotations["summary"]).toContain("Incomplete");
+  });
   test("a clean run resolves under the identical label set", () => {
     const firing = buildMainVulnScanAlert(
       { criticalCount: 1, repoSha: REPO_SHA },

@@ -149,29 +149,32 @@ model Scan {
 }
 
 model Finding {
-  id                 String   @id @default(uuid()) @db.Uuid
+  evidenceKey           String?  @map("evidence_key")
+  decisions             Json     @default("[]")
+  reassessmentRequested Boolean  @default(false) @map("reassessment_requested")
+  id                    String   @id @default(uuid()) @db.Uuid
   /// `SEC-<number>`; drawn from the `findings_number_seq` sequence.
-  number             Int      @unique @default(autoincrement())
-  projectId          String   @map("project_id") @db.Uuid
-  submoduleId        String?  @map("submodule_id") @db.Uuid
-  scanId             String?  @map("scan_id") @db.Uuid
-  fingerprint        String?
-  title              String
-  severity           String
-  category           String
-  cwe                String?
-  impact             String   @default("")
-  description        String   @default("")
-  reproduction       String   @default("")
-  reproductionStatus String   @default("none") @map("reproduction_status")
-  status             String   @default("open")
-  commit             String?
-  trackerIssueKey    String?  @map("tracker_issue_key")
-  notes              String   @default("")
-  createdByActorId   String?  @map("created_by_actor_id") @db.Uuid
-  updatedByActorId   String?  @map("updated_by_actor_id") @db.Uuid
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  number                Int      @unique @default(autoincrement())
+  projectId             String   @map("project_id") @db.Uuid
+  submoduleId           String?  @map("submodule_id") @db.Uuid
+  scanId                String?  @map("scan_id") @db.Uuid
+  fingerprint           String?
+  title                 String
+  severity              String
+  category              String
+  cwe                   String?
+  impact                String   @default("")
+  description           String   @default("")
+  reproduction          String   @default("")
+  reproductionStatus    String   @default("none") @map("reproduction_status")
+  status                String   @default("open")
+  commit                String?
+  trackerIssueKey       String?  @map("tracker_issue_key")
+  notes                 String   @default("")
+  createdByActorId      String?  @map("created_by_actor_id") @db.Uuid
+  updatedByActorId      String?  @map("updated_by_actor_id") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   project   Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   submodule Submodule?     @relation(fields: [submoduleId], references: [id], onDelete: SetNull)

@@ -98,6 +98,9 @@ export function buildNewFindingBase(
   data: UpsertFindingData,
 ): Omit<FindingRecord, "number" | "pointIds"> {
   return {
+    ...(data.evidenceKey === undefined
+      ? {}
+      : { evidenceKey: data.evidenceKey }),
     id: data.id,
     projectId: data.projectId,
     submoduleId: data.submoduleId ?? null,

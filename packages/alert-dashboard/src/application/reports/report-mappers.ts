@@ -10,6 +10,7 @@ import type {
   StoredReportRun,
 } from "#application/reports/report-ports";
 import {
+  renderReportEnvelopeEmail,
   countActionableFindings,
   countFailedChecks,
 } from "#domain/reports/report-email";
@@ -29,6 +30,16 @@ import {
   InstantTextSchema,
   instantTextToEpochNanoseconds,
 } from "#shared/time";
+
+/** Keep the scanner email preview small. Full evidence lives in the details. */
+export function reportRunPreview(row: StoredReportRun) {
+  return renderReportEnvelopeEmail(
+    row.skipReason === "archived"
+      ? { ...row.envelope, findings: [] }
+      : row.envelope,
+    row.eyebrow,
+  );
+}
 
 export function reportRunHref(id: string): string {
   return `/reports/runs/${encodeURIComponent(id)}`;

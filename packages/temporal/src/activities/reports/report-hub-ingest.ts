@@ -28,7 +28,7 @@ export type HubReportDeliveryInput =
     }
   | {
       deliveryStatus: "skipped";
-      skipReason: "unchanged" | "superseded";
+      skipReason: SkippedNotification["reason"];
     };
 
 export type HubIngestFetch = (
@@ -77,7 +77,12 @@ export function buildHubReportIngestItem(input: {
     eyebrow: reportEyebrow(report.reportType),
     mailboxFrom: addresses.sender,
     mailboxTo: addresses.recipient,
-    htmlBody: renderReportHtml(report),
+    htmlBody: renderReportHtml(
+      delivery.deliveryStatus === "skipped" &&
+        delivery.skipReason === "archived"
+        ? { ...report, findings: [] }
+        : report,
+    ),
     ...(delivery.deliveryStatus === "sent"
       ? {
           deliveryStatus: "sent",

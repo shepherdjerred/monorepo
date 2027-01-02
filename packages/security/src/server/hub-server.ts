@@ -44,6 +44,11 @@ export type SecurityHubServerOptions = (
   | { readonly databaseUrl: string }
 ) & {
   readonly clock?: () => Date;
+  readonly verifyOperator?:
+    | ((
+        request: Request,
+      ) => ReturnType<NonNullable<SecurityContext["verifyOperator"]>>)
+    | undefined;
   readonly heartbeatMs?: number;
   readonly trackerApiUrl?: string | undefined;
   readonly incidentsApiUrl?: string | undefined;
@@ -111,6 +116,7 @@ export function createSecurityHubServer(
       createContext: (request) => ({
         service,
         viewer: viewerFromRequest(request),
+        ...operatorContext(options.verifyOperator, request),
       }),
     },
     ready: () => service.ready(),
@@ -118,6 +124,13 @@ export function createSecurityHubServer(
     service,
     bus,
   };
+}
+
+function operatorContext(
+  verify: SecurityHubServerOptions["verifyOperator"],
+  request: Request,
+) {
+  return verify === undefined ? {} : { verifyOperator: () => verify(request) };
 }
 
 export type SecurityFixtureOptions = Omit<
@@ -137,6 +150,9 @@ export async function createSecurityFixtureHubServer(
   let seedNow: Date | null = null;
   const server = createSecurityHubServer({
     ...options,
+    verifyOperator:
+      options.verifyOperator ??
+      (() => Promise.resolve({ login: "operator@example.com" })),
     trackerApiUrl: options.trackerApiUrl ?? "",
     incidentsApiUrl: options.incidentsApiUrl ?? "",
     repository: createInMemorySecurityRepository(),

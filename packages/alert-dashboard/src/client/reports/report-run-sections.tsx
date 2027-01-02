@@ -2,6 +2,7 @@ import {
   Button,
   DataTable,
   type DataTableColumn,
+  SearchField,
   Section,
   StatusGlyph,
   Chip,
@@ -17,46 +18,14 @@ import type {
 import { ExternalLinkIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
-export type FindingStateFilter =
-  | "all"
-  | "active"
-  | "observing"
-  | "recovered"
-  | "suppressed";
-export type FindingSeverityFilter = "all" | "critical" | "warning" | "info";
-
-const FINDING_STATES: readonly {
-  readonly id: FindingStateFilter;
-  readonly label: string;
-}[] = [
-  { id: "all", label: "All states" },
-  { id: "active", label: "Active" },
-  { id: "observing", label: "Observing" },
-  { id: "recovered", label: "Recovered" },
-  { id: "suppressed", label: "Suppressed" },
-];
-
-const FINDING_SEVERITIES: readonly {
-  readonly id: FindingSeverityFilter;
-  readonly label: string;
-}[] = [
-  { id: "all", label: "All severities" },
-  { id: "critical", label: "Critical" },
-  { id: "warning", label: "Warning" },
-  { id: "info", label: "Info" },
-];
-
-function normalizedFindingState(
-  finding: ReportFindingV1,
-): Exclude<FindingStateFilter, "all"> {
-  return finding.state ?? "active";
-}
-
-function findingSeverityToOps(
-  severity: ReportFindingV1["severity"],
-): "error" | "warning" | "info" {
-  return severity === "critical" ? "error" : severity;
-}
+import {
+  type FindingStateFilter,
+  type FindingSeverityFilter,
+  FINDING_STATES,
+  FINDING_SEVERITIES,
+  normalizedFindingState,
+  findingSeverityToOps,
+} from "./report-finding-filters.ts";
 
 function RemediationHeader({
   rem,
@@ -239,18 +208,28 @@ export function FindingsExplorer(p: {
   readonly onSelectReceipt: (id: string) => void;
 }): React.JSX.Element {
   const { findings, onSelectReceipt } = p;
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(50);
+  const needle = search.toLowerCase().trim();
   const [stateFilter, setStateFilter] = useState<FindingStateFilter>("all");
   const [sevFilter, setSevFilter] = useState<FindingSeverityFilter>("all");
 
   const filtered = useMemo(
     () =>
       findings.filter((f) => {
+        if (
+          needle !== "" &&
+          ![f.summary, f.detail, f.section].some(
+            (value) => value?.toLowerCase().includes(needle) === true,
+          )
+        )
+          return false;
         if (stateFilter !== "all" && normalizedFindingState(f) !== stateFilter)
           return false;
         if (sevFilter !== "all" && f.severity !== sevFilter) return false;
         return true;
       }),
-    [findings, sevFilter, stateFilter],
+    [findings, needle, sevFilter, stateFilter],
   );
 
   return (
@@ -260,6 +239,16 @@ export function FindingsExplorer(p: {
     >
       {findings.length === 0 ? null : (
         <div className="ui-toolbar">
+          <SearchField
+            label="Search report findings"
+            autoComplete="off"
+            placeholder="Search report findings"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.currentTarget.value);
+              setLimit(50);
+            }}
+          />
           <div className="tabs-scroll">
             <Tabs
               label="Filter findings by state"
@@ -294,6 +283,7 @@ export function FindingsExplorer(p: {
           <Button
             type="button"
             onClick={() => {
+              setSearch("");
               setStateFilter("all");
               setSevFilter("all");
             }}
@@ -303,7 +293,7 @@ export function FindingsExplorer(p: {
         </div>
       ) : (
         <ul className="rep-cards-list">
-          {filtered.map((finding, index) => {
+          {filtered.slice(0, limit).map((finding, index) => {
             const state = normalizedFindingState(finding);
             return (
               <li
@@ -336,6 +326,16 @@ export function FindingsExplorer(p: {
           })}
         </ul>
       )}
+      {filtered.length > limit ? (
+        <Button
+          type="button"
+          onClick={() => {
+            setLimit((current) => current + 50);
+          }}
+        >
+          Show more findings
+        </Button>
+      ) : null}
     </Section>
   );
 }

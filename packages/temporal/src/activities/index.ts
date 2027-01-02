@@ -38,6 +38,7 @@ import { mainVulnScanActivities } from "./maintenance/main-vuln-scan.ts";
 import { clusterImageActivities } from "./maintenance/cluster-images.ts";
 import { mainVulnRemediationActivities } from "./maintenance/main-vuln-remediation.ts";
 import { mainVulnScanAlertActivities } from "./maintenance/main-vuln-scan-alerts.ts";
+import { securityAssessmentActivities } from "./maintenance/vuln/security-assessment.ts";
 import { linkRotScanActivities } from "./maintenance/link-rot/link-rot-scan.ts";
 import { linkRotRemediationActivities } from "./maintenance/link-rot/link-rot-remediation.ts";
 import { linkRotScanAlertActivities } from "./maintenance/link-rot/link-rot-scan-alerts.ts";
@@ -110,6 +111,7 @@ export const reportActivities = {
 };
 
 export const infraActivities = {
+  ...securityAssessmentActivities,
   ...analyticsActivities,
   ...antispamActivities,
   ...stormSeasonalAnnouncementActivities,

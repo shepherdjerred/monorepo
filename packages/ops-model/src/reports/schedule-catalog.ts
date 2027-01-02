@@ -79,7 +79,7 @@ export const RECURRING_REPORT_SCHEDULES: readonly RecurringReportSchedule[] = [
     graceHours: 2,
     mailbox: OPS_MAILBOXES.reports.general,
     notificationPolicy: "daily-changed",
-    automationMode: "llm-pr-review",
+    automationMode: "diagnostic",
   },
   {
     scheduleId: "the-storm-promotion-daily",

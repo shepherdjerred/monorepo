@@ -218,6 +218,37 @@ describe("PostgreSQL security repository", () => {
     });
     expect(learning.tags).toEqual(["crypto", "webhooks"]);
 
+    await db().finding.createMany({
+      data: Array.from({ length: 10_001 }, (_, i) => ({
+        projectId: project.id,
+        fingerprint: "trivy:img:sample:" + String(i),
+        title: "Raw observation",
+        severity: "critical",
+        category: "container-vulnerability",
+        status: "open",
+      })),
+    });
+    const curated = await service.listFindings({
+      projectSlug: "monorepo",
+      limit: 500,
+    });
+    expect(curated).toHaveLength(2);
+    const decision = {
+      ref: finding2.identifier,
+      action: "prioritize" as const,
+      rationale: "Plan work",
+      expectedUpdatedAt: finding2.updatedAt,
+    };
+    const saved = await service.decideFinding(decision, {
+      kind: "human",
+      name: "Test",
+      key: "human:test",
+    });
+    expect(saved.decisions?.[0]?.action).toBe("prioritize");
+    await expect(service.decideFinding(decision, AGENT)).rejects.toThrow(
+      "Finding changed",
+    );
+
     // Attack surface map
     const map = await service.attackSurfaceMap("monorepo");
     expect(map.kpis.totalPoints).toBe(2);

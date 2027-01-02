@@ -17,6 +17,7 @@ import {
   AttackSurfaceMapInputSchema,
   AttackSurfaceMapSchema,
   ConnectPointsInputSchema,
+  DecideFindingInputSchema,
   DeleteFindingInputSchema,
   DeleteLearningInputSchema,
   DeletePointInputSchema,
@@ -82,7 +83,7 @@ const NOT_FOUND_PATHS: ReadonlySet<string> = new Set([
   "getScan",
 ]);
 
-async function queryResource<S extends z.ZodType>(
+export async function queryResource<S extends z.ZodType>(
   path: string,
   input: unknown,
   output: S,
@@ -113,6 +114,10 @@ async function queryResource<S extends z.ZodType>(
 }
 
 const MUTATIONS = {
+  decideFinding: {
+    input: DecideFindingInputSchema,
+    output: FindingDetailSchema,
+  },
   upsertProject: {
     input: UpsertProjectInputSchema,
     output: ProjectSummarySchema,
@@ -180,11 +185,11 @@ const MUTATIONS = {
 } as const;
 
 type Mutations = typeof MUTATIONS;
-export type SecurityMutation = keyof Mutations;
-export type SecurityMutationInput<K extends SecurityMutation> = z.input<
+type SecurityMutation = keyof Mutations;
+type SecurityMutationInput<K extends SecurityMutation> = z.input<
   Mutations[K]["input"]
 >;
-export type SecurityMutationOutput<K extends SecurityMutation> = z.output<
+type SecurityMutationOutput<K extends SecurityMutation> = z.output<
   Mutations[K]["output"]
 >;
 
@@ -217,6 +222,7 @@ const COMMANDS: {
   disconnectPoints: mut("disconnectPoints", MUTATIONS.disconnectPoints),
   upsertFinding: mut("upsertFinding", MUTATIONS.upsertFinding),
   updateFinding: mut("updateFinding", MUTATIONS.updateFinding),
+  decideFinding: mut("decideFinding", MUTATIONS.decideFinding),
   deleteFinding: mut("deleteFinding", MUTATIONS.deleteFinding),
   logScan: mut("logScan", MUTATIONS.logScan),
   deleteScan: mut("deleteScan", MUTATIONS.deleteScan),
@@ -224,7 +230,7 @@ const COMMANDS: {
   deleteLearning: mut("deleteLearning", MUTATIONS.deleteLearning),
 };
 
-export async function mutateSecurity<K extends SecurityMutation>(
+async function mutateSecurity<K extends SecurityMutation>(
   name: K,
   input: SecurityMutationInput<K>,
 ): Promise<SecurityMutationOutput<K>> {
@@ -450,43 +456,4 @@ export function learningsInfiniteQuery(
       ListLearningsInputSchema.parse({ ...input, limit, offset }),
     itemSchema: LearningSummarySchema,
   });
-}
-
-export async function fetchProjectsForSearch(signal: AbortSignal) {
-  return requestTrpc({
-    method: "GET",
-    procedure: "listProjects",
-    output: ProjectSummarySchema.array(),
-    signal,
-  });
-}
-
-export async function fetchFindingsForSearch(
-  search: string,
-  signal: AbortSignal,
-) {
-  return requestTrpc({
-    method: "GET",
-    procedure: "listFindings",
-    payload: ListFindingsInputSchema.parse({ search, limit: 50 }),
-    output: FindingSummarySchema.array(),
-    signal,
-  });
-}
-
-export async function fetchFindingForSearch(ref: string, signal: AbortSignal) {
-  try {
-    return await requestTrpc({
-      method: "GET",
-      procedure: "getFinding",
-      payload: GetFindingInputSchema.parse({ ref }),
-      output: FindingDetailSchema,
-      signal,
-    });
-  } catch (error) {
-    if (error instanceof SecurityApiError && error.code === "NOT_FOUND") {
-      return null;
-    }
-    throw error;
-  }
 }

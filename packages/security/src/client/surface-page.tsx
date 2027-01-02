@@ -50,6 +50,7 @@ import {
   SecurityShellOverlays,
 } from "#client/layout.tsx";
 import { projectSurfacePath } from "#client/paths.ts";
+import { ProjectTriagePage } from "#client/triage/triage-page.tsx";
 import { PointFormDialog } from "#client/dialogs/point-dialog.tsx";
 import { PointInspectorSheet } from "#client/point-sheet.tsx";
 import { securitySurfaceSearch } from "#client/search.ts";
@@ -326,6 +327,7 @@ export function ProjectSurfacePage({
 }
 
 export function SecurityIndexPage(): React.JSX.Element {
+  const filters = useRouteSearch(securitySurfaceSearch);
   const navigate = useNavigate();
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const query = useQuery(projectsQuery());
@@ -346,7 +348,11 @@ export function SecurityIndexPage(): React.JSX.Element {
         )[0];
 
   if (firstProject !== undefined) {
-    return <ProjectSurfacePage projectSlug={firstProject.slug} />;
+    return Object.values(filters).some((value) => value !== undefined) ? (
+      <ProjectSurfacePage projectSlug={firstProject.slug} />
+    ) : (
+      <ProjectTriagePage projectSlug={firstProject.slug} tab="overview" />
+    );
   }
 
   return (
@@ -385,21 +391,7 @@ export function SecurityIndexPage(): React.JSX.Element {
           {(_data, meta) => (
             <>
               <SecurityRefreshWarning errors={meta.errors} />
-              <State
-                kind="empty"
-                action={
-                  <Button
-                    type="button"
-                    variant="primary"
-                    onClick={() => {
-                      setNewProjectOpen(true);
-                    }}
-                  >
-                    <PlusIcon aria-hidden="true" />
-                    New project
-                  </Button>
-                }
-              >
+              <State kind="empty">
                 No security projects yet. Create one to start mapping its attack
                 surface and findings.
               </State>

@@ -1,7 +1,8 @@
 import {
-  readSpilledClusterImageVulnerabilities,
+  loadMainVulnObservations,
   type MainVulnScanSpillStore,
 } from "./vuln/spill.ts";
+import { archiveScan } from "./vuln/archive.ts";
 import { createAlertmanagerPoster } from "#lib/alertmanager.ts";
 import {
   createHubSecurityClient,
@@ -10,9 +11,11 @@ import {
   type HubSecurityActorInput,
   type HubSecurityClient,
   type HubSecurityFindingStatus,
+  type HubSecurityFindingSummary,
 } from "#lib/security/client.ts";
 import {
   buildMainVulnScanAlert,
+  MAIN_VULN_SCAN_ALERT_TTL_MS,
   type MainVulnScanAlertInput,
 } from "#shared/alerts/main-vuln-scan-alert.ts";
 import {
@@ -44,51 +47,6 @@ function isTrivyFingerprint(fingerprint: string): boolean {
   );
 }
 
-function buildFindingTitle(v: MainVulnScanVulnerability): string {
-  const base = `[${v.vulnerabilityId}] ${v.pkgName}@${v.installedVersion}`;
-  return (v.title === undefined ? base : `${base} — ${v.title}`).slice(0, 300);
-}
-
-function buildFindingDescription(
-  v: MainVulnScanVulnerability,
-  remediationPrUrl?: string,
-): string {
-  const lines = [
-    `Vulnerability: ${v.vulnerabilityId}`,
-    `Package: ${v.pkgName}@${v.installedVersion}`,
-    `Severity: ${v.severity}`,
-    `Source: ${v.source ?? "fs"}`,
-    `Target: ${v.target}`,
-    v.fixedVersion === undefined
-      ? "Fixed version: none published"
-      : `Fixed version: ${v.fixedVersion}`,
-    ...(v.imageRepo === undefined ? [] : [`Image repo: ${v.imageRepo}`]),
-    ...(v.imageDigest === undefined ? [] : [`Image digest: ${v.imageDigest}`]),
-    ...(v.primaryUrl === undefined ? [] : [`Reference: ${v.primaryUrl}`]),
-    ...(remediationPrUrl === undefined
-      ? []
-      : [`Remediation PR: ${remediationPrUrl}`]),
-  ];
-  return lines.join("\n");
-}
-
-function isImageRepoWarned(
-  fingerprint: string,
-  warnings: readonly string[] | undefined,
-): boolean {
-  if (
-    warnings === undefined ||
-    warnings.length === 0 ||
-    !fingerprint.startsWith("trivy:img:")
-  ) {
-    return false;
-  }
-  const parts = fingerprint.split(":");
-  const repo = parts.slice(4).join(":");
-  if (repo === "") return false;
-  return warnings.some((warning) => warning.includes(repo));
-}
-
 function deduplicateByFingerprint(
   vulnerabilities: readonly MainVulnScanVulnerability[],
 ): Map<string, MainVulnScanVulnerability> {
@@ -107,113 +65,26 @@ function deduplicateByFingerprint(
   return byFingerprint;
 }
 
-async function upsertActiveFindings(params: {
-  readonly client: HubSecurityClient;
-  readonly scanId: string;
-  readonly repoSha: string;
-  readonly remediationPrUrl: string | undefined;
-  readonly byFingerprint: ReadonlyMap<string, MainVulnScanVulnerability>;
-}): Promise<{
-  activeCriticalCount: number;
-  suppressedCriticalCount: number;
-  syncedCount: number;
-  suppressedFingerprints: string[];
-}> {
-  let activeCriticalCount = 0;
-  let suppressedCriticalCount = 0;
-  let syncedCount = 0;
-  const suppressedFingerprints: string[] = [];
-
-  for (const [fingerprint, vulnerability] of params.byFingerprint.entries()) {
-    const saved = await params.client.upsertFinding({
-      actor: TRIVY_SYNC_ACTOR,
+async function readSuppressions(client: HubSecurityClient) {
+  const suppressed = new Set<string>();
+  for (let offset = 0; ; offset += 500) {
+    const rows = await client.listFindings({
       projectSlug: MONOREPO_PROJECT_SLUG,
-      scanId: params.scanId,
-      fingerprint,
-      title: buildFindingTitle(vulnerability),
-      severity: vulnerability.severity === "CRITICAL" ? "critical" : "high",
-      category:
-        vulnerability.source === "image"
-          ? "container-vulnerability"
-          : "dependency-vulnerability",
-      description: buildFindingDescription(
-        vulnerability,
-        params.remediationPrUrl,
-      ),
-      commit: params.repoSha,
-      // Intentionally omit `status` so existing `accepted_risk` / `false_positive`
-      // decisions in Hub Security are preserved across daily scans.
+      statuses: [...SUPPRESSED_STATUSES],
+      includeArchived: true,
+      offset,
+      limit: 500,
     });
-    if (saved.status === "fixed") {
-      await params.client.updateFinding({
-        actor: TRIVY_SYNC_ACTOR,
-        ref: saved.id,
-        status: "open",
-        commit: params.repoSha,
-      });
+    for (const row of rows) {
+      if (
+        row.fingerprint !== null &&
+        isTrivyFingerprint(row.fingerprint) &&
+        SUPPRESSED_STATUSES.has(row.status)
+      )
+        suppressed.add(row.fingerprint);
     }
-    syncedCount += 1;
-    const isSuppressed = SUPPRESSED_STATUSES.has(saved.status);
-    if (isSuppressed) {
-      suppressedFingerprints.push(fingerprint);
-    }
-    if (vulnerability.severity === "CRITICAL") {
-      if (isSuppressed) {
-        suppressedCriticalCount += 1;
-      } else {
-        activeCriticalCount += 1;
-      }
-    }
+    if (rows.length < 500) return suppressed;
   }
-
-  return {
-    activeCriticalCount,
-    suppressedCriticalCount,
-    syncedCount,
-    suppressedFingerprints,
-  };
-}
-
-async function markVanishedFindingsFixed(params: {
-  readonly client: HubSecurityClient;
-  readonly repoSha: string;
-  readonly activeFingerprints: ReadonlySet<string>;
-  readonly warnings: readonly string[] | undefined;
-  readonly clusterInventoryUnavailable: boolean;
-}): Promise<number> {
-  const existingOpen = await params.client.listFindings({
-    projectSlug: MONOREPO_PROJECT_SLUG,
-    statuses: ["open", "in_progress"],
-    limit: 500,
-  });
-  let retainedCriticalCount = 0;
-  for (const existing of existingOpen) {
-    const fp = existing.fingerprint;
-    if (
-      fp === null ||
-      !isTrivyFingerprint(fp) ||
-      params.activeFingerprints.has(fp)
-    ) {
-      continue;
-    }
-    const imageScopeSkipped =
-      fp.startsWith("trivy:img:") &&
-      (params.clusterInventoryUnavailable ||
-        isImageRepoWarned(fp, params.warnings));
-    if (imageScopeSkipped) {
-      if (existing.severity === "critical") {
-        retainedCriticalCount += 1;
-      }
-      continue;
-    }
-    await params.client.updateFinding({
-      actor: TRIVY_SYNC_ACTOR,
-      ref: existing.id,
-      status: "fixed",
-      commit: params.repoSha,
-    });
-  }
-  return retainedCriticalCount;
 }
 
 export type SyncMainVulnFindingsDependencies = {
@@ -239,11 +110,13 @@ async function logScanEnsuringProject(
     title: "Daily Trivy vulnerability scan",
     commit: result.repoSha,
     scope,
-    summary: result.excerpt,
+    summary: "Raw observations are available in Hub Reports.",
     stats: {
       totalVulnerabilities,
       scannedImageCount: result.scannedImageCount ?? 0,
-      warningCount: result.warnings?.length ?? 0,
+      warningCount:
+        (result.warnings?.length ?? 0) +
+        (input.clusterInventoryUnavailable === true ? 1 : 0),
     },
     startedAt: result.observedAt,
     finishedAt: result.observedAt,
@@ -265,23 +138,15 @@ async function logScanEnsuringProject(
   }
 }
 
-/**
- * Syncs Trivy scan results to Hub Security:
- * - logs the scan (`kind: "trivy-daily"`),
- * - upserts every active HIGH/CRITICAL vulnerability with a deterministic
- *   fingerprint while omitting `status` so `accepted_risk` / `false_positive`
- *   triage decisions are preserved,
- * - marks previously open `trivy:*` findings that vanished as `fixed`,
- * - returns `activeCriticalCount` excluding suppressed findings.
- */
+/** Keep coverage metadata in Security, never create or close SEC records. */
 export async function syncMainVulnFindingsToHubSecurity(
   input: SyncMainVulnFindingsInput,
   deps: SyncMainVulnFindingsDependencies = {},
 ): Promise<SyncMainVulnFindingsResult> {
-  const { result, remediation } = input;
+  const { result } = input;
   let client = deps.client;
   if (client === undefined) {
-    const config = resolveHubSecurityConfig(deps.env ?? Bun.env);
+    const config = resolveHubSecurityConfig(deps.env);
     if (config === undefined) {
       return {
         activeCriticalCount: countCriticalVulnerabilities(result),
@@ -297,53 +162,116 @@ export async function syncMainVulnFindingsToHubSecurity(
     });
   }
 
-  const vulnerabilities =
-    result.imageVulnerabilitiesRef === undefined
-      ? result.vulnerabilities
-      : [
-          ...result.vulnerabilities.filter((v) => v.source !== "image"),
-          ...(await readSpilledClusterImageVulnerabilities(
-            result.imageVulnerabilitiesRef,
-            deps.spillStore,
-          )),
-        ];
-
-  const scan = await logScanEnsuringProject(
-    client,
-    input,
-    vulnerabilities.length,
+  const vulnerabilities = await loadMainVulnObservations(
+    result,
+    deps.spillStore,
   );
+  await logScanEnsuringProject(client, input, vulnerabilities.length);
+  const suppressed = await readSuppressions(client);
   const byFingerprint = deduplicateByFingerprint(vulnerabilities);
-  const counts = await upsertActiveFindings({
-    client,
-    scanId: scan.id,
-    repoSha: result.repoSha,
-    remediationPrUrl: remediation?.prUrl,
-    byFingerprint,
-  });
-
-  const retainedCriticalCount = await markVanishedFindingsFixed({
-    client,
-    repoSha: result.repoSha,
-    activeFingerprints: new Set(byFingerprint.keys()),
-    warnings: result.warnings,
-    clusterInventoryUnavailable: input.clusterInventoryUnavailable ?? false,
-  });
-
+  let activeCriticalCount = 0;
+  let suppressedCriticalCount = 0;
+  const suppressedFingerprints: string[] = [];
+  for (const [fp, v] of byFingerprint) {
+    if (suppressed.has(fp)) {
+      suppressedFingerprints.push(fp);
+      if (v.severity === "CRITICAL") suppressedCriticalCount++;
+    } else if (v.severity === "CRITICAL") activeCriticalCount++;
+  }
   return {
-    ...counts,
-    activeCriticalCount: counts.activeCriticalCount + retainedCriticalCount,
+    activeCriticalCount,
+    suppressedCriticalCount,
+    syncedCount: byFingerprint.size,
+    suppressedFingerprints,
     hubSynced: true,
   };
 }
 
 /**
- * Publishes the scan's fire/resolve occurrence to Alertmanager and syncs
- * findings to Hub Security. Runs on TASK_QUEUES.REPORTS — the reports worker
- * owns ALERTMANAGER_URL and OPS_DASHBOARD_URL; the maintenance worker
- * deliberately has no Alertmanager or Hub access.
+ * Evaluate active findings only. A current operator choice stops the reminder
+ * until its review date or a change in assessment evidence.
  */
+export function needsSecurityReview(
+  row: Pick<
+    HubSecurityFindingSummary,
+    | "category"
+    | "severity"
+    | "decisions"
+    | "decisionStale"
+    | "reassessmentRequested"
+  >,
+  now: Date,
+) {
+  if (row.decisionStale === true) return true;
+  if (row.reassessmentRequested === true) return false;
+  const latest = row.decisions?.[0];
+  if (latest?.action === "prioritize") return false;
+  if (latest?.until != null) return Date.parse(latest.until) <= now.getTime();
+  return row.category === "assessed-decision" || row.severity === "critical";
+}
+
+async function publishSecurityReviewAlert(): Promise<void> {
+  const config = resolveHubSecurityConfig();
+  const url = Bun.env["ALERTMANAGER_URL"];
+  if (config === undefined || url === undefined || url === "")
+    throw new Error("Security review requires Hub and Alertmanager");
+  const client = createHubSecurityClient(config);
+  const now = new Date();
+  const refs = new Set<string>();
+  for (let offset = 0; ; offset += 500) {
+    const rows = await client.listFindings({
+      projectSlug: MONOREPO_PROJECT_SLUG,
+      statuses: ["open", "in_progress"],
+      offset,
+      limit: 500,
+    });
+    for (const row of rows)
+      if (needsSecurityReview(row, now)) refs.add(row.identifier);
+    if (rows.length < 500) break;
+  }
+  const summary =
+    refs.size === 0
+      ? "No outstanding Security decisions."
+      : `Security needs your review on ${String(refs.size)} finding(s).`;
+  const description = [
+    summary,
+    ...[...refs].sort().slice(0, 10),
+    "See Security → Decisions in Hub.",
+  ].join(" ");
+  await createAlertmanagerPoster(url)([
+    {
+      labels: {
+        alertname: "SecurityDecisionRequired",
+        component: "main-vuln-scan",
+        severity: "critical",
+      },
+      annotations: { summary, description, message: description },
+      startsAt: now.toISOString(),
+      endsAt: new Date(
+        now.getTime() + (refs.size === 0 ? 0 : MAIN_VULN_SCAN_ALERT_TTL_MS),
+      ).toISOString(),
+    },
+  ]);
+}
+
 export const mainVulnScanAlertActivities = {
+  publishSecurityReviewAlert,
+  async archiveMainVulnScan(
+    input: SyncMainVulnFindingsInput & {
+      startedAt: string;
+      suppressedFingerprints: string[];
+    },
+  ): Promise<void> {
+    await archiveScan({
+      startedAt: input.startedAt,
+      result: input.result,
+      observations: await loadMainVulnObservations(input.result),
+      suppressed: new Set(input.suppressedFingerprints),
+      incomplete:
+        input.clusterInventoryUnavailable === true ||
+        (input.result.warnings?.length ?? 0) > 0,
+    });
+  },
   async syncMainVulnFindingsToHubSecurity(
     input: SyncMainVulnFindingsInput,
   ): Promise<SyncMainVulnFindingsResult> {

@@ -1001,6 +1001,10 @@ identity; writes attach the same native session actor as `incident` and `forum`
 (`--actor-key`, `--actor-kind`, `--actor-name` override it). Every subcommand
 accepts `--json`, `--url`, and `--help`.
 
+`security summary` counts all pages of curated findings. Use Hub Reports for
+raw Trivy results. Exact archived references still work with `findings get`.
+Use Security's decision form for risk acceptance and dismissal.
+
 ```bash
 toolkit security summary --project monorepo --json
 toolkit security projects upsert --slug monorepo --name "Monorepo" --repo-url https://github.com/shepherdjerred/monorepo

@@ -1376,10 +1376,6 @@
       "clones": 4,
       "tokens": 531
     },
-    "packages/temporal/src/workflows/ci/main-vuln-scan.test.ts|packages/temporal/src/workflows/link-rot-scan.test.ts": {
-      "clones": 1,
-      "tokens": 67
-    },
     "packages/temporal/src/workflows/ci/maintenance.test.ts|packages/temporal/src/workflows/ci/maintenance.test.ts": {
       "clones": 1,
       "tokens": 67

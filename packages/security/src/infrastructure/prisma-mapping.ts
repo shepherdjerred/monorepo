@@ -5,6 +5,7 @@ import {
   ActorMetadataSchema,
   ExposureLevelSchema,
   FindingSeveritySchema,
+  FindingDecisionSchema,
   FindingStatusSchema,
   PointStatusSchema,
   ReproductionStatusSchema,
@@ -169,6 +170,9 @@ export function toPointConnectionRecord(row: {
 
 export function toFindingRecord(row: FindingRow): FindingRecord {
   return {
+    decisions: FindingDecisionSchema.array().parse(row.decisions),
+    ...(row.evidenceKey === null ? {} : { evidenceKey: row.evidenceKey }),
+    reassessmentRequested: row.reassessmentRequested,
     id: row.id,
     number: row.number,
     projectId: row.projectId,

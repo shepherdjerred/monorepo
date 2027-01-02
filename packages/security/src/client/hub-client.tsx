@@ -15,7 +15,7 @@ import {
   fetchFindingForSearch,
   fetchFindingsForSearch,
   fetchProjectsForSearch,
-} from "#client/api.ts";
+} from "#client/findings/search-api.ts";
 import {
   FINDING_STATUS_LABEL,
   formatCoverage,
@@ -41,6 +41,14 @@ const AllFindingsPage = queryComponent("security:AllFindingsPage", async () => {
   const module = await import("#client/findings-page.tsx");
   return { default: module.AllFindingsPage };
 });
+
+const ProjectTriagePage = queryComponent(
+  "security:ProjectTriagePage",
+  async () => {
+    const module = await import("#client/triage/triage-page.tsx");
+    return { default: module.ProjectTriagePage };
+  },
+);
 
 const ProjectSurfacePage = queryComponent(
   "security:ProjectSurfacePage",
@@ -96,6 +104,7 @@ const ProjectSettingsPage = queryComponent(
 );
 
 export const SecurityPages = {
+  ProjectTriagePage,
   SecurityIndexPage,
   AllFindingsPage,
   ProjectSurfacePage,
@@ -203,8 +212,8 @@ export const securityHubClient = {
   basePath: SECURITY_BASE_PATH,
   nav: [
     {
-      label: "Attack surface",
-      title: "Security attack surface",
+      label: "Overview",
+      title: "Security overview",
       group: "Security",
       icon: ShieldIcon,
       path: "",
@@ -222,7 +231,7 @@ export const securityHubClient = {
   commands: [
     {
       id: "attack-surface",
-      label: "Attack surface",
+      label: "Security overview",
       icon: ShieldIcon,
       keywords: ["security", "attack surface", "map", "points"],
       run: ({ navigate }: { readonly navigate: (to: string) => void }) => {

@@ -33,6 +33,9 @@ function findingsEligibilitySql(params: PruneRetentionParams): Prisma.Sql {
       : Prisma.sql`AND NOT (f.id = ANY(${[...params.excludeIds]}::uuid[]))`;
   return Prisma.sql`
     f.updated_at < ${params.cutoff}
+    AND COALESCE(f.fingerprint, '') NOT LIKE 'trivy:img:%'
+    AND COALESCE(f.fingerprint, '') NOT LIKE 'trivy:fs:%'
+    AND f.decisions = '[]'::jsonb
     AND f.status IN ('fixed', 'false_positive')
     AND (f.tracker_issue_key IS NULL OR BTRIM(f.tracker_issue_key) = '')
     ${projectFilter}
@@ -63,6 +66,8 @@ function scansEligibilitySql(params: PruneRetentionParams): Prisma.Sql {
       WHERE f.scan_id = s.id
         AND (
           f.status IN ('open', 'in_progress', 'accepted_risk')
+          OR f.fingerprint LIKE 'trivy:img:%' OR f.fingerprint LIKE 'trivy:fs:%'
+          OR f.decisions <> '[]'::jsonb
           OR (f.tracker_issue_key IS NOT NULL AND BTRIM(f.tracker_issue_key) <> '')
         )
     )

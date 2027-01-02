@@ -2,27 +2,14 @@
  * Project Settings page (`/security/$project/settings`).
  * Edit project metadata, delete project, and manage submodules.
  */
-import {
-  Banner,
-  Button,
-  Chip,
-  Field,
-  FormActions,
-  Section,
-  State,
-  Textarea,
-} from "@shepherdjerred/console-ui";
+import { Button, Chip, Section, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { FolderPlusIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
-import type {
-  ActorInput,
-  ProjectSummary,
-  SubmoduleSummary,
-} from "#shared/contract.ts";
+import type { SubmoduleSummary } from "#shared/contract.ts";
 import {
   actingActor,
   projectQuery,
@@ -35,129 +22,13 @@ import {
   SubmoduleFormDialog,
 } from "#client/dialogs/dialogs.tsx";
 import { SecurityProjectShell } from "#client/layout.tsx";
+import { ProjectSettings } from "#client/triage/project-settings.tsx";
 import { SECURITY_BASE_PATH } from "#client/paths.ts";
 import {
-  errorMessage,
   ExposureChip,
-  formText,
   SecurityLoadError,
   SecurityRefreshWarning,
 } from "#client/ui.tsx";
-
-function ProjectDetailsForm({
-  project,
-  actor,
-}: {
-  readonly project: ProjectSummary;
-  readonly actor: ActorInput;
-}): React.JSX.Element {
-  const queryClient = useQueryClient();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [savedBanner, setSavedBanner] = useState(false);
-
-  const submit = async (formEl: HTMLFormElement) => {
-    setPending(true);
-    setError(null);
-    setSavedBanner(false);
-    try {
-      const form = new FormData(formEl);
-      const name = formText(form, "name") ?? project.name;
-      const repoUrl = formText(form, "repoUrl") ?? null;
-      const defaultBranch =
-        formText(form, "defaultBranch") ?? project.defaultBranch;
-      const description = formText(form, "description") ?? "";
-      await runSecurityMutation(queryClient, "upsertProject", {
-        actor,
-        slug: project.slug,
-        name,
-        repoUrl,
-        defaultBranch,
-        description,
-      });
-      setSavedBanner(true);
-    } catch (error_: unknown) {
-      setError(errorMessage(error_));
-    } finally {
-      setPending(false);
-    }
-  };
-
-  return (
-    <form
-      className="sec-fields sec-form sec-form-narrow"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit(event.currentTarget);
-      }}
-    >
-      {savedBanner ? (
-        <Banner severity="ok" role="status">
-          Project settings saved.
-        </Banner>
-      ) : null}
-      {error === null ? null : (
-        <Banner severity="error" role="alert">
-          {error}
-        </Banner>
-      )}
-      <div className="sec-two-col">
-        <Field label="Slug" hint="Immutable project URL slug">
-          {(control) => (
-            <input {...control} value={project.slug} disabled readOnly />
-          )}
-        </Field>
-        <Field label="Project name">
-          {(control) => (
-            <input
-              {...control}
-              name="name"
-              required
-              defaultValue={project.name}
-            />
-          )}
-        </Field>
-      </div>
-      <div className="sec-two-col">
-        <Field label="Repository URL">
-          {(control) => (
-            <input
-              {...control}
-              name="repoUrl"
-              type="url"
-              defaultValue={project.repoUrl ?? ""}
-              placeholder="https://github.com/org/repo"
-            />
-          )}
-        </Field>
-        <Field label="Default branch">
-          {(control) => (
-            <input
-              {...control}
-              name="defaultBranch"
-              defaultValue={project.defaultBranch}
-            />
-          )}
-        </Field>
-      </div>
-      <Field label="Description">
-        {(control) => (
-          <Textarea
-            {...control}
-            name="description"
-            rows={3}
-            defaultValue={project.description}
-          />
-        )}
-      </Field>
-      <FormActions
-        pending={pending}
-        pendingLabel="Saving…"
-        submit="Save project"
-      />
-    </form>
-  );
-}
 
 export function ProjectSettingsPage({
   projectSlug,
@@ -191,33 +62,7 @@ export function ProjectSettingsPage({
     >
       <title>{`Settings · ${loadedProject?.name ?? projectSlug} · Security · Hub`}</title>
 
-      <Section title="Project details">
-        <LoadingBlock
-          values={{ project }}
-          fallback={<State kind="loading">Loading project settings…</State>}
-          renderError={(errors) => (
-            <SecurityLoadError
-              message={`Project unavailable: ${Loaded.messageOf(errors[0].error)}`}
-              fetching={project.fetching}
-              retry={() => {
-                void projectResult.refetch();
-              }}
-            />
-          )}
-        >
-          {({ project: current }, meta) => (
-            <>
-              <SecurityRefreshWarning errors={meta.errors} />
-              <ProjectDetailsForm
-                key={current.updatedAt}
-                project={current}
-                actor={actor}
-              />
-            </>
-          )}
-        </LoadingBlock>
-      </Section>
-
+      <ProjectSettings projectSlug={projectSlug} actor={actor} />
       <Section
         title="Submodules"
         {...(loadedSubmodules === null

@@ -20,6 +20,7 @@ import {
   digestSubjectFallback,
   digestToLatestRunSummary,
   incidentStatusOf,
+  reportRunPreview,
   toLatestRunSummary,
   toReportRunSibling,
 } from "#application/reports/report-mappers";
@@ -29,7 +30,6 @@ import type {
 } from "#application/reports/report-ports";
 import { renderDigestEmail } from "#domain/ops-digest-email";
 import { digestPeriodKey } from "#domain/ops-period";
-import { renderReportEnvelopeEmail } from "#domain/reports/report-email";
 import {
   buildPacificDayWindow,
   buildScheduleDays,
@@ -382,7 +382,7 @@ export class ReportService {
   async runDetail(id: string): Promise<ReportRunDetail | null> {
     const row = await this.#repository.getReportRun(id);
     if (row === null) return null;
-    const rendered = renderReportEnvelopeEmail(row.envelope, row.eyebrow);
+    const rendered = reportRunPreview(row);
     const recentRows =
       row.scheduleId === null
         ? []
