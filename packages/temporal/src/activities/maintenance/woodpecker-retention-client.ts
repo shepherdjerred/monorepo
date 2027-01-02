@@ -19,16 +19,19 @@ const DetailSchema = RetentionPipelineSchema.extend({
     )
     .default([]),
 });
-const LogsSchema = z.array(
-  z.object({
-    data: z
-      .string()
-      .refine(
-        (value) => Buffer.from(value, "base64").toString("base64") === value,
-      )
-      .nullable(),
-  }),
-);
+// Woodpecker returns JSON null for a nil slice when the step wrote no logs.
+const LogsSchema = z
+  .array(
+    z.object({
+      data: z
+        .string()
+        .refine(
+          (value) => Buffer.from(value, "base64").toString("base64") === value,
+        )
+        .nullable(),
+    }),
+  )
+  .nullable();
 
 // Pinned v3.18.1 session.Pagination clamps every repository API page to 50.
 export const WOODPECKER_PAGE_SIZE = 50;
@@ -130,9 +133,9 @@ export class RetentionClient {
             `/api/repos/${String(repo.id)}/logs/${String(number)}/${String(step.id)}`,
           ),
         );
-        count += logs.filter(
-          (entry) => entry.data !== null && entry.data !== "",
-        ).length;
+        count +=
+          logs?.filter((entry) => entry.data !== null && entry.data !== "")
+            .length ?? 0;
       }
     }
     return count;

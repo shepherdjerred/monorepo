@@ -1,4 +1,5 @@
 import { open, stat } from "node:fs/promises";
+import { pipeline } from "node:stream/promises";
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
@@ -16,7 +17,7 @@ import {
 
 const SHA256_HEX_SCHEMA = z.string().regex(/^[a-f0-9]{64}$/u);
 
-export const GitBackupLatestManifestSchema = z.object({
+const LegacyManifestSchema = z.object({
   schemaVersion: z.literal(1),
   owner: z.string().min(1),
   repo: z.string().min(1),
@@ -37,6 +38,20 @@ export const GitBackupLatestManifestSchema = z.object({
   updatedAt: z.iso.datetime({ offset: true }),
 });
 
+export const IncrementalManifestSchema = LegacyManifestSchema.extend({
+  schemaVersion: z.literal(2),
+  snapshotId: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{6}Z-[a-f0-9]{12}$/u),
+  bundleKey: z.null(),
+  generationId: SHA256_HEX_SCHEMA,
+});
+
+export const GitBackupLatestManifestSchema = z.discriminatedUnion(
+  "schemaVersion",
+  [LegacyManifestSchema, IncrementalManifestSchema],
+);
+
+export type IncrementalManifest = z.infer<typeof IncrementalManifestSchema>;
+
 export type GitBackupLatestManifest = z.infer<
   typeof GitBackupLatestManifestSchema
 >;
@@ -47,6 +62,8 @@ export type GitBackupObjectStore = {
     repo: string,
   ) => Promise<GitBackupLatestManifest | undefined>;
   readonly writeLatest: (manifest: GitBackupLatestManifest) => Promise<void>;
+  readonly readBytes: (key: string) => Promise<Uint8Array>;
+  readonly download: (key: string, filePath: string) => Promise<void>;
   readonly putFile: (
     key: string,
     filePath: string,
@@ -70,6 +87,7 @@ export function snapshotObjectKeys(
   owner: string,
   repo: string,
   snapshotId: string,
+  incremental = false,
 ): {
   prefix: string;
   bundleKey: string;
@@ -77,7 +95,7 @@ export function snapshotObjectKeys(
   wikiBundleKey: string;
   issuesKey: string;
 } {
-  const prefix = `${owner}/${repo}/snapshots/`;
+  const prefix = `${owner}/${repo}/${incremental ? "v2/" : ""}snapshots/`;
   return {
     prefix,
     bundleKey: `${prefix}${snapshotId}.bundle.zst`,
@@ -208,18 +226,49 @@ export function createS3GitBackupStore(
     },
   });
 
+  async function getBody(key: string) {
+    const response = await client.send(
+      new GetObjectCommand({ Bucket: bucket, Key: key }),
+      defaultHooks?.cancellationSignal === undefined
+        ? undefined
+        : { abortSignal: defaultHooks.cancellationSignal },
+    );
+    if (response.Body === undefined) {
+      throw new Error(`Missing Git backup response body for ${key}`);
+    }
+    return response.Body;
+  }
+
   return {
+    async readBytes(key) {
+      const body = await getBody(key);
+      return body.transformToByteArray();
+    },
+    async download(key, filePath) {
+      await withActivityHeartbeat(defaultHooks, `s3-get:${key}`, async () => {
+        const body = await getBody(key);
+        const file = await open(filePath, "wx");
+        try {
+          await pipeline(
+            body.transformToWebStream(),
+            file.createWriteStream(),
+            { signal: defaultHooks?.cancellationSignal },
+          );
+        } finally {
+          await file.close();
+        }
+      });
+    },
     async readLatest(owner, repo) {
       const key = latestManifestKey(owner, repo);
       try {
-        const response = await client.send(
-          new GetObjectCommand({ Bucket: bucket, Key: key }),
-        );
-        if (response.Body === undefined) {
-          return;
+        const body = await getBody(key);
+        const text = await body.transformToString("utf8");
+        const manifest = GitBackupLatestManifestSchema.parse(JSON.parse(text));
+        if (manifest.owner !== owner || manifest.repo !== repo) {
+          throw new Error(`Wrong repository in ${key}`);
         }
-        const text = await response.Body.transformToString("utf8");
-        return GitBackupLatestManifestSchema.parse(JSON.parse(text));
+        return manifest;
       } catch (error: unknown) {
         if (isMissingObjectError(error)) {
           return;

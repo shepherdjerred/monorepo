@@ -521,6 +521,9 @@ const HOMELAB_VITEST_ARGS = [
   "scripts/check-docker-images.test.ts",
   "scripts/check-kube-linter.test.ts",
   "scripts/restore-verification/verify-attachments.test.ts",
+  "scripts/restore-verification/scout-recovery.test.ts",
+  "scripts/velero/backup-review.test.ts",
+  "scripts/seaweedfs/site-recovery.test.ts",
   "scripts/seaweedfs/crypt-v2-preflight.test.ts",
 ] as const;
 

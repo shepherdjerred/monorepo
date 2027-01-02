@@ -541,15 +541,14 @@ COPY --parents \
   packages/scout-for-lol/packages/domain packages/scout-for-lol/packages/temporal \
   packages/ops-model packages/ops-clients packages/analytics/src/shared packages/incidents/src/shared \
   packages/console-server/src packages/mail/src/sender packages/mail/src/shared ./
+COPY packages/homelab/scripts/git-recovery/bundle_history.py /opt/git-recovery/bundle_history.py
 COPY --from=workflow-bundles /app/packages/temporal/dist/workflows-bundle.js /app/packages/temporal/dist/delivery-workflows-bundle.js packages/temporal/dist/
 COPY --from=workflow-bundles /out/temporal-workflow-worker /usr/local/bin/temporal-workflow-worker
 COPY --from=worker-aot /out/temporal-worker /usr/local/bin/temporal-worker
 
-# Verify the copied toolkit binary boots, then ensure the HA schema: the worker
-# imports `#generated/ha-schema.ts` (type-only, but keep the file present so
-# any runtime `import` resolves). ensure-ha-schema copies the committed stub
-# into place if a generated schema isn't present. Idempotent, dependency-free —
-# runs here because it writes into the source tree.
+# Ensure the toolkit boots and the HA schema exists. The idempotent
+# ensure-ha-schema script installs the committed stub when absent.
+# Run before dropping privileges because it writes into the source tree.
 RUN toolkit --version \
     && bun packages/temporal/scripts/homelab/ensure-ha-schema.ts \
     && test -s packages/temporal/dist/workflows-bundle.js \
@@ -559,6 +558,7 @@ RUN toolkit --version \
     && ffmpeg -version >/dev/null \
     && 7zz i >/dev/null \
     && python3 -c 'import fcntl' \
+    && python3 /opt/git-recovery/bundle_history.py --help >/dev/null \
     && test -f packages/media/src/filesystem/lock-helper.py
 ARG VERSION=dev
 ARG GIT_SHA=unknown

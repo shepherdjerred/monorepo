@@ -17,6 +17,9 @@ export const GIT_BACKUP_CONFIG = {
   includeIssues: true,
   includeLfs: true,
   keepSnapshots: 10,
+  // Enable an owner/repo only after restoring a full, delta, wiki, LFS and
+  // issues from its offsite copy and reviewing the v1 retention inventory.
+  incrementalRepositories: [],
 } as const;
 
 export type GitBackupConfig = {
@@ -29,6 +32,7 @@ export type GitBackupConfig = {
   readonly includeIssues: boolean;
   readonly includeLfs: boolean;
   readonly keepSnapshots: number;
+  readonly incrementalRepositories?: readonly string[];
 };
 
 export type DiscoveredGitRepository = {

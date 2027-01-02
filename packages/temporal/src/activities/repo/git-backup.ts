@@ -21,6 +21,7 @@ import {
   fetchCompressedIssuesArchive,
   type GitHubApiFetch,
 } from "./git-backup-github.ts";
+import { publishGitHistory } from "./git-backup-history.ts";
 import {
   GIT_BACKUP_CONFIG,
   type DiscoveredGitRepository,
@@ -37,13 +38,13 @@ import {
 } from "./git-backup-snapshot.ts";
 import {
   createS3GitBackupStore,
-  snapshotObjectKeys,
   type GitBackupLatestManifest,
   type GitBackupObjectStore,
 } from "./git-backup-store.ts";
 
 export const DEFAULT_GIT_BACKUP_TOKEN_FILE = "/run/secrets/git-backup/password";
 export const DEFAULT_GIT_BACKUP_MIRROR_DIR = "/var/lib/git-backups/mirrors";
+const HISTORY_SCRIPT = "/opt/git-recovery/bundle_history.py";
 
 type FetchIssuesFn = (args: {
   owner: string;
@@ -59,6 +60,7 @@ type FetchIssuesFn = (args: {
 
 export type GitBackupDependencies = {
   readonly config?: GitBackupConfig | undefined;
+  readonly historyScript?: string;
   readonly mirrorRootDir: string;
   readonly readToken: () => Promise<string>;
   readonly store: () => GitBackupObjectStore;
@@ -78,6 +80,7 @@ export type GitBackupDependencies = {
 async function backupSingleRepository(input: {
   readonly repo: DiscoveredGitRepository;
   readonly config: GitBackupConfig;
+  readonly historyScript: string;
   readonly mirrorRootDir: string;
   readonly store: GitBackupObjectStore;
   readonly auth: GitAuthContext;
@@ -87,14 +90,7 @@ async function backupSingleRepository(input: {
   readonly resolveLfsBinary?: (() => string | null) | undefined;
 }): Promise<Exclude<GitBackupRepoOutcome, { status: "failed" }>> {
   const { repo, config, store, auth, hooks } = input;
-  const observation = await observeRepositoryMirrors({
-    repo,
-    config,
-    mirrorRootDir: input.mirrorRootDir,
-    auth,
-    hooks,
-    resolveLfsBinary: input.resolveLfsBinary,
-  });
+  const observation = await observeRepositoryMirrors(input);
 
   const capturedAt = input.now().toISOString();
   const issuesArchive = await input.fetchIssues({
@@ -108,36 +104,41 @@ async function backupSingleRepository(input: {
     issuesArchive.contentDigest ??
     createHash("sha256").update(issuesArchive.compressed).digest("hex");
 
-  const existingLatest = await store.readLatest(repo.owner, repo.name);
-  if (
-    existingLatest !== undefined &&
-    isSnapshotStateUnchanged(existingLatest, observation, issuesDigest)
+  const incremental =
+    config.incrementalRepositories?.includes(repo.fullName) === true;
+  const latest = await store.readLatest(repo.owner, repo.name);
+  // Every format switch starts an independent recovery point in its own
+  // namespace, even when nothing changed in the repository.
+  const existingLatest =
+    latest?.schemaVersion === (incremental ? 2 : 1) ? latest : undefined;
+  async function complete(
+    manifest: GitBackupLatestManifest,
+    status: "unchanged" | "snapshotted",
   ) {
-    const prefix = snapshotObjectKeys(
-      repo.owner,
-      repo.name,
-      existingLatest.snapshotId,
-    ).prefix;
     const prunedKeysCount = await pruneExpiredSnapshots({
       store,
-      prefix,
       keepSnapshots: config.keepSnapshots,
-      manifest: existingLatest,
+      manifest,
     });
     return {
       owner: repo.owner,
       name: repo.name,
-      status: "unchanged",
+      status,
       refDigest: observation.refDigest,
       refCount: observation.refCount,
-      snapshotId: existingLatest.snapshotId,
+      snapshotId: manifest.snapshotId,
       prunedKeysCount,
       wikiStatus: observation.wikiStatus,
     };
   }
+  if (
+    existingLatest !== undefined &&
+    isSnapshotStateUnchanged(existingLatest, observation, issuesDigest)
+  ) {
+    return complete(existingLatest, "unchanged");
+  }
 
   const snapshotId = buildSnapshotId(capturedAt, observation, issuesDigest);
-  const keys = snapshotObjectKeys(repo.owner, repo.name, snapshotId);
   const scratchDir = await mkdtemp(path.join(tmpdir(), "git-backup-bundle-"));
   let manifest: GitBackupLatestManifest;
   try {
@@ -146,58 +147,40 @@ async function backupSingleRepository(input: {
       snapshotId,
       observation,
       existingLatest,
+      issues: {
+        compressed: issuesArchive.compressed,
+        digest: issuesDigest,
+      },
+      historyScript: incremental ? input.historyScript : undefined,
       store,
       scratchDir,
       auth,
       hooks,
     });
-    await store.putBytes(
-      keys.issuesKey,
-      issuesArchive.compressed,
-      "application/zstd",
-    );
     manifest = {
-      schemaVersion: 1,
+      ...artifacts,
       owner: repo.owner,
       repo: repo.name,
       refDigest: observation.refDigest,
       refCount: observation.refCount,
       snapshotId,
-      bundleKey: artifacts.bundleKey,
       lfsDigest: observation.lfsInventory.digest,
-      lfsKey: artifacts.lfsKey,
       lfsObjectCount: observation.lfsInventory.objectCount,
       wikiRefDigest: observation.wikiRefDigest,
       wikiRefCount: observation.wikiRefCount,
-      wikiBundleKey: artifacts.wikiBundleKey,
-      issuesKey: keys.issuesKey,
       issuesDigest,
       issueCount: issuesArchive.issueCount,
       wikiStatus: observation.wikiStatus,
       updatedAt: capturedAt,
     };
-    await store.writeLatest(manifest);
+    await (manifest.schemaVersion === 2
+      ? publishGitHistory(store, manifest, latest)
+      : store.writeLatest(manifest));
   } finally {
     await rm(scratchDir, { recursive: true, force: true });
   }
 
-  const prunedKeysCount = await pruneExpiredSnapshots({
-    store,
-    prefix: keys.prefix,
-    keepSnapshots: config.keepSnapshots,
-    manifest,
-  });
-
-  return {
-    owner: repo.owner,
-    name: repo.name,
-    status: "snapshotted",
-    refDigest: observation.refDigest,
-    refCount: observation.refCount,
-    snapshotId,
-    prunedKeysCount,
-    wikiStatus: observation.wikiStatus,
-  };
+  return complete(manifest, "snapshotted");
 }
 
 async function processRepositoryBatch(input: {
@@ -238,6 +221,7 @@ async function processRepositoryBatch(input: {
       const outcome = await backupSingleRepository({
         repo,
         config,
+        historyScript: deps.historyScript ?? HISTORY_SCRIPT,
         mirrorRootDir: deps.mirrorRootDir,
         store,
         auth,

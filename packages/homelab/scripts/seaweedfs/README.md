@@ -1,6 +1,53 @@
-# Preflight and migrate encrypted SeaweedFS object names
+# SeaweedFS backup checks
 
-Run the read-only preflight from the repository root:
+## Check Delivery site recovery
+
+Before excluding `/buckets/delivery-artifacts/sites` from the offsite writer,
+run this read-only check in a complete checkout with an up-to-date
+`origin/main`. It uses the SeaweedFS AWS profile, Delivery's read-only
+PostgreSQL session through Kubernetes, and the authenticated toolkit CLI.
+
+```bash
+evidence="$(mktemp -d)"
+bun packages/homelab/scripts/seaweedfs/site-recovery-preflight.ts \
+  --manifest "$evidence/sites.json"
+```
+
+The command checks the 14-day minimum rollback window, each accepted,
+desired, observed and eligible rollback set's local site objects, and the
+Git history and producer inputs behind each registered local archive.
+It prints aggregate counts and logical bytes. The optional private manifest
+must be a new file. It maps `covered[].key` to the original build revisions
+and records which environments accepted them. Keep `unregistered` uploads
+out of any cleanup. The manifest grants no deletion authority.
+
+The input check alone cannot prove a build. Rehearse a small site and
+Scout from their accepted source revisions in clean checkouts with empty
+output directories. Run `bun install --frozen-lockfile` at each checkout
+root and build without publication credentials.
+
+- For Webring, call `prepareStaticSite(["webring"], false)` from
+  `scripts/lib/sites/build.ts` and use the returned source directory.
+- For Scout, follow the producer steps in
+  `packages/woodpecker-config-extension/src/pipeline/lanes/scout.ts`.
+  Build the LLM models, Open Graph images and Glitter context packages.
+  Run `scripts/release/scout-site-release.ts prepare-state` with the
+  recorded build number and backend digest. Stop before publication.
+- Use `createStaticArchive` and `restoreStaticArchive` from
+  `scripts/lib/static-site-archive.ts` to restore each rebuilt archive by
+  its computed digest into an empty directory. Verify all recipe entrypoints
+  and record whether each digest matched.
+
+Local retention and normal rollbacks remain under Delivery. After losing
+the local store, restore Delivery's database and use the recorded source
+through ordinary CI publication, qualification and Delivery approval.
+When the digest differs, select the newly qualified artifact. Never write
+new bytes under the old key. The exclusion stops mirroring changes and
+deletes, so existing B2 copies remain billable until separately reviewed.
+
+## Preflight encrypted SeaweedFS object names
+
+Run the read-only preflight from the repository root.
 
 ```bash
 toolkit run --env SEAWEEDFS_S3_ACCESS_KEY_ID,SEAWEEDFS_S3_SECRET_ACCESS_KEY -- \

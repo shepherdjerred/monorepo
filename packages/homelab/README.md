@@ -135,7 +135,11 @@ some things I'm proud of:
   [Bun](https://bun.sh/)
 - Automated backups to Backblaze: Velero's 6-hourly, daily, weekly and
   monthly schedules back up PVCs by an explicit per-volume policy, and
-  `filer.backup` copies SeaweedFS objects as they change
+  `filer.backup` copies selected SeaweedFS objects as they change.
+  The [backup inventory](scripts/velero/README.md) separates dependencies,
+  possible cleanup and historical versions awaiting lifecycle expiry.
+  Delivery site archives stay local for rollback. After a total loss,
+  [rebuild and republish from source](scripts/seaweedfs/README.md).
 - HTTPS ingress with [Tailscale](https://tailscale.com/)
 - All secrets managed with [1Password](https://1password.com/)
 - Declarative GitOps deployment via ArgoCD, selected and verified by Delivery

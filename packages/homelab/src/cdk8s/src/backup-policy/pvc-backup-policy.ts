@@ -1,11 +1,50 @@
 import { z } from "zod";
 import rawPvcBackupPolicy from "./pvc-backup-policy.json" with { type: "json" };
 
-const PvcBackupPolicyEntrySchema = z
+// A profile describes the recovery boundary. A derived classification alone
+// never changes Velero selection. Restore evidence is reviewed separately.
+export const RECOVERY_PROFILES = {
+  authoritative: {
+    classification: "authoritative",
+    source: "claim",
+    objective: "Restore the claim and verify application state",
+  },
+  postgresql: {
+    classification: "authoritative",
+    source: "claim",
+    objective: "Recover PostgreSQL and verify application records",
+  },
+  mixed: {
+    classification: "mixed",
+    source: "claim",
+    objective:
+      "Restore the whole claim until durable state is independently recoverable",
+  },
+  "scout-lake": {
+    classification: "derived",
+    source: "Same-stage B2 raw objects and restored Scout PostgreSQL",
+    objective:
+      "Publish from empty storage, catch up 42 days and verify reports and erasures",
+  },
+} as const;
+
+export const PvcBackupPolicyEntrySchema = z
   .object({
     namespace: z.string().min(1),
     name: z.string().min(1),
     backup: z.enum(["enabled", "disabled"]),
+    recoveryProfile: z
+      .enum(["authoritative", "postgresql", "mixed", "scout-lake"])
+      .optional(),
+    // Only the digest belongs in this public repository. Review the matching
+    // private verifier receipt and recovery inputs with the policy change.
+    recoveryReceipt: z
+      .object({
+        namespace: z.enum(["scout-prod", "scout-beta"]),
+        sha256: z.string().regex(/^[a-f0-9]{64}$/u),
+      })
+      .strict()
+      .optional(),
     reason: z.string().min(1),
     monthlySnapshotExclusionLabels: z
       .record(z.string().min(1), z.string().min(1))
@@ -13,6 +52,31 @@ const PvcBackupPolicyEntrySchema = z
       .optional(),
   })
   .strict()
+  .refine(
+    (entry) =>
+      entry.backup === "disabled" || entry.recoveryProfile !== undefined,
+    "Protected claims must declare their recovery profile",
+  )
+  .refine(
+    (entry) =>
+      entry.backup === "disabled" ||
+      entry.name.startsWith("pgdata-") ===
+        (entry.recoveryProfile === "postgresql"),
+    "Protected PostgreSQL claims require database recovery",
+  )
+  .refine(
+    (entry) =>
+      (entry.name === "scout-storage-claim") ===
+      (entry.recoveryProfile === "scout-lake"),
+    "Only Scout report lakes use the Scout rebuild path",
+  )
+  .refine(
+    (entry) =>
+      entry.recoveryProfile === "scout-lake" && entry.backup === "disabled"
+        ? entry.recoveryReceipt?.namespace === entry.namespace
+        : entry.recoveryReceipt === undefined,
+    "Excluding a Scout lake requires a reviewed recovery receipt for that namespace",
+  )
   .refine(
     (entry) =>
       entry.monthlySnapshotExclusionLabels === undefined ||

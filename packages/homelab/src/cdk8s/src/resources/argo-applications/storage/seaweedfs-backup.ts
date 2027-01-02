@@ -19,6 +19,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { DELIVERY_SITE_DIRECTORY } from "@shepherdjerred/homelab/scripts/seaweedfs-backup-policy.ts";
 
 /**
  * The `backblaze-seaweedfs-backups` item (OpenTofu `backblaze` stack): a key
@@ -240,9 +241,14 @@ export function createSeaweedfsBackup(chart: Chart): Deployment {
       .digest("hex"),
   );
 
-  const excludedPaths = Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS)
-    .map((bucket) => `/buckets/${bucket}`)
-    .toSorted();
+  const excludedPaths = [
+    ...Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS).map(
+      (bucket) => `/buckets/${bucket}`,
+    ),
+    // Keep local rollbacks. After total loss republish sites from recorded
+    // source through Delivery. All other Delivery artifacts still replicate.
+    DELIVERY_SITE_DIRECTORY,
+  ].toSorted();
   const container = deployment.addContainer({
     name: "filer-backup",
     image: `chrislusf/seaweedfs:${versions["chrislusf/seaweedfs"]}`,

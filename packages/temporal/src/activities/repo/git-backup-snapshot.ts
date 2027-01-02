@@ -8,6 +8,7 @@ import {
   type GitAuthContext,
   type GitSubprocessHooks,
 } from "./git-backup-git.ts";
+import { captureGitHistory, pruneGitHistory } from "./git-backup-history.ts";
 import {
   createZstdLfsArchive,
   inspectMirrorLfsObjects,
@@ -112,7 +113,9 @@ export function isSnapshotStateUnchanged(
   issuesDigest: string,
 ): boolean {
   const hasRequiredKeys =
-    (observation.refCount === 0 || existingLatest.bundleKey !== null) &&
+    (observation.refCount === 0 ||
+      existingLatest.schemaVersion === 2 ||
+      existingLatest.bundleKey !== null) &&
     (observation.lfsInventory.objectCount === 0 ||
       existingLatest.lfsKey !== null) &&
     (observation.wikiRefCount === 0 || existingLatest.wikiBundleKey !== null);
@@ -153,6 +156,11 @@ type ArtifactResolutionContext = {
   readonly snapshotId: string;
   readonly observation: MirrorObservation;
   readonly existingLatest: GitBackupLatestManifest | undefined;
+  readonly historyScript: string | undefined;
+  readonly issues: {
+    readonly compressed: Uint8Array;
+    readonly digest: string;
+  };
   readonly store: GitBackupObjectStore;
   readonly scratchDir: string;
   readonly auth: GitAuthContext;
@@ -260,31 +268,85 @@ async function resolveWikiBundleKey(
   return targetKey;
 }
 
+async function resolveIssuesKey(
+  ctx: ArtifactResolutionContext,
+  targetKey: string,
+): Promise<string> {
+  if (
+    ctx.existingLatest?.schemaVersion === 2 &&
+    ctx.existingLatest.issuesDigest === ctx.issues.digest
+  ) {
+    return ctx.existingLatest.issuesKey;
+  }
+  await ctx.store.putBytes(
+    targetKey,
+    ctx.issues.compressed,
+    "application/zstd",
+  );
+  return targetKey;
+}
+
 export async function resolveSnapshotArtifacts(
   ctx: ArtifactResolutionContext,
-): Promise<{
-  bundleKey: string | null;
-  lfsKey: string | null;
-  wikiBundleKey: string | null;
-}> {
+): Promise<
+  {
+    issuesKey: string;
+    lfsKey: string | null;
+    wikiBundleKey: string | null;
+  } & (
+    | { schemaVersion: 1; bundleKey: string | null }
+    | { schemaVersion: 2; bundleKey: null; generationId: string }
+  )
+> {
   const keys = snapshotObjectKeys(
     ctx.repo.owner,
     ctx.repo.name,
     ctx.snapshotId,
+    ctx.historyScript !== undefined,
   );
-  const bundleKey = await resolveMainBundleKey(ctx, keys.bundleKey);
   const lfsKey = await resolveLfsArchiveKey(ctx, keys.lfsKey);
   const wikiBundleKey = await resolveWikiBundleKey(ctx, keys.wikiBundleKey);
-  return { bundleKey, lfsKey, wikiBundleKey };
+  if (ctx.historyScript === undefined) {
+    const bundleKey = await resolveMainBundleKey(ctx, keys.bundleKey);
+    const issuesKey = await resolveIssuesKey(ctx, keys.issuesKey);
+    return { schemaVersion: 1, bundleKey, lfsKey, wikiBundleKey, issuesKey };
+  }
+  const previous =
+    ctx.existingLatest?.schemaVersion === 2 ? ctx.existingLatest : undefined;
+  const generationId =
+    previous?.refDigest === ctx.observation.refDigest
+      ? previous.generationId
+      : await captureGitHistory({
+          owner: ctx.repo.owner,
+          repo: ctx.repo.name,
+          mirrorPath: ctx.observation.mirrorPath,
+          scratchDir: ctx.scratchDir,
+          store: ctx.store,
+          previous,
+          hooks: ctx.hooks,
+          scriptPath: ctx.historyScript,
+        });
+  return {
+    schemaVersion: 2,
+    bundleKey: null,
+    generationId,
+    lfsKey,
+    wikiBundleKey,
+    issuesKey: await resolveIssuesKey(ctx, keys.issuesKey),
+  };
 }
 
 export async function pruneExpiredSnapshots(input: {
   readonly store: GitBackupObjectStore;
-  readonly prefix: string;
   readonly keepSnapshots: number;
   readonly manifest: GitBackupLatestManifest;
 }): Promise<number> {
-  const allSnapshotKeys = await input.store.listKeys(input.prefix);
+  if (input.manifest.schemaVersion === 2) {
+    return pruneGitHistory(input.store, input.manifest, input.keepSnapshots);
+  }
+  const { owner, repo, snapshotId } = input.manifest;
+  const { prefix } = snapshotObjectKeys(owner, repo, snapshotId);
+  const allSnapshotKeys = await input.store.listKeys(prefix);
   const keysToDelete = selectSnapshotKeysToPrune({
     keys: allSnapshotKeys,
     keep: input.keepSnapshots,

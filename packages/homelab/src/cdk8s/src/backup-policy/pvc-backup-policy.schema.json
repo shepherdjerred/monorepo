@@ -8,7 +8,43 @@
     "type": "object",
     "additionalProperties": false,
     "required": ["namespace", "name", "backup", "reason"],
+    "if": { "properties": { "backup": { "const": "enabled" } } },
+    "then": { "required": ["recoveryProfile"] },
+    "else": { "not": { "required": ["monthlySnapshotExclusionLabels"] } },
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "name": { "const": "scout-storage-claim" },
+            "backup": { "const": "disabled" }
+          }
+        },
+        "then": {
+          "required": ["recoveryProfile", "recoveryReceipt"],
+          "properties": { "recoveryProfile": { "const": "scout-lake" } }
+        },
+        "else": { "not": { "required": ["recoveryReceipt"] } }
+      }
+    ],
     "properties": {
+      "recoveryReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["namespace", "sha256"],
+        "properties": {
+          "namespace": { "enum": ["scout-prod", "scout-beta"] },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        }
+      },
+      "recoveryProfile": {
+        "enum": ["authoritative", "postgresql", "mixed", "scout-lake"]
+      },
+      "monthlySnapshotExclusionLabels": {
+        "type": "object",
+        "minProperties": 1,
+        "propertyNames": { "minLength": 1 },
+        "additionalProperties": { "type": "string", "minLength": 1 }
+      },
       "namespace": {
         "type": "string",
         "minLength": 1

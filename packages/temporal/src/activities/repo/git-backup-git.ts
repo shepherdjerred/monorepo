@@ -132,6 +132,7 @@ async function readRedactedStream(
 }
 
 export async function runGitSubprocess(input: {
+  readonly command?: "git" | "python3";
   readonly args: readonly string[];
   readonly cwd?: string | undefined;
   readonly auth: GitAuthContext;
@@ -139,9 +140,10 @@ export async function runGitSubprocess(input: {
   readonly stepLabel: string;
   readonly allowNonZero?: boolean | undefined;
 }): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  const command = input.command ?? "git";
   assertArgsContainNoSecrets(input.args, input.auth.secrets);
 
-  const subprocess = Bun.spawn(["git", ...input.args], {
+  const subprocess = Bun.spawn([command, ...input.args], {
     ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
     env: { ...input.auth.env },
     stdout: "pipe",
@@ -209,7 +211,7 @@ export async function runGitSubprocess(input: {
       .join(" | ")
       .slice(0, 1000);
     throw new Error(
-      `git ${input.stepLabel} exited ${String(exitCode)}${detail === "" ? "" : `: ${detail}`}`,
+      `${command} ${input.stepLabel} exited ${String(exitCode)}${detail === "" ? "" : `: ${detail}`}`,
     );
   }
 
@@ -483,9 +485,7 @@ export async function createZstdGitBundle(input: {
             Readable.fromWeb(Bun.file(rawBundlePath).stream()),
             createZstdCompress(),
             outHandle.createWriteStream(),
-            ...(input.hooks.cancellationSignal === undefined
-              ? []
-              : [{ signal: input.hooks.cancellationSignal }]),
+            { signal: input.hooks.cancellationSignal },
           );
         } finally {
           await outHandle.close().catch(() => {

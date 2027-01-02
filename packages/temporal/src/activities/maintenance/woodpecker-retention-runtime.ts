@@ -1,10 +1,15 @@
 import { ApplicationFailure } from "@temporalio/common";
+import { createDeliveryClient } from "@shepherdjerred/delivery/client";
 import { z } from "zod/v4";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
 import {
   RetentionClient,
   type RetentionRequest,
 } from "./woodpecker-retention-client.ts";
+import {
+  imagePipelineResolver,
+  upstreamMirrorVerifier,
+} from "./woodpecker-retention/provenance.ts";
 import { retentionReferences } from "./woodpecker-retention-references.ts";
 
 function required(name: string): string {
@@ -91,8 +96,26 @@ export async function retentionClient(signal: AbortSignal, pulse: () => void) {
     },
     ca,
   );
+  const delivery = createDeliveryClient({
+    baseUrl: required("DELIVERY_API_URL"),
+    headers: { Authorization: `Bearer ${required("DELIVERY_READ_TOKEN")}` },
+    fetch: async (url, init) => {
+      signal.throwIfAborted();
+      pulse();
+      return fetch(url, {
+        ...init,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]),
+      });
+    },
+  });
+  const resolve = imagePipelineResolver(delivery);
+  const mirror = upstreamMirrorVerifier(delivery);
   return new RetentionClient(woodpecker, (repo) =>
-    retentionReferences(repo, woodpecker, githubRead, kubernetes),
+    retentionReferences(repo, woodpecker, githubRead, {
+      kubernetes,
+      resolve,
+      mirror,
+    }),
   );
 }
 

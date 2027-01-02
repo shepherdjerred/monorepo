@@ -126,6 +126,7 @@ export const TRAIN_IMAGE_SMOKE_INCLUDE: readonly string[] = [
   // Narrow homelab, the-storm, and launcher inputs copied into images.
   "packages/homelab/images/**",
   "packages/homelab/scripts/**/*.ts",
+  "packages/homelab/scripts/git-recovery/bundle_history.py",
   "packages/homelab/src/apple-apps*",
   "packages/homelab/src/application-release-contract.ts",
   "packages/homelab/src/delivery-*.ts",

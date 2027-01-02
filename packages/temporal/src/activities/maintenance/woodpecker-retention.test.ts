@@ -492,6 +492,27 @@ describe("Woodpecker retention log-only API", () => {
     );
     await expect(corrupt.logEntries(repo, 1)).rejects.toThrow();
   });
+  test("a canceled step's JSON null log slice counts as empty alongside retained logs", async () => {
+    const client = new RetentionClient((path) => {
+      if (path.endsWith("/logs/1/45")) return Promise.resolve(null);
+      if (path.endsWith("/logs/1/46"))
+        return Promise.resolve([{ data: "YQ==" }]);
+      return Promise.resolve({
+        ...pipeline,
+        status: "canceled",
+        workflows: [
+          {
+            state: "canceled",
+            children: [
+              { id: 45, state: "canceled" },
+              { id: 46, state: "success" },
+            ],
+          },
+        ],
+      });
+    }, unusedReferences);
+    expect(await client.logEntries(repo, 1)).toBe(1);
+  });
   test("base64/null wire is strict and pipeline age filter is RFC3339", async () => {
     const paths: string[] = [];
     const client = new RetentionClient((path) => {
