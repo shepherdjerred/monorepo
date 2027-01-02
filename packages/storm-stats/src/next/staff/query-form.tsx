@@ -5,7 +5,7 @@ import {
 import {
   activityGroupLabel,
   formatPlatform,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { DATE_FILTERS, TEXT_FILTERS, querySearch } from "./query-filters.ts";
 
 export function QueryForm({

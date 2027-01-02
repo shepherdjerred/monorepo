@@ -7,7 +7,7 @@ import {
   STAFF,
   openSite,
 } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
-import { REPORT, REPORT_SUMMARY, STAFF_ANSWERS } from "./fixtures.ts";
+import { PAGE_ANSWERS, REPORT, REPORT_SUMMARY } from "./fixtures.ts";
 import {
   EXPLORE,
   SERVER_ANSWERS,
@@ -78,6 +78,8 @@ describe("staff pages", () => {
         .toBe(links);
     },
   );
+
+  const STAFF_ANSWERS = { ...STAFF, ...PAGE_ANSWERS };
 
   test("a running query goes in the address", async () => {
     const router = await openSite("/staff/query", {

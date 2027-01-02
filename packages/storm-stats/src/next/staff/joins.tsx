@@ -9,7 +9,7 @@ import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCalendarDayLabel,
   formatInt,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { downloadCsv } from "@shepherdjerred/storm-stats/next/server/csv.ts";
 
 export function StaffJoins({
