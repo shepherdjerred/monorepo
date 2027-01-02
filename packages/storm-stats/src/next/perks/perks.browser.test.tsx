@@ -12,6 +12,31 @@ const player = {
   skinHash: null,
 };
 
+const STARGATES = {
+  total: 4,
+  trips: [{ from: "frontier", to: "world", trips: 12 }],
+  newest: [
+    { network: "harbor", builder: player, builtAt: "2026-12-12T20:00:00Z" },
+  ],
+  networkCount: 2,
+  networks: [
+    { name: "harbor", town: "Exampleton", gates: 2 },
+    { name: "spur", town: null, gates: 1 },
+  ],
+  builders: [
+    { player, level: 3, gates: 2 },
+    {
+      player: {
+        uuid: "57040000-0000-4000-8000-000000000002",
+        name: "Tester2",
+        skinHash: null,
+      },
+      level: 0,
+      gates: 2,
+    },
+  ],
+};
+
 const ANSWERS: SiteAnswers = {
   "/api/v1/perks/tracks": {
     body: {
@@ -49,32 +74,7 @@ const ANSWERS: SiteAnswers = {
       })),
     },
   },
-  "/api/v1/perks/stargates": {
-    body: {
-      total: 4,
-      trips: [{ from: "frontier", to: "world", trips: 12 }],
-      newest: [
-        { network: "harbor", builder: player, builtAt: "2026-12-12T20:00:00Z" },
-      ],
-      networkCount: 2,
-      networks: [
-        { name: "harbor", town: "Exampleton", gates: 2 },
-        { name: "spur", town: null, gates: 1 },
-      ],
-      builders: [
-        { player, level: 3, gates: 2 },
-        {
-          player: {
-            uuid: "57040000-0000-4000-8000-000000000002",
-            name: "Tester2",
-            skinHash: null,
-          },
-          level: 0,
-          gates: 2,
-        },
-      ],
-    },
-  },
+  "/api/v1/perks/stargates": { body: STARGATES },
 };
 
 const heading = (name: string) =>
@@ -146,4 +146,29 @@ test("the heading shows when nothing can be read", async () => {
   await openSite("/perks");
   await expect.element(heading("Perks")).toBeVisible();
   await expect.element(page.getByRole("alert").first()).toBeVisible();
+});
+
+test("a long network name wraps instead of pushing its gate count out", async () => {
+  await page.viewport(390, 844);
+  const name = "Harbor".repeat(20);
+  await openSite("/perks#stargates", {
+    answers: {
+      ...ANSWERS,
+      "/api/v1/perks/stargates": {
+        body: {
+          ...STARGATES,
+          networks: [{ name, town: null, gates: 7 }],
+          networkCount: 1,
+        },
+      },
+    },
+  });
+  await expect.element(region("Networks")).toBeVisible();
+  const count = () =>
+    region("Networks").element().querySelector(".statsRows b");
+  await expect
+    .poll(() => count()?.getBoundingClientRect().right)
+    .toBeLessThanOrEqual(
+      region("Networks").element().getBoundingClientRect().right,
+    );
 });
