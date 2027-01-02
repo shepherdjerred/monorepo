@@ -93,10 +93,10 @@ public final class LocalSearch implements ShortRange {
     return partial(record, new LivePath.Effort(expanded, false, lessons));
   }
 
-  /** Everywhere there is to go has been looked at, and the goal is not there. */
+  /** Everywhere there is to go has been looked at, and the goal is not there. Or nowhere has. */
   private LivePath nearest() {
     var record = new Frontier(records, space.window).nearest(request.journey().goal()::apart);
-    return partial(record, new LivePath.Effort(expanded, true));
+    return partial(record, new LivePath.Effort(expanded, expanded > 0));
   }
 
   /** How far the goal is from a cell, as it seems before anything is learned. */

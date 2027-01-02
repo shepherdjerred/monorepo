@@ -118,7 +118,8 @@ final class Works {
         && place(work, x, y, z);
   }
 
-  private boolean blocked(int atX, int atY, int atZ) {
+  /** Whether there is something in a cell to break. */
+  boolean blocked(int atX, int atY, int atZ) {
     return !space.footing.passable(atX, atY, atZ);
   }
 

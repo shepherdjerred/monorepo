@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.map.MoveRules;
 import com.shepherdjerred.thestorm.sndbots.domain.map.Moves;
 import com.shepherdjerred.thestorm.sndbots.domain.map.TestBlocks;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Carries out a path on real blocks, one at a time and with sand that falls, and checks that every
@@ -33,10 +34,13 @@ final class Replay {
     this.tools = tools;
   }
 
-  /** Changes {@code world} and the sand in {@code tools} as the body would. */
-  static void carryOut(TestBlocks world, Tools tools, LivePath path) {
+  /**
+   * Changes {@code world} and the sand in {@code tools} as a body with its feet in {@code feet}
+   * would. Its first step is checked if steps set out from there, as they do not inside a block.
+   */
+  static void carryOut(TestBlocks world, Tools tools, BlockPos feet, LivePath path) {
     var replay = new Replay(world, tools);
-    BlockPos at = null;
+    var at = replay.standing(feet);
     for (var step : path.steps()) {
       for (var labour : step.labour()) replay.work(labour, at);
       if (at != null) replay.step(at, step);
@@ -45,7 +49,15 @@ final class Replay {
     assertThat(replay.placed).as("blocks placed").isLessThanOrEqualTo(tools.blocks());
   }
 
-  private void work(Labour labour, @org.jspecify.annotations.Nullable BlockPos body) {
+  /** The cell a body stands in: the one above its feet if they are on a slab. */
+  private @Nullable BlockPos standing(BlockPos feet) {
+    var footing = new Footing((x, y, z) -> CellCode.of(world, x, y, z));
+    for (var cell : List.of(feet, feet.up()))
+      if (footing.node(cell.x(), cell.y(), cell.z())) return cell;
+    return null;
+  }
+
+  private void work(Labour labour, @Nullable BlockPos body) {
     var cell = labour.cell();
     if (labour.kind() == Labour.Kind.PLACE) {
       assertThat(world.shape(cell)).isIn(BlockShape.PASSABLE, BlockShape.LIQUID);
@@ -68,7 +80,7 @@ final class Replay {
     settle(cell, body);
   }
 
-  private void settle(BlockPos hole, @org.jspecify.annotations.Nullable BlockPos body) {
+  private void settle(BlockPos hole, @Nullable BlockPos body) {
     for (var cell = hole; tools.sand.remove(cell.up()); cell = cell.up()) {
       if (body != null)
         assertThat(cell.x() == body.x() && cell.z() == body.z() && cell.y() > body.y())

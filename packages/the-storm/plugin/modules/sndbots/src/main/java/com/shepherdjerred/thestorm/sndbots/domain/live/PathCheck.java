@@ -64,7 +64,8 @@ final class PathCheck {
     var able = ahead.abilities().work();
     works.after(changes, able.map(BlockWork::blocks).orElse(0) - placed);
     for (var labour : step.labour())
-      if (able.isEmpty() || !redo(works, able.get(), labour)) return Recheck.Verdict.BLOCKED;
+      if (!done(works, labour) && able.filter(work -> redo(works, work, labour)).isEmpty())
+        return Recheck.Verdict.BLOCKED;
     changes = works.newest();
     placed += works.placed();
     var moves = moves(from, step);
@@ -75,12 +76,19 @@ final class PathCheck {
     return ticks > step.ticks() + SLACK ? Recheck.Verdict.DEARER : Recheck.Verdict.HOLDS;
   }
 
-  /** Work already done costs nothing and is no reason to stop. */
-  private boolean redo(Works works, BlockWork work, Labour labour) {
+  /** Work already done costs nothing, and takes nothing to do it with. */
+  private boolean done(Works works, Labour labour) {
     var cell = labour.cell();
-    if (labour.kind() == Labour.Kind.BREAK) return works.dig(work, cell.x(), cell.y(), cell.z());
-    return space.footing.standable(cell.x(), cell.y(), cell.z())
-        || works.place(work, cell.x(), cell.y(), cell.z());
+    return labour.kind() == Labour.Kind.BREAK
+        ? !works.blocked(cell.x(), cell.y(), cell.z())
+        : space.footing.standable(cell.x(), cell.y(), cell.z());
+  }
+
+  private static boolean redo(Works works, BlockWork work, Labour labour) {
+    var cell = labour.cell();
+    return labour.kind() == Labour.Kind.BREAK
+        ? works.dig(work, cell.x(), cell.y(), cell.z())
+        : works.place(work, cell.x(), cell.y(), cell.z());
   }
 
   private Moves moves(BlockPos from, Step step) {

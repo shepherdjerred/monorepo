@@ -29,7 +29,7 @@ final class WorkTest {
   private static LivePath carriedOut(TestBlocks world, Tools tools, BlockPos to) {
     var path = go(world, tools, to);
     assertThat(path.complete()).as("%s", path).isTrue();
-    Replay.carryOut(world, tools, path);
+    Replay.carryOut(world, tools, START, path);
     return path;
   }
 
@@ -131,6 +131,21 @@ final class WorkTest {
     carriedOut(under, above, START.offset(3, 3, 0));
   }
 
+  /** A friend may have dug it, or the body itself before it ran out of blocks. */
+  @Test
+  void workAlreadyDoneTakesNoTools() {
+    var world = TestBlocks.ground(20, 20, START.y());
+    world.fill(new BlockPos(8, START.y(), 0), new BlockPos(8, 19, 19), BlockShape.FULL);
+    var path = go(world, new Tools(1, 0), new BlockPos(12, START.y(), 8));
+    assertThat(path.labours()).isTrue();
+    var ahead = new ShortRange.Ahead(START, path.steps(), path.steps().size(), Abilities.ON_FOOT);
+    assertThat(new LocalSearch(world).recheck(world, ahead).verdict())
+        .isEqualTo(Recheck.Verdict.BLOCKED);
+    for (var labour : labour(path)) world.set(labour.cell(), BlockShape.PASSABLE);
+    assertThat(new LocalSearch(world).recheck(world, ahead).verdict())
+        .isEqualTo(Recheck.Verdict.HOLDS);
+  }
+
   @ParameterizedTest
   @EnumSource(RandomWorlds.Style.class)
   void everyPathFoundCanBeCarriedOut(RandomWorlds.Style style) {
@@ -159,7 +174,7 @@ final class WorkTest {
                       .withBudget(400)
                       .with(Abilities.ON_FOOT.with(tools)));
       if (path.labours()) worked++;
-      Replay.carryOut(world, tools, path);
+      Replay.carryOut(world, tools, Starts.base(from), path);
     }
     assertThat(worked).as("paths with work in them").isGreaterThan(10);
   }

@@ -50,7 +50,7 @@ final class SearchTest {
       if (!bounded.complete()) continue;
       complete++;
       assertThat(bounded.cost()).isCloseTo(unlimited.cost(), offset(0.01));
-      Replay.carryOut(town.blocks, new Tools(1, 0), bounded);
+      Replay.carryOut(town.blocks, new Tools(1, 0), from, bounded);
     }
     assertThat(complete).as("trips made").isGreaterThan(20);
   }
