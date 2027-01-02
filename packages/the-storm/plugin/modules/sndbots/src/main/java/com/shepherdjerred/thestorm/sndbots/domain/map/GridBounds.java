@@ -36,6 +36,14 @@ public record GridBounds(BlockPos origin, int sizeX, int sizeY, int sizeZ) {
     return contains(cell.x(), cell.y(), cell.z());
   }
 
+  /** The cell inside the bounds that is nearest to {@code cell}. */
+  public BlockPos nearest(BlockPos cell) {
+    return new BlockPos(
+        Math.clamp(cell.x(), origin.x(), origin.x() + sizeX - 1),
+        Math.clamp(cell.y(), origin.y(), origin.y() + sizeY - 1),
+        Math.clamp(cell.z(), origin.z(), origin.z() + sizeZ - 1));
+  }
+
   /** The dense index of a cell inside the bounds. */
   public int index(int x, int y, int z) {
     if (!contains(x, y, z)) {

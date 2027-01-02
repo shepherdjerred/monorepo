@@ -5,14 +5,14 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /** A cuboid of blocks, such as the one a few steps depend on. */
-record Stretch(BlockPos low, BlockPos high) {
+public record Stretch(BlockPos low, BlockPos high) {
   /** A leap needs head room three blocks up, and a footing one down. */
   private static final int MARGIN = 1;
 
   private static final int HEADROOM = 3;
 
   /** The smallest that holds every one of {@code cells}. */
-  static Stretch of(Iterable<BlockPos> cells) {
+  public static Stretch of(Iterable<BlockPos> cells) {
     var low = cells.iterator().next();
     var high = low;
     for (var cell : cells) {

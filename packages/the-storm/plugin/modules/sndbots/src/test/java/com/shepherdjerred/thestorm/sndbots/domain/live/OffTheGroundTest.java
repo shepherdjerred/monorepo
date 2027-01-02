@@ -59,6 +59,23 @@ final class OffTheGroundTest {
     assertThat(path.steps().getFirst().waypoint().hop()).isEqualTo(Hop.DROP);
   }
 
+  /**
+   * By a sliver of its feet on the next block but one, with a wall in the corner between. It cannot
+   * walk round that, for there is nothing to walk on.
+   */
+  @ParameterizedTest
+  @ValueSource(ints = {0, 1})
+  void aBodyHeldUpOnlyAcrossAWalledCornerDropsOff(int up) {
+    var top = FLOOR + 2;
+    var world =
+        TestBlocks.ground(20, 20, FLOOR)
+            .fill(new BlockPos(9, FLOOR, 4), new BlockPos(12, top - 1, 12), BlockShape.FULL)
+            .set(new BlockPos(9, top + up, 8), BlockShape.FULL);
+    var path = find(world, new Vec3(8.712, top, 8.714), new BlockPos(4, FLOOR, 8));
+    assertThat(path.complete()).isTrue();
+    assertThat(path.steps().getFirst().waypoint().hop()).isEqualTo(Hop.DROP);
+  }
+
   @ParameterizedTest
   @ValueSource(doubles = {0, 0.3, 0.5, 0.6, 0.7, 0.8, 0.9, 0.99, 1, 1.1, 1.25, 2, 5})
   void aPathFromAJumpingBodyHolds(double height) {

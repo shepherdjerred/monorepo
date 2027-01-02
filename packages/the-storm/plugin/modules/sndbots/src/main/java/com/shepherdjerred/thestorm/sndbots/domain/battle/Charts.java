@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.sndbots.domain.battle;
 
+import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Claim;
 import com.shepherdjerred.thestorm.sndbots.domain.live.Goal;
@@ -11,7 +12,9 @@ import com.shepherdjerred.thestorm.sndbots.domain.live.Recheck;
 import com.shepherdjerred.thestorm.sndbots.domain.live.SearchRequest;
 import com.shepherdjerred.thestorm.sndbots.domain.live.ShortRange;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
-import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
+import com.shepherdjerred.thestorm.sndbots.domain.map.CellCode;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Footing;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Islands;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import java.util.Optional;
 import java.util.Queue;
@@ -27,6 +30,9 @@ import java.util.function.Predicate;
 final class Charts implements Pilot.Chartroom {
   static final int LARGE_SEARCHES = 3;
 
+  /** How far off open ground is looked for. */
+  private static final int OPEN = 32;
+
   private final Queue<LocalSearch> idle = new ConcurrentLinkedQueue<>();
   private final LongAdder searches = new LongAdder();
   private final LongAdder positions = new LongAdder();
@@ -35,13 +41,21 @@ final class Charts implements Pilot.Chartroom {
   private int left;
   private final Crossings crossings;
   private final Floods floods = new Floods();
+  private final Optional<Islands> islands;
+  private final Pockets pockets = new Pockets();
+
+  /** Of the blocks that the map shows. */
+  private final long mapped;
 
   /**
    * @param map the ground as it was, if there is a map of it
    * @param alive whether a bot is alive
    */
-  Charts(Optional<NavGraph> map, Predicate<CombatantId> alive) {
-    guides = map.map(Guides::new);
+  Charts(Optional<Surveyed.Chart> map, Predicate<CombatantId> alive) {
+    var graph = map.map(Surveyed.Chart::graph);
+    guides = graph.map(Guides::new);
+    islands = graph.map(Islands::new);
+    mapped = map.map(Surveyed.Chart::revision).orElse(0L);
     crossings = new Crossings(alive);
   }
 
@@ -50,7 +64,7 @@ final class Charts implements Pilot.Chartroom {
   }
 
   long positions() {
-    return positions.sum() + floods.looked();
+    return positions.sum() + floods.looked() + pockets.looked();
   }
 
   /**
@@ -70,8 +84,8 @@ final class Charts implements Pilot.Chartroom {
 
   /** Working one out looks at the whole map, so it counts as a large search. */
   @Override
-  public Optional<Goal.Guide> guide(Vec3 end, long tick) {
-    return guides.flatMap(known -> known.to(end, () -> large(tick)));
+  public Optional<Goal.Guide> guide(Vec3 from, Vec3 end, long tick) {
+    return guides.flatMap(known -> known.to(from, end, () -> large(tick)));
   }
 
   @Override
@@ -90,6 +104,37 @@ final class Charts implements Pilot.Chartroom {
   @Override
   public Optional<Reach> cutOff(Pilot.Scene scene, SearchRequest request) {
     return floods.known(scene, request);
+  }
+
+  /** Whether a body at {@code feet} is in a small place that it cannot walk out of unhurt. */
+  boolean pocketed(Vec3 feet, BlockView blocks, long tick) {
+    return pockets.hold(feet, blocks, tick);
+  }
+
+  /**
+   * Whether there is no way from {@code from} to {@code end} by the map, and the ground there says
+   * nothing else: nobody can walk out, and nothing has changed about it since the map was made. It
+   * saves looking at all of a battlefield to be sure, which is only worth it to somebody who would
+   * dig, or once there may be a way in.
+   */
+  boolean shut(Vec3 from, Vec3 end, BlockView blocks, long tick) {
+    return islands.filter(map -> map.apart(from, end)).isPresent()
+        && pocketed(end, blocks, tick)
+        && !pockets.disturbed(end, blocks, mapped);
+  }
+
+  /** The nearest open ground to {@code place}: where one can go anywhere from, by the map. */
+  Optional<Vec3> open(Vec3 place, BlockView blocks, long tick) {
+    var footing = new Footing((x, y, z) -> CellCode.of(blocks, x, y, z));
+    return islands
+        .flatMap(map ->
+            map.ashore(
+                place,
+                OPEN,
+                cell ->
+                    footing.node(cell.x(), cell.y(), cell.z())
+                        && !pocketed(cell.feet(), blocks, tick)))
+        .map(BlockPos::feet);
   }
 
   @Override

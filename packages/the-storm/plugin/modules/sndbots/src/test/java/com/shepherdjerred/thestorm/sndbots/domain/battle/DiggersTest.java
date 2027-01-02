@@ -54,6 +54,8 @@ final class DiggersTest {
   /** So long after a digger has stopped a friend is at it. */
   private static final int SOON = 60;
 
+  private static final CombatantId PLAYER = new CombatantId(8);
+
   private final BlockGrid ground =
       BlockGrid.of(
           new GridBounds(new BlockPos(0, 0, 0), SIZE, 12, SIZE),
@@ -62,8 +64,13 @@ final class DiggersTest {
   private final Bot second = new Bot(2, new Vec3(WALL - 0.5, FLOOR, 66.5));
   private final List<Bot> bots = List.of(first, second);
   private final Pilots pilots =
-      new Pilots(ground::publish, RandomWorlds.graph(ground.now()), this::tools);
+      new Pilots(
+          ground::publish, new Surveyed.Chart(RandomWorlds.graph(ground.now()), 0), this::tools);
   private Optional<Vec3> enemy = Optional.empty();
+
+  /** Whom the bots go along with, if anybody. */
+  private Optional<Vec3> player = Optional.empty();
+
   private long tick;
 
   private static final class Bot {
@@ -104,8 +111,9 @@ final class DiggersTest {
 
   private Situation situation(Bot bot) {
     var post = bot.post;
-    var slot =
-        new Slot("post", SlotKind.FLANK, Role.ROTATE, post, post, -1, -1, Optional.empty(), 0);
+    var key = player.isEmpty() ? "post" : Slot.ownKey(bot.id, Slot.supportKey(PLAYER, 0));
+    var kind = player.isEmpty() ? SlotKind.FLANK : SlotKind.ESCORT;
+    var slot = new Slot(key, kind, Role.ROTATE, post, post, -1, -1, Optional.empty(), 0);
     var plan =
         new TeamPlan(
             Optional.of(Strategy.RUSH),
@@ -121,7 +129,10 @@ final class DiggersTest {
             Optional.empty(),
             Set.of());
     var seen = enemy.stream().map(at -> Fixtures.combatant(9, Fixtures.BLUE, at)).toList();
-    var friends = bots.stream().filter(friend -> friend.alive).map(Bot::body);
+    var friends =
+        Stream.concat(
+            bots.stream().filter(friend -> friend.alive).map(Bot::body),
+            player.stream().map(at -> Fixtures.combatant(PLAYER.value(), Fixtures.RED, at)));
     var snapshot =
         new WorldSnapshot(
             tick,
@@ -273,6 +284,55 @@ final class DiggersTest {
     var walk = lead(first, new Vec3(20.5, FLOOR, 60.5));
     assertThat(walk.trace().movement().routeFailure()).isEmpty();
     assertThat(walk.state().memory().blockedUntil()).isEmpty();
+  }
+
+  /**
+   * It walks to its post meanwhile, and shells fall about it: finding a way there is one search.
+   */
+  @Test
+  void aGoalThatStaysWhereNobodyCanWalkIsNotSearchedForAgain() {
+    var goal = new Vec3(50.5, FLOOR, 30.5);
+    first.post = new Vec3(10.5, FLOOR, 60.5);
+    first.feet = new Vec3(WALL - 0.5, FLOOR, 30.5);
+    for (; lead(first, goal).trace().movement().routeFailure().isEmpty(); tick += 5)
+      assertThat(tick).isLessThan(SOON);
+    var searches = pilots.tally().searches();
+    for (var thought = 0; thought < 60; thought++, tick += 5) {
+      ground.set(new BlockPos(2 + thought % 20, FLOOR - 1, 80 + thought / 20), Block.AIR);
+      var way = lead(first, goal).decision().waypoints();
+      if (!way.isEmpty()) first.feet = way.getFirst().pos();
+      assertThat(pilots.tally().searches()).as("thought %d", thought).isEqualTo(searches);
+    }
+    assertThat(first.feet.distance(first.post)).isLessThan(2);
+  }
+
+  /** Puts a player where nobody can walk to, and has the bots go along with them. */
+  private void standOnAPillar(BlockPos foot) {
+    Boxes.fill(ground, foot, foot.offset(0, 4, 0), Block.SOLID);
+    player = Optional.of(foot.offset(0, 5, 0).feet());
+    for (var bot : bots) bot.post = player.orElseThrow();
+  }
+
+  /**
+   * On the way to where it waits for its player the bridge is blown up before and behind it. What
+   * it could get to until then is no answer: it is cut off on what is left, and has to build.
+   */
+  @Test
+  void aBotLeftOnAPieceOfABridgeBuildsItsWayOff() {
+    var far = WALL + 20;
+    Boxes.fill(ground, new BlockPos(WALL, 0, 0), new BlockPos(far, FLOOR + 3, 58), Block.AIR);
+    Boxes.fill(ground, new BlockPos(WALL, 0, 62), new BlockPos(far, FLOOR + 3, 95), Block.AIR);
+    Boxes.fill(ground, new BlockPos(WALL, FLOOR, 59), new BlockPos(far, FLOOR + 3, 61), Block.AIR);
+    standOnAPillar(new BlockPos(70, FLOOR, 60));
+    second.alive = false;
+    first.blocks = 64;
+    think(2 * SOON);
+    assertThat(digs(first)).isFalse();
+    first.feet = new Vec3(WALL + 10.5, FLOOR, 60.5);
+    Boxes.fill(ground, new BlockPos(WALL, 0, 59), new BlockPos(WALL + 7, 2, 61), Block.AIR);
+    Boxes.fill(ground, new BlockPos(WALL + 13, 0, 59), new BlockPos(far, 2, 61), Block.AIR);
+    think(2 * SOON);
+    assertThat(digs(first)).isTrue();
   }
 
   /** In a shut room two blocks from its post, to which it can walk. */

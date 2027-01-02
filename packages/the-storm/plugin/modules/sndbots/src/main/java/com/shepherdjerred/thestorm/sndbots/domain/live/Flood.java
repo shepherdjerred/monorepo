@@ -111,6 +111,7 @@ public final class Flood implements Reckoning {
     var unsettled = before.unsettled(world, limit);
     if (unsettled.isEmpty()) return Optional.empty();
     for (var cell : unsettled.orElseThrow()) {
+      reach.loosen();
       looked++;
       if (!footing.node(cell.x(), cell.y(), cell.z())) {
         reach.drop(cell);

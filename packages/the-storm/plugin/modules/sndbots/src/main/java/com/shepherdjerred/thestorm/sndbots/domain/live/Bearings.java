@@ -117,7 +117,10 @@ final class Bearings {
     }
     if (found.effort().shutIn()) return shutOut(found, errand, scene);
     if (hint.isEmpty()) {
-      hint = charts.guide(errand.end(), scene.tick()).map(guide -> new Hint(errand.end(), guide));
+      hint =
+          charts
+              .guide(scene.self().pos(), errand.end(), scene.tick())
+              .map(guide -> new Hint(errand.end(), guide));
       if (hint.isPresent()) return Verdict.AGAIN;
     }
     if (detour.isEmpty()) begin(errand, scene);

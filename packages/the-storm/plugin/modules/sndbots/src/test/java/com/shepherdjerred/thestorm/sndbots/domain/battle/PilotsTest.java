@@ -48,7 +48,8 @@ final class PilotsTest {
           NAV.grid().bounds(),
           (x, y, z) ->
               NAV.grid().blocks(x, y, z, VoxelGrid.Layer.MOVEMENT) ? Block.SOLID : Block.AIR);
-  private final Pilots pilots = new Pilots(ground::publish, NAV.graph(), bot -> Optional.empty());
+  private final Pilots pilots =
+      new Pilots(ground::publish, new Surveyed.Chart(NAV.graph(), 0), bot -> Optional.empty());
   private long tick;
 
   /** Walls or opens all four sides about {@code middle}, too high to jump. */
@@ -130,6 +131,42 @@ final class PilotsTest {
     var end = POST;
     for (var thought = 0; thought < 5; thought++) end = ends(ENEMY, POST);
     assertThat(end).isEqualTo(ENEMY);
+  }
+
+  /** An enemy at a door is in and out of reach all the time. */
+  @Test
+  void itDoesNotSetOffEachTimeAGoalIsBackInReachForAMoment() {
+    box(ENEMY, Block.SOLID);
+    var outside = ENEMY.plus(-5, 0, 0);
+    assertThat(ends(ENEMY, POST)).isEqualTo(POST);
+    for (var thought = 0; thought < 96; thought++) {
+      var end = thought / 12 % 2 == 0 ? outside : ENEMY;
+      assertThat(ends(end, POST)).as("thought %d", thought).isEqualTo(POST);
+    }
+  }
+
+  /** Whoever it is after in there may be sought all over the place once it is open. */
+  @Test
+  void itSetsOffAtOnceForAnotherGoalNearIfTheGroundThereHasChanged() {
+    box(ENEMY, Block.SOLID);
+    assertThat(ends(ENEMY, POST)).isEqualTo(POST);
+    box(ENEMY, Block.AIR);
+    var near = ENEMY.plus(-3, 0, 0);
+    var end = POST;
+    for (var thought = 0; thought < 5; thought++) end = ends(near, POST);
+    assertThat(end).isEqualTo(near);
+  }
+
+  @Test
+  void itSetsOffForAGoalThatStaysInReach() {
+    box(ENEMY, Block.SOLID);
+    var outside = ENEMY.plus(-5, 0, 0);
+    assertThat(ends(ENEMY, POST)).isEqualTo(POST);
+    for (var waited = 5; waited < Doubt.TICKS; waited += 5)
+      assertThat(ends(outside, POST)).as("after %d ticks", waited).isEqualTo(POST);
+    var end = POST;
+    for (var thought = 0; thought < 5; thought++) end = ends(outside, POST);
+    assertThat(end).isEqualTo(outside);
   }
 
   @Test

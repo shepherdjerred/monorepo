@@ -124,7 +124,7 @@ final class BattleRuntime implements BattleBots.Battle {
                 player -> Optional.empty(), context.time(), Grounding.FOOTPRINT));
     var id = new UUID(context.random().nextLong(), context.random().nextLong());
     session = new MatchSession(id, MatchSession.seedOf(id), survey.nav(), ids, capture);
-    var pilots = new Pilots(this::ground, survey.nav().graph(), this::work);
+    var pilots = new Pilots(this::ground, survey.chart(), this::work);
     driver =
         new BattleDriver(
             new BattleDriver.Parts(

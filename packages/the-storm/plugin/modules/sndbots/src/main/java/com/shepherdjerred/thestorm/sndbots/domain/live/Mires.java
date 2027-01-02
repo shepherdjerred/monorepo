@@ -17,11 +17,16 @@ final class Mires {
     mires.add(new Mire(cell, tick + REMEMBERED_TICKS));
   }
 
-  /** What they cost to enter at {@code tick}. */
-  Tolls.Ground tolls(long tick) {
+  /**
+   * What they cost to enter at {@code tick} on the way to {@code goal}. That itself costs nothing:
+   * there is no way round where it is going, and looking for one is a lot of work for a bot whose
+   * place a friend is standing in.
+   */
+  Tolls.Ground tolls(Goal goal, long tick) {
     mires.removeIf(mire -> mire.until() <= tick);
     var now = mires.stream().map(Mire::cell).toList();
     return (x, y, z) -> {
+      if (now.isEmpty() || goal.reached(x, y, z)) return 0;
       var toll = 0f;
       for (var cell : now) if (cell.x() == x && cell.y() == y && cell.z() == z) toll += TOLL;
       return toll;

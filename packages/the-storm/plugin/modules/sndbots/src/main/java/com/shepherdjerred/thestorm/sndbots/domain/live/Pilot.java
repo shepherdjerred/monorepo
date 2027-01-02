@@ -89,10 +89,11 @@ public final class Pilot {
     Recheck recheck(BlockView blocks, ShortRange.Ahead ahead);
 
     /**
-     * How far it is to {@code end} by a map of the whole field, if there is one and time to look.
-     * It may be out of date, so it says where to look first and no more.
+     * How far it is to {@code end} by a map of the whole field, if there is one that has a way
+     * there from {@code from} and time to look. It may be out of date, so it says where to look
+     * first and no more.
      */
-    default Optional<Goal.Guide> guide(Vec3 end, long tick) {
+    default Optional<Goal.Guide> guide(Vec3 from, Vec3 end, long tick) {
       return Optional.empty();
     }
   }
@@ -171,6 +172,24 @@ public final class Pilot {
    */
   public boolean atALoss(Errand errand, Scene scene) {
     return breakout.atALoss(toTheEnd(errand, scene), scene);
+  }
+
+  /** Whether that is known, and there are no more than {@code cells} that it can walk to. */
+  public boolean shutIn(Errand errand, Scene scene, int cells) {
+    return around(errand, scene).filter(around -> around.count() <= cells).isPresent();
+  }
+
+  /** If it is known that {@code errand} cannot be walked to, everywhere that can be. */
+  public Optional<Reach> around(Errand errand, Scene scene) {
+    return charts.cutOff(scene, toTheEnd(errand, scene));
+  }
+
+  /**
+   * Everywhere that can be walked to, if it turns out that {@code errand} cannot be. It takes more
+   * than one thought to find out, which ends sooner if {@code errand} can.
+   */
+  public Optional<Reach> lacks(Errand errand, Scene scene) {
+    return charts.reach(scene, toTheEnd(errand, scene)).filter(reach -> !reach.met());
   }
 
   private boolean digging() {
@@ -293,9 +312,10 @@ public final class Pilot {
   private SearchRequest toTheEnd(Errand errand, Scene scene) {
     var able = abilities(scene.self());
     var harm = new Abilities.Injury(spare(scene.self()), TICKS_PER_HEALTH);
-    return SearchRequest.of(scene.self().pos(), Aim.end(errand, scene.blocks()).goal())
+    var goal = Aim.end(errand, scene.blocks()).goal();
+    return SearchRequest.of(scene.self().pos(), goal)
         .with(new Abilities(able.pace(), harm, able.work()))
-        .with(new Tolls(mires.tolls(scene.tick()), Tolls.NONE.whim(), Tolls.NONE.trail()));
+        .with(new Tolls(mires.tolls(goal, scene.tick()), Tolls.NONE.whim(), Tolls.NONE.trail()));
   }
 
   /** Takes up a way that has to be dug or built, if that is the only kind there is. */
@@ -331,11 +351,12 @@ public final class Pilot {
   }
 
   private SearchRequest request(Errand errand, List<Step> trail, Scene scene) {
-    return bearings
-        .request(errand, abilities(scene.self()), scene)
-        .with(
-            new Tolls(
-                mires.tolls(scene.tick()), new Tolls.Whim(id, WHIM), Tolls.Trail.of(trail, TRAIL)));
+    var asked = bearings.request(errand, abilities(scene.self()), scene);
+    return asked.with(
+        new Tolls(
+            mires.tolls(asked.journey().goal(), scene.tick()),
+            new Tolls.Whim(id, WHIM),
+            Tolls.Trail.of(trail, TRAIL)));
   }
 
   /**
