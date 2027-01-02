@@ -11,7 +11,7 @@ import {
   PLOTS_SENT,
   type WorldResponse,
 } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
-import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { count, daysNote } from "./names.ts";
 
 const blocks = (value: number) => `${count(value)} blocks`;
