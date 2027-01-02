@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import type {
   EconomyShopsResponse,
   Shop,
-} from "@shepherdjerred/storm-stats/shared/next/economy-shops.ts";
+} from "@shepherdjerred/storm-stats/shared/next/economy/shops.ts";
 import { topPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { sinceStatsStart } from "@shepherdjerred/storm-stats/server/next/rules/since-2026.ts";
 import { loadSkinHashLookup } from "@shepherdjerred/storm-stats/server/queries/skin-hashes.ts";

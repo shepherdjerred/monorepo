@@ -7,7 +7,7 @@ import {
   ECONOMY_MARKET_API_PATH,
   ECONOMY_WEALTH_API_PATH,
 } from "@shepherdjerred/storm-stats/shared/next/economy.ts";
-import { ECONOMY_SHOPS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/economy-shops.ts";
+import { ECONOMY_SHOPS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/economy/shops.ts";
 import { flows, market, shops, wealth } from "./fixtures.ts";
 
 const ANSWERS = {

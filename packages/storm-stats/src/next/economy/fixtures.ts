@@ -5,7 +5,7 @@ import type {
   EconomyMarketResponse,
   EconomyWealthResponse,
 } from "@shepherdjerred/storm-stats/shared/next/economy.ts";
-import type { EconomyShopsResponse } from "@shepherdjerred/storm-stats/shared/next/economy-shops.ts";
+import type { EconomyShopsResponse } from "@shepherdjerred/storm-stats/shared/next/economy/shops.ts";
 
 const day = (n: number) =>
   new Date(Date.UTC(2026, 10, 1) + n * 86_400_000).toISOString().slice(0, 10);
