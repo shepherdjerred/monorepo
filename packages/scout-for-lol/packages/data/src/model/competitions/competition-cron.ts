@@ -11,12 +11,12 @@ const FIRE_SAMPLE_COUNT = 10;
 // Labels are timezone-neutral: presets fire in the schedule's own timezone
 // (web defaults to the creator's zone; Discord takes an explicit option).
 export const CronPresets = [
-  { label: "Daily, midnight", value: "0 0 * * *" },
-  { label: "Daily, 9am", value: "0 9 * * *" },
-  { label: "Daily, noon", value: "0 12 * * *" },
-  { label: "Weekly, Sunday midnight", value: "0 0 * * 0" },
-  { label: "Weekly, Monday midnight", value: "0 0 * * 1" },
-  { label: "Monthly, 1st midnight", value: "0 0 1 * *" },
+  { label: "Every day at midnight", value: "0 0 * * *" },
+  { label: "Every day at 9 AM", value: "0 9 * * *" },
+  { label: "Every day at noon", value: "0 12 * * *" },
+  { label: "Sundays at midnight", value: "0 0 * * 0" },
+  { label: "Mondays at midnight", value: "0 0 * * 1" },
+  { label: "Monthly on the 1st at midnight", value: "0 0 1 * *" },
 ] as const;
 
 export const CompetitionCronSchema = z

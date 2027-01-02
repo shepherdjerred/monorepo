@@ -1,9 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-  ReportIdSchema,
-  type ReportResultColumn,
-  DiscordGuildIdSchema,
-} from "@scout-for-lol/data";
+import { ReportIdSchema, type ReportResultColumn } from "@scout-for-lol/data";
 import { ReportResultTable } from "./report-result-table.tsx";
 import { ReportRunHistory } from "./report-run-history.tsx";
 import { ReportQueryDocs } from "./report-query-docs.tsx";
@@ -12,7 +8,6 @@ function noop(): void {
   // Story callbacks are deliberately inert.
 }
 
-const GUILD_ID = "377554990325301252";
 const REPORT_ID = ReportIdSchema.parse(1);
 
 const COLUMNS: ReportResultColumn[] = [
@@ -24,7 +19,7 @@ const COLUMNS: ReportResultColumn[] = [
 
 const ROWS = [
   {
-    label: "Faker",
+    label: "RiverQuartz",
     games: 41,
     values: [
       { column: "games", value: 41 },
@@ -33,7 +28,7 @@ const ROWS = [
     ],
   },
   {
-    label: "Chovy",
+    label: "TidalWren",
     games: 38,
     values: [
       { column: "games", value: 38 },
@@ -42,7 +37,7 @@ const ROWS = [
     ],
   },
   {
-    label: "sjerred",
+    label: "Northstar",
     games: 6,
     values: [
       { column: "games", value: 6 },
@@ -105,7 +100,8 @@ const RUNS = [
     rowsReturned: 10,
     rowsScanned: 45_903,
     errorMessage: null,
-    renderedContent: "1. Faker — 65% over 41 games\n2. Chovy — 62% over 38",
+    renderedContent:
+      "1. RiverQuartz — 65% over 41 games\n2. TidalWren — 62% over 38",
     hasImage: false,
     visualization: null,
     querySnapshot: null,
@@ -209,7 +205,7 @@ export const ResultTableDrillDown: Story = {
     onRowClick: noop,
     evidence: [
       {
-        label: "sjerred",
+        label: "Northstar",
         games: 6,
         values: [{ column: "win_rate", sampleSize: 6 }],
       },
@@ -221,9 +217,10 @@ export const RunHistory: Story = {
   args: { columns: COLUMNS, rows: [] },
   render: () => (
     <ReportRunHistory
-      guildId={DiscordGuildIdSchema.parse(GUILD_ID)}
       reportId={REPORT_ID}
       runs={RUNS}
+      channel="#match-reports"
+      debug
     />
   ),
 };
@@ -232,9 +229,10 @@ export const RunHistoryEmpty: Story = {
   args: { columns: COLUMNS, rows: [] },
   render: () => (
     <ReportRunHistory
-      guildId={DiscordGuildIdSchema.parse(GUILD_ID)}
       reportId={REPORT_ID}
       runs={[]}
+      channel="#match-reports"
+      debug={false}
     />
   ),
 };

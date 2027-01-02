@@ -121,22 +121,10 @@ export function followingLine(
     : `${plural(players, "player")}, ${plural(channels, "channel")}.`;
 }
 
-type PresetCron = (typeof CronPresets)[number]["value"];
-
-/** Each preset schedule in words. */
-const SCHEDULE_WORDS: Readonly<Record<PresetCron, string>> = {
-  "0 0 * * *": "Daily at midnight",
-  "0 9 * * *": "Daily at 9am",
-  "0 12 * * *": "Daily at noon",
-  "0 0 * * 0": "Sundays at midnight",
-  "0 0 * * 1": "Mondays at midnight",
-  "0 0 1 * *": "Monthly on the 1st at midnight",
-};
-
 /** "Mondays at midnight"; a custom schedule stays as written. */
 export function scheduleLabel(cron: string): string {
   const preset = CronPresets.find((entry) => entry.value === cron);
-  return preset === undefined ? cron : SCHEDULE_WORDS[preset.value];
+  return preset?.label ?? cron;
 }
 
 const DAY_MS = 86_400_000;

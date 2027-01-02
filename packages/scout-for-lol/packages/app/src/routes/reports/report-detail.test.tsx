@@ -113,22 +113,21 @@ function renderReportDetail(options: { debugEnabled: boolean }): string {
 }
 
 describe("ReportDetail", () => {
-  test("hides the raw Query card when debug mode is disabled while keeping definition and actions", () => {
+  test("hides the saved query when debug mode is disabled and keeps the actions", () => {
     const html = renderReportDetail({ debugEnabled: false });
     expect(html).toContain("Weekly Server Recap");
-    expect(html).toContain("Definition");
     expect(html).toContain("Edit in Explore");
     expect(html).toContain('href="/explore"');
-    expect(html).toContain("Run now");
-    expect(html).toContain("Explore over time");
-    expect(html).toContain("Run history");
+    expect(html).toContain("Post it now");
+    expect(html).toContain("Try another period");
+    expect(html).toContain("Mondays at midnight");
+    expect(html).toContain("Not posted yet.");
     expect(html).not.toContain("match_participants");
     expect(html).not.toContain("Copy query");
   });
 
-  test("shows the raw Query card when debug mode is enabled", () => {
+  test("shows the saved query when debug mode is enabled", () => {
     const html = renderReportDetail({ debugEnabled: true });
     expect(html).toContain("match_participants");
-    expect(html).toContain("Definition");
   });
 });

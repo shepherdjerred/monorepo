@@ -774,16 +774,16 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 85008,
-        "modules": 641,
-        "transitivePairs": 9193,
-        "edgesPerModule": 3.04,
-        "exports": 2170,
+        "sourceLines": 85658,
+        "modules": 648,
+        "transitivePairs": 9370,
+        "edgesPerModule": 3.06,
+        "exports": 2201,
         "entryPoints": 0,
         "versionedIds": 1,
         "workspaceDeps": 10
       },
-      "reason": "Requirement: the approved redesign creates and edits a competition on one short form, and setup uses the same one. The old builder and its criteria and date fields did this in separate steps, so they are replaced instead of reused; the new modules are the form's defaults, choices and locked summary as testable code, and one labelled select. Deleted in exchange: the builder's basics, entrants, review and sections, the criteria and date fields, the builder state and the scenarios."
+      "reason": "Requirement: the approved redesign of the report list and a report's page, which show results as ranked bars and say runs and schedules in plain words. The existing result table and run history are kept and reused; new code is the list and page views, the bar list, and the wording and bar rules as testable modules. Deleted in exchange: no file, because the report editor behind these pages is replaced in the change after this one; the old list and detail views inside the routes are gone."
     },
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
