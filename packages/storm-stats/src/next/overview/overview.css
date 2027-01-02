@@ -281,6 +281,12 @@
 
 /* On a phone a slide's button goes under its words, not beside them. */
 @media (max-width: 650px) {
+  /* The words take more rows here, so the slide is taller to leave the picture
+     some clear room above them. */
+  .overviewHighlights .stormSlide {
+    min-height: 380px;
+  }
+
   .overviewHighlights .stormSlideText {
     flex-basis: 100%;
   }
