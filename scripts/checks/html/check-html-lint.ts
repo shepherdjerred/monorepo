@@ -130,11 +130,18 @@ function readStringField(
 
 function extractExpressionString(
   expr: Record<string, unknown>,
+  allowInterpolatedPrefix: boolean,
 ): string | undefined {
   if (expr["type"] === "Literal") {
     return readStringField(expr, "value");
   }
   if (expr["type"] === "TemplateLiteral" && Array.isArray(expr["quasis"])) {
+    const expressions = Array.isArray(expr["expressions"])
+      ? expr["expressions"]
+      : [];
+    if (!allowInterpolatedPrefix && expressions.length > 0) {
+      return undefined;
+    }
     const firstQuasi = toAstNode(expr["quasis"][0]);
     const quasiValue = toAstNode(firstQuasi?.["value"]);
     if (quasiValue !== undefined) {
@@ -147,7 +154,10 @@ function extractExpressionString(
   return undefined;
 }
 
-function staticAttributeString(attrValue: unknown): string | undefined {
+function staticAttributeString(
+  attrValue: unknown,
+  allowInterpolatedPrefix = false,
+): string | undefined {
   const record = toAstNode(attrValue);
   if (record === undefined) return undefined;
   if (record["type"] === "Literal") {
@@ -155,7 +165,9 @@ function staticAttributeString(attrValue: unknown): string | undefined {
   }
   if (record["type"] === "JSXExpressionContainer") {
     const expr = toAstNode(record["expression"]);
-    return expr === undefined ? undefined : extractExpressionString(expr);
+    return expr === undefined
+      ? undefined
+      : extractExpressionString(expr, allowInterpolatedPrefix);
   }
   return undefined;
 }
@@ -191,7 +203,7 @@ function checkAstroUrlsAndId(
   seenIds: Set<string>,
 ): string | undefined {
   for (const urlAttr of URL_ATTRS) {
-    const urlValue = staticAttributeString(attrs.get(urlAttr));
+    const urlValue = staticAttributeString(attrs.get(urlAttr), true);
     if (urlValue !== undefined && JAVASCRIPT_URL_PATTERN.test(urlValue)) {
       return `line ${line}: no-javascript-url: <${tag}> has forbidden javascript: URL in "${urlAttr}"`;
     }
@@ -232,11 +244,28 @@ function walkConditionalExpression(
   seenIds: Set<string>,
   content: string,
 ): string | undefined {
-  return (
-    walkAstroAst(node["test"], seenIds, content) ??
-    walkAstroAst(node["consequent"], new Set(seenIds), content) ??
-    walkAstroAst(node["alternate"], new Set(seenIds), content)
+  const testProblem = walkAstroAst(node["test"], seenIds, content);
+  if (testProblem !== undefined) return testProblem;
+
+  const consequentIds = new Set(seenIds);
+  const consequentProblem = walkAstroAst(
+    node["consequent"],
+    consequentIds,
+    content,
   );
+  if (consequentProblem !== undefined) return consequentProblem;
+
+  const alternateIds = new Set(seenIds);
+  const alternateProblem = walkAstroAst(
+    node["alternate"],
+    alternateIds,
+    content,
+  );
+  if (alternateProblem !== undefined) return alternateProblem;
+
+  for (const id of consequentIds) seenIds.add(id);
+  for (const id of alternateIds) seenIds.add(id);
+  return undefined;
 }
 
 function walkAstroList(

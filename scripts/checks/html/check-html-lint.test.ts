@@ -223,6 +223,14 @@ describe("validateAstroContent", () => {
     expect(
       validateAstroContent('<div id={"same"}></div><div id={`same`}></div>'),
     ).toContain("no-dup-id");
+    expect(
+      validateAstroContent(
+        '{ready ? <div id="hero"></div> : <span id="hero"></span>}<section id="hero"></section>',
+      ),
+    ).toContain("no-dup-id");
+    expect(
+      validateAstroContent("<a href={`javascript:${code}`}>Bad</a>"),
+    ).toContain("no-javascript-url");
   });
 
   test("accepts Astro spread attributes and dynamic expression attributes", () => {
@@ -234,6 +242,8 @@ const dynamicHref = "/docs";
 <img src="/a.png" {...props} />
 <button {...props}>Go</button>
 <a href={dynamicHref}>Docs</a>
+<div id={\`item-\${1}\`}></div>
+<div id={\`item-\${2}\`}></div>
 `;
     expect(validateAstroContent(astro)).toBeUndefined();
   });
