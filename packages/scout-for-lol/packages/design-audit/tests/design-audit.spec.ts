@@ -127,7 +127,7 @@ for (const theme of themes) {
         // is audited without canceling an earlier copy of the same route.
         await page.goto(targetUrl, { waitUntil: "domcontentloaded" });
         if (route.surface === "app" && route.name === "guild") {
-          await waitForGuildLanding(page, targetUrl);
+          await waitForGuildLanding(page);
         }
         await waitForStablePage(page);
         await expect(page.locator("html")).toHaveAttribute(
