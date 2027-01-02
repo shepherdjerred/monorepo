@@ -53,6 +53,16 @@ final class JooqLandmarkStoreTest {
   }
 
   @Test
+  void everySiteAPlayerHasWonIsRemembered() {
+    store.won(SPIRE, List.of(ANN), READY).join();
+    store.won(SPIRE, List.of(ANN), READY).join();
+    store.won("root-hollow-1", List.of(ANN, BEN), READY).join();
+    store.take(SPIRE, ANN).join();
+    assertThat(store.wins(ANN).join()).containsExactlyInAnyOrder(SPIRE, "root-hollow-1");
+    assertThat(store.wins(BEN).join()).containsExactly("root-hollow-1");
+  }
+
+  @Test
   void aRewardSurvivesARestartAndAPlayerWhoLeft() {
     store.won(SPIRE, List.of(ANN), READY).join();
     database.close();

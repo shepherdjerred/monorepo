@@ -55,7 +55,7 @@ final class Containers implements Listener {
   private record Opened(UUID player, Corner at) {}
 
   /** What the loot is made from and where it is written down. */
-  record Stock(LootFile file, LootItems items, LandmarkStore store) {}
+  record Stock(LootFile file, LootItems items, LandmarkStore store, Compasses compasses) {}
 
   private final ModuleContext context;
   private final World world;
@@ -150,9 +150,29 @@ final class Containers implements Listener {
           for (var k = 0; k < owed.again(); k++) {
             items.addAll(stock.items().roll(claim.reward().again()));
           }
-          pay(player, block, items);
+          if (claim.reward().guide()) guide(player, block, items);
+          else pay(player, block, items);
         },
         owed -> stock.store().giveBack(claim.site(), id, owed));
+  }
+
+  /** Adds the way to a landmark that the player has never won. The rest is paid in any case. */
+  private void guide(Player player, Block block, List<ItemStack> items) {
+    var id = player.getUniqueId();
+    var _ =
+        stock
+            .store()
+            .wins(id)
+            .whenCompleteAsync(
+                (won, failure) -> {
+                  if (failure != null) {
+                    context.logger().error("Could not look up the wins of {}", id, failure);
+                  } else {
+                    stock.compasses().next(won, block.getLocation()).ifPresent(items::add);
+                  }
+                  pay(player, block, items);
+                },
+                context.scheduler().mainThread());
   }
 
   private String nothingYet(String site) {

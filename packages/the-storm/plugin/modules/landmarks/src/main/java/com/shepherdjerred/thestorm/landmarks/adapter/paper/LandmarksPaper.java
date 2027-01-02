@@ -42,8 +42,9 @@ public final class LandmarksPaper {
     var built = new LandmarkEvents.Built(services.require(SkylandsPlaces.class), spots);
     var events = new LandmarkEvents(tools, store, built, files.landmarks());
     var chests = new Chests(context.random());
-    var containers =
-        new Containers(tools, new Containers.Stock(files.loot(), items, store), events, chests);
+    var compasses = new Compasses(world, events.goals());
+    var stock = new Containers.Stock(files.loot(), items, store, compasses);
+    var containers = new Containers(tools, stock, events, chests);
     containers.know(spots);
     var listeners =
         List.of(

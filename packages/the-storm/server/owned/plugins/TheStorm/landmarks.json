@@ -4,7 +4,8 @@
     "root-hollow",
     "sunken-library",
     "inverted-keep",
-    "frozen-titan"
+    "frozen-titan",
+    "clockwork-observatory"
   ],
   "pauses": { "empty": "PT1M", "rest": "PT30M" },
   "difficulty": {

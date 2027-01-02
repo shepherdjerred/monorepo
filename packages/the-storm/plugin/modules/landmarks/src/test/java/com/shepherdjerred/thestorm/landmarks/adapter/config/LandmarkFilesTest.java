@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.landmarks.domain.loot.LootFile;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Boss;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Climb;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Dials;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Halls;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Rooms;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Step;
@@ -30,6 +31,7 @@ final class LandmarkFilesTest {
     assertThat(steps("sunken-library")).hasExactlyElementsOfTypes(Rooms.class, Waves.class);
     assertThat(steps("inverted-keep")).hasExactlyElementsOfTypes(Halls.class, Boss.class);
     assertThat(steps("frozen-titan")).hasExactlyElementsOfTypes(Climb.class, Boss.class);
+    assertThat(steps("clockwork-observatory")).hasExactlyElementsOfTypes(Dials.class);
   }
 
   private List<Step> steps(String kind) {

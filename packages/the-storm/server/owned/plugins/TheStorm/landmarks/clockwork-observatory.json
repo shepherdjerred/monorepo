@@ -1,0 +1,63 @@
+{
+  "kind": "clockwork-observatory",
+  "start": {
+    "spot": "start",
+    "radius": 9.0
+  },
+  "steps": [
+    {
+      "step": "dials",
+      "id": "rings",
+      "reach": {
+        "radius": 36.0,
+        "up": 10.0,
+        "down": 2.0
+      },
+      "spare": 5,
+      "guards": {
+        "mobs": {
+          "cog": {
+            "entity": "ZOMBIE",
+            "wears": "WAXED_COPPER_GRATE",
+            "body": {
+              "health": 14.0,
+              "damage": 4.0,
+              "speed": 0.3,
+              "scale": 0.75
+            },
+            "trait": {
+              "trait": "plain"
+            }
+          },
+          "sentinel": {
+            "entity": "WITHER_SKELETON",
+            "wears": "WAXED_CUT_COPPER",
+            "body": {
+              "health": 30.0,
+              "damage": 6.0,
+              "speed": 0.24,
+              "scale": 1.1
+            },
+            "trait": {
+              "trait": "barked",
+              "plates": 3
+            }
+          }
+        },
+        "wakes": [
+          {
+            "cog": 3
+          },
+          {
+            "cog": 2,
+            "sentinel": 1
+          },
+          {
+            "cog": 2,
+            "sentinel": 2
+          }
+        ]
+      }
+    }
+  ]
+}

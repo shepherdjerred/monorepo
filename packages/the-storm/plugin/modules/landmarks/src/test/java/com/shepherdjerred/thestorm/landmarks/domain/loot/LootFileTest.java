@@ -49,7 +49,7 @@ final class LootFileTest {
             new LootFile(
                 Map.of("shard", 1.0),
                 Map.of("a", List.of(SHARDS)),
-                Map.of("storm-spire", new Reward("a", "b")),
+                Map.of("storm-spire", new Reward("a", "b", false)),
                 Map.of()))
         .hasMessageContaining("called b");
   }

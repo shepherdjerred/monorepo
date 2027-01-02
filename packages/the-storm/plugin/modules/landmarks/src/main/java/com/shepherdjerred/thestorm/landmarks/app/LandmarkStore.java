@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.landmarks.app;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -14,6 +15,9 @@ public interface LandmarkStore {
 
   /** Notes a win: the site rests, and every winner is owed a reward. One transaction. */
   CompletableFuture<Void> won(String site, Collection<UUID> winners, Instant ready);
+
+  /** Every site that a player has ever won. */
+  CompletableFuture<Set<String>> wins(UUID player);
 
   /** Takes everything a player is owed at a site. A second call finds nothing. */
   CompletableFuture<Owed> take(String site, UUID player);

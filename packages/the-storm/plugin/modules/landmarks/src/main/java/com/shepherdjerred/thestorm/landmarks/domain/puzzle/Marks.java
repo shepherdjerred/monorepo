@@ -62,7 +62,8 @@ public final class Marks {
     return found;
   }
 
-  private static boolean on(Spot mark, Spot who) {
+  /** Whether somebody stands on a mark. */
+  public static boolean on(Spot mark, Spot who) {
     return mark.flat(who) <= SIZE && Math.abs(mark.y() - who.y()) <= HEIGHT;
   }
 }

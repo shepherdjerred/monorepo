@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.landmarks.adapter.paper.scene.Texts;
 import com.shepherdjerred.thestorm.landmarks.adapter.paper.scene.Troop;
 import com.shepherdjerred.thestorm.landmarks.domain.LandmarksCopy;
 import com.shepherdjerred.thestorm.landmarks.domain.Spot;
+import com.shepherdjerred.thestorm.landmarks.domain.step.Dials;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Guards;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Halls;
 import com.shepherdjerred.thestorm.landmarks.domain.step.Reach;
@@ -70,6 +71,13 @@ public final class RoomsStage implements Stage {
   public static RoomsStage of(Halls rules, Scene scene) {
     var stage = new RoomsStage(new Setup(rules.id(), rules.reach(), rules.guards()), scene);
     stage.add(Halls.HALL, _ -> new GuardsTask());
+    return stage;
+  }
+
+  /** One room with rings to turn. */
+  public static RoomsStage of(Dials rules, Scene scene) {
+    var stage = new RoomsStage(new Setup(rules.id(), rules.reach(), rules.guards()), scene);
+    stage.add(Dials.MIDDLE, _ -> new DialsTask(rules, scene));
     return stage;
   }
 
@@ -156,7 +164,12 @@ public final class RoomsStage implements Stage {
       return new Status(LandmarksCopy.roomsAwake(troop.size()), 1, BossBar.Color.RED);
     }
     var done = rooms.stream().mapToDouble(room -> room.solved ? 1 : room.task.progress()).sum();
-    return new Status(
-        LandmarksCopy.roomsBar(solved(), rooms.size()), done / rooms.size(), BossBar.Color.YELLOW);
+    var title =
+        rooms.stream()
+            .filter(room -> !room.solved)
+            .findFirst()
+            .flatMap(room -> room.task.bar())
+            .orElseGet(() -> LandmarksCopy.roomsBar(solved(), rooms.size()));
+    return new Status(title, done / rooms.size(), BossBar.Color.YELLOW);
   }
 }

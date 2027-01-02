@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jooq.Condition;
@@ -62,6 +63,16 @@ public final class JooqLandmarkStore implements LandmarkStore {
           }
           return true;
         }));
+  }
+
+  @Override
+  public CompletableFuture<Set<String>> wins(UUID player) {
+    return database.read(dsl ->
+        dsl.select(LANDMARK_WINS.SITE)
+            .from(LANDMARK_WINS)
+            .where(LANDMARK_WINS.WORLD.eq(world))
+            .and(LANDMARK_WINS.PLAYER.eq(player.toString()))
+            .fetchSet(LANDMARK_WINS.SITE));
   }
 
   @Override
