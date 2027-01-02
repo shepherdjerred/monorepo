@@ -1212,7 +1212,7 @@ limits on a disposable Paper server; build `TheStorm.jar` first.
 ## NPCs and the town watch
 
 The NPC module reads strict content from `server/owned/plugins/TheStorm/npcs/`
-and combat settings from `npcs.yml`. Spawn Town has 58 NPCs. Each stands at a
+and combat settings from `npcs.yml`. Spawn Town has 59 NPCs. Each stands at a
 station matched to its trade or quest, at least five blocks from any other,
 outside every player shop parcel, and only Anna greets players in the Welcome
 Plaza. The captain stays at his post. Ten foot watches and three mounted

@@ -5,6 +5,7 @@ import {
 import { publishedPort } from "@shepherdjerred/mc-harness/providers/docker/paper-container.ts";
 import type { Bot } from "mineflayer";
 import { Vec3 } from "vec3";
+import { expect } from "vitest";
 import { z } from "zod";
 import { connectBot, faceSeen, waitUntil } from "#e2e/harness/bot.ts";
 import { RconClient } from "#e2e/harness/rcon.ts";
@@ -133,6 +134,24 @@ export async function openTrades(rcon: RconClient, bot: Bot): Promise<void> {
   });
   await rcon.command(`execute as ${bot.username} at @s run skygear trade`);
   await opened;
+}
+
+/** Leaves the player with the price of a first grappling hook and two Skyglass more. */
+export async function fund(rcon: RconClient, player: string): Promise<void> {
+  await rcon.command(`minecraft:clear ${player}`);
+  await rcon.command(`skygear give ${player} skyglass 10`);
+  await rcon.command(`minecraft:give ${player} minecraft:iron_ingot 6`);
+  await rcon.command(`minecraft:give ${player} minecraft:string 8`);
+}
+
+/** In the open trades, checks the free charm and buys a first grappling hook. */
+export async function buyHook(rcon: RconClient, bot: Bot): Promise<void> {
+  const player = bot.username;
+  await expect.poll(() => carried(rcon, player, "wind_charm")).toBe(1);
+  // The third trade.
+  await bot.clickWindow(12, 0, 0);
+  await expect.poll(() => carried(rcon, player, "grappling_hook_1")).toBe(1);
+  expect(await carried(rcon, player, "skyglass")).toBe(2);
 }
 
 export async function health(
