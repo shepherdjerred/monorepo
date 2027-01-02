@@ -1128,9 +1128,9 @@ pandas==3.1.2 \
     --hash=sha256:fd9db4e343bdea7949c1daa8c532839ebf3ab00176b435b51cd8528af1e3d045 \
     --hash=sha256:fdfc776463ab8c597cc918e4a194489a9b1572228c7d6ef0c7e3f2d7c63e966d
     # via -r scripts/python-dev-requirements.txt
-pandas-stubs==3.1.0.261029 \
-    --hash=sha256:70f631f2d0781c4500b1cd5f84cab7d7279a3d114674d69655536a4a99a3a67f \
-    --hash=sha256:dcfb5b14d399beae72cce558db6d2a0d89c10301275557f1c00d5393e9cb190e
+pandas-stubs==3.1.2.261202 \
+    --hash=sha256:062b0a108edc34b058e05b0cd3a6a9ee5d61be2648574b7d9ab4ebf546dffec5 \
+    --hash=sha256:56bcb00b225e9226d7541b0db94f6644af1874a7b520624f038725e919f8eb49
     # via -r scripts/python-dev-requirements.txt
 pillow==13.0.0 \
     --hash=sha256:02464da86f561f410e13b061ec37c3068a9cb557a095494157742d07b3c24a27 \
