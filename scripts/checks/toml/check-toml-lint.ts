@@ -16,12 +16,11 @@ import {
   REPO_ROOT,
   reportFileCheckResult,
 } from "../lib/file-content-check.ts";
-import { extensionOf } from "../../tools/quality-ratchet-files.ts";
 
 /** True when `filePath` is a tracked TOML file that must parse cleanly. */
 export function isTomlLintCandidate(filePath: string): boolean {
   if (filePath.startsWith("sandbox/")) return false;
-  return extensionOf(filePath) === "toml";
+  return filePath.toLowerCase().endsWith(".toml");
 }
 
 /** Return an error message when `content` is not valid TOML, else undefined. */

@@ -13,7 +13,6 @@ import path from "node:path";
 
 import { runAllowExit } from "../../lib/run.ts";
 import { trackedExistingFiles } from "../../lib/tracked-files.ts";
-import { extensionOf } from "../../tools/quality-ratchet-files.ts";
 import {
   type FileCheckResult,
   REPO_ROOT,
@@ -21,17 +20,16 @@ import {
 } from "../lib/file-content-check.ts";
 
 const TERRAFORM_EXTENSIONS: ReadonlySet<string> = new Set([
-  "tf",
-  "tfvars",
-  "hcl",
+  ".tf",
+  ".tfvars",
+  ".hcl",
 ]);
 
 /** True when `filePath` is a tracked Terraform/HCL file that `tofu fmt` checks. */
 export function isTerraformFormatCandidate(filePath: string): boolean {
   if (filePath.startsWith("sandbox/")) return false;
   if (path.basename(filePath) === ".terraform.lock.hcl") return false;
-  const extension = extensionOf(filePath);
-  return extension !== undefined && TERRAFORM_EXTENSIONS.has(extension);
+  return TERRAFORM_EXTENSIONS.has(path.extname(filePath).toLowerCase());
 }
 
 /** Run `tofu fmt -check -diff` across `files` and report any formatting diffs or errors. */

@@ -668,7 +668,6 @@
       "inputs": [
         "scripts/checks/toml/**",
         "scripts/checks/lib/file-content-check.ts",
-        "scripts/tools/quality-ratchet-files.ts",
         "scripts/lib/run.ts",
         "scripts/lib/tracked-files.ts",
         "**/*.toml",
@@ -680,7 +679,6 @@
       "inputs": [
         "scripts/checks/terraform/**",
         "scripts/checks/lib/file-content-check.ts",
-        "scripts/tools/quality-ratchet-files.ts",
         "scripts/lib/run.ts",
         "scripts/lib/tracked-files.ts",
         "**/*.{tf,tfvars,hcl}",
