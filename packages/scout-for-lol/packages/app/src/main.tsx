@@ -1,10 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ScoutThemeProvider } from "@scout-for-lol/design-system/runtime";
-import {
-  ErrorState,
-  LoadingState,
-} from "@scout-for-lol/design-system/domain/states";
+import { LoadingState } from "@scout-for-lol/design-system/domain/states";
+import { FailureState } from "#src/components/page-notices.tsx";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
 import { RouterProvider } from "react-router";
@@ -97,7 +95,11 @@ createRoot(container).render(
           <LoadingBlockDefaults
             fallback={<LoadingState />}
             renderError={(errors) => (
-              <ErrorState message={Loaded.messageOf(errors[0].error)} />
+              <FailureState
+                level={2}
+                title="Something went wrong"
+                detail={Loaded.messageOf(errors[0].error)}
+              />
             )}
           >
             <RouterProvider router={router} />

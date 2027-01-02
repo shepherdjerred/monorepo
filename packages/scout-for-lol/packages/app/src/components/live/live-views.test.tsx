@@ -366,7 +366,7 @@ describe("LiveListView", () => {
         now={LIVE_NOW}
       />,
     );
-    expect(text(html)).toContain("No friends are in a game right now.");
+    expect(text(html)).toContain("Nobody’s playing");
     expect(html).not.toContain("/live/");
   });
 

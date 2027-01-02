@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { ErrorState } from "@scout-for-lol/design-system/domain/states";
+import { FailureState } from "#src/components/page-notices.tsx";
 import { RiotAccountsSettings } from "#src/components/settings/riot-accounts.tsx";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import {
@@ -37,6 +37,7 @@ export function AccountSettings() {
     void navigate(setupReturnPath(setupBack.guild, result), { replace: true });
   };
   const accounts = useQuery(trpc.riotAccount.list.queryOptions());
+  const me = useQuery(trpc.auth.sessionState.queryOptions());
   const refresh = () => {
     return queryClient.invalidateQueries({
       queryKey: trpc.riotAccount.list.queryKey(),
@@ -122,14 +123,12 @@ export function AccountSettings() {
   });
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8 px-6 py-10">
-      <h1 className="text-2xl font-semibold">Privacy settings</h1>
+    <div className="mx-auto grid max-w-3xl gap-7 px-4 py-5 sm:px-8 sm:pt-8 sm:pb-14">
       <LoadingBlock
         values={{ accounts: Loaded.strict(Loaded.fromQuery(accounts)) }}
         renderError={() => (
-          <ErrorState
+          <FailureState
             title="Couldn’t load your accounts"
-            message="Try again to access your privacy settings."
             onRetry={() => {
               void accounts.refetch();
             }}
@@ -139,6 +138,7 @@ export function AccountSettings() {
         {({ accounts: data }) => (
           <RiotAccountsSettings
             data={data}
+            username={me.data?.user?.username}
             linking={beginLink.isPending || complete.isPending}
             savingPuuid={toggle.isPending ? toggle.variables.puuid : null}
             notice={notice}

@@ -26,14 +26,15 @@ Servers) and the account menu's entries. Features of one server (managing it,
 Hall of Fame, Duels, Dares) are linked from that server's page, never from the
 menu; `src/lib/server/my-servers.ts` decides which links a server gets.
 
-## Privacy settings
+## Your accounts
 
-The account menu's **Settings** entry opens `/app/settings`. A Discord
+The account menu's **Your accounts** entry opens `/app/settings`. A Discord
 login can verify multiple League accounts with Riot and choose each account's
 game-start and game-end notifications globally. No server membership or manager
 permission is needed.
-Compact account rows share one panel with a match-notification toggle for each
-account and a brief confirmation after saving.
+The page lists the linked accounts and the Discord
+sign-in, then gives each account its own match-notification toggle with a brief
+confirmation after saving.
 Existing toggles work even when new linking is disabled or unconfigured.
 An account already owned by another Discord login links to support instead of
 transferring ownership. Settings stories cover enabled, disabled, empty,

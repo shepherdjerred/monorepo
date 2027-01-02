@@ -36,6 +36,24 @@
   justify-content: center;
 }
 
+.scout-page-state__words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* The clearing is the size of the words, however long they are, with a soft
+   edge where the art resumes. */
+.scout-page-state__words::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -0.75rem -1.5rem;
+  border-radius: var(--scout-radius-panel);
+  background: var(--scout-color-surface);
+  filter: blur(0.75rem);
+}
+
 .scout-page-state[data-art="slot"] > .scout-page-state__art,
 .scout-page-loading[data-art="slot"] > .scout-page-state__art {
   position: absolute;

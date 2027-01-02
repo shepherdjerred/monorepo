@@ -1,3 +1,4 @@
+import { QuietRings } from "@scout-for-lol/design-system/art";
 import { ServersUnavailable } from "#src/components/servers-unavailable.tsx";
 import { refusalText } from "#src/lib/query/access-refusal.ts";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
@@ -15,6 +16,37 @@ import {
   laneLeadersLine,
   type ComparisonRow,
 } from "#src/lib/champions/champion-pages.ts";
+
+/** No games to rank: nobody has played, or Scout could not look. */
+function NoChampionGames(props: {
+  name: string;
+  sharesServer: boolean;
+  serversState: "available" | "unavailable";
+  servers: ReactNode;
+}) {
+  const unreachable = props.serversState === "unavailable";
+  const nobody = props.sharesServer
+    ? `Nobody in your servers has played ${props.name}`
+    : `You have not played ${props.name} yet`;
+  return (
+    <ChampionsShell>
+      {props.servers}
+      <PageState
+        kind={unreachable ? "unavailable" : "empty"}
+        level={1}
+        id="champion-empty"
+        title={props.name}
+        lead={unreachable ? refusalText("servers_unavailable") : nobody}
+        {...(unreachable ? {} : { art: <QuietRings /> })}
+        actions={
+          <Link to="/champions" className={chipVariants({ variant: "ghost" })}>
+            Change champion
+          </Link>
+        }
+      />
+    </ChampionsShell>
+  );
+}
 
 /**
  * A champion in the viewer's servers: the hero, who is best on it, who is still
@@ -45,30 +77,12 @@ export function ChampionView(props: {
 }) {
   if (props.qualified.length === 0 && props.small.length === 0) {
     return (
-      <ChampionsShell>
-        {props.servers}
-        <PageState
-          kind="empty"
-          level={1}
-          id="champion-empty"
-          title={props.name}
-          lead={
-            props.serversState === "unavailable"
-              ? refusalText("servers_unavailable")
-              : props.sharesServer
-                ? `Nobody in your servers has played ${props.name}`
-                : `You have not played ${props.name} yet`
-          }
-          actions={
-            <Link
-              to="/champions"
-              className={chipVariants({ variant: "ghost" })}
-            >
-              Change champion
-            </Link>
-          }
-        />
-      </ChampionsShell>
+      <NoChampionGames
+        name={props.name}
+        sharesServer={props.sharesServer}
+        serversState={props.serversState}
+        servers={props.servers}
+      />
     );
   }
   const lines = championHeroLines({

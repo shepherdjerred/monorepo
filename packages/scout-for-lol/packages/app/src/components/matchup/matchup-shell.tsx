@@ -1,7 +1,7 @@
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
-import { EmptyState } from "@scout-for-lol/design-system/layout";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { FailureState, MissingState } from "#src/components/page-notices.tsx";
 import { DelayedLoadingState } from "#src/components/chrome/section-skeleton.tsx";
 
 /** The column the Matchup page sits in. */
@@ -20,18 +20,11 @@ export function MatchupLoading() {
 /** The matchup could not be read: say so, and offer the retry. */
 export function MatchupUnavailable(props: { onRetry: () => void }) {
   return (
-    <EmptyState>
-      <h2 className="m-0 font-display text-2xl font-bold">
-        This matchup could not be loaded
-      </h2>
-      <button
-        type="button"
-        className={chipVariants({ variant: "default" })}
-        onClick={props.onRetry}
-      >
-        Retry
-      </button>
-    </EmptyState>
+    <FailureState
+      level={2}
+      title="This matchup could not be loaded"
+      onRetry={props.onRetry}
+    />
   );
 }
 
@@ -39,14 +32,14 @@ export function MatchupUnavailable(props: { onRetry: () => void }) {
 export function MatchupGone() {
   return (
     <MatchupShell>
-      <EmptyState>
-        <h1 className="m-0 font-display text-2xl font-bold">
-          This matchup is not available
-        </h1>
-        <Link to="/players" className={chipVariants({ variant: "default" })}>
-          Players
-        </Link>
-      </EmptyState>
+      <MissingState
+        title="This matchup is not available"
+        actions={
+          <Link to="/players" className={chipVariants({ variant: "default" })}>
+            Players
+          </Link>
+        }
+      />
     </MatchupShell>
   );
 }

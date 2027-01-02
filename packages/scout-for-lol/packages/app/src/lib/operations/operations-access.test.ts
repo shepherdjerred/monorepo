@@ -21,7 +21,7 @@ function trpcError(code: string, message = "nope"): unknown {
 }
 
 const EVERYONE = [
-  { label: "Settings", to: "/settings" },
+  { label: "Your accounts", to: "/settings" },
   { label: "Help", to: "/feedback" },
 ];
 

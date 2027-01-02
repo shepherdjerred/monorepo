@@ -1,5 +1,7 @@
+import { QuietRings } from "@scout-for-lol/design-system/art";
 import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { HeroPanel } from "@scout-for-lol/design-system/domain/profile/hero-panel";
+import { PageState } from "@scout-for-lol/design-system/domain/profile/page-states";
 import { Link } from "react-router";
 import { LiveFriendLine } from "#src/components/live/live-friend-line.tsx";
 import { LiveState } from "#src/components/live/live-hero.tsx";
@@ -20,8 +22,6 @@ import {
   type LiveListData,
   type LiveSummary,
 } from "#src/lib/live/live-game.ts";
-
-const NOBODY_LIVE = "No friends are in a game right now.";
 
 /**
  * Each game is its own region, so each needs a name no other game shares. The
@@ -63,17 +63,43 @@ function GamePanel(props: { game: LiveSummary; now: Instant }) {
   );
 }
 
+function NobodyPlaying() {
+  return (
+    <LiveShell>
+      <PageState
+        kind="empty"
+        level={1}
+        id="live-list-h"
+        title="Nobody’s playing"
+        art={<QuietRings />}
+      />
+    </LiveShell>
+  );
+}
+
+/** Nobody to show because Scout could not look, which is not an empty list. */
+function LiveOutOfReach() {
+  return (
+    <LiveShell>
+      <PageState
+        kind="unavailable"
+        level={1}
+        id="live-list-h"
+        title="Live"
+        lead={refusalText("servers_unavailable")}
+      />
+    </LiveShell>
+  );
+}
+
 /** The games the viewer's friends are in right now. */
 export function LiveListView(props: { list: LiveListData; now: Instant }) {
   const { games, servers } = props.list;
   const [first] = games;
-  const lead =
-    first === undefined
-      ? servers === "unavailable"
-        ? refusalText("servers_unavailable")
-        : NOBODY_LIVE
-      : liveListLead(games);
-  const art = first?.friends[0];
+  if (first === undefined) {
+    return servers === "unavailable" ? <LiveOutOfReach /> : <NobodyPlaying />;
+  }
+  const art = first.friends[0];
   return (
     <LiveShell>
       <HeroPanel
@@ -87,13 +113,13 @@ export function LiveListView(props: { list: LiveListData; now: Instant }) {
           >
             Live
           </h1>
-          {first === undefined ? null : <LiveState ended={false} />}
+          <LiveState ended={false} />
         </div>
         <p className="mt-4 mb-0 max-w-[34ch] font-display text-3xl leading-tight text-balance">
-          {lead}
+          {liveListLead(games)}
         </p>
       </HeroPanel>
-      {first === undefined ? null : <ServersUnavailable servers={servers} />}
+      <ServersUnavailable servers={servers} />
       {games.map((game) => (
         <GamePanel key={game.riotMatchId} game={game} now={props.now} />
       ))}

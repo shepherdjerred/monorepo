@@ -52,29 +52,40 @@ export function PageState({
         data-art={art === undefined ? undefined : "slot"}
       >
         <StateArt art={art} />
-        {kind === "empty" || art !== undefined ? null : (
-          <span className="scout-page-state__icon" aria-hidden="true">
-            {kind === "not-found" ? (
-              <SearchX size={22} />
-            ) : (
-              <CircleAlert size={22} />
-            )}
-          </span>
-        )}
-        <Heading id={id} className="scout-page-state__title">
-          {title}
-        </Heading>
-        {lead === undefined ? null : (
-          <p className="scout-page-state__lead">{lead}</p>
-        )}
-        {detail === undefined ? null : (
-          <p className="scout-page-state__detail">{detail}</p>
-        )}
-        {actions === undefined ? null : (
-          <div className="scout-page-state__actions">{actions}</div>
-        )}
+        <Words over={art !== undefined}>
+          {kind === "empty" || art !== undefined ? null : (
+            <span className="scout-page-state__icon" aria-hidden="true">
+              {kind === "not-found" ? (
+                <SearchX size={22} />
+              ) : (
+                <CircleAlert size={22} />
+              )}
+            </span>
+          )}
+          <Heading id={id} className="scout-page-state__title">
+            {title}
+          </Heading>
+          {lead === undefined ? null : (
+            <p className="scout-page-state__lead">{lead}</p>
+          )}
+          {detail === undefined ? null : (
+            <p className="scout-page-state__detail">{detail}</p>
+          )}
+          {actions === undefined ? null : (
+            <div className="scout-page-state__actions">{actions}</div>
+          )}
+        </Words>
       </section>
     </Panel>
+  );
+}
+
+/** Over art the words share one clearing, so no line runs through them. */
+function Words({ over, children }: { over: boolean; children: ReactNode }) {
+  return over ? (
+    <div className="scout-page-state__words">{children}</div>
+  ) : (
+    children
   );
 }
 
