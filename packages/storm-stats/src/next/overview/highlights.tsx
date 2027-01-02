@@ -48,7 +48,12 @@ function backdropImage(
         ? pictures.world(backdrop.world)
         : undefined;
   if (backdrop.kind === "arena")
-    return { image: arenaArt, imageSize: { width: 720, height: 405 } };
+    // A narrow slide crops the sides; this keeps the picture's watermark.
+    return {
+      image: arenaArt,
+      imagePosition: "right",
+      imageSize: { width: 720, height: 405 },
+    };
   if (above !== undefined)
     return {
       image: above.url,
