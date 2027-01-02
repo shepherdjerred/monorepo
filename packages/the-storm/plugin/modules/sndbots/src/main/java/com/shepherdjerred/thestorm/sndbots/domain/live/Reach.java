@@ -152,6 +152,32 @@ public final class Reach {
     return false;
   }
 
+  /** The cell nearest to {@code place} that costs no health to get to, if there is one. */
+  public Optional<BlockPos> nearest(BlockPos place) {
+    var best = Optional.<BlockPos>empty();
+    var least = Long.MAX_VALUE;
+    for (var cube : cubes.keySet()) {
+      var low = cube.low();
+      if (squared(place, low, Cube.SIZE - 1) >= least) continue;
+      for (var n = 0; n < Cube.SIZE * Cube.SIZE * Cube.SIZE; n++) {
+        var cell = low.offset(n & MASK, n >> (2 * Cube.BITS), (n >> Cube.BITS) & MASK);
+        var far = squared(place, cell, 0);
+        if (far >= least || known(cell.x(), cell.y(), cell.z()) != 1) continue;
+        best = Optional.of(cell);
+        least = far;
+      }
+    }
+    return best;
+  }
+
+  /** How far it is to a cube whose sides are {@code side} longer than one block, squared. */
+  private static long squared(BlockPos place, BlockPos low, int side) {
+    long x = (long) place.x() - Math.clamp(place.x(), low.x(), low.x() + side);
+    long y = (long) place.y() - Math.clamp(place.y(), low.y(), low.y() + side);
+    long z = (long) place.z() - Math.clamp(place.z(), low.z(), low.z() + side);
+    return x * x + y * y + z * z;
+  }
+
   /** Whether it came to anywhere about {@code feet}. */
   public boolean spans(Vec3 feet) {
     return cubes.containsKey(Cube.of(Starts.base(feet)));

@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.live.Recheck;
 import com.shepherdjerred.thestorm.sndbots.domain.live.SearchRequest;
 import com.shepherdjerred.thestorm.sndbots.domain.live.ShortRange;
 import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
+import com.shepherdjerred.thestorm.sndbots.domain.map.Islands;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import java.util.Optional;
@@ -35,6 +36,8 @@ final class Charts implements Pilot.Chartroom {
   private int left;
   private final Crossings crossings;
   private final Floods floods = new Floods();
+  private final Optional<Islands> islands;
+  private final Pockets pockets = new Pockets();
 
   /**
    * @param map the ground as it was, if there is a map of it
@@ -42,6 +45,7 @@ final class Charts implements Pilot.Chartroom {
    */
   Charts(Optional<NavGraph> map, Predicate<CombatantId> alive) {
     guides = map.map(Guides::new);
+    islands = map.map(Islands::new);
     crossings = new Crossings(alive);
   }
 
@@ -50,7 +54,7 @@ final class Charts implements Pilot.Chartroom {
   }
 
   long positions() {
-    return positions.sum() + floods.looked();
+    return positions.sum() + floods.looked() + pockets.looked();
   }
 
   /**
@@ -70,8 +74,8 @@ final class Charts implements Pilot.Chartroom {
 
   /** Working one out looks at the whole map, so it counts as a large search. */
   @Override
-  public Optional<Goal.Guide> guide(Vec3 end, long tick) {
-    return guides.flatMap(known -> known.to(end, () -> large(tick)));
+  public Optional<Goal.Guide> guide(Vec3 from, Vec3 end, long tick) {
+    return guides.flatMap(known -> known.to(from, end, () -> large(tick)));
   }
 
   @Override
@@ -90,6 +94,20 @@ final class Charts implements Pilot.Chartroom {
   @Override
   public Optional<Reach> cutOff(Pilot.Scene scene, SearchRequest request) {
     return floods.known(scene, request);
+  }
+
+  /** Whether a body at {@code feet} is in a small place that it cannot walk out of unhurt. */
+  boolean pocketed(Vec3 feet, BlockView blocks, long tick) {
+    return pockets.hold(feet, blocks, tick);
+  }
+
+  /**
+   * Whether there is no way from {@code from} to {@code end} by the map, and the ground there says
+   * nothing else. It saves looking at all of a battlefield to be sure, which is only worth it to
+   * somebody who would dig.
+   */
+  boolean shut(Vec3 from, Vec3 end, BlockView blocks, long tick) {
+    return islands.filter(map -> map.apart(from, end)).isPresent() && pocketed(end, blocks, tick);
   }
 
   @Override

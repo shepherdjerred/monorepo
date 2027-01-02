@@ -25,80 +25,134 @@ final class SquadmateOutOfReachTest {
   /** Blocks each, of the 30 or more between the player and what its orders have it watch. */
   private static final double WITH_THEM = 12;
 
-  /** Where a bot is after a minute, and what has become of the ground. */
-  private record After(double apart, long broken) {}
+  private static final double BESIDE = 6;
 
   private static BlockPos at(int x, int y, int z) {
     return new BlockPos(x, y, z);
   }
 
-  /** Has a bot at {@code bot} go along with a player at {@code player} once the ground is made. */
-  private static After follow(Spot bot, Spot player, Consumer<Landscape> build) {
-    var ground = WarLab.Ground.of(Town.hamlet(), LabMain.SHIPPED);
-    var land = ground.town().land().copy();
-    var size = land.bounds();
-    var low = size.origin();
-    land.fill(
-        at(low.x(), GROUND, low.z()),
-        low.offset(size.sizeX() - 1, size.sizeY() - 1, size.sizeZ() - 1),
-        Stuff.AIR);
-    build.accept(land);
-    var battle = new SimBattle(ground.brains(), ground.survey(), land.blocks(), 1);
-    var id = battle.enlist(new BattleBots.Recruit(Side.ATTACKERS.key(), false, 0.5)).id();
-    battle.join(PLAYER, Side.ATTACKERS.key());
-    battle.spawn(id, bot);
-    battle.spawn(PLAYER, player);
-    var cell = new Cell(2, 1);
-    var watch = ground.survey().posts().getOrDefault(cell, List.of()).getFirst();
-    battle.orders(
-        Side.ATTACKERS.key(),
-        List.of(
-            new Order(
-                new Order.Ground(cell, watch),
-                Order.Troops.behind(PLAYER, List.of(id)),
-                false,
-                Optional.empty())));
-    var before = land.blocks().publish().revision();
-    for (var tick = 0; tick < 1200; tick++) battle.tick();
-    var ends = battle.sightings().stream().map(seen -> seen.stance().pos()).toList();
-    var after = land.blocks().publish().revision();
-    battle.close();
-    return new After(ends.getFirst().distance(ends.getLast()), after - before);
+  /** A bot that goes along with a player, on ground with something built on it. */
+  private static final class Pair implements AutoCloseable {
+    private final Landscape land;
+    private final SimBattle battle;
+    private final long before;
+
+    private Pair(Spot bot, Spot player, Consumer<Landscape> build) {
+      var ground = WarLab.Ground.of(Town.hamlet(), LabMain.SHIPPED);
+      land = ground.town().land().copy();
+      var size = land.bounds();
+      var low = size.origin();
+      land.fill(
+          at(low.x(), GROUND, low.z()),
+          low.offset(size.sizeX() - 1, size.sizeY() - 1, size.sizeZ() - 1),
+          Stuff.AIR);
+      build.accept(land);
+      battle = new SimBattle(ground.brains(), ground.survey(), land.blocks(), 1);
+      var id = battle.enlist(new BattleBots.Recruit(Side.ATTACKERS.key(), false, 0.5)).id();
+      battle.join(PLAYER, Side.ATTACKERS.key());
+      battle.spawn(id, bot);
+      battle.spawn(PLAYER, player);
+      var cell = new Cell(2, 1);
+      var watch = ground.survey().posts().getOrDefault(cell, List.of()).getFirst();
+      battle.orders(
+          Side.ATTACKERS.key(),
+          List.of(
+              new Order(
+                  new Order.Ground(cell, watch),
+                  Order.Troops.behind(PLAYER, List.of(id)),
+                  false,
+                  Optional.empty())));
+      before = land.blocks().publish().revision();
+    }
+
+    /** How far apart they are after {@code ticks} more. */
+    private double apart(int ticks) {
+      for (var tick = 0; tick < ticks; tick++) battle.tick();
+      var ends = battle.sightings().stream().map(seen -> seen.stance().pos()).toList();
+      return ends.getFirst().distance(ends.getLast());
+    }
+
+    private long worked() {
+      return land.blocks().publish().revision() - before;
+    }
+
+    @Override
+    public void close() {
+      battle.close();
+    }
   }
 
   @Test
-  void itWaitsBelowAPlayerWhoHasClimbedUpSomewhere() {
-    var after =
-        follow(
+  void itWaitsBelowAPlayerOnAPillarAndGoesAlongAgainOnceTheyAreDown() {
+    try (var pair =
+        new Pair(
             new Spot(-6.5, GROUND, 26.5),
             new Spot(0.5, GROUND + 6, 26.5),
-            land -> land.fill(at(0, GROUND, 26), at(0, GROUND + 5, 26), Stuff.RUBBLE));
-    assertThat(after.apart()).isLessThan(WITH_THEM);
-    assertThat(after.broken()).isZero();
+            land -> land.fill(at(0, GROUND, 26), at(0, GROUND + 5, 26), Stuff.RUBBLE))) {
+      assertThat(pair.apart(1200)).isLessThan(WITH_THEM);
+      pair.battle.spawn(PLAYER, new Spot(-16.5, GROUND, 40.5));
+      assertThat(pair.apart(200)).isLessThan(BESIDE);
+      assertThat(pair.worked()).isZero();
+    }
+  }
+
+  @Test
+  void itWaitsByTheHouseAPlayerIsOnTheRoofOf() {
+    try (var pair =
+        new Pair(
+            new Spot(-10.5, GROUND, 26.5),
+            new Spot(0.5, GROUND + 6, 26.5),
+            land -> {
+              land.fill(at(-4, GROUND, 22), at(4, GROUND + 5, 30), Stuff.RUBBLE);
+              land.fill(at(-3, GROUND, 23), at(3, GROUND + 4, 29), Stuff.AIR);
+            })) {
+      assertThat(pair.apart(1200)).isLessThan(WITH_THEM);
+      assertThat(pair.worked()).isZero();
+    }
   }
 
   @Test
   void itWaitsOutsideForAPlayerWhoIsWalledIn() {
-    var after =
-        follow(
+    try (var pair =
+        new Pair(
             new Spot(-10.5, GROUND, 26.5),
             new Spot(0.5, GROUND, 26.5),
             land -> {
               land.fill(at(-5, GROUND, 21), at(5, GROUND + 7, 31), Stuff.RUBBLE);
               land.fill(at(-4, GROUND, 22), at(4, GROUND + 7, 30), Stuff.AIR);
-            });
-    assertThat(after.apart()).isLessThan(WITH_THEM);
-    assertThat(after.broken()).isZero();
+            })) {
+      assertThat(pair.apart(1200)).isLessThan(WITH_THEM);
+      assertThat(pair.worked()).isZero();
+    }
+  }
+
+  @Test
+  void itBuildsNoBridgeToAPlayerAcrossAGap() {
+    try (var pair =
+        new Pair(
+            new Spot(-10.5, GROUND, 26.5),
+            new Spot(6.5, GROUND, 26.5),
+            land -> {
+              var low = land.bounds().origin();
+              land.fill(
+                  at(-3, low.y(), low.z()),
+                  at(3, GROUND - 1, low.z() + land.bounds().sizeZ() - 1),
+                  Stuff.AIR);
+            })) {
+      assertThat(pair.apart(1200)).isLessThan(WITH_THEM);
+      assertThat(pair.worked()).isZero();
+    }
   }
 
   @Test
   void itDigsItselfOutOfAPitToThem() {
-    var after =
-        follow(
+    try (var pair =
+        new Pair(
             new Spot(-6.5, GROUND - 4, 26.5),
             new Spot(0.5, GROUND, 26.5),
-            land -> land.fill(at(-8, GROUND - 4, 25), at(-6, GROUND - 1, 27), Stuff.AIR));
-    assertThat(after.apart()).isLessThan(6);
-    assertThat(after.broken()).isPositive();
+            land -> land.fill(at(-8, GROUND - 4, 25), at(-6, GROUND - 1, 27), Stuff.AIR))) {
+      assertThat(pair.apart(1200)).isLessThan(BESIDE);
+      assertThat(pair.worked()).isPositive();
+    }
   }
 }

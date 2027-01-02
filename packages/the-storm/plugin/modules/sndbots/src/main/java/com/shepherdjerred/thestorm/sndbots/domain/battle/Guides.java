@@ -42,11 +42,11 @@ final class Guides {
   }
 
   /**
-   * The guide to {@code end}, if the map has ground there.
+   * The guide from {@code from} to {@code end}, if the map has ground there and a way.
    *
    * @param may asked only when it has yet to be worked out, whether there is time to
    */
-  Optional<Goal.Guide> to(Vec3 end, BooleanSupplier may) {
+  Optional<Goal.Guide> to(Vec3 from, Vec3 end, BooleanSupplier may) {
     var node = graph.nearestNodeWithin(end, SNAP);
     if (node.isEmpty()) return Optional.empty();
     var goal = node.getAsInt();
@@ -55,7 +55,10 @@ final class Guides {
       known = Optional.of(ways().to(goal));
       keep(goal, known.orElseThrow());
     }
-    return known.map(field -> (x, y, z) -> ticks(field, x, y, z));
+    var here = graph.nearestNodeWithin(from, SNAP);
+    return known
+        .filter(field -> here.isEmpty() || field.reachable(here.getAsInt()))
+        .map(field -> (x, y, z) -> ticks(field, x, y, z));
   }
 
   /** Laid out when first needed, as most battles never do. */

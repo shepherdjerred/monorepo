@@ -18,7 +18,7 @@ final class GuidesTest {
 
   @Test
   void aWayRoundAWallIsAsLongAsItIsOnTheMap() {
-    var guide = guides.to(EAST, () -> true).orElseThrow();
+    var guide = guides.to(EAST, EAST, () -> true).orElseThrow();
     var straight = 8 * NavGraph.WALK_COST;
     assertThat(guide.ticks(28, 1, 5)).isBetween(straight / 2.0, (double) straight);
     assertThat(guide.ticks(12, 1, 5)).as("by the door").isGreaterThan(2 * straight);
@@ -26,17 +26,17 @@ final class GuidesTest {
 
   @Test
   void onRubbleItIsWhatItWasBelowAndWhereNobodyCouldStandItSaysNothing() {
-    var guide = guides.to(EAST, () -> true).orElseThrow();
+    var guide = guides.to(EAST, EAST, () -> true).orElseThrow();
     assertThat(guide.ticks(12, 3, 5)).isEqualTo(guide.ticks(12, 1, 5)).isPositive();
     assertThat(guide.ticks(-9, 1, 5)).as("off the map").isZero();
-    assertThat(guides.to(new Vec3(90, 1, 90), () -> true)).isEmpty();
+    assertThat(guides.to(EAST, new Vec3(90, 1, 90), () -> true)).isEmpty();
   }
 
   @Test
   void onlyWorkingOneOutTakesTime() {
-    assertThat(guides.to(EAST, () -> false)).isEmpty();
-    assertThat(guides.to(EAST, () -> true)).isPresent();
-    assertThat(guides.to(EAST, () -> false)).as("known by now").isPresent();
+    assertThat(guides.to(EAST, EAST, () -> false)).isEmpty();
+    assertThat(guides.to(EAST, EAST, () -> true)).isPresent();
+    assertThat(guides.to(EAST, EAST, () -> false)).as("known by now").isPresent();
   }
 
   @Test

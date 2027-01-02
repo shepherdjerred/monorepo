@@ -64,8 +64,8 @@ public final class Pilots implements Wayfinder {
   /** Where a bot is being sent, and whether that is its post. */
   private record Sent(Errand errand, boolean home) {}
 
-  /** A bot's pilot, for the life it was given in. */
-  private record Led(int life, Pilot pilot) {}
+  /** A bot's pilot and what it has given up, for the life it was given them in. */
+  private record Led(int life, Pilot pilot, Doubt doubt) {}
 
   /**
    * @param blocks the ground now
@@ -91,10 +91,11 @@ public final class Pilots implements Wayfinder {
   @Override
   public Thought lead(Thought thought, Situation situation) {
     var decision = thought.decision();
-    var pilot = pilot(decision);
+    var bot = bot(decision);
+    var pilot = bot.pilot();
     var sent = errand(thought, situation);
     if (sent.isEmpty()) pilot.rest();
-    var going = sent.map(to -> go(pilot, to, thought, situation)).orElse(thought);
+    var going = sent.map(to -> go(bot, to, thought, situation)).orElse(thought);
     publish(
         pilot,
         decision,
@@ -105,31 +106,45 @@ public final class Pilots implements Wayfinder {
   /**
    * The way to where a bot is sent. If that cannot be walked to it goes to its post instead, and
    * only for that may it dig: nobody tunnels after an enemy. One that goes along with a player
-   * stays as near them as it can, and digs only if it is the one who is cut off.
+   * stays as near them as it can, and digs only if it is the one who is shut in.
    */
-  private Thought go(Pilot pilot, Sent sent, Thought thought, Situation situation) {
+  private Thought go(Led bot, Sent sent, Thought thought, Situation situation) {
+    var pilot = bot.pilot();
     var decision = thought.decision();
     var post = post(situation).map(Errand::new);
     var onFoot = scene(decision, situation, false);
     var digs =
         leader(situation).isEmpty()
-            || (pilot.atALoss(sent.errand(), onFoot)
-                && situation
-                    .slot()
-                    .filter(slot -> pilot.atALoss(new Errand(slot.pos()), onFoot))
-                    .isPresent());
+            || (pilot.shutIn(sent.errand(), onFoot, Pockets.SMALL)
+                && !charts.pocketed(sent.errand().end(), onFoot.blocks(), onFoot.tick()));
     if (sent.home() || post.isEmpty()) {
       var scene = scene(decision, situation, digs && sent.home());
-      return by(pilot.lead(sent.errand(), scene), thought);
+      return by(
+          pilot.lead(digs ? sent.errand() : near(pilot, sent.errand(), onFoot), scene), thought);
     }
-    if (!pilot.atALoss(sent.errand(), onFoot)) {
+    var end = sent.errand().end();
+    var home = scene(decision, situation, digs);
+    if (bot.doubt().about(end, situation.self().pos(), situation.now()))
+      return by(pilot.lead(post.orElseThrow(), home), thought);
+    if (!gone(pilot, sent.errand(), onFoot)) {
       var way = pilot.lead(sent.errand(), onFoot);
-      if (!pilot.atALoss(sent.errand(), onFoot)) return by(way, thought);
+      if (!gone(pilot, sent.errand(), onFoot)) return by(way, thought);
       pilot.rest();
     }
-    return by(
-        pilot.lead(post.orElseThrow(), scene(decision, situation, digs)),
-        thought.cutOff(sent.errand().end(), situation.now()));
+    bot.doubt().lose(end, situation.now());
+    var back = digs ? post.orElseThrow() : near(pilot, post.orElseThrow(), onFoot);
+    return by(pilot.lead(back, home), thought.cutOff(end, situation.now()));
+  }
+
+  /** {@code errand}, or as near as the bot can get to it, for one that is not to dig. */
+  private static Errand near(Pilot pilot, Errand errand, Pilot.Scene scene) {
+    return pilot.nearest(errand, scene).orElse(errand);
+  }
+
+  /** Whether {@code errand} cannot be walked to, as far as anybody knows. */
+  private boolean gone(Pilot pilot, Errand errand, Pilot.Scene scene) {
+    return pilot.atALoss(errand, scene)
+        || charts.shut(scene.self().pos(), errand.end(), scene.blocks(), scene.tick());
   }
 
   private Thought by(Optional<List<Waypoint>> way, Thought thought) {
@@ -169,14 +184,13 @@ public final class Pilots implements Wayfinder {
     byways.take(bot, pilot.ahead());
   }
 
-  private Pilot pilot(Decision decision) {
+  private Led bot(Decision decision) {
     return bots.compute(
-            decision.bot(),
-            (id, before) ->
-                before != null && before.life() == decision.lifeEpoch()
-                    ? before
-                    : new Led(decision.lifeEpoch(), new Pilot(id.value(), charts)))
-        .pilot();
+        decision.bot(),
+        (id, before) ->
+            before != null && before.life() == decision.lifeEpoch()
+                ? before
+                : new Led(decision.lifeEpoch(), new Pilot(id.value(), charts), new Doubt()));
   }
 
   /** The living player the bot goes along with, if it does. */

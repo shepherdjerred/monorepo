@@ -49,7 +49,7 @@ final class Expedition implements Pilot.Chartroom {
   }
 
   @Override
-  public Optional<Goal.Guide> guide(Vec3 end, long now) {
+  public Optional<Goal.Guide> guide(Vec3 from, Vec3 end, long now) {
     return map;
   }
 
