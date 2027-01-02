@@ -28,6 +28,7 @@ public final class ActionBarChannel {
     TRAVEL(40),
     ARENA(50),
     RWF(50),
+    LANDMARK(50),
     ARENA_HINT(55),
     COMBAT(60),
     SPELL(70),
