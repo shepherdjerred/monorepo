@@ -77,7 +77,7 @@ final class ReplacedWorldGatesTest {
   /** One server start with only Skylands loaded, so that every other world is missing. */
   private int start(int reset, UUID world) {
     var generated = new GeneratedWorlds();
-    generated.loaded("skylands", new GeneratedWorlds.Generation("isles-v1-" + reset, false, world));
+    generated.loaded("skylands", new GeneratedWorlds.Generation("isles-v1-" + reset, world));
     return new ReplacedWorldData(database, generated)
         .clear("stargates", ReplacedWorldGates::clear)
         .join();

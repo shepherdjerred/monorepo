@@ -18,14 +18,12 @@ import com.shepherdjerred.thestorm.skylands.adapter.paper.WorldEntryListener;
 import com.shepherdjerred.thestorm.skylands.adapter.remote.FlagsSkylandsAccess;
 import com.shepherdjerred.thestorm.skylands.app.AccessList;
 import com.shepherdjerred.thestorm.skylands.app.BossKills;
-import com.shepherdjerred.thestorm.skylands.app.SkylandsAssets;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsSpots;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsWorld;
 import com.shepherdjerred.thestorm.skylands.domain.RareFindsConfig;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsConfig;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsCopy;
-import com.shepherdjerred.thestorm.skylands.domain.SkylandsFormat;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -56,9 +54,8 @@ public final class SkylandsModule implements StormModule {
   public void enable(ModuleContext context) {
     var kills = trackKills(context);
     var config = context.loadConfig("skylands.json", SkylandsConfig.class);
-    var assets = context.services().require(SkylandsAssets.class);
     SkylandsWorlds.open(
-            context.plugin(), config, () -> SkylandsTerrain.of(context.plugin(), config, assets))
+            context.plugin(), config, () -> SkylandsTerrain.of(context.plugin(), config))
         .ifPresentOrElse(
             opened -> loaded(context, config, opened, kills),
             () -> closed(context, config.world()));
@@ -101,17 +98,12 @@ public final class SkylandsModule implements StormModule {
         .services()
         .require(GeneratedWorlds.class)
         .loaded(
-            world.getName(),
-            new GeneratedWorlds.Generation(
-                config.generation(), config.terrain() == SkylandsFormat.LAYERED, world.getUID()));
+            world.getName(), new GeneratedWorlds.Generation(config.generation(), world.getUID()));
     context.services().provide(SkylandsWorld.class, new SkylandsWorld(world.getName()));
-    opened
-        .sites()
-        .ifPresent(sites -> {
-          context.services().provide(SkylandsPlaces.class, sites.places());
-          context.services().provide(SkylandsSpots.class, sites.spots());
-          naming = PlaceNames.start(context, world, sites.places());
-        });
+    var sites = opened.sites();
+    context.services().provide(SkylandsPlaces.class, sites.places());
+    context.services().provide(SkylandsSpots.class, sites.spots());
+    naming = PlaceNames.start(context, world, sites.places());
     guardEntry(context, world.getName(), new AccessList(kills));
     context
         .logger()

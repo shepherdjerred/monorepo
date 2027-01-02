@@ -379,14 +379,12 @@
     "java|format": {
       "closes": "D-J1: Spotless for every Java source set",
       "files": {
-        "packages/the-storm": 2,
         "packages/ts-mc-docs": 2
       }
     },
     "java|lint": {
       "closes": "D-J1: PMD and Error Prone for every Java source set",
       "files": {
-        "packages/the-storm": 2,
         "packages/ts-mc-docs": 2
       }
     },

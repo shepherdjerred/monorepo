@@ -692,18 +692,6 @@
       "clones": 1,
       "tokens": 122
     },
-    "packages/the-storm/plugin/modules/skylands/src/main/java/com/shepherdjerred/thestorm/skylands/adapter/paper/NativeSkyConnectors.java|packages/the-storm/plugin/modules/skylands/src/main/java/com/shepherdjerred/thestorm/skylands/adapter/paper/NativeSkyConnectors.java": {
-      "clones": 12,
-      "tokens": 1365
-    },
-    "packages/the-storm/plugin/modules/skylands/src/main/java/com/shepherdjerred/thestorm/skylands/domain/LayeredNoise.java|packages/the-storm/plugin/modules/skylands/src/main/java/com/shepherdjerred/thestorm/skylands/domain/SkyTerrain.java": {
-      "clones": 5,
-      "tokens": 832
-    },
-    "packages/the-storm/plugin/modules/skytravel/src/main/java/com/shepherdjerred/thestorm/skytravel/adapter/db/JooqFlightStore.java|packages/the-storm/plugin/modules/skytravel/src/main/java/com/shepherdjerred/thestorm/skytravel/adapter/db/JooqFlightStore.java": {
-      "clones": 1,
-      "tokens": 70
-    },
     "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/content/KitsFile.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/content/KitsFile.java": {
       "clones": 1,
       "tokens": 79

@@ -97,10 +97,8 @@ public final class ReplacedWorldData {
     var recorded = sql.select(GENERATION, WORLD_ID).from(GENERATIONS).where(row).fetchOptional();
     var cleared = 0;
     if (recorded.isEmpty()) {
-      // Before the first note, only the original world can be the one the rows are about.
-      if (!generation.original()) {
-        cleared = data.clear(sql, new Replaced(key.world(), Optional.empty()));
-      }
+      // Rows from before the first note are about an earlier world, or there are none.
+      cleared = data.clear(sql, new Replaced(key.world(), Optional.empty()));
     } else if (!generation.id().equals(recorded.orElseThrow().get(GENERATION))) {
       // The id of the world that is loaded now never names an old one.
       var old =

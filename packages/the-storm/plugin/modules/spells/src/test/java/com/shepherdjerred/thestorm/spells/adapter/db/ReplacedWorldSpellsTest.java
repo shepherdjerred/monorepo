@@ -46,8 +46,7 @@ final class ReplacedWorldSpellsTest {
 
   private static int start(StormDatabase database) {
     var generated = new GeneratedWorlds();
-    generated.loaded(
-        "skylands", new GeneratedWorlds.Generation("isles-v1-1", false, new UUID(1, 1)));
+    generated.loaded("skylands", new GeneratedWorlds.Generation("isles-v1-1", new UUID(1, 1)));
     return new ReplacedWorldData(database, generated)
         .clear("spells", ReplacedWorldSpells::clear)
         .join();

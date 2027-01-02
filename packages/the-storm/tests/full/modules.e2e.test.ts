@@ -36,7 +36,6 @@ const modules = [
   "shops",
   "skills",
   "skylands",
-  "skytravel",
   "skygear",
   "spells",
   "stats",

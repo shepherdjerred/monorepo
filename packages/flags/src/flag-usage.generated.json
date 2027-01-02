@@ -2981,14 +2981,6 @@
         "count": 1
       }
     ],
-    "the-storm-skylands-launch-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/skytravel/src/main/java/com/shepherdjerred/thestorm/skytravel/adapter/paper/LaunchFlights.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
     "the-storm-snd-bomb-effects-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
@@ -3418,5 +3410,5 @@
       }
     ]
   },
-  "unreferenced": ["finance-sync-enabled"]
+  "unreferenced": ["finance-sync-enabled", "the-storm-skylands-launch-enabled"]
 }

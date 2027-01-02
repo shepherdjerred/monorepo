@@ -22,14 +22,6 @@ final class SkylandsConfigTest {
       reset: 1
       """;
 
-  private static final String LAYERED =
-      """
-      world: skylands
-      seed: 1731
-      format: layered-v1
-      reset: 0
-      """;
-
   static List<Problem> problems(String yaml) {
     return StrictYaml.parse("skylands.json", yaml, SkylandsConfig.class)
         .fold(config -> List.of(), found -> found);
@@ -45,16 +37,7 @@ final class SkylandsConfigTest {
                   throw new AssertionError(found);
                 });
     assertThat(config).isEqualTo(new SkylandsConfig("skylands", 1731L, "isles-v1", 1));
-    assertThat(config.terrain()).isEqualTo(SkylandsFormat.ISLES);
     assertThat(config.generation()).isEqualTo("isles-v1-1");
-  }
-
-  @Test
-  void theLayeredWorldStillLoadsAndWasNeverReset() {
-    assertThat(problems(LAYERED)).isEmpty();
-    assertThat(problems(LAYERED.replace("reset: 0", "reset: 1"))).isNotEmpty();
-    assertThat(LayeredSpawn.find(new LayeredLandscape(1731L)).y())
-        .isBetween(SkylandsConfig.MIN_Y + 1, SkylandsConfig.MAX_Y - 2);
   }
 
   @ParameterizedTest
@@ -81,7 +64,7 @@ final class SkylandsConfigTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"", "classic", "ISLES", "isles-v2"})
+  @ValueSource(strings = {"", "classic", "layered-v1", "ISLES", "isles-v2"})
   void otherFormatsCannotSilentlyChangeTheWorld(String format) {
     assertThat(problems(VALID.replace("isles-v1", format))).isNotEmpty();
   }

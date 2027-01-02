@@ -84,7 +84,7 @@ final class ReplacedWorldTest {
   @Test
   void aRespawnLeftInTheReplacedWorldIsForgottenWhenThePlayerReturns() {
     generated.loaded(
-        "skylands", new GeneratedWorlds.Generation("isles-v1-1", false, new java.util.UUID(0, 2)));
+        "skylands", new GeneratedWorlds.Generation("isles-v1-1", new java.util.UUID(0, 2)));
     var skylands = harness.server.addSimpleWorld("skylands");
     var player = join();
     player.setRespawnLocation(new Location(skylands, 9, 90, 9), true);
@@ -97,7 +97,7 @@ final class ReplacedWorldTest {
   @Test
   void aBedInTheNewWorldIsKept() {
     generated.loaded(
-        "skylands", new GeneratedWorlds.Generation("isles-v1-1", false, new java.util.UUID(0, 2)));
+        "skylands", new GeneratedWorlds.Generation("isles-v1-1", new java.util.UUID(0, 2)));
     var skylands = harness.server.addSimpleWorld("skylands");
     var player = join();
     var homes = new JooqHomeStore(harness.database);
