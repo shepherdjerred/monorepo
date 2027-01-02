@@ -1005,7 +1005,7 @@
       "allowlist path node_modules/": "local build or cache output (gitignored, never committed) that the working-tree scan still sees",
       "allowlist path packages/discord-plays-pokemon/README\\.md": "an example JWT in documentation",
       "allowlist path packages/dotfiles(-windows)?/dot_agents/skills/modern-web-guidance/guides/security/client-side-encryption\\.md": "vendored guide: a WebCrypto algorithm name in example code flags as generic-api-key",
-      "allowlist path packages/dotfiles/dot_agents/skills/grafana-helper/SKILL\\.md": "legacy: unreviewed",
+      "allowlist path packages/dotfiles/dot_agents/skills/grafana-helper/SKILL\\.md": "Skill documentation contains placeholder Grafana API token examples, not real credentials.",
       "allowlist path packages/dotfiles/dot_agents/skills/tailscale-helper/references/": "skill reference docs with example curl commands and API key placeholders",
       "allowlist path packages/homelab-cdktn/generated/": "generated or vendored code",
       "allowlist path packages/homelab/src/cdk8s/src/resources/argo-applications/networking/cloudflare-operator\\.ts": "the Cloudflare operator Helm chart URL contains the substring apikey",
@@ -1063,7 +1063,7 @@
     },
     ".jscpd.json": {
       "ignore **/*.d.ts": "declaration files restate their implementation",
-      "ignore **/archive/**": "legacy: unreviewed",
+      "ignore **/archive/**": "Archived historical docs/code snapshots are excluded from duplicate-code gating.",
       "ignore **/dist/**": "dependencies, generated or build output",
       "ignore **/generated/**": "dependencies, generated or build output",
       "ignore **/node_modules/**": "dependencies, generated or build output"
@@ -1075,7 +1075,6 @@
       "ignore **/CHANGELOG.md": "changelogs, mostly machine-generated",
       "ignore **/Pods/**": "dependencies, generated or build output",
       "ignore **/__tests__/fixtures/**": "test fixtures are content under test, not documentation or code",
-      "ignore **/ai_dev_log/**": "legacy: unreviewed",
       "ignore **/build/**": "dependencies, generated or build output",
       "ignore **/dist/**": "dependencies, generated or build output",
       "ignore **/e2e/fixtures/**": "test fixtures are content under test, not documentation or code",
@@ -1089,24 +1088,24 @@
       "ignore packages/dotfiles-windows/dot_agents/skills/**": "vendored agent skills, kept verbatim",
       "ignore packages/dotfiles/dot_agents/skills/**": "vendored agent skills, kept verbatim",
       "ignore sandbox/archive/**": "archived projects, not modified",
-      "ignore sandbox/practice/**": "legacy: unreviewed",
-      "off code-block-style": "legacy: unreviewed",
-      "off commands-show-output": "legacy: unreviewed",
-      "off emphasis-style": "legacy: unreviewed",
-      "off fenced-code-language": "legacy: unreviewed",
-      "off first-line-heading": "legacy: unreviewed",
-      "off heading-increment": "legacy: unreviewed",
-      "off line-length": "legacy: unreviewed",
-      "off link-fragments": "legacy: unreviewed",
-      "off no-alt-text": "legacy: unreviewed",
-      "off no-bare-urls": "legacy: unreviewed",
-      "off no-emphasis-as-heading": "legacy: unreviewed",
-      "off no-empty-links": "legacy: unreviewed",
-      "off no-inline-html": "legacy: unreviewed",
-      "off no-trailing-punctuation": "legacy: unreviewed",
-      "off ol-prefix": "legacy: unreviewed",
-      "off single-title": "legacy: unreviewed",
-      "options no-duplicate-heading {\"siblings_only\":true}": "legacy: unreviewed"
+      "ignore sandbox/practice/**": "Personal practice exercises are outside production documentation style checks.",
+      "off code-block-style": "Allow both fenced and indented code blocks in mixed docs and pasted outputs.",
+      "off commands-show-output": "Allow shell command examples with $ prompts when showing copy-pasteable commands.",
+      "off emphasis-style": "Allow both * and _ emphasis markers across authored and generated markdown.",
+      "off fenced-code-language": "Allow unlabeled code fences for plain-text logs, directory trees, and ASCII output.",
+      "off first-line-heading": "Frontmatter-driven docs (Starlight, Astro, skills) do not always start with an H1.",
+      "off heading-increment": "Allow non-sequential heading levels in generated notes and compact reference sections.",
+      "off line-length": "Do not wrap prose or long URLs/tables to an 80-column hard limit.",
+      "off link-fragments": "Allow cross-tool and Starlight-generated heading anchors that markdownlint cannot resolve.",
+      "off no-alt-text": "Allow decorative or placeholder images in legacy notes and fixtures.",
+      "off no-bare-urls": "Allow bare URLs in runbooks, logs, and quick reference docs.",
+      "off no-emphasis-as-heading": "Allow bold lead-in lines as lightweight sub-labels in checklists and runbooks.",
+      "off no-empty-links": "Allow template/placeholder links in draft and reference markdown.",
+      "off no-inline-html": "Allow inline HTML elements (details, kbd, badges, Starlight components) in markdown.",
+      "off no-trailing-punctuation": "Allow question marks and colons in FAQ and runbook headings.",
+      "off ol-prefix": "Allow both sequential (1. 2. 3.) and lazy (1. 1. 1.) ordered list numbering.",
+      "off single-title": "Allow multiple H1 headings in combined notes and templates.",
+      "options no-duplicate-heading {\"siblings_only\":true}": "Allow repeated subheading names (e.g., Verification, Examples) under different parent sections."
     },
     ".oxfmtrc.json": {
       "ignore !packages/architecture/bin/": "re-includes hand-written source the parent pattern would hide",
@@ -1151,7 +1150,7 @@
       "ignore packages/scout-for-lol/packages/frontend/src/lib/champion-meta/__fixtures__/snapshot-v2/": "written compact by scripts/write-champion-meta-fixture.ts; a test compares bytes",
       "ignore packages/tasks-for-obsidian/ios/*/*.xcassets/": "Xcode-managed asset catalogs; Xcode rewrites their Contents.json in its own layout",
       "ignore sandbox/archive/": "archived projects, marked do-not-modify",
-      "ignore sandbox/practice/Exercism/gleam/*/manifest.toml": "legacy: unreviewed",
+      "ignore sandbox/practice/Exercism/gleam/*/manifest.toml": "Exercism CLI generates and expects its own manifest.toml formatting.",
       "ignore sandbox/practice/bevy-experiment/assets/": "Tiled XML tilesets with a .tsx extension",
       "ignore storybook-site/": "build or tool output, never hand-edited",
       "ignore storybook-static/": "build or tool output, never hand-edited",
@@ -1165,24 +1164,24 @@
     "knip.json": {
       "ignore **/generated/** @ .": "generated output",
       "ignore packages/tasknotes-server/src/protocol/generated.ts @ .": "generated output",
-      "ignore sandbox/archive/** @ .": "legacy: unreviewed",
-      "ignore sandbox/poc/** @ .": "legacy: unreviewed",
-      "ignore sandbox/practice/** @ .": "legacy: unreviewed",
-      "ignore scripts/observability/local-stack/** @ .": "legacy: unreviewed",
-      "ignoreBinaries cmake @ .": "legacy: unreviewed",
-      "ignoreBinaries go @ .": "legacy: unreviewed",
-      "ignoreBinaries golangci-lint @ .": "legacy: unreviewed",
-      "ignoreBinaries helm @ .": "legacy: unreviewed",
-      "ignoreBinaries kubeconform @ .": "legacy: unreviewed",
-      "ignoreBinaries kubectl @ .": "legacy: unreviewed",
-      "ignoreBinaries mise @ .": "legacy: unreviewed",
+      "ignore sandbox/archive/** @ .": "Archived sandbox projects are not active workspace packages.",
+      "ignore sandbox/poc/** @ .": "Proof-of-concept experiments are excluded from unused-code gating.",
+      "ignore sandbox/practice/** @ .": "Personal practice exercises are excluded from unused-code gating.",
+      "ignore scripts/observability/local-stack/** @ .": "Standalone local observability stack manages its own dependencies outside the Bun workspace.",
+      "ignoreBinaries cmake @ .": "External toolchain binary provided by mise/host environment, not an npm package.",
+      "ignoreBinaries go @ .": "External toolchain binary provided by mise/host environment, not an npm package.",
+      "ignoreBinaries golangci-lint @ .": "External toolchain binary provided by mise/host environment, not an npm package.",
+      "ignoreBinaries helm @ .": "External toolchain binary provided by mise/host environment, not an npm package.",
+      "ignoreBinaries kubeconform @ .": "External toolchain binary provided by mise/host environment, not an npm package.",
+      "ignoreBinaries kubectl @ .": "External toolchain binary provided by mise/host environment, not an npm package.",
+      "ignoreBinaries mise @ .": "External toolchain binary provided by mise/host environment, not an npm package.",
       "ignoreBinaries promtool @ packages/homelab/src/cdk8s": "Prometheus's rule evaluator is pinned in the root mise toolchain",
-      "ignoreBinaries swift @ .": "legacy: unreviewed",
-      "ignoreBinaries swiftlint @ .": "legacy: unreviewed",
-      "ignoreBinaries uv @ .": "legacy: unreviewed",
+      "ignoreBinaries swift @ .": "External toolchain binary provided by mise/host environment, not an npm package.",
+      "ignoreBinaries swiftlint @ .": "External toolchain binary provided by mise/host environment, not an npm package.",
+      "ignoreBinaries uv @ .": "External toolchain binary provided by mise/host environment, not an npm package.",
       "ignoreBinaries uvx @ packages/scout-for-lol/packages/backend": "uvx is supplied by the pinned CI image and runs the versioned SQLFluff migration linter",
       "ignoreBinaries uvx @ packages/support": "uvx is supplied by the pinned CI toolchain and runs the versioned SQLFluff migration linter",
-      "ignoreBinaries xcodegen @ .": "legacy: unreviewed",
+      "ignoreBinaries xcodegen @ .": "External toolchain binary provided by mise/host environment, not an npm package.",
       "ignoreBinaries xelatex @ packages/resume": "installed by the resume CI image",
       "ignoreDependencies @eslint/js @ packages/sjer.red": "Twoslash type-checks imports in article code fences during the Astro build",
       "ignoreDependencies @fontsource-variable/dm-sans @ packages/media": "fonts.css loads these woff2 paths through url(), which knip cannot see",
@@ -1199,7 +1198,7 @@
       "ignoreDependencies @resvg/resvg-js @ packages/sjer.red": "astro.config.ts names resvg as an SSR external by string",
       "ignoreDependencies @svgr/plugin-jsx @ packages/discord-plays-web": "@svgr/core loads this plugin by name",
       "ignoreDependencies @typescript-eslint/utils @ packages/sjer.red": "Twoslash type-checks imports in article code fences during the Astro build",
-      "ignoreDependencies cdk8s-cli @ packages/homelab/src/cdk8s": "legacy: unreviewed",
+      "ignoreDependencies cdk8s-cli @ packages/homelab/src/cdk8s": "cdk8s-cli is invoked via CLI scripts rather than imported from TypeScript source.",
       "ignoreDependencies cdktn-cli @ packages/homelab-cdktn": "scripts/generate-bindings.ts runs the CLI by path under Node",
       "ignoreDependencies eslint @ packages/sjer.red": "Twoslash type-checks imports in article code fences during the Astro build",
       "ignoreDependencies eslint-plugin-sonarjs @ packages/oxlint-config": "the S3776 shim resolves its package.json through createRequire",
@@ -1208,143 +1207,112 @@
       "ignoreDependencies tasknotes-macos @ packages/tasks-for-obsidian": "the iOS archive script runs ../tasknotes-macos/scripts/store-release.ts by path; the dependency orders turbo's graph",
       "ignoreDependencies tasknotes-server @ packages/tasknotes-windows": "consumed by path: the integration tests spawn the server, and the dependency orders turbo's graph",
       "ignoreDependencies typescript-eslint @ packages/sjer.red": "Twoslash type-checks imports in article code fences during the Astro build",
-      "ignoreExportsUsedInFile true @ .": "legacy: unreviewed",
+      "ignoreExportsUsedInFile true @ .": "Allow exporting helper symbols that are also used locally within the same module.",
       "playwright false": "each workspace has its own @playwright/test; loading every config in one process makes Playwright throw",
-      "rule duplicates off": "legacy: unreviewed",
-      "rule namespaceMembers off": "legacy: unreviewed",
-      "rule nsExports off": "legacy: unreviewed",
-      "rule nsTypes off": "legacy: unreviewed"
+      "rule duplicates off": "Allow intentional re-exports across package entrypoints and barrels.",
+      "rule namespaceMembers off": "Allow unused members on exported TypeScript namespaces and enum-like objects.",
+      "rule nsExports off": "Allow namespace re-exports consumed dynamically or via wildcard imports.",
+      "rule nsTypes off": "Allow namespace type exports consumed by downstream callers."
     },
     "packages/agents/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/router.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+      "off custom-rules/no-re-exports @ src/router.ts": "Public package subpath barrel re-exports the server tRPC router and context type.",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/alert-dashboard/oxlint.config.ts": {
       "exclude-files src/shared/time.ts @ src/**/*.ts,src/**/*.tsx": "#shared/time is the Temporal gateway that alone converts to the Date that ops-model accepts",
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
-      "ignore playwright-report/**": "legacy: unreviewed",
-      "ignore test-results/**": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ e2e/server.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ src/client/modules.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ src/server/modules.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "Playwright loads playwright.config under Node.js, where the Bun global does not exist.",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist.",
       "options no-restricted-imports sha256:e7405ee45d1f @ src/**/*.ts": "extends preset restrictedNodeImportPaths with package-local import restrictions",
       "options no-restricted-imports sha256:e7405ee45d1f @ src/**/*.tsx": "extends preset restrictedNodeImportPaths with package-local import restrictions"
     },
     "packages/analytics/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/antispam/oxlint.config.ts": {
-      "ignore dist/**": "Build output directory",
-      "ignore generated/**": "Generated Prisma client output",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI config uses Node process.env API"
     },
     "packages/arcade/oxlint.config.ts": {
-      "ignore packages/**": "legacy: unreviewed"
+      "ignore packages/**": "Nested workspace packages lint themselves with their own oxlint configs."
     },
     "packages/arcade/package.json": {
-      "flag lint oxlint-run --disable-nested-config": "legacy: unreviewed"
+      "flag lint oxlint-run --disable-nested-config": "Required by oxlint when linting a parent workspace that contains nested workspace oxlint.config.ts files."
     },
     "packages/artifacts/oxlint.config.ts": {
-      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "Playwright loads playwright.config under Node.js, where the Bun global does not exist.",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/astro-opengraph-images/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore examples/**": "legacy: unreviewed",
-      "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore vitest.config.mts": "legacy: unreviewed"
+      "ignore examples/**": "Standalone Astro example apps have their own tsconfig and dependencies outside the library build.",
+      "ignore oxlint.config.ts": "legacy: unreviewed"
     },
     "packages/better-skill-capped/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed"
     },
     "packages/charts/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore target/**": "legacy: unreviewed"
+      "ignore oxlint.config.ts": "legacy: unreviewed"
     },
     "packages/ci-cache/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore target/**": "legacy: unreviewed",
-      "ignore test-results/**": "legacy: unreviewed"
+      "ignore oxlint.config.ts": "legacy: unreviewed"
     },
     "packages/code-review/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ *": "legacy: unreviewed"
+      "off custom-rules/no-parent-imports @ *": "Package does not define subpath # imports and uses relative parent imports across src/."
     },
     "packages/console-audit/oxlint.config.ts": {
-      "off typescript/consistent-type-definitions @ src/views.ts": "legacy: unreviewed"
+      "off typescript/consistent-type-definitions @ src/views.ts": "Augmenting Vitest ProvidedContext requires interface declaration merging."
     },
     "packages/cooklang-for-obsidian/oxlint.config.ts": {
-      "off regexp/no-misleading-capturing-group @ src/cook-parser.ts": "legacy: unreviewed",
-      "off regexp/no-misleading-unicode-character @ src/cook-parser.ts": "legacy: unreviewed",
-      "off regexp/no-obscure-range @ src/cook-parser.ts": "legacy: unreviewed",
-      "off unicorn/prefer-regexp-test @ src/syntax/**/*.ts": "legacy: unreviewed"
+      "off regexp/no-misleading-capturing-group @ src/cook-parser.ts": "Chevrotain lexer patterns use explicit Unicode character ranges without the u flag.",
+      "off regexp/no-misleading-unicode-character @ src/cook-parser.ts": "Chevrotain lexer patterns use explicit Unicode character ranges without the u flag.",
+      "off regexp/no-obscure-range @ src/cook-parser.ts": "Chevrotain lexer patterns use explicit Unicode character ranges (Latin, Cyrillic, CJK, etc.) without the u flag.",
+      "off unicorn/prefer-regexp-test @ src/syntax/**/*.ts": "CodeMirror StreamParser uses stream.match() to test and consume tokens, not String#match."
     },
     "packages/cooklang-rich-preview/oxlint.config.ts": {
-      "ignore .astro/**": "legacy: unreviewed",
-      "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore src/env.d.ts": "legacy: unreviewed"
+      "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
     },
     "packages/cooklang-rich-preview/package.json": {
       "flag lint oxlint-run --no-error-on-unmatched-pattern": "legacy: unreviewed"
     },
     "packages/cross-compilers-site/oxlint.config.ts": {
-      "ignore .astro/**": "legacy: unreviewed",
-      "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore src/env.d.ts": "legacy: unreviewed"
+      "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
     },
     "packages/cross-compilers-site/package.json": {
       "flag lint oxlint-run --no-error-on-unmatched-pattern": "legacy: unreviewed"
     },
     "packages/delivery/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/discord-plays-mario-kart/oxlint.config.ts": {
-      "ignore packages/**": "legacy: unreviewed",
-      "off no-console @ scripts/**/*.ts": "legacy: unreviewed"
+      "ignore packages/**": "Nested workspace packages lint themselves with their own oxlint configs.",
+      "off no-console @ scripts/**/*.ts": "CLI/script entrypoint writes human or structured output directly to stdout/stderr."
     },
     "packages/discord-plays-mario-kart/package.json": {
-      "flag lint oxlint-run --disable-nested-config": "legacy: unreviewed"
+      "flag lint oxlint-run --disable-nested-config": "Required by oxlint when linting a parent workspace that contains nested workspace oxlint.config.ts files."
     },
     "packages/discord-plays-mario-kart/packages/backend/oxlint.config.ts": {
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/discord-plays-pokemon/oxlint.config.ts": {
       "ignore packages/**": "the nested backend, common and frontend workspaces lint themselves with their own configs (#6525)",
-      "off no-console @ scripts/**/*.ts": "legacy: unreviewed"
+      "off no-console @ scripts/**/*.ts": "CLI/script entrypoint writes human or structured output directly to stdout/stderr."
     },
     "packages/discord-plays-pokemon/package.json": {
-      "flag lint oxlint-run --disable-nested-config": "legacy: unreviewed"
+      "flag lint oxlint-run --disable-nested-config": "Required by oxlint when linting a parent workspace that contains nested workspace oxlint.config.ts files."
     },
     "packages/discord-plays-pokemon/packages/backend/oxlint.config.ts": {
-      "options max-lines [{\"max\":700,\"skipBlankLines\":false,\"skipComments\":true}] @ scripts/goal-benchmark-worker.ts": "legacy: unreviewed"
+      "options max-lines [{\"max\":700,\"skipBlankLines\":false,\"skipComments\":true}] @ scripts/goal-benchmark-worker.ts": "Self-contained benchmark worker streamed into arbitrary checkouts must inline boot-readiness helpers."
     },
     "packages/docs/wiki/oxlint.config.ts": {
-      "ignore .astro/**": "legacy: unreviewed",
-      "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore src/env.d.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ astro.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "legacy: unreviewed",
-      "off no-restricted-imports @ astro.config.ts": "legacy: unreviewed",
-      "off no-restricted-imports @ playwright.config.ts": "legacy: unreviewed"
+      "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client.",
+      "off custom-rules/prefer-bun-apis @ astro.config.ts": "Astro loads astro.config under Node.js, where the Bun global does not exist.",
+      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "Playwright loads playwright.config under Node.js, where the Bun global does not exist.",
+      "off no-restricted-imports @ astro.config.ts": "Astro loads astro.config.ts under Node, requiring node:fs instead of Bun APIs.",
+      "off no-restricted-imports @ playwright.config.ts": "Playwright loads playwright.config.ts under Node, requiring node:child_process instead of Bun APIs."
     },
     "packages/dotfiles/oxlint.config.ts": {
       "ignore !private_dot_config/herdr-app/lib/errors.js": "re-include this Herdr JS mod helper; the preset ignores every JS file and the language-coverage allowlist only shrinks",
@@ -1365,11 +1333,11 @@
       "ignore !private_dot_config/herdr-app/mods/my-takeover/bulk-ui.js": "untyped Herdr JS mod loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
       "ignore !private_dot_config/herdr-app/mods/my-takeover/bulk.js": "untyped Herdr JS mod loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
       "ignore !private_dot_config/herdr-app/mods/my-worktree/worker.js": "Include the Herdr launcher in lint despite the default JavaScript ignore. JSDoc supplies types for the full rule set.",
-      "off custom-rules/no-parent-imports @ bin/*.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ bin/*.ts": "Deployed dotfiles scripts run outside a package.json subpath-import boundary.",
       "off custom-rules/no-parent-imports @ bin/herdr_worktree/*.ts": "deployed to ~/bin, where no package.json can define import aliases",
       "off custom-rules/no-parent-imports @ bin/takeover/*.ts": "deployed to ~/bin, where no package.json defines import aliases",
-      "off custom-rules/no-parent-imports @ scripts/**/*.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ scripts/*.ts": "legacy: unreviewed",
+      "off custom-rules/no-parent-imports @ scripts/**/*.ts": "Deployed dotfiles scripts run outside a package.json subpath-import boundary.",
+      "off custom-rules/no-parent-imports @ scripts/*.ts": "Deployed dotfiles scripts run outside a package.json subpath-import boundary.",
       "off custom-rules/require-ts-extensions @ private_dot_config/herdr-app/lib/errors.js": "untyped Herdr JS mod helper loaded as shipped by Herdr without a TypeScript bundler; relative imports must use .js extensions",
       "off custom-rules/require-ts-extensions @ private_dot_config/herdr-app/mods/my-agents/fleet-graph.js": "untyped Herdr JS mod loaded as shipped by Herdr without a TypeScript bundler; relative imports must use .js extensions",
       "off custom-rules/require-ts-extensions @ private_dot_config/herdr-app/mods/my-agents/initiator.js": "untyped Herdr JS mod loaded as shipped by Herdr without a TypeScript bundler; relative imports must use .js extensions",
@@ -1387,12 +1355,12 @@
       "off custom-rules/require-ts-extensions @ private_dot_config/herdr-app/mods/my-takeover/bulk.js": "untyped Herdr JS mod loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
       "off custom-rules/require-ts-extensions @ scripts/agent/herdr-errors.test.ts": "imports the untyped Herdr JS mod helper as shipped, which has no .ts file; relative imports must use .js extensions",
       "off custom-rules/require-ts-extensions @ scripts/agent/herdr-machine-load.test.ts": "imports the untyped Herdr JS mod as shipped, which has no .ts file; relative imports must use .js extensions",
-      "off custom-rules/require-ts-extensions @ scripts/herdr-registry-subagents.test.ts": "legacy: unreviewed",
-      "off custom-rules/require-ts-extensions @ scripts/worktree-agents.test.ts": "legacy: unreviewed",
-      "off custom-rules/require-ts-extensions @ scripts/worktree-naming.test.ts": "legacy: unreviewed",
-      "off no-console @ bin/*.ts": "legacy: unreviewed",
-      "off no-console @ scripts/**/*.ts": "legacy: unreviewed",
-      "off no-console @ scripts/*.ts": "legacy: unreviewed",
+      "off custom-rules/require-ts-extensions @ scripts/herdr-registry-subagents.test.ts": "Test imports plain-JS Herdr mod modules as they ship.",
+      "off custom-rules/require-ts-extensions @ scripts/worktree-agents.test.ts": "Test imports plain-JS Herdr mod modules as they ship.",
+      "off custom-rules/require-ts-extensions @ scripts/worktree-naming.test.ts": "Test imports plain-JS Herdr mod modules as they ship.",
+      "off no-console @ bin/*.ts": "CLI/script entrypoint writes human or structured output directly to stdout/stderr.",
+      "off no-console @ scripts/**/*.ts": "CLI/script entrypoint writes human or structured output directly to stdout/stderr.",
+      "off no-console @ scripts/*.ts": "CLI/script entrypoint writes human or structured output directly to stdout/stderr.",
       "off typescript/no-unsafe-argument @ private_dot_config/herdr-app/lib/errors.js": "untyped Herdr JS mod helper loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
       "off typescript/no-unsafe-argument @ private_dot_config/herdr-app/mods/my-agents/fleet-graph.js": "untyped Herdr JS mod loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
       "off typescript/no-unsafe-argument @ private_dot_config/herdr-app/mods/my-agents/initiator.js": "untyped Herdr JS mod loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
@@ -1513,164 +1481,133 @@
       "off typescript/strict-boolean-expressions @ private_dot_config/herdr-app/mods/my-takeover/bulk-sessions.js": "untyped Herdr JS mod loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
       "off typescript/strict-boolean-expressions @ private_dot_config/herdr-app/mods/my-takeover/bulk-ui.js": "untyped Herdr JS mod loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
       "off typescript/strict-boolean-expressions @ private_dot_config/herdr-app/mods/my-takeover/bulk.js": "untyped Herdr JS mod loaded as shipped; type-aware rules see any, and the JavaScript rules still run",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/*herdr_worktree_pool*.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/codex_theme_restart_identity.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_git_cleanup.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_herdr_new_worktree.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_herdr_takeover.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_update.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_update_windows.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/git_cleanup_core.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/herdr_new_worktree_*.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/herdr_takeover_core.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/herdr_worker_cli.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_core.ts": "legacy: unreviewed",
-      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_msys2.ts": "legacy: unreviewed",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/*herdr_worktree_pool*.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/codex_theme_restart_identity.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_git_cleanup.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_herdr_new_worktree.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_herdr_takeover.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_update.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/executable_update_windows.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/git_cleanup_core.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/herdr_new_worktree_*.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/herdr_takeover_core.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/herdr_worker_cli.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_core.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
+      "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_msys2.ts": "chezmoi executable_ and snake_case ~/bin script filenames are preserved for installed CLI names.",
       "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_packages.ts": "Windows updater modules use this package's snake_case bin names",
       "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_unelevated.ts": "Windows updater modules use this package's snake_case bin names",
       "options unicorn/filename-case [{\"case\":\"snakeCase\"}] @ bin/update_windows_winget.ts": "Windows updater modules use this package's snake_case bin names"
     },
     "packages/errors/oxlint.config.ts": {
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/feature-flags/oxlint.config.ts": {
-      "off max-lines @ src/managed-flag-keys.generated.ts": "legacy: unreviewed"
+      "off max-lines @ src/managed-flag-keys.generated.ts": "Generated from managed-flag-inventory.json; line count scales with the flag inventory."
     },
     "packages/feeds/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/flags/oxlint.config.ts": {
-      "off import/default @ src/client/monaco/runtime.ts": "legacy: unreviewed"
+      "off import/default @ src/client/monaco/runtime.ts": "Vite ?worker virtual module imports provide a synthetic default Worker constructor."
     },
     "packages/glitter-boys/oxlint.config.ts": {
-      "ignore .astro/**": "legacy: unreviewed",
-      "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore src/env.d.ts": "legacy: unreviewed"
+      "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
     },
     "packages/golink/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore test-results/**": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/hkctl/.swiftlint.yml": {
-      "disabled opening_brace": "legacy: unreviewed",
-      "disabled trailing_comma": "legacy: unreviewed",
+      "disabled opening_brace": "SwiftFormat controls brace placement; disabling SwiftLint opening_brace avoids formatter conflicts.",
+      "disabled trailing_comma": "Allow trailing commas in multi-line Swift collection literals for cleaner diffs.",
       "excluded .build": "SwiftPM and Xcode scratch",
       "excluded .swiftpm": "SwiftPM and Xcode scratch",
-      "excluded App/Info.plist": "legacy: unreviewed",
       "excluded hkctl.xcodeproj": "SwiftPM and Xcode scratch"
     },
     "packages/home-assistant/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ src/**/*.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ test/**/*.ts": "legacy: unreviewed",
-      "off custom-rules/require-ts-extensions @ src/**/*.ts": "legacy: unreviewed",
-      "off custom-rules/require-ts-extensions @ test/**/*.ts": "legacy: unreviewed"
+      "off custom-rules/no-parent-imports @ src/**/*.ts": "Published Node ESM package uses relative .js parent imports rather than workspace # aliases.",
+      "off custom-rules/no-parent-imports @ test/**/*.ts": "Published Node ESM package tests use relative .js parent imports.",
+      "off custom-rules/require-ts-extensions @ src/**/*.ts": "Published Node ESM package emits .js files and spells emitted .js import extensions.",
+      "off custom-rules/require-ts-extensions @ test/**/*.ts": "Published Node ESM package tests spell emitted .js import extensions."
     },
     "packages/homelab-cdktn/oxlint.config.ts": {
-      "ignore cdktf.out/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off no-console @ *": "legacy: unreviewed"
+      "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr."
     },
     "packages/homelab/.kube-linter.yaml": {
-      "builtin-checks default-only": "legacy: unreviewed",
+      "builtin-checks default-only": "Use kube-linter default check set rather than opt-in non-default checks.",
       "exclude unset-memory-requirements": "most containers set no explicit memory limit"
     },
     "packages/homelab/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/cdk8s/**": "nested workspace owns its own oxlint.config.ts and lints itself",
       "ignore src/helm-types/**": "nested workspace owns its own oxlint.config.ts and lints itself",
-      "ignore src/talos/update-image-id.ts": "legacy: unreviewed",
-      "off no-console @ *": "legacy: unreviewed"
+      "ignore src/talos/update-image-id.ts": "Dependency-free standalone Talos pin checker runs before bun install in the CI quality container.",
+      "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr."
     },
     "packages/homelab/package.json": {
       "flag lint oxlint-run --disable-nested-config": "required so parent homelab lints '.' without aborting on nested workspaces src/cdk8s and src/helm-types, which own their own oxlint.config.ts"
     },
     "packages/homelab/src/cdk8s/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off no-console @ *": "legacy: unreviewed",
+      "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr.",
       "options no-restricted-imports sha256:be55d8b2103f @ src/**/*.ts": "extends preset restrictedNodeImportPaths with cdk8s import restrictions"
     },
     "packages/homelab/src/helm-types/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/require-ts-extensions @ src/**/*.ts": "legacy: unreviewed",
-      "off no-console @ *": "legacy: unreviewed",
+      "off custom-rules/require-ts-extensions @ src/**/*.ts": "Published Node/tsc package emits .js files and spells emitted .js import extensions.",
+      "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr.",
       "off no-restricted-imports @ src/chart-fetcher.ts": "published npm package targeting Node.js >=24, where Bun.spawn is unavailable"
     },
     "packages/incidents/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/landing-pages/oxlint.config.ts": {
-      "ignore .astro/**": "legacy: unreviewed",
-      "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore src/env.d.ts": "legacy: unreviewed"
+      "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
     },
     "packages/leetcode/oxlint.config.ts": {
-      "off no-console @ *": "legacy: unreviewed"
+      "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr."
     },
     "packages/mc-harness/oxlint.config.ts": {
-      "ignore build/**/*": "legacy: unreviewed",
-      "off no-restricted-imports @ src/protocol/instance.ts": "legacy: unreviewed"
+      "ignore build/**/*": "Overrides default **/build/**/* so src/build source is linted while top-level build/ output stays ignored.",
+      "off no-restricted-imports @ src/protocol/instance.ts": "Synchronous worktree canonicalization requires node:fs realpathSync.native."
     },
     "packages/media/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore playwright-report/**": "legacy: unreviewed",
-      "ignore test-results/**": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist.",
       "off custom-rules/prefer-bun-apis @ src/automation/resolved-evidence/regex-process.ts": "Uses node:child_process for the long-lived .NET RegexOracle stdio bridge",
       "off typescript/no-deprecated @ src/client/ui/motion/title-transition.ts": "Tracker AI-2391: keeps useViewTransitionState on react-router 8.5+ (CVE fix) until React ViewTransition animates browser Back"
     },
     "packages/ops-model/oxlint.config.ts": {
-      "off custom-rules/no-type-guards @ src/images/image-selection-lockfile.ts": "legacy: unreviewed"
+      "off custom-rules/no-type-guards @ src/images/image-selection-lockfile.ts": "Image selector runs before workspace dependencies (including Zod) are installed."
     },
     "packages/orange/oxlint.config.ts": {
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI evaluates prisma.config.ts under Node, where Bun globals do not exist"
     },
     "packages/oxlint-config/oxlint.config.ts": {
-      "ignore dist/**/*": "legacy: unreviewed",
-      "off complexity @ src/astro-lint.ts": "legacy: unreviewed",
-      "off complexity @ src/astro-remap.ts": "legacy: unreviewed",
-      "off complexity @ src/astro-shadow.ts": "legacy: unreviewed",
-      "off complexity @ src/oxlint-run.ts": "legacy: unreviewed",
-      "off complexity @ src/rules/*.ts": "legacy: unreviewed",
-      "off complexity @ src/zod-types.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ src/**/*.ts": "legacy: unreviewed",
-      "off custom-rules/require-ts-extensions @ oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/require-ts-extensions @ src/**/*.ts": "legacy: unreviewed",
-      "off max-depth @ src/astro-lint.ts": "legacy: unreviewed",
-      "off max-depth @ src/astro-remap.ts": "legacy: unreviewed",
-      "off max-depth @ src/astro-shadow.ts": "legacy: unreviewed",
-      "off max-depth @ src/oxlint-run.ts": "legacy: unreviewed",
-      "off max-depth @ src/rules/*.ts": "legacy: unreviewed",
-      "off max-depth @ src/zod-types.ts": "legacy: unreviewed",
-      "off no-restricted-imports @ oxlint.config.ts": "legacy: unreviewed",
-      "off no-restricted-imports @ src/**/*.ts": "legacy: unreviewed",
-      "off sonarjs/cognitive-complexity @ src/astro-lint.ts": "legacy: unreviewed",
-      "off sonarjs/cognitive-complexity @ src/astro-remap.ts": "legacy: unreviewed",
-      "off sonarjs/cognitive-complexity @ src/astro-shadow.ts": "legacy: unreviewed",
-      "off sonarjs/cognitive-complexity @ src/oxlint-run.ts": "legacy: unreviewed",
-      "off sonarjs/cognitive-complexity @ src/rules/*.ts": "legacy: unreviewed",
-      "off sonarjs/cognitive-complexity @ src/zod-types.ts": "legacy: unreviewed",
-      "off unicorn/prefer-export-from @ src/index.ts": "legacy: unreviewed",
-      "off unicorn/prefer-export-from @ src/rules/index.ts": "legacy: unreviewed",
-      "off unicorn/prefer-export-from @ src/rules/plugin.ts": "legacy: unreviewed"
+      "off complexity @ src/astro-lint.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off complexity @ src/astro-remap.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off complexity @ src/astro-shadow.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off complexity @ src/rules/*.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off complexity @ src/zod-types.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off custom-rules/prefer-bun-apis @ src/**/*.ts": "oxlint plugin runs under Node.js (compiled with tsc to dist/), where Bun globals do not exist.",
+      "off custom-rules/require-ts-extensions @ oxlint.config.ts": "Imports built ./dist/index.js emitted by tsc for Node.js.",
+      "off custom-rules/require-ts-extensions @ src/**/*.ts": "Package compiles with tsc for Node.js ESM and spells emitted .js import extensions.",
+      "off max-depth @ src/astro-lint.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off max-depth @ src/zod-types.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off no-restricted-imports @ src/**/*.ts": "oxlint plugin runs under Node.js and must use node:fs/node:child_process instead of Bun APIs.",
+      "off sonarjs/cognitive-complexity @ src/astro-lint.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off sonarjs/cognitive-complexity @ src/astro-remap.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off sonarjs/cognitive-complexity @ src/astro-shadow.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off sonarjs/cognitive-complexity @ src/oxlint-run.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off sonarjs/cognitive-complexity @ src/rules/*.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off sonarjs/cognitive-complexity @ src/zod-types.ts": "AST walker and standalone TS/Astro diagnostic remappers traverse nested ESTree/TS AST branches.",
+      "off unicorn/prefer-export-from @ src/index.ts": "Preset entrypoint imports and composes rule modules before re-exporting them.",
+      "off unicorn/prefer-export-from @ src/rules/plugin.ts": "Plugin manifest imports rule definitions to register them in the plugin object."
     },
     "packages/oxlint-config/src/index.ts": {
       "ignore **/*.astro": "legacy: unreviewed",
@@ -1835,11 +1772,11 @@
       "off typescript/strict-void-return @ **/*.test.tsx": "legacy: unreviewed"
     },
     "packages/pr-fleet-controller/oxlint.config.ts": {
-      "ignore packages/**": "legacy: unreviewed",
-      "off no-restricted-imports @ src/runtime/synchronous-file-sink.ts": "legacy: unreviewed"
+      "ignore packages/**": "Nested workspace packages lint themselves with their own oxlint configs.",
+      "off no-restricted-imports @ src/runtime/synchronous-file-sink.ts": "Audit events require synchronous write/fsync via node:fs for atomic capture failure handling."
     },
     "packages/pr-fleet-controller/package.json": {
-      "flag lint oxlint-run --disable-nested-config": "legacy: unreviewed"
+      "flag lint oxlint-run --disable-nested-config": "Required by oxlint when linting a parent workspace that contains nested workspace oxlint.config.ts files."
     },
     "packages/pr-fleet-controller/packages/web/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
@@ -1853,39 +1790,39 @@
       "off complexity @ packages/backend/scripts/explore-scenarios/scenario-run.ts": "A2-4 (AI-1833) shrink-only cap intake: 1 diagnostic (runOne 26 > 20); tracked in AI-1712",
       "off complexity @ packages/backend/scripts/outreach.ts": "A2-4 (AI-1833) shrink-only cap intake: 1 diagnostic (buildOutreachGroups 27 > 20); tracked in AI-1712",
       "off custom-rules/naming-convention @ packages/data/scripts/pipeline/full-run.ts": "A2-5a (AI-1834) shrink-only intake: 3 diagnostics; burn-down in A2-5b/A2-5c (AI-1712)",
-      "off custom-rules/no-re-exports @ packages/backend/src/voice/index.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/backend/src/voice/index.ts": "Internal package barrel index re-exports sub-modules for workspace consumers.",
       "off custom-rules/no-re-exports @ packages/data/scripts/pipeline/context.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
       "off custom-rules/no-re-exports @ packages/data/scripts/update-data-dragon-schemas.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
-      "off custom-rules/no-re-exports @ packages/data/src/model/arena/index.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ packages/data/src/model/competitions/competition.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ packages/data/src/model/core/discord.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ packages/data/src/model/core/routes.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ packages/data/src/model/index.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ packages/data/src/model/matches/match-id.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ packages/data/src/model/riot/league-account.ts": "legacy: unreviewed",
+      "off custom-rules/no-re-exports @ packages/data/src/model/arena/index.ts": "Internal package barrel index re-exports sub-modules for workspace consumers.",
+      "off custom-rules/no-re-exports @ packages/data/src/model/competitions/competition.ts": "Compatibility re-export shim preserving object identity for identity schemas moved to @scout-for-lol/domain.",
+      "off custom-rules/no-re-exports @ packages/data/src/model/core/discord.ts": "Compatibility re-export shim preserving object identity for identity schemas moved to @scout-for-lol/domain.",
+      "off custom-rules/no-re-exports @ packages/data/src/model/core/routes.ts": "Compatibility re-export shim preserving object identity for identity schemas moved to @scout-for-lol/domain.",
+      "off custom-rules/no-re-exports @ packages/data/src/model/index.ts": "Internal package barrel index re-exports sub-modules for workspace consumers.",
+      "off custom-rules/no-re-exports @ packages/data/src/model/matches/match-id.ts": "Compatibility re-export shim preserving object identity for identity schemas moved to @scout-for-lol/domain.",
+      "off custom-rules/no-re-exports @ packages/data/src/model/riot/league-account.ts": "Compatibility re-export shim preserving object identity for identity schemas moved to @scout-for-lol/domain.",
       "off custom-rules/no-type-guards @ packages/data/scripts/pipeline/combos.ts": "A2-5a (AI-1834) shrink-only intake: 2 diagnostics; burn-down in A2-5b/A2-5c (AI-1712)",
-      "off custom-rules/prefer-bun-apis @ **/scripts/**/*.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ packages/backend/prisma.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ packages/design-audit/src/auth.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ packages/design-audit/src/routes.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ packages/frontend/**/*.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ packages/frontend/**/*.tsx": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ packages/report/**/*.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ scripts/**/*.ts": "legacy: unreviewed",
-      "off import/default @ packages/app/src/lib/scoutql/monaco-setup.ts": "legacy: unreviewed",
+      "off custom-rules/prefer-bun-apis @ **/scripts/**/*.ts": "Node-compatible scripts and configs run outside Bun or across runtimes.",
+      "off custom-rules/prefer-bun-apis @ packages/backend/prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist.",
+      "off custom-rules/prefer-bun-apis @ packages/design-audit/src/auth.ts": "Playwright loads design-audit auth/routes under Node.js where Bun globals do not exist.",
+      "off custom-rules/prefer-bun-apis @ packages/design-audit/src/routes.ts": "Playwright loads design-audit auth/routes under Node.js where Bun globals do not exist.",
+      "off custom-rules/prefer-bun-apis @ packages/frontend/**/*.ts": "Browser/Astro/Satori modules run outside the Bun server runtime.",
+      "off custom-rules/prefer-bun-apis @ packages/frontend/**/*.tsx": "Browser/Astro/Satori modules run outside the Bun server runtime.",
+      "off custom-rules/prefer-bun-apis @ packages/report/**/*.ts": "Browser/Astro/Satori modules run outside the Bun server runtime.",
+      "off custom-rules/prefer-bun-apis @ scripts/**/*.ts": "Node-compatible scripts and configs run outside Bun or across runtimes.",
+      "off import/default @ packages/app/src/lib/scoutql/monaco-setup.ts": "Vite ?worker virtual module import generates a synthetic default Worker constructor.",
       "off max-lines @ packages/backend/scripts/discover-marketing-showcase.ts": "A2-4 (AI-1833) shrink-only cap intake: 1 diagnostic (782 lines); tracked in AI-1712",
       "off max-lines @ packages/backend/scripts/explore-replay/run-replay.ts": "A2-4 (AI-1833) shrink-only cap intake: 1 diagnostic (1004 lines); tracked in AI-1712",
-      "off no-console @ **/scripts/**/*.ts": "legacy: unreviewed",
-      "off no-console @ packages/backend/prisma.config.ts": "legacy: unreviewed",
-      "off no-console @ packages/design-audit/src/static-token-check.ts": "legacy: unreviewed",
-      "off no-console @ packages/frontend/**/*.ts": "legacy: unreviewed",
-      "off no-console @ packages/frontend/**/*.tsx": "legacy: unreviewed",
-      "off no-console @ packages/report/**/*.ts": "legacy: unreviewed",
-      "off no-console @ scripts/**/*.ts": "legacy: unreviewed",
-      "off no-secrets/no-secrets @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off no-secrets/no-secrets @ **/*.test.ts": "legacy: unreviewed",
-      "off no-secrets/no-secrets @ **/*.test.tsx": "legacy: unreviewed",
-      "off no-secrets/no-secrets @ **/example/**/*.ts": "legacy: unreviewed",
+      "off no-console @ **/scripts/**/*.ts": "CLI/script entrypoint writes human or structured output directly to stdout/stderr.",
+      "off no-console @ packages/backend/prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist.",
+      "off no-console @ packages/design-audit/src/static-token-check.ts": "CLI token-check script writes audit output to stdout.",
+      "off no-console @ packages/frontend/**/*.ts": "Frontend/report modules log diagnostics in browser/render environments without backend structured logger.",
+      "off no-console @ packages/frontend/**/*.tsx": "Frontend/report modules log diagnostics in browser/render environments without backend structured logger.",
+      "off no-console @ packages/report/**/*.ts": "Frontend/report modules log diagnostics in browser/render environments without backend structured logger.",
+      "off no-console @ scripts/**/*.ts": "CLI/script entrypoint writes human or structured output directly to stdout/stderr.",
+      "off no-secrets/no-secrets @ **/*.integration.test.ts": "Test and example fixtures contain synthetic high-entropy Riot PUUIDs and match IDs.",
+      "off no-secrets/no-secrets @ **/*.test.ts": "Test and example fixtures contain synthetic high-entropy Riot PUUIDs and match IDs.",
+      "off no-secrets/no-secrets @ **/*.test.tsx": "Test and example fixtures contain synthetic high-entropy Riot PUUIDs and match IDs.",
+      "off no-secrets/no-secrets @ **/example/**/*.ts": "Test and example fixtures contain synthetic high-entropy Riot PUUIDs and match IDs.",
       "off no-shadow @ packages/data/scripts/tips-eval/thick-report.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
       "off preserve-caught-error @ packages/data/scripts/riot-patch.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
       "off sonarjs/cognitive-complexity @ packages/backend/scripts/explore-replay/capture-guild-config.ts": "A2-4 (AI-1833) shrink-only cap intake: 1 diagnostic (19 > 15); tracked in AI-1712",
@@ -1938,8 +1875,8 @@
       "off unicorn/consistent-function-scoping @ packages/data/scripts/tips-batch.test.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
       "off unicorn/consistent-function-scoping @ packages/data/scripts/tips-eval/thick-report.ts": "A2-5a (AI-1834) shrink-only intake: 3 diagnostics; burn-down in A2-5b/A2-5c (AI-1712)",
       "off unicorn/consistent-function-scoping @ packages/data/scripts/update-changelog.test.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
-      "off unicorn/consistent-function-scoping @ packages/design-audit/src/page-checks.ts": "legacy: unreviewed",
-      "off unicorn/consistent-function-scoping @ packages/design-audit/tests/**/*.ts": "legacy: unreviewed",
+      "off unicorn/consistent-function-scoping @ packages/design-audit/src/page-checks.ts": "Playwright page.evaluate() callbacks must stay inline to serialize into the browser context.",
+      "off unicorn/consistent-function-scoping @ packages/design-audit/tests/**/*.ts": "Playwright page.evaluate() callbacks must stay inline to serialize into the browser context.",
       "off unicorn/import-style @ packages/data/scripts/ability-facts.test.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
       "off unicorn/import-style @ packages/data/scripts/generate-asset-manifest.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
       "off unicorn/import-style @ packages/data/scripts/generate-game-facts.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
@@ -1962,11 +1899,11 @@
       "off unicorn/prefer-string-raw @ packages/data/scripts/update-changelog.test.ts": "A2-5a (AI-1834) shrink-only intake: 2 diagnostics; burn-down in A2-5b/A2-5c (AI-1712)",
       "off unicorn/prefer-string-replace-all @ packages/data/scripts/generate-scout-client-protocol.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
       "off unicorn/require-array-join-separator @ packages/data/scripts/tips-eval/thick-sample.ts": "A2-5a (AI-1834) shrink-only intake: 2 diagnostics; burn-down in A2-5b/A2-5c (AI-1712)",
-      "options no-restricted-imports sha256:f42fc2d5178d @ *": "legacy: unreviewed",
-      "options no-restricted-imports sha256:f9e2a745af41 @ packages/data/**/*.ts": "legacy: unreviewed",
-      "options no-restricted-imports sha256:f9e2a745af41 @ packages/report/**/*.ts": "legacy: unreviewed",
-      "options no-restricted-imports sha256:f9e2a745af41 @ packages/report/**/*.tsx": "legacy: unreviewed",
-      "options no-restricted-imports sha256:f9e2a745af41 @ packages/temporal/**/*.ts": "legacy: unreviewed"
+      "options no-restricted-imports sha256:f42fc2d5178d @ *": "Stricter than preset: restates Node built-in bans and additionally bans removed twisted package.",
+      "options no-restricted-imports sha256:f9e2a745af41 @ packages/data/**/*.ts": "Stricter than preset: restates Node/twisted bans and additionally enforces layering against importing @scout-for-lol/backend.",
+      "options no-restricted-imports sha256:f9e2a745af41 @ packages/report/**/*.ts": "Stricter than preset: restates Node/twisted bans and additionally enforces layering against importing @scout-for-lol/backend.",
+      "options no-restricted-imports sha256:f9e2a745af41 @ packages/report/**/*.tsx": "Stricter than preset: restates Node/twisted bans and additionally enforces layering against importing @scout-for-lol/backend.",
+      "options no-restricted-imports sha256:f9e2a745af41 @ packages/temporal/**/*.ts": "Stricter than preset: restates Node/twisted bans and additionally enforces layering against importing @scout-for-lol/backend."
     },
     "packages/scout-for-lol/package.json": {
       "flag lint oxlint-run --ignore-pattern=packages/**": "the nested Scout workspaces lint themselves with the shared Scout config"
@@ -1975,28 +1912,23 @@
       "off no-restricted-imports @ src/temporal-tend-lease.ts": "imported by Temporal workflow tests executed under Node.js (node vitest.mjs), where Bun is unavailable"
     },
     "packages/security/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
-      "options max-lines [{\"max\":850,\"skipBlankLines\":false,\"skipComments\":true}] @ src/shared/contract.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist.",
+      "options max-lines [{\"max\":850,\"skipBlankLines\":false,\"skipComments\":true}] @ src/shared/contract.ts": "Single shared wire contract imported by Hub server, client, and toolkit."
     },
     "packages/sjer.red/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore src/env.d.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ astro.config.*": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ playwright.config.*": "legacy: unreviewed",
+      "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client.",
+      "off custom-rules/prefer-bun-apis @ astro.config.*": "Astro loads astro.config under Node.js, where the Bun global does not exist.",
+      "off custom-rules/prefer-bun-apis @ playwright.config.*": "Playwright loads playwright.config under Node.js, where the Bun global does not exist.",
       "off no-restricted-imports @ playwright.config.ts": "Playwright evaluates playwright.config.ts under Node.js, where Bun.spawnSync is unavailable"
     },
     "packages/starlight-karma-bot/oxlint.config.ts": {
-      "ignore data/**": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/stocks-sjer-red/oxlint.config.ts": {
-      "ignore .astro/**": "legacy: unreviewed",
-      "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore src/env.d.ts": "legacy: unreviewed"
+      "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
     },
     "packages/storm-forum/phpstan.neon": {
       "off ergebnis.allRules": "the default enables every rule in the package, among them ones that ban all inheritance and nullable types, which an XenForo add-on needs; the rules we want are enabled by name",
@@ -2004,7 +1936,7 @@
     },
     "packages/streambot/oxlint.config.ts": {
       "exclude-files src/streamer/voice-audio-mixer.ts @ src/**/*.ts": "the mixer is the single writer the single-writer rule protects",
-      "off no-console @ *": "legacy: unreviewed"
+      "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr."
     },
     "packages/swift-config/.swiftlint.base.yml": {
       "disabled closure_parameter_position": "swift-format moves closure parameters to the next line when the signature does not fit",
@@ -2030,10 +1962,10 @@
     },
     "packages/tasknotes-server/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore src/protocol/generated.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ *": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
-      "off no-console @ *": "legacy: unreviewed"
+      "ignore src/protocol/generated.ts": "Generated wire-protocol types emitted from packages/facet-protocol.",
+      "off custom-rules/no-parent-imports @ *": "Package does not define subpath # imports and uses relative parent imports across src/.",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist.",
+      "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr."
     },
     "packages/tasknotes-windows/.editorconfig": {
       "generated-code @ **/FacetProtocol.cs": "FacetProtocol.cs is generated by facet-protocol",
@@ -2043,74 +1975,60 @@
     },
     "packages/tasknotes-windows/.jscpd.json": {
       "ignore **/bin/**": "build or tool output, never hand-edited",
-      "ignore **/obj/**": "build or tool output, never hand-edited",
-      "ignore ../../facet-protocol/**": "legacy: unreviewed"
+      "ignore **/obj/**": "build or tool output, never hand-edited"
     },
     "packages/tasknotes-windows/src/TaskNotes.Core.Bindings/TaskNotes.Core.Bindings.csproj": {
       "EnableNETAnalyzers false": "the project only compiles the generated facet-protocol bindings (FacetProtocol.cs)",
       "EnforceCodeStyleInBuild false": "the project only compiles the generated facet-protocol bindings (FacetProtocol.cs)"
     },
     "packages/tasks-for-obsidian/oxlint.config.ts": {
-      "ignore **/.build/**/*": "legacy: unreviewed",
-      "ignore **/coverage/**/*": "legacy: unreviewed",
-      "ignore ios/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off no-console @ *": "legacy: unreviewed"
+      "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr."
     },
     "packages/temporal/oxlint.config.ts": {
       "off no-restricted-imports @ src/lib/fixtures/temporal-lease.ts": "imported by Temporal workflow tests executed under Node.js (node vitest.mjs), where Bun is unavailable",
       "off no-restricted-imports @ src/lib/worker-environment/guard.ts": "the worker start check must read /proc without an await, and Bun.file() has no synchronous read"
     },
     "packages/test-engine/oxlint.config.ts": {
-      "ignore coverage/**": "legacy: unreviewed",
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ vite.config.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/test-postgres/oxlint.config.ts": {
-      "off no-restricted-imports @ src/read-sync.ts": "legacy: unreviewed"
+      "off no-restricted-imports @ src/read-sync.ts": "Cross-platform synchronous file I/O helper requires node:fs readFileSync/writeFileSync."
     },
     "packages/the-storm/oxlint.config.ts": {
-      "ignore **/.venv/**": "legacy: unreviewed",
-      "off typescript/consistent-type-definitions @ tests/e2e/global-setup.ts": "legacy: unreviewed"
+      "ignore **/.venv/**": "uv virtualenvs hold no TypeScript and concurrent uv runs may mutate them during linting.",
+      "off typescript/consistent-type-definitions @ tests/e2e/global-setup.ts": "Augmenting Vitest ProvidedContext requires interface declaration merging."
     },
     "packages/the-storm/plugin/config/pmd/ruleset.xml": {
       "violationSuppressXPath ExcessiveParameterList sha256:43571c58e593": "Paper fixes the ChunkGenerator, BlockPopulator and World ray-trace override signatures at five and seven parameters"
     },
     "packages/the-storm/tools/learning/pyproject.toml": {
-      "pyright typeCheckingMode standard": "legacy: unreviewed"
+      "pyright typeCheckingMode standard": "ML training scripts use loosely typed PyTorch/NumPy/ONNX APIs where strict mode creates excessive noise."
     },
     "packages/toolkit/oxlint.config.ts": {
-      "off no-console @ *": "legacy: unreviewed",
-      "off no-restricted-imports @ src/lib/spawn-forwarding.ts": "legacy: unreviewed"
+      "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr.",
+      "off no-restricted-imports @ src/lib/spawn-forwarding.ts": "Forwarding /dev/fd/3 to spawned children requires node:fs writeSync/closeSync."
     },
     "packages/tracker/oxlint.config.ts": {
-      "ignore dist/**": "legacy: unreviewed",
-      "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore playwright-report/**": "legacy: unreviewed",
-      "ignore test-results/**": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ playwright.config.ts": "Playwright loads playwright.config under Node.js, where the Bun global does not exist.",
+      "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/ts-mc-docs/oxlint.config.ts": {
-      "ignore .astro/**": "legacy: unreviewed",
-      "ignore dist/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore src/env.d.ts": "legacy: unreviewed"
+      "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
     },
     "packages/webring/oxlint.config.ts": {
-      "ignore **/example/**": "legacy: unreviewed"
+      "ignore **/example/**": "Standalone Astro example app has its own tsconfig and dependencies outside the library build."
     },
     "pyrightconfig.json": {
       "exclude **/node_modules": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
       "exclude .claude": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
       "exclude .venv": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
-      "exclude packages/homelab/src/cdk8s/config/bazarr": "legacy: unreviewed",
+      "exclude packages/homelab/src/cdk8s/config/bazarr": "Bazarr custom scripts run against third-party Bazarr runtime modules not installed in the repo venv.",
       "exclude sandbox": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",
-      "reportMissingTypeStubs false": "legacy: unreviewed",
+      "reportMissingTypeStubs false": "Third-party Python dependencies (pandas, plotly, bs4, fontTools) ship without complete type stubs.",
       "reportUnknownArgumentType false": "punishes consumers of untyped third-party libraries (pandas, plotly, bs4, fontTools) rather than our own annotations",
       "reportUnknownLambdaType false": "punishes consumers of untyped third-party libraries (pandas, plotly, bs4, fontTools) rather than our own annotations",
       "reportUnknownMemberType false": "punishes consumers of untyped third-party libraries (pandas, plotly, bs4, fontTools) rather than our own annotations",
@@ -2125,57 +2043,57 @@
       "format-exclude *.md": "Markdown is owned by oxfmt and markdownlint, and the vendored agent skills must stay verbatim"
     },
     "scripts/checks/compliance-required-scripts.ts": {
-      "exempt packages/architecture:build": "legacy: unreviewed",
-      "exempt packages/code-review:build": "legacy: unreviewed",
-      "exempt packages/console-audit:build": "legacy: unreviewed",
-      "exempt packages/cooklang-rich-preview:test": "legacy: unreviewed",
-      "exempt packages/cross-compilers-site:test": "legacy: unreviewed",
-      "exempt packages/discord-plays-core:build": "legacy: unreviewed",
-      "exempt packages/discord-plays-mario-kart/packages/backend:build": "legacy: unreviewed",
-      "exempt packages/discord-plays-mario-kart/packages/common:test": "legacy: unreviewed",
-      "exempt packages/discord-plays-mario-kart:build": "legacy: unreviewed",
-      "exempt packages/discord-plays-pokemon/packages/backend:build": "legacy: unreviewed",
-      "exempt packages/discord-plays-pokemon/packages/common:test": "legacy: unreviewed",
-      "exempt packages/discord-plays-pokemon:build": "legacy: unreviewed",
+      "exempt packages/architecture:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/code-review:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/console-audit:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/cooklang-rich-preview:test": "Static site, native/cross-compiler, or pure types package has no unit test suite.",
+      "exempt packages/cross-compilers-site:test": "Static site, native/cross-compiler, or pure types package has no unit test suite.",
+      "exempt packages/discord-plays-core:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/discord-plays-mario-kart/packages/backend:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/discord-plays-mario-kart/packages/common:test": "Static site, native/cross-compiler, or pure types package has no unit test suite.",
+      "exempt packages/discord-plays-mario-kart:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/discord-plays-pokemon/packages/backend:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/discord-plays-pokemon/packages/common:test": "Static site, native/cross-compiler, or pure types package has no unit test suite.",
+      "exempt packages/discord-plays-pokemon:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
       "exempt packages/dotfiles-windows:build": "Windows chezmoi dotfiles source with no compiled code; PowerShell and chezmoi template checks are tracked in A5/D-N7",
       "exempt packages/dotfiles-windows:test": "Windows chezmoi dotfiles source with no compiled code; PowerShell and chezmoi template checks are tracked in A5/D-N7",
       "exempt packages/dotfiles-windows:typecheck": "Windows chezmoi dotfiles source with no compiled code; PowerShell and chezmoi template checks are tracked in A5/D-N7",
-      "exempt packages/dotfiles:build": "legacy: unreviewed",
+      "exempt packages/dotfiles:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
       "exempt packages/errors-swift:build": "macOS-only Swift package; errors-swift-native lane is paused in steps.ts (AI-86), so mac:build runs locally on macOS",
       "exempt packages/errors-swift:test": "macOS-only Swift package; errors-swift-native lane is paused in steps.ts (AI-86), so mac:test runs locally on macOS",
       "exempt packages/errors-swift:typecheck": "macOS-only Swift package; errors-swift-native lane is paused in steps.ts (AI-86), so mac:build runs locally on macOS",
-      "exempt packages/hkctl:build": "legacy: unreviewed",
-      "exempt packages/hkctl:test": "legacy: unreviewed",
-      "exempt packages/hkctl:typecheck": "legacy: unreviewed",
-      "exempt packages/homelab:build": "legacy: unreviewed",
-      "exempt packages/landing-pages:test": "legacy: unreviewed",
-      "exempt packages/llm-observability:build": "legacy: unreviewed",
-      "exempt packages/macos-cross-compiler:build": "legacy: unreviewed",
-      "exempt packages/macos-cross-compiler:test": "legacy: unreviewed",
-      "exempt packages/macos-cross-compiler:typecheck": "legacy: unreviewed",
-      "exempt packages/macos-machine-vitals:build": "legacy: unreviewed",
-      "exempt packages/macos-machine-vitals:test": "legacy: unreviewed",
-      "exempt packages/macos-machine-vitals:typecheck": "legacy: unreviewed",
-      "exempt packages/release-tools:build": "legacy: unreviewed",
-      "exempt packages/resume:lint": "legacy: unreviewed",
-      "exempt packages/resume:test": "legacy: unreviewed",
-      "exempt packages/resume:typecheck": "legacy: unreviewed",
-      "exempt packages/scout-for-lol/packages/data:build": "legacy: unreviewed",
-      "exempt packages/scout-for-lol/packages/domain:build": "legacy: unreviewed",
-      "exempt packages/scout-for-lol/packages/report:build": "legacy: unreviewed",
-      "exempt packages/scout-for-lol/packages/temporal:build": "legacy: unreviewed",
-      "exempt packages/scout-for-lol:build": "legacy: unreviewed",
-      "exempt packages/starlight-karma-bot:build": "legacy: unreviewed",
-      "exempt packages/stocks-sjer-red:test": "legacy: unreviewed",
+      "exempt packages/hkctl:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/hkctl:test": "Static site, native/cross-compiler, or pure types package has no unit test suite.",
+      "exempt packages/hkctl:typecheck": "Non-TypeScript package (Swift, Typst, or shell/cross-compiler) has no TypeScript typecheck.",
+      "exempt packages/homelab:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/landing-pages:test": "Static site, native/cross-compiler, or pure types package has no unit test suite.",
+      "exempt packages/llm-observability:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/macos-cross-compiler:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/macos-cross-compiler:test": "Static site, native/cross-compiler, or pure types package has no unit test suite.",
+      "exempt packages/macos-cross-compiler:typecheck": "Non-TypeScript package (Swift, Typst, or shell/cross-compiler) has no TypeScript typecheck.",
+      "exempt packages/macos-machine-vitals:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/macos-machine-vitals:test": "Static site, native/cross-compiler, or pure types package has no unit test suite.",
+      "exempt packages/macos-machine-vitals:typecheck": "Non-TypeScript package (Swift, Typst, or shell/cross-compiler) has no TypeScript typecheck.",
+      "exempt packages/release-tools:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/resume:lint": "Typst resume package has no JS/TS linter script.",
+      "exempt packages/resume:test": "Static site, native/cross-compiler, or pure types package has no unit test suite.",
+      "exempt packages/resume:typecheck": "Non-TypeScript package (Swift, Typst, or shell/cross-compiler) has no TypeScript typecheck.",
+      "exempt packages/scout-for-lol/packages/data:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/scout-for-lol/packages/domain:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/scout-for-lol/packages/report:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/scout-for-lol/packages/temporal:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/scout-for-lol:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/starlight-karma-bot:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/stocks-sjer-red:test": "Static site, native/cross-compiler, or pure types package has no unit test suite.",
       "exempt packages/swift-config:build": "config-only workspace: one SwiftLint YAML file with no code of its own; the trees that read it lint it",
       "exempt packages/swift-config:lint": "config-only workspace: one SwiftLint YAML file with no code of its own; the trees that read it lint it",
       "exempt packages/swift-config:test": "config-only workspace: one SwiftLint YAML file with no code of its own; the trees that read it lint it",
       "exempt packages/swift-config:typecheck": "config-only workspace: one SwiftLint YAML file with no code of its own; the trees that read it lint it",
-      "exempt packages/tasknotes-macos:build": "legacy: unreviewed",
-      "exempt packages/tasks-for-obsidian:build": "legacy: unreviewed",
-      "exempt packages/temporal-observability:build": "legacy: unreviewed",
-      "exempt packages/temporal:build": "legacy: unreviewed",
-      "exempt packages/windows-cross-compiler:build": "legacy: unreviewed"
+      "exempt packages/tasknotes-macos:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/tasks-for-obsidian:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/temporal-observability:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/temporal:build": "Package runs directly from source via Bun/native tooling and has no separate build step.",
+      "exempt packages/windows-cross-compiler:build": "Package runs directly from source via Bun/native tooling and has no separate build step."
     },
     "scripts/checks/language-coverage/exemptions.json": {
       "exempt both **/*.ink": "stated in the config",
@@ -2224,11 +2142,11 @@
       "exempt lint packages/storm-forum/stubs/**/*.php": "stated in the config"
     },
     "scripts/oxlint.config.ts": {
-      "ignore observability/local-stack/**": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ *": "legacy: unreviewed",
-      "off custom-rules/no-relative-packages @ *": "legacy: unreviewed",
-      "off custom-rules/no-type-guards @ **/ci/scripts/macos/macos-native-preflight.ts": "legacy: unreviewed",
-      "off no-console @ *": "legacy: unreviewed",
+      "ignore observability/local-stack/**": "Standalone local observability stack has its own dependencies outside the root scripts tsconfig.",
+      "off custom-rules/no-parent-imports @ *": "Root scripts directory has no # subpath imports and uses relative parent imports.",
+      "off custom-rules/no-relative-packages @ *": "Root scripts reference sibling workspace scripts and packages by relative path.",
+      "off custom-rules/no-type-guards @ **/ci/scripts/macos/macos-native-preflight.ts": "Preflight script runs before workspace dependencies (including Zod) are installed.",
+      "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr.",
       "off no-restricted-imports @ vitest.config.ts": "Vitest bundles root vitest.config.ts as synchronous CJS under both Node 24 and Bun, so realpathSync and statSync require node:fs"
     }
   }

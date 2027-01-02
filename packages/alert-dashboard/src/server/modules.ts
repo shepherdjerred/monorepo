@@ -18,26 +18,26 @@ import {
   createAgentsOperatorCheck,
   createAgentsServerModule,
   resolveAgentsUpstreamConfig,
-} from "../modules/agents/server.ts";
+} from "#modules/agents/server.ts";
 import {
   createBrowserOperatorCheck,
   createBrowserServerModule,
   resolveBrowserUpstreamConfig,
-} from "../modules/browser/server.ts";
+} from "#modules/browser/server.ts";
 import {
   createExperimentsServerModule,
   type ExperimentsUpstream,
-} from "../modules/experiments/server.ts";
-import { createIncidentsServerModule } from "../modules/incidents/server.ts";
-import { authorizesMainRepair } from "../modules/merge/recovery.ts";
-import { createMergeServerModule } from "../modules/merge/server.ts";
+} from "#modules/experiments/server.ts";
+import { createIncidentsServerModule } from "#modules/incidents/server.ts";
+import { authorizesMainRepair } from "#modules/merge/recovery.ts";
+import { createMergeServerModule } from "#modules/merge/server.ts";
 import {
   createLlmGatewayOperatorCheck,
   createLlmGatewayServerModule,
   resolveLlmGatewayUpstreamConfig,
-} from "../modules/llm/server.ts";
-import { createSecurityServerModule } from "../modules/security/server.ts";
-import { createTrackerServerModule } from "../modules/tracker/server.ts";
+} from "#modules/llm/server.ts";
+import { createSecurityServerModule } from "#modules/security/server.ts";
+import { createTrackerServerModule } from "#modules/tracker/server.ts";
 
 // The billing worker publishes today's UTC usage. Suppress yesterday's data
 // at midnight and expire a stalled hourly report after two hours.

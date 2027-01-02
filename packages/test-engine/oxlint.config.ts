@@ -1,12 +1,12 @@
 import { recommended } from "@shepherdjerred/oxlint-config";
 
 export default recommended({
+  extraIgnores: ["oxlint.config.ts"],
   react: true,
-  extraIgnores: ["generated/**", "dist/**", "coverage/**", "oxlint.config.ts"],
   overrides: [
     {
-      // Prisma and Vite configs may also load under Node.
-      files: ["prisma.config.ts", "vite.config.ts"],
+      // Prisma loads its config under Node, where `Bun` does not exist.
+      files: ["prisma.config.ts"],
       rules: { "custom-rules/prefer-bun-apis": "off" },
     },
   ],

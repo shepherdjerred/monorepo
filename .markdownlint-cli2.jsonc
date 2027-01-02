@@ -41,7 +41,6 @@
     "**/Pods/**",
     "**/test-results/**",
     "**/playwright-report/**",
-    "**/ai_dev_log/**",
     "**/CHANGELOG.md",
     "sandbox/practice/**",
     "**/.terraform/**",

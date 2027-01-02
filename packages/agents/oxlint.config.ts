@@ -1,8 +1,8 @@
 import { recommended } from "@shepherdjerred/oxlint-config";
 
 export default recommended({
+  extraIgnores: ["oxlint.config.ts"],
   react: true,
-  extraIgnores: ["generated/**", "dist/**", "oxlint.config.ts"],
   overrides: [
     {
       // Prisma loads its config under Node, where `Bun` does not exist.

@@ -1,7 +1,6 @@
 import { recommended } from "@shepherdjerred/oxlint-config";
 
 export default recommended({
-  extraIgnores: ["data/**"],
   overrides: [
     {
       // Loaded by the Prisma CLI, which is not guaranteed to be the Bun runtime,
