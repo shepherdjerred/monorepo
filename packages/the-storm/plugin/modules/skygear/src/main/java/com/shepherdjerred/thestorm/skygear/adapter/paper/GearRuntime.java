@@ -28,6 +28,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
@@ -114,6 +115,11 @@ final class GearRuntime {
     return land.landmark().test(at) ? Optional.empty() : buildRefusal(player, at);
   }
 
+  /** Whether the land's own rules let {@code player} break a block at {@code at}. */
+  boolean mayBreak(Player player, Location at) {
+    return land.protection().check(player.getUniqueId(), ProtectedAction.BREAK, at).isAllowed();
+  }
+
   /** A short refusal above the hotbar. */
   void refuse(Player player, Component why) {
     bars.show(player, Source.ABILITY, why.colorIfAbsent(NamedTextColor.RED));
@@ -126,6 +132,11 @@ final class GearRuntime {
   /** Tells {@code player} how long until an item is ready again. */
   void refuse(Player player, Duration left) {
     refuse(player, SkygearCopy.refusedRecharging(left.plusMillis(999).toSeconds()));
+  }
+
+  /** A short confirmation above the hotbar. */
+  void bar(Player player, String message) {
+    bars.show(player, Source.ABILITY, Component.text(message, NamedTextColor.GREEN));
   }
 
   static void tell(Player player, String message) {
@@ -161,6 +172,10 @@ final class GearRuntime {
 
   static int ticks(Duration duration) {
     return Math.toIntExact(duration.toMillis() / 50);
+  }
+
+  BlockData data(String state) {
+    return host.server().createBlockData(state);
   }
 
   static NamespacedKey key(String name) {

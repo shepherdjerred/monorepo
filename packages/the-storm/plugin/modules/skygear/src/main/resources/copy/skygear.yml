@@ -55,9 +55,24 @@ refused:
   fighting: "You cannot use a hook this soon after fighting a player."
   recharging: "Ready again in {seconds} s."
   out_of_reach: "Nothing within {range} blocks to hook."
+  aim_at_edge: "Stand on solid ground and aim at a far edge you can stand on."
+  bridge_too_short: "That gap is wider than {span} blocks."
+  bridge_too_steep: "That edge is too high or too low for a bridge."
+  bridge_no_gap: "There is no gap to bridge there."
+  bridge_blocked: "Something is in the way of the bridge."
+  vent_space: "Aim at a block with open air against it."
+  vent_too_many: "You already have {most} vents. Pick one up first."
+  vent_too_close: "Another vent is less than {apart} blocks away."
+  already_built: "This one is already built somewhere. The copy is gone."
   not_ready: "Try again in a moment."
+  storage: "That could not be saved, so nothing was changed. Try again."
+  not_yours: "Only {owner} can take this down."
+  occupied: "Someone is standing on it."
 
 done:
+  rolled_up: "Rolled up."
+  make_room: "Your {item} is waiting. Free a slot in your inventory."
+  returned: "Your {item} is back in your inventory."
   saved: "Your Wind Charm brought you back. It is spent now."
 
 trade:
