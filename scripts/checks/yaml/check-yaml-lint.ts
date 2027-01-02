@@ -17,6 +17,7 @@ import {
   checkRepositoryFiles,
   type FileCheckResult,
   REPO_ROOT,
+  validateTextHygiene,
 } from "../lib/file-content-check.ts";
 import { extensionOf } from "../../tools/quality-ratchet-files.ts";
 
@@ -31,29 +32,8 @@ export function isYamlLintCandidate(filePath: string): boolean {
 
 /** Return an error message when `content` fails YAML syntax or hygiene checks, else undefined. */
 export function validateYamlContent(content: string): string | undefined {
-  const normalized = content.startsWith("\u{FEFF}")
-    ? content.slice(1)
-    : content;
-
-  if (normalized.includes("\r\n")) {
-    return "CRLF line endings are not allowed";
-  }
-
-  if (normalized.length > 0 && !normalized.endsWith("\n")) {
-    return "missing final newline";
-  }
-
-  const lines = normalized.split("\n");
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index] ?? "";
-    const lineNumber = (index + 1).toString();
-    if (line.includes("\t")) {
-      return `line ${lineNumber}: forbidden tab character`;
-    }
-    if (/[ \t]+$/u.test(line)) {
-      return `line ${lineNumber}: trailing whitespace`;
-    }
-  }
+  const { normalized, error: hygieneError } = validateTextHygiene(content);
+  if (hygieneError !== undefined) return hygieneError;
 
   try {
     const documents = parseAllDocuments(normalized, {

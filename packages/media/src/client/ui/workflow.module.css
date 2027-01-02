@@ -1,7 +1,6 @@
 @layer components {
   .steps {
     display: grid;
-    margin-block-end: var(--space-5);
     grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
     gap: var(--space-3);
     margin: 0;

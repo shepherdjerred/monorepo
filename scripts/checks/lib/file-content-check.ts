@@ -9,6 +9,51 @@ export type FileCheckResult = {
   readonly failures: readonly string[];
 };
 
+/** Validate shared text hygiene: no CRLF, final newline, no tabs, no trailing whitespace. */
+export function validateTextHygiene(content: string): {
+  readonly normalized: string;
+  readonly error?: string;
+} {
+  const normalized = content.startsWith("\u{FEFF}")
+    ? content.slice(1)
+    : content;
+  if (normalized.includes("\r\n")) {
+    return { normalized, error: "CRLF line endings are not allowed" };
+  }
+  if (normalized.length > 0 && !normalized.endsWith("\n")) {
+    return { normalized, error: "missing final newline" };
+  }
+  const lines = normalized.split("\n");
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    const lineNumber = (index + 1).toString();
+    if (line.includes("\t")) {
+      return {
+        normalized,
+        error: `line ${lineNumber}: forbidden tab character`,
+      };
+    }
+    if (/[ \t]+$/u.test(line)) {
+      return { normalized, error: `line ${lineNumber}: trailing whitespace` };
+    }
+  }
+  return { normalized };
+}
+
+/** Run a file-check CLI script against one target and return exit code and stderr. */
+export async function runCliFileCheck(
+  scriptPath: string,
+  targetPath: string,
+): Promise<{ readonly exitCode: number; readonly stderr: string }> {
+  const proc = Bun.spawn([process.execPath, scriptPath, targetPath], {
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
+  const stderr = await new Response(proc.stderr).text();
+  return { exitCode: await proc.exited, stderr };
+}
+
 /** Run `validate` across `files` in parallel and return sorted failure messages. */
 export async function checkFileContents(
   files: readonly string[],

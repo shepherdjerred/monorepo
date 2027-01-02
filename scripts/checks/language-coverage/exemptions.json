@@ -276,57 +276,6 @@
         "packages/windows-cross-compiler": 4
       }
     },
-    "css|lint": {
-      "closes": "D-W1: one root stylelint config",
-      "files": {
-        "packages/alert-dashboard": 27,
-        "packages/analytics": 1,
-        "packages/antispam": 1,
-        "packages/arcade/packages/frontend": 9,
-        "packages/artifacts": 13,
-        "packages/better-skill-capped": 1,
-        "packages/charts": 1,
-        "packages/ci-cache": 1,
-        "packages/console-ui": 51,
-        "packages/cooklang-for-obsidian": 1,
-        "packages/cooklang-rich-preview": 1,
-        "packages/cross-compilers-site": 1,
-        "packages/delivery": 7,
-        "packages/docs/wiki": 1,
-        "packages/errors": 1,
-        "packages/experiments": 1,
-        "packages/feeds": 1,
-        "packages/finance": 9,
-        "packages/flags": 1,
-        "packages/glitter-boys": 2,
-        "packages/golink": 1,
-        "packages/incidents": 1,
-        "packages/iris-web": 26,
-        "packages/landing-pages": 3,
-        "packages/mail": 1,
-        "packages/media": 60,
-        "packages/merge": 10,
-        "packages/orange": 5,
-        "packages/pr-fleet-controller/packages/web": 1,
-        "packages/scout-for-lol/packages/app": 1,
-        "packages/scout-for-lol/packages/design-system": 11,
-        "packages/scout-for-lol/packages/docs-site": 1,
-        "packages/scout-for-lol/packages/frontend": 3,
-        "packages/security": 1,
-        "packages/sjer.red": 7,
-        "packages/statically-typed": 1,
-        "packages/stocks-sjer-red": 1,
-        "packages/storm-account": 1,
-        "packages/storm-forum": 4,
-        "packages/storm-stats": 12,
-        "packages/storm-theme": 5,
-        "packages/tasknotes-web": 4,
-        "packages/test-engine": 1,
-        "packages/tracker": 17,
-        "packages/ts-mc-docs": 2,
-        "packages/webring": 1
-      }
-    },
     "fish|lint": {
       "closes": "B5, D-H1: fish --no-execute",
       "files": {
@@ -388,25 +337,6 @@
       "files": {
         "packages/the-storm": 2,
         "packages/ts-mc-docs": 2
-      }
-    },
-    "javascript|lint": {
-      "closes": "D-W2: lint first-party JavaScript",
-      "files": {
-        "packages/astro-opengraph-images": 2,
-        "packages/cooklang-for-obsidian": 1,
-        "packages/cross-compilers-site": 1,
-        "packages/dotfiles": 17,
-        "packages/glitter": 1,
-        "packages/home-assistant": 2,
-        "packages/homelab/src/helm-types": 1,
-        "packages/landing-pages": 1,
-        "packages/oxlint-config": 1,
-        "packages/scout-for-lol/packages/docs-site": 2,
-        "packages/scout-for-lol/packages/frontend": 4,
-        "packages/storm-forum": 2,
-        "packages/ts-mc-docs": 1,
-        "packages/webring": 2
       }
     },
     "lua|format": {

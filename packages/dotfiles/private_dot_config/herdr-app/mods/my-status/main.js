@@ -14,7 +14,6 @@ import {
 } from "herdr";
 
 import {
-  ICON,
   details,
   estimatedCardHeight,
   headroom,
@@ -45,54 +44,6 @@ function toggleProviderFilter(provider) {
 function isProviderHidden(provider) {
   const hidden = shared("agents.providerHidden");
   return Array.isArray(hidden) && hidden.includes(provider);
-}
-
-function chip(q, t, out, onHover, onMove) {
-  const pic = ICON[q.provider]
-    ? svg(ICON[q.provider]).size(15).text_color(t.muted)
-    : div()
-        .size(15)
-        .rounded(4)
-        .bg(t.raised)
-        .text_size(8.5)
-        .font_semibold()
-        .text_color(t.muted)
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(q.displayName.slice(0, 2));
-  return div()
-    .id(`quota-${q.provider}`)
-    .flex_none()
-    .p(3)
-    .rounded(5)
-    .cursor_pointer()
-    .hover((s) => s.bg(t.hover))
-    .on_mouse_move((e) => onMove(q, e))
-    .on_hover((h, cx) => onHover(q, h, cx))
-    .on_click(() => toggleProviderFilter(q.provider))
-    .child(
-      div()
-        .relative()
-        .size(15)
-        .child(
-          div()
-            .size_full()
-            .when(Boolean(out), (el) => el.opacity(0.4))
-            .child(pic),
-        )
-        .child(
-          div()
-            .absolute()
-            .bottom(-2)
-            .right(-3)
-            .size(7)
-            .rounded(4)
-            .border(1.5)
-            .border_color(t.chrome)
-            .bg(headroom(q, out, t)),
-        ),
-    );
 }
 
 // The hover card: this mod again, as a window strictly above the bar (the shell's

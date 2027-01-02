@@ -214,14 +214,11 @@
   }
 
   .dock-name {
+    display: block;
+    font-size: 0.9375rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .dock-name {
-    display: block;
-    font-size: 0.9375rem;
   }
 
   .dock-buttons {

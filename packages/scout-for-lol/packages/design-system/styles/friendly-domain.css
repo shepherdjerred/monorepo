@@ -683,6 +683,7 @@
   }
 
   .scout-duel-hero .scout-hero-art[data-side="end"] {
+    --scout-art-x: 42%;
     mask-image: linear-gradient(
       to right,
       transparent 0,
@@ -712,10 +713,6 @@
 
   .scout-duel-hero .scout-hero-art[data-side="start"][data-mirrored="true"] {
     --scout-art-x: 30%;
-  }
-
-  .scout-duel-hero .scout-hero-art[data-side="end"] {
-    --scout-art-x: 42%;
   }
 
   .scout-duel-hero .scout-hero-art[data-side="end"][data-mirrored="true"] {

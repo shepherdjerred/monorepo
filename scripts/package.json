@@ -27,6 +27,9 @@
     "minimatch": "11.0.28",
     "modern-tar": "0.8.7",
     "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "stylelint": "catalog:",
+    "stylelint-config-recommended": "catalog:",
     "yaml": "^2.8.3",
     "zod": "^4.4.3"
   },

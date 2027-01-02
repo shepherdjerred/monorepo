@@ -164,6 +164,8 @@
   .ag-inspect {
     border-left: 1px solid var(--ui-line);
     padding-left: var(--ui-gutter);
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
   }
   .ag-inspect h2,
   .ag-inspect h3 {
@@ -191,11 +193,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--ui-space-2);
     padding-block: var(--ui-space-1);
   }
   .ag-inspect dd {
     margin: 0;
     font-weight: var(--ui-weight-medium);
+    text-align: end;
+    min-width: 0;
   }
   .ag-inspect dl div:last-child dd {
     font: var(--ui-text-sm) var(--ui-font-mono);
@@ -247,17 +252,6 @@
   }
   .ag-node svg {
     flex: none;
-  }
-  .ag-inspect {
-    overflow-wrap: anywhere;
-    min-inline-size: 0;
-  }
-  .ag-inspect dl div {
-    gap: var(--ui-space-2);
-  }
-  .ag-inspect dd {
-    text-align: end;
-    min-width: 0;
   }
   .ag-inspect dt,
   .ag-inspect a svg {

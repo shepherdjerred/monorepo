@@ -631,36 +631,39 @@ describe("workspace markup and database lint coverage", () => {
       'stylelint --max-warnings 0 "src/**/*.css"',
       "src/client/inbox.css",
       "css",
-      "Stylelint",
+      {
+        covered: ["Stylelint", "check-css-lint"],
+        uncovered: ["check-css-lint"],
+      },
     ],
     [
       "html-validate --max-warnings 0 index.html",
       "index.html",
       "html",
-      "HTML Validate",
+      { covered: ["HTML Validate"], uncovered: [] },
     ],
     [
       "uvx --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations",
       "prisma/migrations/0001_init/migration.sql",
       "sql",
-      "SQLFluff",
+      { covered: ["SQLFluff"], uncovered: [] },
     ],
     [
       "uv tool run --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/0001_init",
       "prisma/migrations/0001_init/migration.sql",
       "sql",
-      "SQLFluff",
+      { covered: ["SQLFluff"], uncovered: [] },
     ],
   ] as const)(
     "tracks the named targets of %s",
-    (command, target, type, tool) => {
+    (command, target, type, expected) => {
       const withCommand = {
         ...context,
         workspace: () => ({ dir: "packages/app", commands: [command] }),
       };
       expect(
         toolsReaching(`packages/app/${target}`, type, "lint", withCommand),
-      ).toEqual([tool]);
+      ).toEqual([...expected.covered]);
       expect(
         toolsReaching(
           `packages/app/uncovered/${target}`,
@@ -668,7 +671,7 @@ describe("workspace markup and database lint coverage", () => {
           "lint",
           withCommand,
         ),
-      ).toEqual([]);
+      ).toEqual([...expected.uncovered]);
     },
   );
 
@@ -889,8 +892,10 @@ describe("owners", () => {
       "swift-format": "x",
       "check-xml-wellformed": "x",
       "check-yaml-lint": "x",
+      "check-css-lint": "x",
+      "check-js-lint": "x",
     };
     expect(unwiredRootTools(scripts, Object.keys(scripts))).toEqual([]);
-    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(16);
+    expect(unwiredRootTools(scripts, ["format:check"])).toHaveLength(18);
   });
 });

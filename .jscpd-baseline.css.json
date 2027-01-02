@@ -82,7 +82,7 @@
     },
     "packages/console-ui/src/styles/components/menu.css|packages/console-ui/src/styles/components/popover.css": {
       "clones": 1,
-      "tokens": 75
+      "tokens": 71
     },
     "packages/console-ui/src/styles/components/picker.css|packages/tracker/src/client/styles/controls.css": {
       "clones": 1,

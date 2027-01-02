@@ -652,7 +652,7 @@
   "file-length": {
     "ci/scripts/toolchain.test.sh": 558,
     "packages/alert-dashboard/src/styles/engineering.css": 764,
-    "packages/alert-dashboard/src/styles/globals.css": 723,
+    "packages/alert-dashboard/src/styles/globals.css": 710,
     "packages/alert-dashboard/src/styles/reports.css": 618,
     "packages/arcade/packages/frontend/src/style.css": 1324,
     "packages/artifacts/src/client/styles/canvas.css": 524,
@@ -678,10 +678,10 @@
     "packages/homelab/src/cdk8s/config/bazarr/subhd.py": 503,
     "packages/homelab/src/cdk8s/config/bazarr/test_subhd.py": 811,
     "packages/homelab/src/cdk8s/config/bazarr/zimuku.py": 520,
-    "packages/landing-pages/src/items/the-storm/landing.css": 557,
+    "packages/landing-pages/src/items/the-storm/landing.css": 555,
     "packages/pr-fleet-controller/packages/web/src/styles.css": 615,
     "packages/scout-for-lol/packages/design-system/styles/components.css": 1254,
-    "packages/scout-for-lol/packages/design-system/styles/friendly-domain.css": 728,
+    "packages/scout-for-lol/packages/design-system/styles/friendly-domain.css": 725,
     "packages/scout-for-lol/packages/design-system/styles/friendly-rows.css": 671,
     "packages/scout-for-lol/packages/design-system/styles/tooltips.css": 557,
     "packages/scout-for-lol/packages/desktop/crates/scout-client-app/src/supervisor.rs": 1399,
@@ -919,7 +919,7 @@
     "packages/ts-mc-docs/scripts/world_archive.py": 710,
     "packages/ts-mc-docs/scripts/world_overviews.py": 963,
     "packages/ts-mc-docs/src/components/SeasonalCalendar.astro": 647,
-    "packages/ts-mc-docs/src/styles/custom.css": 532
+    "packages/ts-mc-docs/src/styles/custom.css": 530
   },
   "phpstan-baseline": {
     "packages/storm-forum/.php-cs-fixer.dist.php": 4,

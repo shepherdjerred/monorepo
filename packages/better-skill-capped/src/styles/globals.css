@@ -4,10 +4,6 @@
 /* Dark mode is media-query driven (Tailwind v4's default `dark:` variant).
    There is deliberately no `.dark` class or data-theme attribute. */
 
-:root {
-  color-scheme: light dark;
-}
-
 body {
   margin: 0;
   min-width: 320px;
@@ -63,6 +59,7 @@ textarea {
 }
 
 :root {
+  color-scheme: light dark;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);

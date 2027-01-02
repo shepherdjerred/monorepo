@@ -490,6 +490,8 @@
         "scripts/misc/migration-core.ts",
         "scripts/lib/run.ts",
         "scripts/checks/prisma/check-prisma-schemas.ts",
+        "scripts/checks/css/check-css-lint.ts",
+        "scripts/checks/js/check-js-lint.ts",
         "scripts/verify-tasks.ts"
       ]
     },
@@ -621,6 +623,30 @@
         "scripts/lib/run.ts",
         "scripts/lib/tracked-files.ts",
         "**/*.{yaml,yml}",
+        "!sandbox/**",
+        "!**/node_modules/**"
+      ]
+    },
+    "//#check-css-lint": {
+      "inputs": [
+        "scripts/checks/css/**",
+        "scripts/checks/lib/file-content-check.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "**/*.{css,scss,less}",
+        "!sandbox/**",
+        "!**/node_modules/**"
+      ]
+    },
+    "//#check-js-lint": {
+      "inputs": [
+        "scripts/checks/js/**",
+        "scripts/checks/lib/file-content-check.ts",
+        "scripts/tools/quality-ratchet-files.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "**/*.{js,mjs,cjs}",
         "!sandbox/**",
         "!**/node_modules/**"
       ]

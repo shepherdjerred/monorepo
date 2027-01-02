@@ -143,6 +143,8 @@
   --iris-viz-cyan-soft: var(--iris-viz-cyan-soft-light);
   --iris-viz-slate: var(--iris-viz-slate-light);
   --iris-viz-slate-soft: var(--iris-viz-slate-soft-light);
+  --iris-hb-silent-bg: #e4efe6;
+  --iris-hb-silent-fg: #1f5c3a;
 
   --target-size: 24px;
   --radius-sm: 8px;
@@ -207,6 +209,8 @@
     --iris-viz-cyan-soft: var(--iris-viz-cyan-soft-dark);
     --iris-viz-slate: var(--iris-viz-slate-dark);
     --iris-viz-slate-soft: var(--iris-viz-slate-soft-dark);
+    --iris-hb-silent-bg: #1b2e23;
+    --iris-hb-silent-fg: #86cfa0;
   }
 
   @supports (color: light-dark(white, black)) {
@@ -317,6 +321,8 @@
       var(--iris-viz-slate-soft-light),
       var(--iris-viz-slate-soft-dark)
     );
+    --iris-hb-silent-bg: light-dark(#e4efe6, #1b2e23);
+    --iris-hb-silent-fg: light-dark(#1f5c3a, #86cfa0);
   }
 
   &:has(> head > meta[name="color-scheme"][content="dark"]) {
