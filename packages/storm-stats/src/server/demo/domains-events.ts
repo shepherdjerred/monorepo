@@ -168,7 +168,8 @@ function buildArenaRunEvents(opts: DomainEventsInput): IngestEvent[] {
     const endedMs = nowMs - (r * 9 + 2) * HOUR_MS;
     const startedMs = endedMs - 14 * MINUTE_MS;
     const isSurvival = r % 3 === 2;
-    const victory = r % 2 === 0;
+    // A survival arena has no final wave, so no run there is a victory.
+    const victory = !isSurvival && r % 2 === 0;
     const participants = [0, 1, 2].map((offset) => {
       const p = players[(r * 2 + offset) % Math.min(players.length, 12)];
       return {
@@ -189,7 +190,7 @@ function buildArenaRunEvents(opts: DomainEventsInput): IngestEvent[] {
       eventId: nextEventId(),
       occurredAt: new Date(endedMs).toISOString(),
       runId,
-      arenaId: isSurvival ? "frost_gauntlet" : "colosseum",
+      arenaId: isSurvival ? "settlement" : "colosseum",
       mode: isSurvival ? "survival" : "classic",
       startedAt: new Date(startedMs).toISOString(),
       endedAt: new Date(endedMs).toISOString(),
@@ -317,45 +318,45 @@ const ADVANCEMENT_SPECS: readonly {
 }[] = [
   {
     playerIdx: 0,
-    key: "thestorm:b_tracks/storm_forged_v",
+    key: "thestorm:b_tracks/spellcaster/5",
     namespace: "thestorm",
     tab: "b_tracks",
-    title: "Storm Forged V",
+    title: "Weirdmageddon",
   },
   {
     playerIdx: 1,
-    key: "thestorm:d_spells/archmage_focus",
+    key: "thestorm:d_spells/foci/20",
     namespace: "thestorm",
     tab: "d_spells",
-    title: "Archmage Focus",
+    title: "Spellbinder: 20",
   },
   {
     playerIdx: 2,
-    key: "thestorm:a_survival/frontier_pioneer",
+    key: "thestorm:a_survival/shop/open",
     namespace: "thestorm",
     tab: "a_survival",
-    title: "Frontier Pioneer",
+    title: "Open for business",
   },
   {
     playerIdx: 3,
-    key: "thestorm:f_search/ace_defuser",
+    key: "thestorm:f_search/defuses/10",
     namespace: "thestorm",
     tab: "f_search",
-    title: "Ace Defuser",
+    title: "Objective defuses 10",
   },
   {
     playerIdx: 4,
-    key: "thestorm:e_arena/colosseum_victor",
+    key: "thestorm:e_arena/clear",
     namespace: "thestorm",
     tab: "e_arena",
-    title: "Colosseum Victor",
+    title: "No more room in hell",
   },
   {
     playerIdx: 5,
-    key: "thestorm:c_skills/master_angler",
+    key: "thestorm:c_skills/fishing/500",
     namespace: "thestorm",
     tab: "c_skills",
-    title: "Master Angler",
+    title: "Super Rod",
   },
   {
     playerIdx: 6,
@@ -366,17 +367,17 @@ const ADVANCEMENT_SPECS: readonly {
   },
   {
     playerIdx: 7,
-    key: "thestorm:a_survival/warden_slayer",
+    key: "thestorm:e_arena/boss/warden",
     namespace: "thestorm",
-    tab: "a_survival",
-    title: "Warden Slayer",
+    tab: "e_arena",
+    title: "Warden",
   },
   {
     playerIdx: 8,
-    key: "thestorm:b_tracks/master_architect",
+    key: "thestorm:b_tracks/mechanic/5",
     namespace: "thestorm",
     tab: "b_tracks",
-    title: "Master Architect",
+    title: "Observer block",
   },
   {
     playerIdx: 10,

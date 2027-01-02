@@ -1,1 +1,244 @@
 /* The overview pages only. Shared styles are in next/styles/. */
+.overviewLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--storm-sidebar-width);
+  gap: 16px 12px;
+  align-items: start;
+  margin-top: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.overviewMain,
+.overviewSide,
+.overviewMain .statsRegion,
+.overviewSide .statsRegion {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* A panel with nothing to show leaves no gap behind. */
+.overviewLayout .statsRegion:empty {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .overviewLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.overviewColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+}
+
+.overviewColumn {
+  min-width: 0;
+  padding: 14px 18px;
+}
+
+.overviewColumn + .overviewColumn {
+  border-inline-start: 1px solid var(--storm-border-color-light);
+}
+
+.overviewColumnTitle {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--storm-border-color);
+  font-size: 12px;
+}
+
+.overviewColumnTitle :is(h2, h3) {
+  margin: 0;
+  color: var(--storm-minor-heading-text-color);
+  font:
+    15px / 1.4 Georgia,
+    "Times New Roman",
+    serif;
+  overflow-wrap: anywhere;
+}
+
+/* A title with its picture stays one line beside it. */
+.overviewColumnTitle h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.overviewList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overviewRow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.overviewList > li + li {
+  border-top: 1px solid var(--storm-border-color-light);
+}
+
+.overviewRow .mc-avatar {
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+.overviewRowText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.overviewRowText .stormMuted {
+  font-size: 12px;
+}
+
+.overviewRowEnd {
+  margin-inline-start: auto;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.overviewWho {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.overviewRank {
+  inline-size: 1ch;
+}
+
+/* Flush lists start where the sidebar's other panels do, under the title. */
+.overviewSideList .overviewRow {
+  padding: 7px 20px;
+}
+
+.overviewPad {
+  margin: 0;
+  padding: 12px 14px;
+}
+
+.overviewSide .overviewPad {
+  padding-inline: 20px;
+}
+
+.overviewTime {
+  padding: 4px 0;
+  color: var(--storm-text-color-muted);
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: help;
+}
+
+.overviewFind {
+  display: flex;
+  gap: 6px;
+}
+
+.overviewFind input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  color: var(--storm-input-text-color);
+  font: inherit;
+  background: var(--storm-input-bg-color);
+  border: 1px solid var(--storm-input-border-color);
+  border-radius: 4px;
+}
+
+.overviewFacts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+.overviewFacts dd {
+  margin: 0;
+  font-weight: bold;
+  text-align: end;
+}
+
+.overviewAbout {
+  margin: 4px 0;
+  font-size: 12px;
+}
+
+.overviewGood {
+  color: var(--storm-accent);
+}
+
+.overviewMeter {
+  display: block;
+  inline-size: 100%;
+  block-size: 12px;
+  accent-color: var(--storm-accent);
+}
+
+.overviewNext {
+  margin: 0;
+  padding: 10px 18px;
+  border-top: 1px solid var(--storm-border-color-light);
+}
+
+.overviewWeek {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 26px;
+  margin: 0;
+}
+
+.overviewWeek b {
+  color: var(--storm-text-color-emphasized);
+  font-size: 17px;
+}
+
+.overviewDate {
+  flex: none;
+  inline-size: 38px;
+  overflow: hidden;
+  text-align: center;
+  border: 1px solid var(--storm-border-color);
+  border-radius: 3px;
+}
+
+.overviewDate span {
+  display: block;
+  color: var(--storm-content-bg);
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 15px;
+  text-transform: uppercase;
+  background: var(--storm-text-color-feature);
+}
+
+.overviewDate b {
+  display: block;
+  font-size: 15px;
+  line-height: 21px;
+}
+
+/* Stacked, the columns are divided across rather than down. */
+@media (max-width: 650px) {
+  .overviewColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .overviewColumn + .overviewColumn {
+    border-inline-start: 0;
+    border-top: 1px solid var(--storm-border-color-light);
+  }
+}
