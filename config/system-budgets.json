@@ -774,7 +774,7 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 84137,
+        "sourceLines": 84141,
         "modules": 618,
         "transitivePairs": 8619,
         "edgesPerModule": 3.03,
