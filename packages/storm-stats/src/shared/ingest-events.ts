@@ -348,12 +348,13 @@ export type PlayerGameplaySnapshot = z.infer<
   typeof PlayerGameplaySnapshotSchema
 >;
 
+// A null section is unknown: what is stored stays.
 export const ServerSnapshotSchema = z.strictObject({
   capturedAt: IsoTimestampSchema,
-  onlinePlayers: z.array(OnlinePlayerSummarySchema).max(256),
+  onlinePlayers: z.array(OnlinePlayerSummarySchema).max(256).nullable(),
   maxPlayers: z.number().int().min(1).max(1000),
   townsCount: NonNegIntSchema,
-  towns: z.array(TownSummarySnapshotSchema).max(200),
+  towns: z.array(TownSummarySnapshotSchema).max(200).nullable(),
   health: ServerHealthSnapshotSchema.nullable(),
   economy: EconomySummarySnapshotSchema.nullable(),
 });

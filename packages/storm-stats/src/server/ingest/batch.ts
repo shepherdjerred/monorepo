@@ -1,34 +1,27 @@
 import type { Database } from "bun:sqlite";
+import type { StoredIngestBatch } from "@shepherdjerred/storm-stats/server/ingest/ack.ts";
 import {
   pruneConnectionDiagnostics,
   storeConnectionDiagnostic,
 } from "@shepherdjerred/storm-stats/server/connection/reports.ts";
-import type { IngestBatchAck } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   IngestBatchSchema,
   type IngestBatch,
   type IngestEvent,
   type PlayerGameplaySnapshot,
-  type ServerSnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
-import {
-  isAnalyticsExcludedUuid,
-  isCitizensNpcUuid,
-} from "@shepherdjerred/storm-stats/server/hygiene.ts";
+import { isCitizensNpcUuid } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import {
   applyAdvancementUnlocked,
   applyDomainSnapshots,
   applyRwfMatchCompleted,
-  applyServerEconomySummary,
   applyShardUpgrade,
-  replaceTownsDirectory,
 } from "./domains.ts";
 import { recordSkillLevels } from "@shepherdjerred/storm-stats/server/details/daily.ts";
 import { applyDetailEvent } from "@shepherdjerred/storm-stats/server/details/ingest.ts";
 import { applyArenaRunCompleted } from "./arena-runs.ts";
 import { applyDuel } from "./duels.ts";
 import { applyGameCounters } from "./game-counters.ts";
-import { applyServerHealthSample } from "./health-samples.ts";
 import {
   applyCrystalBalance,
   applyFeatureAction,
@@ -45,10 +38,9 @@ import {
   ensurePlayerRow,
   lowerFirstSeen,
 } from "./sessions.ts";
-import type { ServerStateRow } from "@shepherdjerred/storm-stats/server/schema.ts";
-import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 import { applyCombatEvent } from "./combat.ts";
 import { applyConnectionBounce } from "./connection-bounce.ts";
+import { applyServerSnapshot } from "./server-snapshot.ts";
 import { applyStaffEvent } from "./staff.ts";
 import { applyProtectionDenials, applyWorldChange } from "./travel.ts";
 
@@ -156,77 +148,6 @@ function applyPlayerSnapshot(db: Database, snap: PlayerGameplaySnapshot): void {
   );
 
   applyPlayerDomainSubSnapshots(db, snap);
-}
-
-function applyServerSnapshot(db: Database, snap: ServerSnapshot): void {
-  // Peak and health-sample counts follow the shared analytics exclusion so
-  // a real or virtual owner presence entry never inflates them. The stored
-  // player list stays raw; read surfaces apply the same exclusion.
-  const onlineCount = snap.onlinePlayers.filter(
-    (p) => !isAnalyticsExcludedUuid(p.uuid),
-  ).length;
-  const pacificDay = toPacificDay(snap.capturedAt);
-
-  db.query(
-    `INSERT INTO online_peaks (pacific_day, peak_online)
-     VALUES (?, ?)
-     ON CONFLICT(pacific_day) DO UPDATE SET
-       peak_online = MAX(online_peaks.peak_online, excluded.peak_online)`,
-  ).run(pacificDay, onlineCount);
-
-  const state = db
-    .query<ServerStateRow, []>("SELECT * FROM server_state WHERE id = 1")
-    .get();
-  if (state === null) {
-    return;
-  }
-
-  const isNewPeak =
-    onlineCount > state.peak_online_all_time ||
-    (onlineCount > 0 &&
-      onlineCount === state.peak_online_all_time &&
-      state.peak_online_at === null);
-  const peakCount = isNewPeak ? onlineCount : state.peak_online_all_time;
-  const peakAt = isNewPeak ? snap.capturedAt : state.peak_online_at;
-
-  const shouldReplaceSnapshot =
-    state.snapshot_captured_at === null ||
-    state.snapshot_captured_at <= snap.capturedAt;
-
-  db.query(
-    `UPDATE server_state
-     SET snapshot_captured_at = ?,
-         max_players = ?,
-         online_players_json = ?,
-         towns_json = ?,
-         peak_online_all_time = ?,
-         peak_online_at = ?
-     WHERE id = 1`,
-  ).run(
-    shouldReplaceSnapshot ? snap.capturedAt : state.snapshot_captured_at,
-    shouldReplaceSnapshot ? snap.maxPlayers : state.max_players,
-    shouldReplaceSnapshot
-      ? JSON.stringify(snap.onlinePlayers)
-      : state.online_players_json,
-    shouldReplaceSnapshot ? JSON.stringify(snap.towns) : state.towns_json,
-    peakCount,
-    peakAt,
-  );
-
-  if (shouldReplaceSnapshot) {
-    replaceTownsDirectory(db, snap.towns);
-  }
-  if (snap.health !== null) {
-    applyServerHealthSample(db, snap.capturedAt, onlineCount, snap.health);
-  }
-  if (snap.economy !== null) {
-    applyServerEconomySummary(
-      db,
-      snap.capturedAt,
-      snap.economy,
-      shouldReplaceSnapshot,
-    );
-  }
 }
 
 function dispatchIngestEvent(
@@ -342,9 +263,9 @@ function dispatchPlayerEvent(
 export function ingestBatchInTransaction(
   db: Database,
   rawBatch: IngestBatch,
-): IngestBatchAck {
+): StoredIngestBatch {
   const normalizedBatch = IngestBatchSchema.parse(rawBatch);
-  const runTx = db.transaction((b: IngestBatch): IngestBatchAck => {
+  const runTx = db.transaction((b: IngestBatch): StoredIngestBatch => {
     db.query(
       `UPDATE server_state
        SET server_name = ?,

@@ -2,13 +2,13 @@ import os from "node:os";
 import path from "node:path";
 import { Database } from "bun:sqlite";
 import { expect, test } from "vitest";
+import { IngestBatchAckSchema } from "@shepherdjerred/storm-stats/server/ingest/ack.ts";
 import {
   BOUNCE_CATEGORIES,
   COMBAT_KINDS,
   END_REASONS,
   GAME_MODES,
   INGEST_CONTRACT,
-  IngestBatchAckSchema,
   OnlinePlayerSummarySchema,
   PLATFORMS,
   PlayersDirectoryResponseSchema,

@@ -42,11 +42,19 @@ function codes(outcome: string, perMinute: number) {
   };
 }
 
+function refused(section: string, perMinute: number) {
+  return {
+    series: `storm_stats_ingest_refused_sections_total{namespace="storm-stats",section="${section}"}`,
+    values: `0+${String(perMinute)}x60`,
+  };
+}
+
 describe("storm companion alerts", () => {
   test("ships every alert as a warning with copy", () => {
     expect(rules.map((rule) => rule.alert)).toEqual([
       "StormCompanionRestarting",
       "StormCompanionCpuThrottled",
+      "StormStatsSectionRefused",
       "StormAccountCodeGuessing",
     ]);
     const incomplete = rules.filter(
@@ -106,6 +114,25 @@ describe("storm companion alerts", () => {
                   value: 0.5,
                 },
               ],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  test("a refused stats section fires and names the section", async () => {
+    await expectPromtoolFixturePass({
+      evaluation_interval: "1m",
+      tests: [
+        {
+          interval: "1m",
+          input_series: [refused("economy", 4), refused("towns", 0)],
+          promql_expr_test: [
+            {
+              expr: alertExpression(rules, "StormStatsSectionRefused"),
+              eval_time: "30m",
+              exp_samples: [{ labels: '{section="economy"}', value: 60 }],
             },
           ],
         },

@@ -1236,7 +1236,7 @@
     "packages/storm-stats/src/server/queries/players.ts": 439,
     "packages/storm-stats/src/server/queries/staff.ts": 474,
     "packages/storm-stats/src/server/schema.ts": 447,
-    "packages/storm-stats/src/shared/contract.ts": 430,
+    "packages/storm-stats/src/shared/contract.ts": 423,
     "packages/storm-theme/src/effects-sprites.ts": 427,
     "packages/storm-theme/src/effects.ts": 494,
     "packages/streambot/e2e/pacing-local.ts": 412,

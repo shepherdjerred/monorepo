@@ -936,7 +936,7 @@
     "activeChestShops",
     "dailyFlows"
   ],
-  "maxEconomyFlows": 500,
+  "maxEconomyFlows": 2000,
   "economyFlowReasons": [
     "starting-balance",
     "skill milestone:",

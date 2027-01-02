@@ -1,10 +1,8 @@
 import { Database } from "bun:sqlite";
 import { beforeEach, describe, expect, test } from "vitest";
 import samples from "#contracts/ingest-samples.json" with { type: "json" };
-import {
-  INGEST_CONTRACT,
-  type IngestBatchAck,
-} from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type { StoredIngestBatch } from "@shepherdjerred/storm-stats/server/ingest/ack.ts";
+import { INGEST_CONTRACT } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import * as details from "@shepherdjerred/storm-stats/shared/ingest-details.ts";
 import {
   IngestBatchSchema,
@@ -37,7 +35,7 @@ function send(
   events: readonly IngestEvent[],
   playerSnapshots: typeof POPULATED.playerSnapshots = [],
   domainSnapshots: typeof POPULATED.domainSnapshots = null,
-): IngestBatchAck {
+): StoredIngestBatch {
   return ingestBatchInTransaction(db, {
     schemaVersion: 3,
     batchId: crypto.randomUUID(),

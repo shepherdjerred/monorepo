@@ -3,9 +3,9 @@ import path from "node:path";
 import { Database } from "bun:sqlite";
 import { expect, test, vi } from "vitest";
 import { z } from "zod";
+import { IngestBatchAckSchema } from "@shepherdjerred/storm-stats/server/ingest/ack.ts";
 import {
   INGEST_CONTRACT,
-  IngestBatchAckSchema,
   PlayersDirectoryResponseSchema,
   STORM_SKILLS,
   ServerOverviewResponseSchema,
@@ -378,6 +378,7 @@ test("ingest endpoint enforces auth, ingestEnabled flag, payload size limit, sch
       acceptedEvents: 3,
       duplicateEvents: 0,
       updatedPlayers: 1,
+      refusedSections: [],
     });
 
     const replayRes = await postBatch(JSON.stringify(validBatch));
@@ -387,6 +388,7 @@ test("ingest endpoint enforces auth, ingestEnabled flag, payload size limit, sch
       acceptedEvents: 0,
       duplicateEvents: 3,
       updatedPlayers: 0,
+      refusedSections: [],
     });
 
     const profile = store.getPlayerProfile(playerUuid, FIXED_NOW);

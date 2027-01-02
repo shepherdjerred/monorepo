@@ -3,9 +3,9 @@ import {
   listConnectionReports,
   loadConnectionReport,
 } from "./connection/reports.ts";
+import type { StoredIngestBatch } from "@shepherdjerred/storm-stats/server/ingest/ack.ts";
 import type { MinigamesQuery } from "@shepherdjerred/storm-stats/shared/minigames.ts";
 import type {
-  IngestBatchAck,
   PlayersDirectoryResponse,
   ServerOverviewResponse,
   ViewerRole,
@@ -220,7 +220,7 @@ export class StormStatsStore {
     );
   }
 
-  ingestBatch(batch: IngestBatch): IngestBatchAck {
+  ingestBatch(batch: IngestBatch): StoredIngestBatch {
     return ingestBatchInTransaction(this.#db, batch);
   }
 

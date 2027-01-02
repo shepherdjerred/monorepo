@@ -8,7 +8,6 @@ import type {
   ViewerInfo,
   ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { IngestBatchSchema } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { registerExploreRoute } from "./explore/explore-route.ts";
 import { registerNextReads } from "./next/reads.ts";
 import { registerPlayerHistory } from "./read/player-history.ts";
@@ -22,6 +21,7 @@ import {
 import { MAX_INGEST_BODY_BYTES, verifyBearerToken } from "./config.ts";
 import { logStormStatsRequestError } from "./error-reporting.ts";
 import { readBoundedBodyText } from "./http-body.ts";
+import { parseBatchSections } from "./ingest/sections.ts";
 import { refuseBatch } from "./invalid-events.ts";
 import { registerMapPictureIngest } from "./map-pictures/routes.ts";
 import type { SkinTextureService } from "./skin-textures.ts";
@@ -384,13 +384,16 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
       return c.json({ error: "Request body must be valid JSON" }, 400);
     }
 
-    const parsed = IngestBatchSchema.safeParse(rawJson);
+    const parsed = parseBatchSections(rawJson);
     if (!parsed.success) {
       metrics.ingestBatchesTotal.inc({ result: "invalid" });
-      return c.json(refuseBatch(rawJson, parsed.error.issues), 400);
+      return c.json(refuseBatch(rawJson, parsed.issues), 400);
+    }
+    for (const { section } of parsed.refused) {
+      metrics.ingestRefusedSectionsTotal.inc({ section });
     }
 
-    const ack = deps.store.ingestBatch(parsed.data);
+    const ack = deps.store.ingestBatch(parsed.batch);
     metrics.ingestBatchesTotal.inc({ result: "accepted" });
     if (ack.acceptedEvents > 0) {
       metrics.ingestEventsTotal.inc(
@@ -406,7 +409,7 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
     }
     metrics.playersTotal.set(deps.store.playerCount());
 
-    return c.json(ack, 200);
+    return c.json({ ...ack, refusedSections: parsed.refused }, 200);
   });
 
   app.all("*", (c) => c.json({ error: "Not found" }, 404));
