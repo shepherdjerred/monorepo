@@ -223,6 +223,11 @@ public final class HumanSupport {
     return out;
   }
 
+  /** Whether {@code slots} are meant for bots by name, so that none may be made a support slot. */
+  static boolean leftToOrders(List<Slot> slots) {
+    return slots.stream().anyMatch(slot -> slot.owner().isPresent());
+  }
+
   /** The last slot a call may take, or -1. */
   private static int spare(List<Slot> slots, boolean urgent) {
     for (var index = slots.size() - 1; index >= 0; index--) {
@@ -278,6 +283,7 @@ public final class HumanSupport {
       Blackboard board, TeamBrain.TeamSituation situation, List<CombatantView> bots) {
     var humans = situation.humans(board.team());
     if (!situation.supportsHumans() || humans.isEmpty() || bots.size() < 2) return false;
+    if (leftToOrders(board.plan().slots())) return false;
     var snapshot = situation.snapshot();
     var served = served(board.plan());
     for (var human : humans) {

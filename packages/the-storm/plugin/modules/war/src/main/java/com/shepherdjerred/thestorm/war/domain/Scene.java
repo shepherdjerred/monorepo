@@ -2,7 +2,6 @@ package com.shepherdjerred.thestorm.war.domain;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,10 +13,10 @@ import java.util.stream.Stream;
  * @param war the ground and both armies
  * @param standing how many of each side stand in each chunk
  * @param bots where the side's living automatons stand, always in the same order
- * @param players where its players stand
+ * @param players where each of its players stands
  */
 public record Scene(
-    War war, Map<Tile, Headcount> standing, Map<UUID, Tile> bots, List<Tile> players) {
+    War war, Map<Tile, Headcount> standing, Map<UUID, Tile> bots, Map<UUID, Tile> players) {
 
   Conquest conquest() {
     return war.conquest();

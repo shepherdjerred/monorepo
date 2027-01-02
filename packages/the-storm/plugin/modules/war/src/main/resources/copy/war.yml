@@ -28,6 +28,21 @@ beast:
   wolf: "Wolf"
 captured: "Attackers took a chunk. They hold {held} of the {needed} they need."
 retaken: "Defenders took a chunk back. Attackers hold {held} of the {needed} they need."
+call:
+  back: "{name}: We are falling back."
+  help: "{name}: They are attacking {where}. We are going there."
+  push: "{name}: We are going in {where}."
+  with: "{name}: We are with you."
+  where:
+    here: "right here"
+    north: "north of you"
+    northeast: "northeast of you"
+    east: "east of you"
+    southeast: "southeast of you"
+    south: "south of you"
+    southwest: "southwest of you"
+    west: "west of you"
+    northwest: "northwest of you"
 fallen: "You fell. Back in {seconds} seconds."
 ending:
   conquered: "{town} has fallen. The attackers win."

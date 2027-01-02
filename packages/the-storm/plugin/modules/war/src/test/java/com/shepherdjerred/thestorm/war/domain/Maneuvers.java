@@ -3,7 +3,6 @@ package com.shepherdjerred.thestorm.war.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.war.domain.Task.Job;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,7 +23,8 @@ abstract class Maneuvers {
   final War war = new War(Plain.field(5), new Army(50, 20), new Army(50, 20), 600);
   final Map<UUID, Tile> bots = new LinkedHashMap<>();
   final Map<Tile, Integer> enemies = new HashMap<>();
-  final List<Tile> players = new ArrayList<>();
+  final Map<UUID, Tile> players = new LinkedHashMap<>();
+  static final UUID PLAYER = new UUID(1, 0);
   Commander commander = new Commander(Side.ATTACKERS, Plain.FLAT, RULES);
 
   /** One of each column's enemies, so no chunk is free for the taking. */

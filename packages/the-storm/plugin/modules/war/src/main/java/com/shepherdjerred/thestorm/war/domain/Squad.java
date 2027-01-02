@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.war.domain;
 
 import com.shepherdjerred.thestorm.war.domain.Task.Aim;
 import com.shepherdjerred.thestorm.war.domain.Task.Job;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -61,6 +62,12 @@ final class Squad {
   /** Why it has the order it has, or has none. */
   Cause why() {
     return why;
+  }
+
+  /** Lets {@code bots} go, those in the middle of a push too. */
+  void dismiss(Collection<UUID> bots) {
+    roster.removeAll(bots);
+    push.ifPresent(party -> party.dismiss(bots));
   }
 
   boolean pushing() {

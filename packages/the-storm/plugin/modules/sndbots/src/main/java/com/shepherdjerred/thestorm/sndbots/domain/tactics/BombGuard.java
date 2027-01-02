@@ -6,9 +6,12 @@ import static java.util.Comparator.comparingDouble;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.map.NavGraph;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Sighting;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Blackboard;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Role;
 import com.shepherdjerred.thestorm.sndbots.domain.team.SlotKind;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BombOwner;
+import com.shepherdjerred.thestorm.sndbots.domain.world.BombState;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BombView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
@@ -172,5 +175,23 @@ final class BombGuard {
             new Vec3(StrictMath.cos(angle), 0, StrictMath.sin(angle)).scale(Planner.RETAKE_RING));
     var node = graph.nearestNodeWithin(point, Planner.SNAP);
     return node.isPresent() ? graph.feet(node.getAsInt()) : centre;
+  }
+
+  /** A visible opponent working a fuse must be stopped before normal ranged positioning. */
+  static boolean threatensFuse(Situation situation, Situation.KnownEnemy enemy) {
+    var team = situation.self().team();
+    return situation.snapshot().bombs().stream()
+        .filter(bomb ->
+            bomb.pos().distance(enemy.pos().plus(0, CombatantView.EYE_HEIGHT, 0))
+                <= Reflex.BOMB_REACH)
+        .anyMatch(bomb ->
+            switch (bomb.state()) {
+              case BombState.Arming(var arming, var _, var _) -> !arming.equals(team);
+              case BombState.Defusing(var _, var _, var _) ->
+                  bomb.owner() instanceof BombOwner.Nuke(var armedBy)
+                      ? armedBy.filter(team::equals).isPresent()
+                      : !bomb.belongsTo(team);
+              default -> false;
+            });
   }
 }

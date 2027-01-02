@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shepherdjerred.thestorm.war.domain.Task.Job;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,7 +45,7 @@ final class CounterAttackTest {
     var standing = new HashMap<Tile, Headcount>();
     standing.put(against == 0 ? new Tile(-1, 2) : LOST, new Headcount(Math.max(1, against), 0));
     var going = 0;
-    for (var task : commander.plan(new Scene(war, standing, bots, List.of()), 0.25).tasks()) {
+    for (var task : commander.plan(new Scene(war, standing, bots, Map.of()), 0.25).tasks()) {
       if (task.job() == Job.TAKE && task.tile().equals(LOST)) going += task.bots().size();
       task.bots().forEach(bot -> bots.replace(bot, task.tile()));
     }

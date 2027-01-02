@@ -39,6 +39,7 @@ final class Sappers {
 
   /** Has them all see to their charges for {@code seconds}; returns those whose charge blows. */
   List<Sighting> work(List<Sighting> everybody, double seconds) {
+    var players = everybody.stream().filter(seen -> seen.id().equals(Guest.ID)).toList();
     return everybody.stream()
         .filter(seen -> seen.alive() && charges.containsKey(seen.id()))
         .filter(seen -> {
@@ -47,9 +48,10 @@ final class Sappers {
                   () -> distances(everybody, seen, false).anyMatch(away -> away <= Charge.BESIDE),
                   () ->
                       Toll.of(
-                          Toll.reach(rules.power()),
-                          distances(everybody, seen, true),
-                          distances(everybody, seen, false)),
+                              Toll.reach(rules.power()),
+                              distances(everybody, seen, true),
+                              distances(everybody, seen, false))
+                          .among(Toll.reach(rules.power()), distances(players, seen, true)),
                   seconds)
               == Charge.Change.BLOWN;
         })

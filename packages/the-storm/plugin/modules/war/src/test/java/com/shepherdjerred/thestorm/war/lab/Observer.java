@@ -76,6 +76,8 @@ final class Observer {
         going.put(goal, push);
         enter(push, goal.tile(), scene, now);
       }
+      // Whoever goes along with a player has no orders but theirs.
+      if (task.job() == Job.STAY) continue;
       for (var bot : task.bots()) {
         if (scene.bots().containsKey(bot)) told(bot, task.order(), plan);
       }

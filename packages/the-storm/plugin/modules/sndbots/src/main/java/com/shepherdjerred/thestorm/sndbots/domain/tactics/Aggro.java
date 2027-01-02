@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.perception.Grudge;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BombState;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
+import com.shepherdjerred.thestorm.sndbots.domain.world.Option;
 import java.util.Optional;
 
 /**
@@ -99,5 +100,17 @@ public final class Aggro {
             .plantTarget()
             .filter(bomb -> bomb.pos().distance(eye) <= Reflex.BOMB_REACH)
             .isPresent();
+  }
+
+  /**
+   * Whether a fight under way should turn to the attacker that just hurt the bot: the plan fights
+   * someone else and {@link Planner#engageTarget} now names the attacker.
+   */
+  static boolean retargets(Plan plan, Situation situation, TacticsContext context) {
+    if (plan.option() != Option.ENGAGE || !(plan.current() instanceof PlanStep.Fight(var target))) {
+      return false;
+    }
+    return fightable(situation, context).isPresent()
+        && Planner.engageTarget(situation, context).filter(id -> !id.equals(target)).isPresent();
   }
 }

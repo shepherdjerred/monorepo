@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.sndbots.domain.battle.Surveyed;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.BlockPos;
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.sim.Sighting;
 import com.shepherdjerred.thestorm.sndbots.sim.SimBattle;
 import com.shepherdjerred.thestorm.war.domain.Army;
 import com.shepherdjerred.thestorm.war.domain.Conquest;
@@ -137,6 +138,7 @@ final class WarLab {
   private final Map<UUID, Body> bodies = new LinkedHashMap<>();
   private final SplittableRandom random;
   private final Sappers sappers;
+  private final Optional<Guest> guest;
   private final Replay replay;
   private int step;
   private int captured;
@@ -163,6 +165,11 @@ final class WarLab {
       enlist(Side.ATTACKERS, n);
       if (fight.course().defended()) enlist(Side.DEFENDERS, n);
     }
+    guest =
+        fight.course().played()
+            ? Optional.of(new Guest(ground, battle, war.conquest(), random.split()))
+            : Optional.empty();
+    guest.ifPresent(_ -> replay.cast(Guest.ID, Guest.SIDE, false));
   }
 
   /** Fights {@code fight} once. The same seed always gives the same battle. */
@@ -199,7 +206,10 @@ final class WarLab {
     var ending = Optional.<War.Ending>empty();
     while (ending.isEmpty()) {
       replay.frame(now(), battle.sightings());
-      for (var n = 0; n < TICKS_PER_STEP; n++) battle.tick();
+      for (var n = 0; n < TICKS_PER_STEP; n++) {
+        guest.ifPresent(Guest::tick);
+        battle.tick();
+      }
       watch();
       var worked = land.worked();
       if (!worked.isEmpty()) replay.changed(now(), worked);
@@ -212,7 +222,10 @@ final class WarLab {
     var card =
         new Scorecard(
             new Scorecard.Outcome(
-                ending.orElseThrow(), step * STEP_SECONDS, captured, headquarters.teamwork()),
+                ending.orElseThrow(),
+                step * STEP_SECONDS,
+                captured,
+                headquarters.teamwork().with(guest, headquarters.calls())),
             new Scorecard.Losses(
                 lost(Side.ATTACKERS), lost(Side.DEFENDERS), works.toil(alive * STEP_SECONDS)),
             tally,
@@ -232,7 +245,7 @@ final class WarLab {
 
   /** Notes in the replay who has just got stuck, and who the server would have moved. */
   private void watch() {
-    for (var seen : battle.sightings()) {
+    for (var seen : automatons()) {
       var body = body(seen.id());
       if (seen.alive()) alive++;
       var stuck = seen.stuck();
@@ -245,6 +258,10 @@ final class WarLab {
     }
   }
 
+  private List<Sighting> automatons() {
+    return battle.sightings().stream().filter(seen -> bodies.containsKey(seen.id())).toList();
+  }
+
   private Body body(UUID id) {
     var body = bodies.get(id);
     if (body == null) throw new IllegalArgumentException("no automaton " + id);
@@ -255,7 +272,9 @@ final class WarLab {
   private Optional<War.Ending> step() {
     step++;
     bury();
+    guest.ifPresent(player -> player.watch(headquarters.led(), STEP_SECONDS));
     var standing = standing();
+    guest.ifPresent(player -> player.stand(standing));
     for (var capture : war.advance(standing, STEP_SECONDS)) {
       if (capture.by() == Side.ATTACKERS) captured++;
       replay.taken(now(), capture);
@@ -267,7 +286,9 @@ final class WarLab {
     sap();
     for (var side : Side.values()) {
       if (war.army(side).live() == 0) continue;
-      var scene = new Scene(war, standing, living(side), List.of());
+      var players =
+          side == Guest.SIDE ? guest.map(Guest::tiles).orElseGet(Map::of) : Map.<UUID, Tile>of();
+      var scene = new Scene(war, standing, living(side), players);
       headquarters.orders(side, scene, step).ifPresent(next -> order(side, next));
     }
     return Optional.empty();
@@ -288,7 +309,7 @@ final class WarLab {
 
   private Map<Tile, Headcount> standing() {
     var standing = new HashMap<Tile, Headcount>();
-    for (var seen : battle.sightings()) {
+    for (var seen : automatons()) {
       var body = body(seen.id());
       if (!body.fighting) continue;
       var feet = BlockPos.of(seen.stance().pos());
@@ -302,7 +323,7 @@ final class WarLab {
   /** Where the living of {@code side} are, those who have only just joined too. */
   private Map<UUID, Tile> living(Side side) {
     var living = new LinkedHashMap<UUID, Tile>();
-    for (var seen : battle.sightings()) {
+    for (var seen : automatons()) {
       var body = body(seen.id());
       if (!body.fighting || body.side != side) continue;
       var feet = BlockPos.of(seen.stance().pos());
@@ -312,6 +333,12 @@ final class WarLab {
   }
 
   private void reinforce(Map<Tile, Headcount> standing) {
+    guest
+        .filter(Guest::rested)
+        .ifPresent(player ->
+            player.spawn(
+                muster(new Body(Guest.ID, Guest.SIDE, false), standing),
+                Armory.arms(fight.gear())));
     for (var body : bodies.values()) {
       var army = war.army(body.side);
       if (body.fighting || body.rest > 0 || !army.canSend()) continue;
@@ -333,9 +360,12 @@ final class WarLab {
     var way =
         new Muster.Way(
             ground.rules().joining().depth(side), ground::walk, headquarters.rally(side, body.id));
+    var tile =
+        body.id.equals(Guest.ID)
+            ? Muster.rejoin(war.conquest(), side, standing, way)
+            : Muster.ground(war.conquest(), side, standing, way);
     var choices =
-        Muster.ground(war.conquest(), side, standing, way)
-            .map(tile -> posts(tile).stream().filter(this::stands).toList())
+        tile.map(at -> posts(at).stream().filter(this::stands).toList())
             .filter(spots -> !spots.isEmpty())
             .orElseGet(() -> base(side));
     return choices.get(random.nextInt(choices.size()));

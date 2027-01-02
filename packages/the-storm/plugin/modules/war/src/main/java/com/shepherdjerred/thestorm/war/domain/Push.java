@@ -48,6 +48,13 @@ final class Push {
     return party.contains(bot);
   }
 
+  /** Goes on without {@code bots}, who are missed no more than if they had never gone. */
+  void dismiss(Collection<UUID> bots) {
+    var before = party.size();
+    party.removeAll(bots);
+    sent -= before - party.size();
+  }
+
   /**
    * Goes on for {@code seconds}.
    *

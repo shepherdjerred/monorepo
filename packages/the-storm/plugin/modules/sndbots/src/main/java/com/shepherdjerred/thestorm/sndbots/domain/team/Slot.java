@@ -66,7 +66,7 @@ public record Slot(
     if (!Double.isFinite(side) || (kind != SlotKind.ESCORT && side != 0)) {
       throw new IllegalArgumentException("only escorts stand to the side of the planter");
     }
-    if (key.startsWith(SUPPORT) && kind != SlotKind.ESCORT) {
+    if (position(key).startsWith(SUPPORT) && kind != SlotKind.ESCORT) {
       throw new IllegalArgumentException("only an escort slot accompanies a teammate");
     }
   }
@@ -76,16 +76,29 @@ public record Slot(
    * them instead of with the planter.
    */
   public Optional<CombatantId> buddy() {
-    return named(SUPPORT);
+    return named(SUPPORT, position(key));
   }
 
   /** The bot this slot is meant for; empty when whoever suits it best may hold it. */
   public Optional<CombatantId> owner() {
-    return named(OWN);
+    return named(OWN, key);
   }
 
-  /** The combatant named after {@code prefix} in the key, if it starts with that. */
-  private Optional<CombatantId> named(String prefix) {
+  /**
+   * Whether the human it accompanies leads its holder: a slot of a player's own squad, which stays
+   * out of their way, rather than help sent to them.
+   */
+  public boolean led() {
+    return key.startsWith(OWN) && buddy().isPresent();
+  }
+
+  /** {@code key} without the bot it is meant for. */
+  private static String position(String key) {
+    return key.startsWith(OWN) ? key.substring(key.indexOf('-', OWN.length()) + 1) : key;
+  }
+
+  /** The combatant named after {@code prefix} in {@code key}, if it starts with that. */
+  private static Optional<CombatantId> named(String prefix, String key) {
     if (!key.startsWith(prefix)) return Optional.empty();
     var named = key.substring(prefix.length());
     var end = named.indexOf('-');

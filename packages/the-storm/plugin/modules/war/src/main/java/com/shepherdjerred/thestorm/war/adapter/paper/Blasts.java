@@ -150,11 +150,13 @@ final class Blasts {
   }
 
   private Toll toll(Side side, Location at, double power, List<LivingEntity> friends) {
+    var players = friends.stream().filter(friend -> ranks.played(friend.getUniqueId())).toList();
     return Toll.of(
-        Toll.reach(power),
-        DoubleStream.concat(distances(friends, at), turrets.distances(side, at)),
-        DoubleStream.concat(
-            distances(ranks.of(side.other()), at), turrets.distances(side.other(), at)));
+            Toll.reach(power),
+            DoubleStream.concat(distances(friends, at), turrets.distances(side, at)),
+            DoubleStream.concat(
+                distances(ranks.of(side.other()), at), turrets.distances(side.other(), at)))
+        .among(Toll.reach(power), distances(players, at));
   }
 
   private static DoubleStream distances(List<LivingEntity> fighters, Location from) {

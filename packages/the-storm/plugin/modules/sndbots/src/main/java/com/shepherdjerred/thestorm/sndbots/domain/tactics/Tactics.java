@@ -83,6 +83,7 @@ public final class Tactics {
     KitTactics.lean(context.kit(), scores);
     var eliminating = situation.pendingElimination();
     objectiveScores(scores, situation, context);
+    Following.heed(scores, situation);
     if (armBlocked(state, situation, context)) scores.put(Option.ARM, 0.0);
     var objective = ObjectivePolicy.direct(state.memory(), situation, context);
     var trip = Resupply.trip(situation, features, context, objective.memory());
@@ -225,24 +226,13 @@ public final class Tactics {
         .filter(plan -> !situation.pendingElimination() || !offensive(plan.option()))
         .filter(plan -> plan.option() != Option.ARM || !armBlocked(state, situation, context))
         .filter(plan -> BombGuard.stillAnswering(plan, situation))
-        .filter(plan -> !retargets(plan, situation, context))
+        .filter(plan -> !Following.leaves(plan.option(), situation))
+        .filter(plan -> !Aggro.retargets(plan, situation, context))
         .filter(plan ->
             plan.current()
                 .coverNode()
                 .map(node -> Planner.coverAvailable(situation, context, node))
                 .orElse(true));
-  }
-
-  /**
-   * Whether a fight under way should turn to the attacker that just hurt the bot: the plan fights
-   * someone else and {@link Planner#engageTarget} now names the attacker.
-   */
-  private static boolean retargets(Plan plan, Situation situation, TacticsContext context) {
-    if (plan.option() != Option.ENGAGE || !(plan.current() instanceof PlanStep.Fight(var target))) {
-      return false;
-    }
-    return Aggro.fightable(situation, context).isPresent()
-        && Planner.engageTarget(situation, context).filter(id -> !id.equals(target)).isPresent();
   }
 
   private static void objectiveScores(

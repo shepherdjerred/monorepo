@@ -66,11 +66,22 @@ final class Battlefield {
   /** Where the next of {@code side} joins the war to walk to {@code rally}, if it is anywhere. */
   Location muster(
       Conquest conquest, Side side, Map<Tile, Headcount> standing, Optional<Tile> rally) {
-    var depth = setup.config().rules().joining().depth(side);
-    var way = new Muster.Way(depth, this::walk, rally);
-    var spots = Muster.ground(conquest, side, standing, way).map(posts::get);
-    if (spots.isEmpty()) return base(side);
-    var choices = spots.orElseThrow().stream().filter(this::stands).toList();
+    return post(side, Muster.ground(conquest, side, standing, way(side, rally)));
+  }
+
+  /** Where a player of {@code side} comes back, whose own squad waits in {@code squad}. */
+  Location rejoin(
+      Conquest conquest, Side side, Map<Tile, Headcount> standing, Optional<Tile> squad) {
+    return post(side, Muster.rejoin(conquest, side, standing, way(side, squad)));
+  }
+
+  private Muster.Way way(Side side, Optional<Tile> rally) {
+    return new Muster.Way(setup.config().rules().joining().depth(side), this::walk, rally);
+  }
+
+  /** Somewhere to stand in {@code tile}, or in the base of {@code side} when there is nowhere. */
+  private Location post(Side side, Optional<Tile> tile) {
+    var choices = tile.map(this::posts).orElseGet(List::of).stream().filter(this::stands).toList();
     if (choices.isEmpty()) return base(side);
     return location(choices.get(setup.context().random().nextInt(choices.size())));
   }

@@ -111,9 +111,9 @@ final class BattleRuntime implements BattleBots.Battle {
                 governor,
                 TraceSink.none(),
                 System::nanoTime));
-    dealer = new FrontDealer(survey.ground().posts(), bot -> bot(bot).profile().orElseThrow().id());
     stimuli = new StimulusCollector(new BattleSoundLog(context.time()), context.time());
     var ids = new IdMap();
+    dealer = new FrontDealer(survey.ground().posts(), named -> ids.combatant(member(named)));
     beasts = new BattleBeasts(context.plugin().getServer());
     var capture =
         new SnapshotCapture(
@@ -245,6 +245,12 @@ final class BattleRuntime implements BattleBots.Battle {
                         entry.getValue().side(),
                         SnapshotCapture.vec(Places.at(body)))))
         .toList();
+  }
+
+  private UUID member(UUID id) {
+    if (!members.containsKey(id))
+      throw new IllegalArgumentException("no " + id + " in this battle");
+    return id;
   }
 
   private BotBody bot(UUID id) {

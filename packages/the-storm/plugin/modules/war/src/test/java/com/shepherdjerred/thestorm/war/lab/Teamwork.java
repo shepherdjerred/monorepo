@@ -6,11 +6,12 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 /** How well the squads of a battle kept together, both sides' as one. */
-record Teamwork(List<Notes> sides) {
+record Teamwork(List<Notes> sides, Optional<Guest.Company> company) {
 
   /**
    * What was seen of one side.
@@ -38,7 +39,12 @@ record Teamwork(List<Notes> sides) {
   record Changes(Map<Cause, Integer> causes, double minutes) {}
 
   static Teamwork of(Collection<Observer> observers) {
-    return new Teamwork(observers.stream().map(Observer::notes).toList());
+    return new Teamwork(observers.stream().map(Observer::notes).toList(), Optional.empty());
+  }
+
+  /** The same with what company {@code guest} had, if there was one, who heard {@code calls}. */
+  Teamwork with(Optional<Guest> guest, int calls) {
+    return new Teamwork(sides, guest.map(player -> player.company(calls)));
   }
 
   Map<String, Object> scores() {
@@ -57,6 +63,7 @@ record Teamwork(List<Notes> sides) {
                 .collect(Collectors.toUnmodifiableSet()),
             minutes));
     for (var cause : Cause.values()) scores.put(cause.name(), rate(Set.of(cause), minutes));
+    company.ifPresent(had -> scores.putAll(had.scores()));
     return scores;
   }
 

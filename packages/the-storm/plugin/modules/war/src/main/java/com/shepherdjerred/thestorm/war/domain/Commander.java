@@ -5,7 +5,6 @@ import com.shepherdjerred.thestorm.war.domain.Task.Job;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -60,12 +59,16 @@ public final class Commander {
     rosters.enlist(bot, archer);
   }
 
-  /** Where the squad of {@code bot} is coming together, for it to join them there. */
+  /**
+   * Where the squad of {@code bot} is coming together or its player is, for it to join them. A
+   * player joins their own squad.
+   */
   public Optional<Tile> rally(UUID bot) {
     return rosters.squads().stream()
         .filter(squad -> squad.roster().contains(bot))
         .findFirst()
-        .flatMap(Squad::rally);
+        .flatMap(Squad::rally)
+        .or(() -> rosters.companions().where(bot));
   }
 
   /** What to do now, {@code seconds} after it was last asked. */
@@ -73,7 +76,7 @@ public final class Commander {
     danger.watch(scene, side.other(), seconds);
     mourn(scene.conquest(), seconds);
     if (!scene.fielded(side.other())) return new Plan(List.of(), spread(scene, seconds), Map.of());
-    rosters.update(scene, scene.war().army(side));
+    rosters.update(scene, scene.war().army(side), seconds);
     var prospects =
         new Prospects(side, new Prospects.Ways(roads, danger), scene, Set.copyOf(lost.keySet()));
     for (var squad : rosters.squads()) advance(squad, scene, seconds);
@@ -87,7 +90,8 @@ public final class Commander {
       squad.hold(prospects.attacked(squad.aim().orElseThrow().tile()), seconds);
     }
     for (var squad : rosters.squads()) spread(squad, scene, prospects);
-    var tasks = new ArrayList<>(company(scene));
+    var tasks =
+        new ArrayList<>(rosters.companions().tasks(at -> back(Optional.of(at), prospects, scene)));
     for (var squad : rosters.squads()) tasks.addAll(squad.tasks(scene));
     return new Plan(
         tasks,
@@ -100,7 +104,11 @@ public final class Commander {
     if (spread <= 0) {
       spread = SPREAD_SECONDS;
       posts =
-          deployment.plan(scene.conquest(), scene.standing(), scene.bots().size(), scene.players());
+          deployment.plan(
+              scene.conquest(),
+              scene.standing(),
+              scene.bots().size(),
+              List.copyOf(scene.players().values()));
     }
     return posts;
   }
@@ -191,10 +199,13 @@ public final class Commander {
 
   private void pullBack(Squad squad, Scene scene, Prospects prospects, Cause cause) {
     var from = squad.where(scene);
-    prospects
-        .refuge(from)
-        .or(() -> entry(from, prospects, scene))
+    back(from, prospects, scene)
         .ifPresent(tile -> squad.order(new Aim(squad.id(), Job.REGROUP, tile), tile, cause));
+  }
+
+  /** Where those who are in {@code from} pull back to. */
+  private Optional<Tile> back(Optional<Tile> from, Prospects prospects, Scene scene) {
+    return prospects.refuge(from).or(() -> entry(from, prospects, scene));
   }
 
   /** Where a side that holds nothing yet gathers: beside the ground it can take first. */
@@ -222,33 +233,5 @@ public final class Commander {
         .filter(next -> !next.equals(tile) && !busy.contains(next) && prospects.enemies(next) == 0)
         .filter(next -> Double.isFinite(prospects.walk(Optional.of(tile), next)))
         .min(Comparator.comparingDouble(next -> prospects.walk(Optional.of(tile), next)));
-  }
-
-  /** Has the escorts go along with the side's players, each with one near it. */
-  private List<Task> company(Scene scene) {
-    var players =
-        scene.players().stream()
-            .sorted(Comparator.comparingInt(Tile::x).thenComparingInt(Tile::z))
-            .toList();
-    var tasks = new ArrayList<Task>();
-    var spare = new HashSet<>(rosters.escorts());
-    for (var n = 0; n < players.size() && !spare.isEmpty(); n++) {
-      var tile = players.get(n);
-      var bots =
-          rosters.escorts().stream()
-              .filter(spare::contains)
-              .sorted(
-                  Comparator.comparingDouble(
-                      bot -> prospectiveWalk(Optional.ofNullable(scene.bots().get(bot)), tile)))
-              .limit(Math.ceilDiv(spare.size(), players.size() - n))
-              .toList();
-      bots.forEach(spare::remove);
-      tasks.add(new Task(new Aim(-1 - n, Job.STAY, tile), Job.STAY, tile, bots));
-    }
-    return tasks;
-  }
-
-  private double prospectiveWalk(Optional<Tile> from, Tile to) {
-    return from.map(start -> roads.walk(start, to)).orElse(Double.POSITIVE_INFINITY);
   }
 }

@@ -5,7 +5,6 @@ import static java.util.Objects.requireNonNull;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.sndbots.app.battle.Spot;
 import com.shepherdjerred.thestorm.war.domain.Side;
-import com.shepherdjerred.thestorm.war.domain.Tile;
 import com.shepherdjerred.thestorm.war.domain.WarCopy;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -13,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -64,12 +63,12 @@ final class Recruits {
         .toList();
   }
 
-  /** Where each of {@code side}'s players is, by chunk. */
-  Map<Tile, Spot> spots(Side side) {
-    var spots = new LinkedHashMap<Tile, Spot>();
+  /** Where each of {@code side}'s players is. */
+  Map<UUID, Spot> spots(Side side) {
+    var spots = new LinkedHashMap<UUID, Spot>();
     for (var player : of(side)) {
       var at = requireNonNull(player.getLocation());
-      spots.put(Tile.at(at.getBlockX(), at.getBlockZ()), new Spot(at.getX(), at.getY(), at.getZ()));
+      spots.put(player.getUniqueId(), new Spot(at.getX(), at.getY(), at.getZ()));
     }
     return spots;
   }
@@ -93,11 +92,18 @@ final class Recruits {
   }
 
   /** Brings back whoever has waited long enough, where {@code muster} says. */
-  void reinforce(double seconds, Function<Side, Location> muster) {
+  void reinforce(double seconds, BiFunction<Side, UUID, Location> muster) {
     for (var recruit : all()) {
       var side = recruit.side();
-      if (side != null && recruit.waited(seconds)) muster(recruit, side, muster.apply(side));
+      if (side != null && recruit.waited(seconds)) {
+        muster(recruit, side, muster.apply(side, recruit.player().getUniqueId()));
+      }
     }
+  }
+
+  void tell(UUID player, String text) {
+    Optional.ofNullable(recruits.get(player))
+        .ifPresent(recruit -> recruit.player().sendMessage(info(text)));
   }
 
   void tell(String text) {

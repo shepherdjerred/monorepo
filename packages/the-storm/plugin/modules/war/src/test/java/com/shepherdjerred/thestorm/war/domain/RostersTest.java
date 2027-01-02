@@ -28,14 +28,50 @@ final class RostersTest extends Maneuvers {
   }
 
   @Test
-  void aShareOfTheSideKeepsItsPlayersCompany() {
-    players.add(new Tile(-1, 0));
+  void theFiveNearestAPlayerGoWhereverTheyDo() {
     raise(10);
-    var tasks = plan();
-    assertThat(doing(tasks, Job.STAY).getFirst().bots()).hasSize(4);
-    assertThat(squads(tasks).values().stream().mapToInt(Set::size).sum()).isEqualTo(10);
+    plan();
+    var near = List.of(bot(0), bot(2), bot(5), bot(6), bot(9));
+    near.forEach(bot -> bots.put(bot, new Tile(-1, 0)));
+    for (var x = -1; x < 2; x++) {
+      players.put(PLAYER, new Tile(x, 0));
+      var tasks = plan();
+      var company = doing(tasks, Job.STAY);
+      assertThat(company).hasSize(1);
+      assertThat(company.getFirst().bots()).containsExactlyInAnyOrderElementsOf(near);
+      assertThat(company.getFirst().tile()).isEqualTo(new Tile(x, 0));
+      assertThat(company.getFirst().order().leader()).contains(PLAYER);
+      assertThat(everybody(tasks)).hasSize(10).doesNotHaveDuplicates();
+      assertThat(commander.rally(bot(2))).contains(new Tile(x, 0));
+    }
+  }
+
+  @Test
+  void aPlayersSquadWaitsForThemOnlySoLong() {
+    players.put(PLAYER, CAMP);
+    raise(10);
+    var squad = doing(plan(), Job.STAY).getFirst().bots();
     players.clear();
-    assertThat(doing(plan(), Job.STAY)).isEmpty();
+    var waiting = doing(plan(5), Job.STAY).getFirst();
+    assertThat(waiting.bots()).isEqualTo(squad);
+    assertThat(waiting.order().leader()).isEmpty();
+    players.put(PLAYER, CAMP);
+    assertThat(doing(plan(), Job.STAY).getFirst().bots()).isEqualTo(squad);
+    players.clear();
+    var after = plan(11);
+    assertThat(doing(after, Job.STAY)).isEmpty();
+    assertThat(squads(after).values()).hasSize(2).allMatch(others -> others.size() == 5);
+  }
+
+  @Test
+  void everyPlayerGetsASquadAndSomeAreLeftOver() {
+    players.put(PLAYER, CAMP);
+    raise(10);
+    plan();
+    players.put(new UUID(1, 1), new Tile(-1, 4));
+    var tasks = plan();
+    assertThat(doing(tasks, Job.STAY)).hasSize(2).allMatch(task -> task.bots().size() == 3);
+    assertThat(everybody(tasks)).hasSize(10).doesNotHaveDuplicates();
   }
 
   @Test
@@ -74,16 +110,16 @@ final class RostersTest extends Maneuvers {
   }
 
   @Test
-  void escortsDoNotCountTowardsASquadTheyAreNotIn() {
-    players.add(new Tile(-3, 0));
+  void aPlayersSquadDoesNotCountTowardsTheOthers() {
+    players.put(PLAYER, new Tile(-3, 0));
     raise(10);
     var tasks = plan();
     var squad = squads(tasks);
     doing(tasks, Job.STAY).forEach(task -> squad.remove(task.order().squad()));
     var members = List.copyOf(squad.values().iterator().next());
-    assertThat(members).hasSize(6);
-    // Two of it and all four escorts are left: two is all there will ever be of it.
-    spend(10, members.subList(0, 4).toArray(UUID[]::new));
+    assertThat(members).hasSize(5);
+    // Two of it and all five of the player's are left: two is all there will ever be of it.
+    spend(10, members.subList(0, 3).toArray(UUID[]::new));
     var went = false;
     for (var n = 0; n < 200 && !went; n++) {
       var next = plan();
@@ -127,6 +163,10 @@ final class RostersTest extends Maneuvers {
       march(tasks);
     }
     assertThat(most).isEqualTo(left);
+  }
+
+  private static List<UUID> everybody(List<Task> tasks) {
+    return tasks.stream().flatMap(task -> task.bots().stream()).toList();
   }
 
   /** Ten automatons in one squad, because half of them could not come together for a while. */

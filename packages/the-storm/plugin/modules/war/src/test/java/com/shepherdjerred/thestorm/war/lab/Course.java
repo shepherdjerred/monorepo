@@ -40,7 +40,8 @@ record Course(String name, int size, boolean defended, Shelling shelling) {
           new Course("drill", 50, false, Shelling.NONE),
           new Course("craters", 50, false, new Shelling(4, 3)),
           new Course("battle", 50, true, Shelling.NONE),
-          new Course("shelled", 50, true, new Shelling(4, 3)));
+          new Course("shelled", 50, true, new Shelling(4, 3)),
+          new Course("player", 50, true, Shelling.NONE));
 
   static Course named(String name) {
     return ALL.stream()
@@ -49,6 +50,11 @@ record Course(String name, int size, boolean defended, Shelling shelling) {
         .orElseThrow(() ->
             new IllegalArgumentException(
                 "no course " + name + "; there are " + ALL.stream().map(Course::name).toList()));
+  }
+
+  /** Whether a player fights among the attackers. */
+  boolean played() {
+    return name.equals("player");
   }
 
   Course shelled(Shelling shells) {
