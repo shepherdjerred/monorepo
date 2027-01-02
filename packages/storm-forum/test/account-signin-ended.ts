@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import { Browser, field, forum } from "./account-signin-browser.ts";
 import {
+  askForPass,
   type Cases,
   change,
   events,
   fixture,
   inAdminPanel,
   memberId,
+  passStatus,
   password,
   restartForum,
   runJobs,
@@ -122,15 +124,22 @@ export const endedCases: Cases = {
   },
 
   "35. Signing out the other browsers is told as that": async () => {
+    await fixture("age-password", "EndOthers", "61");
     const browser = new Browser(password);
     await browser.logIn("EndOthers");
     const page = `${forum}/storm-sign-out-others/`;
-    await browser.open(page, {
-      _xfToken: field(await browser.open(page), "_xfToken"),
-    });
+    for (const status of [200, 429, 429]) {
+      const done = await browser.step(page, {
+        _xfToken: field(await browser.open(page), "_xfToken"),
+      });
+      assert.equal(done.status, status);
+    }
     assert.equal(await browser.viewer(), "EndOthers");
     const id = await memberId("EndOthers");
     assert.deepEqual(await reasons(), [[id, "signed_out"]]);
+    // The limit is for that button alone.
+    await ban("EndOthers");
+    assert.deepEqual(await reasons(), [[id, "banned"]]);
   },
 
   "36. Closing an account is told, and opening it again is not": async () => {
@@ -146,6 +155,23 @@ export const endedCases: Cases = {
       await fixture("set", "EndState", column, open);
       assert.deepEqual(await reasons(), [], `Left ${shut}`);
     }
+  },
+
+  "36b. A locked member gets no pass": async () => {
+    for (const lock of ["change", "reset"]) {
+      const browser = new Browser(password);
+      await browser.logIn("EndLocked");
+      assert.equal(await passStatus(browser), 200);
+      await fixture("set", "EndLocked", "security_lock", lock);
+      // XenForo answers with a page of its own, so the account site hears nothing.
+      await events();
+      await askForPass(browser);
+      assert.ok(browser.url.startsWith(`${forum}/`), `${lock}: ${browser.url}`);
+      const seen = await events();
+      assert.ok(!seen.some((event) => "signedIn" in event), lock);
+      await fixture("set", "EndLocked", "security_lock", "");
+    }
+    await told();
   },
 
   "37. Deleting and merging are told for the member that goes": async () => {

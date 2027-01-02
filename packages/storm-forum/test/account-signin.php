@@ -71,6 +71,11 @@ $commands = [
         $user->save();
         return true;
     },
+    // As if the password had last changed this many seconds ago.
+    'age-password' => static function () use ($db, $find, $argument): bool {
+        $db->update('xf_user_profile', ['password_date' => time() - (int) $argument(2)], 'user_id = ?', $find($argument(1))->user_id);
+        return true;
+    },
     'set' => static function () use ($find, $argument): bool {
         $user = $find($argument(1));
         $user->setOption('admin_edit', true);

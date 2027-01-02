@@ -192,6 +192,29 @@ describe("sending", () => {
     }
   });
 
+  it("stops after one slow answer, even when that one worked", async () => {
+    status = 204;
+    const message = { user: 4242, reason: "deleted", through: seconds() };
+    const { output } = await run(
+      [0, 0, 0].map((tries) => ({ ...message, tries })),
+      { ...env, FIXTURE_SLOW: "1" },
+    );
+    expect(output).toEqual([null, 60, 60]);
+    expect(received).toHaveLength(1);
+  });
+
+  it("records a missing setting as that, not as no answer", async () => {
+    const message = { user: 4242, reason: "banned", through: seconds() };
+    const { output, errors } = await run([{ ...message, tries: 4 }], {
+      STORM_FORUM_ACCOUNT_ORIGIN: env["STORM_FORUM_ACCOUNT_ORIGIN"] ?? "",
+      STORM_FORUM_ACCOUNT_PASS_KEY: "too-short",
+    });
+    expect(output).toEqual([600]);
+    expect(errors).toContain("not configured");
+    expect(errors).not.toContain("no answer");
+    expect(received).toEqual([]);
+  });
+
   it("waits for one timeout when nobody answers, not one for each message", async () => {
     hangs = true;
     const message = { user: 4242, reason: "deleted", through: seconds() };

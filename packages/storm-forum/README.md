@@ -549,7 +549,9 @@ XenForo's job queue with the change and sent to `/login/forum/ended` by the
 minute-by-minute housekeeping, so the forum never waits for it. Anything but a 204
 is tried again, at most ten minutes apart, for 13 hours: by then those sessions are
 over. A message that still fails after about 15 minutes, or is given up, is recorded
-for the error importer without the member's ID.
+for the error importer without the member's ID. A slow answer, or none, holds back
+the other messages until the next minute, so emails in the same queue still go out.
+A member can sign out their other browsers once a minute.
 
 Nothing is sent for:
 

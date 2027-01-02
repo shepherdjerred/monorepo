@@ -10,6 +10,9 @@ use Storm\Forum\Service\SessionsEnded;
 use StormForumSessions\Jobs;
 
 require __DIR__ . '/fixtures/sessions-ended-xf.php';
+if (getenv('FIXTURE_SLOW') === '1') {
+    require __DIR__ . '/fixtures/slow-clock.php';
+}
 foreach (['ErrorBoundary', 'AccountSignIn', 'SessionsEnded'] as $file) {
     require_once dirname(__DIR__) . "/addon/Storm/Forum/Service/{$file}.php";
 }

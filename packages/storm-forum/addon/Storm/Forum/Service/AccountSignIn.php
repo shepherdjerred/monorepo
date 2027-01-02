@@ -14,6 +14,7 @@ final class AccountSignIn
 {
     public const PROVIDER_ID = 'storm_account';
     public const PASS_SECONDS = 60;
+    private const SHORTEST_KEY = 32;
     public const STAFF_REFUSAL = 'Staff must sign in with their forum password.';
 
     /** Set at the first Storm sign-in and never cleared, in XenForo's registry. */
@@ -372,8 +373,8 @@ final class AccountSignIn
     {
         $origin = self::bootstrap('STORM_FORUM_ACCOUNT_ORIGIN');
         if ($origin === null
-            || self::bootstrap('STORM_FORUM_ACCOUNT_CLIENT_SECRET') === null
-            || self::bootstrap('STORM_FORUM_ACCOUNT_PASS_KEY') === null) {
+            || strlen(self::bootstrap('STORM_FORUM_ACCOUNT_CLIENT_SECRET') ?? '') < self::SHORTEST_KEY
+            || strlen(self::bootstrap('STORM_FORUM_ACCOUNT_PASS_KEY') ?? '') < self::SHORTEST_KEY) {
             return null;
         }
         $local = '#\Ahttp://127\.0\.0\.1:\d+\z#';
@@ -395,7 +396,7 @@ final class AccountSignIn
     private static function key(string $name): string
     {
         $value = self::bootstrap($name);
-        if ($value === null || strlen($value) < 32) {
+        if ($value === null || strlen($value) < self::SHORTEST_KEY) {
             throw new \RuntimeException("Missing or short runtime credential: {$name}");
         }
         return $value;

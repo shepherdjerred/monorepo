@@ -32,8 +32,11 @@ final class SessionsEnded
     /** The account site has ended them, or had none. */
     private const DONE = 204;
 
-    /** Set when nobody answers, so a queue of messages waits for one timeout and not for each. */
-    private static bool $silent = false;
+    /** An answer that took longer than this, or none, holds back the other messages until the next run. */
+    private const SLOW_NANOSECONDS = 1_000_000_000;
+
+    /** Keeps a slow account site from holding up everything else in XenForo's queue. */
+    private static bool $slow = false;
 
     public static function queue(int $userId, string $reason): void
     {
@@ -60,8 +63,8 @@ final class SessionsEnded
      */
     public static function deliver(int $userId, string $reason, int $through, int $tries): ?int
     {
-        $answer = self::send($userId, $reason, $through);
-        if ($answer === self::DONE) {
+        $problem = self::send($userId, $reason, $through);
+        if ($problem === null) {
             return null;
         }
         $failures = $tries + 1;
@@ -69,21 +72,30 @@ final class SessionsEnded
         $givesUp = $next > $through + self::GIVE_UP_SECONDS;
         if ($givesUp || $failures === self::REPORTED_TRY) {
             $outcome = $givesUp ? 'was never told' : 'has not been told yet';
-            $last = $answer === 0 ? 'no answer' : "HTTP {$answer}";
-            ErrorBoundary::record(__METHOD__, new \RuntimeException("The Storm account site {$outcome} that forum sessions ended: {$last}"), __FILE__, __LINE__);
+            ErrorBoundary::record(__METHOD__, new \RuntimeException("The Storm account site {$outcome} that forum sessions ended: {$problem}"), __FILE__, __LINE__);
         }
         return $givesUp ? null : $next;
     }
 
-    private static function send(int $userId, string $reason, int $through): int
+    /** Null once the account site has the message, or what went wrong. */
+    private static function send(int $userId, string $reason, int $through): ?string
     {
-        // Sign-in may have been switched off since. It may come back before this is too old.
-        if (self::$silent || AccountSignIn::origin() === null) {
-            return 0;
+        if (self::$slow) {
+            return 'not sent, because it was slow to answer another message';
         }
-        $status = AccountSignIn::send('/login/forum/ended', self::message($userId, $reason, $through, time(), bin2hex(random_bytes(16))));
-        self::$silent = $status === 0;
-        return $status;
+        // Sign-in may have been switched off since. It may come back before this is too old.
+        if (AccountSignIn::origin() === null) {
+            return 'not configured';
+        }
+        $report = self::message($userId, $reason, $through, time(), bin2hex(random_bytes(16)));
+        $began = hrtime(true);
+        $status = AccountSignIn::send('/login/forum/ended', $report);
+        self::$slow = $status === 0 || hrtime(true) - $began > self::SLOW_NANOSECONDS;
+        return match ($status) {
+            self::DONE => null,
+            0 => 'no answer',
+            default => "HTTP {$status}",
+        };
     }
 
     public static function message(int $userId, string $reason, int $through, int $now, string $nonce): string

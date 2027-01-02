@@ -32,8 +32,8 @@ final class SignOutOthers extends \XF\Pub\Controller\AbstractController
             return $this->error('Log out, then log in with your forum password and open this page again.', 403);
         }
         $done = $this->isPost();
-        if ($done) {
-            AccountSession::endOthers($user, $this->plugin('XF:Login'));
+        if ($done && !AccountSession::endOthers($user, $this->plugin('XF:Login'))) {
+            return $this->error('Your other browsers were signed out less than a minute ago. Wait a minute, then try again.', 429);
         }
         return $this->view('Storm\Forum:SignOutOthers', 'storm_sign_out_others', ['done' => $done]);
     }
