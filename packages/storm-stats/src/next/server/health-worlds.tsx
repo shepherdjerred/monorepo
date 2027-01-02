@@ -18,11 +18,16 @@ import {
 import { formatMinecraftTime } from "@shepherdjerred/storm-stats/web/format-minecraft.ts";
 import { useNarrow } from "./narrow.ts";
 
+/** Loaded worlds nobody plays in, so they have no label of their own. */
+const OTHER_WORLDS: ReadonlyMap<string, string> = new Map([
+  ["rwf_lobby", "Search and Destroy lobby"],
+]);
+
 function worldName(world: string): string {
   const known = WorldBucketSchema.safeParse(world);
   return known.success
     ? WORLD_LABELS[known.data]
-    : formatTitleIdentifier(world);
+    : (OTHER_WORLDS.get(world) ?? formatTitleIdentifier(world));
 }
 
 const NUMBERS = [

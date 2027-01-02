@@ -1,13 +1,11 @@
 import type { Database } from "bun:sqlite";
-import {
-  countedPlayers,
-  topPlayers,
-} from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
+import { topPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 import { sinceStatsStart } from "@shepherdjerred/storm-stats/server/next/rules/since-2026.ts";
 import { loadMatches, matchSummaries } from "./matches.ts";
 import { careerRows } from "./search-and-destroy.ts";
-import { playerView, sum, type ScoreLine } from "./people.ts";
+import { playerView, type ScoreLine } from "./people.ts";
+import { vaultsClaimed } from "./vaults.ts";
 
 /** Mob arena runs in the Colosseum's mode, since 2026. */
 const ARENA_RUNS = `r.mode = 'classic' AND ${sinceStatsStart("r.ended_at")}`;
@@ -20,15 +18,6 @@ function arenaTotals(db: Database): { runs: number; highestWave: number } {
     )
     .get();
   return { runs: row?.runs ?? 0, highestWave: row?.highestWave ?? 0 };
-}
-
-function vaultsClaimed(db: Database): number {
-  const rows = db
-    .query<{ uuid: string; vaults: number }, []>(
-      "SELECT player_uuid AS uuid, vaults_claimed AS vaults FROM player_arena_detail",
-    )
-    .all();
-  return sum(countedPlayers(rows), (row) => row.vaults);
 }
 
 /** Each named person's furthest run. */

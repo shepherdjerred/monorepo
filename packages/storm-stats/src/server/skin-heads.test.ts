@@ -20,9 +20,10 @@ import {
   DEMO_NO_SKIN_PLAYER_INDEXES,
   createDemoSkinTexturePort,
   demoSkinHashFor,
-  encodeRgbaPng,
   renderDemoSkinPng,
 } from "./demo/skins.ts";
+import { decodeRgbaPng, encodeRgbaPng } from "./skins/png.ts";
+import { drawnSkin } from "./skins/hat.ts";
 import { DEMO_PLAYERS, playerUuidFor } from "./demo/profiles.ts";
 import { classifyMetricRoute } from "./metrics.ts";
 import { initializeSchema } from "./schema.ts";
@@ -442,6 +443,20 @@ describe("head route", () => {
     }
   });
 
+  test("draws an old skin without its filled-in hat layer", async () => {
+    const filled = oldSkin([]);
+    const port = countingPort(() => ({ kind: "ok", bytes: filled }));
+    const { store, publicApp } = apps(port);
+    try {
+      const response = await publicApp.request(`/api/v1/heads/${HASH_A}.png`);
+      const served = new Uint8Array(await response.arrayBuffer());
+      expect(served).toEqual(await drawnSkin(filled));
+      expect([alphaOf(served, 40, 8), alphaOf(served, 8, 8)]).toEqual([0, 255]);
+    } finally {
+      store.close();
+    }
+  });
+
   test("answers 400 for malformed names without touching upstream", async () => {
     const port = countingPort(() => ({ kind: "ok", bytes: VALID_PNG }));
     const { store, publicApp } = apps(port);
@@ -503,6 +518,53 @@ describe("head route", () => {
     } finally {
       store.close();
     }
+  });
+});
+
+/** A made-up 64x32 skin, filled solid but for the pixels named. */
+function oldSkin(clear: readonly (readonly [number, number])[]) {
+  const pixels = new Uint8Array(64 * 32 * 4).fill(254);
+  pixels.fill(255, 0);
+  for (const [x, y] of clear) {
+    pixels[(y * 64 + x) * 4 + 3] = 0;
+  }
+  return encodeRgbaPng(64, 32, pixels);
+}
+
+function alphaOf(png: Uint8Array, x: number, y: number): number | undefined {
+  return decodeRgbaPng(png).pixels[(y * 64 + x) * 4 + 3];
+}
+
+describe("the hat layer of a skin", () => {
+  test("is dropped from an old skin with nothing see-through", async () => {
+    const drawn = await drawnSkin(oldSkin([]));
+    for (const [x, y] of [
+      [32, 0],
+      [40, 8],
+      [63, 15],
+    ] as const) {
+      expect(alphaOf(drawn, x, y)).toBe(0);
+    }
+    // The face, and everything under the hat layer, stays solid.
+    expect([alphaOf(drawn, 8, 8), alphaOf(drawn, 40, 16)]).toEqual([255, 255]);
+  });
+
+  test("stays when any of the right half is see-through", async () => {
+    // One pixel outside the hat itself counts, as it does in the game.
+    const skin = oldSkin([[60, 30]]);
+    expect(await drawnSkin(skin)).toEqual(skin);
+  });
+
+  test("stays on a 64x64 skin", async () => {
+    const skin = encodeRgbaPng(64, 64, new Uint8Array(64 * 64 * 4).fill(255));
+    expect(await drawnSkin(skin)).toEqual(skin);
+  });
+
+  test("is judged the same for a skin with no alpha channel", async () => {
+    const palette = await new Bun.Image(oldSkin([]))
+      .png({ palette: true })
+      .bytes();
+    expect(alphaOf(await drawnSkin(palette), 40, 8)).toBe(0);
   });
 });
 

@@ -1,4 +1,4 @@
-import { deflateSync } from "node:zlib";
+import { encodeRgbaPng } from "@shepherdjerred/storm-stats/server/skins/png.ts";
 import type { SkinTexturePort } from "@shepherdjerred/storm-stats/server/skin-textures.ts";
 import { createDeterministicPrng } from "@shepherdjerred/storm-stats/server/demo/prng.ts";
 
@@ -191,63 +191,6 @@ function drawBody(
     canvas.rect([32, 48, 16, 16], shirt);
     canvas.rect([32, 48, 16, 4], tone);
   }
-}
-
-function crc32(bytes: Uint8Array): number {
-  let crc = 0xff_ff_ff_ff;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) {
-      crc = (crc >>> 1) ^ (0xed_b8_83_20 & -(crc & 1));
-    }
-  }
-  return (crc ^ 0xff_ff_ff_ff) >>> 0;
-}
-
-function pngChunk(type: string, data: Uint8Array): Uint8Array {
-  const out = new Uint8Array(12 + data.length);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, data.length);
-  for (let index = 0; index < 4; index += 1) {
-    out[4 + index] = type.codePointAt(index) ?? 0;
-  }
-  out.set(data, 8);
-  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
-  return out;
-}
-
-/** A minimal 8-bit RGBA PNG encoder (filter 0, one IDAT). */
-export function encodeRgbaPng(
-  width: number,
-  height: number,
-  pixels: Uint8Array,
-): Uint8Array<ArrayBuffer> {
-  const header = new Uint8Array(13);
-  const headerView = new DataView(header.buffer);
-  headerView.setUint32(0, width);
-  headerView.setUint32(4, height);
-  header.set([8, 6, 0, 0, 0], 8);
-  const stride = width * 4;
-  const raw = new Uint8Array(height * (stride + 1));
-  for (let row = 0; row < height; row += 1) {
-    raw.set(
-      pixels.subarray(row * stride, (row + 1) * stride),
-      row * (stride + 1) + 1,
-    );
-  }
-  const parts = [
-    new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    pngChunk("IHDR", header),
-    pngChunk("IDAT", new Uint8Array(deflateSync(raw))),
-    pngChunk("IEND", new Uint8Array(0)),
-  ];
-  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let offset = 0;
-  for (const part of parts) {
-    out.set(part, offset);
-    offset += part.length;
-  }
-  return out;
 }
 
 export function renderDemoSkinPng(spec: DemoSkinSpec): Uint8Array<ArrayBuffer> {

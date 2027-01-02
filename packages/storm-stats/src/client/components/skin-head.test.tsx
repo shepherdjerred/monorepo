@@ -31,8 +31,10 @@ describe("PlayerAvatar", () => {
     expect(html).not.toContain("<svg");
     expect(html).toContain('class="mc-head"');
     expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain(`--skin:url(&quot;/api/v1/heads/${HASH}.png&quot;)`);
-    expect(skinHeadUrl(HASH)).toBe(`/api/v1/heads/${HASH}.png`);
+    expect(html).toContain(
+      `--skin:url(&quot;/api/v1/heads/${HASH}.png?v=2&quot;)`,
+    );
+    expect(skinHeadUrl(HASH)).toBe(`/api/v1/heads/${HASH}.png?v=2`);
     // Same origin only: the CSP allows `img-src 'self' data:`.
     expect(html).not.toContain("textures.minecraft.net");
     expect(html).not.toContain("http");
@@ -76,7 +78,7 @@ describe("player identity components thread skinHash", () => {
         </tbody>
       </table>,
     );
-    expect(html).toContain(`/api/v1/heads/${HASH}.png`);
+    expect(html).toContain(`/api/v1/heads/${HASH}.png?v=2`);
     expect(html).toContain('<th scope="row">');
   });
 });

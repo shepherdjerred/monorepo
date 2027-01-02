@@ -10,6 +10,7 @@ import {
   type ArenaRun,
 } from "./arena-runs.ts";
 import { playerView, ratio, sum, type ToPlayer } from "./people.ts";
+import { vaultsClaimed } from "./vaults.ts";
 
 const LATEST = 25;
 
@@ -106,10 +107,7 @@ export function queryColosseum(db: Database, query: MinigamesQuery): Colosseum {
     runs: runs.length,
     wavesFought: sum(runs, (run) => run.reached),
     timeMs: sum(runs, (run) => run.durationMs),
-    vaultsClaimed: sum(
-      runs.flatMap((run) => run.fighters),
-      (fighter) => fighter.vaults,
-    ),
+    vaultsClaimed: vaultsClaimed(db),
     record: record(db, runs, toPlayer),
     bosses: bosses.map(({ wave, name }) => ({
       wave,

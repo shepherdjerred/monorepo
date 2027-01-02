@@ -105,7 +105,8 @@ export function PlayerList({
     <Panel
       variant="minor"
       title={title}
-      note={formatCount(data.players.total, "player")}
+      // Totals above count everyone; only people with a name can be listed.
+      note={formatCount(data.players.total, "named player")}
     >
       <div className="serverFilters">
         {days === true && (day !== null || data.days.length > 1) ? (

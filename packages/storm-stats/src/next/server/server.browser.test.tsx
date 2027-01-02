@@ -142,7 +142,7 @@ describe("server and trends", () => {
       },
     });
     await expect
-      .element(page.getByRole("button", { name: "See the 64 players" }))
+      .element(page.getByRole("button", { name: "See the players" }))
       .toBeVisible();
     for (const name of ["Hours played by world", "Hours played by game mode"])
       await expect.element(heading(2, name)).not.toBeInTheDocument();
@@ -175,7 +175,7 @@ describe("server and trends", () => {
     await expectAccessible();
   });
 
-  test("the list button counts the people in the list", async () => {
+  test("the list says how many of the people have a name", async () => {
     const explore = SERVER_ANSWERS["/api/v1/server-page/explore"];
     await openSite("/server", {
       answers: {
@@ -192,9 +192,8 @@ describe("server and trends", () => {
         },
       },
     });
-    await expect
-      .element(page.getByRole("button", { name: "See the 61 players" }))
-      .toBeVisible();
+    await page.getByRole("button", { name: "See the players" }).click();
+    await expect.element(page.getByText("61 named players")).toBeVisible();
   });
 
   test("changing section keeps the filters it accepts", async () => {
@@ -275,5 +274,28 @@ describe("the server's health", () => {
       .element(page.getByRole("table", { name: /Ticks a second/u }))
       .toBeVisible();
     expect(plotTops()[1]).toBe(neighbour);
+  });
+
+  test("a world nobody plays in still reads as a name", async () => {
+    const health = SERVER_ANSWERS["/api/v1/server-health?window=24h"];
+    const { latest } = health.body;
+    const [first] = latest?.worlds ?? [];
+    if (latest === null || first === undefined)
+      throw new Error("fixture has no reading");
+    await openSite("/server#health", {
+      answers: {
+        ...SERVER_ANSWERS,
+        "/api/v1/server-health?window=24h": {
+          ...health,
+          body: {
+            ...health.body,
+            latest: { ...latest, worlds: [{ ...first, world: "rwf_lobby" }] },
+          },
+        },
+      },
+    });
+    await expect
+      .element(page.getByText("Search and Destroy lobby"))
+      .toBeVisible();
   });
 });

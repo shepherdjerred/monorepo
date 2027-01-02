@@ -10,7 +10,7 @@ import {
   createIngestApp,
   createPublicApp,
 } from "@shepherdjerred/storm-stats/server/app.ts";
-import { encodeRgbaPng } from "@shepherdjerred/storm-stats/server/demo/skins.ts";
+import { encodeRgbaPng } from "@shepherdjerred/storm-stats/server/skins/png.ts";
 import { classifyMetricRoute } from "@shepherdjerred/storm-stats/server/metrics.ts";
 import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
 import {
