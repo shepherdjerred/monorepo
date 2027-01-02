@@ -133,27 +133,36 @@ test(
           bot.inventory.slots[36]?.name === "iron_helmet",
       );
       await watch(rcon, viewer);
-      await bot.waitForTicks(105);
+      // Let Blue walk into the same blast. A shot from 24 blocks away can miss due to
+      // projectile spread. Movement only starts when the server releases the countdown.
+      await secondBot.lookAt(bot.entity.position.offset(0, 1.6, 0), true);
+      secondBot.setControlState("forward", true);
+      try {
+        await waitUntil(
+          "both fighters in blast range",
+          () => secondBot.entity.position.distanceTo(bot.entity.position) < 1.6,
+          20_000,
+        );
+      } finally {
+        secondBot.setControlState("forward", false);
+      }
       bot.setQuickBarSlot(1);
-      const before = secondBot.entity.position.clone();
-      await bot.lookAt(before.offset(0, 1, 0), true);
-      await bot.waitForTicks(5);
-      bot.activateItem();
-      await waitUntil(
-        "wind charge pushed the opponent",
-        () => secondBot.entity.position.distanceTo(before) > 1,
-      );
-      await bot.waitForTicks(15);
-      // Keep the same yaw. The duel blocks the faceSeen helper's fallback teleport.
-      await bot.look(bot.entity.yaw, -Math.PI / 2, true);
+      await bot.look(0, -Math.PI / 2, true);
       await bot.waitForTicks(5);
       const ground = bot.entity.position.y;
+      const before = secondBot.entity.position.clone();
       bot.activateItem();
-      await waitUntil(
-        "wind charge lifted its shooter",
-        () => bot.entity.position.y > ground + 1,
-      );
-      expect(bot.inventory.slots[37]?.count).toBe(1);
+      await Promise.all([
+        waitUntil(
+          "wind charge pushed the opponent",
+          () => secondBot.entity.position.distanceTo(before) > 1,
+        ),
+        waitUntil(
+          "wind charge lifted its shooter",
+          () => bot.entity.position.y > ground + 1,
+        ),
+      ]);
+      expect(bot.inventory.slots[37]?.count).toBe(2);
       bot.chat("/duel leave");
       await waitUntil(
         "original gear restored",
