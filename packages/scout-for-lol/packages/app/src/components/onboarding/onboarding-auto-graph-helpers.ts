@@ -259,3 +259,25 @@ export function classifySuggestionAddResult(
       };
   }
 }
+
+export function appendUniqueSeeds(
+  existing: readonly SeedAccount[],
+  incoming: readonly SeedAccount[],
+): SeedAccount[] {
+  const next = [...existing];
+  for (const seed of incoming) {
+    if (!next.some((item) => item.puuid === seed.puuid)) {
+      next.push(seed);
+    }
+  }
+  return next;
+}
+
+export function removeFromSet(
+  prev: ReadonlySet<string>,
+  toRemove: ReadonlySet<string>,
+): Set<string> {
+  const next = new Set(prev);
+  for (const id of toRemove) next.delete(id);
+  return next;
+}

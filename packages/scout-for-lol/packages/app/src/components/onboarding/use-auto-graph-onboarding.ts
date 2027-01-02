@@ -13,34 +13,14 @@ import {
   collectTakenAliases,
   mergeSuggestions,
   resolveSeedFromAddResult,
+  appendUniqueSeeds,
+  removeFromSet,
   type ExistingSubSummary,
   type GraphSuggestion,
   type SeedAccount,
 } from "#src/components/onboarding/onboarding-auto-graph-helpers.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import type { RegionValue } from "#src/lib/regions.ts";
-
-function appendUniqueSeeds(
-  existing: readonly SeedAccount[],
-  incoming: readonly SeedAccount[],
-): SeedAccount[] {
-  const next = [...existing];
-  for (const seed of incoming) {
-    if (!next.some((item) => item.puuid === seed.puuid)) {
-      next.push(seed);
-    }
-  }
-  return next;
-}
-
-function removeFromSet(
-  prev: ReadonlySet<string>,
-  toRemove: ReadonlySet<string>,
-): Set<string> {
-  const next = new Set(prev);
-  for (const id of toRemove) next.delete(id);
-  return next;
-}
 
 function addDuplicateTargetAliases(
   taken: Set<string>,
@@ -136,7 +116,7 @@ async function runSuggestionBatch(params: {
 
 function graphExpansionNotice(kind: "riot-unavailable" | "no-matches"): string {
   return kind === "riot-unavailable"
-    ? "Match history isn't available right now. You can try again in a moment or finish setup and add friends later."
+    ? "Match history isn't available right now. Try again, or add players later."
     : "No recent matches found yet. Once games are played, Scout will start posting reports automatically.";
 }
 
@@ -184,6 +164,7 @@ function buildSeedAddInput(params: {
 export function useAutoGraphOnboarding(params: {
   guildId: DiscordGuildId;
   initialChannelId: DiscordChannelId | null;
+  initialRiotId?: string;
   discordId: string;
   existingSubs: readonly ExistingSubSummary[];
   onAdded: () => void;
@@ -192,7 +173,7 @@ export function useAutoGraphOnboarding(params: {
   const [selectedChannelId, setSelectedChannelId] =
     useState<DiscordChannelId | null>(params.initialChannelId);
   const [region, setRegion] = useState<RegionValue>("AMERICA_NORTH");
-  const [riotId, setRiotId] = useState("");
+  const [riotId, setRiotId] = useState(params.initialRiotId ?? "");
   const [regionNotice, setRegionNotice] = useState<string | null>(null);
   const [excludeAram, setExcludeAram] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -200,10 +181,11 @@ export function useAutoGraphOnboarding(params: {
   const [trackedSeeds, setTrackedSeeds] = useState<SeedAccount[]>([]);
   const [seenMatchIds, setSeenMatchIds] = useState<string[]>([]);
   const [suggestions, setSuggestions] = useState<GraphSuggestion[]>([]);
-  const [selectedPuuids, setSelectedPuuids] = useState<Set<string>>(new Set());
   const [addingPuuids, setAddingPuuids] = useState<Set<string>>(new Set());
   const [scanStatus, setScanStatus] = useState<string | null>(null);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
+  const [scanned, setScanned] = useState(false);
+  const [addedAny, setAddedAny] = useState(false);
 
   const addMutation = useMutation(trpc.subscription.add.mutationOptions());
   const expandMutation = useMutation(
@@ -219,6 +201,7 @@ export function useAutoGraphOnboarding(params: {
     if (newSeeds.length === 0) return;
     setScanStatus(label);
     setScanNotice(null);
+    setScanned(false);
     try {
       const result = await expandMutation.mutateAsync({
         guildId: params.guildId,
@@ -238,6 +221,7 @@ export function useAutoGraphOnboarding(params: {
         return;
       }
 
+      setScanned(true);
       setSeenMatchIds([
         ...new Set([...currentSeenIds, ...result.scannedMatchIds]),
       ]);
@@ -251,7 +235,7 @@ export function useAutoGraphOnboarding(params: {
       );
       if (result.budgetExhausted) {
         setScanNotice(
-          "Showing your closest teammates so far — add friends below to find more of your squad.",
+          "Showing your closest teammates so far. Add players to find more.",
         );
       }
     } catch (error) {
@@ -298,7 +282,7 @@ export function useAutoGraphOnboarding(params: {
         [outcome.seed],
         seenMatchIds,
         nextSeeds,
-        `Finding friends ${outcome.seed.alias} plays with…`,
+        `Finding who ${outcome.seed.alias} plays with…`,
       );
     } catch (error) {
       setFormError(
@@ -341,11 +325,11 @@ export function useAutoGraphOnboarding(params: {
 
     const { newlyTracked, addedSet } = batchResult;
     if (addedSet.size > 0) {
+      setAddedAny(true);
       params.onAdded();
       setSuggestions((prev) =>
         prev.filter((item) => !addedSet.has(item.puuid)),
       );
-      setSelectedPuuids((prev) => removeFromSet(prev, addedSet));
     }
     if (newlyTracked.length > 0) {
       const nextSeeds = appendUniqueSeeds(trackedSeeds, newlyTracked);
@@ -355,18 +339,9 @@ export function useAutoGraphOnboarding(params: {
         newlyTracked,
         seenMatchIds,
         nextSeeds,
-        `Finding more friends through ${names}…`,
+        `Finding more teammates through ${names}…`,
       );
     }
-  }
-
-  function toggleSelected(puuid: string, checked: boolean): void {
-    setSelectedPuuids((prev) => {
-      const next = new Set(prev);
-      if (checked) next.add(puuid);
-      else next.delete(puuid);
-      return next;
-    });
   }
 
   return {
@@ -383,14 +358,15 @@ export function useAutoGraphOnboarding(params: {
     formError,
     trackedSeeds,
     suggestions,
-    selectedPuuids,
     addingPuuids,
     scanStatus,
     scanNotice,
+    // Running out because everyone was added is not finding nobody.
+    foundNobody:
+      scanned && scanStatus === null && suggestions.length === 0 && !addedAny,
     isBusy: addMutation.isPending || expandMutation.isPending,
     isTrackingInitial: addMutation.isPending && trackedSeeds.length === 0,
     handleSeedSubmit,
     addSuggestions,
-    toggleSelected,
   };
 }

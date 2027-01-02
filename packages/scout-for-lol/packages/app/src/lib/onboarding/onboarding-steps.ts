@@ -133,34 +133,3 @@ export function onboardingReducer(
     }))
     .exhaustive();
 }
-
-export const TOTAL_PROGRESS_STEPS = 5;
-
-/** 1-based progress slot for the wizard's progress bar. */
-export function progressStep(step: WizardStepKind): number {
-  return match(step)
-    .with("install", "pick-guild", () => 1)
-    .with("choose-mode", "concepts", () => 2)
-    .with("auto-graph", "subscribe-self", () => 3)
-    .with("subscribe-more", () => 4)
-    .with("done", "choose-extra", "build-report", "build-competition", () => 5)
-    .exhaustive();
-}
-
-export function progressLabel(step: WizardStepKind): string {
-  return match(step)
-    .with("install", "pick-guild", () => "Add Scout")
-    .with("choose-mode", () => "Setup mode")
-    .with("concepts", () => "How it works")
-    .with("auto-graph", () => "Find your squad")
-    .with("subscribe-self", () => "Track yourself")
-    .with("subscribe-more", () => "Add friends")
-    .with(
-      "done",
-      "choose-extra",
-      "build-report",
-      "build-competition",
-      () => "Finish",
-    )
-    .exhaustive();
-}

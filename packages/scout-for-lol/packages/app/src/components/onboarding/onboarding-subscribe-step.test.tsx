@@ -20,7 +20,7 @@ import {
 const GUILD_ID = DiscordGuildIdSchema.parse("377554990325301252");
 const REPORTS_CHANNEL = DiscordChannelIdSchema.parse("1102938475610293847");
 const CHANNELS = [{ id: REPORTS_CHANNEL, name: "match-reports" }];
-const SUGGESTIONS_LOADING = "Looking at your recent games for friends";
+const SUGGESTIONS_LOADING = "Looking at your recent games";
 
 function noop(): void {
   // Inert step callbacks.
@@ -39,7 +39,7 @@ function renderWithProviders(element: ReactNode): string {
   );
 }
 
-function renderAddFriends(self: OnboardingSelfSubscription | null): string {
+function renderAddPlayers(self: OnboardingSelfSubscription | null): string {
   return renderWithProviders(
     <OnboardingSubscribeStep
       mode="more"
@@ -57,17 +57,17 @@ function renderAddFriends(self: OnboardingSelfSubscription | null): string {
   );
 }
 
-describe("OnboardingSubscribeStep add-friends", () => {
+describe("OnboardingSubscribeStep add-players", () => {
   test("renders without suggestions when the self step was skipped", () => {
-    const markup = renderAddFriends(null);
+    const markup = renderAddPlayers(null);
 
-    expect(markup).toContain("Add friends");
-    expect(markup).toContain("Add friend");
+    expect(markup).toContain("Add players");
+    expect(markup).toContain("Add player");
     expect(markup).not.toContain(SUGGESTIONS_LOADING);
   });
 
   test("anchors suggestions on the tracked self subscription", () => {
-    const markup = renderAddFriends({
+    const markup = renderAddPlayers({
       alias: "sjerred",
       channelId: REPORTS_CHANNEL,
     });

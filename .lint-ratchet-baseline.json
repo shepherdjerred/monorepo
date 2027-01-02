@@ -2016,7 +2016,6 @@
     "packages/release-tools/src/github-api.ts": 1,
     "packages/scout-for-lol/packages/app/src/components/chrome/user-menu.tsx": 1,
     "packages/scout-for-lol/packages/app/src/lib/build-info.ts": 1,
-    "packages/scout-for-lol/packages/app/src/routes/settings.tsx": 1,
     "packages/scout-for-lol/packages/backend/src/trpc/auth-web.ts": 3,
     "packages/scout-for-lol/packages/data/scripts/ability-icons.ts": 1,
     "packages/scout-for-lol/packages/data/scripts/patch-analysis.ts": 1,

@@ -256,7 +256,6 @@
     "packages/pr-fleet-controller/src/workers/setup-tool.ts#<anonymous>": 16,
     "packages/scout-for-lol/packages/app/src/components/explore/explore-composer.tsx#ExploreComposer": 20,
     "packages/scout-for-lol/packages/app/src/components/match/match-review-timeline.tsx#TimelineReview": 20,
-    "packages/scout-for-lol/packages/app/src/components/onboarding/onboarding-subscribe-step.tsx#OnboardingSubscribeStep": 16,
     "packages/scout-for-lol/packages/app/src/components/player/champion-pool-table.tsx#<anonymous>": 17,
     "packages/scout-for-lol/packages/app/src/components/player/player-profile-sections.tsx#<anonymous>": 19,
     "packages/scout-for-lol/packages/app/src/components/report/report-result-table.tsx#ReportResultTable": 16,

@@ -1,9 +1,9 @@
-import { Button } from "@scout-for-lol/design-system/components/button";
-import {
-  Card,
-  CardContent,
-} from "@scout-for-lol/design-system/components/card";
+import { useId } from "react";
+import { PeopleRings, ArtFigure } from "@scout-for-lol/design-system/art";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { HeroPanel } from "@scout-for-lol/design-system/domain/profile/hero-panel";
 import { trackOutboundClick } from "#src/lib/analytics.ts";
+import { HERO_TITLE } from "#src/components/friendly-classes.ts";
 import { OnboardingShell } from "#src/components/onboarding/onboarding-shell.tsx";
 
 /**
@@ -21,65 +21,70 @@ export function OnboardingInstallStep(props: {
   onContinue: () => void;
   onSkip: () => void;
 }) {
+  const headingId = useId();
   const hasGuilds = props.guildCount > 0;
-  return (
-    <OnboardingShell
-      step="install"
-      title="Add Scout to your server"
-      description="Scout watches League games and posts a match report to a Discord channel after every game. First, add the bot to a server you manage."
-      {...(hasGuilds ? { onSkip: props.onSkip } : {})}
+  const fact = hasGuilds
+    ? `Scout is in ${props.guildCount.toString()} ${props.guildCount === 1 ? "server" : "servers"} you manage.`
+    : props.isLoading
+      ? "Checking your servers…"
+      : "You need the Manage Server permission.";
+  const add = (
+    <a
+      className={chipVariants({ variant: hasGuilds ? "default" : "go" })}
+      href={INSTALL_URL}
+      onClick={(clickEvent) => {
+        trackOutboundClick(clickEvent, "bot_install_click", INSTALL_URL, {
+          surface: "onboarding_wizard",
+        });
+      }}
     >
-      <div className="space-y-4">
-        <Card>
-          <CardContent className="space-y-3 p-4">
-            <p className="text-sm text-scout-subtle">
-              Pick a server and approve permissions (you need{" "}
-              <strong>Manage Server</strong>). Discord brings you right back
-              here when you&apos;re done.
-            </p>
-            <Button asChild>
-              <a
-                href={INSTALL_URL}
-                onClick={(clickEvent) => {
-                  trackOutboundClick(
-                    clickEvent,
-                    "bot_install_click",
-                    INSTALL_URL,
-                    { surface: "onboarding_wizard" },
-                  );
-                }}
+      Add Scout to Discord
+    </a>
+  );
+  return (
+    <OnboardingShell wide {...(hasGuilds ? { onSkip: props.onSkip } : {})}>
+      <HeroPanel
+        aria-labelledby={headingId}
+        artSlot={
+          <ArtFigure>
+            <PeopleRings people={[]} />
+          </ArtFigure>
+        }
+      >
+        <div className="grid justify-items-start gap-3 py-6">
+          <h1 id={headingId} className={HERO_TITLE}>
+            Add Scout to your server
+          </h1>
+          <p
+            role="status"
+            className="m-0 font-display text-2xl leading-tight text-balance"
+          >
+            {fact}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {hasGuilds ? (
+              <button
+                type="button"
+                className={chipVariants({ variant: "go" })}
+                onClick={props.onContinue}
               >
-                Add Scout to Discord
-              </a>
-            </Button>
-          </CardContent>
-        </Card>
-
-        {hasGuilds ? (
-          <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-scout-hover/30 p-3">
-            <p className="text-sm">
-              Scout is in {props.guildCount.toString()}{" "}
-              {props.guildCount === 1 ? "server" : "servers"} you manage.
-            </p>
-            <Button onClick={props.onContinue}>Continue</Button>
+                Continue
+              </button>
+            ) : null}
+            {add}
+            {hasGuilds ? null : (
+              <button
+                type="button"
+                className={chipVariants({ variant: "ghost" })}
+                onClick={props.onRefresh}
+                disabled={props.isLoading}
+              >
+                Refresh
+              </button>
+            )}
           </div>
-        ) : (
-          <div className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
-            <p className="text-sm text-scout-subtle">
-              {props.isLoading
-                ? "Checking your servers…"
-                : "Already added it? Refresh to continue."}
-            </p>
-            <Button
-              variant="outline"
-              onClick={props.onRefresh}
-              disabled={props.isLoading}
-            >
-              Refresh
-            </Button>
-          </div>
-        )}
-      </div>
+        </div>
+      </HeroPanel>
     </OnboardingShell>
   );
 }

@@ -31,8 +31,6 @@ import {
 } from "#src/hooks/use-unsaved-form.tsx";
 
 const TITLE = "Set up a report";
-const DESCRIPTION =
-  "A report posts a leaderboard to a channel on a schedule. Tweak the example and create.";
 
 function initialState(exampleId: string, channelId: string): ReportFormState {
   const example =
@@ -109,9 +107,7 @@ export function OnboardingReportStep(props: {
 
   return (
     <OnboardingStepFrame
-      step="build-report"
       title={TITLE}
-      description={DESCRIPTION}
       hasChannels={props.channels.length > 0}
       onBack={() => {
         transition.request(props.onBack);
@@ -126,7 +122,7 @@ export function OnboardingReportStep(props: {
           onSubmit={(event) => {
             handleFormSubmit(event, () => form.handleSubmit());
           }}
-          className="space-y-4"
+          className="scout-soft-panel scout-soft-panel--panel grid gap-4 p-5 sm:p-9"
           aria-busy={mutation.isPending}
         >
           <fieldset disabled={mutation.isPending} className="m-0 border-0 p-0">
@@ -150,7 +146,7 @@ export function OnboardingReportStep(props: {
                 transition.request(props.onBack);
               }}
             >
-              ← Back
+              Back
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending ? "Creating…" : "Create report"}

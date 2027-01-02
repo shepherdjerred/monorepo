@@ -142,6 +142,14 @@ describe("people", () => {
     );
   });
 
+  test("a small group can be drawn with room for more", () => {
+    const one = [{ id: "northstar", value: 1, you: true }];
+    const alone = renderToStaticMarkup(<PeopleRings people={one} />);
+    const roomy = renderToStaticMarkup(<PeopleRings people={one} places={5} />);
+    expect(count(roomy, "<path")).toBe(count(alone, "<path") + 4);
+    expect(you(roomy)).toBe(1);
+  });
+
   test("trails grow with games and belong to who played them", () => {
     const trails = peopleTrails(friends, "side");
     const of = (id: string) =>

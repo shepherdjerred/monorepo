@@ -1,59 +1,61 @@
 import type { ReactNode } from "react";
-import {
-  progressLabel,
-  progressStep,
-  TOTAL_PROGRESS_STEPS,
-  type WizardStepKind,
-} from "#src/lib/onboarding/onboarding-steps.ts";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { PageTitle } from "@scout-for-lol/design-system/domain/page/page-title";
+import { cn } from "#src/lib/cn.ts";
+
+/** The server being set up, named above the title. Choosing it goes back. */
+export type OnboardingServer = { name: string; onChange: () => void };
 
 /**
- * Shared frame for every wizard step: a progress bar, a "Skip setup"
- * escape hatch, and a title/description header. Each step provides its own
- * body + action buttons as children.
+ * The column every setup step sits in: a title, the step, and the way out.
+ * `wide` is for the moments that lead with art.
  */
 export function OnboardingShell(props: {
-  step: WizardStepKind;
-  title: string;
-  description?: string;
+  title?: string;
+  lead?: string;
+  server?: OnboardingServer | undefined;
   onSkip?: () => void;
+  wide?: boolean;
   children: ReactNode;
 }) {
-  const current = progressStep(props.step);
-  const pct = Math.round((current / TOTAL_PROGRESS_STEPS) * 100);
+  const { server } = props;
   return (
-    <div className="mx-auto max-w-2xl space-y-6 py-2">
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <p className="text-xs font-medium uppercase tracking-wide text-scout-subtle">
-            Step {current.toString()} of {TOTAL_PROGRESS_STEPS.toString()} ·{" "}
-            {progressLabel(props.step)}
-          </p>
-          {props.onSkip !== undefined && (
-            <button
-              type="button"
-              onClick={props.onSkip}
-              className="min-h-6 px-1 text-sm text-scout-subtle hover:text-scout-ink"
-            >
-              Skip setup
-            </button>
-          )}
-        </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-scout-hover">
-          <div
-            className="h-full rounded-full bg-scout-brand transition-all"
-            style={{ width: `${pct.toString()}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{props.title}</h1>
-        {props.description !== undefined && (
-          <p className="text-sm text-scout-subtle">{props.description}</p>
-        )}
-      </div>
-
+    <div
+      className={cn(
+        "scout-friendly mx-auto grid w-full content-start gap-6 px-4 py-6 sm:py-12",
+        props.wide === true ? "max-w-[68rem]" : "max-w-[47rem]",
+      )}
+    >
+      {props.title === undefined ? null : (
+        <PageTitle
+          title={props.title}
+          {...(props.lead === undefined ? {} : { facts: props.lead })}
+          {...(server === undefined
+            ? {}
+            : {
+                back: {
+                  label: server.name,
+                  href: "/app/welcome",
+                  onClick: (event) => {
+                    event.preventDefault();
+                    server.onChange();
+                  },
+                },
+              })}
+        />
+      )}
       {props.children}
+      {props.onSkip === undefined ? null : (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            className={chipVariants({ variant: "ghost" })}
+            onClick={props.onSkip}
+          >
+            Skip setup
+          </button>
+        </div>
+      )}
     </div>
   );
 }

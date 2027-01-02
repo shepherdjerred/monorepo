@@ -3,10 +3,7 @@ import { useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import { Badge } from "@scout-for-lol/design-system/components/badge";
-import {
-  Card,
-  CardContent,
-} from "@scout-for-lol/design-system/components/card";
+import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { useTRPC, type RouterOutputs } from "#src/lib/query/trpc.ts";
 import { useAddSubscription } from "#src/lib/player/use-add-subscription.ts";
 import { ServerFormError } from "#src/components/semantic-form.tsx";
@@ -83,13 +80,13 @@ export function TeammateSuggestions(props: {
   }
   if (suggestions.isPending) {
     return (
-      <Card>
-        <CardContent className="p-4">
+      <Panel>
+        <div className="p-5">
           <p className="text-sm text-scout-subtle" role="status">
-            Looking at your recent games for friends…
+            Looking at your recent games…
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
     );
   }
   if (suggestions.isError) return null;
@@ -97,32 +94,31 @@ export function TeammateSuggestions(props: {
   if (result.kind === "player-not-found") return null;
   if (result.kind === "riot-unavailable") {
     return (
-      <Card>
-        <CardContent className="p-4">
+      <Panel>
+        <div className="p-5">
           <p className="text-sm text-scout-subtle" role="status">
-            Couldn&apos;t reach recent-match data — add friends manually below.
+            Couldn&apos;t reach recent-match data.
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
     );
   }
   if (result.kind === "no-matches") {
     return (
-      <Card>
-        <CardContent className="p-4">
+      <Panel>
+        <div className="p-5">
           <p className="text-sm text-scout-subtle" role="status">
-            No recent games found yet — once your first report lands,
-            suggestions appear here.
+            No recent games found yet.
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </Panel>
     );
   }
   if (result.suggestions.length === 0) return null;
 
   return (
-    <Card>
-      <CardContent className="space-y-2 p-4">
+    <Panel>
+      <div className="space-y-2 p-5">
         <p className="text-sm font-medium">Played with recently</p>
         <ul className="space-y-2">
           {result.suggestions.map((suggestion) => (
@@ -164,7 +160,7 @@ export function TeammateSuggestions(props: {
           ))}
         </ul>
         <ServerFormError error={error} />
-      </CardContent>
-    </Card>
+      </div>
+    </Panel>
   );
 }

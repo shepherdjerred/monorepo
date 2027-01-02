@@ -1,45 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { ErrorState } from "@scout-for-lol/design-system/domain/states";
-import { z } from "zod";
 import { RiotAccountsSettings } from "#src/components/settings/riot-accounts.tsx";
-import { readCsrfCookie, useTRPC } from "#src/lib/query/trpc.ts";
-
-const StartSchema = z.object({ authorizeUrl: z.url() });
-const ErrorSchema = z.object({ message: z.string() });
-const CALLBACK_MESSAGES: Readonly<Record<string, string>> = {
-  cancelled: "Riot sign-in was cancelled.",
-  expired: "Sign-in expired. Try linking your account again.",
-  failed: "Couldn’t link your Riot account. Try again.",
-  "project-mismatch": "We couldn’t link this account.",
-};
-
-class RiotLinkRejection extends Error {}
-
-async function startRiotLink(): Promise<void> {
-  const response = await fetch("/api/auth/riot/start", {
-    method: "POST",
-    credentials: "include",
-    headers: { "X-CSRF-Token": readCsrfCookie() ?? "" },
-  });
-  const body: unknown = await response.json();
-  if (!response.ok) {
-    const parsed = ErrorSchema.safeParse(body);
-    throw new RiotLinkRejection(
-      parsed.success
-        ? parsed.data.message
-        : "Couldn’t start Riot sign-in. Try again.",
-    );
-  }
-  const { authorizeUrl } = StartSchema.parse(body);
-  if (new URL(authorizeUrl).origin !== "https://auth.riotgames.com") {
-    throw new Error("Couldn’t start Riot sign-in. Try again.");
-  }
-  globalThis.location.assign(authorizeUrl);
-}
+import { useTRPC } from "#src/lib/query/trpc.ts";
+import {
+  linkCompletion,
+  riotLinkMessage,
+  riotLinkStartMessage,
+  startRiotLink,
+  type RiotLinkResult,
+} from "#src/lib/riot-link.ts";
+import {
+  forgetSetupReturn,
+  setupReturnPath,
+  peekSetupReturn,
+} from "#src/lib/onboarding/link-return.ts";
 
 export function AccountSettings() {
   const trpc = useTRPC();
@@ -48,7 +26,16 @@ export function AccountSettings() {
   const callback = params.get("riot");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const finishing = useRef(false);
+  const navigate = useNavigate();
+  const arrived = useRef(false);
+  // Set when setup started this link: the result belongs there.
+  const [setupBack] = useState(() =>
+    peekSetupReturn(globalThis.window.sessionStorage, Date.now()),
+  );
+  const returnToSetup = (result: RiotLinkResult) => {
+    if (setupBack === null) return;
+    void navigate(setupReturnPath(setupBack.guild, result), { replace: true });
+  };
   const accounts = useQuery(trpc.riotAccount.list.queryOptions());
   const refresh = () => {
     return queryClient.invalidateQueries({
@@ -59,32 +46,50 @@ export function AccountSettings() {
     trpc.riotAccount.completeLink.mutationOptions({
       retry: false,
       onSuccess: async ({ kind }) => {
-        if (kind === "linked") {
+        // Compiles only while every kind the server returns is one we know.
+        const known: RiotLinkResult = kind;
+        const { result, error: problem } = linkCompletion(known);
+        if (problem === null) {
           setNotice("Account linked.");
           await refresh();
-        } else
-          setError(
-            kind === "account-conflict"
-              ? "This Riot account is linked to another Discord account."
-              : (CALLBACK_MESSAGES["expired"] ?? null),
-          );
+        } else setError(problem);
+        returnToSetup(result);
       },
       onError: async () => {
         setError("Couldn’t link your account. Try linking it again.");
         await refresh();
+        returnToSetup("failed");
       },
       onSettled: () => {
-        setParams({}, { replace: true });
+        if (setupBack === null) setParams({}, { replace: true });
       },
     }),
   );
   const finishLink = complete.mutate;
   useEffect(() => {
-    if (callback === "complete" && !finishing.current) {
-      finishing.current = true;
+    if (callback === null || arrived.current) return;
+    arrived.current = true;
+    // Used now, so a later visit doesn't go back to setup.
+    forgetSetupReturn(globalThis.window.sessionStorage);
+    if (callback === "complete") {
       finishLink();
+      return;
     }
-  }, [callback, finishLink]);
+    // Riot said no before there was anything to finish.
+    if (setupBack !== null) {
+      void navigate(
+        setupReturnPath(
+          setupBack.guild,
+          callback === "cancelled" ||
+            callback === "expired" ||
+            callback === "project-mismatch"
+            ? callback
+            : "failed",
+        ),
+        { replace: true },
+      );
+    }
+  }, [callback, finishLink, navigate, setupBack]);
   const toggle = useMutation(
     trpc.riotAccount.setMatchNotifications.mutationOptions({
       retry: false,
@@ -107,15 +112,12 @@ export function AccountSettings() {
     retry: false,
     networkMode: "always",
     onMutate: () => {
+      forgetSetupReturn(globalThis.window.sessionStorage);
       setError(null);
       setNotice(null);
     },
     onError: (err) => {
-      setError(
-        err instanceof RiotLinkRejection
-          ? err.message
-          : "Couldn’t start Riot sign-in. Try again.",
-      );
+      setError(riotLinkStartMessage(err));
     },
   });
 
@@ -140,10 +142,7 @@ export function AccountSettings() {
             linking={beginLink.isPending || complete.isPending}
             savingPuuid={toggle.isPending ? toggle.variables.puuid : null}
             notice={notice}
-            error={
-              error ??
-              (callback === null ? null : (CALLBACK_MESSAGES[callback] ?? null))
-            }
+            error={error ?? riotLinkMessage(callback)}
             onLink={() => {
               beginLink.mutate();
             }}

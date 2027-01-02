@@ -3,7 +3,6 @@ import { describe, expect, test } from "vitest";
 import {
   initialOnboardingState,
   onboardingReducer,
-  progressStep,
   toTelemetryStep,
   type OnboardingState,
   type WizardStepKind,
@@ -172,21 +171,7 @@ describe("onboardingReducer", () => {
   });
 });
 
-describe("progressStep and toTelemetryStep", () => {
-  test("maps each step into 5 slots", () => {
-    expect(progressStep("install")).toBe(1);
-    expect(progressStep("pick-guild")).toBe(1);
-    expect(progressStep("choose-mode")).toBe(2);
-    expect(progressStep("concepts")).toBe(2);
-    expect(progressStep("auto-graph")).toBe(3);
-    expect(progressStep("subscribe-self")).toBe(3);
-    expect(progressStep("subscribe-more")).toBe(4);
-    expect(progressStep("done")).toBe(5);
-    expect(progressStep("choose-extra")).toBe(5);
-    expect(progressStep("build-report")).toBe(5);
-    expect(progressStep("build-competition")).toBe(5);
-  });
-
+describe("toTelemetryStep", () => {
   test("maps local wizard steps to valid telemetry enum values", () => {
     expect(toTelemetryStep("choose-mode")).toBe("concepts");
     expect(toTelemetryStep("auto-graph")).toBe("subscribe-self");
