@@ -63,7 +63,7 @@ test("a world page shows its places and only the counts it has", async () => {
     .element(panel("Towns here").getByText("Sample Hollow").first())
     .toBeVisible();
   await expect
-    .element(panel("How players died here").getByText("Fall").first())
+    .element(panel("How players died here").getByText("Falling").first())
     .toBeVisible();
   await expect
     .element(
@@ -78,7 +78,7 @@ test("a world page shows its places and only the counts it has", async () => {
 test("a world with too few players still shows what it is", async () => {
   await openSite("/worlds/creative", { answers });
   await expect
-    .element(panel("Plots").getByText("Unnamed plot").first())
+    .element(panel("Plots").getByText("SampleBuilder · 2 plots"))
     .toBeVisible();
   await expect.element(panel("Get a plot")).toBeVisible();
   await expect
@@ -169,4 +169,30 @@ test("a world map says when its towns can't be loaded", async () => {
   await expect
     .element(panel("Frontier from above").getByRole("alert"))
     .toBeVisible();
+});
+
+test("no cause of death is written as the game writes it", async () => {
+  const causes = [
+    { kind: "environment", id: "ENTITY_ATTACK", deaths: 6 },
+    { kind: "environment", id: "ENTITY_EXPLOSION", deaths: 2 },
+    { kind: "environment", id: "FIRE_TICK", deaths: 3 },
+    { kind: "environment", id: "LAVA", deaths: 1 },
+    { kind: "environment", id: "SOMETHING_NEW", deaths: 1 },
+    { kind: "mob", id: "NPC", deaths: 1 },
+  ] as const;
+  await openSite("/worlds/frontier", {
+    answers: {
+      ...answers,
+      "/api/v1/worlds/frontier": {
+        body: { ...FRONTIER, week: { ...FRONTIER.week, causes } },
+      },
+    },
+  });
+  const died = panel("How players died here");
+  await expect.element(died.getByText("A creature").first()).toBeVisible();
+  const text = died.element().textContent;
+  for (const raw of [/entity/iu, /tick/iu, /lava(?! and)/iu, /new/iu, /npc/iu])
+    expect(text).not.toMatch(raw);
+  expect(text).toContain("Lava and fire4");
+  expect(text).toContain("Something else1");
 });

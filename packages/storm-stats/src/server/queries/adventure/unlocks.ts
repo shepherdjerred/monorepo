@@ -7,8 +7,12 @@ import {
   AdvancementTabSchema,
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import type { UnlocksResponse } from "@shepherdjerred/storm-stats/shared/next/adventure.ts";
+import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 import { byCount, people } from "./people.ts";
-import { revealsPlace } from "@shepherdjerred/storm-stats/server/queries/overview/places.ts";
+import {
+  opensTab,
+  revealsPlace,
+} from "@shepherdjerred/storm-stats/server/queries/overview/places.ts";
 
 const LATEST_LISTED = 20;
 
@@ -29,6 +33,22 @@ type Event = {
   tab: string;
   title: string;
 };
+
+/** One person's unlocks in a row on one day are one line: the newest, and how many more. */
+function runs(events: readonly Event[]) {
+  const found: { event: Event; more: number }[] = [];
+  for (const event of events) {
+    const last = found.at(-1);
+    if (
+      last !== undefined &&
+      last.event.uuid === event.uuid &&
+      toPacificDay(last.event.at) === toPacificDay(event.at)
+    )
+      last.more += 1;
+    else found.push({ event, more: 0 });
+  }
+  return found;
+}
 
 export function queryUnlocks(db: Database): UnlocksResponse {
   const who = people(db);
@@ -61,7 +81,7 @@ export function queryUnlocks(db: Database): UnlocksResponse {
        ORDER BY occurred_at DESC, event_id`,
     )
     .all()
-    .filter(({ key }) => !revealsPlace(key));
+    .filter(({ key }) => !revealsPlace(key) && !opensTab(key));
   return {
     total: totals.reduce((sum, row) => sum + row.total, 0),
     players: totals.length,
@@ -75,15 +95,15 @@ export function queryUnlocks(db: Database): UnlocksResponse {
     }))
       .filter((group) => group.count > 0)
       .toSorted((a, b) => b.count - a.count || a.tab.localeCompare(b.tab)),
-    latest: who
-      .named(events)
+    latest: runs(who.named(events))
       .slice(0, LATEST_LISTED)
-      .map((event) => ({
+      .map(({ event, more }) => ({
         id: event.id,
         at: event.at,
         player: who.player(event),
         tab: AdvancementTabSchema.parse(event.tab),
         title: event.title,
+        more,
       })),
   };
 }

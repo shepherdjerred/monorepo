@@ -56,11 +56,11 @@ export const wealth: EconomyWealthResponse = {
     everyoneElse: 5400,
     away: 3000,
   },
-  players: Array.from({ length: 7 }, (_, index) => ({
+  players: Array.from({ length: 10 }, (_, index) => ({
     uuid: id(index + 1),
     name: `Sample_${String(index + 1)}`,
     skinHash: null,
-    crystals: 2400 - index * 170,
+    crystals: 2400 - index * 130,
     townName: index % 3 === 2 ? null : `Sampleton ${String(index + 1)}`,
   })),
   towns: [

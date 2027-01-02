@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 import type {
   DatedEvent,
@@ -136,6 +136,20 @@ describe("the events page", () => {
     await page.getByRole("link", { name: "Previous month" }).click();
     await expect.element(heading("December 2026", 2)).toBeVisible();
     await expectAccessible();
+  });
+
+  test("keeps a calendar bar's name readable under the pointer", async () => {
+    await page.viewport(1440, 900);
+    await openSite("/events", { answers: running });
+    await expect.element(heading("December 2026", 2)).toBeVisible();
+    const bar = document.querySelector<HTMLElement>(
+      'a.eventBar[data-starts="true"]',
+    );
+    if (bar === null) throw new TypeError("no calendar bar");
+    const before = getComputedStyle(bar).color;
+    await userEvent.hover(bar);
+    await expect.poll(() => bar.matches(":hover")).toBe(true);
+    expect(getComputedStyle(bar).color).toBe(before);
   });
 
   test("doesn't call an ended event with an open shop running", async () => {

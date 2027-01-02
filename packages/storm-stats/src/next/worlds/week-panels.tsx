@@ -6,6 +6,7 @@ import {
   type StatTile,
 } from "@shepherdjerred/storm-theme/react";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
+import { damageLabel } from "@shepherdjerred/storm-stats/shared/format/death-causes.ts";
 import { inWords } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import type {
   WorldResponse,
@@ -81,9 +82,22 @@ function Bars({
 
 const counter = (key: string) => `counter:${key}`;
 
-function causeName(cause: WorldWeek["causes"][number]): string {
-  if (cause.kind === "player") return "Another player";
-  return cause.id === "" ? "A mob" : thingName(cause.id);
+function causeName({ kind, id }: WorldWeek["causes"][number]): string {
+  if (kind === "player") return "Another player";
+  if (kind === "environment") return damageLabel(id) ?? "Something else";
+  return id === "" || id === "NPC" ? "A creature" : thingName(id);
+}
+
+/** Deaths by plain cause: several of the game's causes can share one name. */
+function causeRows(causes: WorldWeek["causes"]): BarRow[] {
+  const deaths = new Map<string, number>();
+  for (const cause of causes) {
+    const label = causeName(cause);
+    deaths.set(label, (deaths.get(label) ?? 0) + cause.deaths);
+  }
+  return [...deaths]
+    .toSorted(([, first], [, second]) => second - first)
+    .map(([label, value]) => ({ key: label, label, value }));
 }
 
 function trips(ends: WorldWeek["arrivals"], word: "From" | "To"): BarRow[] {
@@ -121,11 +135,7 @@ export function WeekPanels({
         <Bars
           title="How players died here"
           note={note}
-          rows={week.causes.map((cause) => ({
-            key: `${cause.kind} ${cause.id}`,
-            label: causeName(cause),
-            value: cause.deaths,
-          }))}
+          rows={causeRows(week.causes)}
         />
         <Bars
           title="Mobs slain here"

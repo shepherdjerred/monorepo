@@ -61,7 +61,11 @@ const totals = {
   endings: { fallen: 1, left: 0 },
   emeraldsSpent: [{ on: "boxes", emeralds: 40 }],
   openedFirst: [{ district: "wharf", runs: 1 }],
-  deathCauses: [{ cause: "unknown", deaths: 3 }],
+  deathCauses: [
+    { cause: "unknown", deaths: 3 },
+    { cause: "entity-attack", deaths: 2 },
+    { cause: "fire-tick", deaths: 1 },
+  ],
 };
 
 const survival = {
@@ -200,6 +204,10 @@ test("survival runs show who played and how it ended, with totals apart", async 
   await expect
     .element(page.getByRole("region", { name: "What people die to" }))
     .toMatchTextContent(/Unknown.*3/u);
+  const died = page.getByRole("region", { name: "What people die to" });
+  await expect.element(died).toMatchTextContent(/A creature.*2/u);
+  await expect.element(died).toMatchTextContent(/Lava and fire.*1/u);
+  expect(died.element().textContent).not.toMatch(/entity|tick/iu);
   await expect
     .element(page.getByRole("region", { name: "District opened first" }))
     .toMatchTextContent(/Smugglers' Wharf/u);

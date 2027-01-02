@@ -269,7 +269,9 @@
 }
 
 /* A bar runs across the days of an event; its name starts each week's. */
-.statsRegion a.eventBar {
+/* The site's link hover colour would sit on the event's own background. */
+.statsRegion a.eventBar,
+.statsRegion a.eventBar:hover {
   position: relative;
   z-index: 1;
   display: flex;

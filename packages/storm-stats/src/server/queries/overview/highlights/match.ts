@@ -51,6 +51,7 @@ export const matchHighlight: HighlightSource = (db, now) => {
         action: "See the match",
         player: null,
         backdrop: { kind: "season" },
+        item: null,
       },
     };
   }

@@ -36,6 +36,7 @@ export const eventHighlight: HighlightSource = (db, now) => {
       action: "See the event",
       player: null,
       backdrop: { kind: "season" },
+      item: null,
     },
   };
 };

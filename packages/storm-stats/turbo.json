@@ -22,7 +22,8 @@
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/collections.yml",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/shops/**",
-        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/quests/**"
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/quests/**",
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/advancements/src/main/resources/datapacks/quiet-iron-pick/data/thestorm/advancement/**/*.json"
       ]
     },
     "test:ci": {
@@ -43,7 +44,8 @@
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/collections.yml",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/shops/**",
-        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/quests/**"
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/quests/**",
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/advancements/src/main/resources/datapacks/quiet-iron-pick/data/thestorm/advancement/**/*.json"
       ]
     }
   }

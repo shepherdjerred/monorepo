@@ -69,7 +69,7 @@ function Trade({
         rows={economy.creativePlots.map((plot) => ({
           key: `${String(plot.plotX)}:${String(plot.plotZ)}`,
           cells: [
-            plot.name ?? `Plot ${String(plot.plotX)}, ${String(plot.plotZ)}`,
+            `Plot ${String(plot.plotX)}, ${String(plot.plotZ)}`,
             plot.biome === null ? "Default" : formatTitleIdentifier(plot.biome),
             formatStarRating(plot.avgRating ?? 0, plot.ratingCount),
             formatInt(plot.trustedCount),

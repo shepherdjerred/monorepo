@@ -4,7 +4,7 @@ import { loadTownsDirectory } from "@shepherdjerred/storm-stats/server/queries/e
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 import { daysAgo } from "./days.ts";
 import { loadArenaRuns, loadForges, runTeam } from "./events-log.ts";
-import { revealsPlace } from "./places.ts";
+import { opensTab, revealsPlace } from "./places.ts";
 import { playerLookup } from "./people.ts";
 
 const LISTED = 5;
@@ -93,7 +93,7 @@ function earned(db: Database, since: string): Dated[] {
        ORDER BY occurred_at DESC, event_id`,
     )
     .all(since)
-    .filter(({ key }) => !revealsPlace(key))
+    .filter(({ key }) => !revealsPlace(key) && !opensTab(key))
     .flatMap(({ id, at, uuid, title }) => {
       const player = playerOf(uuid);
       if (player === null) return [];

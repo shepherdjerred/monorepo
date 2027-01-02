@@ -35,6 +35,7 @@ const unlocks: UnlocksResponse = {
     player: index % 2 === 0 ? ada : bex,
     tab: "a_survival",
     title: `Sample unlock ${String(index + 1)}`,
+    more: index === 0 ? 3 : 0,
   })),
 };
 

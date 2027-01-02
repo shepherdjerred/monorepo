@@ -11,6 +11,7 @@ import {
 import {
   formatArenaInSentence,
   formatShardTier,
+  withArticle,
 } from "@shepherdjerred/storm-stats/shared/format/format-names.ts";
 import { Head, Name } from "./parts.tsx";
 
@@ -19,7 +20,7 @@ type Item = OverviewLatelyResponse["items"][number];
 function What({ item }: { readonly item: Item }): ReactNode {
   switch (item.kind) {
     case "shard":
-      return `forged a ${inWords(item.material.toLowerCase()).toLowerCase()} to ${formatShardTier(item.tier)}`;
+      return `forged ${withArticle(inWords(item.material.toLowerCase()).toLowerCase())} to ${formatShardTier(item.tier)}`;
     case "arena":
       return `beat ${formatArenaInSentence(item.arena)}${item.others === 0 ? "" : ` with ${formatCount(item.others, "other")}`}`;
     case "founded":

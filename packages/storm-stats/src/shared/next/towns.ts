@@ -74,8 +74,6 @@ export const TownsResponseSchema = z.strictObject({
     z.strictObject({
       owner: PersonSchema,
       plots: CountSchema,
-      /** The names their plots were given; unnamed plots have none. */
-      names: z.array(z.string()),
     }),
   ),
   /** The latest finished week's towns with a number; null when none has one. */

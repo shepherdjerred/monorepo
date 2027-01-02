@@ -202,11 +202,6 @@
   font-weight: normal;
 }
 
-.townsPlotNames {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .townsNeighbours {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));

@@ -6,6 +6,17 @@ export function formatTier(tier: number): string {
   return formatTrackLevel(tier).replace("Level", "tier");
 }
 
+/** Items named in the plural, which take no "a": "netherite boots". */
+export function isPluralItem(name: string): boolean {
+  return /(?:boots|leggings)$/iu.test(name);
+}
+
+/** An item's name inside a sentence: "an iron sword", "netherite boots". */
+export function withArticle(name: string): string {
+  if (isPluralItem(name)) return name;
+  return /^[aeiou]/iu.test(name) ? `an ${name}` : `a ${name}`;
+}
+
 /** A Storm Shard tier by name, such as "Storm Shard tier IV". */
 export function formatShardTier(tier: number): string {
   return `Storm Shard ${formatTier(tier)}`;

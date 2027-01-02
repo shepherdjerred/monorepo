@@ -282,6 +282,12 @@ test("lately is newest first, without places or vanilla advancements", async () 
              'Alice', 'k', ?, 'a_survival', ?)`,
           [id, alice, namespace, title],
         );
+      // Newer than the rest, but joining grants it: it opens the Spells tab.
+      db.run(
+        `INSERT INTO advancement_events VALUES ('d', '2026-12-30T22:00:00.000Z',
+           ?, 'Alice', 'thestorm:d_spells', 'thestorm', 'd_spells', 'Spells')`,
+        [alice],
+      );
       // Newer than the rest, but it says where Alice went.
       db.run(
         `INSERT INTO advancement_events VALUES ('c', '2026-12-30T21:00:00.000Z',

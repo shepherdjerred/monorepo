@@ -37,6 +37,11 @@ export const HighlightSchema = z.strictObject({
   backdrop: BackdropSchema,
   /** Whose head it shows, if it is about one person. */
   player: OverviewPlayerSchema.nullable(),
+  /** The item it is about, shown in place of the head. */
+  item: z
+    .string()
+    .regex(/^[a-z0-9_]+$/u)
+    .nullable(),
 });
 export type Highlight = z.infer<typeof HighlightSchema>;
 

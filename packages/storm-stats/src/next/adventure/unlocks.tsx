@@ -42,7 +42,8 @@ const TAB_ART: Readonly<Record<Unlock["tab"], string | undefined>> = {
 function UnlockList({ rows }: { readonly rows: readonly Unlock[] }) {
   return (
     <ul className="adventureUnlocks">
-      {rows.map(({ id, at, player, tab, title }) => {
+      {rows.map((unlock) => {
+        const { id, at, player, tab, title, more } = unlock;
         const picture = TAB_ART[tab];
         return (
           <li key={id}>
@@ -51,7 +52,10 @@ function UnlockList({ rows }: { readonly rows: readonly Unlock[] }) {
             )}
             <div className="adventureUnlockName">
               <b>{title}</b>
-              <span className="stormMuted">{TAB_LABEL[tab]}</span>
+              <span className="stormMuted">
+                {TAB_LABEL[tab]}
+                {more === 0 ? "" : ` · and ${formatInt(more)} more`}
+              </span>
             </div>
             <div className="adventureUnlockWho">
               <PlayerLink {...player} />

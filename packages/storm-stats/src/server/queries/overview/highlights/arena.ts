@@ -56,6 +56,7 @@ export const recordHighlight: HighlightSource = (db) => {
       action: "Mob arenas",
       player,
       backdrop: arenaBackdrop(run.arena),
+      item: null,
     },
   };
 };
@@ -84,6 +85,7 @@ export const winHighlight: HighlightSource = (db, now) => {
       action: "Mob arenas",
       player,
       backdrop: arenaBackdrop(run.arena),
+      item: null,
     },
   };
 };

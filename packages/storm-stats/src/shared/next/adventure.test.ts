@@ -12,6 +12,7 @@ const unlock = {
   player,
   tab: "a_survival",
   title: "Sample unlock",
+  more: 0,
 };
 
 test("a player id and a time must be real ones", () => {

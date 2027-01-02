@@ -198,6 +198,10 @@ function seedHistory() {
   forge(bex, 2, 3);
   forge(ada, 3, 4, "failed");
   unlock(ada, "thestorm:a_survival/home", 2);
+  unlock(ada, "thestorm:a_survival/creative_plot", 2);
+  // Joining grants the advancement that opens each tab.
+  unlock(bex, "thestorm:d_spells", 6);
+  unlock(bex, "thestorm:e_arena", 6);
   unlock(ada, "thestorm:a_survival/worlds/frontier", 3);
   unlock(ada, "thestorm:a_survival/journal/notes_sewers", 3);
   unlock(ada, "thestorm:a_survival/journal/notes_10", 3);
@@ -315,6 +319,8 @@ describe("the Adventure page's reads", () => {
       "thestorm:a_survival/journal/notes_10",
       "thestorm:a_survival/home",
     ]);
+    // Ada's two from one day are one line.
+    expect(unlocks.latest.map(({ more }) => more)).toEqual([0, 0, 1]);
     // Totals count everyone but excluded accounts; the leader is a listed one.
     expect(unlocks.total).toBe(99);
     expect(unlocks.players).toBe(3);

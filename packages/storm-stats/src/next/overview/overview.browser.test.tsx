@@ -192,3 +192,11 @@ test("a town's slide shows the town once it has a picture", async () => {
   });
   await expect.poll(slidePictures).toContain(picture.url);
 });
+
+test("a forge's slide shows the item where a head would be", async () => {
+  await openSite("/", { answers: ANSWERS });
+  await expect.element(region("Highlights")).toBeVisible();
+  expect(
+    document.querySelectorAll(".stormSlide .stormSlot .itemsIcon"),
+  ).toHaveLength(1);
+});

@@ -79,6 +79,8 @@ export const UnlockSchema = z.object({
   player,
   tab: AdvancementTabSchema,
   title: z.string(),
+  /** How many more of theirs from that day this line stands for. */
+  more: z.number().int().nonnegative(),
 });
 export type Unlock = z.infer<typeof UnlockSchema>;
 

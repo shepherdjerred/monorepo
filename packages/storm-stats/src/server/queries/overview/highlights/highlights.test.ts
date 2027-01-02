@@ -99,6 +99,8 @@ test("a forge is told only with someone who may be named", () => {
   addForge(db, alice, 3, "2026-12-27T20:00:00.000Z");
   expect(forgeHighlight(db, NOW)?.highlight).toMatchObject({
     title: "Alice forged a tier III netherite sword",
+    item: "netherite_sword",
+    backdrop: { kind: "world", world: "world_nether" },
     text: "On Dec 27. Tier III or better has been forged 2 times.",
   });
 });
@@ -168,6 +170,7 @@ test("survival rounds never take the Colosseum record", () => {
     title: "Alice holds the Colosseum record",
     text: "A solo run reached wave 30 on Dec 23.",
     href: "/games#colosseum",
+    backdrop: { kind: "world", world: "world", fromAbove: false },
   });
   expect(winHighlight(db, NOW)?.highlight).toMatchObject({
     text: "Alone, 90 rounds, on Dec 28.",
@@ -250,6 +253,7 @@ test("a match is close when its teams end a kill apart", () => {
     title: "A close match on Dock yard",
     text: "Red won on Dec 30; kills finished 5 to 4.",
     href: "/games?match=m#search-and-destroy",
+    backdrop: { kind: "season" },
   });
 });
 
@@ -267,6 +271,7 @@ const candidate = (
     href,
     action: "",
     player: null,
+    item: null,
     backdrop: { kind: "season" },
   },
 });

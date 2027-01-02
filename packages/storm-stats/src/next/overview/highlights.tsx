@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { Carousel } from "@shepherdjerred/storm-theme/react";
 import { resolveTheme } from "@shepherdjerred/storm-theme";
 import { eventScenery } from "@shepherdjerred/storm-stats/next/events/event-art.ts";
+import { ItemIcon } from "@shepherdjerred/storm-stats/next/items/item-icon.tsx";
 import { useMapPictures } from "@shepherdjerred/storm-stats/next/maps/use-map-pictures.ts";
 import { BANNERS } from "@shepherdjerred/storm-stats/next/worlds/banners.ts";
 import type {
   Backdrop,
+  Highlight,
   HighlightsResponse,
 } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
 import type { OverviewWeekResponse } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
@@ -55,6 +57,22 @@ function backdropImage(
   return { image: eventScenery(season, "desktop") };
 }
 
+/** Whose slide it is, and beside them the item if it is about one. */
+function slotPicture({ item, player }: Highlight): ReactNode {
+  const head = player === null ? undefined : <Head player={player} />;
+  if (item === null) return head;
+  return (
+    <>
+      {head === undefined ? null : (
+        <span className="overviewSlidePerson">{head}</span>
+      )}
+      <span className="overviewSlideItem">
+        <ItemIcon id={item} size={32} />
+      </span>
+    </>
+  );
+}
+
 export function Highlights({
   data,
   week,
@@ -78,10 +96,7 @@ export function Highlights({
           title: highlight.title,
           text: highlight.text,
           action: { label: highlight.action, href: highlight.href },
-          icon:
-            highlight.player === null ? undefined : (
-              <Head player={highlight.player} />
-            ),
+          icon: slotPicture(highlight),
         }))}
       />
     </div>
