@@ -41,7 +41,10 @@ final class PlanReaderTest {
     "seed 1731, sead 1731",
     "lands 166, lands 165",
     "stamps 2, stamps 1",
-    "storm-spire/base-1, storm-spire/base-9"
+    "storm-spire/base-1, storm-spire/base-9",
+    "skyport/main-1 14 143 118 0, skyport/main-1 14 143 118 4",
+    "14 143 118 0 143, 14 143 118 -1 143",
+    "-\\*252 1\\*2, -*252 -5*2"
   })
   void anyMismatchIsRefused(String good, String bad) {
     var broken = PLAN.replaceFirst(good, bad);
