@@ -117,7 +117,11 @@ function EventsContent({ data }: { readonly data: EventsResponse }) {
             <section
               key={event.slug}
               className="stormPanel eventNow"
-              aria-label={`${event.title}, on now`}
+              aria-label={
+                today > event.occurrence.lastDate
+                  ? `${event.title}, ended, shop still open`
+                  : `${event.title}, on now`
+              }
             >
               <EventHero
                 event={event}

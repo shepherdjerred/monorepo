@@ -138,6 +138,44 @@ describe("the events page", () => {
     await expectAccessible();
   });
 
+  test("doesn't call an ended event with an open shop running", async () => {
+    await openSite("/events", {
+      answers: {
+        "/api/v1/events": {
+          body: {
+            today: "2027-01-02",
+            events: [
+              freeze,
+              {
+                ...vigil,
+                occurrence: {
+                  year: 2027,
+                  firstDate: "2027-12-24",
+                  lastDate: "2028-01-01",
+                  shopUntil: "2028-01-03",
+                },
+              },
+            ],
+            live: [live],
+          },
+        },
+      },
+    });
+    await expect
+      .element(
+        page.getByRole("region", {
+          name: "Winter Vigil, ended, shop still open",
+        }),
+      )
+      .toBeVisible();
+    await expect
+      .element(page.getByText("Ended. Shop open until Jan 3"))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("region", { name: "Winter Vigil, on now" }))
+      .not.toBeInTheDocument();
+  });
+
   test("says when the next event is one day away", async () => {
     await openSite("/events?month=2027-02", {
       answers: {
