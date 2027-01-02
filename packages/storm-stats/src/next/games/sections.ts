@@ -7,6 +7,7 @@ export const gamesSections = [
   { id: "maps", label: "Maps" },
   { id: "matches", label: "Matches" },
   { id: "bots", label: "Bots" },
+  { id: "duels", label: "Duels" },
   { id: "colosseum", label: "Colosseum" },
   { id: "settlement", label: "The Settlement" },
   { id: "rustworks", label: "Rustworks" },

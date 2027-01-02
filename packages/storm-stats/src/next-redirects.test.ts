@@ -43,6 +43,7 @@ const REDIRECTS = [
   ["/minigames?tab=rwf&match=12", "/games?match=12#search-and-destroy"],
   ["/minigames?tab=bots", "/games#bots"],
   ["/minigames?tab=arena", "/games#colosseum"],
+  ["/minigames?tab=duels", "/games#duels"],
   ["/gameplay?tab=arena", "/games#colosseum"],
   ["/player/Sample?tab=overview", "/player/Sample"],
   ["/player/Sample?tab=progression", "/player/Sample#progress"],

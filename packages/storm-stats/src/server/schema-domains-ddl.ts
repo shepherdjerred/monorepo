@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { initializeSeasonalSchema } from "./queries/seasonal.ts";
+import { initializeDuelSchema } from "./queries/games/duels.ts";
 import { initializeDetailSchema } from "./details/schema.ts";
 import { setAsideCreativePlotsWithRequiredBiome } from "./schema-migrations.ts";
 import { initializeTravelSchema } from "./schema-travel.ts";
@@ -387,6 +388,7 @@ export function initializeDomainSchema(db: Database): void {
       db.run("DROP TABLE creative_plots_biome_notnull;");
     }
     initializeSeasonalSchema(db);
+    initializeDuelSchema(db);
     initializeTravelSchema(db);
     initializeDetailSchema(db);
   })();

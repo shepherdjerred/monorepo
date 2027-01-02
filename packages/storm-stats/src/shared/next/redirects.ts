@@ -15,6 +15,7 @@ const GAMES: OldPage = {
     rwf: "/games#search-and-destroy",
     bots: "/games#bots",
     arena: "/games#colosseum",
+    duels: "/games#duels",
   },
 };
 

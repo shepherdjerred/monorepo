@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
 import com.shepherdjerred.thestorm.reset.app.PendingResets;
 import com.shepherdjerred.thestorm.skills.app.SkillStatsRead;
+import com.shepherdjerred.thestorm.stats.adapter.db.DuelExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.InsightsExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
@@ -44,6 +45,7 @@ final class StatsExports implements AutoCloseable {
   private final StatsService service;
   private final Supplier<UUID> ids;
   private final InsightsExporter exporter;
+  private final java.util.Optional<DuelExporter> duels;
   private final Cancellable staffTask;
   private final Runnable unsubscribe;
   private final GameCounterExport counters;
@@ -70,6 +72,11 @@ final class StatsExports implements AutoCloseable {
                     .find(com.shepherdjerred.thestorm.chat.app.ChatService.class)
                     .isPresent(),
                 ports.shopStats().isPresent()));
+    duels =
+        context
+            .services()
+            .find(com.shepherdjerred.thestorm.arena.app.DuelResults.class)
+            .map(results -> new DuelExporter(context.database(), results));
     staffTask = scheduleStaffExport();
     unsubscribe = context.analytics().observeInteractions(this::recordFeatureAction);
     counters = new GameCounterExport(context, service, ids);
@@ -172,6 +179,14 @@ final class StatsExports implements AutoCloseable {
   void sample() {
     if (stopped) return;
     service.negotiateConnectionDiagnostics();
+    duels.ifPresent(duel -> {
+      var _ =
+          duel.copyPage()
+              .exceptionally(failure -> {
+                context.logger().error("Could not queue public duels", failure);
+                return null;
+              });
+    });
     var id = ids.get();
     var now = context.time().instant();
     var ready =

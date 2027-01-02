@@ -14,6 +14,11 @@ public final class InsightsWire {
 
   public sealed interface Event extends StatsWire.ExtensionEvent {}
 
+  /** Arena exposes only public matches on its journal. Stats validates the nested report. */
+  public record DuelMatchCompletedEvent(
+      String type, String eventId, String occurredAt, tools.jackson.databind.JsonNode match)
+      implements Event {}
+
   public record Interaction(String playerUuid, String feature, String action) {}
 
   public record FeatureActionEvent(

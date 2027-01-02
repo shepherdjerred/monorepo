@@ -60,6 +60,7 @@ export function registerIngestCapabilities(
         details: true,
         gateOwners: true,
         arenaRunDetails: true,
+        duelMatches: true,
         townVisits: true,
         sharedPlay: true,
         townClaimLimits: true,

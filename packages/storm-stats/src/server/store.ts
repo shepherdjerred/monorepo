@@ -68,6 +68,7 @@ import { queryMinigamesOverview } from "./queries/minigames.ts";
 import { queryServerOverview } from "./queries/overview.ts";
 import { queryProgressionOverview } from "./queries/progression.ts";
 import { queryRwfMatchDetail } from "./queries/rwf-match.ts";
+import { duelReads } from "./queries/games/duels.ts";
 import { querySeasonalOverview } from "./queries/seasonal.ts";
 import {
   queryServerHealth,
@@ -121,12 +122,14 @@ function resolveNowIso(now?: Date | string): string {
 export class StormStatsStore {
   readonly #db: Database;
   readonly mapPictures: MapPictureRecords;
+  readonly duels: ReturnType<typeof duelReads>;
   #closed = false;
 
   private constructor(db: Database) {
     this.#db = db;
     initializeSchema(this.#db);
     this.mapPictures = new MapPictureRecords(this.#db);
+    this.duels = duelReads(this.#db);
   }
 
   static open(databasePath = ":memory:"): StormStatsStore {

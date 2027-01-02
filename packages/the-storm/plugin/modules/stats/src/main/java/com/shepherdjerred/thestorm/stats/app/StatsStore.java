@@ -54,12 +54,14 @@ public interface StatsStore {
 
   CompletableFuture<Integer> countPlayers();
 
+  record Formats(boolean survival, boolean duels) {}
+
   default CompletableFuture<List<PendingEvent>> pendingEvents(int limit) {
-    return pendingEvents(limit, true);
+    return pendingEvents(limit, new Formats(true, true));
   }
 
-  /** The oldest queued events, without the survival runs unless {@code arenaDetails}. */
-  CompletableFuture<List<PendingEvent>> pendingEvents(int limit, boolean arenaDetails);
+  /** The oldest queued events the receiver understands. */
+  CompletableFuture<List<PendingEvent>> pendingEvents(int limit, Formats formats);
 
   CompletableFuture<Void> acknowledgeEvents(List<UUID> eventIds);
 

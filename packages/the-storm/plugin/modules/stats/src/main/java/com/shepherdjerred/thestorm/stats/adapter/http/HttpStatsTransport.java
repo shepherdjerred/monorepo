@@ -69,6 +69,11 @@ public final class HttpStatsTransport implements StatsTransport {
   }
 
   @Override
+  public CompletableFuture<Boolean> supportsDuelMatches() {
+    return supports("duelMatches");
+  }
+
+  @Override
   public CompletableFuture<Boolean> supportsArenaRunDetails() {
     return supports("arenaRunDetails");
   }

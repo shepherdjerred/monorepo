@@ -42,6 +42,7 @@ import {
   InsightsSnapshotEventSchema,
 } from "./ingest-gameplay.ts";
 import { ArenaRunCompletedEventSchema } from "./ingest/arena-runs.ts";
+import { DuelEventSchema } from "./ingest/duels.ts";
 import { DETAIL_EVENT_SCHEMAS } from "./ingest-details.ts";
 import { GameCountersEventSchema } from "./ingest-game-counters.ts";
 import {
@@ -276,6 +277,7 @@ export const IngestEventSchema = z.discriminatedUnion("type", [
   ConnectionBounceEventSchema,
   RwfMatchCompletedEventSchema,
   ArenaRunCompletedEventSchema,
+  DuelEventSchema,
   ShardUpgradeEventSchema,
   AdvancementUnlockedEventSchema,
   StaffEvidenceEventSchema,

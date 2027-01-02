@@ -86,7 +86,7 @@ const TAB_ROUTES = {
     "market",
     new Set(["market", "balances", "ledger", "towns", "creative"]),
   ],
-  minigames: ["/minigames", "rwf", new Set(["rwf", "bots", "arena"])],
+  minigames: ["/minigames", "rwf", new Set(["rwf", "bots", "arena", "duels"])],
 } as const;
 function parseTabParam(
   search: string,

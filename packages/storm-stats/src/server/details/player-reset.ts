@@ -27,6 +27,11 @@ export function applyPlayerReset(
     `INSERT INTO player_resets (player_uuid, reset_at) VALUES (?, ?)
      ON CONFLICT(player_uuid) DO UPDATE SET reset_at = MAX(reset_at, excluded.reset_at)`,
   ).run(playerUuid, resetAt);
+  // Delete the entire shared result so timelines, names and derived scores agree.
+  db.query(`DELETE FROM duel_matches WHERE ended_at <= ? AND EXISTS (
+      SELECT 1 FROM json_each(summary, '$.players') p
+      WHERE json_extract(p.value, '$.uuid') = ?
+    )`).run(resetAt, playerUuid);
   for (const { table, player, at } of PLAYER_TABLES) {
     const seen = at === null ? "1" : `${at} <= $resetAt`;
     db.query(
