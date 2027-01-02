@@ -6,8 +6,8 @@ import {
 
 // Read-only ScoutQL rendering — Explore transcripts, tool traces, anywhere a
 // query is shown rather than edited. It highlights from the same
-// `scoutQlTokenSpans` pass the Monaco editor and the docs site use, so the
-// three surfaces cannot disagree about what a word is.
+// `scoutQlTokenSpans` pass the docs site uses, so the two surfaces cannot
+// disagree about what a word is.
 //
 // The tokenizer tiles the whole input, so the rendered text is the input byte
 // for byte — including a malformed query, which paints its unmatched text as
@@ -48,10 +48,9 @@ export function ScoutQlCode(props: { queryText: string; className?: string }) {
  * new member of `ScoutQlTokenKind` fails typecheck here until this surface
  * decides how to paint it.
  *
- * The class strings are literals rather than being derived from the shared
- * role table in `scoutql-monaco-themes.ts`: Tailwind extracts candidates by
- * scanning source text, so a computed `text-[var(--scout-color-${role})]`
- * would produce no CSS at all. The roles still match the editor theme.
+ * The class strings are literals: Tailwind extracts candidates by scanning
+ * source text, so a computed `text-[var(--scout-color-${role})]` would produce
+ * no CSS at all.
  */
 function scoutQlTokenClassName(kind: ScoutQlTokenKind): string {
   return match(kind)

@@ -1,7 +1,8 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { matchRoutes } from "react-router";
 import { DiscordGuildIdSchema, RiotMatchIdSchema } from "@scout-for-lol/data";
 import { routes } from "#src/router.tsx";
+import { REPORT_HELP_DOCS_PATH } from "#src/routes/reports/report-help.ts";
 import { comparePath, matchPath } from "#src/lib/compare/compare-paths.ts";
 import { matchupPath } from "#src/lib/matchup/matchup-path.ts";
 import { serverPath } from "#src/lib/server/server-path.ts";
@@ -97,6 +98,17 @@ describe("router route matching", () => {
   ])("%s resolves to its page", (_name, url, pattern) => {
     const path = matchRoutes(routes, url)?.at(-1)?.route.path;
     expect(path).toContain(pattern);
+  });
+
+  test("the old report help address leaves for the docs", async () => {
+    const replace = vi.fn();
+    vi.stubGlobal("location", { replace });
+    const leaf = matchRoutes(routes, "/g/1/reports/help")?.at(-1)?.route;
+    expect(leaf?.path).toBe("reports/help");
+    if (typeof leaf?.loader !== "function") throw new TypeError("no loader");
+    await Reflect.apply(leaf.loader, undefined, [{}]);
+    expect(replace).toHaveBeenCalledWith(REPORT_HELP_DOCS_PATH);
+    vi.unstubAllGlobals();
   });
 
   test("an unknown URL falls through to the catch-all splat", () => {

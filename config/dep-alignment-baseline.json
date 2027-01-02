@@ -210,9 +210,6 @@
       "packages/scout-for-lol/packages/design-system/package.json#dependencies": "^1.14.0",
       "packages/storm-stats/package.json#dependencies": "^1.14.0"
     },
-    "monaco-editor": {
-      "packages/scout-for-lol/packages/app/package.json#dependencies": "^0.58.0"
-    },
     "prisma": {
       "packages/discord-plays-mario-kart/packages/backend/package.json#dependencies": "^7.10.1",
       "packages/incidents/package.json#dependencies": "^7.10.1",

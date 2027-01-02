@@ -4,6 +4,7 @@ import {
   repeatsTitle,
   runNote,
   runTrouble,
+  whenLabel,
 } from "#src/lib/reports/report-words.ts";
 
 // A Friday.
@@ -65,4 +66,13 @@ test("a description that only repeats the title is spotted", () => {
     true,
   );
   expect(repeatsTitle("Weekly games", "Weekly Server Recap")).toBe(false);
+});
+
+describe("whenLabel", () => {
+  test("names the report's zone only when the viewer is elsewhere", () => {
+    expect(whenLabel("Europe/London", "Europe/London")).toBe("When");
+    expect(whenLabel("America/Los_Angeles", "Europe/London")).toBe(
+      "When (Pacific time)",
+    );
+  });
 });

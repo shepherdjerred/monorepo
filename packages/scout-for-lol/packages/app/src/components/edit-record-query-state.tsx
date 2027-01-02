@@ -23,13 +23,6 @@ export function recordSubmitLabel(pending: boolean, isEdit: boolean): string {
   return isEdit ? "Save changes" : "Create";
 }
 
-export function recordFormTitle(
-  recordName: "competition" | "report",
-  isEdit: boolean,
-): string {
-  return isEdit ? `Edit ${recordName}` : `New ${recordName}`;
-}
-
 export function EditRecordQueryState(props: {
   recordName: "competition" | "report";
   listHref: string;

@@ -229,13 +229,6 @@ export function appRoutes(): AuditRoute[] {
       golden: true,
     },
     {
-      name: "reports-help",
-      surface: "app",
-      path: `${prefix}/reports/help`,
-      authenticated: true,
-      golden: false,
-    },
-    {
       name: "report-new",
       surface: "app",
       path: `${prefix}/reports/new`,

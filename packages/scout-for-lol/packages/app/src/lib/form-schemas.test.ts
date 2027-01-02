@@ -3,12 +3,10 @@ import {
   CompetitionFormValueSchema,
   FeedbackFormSchema,
   GuildAccessFormSchema,
-  ReportFormValueSchema,
   RiotIdTextSchema,
   SubscriptionFormSchema,
 } from "#src/lib/form-schemas.ts";
 import { validateForm } from "#src/lib/competitions/competition-form-state.ts";
-import { buildReportPayload } from "#src/components/report/report-form-fields.tsx";
 
 const CHANNEL_ID = "123456789012345678";
 const DISCORD_USER_ID = ["123456789", "012345678"].join("");
@@ -146,21 +144,5 @@ describe("Scout editable value schemas", () => {
       minGames: 7,
     });
     expect(result.dates.type).toBe("FIXED_DATES");
-  });
-
-  test("maps blank report descriptions to the backend nullable contract", () => {
-    const value = ReportFormValueSchema.parse({
-      title: "Weekly report",
-      description: "",
-      channelId: CHANNEL_ID,
-      queryText:
-        "select games from match_participants group by player render leaderboard",
-      cronExpression: "0 9 * * 1",
-      scheduleTimezone: "America/Los_Angeles",
-    });
-    expect(buildReportPayload(value)).toMatchObject({
-      ok: true,
-      payload: { description: null },
-    });
   });
 });

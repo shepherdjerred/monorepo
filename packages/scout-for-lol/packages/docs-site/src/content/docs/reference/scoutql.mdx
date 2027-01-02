@@ -140,7 +140,7 @@ so there is nothing to bound.
 ### Omitting the bound
 
 A query with no time condition is legal and covers **every match Scout has
-ingested**. The editor flags it as a warning (`time-window-unbounded`) without
+ingested**. Scout flags it as a warning (`time-window-unbounded`) without
 refusing it.
 
 Both halves of that are deliberate. Refusing would make "how many games have we
@@ -269,8 +269,8 @@ Each part of the language has its own page:
 
 ## Presets
 
-These are the ready-made queries in the report editor. Each one compiles
-through the same analyzer as anything you type.
+These are Scout's ready-made queries. Each one compiles through the same
+analyzer as any other query.
 
 {SCOUTQL_PRESETS.map((preset) => (
 

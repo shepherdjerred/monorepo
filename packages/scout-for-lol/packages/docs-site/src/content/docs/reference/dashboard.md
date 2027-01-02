@@ -123,14 +123,12 @@ Creating and editing are gated on `competitions:create` and
 
 ## Reports
 
-- Start from a categorized preset library, or write ScoutQL with editor
-  completion and inline diagnostics.
-- **Live preview** re-runs the query against real data as you type, rendering
-  the chart image and the underlying rows, plus rows returned and scanned.
+- **New report** offers ready-made reports, a time to post, and a channel.
+  **Edit** changes a report's name, time, and channel.
+- Anything else, including the query, description, and timezone, is set up or
+  changed by asking [Explore](/app/explore), where your server has this enabled.
 - **Enabled only** filters the list; a **Source** column separates
   system-managed reports from user-written ones.
-- Set title, description, destination channel, schedule, and timezone, with a
-  **Next 3 runs** preview of the schedule.
 - Run on demand, and read per-run status, duration, and row counts.
 - Enable and disable without deleting.
 

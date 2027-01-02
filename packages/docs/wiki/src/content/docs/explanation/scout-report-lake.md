@@ -10,7 +10,7 @@ match JSON and must never lose a write, while the report lake is a local
 Parquet directory that can be deleted and rebuilt from S3 at any time.
 
 The lake is what the fact-style analytics surfaces query — ScoutQL's match,
-prematch, and player-group sources, the Explore chat, the web data explorer —
+prematch, and player-group sources, and the Explore chat —
 through an embedded in-process DuckDB. Nothing on those paths reads S3, and
 nothing treats the lake as durable.
 

@@ -139,10 +139,10 @@ describe("onboardingReducer", () => {
     const report = onboardingReducer(fromChoose, {
       type: "choose",
       extra: "report",
-      exampleId: "surrender",
+      exampleId: "best-duos",
     });
     expect(report.step).toBe("build-report");
-    expect(report.selectedExampleId).toBe("surrender");
+    expect(report.selectedExampleId).toBe("best-duos");
     const competition = onboardingReducer(fromChoose, {
       type: "choose",
       extra: "competition",

@@ -14,20 +14,13 @@ import {
   PlayerAliasSchema,
   PermissionSchema,
   RegionSchema,
-  ReportDescriptionSchema,
-  ReportAiEditRequestSchema,
-  ReportQueryTextSchema,
-  ReportTitleSchema,
   RankAggregationSchema,
   RiotIdSchema,
   SeasonIdSchema,
   SubscriptionFilterSpecSchema,
 } from "@scout-for-lol/data";
 import { z } from "zod";
-import {
-  CompetitionCronSchema,
-  ReportScheduleTimezoneSchema,
-} from "@scout-for-lol/data/model/competitions/competition-cron.ts";
+import { ReportScheduleTimezoneSchema } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
 
 export const RiotIdTextSchema = z
   .string()
@@ -118,18 +111,6 @@ export function emptySubscriptionFormValue(
   };
 }
 
-export const ReportFormValueSchema = z.object({
-  title: ReportTitleSchema,
-  description: ReportDescriptionSchema,
-  channelId: DiscordChannelIdSchema,
-  queryText: ReportQueryTextSchema,
-  cronExpression: CompetitionCronSchema,
-  scheduleTimezone: ReportScheduleTimezoneSchema,
-});
-
-export const ReportAiInstructionsFormSchema = z.object({
-  instructions: ReportAiEditRequestSchema.shape.instructions,
-});
 const IntegerInputSchema = z
   .string()
   .trim()

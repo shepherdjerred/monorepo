@@ -93,6 +93,20 @@ textarea.scout-ask__input {
   resize: none;
 }
 
+/* `AskBar`'s own field grows to its text or placeholder. */
+textarea.scout-ask__oneline {
+  field-sizing: content;
+}
+
+/* Without `field-sizing`, a narrow screen gets room for two lines. */
+@supports not (field-sizing: content) {
+  @media (max-width: 30rem) {
+    textarea.scout-ask__oneline {
+      block-size: 2.6em;
+    }
+  }
+}
+
 .scout-ask__input::placeholder {
   color: var(--scout-color-text-muted);
 }

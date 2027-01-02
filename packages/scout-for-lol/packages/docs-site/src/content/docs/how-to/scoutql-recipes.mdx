@@ -9,17 +9,12 @@ import { Code } from "@astrojs/starlight/components";
 import { SCOUTQL_IDIOMS } from "@scout-for-lol/data/model/scoutql/editor/scoutql-idioms.ts";
 
 Use these when you know what you want to ask and need the shape that asks it.
-Each recipe is a complete query: paste it into the report editor, change the
-column and the window, and run it.
+Each recipe is a complete query: paste it into [Explore](/app/explore), say
+what column or window to change, and ask Scout to run it or save it as a report.
 
-They are also the recipes Scout's own AI assistants are given, and the snippets
-the editor offers while you type — one list, so the answer you get from the
-editor and the answer you get from the assistant cannot disagree.
-
-Before you start, open the report editor (**Reports → New report** in your
-server's dashboard) so the live preview can run each one against your own
-match history. Everything below assumes `match_participants`, which is one row
-per tracked player per finished match.
+They are also the recipes Scout's own AI assistants are given. Everything below
+assumes `match_participants`, which is one row per tracked player per finished
+match.
 
 {SCOUTQL_IDIOMS.map((idiom) => (
 

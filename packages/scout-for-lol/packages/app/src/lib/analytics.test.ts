@@ -521,11 +521,11 @@ describe("route analytics context", () => {
 describe("track", () => {
   test("emits analytics events with bounded properties and site identity", () => {
     const calls = installClient();
-    track("ai_edit_applied");
+    track("report_created");
     track("report_preset_used", { category: "Champions" });
     expect(calls).toEqual([
       {
-        event: "ai_edit_applied",
+        event: "report_created",
         properties: {
           site_key: "scout-beta",
           site_hostname: "beta.scout-for-lol.com",

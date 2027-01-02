@@ -31,7 +31,7 @@ Sentry.init({
   // Local dev shares this DSN with production; never report from `vite dev`.
   enabled: import.meta.env.PROD,
   beforeSend: filterScoutAppBugsinkEvent,
-  // Monaco/VS Code CancellationError on unmount/nav — not app bugs.
+  // Cancelled requests on unmount or navigation are not app bugs.
   ignoreErrors: [
     /^Canceled$/,
     /^Cancelled$/,
