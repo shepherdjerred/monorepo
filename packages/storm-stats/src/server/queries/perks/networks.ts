@@ -21,10 +21,11 @@ export function loadNetworks(
     .query<{ name: string; town: string | null; gates: number }, []>(
       `SELECT name, town_name AS town, gate_count AS gates
        FROM stargate_networks
-       WHERE ${OPEN_NETWORK} AND gate_count > 0
-       ORDER BY gate_count DESC, name`,
+       WHERE ${OPEN_NETWORK} AND gate_count > 0`,
     )
-    .all();
+    .all()
+    // A tie goes to the name, as on Leaderboards.
+    .toSorted((a, b) => b.gates - a.gates || a.name.localeCompare(b.name));
   return { networks: all.slice(0, SHOWN), networkCount: all.length };
 }
 

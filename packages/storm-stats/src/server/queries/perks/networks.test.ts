@@ -21,6 +21,7 @@ beforeAll(() => {
     for (const [name, kind, owner, town, gates] of [
       ["harbor", "public", null, null, 3],
       ["ridge", "town", null, "Exampleton", 9],
+      ["Mill", "public", null, null, 3],
       ["den", "private", "Tester1", null, 20],
       ["vault", "something-new", null, null, 30],
       ...Array.from(
@@ -62,9 +63,14 @@ test("one newest gate per network, never an older one in its place", () => {
 
 test("the ten largest open networks; private and unknown kinds never", () => {
   const { networks, networkCount } = store.read(loadNetworks);
-  expect(networkCount).toBe(12);
+  expect(networkCount).toBe(13);
   expect(networks).toHaveLength(10);
   expect(networks[0]).toEqual({ name: "ridge", town: "Exampleton", gates: 9 });
+  // A tie goes to the name, whatever its case.
+  expect(networks.slice(1, 3).map(({ name }) => name)).toEqual([
+    "harbor",
+    "Mill",
+  ]);
   expect(networks.map(({ name }) => name)).not.toContain("den");
   expect(networks.map(({ name }) => name)).not.toContain("vault");
 });
