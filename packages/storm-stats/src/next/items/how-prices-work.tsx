@@ -27,7 +27,7 @@ const SOURCES: readonly {
     basis: "similar",
     icon: "birch_log",
     title: "Similar item",
-    text: "Birch logs are priced like oak logs.",
+    text: "With no sales or shop price of its own, an item takes a close match’s: a birch log takes an oak log’s.",
   },
 ];
 

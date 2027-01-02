@@ -69,6 +69,21 @@ const COLUMNS: readonly DataColumn<Bounce>[] = [
   },
 ];
 
+/** A phone has no room for the last two columns, so they go under the name. */
+function narrowPlayerCell(row: Bounce) {
+  return (
+    <>
+      {playerCell(row)}
+      {row.reason === "" ? null : (
+        <span className="staffDetail">{row.reason}</span>
+      )}
+      {row.joinAddress == null ? null : (
+        <span className="staffDetail staffCode">{row.joinAddress}</span>
+      )}
+    </>
+  );
+}
+
 /** A date short enough for a phone's column. */
 const SHORT = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles",
@@ -131,9 +146,12 @@ function Bounces({ data }: { readonly data: StaffBouncesResponse }) {
               narrow
                 ? COLUMNS.filter(({ key }) =>
                     ["when", "player", "category"].includes(key),
-                  ).map((column) =>
-                    column.key === "when" ? SHORT_WHEN : column,
-                  )
+                  ).map((column) => {
+                    if (column.key === "when") return SHORT_WHEN;
+                    return column.key === "player"
+                      ? { ...column, cell: narrowPlayerCell }
+                      : column;
+                  })
                 : COLUMNS
             }
           />

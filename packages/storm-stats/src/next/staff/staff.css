@@ -57,3 +57,15 @@
 .serverFilters .staffField {
   flex: 0 1 320px;
 }
+
+.staffDetail {
+  display: block;
+  color: var(--storm-text-color-muted);
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+/* A join address breaks rather than widening the table. */
+.staffDetail.staffCode {
+  white-space: normal;
+}

@@ -32,7 +32,12 @@ function markCurrent(header: HTMLElement, pathname: string): void {
   for (const link of header.querySelectorAll<HTMLElement>(
     "a[data-storm-section]",
   ))
-    setCurrent(link, link.dataset["stormSection"] === section);
+    // Staff links are pages of their own, in no section.
+    setCurrent(
+      link,
+      link.dataset["stormSection"] === section ||
+        link.getAttribute("href") === pathname,
+    );
   // The Stats tab itself; every page but the Events tab's is under it.
   for (const tab of header.querySelectorAll(
     '.stormSiteNav a[href="/"], .stormSiteDrawerRow a[href="/"]',

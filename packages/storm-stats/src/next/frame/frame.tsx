@@ -153,7 +153,12 @@ export function Frame() {
       )}
       {createPortal(
         staff.map(({ id, title, href }) => (
-          <a key={id} href={href} data-storm-section={id}>
+          <a
+            key={id}
+            href={href}
+            data-storm-section={id}
+            aria-current={href === pathname ? "page" : undefined}
+          >
             {title}
           </a>
         )),

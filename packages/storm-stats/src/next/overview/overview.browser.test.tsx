@@ -13,6 +13,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
 import { HIGHLIGHTS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
 import * as sample from "./fixtures.ts";
+import { eventScenery } from "@shepherdjerred/storm-stats/next/events/event-art.ts";
 import { MAP_PICTURES_API_PATH } from "@shepherdjerred/storm-stats/shared/map-pictures.ts";
 import { pictureOf } from "@shepherdjerred/storm-stats/next/maps/fixtures.ts";
 
@@ -180,6 +181,16 @@ test("every slide has a picture, with or without one from above", async () => {
   await expect.element(region("Highlights")).toBeVisible();
   const count = sample.highlights.highlights.length;
   await expect.poll(() => slidePictures().filter(Boolean).length).toBe(count);
+});
+
+test("a slide with no world follows the chosen theme", async () => {
+  await openSite("/", { answers: ANSWERS });
+  await expect.element(region("Highlights")).toBeVisible();
+  // What storm-theme does when someone picks a theme.
+  document.documentElement.dataset["stormTheme"] = "winter";
+  await expect.poll(slidePictures).toContain(eventScenery("winter", "desktop"));
+  document.documentElement.dataset["stormTheme"] = "spring";
+  await expect.poll(slidePictures).toContain(eventScenery("spring", "desktop"));
 });
 
 test("a town's slide shows the town once it has a picture", async () => {

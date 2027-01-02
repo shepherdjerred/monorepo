@@ -23,6 +23,8 @@ export type ShownPlace<Key> = {
  * The places that enough people were in to show, most time first. Server also
  * shows all hours played, so what is left out is at least two places with
  * enough people between them: one place's figure can't be had by subtracting.
+ * The total itself stays even if it is all one place's: it isn't tied to a
+ * place, and no public filter picks one.
  *
  * Pass every place's rows, for counted players only, even a place the caller
  * doesn't list: leaving rows out changes what is hidden.

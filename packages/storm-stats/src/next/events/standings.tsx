@@ -16,9 +16,11 @@ import {
 import { ACTIVITY_LOOKS } from "./event-art.ts";
 
 function GoalProgress({
+  name,
   live,
   howTo,
 }: {
+  readonly name: string;
   readonly live: LiveActivity;
   readonly howTo: string | null;
 }) {
@@ -26,7 +28,7 @@ function GoalProgress({
   return (
     <>
       <progress
-        aria-label="Server goal"
+        aria-label={`${name} goal`}
         max={live.target}
         value={Math.min(live.total, live.target)}
       />
@@ -59,12 +61,15 @@ function Standing({
         </span>
       </h3>
       {activity.kind === "goal" && live.target > 0 ? (
-        <GoalProgress live={live} howTo={activity.howTo} />
+        <GoalProgress name={activity.name} live={live} howTo={activity.howTo} />
       ) : (
         <p>{activity.rules.join(" ")}</p>
       )}
       {leaders.length === 0 ? (
-        <p>No standings yet.</p>
+        // A goal with progress has no one to name, which isn't the same as none.
+        activity.kind === "goal" && live.total > 0 ? null : (
+          <p>No standings yet.</p>
+        )
       ) : (
         <ol aria-label={`${activity.name} standings`}>
           {leaders.map((leader, index) => (

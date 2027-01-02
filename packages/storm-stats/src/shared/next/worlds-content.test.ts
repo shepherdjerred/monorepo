@@ -6,6 +6,7 @@ import {
   CREATIVE_PLOT_HALF_WIDTH,
   MOB_LEVEL_BANDS,
   TOWERS,
+  mobLevels,
   WORLD_FACTS,
 } from "./worlds-content.ts";
 import { PLOTS_SENT, WORLD_IDS } from "./worlds.ts";
@@ -111,4 +112,14 @@ test("old builds and quest givers are counted from the server's content", async 
   }
   // Every giver stands in Hearthland.
   expect(WORLD_FACTS.world.questGivers).toBe(givers.size);
+});
+
+const strongest = (id: (typeof WORLD_IDS)[number]) =>
+  Math.max(...mobLevels(id).map((band) => band.max));
+
+test("Farreach's blurb is still true of the mob levels", () => {
+  const radii = WORLD_IDS.map((id) => WORLD_FACTS[id].radius);
+  expect(WORLD_FACTS.map2.radius).toBe(Math.max(...radii));
+  expect(strongest("map2")).toBeGreaterThan(strongest("frontier"));
+  expect(strongest("map2")).toBeGreaterThan(strongest("world"));
 });

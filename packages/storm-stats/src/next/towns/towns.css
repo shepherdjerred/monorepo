@@ -244,3 +244,9 @@
   flex-direction: column;
   gap: 2px;
 }
+
+/* A long town name wraps, so the visitor count stays in the panel. */
+.townsList li > :first-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

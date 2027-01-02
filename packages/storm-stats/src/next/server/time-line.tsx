@@ -3,7 +3,10 @@
  * whole days, so samples minutes apart are drawn here.
  */
 import { TooltipGroup, tooltipMark } from "@shepherdjerred/storm-theme/react";
-import { useMeasuredWidth } from "@shepherdjerred/storm-stats/next/ui/charts/chart-frame.tsx";
+import {
+  ChartFrame,
+  useMeasuredWidth,
+} from "@shepherdjerred/storm-stats/next/ui/charts/chart-frame.tsx";
 import { lineRuns } from "@shepherdjerred/storm-stats/next/ui/charts/line-geometry.ts";
 import {
   axisTicks,
@@ -87,11 +90,23 @@ export function TimeLine({
   const labels = Math.max(2, Math.floor(plot / 90));
   const stride = Math.max(1, Math.ceil(slots.length / labels));
   const pinnedAt = pinned === null ? Number.NaN : Date.parse(pinned);
+  // The last stretch is as long as the others: a later time is in none.
+  const stretch = (slots[1]?.start ?? Infinity) - first;
   const isPinned = (index: number) =>
     pinnedAt >= (slots[index]?.start ?? Infinity) &&
-    pinnedAt < (slots[index + 1]?.start ?? Infinity);
+    pinnedAt < (slots[index + 1]?.start ?? first + slots.length * stretch);
+  const rows = slots.flatMap(({ value, at }) =>
+    value === null || at === null
+      ? []
+      : [{ key: at, header: sampleTime(at), cells: [format(value)] }],
+  );
   return (
-    <figure className="statsChart">
+    <ChartFrame
+      label={label}
+      rowTitle="Reading"
+      columnTitles={[label]}
+      rows={rows}
+    >
       <figcaption>{label}</figcaption>
       <div ref={measure} className="statsChartPlot">
         {width === 0 ? null : (
@@ -173,6 +188,8 @@ export function TimeLine({
                     onKeyDown={(event) => {
                       if (event.key !== "Enter" && event.key !== " ") return;
                       event.preventDefault();
+                      // A held key must not pin and release over and over.
+                      if (event.repeat) return;
                       onPin(at === pinned ? null : at);
                     }}
                   />
@@ -182,6 +199,6 @@ export function TimeLine({
           </TooltipGroup>
         )}
       </div>
-    </figure>
+    </ChartFrame>
   );
 }

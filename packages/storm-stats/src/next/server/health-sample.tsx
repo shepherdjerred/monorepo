@@ -13,7 +13,6 @@ import {
   formatInt,
   formatPing,
 } from "@shepherdjerred/storm-stats/shared/format/format.ts";
-import { useServerAddress } from "./address.ts";
 import { sampleTime } from "./health-time.ts";
 import { Worlds } from "./health-worlds.tsx";
 import { decimalText } from "./numbers.ts";
@@ -25,7 +24,6 @@ export function SampleImpact({
   readonly at: string;
   readonly pinned: boolean;
 }) {
-  const { set } = useServerAddress();
   const sample = useApiQuery(
     `/api/v1/server-health/sample?at=${encodeURIComponent(at)}`,
     ServerHealthSampleSchema,
@@ -82,17 +80,6 @@ export function SampleImpact({
               {formatInt(data.endings.shutdown)} by the server stopping,{" "}
               {formatInt(data.endings.other)} other.
             </p>
-            {pinned ? (
-              <button
-                type="button"
-                className="statsButton"
-                onClick={() => {
-                  set({ at: undefined }, "health");
-                }}
-              >
-                Back to the latest
-              </button>
-            ) : null}
           </Panel>
           {pinned ? (
             <Worlds title="Worlds then" worlds={data.sample.worlds} />

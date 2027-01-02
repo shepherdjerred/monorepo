@@ -32,6 +32,8 @@
 
 .statsChart {
   display: grid;
+  /* Beside a taller chart, don't spread the parts down the extra height. */
+  align-content: start;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 0;

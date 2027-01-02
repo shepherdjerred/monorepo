@@ -183,6 +183,7 @@ export function ConnectionReports() {
           Report code
           <input
             aria-invalid={invalid}
+            aria-describedby={invalid ? "report-code-error" : undefined}
             value={entry}
             autoComplete="off"
             maxLength={12}
@@ -197,7 +198,7 @@ export function ConnectionReports() {
         </button>
       </form>
       {invalid ? (
-        <p role="status">
+        <p id="report-code-error" role="status">
           Enter the 12 characters from the player&rsquo;s report code.
         </p>
       ) : null}

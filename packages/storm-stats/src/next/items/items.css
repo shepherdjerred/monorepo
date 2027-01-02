@@ -147,7 +147,11 @@
 }
 
 [data-mark="pay"] {
-  --items-mark: #c9675f;
+  --items-mark: #c23b3b;
+}
+
+:root[data-storm-mode="dark"] [data-mark="pay"] {
+  --items-mark: #d9605f;
 }
 
 /* The shared charts' gold, with a step for each mode. */
@@ -160,11 +164,19 @@
 }
 
 [data-mark="quests"] {
-  --items-mark: #9260d8;
+  --items-mark: #7a45c4;
+}
+
+:root[data-storm-mode="dark"] [data-mark="quests"] {
+  --items-mark: #9d6fe0;
 }
 
 [data-mark="charge"] {
-  --items-mark: #4d82c4;
+  --items-mark: #2f62c4;
+}
+
+:root[data-storm-mode="dark"] [data-mark="charge"] {
+  --items-mark: #4a7fd9;
 }
 
 /* A phone shows the item and what it is worth. */
@@ -187,5 +199,13 @@
 
   .itemsSearch input {
     inline-size: 100%;
+  }
+}
+
+/* Forced colours would clear the fills that tell the prices apart. */
+@media (forced-colors: active) {
+  .itemsGauge span,
+  .itemsMarks li::before {
+    forced-color-adjust: none;
   }
 }

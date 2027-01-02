@@ -197,10 +197,83 @@ describe("server and trends", () => {
       .toBeVisible();
   });
 
+  test("changing section keeps the filters it accepts", async () => {
+    const explore = SERVER_ANSWERS["/api/v1/server-page/explore"];
+    await openSite("/server?platform=java&day=2026-12-20", {
+      answers: {
+        ...SERVER_ANSWERS,
+        "/api/v1/server-page/explore?platform=java&day=2026-12-20": explore,
+      },
+    });
+    const nav = page.getByRole("navigation", {
+      name: "Server and trends sections",
+    });
+    const link = (name: string) => nav.getByRole("link", { name, exact: true });
+    await expect
+      .element(link("Activity"))
+      .toHaveAttribute("aria-current", "page");
+    await expect
+      .element(link("Coming back"))
+      .toHaveAttribute("href", "/server?platform=java#coming-back");
+    await expect
+      .element(link("Community"))
+      .toHaveAttribute("href", "/server#community");
+    await expect
+      .element(link("Health"))
+      .toHaveAttribute("href", "/server?platform=java&day=2026-12-20#health");
+  });
+
   test("a public visitor sees no staff links or addresses", async () => {
     await openSite("/server#community", { answers: { ...SERVER_ANSWERS } });
     await expect.element(heading(2, "Joins")).toBeVisible();
     expect(document.querySelector('a[href^="/staff/"]')).toBeNull();
     expect(document.body.textContent).not.toContain("join.ts-mc.net");
+  });
+});
+
+/** How far down its own chart each health plot starts, whatever is scrolled. */
+const plotTops = () =>
+  [...document.querySelectorAll(".serverCharts .statsChartPlot")].map(
+    (plot) =>
+      plot.getBoundingClientRect().top -
+      (plot.closest("figure")?.getBoundingClientRect().top ?? 0),
+  );
+
+describe("the server's health", () => {
+  test("a pinned moment that can't load can still be released", async () => {
+    const router = await openSite("/server?at=not-a-time#health", {
+      answers: { ...SERVER_ANSWERS },
+    });
+    await page.getByRole("button", { name: "Back to the latest" }).click();
+    await expect
+      .poll(() => router.state.location.searchStr)
+      .not.toContain("at=");
+    await expect
+      .element(page.getByRole("button", { name: "Slowest moment" }))
+      .toHaveFocus();
+    await expect.element(heading(2, "Worlds")).toBeVisible();
+  });
+
+  test("each health chart's readings are also a table", async () => {
+    await openSite("/server#health", { answers: { ...SERVER_ANSWERS } });
+    await expect.element(heading(2, "Over time")).toBeVisible();
+    await page.getByText("View as a table").first().click();
+    await expect
+      .element(page.getByRole("table", { name: /Ticks a second/u }))
+      .toBeVisible();
+    await expectAccessible();
+  });
+
+  test("opening one chart's table leaves its neighbour's plot where it was", async () => {
+    await page.viewport(...DESKTOP);
+    await openSite("/server#health", { answers: { ...SERVER_ANSWERS } });
+    await expect.element(heading(2, "Over time")).toBeVisible();
+    await expect.poll(() => plotTops().length).toBeGreaterThan(1);
+    const [, neighbour] = plotTops();
+    await page.getByText("View as a table").first().click();
+    await expect
+      .element(page.getByRole("table", { name: /Ticks a second/u }))
+      .toBeVisible();
+    expect(plotTops()[1]).toBe(neighbour);
   });
 });

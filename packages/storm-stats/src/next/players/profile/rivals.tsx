@@ -70,7 +70,7 @@ export function Rivals({ uuid }: { readonly uuid: string }): ReactNode {
       <DataPanel
         variant="minor"
         title="Rivals"
-        note={`Search and Destroy, counted since ${formatPacificDay(data.since)}. ${SHARED}`}
+        note={`Search and Destroy, counted since ${formatPacificDay(data.since)}. Leads and trails are this player’s. ${SHARED}`}
         hasData={data.rivals.length > 0}
       >
         <People
@@ -85,7 +85,7 @@ export function Rivals({ uuid }: { readonly uuid: string }): ReactNode {
       <DataPanel
         variant="minor"
         title="Plays most with"
-        note={`Time both were playing in the same world in the last 30 days, not counting Hearthland (Spawn) or time away. ${SHARED}`}
+        note={`Time both were playing in the same world in the last 30 days, not counting Hearthland (Spawn), arenas, matches or time away. ${SHARED}`}
         hasData={data.playsMost.length > 0}
       >
         <People
