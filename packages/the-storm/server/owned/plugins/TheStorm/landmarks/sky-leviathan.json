@@ -1,0 +1,24 @@
+{
+  "kind": "sky-leviathan",
+  "start": {
+    "spot": "start",
+    "radius": 8.0
+  },
+  "steps": [
+    {
+      "step": "crossing",
+      "id": "ribs",
+      "goal": {
+        "spot": "skull",
+        "radius": 5.0
+      },
+      "stretches": 8,
+      "gusts": {
+        "every": "PT10S",
+        "warning": "PT2S",
+        "blows": "PT2.5S",
+        "push": 0.3
+      }
+    }
+  ]
+}

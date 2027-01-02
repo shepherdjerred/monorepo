@@ -5,7 +5,8 @@
     "sunken-library",
     "inverted-keep",
     "frozen-titan",
-    "clockwork-observatory"
+    "clockwork-observatory",
+    "sky-leviathan"
   ],
   "pauses": { "empty": "PT1M", "rest": "PT30M" },
   "difficulty": {
