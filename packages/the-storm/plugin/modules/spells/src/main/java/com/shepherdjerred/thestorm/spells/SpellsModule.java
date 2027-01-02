@@ -3,9 +3,11 @@ package com.shepherdjerred.thestorm.spells;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.world.ReplacedWorldData;
 import com.shepherdjerred.thestorm.spells.adapter.config.SpellsConfigFile;
 import com.shepherdjerred.thestorm.spells.adapter.db.JooqSpellStatsRead;
 import com.shepherdjerred.thestorm.spells.adapter.db.JooqSpellStore;
+import com.shepherdjerred.thestorm.spells.adapter.db.ReplacedWorldSpells;
 import com.shepherdjerred.thestorm.spells.adapter.paper.SpellsPaper;
 import com.shepherdjerred.thestorm.spells.app.FocusReceipts;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
@@ -34,6 +36,7 @@ public final class SpellsModule implements StormModule {
             .loadConfig(SpellsConfigFile.NAME, SpellsConfigFile.class)
             .require(SpellsConfigFile.NAME);
     context.database().migrate(id(), SpellsModule.class.getClassLoader());
+    ReplacedWorldData.clear(context, id(), ReplacedWorldSpells::clear);
     var protection = context.services().require(Protection.class);
     var store = new JooqSpellStore(context.database());
     context

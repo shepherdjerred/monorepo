@@ -138,6 +138,7 @@ public final class EssentialsPaper {
         .services()
         .provide(com.shepherdjerred.thestorm.essentials.app.NewcomerPlacements.class, placements);
     var beds = new BedHomes();
+    var generated = com.shepherdjerred.thestorm.core.world.GeneratedWorlds.from(context.services());
     var flow =
         new TeleportFlow(
             runtime,
@@ -279,7 +280,8 @@ public final class EssentialsPaper {
                 runtime,
                 app.stores().homes(),
                 beds,
-                new BedListener.Policy(config.homeLimit(), homes)),
+                new BedListener.Policy(config.homeLimit(), homes, generated)),
+            new StrandedPlayers(server, destinations, app.savedRespawns()),
             new ReturnListener(
                 context,
                 runtime,
@@ -301,7 +303,13 @@ public final class EssentialsPaper {
     var backfill =
         new BedBackfill(
             new BedBackfill.Sources(
-                runtime, app.stores().homes(), beds, app.savedRespawns(), app.sealed(), homes));
+                runtime,
+                app.stores().homes(),
+                beds,
+                app.savedRespawns(),
+                app.sealed(),
+                generated,
+                homes));
     backfill.start();
     var tasks =
         List.of(

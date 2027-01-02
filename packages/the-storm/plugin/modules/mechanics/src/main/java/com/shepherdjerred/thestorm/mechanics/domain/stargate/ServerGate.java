@@ -45,7 +45,12 @@ public record ServerGate(
         false);
   }
 
-  /** An explicit landing, also checked against the inventory-isolated creative entry. */
+  /**
+   * Where a destination leads.
+   *
+   * @param landing a block of the world, or the distance from its spawn for {@link Kind#SPAWN}. A
+   *     creative landing is also checked against the inventory-isolated creative entry.
+   */
   public record Destination(String label, String world, Kind kind, Pos landing) {
     public Destination {
       label = Names.require(label);
@@ -58,6 +63,8 @@ public record ServerGate(
 
   public enum Kind {
     WORLD,
+    /** At the spawn a generated world chose for itself. */
+    SPAWN,
     CREATIVE
   }
 }
