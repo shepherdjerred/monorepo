@@ -4,7 +4,6 @@ import { recommended } from "@shepherdjerred/oxlint-config";
 const localRequire = createRequire(import.meta.url);
 
 export default recommended({
-  extraIgnores: ["oxlint.config.ts"],
   react: true,
   jsPlugins: [
     {
