@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
@@ -93,14 +94,16 @@ final class StargateCommands {
 
   private int help(CommandSender sender) {
     for (var line : MechanicsCopy.stargateCommandHelp()) {
-      sender.sendMessage(Component.text(line));
+      sender.sendMessage(HouseStyle.info(MechanicsCopy.noticeLabel(), Component.text(line)));
     }
     if (sender instanceof Player player
         && book.ready()
         && access.tracks().isLoaded(player.getUniqueId())) {
       sender.sendMessage(
-          Component.text(
-              limitText.status(access.level(player), book.gateCount(player.getUniqueId()))));
+          HouseStyle.info(
+              MechanicsCopy.noticeLabel(),
+              Component.text(
+                  limitText.status(access.level(player), book.gateCount(player.getUniqueId())))));
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -236,14 +239,15 @@ final class StargateCommands {
                 context.logger().error("Could not save Stargate state", failure);
                 if (player.isOnline()) fail(player, MechanicsCopy.stargateCommandSaveFailed());
               } else if (player.isOnline()) {
-                player.sendMessage(Component.text(success));
+                player.sendMessage(
+                    HouseStyle.info(MechanicsCopy.noticeLabel(), Component.text(success)));
               }
             },
             context.scheduler().mainThread());
   }
 
   private static int fail(CommandSender sender, String message) {
-    sender.sendMessage(Component.text(message));
+    sender.sendMessage(HouseStyle.info(MechanicsCopy.noticeLabel(), Component.text(message)));
     return 0;
   }
 }

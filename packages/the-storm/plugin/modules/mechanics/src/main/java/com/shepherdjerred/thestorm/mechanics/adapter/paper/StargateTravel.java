@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
@@ -55,12 +56,17 @@ final class StargateTravel {
 
   void go(Player player, Stargate source, Stargate target) {
     if (!book.ready() || !validAccess(player, source, target)) {
-      player.sendMessage(Component.text(MechanicsCopy.stargateTravelDestinationUnavailable()));
+      player.sendMessage(
+          HouseStyle.error(
+              MechanicsCopy.noticeLabel(),
+              Component.text(MechanicsCopy.stargateTravelDestinationUnavailable())));
       return;
     }
     var mount = player.getVehicle();
     if (mount != null && (!StargateMount.supported(mount) || mount.getPassengers().size() != 1)) {
-      player.sendMessage(Component.text(MechanicsCopy.stargateTravelDismount()));
+      player.sendMessage(
+          HouseStyle.error(
+              MechanicsCopy.noticeLabel(), Component.text(MechanicsCopy.stargateTravelDismount())));
       return;
     }
     com.shepherdjerred.thestorm.core.world.TravelIntents.mark(

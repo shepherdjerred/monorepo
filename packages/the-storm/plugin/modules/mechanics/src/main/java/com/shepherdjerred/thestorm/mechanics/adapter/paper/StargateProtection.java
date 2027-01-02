@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
@@ -46,7 +47,9 @@ final class StargateProtection implements Listener {
     event.setCancelled(true);
     var player = event.getPlayer();
     if (!book.ready()) {
-      player.sendMessage(Component.text(MechanicsCopy.stargateBusy()));
+      player.sendMessage(
+          HouseStyle.error(
+              MechanicsCopy.noticeLabel(), Component.text(MechanicsCopy.stargateBusy())));
       return;
     }
     var block = event.getBlock();
@@ -58,11 +61,17 @@ final class StargateProtection implements Listener {
         && !value.sign().equals(pos)
         && !value.button().equals(pos)) return;
     if (!mayRemove(player, block, value)) {
-      player.sendMessage(Component.text(MechanicsCopy.stargateProtectionCannotRemove()));
+      player.sendMessage(
+          HouseStyle.error(
+              MechanicsCopy.noticeLabel(),
+              Component.text(MechanicsCopy.stargateProtectionCannotRemove())));
       return;
     }
     if (!portals.closeForRemoval(value)) {
-      player.sendMessage(Component.text(MechanicsCopy.stargateProtectionCouldNotClose()));
+      player.sendMessage(
+          HouseStyle.error(
+              MechanicsCopy.noticeLabel(),
+              Component.text(MechanicsCopy.stargateProtectionCouldNotClose())));
       return;
     }
     removeAndBreak(player, block, value);
@@ -97,7 +106,9 @@ final class StargateProtection implements Listener {
                             .error("Could not remove Stargate {}", value.name(), failure);
                         if (player.isOnline())
                           player.sendMessage(
-                              Component.text(MechanicsCopy.stargateProtectionRemoveFailed()));
+                              HouseStyle.info(
+                                  MechanicsCopy.noticeLabel(),
+                                  Component.text(MechanicsCopy.stargateProtectionRemoveFailed())));
                       } else finishBreak(player, block, original);
                     } finally {
                       tickets.release(world, chunkX, chunkZ);
@@ -117,9 +128,15 @@ final class StargateProtection implements Listener {
         || !player.getWorld().equals(block.getWorld())
         || location.distanceSquared(block.getLocation().add(0.5, 0.5, 0.5)) > 64
         || !block.getBlockData().equals(original)) {
-      player.sendMessage(Component.text(MechanicsCopy.stargateProtectionRemovedBreakLater()));
+      player.sendMessage(
+          HouseStyle.info(
+              MechanicsCopy.noticeLabel(),
+              Component.text(MechanicsCopy.stargateProtectionRemovedBreakLater())));
     } else if (!player.breakBlock(block)) {
-      player.sendMessage(Component.text(MechanicsCopy.stargateProtectionRemovedCannotBreak()));
+      player.sendMessage(
+          HouseStyle.error(
+              MechanicsCopy.noticeLabel(),
+              Component.text(MechanicsCopy.stargateProtectionRemovedCannotBreak())));
     }
   }
 
@@ -129,7 +146,10 @@ final class StargateProtection implements Listener {
       event.setCancelled(true);
       event
           .getPlayer()
-          .sendMessage(Component.text(MechanicsCopy.stargateProtectionRemoveBeforeChanging()));
+          .sendMessage(
+              HouseStyle.info(
+                  MechanicsCopy.noticeLabel(),
+                  Component.text(MechanicsCopy.stargateProtectionRemoveBeforeChanging())));
     }
   }
 
@@ -144,7 +164,10 @@ final class StargateProtection implements Listener {
       event.setCancelled(true);
       event
           .getPlayer()
-          .sendMessage(Component.text(MechanicsCopy.stargateProtectionRemoveBeforeEditing()));
+          .sendMessage(
+              HouseStyle.info(
+                  MechanicsCopy.noticeLabel(),
+                  Component.text(MechanicsCopy.stargateProtectionRemoveBeforeEditing())));
     }
   }
 

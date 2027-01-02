@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.sign.Feature;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
@@ -9,6 +10,14 @@ import net.kyori.adventure.text.Component;
 final class Replies {
 
   private Replies() {}
+
+  static void travel(Audience player, String message) {
+    player.sendMessage(travelNotice(message));
+  }
+
+  static Component travelNotice(String message) {
+    return HouseStyle.info(MechanicsCopy.noticeLabel(), Component.text(message));
+  }
 
   static void error(Audience to, Feature feature, Component message) {
     to.sendMessage(HouseStyle.error(feature.displayName(), message));

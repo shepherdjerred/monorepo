@@ -151,7 +151,7 @@ final class StargateServerHub implements Listener {
     var hub = found.orElseThrow();
     var player = event.getPlayer();
     if (!enabled.getAsBoolean() || !book.ready()) {
-      tell(player, MechanicsCopy.stargateHubUnavailable());
+      Replies.travel(player, MechanicsCopy.stargateHubUnavailable());
       return;
     }
     if (sealed.isSealed(block.getWorld())) return;
@@ -161,11 +161,11 @@ final class StargateServerHub implements Listener {
 
   private void select(Player player, Hub hub) {
     if (active.containsKey(hub.gate().id())) {
-      tell(player, MechanicsCopy.stargateHubWaitToClose());
+      Replies.travel(player, MechanicsCopy.stargateHubWaitToClose());
       return;
     }
     if (!intact(hub, false) || overlapsPlayerGate(hub)) {
-      tell(player, MechanicsCopy.stargateHubNeedsStaff());
+      Replies.travel(player, MechanicsCopy.stargateHubNeedsStaff());
       return;
     }
     var destinations = hub.config().destinations();
@@ -178,7 +178,7 @@ final class StargateServerHub implements Listener {
     var pos = hub.gate().sign();
     var signBlock = world(hub).getBlockAt(pos.x(), pos.y(), pos.z());
     signBlock.getChunk().getPlayersSeeingChunk().forEach(viewer -> display(hub, viewer));
-    tell(player, MechanicsCopy.stargatePortalDestinationSelected(name));
+    Replies.travel(player, MechanicsCopy.stargatePortalDestinationSelected(name));
   }
 
   private void display(Hub hub, Player player) {
@@ -210,18 +210,18 @@ final class StargateServerHub implements Listener {
     if (active.containsKey(hub.gate().id())) return;
     var index = selection.get(hub.gate().id());
     if (index == null) {
-      tell(player, MechanicsCopy.stargateHubChooseFirst());
+      Replies.travel(player, MechanicsCopy.stargateHubChooseFirst());
       return;
     }
     if (!intact(hub, false) || overlapsPlayerGate(hub)) {
-      tell(player, MechanicsCopy.stargateHubNeedsStaff());
+      Replies.travel(player, MechanicsCopy.stargateHubNeedsStaff());
       return;
     }
     var grid = new PaperGrid(world(hub));
     if (!hub.config().allowPreservedPortal()
         && hub.gate().frame().interior().stream()
             .anyMatch(pos -> protection.isPreserved(grid.location(pos)))) {
-      tell(player, MechanicsCopy.stargateHubInPreservedLand());
+      Replies.travel(player, MechanicsCopy.stargateHubInPreservedLand());
       return;
     }
     var chunks = chunks(hub.gate());
@@ -253,7 +253,8 @@ final class StargateServerHub implements Listener {
       for (var chunk : held) tickets.release(grid.world(), chunk.x(), chunk.z());
       throw failure;
     }
-    tell(player, MechanicsCopy.stargateHubOpened(hub.config().destinations().get(index).label()));
+    Replies.travel(
+        player, MechanicsCopy.stargateHubOpened(hub.config().destinations().get(index).label()));
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -306,7 +307,7 @@ final class StargateServerHub implements Listener {
     }
     var mount = player.getVehicle();
     if (mount != null && (!StargateMount.supported(mount) || mount.getPassengers().size() != 1)) {
-      tell(player, MechanicsCopy.stargateTravelDismount());
+      Replies.travel(player, MechanicsCopy.stargateTravelDismount());
       return;
     }
     var target = new WorldTrip(world, WorldGateDestinations.landing(world, destination), mount);
@@ -606,9 +607,5 @@ final class StargateServerHub implements Listener {
     var chunks = new HashSet<Chunk>();
     cells(gate).forEach(pos -> chunks.add(new Chunk(pos.x() >> 4, pos.z() >> 4)));
     return chunks;
-  }
-
-  private static void tell(Player player, String message) {
-    player.sendMessage(Component.text(message));
   }
 }

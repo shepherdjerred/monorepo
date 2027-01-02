@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Axis;
 import org.bukkit.Material;
 import org.bukkit.block.data.Orientable;
@@ -211,11 +210,11 @@ final class StargatePortals implements Listener {
     event.setUseItemInHand(Event.Result.DENY);
     var player = event.getPlayer();
     if (!enabled.getAsBoolean()) {
-      tell(player, MechanicsCopy.stargateUnavailable());
+      Replies.travel(player, MechanicsCopy.stargateUnavailable());
       return;
     }
     if (!book.ready()) {
-      tell(player, MechanicsCopy.stargateBusy());
+      Replies.travel(player, MechanicsCopy.stargateBusy());
       return;
     }
     var gate = sign.orElseGet(button::orElseThrow);
@@ -225,7 +224,7 @@ final class StargatePortals implements Listener {
             && !protection
                 .check(player.getUniqueId(), ProtectedAction.INTERACT, block.getLocation())
                 .isAllowed())) {
-      tell(player, MechanicsCopy.stargatePortalCannotUse());
+      Replies.travel(player, MechanicsCopy.stargatePortalCannotUse());
       return;
     }
     if (sign.isPresent()) select(player, gate);
@@ -234,20 +233,20 @@ final class StargatePortals implements Listener {
 
   private void select(Player player, Stargate gate) {
     if (gate.fixedDestination() != null) {
-      tell(player, MechanicsCopy.stargatePortalFixedDestination(gate.fixedDestination()));
+      Replies.travel(player, MechanicsCopy.stargatePortalFixedDestination(gate.fixedDestination()));
       return;
     }
     if (active.containsKey(gate.id())) {
-      tell(player, MechanicsCopy.stargatePortalWaitToClose());
+      Replies.travel(player, MechanicsCopy.stargatePortalWaitToClose());
       return;
     }
     if (!intact(gate, false)) {
-      tell(player, MechanicsCopy.stargatePortalFrameChanged());
+      Replies.travel(player, MechanicsCopy.stargatePortalFrameChanged());
       return;
     }
     var destinations = book.registry().destinations(gate);
     if (destinations.isEmpty()) {
-      tell(player, MechanicsCopy.stargatePortalNoOtherGates());
+      Replies.travel(player, MechanicsCopy.stargatePortalNoOtherGates());
       return;
     }
     var chosen = selected.get(gate.id());
@@ -264,7 +263,7 @@ final class StargatePortals implements Listener {
       var signBlock = grid.block(gate.sign());
       signBlock.getChunk().getPlayersSeeingChunk().forEach(viewer -> display(gate, viewer));
     }
-    tell(player, MechanicsCopy.stargatePortalDestinationSelected(destination.name()));
+    Replies.travel(player, MechanicsCopy.stargatePortalDestinationSelected(destination.name()));
   }
 
   private void display(Stargate gate, Player player) {
@@ -325,27 +324,27 @@ final class StargatePortals implements Listener {
   private void activate(Player player, Stargate gate) {
     if (active.containsKey(gate.id())) return;
     if (gate.alwaysOpen()) {
-      tell(player, MechanicsCopy.stargatePortalOpensAutomatically());
+      Replies.travel(player, MechanicsCopy.stargatePortalOpensAutomatically());
       return;
     }
     var target = destination(gate);
     if (target.isEmpty() || !gate.networkId().equals(target.orElseThrow().networkId())) {
-      tell(player, MechanicsCopy.stargatePortalSelectFirst());
+      Replies.travel(player, MechanicsCopy.stargatePortalSelectFirst());
       return;
     }
     if (!intact(gate, false)) {
-      tell(player, MechanicsCopy.stargatePortalFrameChanged());
+      Replies.travel(player, MechanicsCopy.stargatePortalFrameChanged());
       return;
     }
     var world = context.plugin().getServer().getWorld(gate.worldId());
     if (world == null) return;
     var grid = new PaperGrid(world);
     if (!new Guard(protection).gateCells(gate.ownerId(), grid, gate.frame().interior())) {
-      tell(player, MechanicsCopy.stargatePortalNoPortalPermission());
+      Replies.travel(player, MechanicsCopy.stargatePortalNoPortalPermission());
       return;
     }
     openGate(gate, target.orElseThrow(), world, false);
-    tell(player, MechanicsCopy.stargatePortalOpened(target.orElseThrow().name()));
+    Replies.travel(player, MechanicsCopy.stargatePortalOpened(target.orElseThrow().name()));
   }
 
   private void openGate(Stargate gate, Stargate target, org.bukkit.World world, boolean permanent) {
@@ -660,9 +659,5 @@ final class StargatePortals implements Listener {
       entry.closing().cancel();
       close(entry.gate().id());
     }
-  }
-
-  private static void tell(Player player, String message) {
-    player.sendMessage(Component.text(message));
   }
 }

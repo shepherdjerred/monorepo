@@ -584,7 +584,7 @@ final class EssentialsPaperTest {
   }
 
   @Test
-  void staffVisibilityDefersCustomFirstJoinMessages() {
+  void staffVisibilityFramesAndDefersCustomFirstJoinMessages() {
     harness = PaperHarness.start(directory, new FakeWallets());
     var observer = harness.server.addPlayer("Observer");
     harness.server.getScheduler().performOneTick();
@@ -603,7 +603,7 @@ final class EssentialsPaperTest {
     assertThat(probe.announcements.getFirst().visible()).isTrue();
     assertThat(probe.announcements.getFirst().firstJoin()).isTrue();
     assertThat(harness.awaitMessage(observer, "joined for the first time!"))
-        .anyMatch(line -> line.equals("Newcomer joined for the first time!"));
+        .anyMatch(line -> line.equals("[Server]: Newcomer joined for the first time!"));
 
     newcomer.disconnect();
     messages(observer);
@@ -612,7 +612,7 @@ final class EssentialsPaperTest {
     assertThat(probe.announcements.get(1).visible()).isTrue();
     assertThat(probe.announcements.get(1).firstJoin()).isFalse();
     assertThat(harness.awaitMessage(observer, "has joined the Server!"))
-        .anyMatch(line -> line.equals("Newcomer has joined the Server!"))
+        .anyMatch(line -> line.equals("[Server]: Newcomer has joined the Server!"))
         .noneMatch(line -> line.contains("joined for the first time!"));
   }
 
