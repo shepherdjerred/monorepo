@@ -17,7 +17,7 @@ public record TreeSpot(Spot at, String type, IsleBiome biome, long seed) {
   private static final int LOW = 16;
 
   /** Clear height it needs. */
-  int height() {
+  public int height() {
     return type.startsWith("MEGA") || type.equals("JUNGLE") ? HIGH : LOW;
   }
 

@@ -21,6 +21,9 @@ final class IslesTrees {
   /** Seeds to try before giving up on a tree. */
   private static final int TRIES = 5;
 
+  /** Above the height of a tree, so that no top of a bamboo is left in the air. */
+  private static final int CANE = 8;
+
   /** Of a thousand trees, how many carry a bee nest, among flowers and elsewhere. */
   private static final int FLOWERY = 90;
 
@@ -32,6 +35,8 @@ final class IslesTrees {
           IsleBiome.SUNFLOWER_PLAINS,
           IsleBiome.CHERRY_GROVE,
           IsleBiome.PLAINS);
+  private static final Set<Material> BRUSH =
+      Set.of(Material.BAMBOO, Material.BAMBOO_SAPLING, Material.SUGAR_CANE, Material.VINE);
   private static final Set<TreeType> NESTING =
       Set.of(TreeType.TREE, TreeType.BIRCH, TreeType.BIG_TREE, TreeType.CHERRY);
 
@@ -61,7 +66,14 @@ final class IslesTrees {
     });
   }
 
+  /** A tree that finds no room, often because another one was faster, moves a few steps. */
   private void tree(LimitedRegion region, TreeSpot tree) {
+    if (stands(region, tree)) return;
+    for (var spare : isles.spares(tree)) if (stands(region, spare)) return;
+  }
+
+  private boolean stands(LimitedRegion region, TreeSpot tree) {
+    cut(region, tree);
     var trunk = trunk(region, tree);
     clear(region, trunk);
     root(region, trunk);
@@ -72,7 +84,27 @@ final class IslesTrees {
       if (!region.generateTree(where, new Random(tree.seed() + k), type)) continue;
       var share = FLOWERS.contains(tree.biome()) ? FLOWERY : PLAIN;
       if (NESTING.contains(type) && Math.floorMod(tree.seed(), 1000) < share) nest(region, at);
-      return;
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Cuts what grows tall around a tree. Bamboo is solid, and no tree grows through it, cane or
+   * vines.
+   */
+  private static void cut(LimitedRegion region, TreeSpot tree) {
+    var at = tree.at();
+    var reach = tree.type().endsWith("MUSHROOM") ? 3 : 2;
+    var far = reach + (tree.wide() ? 1 : 0);
+    for (var dx = -reach; dx <= far; dx++) {
+      for (var dz = -reach; dz <= far; dz++) {
+        for (var y = at.y() + tree.height() + CANE; y > at.y() - 3; y--) {
+          if (BRUSH.contains(region.getType(at.x() + dx, y, at.z() + dz))) {
+            region.setType(at.x() + dx, y, at.z() + dz, Material.AIR);
+          }
+        }
+      }
     }
   }
 

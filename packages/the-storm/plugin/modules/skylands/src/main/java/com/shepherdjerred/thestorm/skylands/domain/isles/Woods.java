@@ -5,6 +5,7 @@ import static com.shepherdjerred.thestorm.skylands.domain.isles.Noise.smooth;
 import com.shepherdjerred.thestorm.skylands.domain.Lcg48;
 import com.shepherdjerred.thestorm.skylands.domain.isles.Island.Shape;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -12,6 +13,11 @@ import org.jspecify.annotations.Nullable;
 final class Woods {
   /** Tries in one chunk. */
   private static final int TRIES = 15;
+
+  /** How far a tree without room may move, and how many other places it may try. */
+  private static final int STRAY = 6;
+
+  private static final int SPARES = 12;
 
   private final Ground ground;
   private final Villages villages;
@@ -49,16 +55,47 @@ final class Woods {
     return out;
   }
 
+  /** Places near a tree where the same one could stand. */
+  List<TreeSpot> spares(TreeSpot tree) {
+    var others = new ArrayList<>(trees(tree.at().x() >> 4, tree.at().z() >> 4));
+    others.remove(tree);
+    var out = new ArrayList<TreeSpot>();
+    for (var dx = -STRAY; dx <= STRAY; dx += 2) {
+      for (var dz = -STRAY; dz <= STRAY; dz += 2) {
+        if (dx == 0 && dz == 0) continue;
+        var spare = spare(tree, tree.at().x() + dx, tree.at().z() + dz);
+        if (spare != null && apart(spare, others)) out.add(spare);
+      }
+    }
+    out.sort(Comparator.comparingDouble(s -> away(s, tree)));
+    return List.copyOf(out.subList(0, Math.min(SPARES, out.size())));
+  }
+
+  private @Nullable TreeSpot spare(TreeSpot tree, int x, int z) {
+    var column = ground.column(x, z);
+    for (var s : column) {
+      var at = new Spot(x, s.top() + 1, z);
+      if (Math.abs(at.y() - tree.at().y()) > STRAY || !holds(s, tree.type())) continue;
+      if (ground.biomes.biome(s.island(), x, z) != tree.biome()) continue;
+      var spare = new TreeSpot(at, tree.type(), tree.biome(), tree.seed());
+      if (fits(spare, s, column)) return spare;
+    }
+    return null;
+  }
+
+  /** Whether this is ground for trees, and for this kind. */
+  private static boolean holds(Span s, String type) {
+    var shape = s.island().shape;
+    if (shape == Shape.SPIRE || shape == Shape.SHARD || s.r() > .92 || s.hold() > .02) return false;
+    return !s.wet() || wades(type, s.water() - s.top());
+  }
+
   /** What would grow on this ground, if anything. */
   private @Nullable TreeSpot tree(Try at, Span s) {
-    var i = s.island();
-    if (i.shape == Shape.SPIRE || i.shape == Shape.SHARD || s.r() > .92 || s.hold() > .02) {
-      return null;
-    }
-    var biome = ground.biomes.biome(i, at.x(), at.z());
+    var biome = ground.biomes.biome(s.island(), at.x(), at.z());
     if (at.roll() > rate(biome, at) / TRIES) return null;
     var type = biome == IsleBiome.ICE_SPIKES ? TreeSpot.ICE : biome.tree(at.dice().kind());
-    if (s.wet() && !wades(type, s.water() - s.top())) return null;
+    if (!holds(s, type)) return null;
     return new TreeSpot(new Spot(at.x(), s.top() + 1, at.z()), type, biome, at.dice().seed());
   }
 
@@ -126,10 +163,14 @@ final class Woods {
     return false;
   }
 
+  /** Distance on the map. */
+  private static double away(TreeSpot a, TreeSpot b) {
+    return Math.hypot(a.at().x() - b.at().x(), a.at().z() - b.at().z());
+  }
+
   private static boolean apart(TreeSpot tree, List<TreeSpot> others) {
     for (var o : others) {
-      if (Math.hypot(o.at().x() - tree.at().x(), o.at().z() - tree.at().z()) < tree.room()
-          && Math.abs(o.at().y() - tree.at().y()) < 20) return false;
+      if (away(o, tree) < tree.room() && Math.abs(o.at().y() - tree.at().y()) < 20) return false;
     }
     return true;
   }

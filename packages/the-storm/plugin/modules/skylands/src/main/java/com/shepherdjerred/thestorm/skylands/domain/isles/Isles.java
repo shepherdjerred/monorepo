@@ -118,6 +118,11 @@ public final class Isles {
     return woods.trees(cx, cz);
   }
 
+  /** Where else one of those trees could stand, the nearest first, if it finds no room. */
+  public List<TreeSpot> spares(TreeSpot tree) {
+    return woods.spares(tree);
+  }
+
   /** Whether a block is in or right beside a structure. */
   public boolean built(Spot at) {
     for (var s : plan.built().structures()) {
