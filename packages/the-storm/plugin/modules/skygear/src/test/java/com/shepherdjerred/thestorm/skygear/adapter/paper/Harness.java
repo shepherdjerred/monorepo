@@ -278,6 +278,7 @@ final class Harness implements AutoCloseable {
 
   /** The database in memory. */
   static final class MemoryStore implements SkygearStore {
+    final Map<UUID, Kept> deployments = new LinkedHashMap<>();
     final Map<UUID, Traveller> travellers = new LinkedHashMap<>();
     boolean broken;
 
@@ -287,6 +288,21 @@ final class Harness implements AutoCloseable {
       }
       write.run();
       return CompletableFuture.completedFuture(null);
+    }
+
+    @Override
+    public CompletableFuture<List<Kept>> deployments() {
+      return CompletableFuture.completedFuture(List.copyOf(deployments.values()));
+    }
+
+    @Override
+    public CompletableFuture<Void> keep(Kept kept) {
+      return done(() -> deployments.put(kept.deployment().id(), kept));
+    }
+
+    @Override
+    public CompletableFuture<Void> forget(UUID deployment) {
+      return done(() -> deployments.remove(deployment));
     }
 
     @Override
@@ -301,7 +317,10 @@ final class Harness implements AutoCloseable {
 
     @Override
     public CompletableFuture<Void> reset(UUID player) {
-      return done(() -> travellers.remove(player));
+      return done(() -> {
+        travellers.remove(player);
+        deployments.values().removeIf(kept -> kept.deployment().owner().equals(player));
+      });
     }
   }
 }

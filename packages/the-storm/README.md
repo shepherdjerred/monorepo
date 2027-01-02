@@ -1223,6 +1223,11 @@ Skylands modules hand out parts through `skygear.app.SkyMaterials`.
   tracks that, as it does for shard drops.
 - **Trades** open through the NPC action `skygear.trade`. One click is one trade,
   paid from the inventory all at once or not at all.
+- **Bridges and vents** have serial numbers. The `skygear_deployments` table says
+  whether a number stands or is owed to its owner, and each chunk notes the blocks
+  it holds. Chunks are made to agree with the table when they load, so a crash can
+  neither lose an item nor leave two. A copy of an item that already stands is
+  destroyed when used. If a world is reset, its owners get their items back.
 - **Flight limits** apply in Skylands only: elytra wear faster, and rockets push for
   a shorter time with a rest between them. Wear stops at one point of durability, so
   a flight never destroys an elytra.
