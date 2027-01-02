@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0](https://github.com/shepherdjerred/monorepo/compare/webring-v1.12.1...webring-v1.13.0) (2027-01-02)
+
+
+No public API changes.
+
+- Runtime dep `sanitize-html` updated to `^2.19.0` ([b238468](https://github.com/shepherdjerred/monorepo/commit/b23846844fbd2e71717c68bc71cfa669068b52d9))
+
 ## [1.12.1](https://github.com/shepherdjerred/monorepo/compare/webring-v1.12.0...webring-v1.12.1) (2026-12-27)
 
 Small feed-preview correctness improvements.

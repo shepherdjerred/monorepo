@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.6](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.5...astro-opengraph-images-v1.20.6) (2027-01-02)
+
+
+No public API changes.
+
+- Runtime dep `satori` updated to `^0.64.2` ([11f9c8cc](https://github.com/shepherdjerred/monorepo/commit/11f9c8cc2aa980cfdcc2774fe10d019e5ad0824c))
+
 ## [1.20.5](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.4...astro-opengraph-images-v1.20.5) (2026-12-27)
 
 Rendering reliability and packaging improvements for Open Graph image generation.
