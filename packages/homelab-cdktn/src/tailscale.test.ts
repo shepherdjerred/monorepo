@@ -55,10 +55,23 @@ const readStack = useSynthesizedApp();
 const tailscale = () => readStack("tailscale", ConfigurationSchema);
 
 test("tailscale synthesizes a valid JSON policy resource and keeps its lock constraints", () => {
-  const { terraform, provider, variable, locals, resource, ...rest } =
+  const { terraform, provider, variable, locals, resource, data, ...rest } =
     tailscale();
 
-  expect(Object.keys(resource)).toEqual(["tailscale_acl"]);
+  expect(Object.keys(resource).toSorted()).toEqual([
+    "tailscale_acl",
+    "tailscale_device_tags",
+  ]);
+  expect(data).toEqual({
+    tailscale_device: { jobs: { name: "jobs.tailnet-1a49.ts.net" } },
+  });
+  expect(resource["tailscale_device_tags"]).toEqual({
+    jobs_tags: {
+      device_id: "${data.tailscale_device.jobs.node_id}",
+      tags: ["tag:assistant"],
+      depends_on: ["tailscale_acl.homelab"],
+    },
+  });
   expect(resource["tailscale_acl"]).toEqual({
     homelab: {
       acl: "${jsonencode(local.policy)}",
