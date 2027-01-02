@@ -9,7 +9,7 @@ import { Dialog } from "@scout-for-lol/design-system/components/overlays/dialog"
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { SemanticDialogForm } from "#src/components/dialog-form.tsx";
-import { useInvalidateSubscriptions } from "#src/hooks/use-guild-subscriptions.ts";
+import { useInvalidateSubscriptions } from "#src/hooks/servers/use-guild-subscriptions.ts";
 import { analyticsMeta } from "#src/lib/analytics.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import {

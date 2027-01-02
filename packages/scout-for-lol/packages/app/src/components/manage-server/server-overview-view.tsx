@@ -22,9 +22,9 @@ import {
   useGuildSubscriptions,
   useInvalidateSubscriptions,
   useSubscriptionActions,
-} from "#src/hooks/use-guild-subscriptions.ts";
+} from "#src/hooks/servers/use-guild-subscriptions.ts";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
-import { useViewerDiscordId } from "#src/hooks/use-viewer-discord-id.ts";
+import { useViewerDiscordId } from "#src/hooks/servers/use-viewer-discord-id.ts";
 import {
   followedChannels,
   followedPlayers,

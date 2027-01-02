@@ -24,6 +24,7 @@ const twoServers: StorySeed = (trpc, client) => {
   client.setQueryData(key, [first, long]);
   client.setQueryData(trpc.consumerPlayer.status.queryOptions().queryKey, {
     state: "available",
+    servers: "available",
     guildCount: 1,
   });
   client.setQueryData(trpc.consumerGuild.list.queryOptions().queryKey, [

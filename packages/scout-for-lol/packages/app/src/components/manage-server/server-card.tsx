@@ -6,7 +6,7 @@ import { useId } from "react";
 import { Link } from "react-router";
 import { NOTE, SECTION_HEADING } from "#src/components/friendly-classes.ts";
 import { useEveryPlayer } from "#src/components/manage-server/use-every-player.ts";
-import { useViewerDiscordId } from "#src/hooks/use-viewer-discord-id.ts";
+import { useViewerDiscordId } from "#src/hooks/servers/use-viewer-discord-id.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { useTRPC, type RouterOutputs } from "#src/lib/query/trpc.ts";
 import { plural } from "#src/lib/server/manage.ts";

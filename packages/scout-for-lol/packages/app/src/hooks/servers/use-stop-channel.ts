@@ -1,7 +1,7 @@
 import type { DiscordChannelId, DiscordGuildId } from "@scout-for-lol/data";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { useInvalidateSubscriptions } from "#src/hooks/use-guild-subscriptions.ts";
+import { useInvalidateSubscriptions } from "#src/hooks/servers/use-guild-subscriptions.ts";
 import { analyticsMeta } from "#src/lib/analytics.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { plural } from "#src/lib/server/manage.ts";

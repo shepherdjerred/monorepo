@@ -1,7 +1,7 @@
 import type { DiscordChannelId, DiscordGuildId } from "@scout-for-lol/data";
 import type { PlayerChange } from "#src/components/manage-server/channel-players.tsx";
 import type { useSubscriptionForms } from "#src/components/manage-server/use-subscription-forms.tsx";
-import type { useSubscriptionActions } from "#src/hooks/use-guild-subscriptions.ts";
+import type { useSubscriptionActions } from "#src/hooks/servers/use-guild-subscriptions.ts";
 
 /** What a viewer may do to one player's posts in a channel. */
 export function playerChange(input: {

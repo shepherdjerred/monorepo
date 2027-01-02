@@ -1,7 +1,7 @@
 import type { DiscordGuildId } from "@scout-for-lol/data";
 import { ChannelsPanel } from "#src/components/manage-server/channels-panel.tsx";
 import { SectionPending } from "#src/components/manage-server/manage-section.tsx";
-import type { useGuildSubscriptions } from "#src/hooks/use-guild-subscriptions.ts";
+import type { useGuildSubscriptions } from "#src/hooks/servers/use-guild-subscriptions.ts";
 import { followedChannels } from "#src/lib/server/manage.ts";
 
 /** The channels panel in whichever state the subscription list is in. */
