@@ -187,50 +187,47 @@ function appendSpaceToDoc(
   current: unknown,
   space: HerdrSpaceDoc,
 ): Record<string, unknown> {
+  if (current === null || current === undefined) {
+    return { spaces: [space] };
+  }
   const map = objectMap(current);
-  const base: Record<string, unknown> =
-    map === null ? {} : Object.fromEntries(map.entries());
-  const rawSpaces = map?.get("spaces");
-  const existing: unknown[] = Array.isArray(rawSpaces) ? rawSpaces : [];
+  if (map === null) {
+    throw new TypeError("herdr-app doc must be a JSON object or null.");
+  }
+  const rawSpaces = map.get("spaces");
+  if (rawSpaces !== undefined && !Array.isArray(rawSpaces)) {
+    throw new TypeError("herdr-app doc spaces must be an array.");
+  }
+  const base: Record<string, unknown> = Object.fromEntries(map.entries());
+  const existing: unknown[] = rawSpaces ?? [];
   return {
     ...base,
     spaces: [...existing, space],
   };
 }
 
-function parseDocGetResult(raw: unknown): {
-  readonly value: unknown;
-  readonly version: number;
-} {
-  const map = objectMap(raw);
-  if (map === null) {
-    throw new TypeError("doc.get returned a non-object result.");
-  }
+function parseVersion(map: Map<string, unknown>, op: string): number {
   const version = map.get("version");
-  if (
-    typeof version !== "number" ||
-    !Number.isInteger(version) ||
-    version < 0
-  ) {
-    throw new TypeError("doc.get returned an invalid version.");
-  }
-  return { value: map.get("value") ?? null, version };
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 0)
+    throw new TypeError(`${op} returned an invalid version.`);
+  return version;
 }
 
-function parseDocSetResult(raw: unknown): { readonly version: number } {
+function parseDocGetResult(raw: unknown): { value: unknown; version: number } {
   const map = objectMap(raw);
-  if (map === null) {
+  if (map === null)
+    throw new TypeError("doc.get returned a non-object result.");
+  return {
+    value: map.get("value") ?? null,
+    version: parseVersion(map, "doc.get"),
+  };
+}
+
+function parseDocSetResult(raw: unknown): { version: number } {
+  const map = objectMap(raw);
+  if (map === null)
     throw new TypeError("doc.set returned a non-object result.");
-  }
-  const version = map.get("version");
-  if (
-    typeof version !== "number" ||
-    !Number.isInteger(version) ||
-    version < 0
-  ) {
-    throw new TypeError("doc.set returned an invalid version.");
-  }
-  return { version };
+  return { version: parseVersion(map, "doc.set") };
 }
 
 function extractRpcError(error: unknown): HcRpcError {

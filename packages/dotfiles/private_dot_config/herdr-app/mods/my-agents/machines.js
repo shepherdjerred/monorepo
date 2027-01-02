@@ -432,6 +432,17 @@ export function headlessTitle(term) {
   );
 }
 
+function hasDisplayedAncestor(term, liveByAddr, displayed) {
+  const visited = new Set([term.address]);
+  let parentAddr = term.parent;
+  while (parentAddr && !visited.has(parentAddr)) {
+    if (displayed.has(parentAddr)) return true;
+    visited.add(parentAddr);
+    parentAddr = liveByAddr.get(parentAddr)?.parent ?? null;
+  }
+  return false;
+}
+
 export function headlessAgents({
   listed,
   all,
@@ -443,12 +454,17 @@ export function headlessAgents({
     ? all.filter((term) => term?.state === "live" && Boolean(term.address))
     : [];
   const liveByAddr = new Map(live.map((term) => [term.address, term]));
-  const rows = [];
+  const candidates = [];
   for (const term of live) {
     if (listed.has(term.address)) continue;
-    if (term.parent && liveByAddr.has(term.parent)) continue;
     const row = toHeadlessRow(term, focusedState, providerMap, fromArgv);
-    if (row) rows.push(row);
+    if (row) candidates.push({ term, row });
   }
-  return rows;
+  const displayed = new Set([
+    ...listed,
+    ...candidates.map((c) => c.row.address),
+  ]);
+  return candidates
+    .filter(({ term }) => !hasDisplayedAncestor(term, liveByAddr, displayed))
+    .map(({ row }) => row);
 }

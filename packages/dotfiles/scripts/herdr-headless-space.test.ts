@@ -145,3 +145,28 @@ test("registerHeadlessSpace initializes empty docs, retries on CAS conflict, and
   });
   expect(setCalls).toBe(2);
 });
+
+test("registerHeadlessSpace rejects malformed persisted docs without calling doc.set", async () => {
+  for (const badDoc of ["corrupt", 42, [], { spaces: "not-an-array" }]) {
+    let setCalls = 0;
+    const rpc: HcRpcClient = async (method) => {
+      if (method === "doc.get") return { value: badDoc, version: 5 };
+      if (method === "doc.set") {
+        setCalls += 1;
+        return { version: 6 };
+      }
+      throw new Error(`unexpected ${method}`);
+    };
+    await expect(
+      registerHeadlessSpace({
+        rpc,
+        ids: fixedIds,
+        folder: "/repo",
+        name: "INC-1",
+        tab: null,
+        terminal: "t1",
+      }),
+    ).rejects.toThrow(/herdr-app doc/);
+    expect(setCalls).toBe(0);
+  }
+});

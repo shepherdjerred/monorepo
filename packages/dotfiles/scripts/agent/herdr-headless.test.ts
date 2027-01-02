@@ -57,6 +57,15 @@ test("headlessAgents includes unattached live agent terminals and excludes shell
     "    program: { key: 'fish', name: 'fish', agent: false },",
     "  },",
     "  {",
+    "    address: 'karpathy/t-child-of-shell',",
+    "    state: 'live',",
+    "    parent: 'karpathy/t-shell',",
+    "    status: 'working',",
+    "    cwd: '/Users/jerred/git/monorepo',",
+    "    argv: ['codex'],",
+    "    labels: { 'agent.task': 'Spawned from shell' },",
+    "  },",
+    "  {",
     "    address: 'karpathy/t-dead',",
     "    state: 'finished',",
     "    status: 'idle',",
@@ -114,6 +123,7 @@ test("headlessAgents includes unattached live agent terminals and excludes shell
   expect(parsed.rows.map((r) => r.address)).toEqual([
     "karpathy/t1fp",
     "karpathy/t1c1",
+    "karpathy/t-child-of-shell",
   ]);
   expect(parsed.rows[0]).toMatchObject({
     address: "karpathy/t1fp",
