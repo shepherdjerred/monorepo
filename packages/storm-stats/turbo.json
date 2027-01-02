@@ -1,8 +1,8 @@
 {
   "extends": ["//"],
   "tasks": {
-    // The game catalog tests compare the committed copies with the server's own
-    // files, which live outside this package.
+    // These tests compare the committed copies of game content with The
+    // Storm's own files, which live outside this package.
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
@@ -11,7 +11,10 @@
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena.yml",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena/*.yml",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena/arenas/colosseum.yml",
-        "$TURBO_ROOT$/packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/domain/survival/SurvivalClass.java"
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/domain/survival/SurvivalClass.java",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/tracks.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/stargates.yml",
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/tracks/src/main/resources/copy/tracks.yml"
       ]
     },
     "test:ci": {
@@ -22,7 +25,10 @@
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena.yml",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena/*.yml",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/arena/arenas/colosseum.yml",
-        "$TURBO_ROOT$/packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/domain/survival/SurvivalClass.java"
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/domain/survival/SurvivalClass.java",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/tracks.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/stargates.yml",
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/tracks/src/main/resources/copy/tracks.yml"
       ]
     }
   }
