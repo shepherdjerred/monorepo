@@ -119,7 +119,6 @@ export type OperationsQueue = {
   readonly hasMore: boolean;
   readonly cursor: string | null;
   readonly title: string;
-  readonly description: string;
   /** Whether this queue holds stuck work rather than work still in flight. */
   readonly stalled: boolean;
   readonly rows: readonly OperationsQueueRow[];
@@ -146,8 +145,6 @@ function projectQueues(
       source: "stalledMatchProcessing",
       ...data.pages.stalledMatchProcessing,
       title: "Stalled match processing",
-      description:
-        "Observed by the V2 pipeline and left without the receipt that would move it on. Reconciliation is what re-drives these; open one to see its owner, policy and receipts.",
       stalled: true,
       rows: data.stalledMatchProcessing.map((matchId) => ({
         id: matchId,
@@ -163,8 +160,6 @@ function projectQueues(
       source: "stalledNotifications",
       ...data.pages.stalledNotifications,
       title: "Stalled notifications",
-      description:
-        "Notification intents a Workflow should have sent by now. What each row offers follows its own state and freshness deadline, so an action is shown only where it can succeed.",
       stalled: true,
       rows: data.stalledNotifications.map((record) => {
         const subject =
@@ -213,8 +208,6 @@ function projectQueues(
       source: "unknownDeliveries",
       ...data.pages.unknownDeliveries,
       title: "Unknown deliveries",
-      description:
-        "Sends whose outcome was never observed. Only an operator can move these, and only by naming the attempt they investigated.",
       stalled: true,
       rows: data.unknownDeliveries.map((record) => ({
         id: record.intentKey,
@@ -248,8 +241,6 @@ function projectQueues(
       source: "unprojectedMatches",
       ...data.pages.unprojectedMatches,
       title: "Unprojected matches",
-      description:
-        "Archived raw, never staged into the report lake. Repairing one asks for a fresh lake projection run.",
       stalled: true,
       rows: data.unprojectedMatches.map((matchId) => ({
         id: matchId,
@@ -265,8 +256,6 @@ function projectQueues(
       source: "liveRecoveryBatches",
       ...data.pages.liveRecoveryBatches,
       title: "Live recovery batches",
-      description:
-        "Recovery batches still running. Their blast radius can be widened to stale-private-only, which is the only widening the machine permits.",
       stalled: false,
       rows: data.liveRecoveryBatches.map((recoveryBatchId) => ({
         id: recoveryBatchId,
@@ -282,8 +271,6 @@ function projectQueues(
       source: "unacceptedWorkflowStarts",
       ...data.pages.unacceptedWorkflowStarts,
       title: "Unaccepted Workflow starts",
-      description:
-        "Starts that were durably requested and never accepted by Temporal. Reconciliation re-drives the notification and lake-projection families; a reconciliation start is only recovered by requesting one again.",
       stalled: true,
       rows: data.unacceptedWorkflowStarts.map((start) => ({
         id: start.requestedWorkflowId,

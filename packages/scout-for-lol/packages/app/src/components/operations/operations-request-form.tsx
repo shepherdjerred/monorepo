@@ -45,10 +45,6 @@ function SuppressFields(props: {
           props.onChange({ ...props.draft, note: event.target.value });
         }}
       />
-      <FieldDescription>
-        Recorded on the audit row, not on the intent. The machine stamps the
-        suppression reason itself.
-      </FieldDescription>
     </Field>
   );
 }
@@ -71,10 +67,6 @@ function DeliveryFields(props: {
           value={draft.attemptNonce}
           className="font-mono"
         />
-        <FieldDescription>
-          The attempt this console is showing. The machine refuses an answer
-          that names a different one.
-        </FieldDescription>
       </Field>
       <Field>
         <Label htmlFor="operations-answer">What you found</Label>
@@ -121,7 +113,7 @@ function DeliveryFields(props: {
             />
           </Field>
           <Field>
-            <Label htmlFor="operations-delivered-at">Delivered at</Label>
+            <Label htmlFor="operations-delivered-at">Delivered at (ISO)</Label>
             <div className="flex gap-2">
               <Input
                 id="operations-delivered-at"
@@ -146,10 +138,6 @@ function DeliveryFields(props: {
                 Now
               </Button>
             </div>
-            <FieldDescription>
-              When the message was actually posted, as an ISO instant. &ldquo;
-              Now&rdquo; is only right if you are looking at it as it lands.
-            </FieldDescription>
           </Field>
         </>
       )}
