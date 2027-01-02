@@ -53,6 +53,12 @@
     "mineskinUuid": "341695d8d3234723ab1ba35f7a7cfd3a",
     "textureUrl": "https://textures.minecraft.net/texture/4e44bcd715434b33bda1f232bfb084b94368d8a0ddb8fe8e5a40ffbb1feb7546"
   },
+  "skywright": {
+    "model": "slim",
+    "skinSha256": "35844f6840efe19bfcaeadb8c530d920ac5a0d1fa483c37a3070ef803a047013",
+    "mineskinUuid": "6ff056a9f6cc436a9788165e5bfd7ebc",
+    "textureUrl": "https://textures.minecraft.net/texture/c3c961ea6d0e086167846d7fe9b0d2b66184f29ef22440480c145e9b53092f5d"
+  },
   "reynold": {
     "model": "wide",
     "skinSha256": "7eec9955915398c5739843999de14b1b6a6ef9437473f68ea84ff74460661596",
