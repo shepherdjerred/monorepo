@@ -113,7 +113,7 @@ final class SpanProof {
     return !g.wet()
         && !own.containsKey(Cells.key(x, y - 1, z))
         && !own.containsKey(Cells.key(x, y, z))
-        && scene.stand(x, y, z) >= 0;
+        && scene.stands(x, y, z);
   }
 
   private record Jump(long to, double size) {}
@@ -129,7 +129,7 @@ final class SpanProof {
     for (var k : own.keySet()) {
       var u = along(k);
       var at = new Spot(Cells.x(k), Cells.y(k) + 1, Cells.z(k));
-      if (u <= front || u > front + 40 || scene.stand(at.x(), at.y(), at.z()) < 0) continue;
+      if (u <= front || u > front + 40 || !scene.stands(at.x(), at.y(), at.z())) continue;
       var d = edge.stream().mapToDouble(e -> apart(e, at)).min().orElse(Double.MAX_VALUE);
       if (best == null || d < best.size()) best = new Jump(Cells.key(at), d);
     }

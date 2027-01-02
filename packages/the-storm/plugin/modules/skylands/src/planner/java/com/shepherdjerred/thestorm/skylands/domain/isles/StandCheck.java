@@ -26,6 +26,7 @@ final class StandCheck {
     var check = new StandCheck(isles);
     check.arches();
     check.villages();
+    check.homes();
     check.apart();
     check.keeps();
     check.ports();
@@ -91,7 +92,7 @@ final class StandCheck {
     var tilted = 0;
     for (var v : villages.all()) {
       air += around(Villages.RESERVE, (dx, dz) -> open(v.site(), dx, dz));
-      steps += around(Villages.RESERVE, (dx, dz) -> steep(v.site(), dx, dz));
+      steps += new Footpaths(ground, villages).steep(v.site());
       for (var l : v.lots()) tilted += tilted(v, l);
     }
     out.none("village columns over open sky", air);
@@ -99,25 +100,17 @@ final class StandCheck {
     out.none("columns of village lots that are not dry and level", tilted);
   }
 
+  private void homes() {
+    var empty =
+        plan.built().structures().stream()
+            .filter(s -> Folk.peaceful(s.site()) && s.people().isEmpty())
+            .count();
+    out.none("peaceful structures without anybody in them", empty);
+  }
+
   private boolean open(Site s, int dx, int dz) {
     return Math.hypot(dx, dz) <= Villages.RESERVE
         && ground.span(s.host(), s.x() + dx, s.z() + dz) == null;
-  }
-
-  private boolean steep(Site s, int dx, int dz) {
-    var x = s.x() + dx;
-    var z = s.z() + dz;
-    if (Math.hypot(dx, dz) > Villages.RESERVE || !villages.path(x, z)) return false;
-    return steep(s.host(), new Spot(x, 0, z), new Spot(x + 1, 0, z))
-        || steep(s.host(), new Spot(x, 0, z), new Spot(x, 0, z + 1));
-  }
-
-  private boolean steep(Island i, Spot a, Spot b) {
-    var s = ground.span(i, a.x(), a.z());
-    var o = ground.span(i, b.x(), b.z());
-    if (s == null || o == null || s.wet() || o.wet() || !villages.path(b.x(), b.z())) return false;
-    var rise = villages.tread(ground, o, b.x(), b.z()) - villages.tread(ground, s, a.x(), a.z());
-    return Math.abs(rise) > 1;
   }
 
   private int tilted(Village v, Lot l) {

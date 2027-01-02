@@ -17,6 +17,9 @@ final class VillagePlanner {
   /** Steepest ground a lot may be cut into. */
   private static final int SLOPE = 6;
 
+  /** Between a lot and a road that is there already. The road finder keeps this distance too. */
+  private static final int CLEAR = 5;
+
   private final Draft draft;
 
   VillagePlanner(Draft draft) {
@@ -26,7 +29,7 @@ final class VillagePlanner {
   /** False when there is no room. Every column of the reserve must be land. */
   boolean settle(Site s) {
     var i = s.host();
-    if (!dry(s, 6) || !dry(s, 1)) return false;
+    if (paved(s.x(), s.z(), Villages.SQUARE) || !dry(s, 6) || !dry(s, 1)) return false;
     var mine = i.plots.size();
     i.plots.add(Draft.plot(s.line().from(), Villages.SQUARE, 9, 8));
     var dice = new Random(s.seed());
@@ -54,6 +57,16 @@ final class VillagePlanner {
     return have % 3 == 2 ? 5 : 6;
   }
 
+  private boolean paved(int x, int z, int reach) {
+    if (draft.paved.isEmpty()) return false;
+    for (var dx = -reach; dx <= reach; dx++) {
+      for (var dz = -reach; dz <= reach; dz++) {
+        if (draft.paved.contains(Grid.key(x + dx, z + dz))) return true;
+      }
+    }
+    return false;
+  }
+
   private boolean dry(Site s, int step) {
     var wide = Villages.RESERVE;
     for (var dx = -wide; dx <= wide; dx += step) {
@@ -78,6 +91,7 @@ final class VillagePlanner {
       var apart = Math.max(Math.abs(o.at().x() - x), Math.abs(o.at().z() - z));
       if (apart < o.half() + half + 5) return null;
     }
+    if (paved(x, z, half + CLEAR)) return null;
     var y = level(s.host(), x, z, half);
     if (y.isEmpty()) return null;
     return new Lot(new Spot(x, y.getAsInt(), z), toward(s, x, z), half);

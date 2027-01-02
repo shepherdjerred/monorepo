@@ -134,7 +134,7 @@ final class Folk {
   }
 
   private boolean dry(int x, int y, int z) {
-    return scene.stand(x, y, z) >= 0 && !Shapes.wet(scene.get(x, y, z));
+    return scene.stands(x, y, z) && !Shapes.wet(scene.get(x, y, z));
   }
 
   private void go(Spot to) {
@@ -194,7 +194,7 @@ final class Folk {
     for (var d = 0; d < 4; d++) {
       var x = q.x() + Turn.dx(d);
       var z = q.z() + Turn.dz(d);
-      if (scene.stand(x, q.y(), z) < 0 || Shapes.wet(scene.get(x, q.y() - 1, z))) return false;
+      if (!scene.stands(x, q.y(), z) || Shapes.wet(scene.get(x, q.y() - 1, z))) return false;
     }
     return true;
   }

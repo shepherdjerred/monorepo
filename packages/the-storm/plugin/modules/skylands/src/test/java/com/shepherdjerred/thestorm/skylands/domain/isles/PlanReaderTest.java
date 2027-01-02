@@ -22,7 +22,8 @@ final class PlanReaderTest {
     assertThat(plan.lands().large()).hasSize(166);
     assertThat(plan.lands().islands()).hasSizeGreaterThan(5_000);
     assertThat(plan.road().slabs()).isNotEmpty();
-    assertThat(plan.built().villages()).hasSize(Kind.VILLAGE.count().wanted());
+    // The ruins have one village more than the draw gives them.
+    assertThat(plan.built().villages()).hasSize(Kind.VILLAGE.count().wanted() + 1);
     var kinds =
         plan.built().structures().stream()
             .map(s -> s.site().kind())

@@ -9,6 +9,9 @@ import org.jspecify.annotations.Nullable;
 
 /** Walks the main road from the hub, over every whole bridge, without a single jump. */
 final class RoadProof {
+  /** How far anybody should have to step aside for something on the road. */
+  private static final int DETOUR = 4;
+
   private final Isles isles;
   private final Scene scene;
   private final Road road;
@@ -74,14 +77,58 @@ final class RoadProof {
         out.require(reached(gate, columns), "The road does not reach the gate at " + gate.at());
       }
     }
-    // Lamp posts and market stalls stand on a few columns. Free road must all be in reach.
+    // Lamp posts and market stalls stand on a few columns. All the rest must be in reach.
     var missed =
         middle.stream()
             .filter(c -> !columns.contains(Grid.key(c.x(), c.z())))
-            .filter(c -> scene.stand(c.x(), c.cell().feet(), c.z()) >= 0)
+            .filter(c -> scene.stands(c.x(), c.cell().feet(), c.z()))
             .toList();
     out.fact(middle.size() + " columns in the middle of the road");
     out.none("free columns of road that cannot be walked to" + first(missed), missed.size());
+    pass(middle.stream().filter(c -> !columns.contains(Grid.key(c.x(), c.z()))).toList(), seen);
+  }
+
+  /**
+   * Walks around everything that stands on the road: whoever is on one side of it must get to every
+   * other side without leaving the road or going far.
+   */
+  private void pass(List<Cell> taken, Set<Long> seen) {
+    var left = new ArrayList<>(taken);
+    var count = 0;
+    while (!left.isEmpty()) {
+      var thing = thing(left);
+      count++;
+      var beside = seen.stream().filter(k -> beside(thing, k, 1)).sorted().toList();
+      var at = thing.getFirst().x() + " " + thing.getFirst().z();
+      if (beside.isEmpty()) {
+        out.problem("Nobody gets near what stands on the road at " + at);
+        continue;
+      }
+      var around =
+          new Walker(
+                  scene, (x, z) -> road.near(x, z, 1) && beside(thing, Cells.key(x, 0, z), DETOUR))
+              .walk(beside.getFirst());
+      out.require(around.containsAll(beside), "Nobody gets past what stands on the road at " + at);
+    }
+    out.fact("looked for a way past " + count + " things on " + taken.size() + " columns of road");
+  }
+
+  /** Takes the columns of one thing off a list. */
+  private static List<Cell> thing(List<Cell> left) {
+    var thing = new ArrayList<>(List.of(left.removeFirst()));
+    for (var k = 0; k < thing.size(); k++) {
+      var at = Cells.key(thing.get(k).x(), 0, thing.get(k).z());
+      var more = left.stream().filter(c -> beside(List.of(c), at, 2)).toList();
+      thing.addAll(more);
+      left.removeAll(more);
+    }
+    return thing;
+  }
+
+  private static boolean beside(List<Cell> thing, long key, int reach) {
+    return thing.stream()
+        .anyMatch(
+            c -> Math.max(Math.abs(c.x() - Cells.x(key)), Math.abs(c.z() - Cells.z(key))) <= reach);
   }
 
   private static String first(List<Cell> missed) {

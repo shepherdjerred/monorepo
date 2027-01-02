@@ -19,6 +19,7 @@ final class IslesPlacesTest {
     "storm-spire-1, Thunderhead Spire, Storm Spire, LANDMARK",
     "skyport-1, Windrest Skyport, Skyport, PLACE",
     "village-1, Hearthfall, The village at the heart of Skylands, PLACE",
+    "village-25, Cinderwell, Village, PLACE",
     "great-bridge-1, Hubgate Bridge, The Great Skyway, PLACE",
     "hermit-hut-3, Hermit's Hut, '', FIND",
     "skyship-wreck-2, Skyship Wreck, '', PLACE"

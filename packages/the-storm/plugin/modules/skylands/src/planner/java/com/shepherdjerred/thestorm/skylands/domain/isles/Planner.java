@@ -38,6 +38,9 @@ final class Planner {
     mending.rescue();
     mending.prune();
     mending.part();
+    // Everything else stands by now, so this moves nothing.
+    draft.dice(104);
+    hosts.ruins();
     return draft;
   }
 }

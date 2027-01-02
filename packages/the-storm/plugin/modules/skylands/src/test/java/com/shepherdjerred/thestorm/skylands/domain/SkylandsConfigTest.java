@@ -36,7 +36,7 @@ final class SkylandsConfigTest {
   }
 
   @Test
-  void theShippedFileSelectsTheFirstIslesWorld() throws IOException {
+  void theShippedFileSelectsTheSecondIslesWorld() throws IOException {
     var config =
         StrictYaml.parse("skylands.json", Files.readString(SHIPPED), SkylandsConfig.class)
             .fold(
@@ -44,9 +44,9 @@ final class SkylandsConfigTest {
                 found -> {
                   throw new AssertionError(found);
                 });
-    assertThat(config).isEqualTo(new SkylandsConfig("skylands", 1731L, "isles-v1", 1));
+    assertThat(config).isEqualTo(new SkylandsConfig("skylands", 1731L, "isles-v1", 2));
     assertThat(config.terrain()).isEqualTo(SkylandsFormat.ISLES);
-    assertThat(config.generation()).isEqualTo("isles-v1-1");
+    assertThat(config.generation()).isEqualTo("isles-v1-2");
   }
 
   @Test
