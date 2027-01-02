@@ -31,6 +31,9 @@ final class FloodsTest {
   private final Floods floods = new Floods();
   private final BlockGrid ground = banks();
 
+  /** The last that was waited for. */
+  private Optional<Reach> answer = Optional.empty();
+
   /** Two banks of 256 by 62 blocks with a gap between them that is too wide to leap. */
   private static BlockGrid banks() {
     return BlockGrid.of(
@@ -47,9 +50,11 @@ final class FloodsTest {
   /** Asks every few ticks from {@code tick} until there is an answer, and gives when that was. */
   private long answered(int bot, Vec3 from, BlockPos to, long tick) {
     var now = tick;
-    while (ask(bot, from, to, now).isEmpty()) {
+    answer = ask(bot, from, to, now);
+    while (answer.isEmpty()) {
       assertThat(floods.looked()).isLessThanOrEqualTo(Floods.CELLS_A_TICK * (now + 5) + SLACK);
       now += 5;
+      answer = ask(bot, from, to, now);
     }
     return now;
   }
@@ -122,6 +127,7 @@ final class FloodsTest {
     assertThat(ask(1, NEAR, OVER, now).orElseThrow().met()).isFalse();
     bridge(60);
     now = answered(1, NEAR, OVER, now + 5);
+    assertThat(answer.orElseThrow().met()).isTrue();
     assertThat(floods.looked()).isGreaterThan(BANK);
     assertThat(now).isLessThan(60);
   }
@@ -136,15 +142,30 @@ final class FloodsTest {
   /** With a crater every five seconds the same answer has to do, or nobody would ever dig. */
   @Test
   void shellingElsewhereDoesNotMakeThemLookAtEverythingAgain() {
-    answered(1, NEAR, OVER, 1);
+    var now = answered(1, NEAR, OVER, 1);
     var looked = floods.looked();
     for (var shell = 1; shell <= 16; shell++) {
       var middle = new BlockPos(20 + 6 * shell, 2, 15 + 2 * shell);
       crater(middle);
-      var answer = ask(1, NEAR, OVER, 1);
-      assertThat(answer).as("shell %d", shell).isPresent();
-      assertThat(answer.orElseThrow().met()).isFalse();
+      var told = ask(1, NEAR, OVER, now + shell);
+      assertThat(told).as("shell %d", shell).isPresent();
+      assertThat(told.orElseThrow().met()).isFalse();
     }
     assertThat(floods.looked() - looked).isLessThan(16 * 600);
+  }
+
+  /** With a crater between one question and the next, all in the same tick. */
+  @Test
+  void bringingAnAnswerUpToDateComesOutOfTheSameShare() {
+    var now = answered(1, NEAR, OVER, 1) + 5;
+    var before = floods.looked();
+    var shells = 0;
+    while (ask(1, NEAR, OVER, now).isPresent()) {
+      assertThat(shells).isLessThan(100);
+      crater(new BlockPos(20 + 2 * shells++, 2, 20));
+    }
+    assertThat(floods.looked() - before).isLessThan(Floods.CELLS_AT_ONCE + 600);
+    assertThat(ask(1, NEAR, OVER, now + 1)).as("kept until there is time").isPresent();
+    assertThat(floods.begun()).isEqualTo(1);
   }
 }

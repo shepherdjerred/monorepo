@@ -173,14 +173,20 @@ public final class Reach {
     return false;
   }
 
-  /** The cells it came to from which a step may not be what it was, as the blocks are now. */
-  List<BlockPos> unsettled(BlockView now) {
+  /**
+   * The cells it came to from which a step may not be what it was, as the blocks are now. Empty if
+   * there are more than {@code limit}.
+   */
+  Optional<List<BlockPos>> unsettled(BlockView now, int limit) {
     var columns = new HashSet<Column>();
     for (var cube : now.changedSince(seen.revision()))
       if (beside(cube)) for (var column : changed(cube, now)) columns.addAll(column.around());
     var cells = new ArrayList<BlockPos>();
-    for (var column : columns) collect(column, cells);
-    return cells;
+    for (var column : columns) {
+      collect(column, cells);
+      if (cells.size() > limit) return Optional.empty();
+    }
+    return Optional.of(cells);
   }
 
   private record Column(int x, int z) {

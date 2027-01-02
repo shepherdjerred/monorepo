@@ -88,8 +88,8 @@ final class Charts implements Pilot.Chartroom {
   }
 
   @Override
-  public Optional<Reach> cutOff(BlockView blocks, SearchRequest request) {
-    return floods.known(blocks, request);
+  public Optional<Reach> cutOff(Pilot.Scene scene, SearchRequest request) {
+    return floods.known(scene, request);
   }
 
   @Override

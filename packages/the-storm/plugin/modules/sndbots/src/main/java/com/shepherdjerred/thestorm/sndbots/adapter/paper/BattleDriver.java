@@ -135,7 +135,7 @@ final class BattleDriver {
         Shift.of(
             parts.minds().pilots().toil(profile.id()),
             decision,
-            new Shift.Body(self.orElseThrow(), percept),
+            new Shift.Body(self.orElseThrow(), percept, loop.epoch(profile.id())),
             ground);
     var input =
         ReflexInput.of(self.orElseThrow(), frame.snapshot(), shift.decision(), percept)
@@ -150,7 +150,7 @@ final class BattleDriver {
             Optional.of(nav));
     var step =
         KeepClear.heed(
-            shift.over(Reflex.tick(bot.reflex(), input, context, bot.random())),
+            shift.over(bot.reflex(), Reflex.tick(bot.reflex(), input, context, bot.random())),
             self.orElseThrow().pos(),
             KeepClear.feared(dangers, bot.uuid()),
             ground);

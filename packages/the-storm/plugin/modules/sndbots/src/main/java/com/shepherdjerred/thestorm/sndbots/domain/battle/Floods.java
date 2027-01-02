@@ -74,20 +74,20 @@ final class Floods {
    * another bot is looking, or this one has not seen all of it.
    */
   Optional<Reach> ask(Pilot.Scene scene, SearchRequest request) {
-    var known = known(scene.blocks(), request);
+    var known = known(scene, request);
     if (known.isPresent()) return known;
     return turn(scene, request)
         .filter(this::goOn)
         .map(turn -> turn.look().flood().reach())
-        .flatMap(reach -> answer(reach, scene.blocks(), request));
+        .flatMap(reach -> answer(reach, scene, request));
   }
 
   /** What was found, if it still answers {@code request}: that may have changed on the way. */
-  private Optional<Reach> answer(Reach reach, BlockView blocks, SearchRequest request) {
+  private Optional<Reach> answer(Reach reach, Pilot.Scene scene, SearchRequest request) {
     var leads = reach.leadsTo(request.journey().goal());
     if (reach.met()) return Optional.of(reach).filter(met -> leads);
-    return known(blocks, request)
-        .or(() -> Optional.of(reach).filter(all -> !leads && all.holds(blocks)));
+    return known(scene, request)
+        .or(() -> Optional.of(reach).filter(all -> !leads && all.holds(scene.blocks())));
   }
 
   private static int harm(SearchRequest request) {
@@ -96,10 +96,7 @@ final class Floods {
 
   /** What is left to look at this tick, all of it taken, if it is for {@code scene}'s bot. */
   private synchronized Optional<Turn> turn(Pilot.Scene scene, SearchRequest request) {
-    if (scene.tick() > latest) {
-      room = Math.min(CELLS_AT_ONCE, room + CELLS_A_TICK * (scene.tick() - latest));
-      latest = scene.tick();
-    }
+    refill(scene.tick());
     var bot = scene.self().id();
     var others = look.filter(now -> !now.by().equals(bot));
     if (others.filter(now -> scene.tick() - now.tick() <= GIVEN_UP_TICKS).isPresent())
@@ -115,16 +112,23 @@ final class Floods {
     return Optional.of(new Turn(mine, cells));
   }
 
+  private void refill(long tick) {
+    if (tick <= latest) return;
+    room = Math.min(CELLS_AT_ONCE, room + CELLS_A_TICK * (tick - latest));
+    latest = tick;
+  }
+
   private Look begin(Pilot.Scene scene, SearchRequest request) {
     begun++;
     var flood = new Flood(scene.blocks());
     flood.start(scene.blocks(), request);
-    charge(flood.looked());
+    charge(flood.looked(), 0);
     return new Look(scene.self().id(), flood, request, scene.tick());
   }
 
-  private void charge(int cells) {
-    room -= cells;
+  /** Leaps are looked for from cells that have been paid for, unless there are more of those. */
+  private void charge(int cells, int leaps) {
+    room -= Math.max(cells, leaps);
     looked += cells;
   }
 
@@ -132,14 +136,15 @@ final class Floods {
   private boolean goOn(Turn turn) {
     var flood = turn.look().flood();
     var before = flood.looked();
+    var leapt = flood.leapt();
     var whole = flood.goOn(turn.cells());
-    settle(turn, flood.looked() - before, whole);
+    settle(turn, flood.looked() - before, flood.leapt() - leapt, whole);
     return whole;
   }
 
-  private synchronized void settle(Turn turn, int cells, boolean whole) {
+  private synchronized void settle(Turn turn, int cells, int leaps, boolean whole) {
     room += turn.cells();
-    charge(cells);
+    charge(cells, leaps);
     if (!whole) return;
     look = look.filter(now -> now.flood() != turn.look().flood());
     var reach = turn.look().flood().reach();
@@ -151,11 +156,12 @@ final class Floods {
    * Everywhere that can be walked to, if that is known and is not the goal: what was found for
    * another that could get to everywhere this one can.
    */
-  synchronized Optional<Reach> known(BlockView blocks, SearchRequest request) {
+  synchronized Optional<Reach> known(Pilot.Scene scene, SearchRequest request) {
+    refill(scene.tick());
     var journey = request.journey();
     for (var reach : List.copyOf(answers)) {
       if (!reach.spans(journey.from())) continue;
-      var now = upToDate(reach, blocks, journey.goal());
+      var now = upToDate(reach, scene.blocks(), journey.goal());
       if (now.filter(answer -> answer.speaksFor(journey.from(), harm(request)))
           .filter(answer -> !answer.leadsTo(journey.goal()))
           .isPresent()) return now;
@@ -163,13 +169,18 @@ final class Floods {
     return Optional.empty();
   }
 
-  /** {@code reach} for the blocks as they are, in its place; empty if it is no more use. */
+  /**
+   * {@code reach} for the blocks as they are, in its place. Empty if it is no more use, or if there
+   * is nothing left of this tick to find out with: then it is kept until there is. The last to be
+   * brought up to date in a tick may take more than is left, which the next ticks have less for.
+   */
   private Optional<Reach> upToDate(Reach reach, BlockView blocks, Goal goal) {
     if (reach.holds(blocks)) return Optional.of(reach);
+    if (room <= 0) return Optional.empty();
     answers.remove(reach);
     var flood = new Flood(blocks);
     var now = flood.again(reach, blocks, goal, ADDED_CELLS);
-    charge(flood.looked());
+    charge(flood.looked(), flood.leapt());
     now.ifPresent(answers::addFirst);
     return now;
   }

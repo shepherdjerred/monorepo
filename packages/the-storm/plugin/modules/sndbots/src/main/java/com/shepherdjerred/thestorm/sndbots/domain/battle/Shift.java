@@ -8,12 +8,15 @@ import com.shepherdjerred.thestorm.sndbots.domain.map.BlockView;
 import com.shepherdjerred.thestorm.sndbots.domain.perception.Percept;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.Reflex;
 import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexInput;
+import com.shepherdjerred.thestorm.sndbots.domain.reflex.ReflexState;
 import com.shepherdjerred.thestorm.sndbots.domain.world.BodyCommand;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
+import com.shepherdjerred.thestorm.sndbots.domain.world.SummonView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * One tick of a bot that may have to dig or build on its way. It walks up to where the next block
@@ -33,8 +36,12 @@ public final class Shift {
 
   private static final double APEX = 1.3;
 
-  /** A bot and what it sees. */
-  public record Body(CombatantView self, Percept percept) {}
+  /**
+   * A bot and what it sees.
+   *
+   * @param life which of its lives this is: what was decided in another is not for this body
+   */
+  public record Body(CombatantView self, Percept percept, int life) {}
 
   private static final List<BodyCommand> WAIT = List.of(new BodyCommand.Stop());
 
@@ -50,7 +57,9 @@ public final class Shift {
    * What {@code body}, with {@code toil} on its way, is to do on this tick of its {@code decision}.
    */
   public static Shift of(Optional<Toil> toil, Decision decision, Body body, BlockView ground) {
-    var task = toil.filter(now -> now.life() == decision.lifeEpoch()).map(now -> now.next(ground));
+    var task =
+        toil.filter(now -> now.life() == decision.lifeEpoch() && now.life() == body.life())
+            .map(now -> now.next(ground));
     if (task.isEmpty()) return new Shift(decision, List.of());
     var now = task.orElseThrow();
     var ahead = decision.going(now.before());
@@ -58,11 +67,14 @@ public final class Shift {
     return at(now, ahead, body.self());
   }
 
-  /** Whether an enemy is upon it, so that it has to put its work down. */
+  /** Whether an enemy or a beast of theirs is upon it, so that it has to put its work down. */
   static boolean beset(Body body) {
     var feet = body.self().pos();
-    return body.percept().visible().stream()
-        .anyMatch(enemy -> enemy.pos().distance(feet) <= ReflexInput.CONTACT);
+    var seen = body.percept();
+    return Stream.concat(
+            seen.visible().stream().map(CombatantView::pos),
+            seen.summons().stream().map(SummonView::pos))
+        .anyMatch(enemy -> enemy.distance(feet) <= ReflexInput.CONTACT);
   }
 
   private static Shift at(Toil.Task task, Decision ahead, CombatantView self) {
@@ -100,19 +112,25 @@ public final class Shift {
     return decision;
   }
 
-  /** What it does instead of {@code step}, which its reflexes chose. */
-  public Reflex.Step over(Reflex.Step step) {
+  /**
+   * What it does instead of {@code step}, which its reflexes chose, having been as {@code before}.
+   * A drawn bow is lowered and not loosed, for the arrow would hit the block it is turned to.
+   */
+  public Reflex.Step over(ReflexState before, Reflex.Step step) {
     if (commands.isEmpty()) return step;
     var all = new ArrayList<BodyCommand>();
-    for (var command : step.commands()) if (lowers(command)) all.add(command);
+    if (before.isDrawing()) all.add(new BodyCommand.CancelUse());
+    for (var command : step.commands())
+      if (lowers(command) || (putsAway(command) && !before.isDrawing())) all.add(command);
     all.addAll(commands);
-    return new Reflex.Step(step.state().withActiveJump(Optional.empty()), all);
+    return new Reflex.Step(step.state().withActiveJump(Optional.empty()).withDrawStart(-1), all);
   }
 
-  /** Whether a command only puts something down. */
+  private static boolean putsAway(BodyCommand command) {
+    return command instanceof BodyCommand.CancelUse || command instanceof BodyCommand.ReleaseUse;
+  }
+
   private static boolean lowers(BodyCommand command) {
-    return command instanceof BodyCommand.CancelUse
-        || command instanceof BodyCommand.ReleaseUse
-        || (command instanceof BodyCommand.Sneak(var sneaking) && !sneaking);
+    return command instanceof BodyCommand.Sneak(var sneaking) && !sneaking;
   }
 }

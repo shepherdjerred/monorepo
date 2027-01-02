@@ -30,7 +30,11 @@ public final class Flood implements Reckoning {
   private Goal goal = Goal.at(new BlockPos(0, 0, 0));
   private int spent;
   private int looked;
+  private int leapt;
+
+  // How many of each there may be before it stops.
   private int most;
+  private int mostLeapt;
 
   /** A cell to go on from, and how far it is from the goal. */
   private record Open(BlockPos cell, double apart) {}
@@ -65,9 +69,13 @@ public final class Flood implements Reckoning {
     new Starts(footing, (cell, hop, ticks) -> visit(cell, 0)).find(request.journey().from());
   }
 
-  /** Looks at some {@code cells} more; whether that was all there is, or came to the goal. */
+  /**
+   * Looks at some {@code cells} more, and for leaps from no more than as many; whether that was all
+   * there is, or came to the goal.
+   */
   public boolean goOn(int cells) {
     most = (int) Math.min(Integer.MAX_VALUE, (long) looked + cells);
+    mostLeapt = (int) Math.min(Integer.MAX_VALUE, (long) leapt + cells);
     while (spent < walks.size()) {
       spend();
       if (over()) return reach.met();
@@ -86,16 +94,23 @@ public final class Flood implements Reckoning {
     return looked;
   }
 
+  /** From how many it has looked for leaps, which comes after and finds few more. */
+  public int leapt() {
+    return leapt;
+  }
+
   /**
    * What is left of {@code before}, which came to no goal, now that the blocks have changed: it
    * goes on only from the cells whose steps may have, so shelling does not make everybody look at
    * everything again. It may keep cells that can no longer be got to, if they can be stood in, but
    * leaves out none that can. Empty if it comes to {@code sought}, or to more than {@code limit}
-   * new cells.
+   * new cells, or if the steps from more than that may have changed.
    */
   public Optional<Reach> again(Reach before, BlockView world, Goal sought, int limit) {
     begin(before.over(world), world, sought);
-    for (var cell : before.unsettled(world)) {
+    var unsettled = before.unsettled(world, limit);
+    if (unsettled.isEmpty()) return Optional.empty();
+    for (var cell : unsettled.orElseThrow()) {
       looked++;
       if (!footing.node(cell.x(), cell.y(), cell.z())) {
         reach.drop(cell);
@@ -114,6 +129,7 @@ public final class Flood implements Reckoning {
     reach = fresh;
     spent = 0;
     looked = 0;
+    leapt = 0;
     walks.clear();
     leaps.clear();
     for (var level = 0; level <= fresh.most(); level++) {
@@ -123,7 +139,7 @@ public final class Flood implements Reckoning {
   }
 
   private boolean over() {
-    return reach.met() || looked >= most;
+    return reach.met() || looked >= most || leapt >= mostLeapt;
   }
 
   /** Goes everywhere that costs as much as is now spent. */
@@ -134,6 +150,7 @@ public final class Flood implements Reckoning {
       var open = walking.poll();
       if (open == null) {
         var cell = leaping.remove();
+        leapt++;
         expand(cell, rules.at(cell.x(), cell.y(), cell.z()).useful(this));
       } else if (cheapest(open.cell())) {
         var cell = open.cell();

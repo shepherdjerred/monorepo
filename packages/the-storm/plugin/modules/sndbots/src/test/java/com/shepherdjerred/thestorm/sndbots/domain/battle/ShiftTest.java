@@ -21,6 +21,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantId;
 import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Decision;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Hop;
+import com.shepherdjerred.thestorm.sndbots.domain.world.SummonView;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Waypoint;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +40,8 @@ final class ShiftTest {
           new BodyCommand.Attack(new CombatantId(2)),
           new BodyCommand.MoveToward(new Vec3(9, 3, 9), true),
           new BodyCommand.Look(0, 0));
+
+  private static final ReflexState IDLE = ReflexState.initial(Facing.SOUTH);
 
   private final BlockGrid ground =
       BlockGrid.of(
@@ -61,12 +64,20 @@ final class ShiftTest {
     return Shift.of(
         Optional.of(toil),
         Decision.idle(new CombatantId(1), 1, 0),
-        new Shift.Body(body(at), new Percept(PerceptionState.EMPTY, List.of(enemies), 1)),
+        new Shift.Body(body(at), new Percept(PerceptionState.EMPTY, List.of(enemies), 1), 0),
+        ground.publish());
+  }
+
+  private Shift at(Percept percept, int life) {
+    return Shift.of(
+        Optional.of(through()),
+        Decision.idle(new CombatantId(1), 1, 0),
+        new Shift.Body(body(STAND.feet()), percept, life),
         ground.publish());
   }
 
   private static List<BodyCommand> commands(Shift shift) {
-    return shift.over(new Reflex.Step(ReflexState.initial(Facing.SOUTH), CHOSEN)).commands();
+    return shift.over(IDLE, new Reflex.Step(IDLE, CHOSEN)).commands();
   }
 
   private static Toil through() {
@@ -143,5 +154,50 @@ final class ShiftTest {
   void anotherLifesWorkIsNotItsOwn() {
     var old = new Toil(7, STAND, through().steps(), Optional.of(FACE));
     assertThat(commands(shift(old, STAND.feet()))).isEqualTo(CHOSEN);
+  }
+
+  @Test
+  void aBeastUponItComesFirst() {
+    for (var kind : SummonView.Kind.values()) {
+      var at = STAND.feet().plus(-2, 0, 0);
+      var beast = new SummonView(new CombatantId(7), kind, Fixtures.BLUE, at, Vec3.ZERO, 14);
+      var seen = new Percept(PerceptionState.EMPTY, List.of(), 1, List.of(beast));
+      assertThat(commands(at(seen, 0))).as("%s", kind).isEqualTo(CHOSEN);
+    }
+  }
+
+  /** What was decided for the old one is followed until there is something newer. */
+  @Test
+  void aNewBodyDoesNotGoOnWithTheWorkOfTheOldOne() {
+    var seen = new Percept(PerceptionState.EMPTY, List.of(), 1);
+    assertThat(commands(at(seen, 0))).contains(new BodyCommand.Break(FACE.cell()));
+    assertThat(commands(at(seen, 1))).isEqualTo(CHOSEN);
+  }
+
+  @Test
+  void aDrawnBowIsLoweredAndNotLoosedAtItsWork() {
+    var loosed = List.<BodyCommand>of(new BodyCommand.Sneak(false), new BodyCommand.ReleaseUse());
+    var step =
+        shift(through(), STAND.feet()).over(IDLE.withDrawStart(5), new Reflex.Step(IDLE, loosed));
+    assertThat(step.commands())
+        .contains(new BodyCommand.CancelUse(), new BodyCommand.Sneak(false))
+        .doesNotContain(new BodyCommand.ReleaseUse());
+    assertThat(step.state().isDrawing()).isFalse();
+  }
+
+  @Test
+  void itDoesNotTakeItselfToBeDrawingABowItCouldNotRaise() {
+    var raised = List.<BodyCommand>of(new BodyCommand.StartUse());
+    var step =
+        shift(through(), STAND.feet()).over(IDLE, new Reflex.Step(IDLE.withDrawStart(5), raised));
+    assertThat(step.commands()).doesNotContain(new BodyCommand.StartUse());
+    assertThat(step.state().isDrawing()).isFalse();
+  }
+
+  @Test
+  void whatItEatsGoesDown() {
+    var eaten = List.<BodyCommand>of(new BodyCommand.ReleaseUse());
+    var step = shift(through(), STAND.feet()).over(IDLE, new Reflex.Step(IDLE, eaten));
+    assertThat(step.commands()).contains(new BodyCommand.ReleaseUse());
   }
 }

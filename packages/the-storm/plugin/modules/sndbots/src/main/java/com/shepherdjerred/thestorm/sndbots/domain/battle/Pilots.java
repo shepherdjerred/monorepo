@@ -31,8 +31,11 @@ public final class Pilots implements Wayfinder {
   /** An enemy this near may be what keeps a bot where it is. */
   private static final double FIGHT = 5;
 
-  /** A way that ends this near a bot's post leads there. */
-  private static final double THERE = 3;
+  /**
+   * A way that ends this near a bot's post leads there. It is as good as on it, for a bot may dig
+   * to its post but not to an enemy beside that.
+   */
+  private static final double THERE = 1;
 
   /**
    * What leading the bots has come to.
@@ -87,7 +90,10 @@ public final class Pilots implements Wayfinder {
     var sent = errand(thought, situation);
     if (sent.isEmpty()) pilot.rest();
     var going = sent.map(to -> go(pilot, to, thought, situation)).orElse(thought);
-    publish(pilot, decision, new Shift.Body(situation.self(), situation.percept()));
+    publish(
+        pilot,
+        decision,
+        new Shift.Body(situation.self(), situation.percept(), decision.lifeEpoch()));
     return going;
   }
 

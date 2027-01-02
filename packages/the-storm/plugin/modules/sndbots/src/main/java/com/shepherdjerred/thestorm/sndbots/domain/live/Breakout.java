@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.sndbots.domain.live;
 
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import java.util.Optional;
 
 /**
@@ -25,6 +26,9 @@ final class Breakout {
 
   private static final int SLOWLY = 2;
 
+  /** An end that has moved further than this is another, about which nothing was found out. */
+  private static final double SAME_END = 2;
+
   private static final int DEEP = 5;
 
   /** Nowhere is the goal, so that a flood goes everywhere. */
@@ -45,6 +49,7 @@ final class Breakout {
   private boolean shut;
   private boolean opened;
   private boolean able;
+  private Vec3 aimed = Vec3.ZERO;
   private Optional<Turn> turn = Optional.empty();
 
   /** Its claim to the way it is digging, and until when. */
@@ -60,6 +65,7 @@ final class Breakout {
   }
 
   void rest() {
+    notBefore = 0;
     pending = false;
     shut = false;
     around = Optional.empty();
@@ -83,7 +89,7 @@ final class Breakout {
 
   /** Whether it is known already, without looking, that there is no way on foot. */
   boolean atALoss(SearchRequest request, Pilot.Scene scene) {
-    return charts.cutOff(scene.blocks(), request).isPresent();
+    return charts.cutOff(scene, request).isPresent();
   }
 
   /**
@@ -110,9 +116,10 @@ final class Breakout {
   Optional<Answer> way(Aim aim, SearchRequest request, Pilot.Scene scene) {
     var tools = scene.hands().work().get();
     // What was found out for somewhere it may not dig to says nothing of its post.
-    if (able != tools.isPresent()) notBefore = scene.tick();
+    if (able != tools.isPresent() || (able && elsewhere(aim))) notBefore = scene.tick();
     able = tools.isPresent();
     if (scene.tick() < notBefore) return Optional.empty();
+    aimed = aim.cell().feet();
     pending = false;
     var onFoot = onFoot(request, scene);
     if (onFoot == OnFoot.YES) {
@@ -146,6 +153,10 @@ final class Breakout {
     return keepsTurn(scene.tick())
         ? Optional.of(new Answer(found, abilities))
         : later(scene, TURN_TICKS);
+  }
+
+  private boolean elsewhere(Aim aim) {
+    return aim.cell().feet().distance(aimed) > SAME_END;
   }
 
   private Optional<Answer> later(Pilot.Scene scene, long ticks) {

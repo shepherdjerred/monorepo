@@ -29,6 +29,10 @@ final class BreakoutTest {
   private Tools tools = new Tools(10, 16);
   private final Pilot pilot = new Pilot(1, new Charts());
   private boolean time = true;
+
+  /** Whether searches stop short. */
+  private boolean hurried;
+
   private long tick;
 
   private final class Charts implements Pilot.Chartroom {
@@ -41,7 +45,7 @@ final class BreakoutTest {
 
     @Override
     public LivePath find(BlockView blocks, SearchRequest request) {
-      return search.find(blocks, request);
+      return search.find(blocks, hurried ? request.withBudget(5) : request);
     }
 
     @Override
@@ -62,11 +66,15 @@ final class BreakoutTest {
   }
 
   private List<Waypoint> lead(Vec3 feet) {
+    return lead(feet, EAST);
+  }
+
+  private List<Waypoint> lead(Vec3 feet, Errand errand) {
     tick += 5;
     var self = Fixtures.combatant(1, Fixtures.RED, feet);
     var hands = new Pilot.Hands(false, () -> Optional.of(tools));
     return pilot
-        .lead(EAST, new Pilot.Scene(self, tick, ground.publish(), hands))
+        .lead(errand, new Pilot.Scene(self, tick, ground.publish(), hands))
         .orElseGet(List::of);
   }
 
@@ -169,5 +177,37 @@ final class BreakoutTest {
     var last = first;
     for (var n = 0; n < 40 && last.equals(first); n++) last = next(START).orElseThrow();
     assertThat(last).isNotEqualTo(first);
+  }
+
+  /** Finds out that it can walk somewhere that no search gets to. */
+  private void walks() {
+    hurried = true;
+    for (var n = 0; n < 4; n++) lead(START, EAST);
+    assertThat(pilot.toil(1)).isEmpty();
+    hurried = false;
+  }
+
+  private void digsSoon(Errand errand) {
+    for (var waited = 0; pilot.toil(1).isEmpty(); waited++) {
+      assertThat(waited).isLessThan(10);
+      lead(START, errand);
+    }
+  }
+
+  /** That it can walk to one place says nothing of another. */
+  @Test
+  void whatItFoundOutForOnePostDoesNotHoldItUpAtTheNext() {
+    walks();
+    Boxes.fill(ground, new BlockPos(8, FLOOR, 58), new BlockPos(12, FLOOR + 3, 62), Block.SOLID);
+    Boxes.fill(ground, new BlockPos(10, FLOOR, 60), new BlockPos(10, FLOOR + 1, 60), Block.AIR);
+    digsSoon(new Errand(new Vec3(10.5, FLOOR, 60.5)));
+  }
+
+  @Test
+  void whatItFoundOutBeforeItWasIdleDoesNotHoldItUpAfter() {
+    walks();
+    pilot.rest();
+    cell();
+    digsSoon(EAST);
   }
 }

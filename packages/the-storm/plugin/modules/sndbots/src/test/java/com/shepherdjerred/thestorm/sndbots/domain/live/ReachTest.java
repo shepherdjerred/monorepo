@@ -275,4 +275,32 @@ final class ReachTest {
     }
     return least;
   }
+
+  /** Which finds nothing here, but has to be done for every cell of it. */
+  @Test
+  void lookingForLeapsIsDoneAPartAtATimeAsWell() {
+    var ground = cut();
+    var flood = new Flood(ground.now());
+    var over = Goal.at(new BlockPos(50, 3, 20));
+    flood.start(ground.now(), ask(new Vec3(5.5, 3, 5.5), 0, over));
+    for (var whole = false; !whole; ) {
+      var before = flood.leapt();
+      whole = flood.goOn(100);
+      assertThat(flood.leapt() - before).isLessThanOrEqualTo(100);
+    }
+    assertThat(flood.leapt()).isEqualTo(30 * 64);
+  }
+
+  @Test
+  void mendingStopsWhereTooMuchHasChanged() {
+    var ground = cut();
+    var flood = new Flood(ground.now());
+    var over = Goal.at(new BlockPos(50, 3, 20));
+    var reach = flood.from(ground.now(), ask(new Vec3(5.5, 3, 5.5), 0, over));
+    Boxes.fill(ground, new BlockPos(0, 2, 20), new BlockPos(29, 2, 40), Block.AIR);
+    var now = ground.publish();
+    assertThat(flood.again(reach, now, NOWHERE, 300)).isEmpty();
+    assertThat(flood.looked()).isLessThanOrEqualTo(300);
+    assertThat(flood.again(reach, now, NOWHERE, 5000)).isPresent();
+  }
 }

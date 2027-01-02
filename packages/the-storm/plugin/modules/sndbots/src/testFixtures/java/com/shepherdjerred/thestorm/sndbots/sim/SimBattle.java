@@ -381,7 +381,8 @@ public final class SimBattle implements BattleBots.Battle {
             .orElseGet(() -> new Percept(PerceptionState.EMPTY, List.of(), tick));
     var ground = blocks.now();
     var self = frame.snapshot().require(id);
-    var shift = Shift.of(pilots.toil(id), decision, new Shift.Body(self, percept), ground);
+    var shift =
+        Shift.of(pilots.toil(id), decision, new Shift.Body(self, percept, loop.epoch(id)), ground);
     var input = ReflexInput.of(self, frame.snapshot(), shift.decision(), percept).fresh(ground);
     var habits = ReflexContext.Habits.of(bot.profile.archetype(), bot.profile.quirks());
     var context =
@@ -389,7 +390,7 @@ public final class SimBattle implements BattleBots.Battle {
             ground, bot.profile.levers(), bot.loadout(), habits, Optional.of(survey.nav()));
     var step =
         KeepClear.heed(
-            shift.over(Reflex.tick(bot.reflex, input, context, bot.random)),
+            shift.over(bot.reflex, Reflex.tick(bot.reflex, input, context, bot.random)),
             bot.body.pos,
             KeepClear.feared(dangers, bot.uuid),
             ground);

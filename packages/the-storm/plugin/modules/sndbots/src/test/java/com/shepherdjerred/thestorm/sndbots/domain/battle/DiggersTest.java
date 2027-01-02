@@ -274,4 +274,18 @@ final class DiggersTest {
     assertThat(walk.trace().movement().routeFailure()).isEmpty();
     assertThat(walk.state().memory().blockedUntil()).isEmpty();
   }
+
+  /** In a shut room two blocks from its post, to which it can walk. */
+  @Test
+  void nobodyDigsToAnEnemyBesideItsPost() {
+    Boxes.fill(ground, new BlockPos(20, FLOOR, 58), new BlockPos(24, FLOOR + 3, 62), Block.SOLID);
+    Boxes.fill(ground, new BlockPos(22, FLOOR, 60), new BlockPos(22, FLOOR + 1, 60), Block.AIR);
+    var room = new Vec3(22.5, FLOOR, 60.5);
+    first.post = new Vec3(19.5, FLOOR, 60.5);
+    first.feet = new Vec3(10.5, FLOOR, 60.5);
+    for (; tick < 300; tick += 5) {
+      lead(first, room);
+      assertThat(digs(first)).as("at %d", tick).isFalse();
+    }
+  }
 }

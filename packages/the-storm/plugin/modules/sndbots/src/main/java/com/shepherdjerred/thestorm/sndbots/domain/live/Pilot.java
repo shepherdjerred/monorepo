@@ -72,7 +72,7 @@ public final class Pilot {
      * Everywhere that can be walked to, if that is known already and is not the goal. It may hold
      * some that no longer can be, but leaves out none that can.
      */
-    default Optional<Reach> cutOff(BlockView blocks, SearchRequest request) {
+    default Optional<Reach> cutOff(Scene scene, SearchRequest request) {
       return Optional.empty();
     }
 
