@@ -1,8 +1,8 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fakeRun, resetFakeRun } from "../lib/fake-run.ts";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { fakeRun, resetFakeRun, run as runFake } from "../lib/fake-run.ts";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 import { checkShellScripts, trackedShellScripts } from "./shellcheck.ts";
 import {
@@ -11,8 +11,6 @@ import {
   isShellcheckShebang,
   isShellcheckShebangCandidate,
 } from "./shell-files.ts";
-
-vi.mock("../lib/run.ts", () => import("../lib/fake-run.ts"));
 
 let scratch: string;
 beforeEach(async () => {
@@ -94,7 +92,9 @@ describe("trackedShellScripts", () => {
     const named = await script("named.sh", "#!/bin/sh\n");
     fakeRun.trackedFiles = [named, posix, fish, empty, "README.md"];
 
-    expect(await trackedShellScripts()).toEqual([named, posix].toSorted());
+    expect(await trackedShellScripts(undefined, { run: runFake })).toEqual(
+      [named, posix].toSorted(),
+    );
   });
 });
 
@@ -103,7 +103,7 @@ describe("checkShellScripts", () => {
     const named = await script("named.sh", "#!/bin/sh\n");
     fakeRun.trackedFiles = [named];
 
-    await checkShellScripts();
+    await checkShellScripts({ run: runFake });
 
     expect(fakeRun.commands).toEqual([["shellcheck", named]]);
   });
@@ -111,7 +111,7 @@ describe("checkShellScripts", () => {
   test("fails when discovery finds no shell scripts", async () => {
     fakeRun.trackedFiles = ["README.md"];
 
-    await expect(checkShellScripts()).rejects.toThrow(
+    await expect(checkShellScripts({ run: runFake })).rejects.toThrow(
       "discovery rules are broken",
     );
     expect(fakeRun.commands).toEqual([]);

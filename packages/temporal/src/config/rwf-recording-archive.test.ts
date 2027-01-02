@@ -3,18 +3,11 @@ import type {
   FlagConfigSource,
   FlagSourceOptions,
 } from "@shepherdjerred/feature-flags/config-source.ts";
-
-// The archive's flag source, replaced so each case answers the flag itself.
-const source = vi.hoisted(() => ({
-  get: vi.fn<FlagConfigSource["get"]>(),
-  create: vi.fn<(options: FlagSourceOptions) => FlagConfigSource>(),
-}));
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: source.create,
-}));
-const flag = source.get;
-const createSource = source.create;
 import { rwfRecordingArchiveConfig } from "./rwf-recording-archive.ts";
+
+// The archive's flag source, injected so each case answers the flag itself.
+const flag = vi.fn<FlagConfigSource["get"]>();
+const createSource = vi.fn<(options: FlagSourceOptions) => FlagConfigSource>();
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -24,7 +17,7 @@ beforeEach(() => {
 
 describe("Red Warfare recording archive configuration", () => {
   test("absence uses the declared default while a source outage still blocks archiving", async () => {
-    expect(await rwfRecordingArchiveConfig()).toEqual({
+    expect(await rwfRecordingArchiveConfig(createSource)).toEqual({
       enabled: true,
       provenance: { enabled: "default" },
     });
@@ -42,7 +35,7 @@ describe("Red Warfare recording archive configuration", () => {
 
   test("an explicit false is authoritative", async () => {
     flag.mockResolvedValue({ value: false });
-    expect(await rwfRecordingArchiveConfig()).toEqual({
+    expect(await rwfRecordingArchiveConfig(createSource)).toEqual({
       enabled: false,
       provenance: { enabled: "flag" },
     });
@@ -50,7 +43,7 @@ describe("Red Warfare recording archive configuration", () => {
 
   test("an explicit true enables archiving", async () => {
     flag.mockResolvedValue({ value: true });
-    expect(await rwfRecordingArchiveConfig()).toEqual({
+    expect(await rwfRecordingArchiveConfig(createSource)).toEqual({
       enabled: true,
       provenance: { enabled: "flag" },
     });
@@ -60,7 +53,7 @@ describe("Red Warfare recording archive configuration", () => {
     "a present invalid value %s fails rather than defaulting",
     async (value) => {
       flag.mockResolvedValue({ value });
-      await expect(rwfRecordingArchiveConfig()).rejects.toThrow();
+      await expect(rwfRecordingArchiveConfig(createSource)).rejects.toThrow();
     },
   );
 
@@ -72,13 +65,13 @@ describe("Red Warfare recording archive configuration", () => {
       options.onUnavailable(names.flag);
       return Promise.resolve({ value: true });
     });
-    const config = await rwfRecordingArchiveConfig();
+    const config = await rwfRecordingArchiveConfig(createSource);
     expect(config.enabled).toBe(false);
   });
 
   test("a source error keeps archiving off", async () => {
     flag.mockRejectedValue(new Error("source unavailable"));
-    expect(await rwfRecordingArchiveConfig()).toEqual({
+    expect(await rwfRecordingArchiveConfig(createSource)).toEqual({
       enabled: false,
       provenance: { enabled: "default" },
     });

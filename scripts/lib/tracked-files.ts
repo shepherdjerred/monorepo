@@ -3,8 +3,9 @@ import { run } from "./run.ts";
 /** Return tracked paths that still exist in the working tree. */
 export async function trackedExistingFiles(
   patterns: readonly string[] = [],
+  runImpl: typeof run = run,
 ): Promise<string[]> {
-  const result = await run(["git", "ls-files", "-z", ...patterns], {
+  const result = await runImpl(["git", "ls-files", "-z", ...patterns], {
     capture: true,
     secret: true,
   });

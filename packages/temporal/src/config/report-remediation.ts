@@ -9,7 +9,10 @@ export const REPORT_AUTO_REMEDIATION_FLAG_KEY =
   "temporal-report-auto-remediation-enabled";
 
 /** Resolve per remediation activity; an explicit false skips LLM/PR follow-through. */
-export async function reportRemediationConfig(stage: string) {
+export async function reportRemediationConfig(
+  stage: string,
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   const resolver = defineConfig({
     definition: {
       enabled: {
@@ -23,7 +26,7 @@ export async function reportRemediationConfig(stage: string) {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: `temporal-remediation-${stage}`,
         attributes: { stage },
         kinds: { enabled: "boolean" },
@@ -52,7 +55,8 @@ export function resolveCurrentRemediationStage(): string {
 
 export async function isReportRemediationEnabled(
   stage: string = resolveCurrentRemediationStage(),
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
 ): Promise<boolean> {
-  const resolved = await reportRemediationConfig(stage);
+  const resolved = await reportRemediationConfig(stage, createSource);
   return resolved.value;
 }

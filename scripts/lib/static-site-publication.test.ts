@@ -8,16 +8,11 @@ import {
   staticSiteComponent,
 } from "./static-site-publication.ts";
 
-const uploads = vi.hoisted(() => {
-  const published: { uri: string; digest: string }[] = [];
-  return published;
-});
-vi.mock("./artifacts/immutable-archive.ts", () => ({
-  publishImmutableArchive: (input: { uri: string; digest: string }) => {
-    uploads.push({ uri: input.uri, digest: input.digest });
-    return Promise.resolve();
-  },
-}));
+const uploads: { uri: string; digest: string }[] = [];
+const publishArchive = (input: { uri: string; digest: string }) => {
+  uploads.push({ uri: input.uri, digest: input.digest });
+  return Promise.resolve();
+};
 
 let scratch: string;
 beforeEach(async () => {
@@ -39,6 +34,7 @@ async function publish() {
     bucket: "sjer-red",
     source,
     metadataDirectory,
+    publishArchive,
   });
   const metadata: unknown = await Bun.file(
     path.join(metadataDirectory, "sjer-red.json"),

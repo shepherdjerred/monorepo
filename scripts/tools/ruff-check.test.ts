@@ -1,12 +1,10 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 
-import { fakeRun, resetFakeRun } from "../lib/fake-run.ts";
+import { fakeRun, resetFakeRun, run as runFake } from "../lib/fake-run.ts";
 import { checkRuff, RUFF_VERSION, ruffCommands } from "./ruff-check.ts";
-
-vi.mock("../lib/run.ts", () => import("../lib/fake-run.ts"));
 
 const REPO_ROOT = nodePath.resolve(import.meta.dir, "../..");
 const RUFF_CONFIG = nodePath.join(REPO_ROOT, "ruff.toml");
@@ -26,7 +24,7 @@ test("the Python gate lints and checks formatting with the pinned ruff", () => {
 
 test("the gate runs over the discovered scripts", async () => {
   fakeRun.trackedFiles = ["README.md"];
-  await checkRuff();
+  await checkRuff({ run: runFake });
   expect(fakeRun.commands).toEqual(ruffCommands([]));
 });
 

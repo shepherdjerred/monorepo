@@ -1,16 +1,12 @@
-import { describe, expect, test, vi } from "vitest";
-import { useMockedFlagSource } from "./flag-source.test-support.ts";
-
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: vi.fn(),
-}));
+import { describe, expect, test } from "vitest";
+import { useFakeFlagSource } from "./flag-source.test-support.ts";
 import { woodpeckerRetentionConfig } from "./woodpecker-retention.ts";
 
-const source = useMockedFlagSource();
+const source = useFakeFlagSource();
 
 describe("Woodpecker log retention configuration", () => {
   test("absent flags default destructive cleanup off and retain thirty days", async () => {
-    expect(await woodpeckerRetentionConfig()).toEqual({
+    expect(await woodpeckerRetentionConfig(source.create)).toEqual({
       enabled: false,
       days: 30,
       provenance: { enabled: "default", days: "default" },
@@ -34,7 +30,7 @@ describe("Woodpecker log retention configuration", () => {
     source.get.mockImplementation((names) =>
       Promise.resolve(names.key === "enabled" ? { value: false } : undefined),
     );
-    expect(await woodpeckerRetentionConfig()).toEqual({
+    expect(await woodpeckerRetentionConfig(source.create)).toEqual({
       enabled: false,
       days: 30,
       provenance: { enabled: "flag", days: "default" },
@@ -47,7 +43,7 @@ describe("Woodpecker log retention configuration", () => {
       source.get.mockImplementation((names) =>
         Promise.resolve({ value: names.key === "enabled" || days }),
       );
-      expect(await woodpeckerRetentionConfig()).toEqual({
+      expect(await woodpeckerRetentionConfig(source.create)).toEqual({
         enabled: true,
         days,
         provenance: { enabled: "flag", days: "flag" },
@@ -74,7 +70,7 @@ describe("Woodpecker log retention configuration", () => {
       source.get.mockImplementation((names) =>
         Promise.resolve({ value: names.key === "enabled" || days }),
       );
-      await expect(woodpeckerRetentionConfig()).rejects.toThrow();
+      await expect(woodpeckerRetentionConfig(source.create)).rejects.toThrow();
     },
   );
 
@@ -84,7 +80,7 @@ describe("Woodpecker log retention configuration", () => {
       source.get.mockImplementation((names) =>
         Promise.resolve({ value: names.key === "enabled" ? enabled : 30 }),
       );
-      await expect(woodpeckerRetentionConfig()).rejects.toThrow();
+      await expect(woodpeckerRetentionConfig(source.create)).rejects.toThrow();
     },
   );
 
@@ -94,7 +90,7 @@ describe("Woodpecker log retention configuration", () => {
         ? Promise.resolve({ value: true })
         : Promise.reject(new Error("source unavailable")),
     );
-    expect(await woodpeckerRetentionConfig()).toEqual({
+    expect(await woodpeckerRetentionConfig(source.create)).toEqual({
       enabled: false,
       days: 30,
       provenance: { enabled: "flag", days: "default" },
@@ -110,7 +106,7 @@ describe("Woodpecker log retention configuration", () => {
       options.onUnavailable(names.flag);
       return Promise.resolve(undefined);
     });
-    expect(await woodpeckerRetentionConfig()).toEqual({
+    expect(await woodpeckerRetentionConfig(source.create)).toEqual({
       enabled: false,
       days: 30,
       provenance: { enabled: "flag", days: "default" },
@@ -119,7 +115,7 @@ describe("Woodpecker log retention configuration", () => {
 
   test("a recovered source can enable a later call without carrying outage state", async () => {
     source.get.mockRejectedValue(new Error("source unavailable"));
-    expect(await woodpeckerRetentionConfig()).toEqual({
+    expect(await woodpeckerRetentionConfig(source.create)).toEqual({
       enabled: false,
       days: 30,
       provenance: { enabled: "default", days: "default" },
@@ -127,7 +123,7 @@ describe("Woodpecker log retention configuration", () => {
     source.get.mockImplementation((names) =>
       Promise.resolve({ value: names.key === "enabled" || 90 }),
     );
-    expect(await woodpeckerRetentionConfig()).toEqual({
+    expect(await woodpeckerRetentionConfig(source.create)).toEqual({
       enabled: true,
       days: 90,
       provenance: { enabled: "flag", days: "flag" },
@@ -138,6 +134,8 @@ describe("Woodpecker log retention configuration", () => {
     const error = new Error("managed flag contract invalid");
     error.name = "ConfigSourceFatalError";
     source.get.mockRejectedValue(error);
-    await expect(woodpeckerRetentionConfig()).rejects.toThrow(error);
+    await expect(woodpeckerRetentionConfig(source.create)).rejects.toThrow(
+      error,
+    );
   });
 });

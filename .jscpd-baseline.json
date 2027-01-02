@@ -1328,10 +1328,6 @@
       "clones": 1,
       "tokens": 67
     },
-    "packages/temporal/src/config/christmas-tree.test.ts|packages/temporal/src/config/mail.test.ts": {
-      "clones": 1,
-      "tokens": 66
-    },
     "packages/temporal/src/event-bridge/sleep-webhook.ts|packages/temporal/src/event-bridge/xcode-cloud-webhook.ts": {
       "clones": 1,
       "tokens": 65

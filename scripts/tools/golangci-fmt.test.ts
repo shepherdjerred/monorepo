@@ -1,12 +1,10 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fakeRun, resetFakeRun } from "../lib/fake-run.ts";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { fakeRun, resetFakeRun, run as runFake } from "../lib/fake-run.ts";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 import { checkGoFormatting, isGoFormatCandidate } from "./golangci-fmt.ts";
-
-vi.mock("../lib/run.ts", () => import("../lib/fake-run.ts"));
 
 let scratch: string;
 beforeEach(async () => {
@@ -54,7 +52,7 @@ describe("checkGoFormatting", () => {
       path.join(scratch, "gone.go"),
     ];
 
-    await checkGoFormatting();
+    await checkGoFormatting({ run: runFake });
 
     expect(fakeRun.commands).toEqual([
       ["golangci-lint", "fmt", "--diff", main, util],
@@ -64,7 +62,9 @@ describe("checkGoFormatting", () => {
   test("fails when discovery finds no Go files", async () => {
     fakeRun.trackedFiles = ["sandbox/x/y.go"];
 
-    await expect(checkGoFormatting()).rejects.toThrow("pattern is broken");
+    await expect(checkGoFormatting({ run: runFake })).rejects.toThrow(
+      "pattern is broken",
+    );
     expect(fakeRun.commands).toEqual([]);
   });
 });

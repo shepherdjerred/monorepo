@@ -6,7 +6,9 @@ import { z } from "zod/v4";
 export const TEMPORAL_OWNER_WAKEUP_FLAG = "temporal-owner-wakeup-enabled";
 
 /** Resolve per activity so owner wakeup emission can be disabled without restart. */
-export async function temporalOwnerWakeupConfig() {
+export async function temporalOwnerWakeupConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   const resolver = defineConfig({
     definition: {
       enabled: {
@@ -17,7 +19,7 @@ export async function temporalOwnerWakeupConfig() {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "temporal-owner-wakeups",
         attributes: { stage: "prod" },
         kinds: { enabled: "boolean" },
@@ -40,7 +42,9 @@ export async function temporalOwnerWakeupConfig() {
   return resolver.get("enabled");
 }
 
-export async function temporalOwnerWakeupEnabled(): Promise<boolean> {
-  const resolved = await temporalOwnerWakeupConfig();
+export async function temporalOwnerWakeupEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+): Promise<boolean> {
+  const resolved = await temporalOwnerWakeupConfig(createSource);
   return resolved.value;
 }

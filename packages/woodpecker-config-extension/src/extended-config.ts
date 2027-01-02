@@ -12,7 +12,15 @@ const FLAG: WoodpeckerBooleanFlagKey = "woodpecker-extended-verify-enabled";
  * the same revision; an unavailable flag keeps the declared default, so the
  * lane fails closed rather than running on a guess.
  */
-export async function extendedVerifyConfig() {
+export async function extendedVerifyConfig(
+  createSource = createFlagConfigSource,
+) {
+  const flag = createSource({
+    targetingKey: "woodpecker-extended-verify",
+    attributes: { stage: "prod" },
+    kinds: { enabled: "boolean" },
+    requireFreshSnapshot: true,
+  });
   const resolver = defineConfig({
     definition: {
       enabled: {
@@ -22,14 +30,7 @@ export async function extendedVerifyConfig() {
         names: { flag: FLAG },
       },
     } as const,
-    sources: {
-      flag: createFlagConfigSource({
-        targetingKey: "woodpecker-extended-verify",
-        attributes: { stage: "prod" },
-        kinds: { enabled: "boolean" },
-        requireFreshSnapshot: true,
-      }),
-    },
+    sources: { flag },
     hooks: {
       onSourceError: () => {
         console.warn(

@@ -1,9 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { useMockedFlagSource } from "./flag-source.test-support.ts";
-
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: vi.fn(),
-}));
+import { useFakeFlagSource } from "./flag-source.test-support.ts";
 import {
   ciMaintenanceDispatchState,
   ciMaintenanceEnabled,
@@ -12,7 +8,7 @@ import {
   ciWorkspaceSeedRefreshEnabled,
 } from "./ci-maintenance.ts";
 
-const source = useMockedFlagSource();
+const source = useFakeFlagSource();
 
 test.each([
   [false, "ci-workspace-seed-refresh-enabled", ciWorkspaceSeedRefreshEnabled],
@@ -24,7 +20,7 @@ test.each([
   "the deployed production worker honors %s for %s",
   async (enabled, flag, read) => {
     source.get.mockResolvedValue({ value: enabled });
-    expect(await read()).toBe(enabled);
+    expect(await read(source.create)).toBe(enabled);
     expect(source.create).toHaveBeenCalledExactlyOnceWith({
       targetingKey: "ci-maintenance-prod",
       attributes: { environment: "prod", stage: "prod" },
@@ -36,9 +32,9 @@ test.each([
 );
 
 test("absent and unavailable seed flags keep production dispatch disabled", async () => {
-  expect(await ciWorkspaceSeedRefreshEnabled()).toBe(false);
+  expect(await ciWorkspaceSeedRefreshEnabled(source.create)).toBe(false);
   source.get.mockRejectedValue(new Error("source unavailable"));
-  expect(await ciWorkspaceSeedRefreshEnabled()).toBe(false);
+  expect(await ciWorkspaceSeedRefreshEnabled(source.create)).toBe(false);
 });
 
 test("a beta namespace cannot activate the production seed producer", async () => {
@@ -48,14 +44,16 @@ test("a beta namespace cannot activate the production seed producer", async () =
       value: source.create.mock.calls[0]?.[0].attributes?.["stage"] === "beta",
     }),
   );
-  expect(await ciWorkspaceSeedRefreshEnabled()).toBe(false);
+  expect(await ciWorkspaceSeedRefreshEnabled(source.create)).toBe(false);
 });
 
 test.each([0, "true", null])(
   "invalid seed flag %s fails visibly",
   async (value) => {
     source.get.mockResolvedValue({ value });
-    await expect(ciWorkspaceSeedRefreshEnabled()).rejects.toThrow();
+    await expect(
+      ciWorkspaceSeedRefreshEnabled(source.create),
+    ).rejects.toThrow();
   },
 );
 
@@ -64,24 +62,24 @@ test.each([
   [false, "off"],
 ])("an answered golden flag %s reads %s for monitors", async (value, state) => {
   source.get.mockResolvedValue({ value });
-  expect(await ciWorkspaceGoldenRefreshState()).toBe(state);
+  expect(await ciWorkspaceGoldenRefreshState(source.create)).toBe(state);
   expect(source.get.mock.calls[0]?.[0].flag).toBe(
     "ci-workspace-golden-refresh-enabled",
   );
 });
 
 test("an absent flag is off, but an unavailable source is unknown, not off", async () => {
-  expect(await ciMaintenanceDispatchState()).toBe("off");
+  expect(await ciMaintenanceDispatchState(source.create)).toBe("off");
   source.get.mockRejectedValue(new Error("source unavailable"));
-  expect(await ciMaintenanceDispatchState()).toBe("unknown");
+  expect(await ciMaintenanceDispatchState(source.create)).toBe("unknown");
   // Dispatch itself still fails closed.
-  expect(await ciMaintenanceEnabled()).toBe(false);
+  expect(await ciMaintenanceEnabled(source.create)).toBe(false);
 });
 
 test("an absent or unavailable RAM golden flag seeds nothing, and an invalid one fails", async () => {
-  expect(await ciWorkspaceGoldenRamEnabled()).toBe(false);
+  expect(await ciWorkspaceGoldenRamEnabled(source.create)).toBe(false);
   source.get.mockRejectedValue(new Error("source unavailable"));
-  expect(await ciWorkspaceGoldenRamEnabled()).toBe(false);
+  expect(await ciWorkspaceGoldenRamEnabled(source.create)).toBe(false);
   source.get.mockResolvedValue({ value: "true" });
-  await expect(ciWorkspaceGoldenRamEnabled()).rejects.toThrow();
+  await expect(ciWorkspaceGoldenRamEnabled(source.create)).rejects.toThrow();
 });

@@ -2,7 +2,10 @@ import { defineConfig } from "@shepherdjerred/config";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { z } from "zod";
 
-export async function sourceCacheConfig(branch: string) {
+export async function sourceCacheConfig(
+  branch: string,
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   const resolver = defineConfig({
     definition: {
       enabled: {
@@ -13,7 +16,7 @@ export async function sourceCacheConfig(branch: string) {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: branch,
         attributes: {
           stage: branch.startsWith("ci-canary/") ? "beta" : "prod",

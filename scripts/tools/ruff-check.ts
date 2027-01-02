@@ -18,9 +18,12 @@ export function ruffCommands(scripts: readonly string[]): string[][] {
   ];
 }
 
-export async function checkRuff(): Promise<void> {
-  for (const command of ruffCommands(await trackedPythonScripts())) {
-    await run(command);
+export async function checkRuff(deps?: {
+  readonly run?: typeof run;
+}): Promise<void> {
+  const exec = deps?.run ?? run;
+  for (const command of ruffCommands(await trackedPythonScripts(deps))) {
+    await exec(command);
   }
 }
 

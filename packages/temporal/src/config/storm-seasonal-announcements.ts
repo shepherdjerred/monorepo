@@ -5,7 +5,9 @@ import { z } from "zod";
 
 const FLAG = "the-storm-seasonal-announcements-enabled";
 
-export async function stormSeasonalAnnouncementsEnabled(): Promise<boolean> {
+export async function stormSeasonalAnnouncementsEnabled(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+): Promise<boolean> {
   const availability = { value: true };
   const unavailable = () => {
     availability.value = false;
@@ -20,7 +22,7 @@ export async function stormSeasonalAnnouncementsEnabled(): Promise<boolean> {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "the-storm-seasonal-calendar",
         attributes: { environment: "prod" },
         kinds: { enabled: "boolean" },

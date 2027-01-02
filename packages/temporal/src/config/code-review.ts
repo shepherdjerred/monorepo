@@ -31,7 +31,9 @@ export type CodeReviewRuntimeConfig = {
  * Re-evaluated per PR code-review workflow run so weight adjustments, provider
  * disables, and emergency kill-switches take effect without redeploying workers.
  */
-export async function codeReviewConfig(): Promise<CodeReviewRuntimeConfig> {
+export async function codeReviewConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+): Promise<CodeReviewRuntimeConfig> {
   const resolver = defineConfig({
     definition: {
       enabled: {
@@ -48,7 +50,7 @@ export async function codeReviewConfig(): Promise<CodeReviewRuntimeConfig> {
       },
     } as const,
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey: "temporal-code-review-worker",
         kinds: {
           enabled: "boolean",

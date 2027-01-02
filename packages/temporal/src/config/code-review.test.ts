@@ -4,18 +4,14 @@ import {
   DEFAULT_CODE_REVIEW_SETTINGS,
   DEFAULT_CODE_REVIEW_SETTINGS_JSON,
 } from "#shared/ci/code-review.ts";
-import { useMockedFlagSource } from "./flag-source.test-support.ts";
-
-vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: vi.fn(),
-}));
+import { useFakeFlagSource } from "./flag-source.test-support.ts";
 import { codeReviewConfig } from "./code-review.ts";
 
-const source = useMockedFlagSource();
+const source = useFakeFlagSource();
 
 describe("code-review dynamic configuration", () => {
   it("defaults enabled to true with the finish-rate SWRR weights", async () => {
-    expect(await codeReviewConfig()).toEqual({
+    expect(await codeReviewConfig(source.create)).toEqual({
       enabled: true,
       settings: DEFAULT_CODE_REVIEW_SETTINGS,
     });
@@ -29,7 +25,7 @@ describe("code-review dynamic configuration", () => {
           : undefined,
       ),
     );
-    expect(await codeReviewConfig()).toEqual({
+    expect(await codeReviewConfig(source.create)).toEqual({
       enabled: false,
       settings: DEFAULT_CODE_REVIEW_SETTINGS,
     });
@@ -57,7 +53,7 @@ describe("code-review dynamic configuration", () => {
       ),
     );
 
-    expect(await codeReviewConfig()).toEqual({
+    expect(await codeReviewConfig(source.create)).toEqual({
       enabled: true,
       settings: {
         weights: {
@@ -86,7 +82,7 @@ describe("code-review dynamic configuration", () => {
         names.flag === "temporal-code-review-settings" ? { value } : undefined,
       ),
     );
-    await expect(codeReviewConfig()).rejects.toThrow();
+    await expect(codeReviewConfig(source.create)).rejects.toThrow();
   });
 
   it("falls back to defaults while logging when the flag source errors", async () => {
@@ -95,7 +91,7 @@ describe("code-review dynamic configuration", () => {
     });
     source.get.mockRejectedValue(new Error("flags unavailable"));
     try {
-      expect(await codeReviewConfig()).toEqual({
+      expect(await codeReviewConfig(source.create)).toEqual({
         enabled: true,
         settings: DEFAULT_CODE_REVIEW_SETTINGS,
       });

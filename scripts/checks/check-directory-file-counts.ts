@@ -208,11 +208,11 @@ function describe(violation: Violation): string {
 
 export async function checkDirectoryFileCounts(
   requestedPaths?: readonly string[],
+  deps?: { readonly trackedExistingFiles?: typeof trackedExistingFiles },
 ): Promise<void> {
+  const listTracked = deps?.trackedExistingFiles ?? trackedExistingFiles;
   const selected = reportedDirectories(requestedPaths);
-  const allTallies = tallyDirectories(
-    await trackedExistingFiles(CODE_PATHSPECS),
-  );
+  const allTallies = tallyDirectories(await listTracked(CODE_PATHSPECS));
   const tallies = [...allTallies.values()].filter(
     (tally) => selected === undefined || selected.has(tally.directory),
   );

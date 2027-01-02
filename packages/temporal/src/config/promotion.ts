@@ -13,6 +13,7 @@ type PromotionSettingsFlag =
 export function promotionFlagSource(
   targetingKey: string,
   settingsFlag: PromotionSettingsFlag,
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
 ) {
   let available = true;
   const onUnavailable = () => {
@@ -20,7 +21,7 @@ export function promotionFlagSource(
   };
   return {
     sources: {
-      flag: createFlagConfigSource({
+      flag: createSource({
         targetingKey,
         attributes: { environment: "prod" },
         kinds: { enabled: "boolean", settings: flagValueKind(settingsFlag) },
@@ -35,10 +36,13 @@ export function promotionFlagSource(
   };
 }
 
-export async function promotionConfig() {
+export async function promotionConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   const flags = promotionFlagSource(
     "the-storm-promotion-prod",
     "the-storm-promotion-settings",
+    createSource,
   );
   const resolver = defineConfig({
     definition: {

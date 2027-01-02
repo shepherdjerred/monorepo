@@ -1,4 +1,5 @@
 import { defineConfig } from "@shepherdjerred/config";
+import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { flagValueSchema } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import { z } from "zod/v4";
 import { promotionFlagSource } from "./promotion.ts";
@@ -36,10 +37,13 @@ export function validateRedditOutreachSubreddits(subreddits: unknown) {
 }
 
 /** Re-evaluated for each sweep and immediately before submitting a reply. */
-export async function redditOutreachConfig() {
+export async function redditOutreachConfig(
+  createSource: typeof createFlagConfigSource = createFlagConfigSource,
+) {
   const flags = promotionFlagSource(
     "the-storm-reddit-outreach-prod",
     "the-storm-reddit-outreach-settings",
+    createSource,
   );
   const resolver = defineConfig({
     definition: {
