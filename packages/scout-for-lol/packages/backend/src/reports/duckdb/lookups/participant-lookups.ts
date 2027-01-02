@@ -1,11 +1,13 @@
-import type { SqlFragment } from "#src/reports/duckdb/lake.ts";
+import type { LakeFiles, SqlFragment } from "#src/reports/duckdb/lake.ts";
+import { formLookup } from "#src/reports/duckdb/lookups/form-lookup.ts";
 import { loadoutLookup } from "#src/reports/duckdb/loadout-sql.ts";
 import { seq } from "#src/reports/duckdb/sql-fragment.ts";
 
 /**
  * The facts a participant row lacks and looks up by key, each joined only when
- * a query names it: its team's kills, the LP the game was worth, and the names
- * of its runes, spells and items.
+ * a query names it: its team's kills, the LP the game was worth, how it
+ * compares with the player's earlier games, and the names of its runes, spells
+ * and items.
  *
  * Every lookup is a LEFT JOIN on a key that is unique in its CTE, so it can
  * add a value to a row but never add or drop one.
@@ -45,6 +47,8 @@ function rankChangeLookup(rankChanges: SqlFragment): ParticipantLookup {
 }
 
 export function participantLookups(input: {
+  files: LakeFiles;
+  playerForm?: boolean | undefined;
   teamDimension?: SqlFragment | undefined;
   rankChanges?: SqlFragment | undefined;
   loadoutNames?: ReadonlySet<string> | undefined;
@@ -53,6 +57,7 @@ export function participantLookups(input: {
   return [
     ...(teamDimension === undefined ? [] : [teamLookup(teamDimension)]),
     ...(rankChanges === undefined ? [] : [rankChangeLookup(rankChanges)]),
+    ...(input.playerForm === true ? [formLookup(input.files)] : []),
     ...(loadoutNames === undefined || loadoutNames.size === 0
       ? []
       : [loadoutLookup(loadoutNames)]),

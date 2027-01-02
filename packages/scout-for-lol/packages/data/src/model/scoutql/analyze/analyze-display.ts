@@ -83,6 +83,7 @@ const DURATION_AGGREGATES: ReadonlySet<string> = new Set([
   "avg",
   "min",
   "max",
+  "arg_max",
   "median",
   "quantile_cont",
 ]);
@@ -114,18 +115,20 @@ export function inferDisplayKind(
   ) {
     return "duration";
   }
-  // SUM/MIN/MAX of an integer are still whole numbers, so they format as
-  // counts. AVG/MEDIAN/QUANTILE/STDDEV interpolate and stay decimal.
-  return WHOLE_NUMBER_PRESERVING.has(call.name) &&
-    silentType(arg, { ...ctx, inAggregate: true }) === "integer"
-    ? "count"
-    : "decimal";
+  // SUM/MIN/MAX/ARG_MAX of an integer are still whole numbers, so they format
+  // as counts, and a name stays a name. AVG/MEDIAN/QUANTILE/STDDEV interpolate
+  // and stay decimal.
+  if (!VALUE_PRESERVING.has(call.name)) return "decimal";
+  const type = silentType(arg, { ...ctx, inAggregate: true });
+  if (type === "varchar") return "text";
+  return type === "integer" ? "count" : "decimal";
 }
 
-const WHOLE_NUMBER_PRESERVING: ReadonlySet<string> = new Set([
+const VALUE_PRESERVING: ReadonlySet<string> = new Set([
   "sum",
   "min",
   "max",
+  "arg_max",
 ]);
 
 // ── Additivity ───────────────────────────────────────────────────────────────

@@ -37,6 +37,11 @@ export const MATCH_VIRTUALS: ScoutQlColumnInfo[] = [
     "varchar",
     "Game patch (major.minor of game_version).",
   ),
+  virtualColumn(
+    "mode",
+    "varchar",
+    "What was played, by map and rules: 'Summoner''s Rift' (ranked, unranked and Clash), 'ARAM', 'Arena', …. 'Other' for custom and tournament games.",
+  ),
   virtualColumn("outcome", "varchar", "'Win' or 'Loss' (from win)."),
   virtualColumn(
     "surrender_state",
@@ -127,6 +132,24 @@ export const MATCH_VIRTUALS: ScoutQlColumnInfo[] = [
     description:
       "LP gained or lost with this ranked game, counted from the account's rank before it in the same queue; it adds up across promotions and demotions. Includes games Scout missed since then. NULL when unknown: not ranked, the first recorded rank, or ranks reset in between. Filter by queue, because solo and flex are separate ladders. Only for your own accounts and players in your servers; a query across every match is refused.",
     displayKind: "count",
+    virtual: true,
+    contexts: { select: true, where: true, groupBy: false },
+  },
+  {
+    name: "win_streak",
+    type: "integer",
+    description:
+      "Games this player had won in a row, up to and including this one; 0 after a loss. Counts every queue and all of the player's accounts, and can begin before the query's time window. Games Scout did not record are skipped. NULL for a remake. Only for your own accounts and players in your servers.",
+    displayKind: "count",
+    virtual: true,
+    contexts: { select: true, where: true, groupBy: false },
+  },
+  {
+    name: "is_personal_best_kills",
+    type: "boolean",
+    description:
+      "Whether this player got more kills than in any earlier game of the same mode that Scout recorded, on any of their accounts. False until 20 earlier games of that mode are recorded, and for mode 'Other'; NULL for a remake. Only for your own accounts and players in your servers.",
+    displayKind: "text",
     virtual: true,
     contexts: { select: true, where: true, groupBy: false },
   },

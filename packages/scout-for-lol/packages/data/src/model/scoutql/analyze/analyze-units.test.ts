@@ -181,6 +181,11 @@ describe("display-kind inference", () => {
     expect(outputOf("SUM(kills) AS c").displayKind).toBe("count");
   });
 
+  test("the value behind a maximum keeps its own kind", () => {
+    expect(outputOf("ARG_MAX(mode, kills) AS m").displayKind).toBe("text");
+    expect(outputOf("ARG_MAX(kills, deaths) AS m").displayKind).toBe("count");
+  });
+
   test("the macros are ratios", () => {
     expect(outputOf("kda() AS k").displayKind).toBe("ratio");
     expect(outputOf("per_minute(creep_score) AS k").displayKind).toBe("ratio");

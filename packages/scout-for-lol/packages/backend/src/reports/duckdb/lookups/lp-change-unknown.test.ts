@@ -132,7 +132,13 @@ describe.each([
   });
 
   test("Explore gets the games without LP", async () => {
-    expect(await lpOf(serversScope([SERVER]))).toEqual([[null], [null]]);
+    // One server alone is read as that server's own report.
+    for (const scope of [
+      guildScope(SERVER),
+      serversScope([SERVER, NOBODY_FOLLOWED]),
+    ]) {
+      expect(await lpOf(scope)).toEqual([[null], [null]]);
+    }
   });
 });
 
@@ -149,7 +155,9 @@ describe("when nobody is followed", () => {
 
   test("Explore gets no games", async () => {
     expect(await lpOf(guildScope(NOBODY_FOLLOWED))).toEqual([]);
-    expect(await lpOf(serversScope([NOBODY_FOLLOWED]))).toEqual([]);
+    expect(
+      await lpOf(serversScope([NOBODY_FOLLOWED, testGuildId("656565")])),
+    ).toEqual([]);
     expect(
       await lpOf(
         ownAccountsScope([{ puuid: IDLE, gameName: "Idle", tagLine: "NA1" }]),

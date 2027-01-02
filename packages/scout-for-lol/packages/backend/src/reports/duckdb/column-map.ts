@@ -12,6 +12,7 @@ import {
   TIMELINE_EVENT_LAKE_COLUMNS,
   TIMELINE_PARTICIPANT_FRAME_LAKE_COLUMNS,
 } from "@scout-for-lol/data/model/reports/timeline-lake-columns.ts";
+import { GAME_MODES } from "@scout-for-lol/data/model/progression/game-mode.ts";
 import { LOADOUT_NAME_DEPENDENCIES } from "#src/reports/duckdb/loadout-sql.ts";
 
 /**
@@ -140,6 +141,17 @@ const PLAYER_BINDING: ColumnBinding = {
   identity: true,
 };
 
+const text = (value: string) => `'${value.replaceAll("'", "''")}'`;
+
+/** The mode of games whose rules are not known, which compare with nothing. */
+export const OTHER_MODE_SQL = text("Other");
+
+/** A participant row's `mode`, from its `queue`. */
+export const MODE_SQL = `CASE ${GAME_MODES.map(
+  ({ label, queues }) =>
+    `WHEN queue IN (${queues.map((queue) => text(queue)).join(", ")}) THEN ${text(label)}`,
+).join(" ")} ELSE ${OTHER_MODE_SQL} END`;
+
 const SURRENDER_STATE_SQL =
   "CASE WHEN early_surrendered THEN 'Early surrender' WHEN surrendered THEN 'Surrender' ELSE 'Played out' END";
 
@@ -179,6 +191,16 @@ export const TEAM_LOOKUP_COLUMNS: ReadonlySet<string> = new Set([
 export const LP_CHANGE_COLUMN = "lp_change";
 
 /**
+ * How a game compares with the player's earlier ones, looked up by
+ * `(match_id, puuid)` from their whole recorded history and joined only when a
+ * query names one (see lookups/form-lookup.ts).
+ */
+export const FORM_COLUMNS: ReadonlySet<string> = new Set([
+  "win_streak",
+  "is_personal_best_kills",
+]);
+
+/**
  * Where a row came from: 'tracked' or 'crawl' (lake/crawl-union.ts).
  *
  * It is not a lake column but a constant each union branch adds, and only
@@ -212,6 +234,7 @@ const MATCH_VIRTUAL_COLUMNS: [string, ColumnBinding][] = [
     "outcome",
     virtual("CASE WHEN win THEN 'Win' ELSE 'Loss' END", "text", ["win"]),
   ],
+  ["mode", virtual(MODE_SQL, "text", ["queue"])],
   [
     "surrender_state",
     virtual(SURRENDER_STATE_SQL, "text", ["early_surrendered", "surrendered"]),
@@ -233,6 +256,8 @@ const MATCH_VIRTUAL_COLUMNS: [string, ColumnBinding][] = [
     },
   ],
   [LP_CHANGE_COLUMN, lookedUp(LP_CHANGE_COLUMN, "numeric")],
+  ["win_streak", lookedUp("win_streak", "numeric")],
+  ["is_personal_best_kills", lookedUp("is_personal_best_kills", "boolean")],
 ];
 
 /**

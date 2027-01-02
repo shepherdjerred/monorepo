@@ -124,6 +124,7 @@ describe("virtual dimensions match what the engine can compute", () => {
       "provenance",
       "champion",
       "patch",
+      "mode",
       "outcome",
       "surrender_state",
       "arena_placement",
@@ -145,6 +146,9 @@ describe("virtual dimensions match what the engine can compute", () => {
       "kill_participation",
       // Looked up from Scout's rank records by match and account.
       "lp_change",
+      // Read from the player's whole recorded history.
+      "win_streak",
+      "is_personal_best_kills",
     ]);
   });
 

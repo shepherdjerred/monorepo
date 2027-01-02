@@ -6,6 +6,11 @@ import type {
   ScoutQlScalarExpr,
 } from "@scout-for-lol/data/model/scoutql/parse/expression.ts";
 import { collectPredicateColumnNames } from "#src/reports/duckdb/expr-sql.ts";
+import {
+  mean,
+  quantileCont,
+  sampleStddev,
+} from "#src/reports/query/sample-statistics.ts";
 import type { LakeScalar } from "#src/reports/duckdb/row-schema.ts";
 
 /**
@@ -406,6 +411,23 @@ export function evaluateAggregate(
         node.q,
       ),
     )
+    .with({ kind: "arg-max" }, (node) => {
+      const rows = filteredRows(node.filter, ctx).filter(
+        (row) =>
+          evaluateScalar(node.arg, row) !== null &&
+          evaluateScalar(node.by, row) !== null,
+      );
+      const largest = extremum(
+        rows.map((row) => evaluateScalar(node.by, row)),
+        1,
+      );
+      return extremum(
+        rows
+          .filter((row) => evaluateScalar(node.by, row) === largest)
+          .map((row) => evaluateScalar(node.arg, row)),
+        1,
+      );
+    })
     .with({ kind: "literal" }, (node) => node.value)
     .with({ kind: "arithmetic" }, (node) =>
       arithmetic(
@@ -429,35 +451,6 @@ export function evaluateAggregate(
       return ctx.outputs.get(node.name) ?? null;
     })
     .exhaustive();
-}
-
-function mean(values: number[]): number | null {
-  return values.length === 0
-    ? null
-    : values.reduce((total, value) => total + value, 0) / values.length;
-}
-
-/** Sample standard deviation, as DuckDB's STDDEV: NULL below two values. */
-function sampleStddev(values: number[]): number | null {
-  if (values.length < 2) return null;
-  const average = mean(values) ?? 0;
-  const variance =
-    values.reduce((total, value) => total + (value - average) ** 2, 0) /
-    (values.length - 1);
-  return Math.sqrt(variance);
-}
-
-/** QUANTILE_CONT: linear interpolation between the two neighbouring values. */
-function quantileCont(values: number[], q: number): number | null {
-  if (values.length === 0) return null;
-  const sorted = values.toSorted((left, right) => left - right);
-  const position = q * (sorted.length - 1);
-  const lower = sorted[Math.floor(position)];
-  const upper = sorted[Math.ceil(position)];
-  if (lower === undefined || upper === undefined) {
-    throw new Error("unreachable: quantile position outside the sample");
-  }
-  return lower + (upper - lower) * (position - Math.floor(position));
 }
 
 export function evaluateHaving(

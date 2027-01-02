@@ -73,6 +73,8 @@ export type FactsCteInput = {
   teamDimension?: SqlFragment | undefined;
   /** LP changes by match and account; present only when the plan names them. */
   rankChanges?: SqlFragment | undefined;
+  /** The plan names a column read from each player's whole history. */
+  playerForm?: boolean | undefined;
   /**
    * Participant rows a timeline frame reads its player's facts from — frames
    * only, where the time window and every participant-level column live.
@@ -525,11 +527,12 @@ export function buildFactsCte(input: FactsCteInput): SqlFragment {
   }
   const accounts = trackedAccountsSource(input);
   return seq(
-    "WITH ",
-    ...lookupCtes,
-    "accounts AS (",
+    // First, because a player's history is read for these accounts alone.
+    "WITH accounts AS (",
     accounts,
-    "), facts AS (SELECT ",
+    "), ",
+    ...lookupCtes,
+    "facts AS (SELECT ",
     items,
     " FROM (",
     rows,

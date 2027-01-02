@@ -26,14 +26,14 @@ describe("every preset is a working query", () => {
 });
 
 describe("preset hygiene", () => {
-  test("the catalogue holds 27 presets", () => {
-    expect(SCOUTQL_PRESETS).toHaveLength(27);
+  test("the catalogue holds 28 presets", () => {
+    expect(SCOUTQL_PRESETS).toHaveLength(28);
   });
 
   test("ids and titles are unique", () => {
-    expect(new Set(SCOUTQL_PRESETS.map((preset) => preset.id)).size).toBe(27);
+    expect(new Set(SCOUTQL_PRESETS.map((preset) => preset.id)).size).toBe(28);
     expect(new Set(SCOUTQL_PRESETS.map((preset) => preset.title)).size).toBe(
-      27,
+      28,
     );
   });
 

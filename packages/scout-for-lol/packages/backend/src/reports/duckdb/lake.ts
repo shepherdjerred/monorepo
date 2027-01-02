@@ -118,7 +118,9 @@ type UnionSourceInput = {
     | "timeline-participant-frames"
     | "timeline-coverage"
     | "lane-results"
-    | "raw-documents";
+    | "raw-documents"
+    /** Every copy of a row; the caller groups them. */
+    | "none";
   /** WHERE predicate pushed into BOTH branches (empty sql = no filter). */
   predicate: SqlFragment;
 };
@@ -207,11 +209,10 @@ export function buildUnionSource(
     );
     params.push(listParam(input.stagingFiles), ...input.predicate.params);
   }
-  if (branches.length === 0) {
-    return undefined;
-  }
+  if (branches.length === 0) return undefined;
 
   const unioned = branches.join(" UNION ALL BY NAME ");
+  if (input.dedupe === "none") return { sql: unioned, params };
   if (input.dedupe === "competition-rank-daily-snapshot") {
     return {
       sql: `WITH candidates AS (${unioned}), latest_snapshots AS (SELECT competition_id, CAST(calculated_at AS DATE) AS snapshot_date, MAX(calculated_at) AS latest_snapshot_at FROM candidates GROUP BY competition_id, snapshot_date), latest_candidates AS (SELECT candidates.*, latest_snapshots.snapshot_date FROM candidates INNER JOIN latest_snapshots ON candidates.competition_id = latest_snapshots.competition_id AND candidates.calculated_at = latest_snapshots.latest_snapshot_at) SELECT * EXCLUDE (snapshot_date) FROM latest_candidates QUALIFY row_number() OVER (PARTITION BY competition_id, CAST(calculated_at AS DATE), player_id ORDER BY src DESC) = 1`,

@@ -251,6 +251,13 @@ export type ScoutQlAggregateExpr =
       q: number;
       filter?: ScoutQlPredicate | undefined;
     }
+  | {
+      /** `arg` from the row with the largest `by`. */
+      kind: "arg-max";
+      arg: ScoutQlScalarExpr;
+      by: ScoutQlScalarExpr;
+      filter?: ScoutQlPredicate | undefined;
+    }
   | { kind: "literal"; value: number }
   | {
       kind: "arithmetic";
@@ -285,6 +292,12 @@ export const ScoutQlAggregateExprSchema: z.ZodType<ScoutQlAggregateExpr> =
         kind: z.literal("quantile"),
         arg: ScoutQlScalarExprSchema,
         q: z.number().gt(0).lt(1),
+        filter: ScoutQlPredicateSchema.optional(),
+      }),
+      z.object({
+        kind: z.literal("arg-max"),
+        arg: ScoutQlScalarExprSchema,
+        by: ScoutQlScalarExprSchema,
         filter: ScoutQlPredicateSchema.optional(),
       }),
       z.object({ kind: z.literal("literal"), value: z.number() }),

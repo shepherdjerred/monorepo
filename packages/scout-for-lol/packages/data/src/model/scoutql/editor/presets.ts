@@ -51,6 +51,20 @@ LIMIT 10
 RENDER leaderboard`,
   },
   {
+    id: "highlights",
+    category: "Leaderboards",
+    title: "Highlights",
+    description: "Pentakills, streaks and records",
+    query: `SELECT COUNT(*) AS games, SUM(penta_kills) AS pentakills, MAX(win_streak) AS best_streak, COUNT(*) FILTER (WHERE is_personal_best_kills) AS personal_bests, MAX(kills) AS most_kills, ARG_MAX(mode, kills) AS mode
+FROM match_participants
+WHERE ${RELATIVE(7)}
+GROUP BY player
+HAVING pentakills > 0 OR best_streak >= 3 OR personal_bests > 0
+ORDER BY pentakills DESC, best_streak DESC, personal_bests DESC
+LIMIT 10
+RENDER table`,
+  },
+  {
     id: "activity-leaders",
     category: "Leaderboards",
     title: "Most games played",

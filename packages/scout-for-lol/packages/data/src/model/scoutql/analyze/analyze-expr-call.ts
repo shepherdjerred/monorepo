@@ -252,7 +252,7 @@ function typeAggregateCall(
       requireNumeric("MEDIAN");
       return "double";
     })
-    .with("min", "max", (): ScoutQlExprType => argType)
+    .with("min", "max", "arg_max", (): ScoutQlExprType => argType)
     .otherwise((): ScoutQlExprType => "unknown");
 }
 

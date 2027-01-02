@@ -35,7 +35,7 @@ import {
  * predicate compiler against the facts CTE.
  *
  * Cast policy (row-shape stability): count-family aggregates cast ::BIGINT;
- * SUM/AVG/STDDEV cast ::DOUBLE; MIN/MAX/MEDIAN/QUANTILE_CONT cast ::DOUBLE
+ * SUM/AVG/STDDEV cast ::DOUBLE; MIN/MAX/ARG_MAX/MEDIAN/QUANTILE_CONT cast ::DOUBLE
  * only when their argument is statically numeric (a text or timestamp
  * argument keeps its own type). Division always guards its denominator with
  * nullif(…, 0).
@@ -194,6 +194,25 @@ export function compileAggregateExpr(
         `)${numericCastSuffix(node.arg, ctx)}`,
       );
     })
+    .with({ kind: "arg-max" }, (node) => {
+      const arg = compileScalarExpr(node.arg, scalarContext(ctx));
+      const by = compileScalarExpr(node.by, scalarContext(ctx));
+      // Ties go to the largest value, so the answer never depends on the order
+      // threads read rows in. A NULL key, like a NULL value, takes no part.
+      return seq(
+        "(ARG_MAX((",
+        arg,
+        "), CASE WHEN (",
+        by,
+        ") IS NOT NULL THEN struct_pack(k := (",
+        by,
+        "), v := (",
+        arg,
+        ")) END)",
+        filterSuffix(node.filter, ctx),
+        `)${numericCastSuffix(node.arg, ctx)}`,
+      );
+    })
     .with({ kind: "literal" }, (node) =>
       frag("(?::DOUBLE)", [scalarParam(node.value)]),
     )
@@ -274,6 +293,13 @@ export function walkAggregateExpr(
     })
     .with({ kind: "aggregate" }, { kind: "quantile" }, (node) => {
       walkScalarExpr(node.arg, visit);
+      if (node.filter !== undefined) {
+        walkPredicate(node.filter, visit);
+      }
+    })
+    .with({ kind: "arg-max" }, (node) => {
+      walkScalarExpr(node.arg, visit);
+      walkScalarExpr(node.by, visit);
       if (node.filter !== undefined) {
         walkPredicate(node.filter, visit);
       }
