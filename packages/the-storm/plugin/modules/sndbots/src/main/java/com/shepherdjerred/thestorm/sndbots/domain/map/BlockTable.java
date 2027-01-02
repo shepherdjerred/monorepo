@@ -1,7 +1,5 @@
-package com.shepherdjerred.thestorm.tools.rwfmap;
+package com.shepherdjerred.thestorm.sndbots.domain.map;
 
-import com.shepherdjerred.thestorm.sndbots.domain.map.BlockShape;
-import com.shepherdjerred.thestorm.sndbots.domain.map.StairQuarters;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -185,7 +183,7 @@ public final class BlockTable {
 
   // Partial legacy furniture is conservatively a full-cell obstacle. It must not
   // create a passable corridor through an actual collision box.
-  private static final Set<String> CLEAR_FULL_IDS = Set.of("glass", "barrier", "beacon");
+  private static final Set<String> CLEAR_FULL_IDS = Set.of("glass", "barrier", "beacon", "spawner");
   private static final Set<String> SOLID_HAZARD_IDS = Set.of("cactus", "magma_block");
 
   private static final Set<String> FULL_IDS =
@@ -408,15 +406,15 @@ public final class BlockTable {
 
   /** Classifies a canonical block-state string, or throws naming the state. */
   public static Classified classify(String blockState) {
+    return find(blockState)
+        .orElseThrow(() ->
+            new UnknownBlockStateException("the sndbots BlockTable lacks state " + blockState));
+  }
+
+  /** Classifies a canonical block-state string; empty when no rule covers the block. */
+  public static Optional<Classified> find(String blockState) {
     var state = BlockState.parse(blockState);
-    for (var rule : RULES) {
-      var classified = rule.apply(state);
-      if (classified.isPresent()) {
-        return classified.get();
-      }
-    }
-    throw new UnknownBlockStateException(
-        "unknown block state " + blockState + "; add it to the rwfmap BlockTable");
+    return RULES.stream().flatMap(rule -> rule.apply(state).stream()).findFirst();
   }
 
   /**
@@ -532,7 +530,7 @@ public final class BlockTable {
         : Optional.empty();
   }
 
-  /** Full blocks that are seen through: the glass family and barriers. */
+  /** Full blocks that are seen through: the glass family, barriers and spawners. */
   private static Optional<Classified> clearFull(BlockState state) {
     return CLEAR_FULL_IDS.contains(state.id()) || state.idEndsWith("_stained_glass")
         ? Optional.of(FULL_CLEAR)

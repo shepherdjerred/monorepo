@@ -76,12 +76,21 @@ public final class CitizensBodies implements Bodies, Listener {
    */
   public static CitizensBodies open(
       Plugin plugin, Consumer<UUID> respawned, SnapshotCapture.Capabilities capabilities) {
+    return open(plugin, REGISTRY, respawned, capabilities);
+  }
+
+  /** {@link #open(Plugin, Consumer, SnapshotCapture.Capabilities)} in a registry of its own. */
+  public static CitizensBodies open(
+      Plugin plugin,
+      String registry,
+      Consumer<UUID> respawned,
+      SnapshotCapture.Capabilities capabilities) {
     if (!CitizensAPI.hasImplementation()) {
       throw new IllegalStateException("Citizens is not loaded; sndbots needs it for bot bodies");
     }
     var bodies =
         new CitizensBodies(
-            CitizensAPI.createInMemoryNPCRegistry(REGISTRY),
+            CitizensAPI.createInMemoryNPCRegistry(registry),
             respawned,
             plugin.getLogger(),
             new TraversalCapture(capabilities.noFallUntil(), capabilities.time()));

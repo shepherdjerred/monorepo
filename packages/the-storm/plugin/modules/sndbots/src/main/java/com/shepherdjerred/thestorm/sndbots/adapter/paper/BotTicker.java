@@ -40,7 +40,6 @@ import java.util.UUID;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -84,8 +83,7 @@ public final class BotTicker {
   private final ThinkStats sections = new ThinkStats();
   private final LoadTelemetry load = new LoadTelemetry();
 
-  /** How long each bot body has stood still, to tell a frozen bot from one holding on purpose. */
-  private final Map<UUID, FrozenWatch.State> stillness = new HashMap<>();
+  private final StuckWatch stuck;
 
   /** Which bot bodies stood on solid ground last tick. */
   private final Map<UUID, Boolean> groundedLastTick = new HashMap<>();
@@ -134,6 +132,7 @@ public final class BotTicker {
 
   public BotTicker(Parts parts) {
     this.roster = parts.roster();
+    this.stuck = new StuckWatch(roster.bodies());
     this.loop = parts.loop();
     this.governor = parts.governor();
     this.gate = parts.gate();
@@ -250,7 +249,7 @@ public final class BotTicker {
       regeneration.tick(body);
     }
     groundedLastTick.keySet().retainAll(present);
-    stillness.keySet().retainAll(present);
+    stuck.retain(present);
     regeneration.retain(present);
   }
 
@@ -391,14 +390,8 @@ public final class BotTicker {
    */
   private void watchFrozen(
       BotBody bot, BotProfile profile, ReflexInput input, List<BodyCommand> commands) {
-    var step =
-        FrozenWatch.observe(
-            stillness.getOrDefault(bot.uuid(), FrozenWatch.State.START),
-            input.self(),
-            input.decision(),
-            input.snapshot());
-    stillness.put(bot.uuid(), step.state());
-    if (step.frozen().isEmpty()) return;
+    var frozen = stuck.observe(bot, input);
+    if (frozen.isEmpty()) return;
     var decision = input.decision();
     var self = input.self();
     logger.warn(
@@ -408,7 +401,7 @@ public final class BotTicker {
         profile.personalityId(),
         profile.id().value(),
         profile.kit(),
-        step.frozen().orElseThrow(),
+        frozen.orElseThrow(),
         self.pos(),
         Math.round(self.yaw()),
         decision.option(),
@@ -423,8 +416,7 @@ public final class BotTicker {
     roster
         .session()
         .filter(match -> !roster.harness().controlled(match.matchId()))
-        .flatMap(match ->
-            FrozenWatch.rescue(step.frozen().orElseThrow(), self.pos(), match.nav().graph()))
+        .flatMap(match -> FrozenWatch.rescue(frozen.orElseThrow(), self.pos(), match.nav().graph()))
         .ifPresent(feet -> rescue(bot, profile, self.pos(), feet));
   }
 
@@ -433,28 +425,15 @@ public final class BotTicker {
    * to}.
    */
   private void rescue(BotBody bot, BotProfile profile, Vec3 from, Vec3 to) {
-    roster
-        .bodies()
-        .entity(bot.uuid())
-        .ifPresent(player -> {
-          var at = Places.at(player);
-          var _ =
-              roster
-                  .bodies()
-                  .move(
-                      bot.uuid(),
-                      new Location(
-                          player.getWorld(), to.x(), to.y(), to.z(), at.getYaw(), at.getPitch()));
-          stillness.remove(bot.uuid());
-          logger.warn(
-              "sndbots: {} (bot {}) still frozen after its plan was dropped; moved it {} blocks"
-                  + " from {} onto the walkable node at {}",
-              profile.personalityId(),
-              profile.id().value(),
-              Math.round(from.distance(to) * 100) / 100.0,
-              from,
-              to);
-        });
+    if (!stuck.move(bot, to)) return;
+    logger.warn(
+        "sndbots: {} (bot {}) still frozen after its plan was dropped; moved it {} blocks"
+            + " from {} onto the walkable node at {}",
+        profile.personalityId(),
+        profile.id().value(),
+        Math.round(from.distance(to) * 100) / 100.0,
+        from,
+        to);
   }
 
   /** What a body breaking contact weighs before pulling a door shut behind itself. */

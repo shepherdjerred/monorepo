@@ -175,8 +175,17 @@ public final class TeamBrain {
     return prepared.finish(distances, random);
   }
 
-  /** Prepares immutable independent distance rows; no assignment randomness is consumed here. */
+  /** {@link #prepare(Blackboard, TeamSituation, Optional)} with the bomb playbook's positions. */
   public static Prepared prepare(Blackboard board, TeamSituation situation) {
+    return prepare(board, situation, Optional.empty());
+  }
+
+  /**
+   * Prepares immutable independent distance rows; no assignment randomness is consumed here. A
+   * {@code dealer} replaces the bomb playbook for games played for something else.
+   */
+  public static Prepared prepare(
+      Blackboard board, TeamSituation situation, Optional<SlotDealer> dealer) {
     var snapshot = situation.snapshot();
     var result = board;
     for (var combatant : snapshot.combatants()) {
@@ -209,7 +218,11 @@ public final class TeamBrain {
             && snapshot.tick() - result.rolesAssignedTick() >= HANDOFF_PERIOD_TICKS
             && HumanSupport.stale(result, situation, alive);
     if ((due || rosterChanged || defenseChanged || handOff || supportChanged) && !alive.isEmpty()) {
-      return new Prepared(result, Optional.of(deal(result, situation, alive)), snapshot.tick());
+      var dealt =
+          dealer.isPresent()
+              ? TeamDeal.of(result, situation, alive, dealer.orElseThrow())
+              : deal(result, situation, alive);
+      return new Prepared(result, Optional.of(dealt), snapshot.tick());
     }
     return new Prepared(result, Optional.empty(), snapshot.tick());
   }
@@ -233,10 +246,10 @@ public final class TeamBrain {
   /** One prepared tick, completed only with its full ordered distance matrix. */
   public static final class Prepared {
     private final Blackboard board;
-    private final Optional<Deal> deal;
+    private final Optional<TeamDeal> deal;
     private final long tick;
 
-    private Prepared(Blackboard board, Optional<Deal> deal, long tick) {
+    private Prepared(Blackboard board, Optional<TeamDeal> deal, long tick) {
       this.board = board;
       this.deal = deal;
       this.tick = tick;
@@ -261,29 +274,12 @@ public final class TeamBrain {
         if (!distances.isEmpty()) throw new IllegalArgumentException("unexpected role distances");
         return board;
       }
-      var pending = deal.orElseThrow();
-      var plan = pending.plan();
-      var completed =
-          new TeamPlan(
-              plan.strategy(),
-              plan.home(),
-              plan.objective(),
-              plan.lanes(),
-              plan.push(),
-              plan.slots(),
-              pending.assignment().finish(distances, random),
-              plan.dealtTick(),
-              plan.groups(),
-              plan.pushedTick(),
-              plan.posture(),
-              plan.reckless());
-      return board.withPlan(completed, tick);
+      return board.withPlan(deal.orElseThrow().finish(distances, random), tick);
     }
   }
 
-  private record Deal(TeamPlan plan, RoleAssignment assignment) {}
-
-  private static Deal deal(Blackboard board, TeamSituation situation, List<CombatantView> alive) {
+  private static TeamDeal deal(
+      Blackboard board, TeamSituation situation, List<CombatantView> alive) {
     var nav = situation.nav();
     var snapshot = situation.snapshot();
     var team = board.team();
@@ -351,7 +347,7 @@ public final class TeamBrain {
             new Dealing(
                 board.plan(), situation, alive, nuke, pinned(board, alive, snapshot.tick()), lanes),
             slots);
-    return new Deal(
+    return new TeamDeal(
         new TeamPlan(
             Optional.of(board.strategy()),
             Optional.of(home),
@@ -370,14 +366,14 @@ public final class TeamBrain {
         assignment);
   }
 
-  private static Deal retakeDeal(
+  private static TeamDeal retakeDeal(
       Blackboard board, TeamSituation situation, List<CombatantView> alive, BombView bomb) {
     var slots = RetakeFormation.slots(situation.nav(), bomb, alive, board.plan());
     var pinned = pinned(board, alive, situation.snapshot().tick());
     var assignment =
         new RoleAssignment(
             new Dealing(board.plan(), situation, alive, false, pinned, List.of()), slots);
-    return new Deal(
+    return new TeamDeal(
         new TeamPlan(
             Optional.of(board.strategy()),
             board.plan().home(),
