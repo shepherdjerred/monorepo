@@ -219,7 +219,7 @@ The game sends these only after `GET /api/v1/ingest/capabilities` answers `gameC
 
 A server snapshot's `dailyFlows` are the crystals paid by and to the server on each of the last 30 UTC days. The game groups them by the 15 labels in `economyFlowReasons`, because ledger reasons carry ids and names and could pass the 500-row limit. A new label needs a higher `maxEconomyFlows`; a test in the plugin fails otherwise.
 
-A newer snapshot replaces every day from its first to its last in `economy_daily_flows`. An older one that arrives late only fills days with no rows. Days from before the grouping keep their original reasons.
+A newer snapshot replaces its whole 30-day window in `economy_daily_flows`, including days that no longer have a payment. An older one that arrives late only fills days with no rows. Days from before the grouping keep their original reasons.
 
 ## Game Details
 

@@ -9,6 +9,7 @@ import type {
 import type { IngestEvent } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { wasReset } from "@shepherdjerred/storm-stats/server/details/player-reset.ts";
 import { ensurePlayerRow } from "./sessions.ts";
+import { storeDailyFlows } from "./daily-flows.ts";
 
 export function applyRwfMatchCompleted(
   db: Database,
@@ -129,53 +130,13 @@ export function applyAdvancementUnlocked(
   );
 }
 
-/**
- * A snapshot has every total from its first day to its last, so it replaces all
- * of them: the game may group them differently than before, and old rows would
- * count twice. An older snapshot only fills days nothing is known about.
- */
-function storeDailyFlows(
-  db: Database,
-  flows: EconomySummarySnapshot["dailyFlows"],
-  isLatest: boolean,
-): void {
-  const days = flows.map((flow) => flow.day).toSorted();
-  const [first] = days;
-  const last = days.at(-1);
-  if (first === undefined || last === undefined) {
-    return;
-  }
-  if (isLatest) {
-    db.query("DELETE FROM economy_daily_flows WHERE day BETWEEN ? AND ?").run(
-      first,
-      last,
-    );
-  }
-  const known = new Set(
-    db
-      .query<{ day: string }, [string, string]>(
-        "SELECT DISTINCT day FROM economy_daily_flows WHERE day BETWEEN ? AND ?",
-      )
-      .all(first, last)
-      .map((row) => row.day),
-  );
-  const add = db.query(
-    `INSERT INTO economy_daily_flows (day, reason, inflows, outflows, net)
-     VALUES (?, ?, ?, ?, ?)`,
-  );
-  for (const flow of flows) {
-    if (!known.has(flow.day)) {
-      add.run(flow.day, flow.reason, flow.inflows, flow.outflows, flow.net);
-    }
-  }
-}
-
 export function applyServerEconomySummary(
   db: Database,
+  capturedAt: string,
   economy: EconomySummarySnapshot,
   shouldReplaceState: boolean,
 ): void {
-  storeDailyFlows(db, economy.dailyFlows, shouldReplaceState);
+  storeDailyFlows(db, capturedAt, economy.dailyFlows, shouldReplaceState);
 
   if (shouldReplaceState) {
     db.query("UPDATE server_state SET economy_json = ? WHERE id = 1").run(

@@ -68,6 +68,19 @@ test("grouped totals replace the ungrouped ones for their days", () => {
   ]);
 });
 
+test("a day at the start of the window that lost its only payment is dropped", () => {
+  send("2026-12-12T14:00:00.000Z", [
+    flow("2026-11-12", "quest:example", 4),
+    flow("2026-11-13", "quest:example", 7),
+    flow("2026-12-12", "shop:", 31),
+  ]);
+  send("2026-12-12T15:00:00.000Z", [flow("2026-12-12", "shop:", 31)]);
+  expect(stored()).toEqual([
+    flow("2026-11-12", "quest:example", 4),
+    flow("2026-12-12", "shop:", 31),
+  ]);
+});
+
 test("an ungrouped snapshot that arrives late is not added to a grouped day", () => {
   send("2026-12-12T15:00:00.000Z", [flow("2026-12-12", "shop:", 31)]);
   send("2026-12-12T14:00:00.000Z", [

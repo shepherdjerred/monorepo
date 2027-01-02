@@ -219,7 +219,12 @@ function applyServerSnapshot(db: Database, snap: ServerSnapshot): void {
     applyServerHealthSample(db, snap.capturedAt, onlineCount, snap.health);
   }
   if (snap.economy !== null) {
-    applyServerEconomySummary(db, snap.economy, shouldReplaceSnapshot);
+    applyServerEconomySummary(
+      db,
+      snap.capturedAt,
+      snap.economy,
+      shouldReplaceSnapshot,
+    );
   }
 }
 
