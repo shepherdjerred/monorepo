@@ -15,3 +15,18 @@ val planner =
       compileClasspath += sourceSets.main.get().output + configurations.compileClasspath.get()
       runtimeClasspath += output + compileClasspath
     }
+
+fun isles(name: String, about: String, action: JavaExec.() -> Unit) =
+    tasks.register<JavaExec>(name) {
+      group = "isles"
+      description = about
+      classpath = planner.runtimeClasspath
+      mainClass.set("com.shepherdjerred.thestorm.skylands.planner.IslesPlanner")
+      maxHeapSize = "6g"
+      systemProperty("java.awt.headless", "true")
+      action()
+    }
+
+isles("planIsles", "Rewrites the plan of the isles-v1 world after a change to the planner.") {
+  args(layout.projectDirectory.file("src/main/resources/skylands/isles-plan.txt.gz"))
+}

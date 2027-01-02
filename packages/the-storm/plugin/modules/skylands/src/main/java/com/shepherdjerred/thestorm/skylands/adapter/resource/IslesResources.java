@@ -11,7 +11,7 @@ public final class IslesResources {
   /** Where everything stands. The planner writes it: {@code gradle :skylands:planIsles}. */
   public static final String PLAN = "/skylands/isles-plan.txt.gz";
 
-  /** Every building. The structure tool packs it: {@code bun tool.ts pack}. */
+  /** Every building. The structure tool packs it: {@code bun run structures:pack}. */
   public static final String PIECES = "/skylands/isles-pieces.txt.gz";
 
   private IslesResources() {}
