@@ -22,6 +22,13 @@ final class Words {
     return text.substring(from, at);
   }
 
+  /** Whether this is the next word. It is not taken. */
+  boolean follows(String word) {
+    if (!more() || !text.startsWith(word, at)) return false;
+    var after = at + word.length();
+    return after == text.length() || text.charAt(after) <= ' ';
+  }
+
   void expect(String word) {
     var found = next();
     if (!found.equals(word)) {

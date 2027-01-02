@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.skylands.domain.isles;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -141,6 +142,17 @@ public final class Isles {
   /** Every structure, in the order of the plan, which never changes for this world. */
   public List<Sight> sights() {
     return plan.built().structures().stream().map(Sight::of).toList();
+  }
+
+  /** The named cells of every structure, in the order of the plan. */
+  public List<Mark> marks() {
+    var count = new EnumMap<Kind, Integer>(Kind.class);
+    return plan.built().structures().stream()
+        .flatMap(s -> {
+          var kind = s.site().kind();
+          return s.marks(new Mark.Who(kind, count.merge(kind, 1, Integer::sum))).stream();
+        })
+        .toList();
   }
 
   /** The road on land, in one box for each chunk it touches. */

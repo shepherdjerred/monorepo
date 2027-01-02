@@ -41,11 +41,15 @@ final class Pieces {
     var box = new Piece.Box(low, in.spot());
     var clears = new ArrayList<Piece.Box>();
     for (var k = in.count("clears"); k > 0; k--) clears.add(new Piece.Box(in.spot(), in.spot()));
+    var named = new ArrayList<Piece.Named>();
+    if (in.follows("spots")) {
+      for (var k = in.count("spots"); k > 0; k--) named.add(new Piece.Named(in.next(), in.spot()));
+    }
     var palette = new ArrayList<String>();
     for (var k = in.count("palette"); k > 0; k--) palette.add(state(in.next()));
     var cells = new short[box.volume()];
     in.runs(cells.length, 0, (from, to, value) -> Arrays.fill(cells, from, to, (short) value));
-    return new Piece(box, clears, palette, cells);
+    return new Piece(box, new Piece.Marks(clears, named), palette, cells);
   }
 
   private static String state(String raw) {
