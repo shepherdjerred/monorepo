@@ -15,10 +15,13 @@ import org.junit.jupiter.params.provider.CsvSource;
 final class IslesChunkTest {
   private static final Isles ISLES = IslesResources.read(1731);
 
-  /** Blocks and checksums taken from the approved prototype, not from this code. */
+  /**
+   * Blocks and checksums taken from the approved prototype, not from this code. Only the
+   * beanstalk's are from this code, because the prototype left out most of its pods.
+   */
   @ParameterizedTest(name = "{0}")
   @CsvSource({
-    "giant-beanstalk, 51, 85, 20549 cee4c491",
+    "giant-beanstalk, 51, 85, 20608 68c6c6f",
     "skyport, -2, 5, 11901 8ee3887c",
     "village, -5, -8, 17228 dc793668",
     "great-bridge, -9, -1, 8875 4ee93b19",
@@ -39,7 +42,7 @@ final class IslesChunkTest {
     "world edge, 179, 11, 2898 f4e274a2",
     "spire, -123, -30, 10821 fcf1a79f"
   })
-  void matchesThePrototypeBlockForBlock(String place, int cx, int cz, String expected) {
+  void matchesTheApprovedWorldBlockForBlock(String place, int cx, int cz, String expected) {
     assertThat(blocks(ISLES.chunk(cx, cz))).as(place).isEqualTo(expected);
   }
 

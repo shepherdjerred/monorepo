@@ -82,10 +82,12 @@ public final class PlanText {
   }
 
   /**
+   * Hides lights where monsters could spawn on a bridge, leviathan or beanstalk.
+   *
    * @param k its place in the plan
    */
   private static Entry lit(Isles isles, Entry e, int k) {
-    if (e.site().kind() != Kind.GREAT_BRIDGE) return e;
+    if (e.cells().isEmpty()) return e;
     var cells = new HashMap<>(e.cells());
     var lights = SpanBlocks.lights(isles, isles.plan().built().structures().get(k));
     for (var at : lights) cells.put(at, Shapes.LIGHT);

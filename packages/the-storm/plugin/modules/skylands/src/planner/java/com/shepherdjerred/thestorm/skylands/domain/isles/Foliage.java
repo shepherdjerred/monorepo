@@ -116,9 +116,9 @@ final class Foliage {
       var x = fl(p.x() + side.x() * (k - 1) * 2.4);
       var z = fl(p.z() + side.z() * (k - 1) * 2.4);
       var at = y + 2;
-      while (at > y - 4 && m.get(x, at, z) == null) at--;
+      while (at > y - 4 && Shapes.air(m.get(x, at, z))) at--;
       while (!Shapes.air(m.get(x, at, z))) at--;
-      if (m.get(x, at + 1, z) == null || m.get(x, at, z) != null) continue;
+      if (Shapes.air(m.get(x, at + 1, z)) || m.get(x, at, z) != null) continue;
       pod(new Spot(x, at, z), 4 + m.dice.nextInt(4), 1 + m.dice.nextInt(2));
     }
   }
