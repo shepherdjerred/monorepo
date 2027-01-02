@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.domain.duel.Duel;
+import com.shepherdjerred.thestorm.arena.domain.duel.DuelReport;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.arena.domain.geometry.Cuboid;
 import com.shepherdjerred.thestorm.towns.app.ArenaRegions;
@@ -79,6 +80,11 @@ final class DuelCourt {
     return new BlockPos(center.x() + x, center.y() + y, center.z() + z);
   }
 
+  DuelReport.Point point(Location at) {
+    return new DuelReport.Point(
+        at.getBlockX() - center.x(), at.getBlockY() - center.y(), at.getBlockZ() - center.z());
+  }
+
   boolean contains(Location location) {
     return world.equals(location.getWorld()) && floor.contains(Places.point(location));
   }
@@ -92,16 +98,31 @@ final class DuelCourt {
   }
 
   void clearAmbientEnemies() {
-    var middle = Places.location(world, at(0, 11, 0).center());
-    for (var entity : world.getNearbyEntities(middle, spawnX + MARGIN, 12, standZ + 1)) {
+    var min = viewingArea.min();
+    var max = viewingArea.max();
+    var height = (max.y() - min.y() + 1) / 2.0;
+    var middle = Places.location(world, viewingArea.floorCenter()).add(0, height, 0);
+    for (var entity :
+        world.getNearbyEntities(
+            middle, (max.x() - min.x() + 1) / 2.0, height, (max.z() - min.z() + 1) / 2.0)) {
       if (ambientEnemy(entity) && viewingArea(entity.getLocation())) entity.remove();
     }
   }
 
+  private static final org.bukkit.NamespacedKey LEVEL =
+      new org.bukkit.NamespacedKey("thestorm", "mob_level");
+
   static boolean ambientEnemy(org.bukkit.entity.Entity entity) {
-    return entity instanceof org.bukkit.entity.Enemy
-        && entity.customName() == null
-        && (!(entity instanceof org.bukkit.entity.Mob mob) || !mob.isPersistenceRequired());
+    // Storm's level plate leaves natural despawning enabled. A name tag sets persistence.
+    return entity instanceof org.bukkit.entity.Mob mob
+        && !mob.isPersistenceRequired()
+        && !mob.hasMetadata("NPC")
+        && !(mob instanceof org.bukkit.entity.Tameable tame && tame.isTamed())
+        && !mob.isLeashed()
+        && mob.getPassengers().isEmpty()
+        && (mob.customName() == null
+            || mob.getPersistentDataContainer()
+                .has(LEVEL, org.bukkit.persistence.PersistentDataType.INTEGER));
   }
 
   CompletableFuture<Void> load() {

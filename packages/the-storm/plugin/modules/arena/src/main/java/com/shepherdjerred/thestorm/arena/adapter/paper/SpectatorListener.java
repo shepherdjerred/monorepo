@@ -28,6 +28,11 @@ final class SpectatorListener implements Listener {
     return arenas
         .watcher(id)
         .<Predicate<Location>>map(watch -> watch::contains)
+        .or(() ->
+            arenas
+                .duelFor(id)
+                .filter(court -> court.viewing(id))
+                .map(court -> court.site()::viewingArea))
         .or(() -> arenas.watchingMobArena(id).map(runner -> runner.world()::contains));
   }
 
@@ -68,6 +73,16 @@ final class SpectatorListener implements Listener {
     var command = event.getMessage().strip().toLowerCase(Locale.ROOT);
     if (command.startsWith("/")) command = command.substring(1);
     switch (command) {
+      case "duel", "arena", "ma", "mobarena" -> {
+        event.setCancelled(true);
+        arenas
+            .watcher(player.getUniqueId())
+            .ifPresentOrElse(
+                DuelSpectators::showWatching,
+                () ->
+                    SpectatorListener.leaveHint(
+                        player, arenas.watchingMobArena(player.getUniqueId()).isPresent()));
+      }
       case "arena leave",
           "arena l",
           "ma leave",
@@ -78,8 +93,38 @@ final class SpectatorListener implements Listener {
           "duel status" -> {}
       default -> {
         event.setCancelled(true);
-        Texts.error(player, ArenaCopy.duelSpectatorLocked());
+        leaveHint(player, arenas.watchingMobArena(player.getUniqueId()).isPresent());
       }
+    }
+  }
+
+  static void leaveHint(org.bukkit.entity.Player player, boolean mobArena) {
+    var line =
+        com.shepherdjerred.thestorm.messages.app.GameAnnouncements.line(
+            mobArena ? ArenaCopy.playMobExit() : ArenaCopy.duelLocked(),
+            ArenaCopy.playLeave(),
+            mobArena ? "/arena leave" : "/duel leave");
+    if (mobArena) Texts.info(player, line);
+    else DuelTexts.info(player, line);
+  }
+
+  static void updateMobViewers(ArenaRunner runner) {
+    var context = runner.world().context();
+    for (var member : runner.members()) {
+      if (!(member instanceof com.shepherdjerred.thestorm.arena.domain.game.Member.Watcher))
+        continue;
+      var player = context.server().getPlayer(member.id());
+      if (player != null && player.getGameMode() == GameMode.SPECTATOR)
+        context
+            .hud()
+            .actionBars()
+            .show(
+                player,
+                com.shepherdjerred.thestorm.core.hud.ActionBarChannel.Source.ARENA_HINT,
+                net.kyori.adventure.text.Component.text(
+                    ArenaCopy.playMobExit(),
+                    com.shepherdjerred.thestorm.core.text.HouseStyle.BRAND),
+                java.time.Duration.ofMillis(500));
     }
   }
 }

@@ -76,14 +76,10 @@ final class DuelMenuPaperTest {
       var host = harness.server.addPlayer("Alice");
       var guest = harness.server.addPlayer("Bob");
       host.performCommand("duel");
-      assertThat(label(host, 19)).contains("1v1", "Fair");
-      var sword = requireNonNull(host.getOpenInventory().getTopInventory().getItem(19));
+      assertThat(label(host, 13)).contains("Set up a duel");
+      var sword = requireNonNull(host.getOpenInventory().getTopInventory().getItem(13));
       assertThat(sword.getItemMeta().getItemFlags()).contains(ItemFlag.HIDE_ATTRIBUTES);
-      harness.until(() -> {
-        if (host.getOpenInventory().getTopInventory().getSize() == 54) return true;
-        click(host, 19, ClickType.LEFT);
-        return false;
-      });
+      confirmPrivateFair(harness, host);
       assertThat(label(host, 30)).contains("Private");
       click(host, 47, ClickType.LEFT);
       assertThat(label(host, 9)).contains("Bob");
@@ -249,7 +245,7 @@ final class DuelMenuPaperTest {
       other.performCommand("duel");
       click(other, 5, ClickType.LEFT);
       assertThat(label(other, 31)).endsWith("Fort Ember");
-      click(other, 19, ClickType.LEFT);
+      confirmPrivateFair(harness, other);
       assertThat(label(other, 30)).endsWith("Private");
       guest.performCommand("duel");
       assertThat(label(guest, 1)).isEqualTo("The Pit");
@@ -303,7 +299,13 @@ final class DuelMenuPaperTest {
       guest.performCommand("duel");
       click(guest, 7, ClickType.LEFT);
       assertThat(label(guest, 31)).endsWith("Random");
-      click(guest, 12, ClickType.LEFT);
+      click(guest, 13, ClickType.LEFT);
+      click(guest, 49, ClickType.LEFT);
+      click(guest, 22, ClickType.LEFT);
+      click(guest, 49, ClickType.LEFT);
+      assertThat(label(guest, 49)).contains("1v1", "BYO");
+      click(guest, 49, ClickType.LEFT);
+      guest.performCommand("duel status");
       assertThat(messages(guest)).anyMatch(m -> m.contains("Dan is hosting 1v1 at Copper Gulch"));
     }
   }
@@ -326,7 +328,24 @@ final class DuelMenuPaperTest {
     }
   }
 
-  private static void click(PlayerMock player, int slot, ClickType type) {
+  private static void confirmPrivateFair(ArenaHarness harness, PlayerMock player) {
+    click(player, 13, ClickType.LEFT);
+    click(player, 24, ClickType.LEFT);
+    assertThat(label(player, 24)).contains("Private");
+    click(player, 49, ClickType.LEFT);
+    assertThat(label(player, 4)).contains("Fair");
+    click(player, 49, ClickType.LEFT);
+    click(player, 49, ClickType.LEFT);
+    assertThat(label(player, 49)).contains("1v1", "Sword");
+    assertThat(messages(player)).noneMatch(line -> line.contains("is hosting"));
+    harness.until(() -> {
+      if (player.getOpenInventory().getTopInventory().getItem(30) != null) return true;
+      click(player, 49, ClickType.LEFT);
+      return false;
+    });
+  }
+
+  static void click(PlayerMock player, int slot, ClickType type) {
     queueClick(player, slot, type);
     player.getServer().getScheduler().performOneTick();
   }
@@ -343,14 +362,14 @@ final class DuelMenuPaperTest {
     assertThat(click.isCancelled()).isTrue();
   }
 
-  private static String label(PlayerMock player, int slot) {
+  static String label(PlayerMock player, int slot) {
     var icon = requireNonNull(player.getOpenInventory().getTopInventory().getItem(slot));
     assertThat(icon.getType()).isNotEqualTo(Material.AIR);
     return PlainTextComponentSerializer.plainText()
         .serialize(requireNonNull(icon.getItemMeta().displayName()));
   }
 
-  private static List<String> buttons(PlayerMock player) {
+  static List<String> buttons(PlayerMock player) {
     var commands = new ArrayList<String>();
     for (var message = player.nextComponentMessage();
         message != null;

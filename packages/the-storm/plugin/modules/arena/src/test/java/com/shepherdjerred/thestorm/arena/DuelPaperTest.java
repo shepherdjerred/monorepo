@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.towns.app.ArenaRegions;
+import io.papermc.paper.event.entity.EntityKnockbackEvent;
+import io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
@@ -16,13 +18,19 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.WindCharge;
+import org.bukkit.event.Event;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
@@ -104,8 +112,22 @@ final class DuelPaperTest {
       rival.performCommand("duel ready");
       harness.until(() -> host.getLocation().getBlockZ() == 246);
 
+      for (var material :
+          List.of(
+              Material.IRON_HELMET,
+              Material.DIAMOND_CHESTPLATE,
+              Material.IRON_LEGGINGS,
+              Material.IRON_BOOTS)) {
+        var equip = interact(harness, host, material);
+        assertThat(equip.useInteractedBlock()).isEqualTo(Event.Result.DENY);
+        assertThat(equip.useItemInHand()).isEqualTo(Event.Result.ALLOW);
+      }
+      assertThat(interact(harness, host, Material.WIND_CHARGE).useItemInHand())
+          .isEqualTo(Event.Result.DENY);
+
       // MockBukkit's personal view cannot convert protocol raw slots.
       var view = mock(InventoryView.class);
+      when(view.getTopInventory()).thenReturn(mock(org.bukkit.inventory.Inventory.class));
       when(view.getPlayer()).thenReturn(host);
       when(view.countSlots()).thenReturn(46);
       when(view.getType()).thenReturn(InventoryType.CRAFTING);
@@ -190,6 +212,14 @@ final class DuelPaperTest {
       assertThat(first.getLocation().getBlockX()).isEqualTo(93);
       assertThat(first.getLocation().getBlockZ()).isEqualTo(169);
       assertThat(contents(first)).isEmpty();
+      assertThat(first.getGameMode()).isEqualTo(GameMode.SPECTATOR);
+      var flight = new PlayerMoveEvent(first, first.getLocation(), host.getLocation());
+      harness.server.getPluginManager().callEvent(flight);
+      assertThat(flight.isCancelled()).isFalse();
+      var outside =
+          new PlayerMoveEvent(first, first.getLocation(), first.getLocation().add(0, 100, 0));
+      harness.server.getPluginManager().callEvent(outside);
+      assertThat(outside.isCancelled()).isTrue();
       assertThat(first.simulateDamage(4, host).isCancelled()).isTrue();
       assertThat(host.simulateDamage(4, first).isCancelled()).isTrue();
 
@@ -231,6 +261,9 @@ final class DuelPaperTest {
       var id = host.getUniqueId();
       harness.until(() -> presence.canHit(id, rival.getUniqueId()));
       var life = presence.duel(id).orElseThrow();
+      assertThat(interact(harness, host, Material.WIND_CHARGE).useItemInHand())
+          .isEqualTo(Event.Result.ALLOW);
+      checkWindCharge(harness, host, rival, outsider);
       assertThat(life.skills()).isTrue();
       assertThat(life.spells()).isTrue();
       assertThat(host.getLevel()).isZero();
@@ -247,11 +280,13 @@ final class DuelPaperTest {
       host.getInventory().setItem(4, null);
       assertThat(host.simulateDamage(100, rival).isCancelled()).isTrue();
       harness.until(() -> host.getLocation().getBlockY() == 83);
+      assertThat(host.getGameMode()).isEqualTo(GameMode.SPECTATOR);
       assertThat(contents(host)).isEmpty();
       assertThat(presence.canHit(id, rival.getUniqueId())).isFalse();
       harness.clock.advance(Duration.ofSeconds(3));
       harness.until(() -> presence.canHit(id, rival.getUniqueId()));
       assertThat(presence.duel(id).orElseThrow().life()).isGreaterThan(life.life());
+      assertThat(host.getGameMode()).isEqualTo(GameMode.ADVENTURE);
       assertThat(host.getInventory().getHeldItemSlot()).isEqualTo(4);
       assertThat(contents(host))
           .singleElement()
@@ -263,6 +298,37 @@ final class DuelPaperTest {
       assertThat(contents(host)).containsExactly(original);
       assertThat(host.getLevel()).isEqualTo(17);
     }
+  }
+
+  private static void checkWindCharge(
+      ArenaHarness harness, PlayerMock shooter, PlayerMock opponent, PlayerMock outsider) {
+    assertThat(push(harness, shooter, shooter)).isFalse();
+    var charge = mock(WindCharge.class);
+    when(charge.getShooter()).thenReturn(shooter);
+    when(charge.getType()).thenReturn(org.bukkit.entity.EntityType.WIND_CHARGE);
+    when(charge.isValid()).thenReturn(true);
+    when(charge.getLocation()).thenReturn(shooter.getLocation());
+    var launch = new ProjectileLaunchEvent(charge);
+    harness.server.getPluginManager().callEvent(launch);
+    assertThat(launch.isCancelled()).isFalse();
+    assertThat(push(harness, shooter, shooter)).isTrue();
+    assertThat(push(harness, shooter, opponent)).isFalse();
+    when(charge.getLocation()).thenReturn(opponent.getLocation());
+    assertThat(push(harness, shooter, opponent)).isTrue();
+    assertThat(push(harness, outsider, opponent)).isFalse();
+    when(charge.isValid()).thenReturn(false);
+    assertThat(push(harness, shooter, opponent)).isFalse();
+  }
+
+  private static boolean push(ArenaHarness harness, PlayerMock shooter, PlayerMock target) {
+    var event =
+        new EntityPushedByEntityAttackEvent(
+            target,
+            EntityKnockbackEvent.Cause.EXPLOSION,
+            shooter,
+            new org.bukkit.util.Vector(0, 1, 0));
+    harness.server.getPluginManager().callEvent(event);
+    return !event.isCancelled();
   }
 
   @Test
@@ -371,7 +437,7 @@ final class DuelPaperTest {
   }
 
   /** The arena refuses entry until the recovery rows have loaded after enable. */
-  private static void host(ArenaHarness harness, PlayerMock player, String options) {
+  static void host(ArenaHarness harness, PlayerMock player, String options) {
     harness.until(() -> {
       player.performCommand("duel host " + options);
       player.performCommand("duel status");
@@ -384,6 +450,19 @@ final class DuelPaperTest {
         .filter(item -> item != null && !item.isEmpty())
         .map(java.util.Objects::requireNonNull)
         .toList();
+  }
+
+  private static PlayerInteractEvent interact(
+      ArenaHarness harness, PlayerMock player, Material material) {
+    var event =
+        new PlayerInteractEvent(
+            player,
+            Action.RIGHT_CLICK_BLOCK,
+            ItemStack.of(material),
+            player.getLocation().getBlock(),
+            BlockFace.UP);
+    harness.server.getPluginManager().callEvent(event);
+    return event;
   }
 
   private static void assertTemporary(ItemStack stack) {

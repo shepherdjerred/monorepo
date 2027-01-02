@@ -1721,6 +1721,8 @@ Fort Ember. Each gate has stairs to a spectator overlook.
 
 Open `/duel` from anywhere to see available courts and
 public lobbies. Each court hosts one independent 1v1 or 2v2 match.
+Choose a court, teams and access, equipment, then rules. Review the setup
+before hosting. You can save it as a personal match preset and reuse it later.
 
 | Court        | Fighting floor | Center in `world` | Command name   |
 | ------------ | -------------- | ----------------- | -------------- |
@@ -1762,17 +1764,33 @@ Unarmed. Duel spells are Spark, Cripple, Force Push, Thunderclap, Chain
 Lightning, Drain Life, Shatter, Cleanse, Rally and Lifebloom. The court
 blocks summons, persistent spell effects and changes to the world.
 
-Use `/duel spectate <arena>` or the Watch button for an active match. Invite
+**Custom** gives both teams the same equipment. Start with the virtual editor,
+copy a Fair kit or import your inventory. The editor rebuilds supported combat
+items from their type, quantity, vanilla enchantments and potion choice.
+Check the preview before saving. Custom kits are personal and can be reused
+independently of a match preset. Skills and spells are available only in BYO.
+
+Use `/duel spectate` or the Watch button for an active match. If only one
+match is visible, the command joins it directly. Use `/duel spectate <arena>`
+or `/duel spectate <fighter>` to pick a match. Click Leave or use
+`/duel leave` to return to your starting point. Invite
 a player before they can watch a private match. Spectators can fly within
 that court and return to their original location when they leave or the
 match ends. Mob Arena also confines viewers to its own arena and restores
 their original location.
 
 A five-second countdown precedes each round. Each life starts with a fresh
-kit. Eliminated players watch from the stands until the next round. The last
+kit. Eliminated players can fly within the court until the next round. The last
 team with lives wins the round. Timeouts award no point and three consecutive
 draws end the match. Disconnecting or using `/duel leave` forfeits the
 player's remaining participation. A teammate can keep playing.
+
+Open `/duel stats [player]` for a player's record, `/duel history` for your
+matches, `/duel compare <player>` for head-to-head results and `/duel top` for
+public wins. Private results are visible only to participants. Public starts
+and final results appear in the Discord feed. Storm Stats shows public
+scoreboards, rounds, combat events and hit locations under Games → Duels.
+Detailed timelines keep the first 4,000 events. Totals cover the full match.
 
 Spawn's heritage protection covers the district. Each court also has a
 Towns arena region. Only active fighters on the same floor can damage one

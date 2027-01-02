@@ -92,6 +92,7 @@ public final class ArenaPaper {
       SurvivalProgress survivalProgress,
       com.shepherdjerred.thestorm.arena.app.SurvivalGate survivalGate,
       com.shepherdjerred.thestorm.arena.app.store.SettlementStore settlementStore,
+      com.shepherdjerred.thestorm.arena.app.store.DuelPresets duelPresets,
       Optional<GameAnnouncements> announcements) {}
 
   /**
@@ -295,10 +296,11 @@ public final class ArenaPaper {
                   .toList();
           var duels = new DuelMatches(context, arenas, courts, new DuelGear(keys));
           arenas.attach(duels);
-          var lobby = new DuelLobby(context, duels, app.announcements());
-          listeners.add(lobby);
+          var lobby = new DuelLobby(context, duels, app.announcements(), app.duelPresets());
+          listeners.add(new DuelMenuListener(context));
           listeners.add(new DuelListener(duels, snapshots));
           listeners.add(new DuelCombatListener(duels));
+          listeners.add(new DuelMetrics(duels));
           module
               .lifecycle()
               .registerEventHandler(

@@ -242,6 +242,7 @@ public final class AbilityManager implements Listener {
             SkillsCopy.abilityActivated(ability.name(), durationSeconds), NamedTextColor.GREEN);
     runtime.hud().showAbilityCue(player, activeText, Duration.ofSeconds(3));
     runtime.fx().onAbilityActivate(player);
+    if (life.isPresent()) runtime.arenas.recordActivation(id, ability.id());
     if (life.isEmpty() && GameCounters.countable(player)) {
       counters.add(GameCounter.SKILL_ABILITIES, ability.id(), player.getWorld());
     }

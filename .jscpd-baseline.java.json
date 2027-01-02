@@ -117,8 +117,8 @@
       "tokens": 70
     },
     "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/PaperContext.java|packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/paper/PaperContext.java": {
-      "clones": 2,
-      "tokens": 179
+      "clones": 1,
+      "tokens": 99
     },
     "packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/paper/SurvivalMenus.java|packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/PlotWorld.java": {
       "clones": 1,

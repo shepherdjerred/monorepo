@@ -55,7 +55,7 @@ final class AreaTransitionTest {
     assertThat(area(Fixtures.land(CAMP)))
         .isEqualTo(new Area(Area.Kind.CAMP, "town:" + CAMP, "Alex", Optional.empty()));
     assertThat(area(new Land.RegionLand(region("arena", "The Colosseum", RegionProfile.ARENA))))
-        .isEqualTo(new Area(Area.Kind.REGION, "region:arena", "The Colosseum", Optional.empty()));
+        .isEqualTo(new Area(Area.Kind.ARENA, "region:arena", "The Colosseum", Optional.empty()));
     assertThat(area(new Land.RegionLand(region("spawn", "Spawn", RegionProfile.SAFE))))
         .isEqualTo(new Area(Area.Kind.SPAWN, "region:spawn", "Spawn", Optional.of(Area.SAFE_ZONE)));
     assertThat(area(new Land.ParcelLand(parcel())))
@@ -84,6 +84,20 @@ final class AreaTransitionTest {
   }
 
   @Test
+  void arenaInsideSpawnHasItsOwnEntryAndExitTitles() {
+    var site = site("spawn", "Spawn", RegionProfile.SAFE);
+    var court = new Land.RegionLand(region("fort-ember", "Fort Ember", RegionProfile.ARENA));
+    var inside = area(new Land.HeritageLand(site, Set.of(), court));
+    assertNotice(
+        SPAWN, inside, notice("Leaving Spawn · Entering Fort Ember", "Fort Ember", "Arena"));
+    assertNotice(
+        inside,
+        SPAWN,
+        notice("Leaving Fort Ember · Entering Spawn · safe zone", "Spawn", "Leaving Fort Ember"));
+    assertThat(AreaTransition.between(inside, area(court))).isEmpty();
+  }
+
+  @Test
   void transitionTable() {
     var colosseum = area(heritage("colosseum", "The Colosseum", RegionProfile.ARENA));
     var camp = area(Fixtures.land(CAMP));
@@ -107,7 +121,7 @@ final class AreaTransitionTest {
     assertNotice(WILD, camp, notice("Entering Alex's camp", "Alex", "Camp"));
     assertNotice(
         AEGIS, mill, notice("Leaving Aegis (town) · Entering The Mill", "The Mill", "Plot"));
-    assertNotice(WILD, arena, notice("Entering The Colosseum", "The Colosseum", "Protected area"));
+    assertNotice(WILD, arena, notice("Entering The Colosseum", "The Colosseum", "Arena"));
   }
 
   @Test

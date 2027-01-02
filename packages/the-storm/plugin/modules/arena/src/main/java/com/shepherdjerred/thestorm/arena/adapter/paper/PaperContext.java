@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
+import com.shepherdjerred.thestorm.arena.app.store.DuelHistory;
 import com.shepherdjerred.thestorm.core.compute.ComputePool;
 import com.shepherdjerred.thestorm.core.hud.Hud;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
@@ -56,6 +57,10 @@ final class PaperContext {
     return plugin.getServer();
   }
 
+  Optional<DuelHistory> history() {
+    return services.find(DuelHistory.class);
+  }
+
   Hud hud() {
     return services.require(Hud.class);
   }
@@ -83,6 +88,16 @@ final class PaperContext {
   /** The friends list, looked up at the moment it is wanted; absent while the module is off. */
   Optional<Friends> friends() {
     return services.find(Friends.class);
+  }
+
+  Optional<com.shepherdjerred.thestorm.discord.app.DiscordDuels> discord() {
+    return services
+        .find(com.shepherdjerred.thestorm.discord.app.DiscordRelay.class)
+        .map(com.shepherdjerred.thestorm.discord.app.DiscordDuels::new);
+  }
+
+  Optional<com.shepherdjerred.thestorm.messages.app.GameAnnouncements> announcements() {
+    return services.find(com.shepherdjerred.thestorm.messages.app.GameAnnouncements.class);
   }
 
   boolean spellPending(UUID id) {

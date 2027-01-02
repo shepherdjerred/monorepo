@@ -293,6 +293,12 @@ final class CombatListener implements Listener {
   void onKnockback(EntityKnockbackEvent event) {
     var victim = event.getEntity();
     if (victim instanceof Player player && guard.land(victim).preventsPlayerDamage()) {
+      // Paper attributes player-fired explosions to the shooter. Arena checks ownership,
+      // range and the life of the wind charge before allowing this movement.
+      if (event.getCause() == EntityKnockbackEvent.Cause.EXPLOSION
+          && event instanceof EntityPushedByEntityAttackEvent push
+          && player.equals(push.getPushedBy())
+          && guard.arenaMovement(player, victim.getLocation())) return;
       if (event instanceof EntityPushedByEntityAttackEvent wind
           && wind.getPushedBy() instanceof org.bukkit.entity.WindCharge charge
           && charge.getShooter() instanceof Player shooter

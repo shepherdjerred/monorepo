@@ -72,7 +72,8 @@ final class ArenaAdmissions {
     if (admit(player, () -> spectate(player, runner))) {
       runner
           .handle(new GameEvent.Spectate(player.getUniqueId(), player.getName()))
-          .ifPresent(error -> Texts.error(player, error));
+          .ifPresentOrElse(
+              error -> Texts.error(player, error), () -> SpectatorListener.leaveHint(player, true));
     }
   }
 
@@ -82,7 +83,7 @@ final class ArenaAdmissions {
    */
   private boolean admit(Player player, Runnable retry) {
     if (arenas.duelFor(player.getUniqueId()).isPresent()) {
-      Texts.error(player, ArenaCopy.duelLocked());
+      DuelTexts.error(player, ArenaCopy.duelLocked());
       return false;
     }
     if (sealed.isSealed(player.getWorld())) {

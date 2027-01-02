@@ -36,9 +36,11 @@ public final class AreaTransition {
         from.isWilderness()
             ? entering
             : TownsCopy.areaTransitionPair(TownsCopy.areaLeaving(from.label()), entering);
-    return Optional.of(
-        new AreaNotice(
-            line, to.name(), to.tag().map(AreaTransition::capitalize).orElseGet(to::noun)));
+    var subtitle =
+        from.kind() == Area.Kind.ARENA
+            ? TownsCopy.areaLeaving(from.label())
+            : to.tag().map(AreaTransition::capitalize).orElseGet(to::noun);
+    return Optional.of(new AreaNotice(line, to.name(), subtitle));
   }
 
   private static String capitalize(String text) {

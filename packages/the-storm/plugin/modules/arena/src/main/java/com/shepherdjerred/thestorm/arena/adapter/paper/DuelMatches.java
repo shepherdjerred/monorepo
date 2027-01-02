@@ -18,6 +18,7 @@ final class DuelMatches {
   private final List<Duels> matches;
   private final DuelSpectators spectators;
   private long life;
+  private java.time.Instant nextSweep = java.time.Instant.MIN;
 
   DuelMatches(PaperContext context, Arenas arenas, List<DuelCourt> courts, DuelGear gear) {
     this.context = context;
@@ -72,12 +73,12 @@ final class DuelMatches {
   boolean admit(Duels court, Player player) {
     var id = player.getUniqueId();
     if (forPlayer(id).filter(other -> !other.id().equals(court.id())).isPresent()) {
-      Texts.error(player, ArenaCopy.duelLocked());
+      DuelTexts.error(player, ArenaCopy.duelLocked());
       return false;
     }
     var refusal = arenas.admissions().duelRefusal(player);
     if (refusal.isPresent()) {
-      Texts.error(player, refusal.orElseThrow());
+      DuelTexts.error(player, refusal.orElseThrow());
       return false;
     }
     // The return location cannot be on a floor that may be in use when the player leaves.
@@ -90,7 +91,7 @@ final class DuelMatches {
         && player.getPassengers().isEmpty()
         && courts.stream().noneMatch(site -> site.contains(home))
         && !context.spellPending(id)) return true;
-    Texts.error(player, ArenaCopy.duelIneligible());
+    DuelTexts.error(player, ArenaCopy.duelIneligible());
     return false;
   }
 
@@ -127,6 +128,12 @@ final class DuelMatches {
   }
 
   void tick() {
+    var now = context.time().instant();
+    if (!now.isBefore(nextSweep)) {
+      nextSweep = now.plusSeconds(5);
+      for (var court : courts)
+        context.guarded("clearing " + court.id(), court::clearAmbientEnemies);
+    }
     matches.forEach(Duels::tick);
   }
 

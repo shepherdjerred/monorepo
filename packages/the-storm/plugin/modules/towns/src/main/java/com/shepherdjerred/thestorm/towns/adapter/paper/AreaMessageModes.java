@@ -25,8 +25,12 @@ final class AreaMessageModes {
   }
 
   AreaMessageMode read(Player player) {
+    return read(player, AreaMessageMode.DEFAULT);
+  }
+
+  AreaMessageMode read(Player player, AreaMessageMode defaultMode) {
     var stored = player.getPersistentDataContainer().get(key, PersistentDataType.STRING);
-    return stored == null ? AreaMessageMode.DEFAULT : AreaMessageMode.parse(stored);
+    return stored == null ? defaultMode : AreaMessageMode.parse(stored);
   }
 
   void write(Player player, AreaMessageMode mode) {

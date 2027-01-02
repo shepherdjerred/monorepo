@@ -953,7 +953,7 @@ public final class DiscordRelay {
                     config.messages().listEmptyTemplate())));
   }
 
-  private void post(String text) {
+  void post(String text) {
     gateway.post(DiscordText.truncate(text, DiscordText.DISCORD_LIMIT));
   }
 

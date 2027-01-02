@@ -35,6 +35,16 @@ final class DuelGear {
         if (copy.getType() == Material.PAPER) copy.unsetData(DataComponentTypes.USE_COOLDOWN);
       }
       inventory.setContents(copies);
+    } else if (rules.gear() == Duel.Gear.CUSTOM) {
+      inventory.setHeldItemSlot(0);
+      rules
+          .lobby()
+          .custom()
+          .forEach((slot, recipe) -> {
+            var stack = DuelCatalog.build(slot, recipe);
+            keys.tag(stack);
+            inventory.setItem(slot, stack);
+          });
     } else {
       fair(inventory, rules.kit());
     }
