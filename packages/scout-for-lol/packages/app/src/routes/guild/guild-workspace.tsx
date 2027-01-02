@@ -190,6 +190,7 @@ const OWN_HEADING: ReadonlySet<string | undefined> = new Set([
   "access",
   "audit",
   "competitions",
+  "reports",
 ]);
 
 /**

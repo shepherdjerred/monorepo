@@ -76,7 +76,8 @@ test("mounts the child route when the required section permission is present", (
 test("links to every section the member can read, and no other", () => {
   const html = setup(
     [P("reports", "read"), P("audit", "read")],
-    "reports",
+    // A section that still shares the heading, and so shows the section links.
+    "hall-of-fame",
   ).render();
   expect(
     [...html.matchAll(/href="\/g\/\d+\/([^"]+)"/g)].map((match) => match[1]),

@@ -27,6 +27,9 @@ const FRIENDLY_SCHEDULE_LABELS: Readonly<Record<string, string>> = {
   "0 9 * * 5": "every Friday at 9:00 AM",
   "0 18 * * 5": "every Friday at 6:00 PM",
   "0 9 1 * *": "monthly on the 1st at 9:00 AM",
+  "0 0 * * 0": "every Sunday at midnight",
+  "0 0 * * 1": "every Monday at midnight",
+  "0 0 1 * *": "monthly on the 1st at midnight",
 };
 
 function describeSchedule(cronExpression: string): string {
