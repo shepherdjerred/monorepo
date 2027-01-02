@@ -14,9 +14,10 @@ Each [world](/survival/worlds/) has its own map:
 | Frontier            | The main survival world (the default map) |
 | Hearthland (/spawn) | Spawn and the restored 2015 world         |
 | Farreach            | The restored 2016 world                   |
-| Skylands            | Floating islands                          |
 | Creative            | The creative plot world                   |
 | Nether, The End     | The survival Nether and End               |
+
+Skylands has no map while it is being rebuilt.
 
 A red line marks each world's border; turn it off under **World border** in the
 **Layers** panel. Minigame arenas are not on the map.
