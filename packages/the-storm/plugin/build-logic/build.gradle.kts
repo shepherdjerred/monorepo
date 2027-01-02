@@ -1,5 +1,11 @@
 plugins { `kotlin-dsl` }
 
+// The client and plugin can compile this included build at the same time.
+// Keep their generated accessors, Kotlin classes and JARs in separate trees.
+val owner = gradle.parent?.rootProject?.name ?: name
+
+layout.buildDirectory.set(layout.projectDirectory.dir("build/$owner"))
+
 kotlin { compilerOptions { allWarningsAsErrors = true } }
 
 dependencies {
