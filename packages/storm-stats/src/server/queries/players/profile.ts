@@ -303,16 +303,13 @@ export function queryPageTrade(
         : { crystals: gameplay.crystals, rwfCredits: gameplay.rwfCredits },
     economy: {
       ...economy,
-      creativePlots: economy.creativePlots.map(
-        ({
-          ownerUuid: _uuid,
-          ownerName: _name,
-          name: _plotName,
-          ownerSkinHash: _skin,
-          description: _description,
-          ...plot
-        }) => plot,
-      ),
+      creativePlots: economy.creativePlots.map((listed) => {
+        // The page says how big a plot is, never whose it is or what it is called.
+        const { ownerUuid: _uuid, ownerName: _owner, ...unnamed } = listed;
+        const { name: _name, ownerSkinHash: _skin, ...bare } = unnamed;
+        const { description: _description, ...plot } = bare;
+        return plot;
+      }),
     },
   };
 }
