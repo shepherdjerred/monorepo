@@ -5,10 +5,9 @@ package com.shepherdjerred.thestorm.skylands.domain;
  * that a world seed derives the same Beta noise tables Beta 1.7.3 derived from it.
  *
  * <p>This is deterministic world generation, not gameplay randomness: the sequence is a pure
- * function of the world seed. One instance is used only while {@link SkyTerrain} is constructed and
- * is never shared afterwards.
+ * function of its seed. An instance belongs to the thread that made it and is never shared.
  */
-final class Lcg48 {
+public final class Lcg48 {
 
   private static final long MULTIPLIER = 0x5DEECE66DL;
   private static final long ADDEND = 0xBL;
@@ -17,7 +16,7 @@ final class Lcg48 {
 
   private long state;
 
-  Lcg48(long seed) {
+  public Lcg48(long seed) {
     state = (seed ^ MULTIPLIER) & MASK;
   }
 
@@ -27,12 +26,17 @@ final class Lcg48 {
   }
 
   /** {@code java.util.Random#nextDouble()}. */
-  double nextDouble() {
+  public double nextDouble() {
     return (((long) next(26) << 27) + next(27)) * DOUBLE_UNIT;
   }
 
+  /** {@code java.util.Random#nextLong()}. */
+  public long nextLong() {
+    return ((long) next(32) << 32) + next(32);
+  }
+
   /** {@code java.util.Random#nextInt(int)}, including its rejection of the biased tail. */
-  int nextInt(int bound) {
+  public int nextInt(int bound) {
     if (bound <= 0) {
       throw new IllegalArgumentException("bound must be positive: " + bound);
     }
