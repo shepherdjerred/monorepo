@@ -1,0 +1,40 @@
+{
+  "fishing": {
+    "depth": 6,
+    "bite": {
+      "least": "PT5S",
+      "most": "PT25S",
+      "perLure": "PT5S",
+      "held": "PT1.5S"
+    },
+    "luck": 0.25,
+    "catches": [
+      { "item": "CLOUD_MINNOW", "weight": 300, "most": 1, "treasure": false },
+      { "item": "GALEFIN", "weight": 180, "most": 1, "treasure": false },
+      { "item": "STORMRAY", "weight": 90, "most": 1, "treasure": false },
+      { "item": "MOONJELLY", "weight": 30, "most": 1, "treasure": false },
+      { "item": "SKYGLASS", "weight": 250, "most": 2, "treasure": false },
+      { "item": "BOTTLED_GUST", "weight": 90, "most": 1, "treasure": false },
+      {
+        "item": "minecraft:wind_charge",
+        "weight": 20,
+        "most": 6,
+        "treasure": true
+      },
+      {
+        "item": "minecraft:phantom_membrane",
+        "weight": 16,
+        "most": 2,
+        "treasure": true
+      },
+      {
+        "item": "minecraft:name_tag",
+        "weight": 8,
+        "most": 1,
+        "treasure": true
+      },
+      { "item": "STORM_SHARD", "weight": 8, "most": 1, "treasure": true },
+      { "item": "SPELL_SCROLL", "weight": 8, "most": 1, "treasure": true }
+    ]
+  }
+}

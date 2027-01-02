@@ -1,0 +1,17 @@
+# Human-visible copy for the skyplay module.
+fish:
+  cloud_minnow: "Cloud Minnow"
+  galefin: "Galefin"
+  stormray: "Stormray"
+  moonjelly: "Moonjelly"
+  lore:
+    cloud_minnow: "Schools of them drift under Skylands."
+    galefin: "It rides the wind between the islands."
+    stormray: "It tingles when you hold it."
+    moonjelly: "Few anglers ever see one."
+
+fishing:
+  cast: "Your line hangs in the void. Wait for a pull."
+  bite: "Something pulls! Reel it in."
+  got_away: "It got away."
+  caught: "Caught {amount}"

@@ -38,6 +38,7 @@ const modules = [
   "skylands",
   "skytravel",
   "skygear",
+  "skyplay",
   "spells",
   "stats",
   "tickets",
@@ -47,7 +48,7 @@ const modules = [
   "world",
 ].toSorted();
 
-const registeredModules = 37;
+const registeredModules = 38;
 
 const OwnedConfigSchema = z
   .object({ modules: z.record(z.string(), z.boolean()) })
