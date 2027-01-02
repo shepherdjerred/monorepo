@@ -1,1 +1,191 @@
 /* The items pages only. Shared styles are in next/styles/. */
+
+.itemsColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+.itemsColumn .itemsColumn {
+  gap: 12px;
+}
+
+.itemsMuted {
+  color: var(--storm-text-color-muted);
+}
+
+.itemsBound {
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+}
+
+.itemsBadge {
+  display: inline-block;
+  padding: 1px 7px;
+  color: var(--storm-text-color-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  border: 1px solid var(--storm-border-color);
+  border-radius: 3px;
+}
+
+.itemsOneTrade {
+  display: none;
+  margin-inline-start: 6px;
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+}
+
+.itemsSources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.itemsSources li {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+  margin: 0;
+}
+
+.itemsFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: end;
+}
+
+/* Labelled like the dropdowns beside it. */
+.itemsSearch {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.itemsSearch input {
+  inline-size: 180px;
+  min-block-size: 36px;
+  padding: 6px 10px;
+  color: var(--storm-input-text-color);
+  font: inherit;
+  font-size: 13px;
+  font-weight: normal;
+  background: var(--storm-input-bg-color);
+  border: 1px solid var(--storm-input-border-color);
+  border-radius: 4px;
+}
+
+.itemsTable :is(th, td) {
+  vertical-align: middle;
+}
+
+.itemsTitle {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.itemsWorth {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-inline-start: auto;
+}
+
+.itemsWorth b {
+  color: var(--storm-text-color-emphasized);
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.itemsGauge {
+  position: relative;
+  block-size: 8px;
+  margin: 8px 2px;
+  background: var(--storm-content-alt-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 4px;
+}
+
+.itemsGauge span {
+  position: absolute;
+  inset-block: -7px;
+  inline-size: 4px;
+  margin-inline-start: -2px;
+  background: var(--items-mark);
+  border-radius: 2px;
+}
+
+.itemsMarks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.itemsMarks li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+}
+
+.itemsMarks li::before {
+  inline-size: 10px;
+  block-size: 10px;
+  content: "";
+  background: var(--items-mark);
+  border-radius: 2px;
+}
+
+[data-mark="pay"] {
+  --items-mark: #c9675f;
+}
+
+/* The shared charts' gold, with a step for each mode. */
+[data-mark="trades"] {
+  --items-mark: #a87900;
+}
+
+:root[data-storm-mode="dark"] [data-mark="trades"] {
+  --items-mark: #c28f00;
+}
+
+[data-mark="quests"] {
+  --items-mark: #9260d8;
+}
+
+[data-mark="charge"] {
+  --items-mark: #4d82c4;
+}
+
+/* A phone shows the item and what it is worth. */
+@media (width <= 650px) {
+  .itemsTable :is(th, td):nth-child(n + 3) {
+    display: none;
+  }
+
+  .itemsOneTrade {
+    display: inline;
+  }
+
+  .itemsSources {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .itemsFilters > * {
+    flex: 1 1 140px;
+  }
+
+  .itemsSearch input {
+    inline-size: 100%;
+  }
+}

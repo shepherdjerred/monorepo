@@ -30,6 +30,8 @@ export type SideLink = {
   readonly picture?: string | undefined;
   /** Decorative, for anything but a picture file. */
   readonly icon?: ReactNode;
+  /** Keeps a list's link current on the pages below it. */
+  readonly current?: boolean;
 };
 
 export type SideGroup = {
@@ -134,19 +136,24 @@ export function SideNavLayout({
           <div key={group.label ?? String(index)} className="statsSideGroup">
             {group.label === undefined ? null : <h3>{group.label}</h3>}
             <ul>
-              {group.links.map(({ href, label, value, picture, icon }) => (
-                <li key={href}>
-                  <SiteLink href={href}>
-                    {picture === undefined ? null : (
-                      <Picture file={picture} size={SIDE_PICTURE_SIZE} />
+              {group.links.map((link) => (
+                <li key={link.href}>
+                  <SiteLink
+                    href={link.href}
+                    {...(link.current === true
+                      ? { "aria-current": "true" }
+                      : {})}
+                  >
+                    {link.picture === undefined ? null : (
+                      <Picture file={link.picture} size={SIDE_PICTURE_SIZE} />
                     )}
-                    {icon === undefined ? null : (
+                    {link.icon === undefined ? null : (
                       <span className="stormIcon" aria-hidden="true">
-                        {icon}
+                        {link.icon}
                       </span>
                     )}
-                    <span>{label}</span>
-                    {value === undefined ? null : <b>{value}</b>}
+                    <span>{link.label}</span>
+                    {link.value === undefined ? null : <b>{link.value}</b>}
                   </SiteLink>
                 </li>
               ))}
