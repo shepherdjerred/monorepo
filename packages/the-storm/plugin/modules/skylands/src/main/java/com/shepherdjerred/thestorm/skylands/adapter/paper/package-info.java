@@ -1,6 +1,5 @@
 /**
- * Paper glue: the chunk generator and biome provider (called from Paper's parallel world generation
- * threads), the structure filter, and startup world creation on the main thread.
+ * Paper glue: startup world creation on the main thread, who may enter, boss kills and place names.
  */
 @NullMarked
 package com.shepherdjerred.thestorm.skylands.adapter.paper;

@@ -16,9 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 final class ReplacedWorldDataTest {
-  private static final Generation ORIGINAL = new Generation("layered-v1-0", true, new UUID(0, 1));
-  private static final Generation FIRST = new Generation("isles-v1-1", false, new UUID(0, 2));
-  private static final Generation SECOND = new Generation("isles-v1-2", false, new UUID(0, 3));
+  private static final Generation FIRST = new Generation("isles-v1-1", new UUID(0, 2));
+  private static final Generation SECOND = new Generation("isles-v1-2", new UUID(0, 3));
 
   @TempDir private Path directory;
   private StormDatabase database;
@@ -59,7 +58,6 @@ final class ReplacedWorldDataTest {
   void clearsOncePerReplacementAndOnlyTheReplacedWorld() {
     save("skylands");
     save("frontier");
-    assertThat(start(ORIGINAL)).isZero();
     assertThat(start(FIRST)).isOne();
     save("skylands");
     assertThat(start(FIRST)).isZero();
@@ -76,7 +74,7 @@ final class ReplacedWorldDataTest {
 
   @Test
   void theOldWorldIsNamedByTheIdItHadAtItsLastStart() {
-    var moved = new Generation(FIRST.id(), false, new UUID(0, 9));
+    var moved = new Generation(FIRST.id(), new UUID(0, 9));
     var seen = new ArrayList<ReplacedWorldData.Replaced>();
     for (var generation : List.of(FIRST, moved, SECOND)) {
       var worlds = new GeneratedWorlds();

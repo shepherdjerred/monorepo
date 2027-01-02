@@ -57,7 +57,6 @@ public final class StormFixtures extends JavaPlugin implements Listener {
     com.shepherdjerred.thestorm.arena.adapter.paper.ArenaFixtures.install(this, content.toPath());
     RepeaterFixtures.install(this);
     HeritageFixtures.install(this);
-    SkytravelFixtures.install(this);
     new BeginnerFixtures(this).register();
     new QuestMiningFixtures(this).register();
     world = Objects.requireNonNull(getServer().getWorld("world"));

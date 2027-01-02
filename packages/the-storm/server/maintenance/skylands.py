@@ -16,7 +16,8 @@ MARKER = ".the-storm-skylands-generation.json"
 INTENT = ".the-storm-skylands-replacement.json"
 RETIRED = "skylands-retired"
 # Each known format and its lowest reset number. Resets count the worlds made with that format, so
-# layered-v1, which was never reset, has none to count.
+# layered-v1, which was never reset, has none to count. No plugin generates it any more; it is here
+# because a volume may still hold it, to be replaced.
 FORMATS = {"layered-v1": 0, "isles-v1": 1}
 REPLACEABLE = "isles-v1"
 

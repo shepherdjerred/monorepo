@@ -29,7 +29,6 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.core.world.WorldExits;
 import com.shepherdjerred.thestorm.creative.adapter.paper.CreativeGenerator;
 import com.shepherdjerred.thestorm.creative.domain.CreativeConfig;
-import com.shepherdjerred.thestorm.skylands.app.SkylandsAssets;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -49,12 +48,6 @@ import org.jspecify.annotations.Nullable;
  * configured modules. A bad config stops the plugin: it never falls back to defaults.
  */
 public final class TheStormPlugin extends JavaPlugin {
-  private final SkylandsAssets skylandsAssets;
-
-  public TheStormPlugin(SkylandsAssets skylandsAssets) {
-    this.skylandsAssets = skylandsAssets;
-  }
-
   private final List<StormModule> enabled = new ArrayList<>();
   private final Services services = new Services();
   private @Nullable StormDatabase database;
@@ -165,7 +158,6 @@ public final class TheStormPlugin extends JavaPlugin {
     services.provide(
         com.shepherdjerred.thestorm.core.players.HostPresence.class,
         new com.shepherdjerred.thestorm.core.players.HostPresence());
-    services.provide(SkylandsAssets.class, skylandsAssets);
     services.provide(
         SavedPlayerData.class,
         PaperSavedPlayerData.locate(

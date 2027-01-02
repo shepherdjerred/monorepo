@@ -21,11 +21,9 @@ public final class GeneratedWorlds {
    * Which making of a world is loaded.
    *
    * @param id changes whenever the world is replaced
-   * @param original whether the world is the one that stood before replacements were recorded, so
-   *     that everything saved about it is still true
    * @param world the id Paper gave the loaded world; a replacement gets another
    */
-  public record Generation(String id, boolean original, UUID world) {}
+  public record Generation(String id, UUID world) {}
 
   private final Map<String, Generation> loaded = new ConcurrentHashMap<>();
   private final Set<String> missing = ConcurrentHashMap.newKeySet();
@@ -56,11 +54,12 @@ public final class GeneratedWorlds {
   }
 
   /**
-   * Whether {@code world} took the place of an earlier world of the same name. Positions from
-   * before then may still turn up, for example in the saved data of players who have been away.
+   * Whether {@code world} may have taken the place of an earlier world of the same name, as every
+   * generated world may. Positions from before then may still turn up, for example in the saved
+   * data of players who have been away.
    */
   public boolean isReplacement(String world) {
-    return generation(world).filter(generation -> !generation.original()).isPresent();
+    return loaded.containsKey(world);
   }
 
   /** Every loaded generated world by name. */

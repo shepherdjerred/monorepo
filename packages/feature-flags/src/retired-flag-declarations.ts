@@ -381,6 +381,11 @@ export const retiredFlagDeclarations = [
     namespace: "the-storm",
     key: "the-storm-rwfbots-bonding-enabled",
   },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-skylands-launch-enabled",
+  },
   // Temporal durable agent chats and Photon iMessage ingress were retired in
   // Iris Phase 5; temporal is a prod-only active deployment.
   {

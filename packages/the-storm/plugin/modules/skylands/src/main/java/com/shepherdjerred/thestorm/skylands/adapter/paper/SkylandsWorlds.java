@@ -17,8 +17,8 @@ public final class SkylandsWorlds {
 
   private SkylandsWorlds() {}
 
-  /** A world that loaded, and what stands where in it when its format knows. */
-  public record Opened(World world, Optional<SkylandsTerrain.Sites> sites) {}
+  /** A world that loaded, and what stands where in it. */
+  public record Opened(World world, SkylandsTerrain.Sites sites) {}
 
   /**
    * Creates or loads the world, or leaves it absent. A fault in this one world must not stop the
@@ -67,7 +67,6 @@ public final class SkylandsWorlds {
     if (server.isTickingWorlds()) {
       throw new IllegalStateException("Skylands world creation must run before worlds tick");
     }
-    // The terrain registers its structure policy before WorldCreator can generate chunks.
     var terrain = source.get();
     var world = create(server, config, terrain);
     placeSpawn(world, terrain.spawn().apply(world));
@@ -83,7 +82,7 @@ public final class SkylandsWorlds {
                 .environment(World.Environment.NORMAL)
                 .seed(config.seed())
                 .generator(generator)
-                .generateStructures(terrain.vanillaStructures()));
+                .generateStructures(false));
     if (world == null) {
       throw new IllegalStateException("Paper could not create or load the skylands world " + key);
     }
@@ -109,7 +108,7 @@ public final class SkylandsWorlds {
     return world;
   }
 
-  /** Keep the selected shelf instead of jumping to the highest island in its column. */
+  /** Keep the chosen arrival instead of jumping to the highest island in its column. */
   private static void placeSpawn(World world, Location spawn) {
     var x = spawn.getBlockX();
     var y = spawn.getBlockY();

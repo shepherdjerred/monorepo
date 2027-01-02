@@ -2,7 +2,7 @@ package com.shepherdjerred.thestorm.skylands.domain;
 
 /**
  * The 48-bit linear congruential generator that {@code java.util.Random} specifies, reproduced so
- * that a world seed derives the same Beta noise tables Beta 1.7.3 derived from it.
+ * that the world comes out as its plan was drawn: the plan's tools used that generator.
  *
  * <p>This is deterministic world generation, not gameplay randomness: the sequence is a pure
  * function of its seed. An instance belongs to the thread that made it and is never shared.

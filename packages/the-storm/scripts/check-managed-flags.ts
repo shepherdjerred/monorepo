@@ -39,11 +39,6 @@ export const MANAGED_FLAG_GATES: readonly ManagedFlagGate[] = [
     type: "variant",
   },
   {
-    flagSource: "the-storm-skylands-launch",
-    keyFile: `${REMOTE}/skytravel/src/main/java/com/shepherdjerred/thestorm/skytravel/adapter/paper/LaunchFlights.java`,
-    expectedDefault: true,
-  },
-  {
     flagSource: "the-storm-stargates",
     keyFile: `${REMOTE}/mechanics/src/main/java/com/shepherdjerred/thestorm/mechanics/adapter/remote/FlagsStargatesGate.java`,
     expectedDefault: true,

@@ -2,8 +2,10 @@ package com.shepherdjerred.thestorm.skylands.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
+import com.shepherdjerred.thestorm.skylands.app.SkylandsSpots;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsConfig;
-import java.util.Optional;
+import java.util.List;
 import org.bukkit.generator.ChunkGenerator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,8 +53,8 @@ final class SkylandsWorldsTest {
             world -> {
               throw new IllegalStateException("no arrival in " + world.getName());
             },
-            false,
-            Optional.empty());
+            new SkylandsTerrain.Sites(
+                new SkylandsPlaces(List.of(), List.of()), new SkylandsSpots(List.of())));
 
     assertThat(SkylandsWorlds.open(plugin, CONFIG, () -> terrain)).isEmpty();
     assertThat(server.getWorld("skylands")).isNull();
