@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.skylands.adapter.paper.isles.IslesGenerator;
 import com.shepherdjerred.thestorm.skylands.app.IslesPlaces;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsAssets;
 import com.shepherdjerred.thestorm.skylands.app.SkylandsPlaces;
+import com.shepherdjerred.thestorm.skylands.app.SkylandsSpots;
 import com.shepherdjerred.thestorm.skylands.domain.SkylandsConfig;
 import java.util.Optional;
 import java.util.function.Function;
@@ -18,13 +19,16 @@ import org.bukkit.plugin.Plugin;
  * @param generator makes the world's chunks
  * @param spawn the arrival in a world this generator made
  * @param vanillaStructures whether Paper adds its own structures, such as mineshafts
- * @param places what stands where, for a format that knows
+ * @param sites what stands where, for a format that knows
  */
 public record SkylandsTerrain(
     ChunkGenerator generator,
     Function<World, Location> spawn,
     boolean vanillaStructures,
-    Optional<SkylandsPlaces> places) {
+    Optional<Sites> sites) {
+
+  /** Every structure of a world, and the named cells in them. */
+  public record Sites(SkylandsPlaces places, SkylandsSpots spots) {}
 
   /** Prepares the terrain {@code config} names. Must run before the world is created. */
   public static SkylandsTerrain of(Plugin plugin, SkylandsConfig config, SkylandsAssets assets) {
@@ -36,8 +40,9 @@ public record SkylandsTerrain(
       }
       case ISLES -> {
         var generator = IslesGenerator.create(plugin, config.seed());
-        var places = IslesPlaces.of(generator.isles());
-        yield new SkylandsTerrain(generator, generator::spawn, false, Optional.of(places));
+        var isles = generator.isles();
+        var sites = new Sites(IslesPlaces.of(isles), SkylandsSpots.of(isles));
+        yield new SkylandsTerrain(generator, generator::spawn, false, Optional.of(sites));
       }
     };
   }

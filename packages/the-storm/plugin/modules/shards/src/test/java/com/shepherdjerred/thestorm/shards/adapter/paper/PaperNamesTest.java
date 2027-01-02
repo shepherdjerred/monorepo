@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.shards.adapter.paper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.shards.domain.AltarLocation;
 import com.shepherdjerred.thestorm.shards.domain.DropRule;
 import com.shepherdjerred.thestorm.shards.domain.DropsConfig;
@@ -20,6 +21,7 @@ final class PaperNamesTest {
       "altars: expected EMERALD_BLOCK at minecraft:overworld 74 68 66 but found AIR";
 
   private final Harness harness = new Harness();
+  private final GeneratedWorlds generated = new GeneratedWorlds();
   // MockBukkit creates only the overworld. Keep the shipped rules and point their world list at
   // that loaded fixture world when checking names.
   private final ShardsConfig shipped = inLoadedWorld(harness.config);
@@ -29,7 +31,7 @@ final class PaperNamesTest {
     return new ShardsConfig(
         config.item(),
         new DropsConfig(
-            List.of(harness.world.getKey().asString()),
+            Map.of(harness.world.getKey().asString(), 1.0),
             drops.excludedSpawnReasons(),
             drops.mobs(),
             drops.blocks()),
@@ -60,7 +62,7 @@ final class PaperNamesTest {
 
   @Test
   void everyShippedNameExistsAndTheSyntheticWorldNeedsItsAltarFixture() {
-    assertThat(PaperNames.problems(shipped, harness.server)).isEmpty();
+    assertThat(PaperNames.problems(shipped, harness.server, generated)).isEmpty();
     assertThat(PaperNames.altarProblemsAsync(shipped, this::block).join())
         .containsExactly(PLACEHOLDER_ALTAR);
   }
@@ -81,7 +83,7 @@ final class PaperNamesTest {
             shipped.bonuses(),
             shipped.messages());
 
-    assertThat(PaperNames.problems(broken, harness.server))
+    assertThat(PaperNames.problems(broken, harness.server, generated))
         .containsExactlyInAnyOrder(
             "drops.mobs: unknown name PIG_ZOMBIE",
             "drops.blocks: unknown name WOOD_SWORD",
@@ -95,7 +97,7 @@ final class PaperNamesTest {
         new ShardsConfig(
             shipped.item(),
             new DropsConfig(
-                List.of(harness.world.getKey().asString(), "minecraft:missing"),
+                Map.of(harness.world.getKey().asString(), 1.0, "minecraft:missing", 1.0),
                 shipped.drops().excludedSpawnReasons(),
                 Map.of("ZOMBIE", oversized),
                 Map.of("DIAMOND_ORE", oversized)),
@@ -104,11 +106,31 @@ final class PaperNamesTest {
             shipped.bonuses(),
             shipped.messages());
 
-    assertThat(PaperNames.problems(broken, harness.server))
+    assertThat(PaperNames.problems(broken, harness.server, generated))
         .containsExactlyInAnyOrder(
             "drops.worlds: unknown name minecraft:missing",
             "drops.mobs.ZOMBIE: maximum 65 exceeds shard stack size 64",
             "drops.blocks.DIAMOND_ORE: maximum 65 exceeds shard stack size 64");
+  }
+
+  @Test
+  void aGeneratedWorldThatStaysClosedIsNotAFault() {
+    var drops = shipped.drops();
+    var config =
+        new ShardsConfig(
+            shipped.item(),
+            new DropsConfig(
+                Map.of("minecraft:skylands", 10.0),
+                drops.excludedSpawnReasons(),
+                drops.mobs(),
+                drops.blocks()),
+            shipped.upgrades(),
+            shipped.altars(),
+            shipped.bonuses(),
+            shipped.messages());
+    assertThat(PaperNames.problems(config, harness.server, generated)).hasSize(1);
+    generated.missing("skylands");
+    assertThat(PaperNames.problems(config, harness.server, generated)).isEmpty();
   }
 
   @Test
@@ -136,7 +158,8 @@ final class PaperNamesTest {
   void anAltarMaterialMustBeABlock() {
     var world = harness.world.getKey().asString();
 
-    assertThat(PaperNames.problems(withAltar(altarAt(3, "DIAMOND_SWORD")), harness.server))
+    assertThat(
+            PaperNames.problems(withAltar(altarAt(3, "DIAMOND_SWORD")), harness.server, generated))
         .containsExactly("altars: DIAMOND_SWORD at " + world + " 3 64 0 is not a block");
   }
 

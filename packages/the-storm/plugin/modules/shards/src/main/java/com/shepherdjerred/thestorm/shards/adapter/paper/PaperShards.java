@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.shards.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.world.GeneratedWorlds;
 import com.shepherdjerred.thestorm.core.world.PlacedBlocks;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
@@ -30,7 +31,8 @@ public final class PaperShards {
   public static StormShards install(
       ModuleContext context, ShardsConfig config, ShardUpgrades reachedTiers) {
     var plugin = context.plugin();
-    var problems = PaperNames.problems(config, plugin.getServer());
+    var problems =
+        PaperNames.problems(config, plugin.getServer(), GeneratedWorlds.from(context.services()));
     if (!problems.isEmpty()) {
       problems.forEach(problem -> context.logger().error("shards.yml: {}", problem));
       throw new IllegalStateException("Invalid shards.yml:\n" + String.join("\n", problems));

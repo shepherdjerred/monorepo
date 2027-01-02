@@ -9,11 +9,13 @@ final class Fixtures {
   static final String OVERWORLD = "minecraft:overworld";
   static final String NETHER = "minecraft:the_nether";
 
+  static final String SKYLANDS = "minecraft:skylands";
+
   private Fixtures() {}
 
   static DropsConfig drops() {
     return new DropsConfig(
-        List.of(OVERWORLD, NETHER),
+        Map.of(OVERWORLD, 1.0, NETHER, 1.0, SKYLANDS, 10.0),
         List.of("SPAWNER", "SPAWNER_EGG"),
         Map.of("ZOMBIE", new DropRule(0.0005, 1, 1), "WARDEN", new DropRule(0.5, 1, 2)),
         Map.of(
