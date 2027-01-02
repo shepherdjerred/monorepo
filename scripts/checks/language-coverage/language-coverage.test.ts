@@ -900,7 +900,9 @@ describe("owners", () => {
     ).toEqual(["gofumpt, goimports (golangci-lint fmt)"]);
     expect(toolsReaching("a.png", undefined, "lint", context)).toEqual([]);
   });
+});
 
+describe("unwiredRootTools", () => {
   test("root tools must be wired into VERIFY_TASKS", () => {
     const scripts = {
       "format:check": "oxfmt --check .",
