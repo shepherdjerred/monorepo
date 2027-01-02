@@ -468,6 +468,7 @@ describe("lookupPinRelease", () => {
     const result = await lookupPinRelease("node", "24.24.0", noLookup);
     expect(fetchSpy).toHaveBeenCalledWith(
       "https://api.github.com/repos/nodejs/node/releases/tags/v24.24.0",
+      { signal: expect.any(AbortSignal) },
     );
     expect(result).toEqual({
       released: "2026-12-09T18:00:00.000Z",
@@ -490,6 +491,7 @@ describe("lookupPinRelease", () => {
     );
     expect(fetchSpy).toHaveBeenCalledWith(
       "https://api.github.com/repos/astral-sh/python-build-standalone/releases/tags/20261201",
+      { signal: expect.any(AbortSignal) },
     );
     expect(result).toEqual({
       released: "2026-12-01T17:37:37.000Z",
@@ -529,10 +531,12 @@ describe("lookupPinRelease", () => {
     expect(fetchSpy).toHaveBeenNthCalledWith(
       1,
       "https://api.github.com/repos/PowerShell/PowerShell/releases/tags/v7.7.0",
+      { signal: expect.any(AbortSignal) },
     );
     expect(fetchSpy).toHaveBeenNthCalledWith(
       2,
       "https://api.github.com/repos/PowerShell/PSScriptAnalyzer/releases/tags/1.25.0",
+      { signal: expect.any(AbortSignal) },
     );
   });
 });
