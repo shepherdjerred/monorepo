@@ -14,7 +14,11 @@ import com.shepherdjerred.thestorm.war.domain.WarConfig;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -34,6 +38,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 
 /** Whole wars, with automatons that never fight on four chunks in a row. */
@@ -193,6 +199,33 @@ final class DemoWarsTest {
 
     assertThat(ground().getType()).isEqualTo(was);
     assertThat(grounds.tickets.holds(grounds.world, 0, 0)).isZero();
+  }
+
+  static Stream<Supplier<RuntimeException>> failures() {
+    return Stream.of(
+        NoSuchElementException::new,
+        () -> new IllegalArgumentException("nobody can stand in there"),
+        () -> new UnsupportedOperationException("not simulated"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("failures")
+  void aWarIsCalledOffWhateverElseGoesWrongInIt(Supplier<RuntimeException> failure) {
+    var console = grounds.server.getConsoleSender();
+    var was = ground().getType();
+    begin(console, DemoWars.Role.WATCH, 2);
+    ground().setType(Material.WATER);
+    heard(console);
+
+    bots.failure = Optional.of(failure);
+    assertThatThrownBy(() -> pass(1)).hasStackTraceContaining(failure.get().getClass().getName());
+    bots.failure = Optional.empty();
+    pass(20);
+
+    assertThat(wars.running()).isEmpty();
+    assertThat(heard(console)).singleElement().asString().contains("broke down");
+    assertThat(bots.closed).isEqualTo(1);
+    assertThat(ground().getType()).isEqualTo(was);
   }
 
   @Test

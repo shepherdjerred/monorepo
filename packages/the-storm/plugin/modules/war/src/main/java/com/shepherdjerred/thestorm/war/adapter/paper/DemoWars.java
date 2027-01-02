@@ -251,13 +251,21 @@ public final class DemoWars {
 
   /** A war that breaks down is called off, and the town put back, rather than left half running. */
   private void carryOn(CommandSender sender, Request request) {
+    var done = false;
     try {
       step(sender, request);
+      done = true;
     } catch (IllegalStateException failure) {
       context.logger().error("The demo war broke down", failure);
-      sender.sendMessage(error(WarCopy.broken()));
-      stop();
+    } finally {
+      // Anything else goes on to the server, which logs it, but ends the war all the same.
+      if (!done) callOff(sender);
     }
+  }
+
+  private void callOff(CommandSender sender) {
+    sender.sendMessage(error(WarCopy.broken()));
+    stop();
   }
 
   private void step(CommandSender sender, Request request) {
