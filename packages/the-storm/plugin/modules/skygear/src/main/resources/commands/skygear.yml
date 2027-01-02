@@ -1,0 +1,11 @@
+# Command catalog for the skygear module: operator access to the movement items.
+commands:
+  - name: skygear
+    category: staff
+    audience: staff
+    summary: "Give Skylands movement items or open the Skywright's trades."
+    usage:
+      - syntax: "/skygear give <player> <item> [amount]"
+        does: "Give any Skylands item."
+      - syntax: "/skygear trade"
+        does: "Open the Skywright's trade window where you stand."
