@@ -43,12 +43,7 @@ async function steal(): Promise<Browser> {
 
 /** A player who connected their forum user. */
 async function linkedPlayer(): Promise<Browser> {
-  const browser = await world.player();
-  await browser.rpc().forum.startLink.mutate();
-  await browser.go(world.link("/connect"));
-  await browser.go(await browser.proveForum(MEMBER));
-  expect(await browser.confirmChange()).toBe("linked");
-  return browser;
+  return world.forumPlayer(MEMBER);
 }
 
 /** Comes back from the forum with a pass that only removes. */
@@ -270,10 +265,15 @@ describe("taking a forum user off an account", () => {
     await linkedPlayer();
     const browser = new Browser(world);
     await bringPass(browser);
-    world.store.accounts.endSessionsFrom(IDENTITY, {
-      issuedThrough: world.clock,
-      now: world.clock,
-    });
+    world.store.accounts.endSessionsFrom(
+      IDENTITY,
+      {
+        issuedThrough: world.clock,
+        startedBefore: world.clock + 1,
+        endsRemovals: true,
+      },
+      world.clock,
+    );
     expect(await remove(browser)).toBe("nothing-pending");
   });
 

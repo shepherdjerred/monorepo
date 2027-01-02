@@ -1,0 +1,477 @@
+{
+  "about": "Made-up messages from the forum to POST /login/forum/ended. storm-forum must sign `claims` into exactly `report`, and storm-account must give `answer`. Where the two differ on purpose (\"not signed\", \"changed after signing\", \"signed with another key\"), only storm-account uses the case.",
+  "key": "made-up-pass-key-for-tests-only-0000",
+  "forumOrigin": "https://forum.example",
+  "accountOrigin": "https://account.example",
+  "now": 1800000000,
+  "cases": [
+    {
+      "name": "banned",
+      "answer": 204,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000002",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NzB9.cprMUpOlroAfcAhO5VAvso3A3mGs5YKsdHyw3nQz2Gg"
+    },
+    {
+      "name": "the same message again",
+      "answer": 204,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000002",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDIiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NzB9.cprMUpOlroAfcAhO5VAvso3A3mGs5YKsdHyw3nQz2Gg"
+    },
+    {
+      "name": "password changed",
+      "answer": 204,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000003",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "password_changed",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDMiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6InBhc3N3b3JkX2NoYW5nZWQiLCJ0aHJvdWdoIjoxNzk5OTk5OTcwfQ.q6NEWcOGXVd8JbGZpVYYf4p3MoaNPOD4xsrXl6T98Gg"
+    },
+    {
+      "name": "disabled",
+      "answer": 204,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000004",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "disabled",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDQiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImRpc2FibGVkIiwidGhyb3VnaCI6MTc5OTk5OTk3MH0.7tTxntihkZoGQjzcE1vyUbBtZQj5pKqcyZm4nGitNVY"
+    },
+    {
+      "name": "signed out",
+      "answer": 204,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000005",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "signed_out",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDUiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6InNpZ25lZF9vdXQiLCJ0aHJvdWdoIjoxNzk5OTk5OTcwfQ.xtmODafCR1UKD-0aE7iWLGNmpj5XnVYWRxDzQ0wB07U"
+    },
+    {
+      "name": "deleted",
+      "answer": 204,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000006",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "deleted",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDYiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImRlbGV0ZWQiLCJ0aHJvdWdoIjoxNzk5OTk5OTcwfQ.TARffdQYXZPVuGOnR5h7KRG-GMuT9CZlgR3qGRS0k40"
+    },
+    {
+      "name": "a forum user nobody here has",
+      "answer": 204,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000007",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 999999,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDciLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjk5OTk5OSwicmVhc29uIjoiYmFubmVkIiwidGhyb3VnaCI6MTc5OTk5OTk3MH0.NHBVdDN6uN7QCkxIEMu1u1IzATumo2AyMYOzZoKC8w0"
+    },
+    {
+      "name": "a retry twelve hours later",
+      "answer": 204,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000008",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799956800
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDgiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5NTY4MDB9.wlJAtAS1RJ1QQgH74dpa220ov3madGiNSNHFuq6NkMA"
+    },
+    {
+      "name": "it happened in the second it was signed",
+      "answer": 204,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000009",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1800000000
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDkiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE4MDAwMDAwMDB9.Q0nRjVzvZEtTjgZE5RL7_mb5NqCqmHqWR2gufIZ_G0A"
+    },
+    {
+      "name": "the forum's clock is five seconds ahead",
+      "answer": 204,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "0000000000000000000000000000000a",
+        "iat": 1800000005,
+        "exp": 1800000065,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1800000005
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGEiLCJpYXQiOjE4MDAwMDAwMDUsImV4cCI6MTgwMDAwMDA2NSwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE4MDAwMDAwMDV9.3GKbs177XqxKmJGab3xMoLC0jUD8081Qk-coWylGhFQ"
+    },
+    {
+      "name": "the forum's clock is six seconds ahead",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "0000000000000000000000000000000b",
+        "iat": 1800000006,
+        "exp": 1800000066,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1800000006
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGIiLCJpYXQiOjE4MDAwMDAwMDYsImV4cCI6MTgwMDAwMDA2NiwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE4MDAwMDAwMDZ9.nU9GYprVYhMuOXBoCLVEHSWFQfjIoZW7w7M8HFcTDho"
+    },
+    {
+      "name": "one second left",
+      "answer": 204,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "0000000000000000000000000000000c",
+        "iat": 1799999941,
+        "exp": 1800000001,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999941
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGMiLCJpYXQiOjE3OTk5OTk5NDEsImV4cCI6MTgwMDAwMDAwMSwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NDF9.Vn3kVSQXR-dYOV-fjz77_picdXRn_YzHkeOwPTb-T88"
+    },
+    {
+      "name": "expired",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "0000000000000000000000000000000d",
+        "iat": 1799999940,
+        "exp": 1800000000,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999940
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGQiLCJpYXQiOjE3OTk5OTk5NDAsImV4cCI6MTgwMDAwMDAwMCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NDB9.50rzELBzRsz2howbODGsK3cwlcoMW9RRkIZrgb99GJ0"
+    },
+    {
+      "name": "good for too long",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "0000000000000000000000000000000e",
+        "iat": 1800000000,
+        "exp": 1800000061,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGUiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MSwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NzB9.3XMVTJWAlcI7_uQz5qlsyFK-eIkIZphbHBj2brRm1ak"
+    },
+    {
+      "name": "happens after it was signed",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "0000000000000000000000000000000f",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1800000001
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMGYiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE4MDAwMDAwMDF9.bkJtoy7IuUk5HfQrClvFxK5Hwq8VcSgr7cu51etM_yI"
+    },
+    {
+      "name": "signed with another key",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000010",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMTAiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NzB9.E6vaOtCNufNkzAdivlXZZdZaXLhJ4zYCoA7vjqJZbxM"
+    },
+    {
+      "name": "not signed",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000011",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDEiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NzB9"
+    },
+    {
+      "name": "changed after signing",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000012",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDEiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDMsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NzB9.cprMUpOlroAfcAhO5VAvso3A3mGs5YKsdHyw3nQz2Gg"
+    },
+    {
+      "name": "for signing in",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000013",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-login",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMTMiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtbG9naW4iLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NzB9.v-_Wp8x8WaWeX8F-jc1qM-6ViZchdArGI6Wl8tSSkq0"
+    },
+    {
+      "name": "for a link",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000014",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-link",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMTQiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tbGluayIsInN1YiI6NDI0MiwicmVhc29uIjoiYmFubmVkIiwidGhyb3VnaCI6MTc5OTk5OTk3MH0.BYd7a4dx5DElT7pZNbQZokZB6yRFH7OaRcoKGHuz760"
+    },
+    {
+      "name": "from another forum",
+      "answer": 400,
+      "claims": {
+        "iss": "https://other.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000015",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL290aGVyLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMTUiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NzB9.DO_96DjmJp7HENNSdHEHzzPQPdMmCcIfD9OrjqvBJBs"
+    },
+    {
+      "name": "for another site",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://other.example",
+        "nonce": "00000000000000000000000000000016",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL290aGVyLmV4YW1wbGUiLCJub25jZSI6IjAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDE2IiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAwNjAsInB1cnBvc2UiOiJzdG9ybS1hY2NvdW50LWZvcnVtLWVuZGVkIiwic3ViIjo0MjQyLCJyZWFzb24iOiJiYW5uZWQiLCJ0aHJvdWdoIjoxNzk5OTk5OTcwfQ.mm_bTmjSFzPe2_qYUMjSTeCU34tNsOih7QgFHpjP2WM"
+    },
+    {
+      "name": "unknown reason",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000017",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "bored",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMTciLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJvcmVkIiwidGhyb3VnaCI6MTc5OTk5OTk3MH0.6AQDR4Qs6Z3ifR6jmH1GnHVFCoxafCzlt7DvU32Hkkk"
+    },
+    {
+      "name": "the ID is text",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000018",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": "4242",
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMTgiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOiI0MjQyIiwicmVhc29uIjoiYmFubmVkIiwidGhyb3VnaCI6MTc5OTk5OTk3MH0.jnavx8k8khIK1JtiOJyHOJ2-asEfSaw0JYYlRt8OOlQ"
+    },
+    {
+      "name": "the ID is zero",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000019",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 0,
+        "reason": "banned",
+        "through": 1799999970
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMTkiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjAsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NzB9.ibmdAraJg8ZPqjnBl0UrKyKqVG69NbnBoXsiVVgUcpU"
+    },
+    {
+      "name": "an extra field",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "0000000000000000000000000000001a",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned",
+        "through": 1799999970,
+        "username": "Made-up member"
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMWEiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCIsInRocm91Z2giOjE3OTk5OTk5NzAsInVzZXJuYW1lIjoiTWFkZS11cCBtZW1iZXIifQ.ZAb67Weps0ayTOI0upIf6SXorKN_UfCLUDtHtHMoDwc"
+    },
+    {
+      "name": "no time it happened",
+      "answer": 400,
+      "claims": {
+        "iss": "https://forum.example",
+        "aud": "https://account.example",
+        "nonce": "00000000000000000000000000000001",
+        "iat": 1800000000,
+        "exp": 1800000060,
+        "purpose": "storm-account-forum-ended",
+        "sub": 4242,
+        "reason": "banned"
+      },
+      "report": "eyJpc3MiOiJodHRwczovL2ZvcnVtLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FjY291bnQuZXhhbXBsZSIsIm5vbmNlIjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDEiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDA2MCwicHVycG9zZSI6InN0b3JtLWFjY291bnQtZm9ydW0tZW5kZWQiLCJzdWIiOjQyNDIsInJlYXNvbiI6ImJhbm5lZCJ9.Op5W6-87dDHUdkIe4tNtUlRfigvETwYw9zPE1FLzLFU"
+    }
+  ],
+  "sessions": {
+    "about": "After a message from the first case: which sessions of forum user 4242 end, by when they began, and which passes are refused, by when the trip began. Times are relative to `through`.",
+    "through": 1799999970,
+    "began": [
+      {
+        "after": -1,
+        "ends": true
+      },
+      {
+        "after": 0,
+        "ends": true
+      },
+      {
+        "after": 59,
+        "ends": true
+      },
+      {
+        "after": 60,
+        "ends": false
+      }
+    ],
+    "passes": [
+      {
+        "after": -1,
+        "refused": true
+      },
+      {
+        "after": 0,
+        "refused": true
+      },
+      {
+        "after": 1,
+        "refused": false
+      }
+    ]
+  }
+}

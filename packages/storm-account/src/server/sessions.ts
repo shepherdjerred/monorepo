@@ -14,6 +14,16 @@ export type Session = {
 /** The session that replaces the caller's. Its token must become the cookie. */
 export type FreshSession = { token: string; expiresAt: number };
 
+/** Which of an identity's sessions and proofs end when its issuer says so. */
+export type Ending = {
+  /** On the issuer's clock. Proofs issued up to then are refused. */
+  issuedThrough: number;
+  /** Every session from such a proof began before this. */
+  startedBefore: number;
+  /** Whether it also refuses proofs for taking the identity off its account. */
+  endsRemovals: boolean;
+};
+
 /** What changed on the account when a session ended early. */
 const EndReason = z.enum(["linked", "unlinked", "merged"]);
 export type EndReason = z.infer<typeof EndReason>;
@@ -135,11 +145,25 @@ export class Sessions {
       : z.object({ reason: EndReason }).parse(row).reason;
   }
 
-  /** Ends every session an identity started, and returns how many. */
-  endFrom({ kind, subject }: Identity): number {
+  /** Ends an identity's older sessions and proofs, and returns how many sessions. */
+  endOlder(
+    identity: Identity,
+    { issuedThrough, startedBefore, endsRemovals }: Ending,
+  ): number {
+    if (endsRemovals) this.cutOffWithRemovals(identity, issuedThrough);
+    else this.cutOff(identity, issuedThrough);
+    return this.endFrom(identity, startedBefore);
+  }
+
+  /**
+   * Ends every session an identity started, or only those from before a time,
+   * and returns how many.
+   */
+  endFrom({ kind, subject }: Identity, startedBefore?: number): number {
     return this.#db.run(
-      "DELETE FROM account_sessions WHERE source_kind = ? AND source_subject = ?",
-      [kind, subject],
+      `DELETE FROM account_sessions
+       WHERE source_kind = ? AND source_subject = ? AND started_at < ?`,
+      [kind, subject, startedBefore ?? Number.MAX_SAFE_INTEGER],
     ).changes;
   }
 

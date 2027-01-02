@@ -589,7 +589,15 @@ describe("merge", () => {
 });
 
 function endForum(issuedThrough: number, now = issuedThrough): number {
-  return store.accounts.endSessionsFrom(FORUM, { issuedThrough, now });
+  return store.accounts.endSessionsFrom(
+    FORUM,
+    {
+      issuedThrough,
+      startedBefore: Number.MAX_SAFE_INTEGER,
+      endsRemovals: true,
+    },
+    now,
+  );
 }
 
 const names = (set: readonly Identity[]) =>
@@ -774,14 +782,18 @@ test("every method that takes an identity reads other spellings or throws", () =
   const kind = { kind: "minecraft", signInKinds: EVERY_KIND } as const;
   expect(accounts.unlink(token, own, kind, TIME).status).toBe("last-sign-in");
   expect(accounts.eraseUnlinked(upper)).toBe("still-linked");
-  const times = { issuedThrough: TIME, now: TIME };
-  expect(accounts.endSessionsFrom(upper, times)).toBe(1);
+  const times = {
+    issuedThrough: TIME,
+    startedBefore: TIME + 1,
+    endsRemovals: true,
+  };
+  expect(accounts.endSessionsFrom(upper, times, TIME)).toBe(1);
 
   const wrong = { kind: "forum", subject: "042" } as const;
   const before = everything();
   const live = sessionToken();
   for (const attempt of [
-    () => accounts.endSessionsFrom(wrong, times),
+    () => accounts.endSessionsFrom(wrong, times, TIME),
     () => accounts.eraseUnlinked(wrong),
     () => accounts.findOrCreate(wrong, TIME),
     () => accounts.link(live, { own, added: proofOf(wrong) }, TIME),

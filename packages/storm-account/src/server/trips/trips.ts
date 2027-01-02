@@ -133,14 +133,18 @@ export class Trips {
     for (const nonce of [usedNonceOf(attempt), `forum-pass:${pass.nonce}`])
       if (!this.#store.useOnce(nonce, attempt.expiresAt, now)) return "expired";
     if (pass.username === null) return "forum-name";
+    // As for Discord, from the start of the trip. The forum gave the pass after
+    // that, but its clock can be behind, and what it cuts off is by its own clock.
+    const issuedAt = Math.min(
+      attempt.expiresAt - LOGIN_TTL_SECONDS,
+      pass.issuedAt,
+    );
     const proof = {
       identity: pass.identity,
       username: pass.username,
       nonce: proofNonceOf(attempt),
-      // As for Discord, from the start of the trip. The forum gave the pass for
-      // this trip's state, so never before that.
-      issuedAt: attempt.expiresAt - LOGIN_TTL_SECONDS,
-      expiresAt: attempt.expiresAt,
+      issuedAt,
+      expiresAt: issuedAt + LOGIN_TTL_SECONDS,
     };
     return { attempt, proof };
   }

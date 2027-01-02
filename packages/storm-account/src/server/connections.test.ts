@@ -677,7 +677,12 @@ describe("what a shared link reveals", () => {
     // That proof stops counting, though the change is still open.
     store.accounts.endSessionsFrom(
       { kind: "discord", subject: DISCORD_ID },
-      { issuedThrough: world.clock, now: world.clock },
+      {
+        issuedThrough: world.clock,
+        startedBefore: world.clock + 1,
+        endsRemovals: true,
+      },
+      world.clock,
     );
     expect(await discord()).toMatchObject({ name: null });
   });

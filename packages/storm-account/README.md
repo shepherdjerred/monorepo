@@ -107,9 +107,9 @@ its flag is on. The store operations for linking, unlinking and merging are in
   signed in another way too, or kept a link. The caller gets a replacement with
   the same end time, and must set its cookie. It gets none if it signed in with
   the identity it removed.
-- **Ending an identity's sessions**, for example after a forum ban, also refuses
-  its proofs issued up to a given time. Take that time from the issuer's clock,
-  not this server's.
+- **Ending an identity's sessions**, for example after a forum ban, ends those from
+  before a given time and refuses its proofs issued up to one. Take the second from
+  the issuer's clock, not this server's.
 - **`identity_events`** records each link, unlink and merge, never tokens. An ID
   is erased from it at the first write 90 days after the identity was unlinked,
   or sooner with `eraseUnlinked`. Triggers refuse every other change. Backups
@@ -318,6 +318,34 @@ sessions that began with the forum are refused. The code is in
   survive it. The address carries nothing, and the forum acts only on the member who
   is logged in there. Whoever is affected should remove the link first, end those
   sessions next, and then change the forum password.
+- **The forum ends sessions here** with `POST /login/forum/ended`, after a ban, a
+  new password, a rejected, disabled or locked member, a deletion or merge, or
+  "sign out other browsers". It is one form field, `report`, signed like the pass
+  but for its own purpose. It names the forum user, the reason and `through`, when
+  it happened on the forum's clock. The code is in
+  [`forum-ended.ts`](src/server/trips/forum-ended.ts), and both sides test against
+  [`forum-ended.vectors.json`](src/server/trips/forum-ended.vectors.json).
+  - It ends only sessions that began with that forum user less than a minute after
+    `through` or earlier, since a pass lasts a minute. It refuses trips from up to
+    `through`. The link, the account and its other sessions stay: a forum ban does
+    not ban anyone from Minecraft or Discord sign-in.
+  - It also cancels a removal under way, except for `signed_out`. Someone with a
+    stolen forum login could otherwise keep the owner from removing the forum user.
+  - 204 means done, also for a repeat or an unknown forum user. 400 means invalid,
+    and 429 too many for that forum user and reason. Nothing is logged. The
+    request metrics count each status.
+  - The forum repeats it until it gets a 204, at least every ten minutes for 13
+    hours. A session can therefore outlive a ban by about a minute, or longer while
+    this site is down. A pass given while the forum is still saving the change can
+    also get through, and its session lasts at most 12 hours.
+  - While forum sign-in is off this answers 404. Sessions it would have ended are
+    refused then, but would work again once it is on. So run
+    `--end-forum-sessions` before turning it back on.
+  - **Switch it off here first.** If only the forum's side is off, sessions that
+    began with the forum keep working here, and a ban no longer ends them. If the
+    forum's side went off first, run `--end-forum-sessions` at once.
+  - If the forum's clock is behind, forum sign-in is refused for about that long
+    after "sign out everywhere" here. That is accepted.
 - **The username** is what the member chose, so it is untrusted: at most 50
   characters, without invisible ones or piled-up marks. The page shows it on a
   line of its own beside the forum user's number. A name with nothing to see leads

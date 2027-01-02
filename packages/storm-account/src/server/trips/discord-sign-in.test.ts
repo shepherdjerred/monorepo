@@ -199,7 +199,12 @@ describe("the callback", () => {
     const back = await browser.startSignIn();
     store.accounts.endSessionsFrom(
       { kind: "discord", subject: DISCORD_ID },
-      { issuedThrough: TIME + 5, now: TIME + 5 },
+      {
+        issuedThrough: TIME + 5,
+        startedBefore: TIME + 6,
+        endsRemovals: true,
+      },
+      TIME + 5,
     );
     // The person approves later, which must not make the attempt newer.
     world.clock = TIME + 10;

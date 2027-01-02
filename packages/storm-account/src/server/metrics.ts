@@ -16,6 +16,7 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/login",
   "/login/discord/callback",
   "/login/forum/callback",
+  "/login/forum/ended",
   "/accounts/forum/remove",
   "/oauth/authorize",
   "/oauth/authorize/prove",
