@@ -2,32 +2,32 @@
 
 exports[`all fields zeroed out test 1`] = `"2730d2d75bc4422b602f123e8658ec5d0f0c9d86e9ca900a4ef89283b13fd141"`;
 
-exports[`aram clash game test 1`] = `"e85385082fe71f40df7f05c1804de3f091229e6be7a160e7f80d67bbea27b0e4"`;
+exports[`aram clash game test 1`] = `"b17214a9695c43ae1285af82dea84a368b622fe1370842a65dc01ed6c8eed6f2"`;
 
-exports[`clash game test 1`] = `"8fb8e7a56a5c8c73026adadfb38098e099258878ce0cb4f907329b1a9bf10284"`;
+exports[`clash game test 1`] = `"ba97560e41b388bddd7a24d83b0954b20a28fee6dcda7cc67cfe2c98c2882fc9"`;
 
-exports[`custom 1v1 renders on a 1372px canvas 1`] = `"1a24985befe10f2ffde214d5e738dd99a40fce654b3e22805b449c5fe126b11e"`;
+exports[`custom 1v1 renders on a 1372px canvas 1`] = `"99419cff2fa15e14593583caba5d728664221a36f3d1fe98746d49c02bbd8c02"`;
 
-exports[`custom 3v2 renders on a 2170px canvas 1`] = `"880800235302d6e491c542c8e5b8c6c8af61628250a4b3bdc8150f9aa2db1b5f"`;
+exports[`custom 3v2 renders on a 2170px canvas 1`] = `"3b932bfd7a58648932f1386592de96f444cd9dca2d5073e37e1c4d0eefe1db32"`;
 
-exports[`custom 3v3 renders on a 2436px canvas 1`] = `"67a86df2f2647801c4138f8f9e5537c68bacfa1d615a26048715171ca8ac012f"`;
+exports[`custom 3v3 renders on a 2436px canvas 1`] = `"84279e831877072a4cddea22a4f4fc8a5d988118d63084f5bc32567d8e0c99e2"`;
 
-exports[`custom 4v4 renders on a 2968px canvas 1`] = `"12c71d6764161442a6408261507cb64e99149c4292ebf8dee74bb071aaf67270"`;
+exports[`custom 4v4 renders on a 2968px canvas 1`] = `"529b3aab9b98d1d2b0b5ab22f1415d659190cde0ec737dfb93fc1558ab01debb"`;
 
 exports[`large values test 1`] = `"df929f1476fcc403340d232014970ba8746cb59bdbf517377ff580afdbdf4e95"`;
 
-exports[`multiple highlighted players test 1`] = `"0a80a455c0e8a9dad267aed9655024053f9856e3cfebc72c68d43d497af69961"`;
+exports[`multiple highlighted players test 1`] = `"a4323c297c9e5f767d9bfb55d03defd5b073d5f16eb8d8bcada30ebdbf8fc46b"`;
 
-exports[`multiple players with promotion and demotion test 1`] = `"e51ef2e3c8b0d38fabb972cdda7240d1433a5777c73044e0a1faa9b2f6f04462"`;
+exports[`multiple players with promotion and demotion test 1`] = `"951f6b87700e357e99e429851d3376d4f7fe1d5a23ef1e581e7cc23f79a78ab8"`;
 
-exports[`no items test 1`] = `"a65637aa93036348b8297ebd1023a9624d0a8695a30572cf0e56eabd8b3746ef"`;
+exports[`no items test 1`] = `"77229dffd0b1154bb9e6c8c08b129b93dacad41631b352c8a901f92d77dd3ee4"`;
 
-exports[`no rank before match test 1`] = `"d309cc9f60e554e636d6440b2cbbde35031c8f0b37b832fadbf702be7cec6501"`;
+exports[`no rank before match test 1`] = `"9043661faa21f9fb0d2835349c69fbf7da08d6f76e4b9849ee171cf2bc862967"`;
 
-exports[`no rank test 1`] = `"c36b8f4179e64e72168534848ddf557d1b7a4673f02a1220d3fd8ef785cf63dd"`;
+exports[`no rank test 1`] = `"1c3703549167eaad8ad928c00d855ba9d1617f6b87e5da7dadda07ecd3b051ae"`;
 
-exports[`sanity check 1`] = `"a2a29bde7b4981d462cc6bd6e31e1f7a56eea4727649f37959e9d93d0f2c7da4"`;
+exports[`sanity check 1`] = `"684125283f9701b2513688e9f955346fb0c8cc47ae98a7cffde7b37020c32db6"`;
 
-exports[`surrender test 1`] = `"1c9673f601f14ff5375f75ba3700a130881b6ea91634d2f7eef86b6b72cf1d00"`;
+exports[`surrender test 1`] = `"b19d23a0762f49362a06993ef8e2daee9be084a3b09dd349c66fe5a9f5ba373d"`;
 
-exports[`victory test 1`] = `"1d77ccaae1de2471a50644a3e7bfdbbd9422f45fdc6b7e04d16e4c3ac1a9377c"`;
+exports[`victory test 1`] = `"b6944d05432fae5de080142d2e1350e214d9e64d2c405667955458c184ee1ec4"`;
