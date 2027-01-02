@@ -1,7 +1,7 @@
 import { recommended } from "@shepherdjerred/oxlint-config";
 
 export default recommended({
-  extraIgnores: ["src/protocol/generated.ts", "oxlint.config.ts"],
+  extraIgnores: ["src/protocol/generated.ts"],
   rules: {
     "no-console": "off",
     "custom-rules/no-parent-imports": "off",

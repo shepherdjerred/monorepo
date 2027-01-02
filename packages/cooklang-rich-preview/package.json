@@ -11,7 +11,7 @@
     "dev": "astro dev",
     "build": "astro build && bun ../../scripts/checks/check-built-internal-links.ts cooklang-rich-preview",
     "preview": "astro preview",
-    "lint": "astro check && oxlint-run . --max-warnings=0 --no-error-on-unmatched-pattern && check-architecture",
+    "lint": "astro check && oxlint-run . --max-warnings=0 && check-architecture",
     "typecheck": "astro check && bun --no-install run tsrs --noEmit",
     "deploy": "bun ../../scripts/release/deploy-site.ts cook"
   },

@@ -1199,7 +1199,6 @@
       "rule nsTypes off": "Allow namespace type exports consumed by downstream callers."
     },
     "packages/agents/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/no-re-exports @ src/router.ts": "Public package subpath barrel re-exports the server tRPC router and context type.",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
@@ -1227,20 +1226,9 @@
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/astro-opengraph-images/oxlint.config.ts": {
-      "ignore examples/**": "Standalone Astro example apps have their own tsconfig and dependencies outside the library build.",
-      "ignore oxlint.config.ts": "legacy: unreviewed"
-    },
-    "packages/better-skill-capped/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed"
-    },
-    "packages/charts/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed"
-    },
-    "packages/ci-cache/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed"
+      "ignore examples/**": "Standalone Astro example apps have their own tsconfig and dependencies outside the library build."
     },
     "packages/code-review/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ *": "Package does not define subpath # imports and uses relative parent imports across src/."
     },
     "packages/console-audit/oxlint.config.ts": {
@@ -1253,21 +1241,12 @@
       "off unicorn/prefer-regexp-test @ src/syntax/**/*.ts": "CodeMirror StreamParser uses stream.match() to test and consume tokens, not String#match."
     },
     "packages/cooklang-rich-preview/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
-    },
-    "packages/cooklang-rich-preview/package.json": {
-      "flag lint oxlint-run --no-error-on-unmatched-pattern": "legacy: unreviewed"
     },
     "packages/cross-compilers-site/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
     },
-    "packages/cross-compilers-site/package.json": {
-      "flag lint oxlint-run --no-error-on-unmatched-pattern": "legacy: unreviewed"
-    },
     "packages/delivery/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/discord-plays-mario-kart/oxlint.config.ts": {
@@ -1291,7 +1270,6 @@
       "options max-lines [{\"max\":700,\"skipBlankLines\":false,\"skipComments\":true}] @ scripts/goal-benchmark-worker.ts": "Self-contained benchmark worker streamed into arbitrary checkouts must inline boot-readiness helpers."
     },
     "packages/docs/wiki/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client.",
       "off custom-rules/prefer-bun-apis @ astro.config.ts": "Astro loads astro.config under Node.js, where the Bun global does not exist.",
       "off custom-rules/prefer-bun-apis @ playwright.config.ts": "Playwright loads playwright.config under Node.js, where the Bun global does not exist.",
@@ -1495,11 +1473,9 @@
       "off import/default @ src/client/monaco/runtime.ts": "Vite ?worker virtual module imports provide a synthetic default Worker constructor."
     },
     "packages/glitter-boys/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
     },
     "packages/golink/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/hkctl/.swiftlint.yml": {
@@ -1510,14 +1486,12 @@
       "excluded hkctl.xcodeproj": "SwiftPM and Xcode scratch"
     },
     "packages/home-assistant/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ src/**/*.ts": "Published Node ESM package uses relative .js parent imports rather than workspace # aliases.",
       "off custom-rules/no-parent-imports @ test/**/*.ts": "Published Node ESM package tests use relative .js parent imports.",
       "off custom-rules/require-ts-extensions @ src/**/*.ts": "Published Node ESM package emits .js files and spells emitted .js import extensions.",
       "off custom-rules/require-ts-extensions @ test/**/*.ts": "Published Node ESM package tests spell emitted .js import extensions."
     },
     "packages/homelab-cdktn/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr."
     },
     "packages/homelab/.kube-linter.yaml": {
@@ -1525,7 +1499,6 @@
       "exclude unset-memory-requirements": "most containers set no explicit memory limit"
     },
     "packages/homelab/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/cdk8s/**": "nested workspace owns its own oxlint.config.ts and lints itself",
       "ignore src/helm-types/**": "nested workspace owns its own oxlint.config.ts and lints itself",
       "ignore src/talos/update-image-id.ts": "Dependency-free standalone Talos pin checker runs before bun install in the CI quality container.",
@@ -1535,22 +1508,19 @@
       "flag lint oxlint-run --disable-nested-config": "required so parent homelab lints '.' without aborting on nested workspaces src/cdk8s and src/helm-types, which own their own oxlint.config.ts"
     },
     "packages/homelab/src/cdk8s/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr.",
       "options no-restricted-imports sha256:be55d8b2103f @ src/**/*.ts": "extends preset restrictedNodeImportPaths with cdk8s import restrictions"
     },
     "packages/homelab/src/helm-types/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/require-ts-extensions @ src/**/*.ts": "Published Node/tsc package emits .js files and spells emitted .js import extensions.",
       "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr.",
       "off no-restricted-imports @ src/chart-fetcher.ts": "published npm package targeting Node.js >=24, where Bun.spawn is unavailable"
     },
     "packages/incidents/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "temporary config-file ignore; packages/incidents untouched while #8555 is in flight",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/landing-pages/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
     },
     "packages/leetcode/oxlint.config.ts": {
@@ -1561,7 +1531,6 @@
       "off no-restricted-imports @ src/protocol/instance.ts": "Synchronous worktree canonicalization requires node:fs realpathSync.native."
     },
     "packages/media/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist.",
       "off custom-rules/prefer-bun-apis @ src/automation/resolved-evidence/regex-process.ts": "Uses node:child_process for the long-lived .NET RegexOracle stdio bridge",
       "off typescript/no-deprecated @ src/client/ui/motion/title-transition.ts": "Tracker AI-2391: keeps useViewTransitionState on react-router 8.5+ (CVE fix) until React ViewTransition animates browser Back"
@@ -1594,166 +1563,166 @@
       "off unicorn/prefer-export-from @ src/rules/plugin.ts": "Plugin manifest imports rule definitions to register them in the plugin object."
     },
     "packages/oxlint-config/src/index.ts": {
-      "ignore **/*.astro": "legacy: unreviewed",
-      "ignore **/*.cjs": "legacy: unreviewed",
-      "ignore **/*.js": "legacy: unreviewed",
-      "ignore **/*.md": "legacy: unreviewed",
-      "ignore **/*.mdx": "legacy: unreviewed",
-      "ignore **/*.mjs": "legacy: unreviewed",
-      "ignore **/.astro/**/*": "legacy: unreviewed",
-      "ignore **/.cache/**/*": "legacy: unreviewed",
-      "ignore **/build/**/*": "legacy: unreviewed",
-      "ignore **/dist/**/*": "legacy: unreviewed",
-      "ignore **/generated/**/*": "legacy: unreviewed",
-      "ignore **/node_modules/**/*": "legacy: unreviewed",
-      "off constructor-super @ **/*.cts": "legacy: unreviewed",
-      "off constructor-super @ **/*.mts": "legacy: unreviewed",
-      "off constructor-super @ **/*.ts": "legacy: unreviewed",
-      "off constructor-super @ **/*.tsx": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ **/eslint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ **/oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ eslint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-relative-packages @ **/eslint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-relative-packages @ **/oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-relative-packages @ eslint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-relative-packages @ oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ **/eslint.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ **/oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ eslint.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-zod-validation @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-zod-validation @ **/*.test.ts": "legacy: unreviewed",
-      "off custom-rules/prefer-zod-validation @ **/*.test.tsx": "legacy: unreviewed",
-      "off getter-return @ **/*.cts": "legacy: unreviewed",
-      "off getter-return @ **/*.mts": "legacy: unreviewed",
-      "off getter-return @ **/*.ts": "legacy: unreviewed",
-      "off getter-return @ **/*.tsx": "legacy: unreviewed",
-      "off no-class-assign @ **/*.cts": "legacy: unreviewed",
-      "off no-class-assign @ **/*.mts": "legacy: unreviewed",
-      "off no-class-assign @ **/*.ts": "legacy: unreviewed",
-      "off no-class-assign @ **/*.tsx": "legacy: unreviewed",
-      "off no-const-assign @ **/*.cts": "legacy: unreviewed",
-      "off no-const-assign @ **/*.mts": "legacy: unreviewed",
-      "off no-const-assign @ **/*.ts": "legacy: unreviewed",
-      "off no-const-assign @ **/*.tsx": "legacy: unreviewed",
-      "off no-dupe-class-members @ **/*.cts": "legacy: unreviewed",
-      "off no-dupe-class-members @ **/*.mts": "legacy: unreviewed",
-      "off no-dupe-class-members @ **/*.ts": "legacy: unreviewed",
-      "off no-dupe-class-members @ **/*.tsx": "legacy: unreviewed",
-      "off no-dupe-keys @ **/*.cts": "legacy: unreviewed",
-      "off no-dupe-keys @ **/*.mts": "legacy: unreviewed",
-      "off no-dupe-keys @ **/*.ts": "legacy: unreviewed",
-      "off no-dupe-keys @ **/*.tsx": "legacy: unreviewed",
-      "off no-func-assign @ **/*.cts": "legacy: unreviewed",
-      "off no-func-assign @ **/*.mts": "legacy: unreviewed",
-      "off no-func-assign @ **/*.ts": "legacy: unreviewed",
-      "off no-func-assign @ **/*.tsx": "legacy: unreviewed",
-      "off no-import-assign @ **/*.cts": "legacy: unreviewed",
-      "off no-import-assign @ **/*.mts": "legacy: unreviewed",
-      "off no-import-assign @ **/*.ts": "legacy: unreviewed",
-      "off no-import-assign @ **/*.tsx": "legacy: unreviewed",
-      "off no-new-native-nonconstructor @ **/*.cts": "legacy: unreviewed",
-      "off no-new-native-nonconstructor @ **/*.mts": "legacy: unreviewed",
-      "off no-new-native-nonconstructor @ **/*.ts": "legacy: unreviewed",
-      "off no-new-native-nonconstructor @ **/*.tsx": "legacy: unreviewed",
-      "off no-obj-calls @ **/*.cts": "legacy: unreviewed",
-      "off no-obj-calls @ **/*.mts": "legacy: unreviewed",
-      "off no-obj-calls @ **/*.ts": "legacy: unreviewed",
-      "off no-obj-calls @ **/*.tsx": "legacy: unreviewed",
-      "off no-redeclare @ **/*.cts": "legacy: unreviewed",
-      "off no-redeclare @ **/*.mts": "legacy: unreviewed",
-      "off no-redeclare @ **/*.ts": "legacy: unreviewed",
-      "off no-redeclare @ **/*.tsx": "legacy: unreviewed",
-      "off no-restricted-imports @ **/eslint.config.ts": "legacy: unreviewed",
-      "off no-restricted-imports @ **/oxlint.config.ts": "legacy: unreviewed",
-      "off no-restricted-imports @ eslint.config.ts": "legacy: unreviewed",
-      "off no-restricted-imports @ oxlint.config.ts": "legacy: unreviewed",
-      "off no-setter-return @ **/*.cts": "legacy: unreviewed",
-      "off no-setter-return @ **/*.mts": "legacy: unreviewed",
-      "off no-setter-return @ **/*.ts": "legacy: unreviewed",
-      "off no-setter-return @ **/*.tsx": "legacy: unreviewed",
-      "off no-this-before-super @ **/*.cts": "legacy: unreviewed",
-      "off no-this-before-super @ **/*.mts": "legacy: unreviewed",
-      "off no-this-before-super @ **/*.ts": "legacy: unreviewed",
-      "off no-this-before-super @ **/*.tsx": "legacy: unreviewed",
-      "off no-undef @ **/*.cts": "legacy: unreviewed",
-      "off no-undef @ **/*.mts": "legacy: unreviewed",
-      "off no-undef @ **/*.ts": "legacy: unreviewed",
-      "off no-undef @ **/*.tsx": "legacy: unreviewed",
-      "off no-unreachable @ **/*.cts": "legacy: unreviewed",
-      "off no-unreachable @ **/*.mts": "legacy: unreviewed",
-      "off no-unreachable @ **/*.ts": "legacy: unreviewed",
-      "off no-unreachable @ **/*.tsx": "legacy: unreviewed",
-      "off no-unsafe-negation @ **/*.cts": "legacy: unreviewed",
-      "off no-unsafe-negation @ **/*.mts": "legacy: unreviewed",
-      "off no-unsafe-negation @ **/*.ts": "legacy: unreviewed",
-      "off no-unsafe-negation @ **/*.tsx": "legacy: unreviewed",
-      "off no-with @ **/*.cts": "legacy: unreviewed",
-      "off no-with @ **/*.mts": "legacy: unreviewed",
-      "off no-with @ **/*.ts": "legacy: unreviewed",
-      "off no-with @ **/*.tsx": "legacy: unreviewed",
-      "off react/react-in-jsx-scope @ **/*.jsx": "legacy: unreviewed",
-      "off react/react-in-jsx-scope @ **/*.tsx": "legacy: unreviewed",
-      "off typescript/await-thenable @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/await-thenable @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/await-thenable @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/consistent-type-definitions @ **/*.d.ts": "legacy: unreviewed",
-      "off typescript/no-confusing-void-expression @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/no-confusing-void-expression @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/no-confusing-void-expression @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/no-explicit-any @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/no-explicit-any @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/no-explicit-any @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/no-non-null-assertion @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/no-non-null-assertion @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/no-non-null-assertion @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/no-unnecessary-condition @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/no-unnecessary-condition @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/no-unnecessary-condition @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/no-unsafe-argument @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-argument @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-argument @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/no-unsafe-assignment @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-assignment @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-assignment @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/no-unsafe-assignment @ **/eslint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-assignment @ **/oxlint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-assignment @ eslint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-assignment @ oxlint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-call @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-call @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-call @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/no-unsafe-call @ **/eslint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-call @ **/oxlint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-call @ eslint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-call @ oxlint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-member-access @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-member-access @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-member-access @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/no-unsafe-member-access @ **/eslint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-member-access @ **/oxlint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-member-access @ eslint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-member-access @ oxlint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-return @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-return @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-return @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/no-unsafe-return @ **/eslint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-return @ **/oxlint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-return @ eslint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-return @ oxlint.config.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-type-assertion @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-type-assertion @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/no-unsafe-type-assertion @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/require-await @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/require-await @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/require-await @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/strict-boolean-expressions @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/strict-boolean-expressions @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/strict-boolean-expressions @ **/*.test.tsx": "legacy: unreviewed",
-      "off typescript/strict-void-return @ **/*.integration.test.ts": "legacy: unreviewed",
-      "off typescript/strict-void-return @ **/*.test.ts": "legacy: unreviewed",
-      "off typescript/strict-void-return @ **/*.test.tsx": "legacy: unreviewed"
+      "ignore **/*.astro": "Astro components are type-checked by astro check and linted by check-html-lint, not Oxlint",
+      "ignore **/*.cjs": "CommonJS files are linted by check-js-lint; Oxlint runs type-aware TypeScript linting",
+      "ignore **/*.js": "JavaScript files are linted by check-js-lint; Oxlint runs type-aware TypeScript linting",
+      "ignore **/*.md": "Markdown files are linted by markdownlint-cli2, not Oxlint",
+      "ignore **/*.mdx": "MDX files are linted by markdownlint-cli2, not Oxlint",
+      "ignore **/*.mjs": "ESM JavaScript files are linted by check-js-lint; Oxlint runs type-aware TypeScript linting",
+      "ignore **/.astro/**/*": "Astro-generated types and build cache artifacts",
+      "ignore **/.cache/**/*": "tool and bundler cache directories",
+      "ignore **/build/**/*": "compiled build output directories",
+      "ignore **/dist/**/*": "compiled package distribution output directories",
+      "ignore **/generated/**/*": "code-generated output directories rewritten by their generators",
+      "ignore **/node_modules/**/*": "third-party installed dependencies",
+      "off constructor-super @ **/*.cts": "TypeScript compiler checks derived-class super() calls natively",
+      "off constructor-super @ **/*.mts": "TypeScript compiler checks derived-class super() calls natively",
+      "off constructor-super @ **/*.ts": "TypeScript compiler checks derived-class super() calls natively",
+      "off constructor-super @ **/*.tsx": "TypeScript compiler checks derived-class super() calls natively",
+      "off custom-rules/no-parent-imports @ **/eslint.config.ts": "lint configs may import shared local config helpers via relative parent paths",
+      "off custom-rules/no-parent-imports @ **/oxlint.config.ts": "lint configs may import shared local config helpers via relative parent paths",
+      "off custom-rules/no-parent-imports @ eslint.config.ts": "lint configs may import shared local config helpers via relative parent paths",
+      "off custom-rules/no-parent-imports @ oxlint.config.ts": "lint configs may import shared local config helpers via relative parent paths",
+      "off custom-rules/no-relative-packages @ **/eslint.config.ts": "lint configs may reference sibling workspace config helpers directly",
+      "off custom-rules/no-relative-packages @ **/oxlint.config.ts": "lint configs may reference sibling workspace config helpers directly",
+      "off custom-rules/no-relative-packages @ eslint.config.ts": "lint configs may reference sibling workspace config helpers directly",
+      "off custom-rules/no-relative-packages @ oxlint.config.ts": "lint configs may reference sibling workspace config helpers directly",
+      "off custom-rules/prefer-bun-apis @ **/eslint.config.ts": "lint config files are loaded by Node/Oxlint tooling as well as Bun",
+      "off custom-rules/prefer-bun-apis @ **/oxlint.config.ts": "lint config files are loaded by Node/Oxlint tooling as well as Bun",
+      "off custom-rules/prefer-bun-apis @ eslint.config.ts": "lint config files are loaded by Node/Oxlint tooling as well as Bun",
+      "off custom-rules/prefer-bun-apis @ oxlint.config.ts": "lint config files are loaded by Node/Oxlint tooling as well as Bun",
+      "off custom-rules/prefer-zod-validation @ **/*.integration.test.ts": "tests intentionally construct and parse raw/malformed fixture payloads without Zod wrappers",
+      "off custom-rules/prefer-zod-validation @ **/*.test.ts": "tests intentionally construct and parse raw/malformed fixture payloads without Zod wrappers",
+      "off custom-rules/prefer-zod-validation @ **/*.test.tsx": "tests intentionally construct and parse raw/malformed fixture payloads without Zod wrappers",
+      "off getter-return @ **/*.cts": "TypeScript compiler checks getter return types natively",
+      "off getter-return @ **/*.mts": "TypeScript compiler checks getter return types natively",
+      "off getter-return @ **/*.ts": "TypeScript compiler checks getter return types natively",
+      "off getter-return @ **/*.tsx": "TypeScript compiler checks getter return types natively",
+      "off no-class-assign @ **/*.cts": "TypeScript compiler rejects reassigning class declarations natively",
+      "off no-class-assign @ **/*.mts": "TypeScript compiler rejects reassigning class declarations natively",
+      "off no-class-assign @ **/*.ts": "TypeScript compiler rejects reassigning class declarations natively",
+      "off no-class-assign @ **/*.tsx": "TypeScript compiler rejects reassigning class declarations natively",
+      "off no-const-assign @ **/*.cts": "TypeScript compiler rejects reassigning const bindings natively",
+      "off no-const-assign @ **/*.mts": "TypeScript compiler rejects reassigning const bindings natively",
+      "off no-const-assign @ **/*.ts": "TypeScript compiler rejects reassigning const bindings natively",
+      "off no-const-assign @ **/*.tsx": "TypeScript compiler rejects reassigning const bindings natively",
+      "off no-dupe-class-members @ **/*.cts": "TypeScript compiler checks duplicate class members (supporting overloads) natively",
+      "off no-dupe-class-members @ **/*.mts": "TypeScript compiler checks duplicate class members (supporting overloads) natively",
+      "off no-dupe-class-members @ **/*.ts": "TypeScript compiler checks duplicate class members (supporting overloads) natively",
+      "off no-dupe-class-members @ **/*.tsx": "TypeScript compiler checks duplicate class members (supporting overloads) natively",
+      "off no-dupe-keys @ **/*.cts": "TypeScript compiler rejects duplicate object literal keys natively",
+      "off no-dupe-keys @ **/*.mts": "TypeScript compiler rejects duplicate object literal keys natively",
+      "off no-dupe-keys @ **/*.ts": "TypeScript compiler rejects duplicate object literal keys natively",
+      "off no-dupe-keys @ **/*.tsx": "TypeScript compiler rejects duplicate object literal keys natively",
+      "off no-func-assign @ **/*.cts": "TypeScript compiler rejects reassigning function declarations natively",
+      "off no-func-assign @ **/*.mts": "TypeScript compiler rejects reassigning function declarations natively",
+      "off no-func-assign @ **/*.ts": "TypeScript compiler rejects reassigning function declarations natively",
+      "off no-func-assign @ **/*.tsx": "TypeScript compiler rejects reassigning function declarations natively",
+      "off no-import-assign @ **/*.cts": "TypeScript compiler rejects reassigning ES module imports natively",
+      "off no-import-assign @ **/*.mts": "TypeScript compiler rejects reassigning ES module imports natively",
+      "off no-import-assign @ **/*.ts": "TypeScript compiler rejects reassigning ES module imports natively",
+      "off no-import-assign @ **/*.tsx": "TypeScript compiler rejects reassigning ES module imports natively",
+      "off no-new-native-nonconstructor @ **/*.cts": "TypeScript compiler checks construct signatures for native globals natively",
+      "off no-new-native-nonconstructor @ **/*.mts": "TypeScript compiler checks construct signatures for native globals natively",
+      "off no-new-native-nonconstructor @ **/*.ts": "TypeScript compiler checks construct signatures for native globals natively",
+      "off no-new-native-nonconstructor @ **/*.tsx": "TypeScript compiler checks construct signatures for native globals natively",
+      "off no-obj-calls @ **/*.cts": "TypeScript compiler checks call signatures on global objects natively",
+      "off no-obj-calls @ **/*.mts": "TypeScript compiler checks call signatures on global objects natively",
+      "off no-obj-calls @ **/*.ts": "TypeScript compiler checks call signatures on global objects natively",
+      "off no-obj-calls @ **/*.tsx": "TypeScript compiler checks call signatures on global objects natively",
+      "off no-redeclare @ **/*.cts": "TypeScript compiler checks redeclarations (supporting declaration merging) natively",
+      "off no-redeclare @ **/*.mts": "TypeScript compiler checks redeclarations (supporting declaration merging) natively",
+      "off no-redeclare @ **/*.ts": "TypeScript compiler checks redeclarations (supporting declaration merging) natively",
+      "off no-redeclare @ **/*.tsx": "TypeScript compiler checks redeclarations (supporting declaration merging) natively",
+      "off no-restricted-imports @ **/eslint.config.ts": "lint configs may import Node built-ins (e.g., node:module, node:path) needed for plugin resolution",
+      "off no-restricted-imports @ **/oxlint.config.ts": "lint configs may import Node built-ins (e.g., node:module, node:path) needed for plugin resolution",
+      "off no-restricted-imports @ eslint.config.ts": "lint configs may import Node built-ins (e.g., node:module, node:path) needed for plugin resolution",
+      "off no-restricted-imports @ oxlint.config.ts": "lint configs may import Node built-ins (e.g., node:module, node:path) needed for plugin resolution",
+      "off no-setter-return @ **/*.cts": "TypeScript compiler rejects return values in setters natively",
+      "off no-setter-return @ **/*.mts": "TypeScript compiler rejects return values in setters natively",
+      "off no-setter-return @ **/*.ts": "TypeScript compiler rejects return values in setters natively",
+      "off no-setter-return @ **/*.tsx": "TypeScript compiler rejects return values in setters natively",
+      "off no-this-before-super @ **/*.cts": "TypeScript compiler checks this-before-super in derived constructors natively",
+      "off no-this-before-super @ **/*.mts": "TypeScript compiler checks this-before-super in derived constructors natively",
+      "off no-this-before-super @ **/*.ts": "TypeScript compiler checks this-before-super in derived constructors natively",
+      "off no-this-before-super @ **/*.tsx": "TypeScript compiler checks this-before-super in derived constructors natively",
+      "off no-undef @ **/*.cts": "TypeScript compiler resolves identifiers and ambient globals natively",
+      "off no-undef @ **/*.mts": "TypeScript compiler resolves identifiers and ambient globals natively",
+      "off no-undef @ **/*.ts": "TypeScript compiler resolves identifiers and ambient globals natively",
+      "off no-undef @ **/*.tsx": "TypeScript compiler resolves identifiers and ambient globals natively",
+      "off no-unreachable @ **/*.cts": "TypeScript compiler performs control-flow reachability analysis natively",
+      "off no-unreachable @ **/*.mts": "TypeScript compiler performs control-flow reachability analysis natively",
+      "off no-unreachable @ **/*.ts": "TypeScript compiler performs control-flow reachability analysis natively",
+      "off no-unreachable @ **/*.tsx": "TypeScript compiler performs control-flow reachability analysis natively",
+      "off no-unsafe-negation @ **/*.cts": "TypeScript compiler rejects invalid relational operand types natively",
+      "off no-unsafe-negation @ **/*.mts": "TypeScript compiler rejects invalid relational operand types natively",
+      "off no-unsafe-negation @ **/*.ts": "TypeScript compiler rejects invalid relational operand types natively",
+      "off no-unsafe-negation @ **/*.tsx": "TypeScript compiler rejects invalid relational operand types natively",
+      "off no-with @ **/*.cts": "TypeScript strict mode rejects with statements natively",
+      "off no-with @ **/*.mts": "TypeScript strict mode rejects with statements natively",
+      "off no-with @ **/*.ts": "TypeScript strict mode rejects with statements natively",
+      "off no-with @ **/*.tsx": "TypeScript strict mode rejects with statements natively",
+      "off react/react-in-jsx-scope @ **/*.jsx": "React 17+ automatic JSX runtime does not require React in scope",
+      "off react/react-in-jsx-scope @ **/*.tsx": "React 17+ automatic JSX runtime does not require React in scope",
+      "off typescript/await-thenable @ **/*.integration.test.ts": "tests may await values under test or stubbed sync/async adapters",
+      "off typescript/await-thenable @ **/*.test.ts": "tests may await values under test or stubbed sync/async adapters",
+      "off typescript/await-thenable @ **/*.test.tsx": "tests may await values under test or stubbed sync/async adapters",
+      "off typescript/consistent-type-definitions @ **/*.d.ts": "ambient declaration files require interface for declaration merging (e.g., ImportMetaEnv, TanStack Router Register)",
+      "off typescript/no-confusing-void-expression @ **/*.integration.test.ts": "tests use concise void-returning arrow callbacks in expect/mock assertions",
+      "off typescript/no-confusing-void-expression @ **/*.test.ts": "tests use concise void-returning arrow callbacks in expect/mock assertions",
+      "off typescript/no-confusing-void-expression @ **/*.test.tsx": "tests use concise void-returning arrow callbacks in expect/mock assertions",
+      "off typescript/no-explicit-any @ **/*.integration.test.ts": "tests use any for boundary/malformed-input fixtures and mock stubs",
+      "off typescript/no-explicit-any @ **/*.test.ts": "tests use any for boundary/malformed-input fixtures and mock stubs",
+      "off typescript/no-explicit-any @ **/*.test.tsx": "tests use any for boundary/malformed-input fixtures and mock stubs",
+      "off typescript/no-non-null-assertion @ **/*.integration.test.ts": "tests use non-null assertions on known fixture lookups after assertion guards",
+      "off typescript/no-non-null-assertion @ **/*.test.ts": "tests use non-null assertions on known fixture lookups after assertion guards",
+      "off typescript/no-non-null-assertion @ **/*.test.tsx": "tests use non-null assertions on known fixture lookups after assertion guards",
+      "off typescript/no-unnecessary-condition @ **/*.integration.test.ts": "tests assert defensive branches and runtime invariants with constant fixture inputs",
+      "off typescript/no-unnecessary-condition @ **/*.test.ts": "tests assert defensive branches and runtime invariants with constant fixture inputs",
+      "off typescript/no-unnecessary-condition @ **/*.test.tsx": "tests assert defensive branches and runtime invariants with constant fixture inputs",
+      "off typescript/no-unsafe-argument @ **/*.integration.test.ts": "tests pass intentionally malformed or mock-typed arguments to exercise error paths",
+      "off typescript/no-unsafe-argument @ **/*.test.ts": "tests pass intentionally malformed or mock-typed arguments to exercise error paths",
+      "off typescript/no-unsafe-argument @ **/*.test.tsx": "tests pass intentionally malformed or mock-typed arguments to exercise error paths",
+      "off typescript/no-unsafe-assignment @ **/*.integration.test.ts": "tests assign untyped JSON fixtures and mock return values during setup",
+      "off typescript/no-unsafe-assignment @ **/*.test.ts": "tests assign untyped JSON fixtures and mock return values during setup",
+      "off typescript/no-unsafe-assignment @ **/*.test.tsx": "tests assign untyped JSON fixtures and mock return values during setup",
+      "off typescript/no-unsafe-assignment @ **/eslint.config.ts": "lint config objects compose loosely typed third-party plugin/rule maps",
+      "off typescript/no-unsafe-assignment @ **/oxlint.config.ts": "lint config objects compose loosely typed third-party plugin/rule maps",
+      "off typescript/no-unsafe-assignment @ eslint.config.ts": "lint config objects compose loosely typed third-party plugin/rule maps",
+      "off typescript/no-unsafe-assignment @ oxlint.config.ts": "lint config objects compose loosely typed third-party plugin/rule maps",
+      "off typescript/no-unsafe-call @ **/*.integration.test.ts": "tests invoke spy/mock functions and dynamic helpers from test frameworks",
+      "off typescript/no-unsafe-call @ **/*.test.ts": "tests invoke spy/mock functions and dynamic helpers from test frameworks",
+      "off typescript/no-unsafe-call @ **/*.test.tsx": "tests invoke spy/mock functions and dynamic helpers from test frameworks",
+      "off typescript/no-unsafe-call @ **/eslint.config.ts": "lint config helpers invoke loosely typed plugin/preset factories",
+      "off typescript/no-unsafe-call @ **/oxlint.config.ts": "lint config helpers invoke loosely typed plugin/preset factories",
+      "off typescript/no-unsafe-call @ eslint.config.ts": "lint config helpers invoke loosely typed plugin/preset factories",
+      "off typescript/no-unsafe-call @ oxlint.config.ts": "lint config helpers invoke loosely typed plugin/preset factories",
+      "off typescript/no-unsafe-member-access @ **/*.integration.test.ts": "tests inspect untyped JSON payloads and spy call metadata",
+      "off typescript/no-unsafe-member-access @ **/*.test.ts": "tests inspect untyped JSON payloads and spy call metadata",
+      "off typescript/no-unsafe-member-access @ **/*.test.tsx": "tests inspect untyped JSON payloads and spy call metadata",
+      "off typescript/no-unsafe-member-access @ **/eslint.config.ts": "lint config files access properties on loosely typed plugin/preset exports",
+      "off typescript/no-unsafe-member-access @ **/oxlint.config.ts": "lint config files access properties on loosely typed plugin/preset exports",
+      "off typescript/no-unsafe-member-access @ eslint.config.ts": "lint config files access properties on loosely typed plugin/preset exports",
+      "off typescript/no-unsafe-member-access @ oxlint.config.ts": "lint config files access properties on loosely typed plugin/preset exports",
+      "off typescript/no-unsafe-return @ **/*.integration.test.ts": "tests return fixture/mock values from inline stub callbacks",
+      "off typescript/no-unsafe-return @ **/*.test.ts": "tests return fixture/mock values from inline stub callbacks",
+      "off typescript/no-unsafe-return @ **/*.test.tsx": "tests return fixture/mock values from inline stub callbacks",
+      "off typescript/no-unsafe-return @ **/eslint.config.ts": "lint config helpers return loosely typed Oxlint/ESLint plugin rule maps",
+      "off typescript/no-unsafe-return @ **/oxlint.config.ts": "lint config helpers return loosely typed Oxlint/ESLint plugin rule maps",
+      "off typescript/no-unsafe-return @ eslint.config.ts": "lint config helpers return loosely typed Oxlint/ESLint plugin rule maps",
+      "off typescript/no-unsafe-return @ oxlint.config.ts": "lint config helpers return loosely typed Oxlint/ESLint plugin rule maps",
+      "off typescript/no-unsafe-type-assertion @ **/*.integration.test.ts": "tests narrow mock/fixture stubs to target interfaces (custom-rules/no-type-assertions still errors)",
+      "off typescript/no-unsafe-type-assertion @ **/*.test.ts": "tests narrow mock/fixture stubs to target interfaces (custom-rules/no-type-assertions still errors)",
+      "off typescript/no-unsafe-type-assertion @ **/*.test.tsx": "tests narrow mock/fixture stubs to target interfaces (custom-rules/no-type-assertions still errors)",
+      "off typescript/require-await @ **/*.integration.test.ts": "tests define async mock/stub callbacks matching async interface signatures without awaiting",
+      "off typescript/require-await @ **/*.test.ts": "tests define async mock/stub callbacks matching async interface signatures without awaiting",
+      "off typescript/require-await @ **/*.test.tsx": "tests define async mock/stub callbacks matching async interface signatures without awaiting",
+      "off typescript/strict-boolean-expressions @ **/*.integration.test.ts": "tests use concise truthiness checks on fixture properties and optional assertions",
+      "off typescript/strict-boolean-expressions @ **/*.test.ts": "tests use concise truthiness checks on fixture properties and optional assertions",
+      "off typescript/strict-boolean-expressions @ **/*.test.tsx": "tests use concise truthiness checks on fixture properties and optional assertions",
+      "off typescript/strict-void-return @ **/*.integration.test.ts": "tests pass value-returning expression arrows to void-typed test/mock callbacks",
+      "off typescript/strict-void-return @ **/*.test.ts": "tests pass value-returning expression arrows to void-typed test/mock callbacks",
+      "off typescript/strict-void-return @ **/*.test.tsx": "tests pass value-returning expression arrows to void-typed test/mock callbacks"
     },
     "packages/pr-fleet-controller/oxlint.config.ts": {
       "ignore packages/**": "Nested workspace packages lint themselves with their own oxlint configs.",
@@ -1762,13 +1731,8 @@
     "packages/pr-fleet-controller/package.json": {
       "flag lint oxlint-run --disable-nested-config": "Required by oxlint when linting a parent workspace that contains nested workspace oxlint.config.ts files."
     },
-    "packages/pr-fleet-controller/packages/web/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore vite.config.ts": "legacy: unreviewed"
-    },
     "packages/scout-for-lol/oxlint.config.ts": {
-      "ignore **/src-tauri/target/**/*": "legacy: unreviewed",
-      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore **/src-tauri/target/**/*": "Cargo Tauri build output directory under packages/desktop/src-tauri/target; not covered by defaultIgnorePatterns",
       "off complexity @ packages/backend/scripts/explore-replay/curate-corpus.ts": "A2-4 (AI-1833) shrink-only cap intake: 1 diagnostic (curateCorpus 31 > 20); tracked in AI-1712",
       "off complexity @ packages/backend/scripts/explore-replay/run-replay.ts": "A2-4 (AI-1833) shrink-only cap intake: 2 diagnostics (loadBaseline 22, runGuild 30 > 20); tracked in AI-1712",
       "off complexity @ packages/backend/scripts/explore-scenarios/scenario-run.ts": "A2-4 (AI-1833) shrink-only cap intake: 1 diagnostic (runOne 26 > 20); tracked in AI-1712",
@@ -1896,12 +1860,11 @@
       "off no-restricted-imports @ src/temporal-tend-lease.ts": "imported by Temporal workflow tests executed under Node.js (node vitest.mjs), where Bun is unavailable"
     },
     "packages/security/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
+      "ignore oxlint.config.ts": "temporary config-file ignore; packages/security untouched while #8555 is in flight",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist.",
       "options max-lines [{\"max\":850,\"skipBlankLines\":false,\"skipComments\":true}] @ src/shared/contract.ts": "Single shared wire contract imported by Hub server, client, and toolkit."
     },
     "packages/sjer.red/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client.",
       "off custom-rules/prefer-bun-apis @ astro.config.*": "Astro loads astro.config under Node.js, where the Bun global does not exist.",
       "off custom-rules/prefer-bun-apis @ playwright.config.*": "Playwright loads playwright.config under Node.js, where the Bun global does not exist.",
@@ -1911,7 +1874,6 @@
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/stocks-sjer-red/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
     },
     "packages/storm-forum/phpstan.neon": {
@@ -1945,7 +1907,6 @@
       "disabled implicitly_unwrapped_optional": "in a test a trap is the failing assertion; a guard that returns early would pass silently"
     },
     "packages/tasknotes-server/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/protocol/generated.ts": "Generated wire-protocol types emitted from packages/facet-protocol.",
       "off custom-rules/no-parent-imports @ *": "Package does not define subpath # imports and uses relative parent imports across src/.",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist.",
@@ -1966,7 +1927,6 @@
       "EnforceCodeStyleInBuild false": "the project only compiles the generated facet-protocol bindings (FacetProtocol.cs)"
     },
     "packages/tasks-for-obsidian/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off no-console @ *": "CLI/script entrypoint writes human or structured output directly to stdout/stderr."
     },
     "packages/temporal/oxlint.config.ts": {
@@ -1974,7 +1934,6 @@
       "off no-restricted-imports @ src/lib/worker-environment/guard.ts": "the worker start check must read /proc without an await, and Bun.file() has no synchronous read"
     },
     "packages/test-engine/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/test-postgres/oxlint.config.ts": {
@@ -1995,12 +1954,10 @@
       "off no-restricted-imports @ src/lib/spawn-forwarding.ts": "Forwarding /dev/fd/3 to spawned children requires node:fs writeSync/closeSync."
     },
     "packages/tracker/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ playwright.config.ts": "Playwright loads playwright.config under Node.js, where the Bun global does not exist.",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "Prisma CLI loads prisma.config.ts under Node.js, where the Bun global does not exist."
     },
     "packages/ts-mc-docs/oxlint.config.ts": {
-      "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "Astro ambient type declarations require triple-slash references for .astro/types.d.ts and astro/client."
     },
     "packages/webring/oxlint.config.ts": {

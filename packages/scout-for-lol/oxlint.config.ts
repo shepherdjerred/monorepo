@@ -81,7 +81,6 @@ export default recommended({
       (pattern: string) => pattern !== "**/build/**/*",
     ),
     "**/src-tauri/target/**/*",
-    "oxlint.config.ts",
   ],
   react: true,
   accessibility: true,
@@ -144,8 +143,7 @@ export default recommended({
           "error",
           ...scoutRestrictedSyntax,
           {
-            selector:
-              "ImportDeclaration[importKind!='type'][source.value=/^@scout-for-lol\\/backend(\\/|$)/]",
+            selector: String.raw`ImportDeclaration[importKind!='type'][source.value=/^@scout-for-lol\/backend(\/|$)/]`,
             message:
               "Only `import type` may cross from the browser apps into the backend. A value import would bundle the server.",
           },
