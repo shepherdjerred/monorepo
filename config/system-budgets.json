@@ -774,7 +774,7 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 85279,
+        "sourceLines": 85500,
         "modules": 633,
         "transitivePairs": 8884,
         "edgesPerModule": 3.04,
@@ -783,7 +783,7 @@
         "versionedIds": 1,
         "workspaceDeps": 10
       },
-      "reason": "Someone running a server can now read every player with their Riot accounts and channels in one list and find one by name without loading more. The closest module, the player list page with its table and glossary, is rewritten on the design system's rows and panel, and it reads players through the every-player query the overview added. Deleted in exchange: no file, because the list stays on the same route; the table and glossary inside it are gone, and the preload helper is only renamed."
+      "reason": "Requirement: after someone is invited to a competition, the emptied member field must not show the browser's invalid red edge. The participants panel already owns this form, so the field moves into a small component inside that file and gets a new key after each success. Deleted in exchange: nothing; it is a fix to one form and no module already does it."
     },
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",

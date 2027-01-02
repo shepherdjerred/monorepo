@@ -59,6 +59,40 @@ function statusLabel(status: string): string {
   return result.success ? participantStatusToString(result.data) : status;
 }
 
+function InviteMemberField(props: {
+  guildId: DiscordGuildId;
+  name: string;
+  value: string;
+  onChange: (discordUserId: string) => void;
+  disabled: boolean;
+  error: string | undefined;
+}) {
+  return (
+    <Field className="flex-1">
+      <Label htmlFor="competition-invite-member">Member</Label>
+      <DiscordMemberCombobox
+        id="competition-invite-member"
+        name={props.name}
+        guildId={props.guildId}
+        value={props.value}
+        onChange={props.onChange}
+        disabled={props.disabled}
+        placeholder="Search members to invite"
+        required
+        {...(props.error === undefined
+          ? {}
+          : {
+              ariaInvalid: true,
+              ariaDescribedBy: "competition-invite-error",
+            })}
+      />
+      {props.error === undefined ? null : (
+        <FieldError id="competition-invite-error">{props.error}</FieldError>
+      )}
+    </Field>
+  );
+}
+
 export function CompetitionParticipantsPanel(props: {
   guildId: DiscordGuildId;
   competitionId: CompetitionId;
@@ -72,6 +106,9 @@ export function CompetitionParticipantsPanel(props: {
   const { perms } = usePermissions(guildId);
   const inviteFormElement = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<string | null>(null);
+  // The browser remembers that a field was submitted, and would edge the
+  // emptied required field in red, so each success starts a new one.
+  const [invited, setInvited] = useState(0);
   const names = useDiscordNames(participants.map((p) => p.discordId));
 
   const locked = status === "ENDED" || status === "CANCELLED";
@@ -81,6 +118,7 @@ export function CompetitionParticipantsPanel(props: {
       meta: analyticsMeta("competition_participant_invited"),
       onSuccess: () => {
         inviteForm.reset();
+        setInvited((count) => count + 1);
         setError(null);
         props.onChanged();
       },
@@ -150,35 +188,18 @@ export function CompetitionParticipantsPanel(props: {
                       ? fieldErrorMessage(field.state.meta.errors)
                       : undefined;
                     return (
-                      <Field className="flex-1">
-                        <Label htmlFor="competition-invite-member">
-                          Member
-                        </Label>
-                        <DiscordMemberCombobox
-                          id="competition-invite-member"
-                          name={field.name}
-                          guildId={guildId}
-                          value={field.state.value}
-                          onChange={field.handleChange}
-                          disabled={
-                            inviteMutation.isPending ||
-                            visibility === "SERVER_WIDE"
-                          }
-                          placeholder="Search members to invite"
-                          required
-                          {...(fieldError === undefined
-                            ? {}
-                            : {
-                                ariaInvalid: true,
-                                ariaDescribedBy: "competition-invite-error",
-                              })}
-                        />
-                        {fieldError === undefined ? null : (
-                          <FieldError id="competition-invite-error">
-                            {fieldError}
-                          </FieldError>
-                        )}
-                      </Field>
+                      <InviteMemberField
+                        key={invited}
+                        guildId={guildId}
+                        name={field.name}
+                        value={field.state.value}
+                        onChange={field.handleChange}
+                        disabled={
+                          inviteMutation.isPending ||
+                          visibility === "SERVER_WIDE"
+                        }
+                        error={fieldError}
+                      />
                     );
                   }}
                 </inviteForm.AppField>

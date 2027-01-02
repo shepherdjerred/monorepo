@@ -1603,7 +1603,7 @@
     "packages/scout-for-lol/packages/app/src/components/competition/competition-builder.tsx#CompetitionBuilderReady": 257,
     "packages/scout-for-lol/packages/app/src/components/competition/competition-criteria-fields.tsx#CompetitionCriteriaFields": 241,
     "packages/scout-for-lol/packages/app/src/components/competition/competition-form-fields.tsx#render": 367,
-    "packages/scout-for-lol/packages/app/src/components/competition/competition-participants-panel.tsx#CompetitionParticipantsPanel": 235,
+    "packages/scout-for-lol/packages/app/src/components/competition/competition-participants-panel.tsx#CompetitionParticipantsPanel": 220,
     "packages/scout-for-lol/packages/app/src/components/competition/direct-duel-form.tsx#DirectDuelForm": 250,
     "packages/scout-for-lol/packages/app/src/components/competition/duel-event-create-form.tsx#DuelEventCreateForm": 289,
     "packages/scout-for-lol/packages/app/src/components/dares/dare-editor.tsx#DareEditor": 361,
