@@ -153,7 +153,8 @@ public final class SimBattle implements BattleBots.Battle {
     combat = new SimCombat(blocks, fighters.values(), sounds, random.split());
     work = new SimWork(ground, combat);
     pilots = new Pilots(blocks::now);
-    loop.beginMatch(seed, survey.nav(), new Doctrine(Optional.of(dealer), pilots));
+    loop.beginMatch(
+        seed, survey.nav(), new Doctrine(Optional.of(dealer), pilots, Optional.of(blocks())));
   }
 
   /** The same, on {@code blocks} that are all made of earth. */

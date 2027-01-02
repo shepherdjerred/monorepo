@@ -149,7 +149,9 @@ final class BattleRuntime implements BattleBots.Battle {
     chunks.forEach(cell -> tickets.hold(world, cell.x(), cell.z()));
     context.plugin().getServer().getPluginManager().registerEvents(stimuli, context.plugin());
     loop.beginMatch(
-        session.seed(), survey.nav(), new Doctrine(Optional.of(dealer), new Pilots(this::ground)));
+        session.seed(),
+        survey.nav(),
+        new Doctrine(Optional.of(dealer), new Pilots(this::ground), Optional.of(this::ground)));
     clock = context.scheduler().repeatOnMainThread(TICK, TICK, this::tick);
     // Last, so that its listener cannot be left behind by something else that fails to start.
     feed =
