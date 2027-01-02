@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.core.world.HeldBlockGuard;
 import com.shepherdjerred.thestorm.core.world.HeldBlockReplaceGuard;
 import com.shepherdjerred.thestorm.core.world.PlacedBlocks;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
+import com.shepherdjerred.thestorm.core.world.WorldEntry;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
 import com.shepherdjerred.thestorm.npcs.app.NpcActions;
 import com.shepherdjerred.thestorm.qol.app.CombatStatus;
@@ -80,7 +81,11 @@ public final class SkygearPaper {
       audited.watch(glass::onMechanism);
     }
     var desk = new TradeDesk(runtime, items, travellers, services.require(Menus.class));
-    services.require(NpcActions.class).register(TRADE_ACTION, (player, _) -> desk.open(player));
+    var skywright =
+        new Skywright(services.require(WorldEntry.class), config.skylands().world(), desk);
+    services
+        .require(NpcActions.class)
+        .register(TRADE_ACTION, (player, _) -> skywright.trade(player));
     // A break of a bridge is answered before the guard refuses every other change to it.
     listen(
         context,

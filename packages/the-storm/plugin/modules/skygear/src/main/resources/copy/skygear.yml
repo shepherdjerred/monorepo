@@ -77,6 +77,7 @@ done:
 
 trade:
   title: "The Skywright"
+  not_open: "My workshop opens when Skylands does."
   cost: "{need} {item} (you have {have})"
   take: "Click to trade"
   missing: "You do not have everything yet"

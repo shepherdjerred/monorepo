@@ -38,6 +38,15 @@ final class AccessListTest {
   }
 
   @Test
+  void isOpenOnlyAfterLaunchAndNotJustForListedPlayers() {
+    assertThat(list.open()).isFalse();
+    list.update(new SkylandsAccess(false, List.of("Tester")));
+    assertThat(list.open()).isFalse();
+    list.update(new SkylandsAccess(true, List.of()));
+    assertThat(list.open()).isTrue();
+  }
+
+  @Test
   void rejectsABlankName() {
     assertThatThrownBy(() -> new SkylandsAccess(false, List.of(" ")))
         .isInstanceOf(IllegalArgumentException.class);

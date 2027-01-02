@@ -1,7 +1,12 @@
 import { Vec3 } from "vec3";
 import { expect } from "vitest";
 import { test } from "#e2e/fixtures.ts";
-import { disconnectBot, faceSeen, waitUntil } from "#e2e/harness/bot.ts";
+import {
+  disconnectBot,
+  faceSeen,
+  waitForMessage,
+  waitUntil,
+} from "#e2e/harness/bot.ts";
 import {
   buyHook,
   carried,
@@ -11,12 +16,14 @@ import {
   gap,
   health,
   hold,
+  inOverworld,
   inSkylands,
   nearBank,
   openTrades,
   overhead,
   passes,
   restart,
+  setSkylandsAccess,
   setSkylandsAside,
   skyglassAt,
   spanned,
@@ -212,15 +219,27 @@ test("Skylands shortens rockets, rests them for five seconds and wears elytra fa
   expect(next - used).toBeLessThan(8000);
 }, 180_000);
 
-test("the Skywright at the World Gate talks and trades", async ({
+test("the Skywright at the World Gate trades once the player may enter Skylands", async ({
   bot,
   rcon,
+  brain,
+  onTestFinished,
 }) => {
   const player = bot.username;
   const body = "@e[tag=thestorm_npc_skywright,limit=1]";
   await rcon.command(`minecraft:gamemode survival ${player}`);
+  onTestFinished(() => setSkylandsAccess(brain.port, true));
+  // Skylands has not opened, and the player is not on the list: they are sent out of it.
+  await standInSkylands(rcon, bot);
+  await setSkylandsAccess(brain.port, false);
+  await waitUntil(
+    "the player is sent out of Skylands",
+    () => inOverworld(rcon, player),
+    30_000,
+  );
   await fund(rcon, player);
-  await rcon.command(`minecraft:tp ${player} 29.5 72 117.5`);
+  const atGate = `minecraft:tp ${player} 29.5 72 117.5`;
+  await rcon.command(atGate);
   const home = new Vec3(31.5, 72, 117.5);
   const skywright = () =>
     Object.values(bot.entities).find(
@@ -240,9 +259,35 @@ test("the Skywright at the World Gate talks and trades", async ({
   const entity = skywright();
   if (entity === undefined) throw new Error("The Skywright went away");
 
-  // A click opens the talk, and its first button opens the trades.
+  // A click opens the talk. Before Skylands opens, its first button only gets an answer.
   const shown = watchDialogs(bot);
   await bot.activateEntity(entity);
+  const told = waitForMessage(bot, /My workshop opens when Skylands does/u);
+  await press(bot, shown, "Show me your trades");
+  await told;
+  expect(bot.currentWindow).toBeNull();
+  expect(await carried(rcon, player, "wind_charm")).toBe(0);
+
+  // Once Skylands is open, the same button opens the trades.
+  await setSkylandsAccess(brain.port, true);
+  await waitUntil(
+    "Skylands lets the player in",
+    async () => {
+      await inSkylands(rcon, `minecraft:tp ${player} 1000.5 251 1000.5`);
+      return !(await inOverworld(rcon, player));
+    },
+    30_000,
+  );
+  await rcon.command(atGate);
+  await waitUntil(
+    "the Skywright is in sight again",
+    () => skywright() !== undefined,
+    30_000,
+  );
+  shown.current = [];
+  const again = skywright();
+  if (again === undefined) throw new Error("The Skywright went away");
+  await bot.activateEntity(again);
   const opened = new Promise((resolve) => {
     bot.once("windowOpen", resolve);
   });

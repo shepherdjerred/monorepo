@@ -8,6 +8,7 @@ import { Vec3 } from "vec3";
 import { expect } from "vitest";
 import { z } from "zod";
 import { connectBot, faceSeen, waitUntil } from "#e2e/harness/bot.ts";
+import { brainControlUrl } from "#e2e/harness/fake-brain.ts";
 import { RconClient } from "#e2e/harness/rcon.ts";
 import { ClearCountOutputSchema } from "#e2e/harness/rcon-output.ts";
 import type { ServerInfo } from "#e2e/harness/paper/server-info.ts";
@@ -263,4 +264,25 @@ export async function skyglassAt(
     .number()
     .int()
     .parse(/(?<count>\d+)b?$/u.exec(reply.trim())?.groups?.["count"]);
+}
+
+/** Opens Skylands to everyone, or to nobody. The server reads this every ten seconds. */
+export async function setSkylandsAccess(
+  port: number,
+  open: boolean,
+): Promise<void> {
+  const url = brainControlUrl(port, "/v1/__control/skylands");
+  const body = JSON.stringify({ access: { open, players: [] } });
+  const response = await fetch(url, { method: "POST", body });
+  expect(response.ok).toBe(true);
+}
+
+export async function inOverworld(
+  rcon: RconClient,
+  player: string,
+): Promise<boolean> {
+  return passes(
+    rcon,
+    `in minecraft:overworld if entity @a[name=${player},distance=0..]`,
+  );
 }

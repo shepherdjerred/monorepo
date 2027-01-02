@@ -26,4 +26,9 @@ public final class AccessList implements WorldEntry.Rule {
     return Optional.of(
         new WorldEntry.Refusal(Component.text(SkylandsCopy.entryRebuilding()), access.isPresent()));
   }
+
+  @Override
+  public boolean open() {
+    return current.get().filter(SkylandsAccess::open).isPresent();
+  }
 }

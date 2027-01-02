@@ -1228,6 +1228,8 @@ Skylands modules hand out parts through `skygear.app.SkyMaterials`.
   tracks that, as it does for shard drops.
 - **Trades** open through the NPC action `skygear.trade`. One click is one trade,
   paid from the inventory all at once or not at all.
+  Until Skylands opens, the Skywright trades only with players who may enter it, as
+  `core.world.WorldEntry` says. Afterwards everyone can trade.
 - **Bridges and vents** have serial numbers. The `skygear_deployments` table says
   whether a number stands or is owed to its owner, and each chunk notes the blocks
   it holds. Chunks are made to agree with the table when they load, so a crash can
