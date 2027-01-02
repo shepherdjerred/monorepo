@@ -132,7 +132,26 @@ function Incentives({ usage }: { readonly usage: Runway["complimentary"] }) {
   );
 }
 
-export function CreditRunway(): React.JSX.Element {
+function ForecastDetails({ rows }: { readonly rows: readonly Runway[] }) {
+  return (
+    <div className="llm-cards llm-runway">
+      {rows.map((row) => (
+        <RunwayCard key={row.provider} row={row} />
+      ))}
+      {rows
+        .filter((row) => row.provider === "openai")
+        .map((row) => (
+          <Incentives key={row.provider} usage={row.complimentary} />
+        ))}
+    </div>
+  );
+}
+
+export function CreditRunway({
+  compact = false,
+}: {
+  readonly compact?: boolean;
+}): React.JSX.Element {
   const query = useQuery(runwayQuery());
   const runway = Loaded.fromQueryOutcome(query, ["runway"]);
   return (
@@ -159,16 +178,28 @@ export function CreditRunway(): React.JSX.Element {
             {rows.length === 0 && (
               <State kind="empty">No subscription forecasts available.</State>
             )}
-            <div className="llm-cards llm-runway">
-              {rows.map((row) => (
-                <RunwayCard key={row.provider} row={row} />
-              ))}
-              {rows
-                .filter((row) => row.provider === "openai")
-                .map((row) => (
-                  <Incentives key={row.provider} usage={row.complimentary} />
-                ))}
-            </div>
+            {compact && rows.length > 0 ? (
+              <details className="llm-runway-summary">
+                <summary>
+                  Forecast and free tokens
+                  {rows.map((row) => (
+                    <span key={row.provider}>
+                      <ProviderDot provider={row.provider} />{" "}
+                      {providerTitle(row.provider)}{" "}
+                      {money(row.estimated_remaining_usd)}
+                      {row.at_risk
+                        ? " · Shortfall likely"
+                        : row.stale || row.needs_observation
+                          ? " · Check balance"
+                          : ""}
+                    </span>
+                  ))}
+                </summary>
+                <ForecastDetails rows={rows} />
+              </details>
+            ) : (
+              <ForecastDetails rows={rows} />
+            )}
           </>
         )}
       </LoadingBlock>

@@ -296,6 +296,27 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
     overflow: clip;
   }
+  .llm-ledger-disclosure > summary,
+  .llm-runway-summary > summary {
+    cursor: pointer;
+    padding: var(--ui-space-2) 10px;
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-medium);
+  }
+  .llm-ledger-disclosure > summary {
+    margin-inline: var(--ui-space-3);
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-head);
+  }
+  .llm-ledger-disclosure .llm-panel {
+    margin-block-start: var(--ui-space-2);
+  }
+  .llm-runway-summary > summary > span {
+    display: inline-block;
+    margin-inline-start: var(--ui-space-3);
+    color: var(--ui-ink);
+  }
   .llm-runway {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   }

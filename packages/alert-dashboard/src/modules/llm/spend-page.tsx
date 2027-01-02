@@ -57,10 +57,16 @@ export function LlmSpendPage(): React.JSX.Element {
         ) : null
       }
     >
-      <CreditRunway />
+      <CreditRunway compact={open} />
       <FinanceStrip filters={filters} />
-      <PlansAndCredits range={filters.range} />
-      <BalanceSnapshots />
+      <details
+        className="llm-ledger-disclosure"
+        open={!open || selection?.kind === "credit"}
+      >
+        <summary>Plan settings and verified balances</summary>
+        <PlansAndCredits range={filters.range} />
+        <BalanceSnapshots />
+      </details>
       <SpendCadence filters={filters} />
       <CashCadence range={filters.range} providers={filters.provider} />
       <UsageCadence filters={filters} />
