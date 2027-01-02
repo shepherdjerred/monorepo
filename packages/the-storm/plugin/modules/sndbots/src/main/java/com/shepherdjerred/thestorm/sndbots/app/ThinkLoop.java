@@ -21,6 +21,7 @@ import com.shepherdjerred.thestorm.sndbots.domain.team.RetakeAdmission;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Role;
 import com.shepherdjerred.thestorm.sndbots.domain.team.SharedSighting;
 import com.shepherdjerred.thestorm.sndbots.domain.team.Slot;
+import com.shepherdjerred.thestorm.sndbots.domain.team.SlotDealer;
 import com.shepherdjerred.thestorm.sndbots.domain.team.SlotFit;
 import com.shepherdjerred.thestorm.sndbots.domain.team.TeamBrain;
 import com.shepherdjerred.thestorm.sndbots.domain.team.TeamCallouts;
@@ -100,7 +101,7 @@ public final class ThinkLoop {
   private final AtomicReference<@Nullable Failure> failure = new AtomicReference<>();
   private volatile int failedGeneration = -1;
   private volatile CompletableFuture<Void> completion = CompletableFuture.completedFuture(null);
-  private volatile @Nullable Match match;
+  private volatile @Nullable ThinkMatch match;
   private volatile boolean closed;
 
   /**
@@ -128,14 +129,6 @@ public final class ThinkLoop {
     this.worker = new Worker();
   }
 
-  /** The match the loop thinks for. */
-  private record Match(
-      int generation,
-      long seed,
-      long navigationRevision,
-      NavArtifact nav,
-      List<com.shepherdjerred.thestorm.sndbots.domain.perception.SightCloud> clouds) {}
-
   private record Failure(int generation, RuntimeException problem) {}
 
   private record SensorEnvelope(
@@ -145,6 +138,11 @@ public final class ThinkLoop {
 
   /** Starts thinking for a match on {@code nav}; forgets every bot of the previous match. */
   public void beginMatch(long seed, NavArtifact nav) {
+    beginMatch(seed, nav, Optional.empty());
+  }
+
+  /** {@link #beginMatch(long, NavArtifact)}, with teams positioned by {@code dealer} if given. */
+  public void beginMatch(long seed, NavArtifact nav, Optional<SlotDealer> dealer) {
     sensors.clear();
     reports.clear();
     deliveredReports.clear();
@@ -158,7 +156,7 @@ public final class ThinkLoop {
     inbox.set(null);
     outbox.set(DecisionBoard.EMPTY);
     unhelped = Set.of();
-    match = new Match(generation.incrementAndGet(), seed, 0, nav, List.of());
+    match = ThinkMatch.begin(generation.incrementAndGet(), seed, nav, dealer);
   }
 
   /** The teams whose bots neither support nor escort their humans this match (a bot cheat). */
@@ -172,13 +170,7 @@ public final class ThinkLoop {
     if (current == null || !current.nav().graph().equals(nav.graph())) {
       throw new IllegalArgumentException("navigation observation is not from the current match");
     }
-    match =
-        new Match(
-            current.generation(),
-            current.seed(),
-            current.navigationRevision() + 1,
-            nav,
-            current.clouds());
+    match = current.withNav(nav);
   }
 
   /** Main-thread capture of smoke geometry; workers receive only immutable values. */
@@ -187,13 +179,7 @@ public final class ThinkLoop {
     var current = match;
     var copy = List.copyOf(clouds);
     if (current != null && !current.clouds().equals(copy)) {
-      match =
-          new Match(
-              current.generation(),
-              current.seed(),
-              current.navigationRevision() + 1,
-              current.nav(),
-              copy);
+      match = current.withClouds(copy);
     }
   }
 
@@ -394,7 +380,7 @@ public final class ThinkLoop {
     }
   }
 
-  private void finished(@Nullable Match current, long queuedAt, @Nullable Throwable problem) {
+  private void finished(@Nullable ThinkMatch current, long queuedAt, @Nullable Throwable problem) {
     if (problem != null) {
       stats.record(nanoClock.getAsLong() - queuedAt);
       if (current != null) {
@@ -434,7 +420,7 @@ public final class ThinkLoop {
     long awaitingSince = NEVER;
     long lastReportTick = NEVER;
 
-    Mind(BotProfile profile, Match match, int epoch) {
+    Mind(BotProfile profile, ThinkMatch match, int epoch) {
       var nav = match.nav();
       this.navigationRevision = match.navigationRevision();
       this.profile = profile;
@@ -461,7 +447,7 @@ public final class ThinkLoop {
       this.tacticsState = TacticsState.fresh(epoch);
     }
 
-    void observeNavigation(Match match) {
+    void observeNavigation(ThinkMatch match) {
       var before = tacticsContext;
       if (navigationRevision == match.navigationRevision()) return;
       var nav = match.nav();
@@ -528,7 +514,7 @@ public final class ThinkLoop {
 
   /** One job's fixed inputs. */
   private record Cycle(
-      Match current,
+      ThinkMatch current,
       WorldSnapshot snapshot,
       int multiplier,
       Counters counters,
@@ -560,7 +546,7 @@ public final class ThinkLoop {
       generationSeen = -1;
     }
 
-    CompletableFuture<Void> think(Match current, WorldSnapshot snapshot, long started) {
+    CompletableFuture<Void> think(ThinkMatch current, WorldSnapshot snapshot, long started) {
       var prepared = prepare(current, snapshot);
       var cycle = prepared.cycle();
       var active = prepared.active();
@@ -620,7 +606,7 @@ public final class ThinkLoop {
           });
     }
 
-    private Prepared prepare(Match current, WorldSnapshot snapshot) {
+    private Prepared prepare(ThinkMatch current, WorldSnapshot snapshot) {
       var prepare =
           ThinkFlight.section(
               ThinkFlight.context("prepare", current.generation(), snapshot.tick(), nanoClock),
@@ -750,7 +736,7 @@ public final class ThinkLoop {
      * a team that was waiting press. Two teams, and a match that is not live, leave the posture
      * empty, which is press.
      */
-    private void stickPostures(Match current, WorldSnapshot snapshot) {
+    private void stickPostures(ThinkMatch current, WorldSnapshot snapshot) {
       var living =
           snapshot.combatants().stream()
               .filter(CombatantView::alive)
@@ -788,7 +774,7 @@ public final class ThinkLoop {
     }
 
     /** {@code id}'s roll from its bots' mean temper, seeded by the match. */
-    private TeamPosture.Choice roll(Match current, WorldSnapshot snapshot, TeamId id) {
+    private TeamPosture.Choice roll(ThinkMatch current, WorldSnapshot snapshot, TeamId id) {
       var members = profiles().stream().filter(profile -> profile.team().equals(id)).toList();
       var aggression =
           members.stream().mapToDouble(profile -> profile.style().aggression()).average();
@@ -802,7 +788,7 @@ public final class ThinkLoop {
     }
 
     /** Keeps {@code choice} on its team's plan, with the bots that break from it. */
-    private void stick(Match current, WorldSnapshot snapshot, TeamPosture.Choice choice) {
+    private void stick(ThinkMatch current, WorldSnapshot snapshot, TeamPosture.Choice choice) {
       var team = teams.get(choice.team());
       if (team == null) {
         return;
@@ -833,7 +819,7 @@ public final class ThinkLoop {
     }
 
     /** The registered bots alive in the snapshot, in slot order, with their minds up to date. */
-    private List<Mind> activeMinds(Match current, WorldSnapshot snapshot) {
+    private List<Mind> activeMinds(ThinkMatch current, WorldSnapshot snapshot) {
       minds.keySet().removeIf(id -> !profiles.containsKey(id));
       var active = new ArrayList<Mind>();
       for (var profile : profiles()) {
@@ -861,7 +847,7 @@ public final class ThinkLoop {
       return active;
     }
 
-    private Team team(Match current, TeamId id) {
+    private Team team(ThinkMatch current, TeamId id) {
       var team = teams.get(id);
       if (team == null) {
         var members = profiles().stream().filter(p -> p.team().equals(id)).toList();
@@ -903,7 +889,7 @@ public final class ThinkLoop {
       share(cycle.current(), mind, percept, cycle.snapshot());
     }
 
-    private void share(Match current, Mind mind, Percept percept, WorldSnapshot snapshot) {
+    private void share(ThinkMatch current, Mind mind, Percept percept, WorldSnapshot snapshot) {
       var reports = reports(mind.profile.id(), percept, snapshot.tick());
       if (reports.isEmpty()) return;
       if (composedCommunication) {
@@ -939,7 +925,7 @@ public final class ThinkLoop {
               randomFor(current, mind.profile.id(), snapshot.tick() + 1));
     }
 
-    private Places places(Match current) {
+    private Places places(ThinkMatch current) {
       var known = places;
       if (known == null) {
         known = placesOf(current.nav());
@@ -1030,7 +1016,8 @@ public final class ThinkLoop {
                       views,
                       members,
                       affinities,
-                      !unhelped.contains(team.board.team())))));
+                      !unhelped.contains(team.board.team())),
+                  current.dealer())));
     }
 
     private boolean retakeInvalidated(Team team, WorldSnapshot snapshot) {
@@ -1333,7 +1320,7 @@ public final class ThinkLoop {
     return Math.max(1, count);
   }
 
-  private static SplittableRandom randomFor(Match match, CombatantId bot, long tick) {
+  private static SplittableRandom randomFor(ThinkMatch match, CombatantId bot, long tick) {
     return new SplittableRandom(seed(match.seed(), bot.value(), tick));
   }
 

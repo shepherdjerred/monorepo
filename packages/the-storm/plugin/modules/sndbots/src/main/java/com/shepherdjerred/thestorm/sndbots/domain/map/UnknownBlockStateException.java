@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.tools.rwfmap;
+package com.shepherdjerred.thestorm.sndbots.domain.map;
 
 /**
  * A block state the curated {@link BlockTable} does not know. Never guessed around: the table is
@@ -8,7 +8,7 @@ public final class UnknownBlockStateException extends IllegalArgumentException {
 
   private static final long serialVersionUID = 1L;
 
-  UnknownBlockStateException(String message) {
+  public UnknownBlockStateException(String message) {
     super(message);
   }
 }

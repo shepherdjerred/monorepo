@@ -103,4 +103,26 @@ final class QuiversTest {
     var self = new Vec3(5.5, 1, 5.5);
     assertThat(loose.getFirst().distance(self)).isLessThanOrEqualTo(loose.getLast().distance(self));
   }
+
+  @Test
+  void anyArrowIsShotAndOnlyInfinitySparesAPlainOne() {
+    var inventory = archer.getInventory();
+    inventory.setItem(0, new ItemStack(Material.BOW));
+    inventory.setHeldItemSlot(0);
+    assertThat(Quivers.next(archer)).isEmpty();
+
+    inventory.setItem(9, new ItemStack(Material.SPECTRAL_ARROW, 2));
+    Quivers.spend(archer, Quivers.next(archer).orElseThrow().asOne());
+    assertThat(Quivers.of(archer)).isEqualTo(Quiver.of(1));
+
+    var infinite = new ItemStack(Material.BOW);
+    infinite.addUnsafeEnchantment(Enchantment.INFINITY, 1);
+    inventory.setItem(0, infinite);
+    Quivers.spend(archer, Quivers.next(archer).orElseThrow().asOne());
+    assertThat(Quivers.next(archer)).isEmpty();
+
+    inventory.setItem(9, new ItemStack(Material.ARROW));
+    Quivers.spend(archer, Quivers.next(archer).orElseThrow().asOne());
+    assertThat(Quivers.next(archer)).isPresent();
+  }
 }

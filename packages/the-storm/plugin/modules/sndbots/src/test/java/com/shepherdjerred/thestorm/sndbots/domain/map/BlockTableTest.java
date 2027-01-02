@@ -1,9 +1,8 @@
-package com.shepherdjerred.thestorm.tools.rwfmap;
+package com.shepherdjerred.thestorm.sndbots.domain.map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.shepherdjerred.thestorm.sndbots.domain.map.BlockShape;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,6 +24,7 @@ final class BlockTableTest {
     "minecraft:tnt[unstable=false], FULL, true",
     "minecraft:oak_leaves[distance=1;persistent=false;waterlogged=false], FULL, true",
     "minecraft:glass, FULL, false",
+    "minecraft:spawner, FULL, false",
     "minecraft:red_stained_glass, FULL, false",
     "minecraft:barrier, FULL, false",
     "minecraft:oak_slab[type=bottom;waterlogged=false], SLAB_BOTTOM, true",
@@ -139,6 +139,7 @@ final class BlockTableTest {
 
   @Test
   void unknownStateIsAHardErrorNamingTheState() {
+    assertThat(BlockTable.find("minecraft:sculk_shrieker[can_summon=false]")).isEmpty();
     assertThatThrownBy(() -> BlockTable.classify("minecraft:sculk_shrieker[can_summon=false]"))
         .isInstanceOf(UnknownBlockStateException.class)
         .hasMessageContaining("minecraft:sculk_shrieker[can_summon=false]");

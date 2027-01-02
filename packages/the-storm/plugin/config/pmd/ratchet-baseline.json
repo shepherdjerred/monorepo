@@ -625,7 +625,7 @@
     "modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/app/PersonalityStats.java": 1,
     "modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/app/SndBotsAnalyticsRead.java": 2,
     "modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/app/TeamReport.java": 1,
-    "modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/app/ThinkLoop.java": 3,
+    "modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/app/ThinkLoop.java": 2,
     "modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/app/ThinkRates.java": 1,
     "modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/app/learning/BatchedInference.java": 1,
     "modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/app/learning/MatchLearning.java": 1,

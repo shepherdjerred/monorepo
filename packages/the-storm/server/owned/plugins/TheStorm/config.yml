@@ -40,6 +40,8 @@ modules:
   # Red Warfare Search and Destroy and its bots; the rwf world is provisioned on live.
   snd: true
   sndbots: true
+  # Bots for battles other than Search and Destroy. Nothing here uses them yet, so off.
+  battlebots: false
   advancements: true
   titles: true
   # /settings over every module's player preferences; holds no state of its own.

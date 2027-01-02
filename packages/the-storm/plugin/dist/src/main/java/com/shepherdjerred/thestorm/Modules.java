@@ -29,6 +29,7 @@ import com.shepherdjerred.thestorm.skills.SkillsModule;
 import com.shepherdjerred.thestorm.skylands.SkylandsModule;
 import com.shepherdjerred.thestorm.skytravel.SkytravelModule;
 import com.shepherdjerred.thestorm.snd.SndModule;
+import com.shepherdjerred.thestorm.sndbots.BattleBotsModule;
 import com.shepherdjerred.thestorm.sndbots.SndBotsModule;
 import com.shepherdjerred.thestorm.spells.SpellsModule;
 import com.shepherdjerred.thestorm.stats.StatsModule;
@@ -89,6 +90,7 @@ final class Modules {
         new ArenaModule(),
         new SndModule(),
         new SndBotsModule(),
+        new BattleBotsModule(),
         new SkillsModule(),
         new TitlesModule(),
         new SeasonalModule(),

@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.tools.rwfmap;
+package com.shepherdjerred.thestorm.sndbots.domain.map;
 
 import java.util.Map;
 import java.util.TreeMap;
@@ -9,11 +9,11 @@ import java.util.TreeMap;
  * @param id the block id without the {@code minecraft:} namespace, such as {@code oak_slab}
  * @param properties the state properties, by name
  */
-record BlockState(String id, Map<String, String> properties) {
+public record BlockState(String id, Map<String, String> properties) {
 
   private static final String NAMESPACE = "minecraft:";
 
-  BlockState {
+  public BlockState {
     if (id.isBlank()) {
       throw new IllegalArgumentException("block id must not be blank");
     }
@@ -21,7 +21,7 @@ record BlockState(String id, Map<String, String> properties) {
   }
 
   /** Parses a canonical block-state string; anything else is an error naming the text. */
-  static BlockState parse(String state) {
+  public static BlockState parse(String state) {
     if (!state.startsWith(NAMESPACE)) {
       throw new IllegalArgumentException("block state is not in the minecraft namespace: " + state);
     }
@@ -55,7 +55,7 @@ record BlockState(String id, Map<String, String> properties) {
   }
 
   /** The property, which must be present. */
-  String property(String name) {
+  public String property(String name) {
     var value = properties.get(name);
     if (value == null) {
       throw new UnknownBlockStateException(
@@ -64,7 +64,7 @@ record BlockState(String id, Map<String, String> properties) {
     return value;
   }
 
-  boolean idEndsWith(String suffix) {
+  public boolean idEndsWith(String suffix) {
     return id.endsWith(suffix);
   }
 }

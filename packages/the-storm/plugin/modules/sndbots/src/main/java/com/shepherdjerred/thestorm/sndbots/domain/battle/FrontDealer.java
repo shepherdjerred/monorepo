@@ -1,0 +1,101 @@
+package com.shepherdjerred.thestorm.sndbots.domain.battle;
+
+import com.shepherdjerred.thestorm.sndbots.app.battle.Cell;
+import com.shepherdjerred.thestorm.sndbots.app.battle.Order;
+import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Blackboard;
+import com.shepherdjerred.thestorm.sndbots.domain.team.Slot;
+import com.shepherdjerred.thestorm.sndbots.domain.team.SlotDealer;
+import com.shepherdjerred.thestorm.sndbots.domain.team.SlotKind;
+import com.shepherdjerred.thestorm.sndbots.domain.team.TeamBrain;
+import com.shepherdjerred.thestorm.sndbots.domain.world.CombatantView;
+import com.shepherdjerred.thestorm.sndbots.domain.world.TeamId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Deals a side's orders as positions in the chunks they name. Most bots sent to take a chunk stand
+ * in it, and every third one hunts the enemy from there, so an even standoff inside a chunk does
+ * not last. Orders arrive on the main thread and are read on the think workers.
+ */
+public final class FrontDealer implements SlotDealer {
+
+  /** One in this many of an assault's bots hunts instead of standing its ground. */
+  static final int HUNTER_EVERY = 3;
+
+  private final Map<Cell, List<Vec3>> posts;
+  private final Map<TeamId, List<Order>> orders = new ConcurrentHashMap<>();
+
+  public FrontDealer(Map<Cell, List<Vec3>> posts) {
+    this.posts = Map.copyOf(posts);
+  }
+
+  /** Replaces {@code side}'s orders, most important first; each must name ground with posts. */
+  public void orders(TeamId side, List<Order> next) {
+    for (var order : next) {
+      if (!posts.containsKey(order.cell())) {
+        throw new IllegalArgumentException("nobody can stand in " + order.cell());
+      }
+    }
+    orders.put(side, List.copyOf(next));
+  }
+
+  @Override
+  public List<Slot> deal(
+      Blackboard board, TeamBrain.TeamSituation situation, List<CombatantView> alive) {
+    var wanted = orders.getOrDefault(board.team(), List.of());
+    return wanted.isEmpty() ? muster(alive) : deal(wanted, alive.size());
+  }
+
+  /** {@code bots} slots: the orders' own numbers first, then everyone left over in turn. */
+  private List<Slot> deal(List<Order> wanted, int bots) {
+    var slots = new ArrayList<Slot>();
+    var used = new HashMap<Cell, Integer>();
+    for (var order : wanted) {
+      for (var n = 0; n < order.bots() && slots.size() < bots; n++) slots.add(slot(order, used));
+    }
+    for (var n = 0; slots.size() < bots; n++) slots.add(slot(wanted.get(n % wanted.size()), used));
+    return slots;
+  }
+
+  private Slot slot(Order order, Map<Cell, Integer> used) {
+    var index = used.merge(order.cell(), 1, Integer::sum) - 1;
+    var ground = ground(order);
+    var watch = new Vec3(order.watch().x(), order.watch().y(), order.watch().z());
+    return stand(
+        "cell-" + order.cell().x() + "." + order.cell().z() + "-" + index,
+        kind(order, index),
+        ground.get(index % ground.size()),
+        watch);
+  }
+
+  /** The chunk's posts, the nearest first when the order is to keep close to something. */
+  private List<Vec3> ground(Order order) {
+    var ground = posts.getOrDefault(order.cell(), List.of());
+    if (order.beside().isEmpty()) return ground;
+    var beside = order.beside().orElseThrow();
+    var at = new Vec3(beside.x(), beside.y(), beside.z());
+    return ground.stream().sorted(Comparator.comparingDouble(at::distanceSquared)).toList();
+  }
+
+  private static SlotKind kind(Order order, int index) {
+    if (!order.assault()) return SlotKind.ANCHOR;
+    return index % HUNTER_EVERY == HUNTER_EVERY - 1 ? SlotKind.SWEEP : SlotKind.LANE;
+  }
+
+  /** With nothing ordered yet, everyone stays where they stand. */
+  private static List<Slot> muster(List<CombatantView> alive) {
+    return alive.stream()
+        .map(bot -> stand("muster-" + bot.id().value(), SlotKind.ANCHOR, bot.pos(), bot.pos()))
+        .toList();
+  }
+
+  private static Slot stand(String key, SlotKind kind, Vec3 at, Vec3 watch) {
+    return new Slot(key, kind, kind.role(), at, watch, -1, -1, Optional.empty(), 0);
+  }
+}

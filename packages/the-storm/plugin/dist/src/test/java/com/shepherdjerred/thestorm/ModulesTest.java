@@ -21,7 +21,10 @@ final class ModulesTest {
   private static final Path SHIPPED_CONFIG =
       Path.of("../../server/owned/plugins/TheStorm/config.yml");
 
-  /** The modules the shipped config enables: every registered module. */
+  /** The modules the shipped config leaves off: nothing uses battles yet. */
+  private static final Set<String> SHIPPED_DISABLED = Set.of("battlebots");
+
+  /** The modules the shipped config enables: every other registered module. */
   private static final Set<String> SHIPPED_ENABLED =
       Set.of(
           "advancements",
@@ -83,18 +86,22 @@ final class ModulesTest {
   }
 
   @Test
-  void theShippedConfigEnablesEveryRegisteredModule() {
+  void theShippedConfigEnablesEveryModuleButBattles() {
     var config = ConfigFiles.load(SHIPPED_CONFIG, PluginConfig.class);
     var registered = ModuleRegistry.ids(Modules.all());
 
-    assertThat(registered).hasSize(37);
+    assertThat(registered).hasSize(38);
     assertThat(config.modules().keySet()).containsExactlyInAnyOrderElementsOf(registered);
     assertThat(
             config.modules().entrySet().stream()
                 .filter(entry -> entry.getValue())
                 .map(entry -> entry.getKey()))
         .containsExactlyInAnyOrderElementsOf(SHIPPED_ENABLED);
-    assertThat(config.modules().values()).allMatch(on -> on);
+    assertThat(
+            config.modules().entrySet().stream()
+                .filter(entry -> !entry.getValue())
+                .map(entry -> entry.getKey()))
+        .containsExactlyInAnyOrderElementsOf(SHIPPED_DISABLED);
 
     var selected =
         switch (ModuleRegistry.select(Modules.all(), config.toggles())) {

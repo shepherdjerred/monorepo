@@ -2,9 +2,12 @@ package com.shepherdjerred.thestorm.sndbots.adapter.paper;
 
 import com.shepherdjerred.thestorm.sndbots.domain.geom.Vec3;
 import com.shepherdjerred.thestorm.sndbots.domain.world.Quiver;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.AbstractArrow;
@@ -51,6 +54,22 @@ final class Quivers {
       }
     }
     return finite ? Quiver.of(arrows) : Quiver.ENDLESS;
+  }
+
+  /** The arrows {@code body} would shoot next, which are the first it carries. */
+  static Optional<ItemStack> next(Player body) {
+    return Arrays.stream(body.getInventory().getStorageContents())
+        .flatMap(Stream::ofNullable)
+        .filter(item -> ARROWS.contains(item.getType()))
+        .findFirst();
+  }
+
+  /**
+   * Takes {@code shot} from {@code body}, unless Infinity spares it: that holds for plain arrows.
+   */
+  static void spend(Player body, ItemStack shot) {
+    var bow = body.getInventory().getItemInMainHand();
+    if (spendsArrows(bow) || shot.getType() != Material.ARROW) body.getInventory().removeItem(shot);
   }
 
   private static boolean spendsArrows(ItemStack item) {
