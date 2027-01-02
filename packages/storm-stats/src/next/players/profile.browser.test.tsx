@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
+import { playerRivalsPath } from "@shepherdjerred/storm-stats/shared/next/players-rivals.ts";
 import {
   openSite,
   STAFF,
@@ -124,6 +125,9 @@ const answers: SiteAnswers = {
   [playerPagePath(ID, "overview")]: { body: overview },
   [playerPagePath(ID, "perks")]: { body: perks },
   [playerPagePath(ID, "fighting")]: { body: fighting },
+  [playerRivalsPath(ID)]: {
+    body: { since: "2026-11-25T08:00:00.000Z", rivals: [], playsMost: [] },
+  },
   [playerPagePath(ID, "compare")]: { body: compared(ID, "Aspen_Sample") },
   [playerPagePath("Birch_Sample", "compare")]: {
     body: compared(OTHER, "Birch_Sample"),

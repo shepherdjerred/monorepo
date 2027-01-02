@@ -100,3 +100,20 @@
   border-end-start-radius: 4px;
   border-end-end-radius: 4px;
 }
+
+.profilePeople {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.profilePeople li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
