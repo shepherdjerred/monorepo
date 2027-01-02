@@ -98,3 +98,30 @@ export async function checkRepositoryFiles(options: {
   }
   return checkFileContents(files, options.validate, options.rootDir);
 }
+
+/** Log a `FileCheckResult` in the standard root-check CLI format and return its exit code. */
+export function reportFileCheckResult(
+  name: string,
+  result: FileCheckResult,
+  options?: {
+    readonly fixHint?: string;
+    readonly io?: {
+      readonly log: (line: string) => void;
+      readonly error: (line: string) => void;
+    };
+  },
+): number {
+  const io = options?.io ?? { log: console.log, error: console.error };
+  if (result.failures.length > 0) {
+    for (const failure of result.failures) {
+      io.error(`FAIL ${failure}`);
+    }
+    const suffix = options?.fixHint === undefined ? "" : `. ${options.fixHint}`;
+    io.error(
+      `\n${name}: FAIL (${result.failures.length.toString()} of ${result.checked.toString()} files)${suffix}`,
+    );
+    return 1;
+  }
+  io.log(`${name}: OK (${result.checked.toString()} files)`);
+  return 0;
+}

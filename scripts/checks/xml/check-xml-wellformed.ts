@@ -22,7 +22,7 @@ import {
 } from "../lib/file-content-check.ts";
 import { extensionOf } from "../../tools/quality-ratchet-files.ts";
 
-export const XML_EXTENSIONS: ReadonlySet<string> = new Set([
+const XML_EXTENSIONS: ReadonlySet<string> = new Set([
   "csproj",
   "entitlements",
   "mobileconfig",

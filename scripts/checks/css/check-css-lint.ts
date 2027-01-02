@@ -23,11 +23,8 @@ import {
 import { trackedExistingFiles } from "../../lib/tracked-files.ts";
 import { extensionOf } from "../../tools/quality-ratchet-files.ts";
 
-export const CSS_STYLELINT_EXTENSIONS: ReadonlySet<string> = new Set([
-  "css",
-  "scss",
-]);
-export const LESS_EXTENSIONS: ReadonlySet<string> = new Set(["less"]);
+const CSS_STYLELINT_EXTENSIONS: ReadonlySet<string> = new Set(["css", "scss"]);
+const LESS_EXTENSIONS: ReadonlySet<string> = new Set(["less"]);
 
 const TAILWIND_AT_RULES = [
   "tailwind",
@@ -42,7 +39,7 @@ const TAILWIND_AT_RULES = [
 ];
 
 /** Shared Stylelint config for repository CSS and SCSS files. */
-export function buildStylelintConfig(): Config {
+function buildStylelintConfig(): Config {
   return {
     extends: [
       fileURLToPath(import.meta.resolve("stylelint-config-recommended")),

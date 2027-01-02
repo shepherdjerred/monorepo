@@ -43,6 +43,8 @@
     "check-css-lint": "bun scripts/checks/css/check-css-lint.ts",
     "check-js-lint": "bun scripts/checks/js/check-js-lint.ts",
     "check-html-lint": "bun scripts/checks/html/check-html-lint.ts",
+    "check-toml-lint": "bun scripts/checks/toml/check-toml-lint.ts",
+    "check-terraform-format": "bun scripts/checks/terraform/check-terraform-format.ts",
     "shfmt": "bun scripts/tools/shfmt.ts",
     "check-shell-strict-mode": "bun scripts/checks/shell/check-shell-strict-mode.ts",
     "psscriptanalyzer": "bun scripts/tools/psscriptanalyzer.ts",

@@ -23,6 +23,18 @@ const FISH_INDENT = [
   "fish_indent --check -- $argv",
 ];
 
+/**
+ * Syntax-check every fish file with `fish --no-config --no-execute`.
+ * Runs across all targets so every syntax error is reported in one pass.
+ */
+const FISH_SYNTAX = [
+  "fish",
+  "--no-config",
+  "-c",
+  'set -l rc 0; for f in $argv; fish --no-config --no-execute -- "$f"; or set rc 1; end; exit $rc',
+  "--",
+];
+
 export type FormatTargets = {
   readonly shell: readonly string[];
   /** zsh startup files, which only their name says are zsh. */
@@ -81,6 +93,7 @@ export async function checkShellFormat(
     [...SHFMT, ...shell],
     ...(zsh.length === 0 ? [] : [[...SHFMT, "-ln", "zsh", ...zsh]]),
     [...FISH_INDENT, ...fish],
+    [...FISH_SYNTAX, ...fish],
   ];
   const failures: string[] = [];
   for (const command of commands) {
@@ -99,8 +112,8 @@ export async function checkShellFormat(
   if (failures.length > 0) {
     throw new Error(
       [
-        "shfmt: shell or fish files are not formatted.",
-        "Fix with `shfmt -i 2 -ci -bn -w <file>` or `fish_indent -w <file>`.",
+        "shfmt: shell or fish files failed format or fish syntax checks.",
+        "Fix with `shfmt -i 2 -ci -bn -w <file>`, `fish_indent -w <file>`, or `fish --no-execute <file>`.",
         ...failures,
       ].join("\n"),
     );

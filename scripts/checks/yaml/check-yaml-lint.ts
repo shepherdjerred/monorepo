@@ -21,7 +21,7 @@ import {
 } from "../lib/file-content-check.ts";
 import { extensionOf } from "../../tools/quality-ratchet-files.ts";
 
-export const YAML_EXTENSIONS: ReadonlySet<string> = new Set(["yaml", "yml"]);
+const YAML_EXTENSIONS: ReadonlySet<string> = new Set(["yaml", "yml"]);
 
 /** True when `filePath` is a tracked YAML file that must pass YAML lint. */
 export function isYamlLintCandidate(filePath: string): boolean {

@@ -26,6 +26,8 @@ import { selectSchemas } from "../prisma/check-prisma-schemas.ts";
 import { isCssLintCandidate } from "../css/check-css-lint.ts";
 import { isHtmlLintCandidate } from "../html/check-html-lint.ts";
 import { isJsLintCandidate } from "../js/check-js-lint.ts";
+import { isTerraformFormatCandidate } from "../terraform/check-terraform-format.ts";
+import { isTomlLintCandidate } from "../toml/check-toml-lint.ts";
 import { isXmlWellformedCandidate } from "../xml/check-xml-wellformed.ts";
 import { isYamlLintCandidate } from "../yaml/check-yaml-lint.ts";
 import {
@@ -83,12 +85,35 @@ export type Tool = {
 
 /** A repository-wide root tool driven by one `VERIFY_TASKS` script. */
 function rootTool(
-  spec: readonly [string, Aspect, readonly FileType[], string],
+  spec: readonly [string, Aspect, readonly FileType[], string?],
   reaches: Tool["reaches"],
 ): Tool {
-  const [name, aspect, types, rootScript] = spec;
+  const [name, aspect, types, rootScript = name] = spec;
   return { name, aspect, types, rootScript, reaches };
 }
+
+function lintCheck(
+  name: string,
+  types: readonly FileType[],
+  reaches: Tool["reaches"],
+): Tool {
+  return { name, aspect: "lint", types, rootScript: name, reaches };
+}
+
+function pythonReaches(
+  excluded: (context: ReachContext, path: string) => boolean,
+): Tool["reaches"] {
+  return (path, context, firstLine) =>
+    isPythonScript(path, firstLine) ||
+    (["py", "pyi"].includes(extensionOf(path) ?? "") &&
+      !excluded(context, path));
+}
+
+const reachesRuff = pythonReaches((ctx, path) => ctx.ruffExcluded(path));
+const reachesFish: Tool["reaches"] = (path, _ctx, firstLine) =>
+  isFishIndentTarget(path, firstLine);
+const reachesPrisma: Tool["reaches"] = (path) =>
+  selectSchemas([path]).length > 0;
 
 /** A tool a workspace runs when one of its CI commands matches `command`. */
 function workspaceTool(
@@ -191,51 +216,41 @@ export const TOOLS: readonly Tool[] = [
       OXFMT_EXTENSIONS.has(extensionOf(path) ?? "") &&
       !context.oxfmtIgnored(path),
   },
-  rootTool(
-    ["markdownlint", "lint", ["markdown", "mdx"], "markdownlint"],
+  lintCheck(
+    "markdownlint",
+    ["markdown", "mdx"],
     (path, context) =>
       ["md", "mdx"].includes(extensionOf(path) ?? "") &&
       !context.markdownlintIgnored(path),
   ),
-  rootTool(
-    ["shellcheck", "lint", ["shell"], "shellcheck"],
-    (path, _context, firstLine) =>
+  lintCheck(
+    "shellcheck",
+    ["shell"],
+    (path, _ctx, firstLine) =>
       isShellcheckNamed(path) ||
       (isShellcheckShebangCandidate(path) &&
         firstLine !== undefined &&
         isShellcheckShebang(firstLine)),
   ),
-  rootTool(["shfmt", "format", ["shell"], "shfmt"], (path, _ctx, firstLine) =>
+  rootTool(["shfmt", "format", ["shell"]], (path, _ctx, firstLine) =>
     isShfmtTarget(path, firstLine),
   ),
-  rootTool(
-    ["fish_indent", "format", ["fish"], "shfmt"],
-    (path, _ctx, firstLine) => isFishIndentTarget(path, firstLine),
-  ),
+  rootTool(["fish_indent", "format", ["fish"], "shfmt"], reachesFish),
+  rootTool(["fish --no-execute", "lint", ["fish"], "shfmt"], reachesFish),
   rootTool(
     ["PSScriptAnalyzer", "lint", ["powershell"], "psscriptanalyzer"],
-    (path) => isPowerShellFile(path),
+    isPowerShellFile,
   ),
   rootTool(
     ["Invoke-Formatter", "format", ["powershell"], "psscriptanalyzer"],
-    (path) => isPowerShellFile(path),
+    isPowerShellFile,
   ),
-  rootTool(["hadolint", "lint", ["dockerfile"], "hadolint"], (path) =>
-    isHadolintCandidate(path),
-  ),
-  rootTool(
-    ["ruff", "lint", ["python"], "ruff"],
-    (path, context, firstLine) =>
-      isPythonScript(path, firstLine) ||
-      (["py", "pyi"].includes(extensionOf(path) ?? "") &&
-        !context.ruffExcluded(path)),
-  ),
-  rootTool(
-    ["pyright", "lint", ["python"], "pyright"],
-    (path, context, firstLine) =>
-      isPythonScript(path, firstLine) ||
-      (["py", "pyi"].includes(extensionOf(path) ?? "") &&
-        !context.pyrightExcluded(path)),
+  lintCheck("hadolint", ["dockerfile"], isHadolintCandidate),
+  lintCheck("ruff", ["python"], reachesRuff),
+  lintCheck(
+    "pyright",
+    ["python"],
+    pythonReaches((ctx, path) => ctx.pyrightExcluded(path)),
   ),
   {
     name: "oxlint",
@@ -243,13 +258,7 @@ export const TOOLS: readonly Tool[] = [
     types: ["astro", "javascript", "typescript"],
     reaches: (path, context) => context.oxlint(path, extensionOf(path)),
   },
-  rootTool(
-    ["ruff format", "format", ["python"], "ruff"],
-    (path, context, firstLine) =>
-      isPythonScript(path, firstLine) ||
-      (["py", "pyi"].includes(extensionOf(path) ?? "") &&
-        !context.ruffExcluded(path)),
-  ),
+  rootTool(["ruff format", "format", ["python"], "ruff"], reachesRuff),
   rootTool(
     [
       "gofumpt, goimports (golangci-lint fmt)",
@@ -257,15 +266,13 @@ export const TOOLS: readonly Tool[] = [
       ["go"],
       "golangci-fmt",
     ],
-    (path) => isGoFormatCandidate(path),
+    isGoFormatCandidate,
   ),
   workspaceTool("golangci-lint", "lint", ["go"], /\bgolangci-lint run\b/u),
   workspaceTool("go vet", "lint", ["go"], /\bgo vet\b/u),
   workspaceTool("rustfmt", "format", ["rust"], /\bcargo fmt\b.*--check\b/u),
   workspaceTool("clippy", "lint", ["rust"], /\bcargo clippy\b/u),
-  rootTool(["swift-format", "format", ["swift"], "swift-format"], (path) =>
-    isSwiftFormatCandidate(path),
-  ),
+  rootTool(["swift-format", "format", ["swift"]], isSwiftFormatCandidate),
   workspaceTool("SwiftLint", "lint", ["swift"], /\bswiftlint lint\b/u),
   workspaceTool("Xcode", "lint", ["xml", "xcconfig", "yaml"], appleCheck),
   workspaceTool("Xcode", "format", ["xml", "xcconfig"], appleCheck),
@@ -353,33 +360,25 @@ export const TOOLS: readonly Tool[] = [
   },
   rootTool(
     ["prisma format", "format", ["prisma"], "check-prisma-schemas"],
-    (path) => selectSchemas([path]).length > 0,
+    reachesPrisma,
   ),
   rootTool(
     ["prisma validate", "lint", ["prisma"], "check-prisma-schemas"],
-    (path) => selectSchemas([path]).length > 0,
+    reachesPrisma,
   ),
+  lintCheck(
+    "check-xml-wellformed",
+    ["xml", "msbuild", "xaml"],
+    isXmlWellformedCandidate,
+  ),
+  lintCheck("check-yaml-lint", ["yaml"], isYamlLintCandidate),
+  lintCheck("check-css-lint", ["css"], isCssLintCandidate),
+  lintCheck("check-js-lint", ["javascript"], isJsLintCandidate),
+  lintCheck("check-html-lint", ["html", "astro"], isHtmlLintCandidate),
+  lintCheck("check-toml-lint", ["toml"], isTomlLintCandidate),
   rootTool(
-    [
-      "check-xml-wellformed",
-      "lint",
-      ["xml", "msbuild", "xaml"],
-      "check-xml-wellformed",
-    ],
-    (path) => isXmlWellformedCandidate(path),
-  ),
-  rootTool(["check-yaml-lint", "lint", ["yaml"], "check-yaml-lint"], (path) =>
-    isYamlLintCandidate(path),
-  ),
-  rootTool(["check-css-lint", "lint", ["css"], "check-css-lint"], (path) =>
-    isCssLintCandidate(path),
-  ),
-  rootTool(["check-js-lint", "lint", ["javascript"], "check-js-lint"], (path) =>
-    isJsLintCandidate(path),
-  ),
-  rootTool(
-    ["check-html-lint", "lint", ["html", "astro"], "check-html-lint"],
-    (path) => isHtmlLintCandidate(path),
+    ["check-terraform-format", "format", ["terraform"]],
+    isTerraformFormatCandidate,
   ),
 ];
 
