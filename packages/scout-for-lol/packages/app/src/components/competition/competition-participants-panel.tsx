@@ -15,10 +15,12 @@ import { analyticsMeta } from "#src/lib/analytics.ts";
 import { formatDate } from "#src/lib/format/format.ts";
 import { useDiscordNames } from "#src/hooks/use-discord-names.ts";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { PersonInitial } from "@scout-for-lol/design-system/domain/profile/person-initial";
+import { RowList } from "@scout-for-lol/design-system/domain/rows/row-list";
+import { SentenceRow } from "@scout-for-lol/design-system/domain/rows/sentence-row";
 import { DiscordUser } from "#src/components/discord-user.tsx";
 import { DiscordMemberCombobox } from "#src/components/discord-member-combobox.tsx";
-import { Section } from "#src/components/chrome/section.tsx";
 import {
   Field,
   FieldError,
@@ -33,15 +35,6 @@ import {
   useScoutForm,
 } from "#src/components/semantic-form.tsx";
 import { DiscordUserFormSchema } from "#src/lib/form-schemas.ts";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@scout-for-lol/design-system/components/table";
-
 type Participant = {
   id: number;
   playerId: number;
@@ -68,7 +61,7 @@ function InviteMemberField(props: {
   error: string | undefined;
 }) {
   return (
-    <Field className="flex-1">
+    <Field className="min-w-0 flex-1">
       <Label htmlFor="competition-invite-member">Member</Label>
       <DiscordMemberCombobox
         id="competition-invite-member"
@@ -98,6 +91,7 @@ export function CompetitionParticipantsPanel(props: {
   competitionId: CompetitionId;
   status: CompetitionStatus;
   visibility: CompetitionVisibility;
+  maxParticipants: number;
   participants: Participant[];
   onChanged: () => void;
 }) {
@@ -168,15 +162,21 @@ export function CompetitionParticipantsPanel(props: {
     },
   });
 
+  const inGame = participants.filter((entry) => entry.status !== "LEFT");
   return (
-    <Section title="Participants">
-      <div className="space-y-3 p-3">
-        {!locked && perms.can("competitions", "invite") && (
-          <div className="flex flex-wrap items-end gap-2">
+    <div className="scout-friendly grid min-w-0 gap-4">
+      <p className="m-0 text-scout-subtle">
+        {inGame.length} of {props.maxParticipants} players
+      </p>
+      {!locked && perms.can("competitions", "invite") && (
+        <div className="grid gap-3">
+          {visibility === "SERVER_WIDE" ? (
+            <p className="m-0 font-semibold">Everyone tracked is in.</p>
+          ) : (
             <inviteForm.AppForm>
               <form
                 ref={inviteFormElement}
-                className="flex w-full max-w-md items-end gap-2"
+                className="flex flex-wrap items-end gap-2"
                 aria-busy={inviteMutation.isPending}
                 onSubmit={(event) => {
                   handleFormSubmit(event, () => inviteForm.handleSubmit());
@@ -194,130 +194,110 @@ export function CompetitionParticipantsPanel(props: {
                         name={field.name}
                         value={field.state.value}
                         onChange={field.handleChange}
-                        disabled={
-                          inviteMutation.isPending ||
-                          visibility === "SERVER_WIDE"
-                        }
+                        disabled={inviteMutation.isPending}
                         error={fieldError}
                       />
                     );
                   }}
                 </inviteForm.AppField>
-                <Button
+                <Chip
                   type="submit"
-                  size="sm"
-                  disabled={
-                    inviteMutation.isPending || visibility === "SERVER_WIDE"
-                  }
+                  variant="go"
+                  disabled={inviteMutation.isPending}
                 >
                   {inviteMutation.isPending ? "Inviting…" : "Invite"}
-                </Button>
+                </Chip>
                 <FormPendingStatus pending={inviteMutation.isPending}>
                   Sending competition invitation…
                 </FormPendingStatus>
               </form>
             </inviteForm.AppForm>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (
-                  !globalThis.confirm(
-                    "Add every server member with a linked account to this competition?",
-                  )
-                ) {
-                  return;
-                }
-                addAllMutation.mutate({ guildId, competitionId });
-              }}
-            >
-              <Button
-                type="submit"
-                size="sm"
-                variant="outline"
-                disabled={addAllMutation.isPending}
-              >
-                {addAllMutation.isPending ? "Adding…" : "Add all members"}
-              </Button>
-            </form>
-            {visibility === "SERVER_WIDE" && (
-              <span className="text-xs text-scout-subtle">
-                Server-wide competitions include everyone automatically.
-              </span>
-            )}
-          </div>
-        )}
+          )}
+          <Chip
+            variant="ghost"
+            className="justify-self-start"
+            disabled={addAllMutation.isPending}
+            onClick={() => {
+              if (
+                !globalThis.confirm(
+                  "Add every server member with a linked account to this competition?",
+                )
+              ) {
+                return;
+              }
+              addAllMutation.mutate({ guildId, competitionId });
+            }}
+          >
+            {addAllMutation.isPending ? "Adding…" : "Add all members"}
+          </Chip>
+        </div>
+      )}
 
-        {error !== null && <p className="text-sm text-scout-danger">{error}</p>}
+      {error !== null && (
+        <p role="alert" className="m-0 text-scout-danger">
+          {error}
+        </p>
+      )}
 
-        {participants.length === 0 ? (
-          <p className="text-sm text-scout-subtle">No participants yet.</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Player</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Joined</TableHead>
-                <TableHead className="w-1">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {participants.map((participant) => (
-                <TableRow key={participant.id}>
-                  <TableCell className="font-medium">
-                    {participant.alias}
-                    {participant.discordId !== null && (
-                      <span className="ml-2 font-normal">
-                        <DiscordUser
-                          id={participant.discordId}
-                          name={names.resolve(participant.discordId)}
-                          className="text-xs text-scout-subtle"
-                        />
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell>{statusLabel(participant.status)}</TableCell>
-                  <TableCell className="text-scout-subtle">
-                    {formatDate(participant.joinedAt)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end">
-                      {perms.can("competitions", "invite") && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={locked || removeMutation.isPending}
-                          onClick={() => {
-                            if (
-                              !globalThis.confirm(
-                                `Remove ${participant.alias} from this competition?`,
-                              )
-                            ) {
-                              return;
-                            }
-                            removeMutation.mutate({
-                              guildId,
-                              competitionId,
-                              playerId: PlayerIdSchema.parse(
-                                participant.playerId,
-                              ),
-                            });
-                          }}
-                        >
-                          Remove
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
-    </Section>
+      {participants.length === 0 ? (
+        <p className="m-0 text-scout-subtle">Nobody has joined yet.</p>
+      ) : (
+        <RowList aria-label="Players">
+          {participants.map((participant) => (
+            <SentenceRow
+              key={participant.id}
+              size="s"
+              leading={<PersonInitial name={participant.alias} size="s" />}
+              sentence={
+                <b className="[overflow-wrap:anywhere]">{participant.alias}</b>
+              }
+              detail={
+                <>
+                  {statusLabel(participant.status)}
+                  {participant.joinedAt === null
+                    ? null
+                    : ` ${formatDate(participant.joinedAt)}`}
+                  {participant.discordId === null ? null : (
+                    <>
+                      {" · "}
+                      <DiscordUser
+                        id={participant.discordId}
+                        name={names.resolve(participant.discordId)}
+                        className="text-xs text-scout-subtle"
+                      />
+                    </>
+                  )}
+                </>
+              }
+              trailing={
+                !locked && perms.can("competitions", "invite") ? (
+                  <Chip
+                    variant="ghost"
+                    aria-label={`Remove ${participant.alias}`}
+                    disabled={removeMutation.isPending}
+                    onClick={() => {
+                      if (
+                        !globalThis.confirm(
+                          `Remove ${participant.alias} from this competition?`,
+                        )
+                      ) {
+                        return;
+                      }
+                      removeMutation.mutate({
+                        guildId,
+                        competitionId,
+                        playerId: PlayerIdSchema.parse(participant.playerId),
+                      });
+                    }}
+                  >
+                    Remove
+                  </Chip>
+                ) : undefined
+              }
+            />
+          ))}
+        </RowList>
+      )}
+    </div>
   );
 }

@@ -1826,7 +1826,6 @@
     "packages/scout-for-lol/packages/app/src/components/challenge/challenge-account-editor.tsx": 1,
     "packages/scout-for-lol/packages/app/src/components/chrome/route-error-panel.tsx": 1,
     "packages/scout-for-lol/packages/app/src/components/competition/competition-builder.tsx": 2,
-    "packages/scout-for-lol/packages/app/src/components/competition/competition-leaderboard-panel.tsx": 1,
     "packages/scout-for-lol/packages/app/src/components/dares/dares-notification-preferences-form.tsx": 1,
     "packages/scout-for-lol/packages/app/src/components/dialogs/add-account-dialog.tsx": 1,
     "packages/scout-for-lol/packages/app/src/components/dialogs/edit-account-dialog.tsx": 1,

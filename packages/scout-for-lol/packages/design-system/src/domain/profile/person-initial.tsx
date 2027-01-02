@@ -1,7 +1,7 @@
 import { ChampionPortrait } from "#src/assets/index.tsx";
 import { cn } from "#src/lib/cn.ts";
 
-export type PersonInitialSize = "s" | "m" | "l";
+export type PersonInitialSize = "s" | "m" | "l" | "xl" | "2xl";
 
 const FIRST_LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 

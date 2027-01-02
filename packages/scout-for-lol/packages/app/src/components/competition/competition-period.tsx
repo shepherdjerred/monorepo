@@ -1,30 +1,20 @@
 import type {
-  DiscordGuildId,
-  CompetitionId,
-  CompetitionStatus,
   CompetitionAnalysisPreset,
-  CompetitionCriteria,
+  CompetitionId,
+  DiscordGuildId,
   VisualizationSnapshot,
 } from "@scout-for-lol/data";
-import {
-  type StandingsEntry,
-  StandingsTable,
-} from "#src/components/competition/standings-table.tsx";
-import { OfficialStandings } from "#src/components/competition/official-standings.tsx";
-import { useEffect, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useTRPC } from "#src/lib/query/trpc.ts";
-import { analyticsMeta } from "#src/lib/analytics.ts";
-import { competitionAnalysisDateInput } from "#src/lib/competitions/competition-analysis-date.ts";
-import { usePermissions } from "#src/hooks/use-permissions.ts";
-import { Button } from "@scout-for-lol/design-system/components/button";
-import { Section } from "#src/components/chrome/section.tsx";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import {
   Field,
   FormActions,
   Input,
   Label,
 } from "@scout-for-lol/design-system/components/forms/field";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { StandingsTable } from "#src/components/competition/standings-table.tsx";
+import { ChartImage } from "#src/components/scoutql/chart-image.tsx";
 import { InteractiveVisualization } from "#src/components/scoutql/interactive-visualization.tsx";
 import {
   focusFirstInvalid,
@@ -34,22 +24,27 @@ import {
   submitThenChangeValidation,
   useScoutForm,
 } from "#src/components/semantic-form.tsx";
+import { competitionAnalysisDateInput } from "#src/lib/competitions/competition-analysis-date.ts";
+import type { Standing } from "#src/lib/competitions/standings.ts";
 import { CompetitionAnalysisTimezoneFormSchema } from "#src/lib/form-schemas.ts";
+import { useTRPC } from "#src/lib/query/trpc.ts";
 
-export function CompetitionLeaderboardPanel(props: {
+/**
+ * The standings over other dates or by another measure, and the official
+ * chart. Official standings are on the page itself.
+ */
+export function CompetitionPeriod(props: {
   guildId: DiscordGuildId;
   competitionId: CompetitionId;
-  status: CompetitionStatus;
   startDate: Date | string | null;
   endDate: Date | string | null;
   analysisTimezone: string;
-  criteria: CompetitionCriteria;
+  canSaveTimezone: boolean;
+  /** When the official standings were last worked out; renews the chart. */
+  chartVersion: string | undefined;
 }) {
-  const { guildId, competitionId, status } = props;
+  const { guildId, competitionId } = props;
   const trpc = useTRPC();
-  const { perms } = usePermissions(guildId);
-  const queryClient = useQueryClient();
-  const [chartBust, setChartBust] = useState(0);
   const [mode, setMode] = useState<"official" | "selected_period">("official");
   const [preset, setPreset] =
     useState<CompetitionAnalysisPreset>("criterion_score");
@@ -59,29 +54,15 @@ export function CompetitionLeaderboardPanel(props: {
   const [endDate, setEndDate] = useState(
     competitionAnalysisDateInput(props.endDate, props.analysisTimezone),
   );
-
-  const leaderboardKey = trpc.competition.leaderboard.queryKey({
-    guildId,
-    competitionId,
-  });
-  const leaderboardQuery = useQuery(
-    trpc.competition.leaderboard.queryOptions(
-      { guildId, competitionId },
-      { enabled: status !== "DRAFT" },
-    ),
-  );
   const analysisQuery = useQuery(
-    trpc.competition.analysis.queryOptions(
-      {
-        guildId,
-        competitionId,
-        mode,
-        preset,
-        ...(startDate === "" ? {} : { startDate }),
-        ...(endDate === "" ? {} : { endDate }),
-      },
-      { enabled: status !== "DRAFT" },
-    ),
+    trpc.competition.analysis.queryOptions({
+      guildId,
+      competitionId,
+      mode,
+      preset,
+      ...(startDate === "" ? {} : { startDate }),
+      ...(endDate === "" ? {} : { endDate }),
+    }),
   );
   const timezoneMutation = useMutation(
     trpc.competition.setAnalysisTimezone.mutationOptions({
@@ -90,75 +71,44 @@ export function CompetitionLeaderboardPanel(props: {
       },
     }),
   );
-  const refreshMutation = useMutation(
-    trpc.competition.refreshLeaderboard.mutationOptions({
-      meta: analyticsMeta("competition_leaderboard_refreshed"),
-      onSuccess: () => {
-        void queryClient.invalidateQueries({ queryKey: leaderboardKey });
-        void analysisQuery.refetch();
-        setChartBust((prev) => prev + 1);
-      },
-    }),
-  );
-
-  const refreshButton =
-    status === "ACTIVE" && perms.can("competitions", "refresh") ? (
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={refreshMutation.isPending}
-        onClick={() => {
-          refreshMutation.mutate({ guildId, competitionId });
-        }}
-      >
-        {refreshMutation.isPending ? "Refreshing…" : "Refresh standings"}
-      </Button>
-    ) : undefined;
-
-  const leaderboard = leaderboardQuery.data;
-  const chartSrc = `/api/competition/${competitionId.toString()}/leaderboard.png?t=${chartBust.toString()}`;
+  const official = mode === "official" && preset === "criterion_score";
 
   return (
-    <Section title="Standings" action={refreshButton}>
-      <div className="space-y-3 p-3">
-        <AnalysisControls
-          mode={mode}
-          preset={preset}
-          startDate={startDate}
-          endDate={endDate}
-          timezone={props.analysisTimezone}
-          canSaveTimezone={perms.can("competitions", "update")}
-          isSavingTimezone={timezoneMutation.isPending}
-          timezoneError={timezoneMutation.error?.message ?? null}
-          onModeChange={setMode}
-          onPresetChange={setPreset}
-          onStartDateChange={setStartDate}
-          onEndDateChange={setEndDate}
-          onSaveTimezone={(timezone) => {
-            timezoneMutation.mutate({ guildId, competitionId, timezone });
-          }}
-        />
-        <StandingsStatus
-          status={status}
-          isLoading={leaderboardQuery.isLoading}
-          isEmpty={leaderboardQuery.data === null}
-          analysisError={analysisQuery.error?.message}
-          refreshError={refreshMutation.error?.message}
-        />
-        <OfficialStandings
-          visible={mode === "official" && preset === "criterion_score"}
-          status={status}
-          leaderboard={leaderboard}
-          chartSrc={chartSrc}
-          criteria={props.criteria}
-        />
-        <PeriodAnalysis
-          visible={mode === "selected_period" || preset !== "criterion_score"}
-          analysis={analysisQuery.data}
-        />
-      </div>
-    </Section>
+    <div className="scout-friendly grid min-w-0 gap-4">
+      <AnalysisControls
+        key={props.analysisTimezone}
+        mode={mode}
+        preset={preset}
+        startDate={startDate}
+        endDate={endDate}
+        timezone={props.analysisTimezone}
+        canSaveTimezone={props.canSaveTimezone}
+        isSavingTimezone={timezoneMutation.isPending}
+        timezoneError={timezoneMutation.error?.message ?? null}
+        onModeChange={setMode}
+        onPresetChange={setPreset}
+        onStartDateChange={setStartDate}
+        onEndDateChange={setEndDate}
+        onSaveTimezone={(timezone) => {
+          timezoneMutation.mutate({ guildId, competitionId, timezone });
+        }}
+      />
+      {analysisQuery.error === null ? null : (
+        <p role="alert" className="m-0 text-scout-danger">
+          {analysisQuery.error.message}
+        </p>
+      )}
+      {official ? (
+        props.chartVersion === undefined ? null : (
+          <ChartImage
+            src={`/api/competition/${competitionId.toString()}/leaderboard.png?t=${encodeURIComponent(props.chartVersion)}`}
+            alt="Leaderboard chart"
+          />
+        )
+      ) : (
+        <PeriodAnalysis analysis={analysisQuery.data} />
+      )}
+    </div>
   );
 }
 
@@ -192,24 +142,18 @@ function AnalysisControls(props: {
     },
   });
 
-  useEffect(() => {
-    form.reset({ timezone: props.timezone });
-  }, [form, props.timezone]);
-
   return (
     <form.AppForm>
       <form
         ref={formElement}
-        className="space-y-3"
+        className="grid gap-3"
         aria-busy={props.isSavingTimezone}
         onSubmit={(event) => {
           handleFormSubmit(event, () => form.handleSubmit());
         }}
       >
         <fieldset className="flex flex-wrap gap-3 border-0 p-0">
-          <legend className="mb-2 w-full text-sm font-medium">
-            Analysis period
-          </legend>
+          <legend className="scout-sr-only">Period</legend>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="radio"
@@ -221,7 +165,7 @@ function AnalysisControls(props: {
                 props.onModeChange("official");
               }}
             />
-            Official
+            Official dates
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -234,11 +178,11 @@ function AnalysisControls(props: {
                 props.onModeChange("selected_period");
               }}
             />
-            Selected period
+            Other dates
           </label>
         </fieldset>
         <Field>
-          <Label htmlFor="competition-analysis-preset">Visualization</Label>
+          <Label htmlFor="competition-analysis-preset">Show</Label>
           <select
             id="competition-analysis-preset"
             name="analysis-preset"
@@ -248,13 +192,11 @@ function AnalysisControls(props: {
               props.onPresetChange(parsePreset(event.target.value));
             }}
           >
-            <option value="criterion_score">Criterion score</option>
+            <option value="criterion_score">Score</option>
             <option value="rank_position">Rank position</option>
             <option value="games_wins">Games and wins</option>
             <option value="performance">Win rate and KDA</option>
-            <option value="champion_queue_composition">
-              Queue composition
-            </option>
+            <option value="champion_queue_composition">Queues played</option>
           </select>
         </Field>
         {props.mode === "selected_period" && (
@@ -290,7 +232,7 @@ function AnalysisControls(props: {
             {(field) => (
               <field.TextField
                 id="competition-analysis-timezone"
-                label="Analysis timezone"
+                label="Timezone"
                 autoComplete="off"
                 readOnly={!props.canSaveTimezone}
                 required
@@ -298,14 +240,13 @@ function AnalysisControls(props: {
             )}
           </form.AppField>
           {props.canSaveTimezone && (
-            <Button
+            <Chip
               type="submit"
-              size="sm"
-              variant="outline"
+              variant="ghost"
               disabled={props.isSavingTimezone}
             >
               {props.isSavingTimezone ? "Saving…" : "Save timezone"}
-            </Button>
+            </Chip>
           )}
         </FormActions>
         <FormPendingStatus pending={props.isSavingTimezone}>
@@ -317,63 +258,26 @@ function AnalysisControls(props: {
   );
 }
 
-function StandingsStatus(props: {
-  status: CompetitionStatus;
-  isLoading: boolean;
-  isEmpty: boolean;
-  analysisError: string | undefined;
-  refreshError: string | undefined;
-}) {
-  return (
-    <>
-      {props.analysisError !== undefined && (
-        <p className="text-sm text-scout-danger">{props.analysisError}</p>
-      )}
-      {props.refreshError !== undefined && (
-        <p className="text-sm text-scout-danger">{props.refreshError}</p>
-      )}
-      {props.status === "DRAFT" && (
-        <p className="text-sm text-scout-subtle">
-          Standings appear once the competition starts.
-        </p>
-      )}
-      {props.status !== "DRAFT" && props.isLoading && (
-        <p className="text-sm text-scout-subtle">Loading standings…</p>
-      )}
-      {props.status !== "DRAFT" && props.isEmpty && (
-        <p className="text-sm text-scout-subtle">
-          No standings computed yet.
-          {props.status === "ACTIVE"
-            ? " Click “Refresh standings” to generate them."
-            : ""}
-        </p>
-      )}
-    </>
-  );
-}
-
 function PeriodAnalysis(props: {
-  visible: boolean;
   analysis:
     | {
-        standings: StandingsEntry[];
+        standings: Standing[];
         visualization: VisualizationSnapshot | null;
-        rowsScanned: number;
       }
     | undefined;
 }) {
-  if (!props.visible || props.analysis === undefined) return null;
+  if (props.analysis === undefined) return null;
   return (
     <>
       {props.analysis.standings.length > 0 && (
-        <StandingsTable entries={props.analysis.standings} />
+        <StandingsTable
+          label="Standings for these dates"
+          entries={props.analysis.standings}
+        />
       )}
       {props.analysis.visualization !== null && (
         <InteractiveVisualization snapshot={props.analysis.visualization} />
       )}
-      <p className="text-xs text-scout-subtle">
-        {props.analysis.rowsScanned.toLocaleString()} analysis rows scanned
-      </p>
     </>
   );
 }

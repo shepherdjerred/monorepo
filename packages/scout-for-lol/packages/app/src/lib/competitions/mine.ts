@@ -140,17 +140,32 @@ export function scoreLabel(
   return `${sign}${amount.toString()}${unit(criteria, amount)}`;
 }
 
+/** First and second place, and how a sentence names whoever is first. */
+export function leaderWords(
+  entries: readonly Standing[],
+  myPlayerId: number | undefined,
+) {
+  const [first, second] = entries;
+  const you = first?.playerId === myPlayerId;
+  return first === undefined
+    ? undefined
+    : {
+        first,
+        second,
+        who: you ? "You" : first.playerName,
+        leads: you ? "lead" : "leads",
+      };
+}
+
 /** "RiverQuartz leads by 41 LP." */
 export function leaderLine(
   entries: readonly Standing[],
   criteria: CompetitionCriteria,
   myPlayerId: number | undefined,
 ): string | undefined {
-  const [first, second] = entries;
-  if (first === undefined) return undefined;
-  const you = first.playerId === myPlayerId;
-  const who = you ? "You" : first.playerName;
-  const leads = you ? "lead" : "leads";
+  const lead = leaderWords(entries, myPlayerId);
+  if (lead === undefined) return undefined;
+  const { first, second, who, leads } = lead;
   const rank = rankOf(first.score);
   if (rank !== undefined) return `${who} ${leads} at ${rankLabel(rank)}.`;
   if (second === undefined) return `${who} ${leads}.`;
