@@ -63,9 +63,6 @@ public final class Pilots implements Wayfinder {
   private final LongAdder led = new LongAdder();
   private final LongAdder kept = new LongAdder();
 
-  /** A bot whose player is further off than this goes to them, whoever else there is to fight. */
-  private static final double LEFT_BEHIND = 15;
-
   /** Where a bot is being sent, and whether that is its post. */
   private record Sent(Errand errand, boolean home) {}
 
@@ -240,12 +237,6 @@ public final class Pilots implements Wayfinder {
         .filter(CombatantView::alive);
   }
 
-  private static boolean leftBehind(Situation situation) {
-    return leader(situation)
-        .filter(player -> player.pos().distance(situation.self().pos()) > LEFT_BEHIND)
-        .isPresent();
-  }
-
   /** Where a bot belongs: by the player it goes along with, or where its slot is. */
   private static Optional<Vec3> post(Situation situation) {
     return leader(situation).map(CombatantView::pos).or(() -> situation.slot().map(Slot::pos));
@@ -265,11 +256,11 @@ public final class Pilots implements Wayfinder {
             || decision.routeFailure().isPresent()
             || thought.trace().movement().recovery() != DecisionTrace.Recovery.NONE;
     var post = post(situation);
-    var near = leader(situation).isPresent() ? BY_THEM : THERE;
+    var player = leader(situation).map(CombatantView::pos);
+    var near = player.isPresent() ? BY_THEM : THERE;
     if (lost)
       return chase
-          .on(situation)
-          .filter(enemy -> !leftBehind(situation))
+          .on(situation, player)
           .map(enemy -> new Sent(new Errand(enemy), false))
           .or(() -> post.map(Errand::new).map(errand -> new Sent(errand, true)));
     var goal =
