@@ -427,7 +427,6 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-emergency-simulation-distance-enabled",
   "the-storm-emergency-monster-cap-enabled",
   "the-storm-shop-rentals-enabled",
-  "the-storm-skylands-launch-enabled",
   "the-storm-snd-enabled",
   "the-storm-snd-kits-enabled",
   "the-storm-snd-killstreaks-enabled",
