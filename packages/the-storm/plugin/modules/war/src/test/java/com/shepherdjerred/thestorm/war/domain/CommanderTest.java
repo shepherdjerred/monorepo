@@ -9,9 +9,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** What squads are told to do. */
 final class CommanderTest extends Maneuvers {
+
+  private static final Tile CLIFF = new Tile(-2, 1);
 
   @Test
   void aSquadGathersBesideItsTargetAndGoesInOnceFourOfFiveAreThere() {
@@ -154,6 +158,39 @@ final class CommanderTest extends Maneuvers {
     plan();
     bots.replaceAll((bot, at) -> new Tile(-3, 0));
     assertThat(goesIn(60, bots.keySet())).isTrue();
+  }
+
+  /** Flat ground with one chunk, such as a cliff, that nobody can stand in. */
+  private static double cliff(Tile from, Tile to) {
+    return from.equals(CLIFF) || to.equals(CLIFF)
+        ? Double.POSITIVE_INFINITY
+        : Plain.FLAT.walk(from, to);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {5, 10})
+  void nobodyIsToldToGatherWhereNobodyCanStand(int count) {
+    raise(count, CommanderTest::cliff);
+    bots.replaceAll((bot, at) -> CLIFF);
+    for (var n = 0; n < 400; n++) {
+      assertThat(plan()).isNotEmpty().extracting(Task::tile).doesNotContain(CLIFF);
+    }
+  }
+
+  @Test
+  void aPushHaltedWhereNobodyCanStandFallsBackToWhereItGathered() {
+    raise(5, CommanderTest::cliff);
+    var tasks = plan();
+    while (doing(tasks, Job.TAKE).isEmpty()) {
+      march(tasks);
+      tasks = plan();
+    }
+    var rally = commander.rally(bot(0)).orElseThrow();
+    bots.replaceAll((bot, at) -> CLIFF);
+    bots.remove(bot(0));
+    plan();
+    bots.remove(bot(1));
+    assertThat(doing(plan(), Job.HOLD)).extracting(Task::tile).containsExactly(rally);
   }
 
   @Test

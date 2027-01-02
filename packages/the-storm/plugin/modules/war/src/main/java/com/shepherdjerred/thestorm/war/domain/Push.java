@@ -87,13 +87,21 @@ final class Push {
     return party.size() < Math.max(strength, sent) * rules.retreatBelow();
   }
 
-  /** What those who went do now. */
-  List<Task> tasks(Scene scene) {
+  List<UUID> bots() {
+    return List.copyOf(party);
+  }
+
+  /**
+   * What those who went do now.
+   *
+   * @param halt where they stand when they are halted before any of them is in the chunk
+   */
+  List<Task> tasks(Scene scene, Tile halt) {
     var tasks = new ArrayList<Task>();
-    var going = List.copyOf(party);
+    var going = bots();
     if (going.isEmpty()) return tasks;
     if (halted) {
-      tasks.add(new Task(order, Job.HOLD, stand(scene), going));
+      tasks.add(new Task(order, Job.HOLD, stand(scene, halt), going));
       return tasks;
     }
     var first = aside.isPresent() ? Math.ceilDiv(going.size(), 2) : going.size();
@@ -105,8 +113,8 @@ final class Push {
   }
 
   /** Where it stands when halted: in the chunk it is after, if any of it got there. */
-  private Tile stand(Scene scene) {
+  private Tile stand(Scene scene, Tile halt) {
     var inside = party.stream().anyMatch(bot -> order.tile().equals(scene.bots().get(bot)));
-    return inside ? order.tile() : scene.most(party).orElseGet(order::tile);
+    return inside ? order.tile() : halt;
   }
 }
