@@ -17,6 +17,8 @@ final class AccountSignIn
     private const SHORTEST_KEY = 32;
     public const STAFF_REFUSAL = 'Staff must sign in with their forum password.';
 
+    public const NOT_CONFIGURED = 'Storm account sign-in is not configured, so it cannot be switched on. The forum needs the account site\'s address and both keys, each at least 32 characters long.';
+
     /** Set at the first Storm sign-in and never cleared, in XenForo's registry. */
     private const USED = 'stormAccountUsed';
 
@@ -68,7 +70,13 @@ final class AccountSignIn
             return false;
         }
         $provider = \XF::app()->find('XF:ConnectedAccountProvider', self::PROVIDER_ID);
-        return $provider !== null && ($provider->options['enabled'] ?? '') === '1';
+        return $provider !== null && self::isSwitchedOn($provider);
+    }
+
+    /** What an administrator chose, whether or not the forum has its settings. */
+    public static function isSwitchedOn(\XF\Entity\ConnectedAccountProvider $provider): bool
+    {
+        return ($provider->options['enabled'] ?? '') === '1';
     }
 
     public static function requireOrigin(): string

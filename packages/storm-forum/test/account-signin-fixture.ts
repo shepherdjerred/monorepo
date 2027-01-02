@@ -222,18 +222,18 @@ export const answerTwoStep = async (
     code,
   });
 
-const admin = `${forum}/admin.php`;
+export const admin = `${forum}/admin.php`;
 let panel: Promise<Browser> | undefined;
-async function openPanel() {
-  const name = "StormLocalAdmin";
-  const { secret } = await enrolTwoStep(name, adminPassword);
-  const browser = new Browser(adminPassword);
+/** Logs an administrator in to the admin panel. Works once for each of them. */
+export async function openPanel(name: string, secretWord = password) {
+  const { secret } = await enrolTwoStep(name, secretWord);
+  const browser = new Browser(secretWord);
   let html = await browser.open(`${admin}?login/`);
   html = await browser.open(`${admin}?login/login`, {
     _xfToken: field(html, "_xfToken"),
     _xfRedirect: admin,
     login: name,
-    password: adminPassword,
+    password: secretWord,
   });
   html = await browser.open(`${admin}?login/two-step`, {
     _xfToken: field(html, "_xfToken"),
@@ -246,14 +246,24 @@ async function openPanel() {
   return browser;
 }
 
+export const mainPanel = async () =>
+  (panel ??= openPanel("StormLocalAdmin", adminPassword));
+/** Lets a member in to the admin panel, with one permission there. */
+export const makeAdmin = async (username: string, permission: string) =>
+  inAdminPanel("admins/add", "admins/0/save", {
+    visitor_password: adminPassword,
+    username,
+    is_super_admin: "0",
+    "permission_cache[]": permission,
+  });
+
 /** Sends one form in the forum's admin panel, as an administrator would. */
 export async function inAdminPanel(
   form: string,
   action: string,
   values: Record<string, string>,
 ) {
-  panel ??= openPanel();
-  const browser = await panel;
+  const browser = await mainPanel();
   const html = await browser.open(`${admin}?${form}`);
   const done = await browser.step(`${admin}?${action}`, {
     _xfToken: field(html, "_xfToken"),
@@ -261,7 +271,7 @@ export async function inAdminPanel(
   });
   if (done.status !== 303) {
     throw new Error(
-      `${action} answered ${String(done.status)}: ${words(await done.text()).slice(0, 400)}`,
+      `${action} answered ${String(done.status)}: ${words(await done.text()).slice(-600)}`,
     );
   }
 }

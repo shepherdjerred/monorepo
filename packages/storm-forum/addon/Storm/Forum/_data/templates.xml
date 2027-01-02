@@ -250,4 +250,7 @@
   </xf:form>
 </xf:if>
   ]]></template>
+  <template type="admin" title="connected_account_provider_storm_account" version_id="4012170" version_string="4.1.21"><![CDATA[
+<xf:checkboxrow label="Sign-in"><xf:option name="options[enabled]" value="1" selected="{$options.enabled}">Let members sign in with a Storm account</xf:option></xf:checkboxrow>
+  ]]></template>
 </templates>

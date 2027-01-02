@@ -49,6 +49,9 @@ namespace XF\AddOn {
     {
         /** @return \XF\Db\SchemaManager */
         protected function schemaManager() {}
+
+        /** @return \XF\Db\AbstractAdapter */
+        protected function db() {}
     }
 
     trait StepRunnerInstallTrait {}

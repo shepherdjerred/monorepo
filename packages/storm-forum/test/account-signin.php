@@ -40,18 +40,10 @@ $grant = static function () use ($db, $find, $argument): bool {
 };
 /** @var array<string, callable(): mixed> $commands */
 $commands = [
-    'setup' => static function () use ($app, $provider, $link, $arguments): array {
+    'setup' => static function () use ($app, $link, $arguments): array {
         $app->repository('XF:Option')->updateOption('boardUrl', 'http://127.0.0.1:18796');
         $app->repository('XF:Option')->updateOption('captcha', '');
         $app->repository('XF:Option')->updateOption('registrationTimer', 0);
-        $row = $app->em()->create('XF:ConnectedAccountProvider');
-        $row->bulkSet([
-            'provider_id' => $provider,
-            'provider_class' => 'Storm\Forum:Provider\StormAccount',
-            'display_order' => 1,
-            'options' => ['enabled' => '1'],
-        ]);
-        $row->save();
         $ids = [];
         foreach (array_slice($arguments, 1) as $name) {
             $user = $app->repository('XF:User')->setupBaseUser();
@@ -63,6 +55,18 @@ $commands = [
             $ids[$name] = (int) $user->user_id;
         }
         return $ids;
+    },
+    'provider' => static fn(): array => [
+        'rows' => $db->fetchAll("SELECT provider_id, provider_class, options FROM xf_connected_account_provider WHERE provider_class LIKE 'Storm%'"),
+        'version' => $db->fetchOne('SELECT version_id FROM xf_addon WHERE addon_id = ?', 'Storm/Forum'),
+    ],
+    // As the last version before the add-on brought its own provider left the forum.
+    // XenForo offers an upgrade only if the recorded file hash differs too.
+    'before-upgrade' => static function () use ($db, $provider, $argument): bool {
+        if ($argument(1) === 'without') {
+            $db->delete('xf_connected_account_provider', 'provider_id = ?', $provider);
+        }
+        return $db->update('xf_addon', ['version_id' => 4012070, 'json_hash' => ''], 'addon_id = ?', 'Storm/Forum') === 1;
     },
     'flag' => static function () use ($find, $argument, $arguments): bool {
         $user = $find($argument(1));

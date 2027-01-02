@@ -17,6 +17,7 @@ import {
   takeErrors,
   takeMail,
 } from "./account-signin-fixture.ts";
+import { hasSignInButton, switchSignIn } from "./account-signin-switch.ts";
 
 const changed = `${password}-again`;
 const EndedSchema = z.object({
@@ -220,18 +221,14 @@ export const endedCases: Cases = {
   },
 
   "40. The removal link shows only while the sign-in is offered": async () => {
-    const provider = "connected-accounts/storm_account";
     const removal = `href="${account}/accounts/forum/remove"`;
     for (const [name, offered] of [
       ["OfferOff", false],
       ["OfferOn", true],
       ["OfferAgain", false],
     ] as const) {
-      await (offered
-        ? inAdminPanel(`${provider}/edit`, `${provider}/save`, {
-            "options[enabled]": "1",
-          })
-        : inAdminPanel(`${provider}/deactivate`, `${provider}/deactivate`, {}));
+      await switchSignIn(offered);
+      assert.equal(await hasSignInButton(), offered, name);
       await told();
       const id = await memberId(name);
       const browser = new Browser(password);
@@ -250,9 +247,7 @@ export const endedCases: Cases = {
       ]);
       assert.deepEqual(await linksOf(name), [`sub-${name}`]);
     }
-    await inAdminPanel(`${provider}/edit`, `${provider}/save`, {
-      "options[enabled]": "1",
-    });
+    await switchSignIn(true);
   },
 
   "39. Removing a link tells nothing, nor does anything while off":
