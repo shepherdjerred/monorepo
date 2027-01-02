@@ -1212,7 +1212,7 @@ limits on a disposable Paper server; build `TheStorm.jar` first.
 ### Skylands landmark events and loot
 
 The `landmarks` module plays an event in each Storm Spire, Root Hollow, Sunken
-Library, Inverted Keep, Frozen Titan and Clockwork Observatory, and owns everything found in Skylands.
+Library, Inverted Keep, Frozen Titan, Clockwork Observatory and Sky Leviathan, and owns everything found in Skylands.
 `landmarks.json` has the difficulty and the timing,
 `landmarks/<kind>.json` the steps of each event, and `landmarks/loot.json` the tables.
 Text is in the module's `copy/landmarks.yml`.
@@ -1221,7 +1221,7 @@ Text is in the module's `copy/landmarks.yml`.
   boss appears, and starts over when its players have been gone for a minute. After a
   win the site rests for half an hour. A restart drops a run but keeps the rests and
   every reward that nobody has taken yet.
-- **Steps** are `boss`, `climb`, `dials`, `halls`, `rooms`, `waves` and `storm`. To add a kind, add a record under
+- **Steps** are `boss`, `climb`, `crossing`, `dials`, `halls`, `rooms`, `waves` and `storm`. To add a kind, add a record under
   `domain.step`, a stage under `adapter.paper`, and its name in `LandmarkFiles` and
   `Stages`. Mobs of a stage come from `scene.Troop` or `Scene.spawn`.
 - **Mobs stay in their building.** One that gets out is back where it came from
@@ -1234,6 +1234,9 @@ Text is in the module's `copy/landmarks.yml`.
   they fall. Only players see its bars, so no block changes and a crash leaves nothing shut.
 - **A climb** ends at a spot near the top. Until then something strikes ringed spots on
   every floor with people: lightning in a Storm Spire, ice in a Frozen Titan.
+- **A crossing** has no fight. Gusts blow across the spine of a Sky Leviathan from a side that
+  changes, and sneaking holds on. `domain.step.Way` notes which stretches each player has
+  walked, so flying to the skull does not count.
 - **Dials** each turn a ring, and the next ring with it, when somebody sneaks on them.
   `domain.puzzle.Rings` turns the rings back from the solution, so every puzzle can be
   solved. When the turns run out, the rings slip and guards come. The vault of an

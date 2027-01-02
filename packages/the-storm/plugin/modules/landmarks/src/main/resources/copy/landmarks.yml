@@ -11,6 +11,7 @@ step:
     - "marrow = Climb inside the Titan"
     - "heartkeeper = The Heartkeeper"
     - "rings = The Clockwork Observatory"
+    - "ribs = The Sky Leviathan"
   hints:
     - "climb = Lightning strikes the glowing rings. Stand under a lightning rod to be safe."
     - "waves = Something is coming out of the burrows."
@@ -22,6 +23,7 @@ step:
     - "marrow = Ice falls on the ringed spots. The copper lamps in the floor are safe."
     - "heartkeeper = When the cold comes, run to a soul lantern."
     - "rings = Climb to the platform at the top. Turn the three rings until they match the sky."
+    - "ribs = Walk along its spine to the skull. Sneak when the wind blows."
 
 event:
   too_late: "This fight has already started. You can take part in the next one."
@@ -108,6 +110,12 @@ rooms:
     - "What does a Root Claw improve? = A Grappling Hook | A glider | A shield | A boat"
     - "Where do the Rootlings live? = In the Root Hollow | In the Storm Spire | In the Sunken Library | In the villages"
     - "How do you let go of a Grappling Hook? = Sneak | Jump twice | Drop it | Close your eyes"
+
+crossing:
+  gust: "A gust is coming. Sneak to hold on!"
+  held: "You hold on"
+  bar: "Stretches crossed: {walked} of {stretches}"
+  missed: "The skull opens for those who walk the whole spine: {walked} of {stretches} stretches"
 
 dials:
   hint: "Sneak on a dial to turn its ring. It turns the next ring with it."
