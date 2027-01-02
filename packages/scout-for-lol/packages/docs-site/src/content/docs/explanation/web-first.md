@@ -74,7 +74,7 @@ exactly that case.
 
 **Configuration is less visible to the server.** A command run in chat is
 implicitly public — everyone saw it happen. Dashboard changes are not, which is
-part of why the [audit log](/docs/reference/dashboard/) exists.
+part of why [History](/docs/reference/dashboard/#history) exists.
 
 **Muscle memory was broken.** Servers that had used the old command tree for
 years had to relearn where things live. That is a genuine cost, paid once, and

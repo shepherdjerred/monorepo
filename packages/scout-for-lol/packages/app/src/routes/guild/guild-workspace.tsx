@@ -190,6 +190,8 @@ const OWN_HEADING: ReadonlySet<string | undefined> = new Set([
   "subscriptions",
   "channels",
   "add-player",
+  "access",
+  "audit",
 ]);
 
 function hasOwnHeading(section: string | undefined): boolean {

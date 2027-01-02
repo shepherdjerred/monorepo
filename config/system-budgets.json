@@ -774,16 +774,16 @@
     "packages/scout-for-lol/packages/app": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 84141,
-        "modules": 618,
-        "transitivePairs": 8619,
-        "edgesPerModule": 3.03,
-        "exports": 2098,
+        "sourceLines": 85074,
+        "modules": 630,
+        "transitivePairs": 8824,
+        "edgesPerModule": 3.04,
+        "exports": 2132,
         "entryPoints": 0,
         "versionedIds": 1,
         "workspaceDeps": 10
       },
-      "reason": "Someone running a server can now add a player and post them in several channels at once, and on one page change a player's accounts and channels, see what they compete in, and move, merge or remove them. The closest modules, the add-subscription dialog, which took one channel, and the player page's row of buttons over tables, could not do that; the subscription fields, the form schemas and the management dialogs are reused. Deleted in exchange: the add-subscription dialog, the player page's header buttons and the filter summary."
+      "reason": "Someone running a server can now see who has access and give or remove it by area, read History as sentences grouped by day with filters, and see the running competition and who played most on the server page. The closest modules, the permission forms and the audit log table, showed stored keys and records rather than people and sentences; the same roles, permissions and audit log reads are used, the server page keeps its ladder, awards and duos, and rows and panels come from the design system. Deleted in exchange: the access grant and role forms."
     },
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",

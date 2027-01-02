@@ -14,27 +14,31 @@ Discord Administrator.
 You need the **Roles & access** grant permission to do this — Discord admins
 have it inherently.
 
-## Grant access with a role preset
+## Grant access
 
-1. Open **Access**.
-2. Search for the member, or paste their user ID.
-3. Choose a role:
-   - **Dashboard viewer** — read-only across the management dashboard, adding
-     subscriptions and channels to what every Player sees.
-   - **Manager** — full day-to-day management, but cannot change who has access.
-   - **Admin** — everything, including granting and revoking access.
-4. Save.
+1. Open **Access** (**Give access** under **Who can change this** on the server's
+   management page).
+2. Under **Give access**, pick the person, or paste their user ID.
+3. Under **They can manage**, choose **Players**, **Reports**, **Competitions**,
+   **Access**, or **Everything**.
+4. Press **Give access**.
 
-![The Access page listing a member with a custom role and the individual permissions it grants.](../../../assets/dashboard-access.png)
+**More choices** also offers two role presets:
+
+- **Dashboard viewer** — read-only across the management dashboard, adding
+  subscriptions and channels to what every Player sees.
+- **Manager** — full day-to-day management, but cannot change who has access.
+
+![The Access page listing a Discord admin and a person who can manage players and reports, beside the Give access panel.](../../../assets/dashboard-access.png)
 
 **Manager** is the right default for someone helping you run the server. It
-covers players, subscriptions, competitions, reports, and the audit log, while
+covers players, subscriptions, competitions, reports, and History, while
 keeping the ability to hand out access with you.
 
 ## Grant individual permissions instead
 
 Roles are presets, not containers — a grant is stored as one row per permission.
-So you can pick scopes by hand when no preset fits.
+So you can pick scopes by hand, under **More choices**, when no preset fits.
 
 Grant exactly what the job needs:
 
@@ -43,8 +47,8 @@ Grant exactly what the job needs:
   `subscriptions: read`.
 - Someone auditing → `audit: read`.
 
-A hand-picked set shows as **Custom** rather than a role name, with the
-individual permissions listed beside it. Every resource
+A hand-picked set shows under the person's name as what it lets them do, rather
+than as a role name. Every resource
 and action is listed in the [permission
 reference](/docs/reference/permissions/).
 
@@ -59,7 +63,8 @@ delegate to.
 
 ## Check who currently has access
 
-**Access** lists everyone with a grant beyond Player and what they hold. Review it when
+**Access** lists everyone with a grant beyond Player, under **People**, and what
+they can do. Review it when
 someone changes role in the server, and when a project ends.
 
 :::caution
@@ -76,8 +81,9 @@ permissions, not their Scout grant.
 ## Revoke access
 
 1. Open **Access**.
-2. Find the person and choose **Reset to Player**, or change their role or
-   individual permissions.
+2. Press **Change** beside the person.
+3. Press **Remove access** and confirm, or change what they can manage and press
+   **Save**.
 
 They keep Player: every member of the server can still see its players,
 competitions, reports, and custom games.
@@ -87,10 +93,10 @@ reports, competitions — stays.
 
 ## See what someone did
 
-Open **Audit**. Grants themselves are recorded with the actor, as are the
+Open **History**. Grants themselves are recorded with the actor, as are the
 player, account, and subscription changes someone makes with them.
 
-Competition and report changes are not recorded yet, so the log does not show
+Competition and report changes are not recorded yet, so History does not show
 who created, edited, or cancelled those. Weigh that when handing out
 `competitions` and `reports` permissions.
 

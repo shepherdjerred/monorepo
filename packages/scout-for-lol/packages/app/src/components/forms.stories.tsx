@@ -1,12 +1,6 @@
 import { useRef, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { z } from "zod";
-import {
-  createPermissionSet,
-  permissionsForRole,
-  P,
-  type Permission,
-} from "@scout-for-lol/data";
 import { Dialog } from "@scout-for-lol/design-system/components/overlays/dialog";
 import { Input } from "@scout-for-lol/design-system/components/forms/field";
 import {
@@ -21,11 +15,6 @@ import {
   BuilderFieldError,
   builderErrorAttributes,
 } from "./builder-field-error.tsx";
-import {
-  CustomPermissionsForm,
-  MemberRoleForm,
-  type RoleSelection,
-} from "./guild-access-forms.tsx";
 import { FilterSelect } from "./filter-select.tsx";
 import { TimezoneSelect } from "./timezone-select.tsx";
 import { Button } from "@scout-for-lol/design-system/components/button";
@@ -45,14 +34,6 @@ const CHANNEL_OPTIONS = [
   { value: "1069813984308248657", label: "#match-reports" },
   { value: "1069814032311730227", label: "#ranked-only" },
   { value: "1069814077526343710", label: "#aram-night" },
-];
-
-const ADMIN_PERMISSIONS = createPermissionSet(permissionsForRole("admin"));
-const MANAGER_PERMISSIONS = createPermissionSet(permissionsForRole("manager"));
-const CUSTOM_PERMISSIONS: Permission[] = [
-  P("reports", "read"),
-  P("reports", "run"),
-  P("players", "read"),
 ];
 
 const QUEUE_FILTERS = ["ALL", "RANKED_SOLO", "RANKED_FLEX", "ARAM"] as const;
@@ -190,34 +171,6 @@ function BuilderErrorsExample() {
   );
 }
 
-function GuildAccessExample() {
-  const [role, setRole] = useState<RoleSelection>("manager");
-  const [permissions, setPermissions] =
-    useState<Permission[]>(CUSTOM_PERMISSIONS);
-  return (
-    <div className="max-w-3xl space-y-6">
-      <MemberRoleForm
-        id="193138290672074762"
-        role={role}
-        permissions={ADMIN_PERMISSIONS}
-        pending={false}
-        editingCustomPermissions={false}
-        onSubmit={setRole}
-      />
-      <CustomPermissionsForm
-        id="193138290672074762"
-        username="baldbard"
-        initial={permissions}
-        permissions={MANAGER_PERMISSIONS}
-        canRemoveSelected
-        pending={false}
-        onCancel={noop}
-        onSubmit={setPermissions}
-      />
-    </div>
-  );
-}
-
 function FilterSelectExample() {
   const [queue, setQueue] =
     useState<(typeof QUEUE_FILTERS)[number]>("RANKED_SOLO");
@@ -304,11 +257,6 @@ export const DialogFormFailed: Story = {
 export const BuilderErrors: Story = {
   args: { error: null },
   render: () => <BuilderErrorsExample />,
-};
-
-export const GuildAccess: Story = {
-  args: { error: null },
-  render: () => <GuildAccessExample />,
 };
 
 export const Selects: Story = {

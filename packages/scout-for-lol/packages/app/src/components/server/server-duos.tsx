@@ -1,6 +1,5 @@
 import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
-import { PersonInitial } from "@scout-for-lol/design-system/domain/profile/person-initial";
-import { Fragment } from "react";
+import { FaceStack } from "@scout-for-lol/design-system/domain/rows/face-stack";
 import { SECTION_HEADING } from "#src/components/server/server-classes.ts";
 import { useSpaLink } from "#src/hooks/use-spa-link.ts";
 import { tallyDots } from "#src/lib/format/tally-dots.ts";
@@ -45,16 +44,14 @@ function Duo(props: { duo: ServerDuo }) {
       onClick={link.onClick}
       className="group grid justify-items-start rounded-lg px-3 pt-3 pb-3.5 leading-snug text-scout-ink no-underline hover:bg-[var(--scout-surface-inset)] sm:px-[18px] sm:pt-4 sm:pb-[18px]"
     >
-      <span className="mb-3 flex">
-        {duo.players.map((player, index) => (
-          <Fragment key={player.playerId}>
-            <PersonInitial
-              name={player.alias}
-              you={player.isYou}
-              className={`rounded-full shadow-[0_0_0_3px_var(--scout-color-surface)] group-hover:shadow-[0_0_0_3px_var(--scout-surface-inset)] ${index === 0 ? "" : "-ml-3"}`}
-            />
-          </Fragment>
-        ))}
+      {/* The names are written below, so the faces stay silent. */}
+      <span aria-hidden="true" className="mb-3 flex">
+        <FaceStack
+          people={duo.players.map((player) => ({
+            name: player.alias,
+            you: player.isYou,
+          }))}
+        />
       </span>
       <b className="font-display text-xl group-hover:text-scout-brand">
         {duoName(duo)}

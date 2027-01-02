@@ -1,6 +1,7 @@
 import { Loaded } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { ServerCompetition } from "#src/components/server/server-competition.tsx";
 import { ServerDoor } from "#src/components/server/server-hero.tsx";
 import { ServerView } from "#src/components/server/server-view.tsx";
 import {
@@ -62,5 +63,11 @@ export function ConsumerServer() {
     }
     return myServers.loading ? <ServerLoading /> : <ServerGone />;
   }
-  return <ServerView page={loaded.data} links={links} />;
+  return (
+    <ServerView
+      page={loaded.data}
+      links={links}
+      competition={<ServerCompetition guildId={guildId} />}
+    />
+  );
 }

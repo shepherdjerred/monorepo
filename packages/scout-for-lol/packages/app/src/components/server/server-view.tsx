@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   ServerAwards,
   ServerPlays,
@@ -16,17 +17,21 @@ import {
 export function ServerView(props: {
   page: ServerPageData;
   links: readonly ServerLink[];
+  /** The server's running competition, when there is one. */
+  competition?: ReactNode;
 }) {
   const { page } = props;
   const awards = awardLines(page.awards);
   const plays = page.plays.champions;
-  const hasSide = awards.length > 0 || plays.length > 0;
+  const competition = props.competition ?? null;
+  const hasSide = competition !== null || awards.length > 0 || plays.length > 0;
   return (
     <ServerShell>
       <ServerHero
         name={page.guild.name}
         ladder={page.ladder}
         links={props.links}
+        mostGames={page.awards.mostGames}
       />
       {!hasSide && page.ladder.length === 0 ? null : (
         <div className="grid items-start gap-7 min-[1181px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
@@ -35,6 +40,7 @@ export function ServerView(props: {
           )}
           {hasSide ? (
             <div className="grid gap-5 sm:gap-7">
+              {competition}
               {awards.length === 0 ? null : <ServerAwards lines={awards} />}
               {plays.length === 0 ? null : <ServerPlays champions={plays} />}
             </div>

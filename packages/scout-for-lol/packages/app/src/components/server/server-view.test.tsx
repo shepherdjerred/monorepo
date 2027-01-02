@@ -32,8 +32,7 @@ describe("ServerView", () => {
   test("opens on the server, who leads it and where the viewer stands", () => {
     const words = text(view());
     expect(words).toContain("Rift Study Group");
-    expect(words).toContain("RiverQuartz leads the server at Emerald I.");
-    expect(words).toContain("9 players. You're 2nd, one division behind.");
+    expect(words).toContain("TidalWren played the most this week, 23 games.");
   });
 
   test("links to what this person can open for the server, and nothing else", () => {
@@ -47,10 +46,11 @@ describe("ServerView", () => {
     expect(view()).not.toContain("Manage server");
   });
 
-  test("names every player in the hero, and links each to their page", () => {
+  test("draws the top eight by rank, and says that is what it shows", () => {
     const html = view();
-    expect(html).toContain('aria-label="Northstar (you), Emerald II"');
-    expect(html).toContain('aria-label="Wick, Unranked"');
+    expect(html).toContain("Solo/Duo rank, one ring each: RiverQuartz");
+    expect(html).toContain("Northstar (you) Emerald II");
+    expect(html).not.toContain("Wick Unranked");
     expect(html).toContain('href="/players/7"');
   });
 
@@ -58,7 +58,7 @@ describe("ServerView", () => {
     const html = view();
     expect(text(html)).toContain("See all 9");
     expect(html).toContain("Lanternfish");
-    // Wick is ninth: in the hero's crowd, not yet a ladder row.
+    // Wick is ninth: not yet a ladder row.
     expect(html.match(/scout-friend-row"/g)).toHaveLength(8);
     expect(text(html)).toContain("Emerald II 64 LP");
   });

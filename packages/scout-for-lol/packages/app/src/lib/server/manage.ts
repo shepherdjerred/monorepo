@@ -6,7 +6,6 @@ import {
   type SubscriptionFilterSpec,
 } from "@scout-for-lol/data";
 import { CronPresets } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
-import { z } from "zod";
 
 export type ManagedSubscription = {
   subscriptionId: number;
@@ -168,9 +167,9 @@ export function competitionWhen(
 }
 
 const AREA_WORDS: Readonly<Record<Permission["resource"], string>> = {
-  subscriptions: "subscriptions",
+  subscriptions: "players",
   players: "players",
-  accounts: "Riot accounts",
+  accounts: "players",
   competitions: "competitions",
   reports: "reports",
   channels: "channels",
@@ -201,68 +200,6 @@ export function accessSummary(permissions: readonly Permission[]): string {
   return areas.length === 2
     ? `Can ${verb} ${first} and ${second}`
     : `Can ${verb} ${first}, ${second} and ${(areas.length - 2).toString()} more`;
-}
-
-/**
- * Each action as words. The second form ends where a player's name goes, and
- * is used when the entry names one.
- */
-const AUDIT_VERBS: Readonly<Record<string, readonly [string, string?]>> = {
-  SUBSCRIPTION_ADD: ["added a player", "added"],
-  SUBSCRIPTION_REMOVE: ["removed a player", "removed"],
-  SUBSCRIPTION_ADD_CHANNEL: ["added a channel", "added a channel for"],
-  SUBSCRIPTION_MOVE: ["moved posts", "moved posts for"],
-  SUBSCRIPTION_SET_FILTERS: ["changed games", "changed games for"],
-  SUBSCRIPTION_BULK_SET_FILTERS: ["changed games posted"],
-  SUBSCRIPTION_SET_MUTED: ["muted or unmuted a player"],
-  PLAYER_CREATE: ["added a player", "added"],
-  PLAYER_RENAME: ["renamed a player"],
-  PLAYER_DELETE: ["removed a player", "removed"],
-  PLAYER_MERGE: ["merged two players"],
-  PLAYER_LINK_DISCORD: ["linked Discord", "linked Discord for"],
-  PLAYER_UNLINK_DISCORD: ["unlinked Discord", "unlinked Discord for"],
-  ACCOUNT_ADD: ["added a Riot account", "added a Riot account for"],
-  ACCOUNT_DELETE: ["removed a Riot account"],
-  ACCOUNT_TRANSFER: ["moved a Riot account"],
-  ACCOUNT_UPDATE: ["edited a Riot account"],
-  ROLE_GRANT: ["gave access"],
-  ROLE_REVOKE: ["removed access"],
-  REPORT_CREATE: ["added a report"],
-  REPORT_UPDATE: ["changed a report"],
-  COMPETITION_CREATE: ["started a competition"],
-};
-
-/** The payload fields a sentence can use; anything else in it is ignored. */
-const AuditSubjectSchema = z
-  .object({
-    alias: z.string().optional(),
-    newAlias: z.string().optional(),
-    previousAlias: z.string().optional(),
-    isMuted: z.boolean().optional(),
-  })
-  .loose();
-
-/** One audit entry as words after the actor's name: "added Sable". */
-export function auditPhrase(action: string, payload: unknown): string {
-  const parsed = AuditSubjectSchema.safeParse(payload);
-  const subject = parsed.success ? parsed.data : {};
-  const { alias, newAlias, previousAlias, isMuted } = subject;
-  if (
-    action === "PLAYER_RENAME" &&
-    previousAlias !== undefined &&
-    newAlias !== undefined
-  ) {
-    return `renamed ${previousAlias} to ${newAlias}`;
-  }
-  if (action === "SUBSCRIPTION_SET_MUTED" && isMuted !== undefined) {
-    return `${isMuted ? "muted" : "unmuted"} ${alias ?? "a player"}`;
-  }
-  const [plain, naming] = AUDIT_VERBS[action] ?? [
-    action.toLowerCase().replaceAll("_", " "),
-  ];
-  return alias === undefined || naming === undefined
-    ? plain
-    : `${naming} ${alias}`;
 }
 
 export type PickerChannel = {

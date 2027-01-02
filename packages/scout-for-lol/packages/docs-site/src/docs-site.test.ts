@@ -318,7 +318,7 @@ describe("cross-package facts the prose depends on", () => {
       "Competitions",
       "Reports",
       "Hall settings",
-      "Audit",
+      "History",
       "Access",
     ]);
   });

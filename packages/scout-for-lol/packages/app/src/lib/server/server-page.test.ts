@@ -3,8 +3,9 @@ import { tallyDots, TALLY_DOTS } from "#src/lib/format/tally-dots.ts";
 import { rank, serverFixture } from "#src/lib/server/server-fixtures.ts";
 import {
   awardLines,
-  CROWD_LIMIT,
-  crowdOf,
+  RING_LIMIT,
+  rankRings,
+  ringRungs,
   duoLine,
   duoLinkTarget,
   duoName,
@@ -86,59 +87,56 @@ describe("gapBehind", () => {
   });
 });
 
+function ladder() {
+  return serverFixture().ladder;
+}
+
 describe("heroLines", () => {
-  test("names the leader and where the viewer stands", () => {
-    expect(heroLines(serverFixture().ladder)).toEqual({
+  test("leads with who played the most this week", () => {
+    expect(heroLines(ladder(), serverFixture().awards.mostGames)).toEqual({
+      lead: "TidalWren played the most this week, 23 games.",
+      sub: undefined,
+    });
+  });
+
+  test("falls back to the leader and where the viewer stands", () => {
+    expect(heroLines(ladder(), null)).toEqual({
       lead: "RiverQuartz leads the server at Emerald I.",
       sub: "9 players. You're 2nd, one division behind.",
     });
   });
 
-  test("speaks to the viewer when they lead", () => {
-    const [first, second, ...rest] = serverFixture().ladder;
-    if (first === undefined || second === undefined) throw new Error("fixture");
-    const ladder = [{ ...second, place: 1 }, { ...first, place: 2 }, ...rest];
-    expect(heroLines(ladder)).toEqual({
-      lead: "You lead the server at Emerald II.",
-      sub: "9 players. You're 1st.",
-    });
-  });
-
-  test("says nothing about the viewer when they hold no rank", () => {
-    const ladder = serverFixture().ladder.map((rung) =>
-      rung.isYou ? { ...rung, rank: null } : rung,
-    );
-    expect(heroLines(ladder).sub).toBe("9 players.");
-  });
-
   test("has no lead when nobody is ranked, and counts one player", () => {
-    const [first] = serverFixture().ladder;
+    const [first] = ladder();
     if (first === undefined) throw new Error("fixture");
-    expect(heroLines([{ ...first, rank: null }])).toEqual({
+    expect(heroLines([{ ...first, rank: null }], null)).toEqual({
       lead: undefined,
       sub: "1 player.",
     });
-  });
-
-  test("an empty server has a head count and no lead", () => {
-    expect(heroLines([])).toEqual({ lead: undefined, sub: "No players yet." });
+    expect(heroLines([], null)).toEqual({
+      lead: undefined,
+      sub: "No players yet.",
+    });
   });
 });
 
-describe("crowdOf", () => {
-  test("keeps ladder order and caps the crowd", () => {
-    const [first] = serverFixture().ladder;
-    if (first === undefined) throw new Error("fixture");
+describe("the hero's rings", () => {
+  test("take the top of the ladder and always the viewer", () => {
+    const [first, you] = serverFixture().ladder;
+    if (first === undefined || you === undefined) throw new Error("fixture");
     const many = Array.from({ length: 30 }, (_, index) => ({
       ...first,
-      place: index + 1,
       playerId: index + 1,
     }));
-    const crowd = crowdOf(many);
-    expect(crowd).toHaveLength(CROWD_LIMIT);
-    expect(crowd.map((rung) => rung.place)).toEqual(
-      Array.from({ length: CROWD_LIMIT }, (_, index) => index + 1),
-    );
+    const rungs = ringRungs([...many, you]);
+    expect(rungs).toHaveLength(RING_LIMIT);
+    expect(rungs.at(-1)).toBe(you);
+  });
+
+  test("are longer for a higher rank and shortest unranked", () => {
+    const values = rankRings(serverFixture().ladder).map((ring) => ring.value);
+    expect(values).toEqual(values.toSorted((a, b) => b - a));
+    expect(new Set(values).size).toBe(values.length);
   });
 });
 

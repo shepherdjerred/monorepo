@@ -1839,7 +1839,6 @@
     "packages/scout-for-lol/packages/app/src/components/explore/explore-runs-provider.tsx": 3,
     "packages/scout-for-lol/packages/app/src/components/explore/inspection/explore-inline-entity.tsx": 1,
     "packages/scout-for-lol/packages/app/src/components/explore/transcript/explore-assistant-turn.tsx": 1,
-    "packages/scout-for-lol/packages/app/src/components/guild-access-forms.tsx": 2,
     "packages/scout-for-lol/packages/app/src/components/onboarding/onboarding-report-step.tsx": 1,
     "packages/scout-for-lol/packages/app/src/components/player/player-alias-form-field.tsx": 1,
     "packages/scout-for-lol/packages/app/src/components/report/report-query-editor.tsx": 2,

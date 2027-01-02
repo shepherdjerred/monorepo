@@ -185,7 +185,7 @@ describe("guild navigation", () => {
       "Competitions",
       "Reports",
       "Hall settings",
-      "Audit",
+      "History",
       "Access",
     ]);
   });

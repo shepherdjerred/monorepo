@@ -49,7 +49,7 @@ Move the account to that player instead.
 
 ## Check what changed
 
-Open **Audit**. Merges, transfers, edits, and deletions are all recorded with
+Open **History**. Merges, transfers, edits, and deletions are all recorded with
 who did them, so you can confirm what a merge actually moved — or find who
 removed something.
 

@@ -1,119 +1,86 @@
-import { useRouteGuildId } from "#src/lib/routes/route-params.ts";
 import { Loaded } from "@shepherdjerred/loaded";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useTRPC } from "#src/lib/query/trpc.ts";
-import { DiscordUser } from "#src/components/discord-user.tsx";
-import { LoadMore } from "#src/components/chrome/load-more.tsx";
-import { useDiscordNames } from "#src/hooks/use-discord-names.ts";
+import { StaleState } from "@scout-for-lol/design-system/domain/states";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@scout-for-lol/design-system/components/table";
+  FriendlyPageLoading,
+  FriendlyPageUnavailable,
+} from "#src/components/friendly-page.tsx";
+import { HistoryView } from "#src/components/manage-server/history/history-view.tsx";
+import { useDiscordNames } from "#src/hooks/use-discord-names.ts";
+import { usePermissions } from "#src/hooks/use-permissions.ts";
+import { useViewerDiscordId } from "#src/hooks/servers/use-viewer-discord-id.ts";
+import { useTRPC } from "#src/lib/query/trpc.ts";
+import { useGuildParams } from "#src/lib/routes/route-params.ts";
+import { z } from "zod";
+
+const TargetSchema = z.object({ targetUserId: z.string() });
 
 export function GuildAudit() {
-  const guildId = useRouteGuildId();
+  const { guildId } = useGuildParams();
   const trpc = useTRPC();
-  const safeGuildId = guildId ?? "";
+  const viewerId = useViewerDiscordId();
+  const { perms } = usePermissions(guildId);
   const query = useInfiniteQuery(
     trpc.subscription.listAuditLog.infiniteQueryOptions(
-      { guildId: safeGuildId, limit: 50 },
-      {
-        enabled: guildId !== undefined,
-        getNextPageParam: (lastPage) => lastPage.nextCursor,
-      },
+      { guildId, limit: 50 },
+      { getNextPageParam: (lastPage) => lastPage.nextCursor },
+    ),
+  );
+  const channels = useQuery(
+    trpc.guild.listChannels.queryOptions(
+      { guildId },
+      { enabled: perms.can("channels", "read") },
     ),
   );
   const auditValue = Loaded.fromQuery(query, ["guild.audit"]);
-  const rows = query.data?.pages.flatMap((page) => page.items) ?? [];
-  // Audit actors aren't necessarily stored players, so resolve their names
-  // via the batch hook rather than relying on payload enrichment.
-  const names = useDiscordNames(rows.map((row) => row.actorDiscordId));
+  const entries = query.data?.pages.flatMap((page) => page.items) ?? [];
+  // Actors and the people they changed aren't necessarily stored players, so
+  // their names are resolved in one batch.
+  const names = useDiscordNames(
+    entries.flatMap((entry) => {
+      const target = TargetSchema.safeParse(entry.payload);
+      return target.success
+        ? [entry.actorDiscordId, target.data.targetUserId]
+        : [entry.actorDiscordId];
+    }),
+  );
 
-  if (guildId === undefined) {
-    return (
-      <div>
-        <p className="text-sm text-scout-danger">Missing guild id</p>
-      </div>
+  if (query.data === undefined) {
+    return query.isError ? (
+      <FriendlyPageUnavailable
+        id="history-unavailable"
+        title="History didn’t load"
+        lead="Nothing was changed."
+        onRetry={() => void query.refetch()}
+      />
+    ) : (
+      <FriendlyPageLoading />
     );
   }
 
   return (
-    <div className="space-y-4">
-      <h2 className="text-xl font-semibold tracking-tight">Audit log</h2>
-
-      {auditValue.status === "loading" && (
-        <p className="text-sm text-scout-subtle">Loading…</p>
-      )}
-      {query.error && (
-        <p className="text-sm text-scout-danger">
-          Failed to load: {query.error.message}
-        </p>
-      )}
-
-      {query.data && rows.length === 0 && (
-        <p className="text-sm text-scout-subtle">No audit entries yet.</p>
-      )}
-
-      {query.data && rows.length > 0 && (
-        <div className="rounded-md border border-border">
-          <Table>
-            <caption className="sr-only">Subscription audit log</caption>
-            <TableHeader>
-              <TableRow>
-                <TableHead>When</TableHead>
-                <TableHead>Actor</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Channel</TableHead>
-                <TableHead>Player</TableHead>
-                <TableHead>Account</TableHead>
-                <TableHead>Details</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="whitespace-nowrap text-scout-subtle">
-                    {new Date(row.createdAt).toLocaleString()}
-                  </TableCell>
-                  <TableCell>
-                    <DiscordUser
-                      id={row.actorDiscordId}
-                      name={names.resolve(row.actorDiscordId)}
-                    />
-                  </TableCell>
-                  <TableCell className="font-medium">{row.action}</TableCell>
-                  <TableCell className="font-mono text-xs text-scout-subtle">
-                    {row.targetChannelId ?? "—"}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs text-scout-subtle">
-                    {row.targetPlayerId ?? "—"}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs text-scout-subtle">
-                    {row.targetAccountId ?? "—"}
-                  </TableCell>
-                  <TableCell>
-                    <pre className="m-0 max-w-md overflow-x-auto rounded-sm bg-scout-hover p-2 text-xs">
-                      {JSON.stringify(row.payload, null, 2)}
-                    </pre>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-
-      <LoadMore
-        hasNextPage={query.hasNextPage}
-        isFetchingNextPage={query.isFetchingNextPage}
-        onLoadMore={() => {
-          void query.fetchNextPage();
-        }}
+    <>
+      <StaleState
+        errors={auditValue.status === "degraded" ? auditValue.errors : []}
       />
-    </div>
+      <HistoryView
+        guildId={guildId}
+        entries={entries}
+        viewerId={viewerId}
+        channel={(id) => {
+          const found = channels.data?.find((channel) => channel.id === id);
+          return found === undefined ? undefined : `#${found.name}`;
+        }}
+        person={(id) => names.resolve(id)?.displayName}
+        more={
+          query.hasNextPage
+            ? {
+                pending: query.isFetchingNextPage,
+                load: () => void query.fetchNextPage(),
+              }
+            : undefined
+        }
+      />
+    </>
   );
 }

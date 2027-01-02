@@ -109,9 +109,10 @@ When the game finishes, Scout picks it up within about a minute and posts the
 recap image you saw at the top of this tutorial — the full scoreboard for both
 teams with items, KDA, damage, gold, and CS.
 
-## 7. Confirm it in the audit log
+## 7. Confirm it in History
 
-Back in the dashboard, open the **Audit** tab.
+Back in the dashboard, open **History** (**See all** under **Latest changes** on
+the server's management page).
 
 Your `/track` call is recorded there with who ran it and when. Every change to
 players, subscriptions, competitions, reports, and access is written here, which

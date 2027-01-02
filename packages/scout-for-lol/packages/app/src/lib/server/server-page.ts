@@ -1,9 +1,10 @@
 import {
+  championNameToDisplayName,
   ladderPoints,
+  rankToLeaguePoints,
   tierToOrdinal,
   type PersonId,
   type Rank,
-  championNameToDisplayName,
 } from "@scout-for-lol/data";
 import type { FriendRowRank } from "@scout-for-lol/design-system/domain/rows/friend-row";
 import {
@@ -20,8 +21,8 @@ export type ServerAwards = ServerPageData["awards"];
 
 /** The ladder opens on this many rungs; "See all" opens the rest. */
 export const LADDER_PREVIEW = 8;
-/** The hero names this many people; the ladder has the rest. */
-export const CROWD_LIMIT = 15;
+/** The hero draws this many people; the ladder has the rest. */
+export const RING_LIMIT = 8;
 
 const DIVISIONS_PER_TIER = 4;
 const APEX_TIERS: ReadonlySet<Rank["tier"]> = new Set([
@@ -89,38 +90,70 @@ export function gapBehind(leader: Rank, viewer: Rank): string {
 }
 
 export type ServerHeroLines = {
-  /** The leader and their rank; absent while nobody on the ladder is ranked. */
+  /** Who played most this week, else the leader; absent with nothing to say. */
   lead: string | undefined;
-  /** The head count and where the viewer stands. */
-  sub: string;
+  /** The head count and standing, when nobody played this week. */
+  sub: string | undefined;
 };
 
-/** The hero's two lines, from the ladder alone. */
-export function heroLines(ladder: readonly ServerRung[]): ServerHeroLines {
+function standing(ladder: readonly ServerRung[]): string {
   const [first] = ladder;
-  if (first === undefined) return { lead: undefined, sub: "No players yet." };
-  const lead =
-    first.rank === null
-      ? undefined
-      : `${first.isYou ? "You lead" : `${first.alias} leads`} the server at ${rankLabel(first.rank)}.`;
+  if (first === undefined) return "No players yet.";
   const count = `${ladder.length.toString()} ${ladder.length === 1 ? "player" : "players"}.`;
   const viewer = ladder.find((rung) => rung.isYou);
-  if (viewer?.rank == null) {
-    return { lead, sub: count };
-  }
-  if (viewer.place === 1) return { lead, sub: `${count} You're 1st.` };
-  const place = ordinal(viewer.place);
+  if (viewer?.rank == null) return count;
+  if (viewer.place === 1) return `${count} You're 1st.`;
   const gap =
     first.rank === null ? undefined : gapBehind(first.rank, viewer.rank);
-  return {
-    lead,
-    sub: `${count} You're ${place}${gap === undefined ? "" : `, ${gap}`}.`,
-  };
+  return `${count} You're ${ordinal(viewer.place)}${gap === undefined ? "" : `, ${gap}`}.`;
 }
 
-/** The hero's people: the top of the ladder, in ladder order. */
-export function crowdOf(ladder: readonly ServerRung[]): ServerRung[] {
-  return ladder.slice(0, CROWD_LIMIT);
+/** The hero's words: the week's most games, else the ladder. */
+export function heroLines(
+  ladder: readonly ServerRung[],
+  mostGames: ServerAwards["mostGames"],
+): ServerHeroLines {
+  if (mostGames !== null) {
+    const { player, games } = mostGames;
+    const who = player.isYou ? "You" : player.alias;
+    return {
+      lead: `${who} played the most this week, ${games.toString()} ${games === 1 ? "game" : "games"}.`,
+      sub: undefined,
+    };
+  }
+  const [first] = ladder;
+  const lead =
+    first?.rank == null
+      ? undefined
+      : `${first.isYou ? "You lead" : `${first.alias} leads`} the server at ${rankLabel(first.rank)}.`;
+  return { lead, sub: standing(ladder) };
+}
+
+/** The top of the ladder, always with the viewer. */
+export function ringRungs(ladder: readonly ServerRung[]): ServerRung[] {
+  const top = ladder.slice(0, RING_LIMIT);
+  const you = ladder.find((rung) => rung.isYou);
+  return you === undefined || top.includes(you)
+    ? top
+    : [...top.slice(0, RING_LIMIT - 1), you];
+}
+
+/** How long each ring is: longer for a higher rank, shortest unranked. */
+export function rankRings(rungs: readonly ServerRung[]) {
+  const points = rungs.map((rung) =>
+    rung.rank === null ? undefined : rankToLeaguePoints(rung.rank),
+  );
+  const highest = Math.max(1, ...points.map((value) => value ?? 0));
+  // Even the lowest rank stays longer than no rank.
+  const floor = highest * 0.1;
+  return rungs.map((rung, index) => {
+    const value = points[index];
+    return {
+      id: rung.playerId.toString(),
+      value: value === undefined ? floor / 2 : floor + value,
+      you: rung.isYou,
+    };
+  });
 }
 
 /** "Emerald II" for a ranked player and "Unranked" for the rest. */
