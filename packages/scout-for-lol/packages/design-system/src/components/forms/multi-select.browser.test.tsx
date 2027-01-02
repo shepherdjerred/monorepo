@@ -224,3 +224,22 @@ describe("MultiSelect", () => {
     expect(document.querySelector('[role="listbox"]')).toBeNull();
   });
 });
+
+describe("MultiSelect in a narrow column", () => {
+  test("cuts a long pick off inside the control", async () => {
+    const long = "a-channel-with-a-name-that-goes-on-and-on-past-the-edge";
+    await render(
+      <div style={{ width: "20rem" }}>
+        <Picker
+          groups={[{ options: [{ value: "long", label: long }] }]}
+          initial={["long"]}
+        />
+      </div>,
+    );
+    const column = query(".scout-multi-select").parentElement;
+    const trigger = query(".scout-multi-select__trigger");
+    expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(
+      column?.getBoundingClientRect().right ?? 0,
+    );
+  });
+});

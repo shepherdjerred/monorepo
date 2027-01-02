@@ -109,6 +109,8 @@
 
 .scout-multi-select {
   display: grid;
+  /* A long pick is cut off, never widens the control. */
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 0.5rem;
   color: var(--scout-color-text);
