@@ -26,17 +26,22 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.world.SpawnChangeEvent;
 import org.bukkit.event.world.WorldLoadEvent;
 
-/** Protects every loaded world's arrival, including regenerated resource worlds. */
+/**
+ * Protects every loaded world's arrival, including regenerated resource worlds, and the buildings
+ * of Skylands.
+ */
 final class SpawnRegions implements Listener {
 
   private final Server server;
   private final TownsState state;
   private final TownsConfig config;
+  private final PlaceRegions places;
 
-  SpawnRegions(Server server, TownsState state, TownsConfig config) {
+  SpawnRegions(Server server, TownsState state, TownsConfig config, PlaceRegions places) {
     this.server = server;
     this.state = state;
     this.config = config;
+    this.places = places;
     refresh();
   }
 
@@ -63,7 +68,7 @@ final class SpawnRegions implements Listener {
         continue;
       }
       var spawn = world.getSpawnLocation();
-      regions.add(
+      var arrival =
           new AdminRegion(
               "arrival_" + world.getUID().toString().replace("-", "").substring(0, 24),
               TownsCopy.denialSpawnArrivalRegion(world.getName()),
@@ -85,8 +90,12 @@ final class SpawnRegions implements Listener {
                       Action.INTERACT_ENTITY, Set.of(Subject.VILLAGER, Subject.VEHICLE)),
                   new RegionAllowance(Action.TELEPORT_INTO, Set.of(Subject.LOCATION))),
               new RegionSpawns(true, Set.of("CUSTOM", "COMMAND")),
-              RegionProfile.SAFE));
+              RegionProfile.SAFE);
+      regions.add(
+          places.welcome(
+              arrival, new BlockCorner(spawn.getBlockX(), spawn.getBlockY(), spawn.getBlockZ())));
     }
+    regions.addAll(places.regions());
     state
         .parcels()
         .ifPresent(book ->

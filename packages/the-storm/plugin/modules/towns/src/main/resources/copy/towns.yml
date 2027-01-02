@@ -589,6 +589,7 @@ denial:
   wither_near_foreign: "You can't build a wither within {radius} chunks of land that isn't yours."
   arrival_kick_no_respawn: "No loaded, permitted respawn location is available."
   spawn_arrival_region: "{world} arrival"
+  skylands_road: "The Great Skyway"
 
 camp:
   deleted: "The camp was deleted. Its land is wilderness again. Locked containers stay locked."
@@ -947,11 +948,13 @@ admin:
   region_list_empty: "No admin regions are defined."
   region_list_header: "Admin regions, first listed wins where they overlap:"
   region_list_entry: "{id} ({name})"
+  region_list_places: "Also {count} Skylands places. Stand in one and run /region info."
   region_info_usage: "Name a region: /region info <id>"
   region_info_none: "You are not in an admin region."
   region_info_unknown: "No admin region has the id {id}."
   region_info_header: "{name} ({id})"
   region_info_area: "Area: {area}"
+  region_info_more_areas: "And {count} more areas."
   region_info_allowed_nothing: "nothing"
   region_info_allowed: "Players may: {allowed}"
   region_info_allowance: "{action} ({subjects})"

@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.towns.domain.land;
 
 import com.shepherdjerred.thestorm.towns.domain.parcel.ProtectedParcel;
 import com.shepherdjerred.thestorm.towns.domain.region.AdminRegion;
+import com.shepherdjerred.thestorm.towns.domain.region.RegionProfile;
 import java.util.Optional;
 
 /** What a position resolves to: open wilderness, a town's claim, or an admin region. */
@@ -43,6 +44,11 @@ public sealed interface Land {
     return (underlying instanceof ParcelLand(var parcel) && parcel.definition().kind().isShop())
         || (underlying instanceof RegionLand(var region) && region.id().equals("spawn"))
         || (this instanceof HeritageLand(var site, _, _) && site.id().equals("spawn"));
+  }
+
+  /** True in a preserved building out in a survival world (see {@link RegionProfile#PLACE}). */
+  default boolean isPlace() {
+    return this instanceof RegionLand(var region) && region.profile().isPlace();
   }
 
   /** Safe arrival protection also applies to entities whose damage has no attributable actor. */
