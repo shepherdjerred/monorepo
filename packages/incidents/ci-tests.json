@@ -20,6 +20,7 @@
       "tier": "extended",
       "args": [
         "src/server/postgres.integration.test.ts",
+        "src/infrastructure/incidents-repository.postgres.contract.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",
