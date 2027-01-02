@@ -1,0 +1,20 @@
+{
+  "parent": "thestorm:a_survival/skylands/landmark",
+  "display": {
+    "icon": {
+      "id": "minecraft:recovery_compass"
+    },
+    "title": "Seven wonders",
+    "description": "Reach all seven kinds of landmark in Skylands.",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "sends_telemetry_event": false
+}

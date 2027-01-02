@@ -55,6 +55,9 @@ public final class PlaceTracker {
     ROAD
   }
 
+  /** The id of the road, which is no {@link Place}. */
+  static final String ROAD = "road";
+
   private record Spot(String id, Rank rank, Notice.Entered notice, List<Area> areas) {
 
     boolean near(Corner at, int margin) {
@@ -97,7 +100,7 @@ public final class PlaceTracker {
     if (!places.road().isEmpty()) {
       var notice =
           new Notice.Entered(SkylandsCopy.placeRoad(), SkylandsCopy.placeRoadAbout(), false);
-      found.add(new Spot("road", Rank.ROAD, notice, places.road()));
+      found.add(new Spot(ROAD, Rank.ROAD, notice, places.road()));
     }
     found.sort(Comparator.comparing(Spot::rank).thenComparingLong(Spot::size));
     this.spots = List.copyOf(found);
@@ -145,6 +148,14 @@ public final class PlaceTracker {
     }
     visit.told = true;
     return Optional.of(now.notice());
+  }
+
+  /** The id of the structure {@code player} was last seen in. The road is not one. */
+  public Optional<String> placeOf(UUID player) {
+    var visit = visits.get(player);
+    return visit == null
+        ? Optional.empty()
+        : Optional.ofNullable(visit.spot).map(Spot::id).filter(id -> !id.equals(ROAD));
   }
 
   private @Nullable Spot spotAt(Corner at) {

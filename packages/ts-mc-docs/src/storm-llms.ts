@@ -65,7 +65,8 @@ export async function collectStormDocs(
   origin: string,
 ): Promise<StormDocRecord[]> {
   const [raw, catalog, topics] = await Promise.all([
-    getCollection("docs"),
+    // Starlight builds no page for a draft, so the mirrors leave it out too.
+    getCollection("docs", ({ data }) => !data.draft),
     loadCommandCatalog(),
     loadFieldGuides(),
   ]);

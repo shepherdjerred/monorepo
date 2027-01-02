@@ -15,4 +15,5 @@ dependencies {
   implementation(project(":qol"))
   implementation(project(":creative"))
   implementation(project(":mobs"))
+  implementation(project(":skylands"))
 }

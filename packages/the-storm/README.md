@@ -1031,6 +1031,11 @@ which name only the player who landed the last blow. The credits are stored in
 holds that share and the three bosses that keep their usual chance. The usual chances are
 in `shards.yml`, `spells.yml` (`items.book.dropChance`) and `skills.yml` (`treasure`).
 
+`SkylandsProgress` tells other modules which places a player reaches and who has earned
+the way in. It says nothing while `open` is false, so testers earn no Skylands advancement
+and nobody reads about one in chat. Those advancements are `hidden` in the datapack, which
+keeps them from every client until they are earned. `Catalog.HIDDEN` names them.
+
 `skylands.json` declares the world name, seed, format (`isles-v1`) and
 `reset`, a counter that replaces the world when it rises. It is shared
 between the Java startup lifecycle and the image's Python pre-start guard. The
