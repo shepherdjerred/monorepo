@@ -1205,8 +1205,9 @@ Skylands modules hand out parts through `skygear.app.SkyMaterials`.
   a flight never destroys an elytra.
 
 Staff use `/skygear give <player> <item> [amount]` and `/skygear trade`.
-`bun run test:skygear-restart` proves trade, hook, charm and a bridge across a
-restart on a disposable Paper server; build `TheStorm.jar` first.
+`bun run test:skygear-restart` tries trade, hook, charm, a bridge across a restart
+and a replaced Skylands world, Skyglass from generated glass only, and the flight
+limits on a disposable Paper server; build `TheStorm.jar` first.
 
 ## NPCs and the town watch
 
