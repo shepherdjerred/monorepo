@@ -8,7 +8,7 @@ import type {
 import {
   formatCalendarDayLabel,
   formatCount,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+} from "@shepherdjerred/storm-stats/shared/format/format.ts";
 
 /** The game gives no number below this many, so none is shown. */
 const FEW = "fewer than 5 visitors";
