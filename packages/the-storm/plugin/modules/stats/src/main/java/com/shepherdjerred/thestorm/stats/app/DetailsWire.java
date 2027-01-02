@@ -137,12 +137,15 @@ public final class DetailsWire {
     }
   }
 
-  /** Never a camp, since most are one person's home. A town with no visits is left out. */
-  public record TownVisit(String townId, long visits) {}
+  /**
+   * How many different people visited. Never a camp, since most are one person's home, and never a
+   * town with too few visitors to stay anonymous.
+   */
+  public record TownVisit(String townId, int visitors) {}
 
   /**
-   * Visits by non-members in one finished Pacific week, named by its Monday. {@code trackedSince}
-   * is when counting began.
+   * Visitors who aren't members in one finished Pacific week, named by its Monday. {@code
+   * trackedSince} is when counting began.
    */
   public record TownVisits(String weekStart, String trackedSince, List<TownVisit> towns)
       implements Body {

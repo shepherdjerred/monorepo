@@ -24,7 +24,9 @@ import com.shepherdjerred.thestorm.stats.app.details.RwfKillDetails;
 import com.shepherdjerred.thestorm.stats.app.details.SeasonalDetails;
 import com.shepherdjerred.thestorm.stats.app.details.SkillDetails;
 import com.shepherdjerred.thestorm.stats.app.details.TownDetails;
+import com.shepherdjerred.thestorm.stats.app.details.TownVisitDetails;
 import com.shepherdjerred.thestorm.towns.app.TownClaimLimits;
+import com.shepherdjerred.thestorm.towns.app.TownVisitsRead;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -109,8 +111,18 @@ final class StatsExports implements AutoCloseable {
                 () -> ServerRecipes.read(context.plugin().getServer()),
                 context.scheduler().mainThread()),
             () -> service.supports(StatsTransport::supportsRecipes));
+    var visits =
+        context
+            .services()
+            .find(TownVisitsRead.class)
+            .map(read ->
+                new TownVisitDetails(
+                        read, () -> service.supports(StatsTransport::supportsTownVisits))
+                    .streams())
+            .orElseGet(List::of);
     return Stream.of(
             towns,
+            visits,
             new SkillDetails(
                     context.services().find(SkillStatsRead.class),
                     context.services().find(EconomyStatsRead.class))

@@ -91,6 +91,11 @@ public final class MonitoredStatsTransport implements StatsTransport {
   }
 
   @Override
+  public CompletableFuture<Boolean> supportsTownVisits() {
+    return delegate.supportsTownVisits();
+  }
+
+  @Override
   public CompletableFuture<Boolean> supportsRecipes() {
     return delegate.supportsRecipes();
   }

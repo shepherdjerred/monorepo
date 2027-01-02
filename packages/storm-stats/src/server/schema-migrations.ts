@@ -38,6 +38,10 @@ export function migrateLegacyColumns(db: Database): void {
       "ALTER TABLE seasonal_result_activities ADD COLUMN prized_places INTEGER NOT NULL DEFAULT 0;",
     );
   }
+  // Deployed databases have the count under its first name.
+  if (columnNamesFor(db, "town_visits").has("visits")) {
+    db.run("ALTER TABLE town_visits RENAME COLUMN visits TO visitors;");
+  }
   // After the column exists, which an older database gains just above.
   db.run(
     "CREATE INDEX IF NOT EXISTS idx_shop_trades_shop ON shop_trades(shop_id, occurred_at);",

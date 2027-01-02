@@ -306,12 +306,12 @@ function applySeasonalResult(
 function applyTownVisits(db: Database, event: EventOf<"town_visits">): void {
   observe(db, "town_visits", event.trackedSince, event.occurredAt);
   const upsert = db.query(
-    `INSERT INTO town_visits (town_id, week_start, visits) VALUES (?, ?, ?)
+    `INSERT INTO town_visits (town_id, week_start, visitors) VALUES (?, ?, ?)
      ON CONFLICT(town_id, week_start) DO UPDATE SET
-       visits = MAX(visits, excluded.visits)`,
+       visitors = MAX(visitors, excluded.visitors)`,
   );
-  for (const { townId, visits } of event.towns) {
-    upsert.run(townId, event.weekStart, visits);
+  for (const { townId, visitors } of event.towns) {
+    upsert.run(townId, event.weekStart, visitors);
   }
 }
 

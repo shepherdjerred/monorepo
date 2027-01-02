@@ -9,6 +9,8 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.protection.SettledLand;
+import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.core.world.SpawnArrivals;
 import com.shepherdjerred.thestorm.core.world.SpawnTown;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
@@ -17,9 +19,11 @@ import com.shepherdjerred.thestorm.towns.adapter.db.JooqLocksStore;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqPvpStore;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqRecoveryStore;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownAnalyticsRead;
+import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownVisits;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownsStore;
 import com.shepherdjerred.thestorm.towns.adapter.livemap.LiveMapTownMap;
 import com.shepherdjerred.thestorm.towns.adapter.paper.TownsPaper;
+import com.shepherdjerred.thestorm.towns.adapter.paper.VisitWatch;
 import com.shepherdjerred.thestorm.towns.adapter.remote.FlagsRentalGate;
 import com.shepherdjerred.thestorm.towns.app.CampRenames;
 import com.shepherdjerred.thestorm.towns.app.Clocks;
@@ -39,6 +43,7 @@ import com.shepherdjerred.thestorm.towns.app.TownListings;
 import com.shepherdjerred.thestorm.towns.app.TownMembership;
 import com.shepherdjerred.thestorm.towns.app.TownMilestones;
 import com.shepherdjerred.thestorm.towns.app.TownRead;
+import com.shepherdjerred.thestorm.towns.app.TownVisitsRead;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.TownsConfig;
 import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
@@ -260,7 +265,12 @@ public final class TownsModule implements StormModule {
                     "plot-reconcile.json",
                     com.shepherdjerred.thestorm.towns.domain.parcel.PlotProtocol.class),
                 archiveExecutor));
-    stopPaper = installed.stop();
+    var visits = countVisits(context, state);
+    stopPaper =
+        () -> {
+          visits.cancel();
+          installed.stop().run();
+        };
     context
         .services()
         .provide(
@@ -312,6 +322,20 @@ public final class TownsModule implements StormModule {
             state.towns().size(),
             book.all().size(),
             config.regions().size());
+  }
+
+  private static Cancellable countVisits(ModuleContext context, TownsState state) {
+    var store = new JooqTownVisits(context.database());
+    context.services().provide(TownVisitsRead.class, store);
+    return new VisitWatch(
+            new VisitWatch.Places(
+                context.plugin().getServer(),
+                state,
+                context.services().require(SealedWorlds.class)),
+            store,
+            context.time(),
+            context.logger())
+        .start(context.scheduler());
   }
 
   /** Draws towns on BlueMap when it is installed; otherwise nothing listens. */

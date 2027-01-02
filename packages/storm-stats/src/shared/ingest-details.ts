@@ -120,14 +120,14 @@ function isFinishedWeek(weekStart: string, at: string): boolean {
 
 export const TownVisitSchema = z.strictObject({
   townId: UuidSchema,
-  visits: z.number().int().positive(),
+  visitors: z.number().int().min(INGEST_CONTRACT.minTownVisitors),
 });
 
 /**
- * Visits by non-members in one finished Pacific week. It never says who visited
- * or when, and a running week is refused so nobody can watch the count rise.
- * Camps are never sent, since most are one person's home. Towns without visits
- * are left out. `trackedSince` is when counting began.
+ * How many different non-members visited in one finished Pacific week, never who
+ * or when. A running week is refused so nobody can watch the count rise. Camps
+ * are never sent, and neither is a town with fewer than `minTownVisitors`: a
+ * small number could give away who came. `trackedSince` is when counting began.
  */
 export const TownVisitsEventSchema = z
   .strictObject({
