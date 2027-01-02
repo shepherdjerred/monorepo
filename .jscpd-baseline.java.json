@@ -588,10 +588,6 @@
       "clones": 1,
       "tokens": 75
     },
-    "packages/the-storm/plugin/modules/seasonal/src/main/java/com/shepherdjerred/thestorm/seasonal/adapter/db/JooqSeasonalStore.java|packages/the-storm/plugin/modules/seasonal/src/main/java/com/shepherdjerred/thestorm/seasonal/adapter/db/JooqSeasonalSummaries.java": {
-      "clones": 1,
-      "tokens": 171
-    },
     "packages/the-storm/plugin/modules/seasonal/src/main/java/com/shepherdjerred/thestorm/seasonal/adapter/paper/DoorDisplays.java|packages/the-storm/plugin/modules/seasonal/src/main/java/com/shepherdjerred/thestorm/seasonal/adapter/paper/HuntDisplays.java": {
       "clones": 1,
       "tokens": 79

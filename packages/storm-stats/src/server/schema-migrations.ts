@@ -26,6 +26,18 @@ export function migrateLegacyColumns(db: Database): void {
   if (!columnNamesFor(db, "shop_trades").has("shop_id")) {
     db.run("ALTER TABLE shop_trades ADD COLUMN shop_id INTEGER;");
   }
+  // The game sent no results before these columns existed.
+  const results = columnNamesFor(db, "seasonal_result_activities");
+  if (!results.has("milestones_json")) {
+    db.run(
+      "ALTER TABLE seasonal_result_activities ADD COLUMN milestones_json TEXT NOT NULL DEFAULT '[]';",
+    );
+  }
+  if (!results.has("prized_places")) {
+    db.run(
+      "ALTER TABLE seasonal_result_activities ADD COLUMN prized_places INTEGER NOT NULL DEFAULT 0;",
+    );
+  }
   // After the column exists, which an older database gains just above.
   db.run(
     "CREATE INDEX IF NOT EXISTS idx_shop_trades_shop ON shop_trades(shop_id, occurred_at);",

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.paper;
 
+import com.shepherdjerred.thestorm.seasonal.app.SeasonalResults;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStatsRead;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore;
 import com.shepherdjerred.thestorm.seasonal.domain.Activity;
@@ -18,9 +19,11 @@ final class SeasonalStatsService implements SeasonalStatsRead {
   private static final int UPCOMING_LIMIT = 4;
 
   private final SeasonalRuntime runtime;
+  private final SeasonalResults results;
 
   SeasonalStatsService(SeasonalRuntime runtime) {
     this.runtime = runtime;
+    results = new SeasonalResults(runtime.config(), runtime.store(), runtime.time());
   }
 
   @Override
@@ -54,13 +57,23 @@ final class SeasonalStatsService implements SeasonalStatsRead {
         active -> new Snapshot(runtime.config().timeZone(), active, upcoming));
   }
 
+  @Override
+  public List<YearlyEvent> calendar() {
+    return results.calendar();
+  }
+
+  @Override
+  public CompletableFuture<List<Result>> results() {
+    return results.results();
+  }
+
   private CompletableFuture<ActiveEvent> buildEvent(Entry entry) {
     var running = entry.running();
     var event = running.event();
     var server = runtime.plugin().getServer();
     var listFuture = CompletableFuture.<List<ActivitySnapshot>>completedFuture(List.of());
     for (var activity : event.activities()) {
-      if (!hasStats(activity)) {
+      if (!SeasonalResults.hasStats(activity)) {
         continue;
       }
       var ref = ActivityRef.of(running.occurrence(), activity);
@@ -81,30 +94,8 @@ final class SeasonalStatsService implements SeasonalStatsRead {
             activities));
   }
 
-  private static boolean hasStats(Activity activity) {
-    return activity instanceof Activity.Doors
-        || activity instanceof Activity.Hunt
-        || activity instanceof Activity.Goal
-        || activity instanceof Activity.Contest;
-  }
-
   private static ActivitySnapshot toSnapshot(
       Server server, Activity activity, SeasonalStore.ActivitySummary summary) {
-    var kind =
-        switch (activity) {
-          case Activity.Doors _ -> "doors";
-          case Activity.Hunt _ -> "hunt";
-          case Activity.Goal _ -> "goal";
-          case Activity.Contest _ -> "contest";
-          default -> "other";
-        };
-    long target =
-        switch (activity) {
-          case Activity.Doors doors -> doors.doors().size();
-          case Activity.Hunt hunt -> hunt.items().size();
-          case Activity.Goal goal -> goal.target();
-          default -> 0L;
-        };
     var leaders =
         summary.leaders().stream()
             .map(leader -> {
@@ -116,8 +107,9 @@ final class SeasonalStatsService implements SeasonalStatsRead {
             })
             .toList();
     return new ActivitySnapshot(
-        new ActivityMeta(activity.id(), activity.name(), kind),
-        new ActivityMetrics(summary.total(), target, summary.participants()),
+        SeasonalResults.meta(activity),
+        new ActivityMetrics(
+            summary.total(), SeasonalResults.target(activity), summary.participants()),
         leaders);
   }
 

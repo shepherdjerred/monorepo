@@ -86,6 +86,11 @@ public final class MonitoredStatsTransport implements StatsTransport {
   }
 
   @Override
+  public CompletableFuture<Boolean> supportsSeasonalResults() {
+    return delegate.supportsSeasonalResults();
+  }
+
+  @Override
   public void close() {
     closed = true;
     delegate.close();

@@ -89,6 +89,18 @@ final class StatsExports implements AutoCloseable {
                 new RwfKillDetails(read, () -> service.supports(StatsTransport::supportsRwfKills))
                     .streams())
             .orElseGet(List::of);
+    var seasonal =
+        ports
+            .seasonalStats()
+            .map(read ->
+                new SeasonalDetails(
+                        read,
+                        () ->
+                            NameFallbacks.readNoting(
+                                service.store(), ports.nameSources(), context.logger()),
+                        () -> service.supports(StatsTransport::supportsSeasonalResults))
+                    .streams())
+            .orElseGet(List::of);
     return Stream.of(
             towns,
             new SkillDetails(
@@ -96,7 +108,7 @@ final class StatsExports implements AutoCloseable {
                     context.services().find(EconomyStatsRead.class))
                 .streams(),
             new MiningAndShopDetails().streams(),
-            new SeasonalDetails().streams(),
+            seasonal,
             kills)
         .<DetailStream<?>>flatMap(List::stream)
         .toList();

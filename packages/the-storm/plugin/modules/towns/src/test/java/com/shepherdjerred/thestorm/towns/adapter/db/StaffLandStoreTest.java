@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.towns.domain.Fixtures;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
 import java.nio.file.Path;
+import java.time.InstantSource;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -25,7 +26,7 @@ final class StaffLandStoreTest {
   void staffRemovalRollsBackTheWholeSquareIfAnOwnerDiffers() throws Exception {
     try (var db = StormDatabase.open(directory.resolve("towns.db"))) {
       db.migrate("towns", StaffLandStoreTest.class.getClassLoader());
-      var store = new JooqTownsStore(db);
+      var store = new JooqTownsStore(db, InstantSource.system());
       await(store.createTown(Fixtures.townA()));
       await(store.createTown(Fixtures.townB()));
       var first = claim(TOWN_A, 0, 0, ClaimFlag.PVP);

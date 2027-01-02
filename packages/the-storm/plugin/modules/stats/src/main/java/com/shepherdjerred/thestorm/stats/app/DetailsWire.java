@@ -304,13 +304,27 @@ public final class DetailsWire {
     }
   }
 
+  /**
+   * {@code milestones} are the totals (goal) or finds (hunt) that paid out. Places up to {@code
+   * prizedPlaces} won a contest prize; 0 for other activities.
+   */
+  public record SeasonalRewards(List<Long> milestones, int prizedPlaces) {
+    public SeasonalRewards {
+      milestones = List.copyOf(milestones);
+    }
+  }
+
+  public record SeasonalActivityResult(
+      @JsonUnwrapped SeasonalWire.ActivitySnapshot activity,
+      @JsonUnwrapped SeasonalRewards rewards) {}
+
   public record SeasonalEdition(int year, boolean complete, int participants) {}
 
   /** Results of the occurrence that starts in {@code year}, running or over. */
   public record SeasonalResult(
       SeasonalEvent event,
       @JsonUnwrapped SeasonalEdition edition,
-      List<SeasonalWire.ActivitySnapshot> activities)
+      List<SeasonalActivityResult> activities)
       implements Body {
     public SeasonalResult {
       activities = List.copyOf(activities);

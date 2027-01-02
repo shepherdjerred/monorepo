@@ -143,6 +143,8 @@ export function initializeDetailSchema(db: Database): void {
       total INTEGER NOT NULL,
       target INTEGER NOT NULL,
       participants INTEGER NOT NULL,
+      milestones_json TEXT NOT NULL,
+      prized_places INTEGER NOT NULL,
       PRIMARY KEY (event_id, year, activity_id)
     );
     CREATE TABLE IF NOT EXISTS seasonal_standings (

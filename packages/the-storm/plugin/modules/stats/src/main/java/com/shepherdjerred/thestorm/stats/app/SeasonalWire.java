@@ -84,7 +84,7 @@ public final class SeasonalWire {
     return new Snapshot(snapshot.timeZone(), active, upcoming);
   }
 
-  private static ActivitySnapshot toActivity(
+  public static ActivitySnapshot toActivity(
       SeasonalStatsRead.ActivitySnapshot activity, Map<UUID, String> names) {
     var leaders =
         activity.leaders().stream()

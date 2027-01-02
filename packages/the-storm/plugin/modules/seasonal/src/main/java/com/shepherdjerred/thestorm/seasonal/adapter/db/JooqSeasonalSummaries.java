@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore.ActivitySummary;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore.Board;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore.CurrencyExpiration;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore.Leader;
+import com.shepherdjerred.thestorm.seasonal.app.SeasonalStore.Played;
 import com.shepherdjerred.thestorm.seasonal.domain.Activity;
 import com.shepherdjerred.thestorm.seasonal.domain.ActivityRef;
 import java.util.List;
@@ -53,6 +54,22 @@ final class JooqSeasonalSummaries {
               .limit(limit)
               .fetch(row -> new Leader(UUID.fromString(row.value1()), row.value2()));
     };
+  }
+
+  static List<Played> played(DSLContext dsl) {
+    return dsl.fetch(
+            """
+            SELECT event_id, year, COUNT(DISTINCT player_id) AS participants FROM (
+              SELECT event_id, year, player_id FROM seasonal_door_visits
+              UNION SELECT event_id, year, player_id FROM seasonal_hunt_finds
+              UNION SELECT event_id, year, player_id FROM seasonal_tallies WHERE amount > 0
+            ) GROUP BY event_id, year ORDER BY event_id, year
+            """)
+        .map(row ->
+            new Played(
+                row.get("event_id", String.class),
+                row.get("year", Integer.class),
+                row.get("participants", Integer.class)));
   }
 
   static boolean isCurrencyExpired(DSLContext dsl, String eventId, int year) {
@@ -141,7 +158,7 @@ final class JooqSeasonalSummaries {
     };
   }
 
-  private static Condition doorRows(ActivityRef ref) {
+  static Condition doorRows(ActivityRef ref) {
     return SEASONAL_DOOR_VISITS
         .EVENT_ID
         .eq(ref.eventId())
@@ -149,7 +166,7 @@ final class JooqSeasonalSummaries {
         .and(SEASONAL_DOOR_VISITS.ACTIVITY_ID.eq(ref.activityId()));
   }
 
-  private static Condition huntRows(ActivityRef ref) {
+  static Condition huntRows(ActivityRef ref) {
     return SEASONAL_HUNT_FINDS
         .EVENT_ID
         .eq(ref.eventId())
@@ -157,7 +174,7 @@ final class JooqSeasonalSummaries {
         .and(SEASONAL_HUNT_FINDS.ACTIVITY_ID.eq(ref.activityId()));
   }
 
-  private static Condition tallyRows(ActivityRef ref) {
+  static Condition tallyRows(ActivityRef ref) {
     return SEASONAL_TALLIES
         .EVENT_ID
         .eq(ref.eventId())

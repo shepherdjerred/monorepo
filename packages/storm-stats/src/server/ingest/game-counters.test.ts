@@ -168,6 +168,7 @@ test("announces the capabilities the game waits for", async () => {
       sharedPlay: true,
       rwfKills: true,
       tradeShops: true,
+      seasonalResults: true,
       townVisits: true,
     });
   } finally {

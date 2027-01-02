@@ -688,6 +688,17 @@
     "firstDay",
     "lastDay"
   ],
+  "seasonalActivityResultFields": [
+    "id",
+    "name",
+    "kind",
+    "total",
+    "target",
+    "participants",
+    "leaders",
+    "milestones",
+    "prizedPlaces"
+  ],
   "seasonalCalendarEventFields": ["event", "activities"],
   "seasonalCalendarActivityFields": ["id", "name", "kind"],
   "playerSnapshotFields": [

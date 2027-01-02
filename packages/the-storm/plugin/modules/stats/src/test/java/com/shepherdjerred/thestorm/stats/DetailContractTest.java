@@ -59,6 +59,7 @@ final class DetailContractTest {
           Map.entry("playerMiningFields", DetailsWire.Mining.class),
           Map.entry("shopListingFields", DetailsWire.ShopListing.class),
           Map.entry("seasonalEventFields", DetailsWire.SeasonalEvent.class),
+          Map.entry("seasonalActivityResultFields", DetailsWire.SeasonalActivityResult.class),
           Map.entry("seasonalCalendarEventFields", DetailsWire.CalendarEvent.class),
           Map.entry("seasonalCalendarActivityFields", SeasonalWire.ActivityHeader.class));
 

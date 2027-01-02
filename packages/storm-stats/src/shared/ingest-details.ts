@@ -256,6 +256,16 @@ export const SeasonalCalendarEventsSchema = z.strictObject({
     .max(INGEST_CONTRACT.maxSeasonalEvents),
 });
 
+/**
+ * `milestones` are the totals (goal) or finds (hunt) that paid out. Places up to
+ * `prizedPlaces` won a contest prize; 0 for other activities.
+ */
+export const SeasonalActivityResultSchema =
+  SeasonalActivitySnapshotSchema.extend({
+    milestones: z.array(z.number().int().positive()).max(32),
+    prizedPlaces: NonNegIntSchema,
+  });
+
 /** Results of one occurrence. `year` is the year it starts in. */
 export const SeasonalResultEventSchema = z.strictObject({
   ...envelope("seasonal_result"),
@@ -263,7 +273,7 @@ export const SeasonalResultEventSchema = z.strictObject({
   year: z.number().int().min(2020).max(9999),
   complete: z.boolean(),
   participants: NonNegIntSchema,
-  activities: z.array(SeasonalActivitySnapshotSchema).max(32),
+  activities: z.array(SeasonalActivityResultSchema).max(32),
 });
 
 /** `playerUuid` is null for a bot: the match log doesn't say which one it was. */
